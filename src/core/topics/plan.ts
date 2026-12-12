@@ -725,13 +725,15 @@ function applySameVerdicts(
     kept.push(merge);
   }
   // A model-only pair was judged before the planning lock: it is
-  // proposed only while both topics are still active in one scope.
+  // proposed only while both topics are still open in one scope, active or
+  // dormant (a small dormant topic is asked about with a like one of its
+  // project, `smallTopicPairs`).
+  const open = (t: TopicState): boolean =>
+    t.mergedInto === null && (t.status === "active" || t.status === TOPIC_DORMANT_STATUS);
   const stillPair = (x: string, y: string): boolean => {
     const tx = fold.topics.get(x);
     const ty = fold.topics.get(y);
-    return (
-      tx !== undefined && ty !== undefined && isActive(tx) && isActive(ty) && tx.scope === ty.scope
-    );
+    return tx !== undefined && ty !== undefined && open(tx) && open(ty) && tx.scope === ty.scope;
   };
   for (const entry of same) {
     if (entry.option !== "same") continue;

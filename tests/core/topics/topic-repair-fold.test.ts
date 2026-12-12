@@ -10,7 +10,8 @@ import { describe, expect, test } from "bun:test";
 
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { foldTopics } from "../../../src/core/topics/fold.ts";
-import { smallTopicPairs } from "../../../src/core/topics/plan.ts";
+import { planTopics, smallTopicPairs } from "../../../src/core/topics/plan.ts";
+import { emptyTopicVerdicts } from "../../../src/core/topics/verdicts.ts";
 import {
   callerTopicScope,
   findNamedTopic,
@@ -194,5 +195,38 @@ describe("small topics of one project that may be one", () => {
     ).toEqual([]);
     // A topic holding more than a few records is not small.
     expect(smallTopicPairs(foldTopics([...records, ...assigns(B, 6)]), 0.2)).toEqual([]);
+  });
+
+  test("a same answer on a dormant pair becomes a merge proposal; a closed or moved topic none", () => {
+    const records = [
+      create({ topic: A, scope: "project:atlas", title: "Release checklist steps" }),
+      create({ topic: B, scope: "project:atlas", title: "Release checklist for tags" }),
+      ...assigns(A, 2),
+      ...assigns(B, 1),
+      dormant(T0 + 40 * DAY, A),
+    ];
+    const settings = {
+      minRecords: 5,
+      minSessions: 2,
+      quietDays: 30,
+      minNotes: 1,
+      minNoteSessions: 1,
+      minNoteDays: 1,
+    };
+    const verdicts = {
+      ...emptyTopicVerdicts(),
+      sameTopics: [
+        { a: A, b: B, option: "same", verdict: { model: "m", p: 0.9, threshold: 0.5, at: "x" } },
+      ],
+    } as unknown as Parameters<typeof planTopics>[4];
+    const merges = (rs: StoreRecord[]) =>
+      planTopics(foldTopics(rs), [], settings, T0 + 41 * DAY, verdicts).merges.map((m) => [
+        ...m.topics,
+      ]);
+    expect(merges(records)).toEqual([[A, B]]);
+    const closed = at(T0 + 41 * DAY, "topic-status", { status: "done" }, { topic: B });
+    expect(merges([...records, closed])).toEqual([]);
+    const moved = create({ topic: B, scope: "project:beta", title: "Release checklist for tags" });
+    expect(merges([...records.filter((r) => r.topic !== B), moved, ...assigns(B, 1)])).toEqual([]);
   });
 });
