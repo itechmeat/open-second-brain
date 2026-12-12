@@ -13,25 +13,43 @@
  * The fix keeps the whole write where its privacy verdict puts it and
  * adds, for a rule `shared` shows, the state alone where the pages read:
  *
- *  - a `preference-set` carrying only the rule's state fields
- *    ({@link PREFERENCE_STATE_FIELDS}: its status word and the times it
- *    became so), at the authority of the write, under the same rule id;
+ *  - a state record: a `preference-set` marked `state_only: true` that
+ *    carries only the rule's state fields ({@link PREFERENCE_STATE_FIELDS}:
+ *    its status word and the times it became so), at the authority of
+ *    the write, under the same rule id. The fold reads only those fields
+ *    from it and never lets it say the rule exists
+ *    (`store/fold-preferences.ts`), so it never brings back a rule
+ *    another machine forgot meanwhile. It is written just before the
+ *    record it comes from, so that record wins over it wherever both are
+ *    read;
  *  - a removal's tombstone, which carries nothing but the rule's id.
  *
  * Neither carries words of the rule, a reason, a link, a scope or the id
  * of any private record: the rule's id is in `shared` already, and its
  * status and times are no text. Each is written only when the rest of
  * the write lands in `private` (`Located.onlyIfApart`,
- * `store/dual-write.ts`), and only for a rule `shared` shows; a rule
- * only `private` holds gets nothing in `shared`, and neither does a rule
- * whose fields reserve it as private (`visibility: private` and its kin):
- * the owner said it is private, so no change of it is added to `shared`.
+ * `store/dual-write.ts`), and only for a rule `shared` shows now: the
+ * rule as it exists now (after the last removal before it) has a version
+ * there. Nothing is added for a rule only `private` holds, for one that
+ * reuses the id of a rule forgotten in `private`, or for a rule whose
+ * fields reserve it as private (`visibility: private` and its kin), in
+ * the write, in the whole store or in `shared`: the owner said it is
+ * private, so no change of it is added to `shared`, not even a removal.
  */
 
 import { PREFERENCE_REMOVE_KIND, PREFERENCE_SET_KIND } from "../store/constants.ts";
 import type { DualWriteRecord } from "../store/dual-write.ts";
 import type { StoreRecord } from "../store/envelope.ts";
-import { foldPreferences, PREFERENCE_STATE_FIELDS } from "../store/fold-preferences.ts";
+import {
+  foldPreferences,
+  isStateOnlyRecord,
+  PREFERENCE_STATE_FIELDS,
+  preferenceRecordAuthority,
+  STATE_ONLY_FIELD,
+  type PreferenceState,
+} from "../store/fold-preferences.ts";
+import type { Authority } from "../store/constants.ts";
+import { authorityRank, isAuthority } from "../store/fold.ts";
 import { activeOperationPrivate } from "../store/operation-scope.ts";
 import { isPrivateFrontmatter } from "../store/private-page.ts";
 import { valueCarriesPrivateRegion } from "../store/private-region.ts";
@@ -58,7 +76,7 @@ function isTime(value: unknown): boolean {
 /**
  * The state fields of `fields` whose values carry no words: a known
  * status, a time, or `null` for a time the write clears. Anything else is
- * left out. `null` when no state field is left, or no status.
+ * left out. `null` when no state field is left.
  */
 export function ruleStateFields(
   fields: Readonly<Record<string, unknown>>,
@@ -73,55 +91,104 @@ export function ruleStateFields(
       out[name] = value;
     }
   }
-  return "status" in out ? out : null;
+  return Object.keys(out).length > 0 ? out : null;
 }
 
 /**
  * Whether `record` is a version of a rule the pages can show: a
- * `preference-set` read from `shared` that carries no `<private>` region.
+ * `preference-set` read from `shared` that carries no `<private>` region
+ * and has content (a state record or a state copy is no version).
  */
 export function isShownVersion(record: StoreRecord, privateIds: ReadonlySet<string>): boolean {
   return (
     record.kind === PREFERENCE_SET_KIND &&
     !privateIds.has(record.id) &&
+    !isStateOnlyRecord(record) &&
     !valueCarriesPrivateRegion(record.body)
   );
 }
 
 /**
- * The state fields of rule `id` as `shared` alone folds it (what the
- * pages read), when the store `configPath` names shows the rule there;
- * `null` when it does not, when there is no store, or when it cannot be
- * read: then nothing is added to `shared`, as before.
+ * The records of the rule as it exists now, in fold order: those after
+ * the last removal that came before the record that made it exist. Empty
+ * when it does not exist (a removal won, or nothing says it exists).
  */
-export function sharedRuleState(
-  id: string,
-  configPath?: string,
-): Readonly<Record<string, unknown>> | null {
+export function currentIncarnation(state: PreferenceState): ReadonlyArray<StoreRecord> {
+  if (!state.exists || state.existenceWinner === null) return [];
+  const winner = state.history.findIndex((r) => r.id === state.existenceWinner);
+  if (winner < 0) return [];
+  const cut = state.history.findLastIndex(
+    (r, i) => i < winner && r.kind === PREFERENCE_REMOVE_KIND,
+  );
+  return state.history.slice(cut + 1);
+}
+
+/**
+ * Whether the pages show the rule as it exists now: a version of it after
+ * the last removal before it sits in `shared` ({@link isShownVersion}).
+ * An earlier rule that a removal ended, whose id a rule only `private`
+ * holds now reuses, does not count.
+ */
+export function shownNow(state: PreferenceState, privateIds: ReadonlySet<string>): boolean {
+  return currentIncarnation(state).some((r) => isShownVersion(r, privateIds));
+}
+
+/** Rule `id` as `shared` folds it: its state fields and the authority that won each. */
+export interface SharedRuleState {
+  readonly fields: Readonly<Record<string, unknown>>;
+  readonly authorities: Readonly<Record<string, Authority>>;
+}
+
+/**
+ * Rule `id` as `shared` alone folds it (what the pages read), when the
+ * store `configPath` names shows the rule as it exists now
+ * ({@link shownNow}) and nothing marks it private; `null` when it does
+ * not, when there is no store, or when it cannot be read: then nothing is
+ * added to `shared`, as before.
+ */
+export function sharedRuleState(id: string, configPath?: string): SharedRuleState | null {
   try {
     const entry = readStoreEntities(configPath)?.preferences.get(id);
     if (entry === undefined) return null;
-    const shown = entry.state.history.filter((r) => isShownVersion(r, entry.privateRecordIds));
-    if (shown.length === 0) return null;
+    const whole = entry.state;
+    if (isPrivateFrontmatter(whole.fields)) return null;
+    if (!shownNow(whole, entry.privateRecordIds)) return null;
     const state = foldPreferences(
-      entry.state.history.filter(
+      whole.history.filter(
         (r) =>
           !entry.privateRecordIds.has(r.id) &&
           (r.kind !== PREFERENCE_SET_KIND || !valueCarriesPrivateRegion(r.body)),
       ),
     ).preferences.get(id);
-    return state !== undefined && state.exists ? state.fields : null;
+    if (state === undefined || !state.exists || isPrivateFrontmatter(state.fields)) return null;
+    const authorities: Record<string, Authority> = {};
+    for (const name of PREFERENCE_STATE_FIELDS) {
+      const winner = state.history.find((r) => r.id === state.fieldWinners[name]);
+      const authority = winner === undefined ? null : preferenceRecordAuthority(winner);
+      if (authority !== null) authorities[name] = authority;
+    }
+    return { fields: state.fields, authorities };
   } catch {
     return null;
   }
 }
 
-/** Whether `state` says something `shared` does not hold yet. */
+/**
+ * Whether `state`, written at `authority`, says something `shared` does
+ * not hold yet: another value, or the same value at a higher authority
+ * than the one that holds it there (the owner's retirement of a rule an
+ * agent retired already).
+ */
 function differs(
   state: Readonly<Record<string, unknown>>,
-  shared: Readonly<Record<string, unknown>>,
+  authority: Authority,
+  shared: SharedRuleState,
 ): boolean {
-  return Object.entries(state).some(([name, value]) => (shared[name] ?? null) !== value);
+  return Object.entries(state).some(([name, value]) => {
+    if ((shared.fields[name] ?? null) !== value) return true;
+    const held = shared.authorities[name];
+    return held !== undefined && authorityRank(authority) > authorityRank(held);
+  });
 }
 
 /** Whether `fields` reserve the rule as private, as a page's frontmatter does. */
@@ -139,20 +206,20 @@ function textOf(value: unknown): string | null {
 
 /**
  * The state of each preference record of `records`, placed in `shared`
- * when the rest of the write lands elsewhere: a `preference-set` with the
+ * when the rest of the write lands elsewhere: a state record with the
  * record's state fields at its authority when they change what `shared`
  * holds (`shared`, the rule's state there), a removal's tombstone as it is.
  */
 export function ruleStateRecords(
   records: ReadonlyArray<DualWriteRecord>,
-  shared: Readonly<Record<string, unknown>>,
+  shared: SharedRuleState,
 ): DualWriteRecord[] {
   const out: DualWriteRecord[] = [];
   for (const record of records) {
     if (record.located !== undefined) continue;
     const preference = textOf(record.body["preference"]);
     const authority = record.body["authority"];
-    if (preference === null || typeof authority !== "string") continue;
+    if (preference === null || !isAuthority(authority)) continue;
     let body: Record<string, unknown>;
     if (record.kind === PREFERENCE_SET_KIND) {
       const fields = record.body["fields"];
@@ -160,8 +227,8 @@ export function ruleStateRecords(
         typeof fields === "object" && fields !== null
           ? ruleStateFields(fields as Record<string, unknown>)
           : null;
-      if (state === null || !differs(state, shared)) continue;
-      body = { authority, preference, fields: state };
+      if (state === null || !differs(state, authority, shared)) continue;
+      body = { authority, preference, fields: state, [STATE_ONLY_FIELD]: true };
     } else if (record.kind === PREFERENCE_REMOVE_KIND) {
       body = { authority, preference };
     } else {
@@ -183,7 +250,10 @@ export function ruleStateRecords(
  * `records` of one write of rule `id`, with the rule's state added for
  * `shared` ({@link ruleStateRecords}) when the rule is shown there and
  * the write may land in `private` (its own verdict, its words, or a
- * private operation running). The store is read only then.
+ * private operation running). The store is read only then. The state
+ * goes first: each record of one write is stamped with a later clock
+ * than the one before it (`store/appender.ts`), so the whole record
+ * comes after its state and wins over it where both are read.
  */
 export function withRuleState(
   id: string,
@@ -202,5 +272,5 @@ export function withRuleState(
     return [...records];
   }
   const shared = sharedRuleState(id, configPath);
-  return shared === null ? [...records] : [...records, ...ruleStateRecords(records, shared)];
+  return shared === null ? [...records] : [...ruleStateRecords(records, shared), ...records];
 }

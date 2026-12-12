@@ -13,14 +13,14 @@
  *    partition the machine holds) sits in `private` gets a copy of that
  *    subject in `shared`: the same answer (whom, the facet, the project),
  *    written with the product's authority and `moved: { authority, agent,
- *    at, repair? }`, the authority (an agent's or the product's), writer,
- *    time and repair provenance of the subject it copies. The subject
- *    folds rank the copy as that authority (`rule-subject.ts`
- *    `movedAuthority`) at the original's clock, just after it
- *    (`movedAt`), so it wins in `shared` exactly where the original wins
- *    in the whole store, a classification stamped later beats it wherever
- *    it arrives from, and the owner's later classification beats it as it
- *    beats the original;
+ *    at, device, repair? }`, the authority (an agent's or the product's),
+ *    writer, time, device and repair provenance of the subject it copies.
+ *    The subject folds rank the copy as that authority (`rule-subject.ts`
+ *    `movedAuthority`) at the original's place, just after it (`movedAt`,
+ *    then the device), so it wins in `shared` exactly where the original
+ *    wins in the whole store, a classification that beat the original
+ *    beats it, one stamped later beats it wherever it arrives from, and
+ *    the owner's later classification beats it as it beats the original;
  *  - a quarantine that holds the original back from About me is copied
  *    beside it, before it (`subject_key`: the repair key the subject copy
  *    carries; `subject_at`: the original's clock, so it holds that copy
@@ -243,6 +243,7 @@ export const ruleSubjectsFollowRulesRule: RepairRule = {
           authority,
           agent: subject.agent,
           at: winner.hlc,
+          device: winner.device,
           ...(provenance !== null ? { repair: provenance } : {}),
         },
       };

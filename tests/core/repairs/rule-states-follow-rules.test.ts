@@ -6,8 +6,8 @@
  * pass, one render. And what the copy may and may not do:
  *
  *  (a) nothing private reaches `shared`: the copy holds the status word,
- *      the times, the writer and the clock, never a reason, a link or
- *      words of the rule;
+ *      the times, the writer, the clock and the device, never a reason,
+ *      a link or words of the rule;
  *  (b) the Rules page counts what the status count counts;
  *  (c) a change stamped later wins over the copy, also one that reaches
  *      this machine only after the copy;
@@ -23,6 +23,7 @@ import { runRepairs } from "../../../src/core/repairs/runner.ts";
 import { RULE_STATES_FOLLOW_RULES_RULE } from "../../../src/core/repairs/rules/rule-states-follow-rules.ts";
 import { undoRepairs } from "../../../src/core/repairs/undo.ts";
 import { appendRecords, type AppendInput } from "../../../src/core/store/appender.ts";
+import { foldPreferences } from "../../../src/core/store/fold-preferences.ts";
 import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { cloneStore, records, repairsOn, syncInto } from "./helpers.ts";
@@ -191,13 +192,18 @@ describe("one pass takes retired rules off the pages", () => {
     const copy = records(store, "shared").find(
       (r) => r.body["preference"] === "pref-tone" && r.body["authority"] === "product",
     )!;
+    // Only the fields `shared` holds otherwise; `unconfirmed_until` is the same there.
     expect(copy.body["fields"]).toEqual({
       status: "retired",
       retired_at: "2026-12-01T10:00:00.000Z",
       confirmed_at: null,
-      unconfirmed_until: "2026-11-08T09:00:00.000Z",
     });
-    expect(copy.body["moved"]).toEqual({ authority: "agent", agent: "dream", at: original.hlc });
+    expect(copy.body["moved"]).toEqual({
+      authority: "agent",
+      agent: "dream",
+      at: original.hlc,
+      device: original.device,
+    });
     const shared = JSON.stringify(records(store, "shared"));
     for (const word of [
       "quarantine-violated",
@@ -301,4 +307,75 @@ test("a rule marked private is left as it is: nothing of it is copied to shared"
       (r) => r.body["preference"] === "pref-tone" && r.body["authority"] === "product",
     ),
   ).toBe(false);
+});
+
+describe("what the copy carries, field by field", () => {
+  test("a private-only rule that reuses the id of a rule forgotten in private is not copied, and the forget is listed", () => {
+    appendRecords(store, [set("shared", "pref-one", live("Use the old words."))]);
+    appendRecords(store, [
+      {
+        partition: "private",
+        stream: "events",
+        kind: "preference-remove",
+        agent: "dream",
+        body: { authority: "agent", preference: "pref-one" },
+      },
+    ]);
+    appendRecords(store, [
+      set("private", "pref-one", {
+        ...live("Keep the secret plan to yourself.", "unconfirmed"),
+        status: "retired",
+        retired_at: "2026-12-05T10:00:00.000Z",
+      }),
+    ]);
+    const result = pass();
+    expect(
+      records(store, "shared").filter((r) => r.body["preference"] === "pref-one"),
+    ).toHaveLength(1);
+    expect(result.work).toContainEqual(
+      expect.objectContaining({ target: "pref:pref-one", who: "owner" }),
+    );
+  });
+
+  test("a time a later private record cleared is not carried back with the status", () => {
+    appendRecords(store, rule("pref-brief", SHOWN[0]!));
+    appendRecords(store, [
+      set("private", "pref-brief", {
+        status: "retired",
+        retired_at: "2026-12-01T10:00:00.000Z",
+        expiration_date: "2026-07-01T00:00:00.000Z",
+      }),
+    ]);
+    appendRecords(store, [set("private", "pref-brief", { expiration_date: null })]);
+    pass();
+    const shared = foldPreferences(
+      records(store, "shared").filter((r) => r.body["preference"] === "pref-brief"),
+    ).preferences.get("pref-brief")!;
+    expect(shared.fields["status"]).toBe("retired");
+    expect(shared.fields["expiration_date"] ?? null).toBeNull();
+    expect(pass().wrote).toBe(0);
+  });
+
+  test("a time changed alone in private reaches shared", () => {
+    appendRecords(
+      store,
+      rule("pref-brief", SHOWN[0]!).map((r) => ({
+        ...r,
+        body: {
+          ...r.body,
+          fields: {
+            ...(r.body["fields"] as Record<string, unknown>),
+            expiration_date: "2026-07-01T00:00:00.000Z",
+          },
+        },
+      })),
+    );
+    appendRecords(store, [set("private", "pref-brief", { expiration_date: null })]);
+    expect(pass().wrote).toBe(1);
+    const shared = foldPreferences(
+      records(store, "shared").filter((r) => r.body["preference"] === "pref-brief"),
+    ).preferences.get("pref-brief")!;
+    expect(shared.fields["expiration_date"]).toBeNull();
+    expect(pass().wrote).toBe(0);
+  });
 });

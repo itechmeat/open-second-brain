@@ -21,16 +21,28 @@
  *    rejected (it would otherwise propose existence with no field). Evidence never changes a field or the
  *    existence, so a retired preference stays retired however much
  *    evidence later arrives; the evidence is kept in its history.
+ *  - a state record: a `preference-set` with `state_only: true` that a
+ *    write of a rule adds to `shared` beside the rule's whole record in
+ *    `private` (`brain/rule-state-place.ts`). It carries the rule's state
+ *    ({@link PREFERENCE_STATE_FIELDS}) at the write's authority and is
+ *    written just before the record it comes from, so that record, later
+ *    at the same authority, wins over it wherever both are read.
  *  - a state copy: a `preference-set` the content repair
  *    `rule-states-follow-rules` wrote (`authority: "product"`, repair
- *    provenance, `moved: { authority, at }`, `agent` or `model`) that carries a rule's state
- *    ({@link PREFERENCE_STATE_FIELDS}) from `private` to `shared`, where
- *    the pages read. It ranks as the authority of the record it copies
- *    and stands in the fold at that record's clock (`moved.at`), just
- *    after it, so it wins exactly where its original wins and a change
- *    stamped later, wherever it arrives from, beats both. Only its state
- *    fields are read. A release that does not know it rejects the
- *    product authority as malformed and applies nothing.
+ *    provenance, `moved: { authority, agent, at, device }`, `agent` or
+ *    `model`) that carries a rule's state from `private` to `shared`,
+ *    where the pages read. It ranks as the authority of the record it
+ *    copies and stands in the fold at that record's place (`moved.at`,
+ *    then `moved.device`), just before it: where the original is read
+ *    too, the original wins; where it is not, the copy wins exactly where
+ *    the original would, and a record that beat the original beats the
+ *    copy. A release that does not know it rejects the product authority
+ *    as malformed and applies nothing.
+ *
+ * A state record and a state copy carry no content: only their state
+ * fields are read, and neither proposes that the preference exists, so
+ * neither creates a rule, brings back a removed one or keeps one alive
+ * without its words.
  *
  * A repair record the owner's undo voids (`repairs/records.ts`) is read
  * as never written, when the undo is among the records folded.
@@ -120,16 +132,17 @@ const STATE_FIELDS = new Set<string>(PREFERENCE_STATE_FIELDS);
 /** The authority of a record the product's code wrote (`repairs/records.ts`). */
 const PRODUCT = "product";
 
-/** The record a state copy copies: its authority and clock (`moved`). */
+/** The record a state copy copies: its authority, clock and device (`moved`). */
 interface CopiedFrom {
   readonly authority: Authority;
   readonly at: Hlc;
+  readonly device: string;
 }
 
 /**
  * What a state copy says of the record it copies, or `null` when `record`
  * is no state copy: a `preference-set` with the product's authority,
- * repair provenance and `moved: { authority, at }`.
+ * repair provenance and `moved: { authority, at, device }`.
  */
 function copiedFrom(record: StoreRecord): CopiedFrom | null {
   if (record.kind !== PREFERENCE_SET_KIND || record.body[AUTHORITY_FIELD] !== PRODUCT) return null;
@@ -138,8 +151,30 @@ function copiedFrom(record: StoreRecord): CopiedFrom | null {
   if (!isPlainObject(moved)) return null;
   const authority = moved["authority"];
   const at = typeof moved["at"] === "string" ? parseHlc(moved["at"]) : null;
+  const device = moved["device"];
   // No product record carries the owner's authority.
-  return isAuthority(authority) && authority !== "human" && at !== null ? { authority, at } : null;
+  return isAuthority(authority) &&
+    authority !== "human" &&
+    at !== null &&
+    typeof device === "string" &&
+    device !== ""
+    ? { authority, at, device }
+    : null;
+}
+
+/** The body field that marks a state record (`brain/rule-state-place.ts`). */
+export const STATE_ONLY_FIELD = "state_only";
+
+/**
+ * Whether `record` carries a rule's state and no content: a state record
+ * (`state_only: true`) or a state copy. Only its state fields are read,
+ * it proposes no existence, and it is no version of the rule a page shows.
+ */
+export function isStateOnlyRecord(record: StoreRecord): boolean {
+  return (
+    record.kind === PREFERENCE_SET_KIND &&
+    (record.body[STATE_ONLY_FIELD] === true || copiedFrom(record) !== null)
+  );
 }
 
 /**
@@ -151,25 +186,38 @@ export function preferenceRecordAuthority(record: StoreRecord): Authority | null
 }
 
 /**
- * The fold order of preference records: a state copy stands at the clock
- * of the record it copies, just after it; every other record keeps its
- * own clock, and the store order breaks the rest.
+ * The fold order of preference records: a state copy stands at the place
+ * of the record it copies (its clock, then its device), just before it;
+ * every other record keeps its own clock and device, and the store order
+ * breaks the rest. A device stamps each record with a clock of its own,
+ * so nothing but the original shares that place.
  */
 function foldOrder(a: StoreRecord, b: StoreRecord): number {
   const ka = orderKey(a);
   const kb = orderKey(b);
-  return compareHlc(ka.hlc, kb.hlc) || ka.copy - kb.copy || compareRecords(a, b);
+  return (
+    compareHlc(ka.hlc, kb.hlc) ||
+    (ka.device === kb.device ? 0 : ka.device < kb.device ? -1 : 1) ||
+    ka.copy - kb.copy ||
+    compareRecords(a, b)
+  );
 }
 
-function orderKey(record: StoreRecord): { readonly hlc: Hlc; readonly copy: number } {
+function orderKey(record: StoreRecord): {
+  readonly hlc: Hlc;
+  readonly device: string;
+  readonly copy: number;
+} {
   const from = copiedFrom(record);
-  return from !== null ? { hlc: from.at, copy: 1 } : { hlc: parseHlc(record.hlc)!, copy: 0 };
+  return from !== null
+    ? { hlc: from.at, device: from.device, copy: -1 }
+    : { hlc: parseHlc(record.hlc)!, device: record.device, copy: 0 };
 }
 
-/** The fields a set offers: a state copy offers only its state fields. */
+/** The fields a set offers: a state record or copy offers only its state fields. */
 function offeredFields(record: StoreRecord): Array<[string, unknown]> {
   const all = Object.entries(record.body["fields"] as Record<string, unknown>);
-  return copiedFrom(record) === null ? all : all.filter(([name]) => STATE_FIELDS.has(name));
+  return isStateOnlyRecord(record) ? all.filter(([name]) => STATE_FIELDS.has(name)) : all;
 }
 
 const KINDS = new Set<string>([
@@ -205,8 +253,8 @@ function rejection(record: StoreRecord): string | null {
   }
   const bad = Object.keys(fields).find((name) => !PREFERENCE_FIELD_RE.test(name));
   if (bad !== undefined) return `invalid field name "${bad}"`;
-  if (copiedFrom(record) !== null && offeredFields(record).length === 0) {
-    return "a state copy names no state field";
+  if (isStateOnlyRecord(record) && offeredFields(record).length === 0) {
+    return "a state record names no state field";
   }
   // A set that names only derived counters would change no field yet still
   // propose that the preference exists (and could undo a removal).
@@ -267,7 +315,8 @@ export function foldPreferences(input: Iterable<StoreRecord>): PreferencesFold {
       removes.set(id, [...(removes.get(id) ?? []), index]);
       continue;
     }
-    existence.offer(id, { record, authority, value: true });
+    // A state record or copy carries no content: it never says the rule exists.
+    if (!isStateOnlyRecord(record)) existence.offer(id, { record, authority, value: true });
     const names = fieldNames.get(id) ?? new Set<string>();
     for (const [name, value] of offeredFields(record)) {
       if (COUNTERS.has(name)) continue; // derived, never written back

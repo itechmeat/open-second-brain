@@ -128,7 +128,8 @@ export function readRuleSubjectsOf(store: StoreInspection): RuleSubjectRead {
       (r) =>
         r.kind === PREFERENCE_SET_KIND ||
         r.kind === PREFERENCE_REMOVE_KIND ||
-        r.kind === PREFERENCE_EVIDENCE_KIND,
+        r.kind === PREFERENCE_EVIDENCE_KIND ||
+        r.kind === REPAIR_UNDO_KIND,
     ),
   ).preferences;
   return {

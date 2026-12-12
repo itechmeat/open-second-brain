@@ -46,7 +46,8 @@ import {
 } from "../store/constants.ts";
 import type { StoreRecord } from "../store/envelope.ts";
 import { foldPreferences, type PreferenceState } from "../store/fold-preferences.ts";
-import { isShownVersion } from "./rule-state-place.ts";
+import { REPAIR_UNDO_KIND } from "../repairs/records.ts";
+import { isShownVersion, shownNow } from "./rule-state-place.ts";
 import {
   foldRuleSubjects,
   namedProject,
@@ -285,12 +286,15 @@ export function subjectPlacement(
         (r) =>
           r.kind === PREFERENCE_SET_KIND ||
           r.kind === PREFERENCE_REMOVE_KIND ||
-          r.kind === PREFERENCE_EVIDENCE_KIND,
+          r.kind === PREFERENCE_EVIDENCE_KIND ||
+          r.kind === REPAIR_UNDO_KIND,
       ),
     ).preferences;
+  // The rule as it exists now: an earlier rule a removal ended, whose id a
+  // rule only `private` holds reuses, is not what the pages show.
   const shown = new Set<string>();
   for (const state of folded.values()) {
-    if (state.history.some((r) => isShownVersion(r, privateIds))) shown.add(state.id);
+    if (shownNow(state, privateIds)) shown.add(state.id);
   }
   const sharedRecords = records.filter((r) => !privateIds.has(r.id));
   const privateRecords = records.filter((r) => privateIds.has(r.id));

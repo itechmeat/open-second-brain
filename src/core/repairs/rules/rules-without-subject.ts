@@ -143,7 +143,10 @@ export const rulesWithoutSubjectRule: RepairRule = {
     // A removed rule (its tombstone wins) is not classified.
     const prefs = foldPreferences(
       store.records.filter(
-        (r) => r.kind === PREFERENCE_SET_KIND || r.kind === PREFERENCE_REMOVE_KIND,
+        (r) =>
+          r.kind === PREFERENCE_SET_KIND ||
+          r.kind === PREFERENCE_REMOVE_KIND ||
+          r.kind === REPAIR_UNDO_KIND,
       ),
     ).preferences;
     const projects = [...knownProjects(store.records, subjects)];

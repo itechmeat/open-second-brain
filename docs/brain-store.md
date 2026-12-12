@@ -1535,7 +1535,10 @@ is retired, confirmed or forgotten in the private partition whole, with
 its words, its reason and its links; for a rule the shared partition
 holds, the same change also records the rule's state there: its status
 and the times it became so, or, for a forgotten rule, a removal that
-names only the rule; a rule you marked private gets nothing there. So a
+names only the rule; a rule you marked private gets nothing there, and
+neither does a rule only the private partition holds, also one that
+reuses the id of a rule forgotten there. That state never makes a rule
+exist, so it never brings back a rule another machine forgot. So a
 retired rule leaves `rules.md` and About me, a
 rule confirmed later appears, and the confirmed count of `o2b brain
 status` matches the rules on `rules.md`. The content repair
