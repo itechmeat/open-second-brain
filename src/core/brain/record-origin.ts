@@ -9,9 +9,10 @@
  * session's working directory (`project-identity.ts` `projectKeyOf`): the
  * pointer `o2b brain project link` wrote, else the repository the folder
  * is in, named by its remote or its main folder, so every worktree and
- * every clone of one repository writes one project. A folder in no
- * repository, a process with no vault, or a directory that cannot be read
- * gives no project: the record is written without one, never with a guess.
+ * every clone of one repository writes one project. A machine with no
+ * vault (store-only) names it the same way, from the repository. A folder
+ * in no repository or a directory that cannot be read gives no project:
+ * the record is written without one, never with a guess.
  *
  *  - An MCP server learns its directory once, at launch (the working
  *    directory it was started in, `ServerContext.ruleScope`); no tool
@@ -55,12 +56,7 @@ export function recordOriginOf(
   session?: string | null,
 ): RecordOrigin {
   let project: string | null = null;
-  if (
-    vault !== null &&
-    workspaceDir !== null &&
-    workspaceDir !== undefined &&
-    workspaceDir !== ""
-  ) {
+  if (workspaceDir !== null && workspaceDir !== undefined && workspaceDir !== "") {
     try {
       project = projectKeyOf(workspaceDir, vault);
     } catch {
