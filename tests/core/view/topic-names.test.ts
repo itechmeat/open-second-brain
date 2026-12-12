@@ -95,27 +95,29 @@ test("the command that applies a refused edit names its page as one shell word",
   );
 });
 
-test("a topic's archive never takes a project hub's file name", () => {
-  const scoped = (title: string, scope: string, i: number) => {
-    const id = newUlid(T0 + i * 1000);
-    return {
-      id,
-      record: buildRecord({
-        hlc: { physical: T0 + i * 1000, counter: 0 },
-        device: "dev-a",
-        agent: "seed",
-        kind: TOPIC_CREATE_KIND,
-        topic: id,
-        body: { authority: "human", title, scope },
-      }),
-    };
+/** A topic made `i` seconds after T0 with this title and scope, and its create record. */
+function scoped(title: string, scope: string, i: number) {
+  const id = newUlid(T0 + i * 1000);
+  return {
+    id,
+    record: buildRecord({
+      hlc: { physical: T0 + i * 1000, counter: 0 },
+      device: "dev-a",
+      agent: "seed",
+      kind: TOPIC_CREATE_KIND,
+      topic: id,
+      body: { authority: "human", title, scope },
+    }),
   };
+}
+
+test("a topic's archive never takes a project hub's file name", () => {
   // Project `atlas-archive` has the hub `hubs/atlas-archive.md`; a topic `Atlas` of another
   // project would have the archive `atlas-archive.md`.
   const hubbed = scoped("Release plan", "project:atlas-archive", 0);
   const atlas = scoped("Atlas", "project:beta", 1);
   const fold = foldTopics([hubbed.record, atlas.record]);
-  const hubs = new Set([...projectHubNames(fold).values()]);
+  const hubs = new Set(projectHubNames(fold).values());
   expect(hubs.has("atlas-archive")).toBe(true);
   const folder = topicFolders(fold).get(atlas.id)!;
   const archive = topicArchivePath(folder).split("/").at(-1)!.replace(/\.md$/u, "");

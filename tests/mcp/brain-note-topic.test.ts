@@ -53,6 +53,13 @@ const note = FEEDBACK_TOOLS.find((t) => t.name === "brain_note")!.handler;
 type Answer = Record<string, unknown>;
 const call = async (args: Answer): Promise<Answer> => (await note(ctx, args)) as Answer;
 
+/** The id of a note written with `text` and attached to the topic "Sync engine rewrite". */
+async function attach(text: string): Promise<string> {
+  return ((await call({ text, topic: "Sync engine rewrite" }))["topic"] as Answer)[
+    "note"
+  ] as string;
+}
+
 function create(title: string, scope: string): string {
   return runTopicAction(
     { action: "create", title, scope, private: false },
@@ -130,8 +137,6 @@ describe("brain_note with a topic", () => {
   test("an unassign or a split of a private note on a shared topic stays private; a public one stays shared", async () => {
     const topic = create("Sync engine rewrite", "project:atlas");
     const other = create("Offline mode", "project:atlas");
-    const attach = async (text: string): Promise<string> =>
-      ((await call({ text, topic: "Sync engine rewrite" }))["topic"] as Answer)["note"] as string;
     const secret = await attach("Progress <private>codename</private>");
     const moved = await attach("More progress <private>codename</private>");
     const plain = await attach("Public progress only");
