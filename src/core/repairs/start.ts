@@ -75,7 +75,7 @@ export interface StartOptions {
   readonly configPath?: string;
   readonly now?: () => number;
   /** Starts the worker (default: a detached `o2b brain repair run --worker`). */
-  readonly spawn?: (argv: ReadonlyArray<string>, log: string) => void;
+  readonly startWorker?: (argv: ReadonlyArray<string>, log: string) => void;
   readonly rules?: ReadonlyArray<RepairRule>;
 }
 
@@ -151,7 +151,7 @@ export function repairsAtStart(options: StartOptions = {}): StartDecision {
       ...(options.configPath !== undefined ? ["--config", options.configPath] : []),
     ];
     const log = join(repairsDir(store.deviceStateDir), WORKER_LOG);
-    if (options.spawn !== undefined) options.spawn(argv, log);
+    if (options.startWorker !== undefined) options.startWorker(argv, log);
     else spawnSelfDetached(argv, { stderrLog: log });
     return "spawned";
   } catch {

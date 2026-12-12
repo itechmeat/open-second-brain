@@ -190,7 +190,7 @@ describe("the start check and the worker", () => {
   test("a start with every repair off by the environment reads and writes nothing", () => {
     process.env[REPAIRS_OFF_ENV] = "all";
     let spawned = false;
-    expect(repairsAtStart({ spawn: () => (spawned = true) })).toBe("all-off");
+    expect(repairsAtStart({ startWorker: () => (spawned = true) })).toBe("all-off");
     expect(spawned).toBe(false);
     expect(existsSync(join(store.deviceStateDir, "repairs"))).toBe(false);
   });
@@ -199,7 +199,7 @@ describe("the start check and the worker", () => {
     leakFixture.seed(store);
     writeFileSync(join(store.deviceStateDir, "decide-asked.json"), "{}\n");
     const spawns: string[][] = [];
-    expect(repairsAtStart({ spawn: (argv) => spawns.push([...argv]) })).toBe("spawned");
+    expect(repairsAtStart({ startWorker: (argv) => spawns.push([...argv]) })).toBe("spawned");
     expect(spawns[0]).toContain("--worker");
     // The instant rule ran in place.
     expect(existsSync(join(store.deviceStateDir, "decide-asked.json"))).toBe(false);
@@ -211,7 +211,7 @@ describe("the start check and the worker", () => {
         (r) => r.kind === DEVICE_RELEASE_KIND && r.body["version"] === OPEN_SECOND_BRAIN_VERSION,
       ),
     ).toBe(true);
-    expect(repairsAtStart({ spawn: (argv) => spawns.push([...argv]) })).toBe("idle");
+    expect(repairsAtStart({ startWorker: (argv) => spawns.push([...argv]) })).toBe("idle");
     expect(spawns).toHaveLength(1);
   });
 

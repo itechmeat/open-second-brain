@@ -538,6 +538,11 @@ export const CLI_CENSUS: Readonly<Record<string, CliRow>> = Object.freeze({
   "brain rules check": o("store"),
   "brain rules classify": o("store"),
   "brain rules unclassified": r,
+  // The content repairs (`src/core/repairs/`): repair records in the store
+  // and device-local state, never a vault file; status only reads.
+  "brain repair run": o("store"),
+  "brain repair status": r,
+  "brain repair undo": o("store"),
   "brain settings get": r,
   "brain settings list": r,
   "brain settings set": u("inputs"),
@@ -1024,6 +1029,10 @@ export const WORKER_CENSUS: Readonly<Record<string, WorkerRow>> = Object.freeze(
     entry: "hook:UserPromptSubmit:session-capture",
   },
   "freshen-on-read search index": { kind: "same-as", entry: "cli:search index" },
+  "content repair worker (brain repair run --worker)": {
+    kind: "same-as",
+    entry: "cli:brain repair run",
+  },
   "search writer-lock heartbeat thread": { kind: "outside", reason: "server" },
   "automatic store migration worker log": { kind: "outside", reason: "deviceState" },
   "lost automatic migration worker record": { kind: "outside", reason: "deviceState" },
@@ -1099,6 +1108,12 @@ export const WORKER_SPAWN_SITES: Readonly<Record<string, SpawnSite>> = Object.fr
     starts: ["dream worker (dream run --claim)"],
   },
   "src/core/search/freshen.ts": { calls: 1, starts: ["freshen-on-read search index"] },
+  // A start whose repair fingerprint changed starts the content repair
+  // worker (`src/core/repairs/start.ts`).
+  "src/core/repairs/start.ts": {
+    calls: 1,
+    starts: ["content repair worker (brain repair run --worker)"],
+  },
   // A switched machine's start asks for the legacy tree's removal
   // (release 2.0.1, `store-migration/auto-removal.ts`).
   "src/core/store-migration/auto-removal.ts": {

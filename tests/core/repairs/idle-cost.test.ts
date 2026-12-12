@@ -83,7 +83,7 @@ test("the idle start check of a ten-thousand-record store costs a few millisecon
   const samples: number[] = [];
   for (let i = 0; i < 25; i++) {
     const s = performance.now();
-    const decision = repairsAtStart({ spawn: () => {} });
+    const decision = repairsAtStart({ startWorker: () => {} });
     samples.push(performance.now() - s);
     expect(decision).toBe("idle");
   }
