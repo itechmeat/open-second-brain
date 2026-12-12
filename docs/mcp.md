@@ -1907,8 +1907,8 @@ unchanged unless an operator opts in:
   name + description only. The `triggers` field accepts a scalar string
   (`triggers: "research lookup"`) or an inline array
   (`triggers: [research, lookup]`); the scorer also emits overlapping
-  bigrams for runs of Han characters, so a spaceless CJK query can match a
-  trigger keyword.
+  bigrams for runs of ideographs, so a query of ideographs written without
+  spaces can match a trigger keyword.
 - `skills_attach_usage_ordering`
   (`OPEN_SECOND_BRAIN_SKILLS_ATTACH_USAGE_ORDERING`), when `"true"` or
   `"1"`, reorders the survivors of the discriminating-term floor by a
@@ -2176,7 +2176,7 @@ The plugin manifest `.claude-plugin/plugin.json` declares **two** MCP-server ent
 
 Both servers reuse the same backing CLI (`o2b mcp --scope writer` vs the default `--scope full`), and since v1.70.0 both are registered with `--harness claude-code`. Handlers are byte-identical; the writer-mode instructions text explicitly tells the agent to prefer the writer copy over any duplicate the full server still exposes (both call the same code path).
 
-`brain_feedback` files the signal (`sig-<date>-<slug>`) and a `force_confirmed: true` rule (`pref-<slug>`) under a slug of the topic that keeps letters of any script, so "χωρίς θαυμαστικά" is `χωρίς-θαυμαστικά` (it was `unnamed-<hash>` before) and "Έργο release" is `έργο-release` (it was `release`). A topic whose rule an older release filed under the Latin-only slug keeps that slug when that rule carries the same topic (the dream pass's topic key: case, whitespace and quote forms aside): a force-confirmed re-record meets the existing rule and is refused as existing, never written as a second rule beside it, and a plain re-record reinforces it on the dream pass, which groups signals by topic. A rule the caller may not read is not consulted, so the slug is the one an absent rule gives. An ASCII topic keeps its slug and reads nothing to derive it. The `brain/topic/<slug>` tag follows the same rule, except where the readable slug fails the tag rule (a script whose words carry combining marks, such as Devanagari), which keeps the Latin-only form. Fact markers name their derived rule the same way.
+`brain_feedback` files the signal (`sig-<date>-<slug>`) and a `force_confirmed: true` rule (`pref-<slug>`) under a slug of the topic that keeps letters of any script, so a topic written only in letters outside the Latin script keeps those letters, lower-cased and joined by hyphens (it was `unnamed-<hash>` before), and a topic that joins such a word to `release` keeps both words (it was `release`). A topic whose rule an older release filed under the Latin-only slug keeps that slug when that rule carries the same topic (the dream pass's topic key: case, whitespace and quote forms aside): a force-confirmed re-record meets the existing rule and is refused as existing, never written as a second rule beside it, and a plain re-record reinforces it on the dream pass, which groups signals by topic. A rule the caller may not read is not consulted, so the slug is the one an absent rule gives. An ASCII topic keeps its slug and reads nothing to derive it. The `brain/topic/<slug>` tag follows the same rule, except where the readable slug fails the tag rule (a script whose words carry combining marks), which keeps the Latin-only form. Fact markers name their derived rule the same way.
 
 `brain_feedback`'s `scope` argument stays optional. When the vault declares `feedback.default_scope` in `Brain/_brain.yaml`, a call that omits `scope` records the signal under that default category; an explicit `scope` always wins, and with no default configured a scope-less call stays scope-less. The same effective scope is reused for a `force_confirmed: true` preference so the preference and its signal share one scope. The configured value is validated against the same constraints as any signal `scope` (non-empty after trim, single-line, at most 128 characters).
 
@@ -2306,7 +2306,7 @@ session start and `brain_context`" below.
 2. `changes` is a batch of actions, each an object with `action` and the
    properties that action takes; any other property is a shape error.
 3. `owner_language` (optional): the tag of the language the write's texts
-   are in (`en`, `pt-BR` and the like). It sets nothing and is never
+   are in (`en`, `en-GB` and the like). It sets nothing and is never
    refused: when it is a tag, the agent's records of the write carry it
    and the change command reports it as the `language` of the changes the
    write makes; any other value, or none, leaves that `null`. Agents of
@@ -2475,8 +2475,8 @@ break) it holds no ASCII digit, no mark of code (`<`, `>`, `{`, `}`, `|`,
 `=`, `_`, `#`, `*`, `@`), no run of two or more exclamation or question
 marks in any mix, and no mark three times in a row (`...`, `---`). No
 text is refused for its language or its script (change
-pulse-writing-language): a sentence in any script, Latin, Greek,
-Japanese or Arabic alike, is accepted. A
+pulse-writing-language): a sentence in any script, Latin or not,
+written left to right or right to left, is accepted. A
 record an earlier server or release wrote without one is still delivered
 with its change text spoken in its place, and one it wrote with up to 200
 characters still reads. The rule of digits stays ASCII alone: a digit of
@@ -3697,8 +3697,8 @@ by position: an opener follows the start of the text, whitespace or
 punctuation other than a mark that just closed, a closer is followed by
 the end, whitespace or punctuation. A mark whose Unicode category is
 opening or closing punctuation (low-9 marks, corner brackets) is
-directional by itself, so corner brackets pair even when glued to CJK
-letters. Any other mark with a letter on both sides (an apostrophe
+directional by itself, so corner brackets pair even when glued to
+ideographs. Any other mark with a letter on both sides (an apostrophe
 inside a word) is never a delimiter. A closer pairs only with an opener
 of its own width (single with single, double with double), so a
 possessive apostrophe never ends a double quote. Only the outermost

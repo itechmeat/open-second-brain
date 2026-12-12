@@ -13,7 +13,7 @@ See `proposal.md` (Why). The facts below bind the approach. Each was checked aga
 7. The board document. `boardForBrowser` (`src/core/pulse/web-board.ts`) gives each item `section` (`open`, `answered`, `closed`), `needs_owner` (its state is `open`) and `last_change`, the newest entry of the item's recent changes with the record's `id`. The counts are `waiting_for_owner` (every open item, notices included), `blocking_work` and `closed_recently`. The document's schema is 1; only the packaged page reads it.
 8. The page. `src/core/pulse/web/shell.html` builds the page with DOM methods, inserts record text as text only and sets no style from script. Its fixed words are English whatever the board language. An item row is a grid: token and time on one row and the text under them on a phone; token, text and time side by side from 40rem. The chip of a project counts every open item and takes the class `is-notice` when all of them are notices.
 9. The browser notification rule (`src/core/pulse/web-notify.ts`, mirrored in the page's script) titles an item that comes to need the owner "Open Second Brain: <project> needs you".
-10. The Markdown page (`src/core/view/pulse-page.ts`) and the session block (`src/core/pulse/session-block.ts`) take every fixed word from the language tables of `src/core/pulse/i18n.ts` (`en` and `ru`). The session block is rendered only for a project with an open or answered item, within 400 characters.
+10. The Markdown page (`src/core/view/pulse-page.ts`) and the session block (`src/core/pulse/session-block.ts`) take every fixed word from the language tables of `src/core/pulse/i18n.ts` (English and the user's language). The session block is rendered only for a project with an open or answered item, within 400 characters.
 11. The order of items. `compareBoardSections` (`src/core/pulse/fold.ts`) lists open items by number, then answered items, then closed items. The compact answer of the tool lists the first fifteen open and answered items in that order (`compactBoard`, `src/core/pulse/read.ts`).
 12. The snapshot's `counts` go into the change command's document (`src/core/pulse/trigger-run.ts`).
 13. The stale mark. The fold marks an open or answered item stale when the agent that raised it wrote no board record in its project for three days (`staleAt`, `src/core/pulse/fold.ts`), whatever its kind. The mark is derived at every fold from the records and the time; no record holds it. It reaches the snapshot's items and `counts.stale`, both pages, the session block, the compact answer, and the change command as the operation `stale`.
@@ -51,7 +51,7 @@ A new leaf module, `src/core/pulse/notice-rule.ts`, holds the rule as one frozen
 | `instruction` | the core of the pulse paragraph, every scope | the three rule sentences below |
 | `tool` | the head of the description of `brain_pulse` | `outcomes the owner should know (notice) and requests to the owner` |
 | `kind` | the whole description of `kind` | `raise/edit: notice for a significant outcome needing no reply (agents edit or replace; owner ends); question, approval or action for an owner request.` |
-| `footer.en`, `footer.ru` | the footer line of the session block | `keep one current notice per subject`, `по каждой теме держите одно актуальное уведомление` |
+| `footer.en`, and `footer` of the user's language | the footer line of the session block | `keep one current notice per subject`, and the same clause in the user's language |
 | `note` | the description of `brain_note` | `An outcome the owner should see is raised as a notice with brain_pulse.` |
 
 The rule sentences (574 characters, updated by D9.3):
@@ -103,7 +103,7 @@ What the sweep found and this change leaves as it is, each with its reason:
 
 A test of `tests/core/pulse/notice-rule.test.ts` holds the reminder after a write to `note`, and holds the skill, its Codex copy and the aider template to the words "the owner does not read on the pulse board" and `brain_pulse`, white space collapsed. No file under `hooks/`, `skills/`, `templates/` or `src/` holds "PR merged" after this change but the description of `brain_note`, which D3 keeps with its pointer.
 
-The session block's footer is the one surface with a translation, since every fixed word of the block follows the board language. Both wordings stand in the definition, so a change of the rule meets them in one place. The Russian wording names the kind by its Russian word, the word the block's own lines use for it: the Russian table holds no Latin letters but the tool's and the product's names, and a test holds it to that.
+The session block's footer is the one surface with a translation, since every fixed word of the block follows the board language. Both wordings stand in the definition, so a change of the rule meets them in one place. The wording in the user's language names the kind by that language's word, the word the block's own lines use for it: where that language is written outside the Latin script, its table holds no Latin letters but the tool's and the product's names, and a test holds it to that.
 
 The limits of the footer, both verified in the code: the block is rendered only for a project that holds an open or answered item, and its budget is 400 characters. So the footer carries one clause, never the three sentences, and a session of a project with nothing live gets no block and no footer. The instructions and the tool schema are the surfaces every session has.
 
@@ -355,7 +355,7 @@ The watch service then wakes its own loop, as after an order write, so the strea
 | Language | Text |
 | --- | --- |
 | `en` | `Marked as seen by the owner on the page.` |
-| `ru` | `Отмечено владельцем как просмотренное на странице.` |
+| the user's language | the same sentence in the user's language |
 
 **The row.** A notice that is open or answered carries one control at the inline end of its row:
 
@@ -467,11 +467,11 @@ The title pattern, checked in `src/core/pulse/web-notify.ts`: every title starts
 
 **The Markdown page.** It is written in the board language. New strings of the language tables:
 
-| String | `en` | `ru` |
+| String | `en` | the user's language |
 | --- | --- | --- |
-| the header's counts | `2 waiting for the owner, 3 news, 1 blocking work, 4 closed recently.` | `Ждут владельца: 2, новости: 3, работа стоит: 1, закрыто недавно: 4.` |
-| the label of the notices | `News: 3` | `Новости: 3` |
-| a notice the owner ended | `seen 2026-12-02` | `просмотрено 2026-12-02` |
+| the header's counts | `2 waiting for the owner, 3 news, 1 blocking work, 4 closed recently.` | the same counts in the user's language |
+| the label of the notices | `News: 3` | the same label in the user's language |
+| a notice the owner ended | `seen 2026-12-02` | the same word in the user's language, with the date |
 
 Inside a group: the asks, the answered items, then the label line and every open notice under it, the most recently raised first, then the work lines, then the closed items. The Markdown page cannot open anything on request, so it lists every open notice; a preview limit there would hide notices with no way to reach them. An open notice's line holds its token, the kind word, the agent and since when; it holds no state word, no waiting word, no deadline and no stale mark. A project with no open notice has no label line.
 
@@ -480,9 +480,9 @@ Inside a group: the asks, the answered items, then the label line and every open
 | Language | Header |
 | --- | --- |
 | `en` | `Pulse board (en), project p: 2 open, 1 answered, 3 notices, 0 stale.` |
-| `ru` | `Пульс (ru), проект p: открыто: 2, отвечено: 1, уведомлений: 3, давно ждут: 0.` |
+| the user's language | the same header in the user's language, with that language's tag in place of `en` |
 
-The block is read by agents, whose word for the kind is "notice", so its header says "notices" where the owner's pages say "news". The items come in the order above, each marked by its kind as today. The footer is "Read and write with brain_pulse; keep one current notice per subject." (`ru`: "Читайте и пишите через brain_pulse; по каждой теме держите одно актуальное уведомление."), and the replies line ends with the same sentence. The budget stays 400 characters.
+The block is read by agents, whose word for the kind is "notice", so its header says "notices" where the owner's pages say "news". The items come in the order above, each marked by its kind as today. The footer is "Read and write with brain_pulse; keep one current notice per subject." (and the same sentence in the user's language), and the replies line ends with the same sentence. The budget stays 400 characters.
 
 **The compact answer of the tool and the terminal listing.** Both list the project's open and answered items in the order above, each with its kind. Neither gains a counter: an agent does not act on the number of notices, and the answer keeps its fields. A notice shows no deadline in either, and its `stale` is `false`.
 
@@ -597,15 +597,15 @@ Added by the owner's decision after observing a project accumulate multiple open
 
 1. Order of open notices in `compareBoardSections`, `pulseSections`, `compactBoard`, the session block and the board document: by the effective-change clock (`noticeChangedAt` / `notice_changed_at`, falling back to `updated_at` on older snapshots), newest first (ties in reverse number order). That clock advances only when what the owner reads changes: displayed summary or details, the item becoming a notice, a replacement claim that held, or a move by the owner; an edit leaving displayed content unchanged (e.g. a losing agent write under a human register, or identical displayed text) does not promote the notice. Asks keep number order.
 2. Snapshot and board document: `SnapshotItem` carries optional `replaced_by?: string | null` (successor's token), `notice_changed_at?: string | null`, and `replaces?: ReadonlyArray<{ item, token_at, summary, details, replaced_at }>` (frozen texts); all optional fields are ignored by the 2.3.0/2.3.1 snapshot reader. `PulseWebItem` (`web-board.ts`, `web-page.ts`) gives a successor `replaces`: `ReadonlyArray<{ token, summary, details, replaced_at }>` resolving each predecessor's current token from the board when still present and falling back to `token_at` after retention, and gives a replaced item `replaced_by: string | null`. Read by `tokens` (`FullItem` in `read.ts`) returns `replaced_by` and `replaces` (current token when on the board, else `tokenAt`).
-3. Web page (drawn by the page executor from these fields): under a successor's summary a "Replaces =osb4, =osb5" line, each token written with its leading `=` as the page writes a token everywhere, with the chevron of the page's other disclosures, opening the predecessors' texts verbatim as text; in the closed tail "replaced by <token>" (`заменено пунктом <token>`), the token in a span of its own that keeps its case, never "seen".
-4. Markdown page (drawn by the page executor): "Replaces: ..." under the successor and "replaced by <token>" with date in the closed tail (`en` and `ru`).
+3. Web page (drawn by the page executor from these fields): under a successor's summary a "Replaces =osb4, =osb5" line, each token written with its leading `=` as the page writes a token everywhere, with the chevron of the page's other disclosures, opening the predecessors' texts verbatim as text; in the closed tail "replaced by <token>" (and its wording in the user's language), the token in a span of its own that keeps its case, never "seen".
+4. Markdown page (drawn by the page executor): "Replaces: ..." under the successor and "replaced by <token>" with date in the closed tail (English and the user's language).
 5. Notifications: the successor notifies as its kind does (`news` for a notice, `needs you` for an ask, `edited` for an edit of an open notice); a replaced predecessor (withdrawn) raises none.
 
 #### D9.3 What the agent is told
 
 1. Rule sentence in `PULSE_NOTICE_RULE.instruction` right after its first sentence (119 characters): "Use replaces when updating open notices on the same subject; keep all facts still true and unrelated outcomes separate." Guarding sentence in `PULSE_GUARDS_TEXT` (66 characters): "Only the owner ends notices outright; agents edit or replace them." With a 64-character agent name, core ends at `1896/full`, `1896/writer`, `1762/catalog` (`<= 2048`) and last guards end at `3806`, `2544`, `4095` (`<= 4096`).
 2. `replaces` schema description in `src/mcp/brain/pulse-tools.ts` (147 of 168 characters): "raise/edit: open, unanswered notice tokens of this project. Read fully with op:read,tokens; keep all facts still true. Ends them in the same write."
-3. `PULSE_NOTICE_RULE.kind` (150 of 168 characters): "raise/edit: notice for a significant outcome needing no reply (agents edit or replace; owner ends); question, approval or action for an owner request." `PULSE_NOTICE_RULE.footer`: `en` "keep one current notice per subject", `ru` "по каждой теме держите одно актуальное уведомление" (within the 400-character session block budget).
+3. `PULSE_NOTICE_RULE.kind` (150 of 168 characters): "raise/edit: notice for a significant outcome needing no reply (agents edit or replace; owner ends); question, approval or action for an owner request." `PULSE_NOTICE_RULE.footer`: `en` "keep one current notice per subject", and the same clause in the user's language (within the 400-character session block budget).
 4. Answer nudge (`hint` and `hint_tokens` on `PulseWriteAnswer`, `replacesHintDue` in `src/core/pulse/replace-plan.ts`): when a write raised at least one new notice (not a keyed restatement), no change as sent carried `replaces`, the write committed whole (a batch written in part gives no hint), and at least one other notice of the project open before the batch is still open after it, the answer carries `hint` ("N other notices of this project are open: read them with op read and tokens (hint_tokens). If <token> updates, corrects or continues any of them, edit <token> with replaces naming them and carry over every fact that still holds; otherwise leave them separate.") and `hint_tokens` (up to 10 tokens of those other open notices, newest change first). Not stored; raises no notification.
 5. Carriers updated: `docs/mcp.md`, `docs/pulse-web.md`, `skills/brain-memory/SKILL.md` and its Codex mirror (including "unrelated outcomes stay separate"), `templates/install/aider-context.md.tmpl` (including "unrelated outcomes stay separate"), and `src/cli/brain/help-text.ts`.
 
@@ -628,7 +628,7 @@ Added by the owner's decision after a notice was raised in the wrong project (an
 3. Fold and former tokens: the fold records the item's previous token (whether a 2.2.0 number or a project token) in `formerTokens` before claiming `n` in the target project, reusing `#walkTokens` displacement/renumber/was handling on concurrent claim collisions. Every former token keeps reaching the item across reads by tokens, reply lines, `replaces`, and owner commands, including across repeated moves back and forth. A duplicate move to the project the item already belongs to is ignored by the fold.
 4. Compatibility: earlier release folds (2.2.0/2.3.1) skip unknown record kinds silently and still list every item (showing the moved item under its former project and token); the frozen 2.3.0 snapshot reader accepts the 2.4.0 snapshot and lists every item under its new project and token.
 5. Authority after the move: an agent of the target project can change the item under the rules of its kind; an agent of the former project receives `other-project`.
-6. Refusals and output: unknown token (`unknown-number`), ambiguous token (`invalid` listing candidates), unknown project (`unknown-project`), archived item (`archived`), incomplete read (`incomplete-read`) and child session (`child-session`) refuse with exit 1 and write nothing; moving an item to the project it already belongs to writes nothing and exits 0 with "nothing to move". A recorded move prints `=<old> move: recorded, now =<new>` in the board language (`en`/`ru`).
+6. Refusals and output: unknown token (`unknown-number`), ambiguous token (`invalid` listing candidates), unknown project (`unknown-project`), archived item (`archived`), incomplete read (`incomplete-read`) and child session (`child-session`) refuse with exit 1 and write nothing; moving an item to the project it already belongs to writes nothing and exits 0 with "nothing to move". A recorded move prints `=<old> move: recorded, now =<new>` in the board language (English or the user's language).
 7. Links and surfaces: `replaces` links store item ids and stay intact across a move, displaying current tokens (`web-board.ts` resolves `pulseReplaces` across all snapshot items). Snapshot diff, trigger document and web board report `op: "moved"` with `previous_token` under the target project; browser notification (`web-notify.ts`, mirrored in `shell.html` by the page executor) emits title `"Pulse: <target project>: moved"` and body `item.summary`, while the former project raises no notification.
 8. Gate and core guard: `hooks/lib/detect.ts` adds `"move"` to `PULSE_WRITE_SUBCOMMANDS` (denied in every context where `adopt` is denied), and the shell guard sentence in `PULSE_CORE_PARAGRAPH` gains `move` (`name, order, adopt or move`).
 

@@ -1445,7 +1445,7 @@ Key behaviours, all driven from `Brain/_brain.yaml`-free `search_*` /
   `embeddingsReused`.
 - **Fusion modes (v0.36.0).** `search_fusion_mode` is `linear` (default,
   the weighted sum below) or `rrf` - Reciprocal Rank Fusion, which scores
-  each candidate `Σ w_lane/(search_rrf_k + rank_in_lane)` across the
+  each candidate with the sum of `w_lane/(search_rrf_k + rank_in_lane)` over the
   keyword and semantic lanes, min-max-normalised to `[0,1]`. RRF ignores
   the configured `search_keyword_weight` / `search_semantic_weight` -
   those calibrate two score magnitudes and this fusion reads none - but
@@ -1705,7 +1705,7 @@ Key behaviours, all driven from `Brain/_brain.yaml`-free `search_*` /
   `duration_ms` give the whole rebuild's wall time.
 - **What the index stores (schema v18).** One row per chunk with its
   text once: the full-text form is a generated column over the content,
-  with a stored override only where CJK expansion changes the text. The
+  with a stored override only where the expansion of ideographs and syllabic scripts changes the text. The
   `chunk_trigram` substring index exists only on an index opened for
   writing with `search_trigram_prefilter_enabled` on, the one setting
   that reads it; turning the setting on builds it at the next index run,

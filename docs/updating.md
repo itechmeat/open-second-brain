@@ -1419,8 +1419,9 @@ flagged `private` as if it did not exist, and the three session recall
 tools do the same for a session summary built from one. Local callers are unchanged. **Fix:** read those rows from a local
 session.
 
-**Every search index is rebuilt once.** The chunker now counts Chinese,
-Japanese, Korean, Thai and similar text per character, and the index records
+**Every search index is rebuilt once.** The chunker now counts text of the
+scripts written without word spaces, and of the syllabic scripts written
+with them, per character, and the index records
 the `chunker_version` it was cut under. The first start after the update
 rebuilds each existing index in the background, as described under
 [Vault state migrates itself](#vault-state-migrates-itself). Short notes in
@@ -1696,8 +1697,8 @@ hands-off:
   `chunker_version` is missing or older than the running chunker's) is rebuilt
   the same way, once. Unchanged notes are otherwise never re-chunked, so
   without it a chunking fix would never reach them. The first start after the
-  update that introduced the stamp (the #186 fix for Chinese, Japanese, Korean,
-  Thai and similar text) rebuilds every existing index once; with embeddings
+  update that introduced the stamp (the #186 fix for text of the scripts written
+  without word spaces) rebuilds every existing index once; with embeddings
   on, that re-embeds whichever chunks changed.
 
 A schema bump makes every session that starts afterwards find the index stale

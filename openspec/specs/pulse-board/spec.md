@@ -267,12 +267,12 @@ fields carried SHALL be delivered with `spoken_text` and `spoken` by the
 same rule, restored from the record's entry in the snapshot by its id
 where that entry is reachable, from the entry alone where it is not.
 
-#### Scenario: A digit in a spoken text of a Russian board
-- **WHEN** an agent gives `change_text` "Нужно решить до 3 числа" with `spoken_text` "Нужно решить до третьего числа" on a board whose language is `ru`
-- **THEN** the write is recorded, and the change document carries `spoken_text` "Нужно решить до третьего числа" and `spoken` the same sentence
+#### Scenario: A digit in a spoken text of a board written outside the Latin script
+- **WHEN** an agent gives, on a board whose language is written outside the Latin script, a `change_text` in that language that says a decision is due by the 3rd, with the digit, and a `spoken_text` that says the same with the number written as a word
+- **THEN** the write is recorded, and the change document carries that `spoken_text` and `spoken` the same sentence
 
-#### Scenario: A Latin name in a spoken text of a Russian board
-- **WHEN** an agent gives `spoken_text` "Обновили ZCode до новой версии" on a board whose language is `ru`
+#### Scenario: A Latin name in a spoken text of a board written outside the Latin script
+- **WHEN** an agent gives, on a board whose language is written outside the Latin script, a `spoken_text` in that language that says the tool `ZCode` was updated to its new version, the name written in Latin letters
 - **THEN** the change is refused `invalid` naming `spoken_text`, saying to write numbers and names in words as they are pronounced in the board language
 
 #### Scenario: A digit refused on a Latin board
@@ -732,8 +732,8 @@ A caller below local reach (a remote MCP transport) SHALL read every group and e
 The shared setting `pulse.language` SHALL hold a language tag for the board's text; when it is not set, the board language SHALL be that of `view.language`, else `en`. Every tool response, the session start block and the page SHALL name the board language. Only the shape of the text is checked, never its language or wording.
 
 #### Scenario: Fallback to the view language
-- **WHEN** `pulse.language` is not set and `view.language` is `ru`
-- **THEN** every response names `ru` as the board language
+- **WHEN** `pulse.language` is not set and `view.language` holds a tag other than `en`
+- **THEN** every response names that tag as the board language
 
 #### Scenario: Invalid language
 - **WHEN** the owner sets `pulse.language` to `not a tag`
