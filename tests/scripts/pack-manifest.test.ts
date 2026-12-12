@@ -111,18 +111,28 @@ describe("package manifest checks", () => {
       writeFileSync(join(pkg, path), "binary");
       chmodSync(join(pkg, path), i === 2 ? 0o644 : 0o755);
     }
+    // Windows has no execute bit: a chmod there sets only the read-only
+    // flag, and its tar lists every file as -rw-rw-rw-, so each binary a
+    // tarball made there carries is refused for a release.
+    const windows = process.platform === "win32";
+    const notExecutable = (path: string): string =>
+      `release binary not an executable file (${windows ? "-rw-rw-rw-" : "-rw-r--r--"}): ${path}`;
     const partial = pack("partial.tgz");
     expect(checkTarball(partial, manifest)).toEqual([]);
     expect(checkTarball(partial, manifest, { release: true })).toEqual([
-      `release binary not an executable file (-rw-r--r--): ${OPTIONAL_PACKED_PATHS[2]}`,
+      ...OPTIONAL_PACKED_PATHS.slice(0, 3)
+        .filter((_, i) => windows || i === 2)
+        .map(notExecutable),
       `release binary not packed: ${OPTIONAL_PACKED_PATHS[3]}`,
     ]);
-    // All four, executable: the release check passes.
+    // All four, executable: the release check passes (on Windows none is).
     chmodSync(join(pkg, OPTIONAL_PACKED_PATHS[2]!), 0o755);
     mkdirSync(join(pkg, OPTIONAL_PACKED_PATHS[3]!, ".."), { recursive: true });
     writeFileSync(join(pkg, OPTIONAL_PACKED_PATHS[3]!), "binary");
     chmodSync(join(pkg, OPTIONAL_PACKED_PATHS[3]!), 0o755);
-    expect(checkTarball(pack("release.tgz"), manifest, { release: true })).toEqual([]);
+    expect(checkTarball(pack("release.tgz"), manifest, { release: true })).toEqual(
+      windows ? OPTIONAL_PACKED_PATHS.map(notExecutable) : [],
+    );
   });
 
   test("a listing by the tar of macOS, whose modes may end in @ or +, is read the same", () => {

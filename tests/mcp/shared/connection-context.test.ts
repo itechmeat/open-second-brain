@@ -7,6 +7,7 @@
  */
 
 import { describe, expect, test } from "bun:test";
+import { realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 
@@ -20,8 +21,11 @@ import {
   installConnectionScopedProcess,
   runInConnection,
 } from "../../../src/core/runtime/connection-context.ts";
+import { tempDirs } from "../../helpers/temp-dir.ts";
 
 installConnectionScopedProcess();
+
+const mkTemp = tempDirs();
 
 const KEY = "O2B_TEST_CONNECTION_PROBE";
 
@@ -89,13 +93,19 @@ describe("connection context", () => {
   });
 
   test("a child started without an env or folder inherits the connection's through the helpers", () => {
-    const a = connectionFrom("a", { [KEY]: "from-a", PATH: process.env["PATH"] }, "/");
+    // A real folder, read back by the runtime itself: `pwd` from Git for
+    // Windows prints a drive root as `/d`, not as the folder it runs in.
+    const dir = realpathSync(mkTemp("o2b-connection-cwd-"));
+    const a = connectionFrom("a", { ...process.env, [KEY]: "from-a" }, dir);
     const env = runInConnection(a, () => spawnSync("printenv", [KEY], { encoding: "utf8" }));
     expect(env.stdout.trim()).toBe("from-a");
     const folder = runInConnection(a, () =>
-      spawnSync("pwd", [], { encoding: "utf8", ...callerSpawnCwd() }),
+      spawnSync(process.execPath, ["-e", "process.stdout.write(process.cwd())"], {
+        encoding: "utf8",
+        ...callerSpawnCwd(),
+      }),
     );
-    expect(folder.stdout.trim()).toBe("/");
+    expect(realpathSync(folder.stdout)).toBe(dir);
     const bun = runInConnection(a, () =>
       Bun.spawnSync({ cmd: ["printenv", KEY], ...callerSpawnEnv() }),
     );
