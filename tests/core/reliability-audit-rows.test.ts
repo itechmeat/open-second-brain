@@ -387,12 +387,12 @@ describe("the merged audit writer's rows", () => {
   });
 
   test("an escaped quote does not close a quoted value a string left open", () => {
-    const open = fakeCredential("pass", 'word: "abc');
     for (const escaped of ['\\"', 'x\\"y', "x''y\\'"]) {
       for (const close of ['end"', "end'"]) {
-        const opener = close.endsWith("'") ? open.replace('"', "'") : open;
+        const quote = close.at(-1)!;
+        const opener = fakeCredential("pass", `word: ${quote}abc`);
         const line = written({
-          argv: [opener, escaped.replace(/"/gu, close.at(-1)!), "zq7more", close, "kept"],
+          argv: [opener, escaped.replaceAll('"', quote), "zq7more", close, "kept"],
         });
         expect(line).not.toContain("zq7more");
         expect(line).toContain("kept");
