@@ -3137,8 +3137,11 @@ the quote) are removed; every paragraph loses its inline code (an item
 token alone in a span kept). The redactor then reads the text twice:
 first as its paragraphs stand, line breaks and indentation kept, so a
 value ends with its line and a block of indented value lines is hidden
-whole; then, every paragraph made one line, in exactly the form that is
-sent, so a label and its value parted by a line break are read together.
+whole (a quoted value that never closes keeps an unfinished placeholder,
+and the lines indented under a hidden value are dropped, so neither
+leaves the rest of a value standing once the lines are joined); then,
+every paragraph made one line, in exactly the form that is sent, so a
+label and its value parted by a line break are read together.
 Every
 sanitising step runs on the whole text before any cut; the cut only
 shortens text already sanitised. The token check reads the closing line

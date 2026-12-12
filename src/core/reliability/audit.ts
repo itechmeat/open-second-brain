@@ -1,7 +1,12 @@
 import { closeSync, fsyncSync, mkdirSync, openSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
-import { REDACTION_PLACEHOLDER, redactRawOutput } from "../redactor.ts";
+import {
+  privateRegionSpans,
+  REDACTION_PLACEHOLDER,
+  redactRawOutput,
+  SECRET_KEYS,
+} from "../redactor.ts";
 import {
   JSONL_LEDGER_EXT,
   resolveAppendShardId,
@@ -160,56 +165,234 @@ export function appendAuditRecord(
 const WHOLE = { maxInput: Number.POSITIVE_INFINITY } as const;
 
 /**
- * Whether the raw redactor hides the value of a JSON entry under `key`:
- * the key names a credential the way the scan of a serialised row reads
- * one (`"token": …`, `"db_password": …`).
+ * The fields of an audit record ({@link AuditRecord}): their names are the
+ * row's structure and stay as they are. `timestamp` (checked to be a date)
+ * and `ok` (a flag) also keep their place, so a reader can always order and
+ * count rows: no reading across strings hides them ({@link keptField}).
  */
-function keyHidesValue(key: string): boolean {
-  const entry = JSON.stringify({ [key]: 0 });
-  return redactRawOutput(entry, WHOLE) !== entry;
+const RECORD_FIELDS: ReadonlySet<string> = new Set([
+  "timestamp",
+  "actor",
+  "action",
+  "target",
+  "ok",
+  "details",
+]);
+const KEPT_FIELDS: ReadonlySet<string> = new Set(["timestamp", "ok"]);
+
+/**
+ * Whether a record field keeps its place out of every reading across
+ * strings: a kept field ({@link KEPT_FIELDS}) holding a scalar. Its text
+ * still goes through the redactor; a kept field holding a list or an
+ * object (no record the types allow) is read like any other.
+ */
+function keptField(top: boolean, key: string, value: unknown): boolean {
+  return top && KEPT_FIELDS.has(key) && (value === null || typeof value !== "object");
 }
 
 /**
- * `value` with every string leaf through the raw redactor and every
- * string, number or literal under a key that names a credential
- * ({@link keyHidesValue}), an array's items included, replaced by the
- * placeholder; keys and structure are kept.
+ * The words of a key, split at separators and at camel-case humps
+ * (`githubToken`, `APIKey`, `x-api-key`), lower-cased.
  */
-function redactLeaves(value: unknown, underCredentialKey = false): unknown {
+function keyWords(key: string): string[] {
+  return key
+    .replace(/([a-z0-9])([A-Z])/gu, "$1_$2")
+    .replace(/([A-Z]+)([A-Z][a-z])/gu, "$1_$2")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/u)
+    .filter((word) => word !== "");
+}
+
+/** Whether `words` end with `tail`. */
+function endsWithWords(words: readonly string[], tail: readonly string[]): boolean {
+  return (
+    tail.length <= words.length &&
+    tail.every((word, k) => words[words.length - tail.length + k] === word)
+  );
+}
+
+/**
+ * Whether a key's words end with a credential word ({@link SECRET_KEYS}),
+ * in any case and spelling (`api_key`, `apiKey`, `APIKEY`), with any words
+ * in front (`githubToken`, `db.password`) and optionally the secret half
+ * of a key pair after it (`secretKey`, `secret_access_key`).
+ */
+function credentialKeyWords(key: string): boolean {
+  const words = keyWords(key);
+  for (const tail of [[], ["key"], ["access", "key"]]) {
+    if (!endsWithWords(words, tail)) continue;
+    const head = words.slice(0, words.length - tail.length);
+    for (const secret of SECRET_KEYS) {
+      const parts = secret.split("_");
+      if (endsWithWords(head, parts) || head.at(-1) === parts.join("")) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Whether a JSON entry under `key` holds a credential: the raw redactor
+ * hides its value in a serialised row (`"token": …`, `"db_password": …`),
+ * or the key's words end with a credential word ({@link credentialKeyWords}).
+ */
+function keyHidesValue(key: string): boolean {
+  const entry = JSON.stringify({ [key]: 0 });
+  return redactRawOutput(entry, WHOLE) !== entry || credentialKeyWords(key);
+}
+
+/** A word no rule reads as a credential, set after a string to see whether it is read as a value. */
+const PROBE = "q7probe";
+
+/**
+ * Whether the string `text` ends with a label whose value would be the
+ * text after it: read with a word after it, the redactor hides that word,
+ * and not merely as more of a value the string already holds (a value
+ * that stands in the string ends where the string ends). A string whose
+ * value opens a quote and never closes it ends unfinished, and its value
+ * runs on too.
+ */
+function endsWithLabel(text: string): boolean {
+  const head = text.trimEnd();
+  if (head === "") return false;
+  const alone = redactRawOutput(head, WHOLE);
+  if (alone.endsWith(`"${REDACTION_PLACEHOLDER}`) || alone.endsWith(`'${REDACTION_PLACEHOLDER}`)) {
+    return true;
+  }
+  const read = redactRawOutput(`${head} ${PROBE}`, WHOLE);
+  return !read.includes(PROBE) && read !== alone;
+}
+
+/** The text of a JSON scalar as a row shows it: a string itself, else its JSON. */
+function scalarText(value: unknown): string {
+  return typeof value === "string" ? value : JSON.stringify(value);
+}
+
+/**
+ * Every key and value of the record, in the order its JSON row holds them:
+ * the record's own field names and the values of the kept fields left out.
+ */
+function rowTexts(value: unknown, top: boolean, out: string[] = []): string[] {
   if (value === null || typeof value !== "object") {
-    if (underCredentialKey && value !== undefined) return REDACTION_PLACEHOLDER;
+    out.push(scalarText(value));
+  } else if (Array.isArray(value)) {
+    for (const item of value) rowTexts(item, false, out);
+  } else {
+    for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
+      if (keptField(top, key, child)) continue;
+      if (!(top && RECORD_FIELDS.has(key))) out.push(key);
+      rowTexts(child, false, out);
+    }
+  }
+  return out;
+}
+
+/**
+ * The keys and values (by their place in {@link rowTexts}) hidden whole
+ * because a reading of the row crosses into them from another string: a
+ * private region opened in one string and closed in a later one (or never
+ * closed, which hides everything after it), every string it touches; and
+ * the string after one that ends with a label ({@link endsWithLabel}).
+ * Read on the raw strings: redacted one by one first, an open tag alone
+ * would already be gone, and so would the region it opens.
+ */
+function crossedTexts(texts: readonly string[]): Set<number> {
+  const hidden = new Set<number>();
+  const starts: number[] = [];
+  let at = 0;
+  for (const text of texts) {
+    starts.push(at);
+    at += text.length + 1;
+  }
+  for (const span of privateRegionSpans(texts.join("\n"))) {
+    texts.forEach((text, k) => {
+      const start = starts[k]!;
+      const end = start + text.length;
+      const overlaps = span.start < end + 1 && span.end > start;
+      const inside = span.start >= start && span.end <= end;
+      if (overlaps && !inside) hidden.add(k);
+    });
+  }
+  texts.forEach((text, k) => {
+    if (k + 1 < texts.length && endsWithLabel(text)) hidden.add(k + 1);
+  });
+  return hidden;
+}
+
+/** `name`, or `name (2)`, `name (3)`, …: the first one `taken` does not hold. */
+function freeName(name: string, taken: Record<string, unknown>): string {
+  if (!Object.hasOwn(taken, name)) return name;
+  let n = 2;
+  while (Object.hasOwn(taken, `${name} (${n})`)) n += 1;
+  return `${name} (${n})`;
+}
+
+/**
+ * The record rebuilt with every value and key in {@link rowTexts} order:
+ * one in `hidden`, or any value under a key that names a credential (at
+ * any depth below it, a list's items and a nested object's values
+ * included, whatever their type), replaced by the placeholder; every other
+ * string, key or value, through the raw redactor; numbers, flags and nulls
+ * kept. Keys that come out the same are told apart, so no value is lost.
+ */
+function rebuilt(
+  value: unknown,
+  hidden: ReadonlySet<number>,
+  place: { next: number },
+  top: boolean,
+  underCredential: boolean,
+): unknown {
+  if (value === null || typeof value !== "object") {
+    const k = place.next++;
+    if (underCredential || hidden.has(k)) return REDACTION_PLACEHOLDER;
     return typeof value === "string" ? redactRawOutput(value, WHOLE) : value;
   }
-  if (Array.isArray(value)) return value.map((item) => redactLeaves(item, underCredentialKey));
-  return Object.fromEntries(
-    Object.entries(value as Record<string, unknown>).map(([key, child]) => [
-      key,
-      redactLeaves(child, keyHidesValue(key)),
-    ]),
-  );
+  if (Array.isArray(value)) {
+    return value.map((item) => rebuilt(item, hidden, place, false, underCredential));
+  }
+  const out: Record<string, unknown> = {};
+  for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
+    if (keptField(top, key, child)) {
+      out[key] = typeof child === "string" ? redactRawOutput(child, WHOLE) : child;
+      continue;
+    }
+    let name = key;
+    if (!(top && RECORD_FIELDS.has(key))) {
+      const k = place.next++;
+      name = freeName(hidden.has(k) ? REDACTION_PLACEHOLDER : redactRawOutput(key, WHOLE), out);
+    }
+    out[name] = rebuilt(child, hidden, place, false, underCredential || keyHidesValue(key));
+  }
+  return out;
 }
 
 /**
  * The audit row as written: one JSON line with every credential hidden.
  *
- * Redacting the serialised row alone is unsafe: a rule that reads a value
- * to the end of a word or a line runs on past the closing quote of a
- * string and takes the JSON around it, and the row is then no JSON. So
- * the record is redacted as a tree first, each string on its own and each
- * value under a credential key whole, and then serialised, which is always
- * JSON. The serialised row is then scanned whole once more, for a label in
- * one string whose value stands in the next; that result is kept only when
- * it is still a JSON object, else the tree's line stands.
+ * The record is first made the plain JSON tree its row is (`toJSON`
+ * applied, functions and `undefined` dropped; a record JSON cannot hold
+ * throws here, as it always did, and nothing is written). Redacting the
+ * serialised row alone is unsafe: a rule that reads a value to the end of
+ * a word or a line runs on past the closing quote of a string and takes
+ * the JSON around it, and the row is then no JSON. So every key and value
+ * is redacted on its own, and a reading that crosses from one string into
+ * another (a private region, a label whose value is the next string) hides
+ * the strings it crosses whole ({@link crossedTexts}); the tree is then
+ * serialised, which is always JSON. The serialised row is scanned whole
+ * once more: that result is kept when it is still a JSON object; else the
+ * line stands, every crossing reading already resolved in it.
  */
 function redactedAuditLine(record: AuditRecord): string {
-  const line = JSON.stringify(redactLeaves(record));
+  const tree = JSON.parse(JSON.stringify(record)) as unknown;
+  const hidden = crossedTexts(rowTexts(tree, true));
+  const line = JSON.stringify(rebuilt(tree, hidden, { next: 0 }, true, false));
   const scanned = redactRawOutput(line, WHOLE);
   if (scanned === line) return line;
   try {
     const parsed = JSON.parse(scanned) as unknown;
     if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) return scanned;
   } catch {
-    // The scan took JSON delimiters with a value: the tree's line stands.
+    // The scan took JSON delimiters with a value; every reading across
+    // strings is resolved in the line already.
   }
   return line;
 }

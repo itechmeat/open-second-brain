@@ -192,6 +192,150 @@ describe("appendAuditRecord", () => {
   });
 });
 
+/**
+ * Readings that cross from one string of an audit row into another: each
+ * string is redacted on its own, so a reading the serialised row would
+ * make across a string's closing quote is resolved before the row is
+ * written, and the row stays one JSON line.
+ */
+describe("appendAuditRecord: readings across strings", () => {
+  const RECORD = {
+    timestamp: "2026-05-30T12:00:00.000Z",
+    actor: "tester",
+    action: "set_secret",
+    target: "Brain/x",
+    ok: true,
+  };
+
+  function written(details: Record<string, unknown>): {
+    line: string;
+    details: Record<string, unknown>;
+  } {
+    const path = appendAuditRecord(join(tmp, "Brain", "log", "crossing"), { ...RECORD, details });
+    const line = readFileSync(path, "utf8").trim().split("\n").at(-1)!;
+    const row = JSON.parse(line) as {
+      timestamp: string;
+      ok: boolean;
+      details: Record<string, unknown>;
+    };
+    expect(row.timestamp).toBe(RECORD.timestamp);
+    expect(row.ok).toBe(true);
+    return { line, details: row.details };
+  }
+
+  test("a private region opened in one string and closed in a later one hides every string it spans", () => {
+    const { line, details } = written({
+      open: "<private>",
+      note: "ab9q",
+      close: "</private>",
+      kept: "plain",
+    });
+    expect(line).not.toContain("ab9q");
+    // The keys inside the region go with it; the strings around it stay.
+    expect(Object.keys(details)).toEqual([
+      "open",
+      REDACTION_PLACEHOLDER,
+      `${REDACTION_PLACEHOLDER} (2)`,
+      "kept",
+    ]);
+    expect(details["open"]).toBe(REDACTION_PLACEHOLDER);
+    expect(details["kept"]).toBe("plain");
+  });
+
+  test("a private region never closed hides every string after it", () => {
+    const { line } = written({
+      open: "a <private> b",
+      list: ["ab9q", { inner: "cd9q" }],
+      last: "ef9q",
+    });
+    for (const value of ["ab9q", "cd9q", "ef9q"]) expect(line).not.toContain(value);
+  });
+
+  test("a string that ends with a label hides the string or value after it", () => {
+    for (const label of [
+      fakeCredential("PASS", "WORD="),
+      "DB_PASSWORD =",
+      "--password",
+      "Authorization: Bearer",
+      "my token:",
+      fakeCredential('password: "', "abc"),
+    ]) {
+      const { line, details } = written({
+        allow: [label, "ab9q"],
+        pair: [label, 4242],
+        tail: "kept",
+      });
+      expect(line, label).not.toContain("ab9q");
+      expect(line, label).not.toContain("4242");
+      expect((details["allow"] as unknown[])[1], label).toBe(REDACTION_PLACEHOLDER);
+      expect(details["tail"], label).toBe("kept");
+    }
+  });
+
+  test("a string whose value it holds itself keeps the string after it", () => {
+    const { line, details } = written({ allow: ["password: hunter7", "kept words"] });
+    expect(line).not.toContain("hunter7");
+    expect((details["allow"] as unknown[])[1]).toBe("kept words");
+  });
+
+  test("every value at any depth under a credential key is hidden, whatever its type", () => {
+    const { line, details } = written({
+      password: { value: "ab9q", list: ["cd9q", 77, { deeper: "ef9q" }], flag: true },
+    });
+    for (const value of ["ab9q", "cd9q", "ef9q", "77"]) expect(line).not.toContain(value);
+    expect(details["password"]).toEqual({
+      value: REDACTION_PLACEHOLDER,
+      list: [REDACTION_PLACEHOLDER, REDACTION_PLACEHOLDER, { deeper: REDACTION_PLACEHOLDER }],
+      flag: REDACTION_PLACEHOLDER,
+    });
+  });
+
+  test("a credential key in any case and spelling hides its value; a key about a credential does not", () => {
+    const { details } = written({
+      githubToken: "ab9q",
+      apiKey: "ab9q",
+      APIKEY: "ab9q",
+      secretKey: "ab9q",
+      "X-Api-Key": "ab9q",
+      dbPassword: "ab9q",
+      tokenCount: 3,
+      maxTokens: 4,
+      passwordHint: "kept",
+    });
+    for (const key of ["githubToken", "apiKey", "APIKEY", "secretKey", "X-Api-Key", "dbPassword"]) {
+      expect(details[key], key).toBe(REDACTION_PLACEHOLDER);
+    }
+    expect(details["tokenCount"]).toBe(3);
+    expect(details["maxTokens"]).toBe(4);
+    expect(details["passwordHint"]).toBe("kept");
+  });
+
+  test("a key that holds a labelled value is redacted like a value", () => {
+    const { line } = written({ [fakeCredential("note token", "=ab9q")]: 1 });
+    expect(line).not.toContain("ab9q");
+  });
+
+  test("a value with its own JSON form is redacted in that form", () => {
+    const { line, details } = written({
+      when: new Date(0),
+      custom: {
+        toJSON: () => ({ note: fakeCredential("PASS", "WORD=ab9q"), other: "<private> cd9q" }),
+      },
+    });
+    expect(line).not.toContain("ab9q");
+    expect(line).not.toContain("cd9q");
+    expect(details["when"]).toBe("1970-01-01T00:00:00.000Z");
+  });
+
+  test("a record JSON cannot hold writes nothing", () => {
+    const auditRoot = join(tmp, "Brain", "log", "unserialisable");
+    expect(() =>
+      appendAuditRecord(auditRoot, { ...RECORD, details: { big: 10n } as Record<string, unknown> }),
+    ).toThrow();
+    expect(existsSync(auditRoot)).toBe(false);
+  });
+});
+
 describe("buildProbeReport", () => {
   test("summarizes probe checks with stable severity counts", () => {
     const report = buildProbeReport([

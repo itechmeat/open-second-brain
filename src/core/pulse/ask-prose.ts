@@ -42,7 +42,12 @@
  */
 
 import { EGRESS_REDACTION_OPTIONS } from "../egress/guard.ts";
-import { PRIVATE_CLOSE_TAG_RE, PRIVATE_OPEN_TAG_RE, scanRawOutput } from "../redactor.ts";
+import {
+  PRIVATE_CLOSE_TAG_RE,
+  PRIVATE_OPEN_TAG_RE,
+  REDACTION_PLACEHOLDER,
+  scanRawOutput,
+} from "../redactor.ts";
 import { TOKEN_PATTERN } from "./resolver.ts";
 
 /** The longest text read at all, in UTF-16 code units; a longer one sends nothing. */
@@ -678,6 +683,40 @@ function laidOut(text: string): string {
   return out.join("\n");
 }
 
+/** The count of spaces and tabs a line opens with. */
+function indentOf(line: string): number {
+  let k = 0;
+  while (k < line.length && (line.charCodeAt(k) === SPACE || line.charCodeAt(k) === TAB)) k += 1;
+  return k;
+}
+
+/** Whether a line ends with a hidden value: the placeholder, in quotes or bare. */
+function endsHidden(line: string): boolean {
+  const end = line.endsWith('"') || line.endsWith("'") ? line.slice(0, -1) : line;
+  return end.endsWith(REDACTION_PLACEHOLDER);
+}
+
+/**
+ * `text` (the first run's result) without the lines that continue a hidden
+ * value: after a line that ends with the placeholder, every following line
+ * indented deeper than it, up to a blank line. The redactor reads a value
+ * on its label's line to the end of that line; a line indented under it is
+ * more of the value to a reader who joins the lines (a plain value folded
+ * over lines, a list item's text wrapped under it), and joined to the
+ * placeholder it would stand as the value's visible rest. Dropped, never
+ * sent. One pass over the lines.
+ */
+function withoutContinuations(text: string): string {
+  const out: string[] = [];
+  let under = -1;
+  for (const line of text.split("\n")) {
+    if (under >= 0 && line !== "" && indentOf(line) > under) continue;
+    out.push(line);
+    under = line !== "" && endsHidden(line) ? indentOf(line) : -1;
+  }
+  return out.join("\n");
+}
+
 /** The paragraphs of `text`: its runs of lines that are not blank. */
 function paragraphsOf(text: string): string[] {
   const out: string[] = [];
@@ -700,8 +739,10 @@ function paragraphsOf(text: string): string[] {
  * twice. First over the paragraphs as they stand, their line breaks,
  * indentation and the blank lines between them kept, so a value is read
  * to the end of its own line and a block of indented value lines is read
- * whole, blank lines inside it included. Then each paragraph is made one
- * line, as it is sent, and the redactor runs again over the whole text in
+ * whole, blank lines inside it included; a quoted value that never closes
+ * keeps an unfinished placeholder, and the lines indented under a hidden
+ * value are dropped, so joined to it neither stands as the rest of the
+ * value. Then each paragraph is made one line, as it is sent, and the redactor runs again over the whole text in
  * exactly the form that leaves the machine, so no step after it can join
  * a label and a value it read apart (a model reads a label and a value
  * parted by a line break as one line); a value the first run hid stays
@@ -725,7 +766,7 @@ export function prepareAskProse(text: string): PreparedAskProse {
     const laid = scanRawOutput(laidOut(vouched.join("\n\n")), EGRESS_REDACTION_OPTIONS);
     if (laid.truncated) return { kind: "nothing", reason: "unscanned" };
     // Every run of white space one space: the form that is sent.
-    const lines = paragraphsOf(laid.text)
+    const lines = paragraphsOf(withoutContinuations(laid.text))
       .map(oneLine)
       .filter((line) => line !== "");
     if (lines.length === 0) return { kind: "nothing", reason: "empty" };

@@ -14,6 +14,7 @@ import { describe, expect, test } from "bun:test";
 import { questionLines } from "../../hooks/lib/pulse-ask-check.ts";
 import { ASK_TEXT_MAX_CHARS } from "../../src/core/pulse/ask-prose.ts";
 import { closingProse, fencedLineMask, openingProse } from "../../src/core/pulse/ask-verdict.ts";
+import { fakeCredential } from "../helpers/fake-credentials.ts";
 
 /** Whole: no cut, so every line that survives is in the output. */
 const ALL = 1_000_000;
@@ -193,6 +194,54 @@ describe("invariant 6: a cut only shortens text already sanitised", () => {
       const read = closingProse(text, ALL);
       expect(read, JSON.stringify(text)).not.toContain("sample7");
       expect(read, JSON.stringify(text)).toContain("Waiting for your word.");
+    }
+  });
+
+  test("a quoted value that never closes hides its next line too, under every kind of label", () => {
+    // The first run reads such a value to the end of its line; the
+    // flattening joins the next line to it. Each sample is split after its
+    // opening quote so no secret scanner reads a value in the source.
+    for (const head of [
+      fakeCredential('password: "', "abc7"),
+      fakeCredential("password: '", "abc7"),
+      fakeCredential('DB_PASSWORD: "', "abc7"),
+      fakeCredential('password="', "abc7"),
+      fakeCredential('export PASSWORD="', "abc7"),
+      fakeCredential('--password "', "abc7"),
+      fakeCredential('SECRET_KEY="', "abc7"),
+      fakeCredential('{"password": "', "abc7"),
+      fakeCredential('{"db_password": "', "abc7"),
+      fakeCredential('password: "', ""),
+      // An escaped quote is no close, nor is a doubled single quote.
+      fakeCredential('password: "', 'abc7 \\"'),
+      fakeCredential('password="', 'abc7 \\"'),
+      fakeCredential("password: '", "abc7''s"),
+    ]) {
+      for (const text of [`${head}\nrest7 more`, `${head}\n  rest7 more`]) {
+        for (const read of [closingProse(text, ALL), openingProse(text, ALL) ?? ""]) {
+          expect(read, JSON.stringify(text)).not.toContain("abc7");
+          expect(read, JSON.stringify(text)).not.toContain("rest7");
+        }
+      }
+    }
+  });
+
+  test("a quoted value read to an escaped quote on a later line leaves no blank line that parts its rest", () => {
+    const text = fakeCredential('password: "', 'abc7\nmid7 \\"\nrest7 more');
+    for (const read of [closingProse(text, ALL), openingProse(text, ALL) ?? ""]) {
+      for (const part of ["abc7", "mid7", "rest7"]) expect(read, part).not.toContain(part);
+    }
+  });
+
+  test("a value on its label's line continued on deeper-indented lines is hidden whole", () => {
+    for (const head of ["password: sample7", "- api_key: sample7", "token = sample7"]) {
+      const text = `${head}\n  rest7 more\n    deeper7\nWaiting for your word.`;
+      for (const read of [closingProse(text, ALL), openingProse(text, ALL) ?? ""]) {
+        for (const part of ["sample7", "rest7", "deeper7"]) {
+          expect(read, JSON.stringify(text)).not.toContain(part);
+        }
+        expect(read, JSON.stringify(text)).toContain("Waiting for your word.");
+      }
     }
   });
 });

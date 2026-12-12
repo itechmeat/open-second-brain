@@ -245,12 +245,40 @@ function exitOf(run: ShellCaseResult): 0 | 1 {
   return run.status === 0 ? 0 : 1;
 }
 
+/** A run of a step's script as the shell-case helper reports one. */
+function ran(status: number | null, timedOut: boolean): ShellCaseResult {
+  return {
+    pid: 1,
+    status,
+    signal: timedOut ? "SIGKILL" : null,
+    stdout: "",
+    stderr: "",
+    timedOut,
+    strays: false,
+  };
+}
+
 describe("the exit of a step's script", () => {
-  test("a script that outlives its deadline is no exit at all", async () => {
-    const run = await runShellCase("sleep 5; exit 0", { shell: "bash", timeoutMs: 200 });
-    expect(run.timedOut).toBe(true);
-    expect(() => exitOf(run)).toThrow();
+  // On every platform, with no shell: a run its deadline killed has no
+  // exit, whatever status it reports.
+  test("a run its deadline killed is no exit at all; a finished one reads 0 or 1", () => {
+    expect(() => exitOf(ran(null, true))).toThrow();
+    expect(() => exitOf(ran(1, true))).toThrow();
+    expect(() => exitOf(ran(0, true))).toThrow();
+    expect(exitOf(ran(0, false))).toBe(0);
+    expect(exitOf(ran(1, false))).toBe(1);
+    expect(exitOf(ran(null, false))).toBe(1);
   });
+
+  // Bash-driven, like the other script tests of this file.
+  test.skipIf(process.platform === "win32")(
+    "a script that outlives its deadline is no exit at all",
+    async () => {
+      const run = await runShellCase("sleep 5; exit 0", { shell: "bash", timeoutMs: 200 });
+      expect(run.timedOut).toBe(true);
+      expect(() => exitOf(run)).toThrow();
+    },
+  );
 });
 
 /** Every value `ci-scope.sh` writes to each output, and the empty value of a scope that wrote none. */

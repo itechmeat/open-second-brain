@@ -102,6 +102,37 @@ describe("what each shape comes out as", () => {
     ["{'password': 'invented4', 'mode': 'fast'}", `{'password': '${PH}', 'mode': 'fast'}`],
     ["tool --password invented5 --verbose", `tool --password ${PH} --verbose`],
     ["curl --oauth2-bearer -invented6 x", `curl --oauth2-bearer ${PH} x`],
+    // A quoted value that never closes runs to the end of its line under
+    // every kind of label, an escaped quote and a doubled single quote no
+    // close; its placeholder keeps the opening quote and no closing one.
+    // Split after the opening quote so no scanner reads a value here.
+    [fakeCredential('password: "', "abc7 rest7"), fakeCredential('password: "', PH)],
+    [fakeCredential("password: '", "abc7 rest7"), fakeCredential("password: '", PH)],
+    [fakeCredential('password="', "abc7 rest7"), fakeCredential('password="', PH)],
+    [fakeCredential("password='", "abc7 rest7"), fakeCredential("password='", PH)],
+    [fakeCredential('SECRET_KEY="', "abc7 rest7"), fakeCredential('SECRET_KEY="', PH)],
+    [fakeCredential('--password "', "abc7 rest7"), fakeCredential('--password "', PH)],
+    [fakeCredential('--password = "', "abc7 rest7"), fakeCredential('--password "', PH)],
+    [fakeCredential('{"password": "', "abc7 rest7"), fakeCredential('{"password": "', PH)],
+    [fakeCredential('{"db_password": "', "abc7 rest7"), fakeCredential('{"db_password": "', PH)],
+    [fakeCredential("{'db_password': '", "abc7 rest7"), fakeCredential("{'db_password': '", PH)],
+    [fakeCredential('password: "', 'abc7 \\" rest7'), fakeCredential('password: "', PH)],
+    [fakeCredential("password: '", "it''s rest7"), fakeCredential("password: '", PH)],
+    [
+      fakeCredential('tenant-12345678-password_KEY= "', "abc7 rest7"),
+      fakeCredential(PH, '= "', PH),
+      { redactTokens: true },
+    ],
+    // A doubled single quote inside a value that closes is no close either.
+    [fakeCredential("password: '", "it''s' after"), fakeCredential("password: '", PH, "' after")],
+    // The line stays a line: the next one is not read as the value.
+    [fakeCredential('password="', "abc7\nrest7"), fakeCredential('password="', PH, "\nrest7")],
+    // A value read to an escaped quote on a later line never closed: its
+    // line breaks go with it, so no blank line stands where it stood.
+    [
+      fakeCredential('password: "', 'abc7\nmid7 \\"\nrest7'),
+      fakeCredential('password: "', PH, "\nrest7"),
+    ],
   ];
   for (const [input, expected, opts] of CASES) {
     test(JSON.stringify(input), () => {
