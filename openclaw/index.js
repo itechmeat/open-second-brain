@@ -2279,10 +2279,12 @@ function probeAt(dir) {
       return Object.freeze({ path, dir, pointer: null, error: "pointer has no vault field" });
     }
     const linkedAt = typeof raw["linked_at"] === "string" ? raw["linked_at"] : null;
+    const named = raw["project"];
+    const project = typeof named === "string" && named.trim() !== "" ? named.trim() : null;
     return Object.freeze({
       path,
       dir,
-      pointer: Object.freeze({ vault, linkedAt }),
+      pointer: Object.freeze({ vault, linkedAt, project }),
       error: null
     });
   } catch (exc) {
@@ -8126,7 +8128,7 @@ var init_fold_settings = __esm(() => {
 });
 
 // src/core/topics/constants.ts
-var TOPIC_CREATE_KIND = "topic-create", TOPIC_RENAME_KIND = "topic-rename", TOPIC_STATUS_KIND = "topic-status", TOPIC_GOAL_KIND = "topic-goal", TOPIC_DECISION_KIND = "decision", TOPIC_QUESTION_KIND = "open-question", TOPIC_QUESTION_RESOLVED_KIND = "question-resolved", TOPIC_LOG_KIND = "log-entry", TOPIC_MILESTONE_KIND = "milestone", TOPIC_MILESTONE_DONE_KIND = "milestone-done", TOPIC_ASSIGN_KIND = "assign", TOPIC_UNASSIGN_KIND = "unassign", TOPIC_MERGE_KIND = "merge", TOPIC_SPLIT_KIND = "split", TOPIC_LINK_KIND = "link", TOPIC_UNDO_KIND = "undo", TOPIC_RECORD_KINDS, TOPIC_ITEM_KINDS, TOPIC_STATUSES, TOPIC_LOG_CLASSES, TOPIC_EARNED_LOG_CLASSES, TOPIC_PAGE_BUDGET, TOPIC_ROUTE_LIFE;
+var TOPIC_CREATE_KIND = "topic-create", TOPIC_RENAME_KIND = "topic-rename", TOPIC_STATUS_KIND = "topic-status", TOPIC_GOAL_KIND = "topic-goal", TOPIC_DECISION_KIND = "decision", TOPIC_QUESTION_KIND = "open-question", TOPIC_QUESTION_RESOLVED_KIND = "question-resolved", TOPIC_LOG_KIND = "log-entry", TOPIC_MILESTONE_KIND = "milestone", TOPIC_MILESTONE_DONE_KIND = "milestone-done", TOPIC_ASSIGN_KIND = "assign", TOPIC_UNASSIGN_KIND = "unassign", TOPIC_MERGE_KIND = "merge", TOPIC_SPLIT_KIND = "split", TOPIC_LINK_KIND = "link", TOPIC_UNDO_KIND = "undo", TOPIC_RECORD_KINDS, TOPIC_ITEM_KINDS, TOPIC_STATUSES, TOPIC_PROJECT_KIND = "topic-project", TOPIC_DORMANT_KIND = "topic-dormant", TOPIC_REPAIR_KINDS, TOPIC_DORMANT_STATUS = "dormant", TOPIC_OPEN_STATUSES, TOPIC_LOG_CLASSES, TOPIC_EARNED_LOG_CLASSES, TOPIC_PAGE_BUDGET, TOPIC_ROUTE_LIFE;
 var init_constants3 = __esm(() => {
   TOPIC_RECORD_KINDS = Object.freeze([
     TOPIC_CREATE_KIND,
@@ -8159,6 +8161,14 @@ var init_constants3 = __esm(() => {
     "on-hold",
     "done",
     "closed"
+  ]);
+  TOPIC_REPAIR_KINDS = Object.freeze([TOPIC_PROJECT_KIND, TOPIC_DORMANT_KIND]);
+  TOPIC_OPEN_STATUSES = new Set([
+    "active",
+    "waiting",
+    "blocked",
+    "on-hold",
+    TOPIC_DORMANT_STATUS
   ]);
   TOPIC_LOG_CLASSES = Object.freeze([
     "correction",
@@ -8205,6 +8215,8 @@ var init_fold2 = __esm(() => {
   init_fold();
   init_hlc();
   init_constants3();
+  init_scoped_rule_key();
+  init_ulid();
   init_records();
   init_undo_fold();
 });
