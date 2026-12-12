@@ -70,7 +70,7 @@ const STORE_SWITCHED = /another brain store/;
 describe("a switch of the configuration between the settings read and the append", () => {
   test.each([
     ["a brain setting", "notes.read_paths", ["Projects/"]],
-    ["a store-native setting", "pulse.language", "ru"],
+    ["a store-native setting", "pulse.turn_reminder", false],
     ["an owner's pulse setting", "pulse.project_order", ["outside"]],
   ])("set of %s is refused, and neither store gets a record", async (_n, name, value) => {
     await switchAfterTheRead();

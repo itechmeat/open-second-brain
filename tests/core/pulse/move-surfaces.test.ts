@@ -143,12 +143,15 @@ describe("listings, board document, notifications and trigger after a move", () 
       project_name: "Beta Service",
       summary: "Move me to beta",
       // The rendered text of a `moved` change: the record carries no text,
-      // so the board language's fixed sentence stands.
+      // so the English fixed sentence stands.
       text: "Moved to another project by the owner.",
-      // The record carries no sentence: it is the product's template, so
-      // a voice says it with the summary after it (change pulse-spoken-ear).
+      // The record carries no sentence: it is the product's template, and
+      // the owner made the change, so no voice says it (change
+      // pulse-writing-language); the summary's first sentence is kept.
       spoken_text: null,
-      spoken: "Moved to another project by the owner. Move me to beta",
+      spoken: null,
+      spoken_summary: "Move me to beta",
+      language: null,
     });
 
     // 2. Board document & notifications: beta-app has `ba2` with last_change.op === "moved",

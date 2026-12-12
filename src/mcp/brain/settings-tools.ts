@@ -124,7 +124,7 @@ export const SETTINGS_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
     name: "brain_settings",
     kind: "write",
     description:
-      "Shared brain settings every machine agrees on, named <block>.<field> (dream.candidate_threshold, pulse.language, primary_agent): get, list, set or unset one. Once switched, an operator value wins; a boundary key (integrity, read or capture scope) is operator-only; a device key names its config key.",
+      "Shared brain settings every machine agrees on, named <block>.<field> (dream.candidate_threshold, board.capture, primary_agent): get, list, set or unset one. Once switched, an operator value wins; a boundary key (integrity, read or capture scope) is operator-only; a device key names its config key.",
     inputSchema: {
       type: "object",
       properties: {
@@ -138,7 +138,7 @@ export const SETTINGS_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
           type: "string",
           maxLength: 128,
           description:
-            "Setting name, <block>.<field>, a scalar key such as primary_agent, or pulse.language.",
+            "Setting name, <block>.<field>, a scalar key such as primary_agent, or board.capture.",
         },
         value: {
           type: ["string", "number", "boolean", "array", "null"],

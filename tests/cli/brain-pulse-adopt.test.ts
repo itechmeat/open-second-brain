@@ -181,15 +181,16 @@ describe("o2b brain pulse adopt", () => {
     expect(adoptions()).toHaveLength(1);
     expect(record?.body).toMatchObject({ old_key: "zz", authority: "human" });
     expect(record?.body["project_id"]).toBeString();
-    // The trigger's changes of the adoption name the project and its display name.
-    const changes = onMachine(() =>
+    // The trigger's change of the adoption is one project change, naming the
+    // project and its display name, and none per item it carried (change
+    // pulse-causal-scope).
+    const { changes, project_changes } = onMachine(() =>
       refreshPulse(openStore({ root: root(), device: DEVICE }), { now: Date.now }),
-    ).changes.changes.filter((c) => c.op === "adopted");
-    // In the board's order: open notices from the newest to the oldest (change pulse-notices).
-    expect(changes.map((c) => [c.summary, c.project, c.project_name])).toEqual([
-      ["Mistaken two", "my-app", "My App"],
-      ["Mistaken one", "my-app", "My App"],
-    ]);
+    ).changes;
+    expect(changes.filter((c) => c.op === "adopted")).toEqual([]);
+    expect(
+      project_changes.map((c) => [c.op, c.project, c.project_name, c.group, c.actor, c.spoken]),
+    ).toEqual([["group_adopted", "my-app", "My App", "zz", "owner", null]]);
     const shown = page();
     expect(headings(shown)).toEqual(["My App", "Outside projects"]);
     expect(groupOfLine(shown, "Mistaken one")).toBe("My App");
@@ -208,8 +209,8 @@ describe("o2b brain pulse adopt", () => {
       key: "zz",
       target: "outside",
       items: 1,
-      language: "en",
     });
+    expect(JSON.parse(result.stdout)).not.toHaveProperty("language");
     expect(adoptions()[0]?.body).toMatchObject({
       old_key: "zz",
       outside: true,

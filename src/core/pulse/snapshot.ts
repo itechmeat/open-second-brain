@@ -15,7 +15,7 @@
  *     read whole (an unreadable shard: nothing written, a fold made in
  *     memory answered with `incomplete`), the fold, the diff against the
  *     snapshot on disk, and the `settings` stream of `shared` read once
- *     for the board language and the view writer role, without the
+ *     for the view writer role and the project order and names, without the
  *     device clock (the refresh appends nothing, so it never waits for
  *     the clock lock);
  *  3. the new snapshot written atomically; a failed write is noted in the
@@ -67,12 +67,11 @@ import { atomicWriteText } from "../fs-atomic.ts";
 import { sha256Hex } from "../integrity/digest.ts";
 import { appendAuditRecord } from "../reliability/audit.ts";
 import {
-  SETTING_PULSE_LANGUAGE,
   SETTING_PULSE_PROJECT_NAMES,
   SETTING_PULSE_PROJECT_ORDER,
   SETTING_PULSE_TURN_REMINDER,
 } from "../store/constants.ts";
-import { foldSettings, settingSeeded, settingValue } from "../store/fold-settings.ts";
+import { foldSettings, settingValue } from "../store/fold-settings.ts";
 import { prepareRecords } from "../store/fold.ts";
 import type { StoreRecord } from "../store/envelope.ts";
 import { LockBusyError, withLocalLock } from "../store/local-lock.ts";
@@ -82,7 +81,7 @@ import { readStreamRecords } from "../store/read/stream-read.ts";
 import { partitionDir } from "../store/store-paths.ts";
 import { refreshPulsePage, renderPulsePage } from "../view/pulse-page.ts";
 import { DEVICE_HOOK_AUDIT_DIR } from "../view/constants.ts";
-import { PULSE_DEFAULT_LANGUAGE, PULSE_STRINGS, pulseGroupLabel } from "./i18n.ts";
+import { PULSE_FIXED_LANGUAGE, PULSE_STRINGS, pulseGroupLabel } from "./i18n.ts";
 import { foldViewWriter } from "../view/writer-fold.ts";
 import {
   PULSE_AUTHORITIES,
@@ -103,6 +102,7 @@ import {
   type PulseChangeActor,
 } from "./constants.ts";
 import {
+  PULSE_NOT_FIRST_SIGHT_OPS,
   foldPulse,
   readPulseRecords,
   recordMs,
@@ -113,6 +113,12 @@ import {
 import { isSnapshotReplacesList, snapshotReplaces } from "./replace-fold.ts";
 import { EMPTY_LINES, isoOf } from "./read.ts";
 import { spokenOfChange } from "./text-shape.ts";
+import {
+  pulseEntrySentenceKey,
+  pulseSentenced,
+  type PulseSentenceKey,
+  type PulseSentenceValues,
+} from "./sentences.ts";
 import { knownProjectOrder, orderPulseGroups, pulseProjectOrderOf } from "./group-order.ts";
 import { pulseProjectNamesOf } from "./project-name-read.ts";
 import {
@@ -122,11 +128,17 @@ import {
   type SpellingIndex,
 } from "./resolver.ts";
 import { checkPulseQueue, queuePulseChanges } from "./trigger.ts";
+import {
+  leaveOut,
+  projectChanges,
+  snapshotProjects,
+  type LeftOut,
+  type LeftOutReason,
+} from "./causal-scope.ts";
 import type {
   PulseChangeOp,
   PulseChangeOrigin,
   PulseChanges,
-  PulseDiffOp,
   PulseIndexFile,
   PulseItemChange,
   PulseLineChange,
@@ -188,7 +200,11 @@ export interface RefreshResult {
   readonly fold?: PulseFold;
 }
 
-const NO_CHANGES: PulseChanges = Object.freeze({ changes: [], line_changes: [] });
+const NO_CHANGES: PulseChanges = Object.freeze({
+  changes: [],
+  line_changes: [],
+  project_changes: [],
+});
 
 /**
  * The largest snapshot a reader opens (change stale-session-after-update,
@@ -288,6 +304,8 @@ const isSnapshotSession = (b: unknown): boolean =>
   (b["text"] === undefined || isNullableString(b["text"])) &&
   // Absent in a snapshot of an earlier release, which a reader takes as `null`.
   (b["spoken_text"] === undefined || isNullableString(b["spoken_text"])) &&
+  // Absent in a snapshot of an earlier release, which a reader takes as `null`.
+  (b["language"] === undefined || isNullableString(b["language"])) &&
   isDate(b["at"]) &&
   isString(b["device"]);
 
@@ -342,6 +360,14 @@ const isSnapshotCounts = (counts: unknown): boolean =>
 
 const SNAPSHOT_GROUP_KINDS: ReadonlyArray<SnapshotGroupKind> = ["project", "old", "outside"];
 
+/** The project state of a snapshot (change pulse-causal-scope): key, letters, adopted groups. */
+const isSnapshotProjects = (projects: unknown): boolean =>
+  Array.isArray(projects) &&
+  projects.every(
+    (p) =>
+      isRecord(p) && isString(p["project"]) && isString(p["letters"]) && isStringList(p["adopted"]),
+  );
+
 /**
  * Give every block of work lines of `snapshot` its `text`: a snapshot of
  * 2.4.0 holds none on it, and it reads `null` (change pulse-spoken-text),
@@ -354,10 +380,13 @@ function withBlockText(snapshot: Record<string, unknown>): void {
       if (block["text"] === undefined) block["text"] = null;
       // A snapshot of an earlier release holds none (change pulse-spoken-ear).
       if (block["spoken_text"] === undefined) block["spoken_text"] = null;
+      // A snapshot of an earlier release holds none (change pulse-writing-language).
+      if (block["language"] === undefined) block["language"] = null;
     }
     for (const item of group["items"] as Array<Record<string, unknown>>) {
       for (const entry of (item["diff"] ?? []) as Array<Record<string, unknown>>) {
         if (entry["spoken_text"] === undefined) entry["spoken_text"] = null;
+        if (entry["language"] === undefined) entry["language"] = null;
         if (entry["fixed"] === undefined) entry["fixed"] = false;
         if (entry["via"] === undefined) entry["via"] = null;
         // The authority is left as it is when absent: a snapshot an
@@ -412,7 +441,8 @@ export function readPulseSnapshot(store: StoreHandle): PulseSnapshot | null {
     !isNullableString(parsed["generation"]) ||
     !(parsed["project_order"] === undefined || isStringList(parsed["project_order"])) ||
     !(parsed["settings_applied"] === undefined || isStringList(parsed["settings_applied"])) ||
-    !(parsed["fixed_words"] === undefined || isString(parsed["fixed_words"]))
+    !(parsed["fixed_words"] === undefined || isString(parsed["fixed_words"])) ||
+    !(parsed["projects"] === undefined || isSnapshotProjects(parsed["projects"]))
   ) {
     return null;
   }
@@ -487,19 +517,14 @@ export function pulseSnapshotIndex(
  * written: its sentence names neither.
  */
 function diffOf(diff: ReadonlyArray<FoldedDiffEntry>): SnapshotDiffEntry[] {
-  const { changeSentence, earlierChangeSentence, seenSentence } = PULSE_STRINGS;
-  const earlier: Readonly<Partial<Record<PulseDiffOp, string>>> = earlierChangeSentence;
-  const textOf = (entry: FoldedDiffEntry): string => {
-    if (entry.text === null) return earlier[entry.op] ?? changeSentence[entry.op];
-    if (!entry.fixed) return entry.text;
-    return entry.via === "seen" ? seenSentence : changeSentence[entry.op];
-  };
   return diff.map((entry) => ({
     id: entry.id,
     at: isoOf(entry.at),
     op: entry.op,
-    text: pulseOneLine(textOf(entry)),
+    ...entrySentence(entry),
     spoken_text: oneLineOrNull(entry.spoken_text),
+    // The tag the writing agent stated (change pulse-writing-language).
+    language: entry.language,
     // Where the sentence came from, decided where the record's sentence
     // was read (change pulse-spoken-ear): the product's template when the
     // record carried none or marked it so, its writer's own otherwise.
@@ -519,6 +544,26 @@ function diffOf(diff: ReadonlyArray<FoldedDiffEntry>): SnapshotDiffEntry[] {
     answer: entry.answer ?? null,
     reason: entry.reason ?? null,
   }));
+}
+
+/**
+ * The sentence an entry of an item's recent changes shows (design D15,
+ * change pulse-sentence-key): its writer's own as it was written, with no
+ * key; or the fixed sentence of the key the fold's choice names
+ * ({@link pulseEntrySentenceKey}), rendered from the one table of
+ * sentences, with its key and its values.
+ */
+function entrySentence(entry: Pick<FoldedDiffEntry, "op" | "text" | "fixed" | "via">): {
+  readonly text: string;
+  readonly sentence_key: PulseSentenceKey | null;
+  readonly sentence_values: PulseSentenceValues | null;
+} {
+  const key = pulseEntrySentenceKey(entry);
+  // A key is never null for a record that carries no sentence.
+  if (key === null)
+    return { text: pulseOneLine(entry.text!), sentence_key: null, sentence_values: null };
+  const fixed = pulseSentenced(key);
+  return { ...fixed, text: pulseOneLine(fixed.text) };
 }
 
 /** `text` of a one-line field, `null` kept: a line break a record holds is collapsed (the board's one rule). */
@@ -583,8 +628,6 @@ function buildSnapshot(
     readonly device: string;
     readonly generation: string | null;
     readonly now: number;
-    readonly language: string;
-    readonly languageSeeded: boolean;
     readonly lastChangeAt: string | null;
     readonly source: Readonly<Record<string, SnapshotSource>>;
     /** The owner's order of the projects, `null` when none is set (change pulse-project-order). */
@@ -624,6 +667,7 @@ function buildSnapshot(
         lines: oneLineLines(b.lines),
         text: oneLineOrNull(b.text),
         spoken_text: oneLineOrNull(b.spoken_text),
+        language: b.language,
         at: isoOf(b.at),
         device: b.device,
       })),
@@ -643,8 +687,11 @@ function buildSnapshot(
     device: meta.device,
     built_at: isoOf(meta.now),
     generation: meta.generation,
-    language: meta.language,
-    language_seeded: meta.languageSeeded,
+    // Constants kept for a reader of an earlier release, which refuses a
+    // snapshot without them (change pulse-writing-language): the board
+    // has no language, and nothing seeds one.
+    language: PULSE_FIXED_LANGUAGE,
+    language_seeded: false,
     notice: fold.notice,
     last_change_at: meta.lastChangeAt,
     next_change_at: fold.nextChangeAt === null ? null : isoOf(fold.nextChangeAt),
@@ -652,7 +699,10 @@ function buildSnapshot(
     counts,
     ...(order.length > 0 ? { project_order: order } : {}),
     settings_applied: meta.settingsApplied,
-    fixed_words: PULSE_DEFAULT_LANGUAGE,
+    fixed_words: PULSE_FIXED_LANGUAGE,
+    // The project state the change command's project changes are taken
+    // from (change pulse-causal-scope), empty projects included.
+    projects: snapshotProjects(fold),
     groups: orderPulseGroups(groups, order),
   };
 }
@@ -692,25 +742,133 @@ const newestDiffEntry = <E extends { readonly op: string }>(
 ): E | null => diff.findLast((entry) => entry.op === op) ?? null;
 
 /**
- * The first op that holds for an item the previous snapshot held too, or
- * `null` for no change. A token that changed is a rename of letters when
- * its letters changed, else a renumber; an adoption is the item's newest
- * `adopted` entry that the previous snapshot did not hold.
+ * The ops of an item's recent changes that a record of a project makes in
+ * every item it touches (change pulse-causal-scope): a rename of letters,
+ * an adoption. Such an entry stays in the item's recent changes and on the
+ * page, and is never a change of the item.
  */
-function itemOp(was: SnapshotItem, item: SnapshotItem): PulseChangeOp | null {
-  if (item.round > was.round) return "reopened";
-  if ((item.state === "done" || item.state === "withdrawn") && item.state !== was.state)
-    return item.state === "done" ? "closed" : "withdrawn";
-  if (newOwnerAnswer(was, item)) return "answered";
+const PROJECT_OPS: ReadonlySet<string> = new Set(["renamed", "adopted"]);
+
+/**
+ * The ops a first sight of an item does not report (change
+ * pulse-causal-scope): a record of a project, a renumber, the board's own
+ * repair of a collision, a move, where the owner put an item this
+ * machine never showed, and an archive of an earlier round. An item new
+ * to this machine is reported by its newest own change of another op:
+ * its own words, never its placement or the board's housekeeping. The
+ * fold's `firstSight` keeps the newest such change by the same rule.
+ */
+const NOT_FIRST_SIGHT: ReadonlySet<string> = PULSE_NOT_FIRST_SIGHT_OPS;
+
+const isOver = (item: { readonly state: string }): boolean =>
+  item.state === "done" || item.state === "withdrawn";
+
+/**
+ * Whether an edit of this step made the item the successor of a notice
+ * it did not replace before (change pulse-causal-scope): an edit may
+ * replace and set no field, and the predecessor's end is told by the
+ * successor's change, so that edit is the successor's `edited` change.
+ * It takes a new `edited` entry: a replacement that came to hold with no
+ * edit of this step (a claim a sync settled) is no record of this item
+ * here. A snapshot of a release that wrote no `replaces` tells nothing.
+ */
+function replacedByEdit(was: SnapshotItem, item: SnapshotItem): boolean {
+  if (was.replaces === undefined || item.replaces === undefined) return false;
+  const held = new Set(was.replaces.map((r) => r.item));
+  if (!item.replaces.some((r) => !held.has(r.item))) return false;
+  const shown = new Set(was.diff.map((entry) => entry.id));
+  return item.diff.some((entry) => entry.op === "edited" && !shown.has(entry.id));
+}
+
+/**
+ * What {@link itemOps} answers: the ops that hold for an item in one
+ * step, in the order of precedence, or none and why.
+ */
+interface ItemOps {
+  readonly ops: ReadonlyArray<PulseChangeOp>;
+  /** Whether the step ended the item: its end is told, whatever else holds. */
+  readonly ended: boolean;
+  readonly leftOut: LeftOutReason | null;
+}
+
+const noOps = (leftOut: LeftOutReason | null): ItemOps => ({ ops: [], ended: false, leftOut });
+
+/**
+ * The ops that hold for an item the previous snapshot held too, in the
+ * order of precedence, with the reason a change it would have made by
+ * another's cause was left out (change pulse-causal-scope). An item makes
+ * at most one change in a step; when two records of it land in one step
+ * (a sync, or a write and the renumber the board owes after it), the
+ * change is chosen from this table by {@link itemChanges}:
+ *
+ * | Rank | Op | Holds when | Voice |
+ * |---|---|---|---|
+ * | 1 | `closed`, `withdrawn` | the item is over and the step ended it (its state, or its round, changed) | the writer's: an agent's spoken, the owner's and a mark seen silent |
+ * | 2 | `reopened` | its round rose | an agent's spoken, the owner's silent |
+ * | 3 | `answered` | its round holds an owner answer the previous one did not show | a relayed answer spoken, the owner's silent |
+ * | 4 | `edited` | an editable field differs, or an edit of the step replaced a notice ({@link replacedByEdit}) | always spoken (an agent's words; a 2.2.0 edit its summary) |
+ * | 5 | `moved` | a move entry is new | always silent (the owner's placement) |
+ * | 6 | `renumbered` | its number changed while it is live | always silent (the board's repair) |
+ *
+ * Rank 1 wins outright: no ask stands on an item that is over, so an
+ * agent's words in the same step are not told after its end. Below it,
+ * from the records of the item's live round (after its newest close or
+ * withdrawal), every record of an op counted, the first op of the table
+ * with a spoken record wins, with its newest spoken record; when none is
+ * spoken, the newest record of the first op of the table. So a silent op (a renumber, a move, the
+ * owner's own reopen or answer, which the owner needs no voice to know)
+ * never hides an agent's words that landed in the same step: the change
+ * carries the spoken record's op, id, text and spoken text, and the
+ * token the item holds now with the token it held before.
+ *
+ * Not ops of the item, never told for it: a close its successor made (a
+ * notice replaced: the successor's change), a renumber of an item that is
+ * over, a stale mark (its agent's silence in the group, told once for the
+ * group by {@link projectChanges}), a rename of its project's letters and
+ * an adoption of its 2.2.0 group (each its project's one change).
+ */
+function itemOps(was: SnapshotItem, item: SnapshotItem): ItemOps {
+  if (isOver(item) && (item.state !== was.state || item.round > was.round)) {
+    // A notice its successor ended: the successor's record names it, not this item.
+    if (item.state === "withdrawn" && (item.replaced_by ?? null) !== null)
+      return noOps("replacement");
+    return { ops: [item.state === "done" ? "closed" : "withdrawn"], ended: true, leftOut: null };
+  }
+  const ops: PulseChangeOp[] = [];
+  if (item.round > was.round) ops.push("reopened");
+  if (newOwnerAnswer(was, item)) ops.push("answered");
+  if (EDITABLE.some((field) => item[field] !== was[field]) || replacedByEdit(was, item))
+    ops.push("edited");
   const moved = newestDiffEntry(item.diff, "moved");
-  if (moved !== null && !was.diff.some((entry) => entry.id === moved.id)) return "moved";
-  if (item.number !== was.number)
-    return lettersOf(item.number) !== lettersOf(was.number) ? "renamed" : "renumbered";
+  if (moved !== null && !was.diff.some((entry) => entry.id === moved.id)) ops.push("moved");
+  const renumbered = numberOf(item.number) !== numberOf(was.number);
+  if (renumbered && !isOver(item)) ops.push("renumbered");
+  if (ops.length > 0) return { ops, ended: false, leftOut: null };
+  if (renumbered) return noOps("ended-renumber");
+  if (item.stale && !was.stale) return noOps("stale");
+  if (item.number !== was.number) return noOps("letters");
   const adopted = newestDiffEntry(item.diff, "adopted");
-  if (adopted !== null && !was.diff.some((entry) => entry.id === adopted.id)) return "adopted";
-  if (EDITABLE.some((field) => item[field] !== was[field])) return "edited";
-  if (item.stale && !was.stale) return "stale";
-  return null;
+  if (adopted !== null && !was.diff.some((entry) => entry.id === adopted.id))
+    return noOps("adoption");
+  return noOps(null);
+}
+
+/** Whether a voice says the change an entry of an item's recent changes makes. */
+function entrySpoken(entry: SnapshotDiffEntry, summary: string): boolean {
+  // A renumber is the board's own repair: never spoken (change pulse-causal-scope).
+  if (entry.op === "renumbered") return false;
+  return (
+    spokenOfChange(
+      {
+        text: entry.text,
+        spoken_text: entry.spoken_text ?? null,
+        fixed: entry.fixed ?? false,
+        via: entry.via ?? null,
+        actor: entry.authority === "human" ? "owner" : "agent",
+      },
+      summary,
+    ).spoken !== null
+  );
 }
 
 /** One change of an item: its op, its tokens, and the record that made it (design D15). */
@@ -718,11 +876,16 @@ interface ItemChange {
   readonly op: PulseChangeOp;
   readonly token: string;
   readonly previousToken: string | null;
-  /** The record's id, `null` for a change no record made (a stale mark). */
+  /** The record's id. */
   readonly id: string | null;
   readonly at: string;
   readonly text: string;
+  /** The key of the fixed sentence `text` is, `null` for its writer's own (change pulse-sentence-key). */
+  readonly sentenceKey: string | null;
+  readonly sentenceValues: PulseSentenceValues | null;
   readonly spoken_text: string | null;
+  /** The tag the writing agent stated (change pulse-writing-language); `null` when none. */
+  readonly language: string | null;
   readonly fixed: boolean;
   /** The semantic marker of the record (change pulse-silence), when its entry holds one. */
   readonly via: "seen" | null;
@@ -737,29 +900,32 @@ interface ItemChange {
 }
 
 /**
- * The changes of an item on the new board (design D7, D15), each with the
- * id, time and text of one entry of the item's recent changes as the
- * board's JSON holds it, so no change pairs a record with the time or the
- * sentence of another:
+ * The change of an item on the new board (design D7, D15; change
+ * pulse-causal-scope), at most one, with the id, time and text of one
+ * entry of the item's recent changes as the board's JSON holds it, so no
+ * change pairs a record with the time or the sentence of another; and the
+ * reason a change was left out, when one was:
  *
  *  - an item the previous snapshot did not hold (new to this machine, or
- *    back after its retention) is one change, its newest entry with that
- *    entry's op: `raised` only when the newest entry is the raise;
- *  - an item it held is one change of the first op that holds, with the
- *    newest entry of that op; when that entry left the ten, the newest
- *    entry stands for the change with its own op;
- *  - a token whose number and letters both changed is two changes,
- *    `renumbered` then `renamed`, each with its own record and its own
- *    pair of tokens, the chain unbroken;
- *  - a `stale` change has no record: no id, the boundary instant `staleAt`
- *    and the fixed sentence of the stale mark.
+ *    back after its retention) is one change, its newest own entry that
+ *    is no placement (no move, no renumber) and no archive, with that entry's op
+ *    (`raised` when the raise is the newest), `firstSight` (the fold's,
+ *    kept apart from the ten) when the ten hold none, unless the item is
+ *    already closed or withdrawn: then it makes none;
+ *  - an item it held is one change, chosen from the ops {@link itemOps}
+ *    names by its table: an end of the item outright, else the first op
+ *    whose record of this step is spoken, else the first op; with that
+ *    record's entry. When no entry of this step is left in the ten, the
+ *    newest entry of the first op, else of an op of the item's own,
+ *    stands for the change with its own op.
  */
 function itemChanges(
   was: SnapshotItem | undefined,
   item: SnapshotItem,
-  staleAt: string,
-): ItemChange[] {
-  const newest = item.diff.at(-1);
+  firstSight: SnapshotDiffEntry | null = null,
+): { readonly changes: ItemChange[]; readonly leftOut: LeftOutReason | null } {
+  // The newest entry of the item's own, never one a project's record wrote.
+  const newestOwn = item.diff.findLast((entry) => !PROJECT_OPS.has(entry.op));
   // The editable fields the edit changed, in the editable set's order
   // (change pulse-whole-item): an `edited` change of an item the previous
   // snapshot did not hold has no previous values, and reports `null`.
@@ -778,7 +944,11 @@ function itemChanges(
     id: entry.id,
     at: entry.at,
     text: entry.text,
+    // The snapshot this rebuild built holds the key of every entry.
+    sentenceKey: entry.sentence_key ?? null,
+    sentenceValues: entry.sentence_values ?? null,
     spoken_text: entry.spoken_text ?? null,
+    language: entry.language ?? null,
     fixed: entry.fixed ?? false,
     via: entry.via ?? null,
     details: item.details,
@@ -786,42 +956,40 @@ function itemChanges(
     answer: entry.answer ?? null,
     reason: entry.reason ?? null,
   });
-  // Every item holds its raise or ten newer entries: its list is never empty.
-  if (was === undefined) return newest === undefined ? [] : [whole(newest, null)];
-  const op = itemOp(was, item);
-  if (op === null) return [];
+  if (was === undefined) {
+    // First seen already over: arrived by sync, or back from retention, closed.
+    if (isOver(item)) return { changes: [], leftOut: "first-seen-ended" };
+    // Its newest change that is no placement, also when more moves than
+    // the ten hold came after it (the fold keeps it apart from the ten).
+    const first =
+      item.diff.findLast((entry) => !NOT_FIRST_SIGHT.has(entry.op)) ?? firstSight ?? newestOwn;
+    return { changes: first === undefined ? [] : [whole(first, null)], leftOut: null };
+  }
+  const { ops, ended, leftOut } = itemOps(was, item);
+  if (ops.length === 0) return { changes: [], leftOut };
   const previousToken = was.number === item.number ? null : was.number;
-  if (op === "stale") {
-    const text = PULSE_STRINGS.staleSentence;
-    return [
-      {
-        op,
-        token: item.number,
-        previousToken,
-        id: null,
-        at: staleAt,
-        text,
-        spoken_text: null,
-        fixed: true,
-        via: null,
-        details: item.details,
-        changed: null,
-        answer: null,
-        reason: null,
-      },
-    ];
-  }
-  if (op === "renamed" && numberOf(item.number) !== numberOf(was.number)) {
-    const renumber = newestDiffEntry(item.diff, "renumbered");
-    const rename = newestDiffEntry(item.diff, "renamed");
-    if (renumber !== null && rename !== null) {
-      // The token between the two: the former letters with the new number.
-      const between = `${lettersOf(was.number)}${numberOf(item.number)}`;
-      return [{ ...whole(renumber, was.number), token: between }, whole(rename, between)];
-    }
-  }
-  const entry = newestDiffEntry(item.diff, op) ?? newest;
-  return entry === undefined ? [] : [whole(entry, previousToken)];
+  // The entries of each op that the previous snapshot did not hold, the
+  // newest first: the records of this step that made it. An op that holds
+  // with no such entry (a field a reopen set, an entry that left the ten)
+  // has no record of its own here to choose. Every entry of an op is a
+  // candidate, so a silent entry of an op (the owner's answer) never
+  // hides a spoken one of the same op (an answer an agent relayed). An
+  // item the step did not end is told from its live round only: the
+  // entries after its newest close or withdrawal, so the words of a round
+  // the step closed are not brought back by a later reopen.
+  const shown = new Set(was.diff.map((entry) => entry.id));
+  const lastEnd = item.diff.findLastIndex((e) => e.op === "closed" || e.op === "withdrawn");
+  const told = ended || lastEnd < 0 ? item.diff : item.diff.slice(lastEnd + 1);
+  const candidates = ops.flatMap((op) =>
+    told.filter((e) => e.op === op && !shown.has(e.id)).toReversed(),
+  );
+  const chosen = ended
+    ? candidates[0]
+    : (candidates.find((entry) => entrySpoken(entry, item.summary)) ?? candidates[0]);
+  // No entry of this step stands for any op (all left the ten): the
+  // newest entry of the first op, else the item's newest own entry.
+  const entry = chosen ?? newestDiffEntry(item.diff, ops[0]!) ?? newestOwn;
+  return { changes: entry === undefined ? [] : [whole(entry, previousToken)], leftOut: null };
 }
 
 const sameLines = (a: SnapshotLines, b: SnapshotLines): boolean =>
@@ -837,10 +1005,13 @@ const blockKey = (project: string, session: string | null): string =>
 
 /**
  * The changes from `previous` to `next`, the snapshot of `fold`: per item
- * those of {@link itemChanges} (design D7, D15), and one per group whose
- * work lines differ. `at` is the clock of the record that made the
- * change, or, for a change no record made (a passed retention, a stale
- * mark), the instant it took effect, never later than `now`.
+ * the one of {@link itemChanges} (design D7, D15), one per group whose
+ * work lines differ, and the project changes of {@link projectChanges}
+ * (change pulse-causal-scope); with the item changes it left out because
+ * another cause made them or the item was over, by reason. `at` is the
+ * clock of the record that made the change, or, for a change no record
+ * made (a passed retention, a stale mark), the instant it took effect,
+ * never later than `now`.
  */
 function diffPulse(
   previous: PulseSnapshot,
@@ -852,7 +1023,8 @@ function diffPulse(
     /** The display names in force in this rebuild, by project key (change pulse-project-names). */
     readonly names: ReadonlyMap<string, string>;
   },
-): PulseChanges {
+): { readonly changes: PulseChanges; readonly leftOut: LeftOut } {
+  const leftOut: LeftOut = {};
   // A project's display name; a 2.2.0 group and outside projects have none.
   const nameOf = (project: string): string | null =>
     fold.projects.has(project) ? (context.names.get(project) ?? null) : null;
@@ -893,26 +1065,38 @@ function diffPulse(
       onBoard.add(item.id);
       const was = before.get(item.id)?.item;
       const folded = fold.items.get(item.id);
-      const staleAt = isoOf(Math.min(folded?.staleAt ?? context.now, context.now));
+      // The fold's entry of a record a change carries: one of the ten, or
+      // the first sight kept apart from them.
+      const entryOf = (id: string): FoldedDiffEntry | undefined =>
+        folded?.diff.find((entry) => entry.id === id) ??
+        (folded?.firstSight?.id === id ? folded.firstSight : undefined);
       // The device of the record a change carries is its origin; a stale mark has no record.
       const originOf = (id: string | null): PulseChangeOrigin =>
-        id === null
-          ? "time"
-          : origin(folded?.diff.find((entry) => entry.id === id)?.device ?? item.updated_device);
+        id === null ? "time" : origin(entryOf(id)?.device ?? item.updated_device);
       // The authority of the record a change carries, as its actor: a
       // stale mark has no record, and so is the product's.
       const actorChangeOf = (id: string | null): PulseChangeActor =>
-        id === null ? "product" : actorOf(folded?.diff.find((entry) => entry.id === id)?.authority);
-      // What a voice says (change pulse-spoken-ear), by the one rule the
-      // queues an earlier release wrote take too ({@link spokenOfChange}):
-      // the writer's sentence, the fixed sentence with the summary after
-      // it for a template, silence for the close the owner's mark of a
-      // notice seen made.
-      const voiceOf = (
-        change: ItemChange,
-      ): { readonly spoken_text: string | null; readonly spoken: string | null } =>
-        spokenOfChange(change, item.summary);
-      for (const change of itemChanges(was, item, staleAt)) {
+        id === null ? "product" : actorOf(entryOf(id)?.authority);
+      // What a voice says (change pulse-spoken-ear, change
+      // pulse-writing-language), by the one rule the queues an earlier
+      // release wrote take too ({@link spokenOfChange}): the writer's
+      // sentence; for a fixed sentence never the sentence, only the
+      // summary's first sentence of a change an agent made; silence for
+      // the close the owner's mark of a notice seen made.
+      // A renumber is the board's own repair of a collision: the page and
+      // a text feed show the new token, no voice says it (change
+      // pulse-causal-scope).
+      const voiceOf = (change: ItemChange): ReturnType<typeof spokenOfChange> => {
+        const voice = spokenOfChange({ ...change, actor: actorChangeOf(change.id) }, item.summary);
+        return change.op === "renumbered"
+          ? { ...voice, spoken: null, spoken_summary: null }
+          : voice;
+      };
+      const firstSight =
+        was === undefined && folded?.firstSight != null ? diffOf([folded.firstSight])[0]! : null;
+      const made = itemChanges(was, item, firstSight);
+      if (made.leftOut !== null) leaveOut(leftOut, made.leftOut);
+      for (const change of made.changes) {
         changes.push({
           op: change.op,
           ...voiceOf(change),
@@ -931,6 +1115,9 @@ function diffPulse(
           at: change.at,
           id: change.id,
           text: change.text,
+          sentence_key: change.sentenceKey,
+          sentence_values: change.sentenceValues,
+          language: change.language,
           details: change.details,
           changed: change.changed,
           answer: change.answer,
@@ -939,77 +1126,15 @@ function diffPulse(
       }
     }
   }
-  const archivedSentence = PULSE_STRINGS.changeSentence.archived;
-  for (const [id, { item, project }] of before) {
+  // An item that left the board is never a change (change
+  // pulse-causal-scope): an archive is the board's housekeeping of an item
+  // already closed or withdrawn, by its retention, by a reached checkpoint
+  // or by an archive record from this machine or another, and the owner
+  // need not learn it. The board, its counts and the item's own history
+  // (its archive entry) show it; the trigger log counts it.
+  for (const [id] of before) {
     if (onBoard.has(id)) continue;
-    const folded = fold.items.get(id);
-    // The archive record that took the item off, when one did (design
-    // D15): the change carries its id, its time, its device and its
-    // sentence together. A retention that passed or a checkpoint reached
-    // with no archive record yet made no record of the item: no id, the
-    // instant it took effect and the fixed sentence.
-    const record = folded?.archiveRecord ?? null;
-    let source: { readonly id: string | null; readonly at: string; readonly device: string | null };
-    let text = archivedSentence;
-    let spokenText: string | null = null;
-    let fixed = true;
-    let via: "seen" | null = null;
-    if (record !== null) {
-      source = { id: record.id, at: isoOf(record.at), device: record.device };
-      // The entry left the ten only when ten later changes followed: the fixed sentence then.
-      const entry = folded!.diff.find((e) => e.id === record.id);
-      text = entry?.text ?? archivedSentence;
-      spokenText = entry?.spoken_text ?? null;
-      fixed = entry === undefined || entry.fixed;
-      via = entry?.via ?? null;
-    } else {
-      const device =
-        folded !== undefined && folded.archivedAt !== null ? folded.archivedDevice : null;
-      const ms = folded?.archivedAt ?? context.now;
-      source = { id: null, at: isoOf(device === null ? Math.min(ms, context.now) : ms), device };
-    }
-    const voice = spokenOfChange({ text, spoken_text: spokenText, fixed, via }, item.summary);
-    // An archive no record made whose origin is time — a retention that
-    // passed or a reached checkpoint (change pulse-silence) — is silent: a
-    // voice says nothing for an item the board forgot by its rule. An
-    // archive carried in from another device keeps its sentence.
-    const silent = source.id === null && source.device === null;
-    changes.push({
-      op: "archived",
-      token: item.number,
-      previous_token: null,
-      item: id,
-      kind: item.kind,
-      project,
-      project_name: nameOf(project),
-      project_spoken_name: spokenOf(project),
-      // The archive record's own write when one took the item off
-      // (even when its entry aged out of the ten); a retention or a
-      // checkpoint that reached with no record is the product's.
-      actor:
-        source.id === null
-          ? "product"
-          : actorOf(
-              folded?.diff.find((entry) => entry.id === source.id)?.authority ??
-                folded?.archiveRecord?.authority,
-            ),
-      summary: item.summary,
-      waiting: item.waiting,
-      state: item.state,
-      origin: origin(source.device),
-      at: source.at,
-      id: source.id,
-      text,
-      spoken_text: silent ? null : voice.spoken_text,
-      spoken: silent ? null : voice.spoken,
-      // The item's details as the previous snapshot holds them (change
-      // pulse-whole-item); an archive holds no answer, no reason and no
-      // list of edited fields.
-      details: item.details,
-      changed: null,
-      answer: null,
-      reason: null,
-    });
+    leaveOut(leftOut, fold.items.get(id)?.archivedByCheckpoint === true ? "checkpoint" : "archive");
   }
   // One change per block whose lines differ from the same block's before
   // (design D11): a session's block by its session, the 2.2.0 one apart.
@@ -1040,18 +1165,29 @@ function diffPulse(
         text: block.text ?? null,
         spoken_text: block.spoken_text ?? null,
         spoken: block.spoken_text ?? block.text ?? null,
+        // The tag the agent stated with the write that set the lines.
+        language: block.language ?? null,
         origin: origin(block.device),
         at: block.at,
       });
     }
   }
-  return { changes, line_changes: lineChanges };
+  const projects = projectChanges(previous, next, fold, {
+    device: context.device,
+    now: context.now,
+    nameOf,
+    spokenOf,
+  });
+  return {
+    changes: { changes, line_changes: lineChanges, project_changes: projects },
+    leftOut,
+  };
 }
 
 /** `last_change_at` of a rebuild with changes: the later of the previous value and theirs. */
 function latestChangeAt(previous: string | null, changes: PulseChanges): string | null {
   let latest = previous === null ? null : Date.parse(previous);
-  for (const change of [...changes.changes, ...changes.line_changes]) {
+  for (const change of [...changes.changes, ...changes.line_changes, ...changes.project_changes]) {
     const ms = Date.parse(change.at);
     if (latest === null || ms > latest) latest = ms;
   }
@@ -1062,13 +1198,13 @@ function latestChangeAt(previous: string | null, changes: PulseChanges): string 
 // The refresh (design D5)
 // ---------------------------------------------------------------------------
 
-/** The stream of the shared settings: the board language and the view writer role. */
+/** The stream of the shared settings: the view writer role, the project order and names. */
 const SETTINGS_STREAM = "settings";
 
 /**
  * The shards the cheap check watches (design D10.3): the `pulse` shards
  * of `shared`, and the `settings` shards beside them, which carry the
- * board language and the view writer role; `null` when they cannot be
+ * view writer role and the project order and names; `null` when they cannot be
  * listed.
  */
 function boardShards(store: StoreHandle): ShardEntry[] | null {
@@ -1092,7 +1228,11 @@ const sourceKey = (shard: ShardEntry): string => `shared/${shard.rel}`;
  * it, and is rebuilt once whatever its stamps.
  */
 export const PULSE_SETTINGS_APPLIED: ReadonlyArray<string> = Object.freeze([
-  SETTING_PULSE_LANGUAGE,
+  // The key of the board language an earlier release applied (change
+  // pulse-writing-language): no setting now, it stays in the list so a
+  // snapshot this release builds is not rebuilt by an earlier release
+  // still running on the machine, and the reverse.
+  "pulse.language",
   SETTING_PULSE_PROJECT_ORDER,
   SETTING_PULSE_PROJECT_NAMES,
 ]);
@@ -1105,9 +1245,9 @@ const appliesAll = (disk: PulseSnapshot): boolean =>
 function unchanged(store: StoreHandle, disk: PulseSnapshot, now: number): boolean {
   if (!appliesAll(disk)) return false;
   // A snapshot an earlier release built holds its fixed sentences in the
-  // board language, and its page shows them: it is rebuilt once, with the
-  // old snapshot as the diff baseline, so no change replays.
-  if (disk.fixed_words !== PULSE_DEFAULT_LANGUAGE) return false;
+  // language of its time, and its page shows them: it is rebuilt once,
+  // with the old snapshot as the diff baseline, so no change replays.
+  if (disk.fixed_words !== PULSE_FIXED_LANGUAGE) return false;
   // A diff entry without its authority was written by a release before
   // the actor change: the metadata is rebuilt once, with the old
   // snapshot as the diff baseline, so no change replays and the entries
@@ -1200,9 +1340,6 @@ export function pulseViewWriterRole(store: StoreHandle): boolean | null {
 }
 
 interface BoardSettings {
-  readonly language: string | null;
-  /** Whether `pulse.language` in force was seeded from a write's `owner_language`. */
-  readonly seeded: boolean;
   readonly viewWriter: boolean;
   /** Whether the `settings` stream was read whole: the role is known, not a caller's guess. */
   readonly whole: boolean;
@@ -1212,23 +1349,18 @@ interface BoardSettings {
   readonly names: ReadonlyMap<string, string>;
 }
 
-/** The board language and the view writer role, from the `settings` stream of `shared`. */
+/** The view writer role, the project order and names, from the `settings` stream of `shared`. */
 function readSettings(store: StoreHandle, options: RefreshOptions): BoardSettings {
   const records = readSettingsRecords(store);
   // A caller that knows its role keeps it when the settings cannot be read whole.
   if (records === null)
     return {
-      language: null,
-      seeded: false,
       viewWriter: options.viewWriter ?? false,
       whole: false,
       order: null,
       names: new Map(),
     };
-  const { language, seeded } = boardLanguage(records);
   return {
-    language,
-    seeded,
     viewWriter: options.viewWriter ?? foldViewWriter(records).writer === store.device,
     whole: true,
     order: pulseProjectOrderOf(records),
@@ -1237,40 +1369,9 @@ function readSettings(store: StoreHandle, options: RefreshOptions): BoardSetting
 }
 
 /**
- * The board language and whether it was seeded (design D9): the setting
- * `pulse.language` when a record sets it, else `null` for the default
- * `en`, which stays unset so the first real seed still applies.
- */
-function boardLanguage(records: ReadonlyArray<StoreRecord>): {
-  readonly language: string | null;
-  readonly seeded: boolean;
-} {
-  const settings = foldSettings(records);
-  const value = settingValue(settings, SETTING_PULSE_LANGUAGE);
-  if (typeof value !== "string") return { language: null, seeded: false };
-  return { language: value, seeded: settingSeeded(settings, SETTING_PULSE_LANGUAGE) };
-}
-
-/**
- * The board language now (design D9), for an answer that folds no board,
- * a refusal: `pulse.language` from the `settings` stream read whole, else
- * the default; when that stream cannot be read whole, the language of the
- * snapshot on disk, else the default. Never throws.
- */
-export function pulseBoardLanguage(store: StoreHandle): string {
-  try {
-    const records = readSettingsRecords(store);
-    if (records !== null) return boardLanguage(records).language ?? PULSE_DEFAULT_LANGUAGE;
-  } catch {
-    // a stream that cannot be listed: the snapshot on disk names the language
-  }
-  return readPulseSnapshot(store)?.language ?? PULSE_DEFAULT_LANGUAGE;
-}
-
-/**
  * Whether the turn reminder is on (the setting `pulse.turn_reminder`,
  * change pulse-notices, design D11): from the `settings` stream of
- * `shared` read whole, as the language is. On, the default, when the
+ * `shared` read whole. On, the default, when the
  * stream cannot be read whole or listed. Never throws.
  */
 export function pulseTurnReminderOn(store: StoreHandle): boolean {
@@ -1298,8 +1399,6 @@ function inMemory(
     // Never written, so no index file was written with it.
     generation: null,
     now,
-    language: disk?.language ?? PULSE_DEFAULT_LANGUAGE,
-    languageSeeded: disk?.language_seeded ?? false,
     lastChangeAt: disk?.last_change_at ?? newestAt(fold),
     source: {},
     ...settingsInForce(store, disk),
@@ -1380,6 +1479,7 @@ function queueChanges(
   store: StoreHandle,
   previous: PulseSnapshot,
   changes: PulseChanges,
+  leftOut: LeftOut,
   now: number,
   options: RefreshOptions,
   earlier: { readonly index: SpellingIndex; readonly snapshot: PulseSnapshot },
@@ -1387,6 +1487,7 @@ function queueChanges(
   queuePulseChanges(store, {
     previousChangeAt: previous.last_change_at,
     changes,
+    leftOut,
     now,
     earlier,
     ...(options.configPath !== undefined ? { configPath: options.configPath } : {}),
@@ -1550,18 +1651,14 @@ function rebuild(store: StoreHandle, options: RefreshOptions, deadline: Deadline
   // one rebuild wrote both.
   const spellings = buildSpellingIndex(fold);
   const generation = sha256Hex(JSON.stringify(spellings));
-  // Settings that cannot be read whole keep the language of the snapshot
-  // on disk, and their shards are stamped as not settled, so the next
+  // Settings that cannot be read whole keep the order and names of the
+  // snapshot on disk, and their shards are stamped as not settled, so the next
   // entry point reads them again instead of trusting this build.
   const built = buildSnapshot(fold, {
     storeId: store.storeId,
     device: store.device,
     generation,
     now,
-    language: settings.whole
-      ? (settings.language ?? PULSE_DEFAULT_LANGUAGE)
-      : (disk?.language ?? PULSE_DEFAULT_LANGUAGE),
-    languageSeeded: settings.whole ? settings.seeded : (disk?.language_seeded ?? false),
     lastChangeAt: disk === null ? newestAt(fold) : disk.last_change_at,
     source: settings.whole ? source : unsettledSettings(source),
     order: settings.whole ? settings.order : (disk?.project_order ?? null),
@@ -1570,16 +1667,21 @@ function rebuild(store: StoreHandle, options: RefreshOptions, deadline: Deadline
     // snapshot on disk did; its settings shards are not settled anyway.
     settingsApplied: settings.whole ? PULSE_SETTINGS_APPLIED : (disk?.settings_applied ?? []),
   });
-  const changes =
+  const diffed =
     disk === null
-      ? NO_CHANGES
+      ? { changes: NO_CHANGES, leftOut: {} }
       : diffPulse(disk, built, fold, {
           device: store.device,
           now,
           names: settings.whole ? settings.names : namesOnDisk(disk),
         });
+  const changes = diffed.changes;
+  const changed =
+    changes.changes.length > 0 ||
+    changes.line_changes.length > 0 ||
+    changes.project_changes.length > 0;
   const snapshot: PulseSnapshot =
-    disk !== null && (changes.changes.length > 0 || changes.line_changes.length > 0)
+    disk !== null && changed
       ? { ...built, last_change_at: latestChangeAt(disk.last_change_at, changes) }
       : built;
   // The index first and the snapshot after it: the snapshot's stamps are
@@ -1607,11 +1709,15 @@ function rebuild(store: StoreHandle, options: RefreshOptions, deadline: Deadline
     noteWriteFailure(store, PULSE_SNAPSHOT_FILE, path, err);
     return { snapshot, rebuilt: true, changes: NO_CHANGES, incomplete: [], fold };
   }
-  const changed = changes.changes.length > 0 || changes.line_changes.length > 0;
-  if (disk !== null && changed)
-    queueChanges(store, disk, changes, now, options, { index: spellings, snapshot });
+  // A rebuild that left a change out logs it even when it queues none
+  // (change pulse-causal-scope): a checkpoint's archives, say.
+  if (disk !== null && (changed || Object.keys(diffed.leftOut).length > 0))
+    queueChanges(store, disk, changes, diffed.leftOut, now, options, {
+      index: spellings,
+      snapshot,
+    });
   // A change of the board, or of anything else the page shows (design
-  // D10): its language alone (a settings shard, design D9.2), the marks
+  // D10): a project's order or name alone (a settings shard), the marks
   // "was" (a renumber's mark ended, design D2), the notice of a 2.2.0
   // writer (design D12.3), a block of work lines that ended or went silent
   // and the count of the blocks not shown (design D11), an item moved

@@ -16,7 +16,7 @@
  *    `Brain/_brain.yaml` (`./settings-yaml-edit.ts`), as before the store.
  *
  * A store-native setting (`STORE_NATIVE_SETTINGS` in `./settings-names.ts`,
- * such as `pulse.language`) has no `_brain.yaml` home: it is a store record
+ * such as `pulse.turn_reminder`) has no `_brain.yaml` home: it is a store record
  * under its own key on every machine, switched or not, checked by its own
  * validator.
  *

@@ -159,6 +159,7 @@ export function applyMoveRecord(
       readonly op: PulseDiffOp;
       readonly text: string | null;
       readonly spoken_text: string | null;
+      readonly language: string | null;
       readonly device: string;
       readonly authority: PulseAuthority;
       /** Whether the sentence is the record's own; as in the fold's entries (change pulse-spoken-ear). */
@@ -194,6 +195,8 @@ export function applyMoveRecord(
     op: "moved",
     text: null,
     spoken_text: null,
+    // The owner's move: no agent wrote it.
+    language: null,
     device: record.device,
     // The owner's verb (`o2b brain pulse move`), whatever body authority names.
     authority: "human",

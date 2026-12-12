@@ -4,8 +4,8 @@
  * `PULSE_BLOCK_CHARS` in the host's own measure, counted on the text as
  * it is printed (neutralised inside the untrusted fence):
  *
- *     Pulse board (<language>), project <p>: <o> open, <a> answered, <s> stale.
- *     [Board language: <language>. Write every text the owner reads in <language>.]
+ *     Pulse board, project <p>: <o> open, <a> answered, <n> notices, <s> stale.
+ *     <the one instruction on the language of the board's texts>
  *     =<n>[ (<marks>)] <kind>[ <blocked|continuing>][ stale]: <summary cut to fit>
  *     ...
  *     Replies waiting: =<n>, =<n>. Read and write with brain_pulse.
@@ -19,24 +19,20 @@
  * Items in the page's order (open items by number, then the answered
  * ones); a group with no open or answered item, and a session with no
  * group, get no block at all. Every fixed word is English (`i18n.ts`,
- * design D9); the line under the header, on a board whose language is
- * not English, names that language for the agent's texts. The session start
+ * design D9); the line under the header is the one instruction on the
+ * language of the board's texts, naming no language (change
+ * pulse-writing-language). The session start
  * hook and `brain_context` deliver the same text, fenced as untrusted:
  * the agents wrote the summaries.
  */
 
 import { fenceUntrustedContent, neutralizeUntrustedText } from "../brain/untrusted-source.ts";
 import { PULSE_ASK_RULE } from "./ask-rule.ts";
+import { PULSE_LANGUAGE_RULE } from "./language-rule.ts";
 import { PULSE_BLOCK_CHARS, PULSE_BLOCK_ORIGIN } from "./constants.ts";
 import { openPulseStore } from "./handler.ts";
 import { pulseFolderKeyOf, pulseGroupOf } from "./identity.ts";
-import {
-  PULSE_STRINGS,
-  pulseGroupLabel,
-  pulseOwnerLanguageLine,
-  pulseTokenMarks,
-  type PulseStrings,
-} from "./i18n.ts";
+import { PULSE_STRINGS, pulseGroupLabel, pulseTokenMarks, type PulseStrings } from "./i18n.ts";
 import { readPulseSnapshot, pulseTurnReminderOn, refreshPulse } from "./snapshot.ts";
 import { pulseLiveItems, pulseSections, pulseShownStale } from "./listing.ts";
 import { servedPulseWebAddress } from "./watch-state.ts";
@@ -44,7 +40,7 @@ import type { PulseSnapshot, SnapshotItem } from "./types.ts";
 
 /**
  * A closing line of the block with the ask rule's clause after it: a
- * fixed English text, whatever the board language (the pulse ask rule).
+ * fixed English text, like every fixed word (the pulse ask rule).
  */
 const withAskClause = (footer: string): string => `${footer} ${PULSE_ASK_RULE.footer}`;
 
@@ -125,19 +121,17 @@ function renderPulseBlock(
   const measure = (printed: string): number => host(neutralizeUntrustedText(printed));
   const max = options.maxChars ?? PULSE_BLOCK_CHARS;
   const strings = PULSE_STRINGS;
-  const tag = snapshot.language;
   const sections = groups.flatMap((g) => pulseSections(g.items));
   const answered = sections.flatMap((s) => s.answered);
-  // The fixed words are English; on a board whose language is not, the
-  // line under the header names it for the agent's texts.
-  const named = pulseOwnerLanguageLine(tag);
+  // The fixed words are English; the line under the header is the one
+  // instruction on the language of the board's texts, naming none.
   const headerOf = (label: string): string =>
-    strings.blockHeader(tag, label, {
+    strings.blockHeader(label, {
       open: live.length - answered.length - sections.reduce((n, s) => n + s.news.length, 0),
       answered: answered.length,
       news: sections.reduce((n, s) => n + s.news.length, 0),
       stale: live.filter((i) => pulseShownStale(i)).length,
-    }) + (named === null ? "" : `\n${named}`);
+    }) + `\n${PULSE_LANGUAGE_RULE}`;
   const own = snapshot.groups.find((g) => g.project === group && g.kind === "project");
   const header = headerOf(
     labelThatFits(

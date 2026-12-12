@@ -47,7 +47,7 @@ import {
   NO_TOKENS,
   changeTextProblem,
   firstSentence,
-  spokenFixedSentence,
+  spokenSummaryOf,
   spokenTextProblem,
 } from "../../../src/core/pulse/text-shape.ts";
 import { boardTokens } from "../../../src/core/pulse/tokens.ts";
@@ -1465,6 +1465,7 @@ describe("the writes the sentence is checked on", () => {
       expect(refreshPulse(handle(), { now: () => T0 }).changes).toEqual({
         changes: [],
         line_changes: [],
+        project_changes: [],
       });
       const at = T0 + MINUTE;
       putRecords(m, [
@@ -1485,6 +1486,7 @@ describe("the writes the sentence is checked on", () => {
           text: null,
           spoken_text: null,
           spoken: null,
+          language: null,
           origin: "local",
           at: new Date(at).toISOString(),
         },
@@ -1506,6 +1508,7 @@ describe("the writes the sentence is checked on", () => {
       expect(refreshPulse(handle(), { now: () => T0 }).changes).toEqual({
         changes: [],
         line_changes: [],
+        project_changes: [],
       });
       const at = T0 + MINUTE;
       putRecords(m, [
@@ -1532,6 +1535,7 @@ describe("the writes the sentence is checked on", () => {
       expect(refreshPulse(handle(), { now: () => T0 }).changes).toEqual({
         changes: [],
         line_changes: [],
+        project_changes: [],
       });
       // The session writes its lines, then raises an item; both reach the next rebuild.
       const written = T0 + MINUTE;
@@ -1637,7 +1641,7 @@ describe("the writes the sentence is checked on", () => {
       touchShard();
       const result = refreshPulse(handle(), { now: () => Date.now() });
       expect(result.rebuilt).toBe(true);
-      expect(result.changes).toEqual({ changes: [], line_changes: [] });
+      expect(result.changes).toEqual({ changes: [], line_changes: [], project_changes: [] });
       // The block keeps the sentence of the record that set its lines.
       expect(blocksOnDisk()[0]).toMatchObject({ text: SENTENCE, lines: { now: "Working" } });
     });
@@ -1659,13 +1663,14 @@ describe("the writes the sentence is checked on", () => {
       expect(refreshPulse(handle(), { now: () => T0 + MINUTE }).changes).toEqual({
         changes: [],
         line_changes: [],
+        project_changes: [],
       });
       expect(blocksOnDisk()[0]!["text"]).toBeNull();
       withoutText();
       touchShard();
       const same = refreshPulse(handle(), { now: () => T0 + 2 * MINUTE });
       expect(same.rebuilt).toBe(true);
-      expect(same.changes).toEqual({ changes: [], line_changes: [] });
+      expect(same.changes).toEqual({ changes: [], line_changes: [], project_changes: [] });
       expect(blocksOnDisk()[0]!["text"]).toBeNull();
       // A lines record 2.4.0 wrote changes the lines: the line change carries null.
       const at = T0 + 3 * MINUTE;
@@ -1780,6 +1785,7 @@ describe("the change command's document", () => {
         "spoken",
         "spoken_text",
         "text",
+        "language",
       ].toSorted(),
     );
   });
@@ -1868,7 +1874,7 @@ describe("the change command's document", () => {
 
 describe("the rule of a spoken text", () => {
   test("an absent one is refused as required, saying what to write", () => {
-    const problem = spokenTextProblem(undefined, "ru", TOKENS, "spoken_text");
+    const problem = spokenTextProblem(undefined, TOKENS, "spoken_text");
     expect(problem).not.toBeNull();
     expect(problem!.field).toBe("spoken_text");
     expect(problem!.message).toContain(
@@ -1876,59 +1882,27 @@ describe("the rule of a spoken text", () => {
     );
   });
 
-  test("a plain sentence of the board language passes", () => {
-    expect(spokenTextProblem("Сборка зелёная, откат не нужен", "ru", TOKENS, "spoken_text")).toBe(
-      null,
-    );
+  test("a plain sentence passes, in whatever language the agent writes", () => {
+    expect(spokenTextProblem("Сборка зелёная, откат не нужен", TOKENS, "spoken_text")).toBe(null);
   });
 
   test("a digit is refused, naming the field and what to write instead", () => {
-    const problem = spokenTextProblem(
-      "Сделано за три, осталось ещё 3 дня",
-      "ru",
-      TOKENS,
-      "spoken_text",
-    );
+    const problem = spokenTextProblem("Сделано за три, осталось ещё 3 дня", TOKENS, "spoken_text");
     expect(problem).not.toBeNull();
     expect(problem!.field).toBe("spoken_text");
     expect(problem!.message).toContain("holds a digit (3)");
-    expect(problem!.message).toContain(
-      "write numbers and names in words as they are pronounced in the board language",
-    );
-    // A Latin-script board refuses the digit too: only the digit rule applies there.
-    expect(spokenTextProblem("Shipped in 3 days", "en", TOKENS, "spoken_text")!.message).toContain(
+    expect(problem!.message).toContain("write numbers and names in words as they are pronounced");
+    // A sentence in Latin letters is refused the digit too.
+    expect(spokenTextProblem("Shipped in 3 days", TOKENS, "spoken_text")!.message).toContain(
       "holds a digit (3)",
     );
   });
 
-  test("a Latin letter is refused on a board whose language is not Latin", () => {
-    const problem = spokenTextProblem(
-      "Обновили ZCode до новой версии",
-      "ru",
-      TOKENS,
-      "spoken_text",
-    );
-    expect(problem).not.toBeNull();
-    expect(problem!.message).toContain("holds a Latin letter (Z)");
-    expect(problem!.message).toContain("board language");
-    // The same sentence passes on a Latin-script board, digits aside.
-    expect(spokenTextProblem("Updated ZCode to a new version", "en", TOKENS, "spoken_text")).toBe(
-      null,
-    );
-  });
-
-  test("a numeric language variant is no script subtag: the primary language decides", () => {
-    // `1996` names a variant of German, not a script: an ordinary German
-    // sentence passes, as it does with a bare `de`.
-    expect(spokenTextProblem("Die Arbeit ist fertig", "de-1996", TOKENS, "spoken_text")).toBe(null);
-    expect(spokenTextProblem("Die Arbeit ist fertig", "de-DE-1996", TOKENS, "spoken_text")).toBe(
-      null,
-    );
-    expect(spokenTextProblem("Die Arbeit ist fertig", "de", TOKENS, "spoken_text")).toBe(null);
-    // An explicit script subtag keeps deciding: `Latn` allows Latin
-    // letters, another script refuses them.
-    expect(spokenTextProblem("Обновили ZCode", "ru-Latn", TOKENS, "spoken_text")).toBe(null);
-    expect(spokenTextProblem("Обновили ZCode", "ru-Cyrl", TOKENS, "spoken_text")).not.toBeNull();
+  test("no letter is refused for its script (change pulse-writing-language)", () => {
+    // A Latin name inside a Cyrillic sentence, and a sentence of Latin letters: both pass.
+    expect(spokenTextProblem("Обновили ZCode до новой версии", TOKENS, "spoken_text")).toBe(null);
+    expect(spokenTextProblem("Updated ZCode to a new version", TOKENS, "spoken_text")).toBe(null);
+    expect(spokenTextProblem("Die Arbeit ist fertig", TOKENS, "spoken_text")).toBe(null);
   });
 
   test("the bounds of the limit are 160 and 161 code points", () => {
@@ -1936,19 +1910,19 @@ describe("the rule of a spoken text", () => {
     // the limit cannot slip past the test.
     const at160 = "слово".repeat(32);
     expect([...at160].length).toBe(160);
-    expect(spokenTextProblem(at160, "ru", TOKENS, "spoken_text")).toBe(null);
+    expect(spokenTextProblem(at160, TOKENS, "spoken_text")).toBe(null);
     const at161 = `${at160}а`;
     expect([...at161].length).toBe(161);
-    expect(spokenTextProblem(at161, "ru", TOKENS, "spoken_text")!.message).toContain(
+    expect(spokenTextProblem(at161, TOKENS, "spoken_text")!.message).toContain(
       "must hold at most 160",
     );
   });
 
   test("an empty one is refused as required, not ignored", () => {
-    const problem = spokenTextProblem("", "ru", TOKENS, "spoken_text");
+    const problem = spokenTextProblem("", TOKENS, "spoken_text");
     expect(problem).not.toBeNull();
     expect(problem!.message).toContain("spoken_text is required: one short sentence for the ear");
-    expect(spokenTextProblem("   ", "ru", TOKENS, "spoken_text")).not.toBeNull();
+    expect(spokenTextProblem("   ", TOKENS, "spoken_text")).not.toBeNull();
   });
 
   test.each([
@@ -1976,7 +1950,7 @@ describe("the rule of a spoken text", () => {
     ["a backtick", "Ran `bun test`", "en", "no backtick"],
     ["a line break", "Две строки\nодной", "ru", "must be one line"],
   ])("%s is refused: %j", (_label, text, language, message) => {
-    const problem = spokenTextProblem(text, language, TOKENS, "spoken_text");
+    const problem = spokenTextProblem(text, TOKENS, "spoken_text");
     expect(problem).not.toBeNull();
     expect(problem!.message).toContain(message);
   });
@@ -1987,76 +1961,73 @@ describe("the rule of a spoken text", () => {
     ["The release notes need your word before Friday.", "en"],
     ["Ready? Then ship it, as planned.", "en"],
   ])("a clean sentence for the ear passes: %j", (text, language) => {
-    expect(spokenTextProblem(text, language, TOKENS, "spoken_text")).toBe(null);
+    expect(spokenTextProblem(text, TOKENS, "spoken_text")).toBe(null);
   });
 
   test("every refusal of the field ends with the hint of the ear", () => {
-    const hint = "as they are pronounced in the board language";
+    const hint = "as they are pronounced";
     for (const value of ["", "Пункт o2b4 закрыт", 5, "Две строки\nодной"]) {
-      const problem = spokenTextProblem(value, "ru", TOKENS, "spoken_text");
+      const problem = spokenTextProblem(value, TOKENS, "spoken_text");
       expect(problem).not.toBeNull();
       expect(problem!.message.endsWith(hint)).toBe(true);
     }
   });
 
   test("every refusal of the change text rule applies: a token, a line break, brackets, a private region", () => {
-    expect(spokenTextProblem("Пункт o2b4 закрыт", "ru", TOKENS, "spoken_text")!.message).toContain(
+    expect(spokenTextProblem("Пункт o2b4 закрыт", TOKENS, "spoken_text")!.message).toContain(
       "holds an item token (o2b4)",
     );
-    expect(spokenTextProblem("Две строки\nодной", "ru", TOKENS, "spoken_text")!.message).toContain(
+    expect(spokenTextProblem("Две строки\nодной", TOKENS, "spoken_text")!.message).toContain(
       "must be one line",
     );
-    expect(
-      spokenTextProblem("Файл [notes.md] обновлён", "ru", TOKENS, "spoken_text")!.message,
-    ).toContain("holds no square bracket, no backtick and no address");
+    expect(spokenTextProblem("Файл [notes.md] обновлён", TOKENS, "spoken_text")!.message).toContain(
+      "holds no square bracket, no backtick and no address",
+    );
     // Every refusal ends with the hint (change pulse-spoken-ear).
-    expect(spokenTextProblem("Секрет <private>x</private>", "ru", TOKENS, "spoken_text")).toEqual({
+    expect(spokenTextProblem("Секрет <private>x</private>", TOKENS, "spoken_text")).toEqual({
       field: "spoken_text",
       message:
         "spoken_text holds a private region (<private> or ***PRIVATE***); the pulse board is " +
         "shared, so keep private text out of it; write numbers and names in words " +
-        "as they are pronounced in the board language",
+        "as they are pronounced",
     });
     // The caller's field is named.
-    expect(spokenTextProblem("Пункт o2b4 закрыт", "ru", TOKENS, "lines.spoken_text")!.field).toBe(
+    expect(spokenTextProblem("Пункт o2b4 закрыт", TOKENS, "lines.spoken_text")!.field).toBe(
       "lines.spoken_text",
     );
   });
 
-  test("a fixed sentence is spoken with the first sentence of the item's summary, never a cut one", () => {
-    const fixed = "Closed by the owner from a terminal.";
-    // A short summary of one sentence is appended whole.
-    expect(spokenFixedSentence(fixed, "Which database?")).toBe(`${fixed} Which database?`);
-    expect(spokenFixedSentence(fixed, "Pick the schema")).toBe(`${fixed} Pick the schema`);
+  test("the summary's first sentence is cut for the ear, never a cut one", () => {
+    // A short summary of one sentence is kept whole.
+    expect(spokenSummaryOf("Which database?")).toBe("Which database?");
+    expect(spokenSummaryOf("Pick the schema")).toBe("Pick the schema");
     // A long summary of several sentences: only its first sentence.
     const first = "The release notes need your word.";
     const rest = " The changes are listed below, one line each, with the tests they ran.".repeat(6);
     const long = `${first}${rest}`.slice(0, 400);
     expect([...long].length).toBe(400);
-    expect(spokenFixedSentence(fixed, long)).toBe(`${fixed} ${first}`);
-    // One sentence over the cap is not cut: the fixed sentence alone.
+    expect(spokenSummaryOf(long)).toBe(first);
+    // One sentence over the cap is not cut: none.
     const one = "word ".repeat(60).trim();
     expect([...one].length).toBe(299);
-    expect(spokenFixedSentence(fixed, one)).toBe(fixed);
+    expect(spokenSummaryOf(one)).toBeNull();
     // The cap is 140 code points of the first sentence, end mark included.
     const at140 = `${"a".repeat(139)}.`;
     const at141 = `${"a".repeat(140)}.`;
-    expect(spokenFixedSentence(fixed, `${at140} More.`)).toBe(`${fixed} ${at140}`);
-    expect(spokenFixedSentence(fixed, `${at141} More.`)).toBe(fixed);
+    expect(spokenSummaryOf(`${at140} More.`)).toBe(at140);
+    expect(spokenSummaryOf(`${at141} More.`)).toBeNull();
     // A dot followed by white space ends a sentence; a dot inside a word does not.
-    expect(spokenFixedSentence(fixed, "v2.5.2 is out. More text.")).toBe(`${fixed} v2.5.2 is out.`);
+    expect(spokenSummaryOf("v2.5.2 is out. More text.")).toBe("v2.5.2 is out.");
     // A colon or a semicolon ends none; `!`, `?` and `…` do.
     expect(firstSentence("Two choices: a; b. Then c.")).toBe("Two choices: a; b.");
     expect(firstSentence("Ready! Ship it.")).toBe("Ready!");
     expect(firstSentence("Wait… then go.")).toBe("Wait…");
     // A summary in Russian behaves the same, full-width marks too.
-    expect(spokenFixedSentence(fixed, "Сборка зелёная. Нужен выбор базы.")).toBe(
-      `${fixed} Сборка зелёная.`,
-    );
+    expect(spokenSummaryOf("Сборка зелёная. Нужен выбор базы.")).toBe("Сборка зелёная.");
     expect(firstSentence("準備完了！ 次へ")).toBe("準備完了！");
     const longRu = "слово ".repeat(40).trim();
-    expect(spokenFixedSentence(fixed, longRu)).toBe(fixed);
-    expect(spokenFixedSentence(fixed, "")).toBe(fixed);
+    expect(spokenSummaryOf(longRu)).toBeNull();
+    expect(spokenSummaryOf("")).toBeNull();
   });
 });
 
@@ -2264,7 +2235,7 @@ describe("what a voice says for a fixed sentence (change pulse-spoken-ear)", () 
     for (const s of stores.splice(0).toReversed()) s.cleanup();
   });
 
-  test("a close of the owner's authority speaks the fixed sentence with the summary after it", () => {
+  test("a close of the owner's authority is silent: the fixed sentence is never spoken, the summary's first sentence kept", () => {
     const { records, item } = claimAndItem({ at: T0, summary: "Какую базу выбрать?" });
     putRecords(m, records);
     expect(refreshPulse(handle(), { now: () => T0 + MINUTE }).changes.changes).toEqual([]);
@@ -2286,21 +2257,31 @@ describe("what a voice says for a fixed sentence (change pulse-spoken-ear)", () 
       actor: "owner",
       text: "Closed by the owner from a terminal.",
       spoken_text: null,
-      spoken: "Closed by the owner from a terminal. Какую базу выбрать?",
+      spoken: null,
+      spoken_summary: "Какую базу выбрать?",
+      language: null,
     });
   });
 
-  test("a stale mark speaks the stale sentence with the summary after it", () => {
+  test("a stale mark is told once for the agent and its group, by its key and silent (change pulse-causal-scope, pulse-writing-language)", () => {
     const { records } = claimAndItem({ at: T0, summary: "Ждём ответа владельца" });
     putRecords(m, records);
     expect(refreshPulse(handle(), { now: () => T0 + 2 * DAY }).changes.changes).toEqual([]);
-    const [stale] = refreshPulse(handle(), { now: () => T0 + 4 * DAY }).changes.changes;
-    expect(stale).toMatchObject({
-      op: "stale",
-      actor: "product",
-      spoken_text: null,
-      spoken: "No news from the agent for three days. Ждём ответа владельца",
-    });
+    const { changes, project_changes } = refreshPulse(handle(), {
+      now: () => T0 + 4 * DAY,
+    }).changes;
+    expect(changes).toEqual([]);
+    expect(project_changes).toEqual([
+      expect.objectContaining({
+        op: "agent_stale",
+        actor: "product",
+        spoken_text: null,
+        text: "agent-1 has given no news for three days on its open items in alpha.",
+        sentence_key: "project.agent_stale",
+        spoken: null,
+        language: null,
+      }),
+    ]);
   });
 });
 
@@ -2332,9 +2313,15 @@ describe("the actor, the fixed sentence and the silence of the changes", () => {
         authority: "agent",
       }),
     ]);
-    const [change] = refreshPulse(handle(), { now: () => T0 + 2 * MINUTE }).changes.changes;
-    // The record carries the agent's authority, and the actor follows it.
-    expect(change).toMatchObject({ op: "renamed", actor: "agent" });
+    const { changes, project_changes } = refreshPulse(handle(), {
+      now: () => T0 + 2 * MINUTE,
+    }).changes;
+    // The record carries the agent's authority, and the actor of its one
+    // project change follows it (change pulse-causal-scope).
+    expect(changes).toEqual([]);
+    expect(project_changes).toEqual([
+      expect.objectContaining({ op: "letters_changed", actor: "agent", spoken: null }),
+    ]);
   });
 
   test("an automatic renumber of an agent's write keeps the agent's authority, as its actor", () => {
@@ -2406,7 +2393,7 @@ describe("the actor, the fixed sentence and the silence of the changes", () => {
     });
   });
 
-  test("an archive no record made, its origin time, is silent", () => {
+  test("an archive no record made is no change at all (change pulse-causal-scope)", () => {
     const { records, item } = claimAndItem({ at: T0, summary: "Old news" });
     putRecords(m, records);
     expect(refreshPulse(handle(), { now: () => T0 + MINUTE }).changes.changes).toEqual([]);
@@ -2420,15 +2407,9 @@ describe("the actor, the fixed sentence and the silence of the changes", () => {
         keep_until: "2026-11-01",
       }),
     ]);
-    const [change] = refreshPulse(handle(), { now: () => T0 + 2 * MINUTE }).changes.changes;
-    expect(change).toMatchObject({
-      op: "archived",
-      actor: "product",
-      id: null,
-      origin: "time",
-      spoken_text: null,
-      spoken: null,
-    });
+    const after = refreshPulse(handle(), { now: () => T0 + 2 * MINUTE });
+    expect(after.snapshot.groups.flatMap((g) => g.items)).toEqual([]);
+    expect(after.changes.changes).toEqual([]);
   });
 
   test("what a voice says for a project without a display name is the name the page shows", () => {

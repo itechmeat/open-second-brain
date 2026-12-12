@@ -34,6 +34,7 @@
 import { scopedRuleKey } from "../brain/scoped-rule-key.ts";
 import { PULSE_OUTSIDE_GROUP, PULSE_OUTSIDE_ID, PULSE_OUTSIDE_LETTERS } from "./constants.ts";
 import { orderPulseGroups } from "./group-order.ts";
+import { PULSE_FIXED_LANGUAGE } from "./i18n.ts";
 import {
   pulseReplaces,
   pulseSections,
@@ -233,7 +234,7 @@ export function boardForBrowser(
   }
   return {
     schema: PULSE_WEB_SCHEMA,
-    language: snapshot.language,
+    language: PULSE_FIXED_LANGUAGE,
     generated_at: snapshot.built_at,
     last_change_at: snapshot.last_change_at,
     markdown_page: options.markdownPage,

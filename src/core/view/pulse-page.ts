@@ -280,7 +280,7 @@ export interface PulsePageRenderOptions {
 
 /**
  * The page's text for `snapshot` (design D7; spec `pulse-page`): the
- * marker, the title, one header line naming the board language, the time
+ * marker, the title, one header line naming the time
  * of the board's last change (never the time of the rebuild, so a
  * rebuild with no visible change renders the same bytes) and the counts
  * of what waits for the owner, what blocks work and what closed
@@ -292,8 +292,9 @@ export interface PulsePageRenderOptions {
  * line while a machine still on 2.2.0 writes the
  * board (design D12.3); then every group in the snapshot's order (the
  * projects, the 2.2.0 groups nobody adopted yet under their old label,
- * design D4.3), "Outside projects" last. Every fixed word is English,
- * whatever the board language; no device id is written.
+ * design D4.3), "Outside projects" last. Every fixed word is English;
+ * the record texts stand as their writers wrote them, in any language
+ * (change pulse-writing-language); no device id is written.
  */
 export function renderPulsePage(
   snapshot: PulseSnapshot,
@@ -316,12 +317,11 @@ export function renderPulsePage(
     "",
     `# ${strings.title}`,
     "",
-    `${strings.language}: ${snapshot.language}. ` +
-      `${strings.lastChange}: ${
-        snapshot.last_change_at === null
-          ? strings.noChange
-          : instantOf(snapshot.last_change_at, strings)
-      }. ` +
+    `${strings.lastChange}: ${
+      snapshot.last_change_at === null
+        ? strings.noChange
+        : instantOf(snapshot.last_change_at, strings)
+    }. ` +
       strings.counts({ owner: t.waiting, news: t.news, blocked: t.blocking, closed: t.closed }),
     // How many outdated servers of this machine cannot write the board (change
     // stale-session-after-update, design D7.5), first after the header; a

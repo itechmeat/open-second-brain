@@ -5,8 +5,9 @@
  * names many items stays whole under the host's ceiling, so its closing
  * instruction is never cut. With several reply lines the budget is
  * divided among them: every line keeps its own closing instruction, none
- * is dropped, a board whose language is not English ends the context with
- * the line naming it, and the notice of a cut is English. The lines
+ * is dropped, no line names a language (change pulse-writing-language),
+ * even on a store an earlier release gave the language `ru`, and the
+ * notice of a cut is English. The lines
  * come from the public renderer over the files the refresh writes, and
  * the budget from the helper the hook applies.
  */
@@ -85,9 +86,6 @@ const replies = (spellings: ReadonlyArray<string>): ReplyLine[] =>
 /** How many candidates a reply line lists: one raise time each. */
 const listed = (line: string): number => line.split("raised ").length - 1;
 
-/** The line a `ru` board's context ends with, naming its language for the agent's texts. */
-const RU_LINE = "Board language: ru. Write every text the owner reads in ru.";
-
 const context = (board: BoardFiles, spellings: ReadonlyArray<string>): string =>
   fenceUntrustedContent(
     renderReplyLines(board.snapshot, board.index, "alpha", replies(spellings)).join("\n"),
@@ -147,9 +145,8 @@ describe("several reply lines share the budget", () => {
       expect(fitHostContext(text, "", HOST_CONTEXT_CEILING_CHARS, measure)).toBe(text);
       expect(text).not.toContain("Injection truncated");
       const lines = text.split("\n").slice(1, -1);
-      expect(lines).toHaveLength(6);
-      expect(lines.at(-1)).toBe(RU_LINE);
-      for (const [i, line] of lines.slice(0, 5).entries()) {
+      expect(lines).toHaveLength(5);
+      for (const [i, line] of lines.entries()) {
         expect(line).toStartWith(`Pulse =${SPELLINGS[i]} names more than one item: `);
         expect(line).toEndWith(CLOSE);
         // Fewer candidates listed than five where the share is short, the rest counted.
@@ -199,9 +196,8 @@ describe("several reply lines share the budget", () => {
     );
     expect(utf8Bytes(text)).toBeLessThanOrEqual(3000);
     const lines = text.split("\n").slice(1, -1);
-    expect(lines).toHaveLength(6);
-    expect(lines.at(-1)).toBe(RU_LINE);
-    for (const line of lines.slice(0, 5)) {
+    expect(lines).toHaveLength(5);
+    for (const line of lines) {
       expect(line).toEndWith("record the answer on it with brain_pulse and close it.");
       expect(line).toContain("…");
     }

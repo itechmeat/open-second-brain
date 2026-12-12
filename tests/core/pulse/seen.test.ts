@@ -138,14 +138,15 @@ describe("the owner's mark ends one notice with human authority", () => {
     expect(after.diff.at(-1)).toMatchObject({ op: "closed", text: SEEN_EN });
   });
 
-  test("the sentence is English on a board of another language, stored with the record", () => {
+  test("the sentence is English whatever language an earlier release stored, stored with the record", () => {
     board.setting("pulse.language", "ru");
     const token = raised(notice("Merged: the import fix"));
     expect(markShown(token)).toEqual({ kind: "seen" });
     expect(closes()[0]!.body["text"]).toBe(SEEN_EN);
     const snapshot = withDeviceId(BOARD_DEVICE, () => board.refresh(Date.now()).snapshot);
     const shown = snapshot.groups[0]!.items.find((i) => i.number === token)!;
-    expect(snapshot.language).toBe("ru");
+    // The compatibility constant: the stored language is ignored.
+    expect(snapshot.language).toBe("en");
     expect(shown.diff.at(-1)).toMatchObject({ op: "closed", text: SEEN_EN });
   });
 

@@ -233,14 +233,13 @@ function itemLine(item: CompactItem, w: PulseStrings): string {
 }
 
 /**
- * The listing (design D9): a first line naming the board and its
- * language, then every group with its work lines and its items in the
+ * The listing (design D9): a first line naming the board, then every group with its work lines and its items in the
  * page's order. Fixed words are English; record texts are printed as
  * written.
  */
 function printBoard(answer: Extract<PulseReadAnswer, { scope: unknown }>): void {
   const w = PULSE_STRINGS;
-  ok(`${w.title} (${answer.language})`);
+  ok(w.title);
   if (answer.groups.length === 0) ok(w.emptyBoard);
   for (const group of answer.groups) {
     // A project's display name in place of its key (change pulse-project-names, D6).
@@ -408,8 +407,6 @@ export async function cmdBrainPulse(argv: string[]): Promise<number> {
         status: "refused",
         reason: "unknown-number",
         message,
-        language: answer.language,
-        language_note: answer.language_note,
         refusals: [
           {
             index: null,

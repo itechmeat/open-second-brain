@@ -93,7 +93,7 @@ describe("the definition", () => {
         "continuing with meanwhile.",
     );
     expect(PULSE_ASK_RULE.meanwhile).toBe(
-      "With continuing: what you do meanwhile and on which assumption, in the board language. " +
+      "With continuing: what you do meanwhile and on which assumption. " +
         "Asks are for irreversible or outward steps, new scope, real ambiguity.",
     );
   });

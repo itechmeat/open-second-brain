@@ -52,6 +52,7 @@ import {
 } from "../../../src/core/pulse/trigger-run.ts";
 import type {
   PulseItemChange,
+  PulseProjectChange,
   PulseSnapshot,
   PulseTriggerQueue,
 } from "../../../src/core/pulse/types.ts";
@@ -146,6 +147,7 @@ interface Queue {
   readonly first_queued_at: string;
   readonly changes: ReadonlyArray<PulseItemChange>;
   readonly line_changes: ReadonlyArray<Record<string, unknown>>;
+  readonly project_changes: ReadonlyArray<PulseProjectChange>;
 }
 
 const queue = (): Queue => JSON.parse(readFileSync(files().pending, "utf8")) as Queue;
@@ -428,6 +430,10 @@ const change = (at: string): PulseItemChange => ({
   text: "Need your choice between the two schemas.",
   spoken_text: null,
   spoken: "Need your choice between the two schemas.",
+  sentence_key: null,
+  sentence_values: null,
+  spoken_summary: null,
+  language: null,
   details: null,
   changed: null,
   answer: null,
@@ -591,6 +597,12 @@ describe("the payload", () => {
         text: CHANGE_TEXT,
         spoken_text: SPOKEN_TEXT,
         spoken: SPOKEN_TEXT,
+        // The agent's own sentence: no key (change pulse-sentence-key).
+        sentence_key: null,
+        sentence_values: null,
+        spoken_summary: null,
+        // The write stated no tag (change pulse-writing-language).
+        language: null,
         details: null,
         changed: null,
         answer: null,
@@ -665,20 +677,27 @@ describe("the changes of schema 2 (design D15)", () => {
     expect(edits[0]!["id"]).not.toBe(edits[1]!["id"]);
   });
 
-  test("a stale change carries no id, the boundary as its time and the fixed sentence", () => {
+  test("an agent's silence on its two open items is one agent_stale project change, with no id and the boundary as its time (change pulse-causal-scope)", () => {
     withCommand();
     holdDispatcher();
     raise("Which database?");
     const raisedAt = Date.parse(onDisk().last_change_at!);
     refresh(raisedAt + 4 * 24 * 60 * 60 * 1000);
-    expect(queue().changes.filter((c) => c.op === "stale")).toEqual([
+    expect(queue().changes.filter((c) => c.op === "stale")).toEqual([]);
+    expect(queue().project_changes).toEqual([
       expect.objectContaining({
-        op: "stale",
+        op: "agent_stale",
+        project: "alpha",
+        agent: "agent-1",
+        actor: "product",
         origin: "time",
         id: null,
-        text: "No news from the agent for three days.",
+        at: new Date(raisedAt + 3 * 24 * 60 * 60 * 1000).toISOString(),
+        text: "agent-1 has given no news for three days on its open items in alpha.",
+        // A fixed sentence is never spoken (change pulse-writing-language).
+        spoken: null,
+        language: null,
       }),
-      expect.objectContaining({ op: "stale", id: null }),
     ]);
   });
 
@@ -707,9 +726,12 @@ describe("the changes of schema 2 (design D15)", () => {
     holdDispatcher();
     const raisedAt = Date.parse(onDisk().last_change_at!);
     refresh(raisedAt + 4 * 24 * 60 * 60 * 1000);
-    // The seeding question of the same agent is stale; the notice is not.
-    expect(queue().changes.map((c) => [c.op, c.kind, c.summary])).toEqual([
-      ["stale", "question", "seed"],
+    // The seeding question of the same agent is stale; the notice is not:
+    // the agent's silence is told once, for the project (change
+    // pulse-causal-scope), and no item change is made for it.
+    expect(queue().changes).toEqual([]);
+    expect(queue().project_changes.map((c) => [c.op, c.project, c.agent])).toEqual([
+      ["agent_stale", "alpha", "agent-1"],
     ]);
     // The counts the document carries are the snapshot's: one stale item, two open ones.
     expect(onDisk().counts).toMatchObject({ open: 2, stale: 1 });
@@ -771,7 +793,7 @@ describe("the changes of schema 2 (design D15)", () => {
     expect(queued.line_changes).toHaveLength(1);
   });
 
-  test("a rename of letters is one renamed change per item, with the new and the former token", async () => {
+  test("a rename of letters is one letters_changed project change, silent, and no change per item (change pulse-causal-scope)", async () => {
     withCommand();
     holdDispatcher();
     raise("Which database?");
@@ -781,13 +803,39 @@ describe("the changes of schema 2 (design D15)", () => {
       { project: null, session: null, authority: "human" },
     );
     const rename = boardRecords().find((r) => r.kind === "pulse-rename")!;
-    expect(queue().changes.map((c) => [c.op, c.token, c.previous_token, c.id, c.text])).toEqual([
-      ["renamed", "ax1", "al1", rename.id, "Given new letters for its project."],
-      ["renamed", "ax2", "al2", rename.id, "Given new letters for its project."],
+    expect(queue().changes).toEqual([]);
+    expect(
+      queue().project_changes.map((c) => [
+        c.op,
+        c.project,
+        c.previous_letters,
+        c.letters,
+        c.id,
+        c.actor,
+        c.text,
+        c.spoken,
+      ]),
+    ).toEqual([
+      [
+        "letters_changed",
+        "alpha",
+        "al",
+        "ax",
+        rename.id,
+        "owner",
+        "The project's letters changed from al to ax.",
+        null,
+      ],
+    ]);
+    // The items keep the rename in their recent changes, and the page shows the new tokens.
+    const items = onDisk().groups.find((g) => g.project === "alpha")!.items;
+    expect(items.map((i) => [i.number, i.diff.at(-1)!.op, i.diff.at(-1)!.id])).toEqual([
+      ["ax1", "renamed", rename.id],
+      ["ax2", "renamed", rename.id],
     ]);
   });
 
-  test("an adoption is one adopted change per item of the old group, which keeps its number", async () => {
+  test("an adoption is one group_adopted project change, and no change per item of the old group (change pulse-causal-scope)", async () => {
     withCommand();
     holdDispatcher();
     // A group 2.2.0 named after the plain folder "notes".
@@ -811,15 +859,25 @@ describe("the changes of schema 2 (design D15)", () => {
     );
     const adopt = boardRecords().find((r) => r.kind === "pulse-adopt")!;
     expect(queue().changes.map((c) => [c.op, c.token, c.previous_token, c.project])).toEqual([
-      ["adopted", "1", null, "outside projects"],
       ["raised", "q1", null, "outside projects"],
     ]);
-    expect(queue().changes[0]).toMatchObject({ id: adopt.id, text: "Moved to its project." });
+    expect(queue().project_changes).toEqual([
+      expect.objectContaining({
+        op: "group_adopted",
+        project: "outside projects",
+        group: "notes",
+        letters: "q",
+        id: adopt.id,
+        actor: "owner",
+        text: "The 2.2.0 group notes joined the project.",
+        spoken: null,
+      }),
+    ]);
   });
 
   // An adoption that is still automatic: the first write of an agent adopts
   // with its own authority, and the adopted change names its record.
-  test("the first write from a repository adopts its 2.2.0 group, one adopted change with the adoption's record", async () => {
+  test("the first write from a repository adopts its 2.2.0 group, one group_adopted change with the adoption's record", async () => {
     withCommand();
     holdDispatcher();
     // A group 2.2.0 named after the repository "my-app", with one open item.
@@ -838,18 +896,22 @@ describe("the changes of schema 2 (design D15)", () => {
     const adopt = boardRecords().find((r) => r.kind === "pulse-adopt")!;
     expect(adopt.body).toMatchObject({ old_key: "my-app", authority: "agent" });
     expect(queue().changes.map((c) => [c.op, c.summary, c.project])).toEqual([
-      ["adopted", "an old question", "my-app"],
       ["raised", "from the repository", "my-app"],
     ]);
     // The adoption the write owed is the agent's own (change pulse-spoken-name).
-    expect(queue().changes[0]).toMatchObject({
-      id: adopt.id,
-      text: "Moved to its project.",
-      actor: "agent",
-    });
+    expect(queue().project_changes).toEqual([
+      expect.objectContaining({
+        op: "group_adopted",
+        project: "my-app",
+        group: "my-app",
+        id: adopt.id,
+        actor: "agent",
+        spoken: null,
+      }),
+    ]);
   });
 
-  test("the first write from a folder whose 2.2.0 group holds closed items only moves it outside, one adopted change with the adoption's record", async () => {
+  test("the first write from a folder whose 2.2.0 group holds closed items only moves it outside, one group_adopted change with the adoption's record", async () => {
     withCommand();
     holdDispatcher();
     const at = Date.now() - 60_000;
@@ -867,16 +929,19 @@ describe("the changes of schema 2 (design D15)", () => {
     );
     const adopt = boardRecords().find((r) => r.kind === "pulse-adopt")!;
     expect(adopt.body).toMatchObject({ old_key: "notes", outside: true, authority: "agent" });
-    // The closed item follows the open one, as the page orders them.
+    // The closed item the group carried makes no change of its own.
     expect(queue().changes.map((c) => [c.op, c.summary, c.project])).toEqual([
       ["raised", "from the folder", "outside projects"],
-      ["adopted", "a closed question", "outside projects"],
     ]);
-    expect(queue().changes[1]).toMatchObject({
-      state: "done",
-      id: adopt.id,
-      text: "Moved to its project.",
-    });
+    expect(queue().project_changes).toEqual([
+      expect.objectContaining({
+        op: "group_adopted",
+        project: "outside projects",
+        group: "notes",
+        id: adopt.id,
+        actor: "agent",
+      }),
+    ]);
   });
 
   test("a work line change names its session", () => {
@@ -1086,9 +1151,14 @@ describe("a queue the previous build left (schema 1)", () => {
         id: raised.id,
         text: "Raised by an earlier version.",
         spoken_text: null,
-        // The record carries no sentence: the fixed one is spoken with the
-        // summary after it (change pulse-spoken-ear).
-        spoken: "Raised by an earlier version. Old question",
+        // The record carries no sentence: an agent made it, so the
+        // summary's first sentence is spoken, never the fixed one
+        // (change pulse-writing-language).
+        spoken: "Old question",
+        sentence_key: "item.raised_by_earlier_version",
+        sentence_values: {},
+        spoken_summary: "Old question",
+        language: null,
         details: null,
         changed: null,
         answer: null,
@@ -1108,6 +1178,7 @@ describe("a queue the previous build left (schema 1)", () => {
         text: null,
         spoken_text: null,
         spoken: null,
+        language: null,
         origin: "sync",
         at: raisedAt,
       },
@@ -1393,9 +1464,14 @@ describe("a queue the previous build left (schema 1)", () => {
         id: raised.id,
         text: "Raised by an earlier version.",
         spoken_text: null,
-        // The record carries no sentence: the fixed one is spoken with the
-        // summary after it (change pulse-spoken-ear).
-        spoken: "Raised by an earlier version. Old question",
+        // The record carries no sentence: an agent made it, so the
+        // summary's first sentence is spoken, never the fixed one
+        // (change pulse-writing-language).
+        spoken: "Old question",
+        sentence_key: "item.raised_by_earlier_version",
+        sentence_values: {},
+        spoken_summary: "Old question",
+        language: null,
         details: null,
         changed: null,
         answer: null,
@@ -1451,6 +1527,7 @@ describe("a queue the previous build left (schema 1)", () => {
         text: null,
         spoken_text: null,
         spoken: null,
+        language: null,
         origin: "sync",
         at: pending.first_queued_at,
       },
@@ -1676,7 +1753,7 @@ describe("the time limit", () => {
 });
 
 describe("the sample change of `trigger test` (change pulse-spoken-name)", () => {
-  test("carries the spoken name and the actor, its English sentence whatever the board language", async () => {
+  test("carries the spoken name and the actor, its English sentence, silent, whatever language an earlier release stored", async () => {
     withCommand();
     holdDispatcher();
     raise("Which database?");
@@ -1694,16 +1771,19 @@ describe("the sample change of `trigger test` (change pulse-spoken-name)", () =>
     expect(tested.kind).toBe("ran");
     const [payload] = commandCalls(out);
     expect(payload!.event).toBe("pulse-test");
-    expect(payload!.language).toBe("ru");
+    // The compatibility value: the sample carries no tag.
+    expect(payload!.language).toBe("en");
     const [sample] = payload!.changes;
     expect(sample).toMatchObject({
       project_spoken_name: "Example",
       actor: "agent",
       summary: "A sample change to test the change command",
       text: "A sample change to test the change command",
-      // The sample carries both (change pulse-spoken-ear).
+      // A fixed sentence is never spoken (change pulse-writing-language).
       spoken_text: null,
-      spoken: "A sample change to test the change command",
+      spoken: null,
+      sentence_key: "test.sample",
+      language: null,
     });
   });
 });
@@ -1755,6 +1835,7 @@ describe("the display name in the payload (change pulse-project-names, pulse-tri
     "id",
     "item",
     "kind",
+    "language",
     "op",
     "origin",
     "previous_token",
@@ -1762,7 +1843,10 @@ describe("the display name in the payload (change pulse-project-names, pulse-tri
     "project_name",
     "project_spoken_name",
     "reason",
+    "sentence_key",
+    "sentence_values",
     "spoken",
+    "spoken_summary",
     "spoken_text",
     "state",
     "summary",
@@ -1826,7 +1910,7 @@ describe("the display name in the payload (change pulse-project-names, pulse-tri
     ]);
   });
 
-  test("outside projects carries null; an archive with no record keeps id null and gains only the name", () => {
+  test("outside projects carries null; a retention end queues no change", () => {
     withCommand();
     holdDispatcher();
     write(
@@ -1849,18 +1933,14 @@ describe("the display name in the payload (change pulse-project-names, pulse-tri
     holdDispatcher();
     const closedAt = Date.parse(onDisk().last_change_at!);
     refresh(closedAt + 8 * 24 * 60 * 60 * 1000);
-    const archived = queue().changes.filter(
-      (c) => c.op === "archived" && c.summary === "Closed soon",
-    );
-    expect(archived).toEqual([
-      expect.objectContaining({
-        id: null,
-        project: "my-app",
-        project_name: "My App",
-        text: "Archived after its retention ended.",
-      }),
-    ]);
-    expect(Object.keys(archived[0]!).toSorted()).toEqual(CHANGE_KEYS);
+    // The archive is the board's housekeeping: the item left the board and no change was queued.
+    expect(
+      onDisk()
+        .groups.flatMap((g) => g.items)
+        .map((i) => i.summary),
+    ).not.toContain("Closed soon");
+    expect(queue().changes.filter((c) => c.op === "archived")).toEqual([]);
+    expect(Object.keys(queue().changes[0]!).toSorted()).toEqual(CHANGE_KEYS);
   });
 
   /**
@@ -2058,16 +2138,20 @@ describe("an entry of a queue an earlier release wrote (change pulse-spoken-name
           queued("rec-seen", "Marked as seen by the owner on the page."),
         ],
         line_changes: [],
+        project_changes: [],
       } as PulseTriggerQueue,
       snapshot,
     );
-    // The owner's close keeps the owner's actor and speaks the fixed
-    // sentence with the summary after it.
+    // The owner's close keeps the owner's actor and the fixed
+    // sentence's key; it is silent, its summary's first sentence kept
+    // (change pulse-writing-language).
     expect(changes[0]).toMatchObject({
       actor: "owner",
       project_spoken_name: "My App",
       spoken_text: null,
-      spoken: "Closed by the owner from a terminal. Which database?",
+      spoken: null,
+      spoken_summary: "Which database?",
+      language: null,
     });
     // The agent's close keeps the agent's actor and speaks its own
     // sentence, the pronounced one first.
@@ -2092,6 +2176,7 @@ describe("an entry of a queue an earlier release wrote (change pulse-spoken-name
         first_queued_at: "2026-11-02T09:01:00.000Z",
         changes: [queued("rec-gone", "Closed by a record the board no longer holds.")],
         line_changes: [],
+        project_changes: [],
       } as PulseTriggerQueue,
       snapshot,
     );
@@ -2118,6 +2203,7 @@ describe("an entry of a queue an earlier release wrote (change pulse-spoken-name
           },
         ],
         line_changes: [],
+        project_changes: [],
       } as PulseTriggerQueue,
       snapshot,
     );
@@ -2308,7 +2394,7 @@ describe("the whole item in the change document (change pulse-whole-item)", () =
     ).toEqual([expect.objectContaining({ answer: "Use the first schema." })]);
   });
 
-  test("an archived change carries the item's details", () => {
+  test("an archive queues no change, though the item had details", () => {
     withCommand();
     holdDispatcher();
     write({
@@ -2327,16 +2413,15 @@ describe("the whole item in the change document (change pulse-whole-item)", () =
     write({ changes: [{ action: "close", number: token }] });
     holdDispatcher();
     const closedAt = Date.parse(onDisk().last_change_at!);
+    const queued = queue().changes.length;
     refresh(closedAt + 8 * 24 * 60 * 60 * 1000);
-    expect(queue().changes.filter((c) => c.op === "archived")).toEqual([
-      expect.objectContaining({
-        summary: "Archived whole",
-        details,
-        changed: null,
-        answer: null,
-        reason: null,
-      }),
-    ]);
+    expect(
+      onDisk()
+        .groups.flatMap((g) => g.items)
+        .map((i) => i.summary),
+    ).not.toContain("Archived whole");
+    expect(queue().changes).toHaveLength(queued);
+    expect(queue().changes.filter((c) => c.op === "archived")).toEqual([]);
   });
 });
 
@@ -2489,7 +2574,7 @@ describe("a schema-2 queue an earlier release wrote, delivered now", () => {
     expect(delivered).toMatchObject({ actor: "agent" });
   });
 
-  test("an archive no record made whose origin is time stays silent; a sync or local one speaks; a stale mark keeps its sentence spoken", () => {
+  test("an archive no record made and a stale mark an earlier release queued are silent: the product's fixed sentence is never spoken", () => {
     const snapshot = snapshotOf(
       item("gone", {
         id: "record-three",
@@ -2502,9 +2587,9 @@ describe("a schema-2 queue an earlier release wrote, delivered now", () => {
         authority: "human",
       }),
     );
-    // The silence is the retention's alone: an archive a sync or a local
-    // write made and an earlier release queued keeps the sentence, as the
-    // fresh path delivers it.
+    // Whatever its origin, a change the product made is silent now (change
+    // pulse-writing-language); a sync or local one keeps the summary's first
+    // sentence for a consumer, a retention's keeps none (change pulse-silence).
     const archive = (origin: string) =>
       queued({
         op: "archived",
@@ -2543,7 +2628,8 @@ describe("a schema-2 queue an earlier release wrote, delivered now", () => {
       actor: "product",
       text: "Archived by an earlier version.",
       spoken_text: null,
-      spoken: "Archived by an earlier version. summary of gone",
+      spoken: null,
+      spoken_summary: "summary of gone",
     });
     expect(changes[2]).toMatchObject({
       op: "archived",
@@ -2551,12 +2637,14 @@ describe("a schema-2 queue an earlier release wrote, delivered now", () => {
       actor: "product",
       text: "Archived by an earlier version.",
       spoken_text: null,
-      spoken: "Archived by an earlier version. summary of gone",
+      spoken: null,
+      spoken_summary: "summary of gone",
     });
     expect(changes[3]).toMatchObject({
       op: "stale",
       actor: "product",
-      spoken: "Has not moved for three days. summary of gone",
+      spoken: null,
+      spoken_summary: "summary of gone",
     });
   });
 });

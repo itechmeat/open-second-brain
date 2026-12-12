@@ -35,6 +35,7 @@ import {
   ALLOWED_ATTRIBUTES,
   ALLOWED_TAGS,
   dirOf,
+  langOf,
   elementsOf,
   fire,
   runShell,
@@ -221,6 +222,8 @@ function expectTextOnly(b: Browser, board: PulseWebBoard): void {
       if (name === "href") expect(value).toMatch(/^#g[1-9]\d*$/);
       if (name === "id") expect(value).toMatch(/^g[1-9]\d*$/);
       if (name === "value") expect(value).toMatch(/^\d{1,3}$/);
+      // A record text's language is not known: never a value from the record.
+      if (name === "lang") expect(value).toBe("");
     }
   }
   expect(b.document.fakeCreated.filter((e) => e.tagName === "time")).toEqual([]);
@@ -248,6 +251,9 @@ function expectTextOnly(b: Browser, board: PulseWebBoard): void {
     const found = holder(text);
     expect({ text, shown: found.length > 0 }).toEqual({ text, shown: true });
     for (const t of found) expect({ text, dir: dirOf(t.parent) }).toEqual({ text, dir: "auto" });
+    // The board has no language: a record text is marked lang="" inside the
+    // page's lang="en" (change pulse-writing-language).
+    for (const t of found) expect({ text, lang: langOf(t.parent) }).toEqual({ text, lang: "" });
   }
   // The token reads `=<token>`: the reply sign and the number, two text nodes of one ltr button.
   const tokens = b.document.fakeCreated.filter(

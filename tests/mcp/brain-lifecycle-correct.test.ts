@@ -10,7 +10,7 @@
  * (`supersede` for validity_close, `tombstone` for tombstone).
  */
 
-import { afterEach, afterAll, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -28,9 +28,14 @@ import { cmdBrainLifecycle } from "../../src/cli/brain/verbs/lifecycle.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 
-const savedConfig = process.env["OPEN_SECOND_BRAIN_CONFIG"];
-
-afterAll(() => {
+// A test of the reach fixture points the config at its own temp root,
+// which its teardown removes: the value is put back after every test, so
+// no later test (or file of the process) reads a removed config.
+let savedConfig: string | undefined;
+beforeEach(() => {
+  savedConfig = process.env["OPEN_SECOND_BRAIN_CONFIG"];
+});
+afterEach(() => {
   if (savedConfig === undefined) delete process.env["OPEN_SECOND_BRAIN_CONFIG"];
   else process.env["OPEN_SECOND_BRAIN_CONFIG"] = savedConfig;
 });

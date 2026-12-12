@@ -1,9 +1,10 @@
 /**
- * Every fixed word of the pulse board is English, whatever the board
- * language; the board language is the owner's language, which agents are
- * told to write their texts in, in English words. Texts written by agents
- * and the owner pass through untouched in any script, and every counter
- * and validator counts them by code points.
+ * Every fixed word of the pulse board is English. The board has no
+ * language of its own (change pulse-writing-language): a `pulse.language`
+ * an earlier release stored is ignored, and agents write their texts in
+ * the language they speak with the user. Texts written by agents and the
+ * owner pass through untouched in any script, and every counter and
+ * validator counts them by code points.
  */
 import { describe, expect, setSystemTime, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -12,12 +13,8 @@ import { dirname, join } from "node:path";
 import { utf16Length } from "../../../hooks/lib/host-context-ceiling.ts";
 import { PULSE_ASK_RULE } from "../../../src/core/pulse/ask-rule.ts";
 import { PULSE_CHANGE_TEXT_MAX, PULSE_SUMMARY_MAX } from "../../../src/core/pulse/constants.ts";
-import {
-  PULSE_STRINGS,
-  pulseLanguageNote,
-  pulseLatinScript,
-  pulseOwnerLanguageLine,
-} from "../../../src/core/pulse/i18n.ts";
+import { PULSE_STRINGS } from "../../../src/core/pulse/i18n.ts";
+import { PULSE_LANGUAGE_RULE } from "../../../src/core/pulse/language-rule.ts";
 import { renderReplyBusy, renderReplyContext, replyLines } from "../../../src/core/pulse/reply.ts";
 import { pulseSessionBlock } from "../../../src/core/pulse/session-block.ts";
 import {
@@ -41,9 +38,8 @@ const CJK = "数据库";
 const ARABIC = "قاعدة";
 
 const CYRILLIC = /\p{Script=Cyrillic}/u;
-const OWNER_LINE = "Board language: ru. Write every text the owner reads in ru.";
 
-/** A `ru` board holding one open question of project alpha whose summary is in Cyrillic. */
+/** A board an earlier release gave the language `ru`, holding one open question of project alpha whose summary is in Cyrillic. */
 function ruBoard() {
   const board = boardStore("o2b-pulse-english-");
   board.setting("pulse.language", "ru");
@@ -51,14 +47,15 @@ function ruBoard() {
   return board;
 }
 
-describe("a board whose language is ru", () => {
+describe("a board an earlier release gave the language ru", () => {
   test("the Markdown page has English fixed words and the agent's summary untouched", () => {
     const board = ruBoard();
     try {
       const { snapshot } = board.refresh(at(10));
       const page = renderPulsePage(snapshot);
       expect(page).toContain("# Pulse board");
-      expect(page).toContain("Language: ru. Last change:");
+      expect(page).toContain("Last change:");
+      expect(page).not.toContain("Language");
       expect(page).toContain("1 waiting for the owner");
       expect(page).toContain(RU_SUMMARY);
       // The summary is the only text in Cyrillic.
@@ -68,7 +65,7 @@ describe("a board whose language is ru", () => {
     }
   });
 
-  test("the session block is English and names the owner's language for the agent's texts", () => {
+  test("the session block is English and carries the one instruction, naming no language", () => {
     const board = ruBoard();
     setSystemTime(new Date(at(10)));
     try {
@@ -77,8 +74,8 @@ describe("a board whose language is ru", () => {
       const fenced = pulseSessionBlock({ vault: null, workspaceDir });
       const block = fenced.split("\n").slice(1, -1);
       expect(block).toEqual([
-        "Pulse board (ru), project alpha: 1 open, 0 answered, 0 notices, 0 stale.",
-        OWNER_LINE,
+        "Pulse board, project alpha: 1 open, 0 answered, 0 notices, 0 stale.",
+        PULSE_LANGUAGE_RULE,
         `=1 question blocked: ${RU_SUMMARY}`,
         `${PULSE_STRINGS.blockFooter} ${PULSE_ASK_RULE.footer}`,
       ]);
@@ -88,7 +85,7 @@ describe("a board whose language is ru", () => {
     }
   });
 
-  test("the reply hook's context is English and ends with the owner's language", () => {
+  test("the reply hook's context is English and names no language", () => {
     const board = ruBoard();
     try {
       const { snapshot } = board.refresh(at(10));
@@ -100,19 +97,13 @@ describe("a board whose language is ru", () => {
       const lines = text.split("\n").slice(1, -1);
       expect(lines[0]).toStartWith("Pulse =1 (question, open, project alpha), summary ");
       expect(lines[0]).toContain(RU_SUMMARY);
-      expect(lines.at(-1)).toBe(OWNER_LINE);
+      expect(lines).toHaveLength(1);
+      expect(text).not.toMatch(/language/i);
       expect(CYRILLIC.test(text.replaceAll(RU_SUMMARY, ""))).toBe(false);
-      expect(renderReplyBusy("ru")).toContain(`${PULSE_STRINGS.replyBoardBusy}\n${OWNER_LINE}`);
+      expect(renderReplyBusy().split("\n").slice(1, -1)).toEqual([PULSE_STRINGS.replyBoardBusy]);
     } finally {
       board.cleanup();
     }
-  });
-
-  test("an English board gets no language line", () => {
-    expect(pulseOwnerLanguageLine("en")).toBeNull();
-    expect(pulseOwnerLanguageLine("en-GB")).toBeNull();
-    expect(pulseOwnerLanguageLine("ru")).toBe(OWNER_LINE);
-    expect(pulseLanguageNote("ru")).toStartWith("Board language: ru. Write every text");
   });
 
   test("a snapshot an earlier release wrote, with no fixed_words stamp, is rebuilt once and replays nothing", () => {
@@ -179,25 +170,12 @@ describe("the fixed sentences a snapshot holds", () => {
   });
 });
 
-describe("the script of the board language comes from the platform's data, not a list", () => {
-  test("a non-Latin script refuses Latin letters in a spoken text, a Latin or unknown one allows them", () => {
-    for (const tag of ["ru", "uk", "sr", "ja", "zh-Hant", "ko", "ar", "he", "hi", "ka", "am", "tt"])
-      expect(pulseLatinScript(tag), tag).toBe(false);
-    for (const tag of ["en", "en-GB", "de", "pt-BR", "sr-Latn", "be-Latn", "uz", "xx", "x"])
-      expect(pulseLatinScript(tag), tag).toBe(true);
-    // A tag the platform refuses whole keeps the script subtag it names.
-    for (const tag of ["ru-Cyrl-RU-RU", "en-Cyrl-US-US", "yue-Hant-HK-HK"])
-      expect(pulseLatinScript(tag), tag).toBe(false);
-    for (const tag of ["sr-Latn-RS-RS", "xx-YY-ZZ"]) expect(pulseLatinScript(tag), tag).toBe(true);
-  });
-
-  test("a spoken text in the board's own script passes, a Latin word in it is refused", () => {
-    expect(spokenTextProblem(RU_SUMMARY, "ru", NO_TOKENS, "spoken_text")).toBeNull();
-    expect(spokenTextProblem(`${ARABIC}.`, "ar", NO_TOKENS, "spoken_text")).toBeNull();
-    expect(spokenTextProblem(`${CJK}。`, "zh", NO_TOKENS, "spoken_text")).toBeNull();
-    expect(
-      spokenTextProblem(`${ARABIC} merge.`, "ar", NO_TOKENS, "spoken_text")?.message,
-    ).toContain("holds a Latin letter (m)");
+describe("no spoken text is refused for its script", () => {
+  test("a spoken text in any script passes, and so does a Latin word inside another script", () => {
+    expect(spokenTextProblem(RU_SUMMARY, NO_TOKENS, "spoken_text")).toBeNull();
+    expect(spokenTextProblem(`${ARABIC}.`, NO_TOKENS, "spoken_text")).toBeNull();
+    expect(spokenTextProblem(`${CJK}。`, NO_TOKENS, "spoken_text")).toBeNull();
+    expect(spokenTextProblem(`${ARABIC} merge.`, NO_TOKENS, "spoken_text")).toBeNull();
   });
 });
 

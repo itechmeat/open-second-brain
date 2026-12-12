@@ -281,13 +281,6 @@ export const SETTING_BOARD_QUIET_DAYS = "board.quiet_days";
 export const SETTING_BOARD_DONE_WINDOW_DAYS = "board.done_window_days";
 export const SETTING_BOARD_TRIGGER_DAILY_CAP = "board.trigger_daily_cap";
 /**
- * The board language of the pulse board (change pulse-board, design D14):
- * the owner's language, which agents are told to write their texts in;
- * `en` when it is not set. The board's fixed words are English whatever
- * it holds.
- */
-export const SETTING_PULSE_LANGUAGE = "pulse.language";
-/**
  * Whether the pulse board reminds agents of the notice rule in later
  * turns (change pulse-notices, design D11): in the session block beside
  * an empty board, and on every prompt that holds no item token. On
@@ -336,7 +329,6 @@ export const SETTING_KEYS = Object.freeze([
   SETTING_BOARD_QUIET_DAYS,
   SETTING_BOARD_DONE_WINDOW_DAYS,
   SETTING_BOARD_TRIGGER_DAILY_CAP,
-  SETTING_PULSE_LANGUAGE,
   SETTING_PULSE_TURN_REMINDER,
   SETTING_PULSE_PROJECT_ORDER,
   SETTING_PULSE_PROJECT_NAMES,

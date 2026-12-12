@@ -119,7 +119,7 @@
         "Gets, lists, sets and unsets a shared setting by name (`<block>.<field>` or a scalar key) from the CLI or MCP",
         "Once switched, writes a change as a `setting-set` or `setting-unset` record in `shared`'s `settings` stream",
         "Folds each key as a register: human beats agent authority, then the later clock; unset restores the default",
-        "Pre-switch, edits the key in `Brain/_brain.yaml`; store-native keys (`pulse.language`) are always records",
+        "Pre-switch, edits the key in `Brain/_brain.yaml`; store-native keys (`pulse.turn_reminder`) are always records",
         "Refuses agent writes over a human value and to operator-only keys (integrity, read, capture scope)",
         "Validates every value with the settings validator before it writes",
         "Folds `brain.schema.*` lists per entry from `setting-entry` records, so edits on two machines both survive",

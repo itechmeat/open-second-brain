@@ -101,6 +101,7 @@ import {
   type PulseWaiting,
 } from "./constants.ts";
 import type { PulseDiffOp } from "./types.ts";
+import { statedLanguage } from "./language-rule.ts";
 import {
   applyMoveRecord,
   expandFormerTokens,
@@ -266,6 +267,13 @@ export interface FoldedItem {
     /** The authority the record's own body names, as in {@link FoldedDiffEntry}. */
     readonly authority: PulseAuthority;
   } | null;
+  /**
+   * Whether what took it off the board first is a reached checkpoint
+   * (change pulse-causal-scope): the declaration itself, or the archive
+   * record written for it. A record of a project, never of the item, so
+   * the change command makes no change of the item for it.
+   */
+  readonly archivedByCheckpoint: boolean;
   /** Whether its agent owes news on it; never `true` for a notice (change pulse-notices). */
   readonly stale: boolean;
   /** When an open or answered item turns (or turned) stale; `null` for a notice. */
@@ -287,6 +295,15 @@ export interface FoldedItem {
    * `stale` mark has no record and adds no entry.
    */
   readonly diff: ReadonlyArray<FoldedDiffEntry>;
+  /**
+   * The newest of all the item's changes that is no placement, no
+   * project's record and no archive (no move, renumber, rename, adoption
+   * or archive: {@link PULSE_NOT_FIRST_SIGHT_OPS}), whether or not it is
+   * among the ten of `diff`; `null` when it has none (change
+   * pulse-causal-scope). A first sight of the item tells it, however many
+   * moves came after it.
+   */
+  readonly firstSight: FoldedDiffEntry | null;
 }
 
 /** One recent change of an item as the fold holds it (design D15). */
@@ -304,6 +321,13 @@ export interface FoldedDiffEntry {
    * (a release before) folds to `null`.
    */
   readonly spoken_text: string | null;
+  /**
+   * The language tag the writing agent stated with the write that made
+   * the change (change pulse-writing-language): the record's
+   * `owner_language` when an agent's record carries a tag; `null` for a
+   * record of the owner or the product, and for one that carries none.
+   */
+  readonly language: string | null;
   /** The record's device: the origin of the change it reports, never in the snapshot document. */
   readonly device: string;
   /**
@@ -412,6 +436,8 @@ export interface FoldedBlock {
    * `lines.spoken_text`; `null` when the record carries none.
    */
   readonly spoken_text: string | null;
+  /** The language tag the agent stated with the write that set the lines (change pulse-writing-language); `null` when none. */
+  readonly language: string | null;
   /** Its last board write, epoch milliseconds: the newest record of its session, or of the 2.2.0 lines. */
   readonly at: number;
 }
@@ -462,6 +488,49 @@ export interface DueArchive {
   readonly closes: string;
 }
 
+/** A record that made a change of a project (change pulse-causal-scope): its id, clock, device and authority. */
+export interface FoldedRecordRef {
+  readonly id: string;
+  readonly at: number;
+  readonly device: string;
+  readonly authority: PulseAuthority;
+  /** The language tag the writing agent stated on the record (change pulse-writing-language); `null` when none. */
+  readonly language: string | null;
+}
+
+/**
+ * The ops of an item's changes that place it or that a project's record
+ * made (change pulse-causal-scope): a move, a renumber, a rename of the
+ * project's letters, an adoption of its 2.2.0 group. A first sight of an
+ * item tells its newest change of another op: its own words, never its
+ * placement.
+ */
+export const PULSE_PLACEMENT_OPS: ReadonlySet<string> = new Set([
+  "renamed",
+  "adopted",
+  "renumbered",
+  "moved",
+]);
+
+/**
+ * The ops a first sight of an item never tells (change
+ * pulse-causal-scope): its placements (above) and an archive. An item
+ * first seen on the board is live, so an archive among its changes is
+ * the board's housekeeping of an earlier round (a device that missed a
+ * reopen archived the round it closed), and the board's housekeeping is
+ * no change; the reopen after it, or the raise, is what the item says.
+ */
+export const PULSE_NOT_FIRST_SIGHT_OPS: ReadonlySet<string> = new Set([
+  ...PULSE_PLACEMENT_OPS,
+  "archived",
+]);
+
+/** When a project was made, and the renames applied to it (change pulse-causal-scope). */
+export interface FoldedProjectHistory {
+  readonly since: number;
+  readonly renames: ReadonlyArray<{ readonly at: number; readonly was: string }>;
+}
+
 /** The folded board. */
 export interface PulseFold {
   /** Every item, archived ones included, by `ref`. */
@@ -497,6 +566,21 @@ export interface PulseFold {
    * canonical id of what it was bound to, a project's or `outside`.
    */
   readonly adoptions: ReadonlyMap<string, string>;
+  /**
+   * The rename record that set each project's letters, by project key
+   * (change pulse-causal-scope); a project no rename applied to is absent.
+   */
+  readonly lettersSetBy: ReadonlyMap<string, FoldedRecordRef>;
+  /** The record of each adoption that holds, by the 2.2.0 group key (change pulse-causal-scope). */
+  readonly adoptedBy: ReadonlyMap<string, FoldedRecordRef>;
+  /**
+   * Per project key (change pulse-causal-scope): the clock of its first
+   * project record, and the renames applied to it in record order, each
+   * with its clock and the letters it renamed from. The project changes
+   * read the letters a project held at an earlier snapshot from it, when
+   * that snapshot (of a release before) showed the project no group.
+   */
+  readonly projectHistory: ReadonlyMap<string, FoldedProjectHistory>;
   /**
    * Whether a machine still on 2.2.0 writes the board (design D12.3),
    * decided per device: some device's newest board record is of a 2.2.0
@@ -572,6 +656,8 @@ interface SessionLinesAcc {
   readonly text: string | null;
   /** The sentence as it is pronounced (change pulse-spoken-ear); `null` when none. */
   readonly spoken_text: string | null;
+  /** The language tag the agent stated (change pulse-writing-language); `null` when none. */
+  readonly language: string | null;
 }
 
 /** The token a renumber gave an item 2.2.0 numbered (design D2, D5): its project, number and the renumber's clock. */
@@ -616,6 +702,8 @@ interface RoundAcc {
     readonly authority: PulseAuthority;
     readonly seq: number;
     readonly closes: string | null;
+    /** Why the record archives the round: a reached checkpoint, or a retention that ran out. */
+    readonly cause: "checkpoint" | "retention";
   }>;
 }
 
@@ -847,6 +935,11 @@ export class PulseFolder {
   readonly #newestSessionLines = new Map<string, number>();
   /** The renames that hold, in record order: the canonical project each renamed (design D3, D15). */
   readonly #renames: ExtraAcc[] = [];
+  /** The clock of each project key's first record, and the renames applied to it (change pulse-causal-scope). */
+  readonly #projectHistory = new Map<
+    string,
+    { readonly since: number; readonly renames: Array<{ at: number; was: string }> }
+  >();
   /** The adoptions that hold, in record order: the 2.2.0 group key each bound (design D4.3, D15). */
   readonly #adoptionsHeld: ExtraAcc[] = [];
   /** The place in record order of the first record of a kind beside 2.2.0 (design D12.3). */
@@ -1024,6 +1117,7 @@ export class PulseFolder {
             op: "raised",
             text: null,
             spoken_text: null,
+            language: null,
             device: record.device,
             authority: recordAuthority(body),
             // A record of 2.2.0 carries no sentence: the fixed one stands.
@@ -1118,6 +1212,7 @@ export class PulseFolder {
           op,
           text: changeText,
           spoken_text: spokenText,
+          language: bodyLanguage(body),
           device: record.device,
           // The write's own authority: an answer keeps its writer's (design D12.1).
           authority: recordAuthority(body),
@@ -1190,6 +1285,9 @@ export class PulseFolder {
     if (record.kind === PULSE_PROJECT_KIND) {
       const reason = this.#projectRecords.add(body as unknown as ProjectRecordBody);
       if (reason !== null) return this.#reject(record, reason);
+      const key = body["key"] as string;
+      if (!this.#projectHistory.has(key))
+        this.#projectHistory.set(key, { since: recordMs(record), renames: [] });
       return;
     }
     if (record.kind === PULSE_ADOPT_KIND) return this.#addAdopt(record, seq);
@@ -1201,6 +1299,11 @@ export class PulseFolder {
     if (record.kind === PULSE_RENAME_KIND) {
       const reason = this.#projectRecords.rename(body as unknown as RenameRecordBody);
       if (reason !== null) return this.#reject(record, reason);
+      const renamedKey = this.#projectRecords.byId(body["project_id"] as string)?.key;
+      if (renamedKey !== undefined)
+        this.#projectHistory
+          .get(renamedKey)
+          ?.renames.push({ at: recordMs(record), was: body["was"] as string });
       // Every item of the project raised before this record is renamed by it (design D15).
       const renamed = this.#canonicalId(body["project_id"] as string);
       if (renamed !== null)
@@ -1210,6 +1313,8 @@ export class PulseFolder {
           op: "renamed",
           text: null,
           spoken_text: null,
+          // The tag the agent stated with a rename through its tool.
+          language: bodyLanguage(body),
           device: record.device,
           // The record's own authority: a rename through the agent's tool
           // keeps the agent's (change pulse-spoken-name).
@@ -1268,6 +1373,7 @@ export class PulseFolder {
           op: "raised",
           text: body["text"] as string,
           spoken_text: bodySpokenText(body),
+          language: bodyLanguage(body),
           device: record.device,
           authority: recordAuthority(body),
           // The writer's own sentence unless the plan marked the template.
@@ -1346,6 +1452,7 @@ export class PulseFolder {
       },
       text: typeof body["text"] === "string" ? body["text"] : null,
       spoken_text: bodySpokenText(body),
+      language: bodyLanguage(body),
     });
     this.#newestSessionLines.set(projectId, seq);
     this.#sessionActive(projectId, session, ms, seq);
@@ -1390,6 +1497,7 @@ export class PulseFolder {
         lines: entry.lines,
         text: entry.text,
         spoken_text: entry.spoken_text,
+        language: entry.language,
         at: last.ms,
         seq: last.seq,
       });
@@ -1431,6 +1539,7 @@ export class PulseFolder {
         // The lines 2.2.0 wrote carry no sentence.
         text: null,
         spoken_text: null,
+        language: null,
         at: newest.ms,
         seq: newest.seq,
       });
@@ -1516,6 +1625,8 @@ export class PulseFolder {
       op: "adopted",
       text: null,
       spoken_text: null,
+      // An adoption carries only its fixed sentence: no agent wrote words.
+      language: null,
       device: record.device,
       // The record's own body authority: the owner's verb (`o2b brain
       // pulse adopt`) writes `human`, the adoption an agent's write owes
@@ -1663,6 +1774,7 @@ export class PulseFolder {
         op: "renumbered",
         text: null,
         spoken_text: null,
+        language: null,
         device: claim.record.device,
         // The record's own authority: an automatic renumber of an agent's
         // write or an adoption keeps the agent's (change pulse-spoken-name).
@@ -1737,6 +1849,29 @@ export class PulseFolder {
       renumbered,
       probed: probe.finish(shown, legacy),
     };
+  }
+
+  /**
+   * The newest of `held` for each key `keyOf` gives its target (change
+   * pulse-causal-scope): the record that last made the change of a project.
+   */
+  #recordsBy(
+    held: ReadonlyArray<ExtraAcc>,
+    keyOf: (target: string) => string | undefined,
+  ): ReadonlyMap<string, FoldedRecordRef> {
+    const out = new Map<string, FoldedRecordRef>();
+    for (const e of held) {
+      const key = keyOf(e.target);
+      if (key === undefined) continue;
+      out.set(key, {
+        id: e.id,
+        at: e.at,
+        device: e.device,
+        authority: e.authority,
+        language: e.language,
+      });
+    }
+    return out;
   }
 
   /** The letters of a project id and the ones it held before: its project's, `q` for outside projects. */
@@ -1978,6 +2113,16 @@ export class PulseFolder {
       tokenMax: tokens.max,
       legacyKeys: new Set(this.#legacyKeys),
       adoptions: new Map(this.#adoptions),
+      lettersSetBy: this.#recordsBy(this.#renames, (target) =>
+        target === PULSE_OUTSIDE_ID ? undefined : this.#projectRecords.byId(target)?.key,
+      ),
+      adoptedBy: this.#recordsBy(this.#adoptionsHeld, (target) => target),
+      projectHistory: new Map(
+        [...this.#projectHistory].map(([key, h]) => [
+          key,
+          { since: h.since, renames: h.renames.map((r) => ({ ...r })) },
+        ]),
+      ),
       notice,
     };
   }
@@ -2000,6 +2145,9 @@ const recordAuthority = (body: StoreRecord["body"]): PulseAuthority =>
  */
 const bodySpokenText = (body: StoreRecord["body"]): string | null =>
   typeof body["spoken_text"] === "string" ? (body["spoken_text"] as string) : null;
+
+/** The tag the writing agent stated on the record (change pulse-writing-language). */
+const bodyLanguage = statedLanguage;
 
 /**
  * The answer text the record of the change holds: the close's `answer`
@@ -2251,6 +2399,9 @@ function applyItemRecord(
         authority: recordAuthority(body),
         seq,
         closes,
+        // A record written for a reached checkpoint archives by a project's
+        // record, not by the item's own clock (change pulse-causal-scope).
+        cause: body["reason"] === "checkpoint" ? "checkpoint" : "retention",
       });
       return applied(true);
     }
@@ -2326,14 +2477,21 @@ function finishItem(
   const firstRecord = effective[0] ?? null;
   const archiveRecorded = firstRecord !== null;
   const archived = archiveRecorded || byTime || reached !== null;
-  const candidates: Array<{ at: number; device: string | null }> = [];
-  if (byTime) candidates.push({ at: timeEnd!, device: null });
-  if (reached !== null) candidates.push({ at: reached.at, device: reached.device });
-  if (firstRecord !== null) candidates.push({ at: firstRecord.at, device: firstRecord.device });
-  const first = candidates.reduce<{ at: number; device: string | null } | null>(
-    (best, c) => (best === null || c.at < best.at ? c : best),
-    null,
-  );
+  const candidates: Array<{ at: number; device: string | null; checkpoint: boolean }> = [];
+  if (byTime) candidates.push({ at: timeEnd!, device: null, checkpoint: false });
+  if (reached !== null)
+    candidates.push({ at: reached.at, device: reached.device, checkpoint: true });
+  if (firstRecord !== null)
+    candidates.push({
+      at: firstRecord.at,
+      device: firstRecord.device,
+      checkpoint: firstRecord.cause === "checkpoint",
+    });
+  const first = candidates.reduce<{
+    at: number;
+    device: string | null;
+    checkpoint: boolean;
+  } | null>((best, c) => (best === null || c.at < best.at ? c : best), null);
   let due: DueArchive | null = null;
   if (!archiveRecorded && (byTime || reached !== null)) {
     const byCheckpoint = reached !== null && (!byTime || reached.at <= timeEnd!);
@@ -2371,6 +2529,10 @@ function finishItem(
     meanwhile: field<string | null>("meanwhile"),
     deadline: field<string | null>("deadline"),
   };
+  // Every change of the item in record order, newest last.
+  const all = [...acc.diff, ...extra]
+    .toSorted((a, b) => a.seq - b.seq)
+    .map(({ seq: _seq, ...entry }) => entry);
   const item: FoldedItem = {
     id: acc.id,
     project: group.key,
@@ -2418,6 +2580,7 @@ function finishItem(
             device: firstRecord.device,
             authority: firstRecord.authority,
           },
+    archivedByCheckpoint: archived && first!.checkpoint,
     stale: staleAt !== null && now >= staleAt,
     staleAt,
     raisedAt: acc.raisedAt,
@@ -2425,10 +2588,8 @@ function finishItem(
     updatedDevice: acc.updatedDevice,
     noticeChangedAt: acc.noticeChangedAt,
     // The ten newest in record order, newest last: the eleventh change drops the oldest (design D15).
-    diff: [...acc.diff, ...extra]
-      .toSorted((a, b) => a.seq - b.seq)
-      .slice(-PULSE_DIFF_MAX)
-      .map(({ seq: _seq, ...entry }) => entry),
+    diff: all.slice(-PULSE_DIFF_MAX),
+    firstSight: all.findLast((entry) => !PULSE_NOT_FIRST_SIGHT_OPS.has(entry.op)) ?? null,
   };
   return { item, due, retentionEnd: close !== null && !archived ? timeEnd : null };
 }

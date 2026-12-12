@@ -417,12 +417,12 @@ describe("settings fold", () => {
       rec({
         physical: T,
         kind: "setting-set",
-        body: authored("human", { key: "pulse.language", value: "ru" }),
+        body: authored("human", { key: "pulse.turn_reminder", value: false }),
       }),
       rec({
         physical: T + 1,
         kind: "setting-set",
-        body: authored("human", { key: "pulse.language", value: "not a tag" }),
+        body: authored("human", { key: "pulse.turn_reminder", value: "off" }),
       }),
       rec({
         physical: T + 2,
@@ -436,11 +436,11 @@ describe("settings fold", () => {
       }),
     ];
     const fold = foldSettings(records);
-    expect(settingValue(fold, "pulse.language")).toBe("ru");
+    expect(settingValue(fold, "pulse.turn_reminder")).toBe(false);
     expect(settingValue(fold, "topics.new_min_records")).toBe(5);
     expect(settingValue(fold, "future.knob")).toEqual({ a: 1 });
     expect(fold.rejected.map((r) => r.reason)).toEqual([
-      "pulse.language must be a language tag such as en or en-GB",
+      "pulse.turn_reminder must be true or false",
       "topics.new_min_records must be a positive integer",
     ]);
   });

@@ -221,7 +221,12 @@ export interface PulseWebBoard {
   readonly schema: typeof PULSE_WEB_SCHEMA;
   /** The service's revision counter when the document was served. */
   readonly revision: number;
-  /** The board language, for information only: the page's fixed words are English. */
+  /**
+   * Kept for a reader of an earlier release: always `en`, the language of
+   * the page's fixed words (change pulse-writing-language). The board has
+   * no language; the record texts are in whatever language their writers
+   * used.
+   */
   readonly language: string;
   /** The snapshot's build time. */
   readonly generated_at: string;

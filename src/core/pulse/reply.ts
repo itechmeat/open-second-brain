@@ -22,19 +22,12 @@
  * ({@link renderReplyContext}): the budget is divided among the reply
  * lines, so every line keeps its own closing instruction and none is
  * dropped; a line that does not fit its share lists fewer candidates, then
- * a shorter summary, and says how many it did not list, in the board
- * language.
+ * a shorter summary, and says how many it did not list.
  */
 
 import { fenceUntrustedContent, neutralizeUntrustedText } from "../brain/untrusted-source.ts";
 import { PULSE_BLOCK_ORIGIN, pulseOneLine } from "./constants.ts";
-import {
-  PULSE_STRINGS,
-  pulseGroupLabel,
-  pulseOwnerLanguageLine,
-  pulseTokenMarks,
-  type PulseStrings,
-} from "./i18n.ts";
+import { PULSE_STRINGS, pulseGroupLabel, pulseTokenMarks, type PulseStrings } from "./i18n.ts";
 import { cutText } from "./read.ts";
 import {
   parseSpelling,
@@ -544,12 +537,9 @@ export interface ReplyBudget {
  * closing instruction or an item's id; a line that cannot fit is not
  * read, and the last line then says how many reply lines were not read
  * and asks the agent to have the owner send them again. The lines come
- * in prompt order, then, on a board whose language is not English, the
- * sentence that names it for the agent's texts (its room is kept first):
- * `language`, the board language now, which a caller that reads the
- * settings passes; the snapshot's own by default, which may be older
- * when the snapshot comes from disk. The session is in `group`, and its
- * folder had the key `folderKey` under 2.2.0 (`null` when unknown).
+ * in prompt order; none names a language (change pulse-writing-language).
+ * The session is in `group`, and its folder had the key `folderKey` under
+ * 2.2.0 (`null` when unknown).
  */
 export function renderReplyContext(
   snapshot: PulseSnapshot,
@@ -558,35 +548,24 @@ export function renderReplyContext(
   replies: ReadonlyArray<ReplyLine>,
   budget: ReplyBudget,
   folderKey: string | null = null,
-  language: string = snapshot.language,
 ): string {
   // The fence escapes tag-like text in the body, line by line, so a line
   // is measured as the fence writes it.
   const measure = (line: string): number => budget.measure(neutralizeUntrustedText(line));
   const fence = budget.measure(fenceUntrustedContent("", PULSE_BLOCK_ORIGIN));
-  const named = pulseOwnerLanguageLine(language);
   const lines = contextLines(snapshot, index, group, replies, folderKey, {
     measure,
-    room: budget.ceiling - fence - (named === null ? 0 : measure(named) + 1),
+    room: budget.ceiling - fence,
   });
-  return fenceUntrustedContent(
-    [...lines, ...(named === null ? [] : [named])].join("\n"),
-    PULSE_BLOCK_ORIGIN,
-  );
+  return fenceUntrustedContent(lines.join("\n"), PULSE_BLOCK_ORIGIN);
 }
 
 /**
  * The prompt hook's context when the board could not be read just now
  * (its refresh lock stayed busy past the hook's budget and no snapshot is
  * on disk; review of step S5): one line telling the agent to read the
- * item with `brain_pulse` before acting on the owner's line, then, when
- * the board language `language` is not English, the sentence that names
- * it for the agent's texts.
+ * item with `brain_pulse` before acting on the owner's line.
  */
-export function renderReplyBusy(language: string): string {
-  const named = pulseOwnerLanguageLine(language);
-  return fenceUntrustedContent(
-    named === null ? PULSE_STRINGS.replyBoardBusy : `${PULSE_STRINGS.replyBoardBusy}\n${named}`,
-    PULSE_BLOCK_ORIGIN,
-  );
+export function renderReplyBusy(): string {
+  return fenceUntrustedContent(PULSE_STRINGS.replyBoardBusy, PULSE_BLOCK_ORIGIN);
 }

@@ -244,7 +244,7 @@ describe("scope", () => {
   test("the caller's group by default, every group with scope all and with no group", () => {
     seed();
     const mine = read(agent("alpha"), {}) as PulseReadAnswer & Groups;
-    expect(mine).toMatchObject({ status: "ok", language: "en", group: "alpha", scope: "project" });
+    expect(mine).toMatchObject({ status: "ok", group: "alpha", scope: "project" });
     expect(mine.groups.map((g) => g.project)).toEqual(["alpha"]);
     const all = read(agent("alpha"), { scope: "all" }) as PulseReadAnswer & Groups;
     expect(all.groups.map((g) => g.project)).toEqual(["alpha", "beta"]);

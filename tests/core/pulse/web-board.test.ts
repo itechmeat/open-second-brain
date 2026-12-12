@@ -471,12 +471,13 @@ describe("the board document and the Markdown page of one snapshot (A16)", () =>
     ]);
   });
 
-  test("a board in Russian keeps every summary exactly as stored", () => {
+  test("a summary in Russian is kept exactly as stored; the document's language is the constant en", () => {
     const [m] = machines(stores, "device-walk-a") as [Machine];
     raiseOn(m, agent(SNB, "agent-one"), "Выбрать схему: A или B?");
+    // A snapshot an earlier release wrote may name another language: nothing reads it.
     const snapshot = { ...snapshotOf(m), language: "ru" };
     const doc = boardForBrowser(snapshot, { markdownPage: null });
-    expect(doc.language).toBe("ru");
+    expect(doc.language).toBe("en");
     expect(doc.groups[0]!.items[0]!.summary).toBe("Выбрать схему: A или B?");
   });
 });

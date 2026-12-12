@@ -217,7 +217,7 @@ describe("the snapshot file", () => {
     const kept = fileState();
     const again = refresh();
     expect(again.rebuilt).toBe(false);
-    expect(again.changes).toEqual({ changes: [], line_changes: [] });
+    expect(again.changes).toEqual({ changes: [], line_changes: [], project_changes: [] });
     expect(again.snapshot).toEqual(onDisk());
     expect(fileState()).toEqual(kept);
   });
@@ -297,15 +297,8 @@ describe("the snapshot file", () => {
     expect(later.rebuilt).toBe(true);
     expect(later.snapshot.groups.flatMap((g) => g.items)).toEqual([]);
     expect(onDisk().groups.flatMap((g) => g.items)).toEqual([]);
-    expect(later.changes.changes).toEqual([
-      expect.objectContaining({
-        op: "archived",
-        token: number,
-        state: "done",
-        origin: "time",
-        at: iso(end),
-      }),
-    ]);
+    // The board's housekeeping is no change (change pulse-causal-scope).
+    expect(later.changes).toEqual({ changes: [], line_changes: [], project_changes: [] });
     expect(shardBytes()).toEqual(before);
   });
 
@@ -326,7 +319,7 @@ describe("the snapshot file", () => {
     expect(readPulseRecords(handle).records.length).toBeGreaterThan(0);
     const failed = refresh();
     expect(failed.rebuilt).toBe(true);
-    expect(failed.changes).toEqual({ changes: [], line_changes: [] });
+    expect(failed.changes).toEqual({ changes: [], line_changes: [], project_changes: [] });
     expect(failed.snapshot.groups[0]!.items.map((i) => i.number)).toEqual(["al1", "al2"]);
     expect(statSync(path).isDirectory()).toBe(true);
     const audit = join(handle.deviceStateDir, DEVICE_HOOK_AUDIT_DIR);
@@ -361,12 +354,12 @@ describe("the snapshot file", () => {
     try {
       const hook = refreshPulse(handle, { now: Date.now, budgetMs: 0 });
       expect(hook.rebuilt).toBe(false);
-      expect(hook.changes).toEqual({ changes: [], line_changes: [] });
+      expect(hook.changes).toEqual({ changes: [], line_changes: [], project_changes: [] });
       expect(hook.snapshot).toEqual(onDisk());
       process.env[LOCK_WAIT_BUDGET_ENV] = "50";
       const tool = refresh();
       expect(tool.rebuilt).toBe(false);
-      expect(tool.changes).toEqual({ changes: [], line_changes: [] });
+      expect(tool.changes).toEqual({ changes: [], line_changes: [], project_changes: [] });
       expect(tool.snapshot.groups[0]!.items.map((i) => i.summary)).toEqual(["first", "from dev-b"]);
     } finally {
       if (savedWait === undefined) delete process.env[LOCK_WAIT_BUDGET_ENV];
@@ -398,7 +391,7 @@ describe("a shard from another device", () => {
     // Three seconds after it: folded once more, with no change, and then trusted.
     const second = refresh(stamp + 3 * SECOND);
     expect(second.rebuilt).toBe(true);
-    expect(second.changes).toEqual({ changes: [], line_changes: [] });
+    expect(second.changes).toEqual({ changes: [], line_changes: [], project_changes: [] });
     const kept = fileState();
     const third = refresh(stamp + 3 * SECOND);
     expect(third.rebuilt).toBe(false);
@@ -486,7 +479,7 @@ describe("a baseline", () => {
     });
     const base = refresh();
     expect(base.rebuilt).toBe(true);
-    expect(base.changes).toEqual({ changes: [], line_changes: [] });
+    expect(base.changes).toEqual({ changes: [], line_changes: [], project_changes: [] });
     expect(base.snapshot.last_change_at).toBe(newestClock());
     expect(onDisk()).toMatchObject({ schema: 2, store_id: handle.storeId, device: DEVICE });
     expect(onDisk().last_change_at).toBe(newestClock());
@@ -609,7 +602,7 @@ describe("an unreadable board shard", () => {
     const result = refresh();
     expect(result.rebuilt).toBe(false);
     expect(result.incomplete).toEqual([shard!.rel]);
-    expect(result.changes).toEqual({ changes: [], line_changes: [] });
+    expect(result.changes).toEqual({ changes: [], line_changes: [], project_changes: [] });
     expect(fileState()).toEqual(kept);
   });
 });
@@ -674,10 +667,18 @@ describe("changes between two snapshots", () => {
           // A 2.2.0 record: its id and time, and the fixed sentence (design D15).
           id: base.records.find((r) => r.kind === "pulse-item")!.id,
           text: "Raised by an earlier version.",
-          // The record carries no sentence: the fixed one is spoken with
-          // the summary after it (change pulse-spoken-ear).
+          // The record carries no sentence: an agent made it, so the
+          // summary's first sentence is spoken, never the fixed one
+          // (change pulse-writing-language).
           spoken_text: null,
-          spoken: "Raised by an earlier version. Which database?",
+          spoken: "Which database?",
+          // The key of the fixed sentence and its values, and what the
+          // voice says after it (change pulse-sentence-key).
+          sentence_key: "item.raised_by_earlier_version",
+          sentence_values: {},
+          spoken_summary: "Which database?",
+          // No tag: a record of 2.2.0 states none (change pulse-writing-language).
+          language: null,
           // The item's details (none here), and no edited fields, answer
           // or reason on a raise (change pulse-whole-item).
           details: null,
@@ -687,42 +688,32 @@ describe("changes between two snapshots", () => {
         },
       ],
       line_changes: [],
+      project_changes: [],
     });
   });
 
-  test("an item raised and closed between two rebuilds is one change, its newest entry with its state", () => {
+  test("an item raised and closed between two rebuilds makes no change: it is first seen already over (change pulse-causal-scope)", () => {
     const base = claimAndItem({ at: at(0) });
     const close = closeRec({ item: base.item, ref: ref(at(5)), at: at(5) });
-    expect(between([], [...base.records, close]).changes).toEqual([
-      // An item the previous snapshot did not hold: its newest entry, whole (design D15).
-      expect.objectContaining({
-        op: "closed",
-        state: "done",
-        at: iso(at(5)),
-        id: close.id,
-        text: "Closed by an earlier version.",
-      }),
+    expect(between([], [...base.records, close]).changes).toEqual([]);
+    // One raised and still open is its newest entry, whole (design D15).
+    expect(between([], base.records).changes).toEqual([
+      expect.objectContaining({ op: "raised", state: "open", id: base.records[1]!.id }),
     ]);
   });
 
-  test("a retention archive takes the retention end and origin time", () => {
+  test("a retention end makes no change: the board's housekeeping (change pulse-causal-scope)", () => {
     const base = claimAndItem({ at: at(0) });
     const records = [...base.records, closeRec({ item: base.item, ref: ref(at(5)), at: at(5) })];
     const end = at(5) + 7 * DAY;
-    expect(between(records, records, at(10), end + MINUTE).changes).toEqual([
-      expect.objectContaining({
-        op: "archived",
-        token: "1",
-        state: "done",
-        id: null,
-        text: "Archived after its retention ended.",
-        origin: "time",
-        at: iso(end),
-      }),
-    ]);
+    expect(between(records, records, at(10), end + MINUTE)).toEqual({
+      changes: [],
+      line_changes: [],
+      project_changes: [],
+    });
   });
 
-  test("archiving a group's last item keeps the name the page showed for it", () => {
+  test("a close of a group's last item names the group as the page shows it; its archive makes no change", () => {
     // The project is named `My App`, no display override: the page shows
     // the name. The archive empties the group, so the snapshot holds none
     // of it — the change still says `My App`, not the key.
@@ -741,14 +732,11 @@ describe("changes between two snapshots", () => {
       project: "my-app",
       project_spoken_name: "My App",
     });
-    expect(
-      between(records, records, at(10), end + MINUTE).changes.map(
-        (c) => [c.op, c.project_spoken_name] as const,
-      ),
-    ).toEqual([["archived", "My App"]]);
+    // The archive that empties the group is the board's housekeeping: no change.
+    expect(between(records, records, at(10), end + MINUTE).changes).toEqual([]);
   });
 
-  test("an archive record written a day after the retention end gives the change its own id, time, device and text", () => {
+  test("an archive record another machine wrote a day after the retention end makes no change", () => {
     const base = claimAndItem({ at: at(0) });
     const closeRef = ref(at(5));
     const closed = [...base.records, closeRec({ item: base.item, ref: closeRef, at: at(5) })];
@@ -759,27 +747,25 @@ describe("changes between two snapshots", () => {
       at: end + DAY,
       device: "dev-b",
     });
-    expect(between(closed, [...closed, archive], at(10), end + DAY + MINUTE).changes).toEqual([
-      expect.objectContaining({
-        op: "archived",
-        id: archive.id,
-        at: iso(end + DAY),
-        origin: "sync",
-        text: "Archived after its retention ended.",
-      }),
-    ]);
+    expect(between(closed, [...closed, archive], at(10), end + DAY + MINUTE)).toEqual({
+      changes: [],
+      line_changes: [],
+      project_changes: [],
+    });
   });
 
-  test("a checkpoint archive takes the checkpoint record's clock and device", () => {
+  test("a checkpoint archive is the checkpoint's, a record of the project: no change of the item (change pulse-causal-scope)", () => {
     const base = claimAndItem({ at: at(0) });
     const closed = [
       ...base.records,
       closeRec({ item: base.item, ref: ref(at(5)), at: at(5), checkpoint: "release 3" }),
     ];
     const reached = checkpointRec({ label: "release 3", at: at(20), device: "dev-b" });
-    expect(between(closed, [...closed, reached]).changes).toEqual([
-      expect.objectContaining({ op: "archived", origin: "sync", at: iso(at(20)) }),
-    ]);
+    expect(between(closed, [...closed, reached])).toEqual({
+      changes: [],
+      line_changes: [],
+      project_changes: [],
+    });
   });
 
   test("a reopen is reopened, and so is an archived item brought back", () => {
@@ -865,11 +851,21 @@ describe("changes between two snapshots", () => {
     ]);
   });
 
-  test("a stale mark takes the author's last record plus three days and origin time", () => {
+  test("a stale mark is one agent_stale change at the author's last record plus three days, origin time", () => {
     const base = claimAndItem({ at: at(0) });
     const turns = at(0) + 3 * DAY;
-    expect(between(base.records, base.records, turns - MINUTE, turns + MINUTE).changes).toEqual([
-      expect.objectContaining({ op: "stale", state: "open", origin: "time", at: iso(turns) }),
+    const changes = between(base.records, base.records, turns - MINUTE, turns + MINUTE);
+    // The agent's silence, told once for its group (change pulse-causal-scope).
+    expect(changes.changes).toEqual([]);
+    expect(changes.project_changes).toEqual([
+      expect.objectContaining({
+        op: "agent_stale",
+        project: "alpha",
+        agent: "agent-1",
+        origin: "time",
+        actor: "product",
+        at: iso(turns),
+      }),
     ]);
   });
 
@@ -878,8 +874,10 @@ describe("changes between two snapshots", () => {
     const question = itemRec({ ref: ref(at(0) + 1), claim: base.claim, n: 2, at: at(0) });
     const records = [...base.records, question];
     const turns = at(0) + 3 * DAY;
-    expect(between(records, records, turns - MINUTE, turns + MINUTE).changes).toEqual([
-      expect.objectContaining({ op: "stale", kind: "question", token: "2", at: iso(turns) }),
+    const changes = between(records, records, turns - MINUTE, turns + MINUTE);
+    expect(changes.changes).toEqual([]);
+    expect(changes.project_changes).toEqual([
+      expect.objectContaining({ op: "agent_stale", agent: "agent-1", at: iso(turns) }),
     ]);
     const late = snapshotOfRecords(records, at(0) + 4 * DAY);
     expect(late.groups[0]!.items.map((i) => [i.number, i.kind, i.state, i.stale])).toEqual([
@@ -1004,10 +1002,12 @@ describe("changes between two snapshots", () => {
           text: null,
           spoken_text: null,
           spoken: null,
+          language: null,
           origin: "sync",
           at: iso(at(3)),
         },
       ],
+      project_changes: [],
     });
     expect(between([lines], [lines]).line_changes).toEqual([]);
   });
@@ -1091,7 +1091,11 @@ describe("a hook's refresh stays within its budget", () => {
   });
 });
 
-/** The owner sets the board language, as `o2b brain settings set pulse.language` would. */
+/**
+ * A `pulse.language` record as a release through 2.6.2 wrote it: a change
+ * of the settings shards alone, which this release reads and ignores
+ * (change pulse-writing-language).
+ */
 function setLanguage(value: string): void {
   appendRecord(handle, {
     partition: "shared",
@@ -1103,7 +1107,7 @@ function setLanguage(value: string): void {
 }
 
 describe("a change of the settings alone (A9, A11)", () => {
-  test("rebuilds the snapshot naming the new language, rewrites the page on the writer and appends no board record", () => {
+  test("rebuilds the snapshot, names no language, and appends no board record", () => {
     const view = mkTemp("o2b-pulse-snapshot-view-");
     const asWriter = { viewWriter: true as const, viewTarget: view };
     const board = () => readFileSync(join(view, VIEW_PULSE_PAGE), "utf8");
@@ -1119,10 +1123,11 @@ describe("a change of the settings alone (A9, A11)", () => {
     setLanguage("ru");
     const result = refresh(Date.now() + 5 * SECOND, handle, asWriter);
     expect(result.rebuilt).toBe(true);
-    expect(result.changes).toEqual({ changes: [], line_changes: [] });
-    expect(onDisk()).toMatchObject({ language: "ru", language_seeded: false });
+    expect(result.changes).toEqual({ changes: [], line_changes: [], project_changes: [] });
+    // The compatibility constants, whatever the store holds.
+    expect(onDisk()).toMatchObject({ language: "en", language_seeded: false });
     expect(board()).toContain("# Pulse board");
-    expect(board()).toContain("Language: ru.");
+    expect(board()).not.toContain("Language");
     expect(shardBytes()).toEqual(pulseShards);
     expect(listShards(partitionDir(store.root, "shared"), { stream: PULSE_STREAM }).length).toBe(
       pulseShards.length,
@@ -1134,23 +1139,23 @@ describe("a change of the settings alone (A9, A11)", () => {
   });
 
   test.skipIf(CHMOD_CANNOT_DENY)(
-    "settings that cannot be read whole keep the language on disk, and are read again at the next entry point",
+    "settings that cannot be read whole are read again at the next entry point",
     () => {
       raise("first");
       setLanguage("ru");
-      expect(refresh(Date.now() + SECOND).snapshot.language).toBe("ru");
+      expect(refresh(Date.now() + SECOND).snapshot.language).toBe("en");
       const [shard] = listShards(partitionDir(store.root, "shared"), { stream: "settings" });
       chmodSync(shard!.path, 0o000);
       try {
         const unreadable = refresh(Date.now() + 2 * SECOND);
         expect(unreadable.rebuilt).toBe(true);
-        expect(onDisk().language).toBe("ru");
+        expect(onDisk().language).toBe("en");
         // Not trusted by its stamp: the next entry point reads it again.
         expect(refresh(Date.now() + 3 * SECOND).rebuilt).toBe(true);
       } finally {
         chmodSync(shard!.path, 0o644);
       }
-      expect(refresh(Date.now() + 4 * SECOND).snapshot.language).toBe("ru");
+      expect(refresh(Date.now() + 4 * SECOND).snapshot.language).toBe("en");
       expect(refresh(Date.now() + 5 * SECOND).rebuilt).toBe(false);
     },
   );
@@ -1161,7 +1166,7 @@ describe("a change of the settings alone (A9, A11)", () => {
     setLanguage("ru");
     const result = refresh(Date.now() + 5 * SECOND);
     expect(result.rebuilt).toBe(true);
-    expect(result.snapshot.language).toBe("ru");
+    expect(result.snapshot.language).toBe("en");
   });
 });
 
@@ -1414,7 +1419,7 @@ describe("the display names of the projects (change pulse-project-names, D6)", (
     },
   );
 
-  test("settings_applied lists the three settings the build applies", () => {
+  test("settings_applied lists the settings the build applies, and pulse.language kept for an earlier release", () => {
     raiseIn("alpha", "of alpha");
     expect(refresh(Date.now() + SECOND).snapshot.settings_applied).toEqual([
       "pulse.language",
@@ -1542,7 +1547,7 @@ describe("the spoken name and the actor of a change (change pulse-spoken-name)",
     );
   });
 
-  test("outside projects is spoken by its English name, whatever the board language", () => {
+  test("outside projects is spoken by its English name, whatever language an earlier release stored", () => {
     put([
       raiseRec({ at: at(1), item: ref(at(1)), project_id: "outside", n: 1, summary: "of nobody" }),
     ]);
@@ -1602,7 +1607,10 @@ describe("the spoken name and the actor of a change (change pulse-spoken-name)",
     const base = claimAndItem({ at: at(1) });
     put(base.records);
     expect(refresh(at(2)).changes.changes).toEqual([]);
-    const [stale] = refresh(at(1) + 4 * DAY).changes.changes;
-    expect(stale).toMatchObject({ op: "stale", id: null, actor: "product" });
+    const { changes, project_changes } = refresh(at(1) + 4 * DAY).changes;
+    expect(changes).toEqual([]);
+    expect(project_changes).toEqual([
+      expect.objectContaining({ op: "agent_stale", id: null, actor: "product" }),
+    ]);
   });
 });

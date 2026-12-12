@@ -17,6 +17,8 @@ import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bu
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 
+import { PULSE_BLOCK_CHARS } from "../../../src/core/pulse/constants.ts";
+import { PULSE_LANGUAGE_RULE } from "../../../src/core/pulse/language-rule.ts";
 import { pulseRead, type PulseCaller } from "../../../src/core/pulse/handler.ts";
 import { renderReplyLines } from "../../../src/core/pulse/reply.ts";
 import { pulseSessionBlock } from "../../../src/core/pulse/session-block.ts";
@@ -109,14 +111,17 @@ describe("a 2.2.0 collision: the holder answered, the displaced item open", () =
   test("the session block shows the mark in the page's order, inside its budget, in English on every board", () => {
     const block = blockOn(board.root, "dev-a", "alpha");
     const lines = block.split("\n");
-    expect(lines.slice(1, 3)).toEqual([
+    // The line under the header is the one instruction on the language of
+    // the board's texts (change pulse-writing-language).
+    expect(lines[1]).toBe(PULSE_LANGUAGE_RULE);
+    expect(lines.slice(2, 4)).toEqual([
       "=1 (number is changing) question blocked: Lost one",
       "=1 question blocked: Held one",
     ]);
     expect(block).not.toMatch(/@|dev-[ab]/);
-    expect(block.length).toBeLessThanOrEqual(400);
+    expect(block.length).toBeLessThanOrEqual(PULSE_BLOCK_CHARS);
     board.setting("pulse.language", "ru");
-    // A ru board: the line under the header names the language, the marks stay English.
+    // A language an earlier release stored changes nothing: the marks stay English.
     expect(blockOn(board.root, "dev-a", "alpha").split("\n")[2]).toBe(
       "=1 (number is changing) question blocked: Lost one",
     );

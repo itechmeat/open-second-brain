@@ -58,7 +58,15 @@ import {
 } from "./constants.ts";
 import { PULSE_STRINGS, pulseGroupLabel, type PulseStrings } from "./i18n.ts";
 import { parseSpelling, resolveSpelling } from "./resolver.ts";
-import { spokenFixedSentence, spokenOfChange } from "./text-shape.ts";
+import { leftOutLine, type LeftOut } from "./causal-scope.ts";
+import { spokenOfChange, spokenSummaryOf } from "./text-shape.ts";
+import {
+  PULSE_SENTENCES,
+  pulseOpSentenceKeys,
+  pulseQueuedSentenceKey,
+  pulseSentenced,
+  type PulseSentenceValues,
+} from "./sentences.ts";
 import {
   PULSE_CHANGE_OPS,
   type PulseChangeOrigin,
@@ -213,7 +221,8 @@ export function readTriggerQueue(
     typeof parsed["first_queued_at"] !== "string" ||
     (parsed["previous_change_at"] !== null && typeof parsed["previous_change_at"] !== "string") ||
     !Array.isArray(parsed["changes"]) ||
-    !Array.isArray(parsed["line_changes"])
+    !Array.isArray(parsed["line_changes"]) ||
+    (parsed["project_changes"] !== undefined && !Array.isArray(parsed["project_changes"]))
   ) {
     return "corrupt";
   }
@@ -221,6 +230,8 @@ export function readTriggerQueue(
     const context = earlier();
     return context === null ? { waiting: true } : carryOver(parsed, context);
   }
+  // A queue an earlier release left holds no project changes (change pulse-causal-scope).
+  if (parsed["project_changes"] === undefined) parsed["project_changes"] = [];
   return parsed as unknown as PulseTriggerQueue;
 }
 
@@ -304,6 +315,7 @@ function resolvedChange(change: unknown, context: EarlierQueueContext): Resolved
   if (previous !== null && previousToken === null) return null;
   const strings = PULSE_STRINGS;
   const recorded = op !== "stale" && op !== "archived";
+  const noRecordSentence = pulseSentenced(op === "stale" ? "item.stale" : "item.archived");
   return {
     recorded,
     change: {
@@ -332,19 +344,23 @@ function resolvedChange(change: unknown, context: EarlierQueueContext): Resolved
       // A change with a record takes its record's id and text in carryOver;
       // a stale change and an archive keep these.
       id: null,
-      text: op === "stale" ? strings.staleSentence : strings.changeSentence.archived,
+      // The fixed sentence of a change no record made, by its key (change
+      // pulse-sentence-key); a change with a record takes its entry's in
+      // carryOver.
+      ...noRecordSentence,
       spoken_text: null,
-      // A change no record made speaks the fixed sentence with the item's
-      // summary after it; a change with a record has both filled in
-      // carryOver (change pulse-spoken-ear). An archive whose origin is
-      // time — a retention or a reached checkpoint — stays silent (change
-      // pulse-silence); a stale mark keeps its sentence.
-      spoken:
-        op === "stale"
-          ? spokenFixedSentence(strings.staleSentence, pulseOneLine(change["summary"]))
-          : change["origin"] === "time"
-            ? null
-            : spokenFixedSentence(strings.changeSentence.archived, pulseOneLine(change["summary"])),
+      // A change no record made is the product's: its fixed sentence is
+      // never spoken (change pulse-writing-language); a change with a
+      // record has both filled in carryOver (change pulse-spoken-ear). An
+      // archive whose origin is time — a retention or a reached checkpoint
+      // — keeps no summary either (change pulse-silence).
+      spoken: null,
+      spoken_summary:
+        op !== "stale" && change["origin"] === "time"
+          ? null
+          : spokenSummaryOf(pulseOneLine(change["summary"])),
+      // No agent's tag is known for a change of a queue 2.2.0 wrote.
+      language: null,
       // The item's details, filled in carryOver from the snapshot where
       // the item is reachable there; a schema 2 queue an earlier release
       // wrote gets the same at delivery (change pulse-whole-item).
@@ -495,8 +511,22 @@ export function namedQueueChanges(
       .map(named)
       .map(itemChange)
       .map(wholeOf)
-      .map((c) => voicedItemChange(c, entryOf)),
-    line_changes: queue.line_changes.map(named).map(spoken).map(lineChange).map(voicedLineChange),
+      .map((c) => voicedItemChange(c, entryOf))
+      .map((c) => sentencedItemChange(c, entryOf))
+      .map((c) => taggedItemChange(c, entryOf)),
+    line_changes: queue.line_changes
+      .map(named)
+      .map(spoken)
+      .map(lineChange)
+      .map(voicedLineChange)
+      .map((c) => (Object.hasOwn(c, "language") ? c : { ...c, language: null })),
+    // A project change carries a fixed sentence alone: never spoken
+    // (change pulse-writing-language), whatever an earlier build queued.
+    project_changes: (queue.project_changes ?? []).map((c) => ({
+      ...c,
+      spoken: null,
+      language: Object.hasOwn(c, "language") ? c.language : null,
+    })),
   };
 }
 
@@ -530,7 +560,7 @@ function voicedItemChange(
   // local one restored from an old queue — speaks, as the fresh path
   // delivers it.
   if (withSpoken.op === "archived" && withSpoken.id === null && withSpoken.origin === "time")
-    return { ...withSpoken, spoken: null };
+    return { ...withSpoken, spoken: null, spoken_summary: null };
   const found = entryOf(withSpoken);
   if (found === undefined) {
     // Not reachable: the fallback of the actor — the product's sentence is
@@ -540,10 +570,16 @@ function voicedItemChange(
         text: withSpoken.text,
         spoken_text: withSpoken.spoken_text,
         fixed: withSpoken.actor === "product",
+        actor: withSpoken.actor,
       },
       withSpoken.summary,
     );
-    return { ...withSpoken, spoken_text: voice.spoken_text, spoken: voice.spoken };
+    return {
+      ...withSpoken,
+      spoken_text: voice.spoken_text,
+      spoken: voice.spoken,
+      spoken_summary: voice.spoken_summary,
+    };
   }
   // The pronounced sentence the record carried is restored with the rest.
   const pronounced = withSpoken.spoken_text ?? found.spoken_text ?? null;
@@ -553,10 +589,119 @@ function voicedItemChange(
       spoken_text: pronounced,
       fixed: found.fixed ?? false,
       via: found.via ?? null,
+      actor: withSpoken.actor,
     },
     withSpoken.summary,
   );
-  return { ...withSpoken, spoken_text: pronounced, spoken: voice.spoken };
+  return {
+    ...withSpoken,
+    spoken_text: pronounced,
+    spoken: voice.spoken,
+    spoken_summary: voice.spoken_summary,
+  };
+}
+
+/**
+ * The key and the values of the sentence of a change a queue an earlier
+ * release wrote (change pulse-sentence-key): the key the record's entry
+ * in the snapshot names, when the entry is reachable and holds one; else
+ * the key the change's own sentence names ({@link pulseQueuedSentenceKey}),
+ * the sentence judged the product's by the entry's own flag where the
+ * entry is reachable, by `fixed` where it is not. Every key an item
+ * change carries takes no value.
+ */
+function queuedSentence(
+  change: { readonly op: PulseItemChange["op"]; readonly text: string },
+  entry: SnapshotDiffEntry | undefined,
+  fixed: boolean,
+): {
+  readonly sentence_key: string | null;
+  readonly sentence_values: PulseSentenceValues | null;
+} {
+  const key: string | null =
+    entry?.sentence_key !== undefined
+      ? entry.sentence_key
+      : pulseQueuedSentenceKey({
+          op: change.op,
+          text: change.text,
+          fixed: entry === undefined ? fixed : (entry.fixed ?? false),
+          via: entry?.via ?? null,
+        });
+  return key === null
+    ? { sentence_key: null, sentence_values: null }
+    : { sentence_key: key, sentence_values: {} };
+}
+
+/**
+ * The sentence key of a change (change pulse-sentence-key): a queue a
+ * release before this change wrote holds no `sentence_key`,
+ * `sentence_values` or `spoken_summary` on its changes. Each is delivered
+ * with the key and the values of {@link queuedSentence}, the sentence
+ * judged the product's where the record's entry is not reachable when
+ * the owner's authority or the product made the change (neither ever
+ * wrote a sentence of its own) or its text is the English template of
+ * one of its op's sentences exactly, and with
+ * `spoken_summary` what its `spoken` carries after its own `text` and one
+ * space when the sentence is a fixed one. `text` and `spoken` stand as
+ * the queue holds them. A change that carries the fields keeps them.
+ */
+function sentencedItemChange(
+  change: PulseItemChange,
+  entryOf: (change: {
+    readonly id: string | null;
+    readonly item: string;
+  }) => SnapshotDiffEntry | undefined,
+): PulseItemChange {
+  const keyed: PulseItemChange = Object.hasOwn(change, "sentence_key")
+    ? change
+    : {
+        ...change,
+        ...queuedSentence(
+          change,
+          entryOf(change),
+          // Not reachable: only an agent writes its own sentence; the
+          // owner's authority and the product always wrote a fixed one,
+          // and an agent's record that carried none shows the English
+          // template of its op.
+          change.actor !== "agent" ||
+            pulseOpSentenceKeys(change.op).some(
+              (key) => PULSE_SENTENCES[key].template === change.text,
+            ),
+        ),
+      };
+  if (Object.hasOwn(keyed, "spoken_summary")) return keyed;
+  const prefix = `${keyed.text} `;
+  return {
+    ...keyed,
+    spoken_summary:
+      keyed.sentence_key !== null && keyed.spoken !== null && keyed.spoken.startsWith(prefix)
+        ? keyed.spoken.slice(prefix.length)
+        : null,
+  };
+}
+
+/**
+ * The language tag of a change and the voice of its fixed sentence
+ * (change pulse-writing-language), for a change of any queue: a queue a
+ * release before this change wrote holds no `language`, which is
+ * restored from the record's entry in the snapshot where it is reachable,
+ * else `null`; and an earlier release spoke a fixed sentence, which no
+ * change says now: a change with a key speaks only `spoken_summary`, the
+ * summary's first sentence, and only when an agent made it (as
+ * {@link spokenOfChange} decides for a fresh change). `text` stands.
+ */
+function taggedItemChange(
+  change: PulseItemChange,
+  entryOf: (change: {
+    readonly id: string | null;
+    readonly item: string;
+  }) => SnapshotDiffEntry | undefined,
+): PulseItemChange {
+  const tagged: PulseItemChange = Object.hasOwn(change, "language")
+    ? change
+    : { ...change, language: entryOf(change)?.language ?? null };
+  if (tagged.sentence_key === null) return tagged;
+  return { ...tagged, spoken: tagged.actor === "agent" ? tagged.spoken_summary : null };
 }
 
 /** The same for a line change (change pulse-spoken-ear): `spoken` is the spoken sentence, else the text. */
@@ -598,6 +743,7 @@ function carriedLineChange(change: unknown, strings: PulseStrings): PulseLineCha
     text: null,
     spoken_text: null,
     spoken: null,
+    language: null,
     origin: change["origin"],
     at: change["at"],
   };
@@ -708,6 +854,8 @@ function carryOver(
       // pulse-spoken-name).
       actor: entry.authority === "human" ? "owner" : "agent",
       text: entry.text,
+      // The key of the entry's sentence (change pulse-sentence-key).
+      ...queuedSentence({ op: change.op, text: entry.text }, entry, false),
       answer: certain ? (entry.answer ?? null) : null,
       reason: certain ? (entry.reason ?? null) : null,
       ...spokenOfChange(
@@ -716,9 +864,12 @@ function carryOver(
           spoken_text: entry.spoken_text ?? null,
           fixed: entry.fixed ?? false,
           via: entry.via ?? null,
+          actor: entry.authority === "human" ? "owner" : "agent",
         },
         change.summary,
       ),
+      // The tag the writing agent stated, as the entry holds it.
+      language: entry.language ?? null,
     };
   });
   const lines = (parsed["line_changes"] as unknown[]).map((raw) => carriedLineChange(raw, strings));
@@ -731,6 +882,7 @@ function carryOver(
       first_queued_at: parsed["first_queued_at"] as string,
       changes: kept,
       line_changes: keptLines,
+      project_changes: [],
     },
     dropped: changes.length - kept.length + lines.length - keptLines.length,
   };
@@ -922,6 +1074,12 @@ export interface QueueChangesInput {
   /** The `last_change_at` of the snapshot this rebuild replaced. */
   readonly previousChangeAt: string | null;
   readonly changes: PulseChanges;
+  /**
+   * The item changes the rebuild left out, by reason (change
+   * pulse-causal-scope): named in one line of the trigger log; absent or
+   * empty when it left out none.
+   */
+  readonly leftOut?: LeftOut;
   readonly now: number;
   readonly configPath?: string;
   /** What carries a queue of the previous build over: the rebuild's index and snapshot. */
@@ -947,6 +1105,18 @@ export function queuePulseChanges(store: StoreHandle, input: QueueChangesInput):
   const configured = configuredPulseCommand(input.configPath);
   if (configured.kind === "none") return;
   const files = pulseTriggerFiles(store);
+  // Every change a rule left out is named, with its count and its reason,
+  // so a change that should have been made and was not can be found
+  // (change pulse-causal-scope).
+  const left = input.leftOut === undefined ? null : leftOutLine(input.leftOut);
+  if (left !== null) appendPulseTriggerLog(store, left, input.now);
+  const fresh = input.changes;
+  if (
+    fresh.changes.length === 0 &&
+    fresh.line_changes.length === 0 &&
+    fresh.project_changes.length === 0
+  )
+    return;
   try {
     let read = readTriggerQueue(files.pending, () => input.earlier);
     // The rebuild that queues wrote the snapshot and its index: never waiting here.
@@ -974,7 +1144,9 @@ export function queuePulseChanges(store: StoreHandle, input: QueueChangesInput):
     const open =
       read === null ||
       read === "corrupt" ||
-      (read.changes.length === 0 && read.line_changes.length === 0)
+      (read.changes.length === 0 &&
+        read.line_changes.length === 0 &&
+        read.project_changes.length === 0)
         ? null
         : read;
     const queue: PulseTriggerQueue =
@@ -985,11 +1157,13 @@ export function queuePulseChanges(store: StoreHandle, input: QueueChangesInput):
             first_queued_at: isoOf(input.now),
             changes: input.changes.changes,
             line_changes: input.changes.line_changes,
+            project_changes: input.changes.project_changes,
           }
         : {
             ...open,
             changes: [...open.changes, ...input.changes.changes],
             line_changes: [...open.line_changes, ...input.changes.line_changes],
+            project_changes: [...open.project_changes, ...input.changes.project_changes],
           };
     mkdirSync(files.dir, { recursive: true });
     atomicWriteText(files.pending, `${JSON.stringify(queue)}\n`);

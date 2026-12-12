@@ -104,6 +104,28 @@ async function start(w: Watched, clock: TestClock): Promise<PulseWatchService> {
   return started.service;
 }
 
+/** A test clock whose sleeps wait until {@link HeldClock.release} is called. */
+class HeldClock extends TestClock {
+  #release: () => void = () => undefined;
+  readonly #held = new Promise<void>((resolve) => {
+    this.#release = resolve;
+  });
+
+  release(): void {
+    this.#release();
+  }
+
+  override async sleep(ms: number, signal: AbortSignal): Promise<void> {
+    await Promise.race([
+      this.#held,
+      new Promise<void>((resolve) =>
+        signal.addEventListener("abort", () => resolve(), { once: true }),
+      ),
+    ]);
+    return super.sleep(ms, signal);
+  }
+}
+
 /** Another machine of the same board. */
 const other = (device = "dev-b"): Machine => machines(stores, device)[0]!;
 
@@ -139,7 +161,7 @@ describe("the loop keeps the page current with no session (A11)", () => {
     expect(readdirSync(a.view)).toEqual([VIEW_PULSE_PAGE]);
   });
 
-  test("a change of the board language alone is on the next page", async () => {
+  test("a pulse.language an earlier release stored changes nothing on the page", async () => {
     const a = writerMachine();
     raiseOn(a.machine, caller, "One item");
     await start(a, new TestClock());
@@ -151,7 +173,11 @@ describe("the loop keeps the page current with no session (A11)", () => {
       agent: "owner",
       body: { key: "pulse.language", value: "ru", authority: "human" },
     });
-    expect(await until(() => (a.page() ?? "").includes("Language: ru."))).toBe(true);
+    const before = a.page();
+    // The next check reads the settings shard and finds nothing to show.
+    await until(() => false, 1500);
+    expect(a.page()).toBe(before);
+    expect(a.page()).not.toContain("Language");
   });
 
   test("a deleted page is written again at the next check", async () => {
@@ -247,6 +273,42 @@ describe("the loop checks at the interval and at every boundary", () => {
     expect(clock.sleeps.slice(0, 7)).toEqual([...Array(6).fill(WATCH_SLICE_MS), 2500]);
     // The check appends nothing: the archive record waits for the next board write.
     expect(recordsOn(a.machine).map((r) => r.kind)).toEqual(kinds);
+  });
+
+  test("an archive is the board's housekeeping: the page and the stream follow it, no change is logged or counted (change pulse-causal-scope)", async () => {
+    const a = writerMachine("dev-a", { pulse_web: "on" });
+    rememberFreePort(a.store);
+    const token = raiseOn(a.machine, caller, "Closed and kept");
+    writeOn(
+      a.machine,
+      { project: null, session: null, authority: "human" },
+      { changes: [{ action: "close", number: token }] },
+    );
+    const before = refreshPulse(a.store, { now: Date.now, configPath: a.config }).snapshot;
+    const boundary = Date.parse(before.next_change_at!);
+    // The clock holds until the stream has its first revision, so the
+    // boundary cannot pass before the stream subscribes.
+    const clock = new HeldClock(boundary - 32_500);
+    const service = await start(a, clock);
+    expect(a.page()).toContain("Closed and kept");
+    const lines = changeLines(a).length;
+    const events = await fetch(`${service.web.address}events`);
+    const stream = readStream(events, (text) => {
+      if (revisionsOf(text).includes(0)) clock.release();
+      return revisionsOf(text).includes(1);
+    });
+    // The page and the web document lose the item at the boundary: the
+    // Markdown page is written again and the stream announces a revision.
+    expect(await until(() => !(a.page() ?? "").includes("Closed and kept"))).toBe(true);
+    expect(revisionsOf(await stream)).toEqual([0, 1]);
+    const board = (await (await fetch(`${service.web.address}board.json`)).json()) as PulseWebBoard;
+    expect(JSON.stringify(board)).not.toContain("Closed and kept");
+    // No change: the newest-change clock logs none, and the board's last
+    // change stays the close's, so the next batch counts from it.
+    expect(changeLines(a).length).toBe(lines);
+    const after = readPulseSnapshot(a.store)!;
+    expect(after.groups.flatMap((g) => g.items)).toEqual([]);
+    expect(after.last_change_at).toBe(before.last_change_at);
   });
 
   test("a session's work lines leave the page when the session went silent, at the boundary", async () => {

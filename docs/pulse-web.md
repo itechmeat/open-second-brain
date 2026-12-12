@@ -239,10 +239,13 @@ and bidirectional characters removed), or `null` for a project without
 one, a group an earlier version wrote and "Outside projects". The page
 puts it in a text node marked `dir="auto"`, never as markup.
 
-The page's fixed words are English whatever the board language; every text
+The page's fixed words are English and the page is `lang="en"`; every text
 an agent wrote is shown exactly as stored, inserted as text and never as
 markup, so a summary that holds HTML, Markdown or an address is shown as
-those characters and runs or loads nothing. Times are shown in the
+those characters and runs or loads nothing. Such a text is marked
+`dir="auto"` and `lang=""`: the board has no language, an agent writes in
+the language it speaks with the user, so the page does not claim English
+for it (change pulse-writing-language). Times are shown in the
 browser's zone, with the exact instant on hover; deadlines stay the
 calendar dates the agent gave. Light and dark themes follow the browser's
 setting, and the page fits a phone's width. The page carries its tab
@@ -675,7 +678,7 @@ The rule compares the board the page shows with the board it fetches next:
    most; a later notification for the same change replaces the earlier one
    on screen. Marking a notice seen raises nothing.
 
-Every title starts with the one word "Pulse", in every board language, so
+Every title starts with the one word "Pulse", whatever language the texts are in, so
 a notification is recognised as the pulse board's; no title names the
 product.
 

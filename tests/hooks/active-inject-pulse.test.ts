@@ -188,9 +188,7 @@ describe("the pulse block at session start", () => {
     seedItems(2);
     const context = injected(await runHook(start()));
     const block = fencedBlock(context, "pulse-board");
-    expect(block).toContain(
-      "Pulse board (en), project o2b: 2 open, 0 answered, 0 notices, 0 stale.",
-    );
+    expect(block).toContain("Pulse board, project o2b: 2 open, 0 answered, 0 notices, 0 stale.");
     expect(block).toContain("=1 question blocked: Question 0 for the owner");
     const scoped = context.indexOf("Project rule 0");
     const pulse = context.indexOf('<untrusted_source origin="pulse-board">');

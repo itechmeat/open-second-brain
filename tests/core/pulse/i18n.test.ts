@@ -1,8 +1,8 @@
 /**
  * The fixed words of the pulse board (design D9; spec `pulse-board`): one
  * English table covers every fixed word of the page, the session block
- * and the reply messages, whatever the board language; the board language
- * is named to agents as the language of their texts.
+ * and the reply messages. The board has no language (change
+ * pulse-writing-language).
  */
 import { describe, expect, test } from "bun:test";
 
@@ -11,7 +11,7 @@ import {
   PULSE_STATES,
   PULSE_WAITING,
 } from "../../../src/core/pulse/constants.ts";
-import { PULSE_STRINGS, pulseLanguageNote } from "../../../src/core/pulse/i18n.ts";
+import { PULSE_STRINGS } from "../../../src/core/pulse/i18n.ts";
 
 describe("the table", () => {
   test("names every kind, state, waiting and work line", () => {
@@ -34,17 +34,6 @@ describe("counts agree with their number", () => {
       "2 more sessions",
       "5 more sessions",
     ]);
-  });
-});
-
-describe("the board language, named to agents", () => {
-  test("the instruction of every answer names the language, in English words", () => {
-    expect(pulseLanguageNote("ru")).toBe(
-      "Board language: ru. Write every text the owner reads (summaries, details, work lines, " +
-        "answers, change texts) in ru.",
-    );
-    expect(pulseLanguageNote("de")).toStartWith("Board language: de.");
-    expect(pulseLanguageNote("de")).not.toContain("table");
   });
 });
 

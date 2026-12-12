@@ -52,7 +52,7 @@ import {
   PULSE_TRIGGER_SCHEMA,
   PULSE_TRIGGER_TEST_BUFFER,
 } from "./constants.ts";
-import { PULSE_DEFAULT_LANGUAGE, PULSE_STRINGS, pulseGroupLabel } from "./i18n.ts";
+import { PULSE_FIXED_LANGUAGE, PULSE_STRINGS, pulseGroupLabel } from "./i18n.ts";
 import { pulseSnapshotIndex, pulseSnapshotPath, readPulseSnapshot } from "./snapshot.ts";
 import {
   appendPulseTriggerLog,
@@ -66,9 +66,13 @@ import {
   readTriggerState,
   writeTriggerState,
 } from "./trigger.ts";
+import { compactQueue } from "./causal-scope.ts";
+import { foldPulse, readPulseRecords, type PulseFold } from "./fold.ts";
+import { pulseSentenced } from "./sentences.ts";
 import type {
   PulseItemChange,
   PulseLineChange,
+  PulseProjectChange,
   PulseTriggerCommand,
   PulseTriggerPayload,
   PulseTriggerQueue,
@@ -78,17 +82,38 @@ import type {
 
 const isoOf = (ms: number): string => new Date(ms).toISOString();
 
+/**
+ * The agent that raised an item, from the board's records, archived items
+ * included: the queue a release before left names a silence by an item,
+ * and an item that left the board is in no snapshot. The board is folded
+ * once, on the first item asked for; a board that cannot be read names
+ * none.
+ */
+function agentOfRecords(store: StoreHandle, now: number): (item: string) => string | null {
+  let fold: PulseFold | null | undefined;
+  return (item) => {
+    if (fold === undefined) {
+      try {
+        fold = foldPulse(readPulseRecords(store).records, { now });
+      } catch {
+        fold = null;
+      }
+    }
+    return fold?.items.get(item)?.agent ?? null;
+  };
+}
+
 /** What {@link pulsePayload} takes. */
 interface PayloadInput {
   readonly event: PulseTriggerPayload["event"];
   readonly storeId: string | null;
   readonly device: string | null;
-  readonly language: string;
   readonly snapshotPath: string | null;
   readonly counts: SnapshotCounts | null;
   readonly previousChangeAt: string | null;
   readonly changes: ReadonlyArray<PulseItemChange>;
   readonly lineChanges: ReadonlyArray<PulseLineChange>;
+  readonly projectChanges: ReadonlyArray<PulseProjectChange>;
 }
 
 /**
@@ -99,9 +124,16 @@ interface PayloadInput {
  */
 function pulsePayload(input: PayloadInput): PulseTriggerPayload {
   let earliest: number | null = null;
-  for (const change of [...input.changes, ...input.lineChanges]) {
+  // The top-level `language`, kept for compatibility (change
+  // pulse-writing-language): the tag of the newest change that carries
+  // one, the later in the document on a tie, else the fixed words' `en`.
+  let newest: { readonly ms: number; readonly tag: string } | null = null;
+  for (const change of [...input.changes, ...input.lineChanges, ...input.projectChanges]) {
     const ms = Date.parse(change.at);
     if (Number.isFinite(ms) && (earliest === null || ms < earliest)) earliest = ms;
+    const tag = change.language ?? null;
+    if (tag !== null && Number.isFinite(ms) && (newest === null || ms >= newest.ms))
+      newest = { ms, tag };
   }
   const previous =
     input.previousChangeAt === null ? Number.NaN : Date.parse(input.previousChangeAt);
@@ -110,9 +142,10 @@ function pulsePayload(input: PayloadInput): PulseTriggerPayload {
     event: input.event,
     store_id: input.storeId,
     device: input.device,
-    language: input.language,
+    language: newest?.tag ?? PULSE_FIXED_LANGUAGE,
     changes: input.changes,
     line_changes: input.lineChanges,
+    project_changes: input.projectChanges,
     previous_change_at: input.previousChangeAt,
     seconds_since_previous:
       earliest === null || !Number.isFinite(previous)
@@ -683,7 +716,9 @@ export async function runPulseDispatcher(
         if (
           read === null ||
           read === "corrupt" ||
-          (read.changes.length === 0 && read.line_changes.length === 0)
+          (read.changes.length === 0 &&
+            read.line_changes.length === 0 &&
+            read.project_changes.length === 0)
         ) {
           removeQuietly(files.pending);
           removeQuietly(files.state);
@@ -734,17 +769,33 @@ export async function runPulseDispatcher(
       }
       const snapshot = readPulseSnapshot(store);
       // A queue an earlier release wrote names no display name: it gets one here.
-      const named = namedQueueChanges(step.queue, snapshot);
+      // Then the queue is compacted to its causes (change pulse-causal-scope):
+      // a queue an earlier release left with one change per item of a
+      // project's record is sent as the one project change, and an item
+      // raised and ended before sending is sent as nothing; the log names
+      // what was left out or made.
+      const compacted = compactQueue(namedQueueChanges(step.queue, snapshot), snapshot, {
+        spokenOf: (project) => pulseGroupLabel(project, PULSE_STRINGS),
+        agentOf: agentOfRecords(store, options.now()),
+      });
+      if (compacted.line !== null) logLocked(store, files, compacted.line);
+      const named = compacted.changes;
+      if (
+        named.changes.length === 0 &&
+        named.line_changes.length === 0 &&
+        named.project_changes.length === 0
+      )
+        continue;
       const payload = pulsePayload({
         event: "pulse-changed",
         storeId: store.storeId,
         device: store.device,
-        language: snapshot?.language ?? PULSE_DEFAULT_LANGUAGE,
         snapshotPath: resolve(pulseSnapshotPath(store)),
         counts: snapshot?.counts ?? null,
         previousChangeAt: step.queue.previous_change_at,
         changes: named.changes,
         lineChanges: named.line_changes,
+        projectChanges: named.project_changes,
       });
       // oxlint-disable-next-line no-await-in-loop -- one call at a time, by design
       const run = await runPulseCommandOnce(
@@ -801,7 +852,6 @@ export async function testPulseCommand(
       : limits(store, configPath, new Set()).timeoutMs;
   const now = isoOf(Date.now());
   const snapshot = store === null ? null : readPulseSnapshot(store);
-  const language = snapshot?.language ?? PULSE_DEFAULT_LANGUAGE;
   // The sample change (change pulse-spoken-name): the fields every change
   // of the document carries.
   const strings = PULSE_STRINGS;
@@ -810,7 +860,6 @@ export async function testPulseCommand(
     event: "pulse-test",
     storeId: store?.storeId ?? null,
     device: store?.device ?? null,
-    language,
     snapshotPath: store === null ? null : resolve(pulseSnapshotPath(store)),
     counts: snapshot?.counts ?? null,
     previousChangeAt: null,
@@ -831,9 +880,13 @@ export async function testPulseCommand(
         origin: "local",
         at: now,
         id: "01JD0000000000000000000001",
-        text: sample,
+        // The sample's own fixed sentence, by its key (change pulse-sentence-key).
+        ...pulseSentenced("test.sample"),
         spoken_text: null,
-        spoken: sample,
+        // A fixed sentence is never spoken (change pulse-writing-language).
+        spoken: null,
+        spoken_summary: null,
+        language: null,
         details: null,
         changed: null,
         answer: null,
@@ -841,6 +894,7 @@ export async function testPulseCommand(
       },
     ],
     lineChanges: [],
+    projectChanges: [],
   });
   return {
     kind: "ran",

@@ -202,11 +202,14 @@ describe("a change of an item by an agent carries its change text", () => {
         op: "raised",
         text: "Changed for the test.",
         spoken_text: SPOKEN_TEXT,
+        language: null,
         authority: "agent",
         fixed: false,
         via: null,
         answer: null,
         reason: null,
+        sentence_key: null,
+        sentence_values: null,
       },
       {
         id: editRecord!.id,
@@ -214,11 +217,14 @@ describe("a change of an item by an agent carries its change text", () => {
         op: "edited",
         text: "Deadline moved to Friday so the review fits",
         spoken_text: SPOKEN_TEXT,
+        language: null,
         authority: "agent",
         fixed: false,
         via: null,
         answer: null,
         reason: null,
+        sentence_key: null,
+        sentence_values: null,
       },
     ]);
   });
@@ -371,6 +377,7 @@ describe("the fixed sentences (design D15)", () => {
         op: "raised",
         text: "Raised by an earlier version.",
         spoken_text: null,
+        language: null,
         authority: "agent",
         // The record carries no sentence: the fixed one stands (change
         // pulse-spoken-ear decides it where the text is chosen).
@@ -378,6 +385,8 @@ describe("the fixed sentences (design D15)", () => {
         via: null,
         answer: null,
         reason: null,
+        sentence_key: "item.raised_by_earlier_version",
+        sentence_values: {},
       },
       {
         id: edit.id,
@@ -385,11 +394,14 @@ describe("the fixed sentences (design D15)", () => {
         op: "edited",
         text: "Edited by an earlier version.",
         spoken_text: null,
+        language: null,
         authority: "agent",
         fixed: true,
         via: null,
         answer: null,
         reason: null,
+        sentence_key: "item.edited_by_earlier_version",
+        sentence_values: {},
       },
     ]);
   });
@@ -408,11 +420,14 @@ describe("the fixed sentences (design D15)", () => {
         op: "renamed",
         text: "Given new letters for its project.",
         spoken_text: null,
+        language: null,
         authority: "human",
         fixed: true,
         via: null,
         answer: null,
         reason: null,
+        sentence_key: "item.renamed",
+        sentence_values: {},
       });
     }
     // An archive: a close kept until yesterday, then any write of the board.
@@ -465,11 +480,14 @@ describe("the fixed sentences (design D15)", () => {
       op: "renumbered",
       text: "Given a new number after two machines raised at once.",
       spoken_text: null,
+      language: null,
       authority: "agent",
       fixed: true,
       via: null,
       answer: null,
       reason: null,
+      sentence_key: "item.renumbered",
+      sentence_values: {},
     });
     boardLanguageRussian();
     expect(entry()).toEqual({
@@ -478,11 +496,14 @@ describe("the fixed sentences (design D15)", () => {
       op: "renumbered",
       text: "Given a new number after two machines raised at once.",
       spoken_text: null,
+      language: null,
       authority: "agent",
       fixed: true,
       via: null,
       answer: null,
       reason: null,
+      sentence_key: "item.renumbered",
+      sentence_values: {},
     });
   });
 

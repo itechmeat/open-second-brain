@@ -2,11 +2,11 @@
  * The fixed words of the pulse board (design D9; spec `pulse-board`): the
  * title, the counts, every state, kind and waiting word, the work line
  * labels, the marks, the words of the session block and of the reply
- * messages, the refusals and the fixed change sentences. They are English
- * whatever the board language: the board language (`pulse.language`,
- * seeded or set) is the owner's language, which agents are told to write
- * their texts in ({@link pulseLanguageNote}, {@link pulseOwnerLanguageLine}),
- * and it never selects a word of the product.
+ * messages, the refusals and the fixed change sentences. They are English,
+ * system words. The board has no language of its own (change
+ * pulse-writing-language): every other text on it is what an agent wrote,
+ * in the language it speaks with the user ({@link PULSE_LANGUAGE_RULE} in
+ * `language-rule.ts`), and nothing here selects a word by a language.
  *
  * The record text (summaries, details, answers, work lines) never passes
  * through here: it is what an agent or the owner wrote, in any language.
@@ -20,7 +20,6 @@
  */
 
 import {
-  LANGUAGE_TAG_RE,
   PULSE_OUTSIDE_GROUP,
   type PulseCloseState,
   type PulseItemKind,
@@ -29,16 +28,23 @@ import {
 } from "./constants.ts";
 import { pulseShownName } from "./name-rule.ts";
 import { PULSE_NOTICE_RULE } from "./notice-rule.ts";
+import {
+  PULSE_CHANGE_SENTENCE_KEYS,
+  PULSE_EARLIER_SENTENCE_KEYS,
+  pulseSentence,
+  type PulseEarlierOp,
+} from "./sentences.ts";
 import type { PulseDiffOp } from "./types.ts";
 
-/** The ops a record of 2.2.0 makes on an item: a raise and the changes of an item (design D15). */
-export type PulseEarlierOp = Extract<
-  PulseDiffOp,
-  "raised" | "edited" | "closed" | "withdrawn" | "reopened" | "answered"
->;
+export type { PulseEarlierOp } from "./sentences.ts";
 
-/** The default board language, used while nothing has seeded the setting; also the language of every fixed word. */
-export const PULSE_DEFAULT_LANGUAGE = "en";
+/**
+ * The language of every fixed word, and the value the `language` field of
+ * the snapshot and of the change document keeps for compatibility when no
+ * agent stated a tag (change pulse-writing-language): it names no board
+ * language, which no longer exists.
+ */
+export const PULSE_FIXED_LANGUAGE = "en";
 
 /** What the header of the page counts. */
 export interface PulseHeaderCounts {
@@ -78,8 +84,6 @@ export interface PulseStrings {
   readonly numberChanging: string;
   /** The mark of a renumbered item for seven days: the token it was shown by before. */
   readonly was: (token: string) => string;
-  /** The label before the board language on the page. */
-  readonly language: string;
   /** The label before the time of the board's last change on the page. */
   readonly lastChange: string;
   /** When the board never changed. */
@@ -145,7 +149,7 @@ export interface PulseStrings {
    */
   readonly outdatedServersUncompleted: () => string;
   /** The header of the session block. */
-  readonly blockHeader: (tag: string, project: string, c: PulseBlockCounts) => string;
+  readonly blockHeader: (project: string, c: PulseBlockCounts) => string;
   /** The closing line of the session block. */
   readonly blockFooter: string;
   /** The line of the session block naming the replies that wait. */
@@ -244,10 +248,6 @@ export interface PulseStrings {
    * output budget cut it, naming how much of how much was kept.
    */
   readonly contextCut: (kept: number, total: number) => string;
-  /** The instruction of every read and write answer: write owner-facing text in the board language. */
-  readonly languageNote: (tag: string) => string;
-  /** The short form of {@link languageNote}: the session block, the turn reminder and the reply hook end with it. */
-  readonly ownerLanguage: (tag: string) => string;
   /** The verb: its line for the board being empty. */
   readonly emptyBoard: string;
   /** The verb: the outcome of a write's result. */
@@ -343,6 +343,16 @@ export interface PulseStrings {
    */
   readonly staleSentence: string;
   /**
+   * The sentences of the project changes of the change command (change
+   * pulse-causal-scope): a rename of a project's letters, a 2.2.0 group a
+   * project took, and an agent that owes news on its open items of a
+   * project. They name no token, no machine and no path. An agent that
+   * is not known (`null`) is named by the sentence itself.
+   */
+  readonly lettersChangedSentence: (was: string, letters: string) => string;
+  readonly groupAdoptedSentence: (group: string | null) => string;
+  readonly agentStaleSentence: (agent: string | null, project: string) => string;
+  /**
    * The change text of the close the owner's mark of a notice writes on
    * the web page (change pulse-notices, design D5), stored with the record.
    */
@@ -357,7 +367,7 @@ export interface PulseStrings {
 /**
  * The phrases that refer to an earlier reading (design D15): a change
  * text holding one of them, case-insensitively and as a substring, is
- * refused, whatever the board language.
+ * refused, in a text of any language.
  */
 export const PULSE_CHANGE_PHRASES: ReadonlyArray<string> = Object.freeze([
   "since last time",
@@ -374,6 +384,20 @@ export const PULSE_CHANGE_PHRASES: ReadonlyArray<string> = Object.freeze([
   "as previously",
 ]);
 
+/** The English sentence of each op of `keys`, rendered from the table of sentences. */
+function mapSentences<Op extends string>(
+  keys: Readonly<Record<Op, Parameters<typeof pulseSentence>[0]>>,
+): Readonly<Record<Op, string>> {
+  return Object.freeze(
+    Object.fromEntries(
+      Object.entries(keys).map(([op, key]) => [
+        op,
+        pulseSentence(key as Parameters<typeof pulseSentence>[0]),
+      ]),
+    ) as Record<Op, string>,
+  );
+}
+
 const en: PulseStrings = {
   title: "Pulse board",
   kind: { question: "question", approval: "approval", action: "action", notice: "notice" },
@@ -384,7 +408,6 @@ const en: PulseStrings = {
   stale: "stale",
   numberChanging: "number is changing",
   was: (token) => `was ${token}`,
-  language: "Language",
   lastChange: "Last change",
   noChange: "none",
   instant: (day, time) => `${day} ${time} UTC`,
@@ -417,8 +440,8 @@ const en: PulseStrings = {
   outdatedServersUncompleted: () =>
     "The check of the outdated Open Second Brain servers on the machine that writes this page " +
     "could not be completed: their count is unknown.",
-  blockHeader: (tag, project, c) =>
-    `Pulse board (${tag}), project ${project}: ${c.open} open, ${c.answered} answered, ` +
+  blockHeader: (project, c) =>
+    `Pulse board, project ${project}: ${c.open} open, ${c.answered} answered, ` +
     `${c.news} notices, ${c.stale} stale.`,
   // The closing line is the notice rule's own duty sentence (change
   // pulse-notices, D11), taken from its one definition; it names
@@ -472,9 +495,6 @@ const en: PulseStrings = {
     `${token} (${[...marks, `project ${project}`, `raised ${raisedAt}`].join(", ")}), summary "${summary}"`,
   contextCut: (kept, total) =>
     `_Injection truncated to budget: kept ${kept} of ${total} characters to fit the host's context limit._`,
-  languageNote: (tag) =>
-    `Board language: ${tag}. Write every text the owner reads (summaries, details, work lines, answers, change texts) in ${tag}.`,
-  ownerLanguage: (tag) => `Board language: ${tag}. Write every text the owner reads in ${tag}.`,
   emptyBoard: "the pulse board is empty",
   written: (outcome) => outcome,
   orderSet: (letters) =>
@@ -536,88 +556,28 @@ const en: PulseStrings = {
     byAgent: "agent",
   },
   noSuchNumber: (number) => `no item has the number ${number}`,
-  changeSentence: {
-    raised: "Raised by an earlier version.",
-    // Only an edit of 2.2.0 reaches it: an edit of this release always carries the agent's text.
-    edited: "Edited by an earlier version.",
-    closed: "Closed by the owner from a terminal.",
-    withdrawn: "Withdrawn by the owner from a terminal.",
-    reopened: "Reopened by the owner from a terminal.",
-    answered: "Answered by the owner from a terminal.",
-    renumbered: "Given a new number after two machines raised at once.",
-    renamed: "Given new letters for its project.",
-    adopted: "Moved to its project.",
-    moved: "Moved to another project by the owner.",
-    archived: "Archived after its retention ended.",
-  },
-  earlierChangeSentence: {
-    raised: "Raised by an earlier version.",
-    edited: "Edited by an earlier version.",
-    closed: "Closed by an earlier version.",
-    withdrawn: "Withdrawn by an earlier version.",
-    reopened: "Reopened by an earlier version.",
-    answered: "Answered by an earlier version.",
-  },
-  staleSentence: "No news from the agent for three days.",
-  seenSentence: "Marked as seen by the owner on the page.",
-  sampleSentence: "A sample change to test the change command",
+  // Every fixed change sentence is rendered from the one table of
+  // sentences by key (change pulse-sentence-key): the key a change
+  // carries and the English sentence it prints come from the same entry.
+  changeSentence: mapSentences(PULSE_CHANGE_SENTENCE_KEYS),
+  earlierChangeSentence: mapSentences(PULSE_EARLIER_SENTENCE_KEYS),
+  staleSentence: pulseSentence("item.stale"),
+  lettersChangedSentence: (was, letters) =>
+    pulseSentence("project.letters_changed", { previous_letters: was, letters }),
+  groupAdoptedSentence: (group) =>
+    group === null
+      ? pulseSentence("project.group_adopted_unnamed")
+      : pulseSentence("project.group_adopted", { group }),
+  agentStaleSentence: (agent, project) =>
+    agent === null
+      ? pulseSentence("project.agent_stale_unnamed", { project_spoken_name: project })
+      : pulseSentence("project.agent_stale", { agent, project_spoken_name: project }),
+  seenSentence: pulseSentence("item.seen_by_owner"),
+  sampleSentence: pulseSentence("test.sample"),
 };
 
-/**
- * Whether the board language `language` is written in the Latin script
- * (change pulse-spoken-ear), from the language tag and never from a
- * language list of this product: the platform's likely-subtag data
- * (`Intl.Locale.maximize`, CLDR) names the tag's script, an explicit
- * script subtag included (`sr-Latn` is Latin, `sr` is not); a tag the
- * platform refuses keeps the script subtag it names. A tag whose script
- * is unknown allows Latin letters.
- */
-export function pulseLatinScript(language: string): boolean {
-  if (!LANGUAGE_TAG_RE.test(language)) return true;
-  let script: string | undefined;
-  try {
-    script = new Intl.Locale(language).maximize().script;
-  } catch {
-    // A tag the platform refuses whole (a region twice, say) keeps the
-    // script it names itself, read by the tag's grammar.
-    script = scriptSubtag(language);
-  }
-  return script === undefined || script.toLowerCase() === "latn";
-}
-
-/**
- * The script subtag a language tag names by its grammar (BCP 47): four
- * letters right after the primary language and its extended language
- * subtags (up to three of three letters); `undefined` when it names none.
- */
-function scriptSubtag(tag: string): string | undefined {
-  const subtags = tag.split("-");
-  let at = 1;
-  while (at < subtags.length && at <= 3 && /^[A-Za-z]{3}$/.test(subtags[at]!)) at += 1;
-  const candidate = subtags[at];
-  return candidate !== undefined && /^[A-Za-z]{4}$/.test(candidate) ? candidate : undefined;
-}
-
-/** The fixed words of the board: English, whatever the board language. */
+/** The fixed words of the board: English, system words. */
 export const PULSE_STRINGS: PulseStrings = en;
-
-/**
- * The instruction to write owner-facing text in the board language `tag`,
- * which every read and write answer carries (design D9.3).
- */
-export const pulseLanguageNote = (tag: string): string => en.languageNote(tag);
-
-/** Whether `tag` is English, the default board language, on its primary subtag. */
-const isDefaultLanguage = (tag: string): boolean =>
-  tag.split("-")[0]!.toLowerCase() === PULSE_DEFAULT_LANGUAGE;
-
-/**
- * The short sentence that names the board language for the agent's texts
- * in the session block, the turn reminder and the reply hook's context;
- * `null` on an English board, where the fixed words already show it.
- */
-export const pulseOwnerLanguageLine = (tag: string): string | null =>
-  isDefaultLanguage(tag) ? null : en.ownerLanguage(tag);
 
 /**
  * The name a group is shown by: a project's display name when one is

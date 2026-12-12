@@ -139,11 +139,14 @@ describe("an item's recent changes", () => {
         op: "raised",
         text: CHANGE_TEXT,
         spoken_text: SPOKEN_TEXT,
+        language: null,
         authority: "agent",
         fixed: false,
         via: null,
         answer: null,
         reason: null,
+        sentence_key: null,
+        sentence_values: null,
       },
       {
         id: editRecord!.id,
@@ -151,11 +154,14 @@ describe("an item's recent changes", () => {
         op: "edited",
         text: "Deadline moved to Friday so the review fits",
         spoken_text: SPOKEN_TEXT,
+        language: null,
         authority: "agent",
         fixed: false,
         via: null,
         answer: null,
         reason: null,
+        sentence_key: null,
+        sentence_values: null,
       },
     ]);
     // A read of the item by the handler shows nothing of the list: it is the JSON's alone.
@@ -187,11 +193,14 @@ describe("an item's recent changes", () => {
       op: "edited",
       text: "Edit 12 of the deadline.",
       spoken_text: SPOKEN_TEXT,
+      language: null,
       authority: "agent",
       fixed: false,
       via: null,
       answer: null,
       reason: null,
+      sentence_key: null,
+      sentence_values: null,
     });
     expect(diff.at(0)).toEqual({
       id: all[2]!.id,
@@ -199,11 +208,14 @@ describe("an item's recent changes", () => {
       op: "edited",
       text: "Edit 3 of the deadline.",
       spoken_text: SPOKEN_TEXT,
+      language: null,
       authority: "agent",
       fixed: false,
       via: null,
       answer: null,
       reason: null,
+      sentence_key: null,
+      sentence_values: null,
     });
   });
 
@@ -379,8 +391,9 @@ describe("the change a rebuild reports for an item (design D15)", () => {
     expect(diffOn(b, "Which database?").map((e) => e.op)).toEqual(["raised"]);
     write(a, agent, { changes: [{ action: "close", number: token, answer: "use A" }] });
     tick(8 * 24 * 60 * MINUTE);
-    // The retention ran out: the item left the board of a.
-    expect(changesOn(a).changes.map((c) => c.op)).toEqual(["archived"]);
+    // The retention ran out: the item left the board of a, which is the
+    // board's housekeeping and no change (change pulse-causal-scope).
+    expect(changesOn(a).changes.map((c) => c.op)).toEqual([]);
     // The other machine missed the close: the owner answers there.
     const answered = writeOn(b, owner, {
       changes: [{ action: "answer", number: token, text: "use B" }],
@@ -402,7 +415,7 @@ describe("the change a rebuild reports for an item (design D15)", () => {
     ]);
   });
 
-  test("a renumber and a rename between two rebuilds are two changes, renumbered then renamed, with an unbroken chain of tokens", () => {
+  test("a renumber and a rename between two rebuilds are the renumber's change of its item and the rename's one project change (change pulse-causal-scope)", () => {
     const [a, b] = machines(stores, "dev-a", "dev-b") as [Machine, Machine];
     raise(a, "on a");
     tick();
@@ -422,20 +435,15 @@ describe("the change a rebuild reports for an item (design D15)", () => {
     deliver(a, b);
     const [renumber] = recordsOfKind(a, "pulse-renumber");
     const [rename] = recordsOfKind(a, "pulse-rename");
-    const changes = changesOn(b).changes;
-    expect(
-      changes
-        .filter((c) => c.summary === "on b")
-        .map((c) => [c.op, c.token, c.previous_token, c.id]),
-    ).toEqual([
-      ["renumbered", "al2", "al1", renumber!.id],
-      ["renamed", "ax2", "al2", rename!.id],
+    const made = changesOn(b);
+    // The renumber is a change of its own item, from its token before both
+    // records to the one the page shows now; the rename is its project's.
+    expect(made.changes.map((c) => [c.summary, c.op, c.token, c.previous_token, c.id])).toEqual([
+      ["on b", "renumbered", "ax2", "al1", renumber!.id],
     ]);
-    expect(
-      changes
-        .filter((c) => c.summary === "on a")
-        .map((c) => [c.op, c.token, c.previous_token, c.id]),
-    ).toEqual([["renamed", "ax1", "al1", rename!.id]]);
+    expect(made.project_changes.map((c) => [c.op, c.previous_letters, c.letters, c.id])).toEqual([
+      ["letters_changed", "al", "ax", rename!.id],
+    ]);
   });
 
   test("a change's origin is the device of the record whose id it carries", () => {

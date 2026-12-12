@@ -75,7 +75,7 @@ export const PULSE_CORE_SENTENCES: ReadonlyArray<string> = [
   "Pulse board: a line of the owner's message that starts with = and an item token (=o2b4) is a reply to that item: read it with brain_pulse, act on it, record the answer and close it.",
   ASK_RULE,
   ...NOTICE_RULE_SENTENCES,
-  "Write every text the owner reads on the board in the language each brain_pulse answer names.",
+  "Write every text on the board in the language you speak with the user, or one they ask for.",
   CHILD_RULE,
   SHELL_RULE,
 ];
@@ -98,8 +98,8 @@ export const PULSE_TAIL_SENTENCES: ReadonlyArray<string> = [
   "A token that names several items selects none: its answer lists them; ask the owner which one is meant and record the answer with an answer change naming that item's id.",
   CHANGE_TEXT_RULE,
   "A change text is read aloud to the owner: on a raise it is the item's gist in one sentence, and it holds no address, e-mail address, file path or file name, item token, identifier, hash, call or flag, and no reference to earlier messages; name each in words.",
-  "Every change also carries spoken_text: one short sentence for the ear on what changed and what it concerns, with numbers and names in words of the board language and no address, file, token, code or mark.",
-  "On a write, give owner_language, the language the owner writes to you in, and leave it out when no owner is in the conversation.",
+  "Every change also carries spoken_text: one short sentence for the ear on what changed and what it concerns, with numbers and names in words and no address, file, token, code or mark.",
+  "On a write, owner_language may name the tag of the language you write in, such as en or pt-BR.",
 ];
 
 /** Between two sentences of one paragraph. */

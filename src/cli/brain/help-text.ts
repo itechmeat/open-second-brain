@@ -1374,9 +1374,8 @@ export const VERB_HELP: Record<string, string> = {
     "The change command is the machine config key pulse_command, with\n" +
     "pulse_command_timeout_ms (100 to 600000, default 30000) and\n" +
     "pulse_command_window_ms (0 to 60000, default 2000); none has an environment twin.\n" +
-    "Fixed words are printed in English, record texts as written; the first line names the\n" +
-    "board language (pulse.language, else en). The verb never sets it: an agent's write\n" +
-    "naming the owner's language seeds it.\n" +
+    "Fixed words are printed in English, record texts as written: the board has no language;\n" +
+    "agents write in the language they speak with the user.\n" +
     "Each subcommand takes only the flags shown with it; any other is a usage error.\n" +
     `--text-file holds at most ${PULSE_TEXT_FILE_MAX_BYTES} bytes; a file that cannot be read is a usage error.\n` +
     "Exit 0 on success, 1 on a refusal (child-session, not-on-store, invalid, unknown-number,\n" +
