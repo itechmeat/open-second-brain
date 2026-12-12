@@ -10,7 +10,8 @@
  */
 
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, readdirSync, readFileSync, readlinkSync } from "node:fs";
 import { connect, createServer, type Server, type Socket } from "node:net";
 import { join } from "node:path";
 
@@ -74,6 +75,81 @@ function readAll(socket: Socket): Promise<Buffer> {
     socket.on("end", () => done(Buffer.concat(chunks)));
   });
 }
+
+/** The socket inodes this process holds open (`socket:[n]`), Linux only. */
+function ownSockets(): Set<string> {
+  const held = new Set<string>();
+  for (const name of readdirSync("/proc/self/fd")) {
+    try {
+      const target = readlinkSync(`/proc/self/fd/${name}`);
+      if (target.startsWith("socket:")) held.add(target);
+    } catch {
+      // closed between the listing and the look
+    }
+  }
+  return held;
+}
+
+/** What a child started by each runtime API holds open, as `readlink` names it. */
+const CHILD_LINKS = 'for f in /proc/$$/fd/*; do readlink "$f"; done';
+
+describe.skipIf(process.platform !== "linux")("descriptor channel: children", () => {
+  test("a child process never inherits a taken-over session's descriptor", async () => {
+    const before = ownSockets();
+    let taken: ConnectionChannel | null = null;
+    const path = await listen("descriptor", (channel) => {
+      taken = channel;
+    });
+    const peer = await dial(path);
+    await Bun.sleep(50);
+    expect(taken).not.toBeNull();
+    expect(taken!.kind).toBe("descriptor");
+    const session = [...ownSockets()].filter((link) => !before.has(link));
+    expect(session.length).toBeGreaterThan(0);
+    const viaBun = Bun.spawnSync({ cmd: ["sh", "-c", CHILD_LINKS], stdout: "pipe" });
+    const viaNode = spawnSync("sh", ["-c", CHILD_LINKS], { encoding: "utf8" });
+    const inherited = [
+      ...viaBun.stdout.toString().split("\n"),
+      ...String(viaNode.stdout).split("\n"),
+    ].filter((link) => session.includes(link));
+    expect(inherited).toEqual([]);
+    taken!.end();
+    peer.destroy();
+  });
+
+  test("close() lets go of the descriptor once its writes are out, though the peer stays open", async () => {
+    let taken: ConnectionChannel | null = null;
+    const path = await listen("descriptor", (channel) => {
+      taken = channel;
+    });
+    const peer = await dial(path);
+    let text = "";
+    peer.on("data", (c: Buffer) => {
+      text += c.toString();
+    });
+    await Bun.sleep(50);
+    expect(taken).not.toBeNull();
+    const open = ownSockets();
+    taken!.output.write("refused\n");
+    taken!.close();
+    // The peer keeps its own side open and goes on sending.
+    peer.write("more\n");
+    await Bun.sleep(200);
+    expect(text).toBe("refused\n");
+    const left = [...open].filter((link) => !ownSockets().has(link));
+    // The process's own descriptor of the connection is gone (the peer may
+    // lose its socket too, writing to a connection shut both ways), and its
+    // reading side has ended, so nothing more is buffered.
+    expect(left.length).toBeGreaterThanOrEqual(1);
+    const ended = await new Promise<boolean>((done) => {
+      taken!.input.on("end", () => done(true));
+      taken!.input.resume();
+      setTimeout(() => done(false), 500);
+    });
+    expect(ended).toBe(true);
+    peer.destroy();
+  });
+});
 
 describe.skipIf(!posix)("descriptor channel", () => {
   test("the runtime exposes an accepted socket's descriptor, and the channel takes it over", async () => {

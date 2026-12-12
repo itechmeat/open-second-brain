@@ -563,7 +563,7 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
       channel.output.write(
         `${JSON.stringify({ o2b_refused: SHARED_REFUSAL.launch, message: text })}\n`,
       );
-      channel.end();
+      channel.close();
       return;
     }
 
@@ -612,7 +612,7 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
       opts.log(`${context.id}: loop ended by an error: ${(exc as Error).message}`);
     } finally {
       live.delete(context.id);
-      channel.end();
+      channel.close();
       opts.log(`${context.id}: closed`);
     }
   };
@@ -716,7 +716,7 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
           try {
             return (await c.handle?.close()) ?? null;
           } finally {
-            c.channel.end();
+            c.channel.close();
           }
         }),
       );

@@ -25,9 +25,12 @@
  *
  * Ending: `end()` finishes the queued writes, then shuts the write
  * direction (`shutdown(SHUT_WR)`), so the peer reads its end of file while
- * this side can still read; `destroy()` shuts both directions. The
- * descriptor is closed once, after the reader has seen its end and the
- * writer has finished, never while the reader may still poll it.
+ * this side can still read; `close()`, what the process calls once it is
+ * done with the connection, does the same and then shuts both directions,
+ * so the reader sees its end even while the peer keeps its own side open.
+ * The descriptor is closed once, after the reader has seen its end and the
+ * writer has finished, never while the reader may still poll it or a write
+ * is still out.
  *
  * Where the runtime does not expose the accepted socket's descriptor, or
  * the C library cannot be reached, {@link takeOverSocket} answers `null`
@@ -54,8 +57,12 @@ export interface ConnectionChannel {
   readonly output: Writable;
   /** Finish the queued writes, then tell the peer this side is done writing. */
   end(): void;
-  /** End both directions now. */
-  destroy(): void;
+  /**
+   * The process is done with the connection: finish the queued writes, then
+   * end both directions, so its descriptor goes even while the peer keeps
+   * its own side open, and nothing the peer still sends is buffered.
+   */
+  close(): void;
 }
 
 /** The runtime's descriptor of an accepted socket, or `null` when it does not expose one. */
@@ -85,7 +92,10 @@ export function socketChannel(socket: Socket, rest: Buffer): ConnectionChannel {
     end: () => {
       if (!socket.destroyed) socket.end();
     },
-    destroy: () => socket.destroy(),
+    close: () => {
+      if (socket.destroyed) return;
+      socket.end(() => socket.destroy());
+    },
   };
 }
 
@@ -164,11 +174,16 @@ export function descriptorChannel(fd: number, libc: Libc, rest: Buffer): Connect
     end: () => {
       if (!output.writableEnded) output.end();
     },
-    destroy: () => {
-      broken = true;
-      if (!closed) libc.shutdown(fd, SHUT_RDWR);
-      writeDone = true;
-      closeWhenDone();
+    close: () => {
+      // After the last write is out (the writer's `final`), the read
+      // direction is shut too: the reader sees its end of file, and the
+      // descriptor closes once, after both.
+      const shutBoth = (): void => {
+        if (!closed) libc.shutdown(fd, SHUT_RDWR);
+      };
+      if (output.writableFinished) shutBoth();
+      else output.once("finish", shutBoth);
+      if (!output.writableEnded) output.end();
     },
   };
 }
