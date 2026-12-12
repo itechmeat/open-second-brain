@@ -2068,7 +2068,9 @@ src/mcp/resources.ts
 src/mcp/schema-tools.ts
 src/mcp/search-tools.ts
 src/mcp/server.ts
+src/mcp/shared/fd-channel.ts
 src/mcp/shared/launch.ts
+src/mcp/shared/libc.ts
 src/mcp/shared/lock.ts
 src/mcp/shared/protocol.ts
 src/mcp/shared/server.ts

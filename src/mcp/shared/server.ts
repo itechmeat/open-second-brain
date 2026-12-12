@@ -35,7 +35,6 @@
 import { lstatSync, unlinkSync } from "node:fs";
 import { createServer, type Server, type Socket } from "node:net";
 import { isAbsolute, resolve } from "node:path";
-import { PassThrough } from "node:stream";
 
 import {
   connectionFrom,
@@ -47,7 +46,9 @@ import { MCPServer } from "../server.ts";
 import { STDIO_TRANSPORT_REACH, serveStdio, WriteGate, writeFrame } from "../stdio.ts";
 import type { StdioTransportHandle } from "../stdio.ts";
 import { DRAIN_STATE, type DrainOutcome } from "../drain.ts";
+import { socketChannel, takeOverSocket, type ConnectionChannel } from "./fd-channel.ts";
 import type { McpLaunch } from "./launch.ts";
+import { loadLibc } from "./libc.ts";
 import {
   PATH_FLAGS,
   PROCESS_PRIVATE_ENV,
@@ -89,6 +90,13 @@ export interface SharedServerOptions {
   readonly onFirstToolsList?: (launch: ServedLaunch) => void;
   /** Test seam: the clock of the idle exit. */
   readonly setTimer?: (fn: () => void, ms: number) => { cancel(): void };
+  /**
+   * Serve each accepted connection as a plain descriptor (`./fd-channel.ts`)
+   * rather than through the runtime's socket layer, which wakes the process
+   * every second while any connection is open. Default `true`; `false`
+   * keeps every connection on the runtime's socket (tests of that path).
+   */
+  readonly takeOver?: boolean;
 }
 
 /** One open connection, as the status request lists it. */
@@ -98,6 +106,8 @@ export interface SharedConnectionStatus {
   readonly harness: string | null;
   readonly cwd: string;
   readonly since: string;
+  /** How the connection is carried: a taken-over descriptor or the runtime's socket. */
+  readonly transport: "descriptor" | "socket";
 }
 
 export interface SharedStatus {
@@ -127,7 +137,7 @@ interface LiveConnection {
   readonly context: ConnectionContext;
   readonly launch: ServedLaunch;
   readonly since: string;
-  readonly socket: Socket;
+  readonly channel: ConnectionChannel;
   handle: StdioTransportHandle | null;
 }
 
@@ -228,6 +238,7 @@ export function absolutePathFlags(argv: readonly string[], cwd: string): string[
  */
 export async function startSharedServer(opts: SharedServerOptions): Promise<SharedServerHandle> {
   installConnectionScopedProcess();
+  const libc = opts.takeOver === false ? null : await loadLibc();
   const startedAt = new Date().toISOString();
   const writeGate = new WriteGate();
   const live = new Map<string, LiveConnection>();
@@ -394,8 +405,14 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
       return refused(SHARED_REFUSAL.config, `the launcher's config is not ${opts.configPath}`);
     }
     const served = launch;
+    // From here the connection is the session's: taken over as a plain
+    // descriptor where possible (no runtime timer while it idles), else
+    // left on the runtime's socket.
+    const channel = takeOverSocket(socket, libc, rest) ?? socketChannel(socket, rest);
     const send = (frame: object): void => {
-      if (!socket.destroyed) writeFrame(socket, frame as Parameters<typeof writeFrame>[1]);
+      if (!channel.output.writableEnded) {
+        writeFrame(channel.output, frame as Parameters<typeof writeFrame>[1]);
+      }
     };
     let mcp: MCPServer;
     try {
@@ -418,37 +435,38 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
             ),
       );
     } catch (exc) {
-      return refused(SHARED_REFUSAL.launch, (exc as Error).message);
+      refusedTotal += 1;
+      const text = (exc as Error).message;
+      opts.log(`server: refused a hello (${SHARED_REFUSAL.launch}): ${text}`);
+      channel.output.write(
+        `${JSON.stringify({ o2b_refused: SHARED_REFUSAL.launch, message: text })}\n`,
+      );
+      channel.end();
+      return;
     }
 
     const connection: LiveConnection = {
       context,
       launch: served,
       since: new Date().toISOString(),
-      socket,
+      channel,
       handle: null,
     };
     live.set(context.id, connection);
     servedTotal += 1;
     opts.log(
-      `${context.id}: open, scope ${served.scope}, harness ${served.harness ?? "-"}, cwd ${cwd}`,
+      `${context.id}: open, scope ${served.scope}, harness ${served.harness ?? "-"}, cwd ${cwd}, ${channel.kind}`,
     );
-    socket.write(
+    channel.output.write(
       `${JSON.stringify({ o2b_welcome: 1, connection: context.id, pid: process.pid })}\n`,
     );
 
-    const input = new PassThrough();
-    if (rest.length > 0) input.write(rest);
-    socket.on("data", (chunk: Buffer) => input.write(chunk));
-    socket.on("end", () => input.end());
-    socket.on("close", () => input.end());
-    socket.resume();
     try {
       await serveStdio(
         { vault: served.vault, configPath: served.config, repoRoot: served.repoRoot },
         {
-          stdin: input,
-          stdout: socket,
+          stdin: channel.input,
+          stdout: channel.output,
           server: mcp,
           writeGate,
           withinRequest: (fn) => runInConnection(context, fn),
@@ -469,7 +487,7 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
       opts.log(`${context.id}: loop ended by an error: ${(exc as Error).message}`);
     } finally {
       live.delete(context.id);
-      if (!socket.destroyed) socket.end();
+      channel.end();
       opts.log(`${context.id}: closed`);
     }
   };
@@ -492,6 +510,7 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
       harness: c.launch.harness ?? null,
       cwd: c.context.cwd,
       since: c.since,
+      transport: c.channel.kind,
     })),
   });
 
@@ -508,7 +527,7 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
           try {
             return (await c.handle?.close()) ?? null;
           } finally {
-            if (!c.socket.destroyed) c.socket.end();
+            c.channel.end();
           }
         }),
       );

@@ -115,7 +115,12 @@ function probeServer(launch: ServedLaunch, events: string[]): MCPServer {
 }
 
 async function startFixture(
-  options: { idleExitMs?: number; probe?: boolean; events?: string[] } = {},
+  options: {
+    idleExitMs?: number;
+    probe?: boolean;
+    events?: string[];
+    takeOver?: boolean;
+  } = {},
 ): Promise<Fixture> {
   const dir = join(mkTemp("o2b-shared-server-"), "run");
   mkdirSync(dir);
@@ -132,6 +137,7 @@ async function startFixture(
     log: (line) => log.push(line),
     ownEnv: { ...process.env },
     resolveLaunch: resolveMcpLaunch,
+    ...(options.takeOver === false ? { takeOver: false } : {}),
     ...(options.probe === true
       ? { makeServer: (launch: ServedLaunch) => probeServer(launch, events) }
       : {}),
@@ -160,39 +166,51 @@ async function connectAs(
 }
 
 describe("shared server: one connection's context is never another's", () => {
-  test("identity, scope and folder stay per connection under interleaved concurrent calls", async () => {
-    const fixture = await startFixture({ probe: true });
-    const dirA = mkTemp("o2b-shared-a-");
-    const dirB = mkTemp("o2b-shared-b-");
-    const a = await connectAs(fixture, {
-      argv: ["--scope", "writer", "--harness", "claude-code"],
-      cwd: dirA,
-      env: { [SESSION]: "session-a" },
-    });
-    const b = await connectAs(fixture, { cwd: dirB, env: { [SESSION]: "session-b" } });
-    expect(a.reply["o2b_welcome"]).toBe(1);
-    expect(b.reply["o2b_welcome"]).toBe(1);
-    const calls = [];
-    for (let i = 0; i < 12; i += 1) {
-      calls.push(a.request("test/probe").then((r) => ({ who: "a", r })));
-      calls.push(b.request("test/probe").then((r) => ({ who: "b", r })));
-    }
-    const answers = await Promise.all(calls);
-    const idA = String(a.reply["connection"]);
-    const idB = String(b.reply["connection"]);
-    for (const { who, r } of answers) {
-      const seen = (r["result"] as { seen: string[] }).seen;
-      for (const line of seen) {
-        expect(line).toBe(
-          who === "a"
-            ? `session-a|${dirA}|${idA}|writer|${dirA}`
-            : `session-b|${dirB}|${idB}|full|${dirB}`,
-        );
+  test.each([
+    ["a taken-over descriptor", true],
+    ["the runtime's socket", false],
+  ])(
+    "identity, scope and folder stay per connection under interleaved concurrent calls (%s)",
+    async (_carrier, takeOver) => {
+      const fixture = await startFixture({ probe: true, takeOver });
+      const dirA = mkTemp("o2b-shared-a-");
+      const dirB = mkTemp("o2b-shared-b-");
+      const a = await connectAs(fixture, {
+        argv: ["--scope", "writer", "--harness", "claude-code"],
+        cwd: dirA,
+        env: { [SESSION]: "session-a" },
+      });
+      const b = await connectAs(fixture, { cwd: dirB, env: { [SESSION]: "session-b" } });
+      expect(a.reply["o2b_welcome"]).toBe(1);
+      expect(b.reply["o2b_welcome"]).toBe(1);
+      const calls = [];
+      for (let i = 0; i < 12; i += 1) {
+        calls.push(a.request("test/probe").then((r) => ({ who: "a", r })));
+        calls.push(b.request("test/probe").then((r) => ({ who: "b", r })));
       }
-    }
-    // Outside every connection the test process reads its own values.
-    expect(process.env[SESSION]).not.toBe("session-a");
-  });
+      const answers = await Promise.all(calls);
+      const idA = String(a.reply["connection"]);
+      const idB = String(b.reply["connection"]);
+      for (const { who, r } of answers) {
+        const seen = (r["result"] as { seen: string[] }).seen;
+        for (const line of seen) {
+          expect(line).toBe(
+            who === "a"
+              ? `session-a|${dirA}|${idA}|writer|${dirA}`
+              : `session-b|${dirB}|${idB}|full|${dirB}`,
+          );
+        }
+      }
+      // Outside every connection the test process reads its own values.
+      expect(process.env[SESSION]).not.toBe("session-a");
+      const carriers = fixture.handle.status().connections.map((c) => c.transport);
+      expect(carriers).toEqual(
+        takeOver && process.platform !== "win32"
+          ? ["descriptor", "descriptor"]
+          : ["socket", "socket"],
+      );
+    },
+  );
 
   test("a private-withheld connection beside a local one: the scope never crosses", async () => {
     const fixture = await startFixture({ probe: true });
@@ -277,6 +295,14 @@ describe("shared server: a crashing call ends nothing else", () => {
     const again = await a.request("test/probe");
     expect(((again["result"] as { seen: string[] }).seen[0] ?? "").startsWith("a|")).toBe(true);
     expect(fixture.handle.status().connections.length).toBe(2);
+    // Each accepted connection is carried as a plain descriptor, off the
+    // runtime's socket housekeeping (src/mcp/shared/fd-channel.ts).
+    if (process.platform !== "win32") {
+      expect(fixture.handle.status().connections.map((c) => c.transport)).toEqual([
+        "descriptor",
+        "descriptor",
+      ]);
+    }
   });
 });
 
