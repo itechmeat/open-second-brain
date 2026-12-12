@@ -47,3 +47,30 @@ test("one hub per project a shared topic names, with names safe on every file sy
   expect(isRetiringPageShape("hubs/a b.md")).toBe(false);
   expect(isRetiringPageShape("hubs/x/y.md")).toBe(false);
 });
+
+test("two projects never share a hub file, on a file system that ignores case too", () => {
+  const at = (physical: number, scope: string): StoreRecord => {
+    const id = seededUlid(ids, physical);
+    return rec({
+      physical,
+      kind: "topic-create",
+      topic: id,
+      agent: "a",
+      device: "d",
+      body: { authority: "agent", title: `Topic of ${scope}`, scope },
+    });
+  };
+  // The older project keeps its name; a newer one that would collide takes a suffix.
+  const older = [at(T0, "project:con-project"), at(T0 + 1, "project:λόγοσ")];
+  const newer = [at(T0 + 10, "project:con"), at(T0 + 11, "project:λόγος")];
+  const before = projectHubPages(foldTopics(older));
+  const hubs = projectHubPages(foldTopics([...older, ...newer]));
+  expect(hubs.size).toBe(4);
+  const blind = [...hubs.values()].map((p) => p.toUpperCase().toLowerCase());
+  expect(new Set(blind).size).toBe(4);
+  for (const [key, page] of before) expect(hubs.get(key)).toBe(page);
+  for (const page of hubs.values()) {
+    expect(isRetiringPageShape(page)).toBe(true);
+    expect(Buffer.byteLength(page.split("/")[1]!)).toBeLessThanOrEqual(255);
+  }
+});
