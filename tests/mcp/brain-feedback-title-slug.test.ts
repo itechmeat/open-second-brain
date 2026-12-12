@@ -2,8 +2,9 @@
  * `brain_feedback` slugs keep letters of any script, and a topic whose rule
  * an older release filed under the Latin-only slug keeps meeting that rule.
  *
- * Before, the slug was `slugify(topic)`: "בלי סימני קריאה" was
- * `unnamed-<hash>` and "Έργο release" was `release`. The new slug is
+ * Before, the slug was `slugify(topic)`: a topic of right-to-left words
+ * was `unnamed-<hash>`, and a capitalised word of cased letters outside the
+ * Latin script followed by "release" was `release`. The new slug is
  * `titleSlug(topic)`. A force-confirmed re-record of a topic whose rule
  * already sits under the old slug must meet that rule (the writer refuses
  * a second rule beside it), and a plain re-record must reinforce it on the
@@ -21,6 +22,12 @@ import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { slugify } from "../../src/core/vault.ts";
 import { FEEDBACK_TOOLS } from "../../src/mcp/brain/feedback-tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
+import {
+  capitalised,
+  ideographs,
+  rightToLeftLetters,
+  wordsOutsideLatin,
+} from "../helpers/unicode-samples.ts";
 
 let vault: string;
 let configHome: string;
@@ -43,6 +50,21 @@ afterEach(() => {
 
 const feedback = FEEDBACK_TOOLS.find((t) => t.name === "brain_feedback")!.handler;
 const PRINCIPLE = "Never use exclamation marks in technical docs";
+
+/** Three words of four right-to-left letters each, joined by spaces. */
+const RTL_WORDS = [0, 1, 2].map((i) =>
+  rightToLeftLetters(12)
+    .slice(i * 4, i * 4 + 4)
+    .join(""),
+);
+const RTL_TOPIC = RTL_WORDS.join(" ");
+const RTL_SLUG = RTL_WORDS.join("-");
+/** Two lowercase words of cased letters outside the Latin script. */
+const [PROJECT_WORD, THEME_WORD] = wordsOutsideLatin(2, 4, "lower") as [string, string];
+const CASED_TOPIC = `${capitalised(PROJECT_WORD)} release`;
+const OTHER_CASED_TOPIC = `${capitalised(THEME_WORD)} release`;
+/** Five ideographs: a script written without word spaces. */
+const IDEOGRAPHIC_TOPIC = ideographs(5).join("");
 
 function record(topic: string, forceConfirmed: boolean) {
   return feedback(ctx, {
@@ -76,13 +98,13 @@ async function storeUnderOldSlug(topic: string): Promise<string> {
   return old;
 }
 
-describe("brain_feedback slugs of non-Latin topics", () => {
-  for (const [topic, slug] of [
-    ["בלי סימני קריאה", "בלי-סימני-קריאה"],
-    ["Έργο release", "έργο-release"],
-    ["不要感叹号", "不要感叹号"],
+describe("brain_feedback slugs of topics with letters outside the Latin script", () => {
+  for (const [label, topic, slug] of [
+    ["right-to-left words", RTL_TOPIC, RTL_SLUG],
+    ["a cased word outside Latin", CASED_TOPIC, `${PROJECT_WORD}-release`],
+    ["ideographs", IDEOGRAPHIC_TOPIC, IDEOGRAPHIC_TOPIC],
   ] as const) {
-    test(`the signal, the rule and the topic tag keep the words (${topic})`, async () => {
+    test(`the signal, the rule and the topic tag keep the words (${label})`, async () => {
       const res = (await record(topic, true)) as {
         signal_id: string;
         preference_id: string;
@@ -98,8 +120,11 @@ describe("brain_feedback slugs of non-Latin topics", () => {
 });
 
 describe("a rule an older release filed under the Latin-only slug", () => {
-  for (const topic of ["בלי סימני קריאה", "不要感叹号"]) {
-    test(`a force-confirmed re-record meets it instead of minting a second rule (${topic})`, async () => {
+  for (const [label, topic] of [
+    ["right-to-left words", RTL_TOPIC],
+    ["ideographs", IDEOGRAPHIC_TOPIC],
+  ] as const) {
+    test(`a force-confirmed re-record meets it instead of minting a second rule (${label})`, async () => {
       const old = await storeUnderOldSlug(topic);
       await expect(record(topic, true)).rejects.toThrow(
         `preference already exists: Brain/preferences/pref-${old}.md`,
@@ -107,7 +132,7 @@ describe("a rule an older release filed under the Latin-only slug", () => {
       expect(prefsOf(topic)).toEqual([`pref-${old}.md`]);
     });
 
-    test(`a plain re-record reinforces it on the dream pass (${topic})`, async () => {
+    test(`a plain re-record reinforces it on the dream pass (${label})`, async () => {
       const old = await storeUnderOldSlug(topic);
       await record(topic, false);
       dream(vault, { configPath });
@@ -116,9 +141,9 @@ describe("a rule an older release filed under the Latin-only slug", () => {
   }
 
   test("a different topic that shared the old slug gets its own rule", async () => {
-    const old = await storeUnderOldSlug("Έργο release");
+    const old = await storeUnderOldSlug(CASED_TOPIC);
     expect(old).toBe("release");
-    const res = (await record("Θέμα release", true)) as { preference_id: string };
-    expect(res.preference_id).toBe("pref-θέμα-release");
+    const res = (await record(OTHER_CASED_TOPIC, true)) as { preference_id: string };
+    expect(res.preference_id).toBe(`pref-${THEME_WORD}-release`);
   });
 });

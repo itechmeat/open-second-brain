@@ -28,6 +28,7 @@ import {
 import { splitRegroundParts } from "../../src/core/brain/reground-parts.ts";
 import { takeRegroundPart } from "../../hooks/lib/injection-ledger.ts";
 import { initStore } from "../../src/core/store/store-init.ts";
+import { wordsOutsideLatin } from "../helpers/unicode-samples.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
 import { newUlid } from "../../src/core/store/ulid.ts";
@@ -368,14 +369,17 @@ describe("the ceiling in each host's measure", () => {
   // Codex spills a hook's context once ceil(UTF-8 bytes / 4) passes 2,500
   // tokens, so its ceiling counts bytes; every other host counts UTF-16
   // code units.
-  // A script of two UTF-8 bytes a letter.
-  const twoByte = Array.from({ length: 600 }, (_, i) => `- կանոն ${i}: գրիր պարզ`).join("\n");
+  // Lowercase letters outside the Latin script, two UTF-8 bytes a letter.
+  const [word, other, third] = wordsOutsideLatin(3, 5, "lower") as [string, string, string];
+  const twoByte = Array.from({ length: 600 }, (_, i) => `- ${word} ${i}: ${other} ${third}`).join(
+    "\n",
+  );
 
   test("Codex is measured in UTF-8 bytes, every other host in UTF-16 code units", () => {
     expect(hostMeasureFor("codex")).toBe(utf8Bytes);
     expect(hostMeasureFor("claudecode")).toBe(utf16Length);
     expect(hostMeasureFor("unknown")).toBe(utf16Length);
-    expect(utf8Bytes("կանոն")).toBe(10);
+    expect(utf8Bytes(word)).toBe(10);
   });
 
   test("the guard cuts a non-ASCII payload to the byte ceiling at a line, with the notice", () => {

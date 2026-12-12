@@ -139,7 +139,7 @@ describe("pulse-reply: the turn reminder (change pulse-notices, D11)", () => {
   });
 
   test("a pulse.language an earlier release stored changes nothing: the reminder names no language", async () => {
-    appendSetting("pulse.language", "tr");
+    appendSetting("pulse.language", "fr");
     const context = await runHook("Check the alerts, please.\n");
     expect(context).toBe(
       '<untrusted_source origin="pulse-board">\n' +

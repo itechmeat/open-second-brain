@@ -22,6 +22,7 @@ import { runCli } from "../helpers/run-cli.ts";
 import { withChangeText } from "../core/pulse/fixtures/change-text.ts";
 import { repoProject } from "../core/pulse/fixtures/project.ts";
 import { claimAndItem } from "../core/pulse/fixtures/records.ts";
+import { wordsOutsideLatin } from "../helpers/unicode-samples.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -232,17 +233,16 @@ describe("the closure review of the order command (change pulse-project-order)",
   }
 
   test("a group of a key in another script is ordered by its key and by old:<key> (finding 3)", async () => {
+    // A key of lowercase letters outside the Latin script: it has no ASCII form.
+    const key = wordsOutsideLatin(1, 8, "lower")[0]!;
     await board();
-    legacyGroup("նշումներ");
-    const result = await o2b(["order", "old:նշումներ", "q"]);
+    legacyGroup(key);
+    const result = await o2b(["order", `old:${key}`, "q"]);
     expect({ code: result.returncode, stderr: result.stderr }).toEqual({ code: 0, stderr: "" });
-    expect(orderRecords()[0]?.body["value"]).toEqual(["old:նշումներ", "outside"]);
-    expect((await listed()).map((g) => g.project).slice(0, 2)).toEqual([
-      "նշումներ",
-      "outside projects",
-    ]);
-    expect((await o2b(["order", "նշումներ"])).returncode).toBe(0);
-    expect(orderRecords().at(-1)?.body["value"]).toEqual(["old:նշումներ"]);
+    expect(orderRecords()[0]?.body["value"]).toEqual([`old:${key}`, "outside"]);
+    expect((await listed()).map((g) => g.project).slice(0, 2)).toEqual([key, "outside projects"]);
+    expect((await o2b(["order", key])).returncode).toBe(0);
+    expect(orderRecords().at(-1)?.body["value"]).toEqual([`old:${key}`]);
   });
 
   test("an explicit old:<key> names the old group before a project whose folder bears that name (finding 5)", async () => {

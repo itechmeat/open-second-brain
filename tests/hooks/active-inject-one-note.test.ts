@@ -27,6 +27,7 @@ import { waitForSelfHealChildren } from "../helpers/self-heal-children.ts";
 import { lingerGuardEnv } from "../helpers/hook-linger.ts";
 import { TEST_DEVICE_ID } from "../helpers/test-vault.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { wordsOutsideLatin } from "../helpers/unicode-samples.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -61,8 +62,8 @@ afterEach(async () => {
 });
 
 const ENGLISH = "keep the wording plain and the claims sourced ";
-/** The same rule in a script of two UTF-8 bytes a letter, as in the field vault. */
-const TWO_BYTE = "כתוב בפשטות ואמת כל טענה מול המקור שלה ";
+/** A rule of letters outside the Latin script, two UTF-8 bytes a letter, as in the field vault. */
+const TWO_BYTE = `${wordsOutsideLatin(8, 4, "lower").join(" ")} `;
 
 function rules(prefix: string, count: number, phrase: string): string[] {
   return Array.from(

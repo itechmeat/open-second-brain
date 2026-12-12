@@ -29,6 +29,7 @@ import { partitionDir } from "../../src/core/store/store-paths.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 import { runCli } from "../helpers/run-cli.ts";
+import { wordsOutsideLatin } from "../helpers/unicode-samples.ts";
 import { withChangeText } from "../core/pulse/fixtures/change-text.ts";
 import {
   appendForeignItem,
@@ -598,32 +599,34 @@ describe("no language on the command line (change pulse-writing-language)", () =
     expect(human).toMatchObject({ status: "ok" });
     expect(human).not.toHaveProperty("language");
     expect((await o2b([])).stdout.split("\n")[0]).toBe("Pulse board");
-    // An agent's write stating a language tag sets nothing.
+    // An agent's write stating a language tag sets nothing. The record texts are
+    // words of letters outside the Latin script, so the check below can tell
+    // them from the fixed words around them.
+    const [w1, w2, w3, w4, w5] = wordsOutsideLatin(5, 5, "lower");
+    const summary = `${w1} ${w2} ${w3}?`;
+    const answer = `${w4} ${w5}`;
     const seeded = agentWrite("alpha", {
-      owner_language: "he",
-      changes: [
-        { action: "raise", kind: "question", summary: "איזה מסד נתונים לקחת?", waiting: "blocked" },
-      ],
+      owner_language: "fr",
+      changes: [{ action: "raise", kind: "question", summary, waiting: "blocked" }],
     });
     expect(seeded).toMatchObject({ status: "ok" });
     expect(seeded).not.toHaveProperty("language");
     const listed = await o2b([]);
     expect(listed.returncode).toBe(0);
     expect(listed.stdout.split("\n")[0]).toBe("Pulse board");
-    expect(listed.stdout).toContain(
-      "  =al2 question open blocked: איזה מסד נתונים לקחת? [agent-1]",
-    );
-    const answered = await o2b(["answer", "al2", "קחו את השני"]);
+    expect(listed.stdout).toContain(`  =al2 question open blocked: ${summary} [agent-1]`);
+    const answered = await o2b(["answer", "al2", answer]);
     expect(answered.stdout).toBe("=al2 answer: recorded\n");
     const shown = await o2b(["show", "al2"]);
     expect(shown.stdout).toContain("=al2 question, answered (round 1), project alpha");
-    expect(shown.stdout).toContain("  summary: איזה מסד נתונים לקחת?");
+    expect(shown.stdout).toContain(`  summary: ${summary}`);
     expect(shown.stdout).toContain("  waiting: blocked");
-    expect(shown.stdout).toMatch(/  answer, round 1, human, \S+: קחו את השני/u);
+    expect(shown.stdout).toMatch(new RegExp(`  answer, round 1, human, \\S+: ${answer}`, "u"));
     // The record texts are the only letters beyond the Latin script printed.
     const printed = [listed.stdout, shown.stdout, answered.stdout]
       .join("\n")
-      .replaceAll(/איזה מסד נתונים לקחת\?|קחו את השני/gu, "");
+      .replaceAll(summary, "")
+      .replaceAll(answer, "");
     expect(printed).not.toMatch(/(?!\p{Script=Latin})\p{L}/u);
     const json = JSON.parse((await o2b(["show", "al2", "--json"])).stdout);
     expect(json).toMatchObject({ status: "ok" });

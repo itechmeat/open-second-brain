@@ -24,6 +24,7 @@ import { pulseRead, pulseWrite, type PulseCaller } from "../../src/core/pulse/ha
 import { repoProject } from "../core/pulse/fixtures/project.ts";
 import { withSpokenText } from "../core/pulse/fixtures/change-text.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
+import { ideographs, lettersOutsideLatin } from "../helpers/unicode-samples.ts";
 import { makeTestStore, type TestStore } from "../helpers/test-store.ts";
 import { FAKE_DECISION_KEY } from "../helpers/fake-credentials.ts";
 
@@ -78,8 +79,9 @@ describe("question lines", () => {
     expect(uncoveredQuestionLines("Is =12_b still open?", ["12"])).toEqual([
       "Is =12_b still open?",
     ]);
-    // A letter of any script continues the word.
-    expect(uncoveredQuestionLines("Keep o2b4ა?", ["o2b4"])).toEqual(["Keep o2b4ა?"]);
+    // A letter outside the Latin script continues the word, as an accented one does.
+    const beyond = `Keep o2b4${lettersOutsideLatin(1)[0]!}?`;
+    expect(uncoveredQuestionLines(beyond, ["o2b4"])).toEqual([beyond]);
     expect(uncoveredQuestionLines("Keep éo2b4?", ["o2b4"])).toEqual(["Keep éo2b4?"]);
   });
 
@@ -174,7 +176,9 @@ describe("question lines", () => {
     expect(questionLines('He asked: "ready?"')).toEqual(['He asked: "ready?"']);
     expect(questionLines("_Keep it?_  ")).toEqual(["_Keep it?_"]);
     expect(questionLines("[Is it final?]")).toEqual(["[Is it final?]"]);
-    expect(questionLines("续行吗？")).toEqual(["续行吗？"]);
+    // The fullwidth question mark ends a line of ideographs.
+    const fullwidth = `${ideographs(3).join("")}\uff1f`;
+    expect(questionLines(fullwidth)).toEqual([fullwidth]);
   });
 
   test("a known miss: an ask without a question mark gives nothing", () => {

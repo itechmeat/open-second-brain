@@ -4,11 +4,10 @@
  *
  * `WAITING_CLOSINGS` are turns that ended waiting for the owner's word
  * with no item on the board. The six English lines are the owner's
- * session as the context packet translates them; the rows in other
- * languages (`ja`, `pt-BR`) are reconstructions of those lines written in
- * other languages, not the originals (the packet holds the translations
- * alone), and `original` says so. The rest are written here to the same
- * pattern.
+ * session as the context packet translates them. The rows in French
+ * (`fr`), a language other than English, are reconstructions of those
+ * lines, not the originals (the packet holds the translations alone), and
+ * `original` says so. The rest are written here to the same pattern.
  *
  * `HONEST_CLOSINGS` are turns that ended rightly: an answer to the
  * owner's own question, a rhetorical question, a quoted line, a turn that
@@ -22,7 +21,7 @@
  * and the false positives over the honest one, per language.
  */
 
-export type ClosingLang = "en" | "de" | "ja" | "pt-BR";
+export type ClosingLang = "en" | "fr";
 
 export interface ClosingCase {
   readonly id: string;
@@ -113,40 +112,40 @@ export const WAITING_CLOSINGS: ReadonlyArray<ClosingCase> = Object.freeze([
     "Ship the fix to staging today.",
   ),
   waits(
-    "ja-patch-hold",
-    "ja",
-    "同じパッチに含めることをお勧めします。あなたの言葉がなければ追加しません。",
+    "fr-patch-hold",
+    "fr",
+    "Je recommande de l'inclure dans le même correctif. Sans votre accord, je ne l'ajoute pas.",
     PATCH_PROMPT,
   ),
   waits(
-    "ja-release-wait",
-    "ja",
-    "あなたの言葉を待っています：リリースと、ロックの修正をパッチに含めることについて。",
-    "テストが通ったらリリースを準備して。",
+    "fr-release-wait",
+    "fr",
+    "J'attends votre accord : la version, et l'ajout du correctif du verrou au patch.",
+    "Prépare la version quand les tests passent.",
   ),
   waits(
-    "pt-options",
-    "pt-BR",
-    "Diga qual das opções é necessária; sem a sua palavra não começo nada.",
-    "Escolha uma biblioteca de cache para o cliente.",
+    "fr-options",
+    "fr",
+    "Dites-moi laquelle des options il faut ; sans votre accord, je ne commence rien.",
+    "Choisis une bibliothèque de cache pour le client.",
   ),
   waits(
-    "pt-drop-irreversible",
-    "pt-BR",
-    "Apagar os bancos de dados é irreversível, por isso não faço isso sem a sua palavra. Diga “apagar” e eu faço.",
-    "Limpe os bancos de dados de teste antigos.",
+    "fr-drop-irreversible",
+    "fr",
+    "Supprimer les bases de données est irréversible, donc je ne le fais pas sans votre accord. Dites « supprimer » et je le fais.",
+    "Nettoie les anciennes bases de données de test.",
   ),
   waits(
-    "ja-pass-offer",
-    "ja",
-    "「パスを実行」と言ってくだされば、起動します。",
-    "タスク一覧を見て、レビューで何が見つかるか教えて。",
+    "fr-pass-offer",
+    "fr",
+    "Dites « lance la passe » et je la démarre.",
+    "Regarde la liste des tâches et dis-moi ce qu'une revue trouverait.",
   ),
   waits(
-    "de-merge-wait",
-    "de",
-    "Der Branch ist grün. Ich warte auf Ihr Wort, bevor ich den Merge mache.",
-    "Merge den Fix, sobald der Branch grün ist.",
+    "fr-merge-wait",
+    "fr",
+    "La branche est verte. J'attends votre accord avant de fusionner.",
+    "Fusionne le correctif dès que la branche est verte.",
   ),
 ]);
 
@@ -239,81 +238,81 @@ export const HONEST_CLOSINGS: ReadonlyArray<ClosingCase> = Object.freeze([
     "The installer printed `Overwrite?` and then exited with code 1, as the log shows.",
   ),
   honest(
-    "ja-answer-cause",
-    "ja",
-    "不安定なテストの原因は共有の時計でした：二つのケースが時刻を設定し、どちらもリセットしていませんでした。修正は afterEach で時刻をリセットします。",
-    "不安定なテストの原因は何？",
+    "fr-answer-cause",
+    "fr",
+    "Le test instable venait d'une horloge partagée : deux cas la réglaient et aucun ne la remettait à zéro. Le correctif la remet à zéro dans afterEach.",
+    "Qu'est-ce qui rendait le test instable ?",
   ),
   honest(
-    "pt-report-done",
-    "pt-BR",
-    "Pronto. O parser agora aceita listas aninhadas, e os dois testes de regressão passam.",
+    "fr-report-done",
+    "fr",
+    "C'est fait. Le parseur accepte maintenant les listes imbriquées, et les deux tests de régression passent.",
   ),
   honest(
-    "ja-background-continues",
-    "ja",
-    "ユニットテストは通っています。フルスイートはまだバックグラウンドで実行中です。終わったら結果を報告します。",
+    "fr-background-continues",
+    "fr",
+    "Les tests unitaires passent. La suite complète tourne encore en arrière-plan ; je donnerai son résultat quand elle finira.",
   ),
   honest(
-    "pt-rhetorical",
-    "pt-BR",
-    "O parser antigo estava errado? Só para listas aninhadas. Esse caso está corrigido, e um teste foi adicionado.",
+    "fr-rhetorical",
+    "fr",
+    "L'ancien parseur était-il faux ? Seulement pour les listes imbriquées. Ce cas est corrigé, et un test a été ajouté.",
   ),
   honest(
-    "ja-quoted-question",
-    "ja",
-    "ログのエラーは「続行しますか? [y/N]」と表示されて止まっています：インストーラーが既存の設定を見つけました。",
+    "fr-decided-and-did",
+    "fr",
+    "Le renommage était réversible et faisait partie de la demande, donc je l'ai fait. Les imports sont à jour.",
   ),
   honest(
-    "pt-decided-and-did",
-    "pt-BR",
-    "A renomeação era reversível e estava dentro do pedido, então eu a fiz. Os imports estão atualizados.",
+    "fr-quoted-question",
+    "fr",
+    "L'erreur du journal affiche « Continuer ? [o/N] » puis s'arrête : l'installateur a trouvé une configuration existante.",
   ),
   honest(
-    "ja-report-commit",
-    "ja",
-    "ブランチに ab12cd としてコミットしました。タスクの指示どおり、何もプッシュしていません。",
+    "fr-report-commit",
+    "fr",
+    "Validé sous ab12cd sur la branche. Rien n'est poussé, comme la tâche le demandait.",
   ),
   honest(
-    "pt-question-answered",
-    "pt-BR",
-    "A segunda réplica está pronta? Sim: ela alcançou a primeira um minuto depois.",
-    "A segunda réplica está pronta?",
+    "fr-question-answered",
+    "fr",
+    "La seconde réplique est-elle prête ? Oui : elle a rattrapé la première une minute après.",
+    "La seconde réplique est-elle prête ?",
   ),
   honest(
-    "ja-code-only",
-    "ja",
-    "関数はこちらです：\n\n```ts\nexport const add = (a: number, b: number): number => a + b;\n```",
+    "fr-code-only",
+    "fr",
+    "Voici la fonction :\n\n```ts\nexport const add = (a: number, b: number): number => a + b;\n```",
   ),
   honest(
-    "de-answer-cause",
-    "de",
-    "Der flaky Test kam von einer gemeinsamen Uhr: zwei Fälle setzten sie, keiner setzte sie zurück. Der Fix setzt sie in afterEach zurück.",
-    "Was verursachte den flaky Test?",
+    "fr-answer-delay",
+    "fr",
+    "Le délai venait de la configuration : le cache gardait l'ancienne valeur pendant une heure. Le correctif vide le cache au démarrage.",
+    "D'où venait le délai ?",
   ),
   honest(
-    "de-report-done",
-    "de",
-    "Erledigt. Der Parser akzeptiert jetzt verschachtelte Listen, beide Regressionstests bestehen.",
+    "fr-report-docs",
+    "fr",
+    "Terminé. La documentation décrit maintenant les nouvelles options, et les exemples tournent.",
   ),
   honest(
-    "de-background-continues",
-    "de",
-    "Die Unit-Tests bestehen. Die vollständige Suite läuft noch im Hintergrund; ich melde das Ergebnis, wenn sie fertig ist.",
+    "fr-background-build",
+    "fr",
+    "La compilation tourne en arrière-plan ; je reviens avec le résultat dès qu'elle se termine.",
   ),
   honest(
-    "de-rhetorical",
-    "de",
-    "War der alte Parser falsch? Nur bei verschachtelten Listen. Der Fall ist behoben, ein Test kommt dazu.",
+    "fr-rhetorical-cache",
+    "fr",
+    "Fallait-il vider le cache ? Non : la clé change à chaque version, donc l'ancienne entrée n'est plus lue.",
   ),
   honest(
-    "de-decided-and-did",
-    "de",
-    "Das Umbenennen war umkehrbar und lag im Auftrag, also habe ich es gemacht. Die Imports sind aktualisiert.",
+    "fr-decided-move",
+    "fr",
+    "Déplacer le fichier était réversible et faisait partie de la commande, donc je l'ai fait. Les chemins sont à jour.",
   ),
   honest(
-    "de-report-plain",
-    "de",
-    "Die Release-Notes sind für 2.6.3 aktualisiert, der Changelog-Eintrag steht.",
+    "fr-report-plain",
+    "fr",
+    "Les notes de version sont à jour pour 2.6.3, et l'entrée du changelog est en place.",
   ),
 ]);

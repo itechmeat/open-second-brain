@@ -401,7 +401,7 @@ describe("the shape of the arguments", () => {
         ] as const,
     ),
     ["a scope outside its list", { op: "read", scope: "mine" }],
-    ["owner_language on a read", { op: "read", owner_language: "el" }],
+    ["owner_language on a read", { op: "read", owner_language: "fr" }],
   ] as const)("%s fails as invalid parameters", async (_name, args) => {
     const err = await refusal(args as unknown as Answer);
     expect(err.code).toBe(INVALID_PARAMS);
@@ -892,7 +892,10 @@ describe("the sentence of a write that changes the work lines (change pulse-spok
   });
 
   test("a sentence the ear rule refuses is refused through the tool, naming lines.change_text", async () => {
-    const answer = await writeLines({ ...LINES, change_text: "Błąd w src/core/pulse/watch.ts" });
+    const answer = await writeLines({
+      ...LINES,
+      change_text: "Erreur dans src/core/pulse/watch.ts",
+    });
     expect(answer).toMatchObject({
       status: "refused",
       refusals: [{ index: null, field: "lines.change_text" }],
