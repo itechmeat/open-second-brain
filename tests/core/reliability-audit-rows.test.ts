@@ -353,3 +353,60 @@ describe("the third review's audit rows", () => {
     expect(line).toContain("kept");
   });
 });
+
+describe("the merged audit writer's rows", () => {
+  test("a kept field between a label and its value does not take the value's place", () => {
+    for (const ok of [true, false]) {
+      const path = appendAuditRecord(join(ROOT, "rows"), {
+        timestamp: RECORD.timestamp,
+        actor: "tester",
+        action: `run ${FLAG}`,
+        ok,
+        target: "zq7target",
+      });
+      const line = readFileSync(path, "utf8").trim().split("\n").at(-1)!;
+      expect(line).not.toContain("zq7target");
+      const row = JSON.parse(line) as Record<string, unknown>;
+      expect(row["ok"]).toBe(ok);
+      expect(row["timestamp"]).toBe(RECORD.timestamp);
+    }
+  });
+
+  test("a timestamp that ends with a label still names the value after it", () => {
+    const stamp = `Sat, 30 May 2026 12:00:00 GMT (${fakeCredential("pass", "word")}:`;
+    const path = appendAuditRecord(join(ROOT, "rows"), {
+      timestamp: stamp,
+      ok: true,
+      actor: "zq7stamp",
+      action: "x",
+      target: "y",
+    });
+    const line = readFileSync(path, "utf8").trim().split("\n").at(-1)!;
+    expect(line).not.toContain("zq7stamp");
+    expect((JSON.parse(line) as Record<string, unknown>)["timestamp"]).toBe(stamp);
+  });
+
+  test("an escaped quote does not close a quoted value a string left open", () => {
+    const open = fakeCredential("pass", 'word: "abc');
+    for (const escaped of ['\\"', 'x\\"y', "x''y\\'"]) {
+      for (const close of ['end"', "end'"]) {
+        const opener = close.endsWith("'") ? open.replace('"', "'") : open;
+        const line = written({
+          argv: [opener, escaped.replace(/"/gu, close.at(-1)!), "zq7more", close, "kept"],
+        });
+        expect(line).not.toContain("zq7more");
+        expect(line).toContain("kept");
+      }
+    }
+  });
+
+  test("a quote doubled or escaped either way closes nothing a single quote opened", () => {
+    // Read with backslash escapes the second string closes the value; read
+    // without them it does not: the value runs on to the later close.
+    const line = written({
+      argv: [fakeCredential("PASS", "WORD='abc"), "x\\''", "zq7more", "end'", "kept"],
+    });
+    expect(line).not.toContain("zq7more");
+    expect(line).toContain("kept");
+  });
+});

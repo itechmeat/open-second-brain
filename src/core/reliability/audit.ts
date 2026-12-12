@@ -309,7 +309,8 @@ interface RowItem {
 /**
  * Every key and value of the record, in the order its JSON row holds them:
  * the record's own field names left out, the values of the kept fields in
- * (never hidden, but read for a label at their end).
+ * (never hidden, but read for a label at their end, and no item a label
+ * before them names).
  * Each text also gets the value a label at its end would name: for a key,
  * the value it names; for a value, the item that follows it in the row - the
  * next item of its list or object, or, when it ends its list or object, the
@@ -331,12 +332,19 @@ function rowTexts(tree: unknown): RowText[] {
     items.push(item);
     return item;
   };
-  const leaf = (text: string, kept = false): number => {
+  const leaf = (text: string): number => {
     const item = open();
     own.push(items.length - 1);
-    texts.push({ text, named: [0, 0], kept });
+    texts.push({ text, named: [0, 0], kept: false });
     item.end = texts.length;
     return texts.length - 1;
+  };
+  // A kept field is read for a label at its end but is no item: a label
+  // before it names the item after it, never the kept field itself, whose
+  // value is never hidden.
+  const keptLeaf = (text: string): void => {
+    own.push(items.length - 1);
+    texts.push({ text, named: [0, 0], kept: true });
   };
   const walk = (value: unknown, top: boolean): void => {
     if (value === null || typeof value !== "object") {
@@ -349,7 +357,7 @@ function rowTexts(tree: unknown): RowText[] {
     } else {
       for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
         if (keptField(top, key, child)) {
-          leaf(scalarText(child), true);
+          keptLeaf(scalarText(child));
           continue;
         }
         const entry = open();
@@ -367,12 +375,30 @@ function rowTexts(tree: unknown): RowText[] {
   for (let k = 0; k < texts.length; k += 1) {
     // A key names its value; a value names the item after it, which comes
     // right after its own item when the items are read in order (a key or
-    // a scalar holds no item of its own).
+    // a scalar holds no item of its own; a kept field stands after the item
+    // before it and is none).
     const at = valueItem.get(k) ?? own[k]! + 1;
     const item = items[at];
     texts[k]!.named = item === undefined ? [0, 0] : [item.start, item.end];
   }
   return texts;
+}
+
+/**
+ * Whether `text` holds a real closing `quote`: one no backslash escapes
+ * (with `backslash`) and no second quote of its kind follows, a doubled
+ * quote being an escaped one in every reading.
+ */
+function closesQuote(text: string, quote: '"' | "'", backslash: boolean): boolean {
+  for (let k = 0; k < text.length; k += 1) {
+    const char = text[k];
+    if (backslash && char === "\\") k += 1;
+    else if (char === quote) {
+      if (text[k + 1] !== quote) return true;
+      k += 1;
+    }
+  }
+  return false;
 }
 
 /**
@@ -383,7 +409,7 @@ function rowTexts(tree: unknown): RowText[] {
  * it), every string it touches; the whole next value after a string that
  * ends with a label ({@link labelEnding}; the value is the one `named` in
  * {@link rowTexts}), and, when that label's quoted value never closes, every
- * string up to the first that holds its quote; and a string whose lines a
+ * string up to the first that closes it ({@link closesQuote}); and a string whose lines a
  * reading joins ({@link readsAcrossLines}). A kept field is never hidden,
  * but a label at its end hides what it names. Read on
  * the raw strings: redacted one by one first, an open tag alone would
@@ -419,14 +445,22 @@ function crossedTexts(rows: readonly RowText[]): Set<number> {
       if (!inside) hide(k, k + 1);
     }
   }
-  // For each place, the first place at or after it whose text holds each
+  // For each place, the first place at or after it whose text closes each
   // kind of quote: a quote a string opened and never closed is closed only
-  // by a later string that holds that quote.
+  // by a later string that holds a real closing quote of that kind
+  // ({@link closesQuote}). A double quote is read with backslash escapes,
+  // as every reading of the redactor reads one. A single quote is read
+  // both ways, since a reading of a shell value escapes nothing with a
+  // backslash and a reading of a JSON key does, and the value runs on to
+  // the later of the two closes.
   const nextDouble = new Int32Array(count + 1).fill(count);
   const nextSingle = new Int32Array(count + 1).fill(count);
+  const nextSingleRaw = new Int32Array(count + 1).fill(count);
   for (let k = count - 1; k >= 0; k -= 1) {
-    nextDouble[k] = texts[k]!.includes('"') ? k : nextDouble[k + 1]!;
-    nextSingle[k] = texts[k]!.includes("'") ? k : nextSingle[k + 1]!;
+    const text = texts[k]!;
+    nextDouble[k] = closesQuote(text, '"', true) ? k : nextDouble[k + 1]!;
+    nextSingle[k] = closesQuote(text, "'", true) ? k : nextSingle[k + 1]!;
+    nextSingleRaw[k] = closesQuote(text, "'", false) ? k : nextSingleRaw[k + 1]!;
   }
   texts.forEach((text, k) => {
     if (readsAcrossLines(text)) hide(k, k + 1);
@@ -436,9 +470,12 @@ function crossedTexts(rows: readonly RowText[]): Set<number> {
     const [start, end] = rows[k]!.named;
     hide(start, end);
     // An unfinished value runs on through the strings after it, up to and
-    // including the first that holds its quote, or to the end of the row.
+    // including the first that closes it, or to the end of the row.
     if (ending.unfinished !== null) {
-      const close = (ending.unfinished === '"' ? nextDouble : nextSingle)[k + 1]!;
+      const close =
+        ending.unfinished === '"'
+          ? nextDouble[k + 1]!
+          : Math.max(nextSingle[k + 1]!, nextSingleRaw[k + 1]!);
       hide(k + 1, Math.min(close + 1, count));
     }
   });
