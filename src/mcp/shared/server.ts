@@ -21,7 +21,9 @@
  *    routes `process.env` and `process.cwd()` by connection
  *    (`src/core/runtime/connection-context.ts`);
  * 4. holds ONE write gate for every connection, so writes of all sessions
- *    run one at a time in arrival order;
+ *    run one at a time in arrival order, and ONE set of read slots, so all
+ *    sessions together run at most `SHARED_READ_CONCURRENCY` reads at once
+ *    (each connection keeps its own cap of four as well);
  * 5. exits by itself after `mcp_shared_idle_exit_s` with no connection,
  *    and answers two control requests, `status` and `drain`.
  *
@@ -43,7 +45,14 @@ import {
   type ConnectionContext,
 } from "../../core/runtime/connection-context.ts";
 import { MCPServer } from "../server.ts";
-import { STDIO_TRANSPORT_REACH, serveStdio, WriteGate, writeFrame } from "../stdio.ts";
+import {
+  ReadSlots,
+  SHARED_READ_CONCURRENCY,
+  STDIO_TRANSPORT_REACH,
+  serveStdio,
+  WriteGate,
+  writeFrame,
+} from "../stdio.ts";
 import type { StdioTransportHandle } from "../stdio.ts";
 import { DRAIN_STATE, type DrainOutcome } from "../drain.ts";
 import { socketChannel, takeOverSocket, type ConnectionChannel } from "./fd-channel.ts";
@@ -97,6 +106,8 @@ export interface SharedServerOptions {
    * keeps every connection on the runtime's socket (tests of that path).
    */
   readonly takeOver?: boolean;
+  /** Test seam: the process-wide read cap; {@link SHARED_READ_CONCURRENCY} when absent. */
+  readonly readConcurrency?: number;
 }
 
 /** One open connection, as the status request lists it. */
@@ -241,6 +252,7 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
   const libc = opts.takeOver === false ? null : await loadLibc();
   const startedAt = new Date().toISOString();
   const writeGate = new WriteGate();
+  const readSlots = new ReadSlots(opts.readConcurrency ?? SHARED_READ_CONCURRENCY);
   const live = new Map<string, LiveConnection>();
   let pending = 0;
   let sequence = 0;
@@ -469,6 +481,7 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
           stdout: channel.output,
           server: mcp,
           writeGate,
+          readSlots,
           withinRequest: (fn) => runInConnection(context, fn),
           onStart: (handle) => {
             connection.handle = handle;

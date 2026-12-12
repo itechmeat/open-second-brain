@@ -55,6 +55,14 @@ function pause(ms: number): Promise<void> {
   return new Promise((done) => setTimeout(done, ms));
 }
 
+/** Reads running now, and the most seen at once, in all connections and in one. */
+const readers = {
+  now: 0,
+  most: 0,
+  mostPerConnection: 0,
+  perConnection: new Map<string, number>(),
+};
+
 /** A server whose methods report the context they run in (see `serveStdio`'s use of it). */
 function probeServer(launch: ServedLaunch, events: string[]): MCPServer {
   return {
@@ -104,6 +112,20 @@ function probeServer(launch: ServedLaunch, events: string[]): MCPServer {
         events.push(`exit ${tag}`);
         return answer(id, { ok: true });
       }
+      if (method === "test/slow-read") {
+        readers.now += 1;
+        readers.most = Math.max(readers.most, readers.now);
+        const mine = `${currentConnection()?.id}`;
+        readers.perConnection.set(mine, (readers.perConnection.get(mine) ?? 0) + 1);
+        readers.mostPerConnection = Math.max(
+          readers.mostPerConnection,
+          readers.perConnection.get(mine) ?? 0,
+        );
+        await pause(25);
+        readers.perConnection.set(mine, (readers.perConnection.get(mine) ?? 1) - 1);
+        readers.now -= 1;
+        return answer(id, { ok: true });
+      }
       if (method === "test/crash") throw new Error("a call that crashes");
       if (method === "test/crash-later") {
         await pause(1);
@@ -120,6 +142,7 @@ async function startFixture(
     probe?: boolean;
     events?: string[];
     takeOver?: boolean;
+    readConcurrency?: number;
   } = {},
 ): Promise<Fixture> {
   const dir = join(mkTemp("o2b-shared-server-"), "run");
@@ -138,6 +161,7 @@ async function startFixture(
     ownEnv: { ...process.env },
     resolveLaunch: resolveMcpLaunch,
     ...(options.takeOver === false ? { takeOver: false } : {}),
+    ...(options.readConcurrency !== undefined ? { readConcurrency: options.readConcurrency } : {}),
     ...(options.probe === true
       ? { makeServer: (launch: ServedLaunch) => probeServer(launch, events) }
       : {}),
@@ -303,6 +327,26 @@ describe("shared server: a crashing call ends nothing else", () => {
         "descriptor",
       ]);
     }
+  });
+});
+
+describe("shared server: one cap on concurrent reads for all connections", () => {
+  test("three connections, each at its own cap of four, never run more reads at once than the process cap", async () => {
+    readers.now = 0;
+    readers.most = 0;
+    readers.mostPerConnection = 0;
+    readers.perConnection.clear();
+    const fixture = await startFixture({ probe: true, readConcurrency: 6 });
+    const clients = await Promise.all([connectAs(fixture), connectAs(fixture), connectAs(fixture)]);
+    const calls = clients.flatMap((c) =>
+      Array.from({ length: 8 }, () => c.request("test/slow-read")),
+    );
+    const answers = await Promise.all(calls);
+    expect(answers.every((a) => (a["result"] as { ok?: boolean }).ok === true)).toBe(true);
+    // Twelve could run at once by the per-connection caps alone.
+    expect(readers.most).toBe(6);
+    expect(readers.mostPerConnection).toBeLessThanOrEqual(4);
+    expect(readers.now).toBe(0);
   });
 });
 

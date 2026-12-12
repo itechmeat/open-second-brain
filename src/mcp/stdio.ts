@@ -108,6 +108,15 @@ export interface ServeStdioOptions {
    */
   readonly writeGate?: WriteGate;
   /**
+   * The process-wide read slots every read of this loop also takes, beside
+   * the loop's own {@link STDIO_READ_CONCURRENCY}. The shared MCP process
+   * hands every connection's loop the ONE set it holds
+   * ({@link SHARED_READ_CONCURRENCY}), so N sessions open at most that many
+   * concurrent readers in all, not 4N. A process of its own leaves it
+   * unset: its loop's cap is already the process's.
+   */
+  readonly readSlots?: ReadSlots;
+  /**
    * Run each dispatch inside this scope. The shared MCP process passes its
    * connection's context here (`runInConnection`), so a request's work,
    * and everything it starts, reads that connection's caller.
@@ -157,6 +166,60 @@ export class WriteGate {
       () => undefined,
     );
     return run;
+  }
+}
+
+/**
+ * The most reads the shared MCP process runs at once across all its
+ * connections (`src/mcp/shared/server.ts`): two sessions' worth of
+ * {@link STDIO_READ_CONCURRENCY}. One process of its own per session had
+ * at most four SQLite readers; one shared process for N sessions would
+ * otherwise allow 4N. A read beyond the cap waits, in arrival order, for a
+ * slot any connection frees; it is already accepted (a drain waits for it),
+ * and its connection's own cap still applies.
+ */
+export const SHARED_READ_CONCURRENCY = 8;
+
+/**
+ * A counting set of read slots, FIFO: {@link ReadSlots.acquire} resolves to
+ * the release of one slot, at once while one is free, else when a release
+ * hands its slot over in arrival order.
+ */
+export class ReadSlots {
+  readonly #limit: number;
+  #used = 0;
+  readonly #waiting: Array<() => void> = [];
+
+  constructor(limit: number) {
+    if (!Number.isInteger(limit) || limit < 1) throw new Error(`read slots: ${limit}`);
+    this.#limit = limit;
+  }
+
+  /** Slots taken now. */
+  get inUse(): number {
+    return this.#used;
+  }
+
+  /** Reads waiting for a slot now. */
+  get waiting(): number {
+    return this.#waiting.length;
+  }
+
+  async acquire(): Promise<() => void> {
+    if (this.#used < this.#limit) {
+      this.#used += 1;
+    } else {
+      // The releasing read hands its slot straight over: `#used` stays.
+      await new Promise<void>((handed) => this.#waiting.push(handed));
+    }
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      const next = this.#waiting.shift();
+      if (next !== undefined) next();
+      else this.#used -= 1;
+    };
   }
 }
 
@@ -300,7 +363,19 @@ export async function serveStdio(
     // settled twin, so every `Promise.all` over it (the write gate's
     // wait, this loop's exit barrier) stays rejection-free by
     // construction.
-    const run = dispatch(request, drain.begin(requestLabel(request))).then(
+    const finish = drain.begin(requestLabel(request));
+    const slots = ioOpts.readSlots;
+    const run = (
+      slots === undefined
+        ? dispatch(request, finish)
+        : slots.acquire().then(async (release) => {
+            try {
+              await dispatch(request, finish);
+            } finally {
+              release();
+            }
+          })
+    ).then(
       () => undefined,
       () => undefined,
     );
