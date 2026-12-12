@@ -21,8 +21,9 @@
  * re-home rule `rule-subjects-follow-rules` carried to `shared`) names the
  * original's provenance in `moved.repair`: an undo that selects the
  * original's run or rule selects the copy too, so no copy outlives the
- * repair it came from. Each copy is voided by an undo of its own pair,
- * written where the copy is.
+ * repair it came from; so does an undo that voids the original's whole
+ * (rule, target) pair through another run of it. Each copy is voided by
+ * an undo of its own pair, written where the copy is.
  *
  * The undo reads the store, not the journal: the records carry their
  * provenance, so an undo works on any machine, for repairs another
@@ -69,15 +70,23 @@ function keep(r: StoreRecord): boolean {
   return r.kind === REPAIR_UNDO_KIND || repairOf(r) !== null;
 }
 
-/** The provenance of the repair record a copy was moved from, or `null`. */
-function movedRepairOf(record: StoreRecord): { rule: string; run: string } | null {
+/**
+ * The provenance of the repair record a copy was moved from, or `null`;
+ * `pair` is the original's (rule, target) pair key.
+ */
+function movedRepairOf(record: StoreRecord): { rule: string; run: string; pair: string } | null {
   const moved = record.body["moved"];
   if (typeof moved !== "object" || moved === null) return null;
   const raw = (moved as Record<string, unknown>)["repair"];
   if (typeof raw !== "object" || raw === null) return null;
   const rule = (raw as Record<string, unknown>)["rule"];
   const run = (raw as Record<string, unknown>)["run"];
-  return typeof rule === "string" && typeof run === "string" ? { rule, run } : null;
+  if (typeof rule !== "string" || typeof run !== "string") return null;
+  // A copy keeps its original's target: the pair is the original rule's.
+  const target = targetOf(record);
+  const key = (raw as Record<string, unknown>)["key"];
+  const pair = typeof key === "string" ? key : target === null ? "" : repairKey(rule, target);
+  return { rule, run, pair };
 }
 
 /** Whether a repair `{ rule, run }` falls in `selection` (the target is checked apart). */
@@ -133,6 +142,14 @@ export function undoRepairs(
     chosen.add(repairKey(repair.rule, target));
     if (own) chosenOwn.add(repairKey(repair.rule, target));
   }
+  // The pairs of the copies whose originals are voided with a chosen pair.
+  for (const record of records) {
+    const repair = repairOf(record);
+    const target = targetOf(record);
+    if (repair === null || target === null || undos.voided.has(record.id)) continue;
+    const moved = movedRepairOf(record);
+    if (moved !== null && chosenOwn.has(moved.pair)) chosen.add(repairKey(repair.rule, target));
+  }
   // Every live repair record of a chosen pair, whatever run or machine
   // wrote it: two machines that repaired one target before they saw each
   // other's record wrote one deterministic key, and an undo of either run
@@ -145,10 +162,12 @@ export function undoRepairs(
     const key = repairKey(repair.rule, target);
     if (!chosen.has(key)) continue;
     // A pair named only through what its copies came from loses only those
-    // copies: a copy of another repair of the same target stands.
+    // copies: a copy of another repair of the same target stands. A copy
+    // whose original's pair is voided whole goes with it, whichever run of
+    // that pair the selection named.
     if (!chosenOwn.has(key)) {
       const moved = movedRepairOf(record);
-      if (moved === null || !selects(selection, moved)) continue;
+      if (moved === null || !(selects(selection, moved) || chosenOwn.has(moved.pair))) continue;
     }
     const held = groups.get(key);
     groups.set(key, {
