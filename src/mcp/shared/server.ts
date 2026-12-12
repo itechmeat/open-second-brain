@@ -34,10 +34,11 @@
  * connection can never claim a reach: there is no such field.
  */
 
-import { lstatSync, unlinkSync } from "node:fs";
+import { lstatSync, renameSync, unlinkSync } from "node:fs";
 import { createServer, type Server, type Socket } from "node:net";
 import { isAbsolute, resolve } from "node:path";
 
+import { writerSessionKey } from "../../core/agent-context/session-identity.ts";
 import {
   connectionFrom,
   installConnectionScopedProcess,
@@ -60,6 +61,7 @@ import type { McpLaunch } from "./launch.ts";
 import { loadLibc } from "./libc.ts";
 import type { SharedWatchModule, WatchModuleState } from "./watch-module.ts";
 import {
+  handedOverSocketPath,
   PATH_FLAGS,
   PROCESS_PRIVATE_ENV,
   PROCESS_WIDE_ENV,
@@ -69,6 +71,7 @@ import {
   SHARED_HELLO_TIMEOUT_MS,
   SHARED_PROTOCOL,
   SHARED_REFUSAL,
+  SOCKET_PATH_MAX_BYTES,
   type SharedRefusal,
 } from "./protocol.ts";
 
@@ -132,6 +135,13 @@ export interface SharedConnectionStatus {
   readonly since: string;
   /** How the connection is carried: a taken-over descriptor or the runtime's socket. */
   readonly transport: "descriptor" | "socket";
+  /**
+   * The session's stamp (`sessionKey` of its id, never the id), as a writer
+   * of this connection stamps its records; `null` when it names none.
+   */
+  readonly session: string | null;
+  /** Whether a session start was already told this process is older than the install. */
+  readonly told: boolean;
 }
 
 export interface SharedStatus {
@@ -145,6 +155,7 @@ export interface SharedStatus {
   readonly version: string;
   readonly root: string;
   readonly config: string;
+  /** The socket it answers on: its key's, or its own after a hand-over. */
   readonly socket: string;
   readonly started_at: string;
   readonly idle_exit_s: number;
@@ -189,6 +200,9 @@ interface LiveConnection {
   readonly launch: ServedLaunch;
   readonly since: string;
   readonly channel: ConnectionChannel;
+  /** The session's stamp, `null` when it names none (see {@link SharedConnectionStatus}). */
+  readonly session: string | null;
+  told: boolean;
   handle: StdioTransportHandle | null;
 }
 
@@ -348,6 +362,9 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
   });
 
   let socketIno: number | null = null;
+  // The path the listener is bound under: the key's, or its own after a
+  // hand-over (`handedOverSocketPath`).
+  let boundPath = opts.socketPath;
   let stopped = false;
   const stop = async (how: SharedServerEnd): Promise<void> => {
     if (stopped) return;
@@ -359,8 +376,8 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
       else server.close(() => closed());
     });
     try {
-      if (socketIno !== null && lstatSync(opts.socketPath).ino === socketIno) {
-        unlinkSync(opts.socketPath);
+      if (socketIno !== null && lstatSync(boundPath).ino === socketIno) {
+        unlinkSync(boundPath);
       }
     } catch {
       // already gone
@@ -394,6 +411,20 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
       socket.end(`${JSON.stringify(answer)}\n`);
       return;
     }
+    if (record["o2b_control"] === "told") {
+      // A session start told this session (by its stamp) that a restart
+      // runs the installed version: it is told once.
+      const session = record["session"];
+      let marked = 0;
+      for (const c of live.values()) {
+        if (typeof session === "string" && c.session === session && !c.told) {
+          c.told = true;
+          marked += 1;
+        }
+      }
+      socket.end(`${JSON.stringify({ o2b_told: marked })}\n`);
+      return;
+    }
     if (record["o2b_control"] === "drain") {
       socket.end(`${JSON.stringify({ o2b_draining: true, connections: live.size })}\n`);
       void drain();
@@ -418,6 +449,9 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
       refuse(socket, reason, text);
     };
     if (draining) return refused(SHARED_REFUSAL.draining, "the shared server is draining");
+    if (handedOver) {
+      return refused(SHARED_REFUSAL.draining, "the shared server handed over to a newer one");
+    }
     if (hello["protocol"] !== SHARED_PROTOCOL) {
       return refused(
         SHARED_REFUSAL.protocol,
@@ -519,6 +553,8 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
       launch: served,
       since: new Date().toISOString(),
       channel,
+      session: writerSessionKey({ env: context.env, harness: served.harness ?? null }),
+      told: false,
       handle: null,
     };
     live.set(context.id, connection);
@@ -571,7 +607,7 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
     version: opts.version,
     root: opts.root,
     config: opts.configPath,
-    socket: opts.socketPath,
+    socket: boundPath,
     started_at: startedAt,
     idle_exit_s: Math.round(opts.idleExitMs / 1000),
     draining,
@@ -584,6 +620,8 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
       cwd: c.context.cwd,
       since: c.since,
       transport: c.channel.kind,
+      session: c.session,
+      told: c.told,
     })),
   });
 
@@ -593,15 +631,37 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
       handedOver = true;
       idleTimer?.cancel();
       idleTimer = null;
-      // No new session: the newer process takes them. The socket file goes
-      // only while it is still the one this process bound.
-      if (server.listening) server.close();
+      // No new session: the newer process takes them, under the key's
+      // name. The listener moves to a name of its own, where it answers
+      // control requests (status, drain, told) and refuses every hello, so
+      // a session start and `o2b doctor` still find a session it serves.
+      // The file moves only while it is still the one this process bound;
+      // where it cannot (replaced, or the new name too long to bind), the
+      // listener closes as before.
+      let moved = false;
+      const aside = handedOverSocketPath(opts.socketPath, process.pid);
       try {
-        if (socketIno !== null && lstatSync(opts.socketPath).ino === socketIno) {
-          unlinkSync(opts.socketPath);
+        if (
+          socketIno !== null &&
+          Buffer.byteLength(aside) <= SOCKET_PATH_MAX_BYTES &&
+          lstatSync(opts.socketPath).ino === socketIno
+        ) {
+          renameSync(opts.socketPath, aside);
+          boundPath = aside;
+          moved = true;
         }
       } catch {
         // already gone or replaced
+      }
+      if (!moved) {
+        if (server.listening) server.close();
+        try {
+          if (socketIno !== null && lstatSync(opts.socketPath).ino === socketIno) {
+            unlinkSync(opts.socketPath);
+          }
+        } catch {
+          // already gone or replaced
+        }
       }
       opts.releaseLock?.();
       const watchWasOn = opts.watch?.state().state === "on";

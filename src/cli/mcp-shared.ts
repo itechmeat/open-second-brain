@@ -8,37 +8,26 @@
  * version, `--config` and the environment) unless `--socket` names one.
  */
 
-import { connect } from "node:net";
-import { lstatSync, mkdirSync, unlinkSync } from "node:fs";
+import { mkdirSync, unlinkSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { defaultConfigPath, resolveMcpSharedIdleExitS } from "../core/config.ts";
 import { SERVER_VERSION } from "../mcp/protocol.ts";
 import { parseFlags } from "./argparse.ts";
+import { controlRequest } from "../mcp/shared/control.ts";
 import {
   pathsBeside,
+  privateFolder,
   SHARED_GC_TIMER_ENV,
   sharedPaths,
   type SharedPaths,
 } from "../mcp/shared/protocol.ts";
 
+export { privateFolder };
+
 /** The code root this CLI runs from (`<root>/src/cli/mcp-shared.ts`). */
 export const SHARED_CODE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
-
-/**
- * Whether `dir` is a folder only this user can enter: a real folder (not a
- * link), owned by this user, with no permission for group or others.
- */
-export function privateFolder(dir: string): boolean {
-  try {
-    const stat = lstatSync(dir);
-    const uid = typeof process.getuid === "function" ? process.getuid() : -1;
-    return stat.isDirectory() && stat.uid === uid && (stat.mode & 0o077) === 0;
-  } catch {
-    return false;
-  }
-}
 
 function pathsFor(flags: Record<string, unknown>, argv: string[]): SharedPaths {
   const socket = flags["socket"] as string | undefined;
@@ -53,36 +42,12 @@ function pathsFor(flags: Record<string, unknown>, argv: string[]): SharedPaths {
   });
 }
 
-/** Send one control line and read the one-line answer. */
+/** Send one control line and read the one-line answer (`null`: none within 5 s). */
 export function control(
   socketPath: string,
   request: object,
 ): Promise<Record<string, unknown> | null> {
-  return new Promise((answer) => {
-    const socket = connect(socketPath);
-    let buffer = "";
-    const timer = setTimeout(() => {
-      socket.destroy();
-      answer(null);
-    }, 5000);
-    socket.on("connect", () => socket.write(`${JSON.stringify(request)}\n`));
-    socket.on("data", (chunk) => {
-      buffer += chunk.toString("utf8");
-    });
-    socket.on("error", () => {
-      clearTimeout(timer);
-      answer(null);
-    });
-    socket.on("close", () => {
-      clearTimeout(timer);
-      const line = buffer.split("\n")[0] ?? "";
-      try {
-        answer(JSON.parse(line) as Record<string, unknown>);
-      } catch {
-        answer(null);
-      }
-    });
-  });
+  return controlRequest(socketPath, request);
 }
 
 function stamp(line: string): string {

@@ -17,6 +17,7 @@ import { SERVER_VERSION } from "../../src/mcp/protocol.ts";
 import { takeSharedLock, type SharedLock } from "../../src/mcp/shared/lock.ts";
 import { sharedPaths } from "../../src/mcp/shared/protocol.ts";
 import { startSharedServer, type SharedServerHandle } from "../../src/mcp/shared/server.ts";
+import { helloFor, openShared } from "../helpers/shared-client.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 
 const mkTemp = tempDirs();
@@ -105,6 +106,56 @@ describe.skipIf(!posix)("o2b doctor: the shared MCP process", () => {
     expect(check.ok).toBe(true);
     expect(check.message).toContain(`shared process pid ${process.pid}, version ${SERVER_VERSION}`);
     expect(check.message).toContain("0 session(s), held by the watch service, watch module on");
+  });
+
+  test("an older process that handed over and still serves a session: named with the restart, its lock not a leftover", async () => {
+    const s = setup();
+    const old = "0.0.1";
+    const paths = sharedPaths({
+      root: SHARED_CODE_ROOT,
+      version: old,
+      argv: ["--config", s.config],
+      cwd: "/",
+      env: s.env,
+    });
+    const lock = await takeSharedLock(paths.lock);
+    if (lock === "held" || lock === "unavailable") throw new Error(`lock ${lock}`);
+    locks.push(lock);
+    const handle = await startSharedServer({
+      socketPath: paths.socket,
+      configPath: s.config,
+      root: SHARED_CODE_ROOT,
+      version: old,
+      idleExitMs: 60_000,
+      log: () => {},
+      ownEnv: { ...process.env, ...s.env },
+      resolveLaunch: resolveMcpLaunch,
+      releaseLock: () => lock.release(),
+    });
+    servers.push(handle);
+    const session = await openShared(
+      paths.socket,
+      helloFor({
+        root: SHARED_CODE_ROOT,
+        version: old,
+        argv: ["--config", s.config],
+        cwd: "/",
+        env: { ...process.env, ...s.env },
+      }),
+    );
+    try {
+      expect(session.reply["o2b_welcome"]).toBe(1);
+      await handle.handOver();
+      const check = await checkSharedMcp({ configPath: s.config, env: s.env });
+      expect(check.ok).toBe(true);
+      expect(check.message).toContain(
+        `pid ${process.pid} (${old}) handed over and still serves 1 session(s): ` +
+          `a restart of those sessions runs ${SERVER_VERSION}`,
+      );
+      expect(check.message).not.toContain("left behind");
+    } finally {
+      await session.close();
+    }
   });
 
   test("a socket nothing answers on and a lock no process holds fail the check, with the fix", async () => {

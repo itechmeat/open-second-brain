@@ -728,10 +728,11 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
   },
   "src/mcp/shared/server.ts": {
     categories: [C.machineArtifact],
-    calls: ["unlinkSync"],
+    calls: ["renameSync", "unlinkSync"],
     reason:
       "the shared MCP process (behind OPEN_SECOND_BRAIN_SHARED_SERVER) removes its own Unix " +
-      "socket when it stops, and only while the file is still the one it bound (same inode). " +
+      "socket when it stops, and moves it to a name of its own when it hands over to a newer " +
+      "process, in both cases only while the file is still the one it bound (same inode). " +
       "The socket lives in the user's runtime folder, never in a vault, and is no content a " +
       "shared writer could author.",
   },

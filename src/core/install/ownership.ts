@@ -534,9 +534,11 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
       "the stdio forwarder, at the first session started with OPEN_SECOND_BRAIN_SHARED_SERVER=on " +
       "(off by default), for each code root, version and config it serves",
     removed_by:
-      "the shared process removes its socket when it exits; the lock, start-lock and log files " +
-      "(s-<digest>.lock, .start, .log) stay until you delete the folder while no shared process " +
-      "runs, and a runtime folder is emptied at logout or restart",
+      "the shared process removes its socket when it exits (after a hand-over, the socket of " +
+      "its own name, s-<digest>.h<pid>.sock); the lock, start-lock and log files " +
+      "(s-<digest>.lock, .start, .log) stay until o2b update removes those no process holds, " +
+      "o2b uninstall --apply-local removes them, or a runtime folder is emptied at logout or " +
+      "restart",
     note:
       "A folder only this user can enter (mode 0700): the shared MCP process's Unix socket, its " +
       "single-instance lock, the forwarders' start lock and its log, one line per start, " +

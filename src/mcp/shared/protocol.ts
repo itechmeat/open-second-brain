@@ -17,6 +17,7 @@
  * its sessions and the new sessions start a new one.
  */
 
+import { lstatSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
@@ -301,4 +302,40 @@ export function pathsBeside(socket: string): SharedPaths {
   const stem = socket.endsWith(".sock") ? socket.slice(0, -".sock".length) : socket;
   const dir = socket.slice(0, Math.max(0, socket.lastIndexOf("/")));
   return { dir, socket, lock: `${stem}.lock`, log: `${stem}.log` };
+}
+
+/**
+ * The socket a process that handed over keeps, for control requests only:
+ * `<stem>.h<pid>.sock` beside the socket of its key. It stops accepting
+ * sessions, so the name of the key is free for the newer process, and it
+ * still answers `status` (and `drain`) until its last session ends, so a
+ * session start and `o2b doctor` can tell a session it still serves that a
+ * restart runs the installed version (`./handed-over.ts`).
+ */
+export function handedOverSocketPath(socket: string, pid: number): string {
+  const stem = socket.endsWith(".sock") ? socket.slice(0, -".sock".length) : socket;
+  return `${stem}.h${pid}.sock`;
+}
+
+/** A handed-over socket's file name: the key's stem and the pid. */
+export const HANDED_OVER_SOCKET_NAME = /^(s-[0-9a-f]{16})\.h(\d+)\.sock$/;
+
+/**
+ * The longest socket path every supported system binds (macOS: 104 bytes
+ * with the terminating NUL; Linux allows 108).
+ */
+export const SOCKET_PATH_MAX_BYTES = 103;
+
+/**
+ * Whether `dir` is a folder only this user can enter: a real folder (not a
+ * link), owned by this user, with no permission for group or others.
+ */
+export function privateFolder(dir: string): boolean {
+  try {
+    const stat = lstatSync(dir);
+    const uid = typeof process.getuid === "function" ? process.getuid() : -1;
+    return stat.isDirectory() && stat.uid === uid && (stat.mode & 0o077) === 0;
+  } catch {
+    return false;
+  }
 }

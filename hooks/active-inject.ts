@@ -119,6 +119,7 @@ import { startPulseWatchAtSessionStart } from "./lib/pulse-watch-start.ts";
 import {
   outdatedLineReserve,
   sessionStartOutdatedLine,
+  sessionStartSharedOutdatedLine,
   withOutdatedLine,
   writeOutdatedLineAlone,
 } from "./lib/outdated-session.ts";
@@ -270,8 +271,13 @@ async function main(): Promise<void> {
 
     // The line to an outdated session (design D4.2): first at every
     // session start, before the vault is resolved, alone with no vault.
+    // When the hook's code is current but the session's shared MCP process
+    // is an older one that handed over at an update, that session is told
+    // once instead (`src/mcp/shared/handed-over.ts`).
     const outdatedLine =
-      hookEventName === "SessionStart" ? sessionStartOutdatedLine(payload) : null;
+      hookEventName === "SessionStart"
+        ? (sessionStartOutdatedLine(payload) ?? (await sessionStartSharedOutdatedLine(payload)))
+        : null;
 
     // With no vault the hook injects what the store's folds render and
     // skips the vault's own maintenance (design D14, task 2.10).

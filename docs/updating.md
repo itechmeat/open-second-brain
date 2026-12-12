@@ -18,8 +18,12 @@ over without ending a session:
    update never reaches the old one.
 2. `o2b update` asks every shared process of an older version of this
    install (same code root and machine config) to hand over. Each stops
-   accepting, removes its socket, releases its lock, stops its watch
-   module, serves the sessions it has until they end, and exits. The run
+   accepting, moves its socket to a name of its own where it answers only
+   control requests, releases its lock, stops its watch module, serves the
+   sessions it has until they end, and exits. Each of those sessions is
+   told once, at its next session start, that a restart runs the new
+   version, and `o2b doctor` names the processes still serving with the
+   same advice. The run
    prints one `shared MCP process:` line (`shared_mcp` in `--json`): which
    processes handed over and how many sessions each still serves. A dry
    run hands nothing over; a process of another install or of the current
@@ -33,11 +37,13 @@ over without ending a session:
    which takes over from the one the update started.
 4. The same step removes what no process holds in the socket folder: a
    socket nothing answers on, and the lock, start lock and log of a key no
-   process holds. `o2b doctor` names any that are left (`shared_mcp`).
+   process holds and no handed-over process still serves. `o2b doctor`
+   names any that are left (`shared_mcp`).
 
 `o2b uninstall --apply-local` drains every shared process of this install
-(its watch module with it) and removes their sockets, locks and logs
-before it removes the machine-local config.
+(its watch module with it), those that handed over and still serve
+sessions among them, and removes their sockets, locks and logs before it
+removes the machine-local config.
 
 ## Upgrading to 2.3.1
 

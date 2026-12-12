@@ -2,7 +2,9 @@
  * `o2b doctor`'s check of the shared MCP process (`shared_mcp`): which mode
  * a session of this user and machine config takes, the shared process that
  * serves it (pid, version, sessions, whether the watch service's start
- * holds it, the watch module on or off), and what no process holds any
+ * holds it, the watch module on or off), every older process of this
+ * install that handed over and still serves sessions (a restart of those
+ * sessions runs the installed version), and what no process holds any
  * more in the socket folder (a socket nothing answers on, a lock no
  * process holds). Only those leftovers fail the check; `o2b update`
  * removes them.
@@ -12,11 +14,14 @@
  */
 
 import { accessSync, constants, existsSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 import type { CheckResult } from "../core/types.ts";
+import { compareVersions } from "../core/install/semver.ts";
 import { SERVER_VERSION } from "../mcp/protocol.ts";
+import { handedOverProcesses } from "../mcp/shared/handed-over.ts";
 import {
+  HANDED_OVER_SOCKET_NAME,
   pathsBeside,
   SHARED_SERVER_SWITCH_ENV,
   sharedPaths,
@@ -100,14 +105,38 @@ export async function checkSharedMcp(input: SharedDoctorInput): Promise<CheckRes
   } else if (mode.shared) {
     parts.push("no shared process runs now (the next session starts one)");
   }
-  // Leftovers: a socket nothing answers on, a lock no process holds.
   const dir = sharedSocketDir(input.env);
+  const folder = existsSync(dir) && privateFolder(dir);
+  // Processes that handed over and still serve the sessions they had: the
+  // stems they served are not left behind while they run.
+  const serving = new Set<string>();
+  for (const found of folder ? await handedOverProcesses(dir) : []) {
+    serving.add(found.stem);
+    const { status } = found;
+    if (status.root !== root || resolve(status.config) !== resolve(input.configPath)) continue;
+    const order = compareVersions(status.version, SERVER_VERSION);
+    parts.push(
+      `pid ${String(status.pid)} (${status.version}) handed over and still serves ` +
+        `${status.connections.length} session(s)` +
+        (order !== null && order < 0
+          ? `: a restart of those sessions runs ${SERVER_VERSION}`
+          : " until they end"),
+    );
+  }
+  // Leftovers: a socket nothing answers on, a lock no process holds.
   const stale: string[] = [];
-  if (existsSync(dir) && privateFolder(dir)) {
+  if (folder) {
     const { takeSharedLock } = await import("../mcp/shared/lock.ts");
     for (const name of readdirSync(dir).toSorted()) {
+      const aside = HANDED_OVER_SOCKET_NAME.exec(name);
+      if (aside !== null) {
+        // A handed-over socket that answered is listed above; one that
+        // does not is left behind.
+        if (!serving.has(aside[1]!)) stale.push(name);
+        continue;
+      }
       const match = /^(s-[0-9a-f]{16})\.(sock|lock)$/.exec(name);
-      if (match === null) continue;
+      if (match === null || serving.has(match[1]!)) continue;
       const stem = join(dir, match[1]!);
       const kind = match[2]!;
       // oxlint-disable-next-line no-await-in-loop -- one file at a time

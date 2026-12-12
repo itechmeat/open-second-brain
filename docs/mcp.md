@@ -1519,18 +1519,37 @@ o2b mcp shared handover [--config <path>] [--socket <path>]
 
 `status` names the process's pid, version, config, socket, whether the
 watch service's start holds it, whether it handed over, its watch module
-and its open connections (scope, harness, folder, and whether each is
-carried as a descriptor or on the runtime's socket); `drain` stops it
-accepting, lets every connection finish its in-flight calls, and exits it
-(the forwarders then start a new one at their next request); `handover`
-stops it accepting new sessions, removes its socket, releases its lock and
+and its open connections (scope, harness, folder, whether each is carried
+as a descriptor or on the runtime's socket, and the session's stamp: the
+hash a writer of that session stamps its records with, never the session
+id); `drain` stops it accepting, lets every connection finish its
+in-flight calls, and exits it (the forwarders then start a new one at
+their next request); `handover` stops it accepting new sessions, moves its
+socket to a name of its own (`s-<digest>.h<pid>.sock`, where it answers
+control requests only and refuses every hello), releases its lock and
 stops its watch module, and lets it serve the sessions it has until they
-end, then exit: the next session starts the next process. The log beside
-the socket (`s-<digest>.log`) has one line per start, connection, refusal,
-hand-over and stop, each with its connection id; it is cut when it passes
-4 MiB at a start. `o2b doctor` reports the mode a session takes, the
-process (pid, version, sessions, held or not, watch module on or off) and
-any socket nothing answers on or lock no process holds (`shared_mcp`).
+end, then exit and remove that socket: the next session starts the next
+process. The log beside the socket (`s-<digest>.log`) has one line per
+start, connection, refusal, hand-over and stop, each with its connection
+id; it is cut when it passes 4 MiB at a start. `o2b doctor` reports the
+mode a session takes, the process (pid, version, sessions, held or not,
+watch module on or off), every older process of this install that handed
+over and still serves sessions (with the advice that a restart of those
+sessions runs the installed version), and any socket nothing answers on or
+lock no process holds (`shared_mcp`).
+
+A session that a process of an older version still serves after an update
+handed it over is told so once, at its next session start (a resume, a
+clear or a compaction in the same host process): `Open Second Brain <X> is
+installed, and this session's MCP server still runs <Y> in a shared
+process that handed over after the update: restart the session to run
+<X>.` The session start finds the session by its stamp
+(`OPEN_SECOND_BRAIN_SESSION_ID`, else the host's session id, the rule a
+writer and a hook share), asks the handed-over processes of this install
+for their status, and tells the process the session was told (control
+request `told`), so a later start says nothing. A session that names no
+session id is not told. When the hook's own code is the outdated one, its
+own line (`hooks/README.md`, outdated session) is printed instead.
 
 ### The watch module
 

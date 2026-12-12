@@ -15,16 +15,19 @@
  *
  * Both steps also clear what no process holds any more in the socket
  * folder: a socket nothing answers on and the lock, start lock and log of
- * a key no process holds. `o2b uninstall --apply-local` drains every
- * shared process of this code root instead and leaves the folder empty of
- * its files.
+ * a key no process holds. A process that handed over and still serves its
+ * sessions answers on a socket of its own (`handedOverSocketPath`): its
+ * key's files stay while it runs. `o2b uninstall --apply-local` drains
+ * every shared process of this code root instead, those that handed over
+ * among them, and leaves the folder empty of its files.
  */
 
 import { existsSync, readdirSync, unlinkSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { compareVersions } from "../core/install/semver.ts";
-import { sharedSocketDir, pathsBeside } from "../mcp/shared/protocol.ts";
+import { handedOverProcesses } from "../mcp/shared/handed-over.ts";
+import { HANDED_OVER_SOCKET_NAME, pathsBeside, sharedSocketDir } from "../mcp/shared/protocol.ts";
 import { control, privateFolder, SHARED_CODE_ROOT } from "./mcp-shared.ts";
 
 /** One shared process the step found, and what it did. */
@@ -99,6 +102,36 @@ export async function sharedUpdateStep(input: SharedUpdateInput): Promise<Shared
     return { processes, watch_started: null, removed, detail: "no shared MCP process" };
   }
   const names = readdirSync(dir);
+  // Processes that handed over and still serve: their keys' files stay,
+  // and an uninstall drains those of this install. A handed-over socket
+  // nothing answers on is left by a process that is gone.
+  const serving = new Set<string>();
+  const answered = new Set<string>();
+  for (const found of await handedOverProcesses(dir, 5000)) {
+    serving.add(found.stem);
+    answered.add(found.socket);
+    const { status } = found;
+    const mine = status.root === root && resolve(status.config) === resolve(input.configPath);
+    if (!mine || input.uninstall !== true) continue;
+    const base = {
+      socket: found.socket,
+      pid: status.pid,
+      version: status.version,
+      connections: status.connections.length,
+    };
+    if (input.dryRun) {
+      processes.push({ ...base, action: "would-drain", watch: "off" });
+      continue;
+    }
+    // oxlint-disable-next-line no-await-in-loop -- one process at a time
+    await control(found.socket, { o2b_control: "drain" });
+    processes.push({ ...base, action: "drained", watch: "off" });
+  }
+  if (!input.dryRun) {
+    for (const name of names.filter((n) => HANDED_OVER_SOCKET_NAME.test(n)).toSorted()) {
+      if (!answered.has(join(dir, name))) remove(join(dir, name), removed);
+    }
+  }
   const stems = new Set(
     names
       .filter((n) => /^s-[0-9a-f]{16}\.(sock|lock|start|log)$/.test(n))
@@ -113,8 +146,9 @@ export async function sharedUpdateStep(input: SharedUpdateInput): Promise<Shared
         await control(paths.socket, { o2b_control: "status" })
       : null;
     if (status === null) {
-      // Nothing answers: its files go once no process holds its lock.
-      if (input.dryRun) continue;
+      // Nothing answers: its files go once no process holds its lock, and
+      // no process that handed over from this key still serves.
+      if (input.dryRun || serving.has(stem)) continue;
       // oxlint-disable-next-line no-await-in-loop
       if (!(await lockFree(paths.lock))) continue;
       if (existsSync(paths.socket)) {

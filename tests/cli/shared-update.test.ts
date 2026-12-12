@@ -193,6 +193,50 @@ describe.skipIf(!posix)("o2b update and the shared MCP process", () => {
     expect(existsSync(pathsBeside(live.socket).lock)).toBe(true);
   });
 
+  test("a process that handed over keeps its files while it serves, a dead one's socket goes, and uninstall drains it", async () => {
+    const run = runtimeDir();
+    const dir = join(run, "open-second-brain");
+    const old = await startAt(run, "9999999999999999", "0.0.1");
+    writeFileSync(join(dir, "s-9999999999999999.log"), "a log\n");
+    const session = await openShared(
+      old.socket,
+      helloFor({
+        root: SHARED_CODE_ROOT,
+        version: "0.0.1",
+        cwd: mkTemp("o2b-shared-update-cwd-"),
+        env: { ...process.env },
+      }),
+    );
+    clients.push(session);
+    await old.handle.handOver();
+    locks.splice(0);
+    // A handed-over socket nothing answers on: its process is gone.
+    writeFileSync(join(dir, "s-aaaaaaaaaaaaaaaa.h1.sock"), "");
+    const update = await sharedUpdateStep({
+      configPath: config(),
+      env: { XDG_RUNTIME_DIR: run },
+      running: SERVER_VERSION,
+      dryRun: false,
+      startWatch: async () => null,
+    });
+    expect(update.removed).toEqual([join(dir, "s-aaaaaaaaaaaaaaaa.h1.sock")]);
+    expect(existsSync(join(dir, "s-9999999999999999.lock"))).toBe(true);
+    expect(existsSync(join(dir, "s-9999999999999999.log"))).toBe(true);
+    expect((await session.request("still/here"))["result"]).toEqual({ method: "still/here" });
+    const uninstall = await sharedUpdateStep({
+      configPath: config(),
+      env: { XDG_RUNTIME_DIR: run },
+      running: SERVER_VERSION,
+      dryRun: false,
+      uninstall: true,
+      startWatch: async () => null,
+    });
+    expect(uninstall.processes.map((p) => p.action)).toEqual(["drained"]);
+    expect(await old.handle.done).toBe("drained");
+    servers.splice(0);
+    expect(readdirSync(dir)).toEqual([]);
+  });
+
   test("uninstall drains every process of this install and leaves no socket, lock or log", async () => {
     const run = runtimeDir();
     const dir = join(run, "open-second-brain");
