@@ -31,7 +31,6 @@ import { TOPIC_PROJECT_SCOPE_PREFIX } from "../topics/constants.ts";
 import type { TopicFold, TopicState } from "../topics/fold.ts";
 import { VIEW_DECISIONS_PAGE, VIEW_PAGE_EXT, VIEW_PROJECTS_DIR } from "./constants.ts";
 import type { ViewStrings } from "./i18n.ts";
-import { RESERVED_DEVICE_NAME_RE } from "./page-path.ts";
 import {
   FIXED_LINE_KEY_PREFIX,
   idLine,
@@ -42,7 +41,7 @@ import {
   type PageModel,
   type ViewEntry,
 } from "./pages.ts";
-import { lineText, renderedTopics, topicPagePath } from "./topic-pages.ts";
+import { lineText, projectHubNames, renderedTopics, topicPagePath } from "./topic-pages.ts";
 import type { TopicRef } from "./view-links.ts";
 
 /** How many topics a hub lists per section; the rest are counted. */
@@ -72,40 +71,16 @@ export function scopeProject(scope: string): string | null {
 }
 
 /**
- * The key two names collide under on a file system that ignores case (the
- * default on Windows and macOS): final and medial sigma are one name there.
- */
-function caseBlind(name: string): string {
-  return name.toUpperCase().toLowerCase();
-}
-
-/**
  * The hub page of every project a rendered topic belongs to, project key
- * to view-relative page, in key order. A key Windows reserves takes
- * `-project`. Names are given oldest project first (by its oldest rendered
- * topic), so a project that comes later and would share a file name with
- * one already there (`con` beside `con-project`, two keys one name where
- * case is ignored) takes `-2`, `-3`, and no hub that exists is renamed.
+ * to view-relative page, in key order; the names are
+ * {@link projectHubNames}'s, which topic pages give way to.
  */
 export function projectHubPages(fold: TopicFold): Map<string, string> {
-  const oldest = new Map<string, number>();
-  for (const topic of renderedTopics(fold)) {
-    const project = scopeProject(topic.scope);
-    if (project === null || project === "") continue;
-    const seen = oldest.get(project);
-    if (seen === undefined || topic.createdAt < seen) oldest.set(project, topic.createdAt);
+  const out = new Map<string, string>();
+  for (const [key, name] of projectHubNames(fold)) {
+    out.set(key, `${VIEW_PROJECTS_DIR}/${name}${VIEW_PAGE_EXT}`);
   }
-  const byAge = [...oldest].toSorted(([a, x], [b, y]) => x - y || compareCodeUnits(a, b));
-  const taken = new Set<string>();
-  const named = new Map<string, string>();
-  for (const [key] of byAge) {
-    const base = RESERVED_DEVICE_NAME_RE.test(key) ? `${key}-project` : key;
-    let name = base;
-    for (let n = 2; taken.has(caseBlind(name)); n++) name = `${base}-${n}`;
-    taken.add(caseBlind(name));
-    named.set(key, `${VIEW_PROJECTS_DIR}/${name}${VIEW_PAGE_EXT}`);
-  }
-  return new Map([...named].toSorted(([a], [b]) => compareCodeUnits(a, b)));
+  return out;
 }
 
 /** A hub a history week links. */

@@ -10,6 +10,7 @@ import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { foldTopics } from "../../../src/core/topics/fold.ts";
 import { isRetiringPageShape } from "../../../src/core/view/page-path.ts";
 import { projectHubPages } from "../../../src/core/view/project-hubs.ts";
+import { topicFolders } from "../../../src/core/view/topic-pages.ts";
 import { rec, seededRandom, seededUlid } from "../store/fixtures/fold-records.ts";
 
 const T0 = Date.UTC(2026, 10, 1);
@@ -48,18 +49,19 @@ test("one hub per project a shared topic names, with names safe on every file sy
   expect(isRetiringPageShape("hubs/x/y.md")).toBe(false);
 });
 
+/** A topic of `scope` made at `physical`. */
+function at(physical: number, scope: string, title = `Topic of ${scope}`): StoreRecord {
+  return rec({
+    physical,
+    kind: "topic-create",
+    topic: seededUlid(ids, physical),
+    agent: "a",
+    device: "d",
+    body: { authority: "agent", title, scope },
+  });
+}
+
 test("two projects never share a hub file, on a file system that ignores case too", () => {
-  const at = (physical: number, scope: string): StoreRecord => {
-    const id = seededUlid(ids, physical);
-    return rec({
-      physical,
-      kind: "topic-create",
-      topic: id,
-      agent: "a",
-      device: "d",
-      body: { authority: "agent", title: `Topic of ${scope}`, scope },
-    });
-  };
   // The older project keeps its name; a newer one that would collide takes a suffix.
   const older = [at(T0, "project:con-project"), at(T0 + 1, "project:λόγοσ")];
   const newer = [at(T0 + 10, "project:con"), at(T0 + 11, "project:λόγος")];
@@ -72,5 +74,19 @@ test("two projects never share a hub file, on a file system that ignores case to
   for (const page of hubs.values()) {
     expect(isRetiringPageShape(page)).toBe(true);
     expect(Buffer.byteLength(page.split("/")[1]!)).toBeLessThanOrEqual(255);
+  }
+});
+
+test("no topic page shares a file name with a hub or the hubs folder", () => {
+  const named = at(T0, "project:atlas", "Atlas");
+  const hubsTitle = at(T0 + 1, "project:beta", "Hubs");
+  const fold = foldTopics([named, hubsTitle]);
+  const folders = topicFolders(fold);
+  const hubStems = [...projectHubPages(fold).values()].map((p) => p.split("/")[1]!.slice(0, -3));
+  expect(hubStems).toEqual(["atlas", "beta"]);
+  const topicStems = [...folders.values()].map((f) => f.split("/").at(-1)!);
+  for (const stem of topicStems) {
+    expect(hubStems).not.toContain(stem);
+    expect(stem).not.toBe("hubs");
   }
 });

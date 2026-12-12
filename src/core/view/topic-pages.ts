@@ -117,6 +117,7 @@ const RESERVED_NAMES: ReadonlySet<string> = new Set([
   "board",
   "history",
   "topics",
+  "hubs",
   "reports",
   "sources",
   "topic",
@@ -216,7 +217,8 @@ export function renderedTopics(fold: TopicFold, options: TopicPageOptions = {}):
  */
 export function topicFolders(fold: TopicFold, options: TopicPageOptions = {}): Map<string, string> {
   const out = new Map<string, string>();
-  const taken = new Set<string>();
+  // A hub's name is taken: a topic named after a project gives way to its hub.
+  const taken = new Set([...projectHubNames(fold).values()].map(caseBlind));
   for (const topic of renderedTopics(fold, options)) {
     const slug = topicSlug(topic.firstTitle === "" ? topic.title : topic.firstTitle);
     const tail = topic.id.slice(-6).toLowerCase();
@@ -231,6 +233,38 @@ export function topicFolders(fold: TopicFold, options: TopicPageOptions = {}): M
     out.set(topic.id, `${VIEW_TOPICS_DIR}/${name}`);
   }
   return out;
+}
+
+/**
+ * The file name (without `.md`) of the hub page of every project a
+ * rendered shared topic belongs to, project key to name, in key order
+ * (`project-hubs.ts`). A key Windows reserves takes `-project`. Names are
+ * given oldest project first (by its oldest rendered topic), so a project
+ * that comes later and would share a file name with one already there
+ * (`con` beside `con-project`, two keys one name where case is ignored)
+ * takes `-2`, `-3`, and no hub that exists is renamed. A topic page never
+ * takes a hub's name ({@link topicFolders}).
+ */
+export function projectHubNames(fold: TopicFold): Map<string, string> {
+  const oldest = new Map<string, number>();
+  for (const topic of renderedTopics(fold)) {
+    if (!topic.scope.startsWith(TOPIC_PROJECT_SCOPE_PREFIX)) continue;
+    const project = topic.scope.slice(TOPIC_PROJECT_SCOPE_PREFIX.length);
+    if (project === "") continue;
+    const seen = oldest.get(project);
+    if (seen === undefined || topic.createdAt < seen) oldest.set(project, topic.createdAt);
+  }
+  const byAge = [...oldest].toSorted(([a, x], [b, y]) => x - y || compareCodeUnits(a, b));
+  const taken = new Set<string>();
+  const named = new Map<string, string>();
+  for (const [key] of byAge) {
+    const base = RESERVED_DEVICE_NAME_RE.test(key) ? `${key}-project` : key;
+    let name = base;
+    for (let n = 2; taken.has(caseBlind(name)); n++) name = `${base}-${n}`;
+    taken.add(caseBlind(name));
+    named.set(key, name);
+  }
+  return new Map([...named].toSorted(([a], [b]) => compareCodeUnits(a, b)));
 }
 
 /** The page of a topic in `folder`: `<name>.md`. */
