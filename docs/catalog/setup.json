@@ -262,7 +262,7 @@
         "A crash answers in-flight requests with an error; the forwarder reconnects and replays `initialize`",
         "Sessions are served as plain descriptors and the runtime's heap timer is off: an idle process barely wakes",
         "With the switch on, `brain pulse watch` runs the pulse watch as a module of the process and holds it",
-        "`o2b doctor` names the mode, the process, its watch module and leftover sockets or locks"
+        "`o2b doctor` and the session start name an older process still serving a session, with the restart"
       ],
       "limits": [
         "Off by default; Linux and macOS only, Windows keeps one process per session",

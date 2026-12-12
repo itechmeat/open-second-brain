@@ -269,15 +269,19 @@ export async function cmdMcpShared(argv: string[]): Promise<number> {
       return 0;
     }
     const connections = (answer["connections"] as Array<Record<string, unknown>> | undefined) ?? [];
+    const yes = (value: unknown): string => (value === true ? "yes" : "no");
+    const watch = answer["watch"] as { state?: unknown } | null | undefined;
     process.stdout.write(
       [
         `shared server pid ${String(answer["pid"])}, version ${String(answer["version"])}`,
-        `socket ${paths.socket}`,
+        `socket ${String(answer["socket"] ?? paths.socket)}`,
         `config ${String(answer["config"])}`,
+        `held ${yes(answer["held"])}, stand-in ${yes(answer["stand_in"])}, ` +
+          `handed over ${yes(answer["handed_over"])}, ` +
+          `watch module ${typeof watch?.state === "string" ? watch.state : "none"}`,
         `connections ${connections.length}, served ${String(answer["served_total"])}, refused ${String(answer["refused_total"])}`,
-        ...connections.map(
-          (c) =>
-            `  ${String(c["id"])} scope ${String(c["scope"])} harness ${String(c["harness"] ?? "-")} cwd ${String(c["cwd"])}`,
+        ...connections.map((c) =>
+          `  ${String(c["id"])} scope ${String(c["scope"])} harness ${String(c["harness"] ?? "-")} cwd ${String(c["cwd"])} ${String(c["transport"] ?? "")}`.trimEnd(),
         ),
       ].join("\n") + "\n",
     );

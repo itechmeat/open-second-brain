@@ -26,6 +26,7 @@ import {
   type SharedServerHandle,
 } from "../../../src/mcp/shared/server.ts";
 import type { WatchModuleState } from "../../../src/mcp/shared/watch-module.ts";
+import { runCli } from "../../helpers/run-cli.ts";
 import { helloFor, openShared, type SharedTestClient } from "../../helpers/shared-client.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 
@@ -640,6 +641,17 @@ describe("shared server: no session is welcomed by a process on its way out", ()
     });
     early.destroy();
     expect(JSON.parse(line.split("\n")[0] ?? "{}")["o2b_refused"]).toBe("draining");
+  });
+});
+
+describe("shared server: o2b mcp shared status, as text", () => {
+  test("names whether it is held, a stand-in or handed over, its watch module and each connection's carrier", async () => {
+    const fixture = await startFixture({ probe: true });
+    await connectAs(fixture, { argv: ["--scope", "writer"] });
+    const shown = await runCli(["mcp", "shared", "status", "--socket", fixture.socket]);
+    expect(shown.returncode).toBe(0);
+    expect(shown.stdout).toContain("held no, stand-in no, handed over no, watch module none");
+    expect(shown.stdout).toMatch(/c\d+ scope writer harness - cwd \S+ (descriptor|socket)/);
   });
 });
 

@@ -184,7 +184,9 @@ export interface SharedHello {
 
 /** A connection's first line when it asks the process itself. */
 export interface SharedControl {
-  readonly o2b_control: "status" | "drain";
+  readonly o2b_control: "status" | "drain" | "handover" | "told";
+  /** `told` only: the stamp of the session a session start told. */
+  readonly session?: string;
 }
 
 /**
