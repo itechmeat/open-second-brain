@@ -95,7 +95,8 @@ What it leaves for you, listed in `o2b brain repair status`:
    yet but a private source does (a private topic's project, any subject
    in `private`, which may sit there because a write marked its name
    private, or the rule's own private words), in whatever case, width,
-   accents or separators: the name stays out of `shared`, so the rule
+   accents or separators (a name of one letter and symbols, or of symbols
+   only, as it is written): the name stays out of `shared`, so the rule
    stays under "Not yet classified". It moves once `shared` names the
    project (a pulse board project or a shared topic of that name). The
    same holds for a `brain_feedback` write whose project the write marks

@@ -1521,7 +1521,8 @@ pages. A rule that exists only in the private partition keeps its subject
 there. A project subject whose project's name only private records hold
 (a private topic's project, any subject in the private partition, the
 rule's own private words), in whatever case, width, accents or
-separators, stays private, so the rule waits under "Not yet classified"
+separators (a name of one letter and symbols, or of symbols only, as it
+is written), stays private, so the rule waits under "Not yet classified"
 until the shared partition names the project; a hold's or a strike's
 reason written to the shared partition names no such project.
 Since 2.6.4 the content repair `rule-subjects-follow-rules` carries a
