@@ -16,7 +16,7 @@
  * environment, and pins which variables are process-wide.
  */
 
-import { describe, expect, test } from "bun:test";
+import { beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -201,7 +201,18 @@ function differences(
   return out.toSorted();
 }
 
+/**
+ * Lexing every server file takes about a second on an idle machine and
+ * several under load, longer than one test's budget: it runs once, before
+ * the tests, with a budget of its own.
+ */
+const LEX_BUDGET_MS = 60_000;
+
 describe("shared-process context census", () => {
+  beforeAll(() => {
+    serverCode();
+  }, LEX_BUDGET_MS);
+
   test("no new raw process.env read in server code: per-connection reads use callerEnv()", () => {
     expect(differences(countsOf(/\bprocess\.env\b/g), RAW_ENV_READS)).toEqual([]);
   });
