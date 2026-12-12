@@ -43,11 +43,12 @@ export interface AppendBrainNoteInput {
   readonly agent?: string;
   /**
    * The credential-minted subject of the caller, when the transport
-   * resolved one. Its agent is the identity written, as it was minted -
-   * a placeholder name such as `codex` included, which `agent` alone
-   * would trade for the config identity - the name every other log
-   * writer records for the same caller. It wins over `agent` and over
-   * the config resolution.
+   * resolved one. A token's agent is the identity written, as it was
+   * minted - a placeholder name such as `codex` included, which `agent`
+   * alone would trade for the config identity - the name every other log
+   * writer records for the same caller, and it wins over `agent` and over
+   * the config resolution. A shared-key subject names nobody of its own:
+   * `agent` and the config decide, as for a caller with no subject.
    */
   readonly subject?: WriteSubject;
   /** Wall clock for the event timestamp. Defaults to `new Date()`. */
@@ -169,7 +170,7 @@ function appendJudgedNote(
   // resolves through the config instead. A credential's agent is not an
   // argument - it is who is calling - and is kept as it was minted.
   const agent =
-    input.subject?.agent ??
+    (input.subject?.via === "token" ? input.subject.agent : undefined) ??
     normalizeAgentArgument(input.agent ?? null) ??
     resolveAgentName(input.configPath);
   const timestamp = isoSecond(input.now ?? new Date());

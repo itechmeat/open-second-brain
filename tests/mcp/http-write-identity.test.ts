@@ -27,6 +27,8 @@ import { join } from "node:path";
 import { startHttp, type HttpServerHandle } from "../../src/mcp/index.ts";
 import { FEEDBACK_TOOLS } from "../../src/mcp/brain/feedback-tools.ts";
 import { EXPIRE_TOOL } from "../../src/mcp/brain/expire-tools.ts";
+import { INGEST_TOOLS } from "../../src/mcp/brain/ingest-tools.ts";
+import { WRITE_BATCH_TOOLS } from "../../src/mcp/brain/write-batch-tools.ts";
 import { bootstrapBrain } from "../../src/core/brain/init.ts";
 import { brainConfigPath } from "../../src/core/brain/paths.ts";
 import { writePreference } from "../../src/core/brain/preference.ts";
@@ -103,6 +105,21 @@ function setGate(mode: string): void {
 function inboxEntries(): string[] {
   const dir = join(vault, "Brain", "inbox");
   return existsSync(dir) ? readdirSync(dir).filter((n) => n.includes("prefer-tests")) : [];
+}
+
+/** The vault files under `Brain/` (and `Sources/`) whose text holds `name`, relative. */
+function filesNaming(name: string): string[] {
+  const out: string[] = [];
+  const walk = (dir: string): void => {
+    if (!existsSync(dir)) return;
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else if (readFileSync(path, "utf8").includes(name)) out.push(path.slice(vault.length + 1));
+    }
+  };
+  walk(vault);
+  return out;
 }
 
 /** Every parsed JSONL row of the audit log, newest file last. */
@@ -394,5 +411,95 @@ describe("the identity fallback answers for tokens only", () => {
     const noteRows = logRows().filter((row) => row["kind"] === "note");
     expect(noteRows).toHaveLength(1);
     expect(JSON.stringify(noteRows)).not.toContain("cfgagent");
+  });
+
+  function sharedKeyContext() {
+    setEnv("VAULT_AGENT_NAME", "cfgagent");
+    configHome = mkdtempSync(join(tmpdir(), "o2b-identity-cfg-"));
+    const configPath = join(configHome, "config.yaml");
+    writeFileSync(configPath, `vault: ${vault}\nagent_name: cfgagent\n`);
+    return {
+      vault,
+      configPath,
+      repoRoot: null,
+      requestIdentity: { agent: "infiltrator", via: "shared-key" as const },
+    };
+  }
+
+  function noteAgents(): unknown[] {
+    return logRows()
+      .filter((row) => row["kind"] === "note")
+      .map(
+        (row) => (row["payload"] as Record<string, unknown> | undefined)?.["agent"] ?? row["agent"],
+      );
+  }
+
+  test("a shared-key batch log line keeps the agent its caller names, as brain_note does", async () => {
+    const ctx = sharedKeyContext();
+    const noteTool = FEEDBACK_TOOLS.find((t) => t.name === "brain_note")!;
+    const batch = WRITE_BATCH_TOOLS.find((t) => t.name === "brain_write_batch")!;
+    await noteTool.handler(ctx, { text: "via note", agent: "alice" });
+    await batch.handler(ctx, {
+      operations: [{ op: "append_log_line", text: "via batch", agent: "alice" }],
+    });
+    expect(noteAgents()).toEqual(["alice", "alice"]);
+  });
+
+  test("a shared-key batch log line without agent keeps the config resolution", async () => {
+    const ctx = sharedKeyContext();
+    const batch = WRITE_BATCH_TOOLS.find((t) => t.name === "brain_write_batch")!;
+    await batch.handler(ctx, { operations: [{ op: "append_log_line", text: "via batch" }] });
+    expect(noteAgents()).toEqual(["cfgagent"]);
+    expect(JSON.stringify(logRows())).not.toContain("infiltrator");
+  });
+
+  test("a token caller that names a placeholder agent is stamped as the token's agent on an expiration", async () => {
+    setEnv("VAULT_AGENT_NAME", "cfgagent");
+    writePreference(vault, {
+      slug: "expire-claim",
+      topic: "expire claim",
+      principle: "prefer claimed expirations",
+      created_at: "2026-05-01T00:00:00Z",
+      unconfirmed_until: "2026-05-08T00:00:00Z",
+      status: BRAIN_PREFERENCE_STATUS.confirmed,
+      evidenced_by: [],
+      confirmed_at: "2026-05-02T00:00:00Z",
+    });
+    const expireTool = FEEDBACK_TOOLS.find((t) => t.name === EXPIRE_TOOL)!;
+    const ctx = {
+      vault,
+      configPath: null,
+      repoRoot: null,
+      requestIdentity: { agent: "bob", via: "token" as const },
+    };
+    await expireTool.handler(ctx, {
+      id: "pref-expire-claim",
+      expires: "2030-01-01",
+      agent: "codex",
+    });
+    const setRows = logRows().filter((row) => row["kind"] === "expiration-set");
+    expect(setRows).toHaveLength(1);
+    expect((setRows[0]!["payload"] as Record<string, unknown>)["agent"]).toBe("bob");
+  });
+
+  test("a token caller that names a placeholder agent is stamped as the token's agent on an ingest", async () => {
+    setEnv("VAULT_AGENT_NAME", "cfgagent");
+    mkdirSync(join(vault, "Articles"), { recursive: true });
+    writeFileSync(join(vault, "Articles", "claim.md"), "A source about claims.\n");
+    const ingest = INGEST_TOOLS.find((t) => t.name === "brain_ingest_source")!;
+    const ctx = {
+      vault,
+      configPath: null,
+      repoRoot: null,
+      requestIdentity: { agent: "bob", via: "token" as const },
+    };
+    await ingest.handler(ctx, {
+      source_path: "Articles/claim.md",
+      summary: "Claims overview.",
+      entities: [{ category: "concept", name: "Claims" }],
+      agent: "codex",
+    });
+    expect(filesNaming("bob").length).toBeGreaterThan(0);
+    expect(filesNaming("codex")).toEqual([]);
   });
 });

@@ -20,7 +20,7 @@ import { BRAIN_APPLY_RESULT, type BrainApplyResult } from "../../core/brain/type
 import { appendBrainNote } from "../../core/brain/note.ts";
 import { INTERNAL_ERROR, INVALID_PARAMS, MCPError } from "../protocol.ts";
 import { contextVault, type ServerContext } from "../tool-contract.ts";
-import { refuseAgentClaim } from "./agent-claim.ts";
+import { refuseAgentClaim, tokenAgent } from "./agent-claim.ts";
 import {
   emitObservedUse,
   isObservedUseVerdict,
@@ -70,8 +70,8 @@ export async function toolBrainApplyEvidence(
   // file that attribution under another agent's name.
   refuseAgentClaim(ctx.requestIdentity, agentArg, "brain_apply_evidence");
   const agent =
+    tokenAgent(ctx.requestIdentity) ??
     normalizeAgentArgument(agentArg) ??
-    ctx.requestIdentity?.agent ??
     resolveAgentName(ctx.configPath ?? undefined);
 
   const input: AppendApplyEvidenceInput = {

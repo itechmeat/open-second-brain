@@ -1,7 +1,7 @@
 /**
  * `o2b bootstrap` (write-side-trust, Task 14).
  *
- *   o2b bootstrap --target codex --agent codex --token   # provision + mint
+ *   o2b bootstrap --target codex --agent reviewer --token   # provision + mint
  *   o2b bootstrap --target codex --rotate                # re-mint, reprint once
  *   o2b bootstrap --target codex --check                 # drift from InstallEnv alone
  *   o2b bootstrap --target generic --token               # print-and-paste
