@@ -44,6 +44,7 @@ import {
   TOPIC_PERSONAL_SCOPE,
   TOPIC_SPLIT_KIND,
   TOPIC_STREAM,
+  TOPIC_UNASSIGN_KIND,
   TOPIC_UNDO_KIND,
   type TopicRecordKind,
 } from "./constants.ts";
@@ -143,6 +144,23 @@ function undoesPrivate(read: TopicRead, event: TopicEvent): boolean {
   return read.privateRecords.has(event.body["record"] as string);
 }
 
+/**
+ * Whether an event removes or moves a held record that a topic holds in
+ * `private` (an `unassign`, a split's `records`): its id and its topic
+ * stay out of `shared`, also when the record itself is gone from this
+ * machine.
+ */
+function movesPrivateRecord(read: TopicRead, event: TopicEvent): boolean {
+  const body = event.body;
+  const ids =
+    event.kind === TOPIC_UNASSIGN_KIND
+      ? [body["record"]]
+      : event.kind === TOPIC_SPLIT_KIND && Array.isArray(body["records"])
+        ? (body["records"] as unknown[])
+        : [];
+  return ids.some((id) => typeof id === "string" && read.privateHeld.has(id));
+}
+
 /** Whether an event changes an item that has a record in `private`. */
 function touchesPrivateItem(read: TopicRead, event: TopicEvent): boolean {
   const body = event.body;
@@ -225,6 +243,7 @@ export function writeTopicEvents(
     (options.private === undefined && personal) ||
     named.some((id) => read.fold.topics.get(id)?.private === true) ||
     events.some((e) => e.kind === TOPIC_UNDO_KIND && undoesPrivate(read, e)) ||
-    events.some((e) => touchesPrivateItem(read, e));
+    events.some((e) => touchesPrivateItem(read, e)) ||
+    events.some((e) => movesPrivateRecord(read, e));
   return storeWrite(() => records.map((r) => (isPrivate ? { ...r, private: true } : r)), options);
 }

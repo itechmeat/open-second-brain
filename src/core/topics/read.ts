@@ -25,7 +25,12 @@ import type { StoreRecord } from "../store/envelope.ts";
 import { configuredStore } from "../store/read/store-entities.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
 import type { StoreInspection } from "../store/store-open.ts";
-import { TOPIC_STREAM } from "./constants.ts";
+import {
+  TOPIC_ASSIGN_KIND,
+  TOPIC_SPLIT_KIND,
+  TOPIC_STREAM,
+  TOPIC_UNASSIGN_KIND,
+} from "./constants.ts";
 import { foldTopics, type TopicFold } from "./fold.ts";
 
 export interface TopicRead {
@@ -38,6 +43,13 @@ export interface TopicRead {
   readonly recordTopics: ReadonlyMap<string, string>;
   /** Ids of the topic records read from the `private` partition. */
   readonly privateRecords: ReadonlySet<string>;
+  /**
+   * Ids of the held records a topic record in the `private` partition
+   * names (an `assign`, an `unassign`, a split's `records`): a record a
+   * topic holds in private, whose next removal or move stays private too,
+   * also when the record itself is no longer on this machine.
+   */
+  readonly privateHeld: ReadonlySet<string>;
   /**
    * The `source` record each model-authority topic record names (a
    * dream-derived item), record id to source id.
@@ -61,6 +73,7 @@ const EMPTY: TopicRead = Object.freeze({
   partitions: new Set<StorePartition>(),
   recordTopics: new Map<string, string>(),
   privateRecords: new Set<string>(),
+  privateHeld: new Set<string>(),
   recordSources: new Map<string, string>(),
   recordSessions: new Map<string, string>(),
   recordWriters: new Map<string, { readonly device: string; readonly agent: string }>(),
@@ -73,10 +86,23 @@ function readablePartitions(store: StoreInspection): StorePartition[] {
   return privateWithheld() ? held.filter((p) => p === "shared") : held;
 }
 
+/** The held records a topic record names: an assignment's or a removal's record, a split's records. */
+function heldIdsOf(record: StoreRecord): string[] {
+  const body = record.body;
+  if (record.kind === TOPIC_ASSIGN_KIND || record.kind === TOPIC_UNASSIGN_KIND) {
+    return typeof body["record"] === "string" ? [body["record"]] : [];
+  }
+  if (record.kind === TOPIC_SPLIT_KIND && Array.isArray(body["records"])) {
+    return body["records"].filter((id): id is string => typeof id === "string");
+  }
+  return [];
+}
+
 /** Fold the topics of `store`, for the caller of the work running now. */
 export function readTopicsOf(store: StoreInspection): TopicRead {
   const records: StoreRecord[] = [];
   const privateIds = new Set<string>();
+  const privateHeld = new Set<string>();
   const unreadable: string[] = [];
   const partitions = readablePartitions(store);
   for (const partition of partitions) {
@@ -86,7 +112,10 @@ export function readTopicsOf(store: StoreInspection): TopicRead {
       // is withheld, as every reader withholds it.
       if (privateWithheld() && valueCarriesPrivateRegion(record.body)) continue;
       records.push(record);
-      if (partition === "private") privateIds.add(record.id);
+      if (partition === "private") {
+        privateIds.add(record.id);
+        for (const id of heldIdsOf(record)) privateHeld.add(id);
+      }
     }
     unreadable.push(...read.unreadable.map((rel) => `${partition}/${rel}`));
   }
@@ -110,6 +139,7 @@ export function readTopicsOf(store: StoreInspection): TopicRead {
     partitions: new Set(partitions),
     recordTopics,
     privateRecords: privateIds,
+    privateHeld,
     recordSources,
     recordSessions,
     recordWriters,

@@ -524,6 +524,18 @@ function refuseUnholdable(record: string, configPath: string | undefined): boole
   return check.private;
 }
 
+/**
+ * Whether any of `records` lives in the `private` partition, read as an
+ * assignment reads it; a record that cannot be found or read is no
+ * answer here (the writer judges it by the topic records that hold it).
+ */
+function anyPrivateRecord(records: ReadonlyArray<string>, configPath: string | undefined): boolean {
+  if (records.length === 0) return false;
+  const store = configuredStore(configPath);
+  if (store === null) return false;
+  return records.some((id) => holdCheck(store, id).private);
+}
+
 /** The events of a write action, against what the caller can see. */
 function eventsOf(
   input: TopicActionInput,
@@ -695,9 +707,17 @@ export function runTopicAction(
     }
   }
   // An assignment of a private record is private too, also to a shared
-  // topic: the record's id and its topic never reach `shared`.
+  // topic: the record's id and its topic never reach `shared`. So is its
+  // removal or its move by a split; the writer also keeps private what a
+  // topic holds in private, when the record is gone from this machine.
   const privateRecord =
-    input.action === "assign" && refuseUnholdable(need(input, "record"), context.configPath);
+    input.action === "assign"
+      ? refuseUnholdable(need(input, "record"), context.configPath)
+      : input.action === "unassign"
+        ? anyPrivateRecord([need(input, "record")], context.configPath)
+        : input.action === "split"
+          ? anyPrivateRecord(input.records ?? [], context.configPath)
+          : false;
   const events = eventsOf(input, read, now, context.humanRequest === true);
   const written: AppendResult[] = writeTopicEvents(
     events

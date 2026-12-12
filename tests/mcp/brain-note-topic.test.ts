@@ -127,6 +127,51 @@ describe("brain_note with a topic", () => {
     expect(topicsIn("shared").map((r) => r.body["record"])).toEqual([shared]);
   });
 
+  test("an unassign or a split of a private note on a shared topic stays private; a public one stays shared", async () => {
+    const topic = create("Sync engine rewrite", "project:atlas");
+    const other = create("Offline mode", "project:atlas");
+    const attach = async (text: string): Promise<string> =>
+      ((await call({ text, topic: "Sync engine rewrite" }))["topic"] as Answer)["note"] as string;
+    const secret = await attach("Progress <private>codename</private>");
+    const moved = await attach("More progress <private>codename</private>");
+    const plain = await attach("Public progress only");
+    const sharedTopics = () =>
+      JSON.stringify(
+        readPartition(join(env.storeRoot, "shared"))
+          .filter((s) => s.stream === "topics")
+          .flatMap((s) => s.records),
+      );
+    const run = (input: Record<string, unknown>) =>
+      runTopicAction(input as never, { configPath: env.configPath });
+    run({ action: "unassign", topic, record: secret });
+    run({ action: "split", topic, into: other, records: [moved] });
+    expect(sharedTopics()).not.toContain(secret);
+    expect(sharedTopics()).not.toContain(moved);
+    const fold = readTopics(env.configPath).fold;
+    expect(fold.assignments.get(secret) ?? null).toBeNull();
+    expect(fold.assignments.get(moved)).toBe(other);
+    // A held record this machine no longer has: its private assignment keeps the removal private.
+    const gone = "01JZZZZZZZZZZZZZZZZZZZZZZZ";
+    appendRecord(openStore({ root: env.storeRoot, device: "dev-a" }), {
+      partition: "private",
+      stream: "topics",
+      kind: "assign",
+      agent: "claude",
+      topic,
+      body: { authority: "agent", record: gone },
+    });
+    run({ action: "unassign", topic, record: gone });
+    expect(sharedTopics()).not.toContain(gone);
+    // A public note's removal stays shared.
+    run({ action: "unassign", topic, record: plain });
+    const unassigns = readPartition(join(env.storeRoot, "shared"))
+      .filter((s) => s.stream === "topics")
+      .flatMap((s) => s.records)
+      .filter((r) => r.kind === "unassign")
+      .map((r) => r.body["record"]);
+    expect(unassigns).toEqual([plain]);
+  });
+
   test("an unknown name writes nothing, lists the project's open topics and creates no topic", async () => {
     create("Sync engine rewrite", "project:atlas");
     create("Billing export", "project:other");
