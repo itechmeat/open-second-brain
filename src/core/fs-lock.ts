@@ -378,6 +378,9 @@ export function tryCreateLockName<T>(
   create: () => T,
   bound?: LockSettleBound,
 ): LockCreateOutcome<T> {
+  // Whether a settle sleep was shorter than its delay: the window did not
+  // run whole, so a removal still refused after it is not proven refused.
+  let cutShort = false;
   for (let settle = 0; ; settle++) {
     try {
       return { created: create() };
@@ -386,9 +389,10 @@ export function tryCreateLockName<T>(
       if (answer === null) throw err;
       const delay = RELEASE_SETTLE_DELAYS_MS[settle];
       if (delay === undefined) {
-        // The settle window is over: a removal that is still refused cannot
-        // be done, and that is its own error, not a lock that is held.
-        if (answer === "removal-refused") {
+        // The settle window is over: a removal that is still refused after
+        // the whole window cannot be done, and that is its own error, not a
+        // lock that is held.
+        if (answer === "removal-refused" && !cutShort) {
           throw new LockRemovalRefusedError(lockPath, err as NodeJS.ErrnoException);
         }
         return { held: err };
@@ -399,6 +403,7 @@ export function tryCreateLockName<T>(
         else {
           const left = bound.deadline - bound.now();
           if (left <= 0) return { held: err };
+          if (left < delay) cutShort = true;
           (bound.sleep ?? sleepSync)(Math.min(delay, left));
         }
       }
