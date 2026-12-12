@@ -218,7 +218,14 @@ function cfg(configPath: string | undefined): { configPath?: string } {
  * region of the write.
  */
 export function recordSubject(write: SubjectWrite, read: RuleSubjectRead | null): void {
-  const partition = read === null ? null : subjectPartition(read, write.preference, write.subject);
+  // A rule new with this write was not in the read taken before it: read
+  // again, so its subject goes where the rule itself landed.
+  const placed =
+    read !== null && read.placement.partition(write.preference) === null
+      ? (readRuleSubjects(write.configPath) ?? read)
+      : read;
+  const partition =
+    placed === null ? null : subjectPartition(placed, write.preference, write.subject);
   writeRuleSubjectRecords(
     [
       {
