@@ -74,6 +74,73 @@ const dormant = (physical: number, topic = TOPIC) =>
     { authority: "product", topic },
   );
 
+/** A record `at` with the clock counter `counter`. */
+function atClock(
+  physical: number,
+  counter: number,
+  kind: string,
+  body: Record<string, unknown>,
+  authority = "agent",
+): StoreRecord {
+  return rec({
+    physical,
+    counter,
+    kind,
+    topic: TOPIC,
+    agent: "agent-1",
+    device: "dev-a",
+    body: { authority, ...body },
+  });
+}
+
+/** A dormant mark at `physical.counter` that saw activity up to clock `seen`. */
+const seenMark = (physical: number, counter: number, seen?: string) =>
+  atClock(
+    physical,
+    counter,
+    "topic-dormant",
+    {
+      quiet_since: "2026-11-01",
+      repair: PROVENANCE,
+      ...(seen !== undefined ? { seen } : {}),
+    },
+    "product",
+  );
+
+describe("a dormant topic wakes by the full clock and by what the repair saw", () => {
+  test("a record of the same millisecond but a later counter wakes it; an earlier one does not", () => {
+    const T = T0 + 40 * DAY;
+    const later = foldTopics([create(), seenMark(T, 0), atClock(T, 1, "assign", { record: NOTE })]);
+    expect(later.topics.get(TOPIC)!.status).toBe("active");
+    const earlier = foldTopics([
+      create(),
+      atClock(T, 0, "assign", { record: NOTE }),
+      seenMark(T, 1),
+    ]);
+    expect(earlier.topics.get(TOPIC)!.status).toBe("dormant");
+  });
+
+  test("a record newer than the activity the repair saw wakes it, though written before the mark", () => {
+    const seen = `${T0}.0`;
+    const between = foldTopics([
+      create(),
+      at(T0 + 40 * DAY, "assign", { record: NOTE }),
+      seenMark(T0 + 41 * DAY, 0, seen),
+    ]);
+    expect(between.topics.get(TOPIC)!.status).toBe("active");
+    // Nothing after what it saw: the topic stays dormant.
+    const quiet = foldTopics([create(), seenMark(T0 + 41 * DAY, 0, seen)]);
+    expect(quiet.topics.get(TOPIC)!.status).toBe("dormant");
+  });
+
+  test("a mark whose seen clock is no clock is listed, never applied", () => {
+    const bad = seenMark(T0 + 41 * DAY, 0, "yesterday");
+    const fold = foldTopics([create(), bad]);
+    expect(fold.topics.get(TOPIC)!.status).toBe("active");
+    expect(fold.rejected.map((r) => r.id)).toEqual([bad.id]);
+  });
+});
+
 describe("topic repair records in the fold", () => {
   test("a topic-project gives a personal topic its project; never over the owner's create", () => {
     const fold = foldTopics([create(), project(T0 + DAY, "atlas")]);

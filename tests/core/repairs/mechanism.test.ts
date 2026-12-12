@@ -220,6 +220,14 @@ describe("the start check and the worker", () => {
     ).toBe(true);
     expect(repairsAtStart({ startWorker: (argv) => spawns.push([...argv]) })).toBe("idle");
     expect(spawns).toHaveLength(1);
+    // Nothing changed, but a rule's verdict changes with time alone (a
+    // topic's quiet period passes): a day after the pass, a start looks again.
+    expect(
+      repairsAtStart({
+        now: () => Date.now() + 86_400_000,
+        startWorker: (argv) => spawns.push([...argv]),
+      }),
+    ).not.toBe("idle");
   });
 
   test("the worker renders only when a repair is about to write", () => {
@@ -247,6 +255,9 @@ describe("the start check and the worker", () => {
     expect(idle(stored, { ...fp, version: "9.9.9" }, 1_000_001)).toBe(false);
     expect(idle({ ...stored, pending: true, retryAt: 2_000_000 }, fp, 1_500_000)).toBe(true);
     expect(idle({ ...stored, pending: true, retryAt: 2_000_000 }, fp, 2_000_000)).toBe(false);
+    // A time-driven recheck: unchanged shards look again once its time has passed.
+    expect(idle(stored, fp, 1_000_000 + 5_000 - 1, 5_000)).toBe(true);
+    expect(idle(stored, fp, 1_000_000 + 5_000, 5_000)).toBe(false);
     expect(readFingerprint(store.deviceStateDir)).toBeNull();
   });
 });

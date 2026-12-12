@@ -58,7 +58,7 @@ import {
   type RejectedRecord,
 } from "../store/fold.ts";
 import type { Authority } from "../store/constants.ts";
-import { parseHlc } from "../store/hlc.ts";
+import { compareHlc, formatHlc, maxHlc, parseHlc, type Hlc } from "../store/hlc.ts";
 import {
   TOPIC_ASSIGN_KIND,
   TOPIC_CREATE_KIND,
@@ -169,6 +169,12 @@ export interface TopicState {
   readonly createdAt: number;
   /** Physical clock of the latest record of the topic, in ms. */
   readonly updatedAt: number;
+  /**
+   * The full clock (`physical.counter`) of the same latest record: what a
+   * dormancy repair saw of the topic's activity, and what a later record
+   * is compared with to wake it.
+   */
+  readonly updatedClock: string;
   /** The topic this one merged into, or `null`. */
   readonly mergedInto: string | null;
   /** Topics linked to this one, in id order. */
@@ -312,6 +318,8 @@ interface Scratch {
   readonly doneProposals: Map<string, StoreRecord>;
   readonly resolveProposals: Map<string, StoreRecord>;
   readonly updated: Map<string, number>;
+  /** The newest clock of each topic's activity, as `updated` keeps its physical part. */
+  readonly updatedClock: Map<string, Hlc>;
   readonly blocked: Set<string>;
   readonly rejected: RejectedRecord[];
 }
@@ -368,11 +376,19 @@ function applyItem(s: Scratch, record: StoreRecord): void {
   s.regs.item.offer(item, entry(record, value));
 }
 
+/** Record `record` as activity of `topic`: its physical time and its full clock. */
+function touch(s: Scratch, topic: string, record: StoreRecord): void {
+  s.updated.set(topic, Math.max(s.updated.get(topic) ?? 0, physical(record)));
+  const clock = parseHlc(record.hlc)!;
+  const held = s.updatedClock.get(topic);
+  s.updatedClock.set(topic, held === undefined ? clock : maxHlc(held, clock));
+}
+
 function applyRecord(s: Scratch, record: StoreRecord): void {
   const topic = record.topic!;
   const body = record.body;
   const authority = recordAuthority(record)!;
-  s.updated.set(topic, Math.max(s.updated.get(topic) ?? 0, physical(record)));
+  touch(s, topic, record);
   if (isTopicItemKind(record.kind)) {
     applyItem(s, record);
     return;
@@ -444,10 +460,7 @@ function applyRecord(s: Scratch, record: StoreRecord): void {
       return;
     case TOPIC_SPLIT_KIND:
       // The topic that receives items or records has news too.
-      s.updated.set(
-        body["into"] as string,
-        Math.max(s.updated.get(body["into"] as string) ?? 0, physical(record)),
-      );
+      touch(s, body["into"] as string, record);
       for (const id of (body["items"] as string[] | undefined) ?? []) {
         const item = itemKeyFor(s, topic, id);
         if (item !== null) s.regs.owner.offer(item, entry(record, body["into"] as string));
@@ -481,6 +494,7 @@ export function foldTopics(
     doneProposals: new Map(),
     resolveProposals: new Map(),
     updated: new Map(),
+    updatedClock: new Map(),
     blocked: new Set(),
     rejected: [],
   };
@@ -563,6 +577,10 @@ function topicRepairRejection(record: StoreRecord): string | null {
     if (typeof day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(day)) {
       return "quiet_since must be a day, YYYY-MM-DD";
     }
+    const seen = record.body["seen"];
+    if (seen !== undefined && (typeof seen !== "string" || parseHlc(seen) === null)) {
+      return "seen must be a clock, physical.counter";
+    }
   }
   if (record.kind === TOPIC_PROJECT_KIND) {
     const project = record.body["project"];
@@ -573,17 +591,23 @@ function topicRepairRejection(record: StoreRecord): string | null {
   return null;
 }
 
-/** The newest standing repair record of each topic, by kind. */
+/**
+ * The newest standing repair record of each topic, by kind; for a dormant
+ * mark, the clock of the newest activity it saw (`seen`), else its own.
+ */
 function repairsByTopic(repairs: ReadonlyArray<StoreRecord>): {
   project: Map<string, string>;
-  dormant: Map<string, number>;
+  dormant: Map<string, Hlc>;
 } {
   const project = new Map<string, string>();
-  const dormant = new Map<string, number>();
+  const dormant = new Map<string, Hlc>();
   // `repairs` is in fold order: a later record replaces an earlier one.
   for (const r of repairs) {
     if (r.kind === TOPIC_PROJECT_KIND) project.set(r.topic!, r.body["project"] as string);
-    else dormant.set(r.topic!, physical(r));
+    else {
+      const seen = r.body["seen"];
+      dormant.set(r.topic!, (typeof seen === "string" ? parseHlc(seen) : null) ?? parseHlc(r.hlc)!);
+    }
   }
   return { project, dormant };
 }
@@ -700,10 +724,14 @@ function assemble(
   // A topic's activity includes that of the topics merged into it, whose
   // items it shows (an edit of such an item is written under its owner).
   const activity = new Map<string, number>();
+  const activityClock = new Map<string, Hlc>();
   for (const [id, create] of s.creates) {
     const home = canonical(id)!;
     const at = s.updated.get(id) ?? physical(create);
     activity.set(home, Math.max(activity.get(home) ?? 0, at));
+    const clock = s.updatedClock.get(id) ?? parseHlc(create.hlc)!;
+    const held = activityClock.get(home);
+    activityClock.set(home, held === undefined ? clock : maxHlc(held, clock));
   }
   const ordered = [...s.itemFirst.entries()].toSorted(([, a], [, b]) => compareRecords(a, b));
   for (const [id] of ordered) {
@@ -733,16 +761,21 @@ function assemble(
     const status = statusState?.value ?? { status: TOPIC_DEFAULT_STATUS, resolved: null };
     const home = canonical(id)!;
     const updatedAt = home === id ? activity.get(id)! : (s.updated.get(id) ?? physical(create));
+    const updatedClock =
+      home === id ? activityClock.get(id)! : (s.updatedClock.get(id) ?? parseHlc(create.hlc)!);
     // Never over the owner: a status or a create the owner wrote stands as written.
     const ownerStatus = statusState !== undefined && statusState.winner.authority === "human";
     const ownerCreate = recordAuthority(create) === "human";
-    const dormantAt = repaired.dormant.get(id);
+    // Dormant while no activity is newer, by the full clock, than what
+    // the mark saw: a record attached after the repair looked (also one
+    // written before the mark, or synced in later) wakes the topic.
+    const dormantSeen = repaired.dormant.get(id);
     const dormant =
-      dormantAt !== undefined &&
+      dormantSeen !== undefined &&
       status.status === "active" &&
       !ownerStatus &&
       home === id &&
-      updatedAt <= dormantAt;
+      compareHlc(updatedClock, dormantSeen) <= 0;
     const createScope = canonicalTopicScope(create.body["scope"] as string);
     const project = repaired.project.get(id);
     const scope =
@@ -763,6 +796,7 @@ function assemble(
       scope,
       createdAt: physical(create),
       updatedAt,
+      updatedClock: formatHlc(updatedClock),
       mergedInto: home === id ? null : home,
       links: (links.get(id) ?? []).toSorted(),
       items: home === id ? (items.get(id) ?? []) : [],

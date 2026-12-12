@@ -183,6 +183,12 @@ export interface RepairRule {
   /** One line a person reads in `o2b brain repair status`. */
   readonly summary: string;
   readonly requires?: ReadonlyArray<RepairRequirement>;
+  /**
+   * For a rule whose verdict changes with time alone (a quiet period that
+   * passes), how long after the last pass a start looks again although no
+   * shard changed; absent: only a change looks again.
+   */
+  readonly recheckMs?: number;
   detect(state: RepairState): Violation[];
   plan(violations: ReadonlyArray<Violation>, context: PlanContext): RepairPlan;
 }

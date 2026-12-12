@@ -15,13 +15,22 @@
  *    private partition decides alike.
  *    A record that names no project counts for nothing; two projects
  *    named leave the topic as it is.
+ *  - **A shared topic from shared records.** Whether a shared topic was
+ *    merged away, its scope, its activity (so the day it went quiet) and
+ *    its owner's status come from the shared topic records alone: a
+ *    private record attached to a shared topic neither reaches a shared
+ *    repair record nor makes a machine decide otherwise than one without
+ *    the private partition.
  *  - **Dormant.** An active topic with no topic record inside the quiet
  *    period (`topics.quiet_days`, 30 days by default), whose status the
  *    owner never set, is marked dormant (`topic-dormant`). It is not
  *    closed, not deleted and not hidden: its page and its hub say
  *    Dormant, routing and the session start leave it out, and it wakes as
  *    soon as a record is attached to it or any other topic record of it
- *    comes later (`brain_note` with `topic`, an assignment, a status).
+ *    comes later (`brain_note` with `topic`, an assignment, a status):
+ *    later than the newest activity the pass saw (`seen`, a full clock),
+ *    so a record attached between the pass's look and its mark, or one
+ *    synced in after the mark, wakes it too.
  *    Quiet again after it woke, it is marked again.
  *
  * Merges are never made here: small topics of one project that look like
@@ -108,6 +117,10 @@ export const topicsByProjectRule: RepairRule = {
   cost: "background",
   writes: { kinds: [TOPIC_PROJECT_KIND, TOPIC_DORMANT_KIND, TOPIC_UNDO_KIND], local: [] },
   after: [],
+  // A topic goes quiet with time alone: an unchanged store is looked at
+  // again a day after the last pass, so the quiet period is never missed
+  // by more than a day.
+  recheckMs: DAY_MS,
   reads: [
     { stream: "topics", kinds: ["*"] },
     // Only the notes a topic holds: a log of years holds far more.
@@ -156,22 +169,32 @@ export const topicsByProjectRule: RepairRule = {
       if (shared !== null) count(sharedTallies, shared, project);
     }
     // Topics whose create or status the owner wrote: never repaired over.
+    // A shared topic counts the owner's shared records only, as below.
     const ownerCreate = new Set<string>();
     const ownerStatus = new Set<string>();
+    const sharedOwnerStatus = new Set<string>();
     for (const r of topicRecords) {
       if (r.topic === null || r.body["authority"] !== "human" || fold.voided.has(r.id)) continue;
       if (r.kind === TOPIC_CREATE_KIND) ownerCreate.add(r.topic);
-      if (r.kind === TOPIC_STATUS_KIND) ownerStatus.add(r.topic);
+      if (r.kind === TOPIC_STATUS_KIND) {
+        ownerStatus.add(r.topic);
+        if (!store.privateIds.has(r.id)) sharedOwnerStatus.add(r.topic);
+      }
     }
     const quietMs = quietDaysOf(store.records) * DAY_MS;
     const out: Violation[] = [];
-    for (const topic of [...fold.topics.values()].toSorted((a, b) =>
-      compareCodeUnits(a.id, b.id),
-    )) {
-      if (topic.mergedInto !== null) continue;
-      const partition = topic.private ? "private" : "shared";
+    for (const full of [...fold.topics.values()].toSorted((a, b) => compareCodeUnits(a.id, b.id))) {
+      // A shared topic is judged from its shared records alone: whether it
+      // was merged away, its scope, its activity and so the day it went
+      // quiet. A private record attached to it (an assignment, a merge, a
+      // status) then neither reaches the shared repair record nor makes
+      // this machine decide otherwise than one without the private partition.
+      const topic = full.private ? full : sharedFold.topics.get(full.id);
+      if (topic === undefined || topic.mergedInto !== null) continue;
+      const owned = full.private ? ownerStatus : sharedOwnerStatus;
+      const partition = full.private ? "private" : "shared";
       if (topic.scope === TOPIC_PERSONAL_SCOPE && !ownerCreate.has(topic.id)) {
-        const tally = (topic.private ? allTallies : sharedTallies).get(topic.id);
+        const tally = (full.private ? allTallies : sharedTallies).get(topic.id);
         if (tally !== undefined && tally.projects.size === 1) {
           const [project, naming] = [...tally.projects][0]!;
           const target = topicProjectTarget(topic.id);
@@ -182,7 +205,7 @@ export const topicsByProjectRule: RepairRule = {
       }
       if (
         topic.status === "active" &&
-        !ownerStatus.has(topic.id) &&
+        !owned.has(topic.id) &&
         topic.updatedAt < state.now - quietMs
       ) {
         const target = topicDormantTarget(topic.id);
@@ -193,6 +216,9 @@ export const topicsByProjectRule: RepairRule = {
             detail: {
               topic: topic.id,
               quiet_since: new Date(topic.updatedAt).toISOString().slice(0, 10),
+              // The newest activity this pass saw: a record newer than it
+              // wakes the topic, also one attached before the mark lands.
+              seen: topic.updatedClock,
             },
           });
         }
@@ -240,7 +266,10 @@ export const topicsByProjectRule: RepairRule = {
           authority: PRODUCT_AUTHORITY,
           ...(typeof project === "string"
             ? { project }
-            : { quiet_since: String(v.detail["quiet_since"]) }),
+            : {
+                quiet_since: String(v.detail["quiet_since"]),
+                ...(typeof v.detail["seen"] === "string" ? { seen: v.detail["seen"] } : {}),
+              }),
         },
       };
     });
