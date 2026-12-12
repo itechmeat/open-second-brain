@@ -74,8 +74,12 @@ import {
   stopGuardrailOutput,
 } from "./lib/messages.ts";
 import { pulseAskVerdict, verdictSourceText, type PulseAskSource } from "./lib/pulse-ask-check.ts";
-import { stopAdvisoryHandsOver, writeStopAdvisoryHandover } from "./lib/stop-advisory-handover.ts";
-import { resolvePulseAskCheckEnabled, resolveStopGuardrailEnabled } from "../src/core/config.ts";
+import {
+  stopAdvisoryHandsOver,
+  stopGuardrailEnabled,
+  writeStopAdvisoryHandover,
+} from "./lib/stop-advisory-handover.ts";
+import { resolvePulseAskCheckEnabled } from "../src/core/config.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
 
 /** The turn's signal from the transcript, or null where there is none to read. */
@@ -137,7 +141,8 @@ async function main(): Promise<void> {
 
   if (payload.stop_hook_active === true) return;
 
-  const guardrail = resolveStopGuardrailEnabled();
+  // A switch that cannot be read keeps the reminder on, its default.
+  const guardrail = stopGuardrailEnabled();
   // Past the guardrail's switch the deliver hook waits for this producer.
   const handsOver = guardrail && stopAdvisoryHandsOver(payload);
   let fires = false;

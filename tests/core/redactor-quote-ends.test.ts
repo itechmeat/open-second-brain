@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
 
-import { redactRawOutput } from "../../src/core/redactor.ts";
+import {
+  endsWithLabel,
+  redactRawOutput,
+  scanRawOutput,
+  wordAbsentFrom,
+} from "../../src/core/redactor.ts";
 import { expectLinear, LINEAR_TEST_TIMEOUT_MS } from "../helpers/linear-time.ts";
 import { Draw } from "../helpers/redactor-corpus.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
@@ -148,6 +153,11 @@ describe("a closed value longer than any bound is read to its closing quote", ()
   });
 });
 
+/** `text` for a failure message, its filler runs shortened. */
+function shown(text: string): string {
+  return JSON.stringify(text.replace(/(?:lorem ipsum[ \n]){4,}/g, "<filler>"));
+}
+
 /** A generated quoted value, its parts and whether it closes. */
 function generatedValue(
   d: Draw,
@@ -155,15 +165,29 @@ function generatedValue(
 ): { text: string; words: string[]; closed: boolean } {
   const words: string[] = [];
   let body = "";
+  // A value that never closes ends with its line: a line break inside it
+  // only where a closing quote follows.
+  const closed = d.int(0, 4) !== 0;
   const parts = d.int(1, 5);
   for (let i = 0; i < parts; i += 1) {
     const w = word(d);
     words.push(w);
-    const joint = d.pick([" ", " ", `${quote}${quote}`, quote === '"' ? '\\"' : "''", " - "]);
-    body += i === 0 ? w : `${joint}${w}`;
+    const joint = d.pick([
+      " ",
+      " ",
+      `${quote}${quote}`,
+      quote === '"' ? '\\"' : "''",
+      " - ",
+      "\n",
+      " atoken: ",
+      " x_token= ",
+    ]);
+    body += i === 0 ? w : `${closed || joint !== "\n" ? joint : " "}${w}`;
   }
-  if (d.int(0, 3) === 0) body = `${"lorem ipsum ".repeat(d.int(300, 500))}${body}`;
-  const closed = d.int(0, 4) !== 0;
+  if (d.int(0, 3) === 0) {
+    const filler = closed && d.int(0, 1) === 0 ? "lorem ipsum\n" : "lorem ipsum ";
+    body = `${filler.repeat(d.int(300, 500))}${body}`;
+  }
   return { text: `${quote}${body}${closed ? quote : ""}`, words, closed };
 }
 
@@ -186,13 +210,11 @@ describe("generated quoted values", () => {
       const text = `${d.pick(["", "note: ", "run "])}${family.entry(v.text)}${v.closed ? " tail" : ""}\nnext line`;
       const out = redactRawOutput(text, WHOLE);
       for (const w of v.words) {
-        if (out.includes(w))
-          throw new Error(`survived ${w}: ${JSON.stringify(text)} -> ${JSON.stringify(out)}`);
+        if (out.includes(w)) throw new Error(`survived ${w}: ${shown(text)} -> ${shown(out)}`);
       }
       expect(out).toContain("next line");
       const again = redactRawOutput(out, WHOLE);
-      if (again !== out)
-        throw new Error(`not idempotent: ${JSON.stringify(out)} -> ${JSON.stringify(again)}`);
+      if (again !== out) throw new Error(`not idempotent: ${shown(out)} -> ${shown(again)}`);
     }
   });
 
@@ -252,4 +274,412 @@ describe("the readings of long values stay linear", () => {
       LINEAR_TEST_TIMEOUT_MS,
     );
   }
+});
+
+/**
+ * A label is a word a later rule reads as one: a credential word with no
+ * letter or digit glued in front of it. A credential word glued to a word
+ * (`atoken:`) is a word of the value, so the value is read whole.
+ */
+describe("a word that only looks like a label leaves its value read whole", () => {
+  for (const family of FAMILIES) {
+    for (const quote of ['"', "'"] as const) {
+      test(`${family.name}, ${quote === '"' ? "double" : "single"} quotes`, () => {
+        const d = new Draw(family.name.length * 11 + quote.charCodeAt(0));
+        const [first, last] = [word(d), word(d)];
+        const out = redactRawOutput(
+          `${family.entry(`${quote}${first} atoken: ${last}${quote}`)} kept7word`,
+          WHOLE,
+        );
+        expect(out).not.toContain(first);
+        expect(out).not.toContain(last);
+        expect(out).toContain("kept7word");
+        expect(redactRawOutput(out, WHOLE)).toBe(out);
+      });
+    }
+  }
+
+  test("the review's row: a prefixed JSON key keeps its value hidden and the row JSON", () => {
+    const d = new Draw(187);
+    const [first, last] = [word(d), word(d)];
+    const out = redactRawOutput(
+      `{${fakeCredential('"db_password"', ": ")}"${first} atoken: ${last}", "other": "kept"}`,
+      { maxInput: Number.POSITIVE_INFINITY, redactInfra: true },
+    );
+    expect(out).not.toContain(first);
+    expect(out).not.toContain(last);
+    expect(JSON.parse(out)).toMatchObject({ other: "kept" });
+  });
+
+  test("a label inside a key's value that no later rule reads is hidden with the value", () => {
+    const d = new Draw(188);
+    const [first, last] = [word(d), word(d)];
+    const out = redactRawOutput(
+      `{${fakeCredential("'db_password'", ": ")}'${first} token": ${last}', 'other': 'kept'}`,
+      WHOLE,
+    );
+    expect(out).not.toContain(first);
+    expect(out).not.toContain(last);
+    expect(out).toContain("'other': 'kept'");
+    expect(redactRawOutput(out, WHOLE)).toBe(out);
+  });
+});
+
+/**
+ * A value that crosses a line break is read to its real closing quote
+ * however long it is, so no line of it is left standing and the scan does
+ * not report a whole scan over a value it left half shown.
+ */
+describe("a long value across lines is hidden on every line", () => {
+  for (const family of FAMILIES) {
+    for (const quote of ['"', "'"] as const) {
+      test(`${family.name}, ${quote === '"' ? "double" : "single"} quotes`, () => {
+        const d = new Draw(family.name.length * 13 + quote.charCodeAt(0));
+        const [first, middle, last] = [word(d), word(d), word(d)];
+        const value = `${quote}${first} ${LONG_RUN}\n${middle}\n${last}${quote}`;
+        const scan = scanRawOutput(`${family.entry(value)}\nnext7line`, WHOLE);
+        for (const w of [first, middle, last]) expect(scan.text).not.toContain(w);
+        expect(scan.text).not.toContain("lorem");
+        expect(scan.text).toContain("next7line");
+        expect(scan.truncated).toBe(false);
+        expect(redactRawOutput(scan.text, WHOLE)).toBe(scan.text);
+      });
+    }
+  }
+
+  test("a value with a label inside it, over lines, hides its last line too", () => {
+    const d = new Draw(272);
+    const [first, middle, last] = [word(d), word(d), word(d)];
+    for (const long of ["", LONG_RUN]) {
+      const value = `"${first} ${long}\n${fakeCredential("token", ": ")}${middle}\n${last} end"`;
+      const out = redactRawOutput(`${fakeCredential("PASSWORD", "=", value)}\nnext7line`, WHOLE);
+      for (const w of [first, middle, last]) expect(out).not.toContain(w);
+      expect(out).toContain("next7line");
+      expect(redactRawOutput(out, WHOLE)).toBe(out);
+    }
+  });
+});
+
+/**
+ * A shell assignment inside a JSON string: the reading of its value stops
+ * at the quote that ends the string, so the row around it stays JSON, and a
+ * second run changes nothing.
+ */
+describe("a value inside a JSON string leaves the string's closing quote", () => {
+  const SHELL = FAMILIES.filter((family) =>
+    [
+      "an env assignment",
+      "a prefixed env assignment",
+      "a suffixed env assignment",
+      "a credential flag",
+    ].includes(family.name),
+  );
+  for (const family of SHELL) {
+    test(family.name, () => {
+      const d = new Draw(family.name.length * 17);
+      const [first, last] = [word(d), word(d)];
+      for (const value of [
+        `'${first} ${last}'`,
+        `'${first} ${last}'x`,
+        `'${first} ${LONG_RUN}${last}'`,
+      ]) {
+        const text = `{"note": "${family.entry(value)}", "other": "kept"}`;
+        const out = redactRawOutput(text, {
+          maxInput: Number.POSITIVE_INFINITY,
+          redactInfra: true,
+        });
+        expect(out).not.toContain(first);
+        expect(out).not.toContain(last);
+        expect(JSON.parse(out)).toMatchObject({ other: "kept" });
+        expect(redactRawOutput(out, WHOLE)).toBe(out);
+      }
+    });
+  }
+});
+
+/**
+ * A single-quoted shell value ends at its next single quote, a backslash
+ * before it included (POSIX single quotes escape nothing). Its placeholder
+ * is a closed one, so nothing reads the text after it as more of the value.
+ */
+describe("a single-quoted value that ends in a backslash is a closed value", () => {
+  for (const [name, label] of [
+    ["an env assignment", fakeCredential("PASSWORD", "=")],
+    ["a suffixed env assignment", fakeCredential("SECRET_KEY", "=")],
+    ["a credential flag", fakeCredential("--password", " ")],
+    ["a colon label", fakeCredential("password", ": ")],
+  ] as const) {
+    test(name, () => {
+      const text = `${label}'abc def\\'`;
+      const out = redactRawOutput(text, WHOLE);
+      expect(out).not.toContain("abc");
+      expect(out).not.toContain("def");
+      expect(endsWithLabel(text)).toBe(false);
+      expect(redactRawOutput(out, WHOLE)).toBe(out);
+    });
+  }
+
+  test("a JSON key reads a backslash in single quotes as an escape, so the value stays unfinished", () => {
+    const text = `${fakeCredential("'db_password'", ": ")}'abc def\\'`;
+    expect(redactRawOutput(text, WHOLE)).not.toContain("def");
+    expect(endsWithLabel(text)).toBe(true);
+  });
+});
+
+describe("the label check and the absent word stay linear", () => {
+  const SIZE = 64 * 1024;
+  const CASES: ReadonlyArray<readonly [string, (n: number) => string]> = [
+    ["a run of dashes", (n) => `Done ${"-".repeat(n)}`],
+    ["a run of dashes after a flag's word", (n) => `Done --${"-".repeat(n)}password`],
+    ["a run of identifier parts", (n) => `Done ${"a-".repeat(n / 2)}`],
+    ["a run of credential words", (n) => `Done ${"password".repeat(n / 8)}`],
+    ["a run of signs", (n) => `Done password${" :".repeat(n / 2)}`],
+  ];
+  for (const [form, build] of CASES) {
+    test(
+      form,
+      () => {
+        expectLinear(build, (text) => endsWithLabel(text, WHOLE), SIZE);
+      },
+      LINEAR_TEST_TIMEOUT_MS,
+    );
+  }
+
+  /** The stem, then `count` numbered copies of it. */
+  const heldCopies = (count: number): string =>
+    Array.from({ length: count }, (_, k) => (k === 0 ? "q7held" : `q7held${k - 1}`)).join(" ");
+
+  test(
+    "a text that holds the stem and many numbered copies of it",
+    () => {
+      const text = heldCopies(24_000);
+      expect(text.includes(wordAbsentFrom(text, "q7held"))).toBe(false);
+      expectLinear(heldCopies, (copies) => wordAbsentFrom(copies, "q7held"), 6_000);
+    },
+    LINEAR_TEST_TIMEOUT_MS,
+  );
+
+  test("the absent word is the first of stem, stem0, stem1, … the text does not hold", () => {
+    const d = new Draw(0x2026_1216);
+    for (let n = 0; n < 400; n += 1) {
+      const parts: string[] = [];
+      for (let k = d.int(0, 12); k > 0; k -= 1) {
+        parts.push(
+          d.pick([
+            "q7",
+            "q7held",
+            `q7held${d.int(0, 30)}`,
+            `q7held${d.int(0, 9)}${d.int(0, 9)}`,
+            "held",
+            "x",
+          ]),
+        );
+      }
+      const text = parts.join(d.pick(["", " ", "-"]));
+      let expected = "q7held";
+      for (let k = 0; text.includes(expected); k += 1) expected = `q7held${k}`;
+      expect(wordAbsentFrom(text, "q7held")).toBe(expected);
+    }
+  });
+});
+
+/**
+ * The first hostile review of this round: inputs that left part of a value
+ * standing, or changed on a second run. Each is checked once with the
+ * default options and once with every option on.
+ */
+describe("values the review found standing", () => {
+  const P = fakeCredential("pass", "word");
+  const T = fakeCredential("to", "ken");
+  const B = fakeCredential("Bea", "rer");
+  const ALL = {
+    maxInput: Number.POSITIVE_INFINITY,
+    redactTokens: true,
+    redactInfra: true,
+  } as const;
+  const CASES: ReadonlyArray<readonly [string, string, readonly string[]]> = [
+    ["a label read as a Bearer token", `Use the ${B} ${T}: abc7rest to call it`, ["abc7rest"]],
+    ["a Bearer token with a tilde", `${B} abc~def7rest`, ["def7rest"]],
+    ["a Bearer token with a percent escape", `${B} abc%2Fdef7rest`, ["def7rest"]],
+    ["an unquoted value after a quoted key", `"${P}": hunter7rest`, ["hunter7rest"]],
+    ["an unquoted value after a single-quoted key", `'${P}': hunter7rest`, ["hunter7rest"]],
+    ["a quoted key and an equals sign", `"${P}" = "hunter 7rest"`, ["hunter", "7rest"]],
+    ["a word that opens like a literal", `"${P}": null7rest`, ["7rest"]],
+    ["a word that opens like a number", `"${P}": 12345rest`, ["rest"]],
+    ["a prefixed key and a word like a literal", `"db_${P}": true7rest`, ["7rest"]],
+    ["an escaped JSON entry", `{\\"${P}\\":\\"abc 7rest\\"}`, ["abc", "7rest"]],
+    [
+      "an empty assignment before a labelled line",
+      `DB_PASSWORD=\nAPI_TOKEN = abc7rest`,
+      ["abc7rest"],
+    ],
+    ["an empty assignment before a colon label", `${P}=\n${T}: zqa7rest`, ["zqa7rest"]],
+    ["a flag before a suffixed assignment", `--${P} secret_key= zqa7rest`, ["zqa7rest"]],
+  ];
+  for (const [name, text, words] of CASES) {
+    test(name, () => {
+      for (const opts of [WHOLE, ALL]) {
+        const out = redactRawOutput(text, opts);
+        for (const w of words) expect(out).not.toContain(w);
+        expect(redactRawOutput(out, opts)).toBe(out);
+      }
+    });
+  }
+
+  test("an escaped JSON entry stays inside its string", () => {
+    const out = redactRawOutput(
+      JSON.stringify({ body: JSON.stringify({ [P]: "abc 7rest", k: "v" }) }),
+      WHOLE,
+    );
+    expect(out).not.toContain("7rest");
+    expect(JSON.parse(JSON.parse(out).body)).toMatchObject({ k: "v" });
+  });
+
+  test("an unfinished value a first run wrote is read the same by a second", () => {
+    for (const text of [
+      `${T}: "a\nb""\nc\\"d`,
+      `${P}="abc\n${T}: `,
+      `${P}="abc\n${T}: xyz`,
+      `${P}: "a\n""\n7rest\\"`,
+    ]) {
+      const out = redactRawOutput(text, WHOLE);
+      expect(redactRawOutput(out, WHOLE)).toBe(out);
+    }
+  });
+
+  test(
+    "the absent word stays linear for a stem of digits",
+    () => {
+      expect("1".repeat(64_000).includes(wordAbsentFrom("1".repeat(64_000), "1"))).toBe(false);
+      expectLinear(
+        (n) => "1".repeat(n),
+        (digits) => wordAbsentFrom(digits, "1"),
+        16_000,
+      );
+    },
+    LINEAR_TEST_TIMEOUT_MS,
+  );
+});
+
+/** The second hostile review of this round. */
+describe("values the second review found standing", () => {
+  const P = fakeCredential("pass", "word");
+  const T = fakeCredential("to", "ken");
+  const ALL = {
+    maxInput: Number.POSITIVE_INFINITY,
+    redactTokens: true,
+    redactInfra: true,
+  } as const;
+  const LONG_WORD = "N6pYH0jSBudM5oXG".repeat(1600);
+
+  test("a one-word value however long", () => {
+    for (const label of [
+      fakeCredential("PASS", "WORD="),
+      `--${P} `,
+      fakeCredential("SECRET", "_KEY="),
+    ]) {
+      for (const opts of [WHOLE, ALL]) {
+        const out = redactRawOutput(`export ${label}${LONG_WORD} after`, opts);
+        expect(out).not.toContain(LONG_WORD.slice(0, 32));
+        expect(out).toContain("after");
+      }
+    }
+  });
+
+  const CASES: ReadonlyArray<readonly [string, string, readonly string[]]> = [
+    [
+      "a colon label glued inside a word value",
+      `${P.toUpperCase()}=abc,${T.toUpperCase()}: hunter two7x`,
+      ["hunter", "two7x"],
+    ],
+    ["a flag after a backtick", `run \`--${P} hunter7x\` first`, ["hunter7x"]],
+    ["a flag after a colon", `flags:--${P} hunter7x`, ["hunter7x"]],
+    ["a flag after a comma", `a,--${P} hunter7x`, ["hunter7x"]],
+    ["a subscript key", `config['${P}'] = 'hunter two7x'`, ["hunter", "two7x"]],
+    ["a subscript prefixed key", `os.environ["DB_${P.toUpperCase()}"] = "hunter7x"`, ["hunter7x"]],
+    ["a hash rocket after a quoted key", `'${P}' => 'hunter two7x'`, ["hunter", "two7x"]],
+    ["a hash rocket after a bare key", `${P} => hunter7x`, ["hunter7x"]],
+    ["a key in backticks", `UPDATE users SET \`${P}\` = 'two words7x'`, ["two", "words7x"]],
+    [
+      "an escaped quote in an escaped JSON value",
+      JSON.stringify({ body: JSON.stringify({ [P]: 'abc" def7x' }) }),
+      ["abc", "def7x"],
+    ],
+  ];
+  for (const [name, text, words] of CASES) {
+    test(name, () => {
+      for (const opts of [WHOLE, ALL]) {
+        const out = redactRawOutput(text, opts);
+        for (const w of words) expect(out).not.toContain(w);
+        expect(redactRawOutput(out, opts)).toBe(out);
+      }
+    });
+  }
+
+  test("a quoted key whose quoted value holds another label: hidden whole, and a second run changes nothing", () => {
+    for (const text of [
+      `{"${P}": '${T}: abc'}`,
+      `{"${P}": 'hunter two7x ${T}: y'}`,
+      `{"db_${P}": "hunter two7x ${T}: 'abc", "user": "bob"}`,
+      `"${P}":''"`,
+      `'${T}':""'`,
+    ]) {
+      for (const opts of [WHOLE, ALL]) {
+        const out = redactRawOutput(text, opts);
+        expect(out).not.toContain("hunter");
+        expect(out).not.toContain("two7x");
+        expect(redactRawOutput(out, opts)).toBe(out);
+      }
+    }
+  });
+});
+
+/** The third hostile review of this round. */
+describe("values the third review found standing", () => {
+  const P = fakeCredential("pass", "word");
+  const T = fakeCredential("to", "ken");
+  const ALL = {
+    maxInput: Number.POSITIVE_INFINITY,
+    redactTokens: true,
+    redactInfra: true,
+  } as const;
+  const CASES: ReadonlyArray<readonly [string, string, readonly string[]]> = [
+    ["a flag glued inside a word value", `${T}=abc;--${P} zq7s1`, ["zq7s1"]],
+    ["a Bearer scheme glued inside a word value", `api_key=abc;Bearer zq7s1`, ["zq7s1"]],
+    ["a flag glued after a flag's value", `--${T} a|--${P} zq7s1`, ["zq7s1"]],
+    [
+      "an escaped quote, then a label, in a colon value",
+      `${P}: "lorem ipsum \\" ${T}: zq7s1" zq7s2 zq7s3`,
+      ["zq7s1", "zq7s2", "zq7s3"],
+    ],
+    [
+      "an escaped quote, then a label, in a long env value",
+      `${P}="${"lorem ipsum ".repeat(450)}\\" ${T}: zq7s1" zq7s2 zq7s3`,
+      ["zq7s1", "zq7s2", "zq7s3"],
+    ],
+    [
+      "an escaped quote, then a label, in a short env value",
+      `${P}="lorem ipsum \\" ${T}: zq7s1" zq7s2 zq7s3`,
+      ["zq7s1", "zq7s2", "zq7s3"],
+    ],
+  ];
+  for (const [name, text, words] of CASES) {
+    test(name, () => {
+      for (const opts of [WHOLE, ALL]) {
+        const out = redactRawOutput(text, opts);
+        for (const w of words) expect(out).not.toContain(w);
+        expect(redactRawOutput(out, opts)).toBe(out);
+      }
+    });
+  }
+
+  test("an escaped JSON entry with a bare value reads the same on a second run", () => {
+    const out = redactRawOutput(`\\"${P}\\":abc def`, WHOLE);
+    expect(out).not.toContain("abc");
+    expect(redactRawOutput(out, WHOLE)).toBe(out);
+  });
+
+  test("a label that ends with a hash rocket ends its text", () => {
+    expect(endsWithLabel(`config api_key =>`, WHOLE)).toBe(true);
+  });
 });

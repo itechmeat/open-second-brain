@@ -3,6 +3,7 @@ import { basename, join } from "node:path";
 
 import {
   endsWithLabel as redactorEndsWithLabel,
+  labelEnding,
   privateRegionSpans,
   REDACTION_PLACEHOLDER,
   redactRawOutput,
@@ -183,12 +184,17 @@ const KEPT_FIELDS: ReadonlySet<string> = new Set(["timestamp", "ok"]);
 
 /**
  * Whether a record field keeps its place out of every reading across
- * strings: a kept field ({@link KEPT_FIELDS}) holding a scalar. Its text
- * still goes through the redactor; a kept field holding a list or an
- * object (no record the types allow) is read like any other.
+ * strings: a kept field ({@link KEPT_FIELDS}) holding the type its record
+ * declares (`timestamp` a string, checked to be a date; `ok` a flag). Its
+ * text still goes through the redactor; a kept field holding anything else
+ * (no record the types allow) is read like any other, so a label before it
+ * hides it.
  */
 function keptField(top: boolean, key: string, value: unknown): boolean {
-  return top && KEPT_FIELDS.has(key) && (value === null || typeof value !== "object");
+  if (!top) return false;
+  if (key === "timestamp") return typeof value === "string";
+  if (key === "ok") return typeof value === "boolean";
+  return false;
 }
 
 /**
@@ -275,70 +281,98 @@ function scalarText(value: unknown): string {
 
 /**
  * One key or value of the record, in the order its JSON row holds them:
- * its text, whether it is a key, and its depth (the keys and the scalar
- * values of an object, and the scalar items of a list, share the depth of
- * their container; what a nested list or object holds is one deeper).
+ * its text, and the places (in that order) of the value a label at its end
+ * names (`named`).
  */
 interface RowText {
   readonly text: string;
-  readonly key: boolean;
-  readonly depth: number;
+  /** Places `[start, end)` of the value this text names when it ends with a label. */
+  named: readonly [number, number];
+  /**
+   * A kept field's value ({@link keptField}): it keeps its place, but a
+   * label at its end still names the value after it.
+   */
+  readonly kept: boolean;
+}
+
+/**
+ * One item of the row in the order a reader meets it: an entry of an
+ * object (its key, if the row shows one, and its value), a value, or a key.
+ * `start` and `end` are the places of the texts it spans; an empty list or
+ * object spans none.
+ */
+interface RowItem {
+  readonly start: number;
+  end: number;
 }
 
 /**
  * Every key and value of the record, in the order its JSON row holds them:
- * the record's own field names and the values of the kept fields left out.
+ * the record's own field names left out, the values of the kept fields in
+ * (never hidden, but read for a label at their end).
+ * Each text also gets the value a label at its end would name: for a key,
+ * the value it names; for a value, the item that follows it in the row - the
+ * next item of its list or object, or, when it ends its list or object, the
+ * item after the innermost one it closes - whole, with everything it holds.
+ * The items are recorded with their bounds as the walk meets them, so a
+ * value is never told by how deep its texts stand: an empty list is an item
+ * of its own, and a list that closes is never read as running on into the
+ * list after it.
  */
-function rowTexts(value: unknown, top: boolean, depth = 0, out: RowText[] = []): RowText[] {
-  if (value === null || typeof value !== "object") {
-    out.push({ text: scalarText(value), key: false, depth });
-  } else if (Array.isArray(value)) {
-    for (const item of value) {
-      rowTexts(item, false, item !== null && typeof item === "object" ? depth + 1 : depth, out);
+function rowTexts(tree: unknown): RowText[] {
+  const texts: RowText[] = [];
+  const items: RowItem[] = [];
+  /** For each text, the place in `items` of the item it is (a key or a scalar). */
+  const own: number[] = [];
+  /** For each key text, the place in `items` of the value it names. */
+  const valueItem = new Map<number, number>();
+  const open = (): RowItem => {
+    const item = { start: texts.length, end: texts.length };
+    items.push(item);
+    return item;
+  };
+  const leaf = (text: string, kept = false): number => {
+    const item = open();
+    own.push(items.length - 1);
+    texts.push({ text, named: [0, 0], kept });
+    item.end = texts.length;
+    return texts.length - 1;
+  };
+  const walk = (value: unknown, top: boolean): void => {
+    if (value === null || typeof value !== "object") {
+      leaf(scalarText(value));
+      return;
     }
-  } else {
-    for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
-      if (keptField(top, key, child)) continue;
-      if (!(top && RECORD_FIELDS.has(key))) out.push({ text: key, key: true, depth });
-      const nested = child !== null && typeof child === "object";
-      rowTexts(child, false, nested ? depth + 1 : depth, out);
+    const container = open();
+    if (Array.isArray(value)) {
+      for (const child of value) walk(child, false);
+    } else {
+      for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
+        if (keptField(top, key, child)) {
+          leaf(scalarText(child), true);
+          continue;
+        }
+        const entry = open();
+        if (!(top && RECORD_FIELDS.has(key))) {
+          const at = leaf(key);
+          valueItem.set(at, items.length);
+        }
+        walk(child, false);
+        entry.end = texts.length;
+      }
     }
+    container.end = texts.length;
+  };
+  walk(tree, true);
+  for (let k = 0; k < texts.length; k += 1) {
+    // A key names its value; a value names the item after it, which comes
+    // right after its own item when the items are read in order (a key or
+    // a scalar holds no item of its own).
+    const at = valueItem.get(k) ?? own[k]! + 1;
+    const item = items[at];
+    texts[k]!.named = item === undefined ? [0, 0] : [item.start, item.end];
   }
-  return out;
-}
-
-/**
- * The places of the value a key at `at` names: its scalar right after it,
- * or every key and value of the list or object it holds (none for an
- * empty one).
- */
-function valueOfKey(texts: readonly RowText[], at: number): number[] {
-  const depth = texts[at]!.depth;
-  const next = texts[at + 1];
-  if (next === undefined) return [];
-  if (!next.key && next.depth === depth) return [at + 1];
-  const out: number[] = [];
-  for (let k = at + 1; k < texts.length && texts[k]!.depth > depth; k += 1) out.push(k);
-  return out;
-}
-
-/**
- * The places of the next value in the row after the string at `at`, the
- * value a label at its end names: for a key, the value it names; else the
- * next item whole - a scalar, an entry (its key and its value), or a list
- * or an object with everything it holds - wherever in the row it stands.
- */
-function nextValue(texts: readonly RowText[], at: number): number[] {
-  const here = texts[at]!;
-  if (here.key) return valueOfKey(texts, at);
-  const next = texts[at + 1];
-  if (next === undefined) return [];
-  if (next.depth > here.depth) {
-    const out: number[] = [];
-    for (let k = at + 1; k < texts.length && texts[k]!.depth > here.depth; k += 1) out.push(k);
-    return out;
-  }
-  return next.key ? [at + 1, ...valueOfKey(texts, at + 1)] : [at + 1];
+  return texts;
 }
 
 /**
@@ -347,51 +381,99 @@ function nextValue(texts: readonly RowText[], at: number): number[] {
  * across a line break of their own: a private region opened in one string
  * and closed in a later one (or never closed, which hides everything after
  * it), every string it touches; the whole next value after a string that
- * ends with a label ({@link endsWithLabel}, {@link nextValue}); and a
- * string whose lines a reading joins ({@link readsAcrossLines}). Read on
+ * ends with a label ({@link labelEnding}; the value is the one `named` in
+ * {@link rowTexts}), and, when that label's quoted value never closes, every
+ * string up to the first that holds its quote; and a string whose lines a
+ * reading joins ({@link readsAcrossLines}). A kept field is never hidden,
+ * but a label at its end hides what it names. Read on
  * the raw strings: redacted one by one first, an open tag alone would
- * already be gone, and so would the region it opens.
+ * already be gone, and so would the region it opens. The regions and the
+ * strings are both in order, so they are walked side by side: each region
+ * is set against the strings it overlaps only.
  */
 function crossedTexts(rows: readonly RowText[]): Set<number> {
   const texts = rows.map((row) => row.text);
-  const hidden = new Set<number>();
+  const count = texts.length;
+  // Every reading below hides a run of places; the runs are summed once at
+  // the end, so a value named by many labels, nested in one another, costs
+  // its length once, not once per label.
+  const marks = new Int32Array(count + 1);
+  const hide = (start: number, end: number): void => {
+    if (start >= end) return;
+    marks[start]! += 1;
+    marks[end]! -= 1;
+  };
   const starts: number[] = [];
   let at = 0;
   for (const text of texts) {
     starts.push(at);
     at += text.length + 1;
   }
+  let first = 0;
   for (const span of privateRegionSpans(texts.join("\n"))) {
-    texts.forEach((text, k) => {
+    // The strings before this region end before it, and before every later one.
+    while (first < count && starts[first]! + texts[first]!.length + 1 <= span.start) first += 1;
+    for (let k = first; k < count && starts[k]! < span.end; k += 1) {
       const start = starts[k]!;
-      const end = start + text.length;
-      const overlaps = span.start < end + 1 && span.end > start;
-      const inside = span.start >= start && span.end <= end;
-      if (overlaps && !inside) hidden.add(k);
-    });
+      const inside = span.start >= start && span.end <= start + texts[k]!.length;
+      if (!inside) hide(k, k + 1);
+    }
+  }
+  // For each place, the first place at or after it whose text holds each
+  // kind of quote: a quote a string opened and never closed is closed only
+  // by a later string that holds that quote.
+  const nextDouble = new Int32Array(count + 1).fill(count);
+  const nextSingle = new Int32Array(count + 1).fill(count);
+  for (let k = count - 1; k >= 0; k -= 1) {
+    nextDouble[k] = texts[k]!.includes('"') ? k : nextDouble[k + 1]!;
+    nextSingle[k] = texts[k]!.includes("'") ? k : nextSingle[k + 1]!;
   }
   texts.forEach((text, k) => {
-    if (readsAcrossLines(text)) hidden.add(k);
-    if (k + 1 < texts.length && endsWithLabel(text)) {
-      for (const place of nextValue(rows, k)) hidden.add(place);
+    if (readsAcrossLines(text)) hide(k, k + 1);
+    if (k + 1 >= count) return;
+    const ending = labelEnding(text, WHOLE);
+    if (ending === null) return;
+    const [start, end] = rows[k]!.named;
+    hide(start, end);
+    // An unfinished value runs on through the strings after it, up to and
+    // including the first that holds its quote, or to the end of the row.
+    if (ending.unfinished !== null) {
+      const close = (ending.unfinished === '"' ? nextDouble : nextSingle)[k + 1]!;
+      hide(k + 1, Math.min(close + 1, count));
     }
   });
+  const hidden = new Set<number>();
+  let depth = 0;
+  for (let k = 0; k < count; k += 1) {
+    depth += marks[k]!;
+    if (depth > 0 && !rows[k]!.kept) hidden.add(k);
+  }
   return hidden;
 }
 
-/** `name`, or `name (2)`, `name (3)`, …: the first one `taken` does not hold. */
-function freeName(name: string, taken: Record<string, unknown>): string {
+/**
+ * `name`, or `name (2)`, `name (3)`, …: the first one `taken` does not
+ * hold. `tried` remembers, per name, the number the last search for it
+ * stopped at, so a name the redactor gives many keys costs one step per key,
+ * not a search from 2 each time.
+ */
+function freeName(
+  name: string,
+  taken: Record<string, unknown>,
+  tried: Map<string, number>,
+): string {
   if (!Object.hasOwn(taken, name)) return name;
-  let n = 2;
+  let n = tried.get(name) ?? 2;
   while (Object.hasOwn(taken, `${name} (${n})`)) n += 1;
+  tried.set(name, n + 1);
   return `${name} (${n})`;
 }
 
 /**
  * The record rebuilt with every value and key in {@link rowTexts} order:
- * one in `hidden`, or any value under a key that names a credential (at
- * any depth below it, a list's items and a nested object's values
- * included, whatever their type), replaced by the placeholder; every other
+ * one in `hidden`, or any key or value under a key that names a credential
+ * (at any depth below it, a list's items and a nested object's keys and
+ * values included, whatever their type), replaced by the placeholder; every other
  * string, key or value, through the raw redactor; numbers, flags and nulls
  * kept. Keys that come out the same are told apart, so no value is lost.
  */
@@ -413,15 +495,24 @@ function rebuilt(
   // No prototype: an entry named `__proto__` is an own entry, never the
   // object's prototype, so it is written and no entry is lost.
   const out = Object.create(null) as Record<string, unknown>;
+  const tried = new Map<string, number>();
   for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
     if (keptField(top, key, child)) {
+      // A kept field keeps its place in the row and is never hidden whole.
+      place.next += 1;
       out[key] = typeof child === "string" ? redactRawOutput(child, WHOLE) : child;
       continue;
     }
     let name = key;
     if (!(top && RECORD_FIELDS.has(key))) {
       const k = place.next++;
-      name = freeName(hidden.has(k) ? REDACTION_PLACEHOLDER : redactRawOutput(key, WHOLE), out);
+      // Under a credential key every key is part of the value too (an
+      // object keyed by tokens), so it is hidden like the values.
+      name = freeName(
+        underCredential || hidden.has(k) ? REDACTION_PLACEHOLDER : redactRawOutput(key, WHOLE),
+        out,
+        tried,
+      );
     }
     out[name] = rebuilt(child, hidden, place, false, underCredential || keyHidesValue(key));
   }
@@ -478,7 +569,7 @@ function redactedAuditLine(record: AuditRecord): string {
   if (tree === null || typeof tree !== "object" || Array.isArray(tree)) {
     throw new Error("an audit record must be a JSON object");
   }
-  const hidden = crossedTexts(rowTexts(tree, true));
+  const hidden = crossedTexts(rowTexts(tree));
   const row = rebuilt(tree, hidden, { next: 0 }, true, false);
   const line = JSON.stringify(row);
   const scanned = redactRawOutput(line, WHOLE);

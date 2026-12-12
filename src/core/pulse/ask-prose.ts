@@ -44,6 +44,7 @@
 import { EGRESS_REDACTION_OPTIONS } from "../egress/guard.ts";
 import {
   endsWithLabel,
+  labelReadsPastBlankLine,
   PRIVATE_CLOSE_TAG_RE,
   PRIVATE_OPEN_TAG_RE,
   REDACTION_PLACEHOLDER,
@@ -347,6 +348,7 @@ export type AskProseRefusal =
   | "backtick_in_private"
   | "unmatched_backtick"
   | "escaped_backtick"
+  | "label_in_code"
   | "html"
   | "unscanned"
   | "empty";
@@ -522,7 +524,8 @@ function residue(
  * opens a span that the next run of exactly its length closes, and a span
  * that is one item token alone stays as its text; a refusal when a run
  * has no equal closing run or a backslash stands before a run (grammar
- * rule 5).
+ * rule 5), or when a span ends with a label, whose value is the prose
+ * after the span.
  * Linear: each run's next run of the same length is found in one backward
  * pass.
  */
@@ -557,12 +560,32 @@ function withoutInlineCode(
     if (close === -1) return { refusal: "unmatched_backtick" };
     out.push(paragraph.slice(cursor, open.start));
     const body = paragraph.slice(open.end, runs[close]!.start).trim();
+    // A span that ends with a label names the text after it as its value,
+    // and so does a credential word in a span with a sign right after it
+    // (`` `password` = … ``): removed, the label would be gone and the
+    // value sent as prose.
+    if (labelInCode(body, paragraph, runs[close]!.end)) return { refusal: "label_in_code" };
     out.push(body.length <= TOKEN_SPAN_MAX && INLINE_TOKEN_RE.test(body) ? ` ${body} ` : " ");
     cursor = runs[close]!.end;
     r = close + 1;
   }
   out.push(paragraph.slice(cursor));
   return { text: out.join("") };
+}
+
+/** A sign of a label, after white space, at the start of a text. */
+const SIGN_AHEAD_RE = /^[ \t]*(?:=>|[:=])/u;
+
+/**
+ * Whether an inline code span with `body`, its closing run ending at `after`
+ * of `paragraph`, holds a label whose value is the prose after it: the body
+ * ends with a label, or a sign follows the span and the body read with that
+ * sign does.
+ */
+function labelInCode(body: string, paragraph: string, after: number): boolean {
+  if (endsWithLabel(body, EGRESS_REDACTION_OPTIONS)) return true;
+  const sign = SIGN_AHEAD_RE.exec(paragraph.slice(after, after + 16));
+  return sign !== null && endsWithLabel(`${body}${sign[0].trim()}`, EGRESS_REDACTION_OPTIONS);
 }
 
 /** Whether a `<` at `at` of `text` opens a tag, a comment or a declaration (grammar rule 5). */
@@ -591,9 +614,13 @@ function vouchedParagraphs(text: string): string[] | AskProseRefusal {
   // The lines a private region's tags stand on, and no backtick inside one.
   const tagged = new Set<number>();
   let at = 0;
+  // The next backtick at or after each region's start, found once and kept
+  // while the regions pass it: each search starts where the last ended.
+  let tick = -1;
   for (const span of spans) {
-    const tick = text.indexOf("`", span.start);
-    if (tick !== -1 && tick < span.end) return "backtick_in_private";
+    if (tick !== -2 && tick < span.start) tick = text.indexOf("`", span.start);
+    if (tick === -1) tick = -2;
+    if (tick >= 0 && tick < span.end) return "backtick_in_private";
     while (lines[at + 1] !== undefined && lines[at + 1]!.start <= span.start) at += 1;
     tagged.add(at);
     let last = at;
@@ -629,13 +656,21 @@ function vouchedParagraphs(text: string): string[] | AskProseRefusal {
     return null;
   };
   // A prose line that ends with a label: the lines after it, up to a blank
-  // line, are its value, whatever they are read as, and none is sent. The
+  // line, are its value, whatever they are read as, and none is sent. A
+  // label the redactor reads on past a blank line (`password=`, `Bearer`)
+  // with no line after it before one names the next paragraph instead. The
   // label keeps the placeholder as its value, so no later reading takes the
   // next paragraph (joined after a line break) for the value it lost.
   let valueRuns = false;
+  let pastBlank = false;
+  let taken = false;
   for (let i = 0; i < lines.length; i += 1) {
     if (valueRuns) {
-      if (!blankLine(lines[i]!.text)) continue;
+      if (!blankLine(lines[i]!.text)) {
+        taken = true;
+        continue;
+      }
+      if (pastBlank && !taken) continue;
       valueRuns = false;
     }
     if (kinds[i] !== "prose") {
@@ -645,6 +680,8 @@ function vouchedParagraphs(text: string): string[] | AskProseRefusal {
     }
     const line = residue(lines[i]!, spans, firstSpan[i]!, true);
     valueRuns = endsWithLabel(line, EGRESS_REDACTION_OPTIONS);
+    pastBlank = valueRuns && labelReadsPastBlankLine(line, EGRESS_REDACTION_OPTIONS);
+    taken = false;
     paragraph.push(valueRuns ? `${line.trimEnd()} ${REDACTION_PLACEHOLDER}` : line);
   }
   const refused = flush();
@@ -780,7 +817,9 @@ export function prepareAskProse(text: string): PreparedAskProse {
     // as a value this run hid: it stands in for a word the answer does not
     // hold, and is put back once the hidden values are known.
     const joined = vouched.join("\n\n");
-    const held = wordAbsentFrom(joined, "q7held");
+    // Stars around the word, as around the placeholder, so a label glued
+    // after it is still glued after a character that ends a word.
+    const held = `*${wordAbsentFrom(joined, "q7held")}*`;
     const laid = scanRawOutput(
       laidOut(joined.replaceAll(REDACTION_PLACEHOLDER, held)),
       EGRESS_REDACTION_OPTIONS,

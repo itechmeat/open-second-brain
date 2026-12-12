@@ -76,8 +76,11 @@ describe("what each shape comes out as", () => {
       fakeCredential('{"db_password": "alpha', ' token beta", "user": "bob"}'),
       `{"db_password": ${Q}, "user": "bob"}`,
     ],
-    // A credential word inside a quoted value that is a label keeps its own reading.
-    [fakeCredential('PASSWORD="first', ' token: last" next'), `PASSWORD=${PH} token: ${Q}`],
+    // A label inside a quoted value: the value is read to its closing quote
+    // and on to the end of its line, everything the label's own reading took
+    // included, so no word of the value before the label stays.
+    [fakeCredential('PASSWORD="first', ' token: last" next'), `PASSWORD=${PH}`],
+    [fakeCredential('PASSWORD="first second', ' token: last" next\nkept'), `PASSWORD=${PH}\nkept`],
     // Block headers with the indentation indicator first, and with a comment.
     ["- password: |2-\n    hunter2x\n- other: kept", `- password: ${Q}\n- other: kept`],
     ["password: | # rotated\n  hunter2x\nother: kept", `password: ${Q}\nother: kept`],

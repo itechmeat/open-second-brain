@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { appendAuditRecord } from "../../src/core/reliability/audit.ts";
+import { expectLinear, LINEAR_TEST_TIMEOUT_MS } from "../helpers/linear-time.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
 import { Draw, generateCorpus } from "../helpers/redactor-corpus.ts";
 
@@ -115,9 +116,14 @@ class Rows {
   list(depth: number): unknown[] {
     const out: unknown[] = [];
     for (let i = this.d.int(1, 4); i > 0; i -= 1) {
-      switch (this.d.int(0, 4)) {
+      switch (this.d.int(0, 5)) {
         case 0:
           out.push(this.d.pick(LABELS), this.secretValue(depth));
+          break;
+        case 4:
+          // A label that ends its own list: its value is the item after
+          // that list, wherever the list closes.
+          out.push([this.plain(depth + 1), this.d.pick(LABELS)], this.secretValue(depth));
           break;
         case 1:
           out.push(this.multiline());
@@ -194,5 +200,156 @@ describe("generated audit rows", () => {
       if (Object.keys(row["details"] as object).length !== Object.keys(details).length)
         throw new Error(`lost: ${JSON.stringify(details)}\nrow: ${line}`);
     }
+  });
+});
+
+/** The details of a written row. */
+function detailsOf(details: Record<string, unknown>): unknown {
+  return (JSON.parse(written(details)) as Record<string, unknown>)["details"];
+}
+
+const FLAG = fakeCredential("--pass", "word");
+const P = "***REDACTED***";
+
+/**
+ * The value a label at the end of a string names is the next item of the
+ * row: the item after the string in its list or object, or, when the string
+ * ends its list, the item after that list. It is hidden whole, and nothing
+ * else is.
+ */
+describe("a label's value is the next item of the row, read by its bounds", () => {
+  test("a list after the label is hidden, the list after it kept", () => {
+    expect(detailsOf({ argv: [FLAG, ["sample"], ["kept"]] })).toEqual({
+      argv: [FLAG, [P], ["kept"]],
+    });
+  });
+
+  test("a label that ends its list names the whole list after it", () => {
+    expect(detailsOf({ argv: [[FLAG], ["sample", "second"], "kept"] })).toEqual({
+      argv: [[FLAG], [P, P], "kept"],
+    });
+  });
+
+  test("an empty list after the label is its value: the item after it is kept", () => {
+    expect(detailsOf({ argv: [FLAG, [], "kept"] })).toEqual({ argv: [FLAG, [], "kept"] });
+  });
+
+  test("a label that ends a nested object names the next entry of the object around it", () => {
+    expect(detailsOf({ a: { b: FLAG }, c: "sample", d: "kept" })).toEqual({
+      a: { b: FLAG },
+      [P]: P,
+      d: "kept",
+    });
+  });
+
+  test("a label deep in lists names the item after the lists it closes", () => {
+    expect(detailsOf({ argv: [[[FLAG]], { x: "sample" }, "kept"] })).toEqual({
+      argv: [[[FLAG]], { [P]: P }, "kept"],
+    });
+  });
+});
+
+describe("a single-quoted value that ends in a backslash is closed in the row", () => {
+  test("the entry after it is kept", () => {
+    const value = `${fakeCredential("PASS", "WORD=")}'abc def\\'`;
+    const details = detailsOf({ cmd: value, other: "kept" }) as Record<string, unknown>;
+    expect(details["other"]).toBe("kept");
+    expect(JSON.stringify(details)).not.toContain("def");
+  });
+});
+
+describe("the writer's cost stays linear", () => {
+  /** `count` notes, each a private region closed in its own string. */
+  const notesOf = (count: number): string[] =>
+    Array.from({ length: count }, (_, k) => `<private>n${k}</private>`);
+
+  test(
+    "many private regions, each closed in its own string",
+    () => {
+      const notes = notesOf(40_000);
+      const details = detailsOf({ notes }) as Record<string, unknown>;
+      expect((details["notes"] as unknown[]).length).toBe(notes.length);
+      expectLinear(notesOf, (many) => detailsOf({ notes: many }), 4_000);
+    },
+    LINEAR_TEST_TIMEOUT_MS,
+  );
+
+  /** `count` keys that come out of the redactor as the same name. */
+  const collidingKeys = (count: number): Record<string, unknown> => {
+    const details: Record<string, unknown> = {};
+    for (let k = 0; k < count; k += 1) details[`${fakeCredential("pass", "word=")}v${k}`] = k;
+    return details;
+  };
+
+  test(
+    "many keys that come out of the redactor as the same name",
+    () => {
+      const row = detailsOf(collidingKeys(40_000)) as Record<string, unknown>;
+      expect(Object.keys(row).length).toBe(40_000);
+      expectLinear(collidingKeys, (details) => detailsOf(details), 4_000);
+    },
+    LINEAR_TEST_TIMEOUT_MS,
+  );
+});
+
+describe("the review's audit rows", () => {
+  test("a timestamp that ends with a label hides the value after it, and keeps its place", () => {
+    const stamp = `Sat, 30 May 2026 12:00:00 GMT (${fakeCredential("pass", "word")}:`;
+    const path = appendAuditRecord(join(ROOT, "rows"), {
+      ...RECORD,
+      timestamp: stamp,
+      actor: "zq7stamp",
+    });
+    const row = JSON.parse(readFileSync(path, "utf8").trim().split("\n").at(-1)!) as Record<
+      string,
+      unknown
+    >;
+    expect(row["timestamp"]).toBe(stamp);
+    expect(JSON.stringify(row)).not.toContain("zq7stamp");
+  });
+
+  test(
+    "a label in every level of a deep nesting costs linear time",
+    () => {
+      // Each label names everything nested under it: summed per label, the
+      // work grows with the square of the depth. Deeper nestings overflow
+      // the stack of the walk before time is the limit, so the sizes stay
+      // at a few thousand levels and the smaller one is not grown.
+      const nested = (depth: number): Record<string, unknown> => {
+        let details: Record<string, unknown> = { k: "x" };
+        for (let i = 0; i < depth; i += 1) details = { k: FLAG, n: details };
+        return details;
+      };
+      expectLinear(nested, (details) => detailsOf(details), 1_000, { maxSize: 1_000 });
+    },
+    LINEAR_TEST_TIMEOUT_MS,
+  );
+});
+
+describe("the second review's audit rows", () => {
+  test("a field that should be a flag but holds a string is read like any other", () => {
+    const path = appendAuditRecord(join(ROOT, "rows"), {
+      ...RECORD,
+      target: fakeCredential("pass", "word:"),
+      ok: "zq7flag" as unknown as boolean,
+    });
+    expect(readFileSync(path, "utf8").trim().split("\n").at(-1)!).not.toContain("zq7flag");
+  });
+
+  test("the keys of an object under a credential key are hidden", () => {
+    const line = written({
+      api_key: { zq7live: 1 },
+      [fakeCredential("pass", "word")]: { zq7key: true },
+    });
+    for (const key of ["zq7live", "zq7key"]) expect(line).not.toContain(key);
+    expect(Object.keys(JSON.parse(line)["details"] as object)).toHaveLength(2);
+  });
+});
+
+describe("the third review's audit rows", () => {
+  test("a string that ends with a hash rocket hides the item after it", () => {
+    const line = written({ argv: ["config api_key =>", "zq7s1", "kept"] });
+    expect(line).not.toContain("zq7s1");
+    expect(line).toContain("kept");
   });
 });
