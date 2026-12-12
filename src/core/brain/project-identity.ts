@@ -11,7 +11,9 @@
  *     when the operator wrote one (a monorepo package, an alias; via
  *     `named`), else the linked folder's own name (via `linked`), the key
  *     every record written under a link already carries. A pointer naming
- *     another vault neither names nor hides a project.
+ *     another vault neither names nor hides a project, and neither does a
+ *     pointer in a folder step 4 refuses (the home folder, a root, a temp
+ *     root, inside the vault): the home folder's name is the account's.
  *  2. **The repository's remote.** The repository the folder is in, found
  *     by reading files (`git/repo-root.ts`, no process is started): its
  *     common directory, so every linked worktree is the main repository,
@@ -146,24 +148,48 @@ export function remoteRepositoryName(url: string): string | null {
 
 /** How deep `[include]` files are followed, as git bounds it. */
 const INCLUDE_DEPTH_MAX = 10;
+/** How many config files one resolution reads at most, the repository's own included. */
+const INCLUDE_FILES_MAX = 32;
+/** How many bytes of config one resolution reads at most, all files together. */
+const INCLUDE_BYTES_MAX = 1024 * 1024;
+
+/** What one resolution has read so far: every file once, within a fixed budget. */
+interface IncludeBudget {
+  readonly seen: Set<string>;
+  files: number;
+  bytes: number;
+}
 
 /**
  * The remotes the git `config` file `file` names, `name` to `url`, in
  * order, with each `[include] path` read where it stands, as git reads
  * it: a relative path from the including file's folder, `~/` from the
- * home folder, at most {@link INCLUDE_DEPTH_MAX} deep (a file that
- * includes itself ends there). A conditional `[includeIf]` is not
- * followed: git decides it from facts this rule does not read.
+ * home folder, at most {@link INCLUDE_DEPTH_MAX} deep. Each file is read
+ * at most once per resolution (a file included again, or including
+ * itself, adds nothing: the first definition of a remote wins), and the
+ * whole traversal reads at most {@link INCLUDE_FILES_MAX} files and
+ * {@link INCLUDE_BYTES_MAX} bytes, so a crafted include tree cannot make
+ * the resolution slow. A conditional `[includeIf]` is not followed: git
+ * decides it from facts this rule does not read.
  */
 function remotesOfFile(
   file: string,
   home: string,
   depth = 0,
   out: Array<{ name: string; url: string }> = [],
+  budget: IncludeBudget = { seen: new Set(), files: 0, bytes: 0 },
 ): Array<{ name: string; url: string }> {
   if (depth > INCLUDE_DEPTH_MAX) return out;
-  const text = readOwnRegularFile(file, CONFIG_MAX_BYTES, { whole: true });
+  const place = real(file);
+  if (budget.seen.has(place)) return out;
+  budget.seen.add(place);
+  if (budget.files >= INCLUDE_FILES_MAX) return out;
+  budget.files++;
+  const room = INCLUDE_BYTES_MAX - budget.bytes;
+  if (room <= 0) return out;
+  const text = readOwnRegularFile(file, Math.min(CONFIG_MAX_BYTES, room), { whole: true });
   if (text === null) return out;
+  budget.bytes += Buffer.byteLength(text, "utf8");
   let section: "remote" | "include" | null = null;
   let remote: string | null = null;
   for (const raw of text.split(/\r?\n/)) {
@@ -191,7 +217,7 @@ function remotesOfFile(
       const target = path.startsWith("~/")
         ? join(home, path.slice(2))
         : resolve(dirname(file), path);
-      remotesOfFile(target, home, depth + 1, out);
+      remotesOfFile(target, home, depth + 1, out, budget);
       continue;
     }
     if (section !== "remote" || remote === null || key !== "url") continue;
@@ -234,12 +260,27 @@ export function remoteNameOfGitDir(gitDir: string, home: string = homedir()): st
   return chosen === undefined ? null : remoteRepositoryName(chosen.url);
 }
 
-/** The folder of the nearest pointer naming the serving vault, with the name it gives. */
-function pointerPlace(dir: string, vault: string): ProjectPlace | null {
+/**
+ * The folder of the nearest pointer naming the serving vault, with the
+ * name it gives. A pointer in a refused folder ({@link refusedFolder}: the
+ * home folder, a root, a temp root, inside the vault) names no project
+ * and hides none, as a pointer naming another vault: the walk goes on up,
+ * then to the repository, so the account name a home folder carries never
+ * becomes a project key.
+ */
+function pointerPlace(
+  dir: string,
+  vault: string,
+  options: ProjectIdentityOptions,
+): ProjectPlace | null {
   const serving = real(vault);
   let probe = findVaultPointer(dir);
   while (probe !== null) {
-    if (probe.pointer !== null && real(resolve(probe.dir, probe.pointer.vault)) === serving) {
+    if (
+      probe.pointer !== null &&
+      real(resolve(probe.dir, probe.pointer.vault)) === serving &&
+      !refusedFolder(probe.dir, vault, options)
+    ) {
       const named = probe.pointer.project;
       const name = named ?? basename(probe.dir);
       const key = scopedRuleKey(name);
@@ -283,7 +324,7 @@ export function projectPlaceOf(
   try {
     const start = real(dir);
     if (vault !== null) {
-      const linked = pointerPlace(start, vault);
+      const linked = pointerPlace(start, vault, options);
       if (linked !== null) return linked;
       if (isPathInside(start, real(vault), process.platform)) return null;
     }

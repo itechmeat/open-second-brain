@@ -235,7 +235,10 @@ export function resolveBoardProject(
   options: ResolveBoardProjectOptions,
 ): BoardProjectResolution | null {
   if (vault === null || options.reach !== "local" || privateWithheld()) return null;
-  const pointed = projectPlaceOf(dir, vault, { homeDir: options.homeDir });
+  const pointed = projectPlaceOf(dir, vault, {
+    homeDir: options.homeDir,
+    ...(options.tempRoots !== undefined ? { tempRoots: options.tempRoots } : {}),
+  });
   if (pointed !== null && (pointed.identity.via === "linked" || pointed.identity.via === "named")) {
     return { key: pointed.identity.key, via: "linked" };
   }

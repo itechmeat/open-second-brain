@@ -9,7 +9,8 @@
  * credential.
  */
 
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
+import * as fs from "node:fs";
 import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -156,6 +157,39 @@ describe("projectIdentityOf", () => {
     });
   });
 
+  test("a pointer in the home folder or a temp root names no project and hides none", () => {
+    const root = mkTemp("o2b-identity-home-pointer-");
+    const vault = join(root, "vault");
+    mkdirSync(vault, { recursive: true });
+    // The home folder is named after the account; a pointer there must not make it a project.
+    const home = join(root, "alice");
+    mkdirSync(join(home, "Documents"), { recursive: true });
+    writeVaultPointer(home, vault);
+    const homeOpts = { homeDir: home, tempRoots: [] as string[] };
+    expect(projectIdentityOf(home, vault, homeOpts)).toBeNull();
+    expect(projectIdentityOf(join(home, "Documents"), vault, homeOpts)).toBeNull();
+    // The project field of such a pointer names nothing either.
+    writeFileSync(
+      join(home, VAULT_POINTER_FILE),
+      JSON.stringify({ vault, linked_at: null, project: "Alice Notes" }),
+    );
+    expect(projectIdentityOf(join(home, "Documents"), vault, homeOpts)).toBeNull();
+    // A repository below it is still named by its own rule.
+    const atlas = repo(join(home, "src", "atlas-checkout"), origin("https://h/o/atlas.git"));
+    expect(projectIdentityOf(atlas, vault, homeOpts)).toMatchObject({
+      key: "atlas",
+      via: "remote",
+    });
+    // A pointer in a temp root names nothing.
+    const temp = join(root, "scratch");
+    mkdirSync(join(temp, "x"), { recursive: true });
+    writeVaultPointer(temp, vault);
+    expect(projectIdentityOf(join(temp, "x"), vault, opts(root))).toMatchObject({ key: "scratch" });
+    expect(
+      projectIdentityOf(join(temp, "x"), vault, { homeDir: home, tempRoots: [temp] }),
+    ).toBeNull();
+  });
+
   test("a pointer naming another vault neither names nor hides the project", () => {
     const root = mkTemp("o2b-identity-other-vault-");
     const vault = join(root, "vault");
@@ -264,6 +298,56 @@ describe("projectIdentityOf", () => {
     );
     writeFileSync(join(conditional, ".git", "remote.cfg"), origin("https://h/o/atlas.git"));
     expect(projectIdentityOf(conditional, null, opts(root))).toMatchObject({ key: "conditional" });
+  });
+
+  test("the include traversal reads each config file once and stops at a fixed budget", () => {
+    const root = mkTemp("o2b-identity-include-budget-");
+    // Eleven files, each of the first ten including the next three times:
+    // followed blindly that is 3^10 reads of the last file.
+    const fan = repo(
+      join(root, "fan"),
+      "[include]\n\tpath = f1.cfg\n\tpath = f1.cfg\n\tpath = f1.cfg\n",
+    );
+    for (let i = 1; i <= 10; i++) {
+      const next = i < 10 ? `f${i + 1}.cfg` : null;
+      writeFileSync(
+        join(fan, ".git", `f${i}.cfg`),
+        next === null
+          ? origin("https://h/o/atlas.git")
+          : `[include]\n\tpath = ${next}\n\tpath = ${next}\n\tpath = ${next}\n`,
+      );
+    }
+    // A wide tree of distinct files: three new files at every level.
+    const wide = repo(join(root, "wide"), "[include]\n\tpath = w-0.cfg\n");
+    const levels = 6;
+    const files: string[] = ["w-0.cfg"];
+    for (let level = 0; level < levels; level++) {
+      const next: string[] = [];
+      for (const name of files.slice(-(3 ** level))) {
+        const children = [0, 1, 2].map((c) => `${name.replace(".cfg", "")}-${c}.cfg`);
+        writeFileSync(
+          join(wide, ".git", name),
+          `[include]\n${children.map((c) => `\tpath = ${c}\n`).join("")}`,
+        );
+        next.push(...children);
+      }
+      for (const name of next) writeFileSync(join(wide, ".git", name), "[core]\n\tbare = false\n");
+      files.push(...next);
+    }
+    const opens = spyOn(fs, "openSync");
+    try {
+      // The remote at the end of the fan still names the project.
+      expect(projectIdentityOf(fan, null, opts(root))?.key).toBe("atlas");
+      const fanReads = opens.mock.calls.filter((c) => String(c[0]).endsWith(".cfg")).length;
+      expect(fanReads).toBeLessThanOrEqual(10);
+      opens.mockClear();
+      projectIdentityOf(wide, null, opts(root));
+      const wideReads = opens.mock.calls.filter((c) => String(c[0]).endsWith(".cfg")).length;
+      expect(files.length).toBeGreaterThan(1000);
+      expect(wideReads).toBeLessThanOrEqual(32);
+    } finally {
+      opens.mockRestore();
+    }
   });
 
   test("a linked worktree whose own folder is the home folder is no project, as the board says", () => {
