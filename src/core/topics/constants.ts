@@ -120,3 +120,12 @@ export const TOPIC_PAGE_BUDGET = Object.freeze({
   decisions: 25,
   log: 15,
 });
+
+/**
+ * The life of a routing question (`topic-route`): dropped once it has
+ * waited unanswered 72 hours from when the record was first asked about
+ * and two runs that served routing questions have passed since, whichever
+ * comes later. The record then stays where it is, held by no topic, and
+ * may group into a new one; it is never asked about again.
+ */
+export const TOPIC_ROUTE_LIFE = Object.freeze({ ms: 72 * 60 * 60_000, runs: 2 });

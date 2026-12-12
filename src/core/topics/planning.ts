@@ -195,7 +195,10 @@ export type TopicPlanningReport =
        * none (`plan.ts`), with the thresholds the pass applied.
        */
       readonly shortfall: TopicShortfall | null;
-      readonly thresholds: Pick<PlanSettings, "minRecords" | "minSessions">;
+      readonly thresholds: Pick<
+        PlanSettings,
+        "minRecords" | "minSessions" | "minNotes" | "minNoteSessions" | "minNoteDays" | "quietDays"
+      >;
       /** Planned records skipped: private ones on a machine without `private`. */
       readonly skipped: number;
       /** Planned topics not created because their record would not be valid. */
@@ -627,7 +630,14 @@ function planUnderLock(
     splits: plan.splits,
     quiet: plan.quiet,
     shortfall: plan.shortfall,
-    thresholds: { minRecords: settings.minRecords, minSessions: settings.minSessions },
+    thresholds: {
+      minRecords: settings.minRecords,
+      minSessions: settings.minSessions,
+      minNotes: settings.minNotes,
+      minNoteSessions: settings.minNoteSessions,
+      minNoteDays: settings.minNoteDays,
+      quietDays: settings.quietDays,
+    },
     skipped,
     invalid,
     invalidCreates,
@@ -962,6 +972,7 @@ function mergeVerdicts(
     completions: accepted.completions,
     hidden: accepted.hidden,
     kept: accepted.kept,
+    ...(standing.expiredRoutes !== undefined ? { expiredRoutes: standing.expiredRoutes } : {}),
   };
 }
 
@@ -1109,7 +1120,7 @@ function kindsText(kinds: TopicShortfall["closest"]["kinds"]): string {
 /** Why the records no topic holds got no topic. */
 function shortfallText(
   s: TopicShortfall,
-  thresholds: Pick<PlanSettings, "minRecords" | "minSessions">,
+  thresholds: Extract<TopicPlanningReport, { status: "planned" }>["thresholds"],
 ): string {
   const reasons: string[] = [];
   if (s.free > 0) {
@@ -1130,6 +1141,15 @@ function shortfallText(
           ? `, ${more.join(" and ")} short of a topic, which needs ${thresholds.minRecords} records ` +
             `from ${thresholds.minSessions} sessions (topics.new_min_records, topics.new_min_sessions)`
           : ""),
+    );
+  }
+  if (s.belowBar > 0) {
+    reasons.push(
+      `${plural(s.belowBar, "group of related records is", "groups of related records are")} ` +
+        `below the bar for a new topic, which needs ${thresholds.minNotes} notes or decisions ` +
+        `from ${thresholds.minNoteSessions} sessions on ${thresholds.minNoteDays} days, the newest ` +
+        `within ${thresholds.quietDays} days (topics.new_min_notes, topics.new_min_note_sessions, ` +
+        "topics.new_min_note_days, topics.quiet_days); rule signals never count",
     );
   }
   if (s.asked > 0) {

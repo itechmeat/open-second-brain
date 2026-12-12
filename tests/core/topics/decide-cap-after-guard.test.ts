@@ -33,7 +33,7 @@ afterEach(() => {
 const FORMER_RECORDS_PER_PASS = TOPIC_DECISION_LIMITS.recordsPerPass;
 
 function held(topic: string, text: string, partition: StorePartition): void {
-  f.holdRecord(topic, f.signal(text, { partition }));
+  f.holdRecord(topic, f.held(text, { partition }));
 }
 
 /** What a hosted provider in shadow was sent for `use`. */
@@ -51,15 +51,24 @@ function refusedPrivate(operation: string): Array<string | undefined> {
     .map((i) => i.last_release?.reason);
 }
 
-/** Five near-identical signals of one project: one `topic_new` group. */
-/** Five related signals of a theme of their own (`project` names it), from two sessions. */
-function signalGroup(project: string, partition: StorePartition, tag: string): void {
+/**
+ * Five related notes for each group, of a theme of its own (`project`
+ * names it), from three sessions on three days: one `topic_new` group
+ * each. The groups are written side by side, day by day, so every one of
+ * them is recent and each keeps its place in record order.
+ */
+function noteGroups(
+  groups: ReadonlyArray<{ project: string; partition: StorePartition; tag: string }>,
+): void {
   for (let i = 0; i < 5; i++) {
-    f.signal(`${tag} ${project}deprecation ${project}windows ${project}api ${i}`, {
-      partition,
-      project,
-      session: `s${i % 2}`,
-    });
+    if (i === 2 || i === 4) f.nextDay();
+    for (const { project, partition, tag } of groups) {
+      f.held(`${tag} ${project}deprecation ${project}windows ${project}api ${i}`, {
+        partition,
+        project,
+        session: `s${i % 3}`,
+      });
+    }
   }
 }
 
@@ -123,11 +132,13 @@ describe("private items never keep a shareable one from being asked", () => {
   });
 
   test("topic_new: all-private groups do not fill the group cap ahead of a shared one", async () => {
-    for (let g = 0; g < TOPIC_DECISION_LIMITS.groupsPerPass; g++) {
-      signalGroup(`a${String(g).padStart(2, "0")}`, "private", "Private");
-    }
+    const groups = Array.from({ length: TOPIC_DECISION_LIMITS.groupsPerPass }, (_, g) => ({
+      project: `a${String(g).padStart(2, "0")}`,
+      partition: "private" as const,
+      tag: "Private",
+    }));
     // Groups plan in record order: this group comes after every private one.
-    signalGroup("zz", "shared", "SHARED-ONE");
+    noteGroups([...groups, { project: "zz", partition: "shared", tag: "SHARED-ONE" }]);
     const sent = await sentFor("topic_new");
     expect(sent).toContain("SHARED-ONE");
     expect(sent).not.toContain("Private a");
@@ -135,14 +146,16 @@ describe("private items never keep a shareable one from being asked", () => {
 
   test("topic_new: private members make the group's item wait for a local executor", async () => {
     // Members are shown oldest first: the private ones come first here.
+    // One note a day, from three sessions in turn.
     for (let i = 0; i < TOPIC_DECISION_LIMITS.groupMembersShown; i++) {
-      f.signal(`Private deprecation windows for the public API ${i}`, {
+      if (i > 0) f.nextDay();
+      f.held(`Private deprecation windows for the public API ${i}`, {
         partition: "private",
-        session: `s${i % 2}`,
+        session: `s${i % 3}`,
       });
     }
     for (let i = 0; i < 2; i++) {
-      f.signal(`SHARED-ONE deprecation windows for the public API ${i}`, { session: `s${i}` });
+      f.held(`SHARED-ONE deprecation windows for the public API ${i}`, { session: `s${i}` });
     }
     const sent = await sentFor("topic_new");
     expect(sent).toBe("[]");

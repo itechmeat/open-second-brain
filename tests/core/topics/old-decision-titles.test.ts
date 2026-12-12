@@ -137,9 +137,9 @@ describe.each(["switched", "unswitched"] as const)("old decisions, %s machine", 
     expect(held.map((h) => h["text"]).toSorted()).toEqual([...OLD_DECISION_LINES].toSorted());
     render(a);
     const topicsDir = join(fleet!.parent, "view", "topics");
-    // The folder is the topic's creation day and its title.
-    const folder = readdirSync(topicsDir).find((n) => n.endsWith("-журнал-релизов"));
-    const rendered = readFileSync(join(topicsDir, folder!, "topic.md"), "utf8");
+    // The folder is the slug of the topic's first title.
+    const folder = readdirSync(topicsDir).find((n) => n === "журнал-релизов");
+    const rendered = readFileSync(join(topicsDir, folder!, `${folder!}.md`), "utf8");
     expect(decisionLines(rendered).toSorted()).toEqual(
       OLD_DECISION_LINES.map((l) => `- ${l}`).toSorted(),
     );
@@ -249,8 +249,8 @@ describe.each([
     const decisions = viewPage("decisions.md");
     const week = viewPage("history/2026-W47.md");
     const topicsDir = join(fleet!.parent, "view", "topics");
-    const folder = readdirSync(topicsDir).find((n) => n.endsWith("-план"));
-    const topicPage = readFileSync(join(topicsDir, folder!, "topic.md"), "utf8");
+    const folder = readdirSync(topicsDir).find((n) => n === "план");
+    const topicPage = readFileSync(join(topicsDir, folder!, `${folder!}.md`), "utf8");
     for (const page of [decisions, week, topicPage]) {
       expect(page).not.toContain("тайный");
       if (named === null) expect(page).not.toContain(PUBLIC);

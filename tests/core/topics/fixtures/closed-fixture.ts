@@ -27,7 +27,7 @@ import {
 import type { DecisionModelUse } from "../../../../src/core/decision-model/contract.ts";
 import { appendRecord } from "../../../../src/core/store/appender.ts";
 import { MIGRATED_FIELD } from "../../../../src/core/store-migration/migration-records.ts";
-import type { StorePartition } from "../../../../src/core/store/constants.ts";
+import { DAY_MS, type StorePartition } from "../../../../src/core/store/constants.ts";
 import type { StoreHandle } from "../../../../src/core/store/store-open.ts";
 import { newUlid } from "../../../../src/core/store/ulid.ts";
 import { TOPIC_ASSIGN_KIND, TOPIC_CREATE_KIND } from "../../../../src/core/topics/constants.ts";
@@ -47,7 +47,23 @@ export interface ClosedFixture {
   /** Reads without advancing. */
   readonly still: () => number;
   setClock(ms: number): void;
+  /**
+   * Moves the clock a day on, so the next record is written on the next
+   * UTC day: a group opens a new topic only with notes from several days.
+   */
+  nextDay(): void;
   signal(text: string, options?: SignalOptions): string;
+  /**
+   * A note with the options of a signal: what a topic item is derived from
+   * (a rule never is), so the event-kind question is asked about notes.
+   */
+  held(text: string, options?: SignalOptions): string;
+  /**
+   * A decision event (`decision-record`) whose choice is `text`, with the
+   * options of a signal: it counts toward a new topic like a note, and is
+   * never asked the history question a note is.
+   */
+  decided(text: string, options?: SignalOptions): string;
   seedTopic(title: string, options?: { partition?: StorePartition; scope?: string }): string;
   seedItem(topic: string, kind: string, body: Record<string, unknown>): string;
   holdRecord(topic: string, record: string): void;
@@ -99,6 +115,9 @@ export function closedFixture(options: { readonly bindOwner?: boolean } = {}): C
     setClock: (ms) => {
       clock = ms;
     },
+    nextDay: () => {
+      clock += DAY_MS;
+    },
     signal(text, opts = {}) {
       clock += 1000;
       seq += 1;
@@ -130,6 +149,56 @@ export function closedFixture(options: { readonly bindOwner?: boolean } = {}): C
             },
             raw: null,
             raw_shape: "bare",
+          },
+        },
+        { now },
+      ).record.id;
+    },
+    held(text, opts = {}) {
+      clock += 1000;
+      seq += 1;
+      const origin =
+        opts.at === undefined
+          ? {}
+          : { [MIGRATED_FIELD]: { key: `Brain/log/n${seq}.md`, sum: "0" } };
+      return appendRecord(
+        a,
+        {
+          partition: opts.partition ?? "shared",
+          stream: "log",
+          kind: "log-event",
+          agent: "agent-1",
+          body: {
+            timestamp: new Date(opts.at ?? clock).toISOString(),
+            event_type: "note",
+            ...origin,
+            body: {
+              text,
+              ...(opts.project === null ? {} : { project: opts.project ?? "o2b" }),
+              session: opts.session ?? "s1",
+            },
+          },
+        },
+        { now },
+      ).record.id;
+    },
+    decided(text, opts = {}) {
+      clock += 1000;
+      return appendRecord(
+        a,
+        {
+          partition: opts.partition ?? "shared",
+          stream: "log",
+          kind: "log-event",
+          agent: "agent-1",
+          body: {
+            timestamp: new Date(clock).toISOString(),
+            event_type: "decision-record",
+            body: {
+              chosen: text,
+              ...(opts.project === null ? {} : { project: opts.project ?? "o2b" }),
+              session: opts.session ?? "s1",
+            },
           },
         },
         { now },

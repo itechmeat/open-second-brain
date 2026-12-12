@@ -5,7 +5,9 @@
  * twice before any file operation:
  *
  *  1. against the exact shape the renderer produces for its folders
- *     (`topics/<YYYY-MM-DD>-<slug>/topic.md` and `archive.md`,
+ *     (`topics/<name>/<name>.md` and `<name> archive.md`, and the names
+ *     an earlier release gave them, `topics/<YYYY-MM-DD>-<slug>/topic.md`
+ *     and `archive.md`,
  *     `reports/<entry>.md`, `sources/<entry>.md`, `decisions/<YYYY>.md`):
  *     forward slashes only,
  *     no `..`, no backslash, no empty segment, no drive or root;
@@ -23,14 +25,21 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import {
   VIEW_DECISIONS_DIR,
+  VIEW_PAGE_EXT,
   VIEW_REPORTS_DIR,
   VIEW_SOURCES_DIR,
+  VIEW_TOPIC_ARCHIVE_PAGE,
+  VIEW_TOPIC_ARCHIVE_SUFFIX,
+  VIEW_TOPIC_ARCHIVE_SUFFIX_SPACED,
+  VIEW_TOPIC_PAGE,
   VIEW_TOPICS_DIR,
 } from "./constants.ts";
 
-/** A topic folder: the creation day and a slug of letters and digits of any script, hyphen-joined. */
-const TOPIC_FOLDER_RE = /^\d{4}-\d{2}-\d{2}-[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u;
-const TOPIC_PAGE_RE = /^(?:topic|archive)\.md$/;
+/** A topic folder: a slug of letters and digits of any script, hyphen-joined. */
+const TOPIC_FOLDER_RE = /^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u;
+/** A topic folder as an earlier release named it: the creation day, then the slug. */
+const DATED_TOPIC_FOLDER_RE = /^\d{4}-\d{2}-\d{2}-[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u;
+const DATED_TOPIC_PAGE_RE = /^(?:topic|archive)\.md$/;
 /** A report or source entry file: the lane entry id the renderer accepts, then `.md`. */
 const ENTRY_PAGE_RE = /^[A-Za-z0-9][A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]+)*\.md$/;
 /** A decisions year page: the year, then `.md`. */
@@ -44,7 +53,7 @@ export function isRetiringPageShape(page: string): boolean {
   const parts = page.split("/");
   if (parts.some((p) => p === "" || p === "." || p === "..")) return false;
   if (parts[0] === VIEW_TOPICS_DIR) {
-    return parts.length === 3 && TOPIC_FOLDER_RE.test(parts[1]!) && TOPIC_PAGE_RE.test(parts[2]!);
+    return parts.length === 3 && topicPageKind(parts[1]!, parts[2]!) !== null;
   }
   if (parts[0] === VIEW_DECISIONS_DIR) return parts.length === 2 && YEAR_PAGE_RE.test(parts[1]!);
   if (parts[0] === VIEW_REPORTS_DIR || parts[0] === VIEW_SOURCES_DIR) {
@@ -56,6 +65,51 @@ export function isRetiringPageShape(page: string): boolean {
     );
   }
   return false;
+}
+
+/**
+ * What the file `name` in topic folder `folder` is: the topic's page
+ * (`<folder>.md`, or `topic.md` in a dated folder of an earlier release),
+ * its archive (`<folder> archive.md`, or `archive.md` there), or `null`.
+ */
+function topicPageKind(folder: string, name: string): "page" | "archive" | null {
+  if (!TOPIC_FOLDER_RE.test(folder)) return null;
+  if (name === `${folder}${VIEW_PAGE_EXT}`) return "page";
+  if (name === `${folder}${VIEW_TOPIC_ARCHIVE_SUFFIX}${VIEW_PAGE_EXT}`) return "archive";
+  if (name === `${folder}${VIEW_TOPIC_ARCHIVE_SUFFIX_SPACED}${VIEW_PAGE_EXT}`) return "archive";
+  if (DATED_TOPIC_FOLDER_RE.test(folder) && DATED_TOPIC_PAGE_RE.test(name)) {
+    return name === VIEW_TOPIC_PAGE ? "page" : "archive";
+  }
+  return null;
+}
+
+/** The topic page or archive `page` (a view-relative path) is, or `null`. */
+function topicPathKind(page: string): "page" | "archive" | null {
+  const parts = page.split("/");
+  return parts.length === 3 && parts[0] === VIEW_TOPICS_DIR
+    ? topicPageKind(parts[1]!, parts[2]!)
+    : null;
+}
+
+/** Whether `page` is a topic's page, by this release's name or an earlier one's. */
+export function isTopicMainPage(page: string): boolean {
+  return topicPathKind(page) === "page";
+}
+
+/** Whether `page` is a topic's archive page, by this release's name or an earlier one's. */
+export function isTopicArchivePage(page: string): boolean {
+  return topicPathKind(page) === "archive";
+}
+
+/** The names a topic folder's own pages may have: this release's and an earlier one's. */
+export function topicPageNames(folder: string): ReadonlySet<string> {
+  return new Set([
+    `${folder}${VIEW_PAGE_EXT}`,
+    `${folder}${VIEW_TOPIC_ARCHIVE_SUFFIX}${VIEW_PAGE_EXT}`,
+    `${folder}${VIEW_TOPIC_ARCHIVE_SUFFIX_SPACED}${VIEW_PAGE_EXT}`,
+    VIEW_TOPIC_PAGE,
+    VIEW_TOPIC_ARCHIVE_PAGE,
+  ]);
 }
 
 function inside(root: string, path: string): boolean {

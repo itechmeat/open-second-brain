@@ -59,7 +59,7 @@ describe("what the queue remembers", () => {
   test("two passes over more than 50 held records ask each record once", async () => {
     f.tune("event_kind", { kind_min: 0.7 });
     const topic = f.seedTopic("Shard compaction keeps monthly shard files small");
-    for (let i = 0; i < 60; i++) f.holdRecord(topic, f.signal(`routine heartbeat number ${i}`));
+    for (let i = 0; i < 60; i++) f.holdRecord(topic, f.held(`routine heartbeat number ${i}`));
     const first = routine();
     await ask(f, "event_kind:enforce", first);
     plan(f);
@@ -79,7 +79,7 @@ describe("what the queue remembers", () => {
   test("a run that fails after an answer arrived keeps the answer", async () => {
     f.tune("event_kind", { kind_min: 0.7 });
     const topic = f.seedTopic("Shard compaction keeps monthly shard files small");
-    f.holdRecord(topic, f.signal("routine heartbeat"));
+    f.holdRecord(topic, f.held("routine heartbeat"));
     produceTopicQuestions(f.queue, readTopicQuestionState(f.a, f.still())!, {
       until: Number.POSITIVE_INFINITY,
       clock: f.still,
@@ -113,7 +113,7 @@ describe("what the queue remembers", () => {
   test("an answer given in shadow is asked again once the use is in enforce", async () => {
     f.tune("event_kind", { kind_min: 0.7 });
     const topic = f.seedTopic("Shard compaction keeps monthly shard files small");
-    f.holdRecord(topic, f.signal("routine heartbeat"));
+    f.holdRecord(topic, f.held("routine heartbeat"));
     const shadow = routine();
     await ask(f, "event_kind:shadow", shadow);
     const shadowAgain = routine();
@@ -128,11 +128,11 @@ describe("what the queue remembers", () => {
 
   test("a record dated in the future does not take the place of a present one", async () => {
     const topic = f.seedTopic("Shard compaction keeps monthly shard files small");
-    for (let i = 0; i < 50; i++) f.holdRecord(topic, f.signal(`present note number ${i}`));
+    for (let i = 0; i < 50; i++) f.holdRecord(topic, f.held(`present note number ${i}`));
     const runAt = f.still() + 1000;
     // A device with a fast clock: its record claims a month from now.
     f.setClock(f.still() + 30 * 24 * 60 * 60 * 1000);
-    f.holdRecord(topic, f.signal("FUTURE-DATED note"));
+    f.holdRecord(topic, f.held("FUTURE-DATED note"));
     f.setClock(runAt);
     const fake = routine();
     await ask(f, "event_kind:shadow", fake);

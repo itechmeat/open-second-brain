@@ -341,6 +341,42 @@ describe("the third review: placeholders the answer holds, and values wrapped af
   });
 });
 
+describe("the review's values the model must not get", () => {
+  const P = fakeCredential("pass", "word");
+  test("a value after a blank line under a label that reads past one", () => {
+    for (const text of [`Set ${P}=\n\nhunter7rest`, `Use ${P} =\n\nhunter7rest\n\nok?`]) {
+      expect(closingProse(text, 600)).not.toContain("hunter7rest");
+    }
+  });
+
+  test("a label inside inline code: nothing is sent", () => {
+    expect(closingProse(`Set \`${P}:\` hunter7rest in the config?`, 600)).toBe("");
+  });
+
+  test("a credential word in inline code with a sign after it: nothing is sent", () => {
+    expect(closingProse(`UPDATE users SET \`${P}\` = 'two words7rest'`, 600)).toBe("");
+  });
+
+  test("a hash rocket at the end of inline code: nothing is sent", () => {
+    expect(closingProse("Set `api_key =>` zq7s1 in the file.", 600)).toBe("");
+  });
+
+  test("a label glued after a placeholder the answer holds keeps its value hidden", () => {
+    for (const text of [
+      `abcdefghij${REDACTION_PLACEHOLDER}${P}: zq7s1`,
+      `abcdefghijk${REDACTION_PLACEHOLDER}api_key=zq7s1`,
+    ]) {
+      expect(closingProse(text, 600)).not.toContain("zq7s1");
+    }
+  });
+
+  test("a colon label at the end of a paragraph still lets the next paragraph through", () => {
+    expect(closingProse(`My ${P}:\n\nWaiting for your word.`, 600)).toContain(
+      "Waiting for your word.",
+    );
+  });
+});
+
 describe("inline code", () => {
   test("two opening backticks with one closing one open no span: nothing is sent", () => {
     const message = 'Run ``customerAccount = "Acme-42";` and then\n\nDone.';
@@ -363,6 +399,17 @@ function labelShape(length: number): string {
   const lines = Math.floor((length - head.length - tail.length) / 4);
   const pad = length - head.length - tail.length - lines * 4;
   return `${head}${"`x`\n".repeat(lines)}${" ".repeat(pad)}${tail}`;
+}
+
+/** `q7held q7held0 q7held1 …`, cut to `length` characters. */
+function heldCopies(length: number): string {
+  const words = ["q7held"];
+  let total = words[0]!.length;
+  for (let k = 0; total < length; k += 1) {
+    words.push(`q7held${k}`);
+    total += words.at(-1)!.length + 1;
+  }
+  return words.join(" ").slice(0, length);
 }
 
 /** A text of `length` characters, `body` repeated and cut, ending in `tail`. */
@@ -429,6 +476,15 @@ describe("crafted messages cost linear time", () => {
     ["labels that end their lines", (n) => atCap(n, "password:\n")],
     ["a scheme that ends its lines", (n) => atCap(n, "Authorization: Bearer\n")],
     ["labels and open quotes", (n) => atCap(n, 'password: "\n')],
+    // The label check reads the end of every prose line: a long run that
+    // could end in a flag is read once, not from every one of its dashes.
+    ["a word and a run of dashes", (n) => `Done ${"-".repeat(n - "Done ".length)}`],
+    ["lines of dashes", (n) => atCap(n, `Done ${"-".repeat(500)}\n`)],
+    // The word that stands in for a placeholder the answer holds is chosen
+    // in one pass, however many numbered copies of its stem the text holds.
+    ["the stem and its numbered copies", (n) => heldCopies(n)],
+    // The search for a backtick after each private region is made once.
+    ["private regions and no backtick", (n) => atCap(n, "<private>x</private> ")],
   ];
   test.each(AT_LIMIT)(
     "at the read limit, %s, the whole preparation is linear",

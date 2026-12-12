@@ -10,7 +10,14 @@ import type { TopicCandidate } from "../../../src/core/topics/candidates.ts";
 import { foldTopics } from "../../../src/core/topics/fold.ts";
 import { planTopics } from "../../../src/core/topics/plan.ts";
 
-const SETTINGS = { minRecords: 5, minSessions: 2, quietDays: 30 };
+const SETTINGS = {
+  minRecords: 5,
+  minSessions: 2,
+  quietDays: 30,
+  minNotes: 1,
+  minNoteSessions: 1,
+  minNoteDays: 1,
+};
 
 function note(n: number, text: string): TopicCandidate {
   return {

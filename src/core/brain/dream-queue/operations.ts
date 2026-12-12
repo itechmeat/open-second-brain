@@ -169,6 +169,7 @@ export function dreamWorkTraits(name: string): DreamWorkTraits | undefined {
     : {
         closedPredecessor: operation.closedPredecessor,
         ...(operation.text === true ? { text: true } : {}),
+        ...(operation.life !== undefined ? { life: operation.life } : {}),
       };
 }
 

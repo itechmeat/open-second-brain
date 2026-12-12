@@ -211,15 +211,35 @@ function privateField(topic: string, field: "title" | "goal"): void {
   );
 }
 
-/** A record held by `topic`, assigned by the seed. */
+/** A note of the session, in the `log` stream: what a topic item is derived from. */
+function sessionNote(text: string, partition: Partition = "shared", session = "s1"): string {
+  return appendRecord(
+    a,
+    {
+      partition,
+      stream: "log",
+      kind: "log-event",
+      agent: "agent-1",
+      body: {
+        timestamp: new Date(T0).toISOString(),
+        event_type: "note",
+        body: { text, project: "o2b", session },
+      },
+    },
+    { now: tick },
+  ).record.id;
+}
+
+/** A record held by `topic`, assigned by the seed: a signal, or a note when `kind` says so. */
 function heldSignal(
   topic: { id: string; partition: Partition },
   text: string,
   own: boolean,
   variant: Variant,
+  kind: "signal" | "note" = "signal",
 ): void {
   const [body, partition] = marked(text, own, variant);
-  const record = signal(body, partition);
+  const record = kind === "note" ? sessionNote(body, partition) : signal(body, partition);
   const assign: Partition =
     partition === "private" || topic.partition === "private" ? "private" : "shared";
   topicRecord(TOPIC_ASSIGN_KIND, topic.id, { record }, assign);
@@ -340,11 +360,18 @@ const KINDS: ReadonlyArray<Kind> = [
     seed(variant) {
       const topic = holdingTopic(variant);
       if (variant === "withheld-field") privateField(topic.id, "title");
+      // A topic item is derived from a note or a decision event, never a rule.
       if (variant === "mate") {
-        heldSignal(topic, "Shard compaction rollup thresholds were decided", true, "subject");
+        heldSignal(
+          topic,
+          "Shard compaction rollup thresholds were decided",
+          true,
+          "subject",
+          "note",
+        );
       }
       if (variant === "mate-topic") {
-        heldSignal(mateTopic(), "Kestrel ledger rollup migration decided", false, "none");
+        heldSignal(mateTopic(), "Kestrel ledger rollup migration decided", false, "none", "note");
       }
       if (variant === "evidence") {
         // A private rename of the shared topic: its title rides the question.
@@ -360,6 +387,7 @@ const KINDS: ReadonlyArray<Kind> = [
         "Shard compaction window decided: the nightly one ships first",
         variant === "subject" || variant === "region",
         variant,
+        "note",
       );
     },
     answer: (id) => (id.startsWith("kind_") ? "decision" : undefined),
@@ -473,9 +501,11 @@ const KINDS: ReadonlyArray<Kind> = [
         "Deprecation windows for the public API were approved",
         "Deprecation windows for the public API announced today",
       ];
+      // Notes from three sessions on three days: the bar a new topic needs.
       texts.forEach((text, i) => {
+        if (i === 2 || i === 4) clock += DAY_MS;
         const [body, partition] = marked(text, variant !== "none", variant);
-        signal(body, partition, i < 2 ? "s1" : "s2");
+        sessionNote(body, partition, `s${Math.ceil(i / 2)}`);
       });
     },
     answer: (id) => (id.startsWith("new_") ? 0.9 : undefined),

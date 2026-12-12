@@ -35,6 +35,8 @@
  * every machine of the store already sees.
  */
 
+import { posix } from "node:path";
+
 import { DAY_MS, LOG_EVENT_KIND, PREFERENCE_EVIDENCE_KIND } from "../store/constants.ts";
 import { compareRecords, type StoreRecord } from "../store/envelope.ts";
 import { foldPreferences, type PreferenceState } from "../store/fold-preferences.ts";
@@ -62,6 +64,84 @@ export interface PageModel {
 
 /** Key of the id comment line; never mapped to a record. */
 export const ID_LINE_KEY = "#id";
+
+/**
+ * Prefix of the key of a fixed line: a line the renderer derives in full
+ * from other records (a link to a week or a topic, a count) and that says
+ * nothing of its own. An edit of such a line, or its deletion, is not
+ * ingested: no record is written, and the next render writes the line
+ * again. A line the user adds next to one is theirs, as anywhere.
+ */
+export const FIXED_LINE_KEY_PREFIX = "fixed:";
+
+/**
+ * A relative Markdown link destination from page `from` to page `to`, both
+ * view-relative (`/`-separated): `../topics/x/x.md` from a history week. A
+ * space is written `%20`, so the destination needs no angle brackets and
+ * resolves in a notes application and in any Markdown reader alike.
+ */
+export function relativeLink(from: string, to: string): string {
+  return posix.relative(posix.dirname(from), to).replaceAll(" ", "%20");
+}
+
+/**
+ * `text` as the text of a Markdown link: a backslash and a bracket are
+ * escaped, so a title such as `[v2] Search index` never closes the link
+ * early.
+ */
+export function linkLabel(text: string): string {
+  return text.replaceAll(/[\\[\]]/gu, (c) => `\\${c}`);
+}
+
+/**
+ * How many topics a history week, or a decisions page, links; the rest
+ * are counted in one line. Those with the most lines on the page come
+ * first, so a week of an import or a busy sprint stays a page of the
+ * week, not an index of every topic.
+ */
+export const PAGE_TOPICS_SHOWN = 10;
+
+/**
+ * The topics a page links out of `all`, each with its weight on the page:
+ * the {@link PAGE_TOPICS_SHOWN} heaviest (then by title, then id), shown
+ * by title; and how many are left out.
+ */
+export function shownTopics<T extends { readonly id: string; readonly title: string }>(
+  all: ReadonlyArray<{ readonly topic: T; readonly weight: number }>,
+): { readonly shown: T[]; readonly more: number } {
+  const heaviest = all
+    .toSorted(
+      (a, b) =>
+        b.weight - a.weight ||
+        compareCodeUnits(a.topic.title, b.topic.title) ||
+        compareCodeUnits(a.topic.id, b.topic.id),
+    )
+    .slice(0, PAGE_TOPICS_SHOWN)
+    .map((x) => x.topic);
+  return {
+    shown: heaviest.toSorted(
+      (a, b) => compareCodeUnits(a.title, b.title) || compareCodeUnits(a.id, b.id),
+    ),
+    more: Math.max(0, all.length - PAGE_TOPICS_SHOWN),
+  };
+}
+
+/** Whether `key` names a fixed line ({@link FIXED_LINE_KEY_PREFIX}). */
+export function isFixedLineKey(key: string | null | undefined): boolean {
+  return typeof key === "string" && key.startsWith(FIXED_LINE_KEY_PREFIX);
+}
+
+/** A fixed line that stands while its page does: a section heading, a topic's opening day. */
+const STANDING_FIXED_KEY_RE = /(?:^fixed:|:)h:[^:]*$|:opened$/u;
+
+/**
+ * Whether `key` names a fixed line that comes and goes with the records (a
+ * link to a week, a topic or a neighbour, a count): a line the user adds
+ * below one is anchored to the nearest line that stands, never to it.
+ */
+export function isPassingFixedLineKey(key: string | null | undefined): boolean {
+  return isFixedLineKey(key) && !STANDING_FIXED_KEY_RE.test(key!);
+}
 
 /** Log event types the pages show. */
 const NOTE_EVENT = "note";
@@ -153,6 +233,8 @@ export interface ViewEntry {
   readonly review?: string;
   /** A decision that closed an open decision (`decision-resolved`). */
   readonly resolved?: boolean;
+  /** The ids of later records shown by this entry's line (decision events of one decision). */
+  readonly records?: ReadonlyArray<string>;
   /** Fold position, for a stable order within a day. */
   readonly order: StoreRecord;
   /**
@@ -296,6 +378,7 @@ export function viewEntries(
           ...first,
           ...(first.review === undefined && review !== undefined ? { review } : {}),
           ...(resolved ? { resolved: true } : {}),
+          records: [...(first.records ?? []), record.id],
         };
         continue;
       }
@@ -379,11 +462,26 @@ export function historyPagePath(year: number, week: number): string {
   return `${VIEW_HISTORY_DIR}/${year}-W${String(week).padStart(2, "0")}${VIEW_PAGE_EXT}`;
 }
 
-/** One history page per ISO week that has entries. */
+/** A topic a history week links (`view-links.ts` `TopicRef`). */
+interface WeekTopic {
+  readonly id: string;
+  readonly title: string;
+  readonly page: string;
+  /** The lines of the week that show its records: the busiest topics are linked. */
+  readonly lines: number;
+}
+
+/**
+ * One history page per ISO week that has entries. Each closes with two
+ * fixed parts: the topics whose records the week shows (`weekTopics`, by
+ * week page), and links to the nearest earlier and later weeks that have
+ * a page.
+ */
 export function historyPages(
   storeId: string,
   entries: ReadonlyArray<ViewEntry>,
   strings: ViewStrings,
+  weekTopics: ReadonlyMap<string, ReadonlyArray<WeekTopic>> = new Map(),
 ): PageModel[] {
   const weeks = new Map<string, { year: number; week: number; entries: ViewEntry[] }>();
   for (const entry of entries) {
@@ -394,7 +492,8 @@ export function historyPages(
     weeks.set(path, bucket);
   }
   const pages: PageModel[] = [];
-  for (const [path, bucket] of [...weeks].toSorted(([a], [b]) => compareCodeUnits(a, b))) {
+  const ordered = [...weeks].toSorted(([a], [b]) => compareCodeUnits(a, b));
+  for (const [index, [path, bucket]] of ordered.entries()) {
     const lines: PageLine[] = [idLine(storeId, path), BLANK];
     lines.push({ key: "h:title", text: `# ${strings.historyTitle(bucket.year, bucket.week)}` });
     lines.push(BLANK, { key: "p:intro", text: strings.historyIntro });
@@ -413,6 +512,33 @@ export function historyPages(
         );
       }
       lines.push({ key: entry.key, text: `- ${historyLabel(strings, entry)}` });
+    }
+    const topics = weekTopics.get(path) ?? [];
+    if (topics.length > 0) {
+      const { shown, more } = shownTopics(topics.map((t) => ({ topic: t, weight: t.lines })));
+      lines.push(
+        BLANK,
+        { key: `${FIXED_LINE_KEY_PREFIX}h:topics`, text: `## ${strings.historyTopics}` },
+        BLANK,
+        ...shown.map((topic) => ({
+          key: `${FIXED_LINE_KEY_PREFIX}topic:${topic.id}`,
+          text: `- [${linkLabel(topic.title)}](${relativeLink(path, topic.page)})`,
+        })),
+        ...(more > 0
+          ? [{ key: `${FIXED_LINE_KEY_PREFIX}topics-more`, text: `- ${strings.topicsMore(more)}` }]
+          : []),
+      );
+    }
+    const weekLink = (other: string): string =>
+      `[${other.split("/").at(-1)!.replace(/\.md$/u, "")}](${relativeLink(path, other)})`;
+    const earlier = ordered[index - 1]?.[0];
+    const later = ordered[index + 1]?.[0];
+    const neighbours = [
+      ...(earlier !== undefined ? [strings.historyEarlier(weekLink(earlier))] : []),
+      ...(later !== undefined ? [strings.historyLater(weekLink(later))] : []),
+    ];
+    if (neighbours.length > 0) {
+      lines.push(BLANK, { key: `${FIXED_LINE_KEY_PREFIX}weeks`, text: neighbours.join("; ") });
     }
     pages.push({ page: path, lines });
   }

@@ -176,13 +176,18 @@ describe("topic_route on the queue", () => {
   test("a model none answer above the threshold leaves the record free for grouping", async () => {
     // The ranking offers this topic to every record.
     f.seedTopic("Alley garden beds watering");
+    // Notes from three sessions on three days: free, they open a topic.
     const records = [
-      f.signal("Alley garden beds watering notes from meeting one", { session: "s1" }),
-      f.signal("Alley garden beds watering notes from meeting two", { session: "s1" }),
-      f.signal("Alley garden beds watering notes from meeting three", { session: "s2" }),
-      f.signal("Alley garden beds watering notes from meeting four", { session: "s2" }),
-      f.signal("Alley garden beds watering notes from meeting five", { session: "s2" }),
+      f.held("Alley garden beds watering notes from meeting one", { session: "s1" }),
+      f.held("Alley garden beds watering notes from meeting two", { session: "s1" }),
     ];
+    f.nextDay();
+    records.push(
+      f.held("Alley garden beds watering notes from meeting three", { session: "s2" }),
+      f.held("Alley garden beds watering notes from meeting four", { session: "s2" }),
+    );
+    f.nextDay();
+    records.push(f.held("Alley garden beds watering notes from meeting five", { session: "s3" }));
     f.tune("topic_route", { route_min: 0.6 });
     const fake = route("none");
     await ask(f, "topic_route:enforce", fake);

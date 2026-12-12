@@ -368,10 +368,10 @@ store into the `view_target` folder:
 | --- | --- |
 | `about-me.md` | Who you are, as your agents know it: only the confirmed rules about you as a person, true in any project, in sections (who you are, how to talk to you, how you work, personal projects), the strongest first, at most `view.about_me_limit` (default 40); its last line names how many more there are |
 | `rules.md` | Every confirmed rule, by whom it is about (you, each project by name, tools and accounts, not yet classified) and then by subject; rules held back from About me are listed with the reason |
-| `history/<YYYY>-W<ww>.md` | One page per week of what happened, in plain language |
+| `history/<YYYY>-W<ww>.md` | One page per week of what happened, in plain language, closing with the topics whose records it shows and the weeks before and after it |
 | `decisions.md` | Decisions of the last 90 days by month, newest first: each recorded decision once, as its title with the option chosen (an event that carries no title is named by the title of its decision page, a shared one; the choice alone when there is none), and your own answers to questions and approvals on the pulse board, grouped by project |
 | `decisions/<YYYY>.md` | The decisions older than 90 days, one page per year, by month |
-| `topics/<date>-<slug>/topic.md` | One page per shared topic: status, goal, milestones, decisions, open questions, log and related, with an `archive.md` beside it for older entries |
+| `topics/<name>/<name>.md` | One page per shared topic, named by its first title: status, the day it was made, goal, milestones, decisions, open questions, log, the weeks that show its records, and related, with `<name>-archive.md` beside it for older entries |
 | `reports/<entry>.md` | One page per research report |
 | `sources/<entry>.md` | One page per ingested source summary |
 
@@ -379,7 +379,21 @@ Topics have their own guide: [topics.md](topics.md).
 
 Each page starts with one HTML comment line that names the store and the
 page; there is no frontmatter and there are no Obsidian-only links, so any
-Markdown viewer shows them. Raw signals, log events, ledgers and caches
+Markdown viewer shows them.
+
+The pages link one another by what they share, never all to all, and
+every link is a relative Markdown link to a page the render writes, so it
+also resolves in a notes application and draws a graph of meaning there:
+a topic page names the history weeks that show its records (the newest
+eight, then a count); a history week names the topics whose records it
+shows and the nearest weeks before and after it; `decisions.md` and each
+year page close with one line per topic that holds a decision they show,
+with the days of those decisions; a topic links another topic only where
+a `link` record says so. About me and the rules page link no topic, and no
+page lists every topic. These lines are derived, not written by anyone:
+an edit of one is ignored and the next render writes it again. File names
+stay unique across the view, so a graph labels every page by its own
+name. Raw signals, log events, ledgers and caches
 never appear in the view. The number of files grows with weeks, not with
 signals, and a render with nothing new changes no file. Generated headings,
 introductions and labels are English; rules, notes and quotes stay in the
@@ -571,6 +585,14 @@ may render once more before the change reaches it; it stops at its first
 catch-up after that. Move the view folder in your sync tool along with the
 role, so the new writer renders into the folder your phone reads.
 
+Update the view writer's machine last, and do not move the role to a
+machine with an earlier release: a release that names topic pages by
+their day (`topics/<date>-<slug>/topic.md`) does not know the names this
+one writes (`topics/<name>/<name>.md`), so it writes its dated pages
+beside them. Nothing is lost: once the role is back on this release, the
+dated pages retire, and an edit or a line you added on one moves to the
+page under its new name.
+
 If the view writer stays silent for more than 3 days, doctor on every
 machine reports `view-writer-silent` and names the command to move the
 role. Pages go stale meanwhile, but no data is lost.
@@ -634,7 +656,32 @@ lists the items by state (waiting, leased, accepted, parked, finished,
 closed), how long the oldest ready item has waited and every parked
 item with its reason; `o2b dream owner` and doctor show the same
 counts. Work on one chain waits behind a stuck item, unrelated work
-does not.
+does not, and a stuck item does not hold its chain for ever: an item
+that is parked, or has waited 72 hours since its question was first
+asked with no lease out, stops holding the records it names and waits
+behind the newer items that need them.
+
+A run (one session of the dream agent, or one pass of the decision
+model) is handed work in a fair share per kind of question: each kind
+with ready work gets an equal part of the run's item and time budget,
+the kind that has used the least of its part goes next, a kind with
+nothing waiting gives its part to the others, and within a kind the
+question asked first comes first. A lease's time counts until its answer,
+its item's close or its expiry, and leases of one kind out at once count
+their shared time once. No kind can starve another: before
+this, the task-board intake sorted ahead of every topic question and
+used each night's run whole.
+
+A question may have a limited life. A topic routing question lives two
+runs that served routing questions or 72 hours, whichever ends later;
+unanswered by then it is closed (note `life over: not answered in
+time`), and the topic planner reads the record as free to group, never
+asking about it again. The take closes every question whose life ended
+in one write, however many there are. A question the queue closed while
+it still stands (its subject looked gone at a take) is asked again, at
+most five times; a new-topic question asked again takes its wording
+question with it. Of several answers about one subject, the one settled
+last stands.
 
 Waiting means exactly that: the item is kept, it is never decided by a
 fixed rule in place of an answer, and no surface counts it as done; the
@@ -1538,8 +1585,11 @@ A release that changes what correct content is repairs existing stores by
 itself (`docs/updating.md`, "Content repairs"). A repair never deletes: to
 take something off the pages it writes a `content-quarantine` record for
 the target (one record, or one lane entry such as a review obligation).
-The human view and the task board leave a quarantined target out; it stays
-in the store, and `o2b brain repair undo` brings it back. Rules with no
+The human view and the task board leave a quarantined target out, and the
+topic planner neither counts it toward a new topic nor routes it into one.
+What a model derived from it (a topic item, a "looks answered" proposal
+whose `source` names it) is left out with it, on the pages and in the plan.
+It stays in the store, and `o2b brain repair undo` brings it back. Rules with no
 subject are filed by shape where that is certain, and offered to agents in
 small checked batches (`brain_rules` action `batch`) where it is not.
 

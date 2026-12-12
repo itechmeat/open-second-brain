@@ -40,7 +40,7 @@ function produced(op: ClosedOperation, subject: string) {
 describe("event-kind", () => {
   test("a held record with no derived item is asked; an answer outside the kinds is refused", () => {
     const topic = f.seedTopic("Shard compaction");
-    const record = f.signal("We decided to compact shards monthly");
+    const record = f.held("We decided to compact shards monthly");
     f.holdRecord(topic, record);
     expect(questionsOf("event-kind").map((q) => q.subject)).toEqual([record]);
     const item = produced("event-kind", record);

@@ -22,6 +22,7 @@ import { describeTopicPlanning } from "../../../src/core/topics/planning.ts";
 import { emptyTopicVerdicts, topicGroupKey } from "../../../src/core/topics/verdicts.ts";
 import type { MCPServer } from "../../../src/mcp/server.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+import { lowestTopicBar } from "../../helpers/topic-bar.ts";
 import type { Fleet, Machine } from "../store-migration/fixtures/fleet.ts";
 import { callTool, serverIn, switchedMachine } from "./fixtures/record-project.ts";
 
@@ -39,6 +40,9 @@ afterEach(() => {
 function project(): { a: Machine; server: MCPServer } {
   const made = switchedMachine();
   fleet = made.fleet;
+  // The tools write on the wall clock, in one day: the lowest bar for a
+  // new topic lets these tests read the record and session thresholds.
+  lowestTopicBar(made.machine.store());
   const dir = join(fleet.parent, "projects", PROJECT);
   mkdirSync(dir, { recursive: true });
   writeVaultPointer(dir, made.machine.vault);
@@ -145,12 +149,26 @@ function candidate(id: string, text: string, session: string, at: number): Topic
   return { id, kind: "note", text, project: PROJECT, session, at, private: false, topic: null };
 }
 
-const SETTINGS = { minRecords: 5, minSessions: 2, quietDays: 30 };
+const SETTINGS = {
+  minRecords: 5,
+  minSessions: 2,
+  quietDays: 30,
+  minNotes: 1,
+  minNoteSessions: 1,
+  minNoteDays: 1,
+};
 
 test("the group named is the one closest to a topic, not the largest", () => {
   // At 5 records from 3 sessions: six records of one session are 2 sessions
   // short, four records of three sessions are 1 record short.
-  const settings = { minRecords: 5, minSessions: 3, quietDays: 30 };
+  const settings = {
+    minRecords: 5,
+    minSessions: 3,
+    quietDays: 30,
+    minNotes: 1,
+    minNoteSessions: 1,
+    minNoteDays: 1,
+  };
   const big = [0, 1, 2, 3, 4, 5].map((i) => candidate(`a${i}`, "журнал изменений README", "s1", i));
   const near = [0, 1, 2, 3].map((i) =>
     candidate(`b${i}`, "частота тегов релиза", `s${(i % 3) + 1}`, 10 + i),
@@ -188,6 +206,7 @@ test("a group a decision model vetoed is named as vetoed", () => {
     heldBack: 0,
     vetoed: 1,
     asked: 0,
+    belowBar: 0,
   });
 });
 
@@ -207,7 +226,14 @@ test("a planned topic whose record would be refused is named with the cause", ()
     splits: [],
     quiet: [],
     shortfall: null,
-    thresholds: { minRecords: 5, minSessions: 2 },
+    thresholds: {
+      minRecords: 5,
+      minSessions: 2,
+      minNotes: 3,
+      minNoteSessions: 3,
+      minNoteDays: 3,
+      quietDays: 30,
+    },
     skipped: 0,
     invalid: 1,
     invalidCreates: [

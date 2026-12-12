@@ -67,7 +67,7 @@ describe("event_kind on the queue", () => {
       "Shard compaction keeps monthly shard files small. ".padEnd(200, "t"),
     );
     for (let i = 0; i < 10; i++) {
-      const record = f.signal(`Shard compaction note ${i} about the threshold. `.padEnd(400, "r"));
+      const record = f.held(`Shard compaction note ${i} about the threshold. `.padEnd(400, "r"));
       f.holdRecord(topic, record);
     }
     const maxStateTokens = 700;
@@ -91,9 +91,9 @@ describe("event_kind on the queue", () => {
 
   test("a new held record never starves behind old routine ones", async () => {
     const topic = f.seedTopic("Shard compaction keeps monthly shard files small");
-    for (let i = 0; i < 60; i++) f.holdRecord(topic, f.signal(`routine heartbeat ${i}`));
+    for (let i = 0; i < 60; i++) f.holdRecord(topic, f.held(`routine heartbeat ${i}`));
     await ask(f, "event_kind:shadow", kind("routine"));
-    const fresh = f.signal("Shard compaction decision: thresholds ship next week");
+    const fresh = f.held("Shard compaction decision: thresholds ship next week");
     f.holdRecord(topic, fresh);
     const next = kind("routine");
     await ask(f, "event_kind:shadow", next);
@@ -110,7 +110,7 @@ describe("event_kind on the queue", () => {
   test("each record is asked in a request of its own, named in its question", async () => {
     const topic = f.seedTopic("Shard compaction keeps monthly shard files small");
     for (const text of ["first held note", "second held note", "third held note"]) {
-      f.holdRecord(topic, f.signal(text));
+      f.holdRecord(topic, f.held(text));
     }
     const fake = kind("routine");
     await ask(f, "event_kind:shadow", fake);
@@ -124,7 +124,7 @@ describe("event_kind on the queue", () => {
 
   test("off sends nothing and writes no item", async () => {
     const topic = f.seedTopic("Shard compaction keeps monthly shard files small");
-    f.holdRecord(topic, f.signal("Shard compaction decision: thresholds ship next week"));
+    f.holdRecord(topic, f.held("Shard compaction decision: thresholds ship next week"));
     const fake = kind("decision");
     await ask(f, "event_kind:off", fake);
     expect(fake.requests).toEqual([]);
@@ -136,7 +136,7 @@ describe("event_kind on the queue", () => {
 
   test("shadow asks once, records, and no item appears", async () => {
     const topic = f.seedTopic("Shard compaction keeps monthly shard files small");
-    f.holdRecord(topic, f.signal("Shard compaction decision: thresholds ship next week"));
+    f.holdRecord(topic, f.held("Shard compaction decision: thresholds ship next week"));
     const fake = kind("decision", 0.9, { model: "shadow-model-9" });
     await ask(f, "event_kind:shadow", fake);
     expect(fake.requests).toHaveLength(1);
@@ -156,7 +156,7 @@ describe("event_kind on the queue", () => {
 
   test("enforce derives a decision item carrying the verdict and the source", async () => {
     const topic = f.seedTopic("Shard compaction keeps monthly shard files small");
-    const r1 = f.signal("Shard compaction decision: thresholds ship next week");
+    const r1 = f.held("Shard compaction decision: thresholds ship next week");
     f.holdRecord(topic, r1);
     f.tune("event_kind", { kind_min: 0.7 });
     await ask(f, "event_kind:enforce", kind("decision", 0.9, { model: "kind-model-1" }));
@@ -187,7 +187,7 @@ describe("event_kind on the queue", () => {
   test("a record taken out of one topic and routed to another by a model gets no item there", async () => {
     const away = f.seedTopic("Release notes formatting for the changelog");
     const topic = f.seedTopic("Shard compaction keeps monthly shard files small");
-    const r1 = f.signal("Shard compaction decision: thresholds ship next week");
+    const r1 = f.held("Shard compaction decision: thresholds ship next week");
     f.holdRecord(away, r1);
     // A person takes the record back out: the fold holds an explicit none.
     appendRecord(
@@ -230,7 +230,7 @@ describe("event_kind on the queue", () => {
 
   test("a second pass writes no second item", async () => {
     const topic = f.seedTopic("Shard compaction keeps monthly shard files small");
-    f.holdRecord(topic, f.signal("Shard compaction decision: thresholds ship next week"));
+    f.holdRecord(topic, f.held("Shard compaction decision: thresholds ship next week"));
     f.tune("event_kind", { kind_min: 0.7 });
     const fake = kind("decision");
     await ask(f, "event_kind:enforce", fake);
@@ -246,7 +246,7 @@ describe("event_kind on the queue", () => {
 
   test("a log-class answer writes a log-entry with the class; routine writes nothing", async () => {
     const topic = f.seedTopic("Shard compaction keeps monthly shard files small");
-    const r1 = f.signal("Shard compaction blocker: the shard writer stalls");
+    const r1 = f.held("Shard compaction blocker: the shard writer stalls");
     f.holdRecord(topic, r1);
     f.tune("event_kind", { kind_min: 0.7 });
     await ask(f, "event_kind:enforce", kind("blocker"));
@@ -263,7 +263,7 @@ describe("event_kind on the queue", () => {
 
   test("below the threshold and a routine answer abstain, a timeout waits; nothing is written", async () => {
     const topic = f.seedTopic("Shard compaction keeps monthly shard files small");
-    f.holdRecord(topic, f.signal("Shard compaction decision: thresholds ship next week"));
+    f.holdRecord(topic, f.held("Shard compaction decision: thresholds ship next week"));
     f.tune("event_kind", { kind_min: 0.7 });
     // A timeout: a failed attempt, the item waits with a retry time.
     const timeoutProvider = kind("decision", 0.9, { fail: "timeout" });
@@ -280,7 +280,7 @@ describe("event_kind on the queue", () => {
     const low = plan(f);
     expect(low.status === "planned" && low.abstained).toBe(1);
     // The abstained record is not asked again: the routine case is a record of its own.
-    f.holdRecord(topic, f.signal("Shard compaction routine: reran the nightly job"));
+    f.holdRecord(topic, f.held("Shard compaction routine: reran the nightly job"));
     const routineProvider = kind("routine", 0.95);
     await ask(f, "event_kind:enforce", routineProvider);
     expect(routineProvider.requests).toHaveLength(1);
@@ -295,7 +295,7 @@ describe("event_kind on the queue", () => {
   test("a record no topic holds and no answer routes is never asked about", async () => {
     f.seedTopic("Shard compaction keeps monthly shard files small");
     // No project: the planner never routes it and never groups it.
-    f.signal("A personal note on the greenhouse humidity log", { project: null });
+    f.held("A personal note on the greenhouse humidity log", { project: null });
     const fake = new FakeDecisionProvider({});
     await ask(f, "event_kind:shadow", fake);
     expect(fake.requests).toEqual([]);
@@ -303,7 +303,7 @@ describe("event_kind on the queue", () => {
 
   test("a record is asked about once a route answer holds it, not before", async () => {
     f.seedTopic("Shard compaction keeps monthly shard files small");
-    f.signal("Shard compaction decision: thresholds ship next week");
+    f.held("Shard compaction decision: thresholds ship next week");
     f.tune("topic_route", { route_min: 0.6 });
     const fake = new FakeDecisionProvider({
       answer: (id) =>
@@ -328,7 +328,7 @@ describe("event_kind after a model route", () => {
     const gardenTitle = "Garden watering schedule for the alley beds";
     const garden = f.seedTopic(gardenTitle);
     // The word-overlap rule ranks the compaction topic first for this record.
-    const r1 = f.signal("Shard compaction and garden watering schedules were tuned today");
+    const r1 = f.held("Shard compaction and garden watering schedules were tuned today");
     f.tune("event_kind", { kind_min: 0.7 });
     f.tune("topic_route", { route_min: 0.6 });
     const fake = new FakeDecisionProvider({
@@ -356,7 +356,7 @@ describe("event_kind after a split", () => {
   test("a record whose derived item a split moved away is not asked about again", async () => {
     const topic = f.seedTopic("Shard compaction keeps monthly shard files small");
     const other = f.seedTopic("Garden watering schedule for the alley beds");
-    const r1 = f.signal("Shard compaction decision: thresholds ship next week");
+    const r1 = f.held("Shard compaction decision: thresholds ship next week");
     f.holdRecord(topic, r1);
     const topicRecord = (k: string, body: Record<string, unknown>): void => {
       appendRecord(
@@ -386,7 +386,7 @@ describe("event_kind after a split", () => {
 describe("kind_min from the thresholds store", () => {
   test("a stored kind_min above the answer decides, not the built-in default", async () => {
     const topic = f.seedTopic("Shard compaction keeps monthly shard files small");
-    f.holdRecord(topic, f.signal("Shard compaction decision: thresholds ship next week"));
+    f.holdRecord(topic, f.held("Shard compaction decision: thresholds ship next week"));
     f.tune("event_kind", { kind_min: 0.95 });
     await ask(f, "event_kind:enforce", kind("decision"));
     // The built-in 0.7 would accept 0.9; the stored 0.95 decides.

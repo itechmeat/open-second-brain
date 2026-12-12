@@ -13,7 +13,7 @@ import { dreamQueueOn } from "../../../src/core/brain/dream-queue/queue.ts";
 import { withModelWork } from "../../../src/core/brain/dream-queue/pass.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
 import * as appender from "../../../src/core/store/appender.ts";
-import { appendRecord, appendRecords } from "../../../src/core/store/appender.ts";
+import { appendRecord } from "../../../src/core/store/appender.ts";
 import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
 import { answerClosedQuestions } from "../../helpers/closed-answers.ts";
 import {
@@ -42,29 +42,41 @@ beforeEach(() => {
 });
 afterEach(() => env.cleanup());
 
-function seedCluster(on: StoreHandle): void {
-  ["s1", "s1", "s2", "s2", "s2"].forEach((session, i) => {
-    appendRecord(
-      on,
-      {
-        partition: "shared",
-        stream: "events",
-        kind: "signal",
-        agent: "agent-1",
-        body: {
-          id: `sig-2026-11-06-c${i}`,
-          path: `Brain/inbox/c${i}.md`,
-          staged: false,
-          frontmatter: {
-            principle: `Release notes list every migration step ${i}`,
-            project: "o2b",
-            session,
-          },
-          raw: null,
-          raw_shape: "bare",
-        },
+const DAY_MS = 86_400_000;
+
+/** A note of project `o2b` in `session`, written at `at`. */
+function seedNote(on: StoreHandle, text: string, session: string, at: number): void {
+  appendRecord(
+    on,
+    {
+      partition: "shared",
+      stream: "log",
+      kind: "log-event",
+      agent: "agent-1",
+      body: {
+        timestamp: new Date(at).toISOString(),
+        event_type: "note",
+        body: { text, project: "o2b", session },
       },
-      { now: () => AUTO_NOW - 5_000 + i },
+    },
+    { now: () => at },
+  );
+}
+
+/**
+ * Five notes of one subject from three sessions on the three days before
+ * now: a dream pass plans on the wall clock, and a new topic needs notes
+ * from three sessions on three days, the newest recent.
+ */
+function seedCluster(on: StoreHandle): void {
+  const today = Date.now();
+  ["s1", "s1", "s2", "s2", "s3"].forEach((session, i) => {
+    const days = 2 - Math.ceil(i / 2);
+    seedNote(
+      on,
+      `Release notes list every migration step ${i}`,
+      session,
+      today - days * DAY_MS + i,
     );
   });
 }
@@ -160,29 +172,20 @@ describe("topic planning in a dream pass", () => {
     // Two themes of eight records, each with words of its own (a word
     // every record says joins nothing): each topic's assigns are one
     // batch, and the second topic's batch fails.
+    // Session `s<k>` writes on the k-th of the three days before now, the
+    // days in order: every theme has notes of three sessions on three days.
     const n = 16;
-    appendRecords(
-      store,
-      Array.from({ length: n }, (_, i) => ({
-        partition: "shared" as const,
-        stream: "events" as const,
-        kind: "signal",
-        agent: "agent-1",
-        body: {
-          id: `sig-2026-11-06-b${i}`,
-          path: `Brain/inbox/b${i}.md`,
-          staged: false,
-          frontmatter: {
-            principle: `Notes alpha${i >> 3} bravo${i >> 3} delta${i >> 3}`,
-            project: "o2b",
-            session: i % 2 === 0 ? "s1" : "s2",
-          },
-          raw: null,
-          raw_shape: "bare",
-        },
-      })),
-      { now: () => AUTO_NOW - 5_000 },
-    );
+    const today = Date.now();
+    for (const k of [0, 1, 2]) {
+      for (let i = k; i < n; i += 3) {
+        seedNote(
+          store,
+          `Notes alpha${i >> 3} bravo${i >> 3} delta${i >> 3}`,
+          `s${k}`,
+          today - (2 - k) * DAY_MS + i,
+        );
+      }
+    }
     dream(vault); // the claim's wait
     answerClosedQuestions(store);
     let assignBatches = 0;

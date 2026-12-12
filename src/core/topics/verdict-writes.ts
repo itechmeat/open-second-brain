@@ -122,7 +122,8 @@ export function writeVerdictRecords(input: {
     const mapped = KIND_OF_OPTION[entry.kind];
     if (mapped === undefined) continue;
     const candidate = candidatesById.get(recordId);
-    if (candidate === undefined) continue;
+    // A rule never becomes a topic item: only notes and decision events do.
+    if (candidate === undefined || candidate.kind === "signal") continue;
     const topic = fold.topics.get(entry.topic);
     if (topic === undefined || topic.mergedInto !== null) continue;
     if (holdingTopic(fold, plan, candidate) !== entry.topic) continue;

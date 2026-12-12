@@ -12,6 +12,7 @@
 
 import { join } from "node:path";
 
+import { hiddenByQuarantine, quarantinedTargets } from "../repairs/records.ts";
 import type { StorePartition, StoreStream } from "../store/constants.ts";
 import { compareRecords, isBlobRef, type StoreRecord } from "../store/envelope.ts";
 import { prepareRecords } from "../store/fold.ts";
@@ -238,6 +239,26 @@ export function partitionRecords(
   partition: StorePartition,
 ): ReadonlyArray<StoreRecord> {
   return read.records.get(partition) ?? [];
+}
+
+/**
+ * `read` without what a content repair holds in quarantine
+ * (`repairs/records.ts`): the targets are folded over every partition the
+ * read holds, so a reader that needs a whole partition list, not only
+ * `shared`, honours the quarantine as the pages do. Nothing is deleted;
+ * the completeness of the read is unchanged.
+ */
+export function withoutQuarantinedRead(read: ViewCatchUp): ViewCatchUp {
+  const hidden = quarantinedTargets([...read.records.values()].flat());
+  if (hidden.size === 0) return read;
+  const records = new Map<StorePartition, ReadonlyArray<StoreRecord>>();
+  for (const [partition, list] of read.records) {
+    records.set(
+      partition,
+      list.filter((r) => !hiddenByQuarantine(r, hidden)),
+    );
+  }
+  return { ...read, records };
 }
 
 /**

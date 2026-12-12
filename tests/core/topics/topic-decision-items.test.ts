@@ -23,12 +23,13 @@ import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { runTopicAction } from "../../../src/core/topics/actions.ts";
 import { runTopicPlanning } from "../../../src/core/topics/planning.ts";
 import { isTopicRecordKind } from "../../../src/core/topics/records.ts";
-import { VIEW_TARGET_ENV } from "../../../src/core/view/constants.ts";
+import { VIEW_TARGET_ENV, VIEW_TOPIC_ARCHIVE_SUFFIX } from "../../../src/core/view/constants.ts";
 import { catchUpSettings } from "../../../src/core/view/catch-up.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";
 import { claimSettled, claimViewWriter, requestViewWriter } from "../../../src/core/view/writer.ts";
 import { foldViewWriter } from "../../../src/core/view/writer-fold.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+import { lowestTopicBar } from "../../helpers/topic-bar.ts";
 import { makeFleet, type Fleet, type Machine } from "../store-migration/fixtures/fleet.ts";
 import { callTool, serverIn } from "./fixtures/record-project.ts";
 
@@ -81,6 +82,9 @@ function switchedFleet(names: ReadonlyArray<string>): Machine {
   const store = a.store();
   claimViewWriter(store, { agent: "t" });
   claimSettled(store, foldViewWriter(catchUpSettings(store)!));
+  // The tools write on the wall clock, in one day: the lowest bar for a
+  // new topic, as these tests are not about the bar.
+  lowestTopicBar(store);
   return a;
 }
 
@@ -149,7 +153,7 @@ function decisionItems(shown: Record<string, unknown>): Array<Record<string, unk
 function diskPage(topic: string): string {
   const root = join(process.env[VIEW_TARGET_ENV]!, "topics");
   for (const folder of existsSync(root) ? readdirSync(root) : []) {
-    const path = join(root, folder, "topic.md");
+    const path = join(root, folder, `${folder}.md`);
     if (!existsSync(path)) continue;
     const text = readFileSync(path, "utf8");
     if (text.includes(`topic=${topic}`)) return text;
@@ -278,9 +282,9 @@ test("a topic item for the same decision replaces the derived one, and a human i
 function archiveOf(topic: string): string {
   const root = join(process.env[VIEW_TARGET_ENV]!, "topics");
   for (const folder of readdirSync(root)) {
-    const path = join(root, folder, "topic.md");
+    const path = join(root, folder, `${folder}.md`);
     if (existsSync(path) && readFileSync(path, "utf8").includes(`topic=${topic}`)) {
-      return join(root, folder, "archive.md");
+      return join(root, folder, `${folder}${VIEW_TOPIC_ARCHIVE_SUFFIX}.md`);
     }
   }
   throw new Error(`no folder for ${topic}`);
@@ -377,5 +381,6 @@ test("the user's edit of a derived line on the page becomes the item, with no se
 });
 
 function pagePathOf(topic: string): string {
-  return join(archiveOf(topic), "..", "topic.md");
+  const archive = archiveOf(topic);
+  return archive.slice(0, -`${VIEW_TOPIC_ARCHIVE_SUFFIX}.md`.length) + ".md";
 }

@@ -38,17 +38,33 @@ import { PartitionUnavailableError } from "../store/appender.ts";
 import { renderBoardFamily } from "./board-family.ts";
 import { withLocalLock } from "../store/local-lock.ts";
 import { textCarriesPrivateRegion, valueCarriesPrivateRegion } from "../store/private-region.ts";
+import type { StoreRecord } from "../store/envelope.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import {
   catchUpSettings,
   catchUpWhere,
   partitionRecords,
   withOwnRecord,
+  withoutQuarantinedRead,
   type ViewCatchUp,
 } from "./catch-up.ts";
 import { foldTopics } from "../topics/fold.ts";
-import { VIEW_FIXED_WORDS, VIEW_PULSE_PAGE, VIEW_RENDER_ATTEMPTS } from "./constants.ts";
-import { applyCorrections, foldCorrections, pageLines, reviewedEdits } from "./corrections.ts";
+import {
+  VIEW_FIXED_WORDS,
+  VIEW_PULSE_PAGE,
+  VIEW_RENDER_ATTEMPTS,
+  VIEW_RENDER_KIND,
+} from "./constants.ts";
+import {
+  applyCorrections,
+  foldCorrections,
+  pageLines,
+  reviewedEdits,
+  withEarlierPages,
+  withinTopics,
+  additionTopics,
+  withFixedLinesRestored,
+} from "./corrections.ts";
 import {
   finishDefaultFolder,
   prepareDefaultFolder,
@@ -108,10 +124,11 @@ import {
   writePageStats,
   type PageStats,
 } from "./page-stats.ts";
-import { pageFileInside } from "./page-path.ts";
+import { isTopicArchivePage, pageFileInside } from "./page-path.ts";
 import { retirePages, type RetireContext } from "./retire.ts";
-import { topicPages } from "./topic-pages.ts";
-import { viewHeldRecords } from "./topic-held.ts";
+import { topicFolders, topicPages } from "./topic-pages.ts";
+import { viewLinks } from "./view-links.ts";
+import { topicRules, viewHeldRecords } from "./topic-held.ts";
 import { withHeldDecisions } from "../topics/held-decisions.ts";
 import { decisionTitlesOfCatchUp } from "../topics/decision-titles.ts";
 import { foldViewWriter } from "./writer-fold.ts";
@@ -201,15 +218,21 @@ export function buildPages(
     ["shared"],
   );
   const entries = viewEntries(shared, all, titles);
-  const corrections = foldCorrections(shared);
+  const owners = additionTopics(shared);
+  const corrections = foldCorrections(shared, owners);
   // Topic records that carry a `<private>` region stay off the pages, as
   // every other record family's do.
   const plain = shared.filter((r) => !valueCarriesPrivateRegion(r.body));
   // A topic shows the decisions it holds as decision items, derived from
   // the same shared records (`topics/held-decisions.ts`).
   const topics = withHeldDecisions(foldTopics(plain), plain, new Set(), titles);
-  // A topic page lists the notes and signals it holds (`topic-held.ts`).
-  const records = viewHeldRecords(read, topics);
+  // A topic page lists the notes and signals it holds (`topic-held.ts`),
+  // none a content repair holds in quarantine, so none is counted either.
+  const records = viewHeldRecords(withoutQuarantinedRead(read), topics);
+  // Rules stand on the rules page: a topic page counts them, and never
+  // shows an item a model derived from one. The full read names the rule
+  // sources, failing closed: a quarantined rule still hides its items.
+  const rules = topicRules(read, topics, records);
   // Whom each rule is about, from the shared records with no private
   // region, as every other family the pages show.
   const subjects = foldRuleSubjects(plain);
@@ -221,15 +244,62 @@ export function buildPages(
     ),
     SETTING_VIEW_ABOUT_ME_LIMIT,
   );
+  // The links that carry meaning between the pages (`view-links.ts`):
+  // topic and weeks, week and topics, decision and topic. None from About
+  // me or the rules page, and no index that links every topic.
+  const links = viewLinks(entries, topics, topicFolders(topics));
   const models = [
     aboutMePage(store.storeId, prefs, subjects, strings, typeof limit === "number" ? limit : 40),
     rulesPage(store.storeId, prefs, subjects, strings),
-    ...decisionsPages(store.storeId, entries, boardDecisions(shared, now), strings, now),
-    ...historyPages(store.storeId, entries, strings),
-    ...topicPages(store.storeId, topics, strings, { records }),
+    ...decisionsPages(
+      store.storeId,
+      entries,
+      boardDecisions(shared, now),
+      strings,
+      now,
+      links.decisionTopic,
+    ),
+    ...historyPages(store.storeId, entries, strings, links.weekTopics),
+    ...topicPages(store.storeId, topics, strings, { records, rules, weeks: links.topicWeeks }),
     ...lanePages(store.storeId, shared, strings),
   ];
-  return new Map(models.map((m) => [m.page, applyCorrections(m, corrections)]));
+  const carried = withinTopics(
+    withEarlierPages(corrections, earlierTopicPaths(shared, models), owners),
+    new Map(models.flatMap((m) => (m.topic === undefined ? [] : [[m.page, m.topic] as const]))),
+    owners,
+  );
+  return new Map(models.map((m) => [m.page, applyCorrections(m, carried)]));
+}
+
+/**
+ * Per live topic page, the other paths the render records name for the
+ * same topic and the same kind of page (main page or archive): the names
+ * an earlier build gave it. What the user added or hid there is carried
+ * to the page under its new name (`corrections.ts` `withEarlierPages`).
+ */
+function earlierTopicPaths(
+  shared: ReadonlyArray<StoreRecord>,
+  models: ReadonlyArray<PageModel>,
+): Map<string, string[]> {
+  const live = new Map<string, string>();
+  for (const model of models) {
+    if (model.topic !== undefined) {
+      live.set(`${model.topic}\u0000${isTopicArchivePage(model.page)}`, model.page);
+    }
+  }
+  const out = new Map<string, string[]>();
+  for (const record of shared) {
+    if (record.kind !== VIEW_RENDER_KIND) continue;
+    const page = record.body["page"];
+    const topic = record.body["topic"];
+    if (typeof page !== "string" || typeof topic !== "string") continue;
+    const target = live.get(`${topic}\u0000${isTopicArchivePage(page)}`);
+    if (target === undefined || target === page) continue;
+    const list = out.get(target) ?? [];
+    if (!list.includes(page)) list.push(page);
+    out.set(target, list);
+  }
+  return out;
 }
 
 function textOf(lines: ReadonlyArray<string>): string {
@@ -417,7 +487,12 @@ function renderPageAttempts(
     const rendered = model.lines.map((l) => l.text);
     let lines = rendered;
     if (edited && !privateEdit && base !== null) {
-      lines = mergeLines(pageLines(base.text), pageLines(disk!.toString("utf8")), rendered);
+      const baseLines = pageLines(base.text);
+      lines = mergeLines(
+        baseLines,
+        withFixedLinesRestored(baseLines, base.keys, pageLines(disk!.toString("utf8"))),
+        rendered,
+      );
       if (textCarriesPrivateRegion(textOf(lines))) lines = rendered;
     }
     const match = matchLines(lines, rendered);

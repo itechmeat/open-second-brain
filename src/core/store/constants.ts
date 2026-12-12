@@ -247,6 +247,16 @@ export const SETTING_TOPIC_MIN_RECORDS = "topics.new_min_records";
 export const SETTING_TOPIC_MIN_SESSIONS = "topics.new_min_sessions";
 export const SETTING_TOPIC_QUIET_DAYS = "topics.quiet_days";
 /**
+ * The bar a group passes before a new topic is asked about: its notes and
+ * decision events (rule signals never count) number at least
+ * `topics.new_min_notes`, come from at least `topics.new_min_note_sessions`
+ * sessions on at least `topics.new_min_note_days` distinct UTC days, and
+ * the newest of them is no older than `topics.quiet_days`.
+ */
+export const SETTING_TOPIC_MIN_NOTES = "topics.new_min_notes";
+export const SETTING_TOPIC_MIN_NOTE_SESSIONS = "topics.new_min_note_sessions";
+export const SETTING_TOPIC_MIN_NOTE_DAYS = "topics.new_min_note_days";
+/**
  * Days without evidence of life after which a migration cohort device that
  * has not switched counts as retired (change stale-device-retirement); 0
  * turns the rule off.
@@ -345,6 +355,9 @@ export const SETTING_KEYS = Object.freeze([
   SETTING_TOPIC_MIN_RECORDS,
   SETTING_TOPIC_MIN_SESSIONS,
   SETTING_TOPIC_QUIET_DAYS,
+  SETTING_TOPIC_MIN_NOTES,
+  SETTING_TOPIC_MIN_NOTE_SESSIONS,
+  SETTING_TOPIC_MIN_NOTE_DAYS,
   SETTING_SILENT_DEVICE_DAYS,
   SETTING_DREAM_APPLY_DRAFTS,
   SETTING_DREAM_AUTO,

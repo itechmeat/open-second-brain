@@ -2,9 +2,11 @@
  * Pages leaving the view (review fixes of task 3.2): a forged render
  * record never makes the view writer read, ingest, move or remove a file
  * outside the view or outside the page shapes it writes (`..`, a
- * backslash); when a folder slot passes from one topic to another, each
- * topic keeps its user's files; and a renamed topic's files follow it
- * even when its old page was already gone.
+ * backslash); when a folder slot passes from one topic to another (a
+ * topic made earlier that syncs in late), each topic keeps its user's
+ * files; and pages an earlier release named (`topics/<day>-<slug>/topic.md`)
+ * move to their names, with the user's files and a pending edit, even
+ * when the old page was already gone.
  */
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import {
@@ -29,7 +31,8 @@ import { newUlid } from "../../../src/core/store/ulid.ts";
 import { capturePage, NotAPageFileError } from "../../../src/core/view/page-io.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";
 import { sameFileStats } from "../../../src/core/view/retire.ts";
-import { bytesSum, writeBase } from "../../../src/core/view/view-records.ts";
+import { VIEW_FIXED_WORDS } from "../../../src/core/view/constants.ts";
+import { bytesSum, loadBase, writeBase } from "../../../src/core/view/view-records.ts";
 import { claimViewWriter } from "../../../src/core/view/writer.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
 import { seedLaneEntry, seedLaneRemove, seedTopicRecord } from "./fixtures/seed.ts";
@@ -42,7 +45,7 @@ let m: Machines;
 let a: StoreHandle;
 beforeEach(() => {
   clock = T0;
-  m = makeMachines(["dev-a"]);
+  m = makeMachines(["dev-a", "dev-b"]);
   a = m.open("dev-a");
 });
 afterEach(() => m.cleanup());
@@ -85,6 +88,62 @@ function forgeRender(page: string, text: string, topicId?: string): void {
 
 const view = (...parts: string[]) => join(m.view("dev-a"), ...parts);
 
+/**
+ * Make topic `id`'s page look as an earlier release left it: named
+ * `topic.md` in the dated folder `oldFolder`, with that release's render
+ * record (its own bytes and merge base, so an unchanged page reads as the
+ * writer's own), and this release's page not yet on disk.
+ */
+function asEarlierRelease(id: string, name: string, oldFolder: string): string {
+  const newRel = `topics/${name}/${name}.md`;
+  const oldRel = `topics/${oldFolder}/topic.md`;
+  const renders = readPartition(join(m.root("dev-a"), "shared"))
+    .flatMap((s) => s.records)
+    .filter((r) => r.kind === "view-render" && r.body["page"] === newRel);
+  const base = loadBase(a, { record: renders.at(-1)!, partition: "shared" } as never)!;
+  const text = base.text.replace(`page=${newRel}`, `page=${oldRel}`);
+  mkdirSync(view("topics", oldFolder), { recursive: true });
+  writeFileSync(view("topics", oldFolder, "topic.md"), text);
+  clock += 1000;
+  appendRecord(
+    a,
+    {
+      partition: "shared",
+      stream: "log",
+      kind: "view-render",
+      agent: "earlier",
+      body: {
+        page: oldRel,
+        topic: id,
+        sum: bytesSum(text),
+        base: writeBase(a, oldRel, { text, keys: base.keys }),
+        bytes: Buffer.byteLength(text),
+        fixed_words: VIEW_FIXED_WORDS,
+      },
+    },
+    { now },
+  );
+  rmSync(view("topics", name), { recursive: true, force: true });
+  return view("topics", oldFolder, "topic.md");
+}
+
+/** Every file under the view's `topics/` folder, view-relative. */
+function topicFiles(): string[] {
+  const root = view("topics");
+  return readdirSync(root, { recursive: true, withFileTypes: true })
+    .filter((e) => e.isFile())
+    .map((e) =>
+      join(e.parentPath, e.name)
+        .slice(root.length + 1)
+        .replaceAll("\\", "/"),
+    )
+    .toSorted();
+}
+
+/** `text` with `line` added after the first `after`. */
+const at = (text: string, after: string, line: string): string =>
+  text.replace(after, `${after}\n${line}`);
+
 /** Whether two names are one file on disk. */
 function oneFile(first: string, second: string): boolean {
   try {
@@ -126,51 +185,150 @@ describe("pages leaving the view", () => {
     expect(stored.some((body) => body.includes("secret") || body.includes("my list"))).toBe(false);
   });
 
-  test("when a rename hands a folder slot to another topic, each topic keeps its own files", () => {
-    const first = newUlid(T0);
-    const second = newUlid(T0 + 1);
+  test("when a topic made earlier arrives late and takes a name, each topic keeps its own files", () => {
+    const first = newUlid(T0 + 600_000);
     topic(first, "Docs");
-    topic(second, "Docs");
     render();
-    const base = "2026-11-02-docs";
-    const tail = `${base}-${second.slice(-6).toLowerCase()}`;
-    expect(readdirSync(view("topics")).toSorted()).toEqual([base, tail]);
-    writeFileSync(view("topics", base, "a-notes.md"), "first's\n");
-    writeFileSync(view("topics", tail, "b-notes.md"), "second's\n");
-    topic(first, "Alpha", "topic-rename");
+    expect(readdirSync(view("topics"))).toEqual(["docs"]);
+    writeFileSync(view("topics", "docs", "a-notes.md"), "first's\n");
+    // A topic of the same name, made earlier on another machine, syncs in.
+    const second = newUlid(T0);
+    seedTopicRecord(
+      m.open("dev-b"),
+      T0,
+      "topic-create",
+      second,
+      { title: "Docs", scope: "project:o2b" },
+      { authority: "human" },
+    );
+    m.sync();
     render();
-    expect(readdirSync(view("topics")).toSorted()).toEqual(["2026-11-02-alpha", base]);
-    expect(readdirSync(view("topics", "2026-11-02-alpha")).toSorted()).toEqual([
-      "a-notes.md",
-      "topic.md",
-    ]);
-    expect(readdirSync(view("topics", base)).toSorted()).toEqual(["b-notes.md", "topic.md"]);
-    expect(readFileSync(view("topics", base, "topic.md"), "utf8")).toContain(`topic=${second}`);
+    const tail = `docs-${first.slice(-6).toLowerCase()}`;
+    expect(readdirSync(view("topics")).toSorted()).toEqual(["docs", tail]);
+    expect(readdirSync(view("topics", tail)).toSorted()).toEqual(["a-notes.md", `${tail}.md`]);
+    expect(readdirSync(view("topics", "docs")).toSorted()).toEqual(["docs.md"]);
+    expect(readFileSync(view("topics", "docs", "docs.md"), "utf8")).toContain(`topic=${second}`);
   });
 
-  test("two topics that exchange folders each keep their own files", () => {
+  test("when a topic made earlier takes a page's name, the line the user added there stays with its own topic only", () => {
+    const first = newUlid(T0 + 600_000);
+    topic(first, "Docs");
+    render();
+    const page = view("topics", "docs", "docs.md");
+    writeFileSync(page, at(readFileSync(page, "utf8"), "# Docs\n", "My own line about the docs"));
+    writeFileSync(
+      page,
+      at(readFileSync(page, "utf8"), `topic=${first} -->\n`, "My line at the top of the page"),
+    );
+    render();
+    expect(readFileSync(page, "utf8")).toContain("My own line about the docs");
+    const second = newUlid(T0);
+    seedTopicRecord(
+      m.open("dev-b"),
+      T0,
+      "topic-create",
+      second,
+      { title: "Docs", scope: "project:o2b" },
+      { authority: "human" },
+    );
+    m.sync();
+    render();
+    const tail = `docs-${first.slice(-6).toLowerCase()}`;
+    const moved = readFileSync(view("topics", tail, `${tail}.md`), "utf8");
+    expect(moved).toContain(`topic=${first}`);
+    expect(moved).toContain("My own line about the docs");
+    expect(moved).toContain("My line at the top of the page");
+    const taken = readFileSync(page, "utf8");
+    expect(taken).toContain(`topic=${second}`);
+    expect(taken).not.toContain("My own line about the docs");
+    expect(taken).not.toContain("My line at the top of the page");
+    // A second render changes no byte.
+    const before = topicFiles().map((f) => readFileSync(view("topics", f), "utf8"));
+    render();
+    expect(topicFiles().map((f) => readFileSync(view("topics", f), "utf8"))).toEqual(before);
+  });
+
+  test("pages an earlier release named move to their new names with the user's files, and nothing is left behind", () => {
     const one = newUlid(T0);
     const two = newUlid(T0 + 1);
     topic(one, "Alpha");
     topic(two, "Beta");
     render();
+    asEarlierRelease(one, "alpha", "2026-11-02-alpha");
+    asEarlierRelease(two, "beta", "2026-11-02-beta");
     writeFileSync(view("topics", "2026-11-02-alpha", "a-notes.md"), "one's\n");
     writeFileSync(view("topics", "2026-11-02-beta", "b-notes.md"), "two's\n");
-    topic(one, "Beta", "topic-rename");
-    topic(two, "Alpha", "topic-rename");
     render();
-    expect(readdirSync(view("topics")).toSorted()).toEqual(["2026-11-02-alpha", "2026-11-02-beta"]);
-    expect(readdirSync(view("topics", "2026-11-02-beta")).toSorted()).toEqual([
-      "a-notes.md",
-      "topic.md",
+    expect(topicFiles()).toEqual([
+      "alpha/a-notes.md",
+      "alpha/alpha.md",
+      "beta/b-notes.md",
+      "beta/beta.md",
     ]);
-    expect(readdirSync(view("topics", "2026-11-02-alpha")).toSorted()).toEqual([
-      "b-notes.md",
-      "topic.md",
-    ]);
-    expect(readFileSync(view("topics", "2026-11-02-beta", "topic.md"), "utf8")).toContain(
-      `topic=${one}`,
+    expect(readFileSync(view("topics", "alpha", "alpha.md"), "utf8")).toContain(`topic=${one}`);
+    // A second render changes no byte.
+    const before = topicFiles().map((f) => readFileSync(view("topics", f), "utf8"));
+    render();
+    expect(topicFiles().map((f) => readFileSync(view("topics", f), "utf8"))).toEqual(before);
+  });
+
+  test("a user's file named like a page of the new folder stays in the old folder, whatever its case", () => {
+    const id = newUlid(T0);
+    topic(id, "Alpha");
+    render();
+    asEarlierRelease(id, "alpha", "2026-11-02-alpha");
+    writeFileSync(view("topics", "2026-11-02-alpha", "alpha.md"), "my own alpha notes\n");
+    writeFileSync(view("topics", "2026-11-02-alpha", "Alpha-archive.md"), "my archive notes\n");
+    writeFileSync(view("topics", "2026-11-02-alpha", "a-notes.md"), "notes\n");
+    render();
+    expect(readFileSync(view("topics", "2026-11-02-alpha", "alpha.md"), "utf8")).toBe(
+      "my own alpha notes\n",
     );
+    expect(readFileSync(view("topics", "2026-11-02-alpha", "Alpha-archive.md"), "utf8")).toBe(
+      "my archive notes\n",
+    );
+    expect(readFileSync(view("topics", "alpha", "a-notes.md"), "utf8")).toBe("notes\n");
+    expect(readFileSync(view("topics", "alpha", "alpha.md"), "utf8")).toContain(`topic=${id}`);
+  });
+
+  test("a hand edit pending on a page under its earlier name is not lost", () => {
+    const id = newUlid(T0);
+    topic(id, "Docs");
+    seedTopicRecord(a, (clock += 60_000), "topic-goal", id, { goal: "Write the guide" });
+    render();
+    const old = asEarlierRelease(id, "docs", "2026-11-02-docs");
+    writeFileSync(
+      old,
+      readFileSync(old, "utf8").replace("Write the guide", "Write the short guide"),
+    );
+    render();
+    expect(existsSync(view("topics", "2026-11-02-docs"))).toBe(false);
+    expect(readFileSync(view("topics", "docs", "docs.md"), "utf8")).toContain(
+      "Write the short guide",
+    );
+    const goals = readPartition(join(m.root("dev-a"), "shared"))
+      .flatMap((s) => s.records)
+      .filter((r) => r.kind === "topic-goal" && r.body["authority"] === "human");
+    expect(goals.map((r) => r.body["goal"])).toEqual(["Write the short guide"]);
+  });
+
+  test("a free line the user added on a page under its earlier name stays on the page", () => {
+    const id = newUlid(T0);
+    topic(id, "Docs");
+    seedTopicRecord(a, (clock += 60_000), "topic-goal", id, { goal: "Write the guide" });
+    render();
+    const old = asEarlierRelease(id, "docs", "2026-11-02-docs");
+    writeFileSync(
+      old,
+      readFileSync(old, "utf8").replace("# Docs\n", "# Docs\nAsk Mira before the release.\n"),
+    );
+    render();
+    expect(existsSync(view("topics", "2026-11-02-docs"))).toBe(false);
+    const page = readFileSync(view("topics", "docs", "docs.md"), "utf8");
+    expect(page).toContain("# Docs\nAsk Mira before the release.\n");
+    // An idle render keeps it.
+    render();
+    expect(readFileSync(view("topics", "docs", "docs.md"), "utf8")).toBe(page);
   });
 
   test("a conflict copy a sync tool writes again while the page retires is kept and ingested later", () => {
@@ -260,20 +418,17 @@ describe("pages leaving the view", () => {
     },
   );
 
-  test("a renamed topic's files follow it when its old page was already gone", () => {
+  test("a topic's files follow it to its new name when its page under the earlier name was already gone", () => {
     const id = newUlid(T0);
     topic(id, "Docs");
     render();
+    const old = asEarlierRelease(id, "docs", "2026-11-02-docs");
     writeFileSync(view("topics", "2026-11-02-docs", "notes.md"), "mine\n");
     // A pass died after the old page left and before its files moved.
-    rmSync(view("topics", "2026-11-02-docs", "topic.md"));
-    topic(id, "Guide", "topic-rename");
+    rmSync(old);
     render();
     expect(existsSync(view("topics", "2026-11-02-docs"))).toBe(false);
-    expect(readdirSync(view("topics", "2026-11-02-guide")).toSorted()).toEqual([
-      "notes.md",
-      "topic.md",
-    ]);
+    expect(readdirSync(view("topics", "docs")).toSorted()).toEqual(["docs.md", "notes.md"]);
   });
 });
 
@@ -297,7 +452,7 @@ describe("pages leaving the view: links, case and device names", () => {
       render();
       expect(readdirSync(outside)).toEqual(["id_rsa"]);
       expect(readFileSync(join(withPage, "topic.md"), "utf8")).toBe("secret\n");
-      expect(readdirSync(view("topics", "2026-11-02-live")).toSorted()).toEqual(["topic.md"]);
+      expect(readdirSync(view("topics", "live")).toSorted()).toEqual(["live.md"]);
       const stored = readPartition(join(m.root("dev-a"), "shared"))
         .flatMap((s) => s.records)
         .map((r) => JSON.stringify(r.body));
@@ -345,15 +500,12 @@ describe("pages leaving the view: links, case and device names", () => {
     topic(one, "Alpha");
     topic(two, "Beta");
     render();
-    const page = view("topics", "2026-11-02-alpha", "topic.md");
-    writeFileSync(view("topics", "2026-11-02-alpha", "notes.md"), "mine\n");
+    const page = view("topics", "alpha", "alpha.md");
+    writeFileSync(view("topics", "alpha", "notes.md"), "mine\n");
     writeFileSync(page, readFileSync(page, "utf8").replace(`topic=${one}`, `topic=${two}`));
     render();
-    expect(readdirSync(view("topics", "2026-11-02-alpha")).toSorted()).toEqual([
-      "notes.md",
-      "topic.md",
-    ]);
-    expect(readdirSync(view("topics", "2026-11-02-beta")).toSorted()).toEqual(["topic.md"]);
+    expect(readdirSync(view("topics", "alpha")).toSorted()).toEqual(["alpha.md", "notes.md"]);
+    expect(readdirSync(view("topics", "beta")).toSorted()).toEqual(["beta.md"]);
   });
 });
 
@@ -377,7 +529,7 @@ describe("pages leaving the view: review follow-ups", () => {
     const store = newUlid(T0 + 1);
     topic(docs, "Docs");
     topic(store, "Store");
-    const blocked = view("topics", "2026-11-02-docs", "topic.md");
+    const blocked = view("topics", "docs", "docs.md");
     mkdirSync(blocked, { recursive: true });
     claimViewWriter(a, { agent: "t", now });
     let report = runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
@@ -387,9 +539,9 @@ describe("pages leaving the view: review follow-ups", () => {
     }
     if (report.status !== "rendered") throw new Error(report.status);
     const byPage = new Map(report.pages.map((p) => [p.page, p.status]));
-    expect(byPage.get("topics/2026-11-02-docs/topic.md")).toBe("refused");
-    expect(byPage.get("topics/2026-11-02-store/topic.md")).toBe("written");
-    expect(existsSync(view("topics", "2026-11-02-store", "topic.md"))).toBe(true);
+    expect(byPage.get("topics/docs/docs.md")).toBe("refused");
+    expect(byPage.get("topics/store/store.md")).toBe("written");
+    expect(existsSync(view("topics", "store", "store.md"))).toBe(true);
     expect(readdirSync(blocked)).toEqual([]);
   });
 
@@ -397,7 +549,7 @@ describe("pages leaving the view: review follow-ups", () => {
     const id = newUlid(T0);
     topic(id, "Docs");
     render();
-    topic(id, "Guide", "topic-rename");
+    const old = asEarlierRelease(id, "docs", "2026-11-02-docs");
     claimViewWriter(a, { agent: "t", now });
     clock += 1000;
     const report = runViewPass(a, {
@@ -407,7 +559,7 @@ describe("pages leaving the view: review follow-ups", () => {
       now,
       shouldStop: () => true,
     });
-    expect(existsSync(view("topics", "2026-11-02-docs", "topic.md"))).toBe(true);
+    expect(existsSync(old)).toBe(true);
     if (report.status !== "rendered") throw new Error(report.status);
     expect(report.pages.every((p) => p.status === "deferred")).toBe(true);
   });
@@ -418,34 +570,34 @@ describe("pages leaving the view: review follow-ups", () => {
     topic(one, "Alpha");
     topic(two, "Beta");
     render();
-    const page = view("topics", "2026-11-02-alpha", "topic.md");
+    const old = asEarlierRelease(one, "alpha", "2026-11-02-alpha");
     writeFileSync(view("topics", "2026-11-02-alpha", "notes.md"), "mine\n");
-    writeFileSync(page, readFileSync(page, "utf8").replace(`topic=${one}`, `topic=${two}`));
-    topic(one, "Gamma", "topic-rename");
+    writeFileSync(old, readFileSync(old, "utf8").replace(`topic=${one}`, `topic=${two}`));
     render();
-    expect(readdirSync(view("topics", "2026-11-02-gamma")).toSorted()).toEqual([
-      "notes.md",
-      "topic.md",
-    ]);
-    expect(readdirSync(view("topics", "2026-11-02-beta")).toSorted()).toEqual(["topic.md"]);
+    expect(readdirSync(view("topics", "alpha")).toSorted()).toEqual(["alpha.md", "notes.md"]);
+    expect(readdirSync(view("topics", "beta")).toSorted()).toEqual(["beta.md"]);
   });
 
-  test("a slot handed to another topic while the old page was gone still moves the old topic's files", () => {
-    const first = newUlid(T0);
-    const second = newUlid(T0 + 1);
+  test("a name taken by a topic made earlier while the page was gone still moves the files", () => {
+    const first = newUlid(T0 + 600_000);
     topic(first, "Docs");
-    topic(second, "Docs");
     render();
-    const base = "2026-11-02-docs";
-    writeFileSync(view("topics", base, "a-notes.md"), "first's\n");
-    rmSync(view("topics", base, "topic.md"));
-    topic(first, "Alpha", "topic-rename");
+    writeFileSync(view("topics", "docs", "a-notes.md"), "first's\n");
+    rmSync(view("topics", "docs", "docs.md"));
+    const second = newUlid(T0);
+    seedTopicRecord(
+      m.open("dev-b"),
+      T0,
+      "topic-create",
+      second,
+      { title: "Docs", scope: "project:o2b" },
+      { authority: "human" },
+    );
+    m.sync();
     render();
-    expect(readdirSync(view("topics", "2026-11-02-alpha")).toSorted()).toEqual([
-      "a-notes.md",
-      "topic.md",
-    ]);
-    expect(readdirSync(view("topics", base))).not.toContain("a-notes.md");
+    const tail = `docs-${first.slice(-6).toLowerCase()}`;
+    expect(readdirSync(view("topics", tail)).toSorted()).toEqual(["a-notes.md", `${tail}.md`]);
+    expect(readdirSync(view("topics", "docs"))).not.toContain("a-notes.md");
   });
 });
 

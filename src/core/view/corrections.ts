@@ -20,12 +20,16 @@
  *    does not map takes the generic correction above, and a line it
  *    refuses refuses the whole edit (see {@link reviewedEdits}).
  *
- * The id comment line and blank layout lines are never mapped. The next
+ * The id comment line, blank layout lines and fixed lines (a link or a
+ * count the renderer derives, `pages.ts` `FIXED_LINE_KEY_PREFIX`) are
+ * never mapped: an edit of a fixed line is ignored, and the next render
+ * writes it again. The next
  * render folds the corrections back in (see {@link applyCorrections}), so
  * summary pages (the history, the profile) keep the user's corrections.
  * Corrections fold like every register: authority, then the later clock.
  */
 
+import { shellWord } from "../shell-quote.ts";
 import { AUTHORITY_FIELD, PREFERENCE_SET_KIND } from "../store/constants.ts";
 import type { StoreRecord } from "../store/envelope.ts";
 import { prepareRecords, recordAuthority, RegisterSet, TOMBSTONE } from "../store/fold.ts";
@@ -34,13 +38,20 @@ import {
   VIEW_CORRECTION_KIND,
   VIEW_DECISIONS_DIR,
   VIEW_DECISIONS_PAGE,
+  VIEW_RENDER_KIND,
   VIEW_RULE_PAGES,
 } from "./constants.ts";
 import { VIEW_STRINGS } from "./i18n.ts";
 import { withoutRuleMarks } from "./rule-pages.ts";
 import type { EditRecord } from "./edit-record.ts";
 import { alignable, diffLines } from "./line-diff.ts";
-import { ID_LINE_KEY, type PageLine, type PageModel } from "./pages.ts";
+import {
+  ID_LINE_KEY,
+  isFixedLineKey,
+  isPassingFixedLineKey,
+  type PageLine,
+  type PageModel,
+} from "./pages.ts";
 import { isTopicEditRefusal, topicAddition, topicCorrection } from "./topic-edits.ts";
 
 export type { EditRecord } from "./edit-record.ts";
@@ -88,6 +99,7 @@ const EMPTY: PageCorrections = { overrides: new Map(), additions: [] };
 /** Fold correction and addition records into corrections per page. */
 export function foldCorrections(
   input: Iterable<StoreRecord>,
+  owners: ReadonlyMap<string, string> = new Map(),
 ): ReadonlyMap<string, PageCorrections> {
   const { records } = prepareRecords(input);
   const registers = new RegisterSet<string>();
@@ -115,8 +127,9 @@ export function foldCorrections(
       const list = additions.get(page) ?? [];
       // The same line added after the same anchor twice (a conflict copy
       // and the page both carry it, or an ingest that ran again after a
-      // crash) is one addition.
-      if (list.some((a) => a.after === after && a.text === text)) continue;
+      // crash) is one addition; added for two topics that held the path in
+      // turn, it is one for each (`owners`, from {@link additionTopics}).
+      if (list.some((a) => sameAddition(a, { id: record.id, after, text }, owners))) continue;
       additions.set(page, [...list, { id: record.id, after, text }]);
     }
   }
@@ -136,6 +149,15 @@ export function foldCorrections(
   }
   for (const [page, list] of additions) entry(page).additions.push(...list);
   return out;
+}
+
+/**
+ * Whether two additions are the same line: the same text after the same
+ * anchor, added for the same topic (`owners`: an addition's id to the
+ * topic whose page stood at its path; none for a page of no topic).
+ */
+function sameAddition(a: Addition, b: Addition, owners: ReadonlyMap<string, string>): boolean {
+  return a.after === b.after && a.text === b.text && owners.get(a.id) === owners.get(b.id);
 }
 
 /** A year page of the decisions (`decisions/<YYYY>.md`). */
@@ -158,6 +180,88 @@ function correctionsOf(page: string, all: ReadonlyMap<string, PageCorrections>):
   return { overrides, additions: own.additions };
 }
 
+/**
+ * `all` with the corrections and additions recorded on each page's
+ * earlier paths (`earlier`: a live page to the paths it had before, such
+ * as a topic page an earlier build named `topics/<day>-<slug>/topic.md`)
+ * carried to it: a line the user added there, or a fixed line hidden
+ * there, stays on the page under its new name. A correction recorded on
+ * the live path wins over one recorded on an earlier path. The same line
+ * added for two topics is kept once for each (`owners`, from
+ * {@link additionTopics}), so the filter by topic that follows still
+ * finds the page's own.
+ */
+export function withEarlierPages(
+  all: ReadonlyMap<string, PageCorrections>,
+  earlier: ReadonlyMap<string, ReadonlyArray<string>>,
+  owners: ReadonlyMap<string, string> = new Map(),
+): ReadonlyMap<string, PageCorrections> {
+  if (earlier.size === 0) return all;
+  const out = new Map(all);
+  for (const [page, paths] of earlier) {
+    const overrides = new Map<string, string | null>();
+    const additions: Addition[] = [];
+    for (const path of [...paths, page]) {
+      const c = all.get(path);
+      if (c === undefined) continue;
+      for (const [key, value] of c.overrides) overrides.set(key, value);
+      for (const a of c.additions) {
+        if (!additions.some((b) => sameAddition(a, b, owners))) additions.push(a);
+      }
+    }
+    if (overrides.size > 0 || additions.length > 0) out.set(page, { overrides, additions });
+  }
+  return out;
+}
+
+/**
+ * Per line the user added (by its record id), the topic whose page stood
+ * at the addition's path when it was recorded: the topic of the newest
+ * render record of that path before it, in the store's order. A path can
+ * pass from one topic to another (a topic made earlier that syncs in late
+ * takes the name), and the line belongs to the topic it was added to.
+ */
+export function additionTopics(input: Iterable<StoreRecord>): ReadonlyMap<string, string> {
+  const { records } = prepareRecords(input);
+  const shown = new Map<string, string>();
+  const out = new Map<string, string>();
+  for (const record of records) {
+    const page = record.body["page"];
+    if (typeof page !== "string") continue;
+    if (record.kind === VIEW_RENDER_KIND) {
+      const topic = record.body["topic"];
+      if (typeof topic === "string") shown.set(page, topic);
+      else shown.delete(page);
+    } else if (record.kind === VIEW_ADDITION_KIND) {
+      const topic = shown.get(page);
+      if (topic !== undefined) out.set(record.id, topic);
+    }
+  }
+  return out;
+}
+
+/**
+ * `all` with each topic page's additions narrowed to its own topic's
+ * (`pageTopic`: a live page to its topic; `owners`, from
+ * {@link additionTopics}): a line added to another topic's page at the
+ * same path, or carried from an earlier path that held another topic, is
+ * not shown. A line whose topic is unknown (no render named one) stays.
+ */
+export function withinTopics(
+  all: ReadonlyMap<string, PageCorrections>,
+  pageTopic: ReadonlyMap<string, string>,
+  owners: ReadonlyMap<string, string>,
+): ReadonlyMap<string, PageCorrections> {
+  const out = new Map(all);
+  for (const [page, topic] of pageTopic) {
+    const c = all.get(page);
+    if (c === undefined) continue;
+    const additions = c.additions.filter((a) => (owners.get(a.id) ?? topic) === topic);
+    if (additions.length !== c.additions.length) out.set(page, { ...c, additions });
+  }
+  return out;
+}
+
 /** The page with the user's corrections and additions applied. */
 export function applyCorrections(
   model: PageModel,
@@ -173,7 +277,11 @@ export function applyCorrections(
   }
   const lines: PageLine[] = [];
   const emit = (line: PageLine): void => {
-    const override = line.key !== null ? corrections.overrides.get(line.key) : undefined;
+    // A fixed line is always the renderer's own: no correction applies to it.
+    const override =
+      line.key !== null && !isFixedLineKey(line.key)
+        ? corrections.overrides.get(line.key)
+        : undefined;
     if (override === null) {
       // hidden, but what was added after it still shows
     } else {
@@ -248,11 +356,18 @@ function additionRecords(page: string, anchor: string | null, text: string): Edi
   return topicAddition(anchor, text) ?? [addition(page, anchor, text)];
 }
 
-/** The key of the nearest keyed line at or above `index`, the id line excluded. */
+/**
+ * The key of the nearest keyed line at or above `index`, the id line and
+ * the fixed lines that come and go with the records (a link to a week,
+ * which leaves the section when newer weeks come) excluded: an added line
+ * stays below a line that stands, such as its section's heading.
+ */
 function anchorAt(keys: ReadonlyArray<string | null>, index: number): string | null {
   for (let i = index; i >= 0; i--) {
     const key = keys[i];
-    if (key !== null && key !== undefined && key !== ID_LINE_KEY) return key;
+    if (key !== null && key !== undefined && key !== ID_LINE_KEY && !isPassingFixedLineKey(key)) {
+      return key;
+    }
   }
   return null;
 }
@@ -283,12 +398,19 @@ export function editOutcome(
   const out = result.records;
   for (const hunk of diffLines(base, edited)) {
     let anchor = anchorAt(baseKeys, hunk.baseStart - 1);
-    const baseLen = hunk.baseEnd - hunk.baseStart;
-    const otherLen = hunk.otherEnd - hunk.otherStart;
-    const paired = Math.min(baseLen, otherLen);
-    for (let p = 0; p < paired; p++) {
+    const { pairs, extra } = hunkPairs(hunk, base, baseKeys, edited);
+    for (let p = 0; p < pairs.length; p++) {
+      const other = pairs[p]!;
+      if (other === null) {
+        // A line the hunk deletes.
+        const key = baseKeys[hunk.baseStart + p] ?? null;
+        if (key !== null && key !== ID_LINE_KEY && !isFixedLineKey(key)) {
+          correctionRecords(result, page, key, base[hunk.baseStart + p]!, null);
+        }
+        continue;
+      }
       const key = baseKeys[hunk.baseStart + p] ?? null;
-      const text = edited[hunk.otherStart + p]!.trimEnd();
+      const text = edited[other]!.trimEnd();
       if (key === ID_LINE_KEY) {
         // Text typed over the id comment (an editor that hides comments)
         // is the user's, kept as an addition at the top.
@@ -301,24 +423,159 @@ export function editOutcome(
         if (text.trim() !== "") out.push(...additionRecords(page, anchor, text));
         continue;
       }
+      // A fixed line reworded or emptied is not the user's to change: the
+      // next render writes it again.
+      if (isFixedLineKey(key)) continue;
       // A line cleared down to its list marker is emptied too.
       const emptied = text.replace(BARE_LIST_MARKER_RE, "").trim() === "";
       const before = base[hunk.baseStart + p]!;
       correctionRecords(result, page, key, before, emptied ? null : text);
       anchor = key;
     }
-    for (let p = paired; p < baseLen; p++) {
-      const key = baseKeys[hunk.baseStart + p] ?? null;
-      if (key !== null && key !== ID_LINE_KEY) {
-        correctionRecords(result, page, key, base[hunk.baseStart + p]!, null);
-      }
-    }
-    for (let p = paired; p < otherLen; p++) {
-      const text = edited[hunk.otherStart + p]!.trimEnd();
+    for (const other of extra) {
+      const text = edited[other]!.trimEnd();
       if (text.trim() !== "") out.push(...additionRecords(page, anchor, text));
     }
   }
   return result;
+}
+
+/** A blank line of `base` beside a fixed line: it goes and comes back with it. */
+function blankBesideFixed(
+  base: ReadonlyArray<string>,
+  baseKeys: ReadonlyArray<string | null>,
+  b: number,
+): boolean {
+  return (
+    baseKeys[b] === null &&
+    base[b] === "" &&
+    (isFixedLineKey(baseKeys[b - 1]) || isFixedLineKey(baseKeys[b + 1]))
+  );
+}
+
+/** The level of a Markdown heading line (`## A` is 2), or 0 for any other line. */
+function headingLevel(line: string): number {
+  const m = /^(#{1,6})[ \t]/u.exec(line);
+  return m === null ? 0 : m[1]!.length;
+}
+
+/**
+ * The fixed headings of a hunk that the edit rewords, each with the edited
+ * line that stands in its place, in order: a fixed heading and a later
+ * edited line that is a heading of the same level. Only when no line of the
+ * hunk that is the user's is a heading of that level, so the edited heading
+ * can only be the fixed one reworded, and only when each stretch before a
+ * match has at least as many base lines as edited ones, so every line
+ * before it pairs in the hunk as it would without the match.
+ */
+function rewordedHeadings(
+  hunk: {
+    readonly baseStart: number;
+    readonly baseEnd: number;
+    readonly otherStart: number;
+    readonly otherEnd: number;
+  },
+  base: ReadonlyArray<string>,
+  baseKeys: ReadonlyArray<string | null>,
+  edited: ReadonlyArray<string>,
+): ReadonlyArray<readonly [number, number]> {
+  const userLevels = new Set<number>();
+  for (let b = hunk.baseStart; b < hunk.baseEnd; b++) {
+    if (!isFixedLineKey(baseKeys[b])) userLevels.add(headingLevel(base[b]!));
+  }
+  const matches: Array<readonly [number, number]> = [];
+  let lastBase = hunk.baseStart - 1;
+  let lastOther = hunk.otherStart - 1;
+  for (let b = hunk.baseStart; b < hunk.baseEnd; b++) {
+    const level = headingLevel(base[b]!);
+    if (!isFixedLineKey(baseKeys[b]) || level === 0 || userLevels.has(level)) continue;
+    for (let o = lastOther + 1; o < hunk.otherEnd; o++) {
+      if (headingLevel(edited[o]!) !== level) continue;
+      if (b - lastBase - 1 < o - lastOther - 1) break;
+      matches.push([b, o]);
+      lastBase = b;
+      lastOther = o;
+      break;
+    }
+  }
+  return matches;
+}
+
+/**
+ * How one hunk's lines pair: per base line of the hunk, the edited line
+ * that stands in its place (its index in `edited`), or `null` when the
+ * hunk deletes it; and the edited lines left over, which are added. Lines
+ * pair in order. When the hunk has fewer edited lines than base lines, a
+ * fixed heading the edit rewords (an edited heading of the same level,
+ * {@link rewordedHeadings}) pairs with that edited line, and in each
+ * stretch around it the deleted lines are its fixed lines first, then the
+ * blank lines beside them, then the last ones: a fixed line comes back
+ * with the next render whatever was typed in its place, so a line the user
+ * typed is never paired with one and lost (a heading deleted and the line
+ * below it reworded keep the reworded line), and a heading reworded with
+ * the user's line below it deleted deletes that line. Both the records of
+ * an edit ({@link editOutcome}) and the restore of the fixed lines
+ * ({@link withFixedLinesRestored}) read a hunk this one way.
+ */
+function hunkPairs(
+  hunk: {
+    readonly baseStart: number;
+    readonly baseEnd: number;
+    readonly otherStart: number;
+    readonly otherEnd: number;
+  },
+  base: ReadonlyArray<string>,
+  baseKeys: ReadonlyArray<string | null>,
+  edited: ReadonlyArray<string>,
+): { readonly pairs: ReadonlyArray<number | null>; readonly extra: ReadonlyArray<number> } {
+  const shrinks = hunk.baseEnd - hunk.baseStart > hunk.otherEnd - hunk.otherStart;
+  const matches = shrinks ? rewordedHeadings(hunk, base, baseKeys, edited) : [];
+  const pairs: Array<number | null> = [];
+  let baseFrom = hunk.baseStart;
+  let otherFrom = hunk.otherStart;
+  for (const [b, o] of matches) {
+    pairs.push(...stretchPairs(baseFrom, b, otherFrom, o, base, baseKeys));
+    pairs.push(o);
+    baseFrom = b + 1;
+    otherFrom = o + 1;
+  }
+  const otherEnd = Math.min(hunk.otherEnd, otherFrom + (hunk.baseEnd - baseFrom));
+  pairs.push(...stretchPairs(baseFrom, hunk.baseEnd, otherFrom, otherEnd, base, baseKeys));
+  const extra: number[] = [];
+  for (let other = otherEnd; other < hunk.otherEnd; other++) extra.push(other);
+  return { pairs, extra };
+}
+
+/**
+ * The pairs of base lines `baseStart` to `baseEnd` with edited lines
+ * `otherStart` to `otherEnd`, which are no more: the base lines left over
+ * are deleted, fixed lines first, then the blank lines beside them, then
+ * the last ones.
+ */
+function stretchPairs(
+  baseStart: number,
+  baseEnd: number,
+  otherStart: number,
+  otherEnd: number,
+  base: ReadonlyArray<string>,
+  baseKeys: ReadonlyArray<string | null>,
+): Array<number | null> {
+  const dropped = new Set<number>();
+  const drop = baseEnd - baseStart - (otherEnd - otherStart);
+  if (drop > 0) {
+    const take = (pick: (b: number) => boolean): void => {
+      for (let b = baseStart; b < baseEnd && dropped.size < drop; b++) {
+        if (!dropped.has(b) && pick(b)) dropped.add(b);
+      }
+    };
+    take((b) => isFixedLineKey(baseKeys[b]));
+    take((b) => blankBesideFixed(base, baseKeys, b));
+    for (let b = baseEnd - 1; b >= baseStart && dropped.size < drop; b--) dropped.add(b);
+  }
+  const pairs: Array<number | null> = [];
+  let other = otherStart;
+  for (let b = baseStart; b < baseEnd; b++) pairs.push(dropped.has(b) ? null : other++);
+  return pairs;
 }
 
 /** Why an edit was stored as bytes only, not turned into records. */
@@ -334,7 +591,7 @@ const REFUSAL_DETAIL: Readonly<
 
 /** The owner's command that applies a refused large edit of `page` (`accept.ts`). */
 export function viewAcceptCommand(page: string): string {
-  return `o2b view accept ${page}`;
+  return `o2b view accept ${shellWord(page)}`;
 }
 
 /** Whether a kept version's refusal was for deleting most of the page's lines. */
@@ -373,7 +630,7 @@ function earlierVersion(page: string): Refused {
     refusal: "earlier-version",
     detail:
       "an edit made on a page an earlier version rendered was kept for recovery and not " +
-      `applied; o2b view recover ${page} shows it`,
+      `applied; o2b view recover ${shellWord(page)} shows it`,
   };
 }
 
@@ -402,7 +659,9 @@ export function reviewedEdits(
   if (!alignable(base, edited)) return refused("unalignable", REFUSAL_DETAIL.unalignable);
   const { records, refusals } = editOutcome(page, base, baseKeys, edited);
   if (refusals.length > 0) return refused("refused-line", [...new Set(refusals)].join("; "));
-  const keyed = baseKeys.filter((k) => k !== null && k !== ID_LINE_KEY).length;
+  const keyed = baseKeys.filter(
+    (k) => k !== null && k !== ID_LINE_KEY && !isFixedLineKey(k),
+  ).length;
   const deleted = records.filter(isDeletion).length;
   if (deleted >= MASS_DELETION_MIN && deleted > keyed * MASS_DELETION_SHARE) {
     return refused(
@@ -420,6 +679,41 @@ function isDeletion(record: EditRecord): boolean {
   if (record.stream === "topics") return record.body["removed"] === true || record.kind === "undo";
   const fields = record.body["fields"] as Record<string, unknown> | undefined;
   return record.kind === PREFERENCE_SET_KIND && fields?.["status"] === RETIRED;
+}
+
+/**
+ * `edited` with every fixed line of `base` (`pages.ts` `isFixedLineKey`)
+ * as the render left it: a fixed line reworded is reworded back, one
+ * deleted is put back where it stood, with the blank lines beside it that
+ * were deleted with it (a section deleted whole comes back with its
+ * spacing); every other change stays. The merge
+ * that keeps a user's edit of a line the render did not change then never
+ * keeps an edit of a fixed line, so the next render writes it again.
+ */
+export function withFixedLinesRestored(
+  base: ReadonlyArray<string>,
+  baseKeys: ReadonlyArray<string | null>,
+  edited: ReadonlyArray<string>,
+): string[] {
+  if (!baseKeys.some(isFixedLineKey)) return [...edited];
+  const out: string[] = [];
+  let at = 0;
+  for (const hunk of diffLines(base, edited)) {
+    out.push(...edited.slice(at, hunk.otherStart));
+    const { pairs, extra } = hunkPairs(hunk, base, baseKeys, edited);
+    pairs.forEach((other, p) => {
+      const b = hunk.baseStart + p;
+      if (other !== null) {
+        out.push(isFixedLineKey(baseKeys[b]) ? base[b]! : edited[other]!);
+      } else if (isFixedLineKey(baseKeys[b]) || blankBesideFixed(base, baseKeys, b)) {
+        out.push(base[b]!);
+      }
+    });
+    out.push(...extra.map((other) => edited[other]!));
+    at = hunk.otherEnd;
+  }
+  out.push(...edited.slice(at));
+  return out;
 }
 
 /** Split page text into lines: BOM dropped, CRLF and CR read as LF, one trailing newline ignored. */

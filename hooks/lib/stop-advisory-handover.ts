@@ -43,7 +43,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
-import { resolveStopAdvisoryDelivery } from "../../src/core/config.ts";
+import { resolveStopAdvisoryDelivery, resolveStopGuardrailEnabled } from "../../src/core/config.ts";
 import { atomicWriteText, sleepSync } from "../../src/core/fs-atomic.ts";
 import { stateRootDir } from "../../src/core/platform-dirs.ts";
 import { detectHookRuntime } from "./detect.ts";
@@ -97,14 +97,38 @@ export function stopEventKey(payload: HookPayloadBase): string | null {
 
 /**
  * Whether a producer hands its advisory over (Claude Code with the default
- * `async` delivery and a session id) or prints its own synchronous form.
+ * `async` delivery and a session id) or prints its own synchronous form. A
+ * delivery setting that cannot be read (a config path that is a directory)
+ * reads `sync`: the producer prints its own line, since the deliver hook
+ * would fail on the same read and print nothing.
  */
 export function stopAdvisoryHandsOver(payload: HookPayloadBase): boolean {
   return (
     detectHookRuntime(payload) === "claudecode" &&
-    resolveStopAdvisoryDelivery() === "async" &&
+    deliveryOf() === "async" &&
     stopEventKey(payload) !== null
   );
+}
+
+/** The advisories' delivery, `sync` when it cannot be read. */
+function deliveryOf(): "async" | "sync" {
+  try {
+    return resolveStopAdvisoryDelivery();
+  } catch {
+    return "sync";
+  }
+}
+
+/**
+ * Whether the brain-event reminder runs: its switch, which defaults on, and
+ * on when the switch cannot be read, so a broken config never silences it.
+ */
+export function stopGuardrailEnabled(): boolean {
+  try {
+    return resolveStopGuardrailEnabled();
+  } catch {
+    return true;
+  }
 }
 
 function handoverPath(key: string, producer: StopAdvisoryProducer): string {

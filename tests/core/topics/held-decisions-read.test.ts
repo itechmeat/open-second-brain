@@ -15,6 +15,7 @@ import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.t
 import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
 import { runTopicAction } from "../../../src/core/topics/actions.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+import { lowestTopicBar } from "../../helpers/topic-bar.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import type { Fleet, Machine } from "../store-migration/fixtures/fleet.ts";
 import { callTool, serverIn, switchedMachine } from "./fixtures/record-project.ts";
@@ -34,6 +35,9 @@ async function topicWithDecision(chosen: string): Promise<{ a: Machine; topic: s
   const made = switchedMachine();
   fleet = made.fleet;
   const a = made.machine;
+  // The tools write on the wall clock, in one day: the lowest bar for a
+  // new topic, as these tests are not about the bar.
+  lowestTopicBar(a.store());
   const dir = join(fleet.parent, "work", "release-tool");
   mkdirSync(dir, { recursive: true });
   writeVaultPointer(dir, a.vault);

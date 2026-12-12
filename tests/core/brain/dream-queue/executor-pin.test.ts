@@ -86,19 +86,24 @@ function sevenItems(): void {
   const shard = f.seedTopic("Shard compaction keeps monthly shard files small");
   f.seedTopic("Shard compaction window settings");
   f.signal("Shard compaction thresholds were tuned today");
-  f.holdRecord(shard, f.signal("We decided to compact shards monthly"));
+  f.holdRecord(shard, f.held("We decided to compact shards monthly"));
   f.note("A note for the weekly history");
   f.seedItem(shard, TOPIC_QUESTION_KIND, { text: "Which compaction window ships first" });
   f.holdRecord(shard, f.signal("Shard compaction window answered: the nightly one ships first"));
   f.seedItem(shard, TOPIC_MILESTONE_KIND, { text: "Ship the first compaction window" });
   f.holdRecord(shard, f.signal("Shard compaction window shipped and the rollup ledger closed"));
+  // Decisions from three sessions on three days, the bar a new topic needs;
+  // not notes, which would add history questions to the pinned counts.
   [
     "Deprecation windows for the public API start next quarter",
     "Deprecation windows for the public API were drafted",
     "Deprecation windows for the public API got reviewed",
     "Deprecation windows for the public API were approved",
     "Deprecation windows for the public API announced today",
-  ].forEach((text, i) => f.signal(text, { session: i < 2 ? "s1" : "s2" }));
+  ].forEach((text, i) => {
+    if (i === 2 || i === 4) f.nextDay();
+    f.decided(text, { session: `s${Math.ceil(i / 2)}` });
+  });
   produceTopicQuestions(f.queue, readTopicQuestionState(f.a, f.still())!, {
     until: Number.POSITIVE_INFINITY,
     clock: f.still,
@@ -370,10 +375,14 @@ const OFFERED: unknown = {
     USES.map((use) => [use, OFFER_ORDER.filter((op) => op.replaceAll("-", "_") !== use)]),
   ),
 };
-/** The waiting items of each operation on the seeds, measured. */
+/**
+ * The waiting items of each operation on the seeds, measured. A held rule
+ * is never asked `event-kind` (a topic item comes from notes and decision
+ * events only), and the held note is also asked `human-readable`.
+ */
 const COUNT: Readonly<Record<string, number>> = {
-  "event-kind": 3,
-  "human-readable": 1,
+  "event-kind": 1,
+  "human-readable": 2,
   "milestone-done": 1,
   "question-resolved": 2,
   "topic-new": 1,

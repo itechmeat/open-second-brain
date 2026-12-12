@@ -477,6 +477,58 @@ describe("stop-log-guardrail hook", () => {
     expect(JSON.parse(r.stdout)).toEqual({ decision: "block", reason: STOP_GUARDRAIL_TEXT });
   });
 
+  // Review note: with the guardrail's own switch unset, an unreadable
+  // config must not silence the reminder either: the switch defaults on.
+  test("an unreadable config and no switch in the environment: the reminder still runs", async () => {
+    const transcript_path = writeTranscript([
+      ccUser("please add a file"),
+      ccAssistantToolUse("Write", { file_path: "/tmp/x.md" }),
+    ]);
+    const dirAsConfig = join(tmp, "config-dir");
+    mkdirSync(dirAsConfig);
+    const r = await runHook(
+      { hook_event_name: "Stop", transcript_path, stop_hook_active: false },
+      {
+        OPEN_SECOND_BRAIN_CONFIG: dirAsConfig,
+        OPEN_SECOND_BRAIN_STOP_GUARDRAIL_ENABLED: "",
+        OPEN_SECOND_BRAIN_PULSE_ASK_CHECK_ENABLED: "",
+        OPEN_SECOND_BRAIN_STOP_ADVISORY_DELIVERY: "",
+      },
+    );
+    expect(r.exit).toBe(0);
+    expect(JSON.parse(r.stdout)).toEqual({ decision: "block", reason: STOP_GUARDRAIL_TEXT });
+  });
+
+  test("Claude Code with an unreadable config: the synchronous hook prints the line, the deliver hook prints nothing", async () => {
+    const dirAsConfig = join(tmp, "config-dir");
+    mkdirSync(dirAsConfig);
+    const payload = {
+      hook_event_name: "Stop",
+      session_id: "sess-guardrail-unreadable",
+      transcript_path: claudeTranscript(),
+      stop_hook_active: false,
+      last_assistant_message: "done",
+    };
+    const env = {
+      OPEN_SECOND_BRAIN_CONFIG: dirAsConfig,
+      OPEN_SECOND_BRAIN_STOP_GUARDRAIL_ENABLED: "",
+      OPEN_SECOND_BRAIN_PULSE_ASK_CHECK_ENABLED: "",
+      OPEN_SECOND_BRAIN_QUOTE_CHECK_ENABLED: "",
+      OPEN_SECOND_BRAIN_HYGIENE_DIGEST_ENABLED: "",
+      OPEN_SECOND_BRAIN_STOP_ADVISORY_DELIVERY: "",
+    };
+    const sync = await runHook(payload, env);
+    expect(sync.exit).toBe(0);
+    expect(sync.stdout).toBe(
+      JSON.stringify({
+        hookSpecificOutput: { hookEventName: "Stop", additionalContext: STOP_GUARDRAIL_TEXT },
+      }) + "\n",
+    );
+    const deliver = await runHook(payload, env, DELIVER);
+    expect(deliver.exit).toBe(0);
+    expect(deliver.stdout).toBe("");
+  });
+
   test("OPEN_SECOND_BRAIN_STOP_GUARDRAIL_ENABLED=0 silences the hook over a config that says on", async () => {
     const transcript_path = writeTranscript([
       ccUser("please add a file"),

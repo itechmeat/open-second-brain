@@ -1,11 +1,12 @@
 /**
  * Topic pages of the human view (design D7, D8; spec `topics` "Topic
- * page"; task 3.2): one folder per topic, `topics/<YYYY-MM-DD>-<slug>/`,
- * holding `topic.md` and, when the page budget overflows or questions are
- * resolved, the companion `archive.md`. Pure: the pages are a function of
- * the topic fold (`../topics/fold.ts`) and the view's fixed words.
+ * page"; task 3.2): one folder per topic, `topics/<name>/`, holding
+ * `<name>.md` and, when the page budget overflows or questions are
+ * resolved, the companion `<name>-archive.md`. Pure: the pages are a
+ * function of the topic fold (`../topics/fold.ts`) and the view's fixed
+ * words.
  *
- * `topic.md`, in a fixed section order: the title, the one-line
+ * The page, in a fixed section order: the title, the one-line
  * description, the status line, the goal, milestones, decisions, open
  * questions, the log (newest first) and the related section. The goal,
  * milestones, decisions, open questions and log are left out when empty;
@@ -28,13 +29,12 @@
  *    into this one, and the archive link.
  *
  * Page budget (`TOPIC_PAGE_BUDGET`): the oldest done milestones, decisions
- * and log entries over their section's budget move to `archive.md`, with
+ * and log entries over their section's budget move to the archive, with
  * the resolved questions. Open milestones and open questions never move.
  *
- * The folder is the UTC day of the topic's creation and a slug of its
- * current title, so a rename moves the page (the renderer retires the old
- * folder). Two topics that take the same folder are told apart by the
- * tail of their id. Every line carries a key `t:<topic id>:...` naming
+ * The name is a slug of the topic's first title ({@link topicFolders}), so
+ * a rename keeps the page where it is. Two topics that take the same name
+ * are told apart by the tail of their id. Every line carries a key `t:<topic id>:...` naming
  * what it shows, so an edit maps back to a topic record (`topic-edits.ts`).
  */
 
@@ -48,9 +48,19 @@ import {
   TOPIC_PROJECT_SCOPE_PREFIX,
 } from "../topics/constants.ts";
 import type { TopicFold, TopicItem, TopicState } from "../topics/fold.ts";
-import { VIEW_TOPIC_ARCHIVE_PAGE, VIEW_TOPIC_PAGE, VIEW_TOPICS_DIR } from "./constants.ts";
+import { PRIVATE_REGION_PLACEHOLDER, stripPrivateRegions } from "../redactor.ts";
+import { VIEW_PAGE_EXT, VIEW_TOPIC_ARCHIVE_SUFFIX, VIEW_TOPICS_DIR } from "./constants.ts";
 import type { EarnedLogClass, ViewStrings } from "./i18n.ts";
-import { ID_LINE_KEY, plainText, type PageLine, type PageModel } from "./pages.ts";
+import {
+  FIXED_LINE_KEY_PREFIX,
+  ID_LINE_KEY,
+  linkLabel,
+  plainText,
+  relativeLink,
+  type PageLine,
+  type PageModel,
+} from "./pages.ts";
+import { RESERVED_DEVICE_NAME_RE } from "./page-path.ts";
 import type { ViewHeldRecord } from "./topic-held.ts";
 
 /** Longest slug of a topic folder, in code points. */
@@ -74,15 +84,60 @@ export function lineText(text: string, max: number = TOPIC_LINE_TEXT_MAX): strin
 
 const BLANK: PageLine = { key: null, text: "" };
 
-/** The slug of a title: lowercase letters and digits of any script, joined by hyphens. */
+const NO_RULES: ReadonlySet<string> = new Set();
+
+/**
+ * The slug of a title: lowercase letters and digits of any script, joined
+ * by hyphens; a `<private>` region gives no word. A title with none is
+ * `untitled`.
+ */
 export function topicSlug(title: string): string {
-  const words = title
+  const words = stripPrivateRegions(title)
+    .replaceAll(PRIVATE_REGION_PLACEHOLDER, " ")
     .normalize("NFC")
     .toLowerCase()
     .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean);
   const slug = [...words.join("-")].slice(0, SLUG_MAX).join("").replace(/-+$/, "");
-  return slug === "" ? "topic" : slug;
+  return slug === "" ? "untitled" : slug;
+}
+
+/**
+ * Names no topic takes as they are (it takes them with the tail of its id):
+ * the other pages of the view and their folders, the names an earlier
+ * release gave a topic's pages, and the shapes of a history week, a year
+ * of decisions and a board card, so a file name is never two pages' in a
+ * notes application that names pages by file name.
+ */
+const RESERVED_NAMES: ReadonlySet<string> = new Set([
+  "about-me",
+  "rules",
+  "decisions",
+  "pulse",
+  "board",
+  "history",
+  "topics",
+  "reports",
+  "sources",
+  "topic",
+  "archive",
+  // The name of a title with no word: two such topics never share it.
+  "untitled",
+]);
+/**
+ * Shapes no topic takes as they are: a year, a history week, the product's
+ * and the board's own prefixes, and a name ending in the archive suffix
+ * (another topic's archive page has that file name).
+ */
+const RESERVED_SHAPE_RE = /^(?:\d{4}|\d{4}-w\d{2}|o2b-.*|board-.*|.*-archive)$/u;
+
+/**
+ * The key two names collide under on a file system that ignores case (the
+ * default on Windows and macOS): final and medial sigma, for one, are
+ * both lowercase and one name there.
+ */
+function caseBlind(name: string): string {
+  return name.toUpperCase().toLowerCase();
 }
 
 function dayOf(ms: number): string {
@@ -112,6 +167,29 @@ export interface TopicPageOptions {
    * records the topic holds and the command that lists them.
    */
   readonly records?: ReadonlyMap<string, ViewHeldRecord>;
+  /**
+   * The rules of the read: the record ids of every signal capture (an item
+   * derived from one is a rule re-labelled, never shown), and per topic how
+   * many rules were learned in its records (`topic-held.ts` `topicRules`).
+   */
+  readonly rules?: TopicRuleView;
+  /**
+   * Per topic id, the history week pages that show its records, newest
+   * first (`view-links.ts`): the page links the newest
+   * {@link TOPIC_WEEKS_SHOWN} and counts the rest.
+   */
+  readonly weeks?: ReadonlyMap<string, ReadonlyArray<string>>;
+}
+
+/** How many history weeks a topic page links; the earlier ones are counted. */
+export const TOPIC_WEEKS_SHOWN = 8;
+
+/** The rules a topic page leaves out, and counts. */
+export interface TopicRuleView {
+  /** Record ids of signal captures: an item whose id is one is derived from a rule. */
+  readonly sources: ReadonlySet<string>;
+  /** Topic id to how many distinct rules were learned in the records it holds. */
+  readonly learned: ReadonlyMap<string, number>;
 }
 
 /** The topics a page is rendered for: existing, not merged away, not private. */
@@ -121,22 +199,43 @@ export function renderedTopics(fold: TopicFold, options: TopicPageOptions = {}):
     .toSorted((a, b) => a.createdAt - b.createdAt || compareCodeUnits(a.id, b.id));
 }
 
-/** The view folder of each rendered topic, relative to the view: `topics/<day>-<slug>`. */
+/**
+ * The view folder of each rendered topic, relative to the view:
+ * `topics/<name>`, its page `<name>.md` and its archive `<name> archive.md`.
+ * The name is the slug of the topic's first title, so a rename keeps the
+ * page where it is (links into it, and a notes application's graph, stay
+ * whole for the weeks a topic lives); the creation day is on the page, not
+ * in the name. A name another topic made earlier holds, or a reserved one
+ * ({@link RESERVED_NAMES}), takes the tail of the topic's id; a counter
+ * after that keeps even such a name unique.
+ */
 export function topicFolders(fold: TopicFold, options: TopicPageOptions = {}): Map<string, string> {
   const out = new Map<string, string>();
   const taken = new Set<string>();
   for (const topic of renderedTopics(fold, options)) {
-    const base = `${VIEW_TOPICS_DIR}/${createdDay(topic)}-${topicSlug(topic.title)}`;
-    // The base, else the base and the tail of the id, else a counter on
-    // that: a folder another topic holds (a title that already ends in such
-    // a tail) is never shared.
-    let folder = taken.has(base) ? `${base}-${topic.id.slice(-6).toLowerCase()}` : base;
-    for (let n = 2; taken.has(folder); n++)
-      folder = `${base}-${topic.id.slice(-6).toLowerCase()}-${n}`;
-    taken.add(folder);
-    out.set(topic.id, folder);
+    const slug = topicSlug(topic.firstTitle === "" ? topic.title : topic.firstTitle);
+    const tail = topic.id.slice(-6).toLowerCase();
+    // A device name Windows reserves is refused there as a file or a folder.
+    const reserved =
+      RESERVED_NAMES.has(slug) ||
+      RESERVED_SHAPE_RE.test(slug) ||
+      RESERVED_DEVICE_NAME_RE.test(slug);
+    let name = taken.has(caseBlind(slug)) || reserved ? `${slug}-${tail}` : slug;
+    for (let n = 2; taken.has(caseBlind(name)); n++) name = `${slug}-${tail}-${n}`;
+    taken.add(caseBlind(name));
+    out.set(topic.id, `${VIEW_TOPICS_DIR}/${name}`);
   }
   return out;
+}
+
+/** The page of a topic in `folder`: `<name>.md`. */
+export function topicPagePath(folder: string): string {
+  return `${folder}/${folder.split("/").at(-1)!}${VIEW_PAGE_EXT}`;
+}
+
+/** The archive page of a topic in `folder`: `<name>-archive.md`. */
+export function topicArchivePath(folder: string): string {
+  return `${folder}/${folder.split("/").at(-1)!}${VIEW_TOPIC_ARCHIVE_SUFFIX}${VIEW_PAGE_EXT}`;
 }
 
 /** The id comment line of a topic page: the store, the page and the topic. */
@@ -167,8 +266,15 @@ interface Sections {
 
 const newestFirst = (a: TopicItem, b: TopicItem): number => b.createdAt - a.createdAt;
 
-function sections(topic: TopicState, includePrivate: boolean): Sections {
-  const shown = topic.items.filter((i) => includePrivate || !i.private);
+function sections(
+  topic: TopicState,
+  includePrivate: boolean,
+  ruleSources: ReadonlySet<string>,
+): Sections {
+  // An item derived from a rule (a signal re-labelled as a decision by a
+  // model) is not topic knowledge: the rule stands on the rules page, and
+  // the topic page only counts it.
+  const shown = topic.items.filter((i) => (includePrivate || !i.private) && !ruleSources.has(i.id));
   const milestones = shown.filter((i) => i.kind === "milestone");
   const done = milestones
     .filter((i) => i.done !== undefined)
@@ -227,6 +333,15 @@ interface LineContext {
   readonly held: number;
   /** The held records the page may list, when the caller read them. */
   readonly records: ReadonlyMap<string, ViewHeldRecord> | undefined;
+  /** How many rules were learned in the topic's records. */
+  readonly rulesLearned: number;
+  /** Ids of the items a model derived from a rule: never shown, nor named by another line. */
+  readonly ruleSources: ReadonlySet<string>;
+  /** The topic's page and its archive page, view-relative. */
+  readonly page: string;
+  readonly archivePage: string;
+  /** The history week pages that show its records, newest first. */
+  readonly weeks: ReadonlyArray<string>;
 }
 
 /** When an item's event happened: the held record it names, else when it was recorded. */
@@ -234,9 +349,8 @@ function eventAt(c: LineContext, item: TopicItem): number {
   return c.records?.get(item.id)?.at ?? item.createdAt;
 }
 
-/** The held records a page lists, newest first, and how many more it holds. */
+/** The held notes a page lists, newest first, and how many more it holds. */
 interface HeldListing {
-  readonly rules: ViewHeldRecord[];
   readonly notes: ViewHeldRecord[];
   readonly more: number;
 }
@@ -244,20 +358,17 @@ interface HeldListing {
 function heldListing(c: LineContext, fold: TopicFold): HeldListing | null {
   if (c.records === undefined) return null;
   const onPage = new Set(c.topic.items.map((i) => i.id));
+  // Rules are counted, never listed (`rulesLearned`).
   const listable = heldRecordIds(fold, c.topic.id)
     .filter((id) => !onPage.has(id))
     .flatMap((id) => {
       const record = c.records!.get(id);
-      return record === undefined ? [] : [record];
+      return record === undefined || record.kind !== "note" ? [] : [record];
     })
     .toSorted((a, b) => b.at - a.at || compareCodeUnits(a.id, b.id));
   const readable = listable.filter((r) => !r.hidden);
   const shown = readable.slice(0, TOPIC_HELD_SHOWN);
-  return {
-    rules: shown.filter((r) => r.kind === "rule"),
-    notes: shown.filter((r) => r.kind === "note"),
-    more: listable.length - shown.length,
-  };
+  return { notes: shown, more: listable.length - shown.length };
 }
 
 function heldLine(c: LineContext, record: ViewHeldRecord): PageLine {
@@ -293,7 +404,7 @@ function milestoneLine(c: LineContext, item: TopicItem): PageLine {
 function decisionLine(c: LineContext, item: TopicItem): PageLine {
   const served = (item.serves ?? []).flatMap((id) => {
     const milestone = c.topic.items.find(
-      (i) => i.id === id && i.kind === "milestone" && !i.private,
+      (i) => i.id === id && i.kind === "milestone" && !i.private && !c.ruleSources.has(i.id),
     );
     return milestone === undefined ? [] : [plainText(milestone.text)];
   });
@@ -364,8 +475,8 @@ function relatedLines(
     const other = fold.topics.get(id!);
     if (folder === undefined || other === undefined) continue;
     out.push({
-      key: c.key(`link:${id}`),
-      text: `- [${plainText(other.title)}](../${folder.split("/").at(-1)}/${VIEW_TOPIC_PAGE})`,
+      key: `${FIXED_LINE_KEY_PREFIX}${topic.id}:link:${id}`,
+      text: `- [${linkLabel(plainText(other.title))}](${relativeLink(c.page, topicPagePath(folder))})`,
     });
   }
   for (const merged of [...fold.topics.values()]
@@ -382,6 +493,13 @@ function relatedLines(
   // `held-decisions.ts`); the line says how many records there are and how
   // to list them.
   // A page that lists the records names only those it could not fit.
+  const learned = c.rulesLearned;
+  if (learned > 0) {
+    out.push({
+      key: `${FIXED_LINE_KEY_PREFIX}${topic.id}:rules`,
+      text: `- ${strings.rulesLearned(learned)}`,
+    });
+  }
   const command = `o2b topic show ${topic.id} --held`;
   if (listing !== null) {
     if (listing.more > 0) {
@@ -392,8 +510,24 @@ function relatedLines(
   }
   if (archive) {
     out.push({
-      key: c.key("archive"),
-      text: `- [${strings.archiveLink}](${VIEW_TOPIC_ARCHIVE_PAGE})`,
+      key: `${FIXED_LINE_KEY_PREFIX}${topic.id}:archive`,
+      text: `- [${strings.archiveLink}](${relativeLink(c.page, c.archivePage)})`,
+    });
+  }
+  return out;
+}
+
+/** The fixed lines linking the history weeks that show the topic's records. */
+function weekLines(c: LineContext): PageLine[] {
+  const out: PageLine[] = c.weeks.slice(0, TOPIC_WEEKS_SHOWN).map((week) => ({
+    key: `${FIXED_LINE_KEY_PREFIX}${c.topic.id}:week:${week}`,
+    text: `- [${week.split("/").at(-1)!.replace(/\.md$/u, "")}](${relativeLink(c.page, week)})`,
+  }));
+  const more = c.weeks.length - TOPIC_WEEKS_SHOWN;
+  if (more > 0) {
+    out.push({
+      key: `${FIXED_LINE_KEY_PREFIX}${c.topic.id}:weeks-more`,
+      text: `- ${c.strings.topicWeeksMore(more)}`,
     });
   }
   return out;
@@ -408,18 +542,25 @@ function topicPage(
   includePrivate: boolean,
   held: ReadonlyMap<string, number>,
   records: ReadonlyMap<string, ViewHeldRecord> | undefined,
+  rules: TopicRuleView | undefined,
+  weeks: ReadonlyArray<string>,
 ): PageModel[] {
   const folder = folders.get(topic.id)!;
-  const page = `${folder}/${VIEW_TOPIC_PAGE}`;
+  const page = topicPagePath(folder);
   const c: LineContext = {
+    page,
+    archivePage: topicArchivePath(folder),
+    weeks,
     includePrivate,
     topic,
     strings,
     key: (rest) => `t:${topic.id}:${rest}`,
     held: held.get(topic.id) ?? 0,
     records,
+    rulesLearned: rules?.learned.get(topic.id) ?? 0,
+    ruleSources: rules?.sources ?? NO_RULES,
   };
-  const s = sections(topic, includePrivate);
+  const s = sections(topic, includePrivate, c.ruleSources);
   const listing = heldListing(c, fold);
   const archive = hasArchive(s);
   const lines: PageLine[] = [topicIdLine(storeId, page, topic.id), BLANK];
@@ -437,6 +578,11 @@ function topicPage(
       strings.topicStatus[topic.status],
       topic.status === "done" ? topic.resolved : null,
     ),
+  });
+  // The day the topic was made, on the page (its file name carries none).
+  lines.push(BLANK, {
+    key: `${FIXED_LINE_KEY_PREFIX}${topic.id}:opened`,
+    text: strings.topicOpened(createdDay(topic)),
   });
   section(
     lines,
@@ -461,12 +607,6 @@ function topicPage(
       text: `- ${strings.goalProposal(plainText(p.agent), plainText(p.goal))}`,
     })),
   ]);
-  section(
-    lines,
-    c.key("h:rules"),
-    strings.topicRules,
-    (listing?.rules ?? []).map((r) => heldLine(c, r)),
-  );
   // The log, newest first by when each entry happened: the earned entries
   // and the held notes.
   const log: Array<{ readonly at: number; readonly line: PageLine }> = [
@@ -479,6 +619,7 @@ function topicPage(
     strings.topicLog,
     log.toSorted((a, b) => b.at - a.at).map((e) => e.line),
   );
+  section(lines, `${FIXED_LINE_KEY_PREFIX}${topic.id}:h:weeks`, strings.topicWeeks, weekLines(c));
   section(
     lines,
     c.key("h:related"),
@@ -486,17 +627,20 @@ function topicPage(
     relatedLines(c, fold, folders, archive, listing),
   );
   const pages: PageModel[] = [{ page, lines, topic: topic.id }];
-  if (archive) pages.push(archivePage(storeId, folder, c, s));
+  if (archive) pages.push(archivePage(storeId, c, s));
   return pages;
 }
 
-function archivePage(storeId: string, folder: string, c: LineContext, s: Sections): PageModel {
-  const page = `${folder}/${VIEW_TOPIC_ARCHIVE_PAGE}`;
+function archivePage(storeId: string, c: LineContext, s: Sections): PageModel {
+  const page = c.archivePage;
   const { strings, topic } = c;
   const lines: PageLine[] = [topicIdLine(storeId, page, topic.id), BLANK];
   lines.push({ key: c.key("a:title"), text: `# ${strings.archiveTitle(plainText(topic.title))}` });
   lines.push(BLANK, { key: c.key("a:intro"), text: strings.archiveIntro });
-  lines.push(BLANK, { key: c.key("a:back"), text: `[${strings.archiveBack}](${VIEW_TOPIC_PAGE})` });
+  lines.push(BLANK, {
+    key: `${FIXED_LINE_KEY_PREFIX}${topic.id}:a:back`,
+    text: `[${strings.archiveBack}](${relativeLink(page, c.page)})`,
+  });
   section(
     lines,
     c.key("a:h:milestones"),
@@ -535,6 +679,17 @@ export function topicPages(
   const includePrivate = options.includePrivate === true;
   const held = heldRecordCounts(fold);
   return renderedTopics(fold, options).flatMap((topic) =>
-    topicPage(storeId, fold, topic, folders, strings, includePrivate, held, options.records),
+    topicPage(
+      storeId,
+      fold,
+      topic,
+      folders,
+      strings,
+      includePrivate,
+      held,
+      options.records,
+      options.rules,
+      options.weeks?.get(topic.id) ?? [],
+    ),
   );
 }

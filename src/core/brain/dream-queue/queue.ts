@@ -59,11 +59,13 @@ import {
   DREAM_APPLY_DRAFTS_SETTING,
   DREAM_WORK_LEASE_KIND,
   DREAM_WORK_LEASE_MS,
+  DREAM_WORK_LIFE_OVER_NOTE,
   DREAM_WORK_LOCK_BUDGET_MS,
   DREAM_WORK_RETRY_KIND,
   DREAM_WORK_STREAM,
 } from "./constants.ts";
 import { foldDreamWork, type DreamWorkItem, type DreamWorkState } from "./fold.ts";
+import { fairTakeOrder, type DreamWorkShare } from "./fair-share.ts";
 import {
   dreamWorkElsewhere,
   dreamWorkOperation,
@@ -300,7 +302,11 @@ export function readDreamWorkLater(
   };
 }
 
-/** FNV-1a over the ids of the applied and owner records of a snapshot, with their count. */
+/**
+ * FNV-1a over the ids of the applied and owner records of a snapshot, and
+ * of the closes that ended an item's life (a planner reads those as
+ * standing too), with their count.
+ */
 function finishedKeyOf(snapshot: Snapshot): string {
   let hash = 0x811c9dc5;
   let count = 0;
@@ -311,8 +317,14 @@ function finishedKeyOf(snapshot: Snapshot): string {
       hash = Math.imul(hash, 0x01000193) >>> 0;
     }
   };
-  for (const { record } of snapshot.work)
-    if (record.kind === DREAM_WORK_APPLIED_KIND) mix(record.id);
+  for (const { record } of snapshot.work) {
+    if (
+      record.kind === DREAM_WORK_APPLIED_KIND ||
+      (record.kind === DREAM_WORK_CLOSED_KIND && record.body["note"] === DREAM_WORK_LIFE_OVER_NOTE)
+    ) {
+      mix(record.id);
+    }
+  }
   for (const record of snapshot.owner) mix(record.id);
   return `${count}:${hash.toString(16)}`;
 }
@@ -683,14 +695,34 @@ class Step {
 
   /**
    * Settle what the fold derives: a released attempt for every expired
-   * lease, a cancelled close for every dependant of a closed item under
-   * the `cancel` rule.
+   * lease, a cancelled close for every item whose life is over, and for
+   * every dependant of a closed item under the `cancel` rule.
    */
   settle(): void {
-    for (const id of this.fold().order) {
-      const item = this.fold().items.get(id)!;
-      if (!this.store.partitions.has(item.partition)) continue;
-      if (item.expired !== null) {
+    // One fold per round and one batch append per round: a mass expiry (a
+    // night when hundreds of questions end their life) costs a few folds
+    // and one write, not one of each per item. A close can end a
+    // dependant's predecessor, so rounds repeat until one writes nothing;
+    // an item is settled at most once per kind of write, so they are bounded.
+    const released = new Set<string>();
+    const closed = new Set<string>();
+    for (;;) {
+      const state = this.fold();
+      let wrote = false;
+      this.gather(() => {
+        wrote = this.#settleRound(state, released, closed);
+      });
+      if (!wrote) return;
+    }
+  }
+
+  #settleRound(state: DreamWorkState, released: Set<string>, closed: Set<string>): boolean {
+    let wrote = false;
+    for (const id of state.order) {
+      const item = state.items.get(id)!;
+      if (!this.store.partitions.has(item.partition) || closed.has(id)) continue;
+      if (item.expired !== null && !released.has(id)) {
+        released.add(id);
         this.attempt(
           item,
           item.expired.generation,
@@ -698,6 +730,13 @@ class Step {
           "released",
           "the lease expired",
         );
+        wrote = true;
+      }
+      if (item.life_over) {
+        this.close(item, "cancelled", DREAM_WORK_LIFE_OVER_NOTE, null, "agent");
+        closed.add(id);
+        wrote = true;
+        continue;
       }
       if (
         item.closed_predecessors.length > 0 &&
@@ -711,8 +750,11 @@ class Step {
           null,
           "agent",
         );
+        closed.add(id);
+        wrote = true;
       }
     }
+    return wrote;
   }
 
   /**
@@ -958,10 +1000,16 @@ export function takeWork(
     readonly budgetMs?: number;
     /** Only items this admits are taken (an executor's operations). */
     readonly filter?: (item: DreamWorkItem) => boolean;
+    /** The run's item and time budget, for its fair share per kind (`fair-share.ts`). */
+    readonly share?: { readonly items?: number; readonly timeMs?: number };
   },
 ): TakeResult {
   try {
-    return entry(queue, (step) => take(step, options.run, options.filter), options.budgetMs);
+    return entry(
+      queue,
+      (step) => take(step, { ...options.share, run: options.run }, options.filter),
+      options.budgetMs,
+    );
   } catch (err) {
     if (isLockContention(err)) return { item: null, reason: "busy" };
     throw err;
@@ -983,12 +1031,14 @@ export function takeWorkBatch(
     readonly max: number;
     readonly budgetMs?: number;
     readonly filter?: (item: DreamWorkItem) => boolean;
+    /** The run's item and time budget, for its fair share per kind (`fair-share.ts`). */
+    readonly share?: { readonly items?: number; readonly timeMs?: number };
   },
 ): { readonly items: ReadonlyArray<TakenItem>; readonly reason: "empty" | "busy" | null } {
   try {
     return entry(
       queue,
-      (step) => takeMany(step, options.run, options.filter, options.max),
+      (step) => takeMany(step, { ...options.share, run: options.run }, options.filter, options.max),
       options.budgetMs,
     );
   } catch (err) {
@@ -997,12 +1047,35 @@ export function takeWorkBatch(
   }
 }
 
+/**
+ * The ready items a take may offer now, in the fair order of its run
+ * (`fair-share.ts`): ready, eligible on this device, due, and admitted.
+ */
+function takeOrder(
+  step: Step,
+  state: DreamWorkState,
+  share: DreamWorkShare,
+  filter: ((item: DreamWorkItem) => boolean) | undefined,
+): string[] {
+  const now = step.now;
+  return fairTakeOrder(
+    state,
+    (item) =>
+      item.ready &&
+      takeEligible(item, step.store.partitions) &&
+      (item.retry_at === null || Date.parse(item.retry_at) <= now) &&
+      (filter === undefined || filter(item)),
+    share,
+  );
+}
+
 function takeMany(
   step: Step,
-  run: string,
+  share: DreamWorkShare,
   filter: ((item: DreamWorkItem) => boolean) | undefined,
   max: number,
 ): { readonly items: ReadonlyArray<TakenItem>; readonly reason: "empty" | "busy" | null } {
+  const run = share.run;
   step.settle();
   const unavailable = new Set<string>();
   const chosen = new Set<string>();
@@ -1021,20 +1094,10 @@ function takeMany(
     const state = step.fold();
     const now = step.now;
     let closedAny = false;
-    for (const id of state.order) {
+    for (const id of takeOrder(step, state, share, filter)) {
       if (picked.length >= max) break pick;
       const next = state.items.get(id)!;
-      if (
-        chosen.has(id) ||
-        unavailable.has(id) ||
-        passed.has(id) ||
-        !next.ready ||
-        !takeEligible(next, step.store.partitions) ||
-        (next.retry_at !== null && Date.parse(next.retry_at) > now) ||
-        (filter !== undefined && !filter(next))
-      ) {
-        continue;
-      }
+      if (chosen.has(id) || unavailable.has(id) || passed.has(id)) continue;
       const checked = step.recheck(next);
       if (checked.status === "unavailable") {
         unavailable.add(id);
@@ -1104,9 +1167,10 @@ function takeMany(
 
 function take(
   step: Step,
-  run: string,
+  share: DreamWorkShare,
   filter: ((item: DreamWorkItem) => boolean) | undefined,
 ): TakeResult {
+  const run = share.run;
   step.settle();
   const unavailable = new Set<string>();
   // One fold per round, as in a batch: an item a recheck closes is passed
@@ -1118,18 +1182,9 @@ function take(
     const now = step.now;
     let closedAny = false;
     let next: DreamWorkItem | undefined;
-    for (const id of state.order) {
+    for (const id of takeOrder(step, state, share, filter)) {
       const item = state.items.get(id)!;
-      if (
-        !item.ready ||
-        unavailable.has(item.id) ||
-        passed.has(item.id) ||
-        !takeEligible(item, step.store.partitions) ||
-        (item.retry_at !== null && Date.parse(item.retry_at) > now) ||
-        (filter !== undefined && !filter(item))
-      ) {
-        continue;
-      }
+      if (unavailable.has(item.id) || passed.has(item.id)) continue;
       const checked = step.recheck(item);
       if (checked.status === "unavailable") {
         unavailable.add(item.id);

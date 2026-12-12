@@ -296,10 +296,12 @@ describe("side texts and private records against a hosted provider", () => {
     // Private records group apart from shared ones: the ten shared records
     // are asked about without the private one, whose words never reach the
     // drafted title or the provider.
+    // Notes from three sessions on three days: a group that opens a topic.
     for (let i = 0; i < 10; i++) {
-      f.signal(`Deprecation windows for the public API, step ${i}`, { session: `s${i % 2}` });
+      if (i === 4 || i === 8) f.nextDay();
+      f.held(`Deprecation windows for the public API, step ${i}`, { session: `s${i % 3}` });
     }
-    f.signal("PRIVATE-TEXT deprecation windows for the public API", {
+    f.held("PRIVATE-TEXT deprecation windows for the public API", {
       partition: "private",
       session: "s1",
     });
@@ -313,9 +315,11 @@ describe("side texts and private records against a hosted provider", () => {
   test("a word only inside a <private> region never reaches a drafted title, goal or the provider", async () => {
     // Private records of topic_new may go to the hosted provider here, so
     // the drafted title is sent; the region's word must not be in it.
+    // Notes from three sessions on three days: a group that opens a topic.
     for (let i = 0; i < 5; i++) {
-      f.signal(`<private>Zephyrquill</private> deprecation windows for the public API, step ${i}`, {
-        session: `s${i % 2}`,
+      if (i === 2 || i === 4) f.nextDay();
+      f.held(`<private>Zephyrquill</private> deprecation windows for the public API, step ${i}`, {
+        session: `s${i % 3}`,
       });
     }
     f.tune("topic_new", { veto_below: 0.3 });

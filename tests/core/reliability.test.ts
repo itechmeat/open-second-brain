@@ -268,7 +268,28 @@ describe("appendAuditRecord: readings across strings", () => {
       expect(line, label).not.toContain("ab9q");
       expect(line, label).not.toContain("4242");
       expect((details["allow"] as unknown[])[1], label).toBe(REDACTION_PLACEHOLDER);
-      expect(details["tail"], label).toBe("kept");
+      // A quoted value that never closes runs on to the end of the row (the
+      // next test); every other label names one value.
+      if (!label.endsWith("abc")) expect(details["tail"], label).toBe("kept");
+    }
+  });
+
+  test("a quoted value a string leaves open runs on to the string that closes it", () => {
+    for (const quote of ['"', "'"]) {
+      const { line, details } = written({
+        q: fakeCredential("password: ", quote, "abc"),
+        r: "ab9q",
+        s: `cd9q${quote} end`,
+        tail: "kept",
+      });
+      for (const value of ["ab9q", "cd9q"]) expect(line, quote).not.toContain(value);
+      expect(details["tail"], quote).toBe("kept");
+      const open = written({
+        q: fakeCredential("password: ", quote, "abc"),
+        r: "ab9q",
+        tail: "ef9q",
+      });
+      for (const value of ["ab9q", "ef9q"]) expect(open.line, quote).not.toContain(value);
     }
   });
 
@@ -278,16 +299,22 @@ describe("appendAuditRecord: readings across strings", () => {
     expect((details["allow"] as unknown[])[1]).toBe("kept words");
   });
 
-  test("every value at any depth under a credential key is hidden, whatever its type", () => {
+  test("every key and value at any depth under a credential key is hidden, whatever its type", () => {
     const { line, details } = written({
       password: { value: "ab9q", list: ["cd9q", 77, { deeper: "ef9q" }], flag: true },
+      api_key: { live7key: 1 },
     });
-    for (const value of ["ab9q", "cd9q", "ef9q", "77"]) expect(line).not.toContain(value);
+    for (const value of ["ab9q", "cd9q", "ef9q", "77", "deeper", "live7key"]) {
+      expect(line).not.toContain(value);
+    }
+    const P = REDACTION_PLACEHOLDER;
+    // The keys under it are part of the value: hidden, and told apart.
     expect(details["password"]).toEqual({
-      value: REDACTION_PLACEHOLDER,
-      list: [REDACTION_PLACEHOLDER, REDACTION_PLACEHOLDER, { deeper: REDACTION_PLACEHOLDER }],
-      flag: REDACTION_PLACEHOLDER,
+      [P]: P,
+      [`${P} (2)`]: [P, P, { [P]: P }],
+      [`${P} (3)`]: P,
     });
+    expect(details["api_key"]).toEqual({ [P]: P });
   });
 
   test("a credential key in any case and spelling hides its value; a key about a credential does not", () => {

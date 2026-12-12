@@ -7,7 +7,7 @@
  * days taken from when things happened, not from when a pass filed them.
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync, rmSync } from "node:fs";
+import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
 import { appendRecord } from "../../../src/core/store/appender.ts";
@@ -15,6 +15,7 @@ import type { StorePartition } from "../../../src/core/store/constants.ts";
 import { addQuarantine } from "../../../src/core/store/shard-quarantine-write.ts";
 import { lineSha256At } from "../../../src/core/store/shard-quarantine.ts";
 import type { StoreHandle } from "../../../src/core/store/store-open.ts";
+import { readPartition } from "../../../src/core/store/state-digest.ts";
 import { partitionDir } from "../../../src/core/store/store-paths.ts";
 import { newUlid } from "../../../src/core/store/ulid.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";
@@ -108,13 +109,13 @@ function render(): string {
   }
   const dir = join(m.view("dev-a"), "topics");
   const [folder] = readdirSync(dir);
-  return readFileSync(join(dir, folder!, "topic.md"), "utf8");
+  return readFileSync(join(dir, folder!, `${folder}.md`), "utf8");
 }
 
 const day = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
 
 describe("topic page content", () => {
-  test("held notes and signals are listed with their day and kind, newest first; private ones never", () => {
+  test("held notes are listed with their day, newest first; rules are counted, never listed; private ones never", () => {
     // Written when they happened, before the topic grouped them.
     const held = [
       note("Recorded the launch film voice-over", T0 - 150 * DAY),
@@ -129,10 +130,6 @@ describe("topic page content", () => {
     const text = render();
     expect(text).toContain(
       [
-        "## Rules and facts",
-        "",
-        `- ${day(T0 - 140 * DAY)}, rule: Name the models under the hood in every release post`,
-        "",
         "## Log",
         "",
         `- ${day(T0 - 120 * DAY)}, note: Picked the soundtrack for the update film`,
@@ -140,12 +137,80 @@ describe("topic page content", () => {
         "",
       ].join("\n"),
     );
+    // The shared rule is counted; the private one is not.
+    expect(text).toContain("- 1 rule was learned here; every rule stands on the rules page");
+    expect(text).not.toContain("Name the models");
     expect(text).not.toContain("private");
     expect(text).not.toContain("secret");
     expect(text).not.toContain("Holds ");
   });
 
-  test("every held capture of one signal is listed", () => {
+  test("a held record a content repair holds in quarantine is neither listed nor counted", () => {
+    const kept = note("Recorded the launch film voice-over", T0 - 150 * DAY);
+    const sample = note("A test run's sample note", T0 - 120 * DAY);
+    const rule = signal("A test run's sample rule", T0 - 110 * DAY);
+    createTopic();
+    [kept, sample, rule].forEach(hold);
+    for (const id of [sample, rule]) {
+      appendRecord(a, {
+        partition: "shared",
+        stream: "events",
+        kind: "content-quarantine",
+        agent: "owner",
+        body: { authority: "human", target: `record:${id}`, quarantined: true, reason: "test" },
+      });
+    }
+    const text = render();
+    expect(text).toContain(`- ${day(T0 - 150 * DAY)}, note: Recorded the launch film voice-over`);
+    expect(text).not.toContain("sample");
+    expect(text).not.toContain("rule was learned");
+  });
+
+  test("what a model derived from a record held in quarantine shows nowhere on the page", () => {
+    const sample = note("A test run's sample decision about the trailer cut", T0 - 120 * DAY);
+    createTopic();
+    hold(sample);
+    clock += 60_000;
+    seedTopicRecord(
+      a,
+      clock,
+      "decision",
+      topic,
+      {
+        item: sample,
+        text: "Derived from the sample: cut the trailer",
+        source: sample,
+        verdict: {},
+      },
+      { authority: "model" },
+    );
+    rec("open-question", { item: "q1", text: "Which trailer length ships" });
+    clock += 60_000;
+    seedTopicRecord(
+      a,
+      clock,
+      "question-resolved",
+      topic,
+      { question: "q1", source: sample, verdict: {} },
+      { authority: "model" },
+    );
+    const before = render();
+    expect(before).toContain("Derived from the sample");
+    expect(before).toContain("looks answered");
+    appendRecord(a, {
+      partition: "shared",
+      stream: "events",
+      kind: "content-quarantine",
+      agent: "owner",
+      body: { authority: "human", target: `record:${sample}`, quarantined: true, reason: "test" },
+    });
+    const after = render();
+    expect(after).not.toContain("Derived from the sample");
+    expect(after).not.toContain("looks answered");
+    expect(after).toContain("Which trailer length ships");
+  });
+
+  test("every held capture of one signal counts as one rule learned", () => {
     const first = signal("Name the models in the release post", T0 - 140 * DAY);
     const id = "sig-2026-06-01-x1";
     const second = signal("Name the models in every release post", T0 - 60 * DAY, {}, { id });
@@ -153,12 +218,8 @@ describe("topic page content", () => {
     hold(first);
     hold(second);
     const text = render();
-    expect(text).toContain(
-      [
-        `- ${day(T0 - 60 * DAY)}, rule: Name the models in every release post`,
-        `- ${day(T0 - 140 * DAY)}, rule: Name the models in the release post`,
-      ].join("\n"),
-    );
+    expect(text).toContain("- 1 rule was learned here; every rule stands on the rules page");
+    expect(text).not.toContain("Name the models");
   });
 
   test("held signals are withheld while a signal record's body has not arrived", () => {
@@ -265,7 +326,7 @@ describe("topic page content", () => {
     expect([...line].length).toBeLessThan(512);
   });
 
-  test("a log entry is dated by the record it names, and the folder by the topic's own time", () => {
+  test("a log entry is dated by the record it names, and the page names the topic's own day", () => {
     // A pass judged two days before it ran minted the topic id at that time.
     topic = newUlid(T0 - 2 * DAY);
     const happened = T0 - 180 * DAY;
@@ -276,8 +337,86 @@ describe("topic page content", () => {
     const text = render();
     expect(text).toContain(`- ${day(happened)}, decision: Shipped the launch film`);
     expect(text).not.toContain(`${day(clock)}, decision`);
-    expect(readdirSync(join(m.view("dev-a"), "topics"))).toEqual([
-      `${day(T0 - 2 * DAY)}-release-media`,
-    ]);
+    // No date in the folder or file name: the day the topic was made is on the page.
+    expect(readdirSync(join(m.view("dev-a"), "topics"))).toEqual(["release-media"]);
+    expect(text).toContain(`Opened ${day(T0 - 2 * DAY)}`);
+  });
+
+  test("an item a model derived from a rule is not shown, stays in the store, and the page counts the rule", () => {
+    const rule = signal("Name the models under the hood in every release post", T0 - 140 * DAY);
+    const plain = note("Decided the update film ships with captions", T0 - 120 * DAY);
+    createTopic();
+    hold(rule);
+    hold(plain);
+    const verdict = {
+      use: "event_kind",
+      model: "m",
+      provider: "p",
+      version: 1,
+      mode: "enforce",
+      confidence: 0.9,
+    };
+    const derived = (record: string, text: string): string =>
+      seedTopicRecord(
+        a,
+        (clock += 60_000),
+        "decision",
+        topic,
+        { item: record, text, source: record, verdict },
+        { authority: "model" },
+      );
+    const fromRule = derived(rule, "Name the models under the hood in every release post");
+    derived(plain, "The update film ships with captions");
+    const text = render();
+    expect(text).toContain("## Decisions\n\n- The update film ships with captions\n");
+    expect(text).not.toContain("Name the models");
+    expect(text).toContain("- 1 rule was learned here; every rule stands on the rules page");
+    // Nothing is deleted: the rule-derived item's record is still in the store.
+    const records = readPartition(partitionDir(a.root, "shared")).flatMap((s) => s.records);
+    expect(records.some((r) => r.id === fromRule && r.body["item"] === rule)).toBe(true);
+  });
+
+  test("a milestone a model derived from a rule is not named by a decision that serves it", () => {
+    const rule = signal("Credit the voice actor in every film", T0 - 140 * DAY);
+    createTopic();
+    hold(rule);
+    seedTopicRecord(
+      a,
+      (clock += 60_000),
+      "milestone",
+      topic,
+      { item: rule, text: "Credit the voice actor in every film", source: rule, verdict: {} },
+      { authority: "model" },
+    );
+    rec("milestone", { item: "m1", text: "Publish the launch film" });
+    rec("decision", { item: "d1", text: "Ship it on Friday", serves: [rule, "m1"] });
+    const text = render();
+    expect(text).toContain("- Ship it on Friday (serves: Publish the launch film)");
+    expect(text).not.toContain("voice actor");
+  });
+
+  test("an edit of the rules line is ignored and the next render writes it again", () => {
+    createTopic();
+    hold(signal("Name the models under the hood in every release post", T0 - 140 * DAY));
+    const text = render();
+    const line = "- 1 rule was learned here; every rule stands on the rules page";
+    expect(text).toContain(line);
+    const dir = join(m.view("dev-a"), "topics");
+    const folder = readdirSync(dir)[0]!;
+    const page = join(dir, folder, `${folder}.md`);
+    const before = readPartition(partitionDir(a.root, "shared")).flatMap((s) => s.records).length;
+    writeFileSync(page, text.replace(line, "- 7 rules, I counted them myself"));
+    clock += 1000;
+    runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
+    expect(readFileSync(page, "utf8")).toBe(text);
+    const after = readPartition(partitionDir(a.root, "shared")).flatMap((s) => s.records);
+    expect(
+      after.slice(before).filter((r) => r.kind === "view-correction" || r.kind === "view-addition"),
+    ).toEqual([]);
+    // Deleted, it comes back too.
+    writeFileSync(page, text.replace(`${line}\n`, ""));
+    clock += 1000;
+    runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
+    expect(readFileSync(page, "utf8")).toBe(text);
   });
 });

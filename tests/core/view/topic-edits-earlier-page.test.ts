@@ -52,7 +52,7 @@ const RECORDS: ReadonlyArray<StoreRecord> = [
 /** The topic page this release renders. */
 function english(): ReadonlyArray<PageLine> {
   const pages = topicPages("store", foldTopics(RECORDS), VIEW_STRINGS);
-  return pages.find((p) => p.page.endsWith("/topic.md"))!.lines;
+  return pages.find((p) => p.topic !== undefined && !p.page.endsWith("-archive.md"))!.lines;
 }
 
 /** The page's lines and keys: as this release renders it, or as 2.6.x wrote it in `ru`. */

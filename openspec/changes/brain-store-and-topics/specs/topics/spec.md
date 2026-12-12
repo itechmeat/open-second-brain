@@ -7,15 +7,23 @@ Topics give the user one readable place per area of work (an initiative, a proje
 ## ADDED Requirements
 
 ### Requirement: Topic page
-Each topic SHALL be a folder in the human view holding a required `topic.md` and optional companion files. `topic.md` SHALL use a fixed section order: title, one-line description, status, goal, milestones, decisions, open questions, log (newest first), related. Empty optional sections SHALL be omitted.
+Each topic SHALL be a folder `topics/<name>/` in the human view holding a required page `<name>.md` and optional companion files, `<name>` the slug of the topic's first title. The page SHALL use a fixed section order: title, one-line description, status, the day the topic was made, goal, milestones, decisions, open questions, log (newest first), weeks, related. Empty optional sections SHALL be omitted. No date SHALL be part of the folder or file name. A name another topic made earlier holds (compared as a file system that ignores case compares names), a name of another page of the view, a name ending in `-archive`, a device name Windows reserves (`con`, `aux`, `com1` and the like), or an empty slug (`untitled`) SHALL take the tail of the topic's id, so no two pages of the view share a file name on any file system, and no page SHALL be named `topic.md` or `archive.md`. No page name SHALL contain a space.
 
 #### Scenario: New topic page shape
 - **WHEN** a topic is created with a title and a goal
-- **THEN** its folder contains a `topic.md` with the title, the one-line description, `Status: Active`, the goal and a related section, and no empty optional sections
+- **THEN** its folder contains `<name>.md` with the title, the one-line description, `Status: Active`, the day it was made, the goal and a related section, and no empty optional sections
+
+#### Scenario: A page under an earlier release's name moves
+- **WHEN** the view holds `topics/<date>-<slug>/topic.md`, an earlier release's page, with an edit the user made on it and a file of the user's in its folder
+- **THEN** the first render of this release reads the edit into the topic's records, moves the user's file to `topics/<name>/`, writes `<name>.md`, and leaves no old folder behind
 
 #### Scenario: Page stays scannable
 - **WHEN** a topic has more milestones, decisions or log entries than the page budget allows
-- **THEN** the oldest done milestones and log entries move to a companion archive file linked from the related section, and `topic.md` stays within its budget
+- **THEN** the oldest done milestones and log entries move to the companion archive page `<name>-archive.md` linked from the related section, and the topic page stays within its budget
+
+#### Scenario: A line added on a page under its earlier name
+- **WHEN** the user added a free line on a topic page under an earlier release's name, or hid a line there, and the page moves to its new name
+- **THEN** the page under its new name shows the line, or keeps it hidden
 
 #### Scenario: A held decision is a decision item
 - **WHEN** a topic holds a decision an agent recorded with the decision kind (`brain_decision`), and no decision model gave the topic an item for it
@@ -51,11 +59,11 @@ A topic page SHALL be rendered as a pure function of the topic's records. Pages 
 - **THEN** no other machine writes topic pages, agents keep recording topic events, and doctor on the other machines reports the silent writer and the command to move the role
 
 ### Requirement: Stable topic identity
-Each topic SHALL have an immutable id. The folder name and title SHALL be display values. Renaming a topic SHALL keep its id and every reference to it.
+Each topic SHALL have an immutable id. The title SHALL be a display value. The folder and page name SHALL be fixed by the first title for the topic's life. Renaming a topic SHALL keep its id, its page name and every reference to it.
 
 #### Scenario: Rename
 - **WHEN** the user renames topic T
-- **THEN** its folder and title change, its id stays, and events recorded before the rename still belong to it
+- **THEN** its title changes, its folder and page name stay, its id stays, and events recorded before the rename still belong to it
 
 ### Requirement: Human edits win
 A user edit to `topic.md` SHALL be detected by the view writer before every render, merged three ways against the last rendered text (kept in the store), and recorded as a human event in the store before the page is rewritten. A human event SHALL take precedence over any agent or decision-model event that touches the same item.
@@ -90,12 +98,49 @@ A milestone SHALL be marked done only by the user, or by an agent that cites ver
 The topic-planning step of dream SHALL run only on the view writer. It SHALL route unassigned events to existing topics and SHALL create a new topic only when related unassigned events cross a configured threshold and come from at least two sessions. Each automatic create, route or move SHALL be undoable and SHALL be listed in the dream report. An undo SHALL be a synced human record that every machine honours.
 
 #### Scenario: New topic from a cluster
-- **WHEN** enough unassigned events about one subject accumulate in one project
+- **WHEN** enough unassigned events about one subject accumulate in one project, as lasting, living work
 - **THEN** dream creates a topic with a drafted title and goal, links the events, lists the creation in its report, and the user can undo it with one command
+
+### Requirement: A new topic is opened only for lasting, living work
+A topic SHALL be something large that grows over time, such as a product feature, not the subject of one note. Besides the record and session thresholds, a group of unassigned records SHALL be asked about as a new topic only when all of these hold at the time of the question: its notes and decision events number at least `topics.new_min_notes` (default 3); they come from at least `topics.new_min_note_sessions` sessions (default 3) on at least `topics.new_min_note_days` distinct UTC days (default 3); and the newest of them is no older than `topics.quiet_days` (default 30). Rule signals SHALL NOT count toward these numbers and SHALL NOT open a topic by themselves. A group below the bar SHALL stay unattached in the history and SHALL be looked at again on every pass; nothing SHALL be frozen and nothing SHALL wait on a question. A split of an existing topic SHALL keep its own rule. The settings SHALL be shared, store-native and set by the operator only.
+
+#### Scenario: Old imported records
+- **WHEN** a group of related records was written months ago and nothing newer joined it
+- **THEN** no new-topic question is asked, and the pass summary counts the group as below the bar
+
+#### Scenario: Work spread over days
+- **WHEN** a group holds notes from three sessions on three distinct days, the newest of them two days old
+- **THEN** a new-topic question is asked about it
+
+#### Scenario: An old group wakes up
+- **WHEN** an old group below the bar gains fresh notes on later days
+- **THEN** the next pass asks about it
+
+#### Scenario: Rules alone
+- **WHEN** five fresh rule signals of one subject come from five sessions on five days
+- **THEN** no new-topic question is asked
 
 #### Scenario: Undo an automatic move
 - **WHEN** the user undoes an automatic route of event E to topic T
 - **THEN** E is unassigned, a human event records the undo, and later dream passes do not route E to T again
+
+### Requirement: A routing question has a limited life
+A routing question SHALL offer only active topics of the record's own scope (its project's, else personal) and SHALL NOT be asked for a record that names its topic. A routing question unanswered after two runs that served routing questions or 72 hours since it was first asked, whichever ends later, or answered too unsure to decide, SHALL be dropped: the record SHALL stay in the history, held by no topic, eligible for grouping, and SHALL NOT be asked about again. No routing question SHALL fall back to a best word-overlap match or to a catch-all topic.
+
+#### Scenario: Unanswered routing questions
+- **WHEN** a week's records each wait on a routing question that two nightly runs did not answer, 72 hours after they were asked
+- **THEN** the questions are closed, the records are held by no topic, and five related records among them from two sessions form a group asked about as a new topic
+
+#### Scenario: Another project's topic
+- **WHEN** a record of project P shares a topic's subject words and the topic is project Q's
+- **THEN** no routing question offers that topic
+
+### Requirement: No rule becomes a topic item
+A topic item SHALL be derived only from notes and decision events, never from a rule (signal). An item a model derived from a rule SHALL NOT be shown on a topic page or in the topic tool's `show` (its page or its items), SHALL NOT give a word to the topic head a routing question matches records by, SHALL NOT be asked about as an open question a record resolves, and SHALL stay in the store; the page SHALL say in one fixed line how many distinct rules were learned in the records the topic holds, several captures of one signal counting once.
+
+#### Scenario: Rule-derived item
+- **WHEN** a topic holds a rule and an earlier pass derived a decision item from it
+- **THEN** the topic page shows no line of that item, the store still holds its record, and the page says one rule was learned there
 
 ### Requirement: Merges and splits are proposed
 Merging two topics and splitting one SHALL be proposed to the user and applied only after the user confirms.

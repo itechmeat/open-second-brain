@@ -23,19 +23,25 @@
  * producer order, separated by a blank line. Crashes exit 0.
  */
 
-import {
-  resolveHygieneDigestEnabled,
-  resolveQuoteCheckEnabled,
-  resolveStopGuardrailEnabled,
-} from "../src/core/config.ts";
+import { resolveHygieneDigestEnabled, resolveQuoteCheckEnabled } from "../src/core/config.ts";
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
 import {
   stopAdvisoryHandsOver,
+  stopGuardrailEnabled,
   takeStopAdvisories,
   type StopAdvisoryProducer,
 } from "./lib/stop-advisory-handover.ts";
 import { fitHostContextFor } from "./lib/host-context-ceiling.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
+
+/** A producer's switch, off when it cannot be read. */
+function switchOn(resolve: () => boolean): boolean {
+  try {
+    return resolve();
+  } catch {
+    return false;
+  }
+}
 
 async function main(): Promise<void> {
   armHookLockWait("end");
@@ -51,9 +57,12 @@ async function main(): Promise<void> {
   // Wait only for the producers that will write: a switched-off producer
   // returns before its hand-over.
   const expected: StopAdvisoryProducer[] = [];
-  if (resolveStopGuardrailEnabled()) expected.push("stop-log-guardrail");
-  if (resolveQuoteCheckEnabled()) expected.push("answer-quote-check");
-  if (resolveHygieneDigestEnabled()) expected.push("hygiene-digest");
+  // A switch that cannot be read reads as its producer reads it: the
+  // reminder stays on; the quote check and the digest fail on the same read
+  // and hand nothing over, so they are not waited for.
+  if (stopGuardrailEnabled()) expected.push("stop-log-guardrail");
+  if (switchOn(resolveQuoteCheckEnabled)) expected.push("answer-quote-check");
+  if (switchOn(resolveHygieneDigestEnabled)) expected.push("hygiene-digest");
   if (expected.length === 0) return;
 
   const advisories = takeStopAdvisories(payload, expected);

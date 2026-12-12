@@ -421,3 +421,16 @@ describe("runDecisionExecutor", () => {
     }
   });
 });
+
+test("each pass is a run of its own, so one pass's leases never weigh on the next pass's share", async () => {
+  twoRouteItems();
+  f.tune("topic_route", { route_min: 0.6 });
+  await run(routeAnswer(), "topic_route:shadow");
+  f.signal("Shard compaction ran again on the monthly files");
+  produce();
+  await run(routeAnswer(), "topic_route:shadow");
+  const runs = readDreamWork(f.a, { now: f.still() }).runs;
+  expect(runs.size).toBe(2);
+  const takes = [...runs.values()].map((use) => use.get("topic-route")?.takes);
+  expect(takes).toEqual([2, 1]);
+});

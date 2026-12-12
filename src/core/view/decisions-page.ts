@@ -44,7 +44,17 @@ import {
   VIEW_PAGE_EXT,
 } from "./constants.ts";
 import type { ViewStrings } from "./i18n.ts";
-import { idLine, plainText, type PageLine, type PageModel, type ViewEntry } from "./pages.ts";
+import {
+  FIXED_LINE_KEY_PREFIX,
+  idLine,
+  plainText,
+  linkLabel,
+  relativeLink,
+  shownTopics,
+  type PageLine,
+  type PageModel,
+  type ViewEntry,
+} from "./pages.ts";
 
 const BLANK: PageLine = { key: null, text: "" };
 
@@ -182,6 +192,71 @@ function monthLines(lines: ReadonlyArray<Line>, strings: ViewStrings): PageLine[
   return out;
 }
 
+/** A topic a decision line is held by (`view-links.ts` `TopicRef`). */
+export interface DecisionTopic {
+  readonly id: string;
+  readonly title: string;
+  readonly page: string;
+}
+
+/** How many days of its decisions one topic's line names; the rest are counted. */
+const TOPIC_DAYS_SHOWN = 6;
+
+/**
+ * The closing section of a decisions page: one fixed line per topic that
+ * holds a decision the page shows, linking the topic and naming the days
+ * of those decisions, newest first. The decision lines themselves, and the
+ * month order, stay as they are: a reader finds a decision's topic by its
+ * day here, one click from the topic's page.
+ */
+function byTopicLines(
+  page: string,
+  lines: ReadonlyArray<Line>,
+  decisionTopic: ReadonlyMap<string, ReadonlyArray<DecisionTopic>>,
+  strings: ViewStrings,
+): PageLine[] {
+  const byTopic = new Map<string, { topic: DecisionTopic; days: string[] }>();
+  for (const line of lines) {
+    // A decision whose events several topics hold is listed under each.
+    for (const topic of decisionTopic.get(line.key) ?? []) {
+      const entry = byTopic.get(topic.id) ?? { topic, days: [] };
+      entry.days.push(line.day);
+      byTopic.set(topic.id, entry);
+    }
+  }
+  if (byTopic.size === 0) return [];
+  const out: PageLine[] = [
+    BLANK,
+    { key: `${FIXED_LINE_KEY_PREFIX}h:by-topic`, text: `## ${strings.decisionsByTopic}` },
+    BLANK,
+  ];
+  const entries = [...byTopic.values()];
+  const { shown, more } = shownTopics(
+    entries.map((e) => ({ topic: e.topic, weight: e.days.length })),
+  );
+  const daysOf = new Map(entries.map((e) => [e.topic.id, e.days]));
+  for (const topic of shown) {
+    const days = daysOf.get(topic.id)!;
+    const newest = [...new Set(days)].toSorted((a, b) => compareCodeUnits(b, a));
+    const link = `[${linkLabel(topic.title)}](${relativeLink(page, topic.page)})`;
+    out.push({
+      key: `${FIXED_LINE_KEY_PREFIX}by-topic:${topic.id}`,
+      text: `- ${strings.decisionsOfTopic(
+        link,
+        newest.slice(0, TOPIC_DAYS_SHOWN).join(", "),
+        Math.max(0, newest.length - TOPIC_DAYS_SHOWN),
+      )}`,
+    });
+  }
+  if (more > 0) {
+    out.push({
+      key: `${FIXED_LINE_KEY_PREFIX}by-topic-more`,
+      text: `- ${strings.topicsMore(more)}`,
+    });
+  }
+  return out;
+}
+
 /**
  * `decisions.md` and the year pages: the recorded decisions among
  * `entries` and the owner's board decisions, the last
@@ -194,6 +269,7 @@ export function decisionsPages(
   board: ReadonlyArray<BoardDecision>,
   strings: ViewStrings,
   now: number,
+  decisionTopic: ReadonlyMap<string, ReadonlyArray<DecisionTopic>> = new Map(),
 ): PageModel[] {
   const lines: Line[] = [];
   for (const entry of entries) {
@@ -242,22 +318,20 @@ export function decisionsPages(
     const links = years.map((y) => `[${y}](${decisionsYearPage(y)})`).join(", ");
     page.push(BLANK, { key: "p:older", text: strings.decisionsOlder(links) });
   }
+  page.push(...byTopicLines(VIEW_DECISIONS_PAGE, recent, decisionTopic, strings));
   const pages: PageModel[] = [{ page: VIEW_DECISIONS_PAGE, lines: page }];
   for (const year of years) {
     const path = decisionsYearPage(year);
     const out: PageLine[] = [idLine(storeId, path), BLANK];
     out.push({ key: "h:title", text: `# ${strings.decisionsYearTitle(year)}` }, BLANK);
     out.push({ key: "p:intro", text: strings.decisionsYearIntro });
-    out.push(
-      ...monthLines(
-        older.filter((l) => l.day.startsWith(`${year}-`)),
-        strings,
-      ),
-    );
+    const ofYear = older.filter((l) => l.day.startsWith(`${year}-`));
+    out.push(...monthLines(ofYear, strings));
     out.push(BLANK, {
       key: "p:back",
       text: `[${strings.decisionsBack}](../${VIEW_DECISIONS_PAGE})`,
     });
+    out.push(...byTopicLines(path, ofYear, decisionTopic, strings));
     pages.push({ page: path, lines: out });
   }
   return pages;

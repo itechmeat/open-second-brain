@@ -28,6 +28,12 @@ import {
   SETTING_RULES_STRIKE_LIMIT,
   SETTING_REPAIRS_OFF,
   SETTING_VIEW_ABOUT_ME_LIMIT,
+  SETTING_TOPIC_MIN_NOTE_DAYS,
+  SETTING_TOPIC_MIN_NOTE_SESSIONS,
+  SETTING_TOPIC_MIN_NOTES,
+  SETTING_TOPIC_MIN_RECORDS,
+  SETTING_TOPIC_MIN_SESSIONS,
+  SETTING_TOPIC_QUIET_DAYS,
   type SettingKey,
 } from "../../store/constants.ts";
 import {
@@ -110,9 +116,38 @@ function boardSettings(): Record<string, StoreNativeSetting> {
   return out;
 }
 
+/** The topic settings: what may become a new topic, and when an active one is quiet. */
+const TOPIC_SETTINGS = [
+  SETTING_TOPIC_MIN_RECORDS,
+  SETTING_TOPIC_MIN_SESSIONS,
+  SETTING_TOPIC_MIN_NOTES,
+  SETTING_TOPIC_MIN_NOTE_SESSIONS,
+  SETTING_TOPIC_MIN_NOTE_DAYS,
+  SETTING_TOPIC_QUIET_DAYS,
+] as const;
+
+/**
+ * The topic settings, checked by the settings fold's own rule and
+ * defaulting to its fallback. Operator-only: they decide what the dream
+ * pass may turn into a topic, and no agent ever wrote them.
+ */
+function topicSettings(): Record<string, StoreNativeSetting> {
+  const out: Record<string, StoreNativeSetting> = {};
+  for (const key of TOPIC_SETTINGS) {
+    const rule = SETTING_RULES[key];
+    out[key] = {
+      invalid: (value: unknown) => (rule.valid(value) ? null : `${key} must be ${rule.expected}`),
+      default: rule.fallback,
+      operatorOnly: true,
+    };
+  }
+  return out;
+}
+
 /** The store-native settings, by name (which is also the store key). */
 export const STORE_NATIVE_SETTINGS: Readonly<Record<string, StoreNativeSetting>> = Object.freeze({
   ...boardSettings(),
+  ...topicSettings(),
   // The permissions document of a store-only machine (`_permissions.yaml`
   // once switched): its whole text, validated by the document's own
   // parser. Operator-only: it is the write gate an agent passes through.

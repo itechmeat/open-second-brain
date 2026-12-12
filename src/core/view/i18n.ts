@@ -86,8 +86,30 @@ export interface ViewStrings {
   readonly heldRecords: (count: number, command: string) => string;
   /** The related line naming how many held records a page that lists them could not fit. */
   readonly heldMore: (count: number, command: string) => string;
-  /** The heading of the held rules a topic page lists. */
-  readonly topicRules: string;
+  /**
+   * The one fixed line of a topic page naming how many rules were learned
+   * in its records: the rules themselves stand on the rules page, never as
+   * topic items.
+   */
+  readonly rulesLearned: (count: number) => string;
+  /** The fixed line under a topic's status naming the day it was made. */
+  readonly topicOpened: (day: string) => string;
+  /** The heading of a topic page's links to the history weeks that show its records. */
+  readonly topicWeeks: string;
+  /** The line after the weeks a topic page links: how many earlier weeks it does not. */
+  readonly topicWeeksMore: (count: number) => string;
+  /** The heading of a history week's links to the topics its records belong to. */
+  readonly historyTopics: string;
+  /** The line after the topics a week or a decisions page links: how many it does not. */
+  readonly topicsMore: (count: number) => string;
+  /** A history week's link to the week before it that has a page. */
+  readonly historyEarlier: (link: string) => string;
+  /** A history week's link to the week after it that has a page. */
+  readonly historyLater: (link: string) => string;
+  /** The heading of a decisions page's links to the topics that hold its decisions. */
+  readonly decisionsByTopic: string;
+  /** One topic's line under that heading: its link and the days of its decisions on the page. */
+  readonly decisionsOfTopic: (link: string, days: string, more: number) => string;
   /** The kind a held record's line names. */
   readonly heldKind: Readonly<Record<"rule" | "note", string>>;
   readonly archiveTitle: (title: string) => string;
@@ -201,7 +223,17 @@ const EN: ViewStrings = {
   heldRecords: (count, command) =>
     `Holds ${count} record(s) (notes, signals, decisions): \`${command}\` lists them`,
   heldMore: (count, command) => `${count} more record(s) not shown: \`${command}\` lists them all`,
-  topicRules: "Rules and facts",
+  topicOpened: (day) => `Opened ${day}`,
+  topicWeeks: "Weeks",
+  topicWeeksMore: (count) => `and ${count} earlier ${count === 1 ? "week" : "weeks"}`,
+  historyTopics: "Topics this week",
+  topicsMore: (count) => `and ${count} more ${count === 1 ? "topic" : "topics"}`,
+  historyEarlier: (link) => `Earlier week: ${link}`,
+  historyLater: (link) => `Later week: ${link}`,
+  decisionsByTopic: "Decisions by topic",
+  decisionsOfTopic: (link, days, more) => `${link}: ${days}${more > 0 ? `, and ${more} more` : ""}`,
+  rulesLearned: (count) =>
+    `${count} ${count === 1 ? "rule was" : "rules were"} learned here; every rule stands on the rules page`,
   heldKind: { rule: "rule", note: "note" },
   archiveTitle: (title) => `${title}: archive`,
   archiveIntro: "Entries that moved off the topic page, newest first.",

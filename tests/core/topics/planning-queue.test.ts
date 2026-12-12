@@ -15,6 +15,8 @@ import {
   TOPIC_MILESTONE_KIND,
   TOPIC_QUESTION_KIND,
 } from "../../../src/core/topics/constants.ts";
+import { readTopicQuestionState } from "../../../src/core/topics/decide-operations.ts";
+import { produceTopicQuestions } from "../../../src/core/topics/decide-produce.ts";
 import { readTopicReview } from "../../../src/core/topics/review.ts";
 import { runTopicAction } from "../../../src/core/topics/actions.ts";
 import { runTopicPlanning } from "../../../src/core/topics/planning.ts";
@@ -58,10 +60,12 @@ function fake(answer: (id: string) => string | number | undefined, probability =
   return new FakeDecisionProvider({ answer, probability, model: "enforce-model-3" });
 }
 
+/** `n` notes of one subject, each on its own day, from three sessions in turn. */
 function garden(n: number): string[] {
-  return Array.from({ length: n }, (_, i) =>
-    f.signal(`Alley garden beds watering notes from meeting ${i}`, { session: `s${i % 2}` }),
-  );
+  return Array.from({ length: n }, (_, i) => {
+    f.nextDay();
+    return f.held(`Alley garden beds watering notes from meeting ${i}`, { session: `s${i % 3}` });
+  });
 }
 
 describe("accepted answers become today's writes", () => {
@@ -159,7 +163,7 @@ describe("accepted answers become today's writes", () => {
     const topic = f.seedTopic("Shard compaction");
     const question = f.seedItem(topic, TOPIC_QUESTION_KIND, { text: "How often to compact?" });
     const milestone = f.seedItem(topic, TOPIC_MILESTONE_KIND, { text: "Ship monthly compaction" });
-    const record = f.signal("We decided compaction runs monthly; it shipped");
+    const record = f.held("We decided compaction runs monthly; it shipped");
     f.holdRecord(topic, record);
     const note = f.note("Compaction shipped this week");
     for (const [use, name] of [
@@ -192,11 +196,18 @@ describe("accepted answers become today's writes", () => {
     expect(report.derived).toBe(1);
     expect(report.resolutions).toBe(1);
     expect(report.completions).toBe(1);
-    expect(report.hidden).toBe(1);
+    // The held record is a note too (a topic item comes only from notes and
+    // decision events), so the history question hides both notes.
+    expect(report.hidden).toBe(2);
     expect(records("decision")[0]!.body).toMatchObject({ authority: "model", item: record });
     expect(records("question-resolved")[0]!.body).toMatchObject({ question, source: record });
     expect(records("milestone-done")[0]!.body).toMatchObject({ milestone });
-    expect(records("history-verdict")[0]!.body).toMatchObject({ record: note, keep: false });
+    expect(
+      records("history-verdict")
+        .map((r) => r.body["record"])
+        .toSorted(),
+    ).toEqual([record, note].toSorted());
+    expect(records("history-verdict").every((r) => r.body["keep"] === false)).toBe(true);
     for (const item of f.items()) expect(item.state).toBe("finished");
   });
 });
@@ -234,7 +245,11 @@ describe("abstaining", () => {
     const report = plan(f);
     expect(report.status === "planned" && report.abstained).toBe(0);
     expect(records(TOPIC_CREATE_KIND)).toEqual([]);
-    expect(records("history-verdict")[0]!.body).toMatchObject({ record: note, keep: false });
+    // The garden's notes are asked about too; the heartbeat is hidden.
+    expect(records("history-verdict").find((r) => r.body["record"] === note)?.body).toMatchObject({
+      record: note,
+      keep: false,
+    });
     expect(f.items("topic-new")[0]!.applied?.effects).toEqual(["veto"]);
   });
 });
@@ -389,4 +404,42 @@ describe("who plans", () => {
     void claimSettled;
     void readDreamOwner;
   });
+});
+
+/** Produce the questions only, as a pass does before any executor runs. */
+function produceOnly(): void {
+  produceTopicQuestions(f.queue, readTopicQuestionState(f.a, f.still())!, {
+    until: Number.POSITIVE_INFINITY,
+    clock: f.still,
+  });
+}
+
+test("a new-topic question asked again carries its wording question with it, through to the created topic", async () => {
+  garden(5);
+  produceOnly();
+  const first = f.items("topic-new");
+  expect(first).toHaveLength(1);
+  expect(f.items("topic-wording")).toHaveLength(1);
+  // The queue closes both askings (a take found the group gone for a moment).
+  dreamQueue.cancelWork(f.queue, first[0]!.id, "subject gone");
+  dreamQueue.cancelWork(f.queue, f.items("topic-wording")[0]!.id, "subject gone");
+  produceOnly();
+  const again = f.items("topic-new").find((i) => i.state === "waiting")!;
+  expect(again.body.occurrence).toEndWith("/again-1");
+  const wording = f.items("topic-wording").find((i) => i.state === "waiting");
+  expect(wording?.body.occurrence).toEndWith("/again-1");
+  // It follows the live question: it waits for that answer.
+  expect(wording!.body.after).toEqual([again.id]);
+  expect(wording!.ready).toBe(false);
+  f.tune("topic_new", { veto_below: 0.3 });
+  await ask(
+    f,
+    "topic_new:enforce",
+    fake((id) => (id.startsWith("new_") ? 0.9 : undefined)),
+  );
+  plan(f);
+  expect(word(f, { title: "Alley garden beds", goal: "Keep the beds watered." })).toBe(1);
+  const report = plan(f);
+  expect(report.status === "planned" && report.created).toHaveLength(1);
+  expect(records(TOPIC_CREATE_KIND)).toHaveLength(1);
 });

@@ -54,6 +54,7 @@ import {
   useOfOperation,
 } from "../../../../src/core/topics/decide-operations.ts";
 import { produceTopicQuestions } from "../../../../src/core/topics/decide-produce.ts";
+import { DAY_MS } from "../../../../src/core/store/constants.ts";
 import { DECIDE_ASKS } from "../../../../src/core/topics/decide-questions.ts";
 import { openDreamExecutor, type DreamExecutorServer } from "../../../../src/mcp/dream-executor.ts";
 import { FakeDecisionProvider } from "../../../helpers/fake-decision-provider.ts";
@@ -149,15 +150,22 @@ afterEach(() => {
   f.cleanup();
 });
 
-/** The five records of one theme from two sessions that ask `topic-new`. */
-function newTopicSignals(): void {
+/**
+ * The five decisions of one theme that ask `topic-new`: from three sessions
+ * on three days, the bar a new topic needs. Decisions, not notes: a note
+ * would add a history question to the pinned counts.
+ */
+function newTopicDecisions(): void {
   [
     "Deprecation windows for the public API start next quarter",
     "Deprecation windows for the public API were drafted",
     "Deprecation windows for the public API got reviewed",
     "Deprecation windows for the public API were approved",
     "Deprecation windows for the public API announced today",
-  ].forEach((text, i) => f.signal(text, { session: i < 2 ? "s1" : "s2" }));
+  ].forEach((text, i) => {
+    if (i === 2 || i === 4) f.nextDay();
+    f.decided(text, { session: `s${Math.ceil(i / 2)}` });
+  });
 }
 
 /** Seeds that ask every one of the seven operations, produced into the queue. */
@@ -165,13 +173,13 @@ function sevenItems(): void {
   const shard = f.seedTopic("Shard compaction keeps monthly shard files small");
   f.seedTopic("Shard compaction window settings");
   f.signal("Shard compaction thresholds were tuned today");
-  f.holdRecord(shard, f.signal("We decided to compact shards monthly"));
+  f.holdRecord(shard, f.held("We decided to compact shards monthly"));
   f.note("A note for the weekly history");
   f.seedItem(shard, TOPIC_QUESTION_KIND, { text: "Which compaction window ships first" });
   f.holdRecord(shard, f.signal("Shard compaction window answered: the nightly one ships first"));
   f.seedItem(shard, TOPIC_MILESTONE_KIND, { text: "Ship the first compaction window" });
   f.holdRecord(shard, f.signal("Shard compaction window shipped and the rollup ledger closed"));
-  newTopicSignals();
+  newTopicDecisions();
   produce();
   for (const op of SEVEN) expect(f.items(op).length).toBeGreaterThan(0);
 }
@@ -377,12 +385,16 @@ describe("the seven topic operations are asked, answered and shaped as before (1
   test(
     "a spawned o2b mcp --tool-profile dream-executor serves a topic-new question with the question DECIDE_ASKS registers",
     async () => {
-      newTopicSignals();
+      // The spawned server reads the wall clock: it rechecks the question's
+      // records for recency (`topics.quiet_days`) and the run for expiry at
+      // the time the suite runs. So the records are written a few days
+      // before that time, not at the fixture's fixed dates, and the run is
+      // made at it: at the fixed dates, the take would serve nothing once
+      // the suite runs a month after them.
+      f.setClock(Math.max(f.still(), Date.now() - 3 * DAY_MS));
+      newTopicDecisions();
       produce();
       expect(f.items("topic-new").length).toBe(1);
-      // The spawned server judges the run's expiry by its own clock, the wall
-      // clock: a run made at the fixture's fixed time would have expired ten
-      // minutes after that time, whatever the day the suite runs.
       const run = newRun(["topic-new"], Date.now());
       const lines = [
         { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18" } },

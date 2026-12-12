@@ -16,6 +16,9 @@ import { join } from "node:path";
 
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import {
+  SETTING_TOPIC_MIN_NOTE_DAYS,
+  SETTING_TOPIC_MIN_NOTE_SESSIONS,
+  SETTING_TOPIC_MIN_NOTES,
   SETTING_TOPIC_MIN_RECORDS,
   SETTING_TOPIC_MIN_SESSIONS,
   SETTING_TOPIC_QUIET_DAYS,
@@ -81,19 +84,30 @@ function candidates(a: Machine): TopicCandidate[] {
   return topicCandidates(records, privateIds).filter((c) => c.text.startsWith("Shard"));
 }
 
-/** The topics a first planning pass creates or asks to create, with the shipped thresholds. */
-function created(found: ReadonlyArray<TopicCandidate>): number {
+/**
+ * The topics a first planning pass creates or asks to create, with the
+ * shipped thresholds, a week after the last legacy day (a topic is opened
+ * only for work still alive), and the groups held below the bar.
+ */
+function plannedOf(found: ReadonlyArray<TopicCandidate>) {
   const settings = foldSettings([]);
-  const plan = planTopics(
+  return planTopics(
     foldTopics([]),
     found,
     {
       minRecords: settingValue(settings, SETTING_TOPIC_MIN_RECORDS) as number,
       minSessions: settingValue(settings, SETTING_TOPIC_MIN_SESSIONS) as number,
       quietDays: settingValue(settings, SETTING_TOPIC_QUIET_DAYS) as number,
+      minNotes: settingValue(settings, SETTING_TOPIC_MIN_NOTES) as number,
+      minNoteSessions: settingValue(settings, SETTING_TOPIC_MIN_NOTE_SESSIONS) as number,
+      minNoteDays: settingValue(settings, SETTING_TOPIC_MIN_NOTE_DAYS) as number,
     },
-    Date.UTC(2026, 10, 18),
+    Date.UTC(2026, 8, 12),
   );
+}
+
+function created(found: ReadonlyArray<TopicCandidate>): number {
+  const plan = plannedOf(found);
   // A qualifying group becomes a topic on a `topic_new` approval (change
   // dream-closed-questions): with none yet, the plan asks about it.
   return plan.creates.length + plan.asks.groups.length;
@@ -131,7 +145,7 @@ describe("topics from a migrated history", () => {
     expect(created(found)).toBe(0);
   });
 
-  test("signals of one agent captured on several days form a topic after the migration", () => {
+  test("signals of one agent captured on several days count their days as sessions, and open no topic alone", () => {
     const a = machine();
     DAYS.forEach((day, i) => {
       a.write(
@@ -156,7 +170,10 @@ describe("topics from a migrated history", () => {
     expect(found.map((c) => new Date(c.at).toISOString()).toSorted()).toEqual(
       DAYS.map((d) => `${d}T08:00:00.000Z`),
     );
-    expect(created(found)).toBe(1);
+    // Five records from five sessions: enough records and sessions, but
+    // rule signals never open a topic by themselves.
+    expect(created(found)).toBe(0);
+    expect(plannedOf(found).shortfall).toMatchObject({ belowBar: 1 });
   });
 
   test("an item with no readable time of its own takes the date of its file name, else the migration's", () => {

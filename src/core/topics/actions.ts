@@ -23,7 +23,8 @@ import type { Authority } from "../store/constants.ts";
 import { sharedSetting } from "./settings.ts";
 import { DELIVERY_TREATMENT, shapeStoredTextForDelivery } from "../brain/delivery-shaping.ts";
 import { VIEW_STRINGS } from "../view/i18n.ts";
-import { topicPages } from "../view/topic-pages.ts";
+import { isTopicMainPage } from "../view/page-path.ts";
+import { topicPages, type TopicRuleView } from "../view/topic-pages.ts";
 import {
   TOPIC_ASSIGN_KIND,
   TOPIC_GOAL_KIND,
@@ -48,6 +49,7 @@ import {
   heldRecordIds,
   holdRefusal,
   readHeldRecords,
+  signalCapturesOf,
 } from "./held-records.ts";
 import { readDecisionEvents, withHeldDecisions } from "./held-decisions.ts";
 import { configuredStore } from "../store/read/store-entities.ts";
@@ -329,7 +331,11 @@ export function topicHead(topic: TopicState): Record<string, unknown> {
   };
 }
 
-function topicDetail(topic: TopicState, held: number): Record<string, unknown> {
+function topicDetail(
+  topic: TopicState,
+  held: number,
+  rules: ReadonlySet<string> = new Set(),
+): Record<string, unknown> {
   return {
     ...topicHead(topic),
     held_records: held,
@@ -339,21 +345,24 @@ function topicDetail(topic: TopicState, held: number): Record<string, unknown> {
       goal: delivered(p.goal),
       record: p.record,
     })),
-    items: topic.items.map((i) => ({
-      id: i.id,
-      owner: i.owner,
-      kind: i.kind,
-      text: delivered(i.text),
-      ...(i.logClass !== undefined ? { class: i.logClass } : {}),
-      ...(i.reason !== undefined ? { reason: delivered(i.reason) } : {}),
-      ...(i.serves !== undefined ? { serves: i.serves } : {}),
-      authority: i.author.authority,
-      agent: i.author.agent,
-      created_at: new Date(i.createdAt).toISOString(),
-      ...(i.done !== undefined ? { done: new Date(i.done.at).toISOString() } : {}),
-      ...(i.doneProposed !== undefined ? { looks_done: true } : {}),
-      ...(i.resolved !== undefined ? { resolved: new Date(i.resolved.at).toISOString() } : {}),
-    })),
+    // An item a model derived from a rule is never shown (its page leaves it out too).
+    items: topic.items
+      .filter((i) => !rules.has(i.id))
+      .map((i) => ({
+        id: i.id,
+        owner: i.owner,
+        kind: i.kind,
+        text: delivered(i.text),
+        ...(i.logClass !== undefined ? { class: i.logClass } : {}),
+        ...(i.reason !== undefined ? { reason: delivered(i.reason) } : {}),
+        ...(i.serves !== undefined ? { serves: i.serves } : {}),
+        authority: i.author.authority,
+        agent: i.author.agent,
+        created_at: new Date(i.createdAt).toISOString(),
+        ...(i.done !== undefined ? { done: new Date(i.done.at).toISOString() } : {}),
+        ...(i.doneProposed !== undefined ? { looks_done: true } : {}),
+        ...(i.resolved !== undefined ? { resolved: new Date(i.resolved.at).toISOString() } : {}),
+      })),
   };
 }
 
@@ -430,14 +439,47 @@ function visibleTopic(read: TopicRead, id: string): TopicState {
   return topic;
 }
 
-function shownMarkdown(read: TopicRead, topic: TopicState): string {
+/**
+ * The rules of `topic` as its page treats them: which of its items are
+ * signal captures (an item a model derived from a rule, held or not, is
+ * never shown), and how many distinct rules the held signals the caller
+ * may see are (several captures of one signal are one rule). While the
+ * read of captures is incomplete, an item a model wrote whose id is no
+ * log event this read found counts as a capture too: it may be a rule
+ * re-labelled, so it is withheld until it can be told apart.
+ */
+function shownRules(
+  read: TopicRead,
+  topic: TopicState,
+  configPath: string | undefined,
+): TopicRuleView | undefined {
+  const ids = heldRecordIds(read.fold, topic.id);
+  const items = topic.items.map((i) => i.id);
+  const store = ids.length === 0 && items.length === 0 ? null : configuredStore(configPath);
+  if (store === null) return undefined;
+  const { captures, logEvents, incomplete } = signalCapturesOf(store, [...ids, ...items]);
+  const signals = ids.length === 0 ? [] : readHeldRecords(store, ids).records;
+  const distinct = new Set(
+    signals.filter((r) => r.kind === "signal").map((r) => captures.get(r.id) ?? `#${r.id}`),
+  );
+  const sources = new Set(captures.keys());
+  if (incomplete) {
+    for (const item of topic.items) {
+      if (item.author.authority === "model" && !logEvents.has(item.id)) sources.add(item.id);
+    }
+  }
+  return { sources, learned: new Map([[topic.id, distinct.size]]) };
+}
+
+function shownMarkdown(read: TopicRead, topic: TopicState, rules?: TopicRuleView): string {
   const strings = VIEW_STRINGS;
   // A local caller sees its private topics too; below local reach the
   // fold already holds none.
   const pages = topicPages(read.storeId ?? "", read.fold, strings, {
     includePrivate: !privateWithheld(),
+    ...(rules !== undefined ? { rules } : {}),
   });
-  const page = pages.find((p) => p.topic === topic.id && p.page.endsWith("/topic.md"));
+  const page = pages.find((p) => p.topic === topic.id && isTopicMainPage(p.page));
   const text = page === undefined ? "" : `${page.lines.map((l) => l.text).join("\n")}\n`;
   // Topic text is written by agents: below local reach it is delivered
   // fenced, as every other stored text that agents wrote.
@@ -612,12 +654,13 @@ export function runTopicAction(
       const derived =
         held > 0 ? withHeldDecisionsOf(read, context.configPath) : { read, incomplete: false };
       const shown = derived.read;
+      const rules = shownRules(read, shown.fold.topics.get(topic.id) ?? topic, context.configPath);
       return {
         action: "show",
         ...(derived.incomplete ? { decisions_incomplete: true } : {}),
-        topic: topicDetail(shown.fold.topics.get(topic.id) ?? topic, held),
+        topic: topicDetail(shown.fold.topics.get(topic.id) ?? topic, held, rules?.sources),
         ...(input.held === true ? heldListing(read, topic, context.configPath) : {}),
-        page: shownMarkdown(shown, topic),
+        page: shownMarkdown(shown, topic, rules),
       };
     }
     case "review": {

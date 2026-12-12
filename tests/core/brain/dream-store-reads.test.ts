@@ -135,7 +135,9 @@ function migrated(brainYaml?: string, pinned = 1, alternate = false): Machine {
   claimSettled(store, foldViewWriter(catchUpSettings(store)!));
   // The closed questions answered as the fixed rule decided before (change
   // dream-closed-questions): the pass creates the topics its bounds cover.
-  answerClosedQuestions(store);
+  // Asked on the pass's own date: a new topic is asked about only while
+  // its newest note is recent.
+  answerClosedQuestions(store, undefined, { now: () => NOW.getTime() });
   return a;
 }
 

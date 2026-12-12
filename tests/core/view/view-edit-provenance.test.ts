@@ -65,7 +65,7 @@ function rec(
   seedTopicRecord(a, clock, kind, topic, body, opts);
 }
 
-const PAGE = "topics/2026-11-02-brain-store/topic.md";
+const PAGE = "topics/brain-store/brain-store.md";
 const PARKED =
   "an edit made on a page an earlier version rendered was kept for recovery and not applied; " +
   `o2b view recover ${PAGE} shows it`;
@@ -282,7 +282,7 @@ describe("bytes found where no render stood", () => {
     };
     other("topic-create", { title: "Docs", scope: "project:o2b" }, "human");
     other("milestone", { item: "d1", text: "Write the guide" }, "agent");
-    const docs = "topics/2026-11-02-docs/topic.md";
+    const docs = "topics/docs/docs.md";
     const docsPath = join(m.view("dev-a"), ...docs.split("/"));
     const lines = topicPages(a.storeId, foldTopics(shared()), VIEW_STRINGS)
       .find((p) => p.page === docs)!

@@ -14,6 +14,7 @@
  * belong to the executor at take time (`decision-executor.ts`).
  */
 
+import { DREAM_WORK_LIFE_OVER_NOTE } from "../brain/dream-queue/constants.ts";
 import type { DreamWorkItem } from "../brain/dream-queue/fold.ts";
 import {
   registerDreamWorkOperation,
@@ -51,6 +52,9 @@ import {
   LOG_EVENT_KIND,
   SETTING_TOPIC_MIN_RECORDS,
   SETTING_TOPIC_MIN_SESSIONS,
+  SETTING_TOPIC_MIN_NOTES,
+  SETTING_TOPIC_MIN_NOTE_SESSIONS,
+  SETTING_TOPIC_MIN_NOTE_DAYS,
   SETTING_TOPIC_QUIET_DAYS,
   type StorePartition,
 } from "../store/constants.ts";
@@ -63,10 +67,12 @@ import {
   catchUpWhere,
   catchUpWhereKept,
   partitionRecords,
+  withoutQuarantinedRead,
   type CatchUpTails,
   type ViewCatchUp,
 } from "../view/catch-up.ts";
 import { isTopicPlanningInput, topicCandidates, type TopicCandidate } from "./candidates.ts";
+import { TOPIC_ROUTE_LIFE } from "./constants.ts";
 import { DECIDE_ASKS } from "./decide-questions.ts";
 import { decisionTitlesOfCatchUp } from "./decision-titles.ts";
 import { foldTopics, type TopicFold, type TopicState } from "./fold.ts";
@@ -218,6 +224,11 @@ export interface StandingVerdicts {
   readonly approvals: ReadonlyMap<string, TopicVerdictBody>;
   /** Pair hints from `topic-same` answers, the newest per pair. */
   readonly same: TopicVerdicts["sameTopics"];
+  /**
+   * Records whose routing question ended undecided: dropped at the end of
+   * its life, or answered too unsure to decide (abstained).
+   */
+  readonly expired: ReadonlySet<string>;
 }
 
 export const NO_STANDING: StandingVerdicts = {
@@ -226,6 +237,7 @@ export const NO_STANDING: StandingVerdicts = {
   vetoSizes: new Map(),
   approvals: new Map(),
   same: [],
+  expired: new Set(),
 };
 
 /** What every closed question is built from: one read of the store. */
@@ -263,24 +275,49 @@ export function verdictOfAnswer(
   };
 }
 
-/** The standing verdicts of the queue's finished closed items, in queue order. */
+/**
+ * The standing verdicts of the queue's finished closed items: about each
+ * subject the one settled last stands. They are read in the order they
+ * were settled, not in the queue's order: an asking again sorts after
+ * the bare asking of a later input, so the queue's order would let an
+ * older verdict replace a newer one.
+ */
 export function standingVerdicts(state: DreamWorkState): StandingVerdicts {
   const none = new Map<string, TopicVerdictBody>();
   const vetoes = new Map<string, TopicVerdictBody>();
   const vetoSizes = new Map<string, number>();
   const approvals = new Map<string, TopicVerdictBody>();
   const same = new Map<string, TopicVerdicts["sameTopics"][number]>();
-  for (const id of state.order) {
-    const item = state.items.get(id)!;
+  const expired = new Set<string>();
+  const settled = [...state.items.values()]
+    .filter((item) => item.settled_seq !== null)
+    .toSorted((a, b) => a.settled_seq! - b.settled_seq!);
+  for (const item of settled) {
+    if (
+      item.state === "closed" &&
+      item.body.operation === "topic-route" &&
+      item.closed?.note === DREAM_WORK_LIFE_OVER_NOTE
+    ) {
+      expired.add(item.body.subject);
+      continue;
+    }
     if (item.state !== "finished" || item.answer === null || item.applied === null) continue;
     const mark = item.applied.effects[0];
     const value = item.answer.value as Record<string, unknown>;
     const op = item.body.operation;
     if (op === "topic-route") {
-      // A later answer for the record replaces an earlier one.
+      // A later answer for the record replaces an earlier one. An answer
+      // too unsure to decide (abstained) ends the question as its life's
+      // end does: the record is free to group, and is not asked again.
       if (mark === STANDING_MARK.none) {
         none.set(item.body.subject, verdictOfAnswer("topic_route", value as never, conf(value)));
-      } else if (mark !== ABSTAINED) none.delete(item.body.subject);
+        expired.delete(item.body.subject);
+      } else if (mark === ABSTAINED) {
+        expired.add(item.body.subject);
+      } else {
+        none.delete(item.body.subject);
+        expired.delete(item.body.subject);
+      }
     } else if (op === "topic-new") {
       vetoes.delete(item.body.subject);
       approvals.delete(item.body.subject);
@@ -304,7 +341,7 @@ export function standingVerdicts(state: DreamWorkState): StandingVerdicts {
       });
     }
   }
-  return { none, vetoes, vetoSizes, approvals, same: [...same.values()] };
+  return { none, vetoes, vetoSizes, approvals, same: [...same.values()], expired };
 }
 
 function conf(value: Record<string, unknown>): number {
@@ -358,6 +395,7 @@ export function standingAsVerdicts(standing: StandingVerdicts): TopicVerdicts {
     completions: [],
     hidden: new Map(),
     kept: new Map(),
+    expiredRoutes: standing.expired,
   };
 }
 
@@ -396,7 +434,10 @@ type TopicQuestionBase = Pick<
   "fold" | "candidates" | "byId" | "settings" | "notes"
 >;
 
-function topicQuestionBaseOf(read: ViewCatchUp): TopicQuestionBase {
+function topicQuestionBaseOf(planningRead: ViewCatchUp): TopicQuestionBase {
+  // What a content repair holds in quarantine (a test run's samples) is no
+  // candidate, no note and no title: it counts toward no topic.
+  const read = withoutQuarantinedRead(planningRead);
   const privateIds = new Set(partitionRecords(read, "private").map((r) => r.id));
   const records = [...read.records.values()].flat();
   const fold = foldTopics(records, { privateIds });
@@ -407,6 +448,9 @@ function topicQuestionBaseOf(read: ViewCatchUp): TopicQuestionBase {
     minRecords: settingValue(settingsFold, SETTING_TOPIC_MIN_RECORDS) as number,
     minSessions: settingValue(settingsFold, SETTING_TOPIC_MIN_SESSIONS) as number,
     quietDays: settingValue(settingsFold, SETTING_TOPIC_QUIET_DAYS) as number,
+    minNotes: settingValue(settingsFold, SETTING_TOPIC_MIN_NOTES) as number,
+    minNoteSessions: settingValue(settingsFold, SETTING_TOPIC_MIN_NOTE_SESSIONS) as number,
+    minNoteDays: settingValue(settingsFold, SETTING_TOPIC_MIN_NOTE_DAYS) as number,
   };
   return {
     fold,
@@ -706,6 +750,9 @@ function hasDerivedItem(fold: TopicFold, topicId: string, recordId: string): boo
 function kindQuestions(state: TopicQuestionState): ClosedQuestion[] {
   const out: ClosedQuestion[] = [];
   for (const candidate of state.candidates) {
+    // A topic item comes from a note or a decision event, never from a
+    // rule: a signal stays a rule (the rules page), and its topic counts it.
+    if (candidate.kind === "signal") continue;
     const topicId = holderOf(state.fold, candidate);
     if (topicId === null) continue;
     const topic = state.fold.topics.get(topicId);
@@ -736,6 +783,10 @@ export function ownedItemKey(item: { readonly owner: string; readonly id: string
 
 function resolvedQuestions(state: TopicQuestionState): ClosedQuestion[] {
   const out: ClosedQuestion[] = [];
+  // An open question a model derived from a rule (its id is a signal
+  // capture's) is a rule re-labelled: the page never shows it, and no
+  // record is asked to resolve it.
+  const rules = new Set(state.candidates.filter((c) => c.kind === "signal").map((c) => c.id));
   for (const candidate of state.candidates) {
     const topicId = holderOf(state.fold, candidate);
     if (topicId === null) continue;
@@ -745,6 +796,7 @@ function resolvedQuestions(state: TopicQuestionState): ClosedQuestion[] {
       .filter(
         (item) =>
           item.kind === "open-question" &&
+          !rules.has(item.id) &&
           item.resolved === undefined &&
           item.resolveProposed === undefined &&
           item.createdAt < candidate.at,
@@ -959,6 +1011,9 @@ for (const name of CLOSED_OPERATIONS) {
   registerDreamWorkOperation({
     name,
     closedPredecessor: "release",
+    // A routing question that waits past its life is dropped (spec
+    // `topics` "A routing question has a limited life").
+    ...(name === "topic-route" ? { life: TOPIC_ROUTE_LIFE } : {}),
     appliedBy: "planning",
     ask: DECIDE_ASKS[name],
     validate: (answer, item) => closedAnswerRejection(answer.value, item),

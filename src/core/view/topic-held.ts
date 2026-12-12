@@ -38,6 +38,8 @@ export interface ViewHeldRecord {
   readonly at: number;
   /** The history verdict judged it not human-readable: counted, not listed. */
   readonly hidden: boolean;
+  /** For a rule: the signal it is a capture of (several captures are one rule). */
+  readonly signal?: string;
 }
 
 const HISTORY_VERDICT_KIND = "history-verdict";
@@ -105,8 +107,10 @@ export function viewHeldRecords(
   const signals = signalHistoryComplete(read)
     ? [...foldSignals(signalRecords).signals.values()]
     : [];
+  const signalOf = new Map<string, string>();
   for (const entity of signals) {
     const captures = entity.history.filter((r) => r.kind === SIGNAL_KIND && held.has(r.id));
+    for (const capture of captures) signalOf.set(capture.id, entity.id);
     if (captures.length === 0 || entity.state === "rejected") continue;
     const isPrivate =
       entity.history.some(
@@ -127,7 +131,38 @@ export function viewHeldRecords(
       text: candidate.text,
       at: candidate.at,
       hidden: candidate.hidden === true,
+      ...(signalOf.has(candidate.id) ? { signal: signalOf.get(candidate.id)! } : {}),
     });
   }
   return out;
+}
+
+/**
+ * The rules of a read as a topic page treats them (`topic-pages.ts`
+ * `TopicRuleView`): the record ids of every signal capture of any
+ * partition (an item derived from one is a rule re-labelled, never shown;
+ * failing closed, a capture whose partition the page never shows still
+ * hides its item), and per topic how many distinct rules were learned in
+ * the records it holds, counting only the rules the page may list
+ * (`records`, the shared ones with nothing private): several captures of
+ * one signal are one rule.
+ */
+export function topicRules(
+  read: ViewCatchUp,
+  fold: TopicFold,
+  records: ReadonlyMap<string, ViewHeldRecord>,
+): { readonly sources: ReadonlySet<string>; readonly learned: ReadonlyMap<string, number> } {
+  const sources = new Set<string>();
+  for (const list of read.records.values()) {
+    for (const record of list) if (record.kind === SIGNAL_KIND) sources.add(record.id);
+  }
+  const texts = new Map<string, Set<string>>();
+  for (const [id, topic] of fold.assignments) {
+    const record = records.get(id);
+    if (topic === null || record === undefined || record.kind !== "rule") continue;
+    const set = texts.get(topic) ?? new Set<string>();
+    set.add(record.signal ?? record.text);
+    texts.set(topic, set);
+  }
+  return { sources, learned: new Map([...texts].map(([topic, set]) => [topic, set.size])) };
 }

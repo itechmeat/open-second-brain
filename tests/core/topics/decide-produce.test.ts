@@ -6,7 +6,13 @@
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
-import { answerWork, produceWork, takeWork } from "../../../src/core/brain/dream-queue/queue.ts";
+import { DREAM_WORK_LIFE_OVER_NOTE } from "../../../src/core/brain/dream-queue/constants.ts";
+import {
+  answerWork,
+  cancelWork,
+  produceWork,
+  takeWork,
+} from "../../../src/core/brain/dream-queue/queue.ts";
 import { dreamWorkResourceBarrier } from "../../../src/core/brain/dream-queue/records.ts";
 import { TOPIC_USE_QUESTION_VERSION } from "../../../src/core/decision-model/questions-topics.ts";
 import {
@@ -15,7 +21,11 @@ import {
   closedQuestions,
   readTopicQuestionState,
 } from "../../../src/core/topics/decide-operations.ts";
-import { PRODUCE_CHUNK, produceTopicQuestions } from "../../../src/core/topics/decide-produce.ts";
+import {
+  PRODUCE_CHUNK,
+  produceTopicQuestions,
+  TOPIC_REASK_MAX,
+} from "../../../src/core/topics/decide-produce.ts";
 import { closedFixture, T0, type ClosedFixture } from "./fixtures/closed-fixture.ts";
 
 let f: ClosedFixture;
@@ -39,14 +49,14 @@ describe("produceTopicQuestions", () => {
     const shard = f.seedTopic("Shard compaction keeps monthly shard files small");
     f.seedTopic("Shard compaction window settings");
     const routed = f.signal("Shard compaction thresholds were tuned today");
-    const held = f.signal("We decided to compact shards monthly");
+    const held = f.held("We decided to compact shards monthly");
     f.holdRecord(shard, held);
     const note = f.note("A note for the weekly history");
     const result = produce();
     const subjects = (op: string) => f.items(op).map((i) => i.body.subject);
     expect(subjects("topic-route")).toEqual([routed]);
     expect(subjects("event-kind")).toEqual([held]);
-    expect(subjects("human-readable")).toEqual([note]);
+    expect(subjects("human-readable")).toEqual([held, note]);
     expect(subjects("topic-same")).toHaveLength(1);
     expect(result.produced).toBe(f.items().length);
     expect(result.left).toBe(0);
@@ -74,13 +84,18 @@ describe("produceTopicQuestions", () => {
   });
 
   test("produces wording beside an already queued topic question without losing resource barriers", () => {
+    // Notes from three sessions on three days: a group that opens a topic.
     const members = [
-      f.signal("Alley garden beds watering notes from meeting 0", { session: "s1" }),
-      f.signal("Alley garden beds watering notes from meeting 1", { session: "s1" }),
-      f.signal("Alley garden beds watering notes from meeting 2", { session: "s2" }),
-      f.signal("Alley garden beds watering notes from meeting 3", { session: "s2" }),
-      f.signal("Alley garden beds watering notes from meeting 4", { session: "s2" }),
+      f.held("Alley garden beds watering notes from meeting 0", { session: "s1" }),
+      f.held("Alley garden beds watering notes from meeting 1", { session: "s1" }),
     ];
+    f.nextDay();
+    members.push(
+      f.held("Alley garden beds watering notes from meeting 2", { session: "s2" }),
+      f.held("Alley garden beds watering notes from meeting 3", { session: "s2" }),
+    );
+    f.nextDay();
+    members.push(f.held("Alley garden beds watering notes from meeting 4", { session: "s3" }));
     const state = readTopicQuestionState(f.a, f.still())!;
     const question = closedQuestions(state).find(
       (candidate) => candidate.operation === "topic-new",
@@ -115,7 +130,9 @@ describe("produceTopicQuestions", () => {
 
     const result = produce();
 
-    expect(result.produced).toBe(1);
+    // Each note also gets its history question; the wording is the one other item.
+    expect(f.items("human-readable")).toHaveLength(members.length);
+    expect(result.produced).toBe(members.length + 1);
     expect(f.items("topic-new")).toHaveLength(1);
     expect(f.items("topic-wording")).toHaveLength(1);
     expect(f.items("topic-wording")[0]!.body.private_resource_barriers).toContain(
@@ -140,13 +157,17 @@ describe("produceTopicQuestions", () => {
   });
 
   test("the eligibility thresholds still hold a group back", () => {
+    // One note a day, each from its own session: the notes pass the bar,
+    // the record count holds the group back until it has five.
     for (let i = 0; i < 3; i++) {
-      f.signal(`Alley garden beds watering notes from meeting ${i}`, { session: `s${i}` });
+      f.nextDay();
+      f.held(`Alley garden beds watering notes from meeting ${i}`, { session: `s${i}` });
     }
     produce();
     expect(f.items("topic-new")).toEqual([]);
     for (let i = 3; i < 5; i++) {
-      f.signal(`Alley garden beds watering notes from meeting ${i}`, { session: `s${i}` });
+      f.nextDay();
+      f.held(`Alley garden beds watering notes from meeting ${i}`, { session: `s${i}` });
     }
     produce();
     expect(f.items("topic-new")).toHaveLength(1);
@@ -190,4 +211,41 @@ describe("produceTopicQuestions", () => {
     expect(second.existing).toBe(PRODUCE_CHUNK);
     expect(second.left).toBe(20);
   }, 30_000);
+
+  test("a question that still stands after the queue closed its asking is asked again, a bounded number of times", () => {
+    f.seedTopic("Shard compaction keeps monthly shard files small");
+    const record = f.signal("Shard compaction thresholds were tuned today");
+    produce();
+    const asked = () => f.items("topic-route").filter((i) => i.body.subject === record);
+    expect(asked()).toHaveLength(1);
+    for (let n = 1; n <= TOPIC_REASK_MAX; n += 1) {
+      const open = asked().find((i) => i.state === "waiting")!;
+      cancelWork(f.queue, open.id, "subject gone");
+      expect(produce().produced).toBe(1);
+      expect(asked().find((i) => i.state === "waiting")!.body.occurrence).toEndWith(`/again-${n}`);
+    }
+    cancelWork(f.queue, asked().find((i) => i.state === "waiting")!.id, "subject gone");
+    expect(produce().produced).toBe(0);
+    expect(asked()).toHaveLength(TOPIC_REASK_MAX + 1);
+  });
+
+  test("a routing question whose life ended is never asked again", () => {
+    f.seedTopic("Shard compaction keeps monthly shard files small");
+    const record = f.signal("Shard compaction thresholds were tuned today");
+    produce();
+    const [item] = f.items("topic-route");
+    cancelWork(f.queue, item!.id, DREAM_WORK_LIFE_OVER_NOTE);
+    expect(produce().produced).toBe(0);
+    expect(f.items("topic-route").map((i) => i.body.subject)).toEqual([record]);
+  });
+
+  test("a held rule is never asked what topic item it is; a held note is", () => {
+    const shard = f.seedTopic("Shard compaction keeps monthly shard files small");
+    const rule = f.signal("Always compact shards monthly");
+    const note = f.held("We decided to compact shards monthly");
+    f.holdRecord(shard, rule);
+    f.holdRecord(shard, note);
+    produce();
+    expect(f.items("event-kind").map((i) => i.body.subject)).toEqual([note]);
+  });
 });

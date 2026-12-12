@@ -18,6 +18,11 @@
  * re-asked every waiting routing question (on a real brain, 20,518 route
  * items for 4,569 records in one night, each one a full copy of the
  * question).
+ *
+ * A question that still stands after the queue closed its asking (its
+ * subject looked gone at a take, or it was superseded) is asked again,
+ * a bounded number of times ({@link TOPIC_REASK_MAX}); one whose life
+ * ended is not.
  */
 
 import {
@@ -29,7 +34,11 @@ import {
   type DreamQueue,
   type ProduceSpec,
 } from "../brain/dream-queue/queue.ts";
-import type { DreamWorkStateName } from "../brain/dream-queue/constants.ts";
+import {
+  askedAgainOccurrence,
+  DREAM_WORK_LIFE_OVER_NOTE,
+  type DreamWorkStateName,
+} from "../brain/dream-queue/constants.ts";
 import { RELEASE_EGRESS_REFUSED, RELEASE_SHADOW } from "../brain/dream-queue/decision-executor.ts";
 import type { DreamWorkItem } from "../brain/dream-queue/fold.ts";
 import { TOPIC_WORDING_OPERATION, wordingProduceSpec } from "./wording-operation.ts";
@@ -76,6 +85,38 @@ function setAside(item: DreamWorkItem): boolean {
   return (
     release !== null && release.input_hash === item.body.input_hash && SET_ASIDE.has(release.reason)
   );
+}
+
+/**
+ * How many times a question that still stands is asked again after its
+ * earlier askings were closed (cancelled or superseded) with its input
+ * unchanged. An item's id is its question's identity, so without a new
+ * asking such a question was never asked again: on a real brain the
+ * groups that qualified for a topic each matched an item closed weeks
+ * before, and no topic could be made of them.
+ */
+export const TOPIC_REASK_MAX = 5;
+
+/**
+ * The asking of `spec` to produce now, or `null` when none is due: the
+ * first asking while no item of its identity exists; another one, with
+ * `/again-<n>` on its occurrence, while each earlier asking was closed by
+ * the queue (not by the end of its life, which ends the question) and
+ * fewer than {@link TOPIC_REASK_MAX} were; none while an asking is open
+ * or finished (its answer stands).
+ */
+function nextAsking(
+  spec: ProduceSpec,
+  queued: ReadonlyMap<string, DreamWorkItem>,
+): ProduceSpec | null {
+  let asking = spec;
+  for (let n = 1; ; n += 1) {
+    const item = queued.get(dreamWorkItemBody(asking).id);
+    if (item === undefined) return asking;
+    if (item.state !== "closed" || item.closed?.note === DREAM_WORK_LIFE_OVER_NOTE) return null;
+    if (n > TOPIC_REASK_MAX) return null;
+    asking = { ...spec, occurrence: askedAgainOccurrence(spec.occurrence, n) };
+  }
 }
 
 /** A question of one version about one subject. */
@@ -138,31 +179,40 @@ export function produceTopicQuestions(
   const open = openItemsBySubject(snapshot.items.values());
   const wordings = new Map<string, ProduceSpec>();
   const questions = closedQuestions(state).toSorted(byOccurrence);
+  const asking = new Map<ClosedQuestion, ProduceSpec>();
+  for (const question of questions) {
+    const spec = closedProduceSpec(question);
+    if (open.has(subjectKey(spec))) continue;
+    const next = nextAsking(spec, queued);
+    if (next !== null) asking.set(question, next);
+  }
   const newQuestionOf = new Map(
-    questions
-      .filter((q) => q.operation === "topic-new")
-      .map((q) => [q.subject, closedProduceSpec(q)]),
+    questions.filter((q) => q.operation === "topic-new").map((q) => [q.subject, q]),
   );
   for (const entry of wordingGroups(state)) {
-    const spec = wordingProduceSpec(entry);
+    // A wording follows the live asking of its `topic-new` question: the
+    // open one, or the one asked again now. One whose question is closed
+    // for good is not asked: no approval can come for it.
+    let after = entry.after;
+    if (after !== null) {
+      const question = newQuestionOf.get(entry.group.key);
+      const spec = question === undefined ? undefined : closedProduceSpec(question);
+      const fresh = question === undefined ? undefined : asking.get(question);
+      after =
+        (spec === undefined ? undefined : open.get(subjectKey(spec))) ??
+        (fresh === undefined ? undefined : dreamWorkItemBody(fresh).id) ??
+        after;
+      if (queued.get(after)?.state === "closed") continue;
+    }
+    const spec = wordingProduceSpec(after === entry.after ? entry : { ...entry, after });
     if (open.has(subjectKey(spec))) continue;
-    // Its `topic-new` question is not asked again while an older one is
-    // open: the wording comes after that one.
-    const newQuestion = newQuestionOf.get(entry.group.key);
-    const asked = newQuestion === undefined ? undefined : open.get(subjectKey(newQuestion));
-    wordings.set(
-      entry.group.key,
-      entry.after !== null && asked !== undefined
-        ? wordingProduceSpec({ ...entry, after: asked })
-        : spec,
-    );
+    // Asked again, like its question, when the queue closed its asking.
+    const next = nextAsking(spec, queued);
+    if (next !== null) wordings.set(entry.group.key, next);
   }
-  const pending = questions.filter((question) => {
-    const spec = closedProduceSpec(question);
-    return !queued.has(dreamWorkItemBody(spec).id) && !open.has(subjectKey(spec));
-  });
+  const pending = questions.filter((question) => asking.has(question));
   const specsOf = (q: ClosedQuestion): ProduceSpec[] => {
-    const spec = closedProduceSpec(q);
+    const spec = asking.get(q)!;
     if (q.operation !== "topic-new") return [spec];
     const wording = wordings.get(q.subject);
     wordings.delete(q.subject);
