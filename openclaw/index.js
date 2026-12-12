@@ -2133,11 +2133,30 @@ function heldError(lockPath, cause) {
   held.path = lockPath;
   return held;
 }
+function lockMemoryOf(lockPath) {
+  const folder = dirname2(lockPath);
+  let memory = lockMemory.get(folder);
+  if (memory === undefined) {
+    if (lockMemory.size >= LOCK_MEMORY_FOLDERS) {
+      const oldest = lockMemory.keys().next();
+      if (oldest.done !== true)
+        lockMemory.delete(oldest.value);
+    }
+    memory = {};
+    lockMemory.set(folder, memory);
+  }
+  return memory;
+}
 function carryLockMemory(from, to) {
   for (const key of Object.getOwnPropertySymbols(from)) {
+    if (Object.getOwnPropertyDescriptor(to, key) !== undefined)
+      continue;
     const remembered = Object.getOwnPropertyDescriptor(from, key);
-    if (remembered !== undefined)
+    if (remembered === undefined)
+      continue;
+    try {
       Object.defineProperty(to, key, remembered);
+    } catch {}
   }
 }
 function lockDirSync(target, options) {
@@ -2145,7 +2164,8 @@ function lockDirSync(target, options) {
 }
 function attemptDirLockSync(target, options, lockFs) {
   const lockPath = `${resolve2(target)}.lock`;
-  carryLockMemory(lockMemory, lockFs.fs);
+  const memory = lockMemoryOf(lockPath);
+  carryLockMemory(memory, lockFs.fs);
   const outcome = tryCreateLockName(lockPath, "directory", () => import_proper_lockfile.default.lockSync(target, {
     stale: options.stale,
     realpath: false,
@@ -2153,7 +2173,7 @@ function attemptDirLockSync(target, options, lockFs) {
     fs: lockFs.fs
   }), options.settle);
   if ("created" in outcome) {
-    carryLockMemory(lockFs.fs, lockMemory);
+    carryLockMemory(lockFs.fs, memory);
     return outcome.created;
   }
   throw codeOf(outcome.held) === "ELOCKED" ? outcome.held : heldError(lockPath, outcome.held);
@@ -2231,7 +2251,7 @@ function takeOverStaleLock(lockPath, staleMs) {
   const stale = lookAtLockDir(lockPath);
   if (stale === null || stale.mtimeNs / 1000000n >= BigInt(Date.now() - staleMs))
     return;
-  const claim = join3(dirname2(lockPath), `${LOCK_TAKEOVER_CLAIM_PREFIX}${shortHash(lockPath)}-${stale.stamp}`);
+  const claim = join3(dirname2(lockPath), `${LOCK_TAKEOVER_CLAIM_PREFIX}${stale.stamp}`);
   const mine = claimTakeover(claim, staleMs);
   if (mine === null)
     return;
@@ -2287,17 +2307,31 @@ function lockFsFor(lockPath, stale, ownsRelease) {
       made = null;
     }
   };
+  const forget = () => {
+    taken = false;
+    made = undefined;
+  };
   const remove = (path, ...rest) => {
-    if (!taken) {
-      if (isLock(path))
-        takeOverStaleLock(lockPath, stale);
-      else
-        plainRemoval(path, ...rest);
+    if (!isLock(path)) {
+      plainRemoval(path, ...rest);
       return;
     }
-    if (ownsRelease && isLock(path) && !isOwn())
+    if (!taken) {
+      takeOverStaleLock(lockPath, stale);
       return;
-    plainRemoval(path, ...rest);
+    }
+    if (ownsRelease && !isOwn()) {
+      forget();
+      return;
+    }
+    try {
+      plainRemoval(path, ...rest);
+    } catch (err) {
+      if (codeOf(err) === "ENOENT")
+        forget();
+      throw err;
+    }
+    forget();
   };
   const lockFs = {
     ...FS_CALLS,
@@ -2334,7 +2368,7 @@ function lockFsFor(lockPath, stale, ownsRelease) {
   };
   return { fs: lockFs, isOwn };
 }
-var import_proper_lockfile, LOCK_PROBE_PREFIX = ".o2b-lock-probe-", RELEASE_SETTLE_DELAYS_MS, LockDirectoryRefusedError, LockProbeCleanupError, LockRemovalRefusedError, REMOVAL_SYSCALLS, lockMemory, LOCK_TAKEOVER_CLAIM_PREFIX = ".o2b-lock-take-", FS_CALLS;
+var import_proper_lockfile, LOCK_PROBE_PREFIX = ".o2b-lock-probe-", RELEASE_SETTLE_DELAYS_MS, LockDirectoryRefusedError, LockProbeCleanupError, LockRemovalRefusedError, REMOVAL_SYSCALLS, lockMemory, LOCK_MEMORY_FOLDERS = 256, LOCK_TAKEOVER_CLAIM_PREFIX = ".o2b-lock-take-", FS_CALLS;
 var init_fs_lock = __esm(() => {
   init_fs_atomic();
   import_proper_lockfile = __toESM(require_proper_lockfile(), 1);
@@ -2373,7 +2407,7 @@ var init_fs_lock = __esm(() => {
     }
   };
   REMOVAL_SYSCALLS = new Set(["rmdir", "unlink", "rm"]);
-  lockMemory = {};
+  lockMemory = new Map;
   FS_CALLS = { ...fs };
 });
 
