@@ -751,6 +751,16 @@ const YAML_SECRET_LIST_BLOCK_RE = new RegExp(
 );
 
 /**
+ * The sign of a JSON or Python-literal entry: a colon, an equals sign, or
+ * a hash rocket read whole. An equals sign with `>` after it is the rocket,
+ * never a sign with a value `>` after it: read so when the rule declined
+ * the quoted value after the rocket, the key would be taken with `>` as its
+ * value, and the rules after it, which read the key, would find it gone and
+ * leave the value standing.
+ */
+const ENTRY_SIGN = `(?:=>|[:=](?!>))`;
+
+/**
  * An unquoted value of a JSON or Python-literal entry: a number, a literal,
  * or any other bare word, read whole up to white space or the separator or
  * bracket that ends it. It stops at white space: read further, it would
@@ -823,7 +833,7 @@ const JSON_MEMBER_RE = new RegExp(
 // line ({@link quotedAcrossLines}), and one that closes on its own line is
 // left to the rules after this one, which hide it to the end of its line.
 const JSON_ENTRY_RE = new RegExp(
-  `("(?:${KEY_PATTERN})"\\]?\\s*(?:=>|[:=])\\s*)(${UNFINISHED_HELD}|${keyFreeQuoted('"', "backslash")}|${quotedAcrossLines('"', "backslash")}|${unfinishedQuoted('"', "backslash")}|${BARE_ENTRY_VALUE})`,
+  `("(?:${KEY_PATTERN})"\\]?\\s*${ENTRY_SIGN}\\s*)(${UNFINISHED_HELD}|${keyFreeQuoted('"', "backslash")}|${quotedAcrossLines('"', "backslash")}|${unfinishedQuoted('"', "backslash")}|${BARE_ENTRY_VALUE})`,
   "gi",
 );
 
@@ -840,7 +850,7 @@ const JSON_ENTRY_RE = new RegExp(
  * the value standing.
  */
 const JSON_WIDE_ENTRY_RE = new RegExp(
-  `((["'\`])${LABEL_PATTERN}\\2\\]?\\s*(?:=>|[:=])\\s*)` +
+  `((["'\`])${LABEL_PATTERN}\\2\\]?\\s*${ENTRY_SIGN}\\s*)` +
     `(${UNFINISHED_HELD}|${keyFreeQuoted('"', "backslash")}|${keyFreeQuoted("'", "backslash")}|` +
     `${quotedAcrossLines('"', "backslash")}|${quotedAcrossLines("'", "backslash")}|` +
     `${unfinishedQuoted('"', "backslash")}|${unfinishedQuoted("'", "backslash")}|` +
@@ -859,7 +869,7 @@ const JSON_WIDE_ENTRY_RE = new RegExp(
  * to the quote that now closes it.
  */
 const JSON_WIDE_LAST_RE = new RegExp(
-  `((["'\`])${LABEL_PATTERN}\\2\\]?\\s*(?:=>|[:=])\\s*)` +
+  `((["'\`])${LABEL_PATTERN}\\2\\]?\\s*${ENTRY_SIGN}\\s*)` +
     `(${UNFINISHED_HELD}|${quotedOnOneLine('"', "backslash")}|${quotedOnOneLine("'", "backslash")}|` +
     `${quotedAcrossLines('"', "backslash")}|${quotedAcrossLines("'", "backslash")}|` +
     `${unfinishedQuoted('"', "backslash")}|${unfinishedQuoted("'", "backslash")})`,

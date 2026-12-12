@@ -894,6 +894,28 @@ describe("a value with a label inside is read as a member only where it is one",
     }
   });
 
+  test("a hash rocket is one sign: the words before a label inside the value stay hidden", () => {
+    for (const key of [`"${P}"`, `env["${P}"]`, `'${DB}'`, `h['${APP}']`]) {
+      for (const label of [`${T}: `, `--${P} `, `${P}=`]) {
+        for (const quote of ['"', "'"]) {
+          const text = `${key} => ${quote}zq7lead ${label}zq7inner${quote} after\nkeep7`;
+          const out = redactRawOutput(text, WHOLE);
+          for (const w of ["zq7lead", "zq7inner"]) expect(out.includes(w) ? text : "").toBe("");
+          expect(out.includes(" =>") && out.endsWith("\nkeep7") ? "" : text).toBe("");
+          expect(redactRawOutput(out, WHOLE)).toBe(out);
+        }
+      }
+      // A value with no label inside, in either quotes, is the key's value too.
+      for (const value of [`'zq7plain'`, `'zq7a b'`, `"zq7a b"`]) {
+        const text = `${key} => ${value}, 'x' => 1\nkeep7`;
+        const out = redactRawOutput(text, WHOLE);
+        expect(out.includes("zq7") ? text : "").toBe("");
+        expect(out.includes(" =>") && out.endsWith(", 'x' => 1\nkeep7") ? "" : text).toBe("");
+        expect(redactRawOutput(out, WHOLE)).toBe(out);
+      }
+    }
+  });
+
   test("a member keeps the members after it, on one line and pretty-printed", () => {
     for (const label of [...LINE_LABELS, ...WORD_LABELS]) {
       for (const key of [DB, APP]) {
