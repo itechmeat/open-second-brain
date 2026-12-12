@@ -9,7 +9,7 @@ describe("renderPreferenceFromMemory", () => {
   test("emits frontmatter + body + Origin block, under trial (t_sec_memory_trial)", () => {
     const out = renderPreferenceFromMemory({
       name: "no-em-dashes",
-      description: "No em-dashes in Russian writing for this user.",
+      description: "No em-dashes in prose for this user.",
       body: "Body text.\n\n**Why:** said so.\n**How to apply:** apply everywhere.",
       memoryPath: "/root/.claude/projects/-root/memory/feedback_no_em_dashes.md",
       importedAt: "2026-05-18T10:00:00Z",
@@ -87,7 +87,7 @@ describe("renderPreferenceFromMemory — tag syntax (t_11ee559f)", () => {
   ) => {
     const input = {
       name: "no-em-dashes",
-      description: "No em-dashes in Russian writing for this user.",
+      description: "No em-dashes in prose for this user.",
       body: "Body text.",
       memoryPath: "/m.md",
       importedAt: "2026-05-18T10:00:00Z",

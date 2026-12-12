@@ -1,5 +1,6 @@
 /**
- * Source summary pages keep the non-Latin words of their source path, and
+ * Source summary pages keep the words outside the Latin script of their
+ * source path, and
  * a summary an older release wrote under the Latin-only slug is rewritten
  * in place on re-ingest, never doubled. The page stem is
  * `<slug>-<hash12>`; the hash names the source, so the old-slug page with
@@ -23,6 +24,16 @@ import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { ingestSource } from "../../../../src/core/brain/ingest/ingest.ts";
 import { slugify } from "../../../../src/core/vault.ts";
+import { capitalised, ideographs, wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
+
+/** Two words of cased letters outside the Latin script. */
+const [FOLDER = "", WORD = ""] = wordsOutsideLatin(2, 6, "lower");
+/** A folder and a file name of capitalised words outside the Latin script beside a Latin word. */
+const CASED_PATH = `${capitalised(FOLDER)}/${capitalised(WORD)} release.md`;
+const CASED_WORDS = `${FOLDER}-${WORD}-release-md`;
+/** A folder of two ideographs and a file name of four: a script written without word spaces. */
+const IDEOGRAPH_FOLDER = ideographs(6).slice(0, 2).join("");
+const IDEOGRAPH_NAME = ideographs(6).slice(2).join("");
 
 let vault: string;
 let configHome: string;
@@ -65,18 +76,22 @@ function sourcesDir(summaryPath: string): string {
   return join(vault, summaryPath, "..");
 }
 
-for (const [sourcePath, words] of [
-  ["Статьи/Проект release.md", "статьи-проект-release-md"],
-  ["文章/重新质押.md", "文章-重新质押-md"],
+for (const [label, sourcePath, words] of [
+  ["cased words", CASED_PATH, CASED_WORDS],
+  [
+    "ideographs",
+    `${IDEOGRAPH_FOLDER}/${IDEOGRAPH_NAME}.md`,
+    `${IDEOGRAPH_FOLDER}-${IDEOGRAPH_NAME}-md`,
+  ],
 ] as const) {
-  test(`a non-Latin source path keeps its words in the summary page (${sourcePath})`, () => {
+  test(`a source path outside the Latin script keeps its words in the summary page (${label})`, () => {
     const res = ingest(sourcePath, NOW);
     expect(basename(res.summaryPath)).toMatch(
       new RegExp(`^[a-z]+-${words}-[0-9a-f]{12}\\.md$`, "u"),
     );
   });
 
-  test(`a summary stored under its old slug is rewritten in place (${sourcePath})`, () => {
+  test(`a summary stored under its old slug is rewritten in place (${label})`, () => {
     const first = ingest(sourcePath, NOW);
     const hash = basename(first.summaryPath).slice(-15, -3);
     const firstName = basename(first.summaryPath);
@@ -97,11 +112,11 @@ test("an ASCII device-name source keeps the stem it always had", () => {
 });
 
 test("an old-slug summary the caller may not read answers as an absent one", () => {
-  const sourcePath = "Статьи/Проект release.md";
+  const sourcePath = CASED_PATH;
   const first = ingest(sourcePath, NOW);
   const dir = sourcesDir(first.summaryPath);
   const firstName = basename(first.summaryPath);
-  const oldName = firstName.replace("статьи-проект-release-md", slugify(sourcePath));
+  const oldName = firstName.replace(CASED_WORDS, slugify(sourcePath));
   renameSync(join(vault, first.summaryPath), join(dir, oldName));
   // The reach predicate is asked with vault-relative POSIX paths, the
   // form `summaryPath` comes in, on every platform.

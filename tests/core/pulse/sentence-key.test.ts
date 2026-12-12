@@ -210,7 +210,7 @@ type SpokenOf = "null" | "null, summary kept" | "summary" | "writer";
 /** What `language` of a change is: the tag the writing agent stated, or `null`. */
 type LanguageOf = "stated" | "null";
 /** The tag every agent of the handler's board states (`owner_language`). */
-const STATED = "pt-BR";
+const STATED = "fr-CA";
 
 /** One row of the per-op table the contract document shows. */
 interface Row {
@@ -1067,15 +1067,14 @@ describe("a queue an earlier release wrote", () => {
   test("its changes get a key filled in; their text stands as written, and no fixed sentence is spoken", () => {
     // A sentence 2.6.x stored in another language, for an owner's close the
     // snapshot no longer holds; one in English; and an agent's own words.
-    const ru =
-      "\u0417\u0430\u043a\u0440\u044b\u0442\u043e \u0432\u043b\u0430\u0434\u0435\u043b\u044c\u0446\u0435\u043c.";
+    const stored = "Fermé par le propriétaire.";
     const changes = namedQueueChanges(
       queueOf(
         {
           ...earlierChange("closed", "An item."),
           actor: "owner",
-          text: ru,
-          spoken: `${ru} An item.`,
+          text: stored,
+          spoken: `${stored} An item.`,
         },
         {
           ...earlierChange("closed", "An item."),
@@ -1108,7 +1107,7 @@ describe("a queue an earlier release wrote", () => {
       // The sentence cannot be told: the one that claims neither the owner
       // nor an agent. The owner made it: silent, its fixed sentence, in
       // whatever language it was stored, never spoken.
-      ["item.closed_by_earlier_version", {}, ru, "An item.", null, null],
+      ["item.closed_by_earlier_version", {}, stored, "An item.", null, null],
       [
         "item.closed_by_owner_terminal",
         {},

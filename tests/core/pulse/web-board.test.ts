@@ -471,14 +471,14 @@ describe("the board document and the Markdown page of one snapshot (A16)", () =>
     ]);
   });
 
-  test("a summary in Russian is kept exactly as stored; the document's language is the constant en", () => {
+  test("a summary in another language is kept exactly as stored; the document's language is the constant en", () => {
     const [m] = machines(stores, "device-walk-a") as [Machine];
-    raiseOn(m, agent(SNB, "agent-one"), "Выбрать схему: A или B?");
+    raiseOn(m, agent(SNB, "agent-one"), "Choix du schéma : A ou B ?");
     // A snapshot an earlier release wrote may name another language: nothing reads it.
-    const snapshot = { ...snapshotOf(m), language: "ru" };
+    const snapshot = { ...snapshotOf(m), language: "fr" };
     const doc = boardForBrowser(snapshot, { markdownPage: null });
     expect(doc.language).toBe("en");
-    expect(doc.groups[0]!.items[0]!.summary).toBe("Выбрать схему: A или B?");
+    expect(doc.groups[0]!.items[0]!.summary).toBe("Choix du schéma : A ou B ?");
   });
 });
 
@@ -559,19 +559,21 @@ describe("the newest change of each item (A22, D15)", () => {
           project_id: projectId,
           n: 1,
           summary: "Fresh",
-          text: "Сборка зелёная",
-          spoken_text: "Сборка зелёная, все проверки прошли",
+          text: "Le build est vert",
+          spoken_text: "Le build est vert, toutes les vérifications sont passées",
         }),
       ],
       namedAt(2),
     );
     // The record does carry the spoken text, so the proof below is not empty.
     const entry = snapshot.groups[0]!.items[0]!.diff.at(-1)!;
-    expect(entry).toMatchObject({ spoken_text: "Сборка зелёная, все проверки прошли" });
+    expect(entry).toMatchObject({
+      spoken_text: "Le build est vert, toutes les vérifications sont passées",
+    });
     const shown = boardForBrowser(snapshot, { markdownPage: null }).groups[0]!.items[0]!;
-    expect(shown.last_change).toMatchObject({ op: "raised", text: "Сборка зелёная" });
+    expect(shown.last_change).toMatchObject({ op: "raised", text: "Le build est vert" });
     expect(JSON.stringify(shown)).not.toContain("spoken_text");
-    expect(JSON.stringify(shown)).not.toContain("проверки прошли");
+    expect(JSON.stringify(shown)).not.toContain("vérifications sont passées");
   });
 });
 

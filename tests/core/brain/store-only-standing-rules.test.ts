@@ -28,13 +28,13 @@ afterEach(() => {
   bench = null;
 });
 
-/** No frontmatter, a rule line, CRLF ends, a `---` rule, trailing spaces, non-Latin text. */
+/** No frontmatter, a rule line, CRLF ends, a `---` rule, trailing spaces, non-ASCII text. */
 const CONSTITUTION =
   "# House rules\r\n\r\n" +
   "1. Answer in full sentences.  \r\n" +
   "2. Never push without asking.\r\n\r\n" +
   "---\r\n\r\n" +
-  "Отвечай по-русски, когда пишут по-русски.\r\n";
+  "Écris des messages de commit courts et précis.\r\n";
 
 /** A scoped rule whose frontmatter carries a quoted number and an empty value. */
 const PROJECT_RULE = "---\nscope: coding\nrevision: '7'\nnote:\n---\n\nRun the census.\n";

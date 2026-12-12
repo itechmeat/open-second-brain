@@ -97,9 +97,9 @@ describe("WIKILINK_ALIAS_RE (search/links.ts and search/entities.ts contract)", 
   });
 
   test("handles unicode targets and aliases", () => {
-    const [m] = allMatches(WIKILINK_ALIAS_RE, "[[Проект 🚀|план]]");
-    expect(m?.[1]).toBe("Проект 🚀");
-    expect(m?.[2]).toBe("план");
+    const [m] = allMatches(WIKILINK_ALIAS_RE, "[[Feuille de route 🚀|Étapes]]");
+    expect(m?.[1]).toBe("Feuille de route 🚀");
+    expect(m?.[2]).toBe("Étapes");
   });
 });
 

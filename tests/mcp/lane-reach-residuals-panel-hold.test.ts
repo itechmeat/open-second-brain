@@ -21,10 +21,13 @@ import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
 import { laneEntryInPrivate, writeLanePage } from "../../src/core/store/lane-pages.ts";
 import { readPartition } from "../../src/core/store/state-digest.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
+import { wordsOutsideLatin } from "../helpers/unicode-samples.ts";
 import { REGION } from "./lane-private-partition-reach-writes-fixture.ts";
 
 const WITHHELD = "this entry cannot be written at this reach";
-const TOPIC = "Тема zqhold";
+// A word of letters outside the Latin script: the topic's slug keeps it,
+// while the Latin-only slug an older release gave the topic drops it.
+const TOPIC = `${wordsOutsideLatin(1, 2, "caseless")[0]} zqhold`;
 const DAY = "2026-11-20";
 const NOW = `${DAY}T10:00:00.000Z`;
 const LATER = `${DAY}T10:05:00.000Z`;

@@ -13,7 +13,7 @@
  *
  *   - ISO date / datetime tokens anywhere in the query text, matched by
  *     digit-and-separator shape with digit/hyphen-only boundaries, so a
- *     token embedded in Han text with no whitespace at all is detected
+ *     token embedded in text with no whitespace at all is detected
  *     exactly as it is in English; and
  *   - the `<field>:<value>` grammar the surface router already uses,
  *     with the `since` / `until` field names the time-range parameters
@@ -89,8 +89,8 @@ const FIELD_TOKEN_RE = /(?:^|\s)(since|until):(\S+)/giu;
 /**
  * ISO date, optionally with a time component. The boundaries reject only
  * adjacent digits and hyphens, so the token is found identically whether
- * it is surrounded by spaces, by Cyrillic, or by Han characters with no
- * whitespace - while a date-shaped run inside a longer digit run
+ * it is surrounded by spaces, by letters outside the Latin script, or by
+ * letters with no whitespace - while a date-shaped run inside a longer digit run
  * (`12024-06-155`) is not a date.
  */
 const ISO_TOKEN_RE =

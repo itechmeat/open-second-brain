@@ -48,14 +48,12 @@ let positionedReadBytes = 0;
 
 mock.module("node:fs", () => ({
   ...fsNamespace,
-  readSync(
-    fd: number,
-    buffer: Buffer,
-    offset: number,
-    length: number,
-    position: number | null,
-  ): number {
-    const count = realReadSync(fd, buffer, offset, length, position);
+  // Every form of the call is forwarded as given: a module mock outlives
+  // this file in a run of several, and a later caller of the short form
+  // `readSync(fd, buffer)` must not get an undefined length.
+  readSync(fd: number, buffer: NodeJS.ArrayBufferView, ...rest: unknown[]): number {
+    const count = (realReadSync as (...args: unknown[]) => number)(fd, buffer, ...rest);
+    const position = rest[2];
     if (positionedReadTarget !== undefined && typeof position === "number" && count > 0) {
       try {
         const st = realFstatSync(fd);

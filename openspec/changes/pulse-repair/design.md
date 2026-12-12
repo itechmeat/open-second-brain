@@ -61,7 +61,8 @@ See `proposal.md` (Why). The facts below bind the approach; each was checked aga
 
 **Stability.** An item's token does not change on close, reopen, archive, edit, sync from another machine, or a rename of another project. The only case in which a number changes by itself is D2.
 
-**Records.** `pulse-raise` carries `item` (a ULID minted by the writer), `project_id`, `claim` `{ n }`, `kind`, `summary`, `details`, `waiting`, `meanwhile`, `deadline`, `key`, `authority`, `text` (D15), and `owner_language` when the agent sent one. `pulse-project` carries `key` (the name under the scoped-rule key rule, the 2.2.0 key), `id` (a ULID minted by the first writer), `name`, `letters`, `origin` (`association` or `repository`) and `authority`.
+**Records.** `pulse-raise` carries `item` (a ULID minted by the writer), `project_id`, `claim` `{ n }`, `kind`, `summary`, `details`, `waiting`, `meanwhile`, `deadline`, `key`, `authority`, `text` (D15), and `owner_language` when the agent sent one.
+`pulse-project` carries `key` (the name under the scoped-rule key rule, the 2.2.0 key), `id` (a ULID minted by the first writer), `name`, `letters`, `origin` (`association` or `repository`) and `authority`.
 
 ### D2. Two machines raise in one project at the same time
 
@@ -197,7 +198,7 @@ Examples the tests pin: `Fix: the page (v2.2.1). See docs, please.` is written e
 1. Board language: the setting `pulse.language` when set. When it is not set, a write may carry the field `owner_language` (described to the agent as the language the owner writes to it in, to be left out when no owner is in the conversation), and the first write that carries it sets `pulse.language` through the settings store, marked as seeded (a `seeded: true` fact beside the value in the settings fold; an explicit `o2b brain settings set pulse.language` clears the mark). The server sees no conversation, so the agent is the only source; a write without the field never seeds. `en` only while nothing has seeded it; the setting stays unset then, so the first real seed still applies. The command line never seeds. `view.language` is no longer the fallback.
 2. An explicit setting always wins and can be changed at any time; the change shows on the next render with no board record changed (the watch loop's check covers the `settings` shards, D10.2).
 3. The instruction to write owner-facing text in the board language is in the tool description, in the descriptions of the text fields, in the agent instruction paragraph and in every read and write answer, together with the resolved language, also for an empty board.
-4. Every fixed word of the page, of the session block and of the reply messages follows the board language (tables `en`, `ru`; a language with no table falls back to `en` and the answer names that). Stored enum values do not change.
+4. Every fixed word of the page, of the session block and of the reply messages follows the board language (a table for English and one for the user's language; a language with no table falls back to `en` and the answer names that). Stored enum values do not change.
 
 ### D10. Promptness
 
@@ -248,32 +249,37 @@ A write whose change of an item carries no `change_text` fails as invalid parame
 | Language | Phrases that refer to an earlier reading |
 |---|---|
 | `en` | `since last time`, `since the last time`, `like last time`, `as last time`, `as before`, `same as before`, `as earlier`, `as above`, `see above`, `as mentioned`, `as discussed`, `as previously` |
-| `ru` | `с прошлого раза`, `как в прошлый раз`, `как раньше`, `как ранее`, `как прежде`, `то же что раньше`, `как выше`, `см. выше`, `смотри выше`, `как упоминалось`, `как обсуждалось`, `как сказано выше` |
+| the user's language | the same twelve phrases in the user's language |
 
 The table lives beside the fixed words of D9 (`src/core/pulse/i18n.ts`), and its test pins every phrase refused and a sentence with none accepted.
 
 **The fixed sentences per operation.** Written by the product where no agent acts; they name no token, no machine and no path.
 
-| Op | `en` | `ru` |
-|---|---|---|
-| `raised` (a 2.2.0 record) | Raised by an earlier version. | Создано предыдущей версией. |
-| `edited` (a 2.2.0 record) | Edited by an earlier version. | Изменено предыдущей версией. |
-| `closed` (a 2.2.0 record) | Closed by an earlier version. | Закрыто предыдущей версией. |
-| `withdrawn` (a 2.2.0 record) | Withdrawn by an earlier version. | Отозвано предыдущей версией. |
-| `reopened` (a 2.2.0 record) | Reopened by an earlier version. | Открыто снова предыдущей версией. |
-| `answered` (a 2.2.0 record) | Answered by an earlier version. | Отвечено предыдущей версией. |
-| `answered` | Answered by the owner from a terminal. | Отвечено владельцем из терминала. |
-| `closed` | Closed by the owner from a terminal. | Закрыто владельцем из терминала. |
-| `withdrawn` | Withdrawn by the owner from a terminal. | Отозвано владельцем из терминала. |
-| `reopened` | Reopened by the owner from a terminal. | Открыто снова владельцем из терминала. |
-| `renumbered` | Given a new number after two machines raised at once. | Дан новый номер после одновременного создания на двух машинах. |
-| `renamed` | Given new letters for its project. | Даны новые буквы проекта. |
-| `adopted` | Moved to its project. | Перенесено в свой проект. |
-| `archived` | Archived after its retention ended. | Архивировано после истечения срока хранения. |
+| Op | `en` |
+|---|---|
+| `raised` (a 2.2.0 record) | Raised by an earlier version. |
+| `edited` (a 2.2.0 record) | Edited by an earlier version. |
+| `closed` (a 2.2.0 record) | Closed by an earlier version. |
+| `withdrawn` (a 2.2.0 record) | Withdrawn by an earlier version. |
+| `reopened` (a 2.2.0 record) | Reopened by an earlier version. |
+| `answered` (a 2.2.0 record) | Answered by an earlier version. |
+| `answered` | Answered by the owner from a terminal. |
+| `closed` | Closed by the owner from a terminal. |
+| `withdrawn` | Withdrawn by the owner from a terminal. |
+| `reopened` | Reopened by the owner from a terminal. |
+| `renumbered` | Given a new number after two machines raised at once. |
+| `renamed` | Given new letters for its project. |
+| `adopted` | Moved to its project. |
+| `archived` | Archived after its retention ended. |
+
+The table of the user's language holds each sentence in that language.
 
 A fixed sentence is rendered in the board language when the document is built (the snapshot for the board's JSON, the refresh for the payload), so a later change of the board language shows on the next rebuild; the sentences the owner's command and the archive record write are stored in their records at the write, the renumber record stores none, and only the language tables' own text changes with a later release.
 
-**The trigger payload.** Each change of `changes` carries, beside its `op`, `token` and the rest, `id` (the identifier of the entry's record), `at` (its time, already there) and `text` (the entry's text, as the snapshot holds it). The rule (`itemChanges` and `diffPulse`, `src/core/pulse/snapshot.ts`; `docs/brain-store.md`, `docs/cli-reference.md`): an item this machine did not hold at the previous snapshot (new to it, or back after its retention) is one change with its newest entry, that entry's op, id, time and text (`raised` only when the newest entry is the raise); an item it held is one change with the first op that holds of `reopened`, `closed` or `withdrawn`, `answered`, `renumbered` or `renamed`, `adopted`, `edited`, `stale` (`itemOp`), and the newest entry of that op; a token whose number and letters both changed between two rebuilds is two changes, `renumbered` then `renamed`, each with its own record and its own pair of tokens; `origin` is that of the record whose `id` the change carries (`local` for this device's record, `sync` for another device's), an item that leaves the board is one `archived` change that carries the archive record's own id, time and text when one took it off, and `null`, the instant it took effect and the fixed sentence when a retention or a checkpoint did. A `stale` change has no record: its `id` is `null`, its `at` is the boundary instant and its `text` is the sentence "No news from the agent for three days." (`ru`: "От агента нет новостей три дня."), not stored on the item. A payload is built in the board language of its rebuild: one queued before a change of the board language is delivered in the language it was built in. A handler therefore works from the payload alone or reads the items' lists from the snapshot, and filters by `id`. The product keeps no record of what any handler has seen and joins nothing; more than ten changes of one item between two runs of a handler lose the oldest (accepted cost 7).
+**The trigger payload.** Each change of `changes` carries, beside its `op`, `token` and the rest, `id` (the identifier of the entry's record), `at` (its time, already there) and `text` (the entry's text, as the snapshot holds it). The rule (`itemChanges` and `diffPulse`, `src/core/pulse/snapshot.ts`; `docs/brain-store.md`, `docs/cli-reference.md`): an item this machine did not hold at the previous snapshot (new to it, or back after its retention) is one change with its newest entry, that entry's op, id, time and text (`raised` only when the newest entry is the raise); an item it held is one change with the first op that holds of `reopened`, `closed` or `withdrawn`, `answered`, `renumbered` or `renamed`, `adopted`, `edited`, `stale` (`itemOp`), and the newest entry of that op; a token whose number and letters both changed between two rebuilds is two changes, `renumbered` then `renamed`, each with its own record and its own pair of tokens; `origin` is that of the record whose `id` the change carries (`local` for this device's record, `sync` for another device's), an item that leaves the board is one `archived` change that carries the archive record's own id, time and text when one took it off, and `null`, the instant it took effect and the fixed sentence when a retention or a checkpoint did. A `stale` change has no record: its `id` is `null`, its `at` is the boundary instant and its `text` is the sentence "No news from the agent for three days."
+(and the same sentence in the user's language), not stored on the item.
+A payload is built in the board language of its rebuild: one queued before a change of the board language is delivered in the language it was built in.
+A handler therefore works from the payload alone or reads the items' lists from the snapshot, and filters by `id`. The product keeps no record of what any handler has seen and joins nothing; more than ten changes of one item between two runs of a handler lose the oldest (accepted cost 7).
 
 **A queue written by 2.2.0.** A queue file of schema 1, left by a release before this one, is left untouched until a snapshot of the current schema and its index exist (a dispatcher that runs before the first refresh after the update logs one line and delivers nothing; that refresh then checks the queue), and is then carried over change by change when it is read (`carryOver`, `src/core/pulse/trigger.ts`): the index of spellings names the item a change's number means (a displaced `n@device` through the one resolver, so no device reaches a payload of schema 2) and the token the page shows it by today; a change with a record takes its `id`, `at` and `text` from the item's recent changes in the snapshot, the n-th queued change of an item, an op and a time taking the n-th entry of that op at that time, so two deliveries never share an id; a `stale` or an `archived` change keeps the fixed sentence. A change whose fields do not fit, that names no single item or that has no such entry is dropped, and the trigger log holds one line saying how many were dropped and that the others are delivered; a line change of the lines 2.2.0 wrote is carried with no session.
 
@@ -387,7 +393,7 @@ A7 (D5). On a store with 2.2.0 items, after the update `=2.4 text` in that item'
 
 A8 (R12, D8). A summary "Fix: the page (v2.2.1). See docs, please." is on the page exactly so. A summary holding `[x](http://e)`, `<b>`, `# h`, `- i`, `![[n]]`, `%%c%%`, `<!--c-->` and a run of backticks is fully visible as text; the page rendered by a CommonMark renderer (a test dependency) has no link, heading, list item, tag or comment from it, and every Obsidian-only construct of it sits inside a code span. Manual: the same page opened in Obsidian on a scratch vault.
 
-A9 (R11, D9). With board language `ru` the page, the session block and a reply message contain no English fixed word; a closed item does not say it is waiting. `pulse.language` is changed with no board write: the next render is in the new language. On a fresh store with no language set, an owner who writes Russian gets a Russian board after the first write, with no setting made by hand; a first write from a session with no owner conversation leaves the board at the fallback and the setting unset.
+A9 (R11, D9). With the user's language as the board language, the page, the session block and a reply message contain no English fixed word; a closed item does not say it is waiting. `pulse.language` is changed with no board write: the next render is in the new language. On a fresh store with no language set, an owner who writes in a language other than English gets the board in that language after the first write, with no setting made by hand; a first write from a session with no owner conversation leaves the board at the fallback and the setting unset.
 
 A10 (R9, R10, D7). On a board of four projects registered in the order C, A, D, B the groups appear as C, A, D, B, then "Outside projects". Inside a group: open items by number, then answered ones, then work lines, then at most three closed items and a count. The tool's read answer lists the same order.
 
@@ -399,7 +405,7 @@ A14 (D12). A store written by 2.2.0 on two machines; one machine updates and rai
 
 A15 (D4.3). On a store with a 2.2.0 group named after a plain folder and one named after a repository, the first write from each folder after the update puts the first group's items under "Outside projects" and the second group's under its project, with their 2.2.0 numbers.
 
-A16 (R15, D13). Every agent session closed, the service running: the address printed by `status` shows the board with the same groups, order, tokens and counts as the Markdown page. With board language `ru` every fixed word of the web page is English and every summary is exactly as stored.
+A16 (R15, D13). Every agent session closed, the service running: the address printed by `status` shows the board with the same groups, order, tokens and counts as the Markdown page. With the user's language as the board language, every fixed word of the web page is English and every summary is exactly as stored.
 
 A17 (R15, D13.4). A tab is open. A write on this machine is on the page with no reload, without waiting for the poll interval. Then the tab's connection is cut, the board is changed, the service is restarted and nothing else is written: the tab ends on the latest board by itself.
 

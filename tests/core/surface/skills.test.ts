@@ -47,10 +47,10 @@ test("parses a scalar triggers field into the flattened keyword string", () => {
   writeSkill(
     root,
     "agent-search",
-    'name: agent-search\ndescription: "Search."\ntriggers: "research lookup 调研"',
+    'name: agent-search\ndescription: "Search."\ntriggers: "research lookup enquête"',
     "# Search",
   );
-  expect(discoverSkills([root])[0]!.triggers).toBe("research lookup 调研");
+  expect(discoverSkills([root])[0]!.triggers).toBe("research lookup enquête");
 });
 
 test("parses an inline-array triggers field by joining on space", () => {
@@ -58,10 +58,10 @@ test("parses an inline-array triggers field by joining on space", () => {
   writeSkill(
     root,
     "agent-search",
-    "name: agent-search\ndescription: d\ntriggers: [research, lookup, 调研]",
+    "name: agent-search\ndescription: d\ntriggers: [research, lookup, enquête]",
     "# Search",
   );
-  expect(discoverSkills([root])[0]!.triggers).toBe("research lookup 调研");
+  expect(discoverSkills([root])[0]!.triggers).toBe("research lookup enquête");
 });
 
 test("a skill without a triggers field exposes an empty triggers string", () => {

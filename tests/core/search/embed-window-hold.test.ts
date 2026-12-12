@@ -86,7 +86,7 @@ const OVER_CONTENT = proseOfCodePoints(WINDOW * 12 + 1);
 const HELD_TOKENS = tokenHoldFloor(textExtent(OVER_CONTENT));
 
 /**
- * The undecided band, Latin half: ordinary English prose whose average
+ * The undecided band, ASCII half: ordinary English prose whose average
  * estimate (`ceil(codePoints / 4)`) reads over the window while the
  * conservative bound clears it comfortably. The estimator this feature
  * shipped with HELD this chunk; real tokenizers cost it far fewer tokens
@@ -95,12 +95,12 @@ const HELD_TOKENS = tokenHoldFloor(textExtent(OVER_CONTENT));
 const BAND_CONTENT = proseOfCodePoints(WINDOW * 6);
 
 /**
- * The undecided band, non-Latin half: the conservative bound fits (the
- * hold never acts on it) while the ceiling charges each Cyrillic code
- * point a full token (far over). The census reports this band; the hold
- * must never act on it.
+ * The undecided band, beyond-ASCII half: the conservative bound fits (the
+ * hold never acts on it) while the ceiling charges each code point of two
+ * UTF-8 bytes (an accented letter) a full token (far over). The census
+ * reports this band; the hold must never act on it.
  */
-const UNDECIDED_CONTENT = "е".repeat(charLengthOverTokenBudget(WINDOW));
+const UNDECIDED_CONTENT = "é".repeat(charLengthOverTokenBudget(WINDOW));
 
 let vault: string;
 let dbPath: string;

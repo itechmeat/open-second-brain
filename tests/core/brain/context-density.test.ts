@@ -6,6 +6,7 @@ import {
   signalWeight,
 } from "../../../src/core/brain/context-density.ts";
 import { EPISTEMIC_STATUS } from "../../../src/core/brain/provenance/epistemic.ts";
+import { wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 
 describe("countWikilinks", () => {
   test("counts internal [[...]] markers, ignoring plain text", () => {
@@ -13,8 +14,10 @@ describe("countWikilinks", () => {
     expect(countWikilinks("no links at all")).toBe(0);
   });
 
-  test("is language-agnostic (no wordlist) - counts markers in any script", () => {
-    expect(countWikilinks("[[テスト]] и [[тема]]")).toBe(2);
+  test("has no wordlist - counts markers around letters outside the Latin script", () => {
+    const [first, joiner] = wordsOutsideLatin(2, 3, "caseless");
+    const [second] = wordsOutsideLatin(1, 4, "lower");
+    expect(countWikilinks(`[[${first}]] ${joiner} [[${second}]]`)).toBe(2);
   });
 });
 

@@ -93,10 +93,10 @@ test("brain context-pack can opt in to receipts and recall telemetry", async () 
 
 test("brain context-pack exposes opt-in transform annotations", async () => {
   writeFileSync(
-    join(vault, "Brain", "preferences", "pref-zulu.md"),
+    join(vault, "Brain", "preferences", "pref-zebra.md"),
     [
       "---",
-      "id: pref-zulu",
+      "id: pref-zebra",
       "topic: t",
       "principle: shared body",
       "tier: core",
@@ -138,7 +138,7 @@ test("brain context-pack exposes opt-in transform annotations", async () => {
 
   expect(out.returncode).toBe(0);
   const json = JSON.parse(out.stdout);
-  expect(json.items.map((item: { id: string }) => item.id)).toEqual(["pref-alpha", "pref-zulu"]);
+  expect(json.items.map((item: { id: string }) => item.id)).toEqual(["pref-alpha", "pref-zebra"]);
   expect(json.items[0]).toMatchObject({ original_rank: 2, stable_rank: 1 });
   expect(json.items[1]).toMatchObject({
     deduped_from: "pref-alpha",

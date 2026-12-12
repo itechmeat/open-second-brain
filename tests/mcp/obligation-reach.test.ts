@@ -28,6 +28,7 @@ import {
   type ReachLogFixture as Fixture,
 } from "../helpers/reach-log-fixture.ts";
 import { IS_WINDOWS } from "../helpers/platform.ts";
+import { capitalised, wordsOutsideLatin } from "../helpers/unicode-samples.ts";
 
 const PRIVATE_TITLE = "Zzreservedduty";
 const PRIVATE_SLUG = "zzreservedduty";
@@ -209,12 +210,13 @@ describe("brain_obligation answers at the caller's reach", () => {
 });
 
 describe("brain_obligation: a title whose withheld page sits under an older slug", () => {
-  // An older release wrote "Проверка zzreserved checklist" as
-  // zzreserved-checklist.md (its non-Latin word dropped). The page is
-  // withheld from a remote caller, who must get the answers a vault
+  // An older release wrote a title of a capitalised word of letters
+  // outside the Latin script and "zzreserved checklist" as
+  // zzreserved-checklist.md (the word outside the Latin script dropped).
+  // The page is withheld from a remote caller, who must get the answers a vault
   // without it gives, adding the title included: that writes a new page
   // under the title's own slug instead of refusing it as a duplicate.
-  const OLD_TITLE = "Проверка zzreserved checklist";
+  const OLD_TITLE = `${capitalised(wordsOutsideLatin(1, 4, "lower")[0]!)} zzreserved checklist`;
   const OLD_STEM = "zzreserved-checklist";
 
   function legacyFixture(withPrivate: boolean): Vault {

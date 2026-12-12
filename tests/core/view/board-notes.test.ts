@@ -100,9 +100,9 @@ describe("16.1a the note's shape and names", () => {
 
   test("a hostile title in another script gives a note named by its key alone, and a retitle keeps the name", () => {
     const b = on("o2b-board-notes-names-");
-    // `con: a/b <draft>?` spelled in Cyrillic letters, built from code points.
-    const cyrillic = String.fromCodePoint(0x43a, 0x43e, 0x43d);
-    const title = `${cyrillic}: a/b <draft>?`;
+    // `con: a/b <draft>?` spelled in letters of another script, built from code points.
+    const otherScript = String.fromCodePoint(0x3ba, 0x3bf, 0x3bd);
+    const title = `${otherScript}: a/b <draft>?`;
     const identity = b.pledge("hostile", { title, due: "2026-06-25" });
     b.pass();
     const name = notePath(identity);

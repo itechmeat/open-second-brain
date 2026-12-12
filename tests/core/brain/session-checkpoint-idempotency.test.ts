@@ -14,6 +14,7 @@ import {
   IdempotencyPayloadMismatchError,
   lookupKey,
 } from "../../../src/core/brain/idempotency-ledger.ts";
+import { wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 
 let vault: string;
 beforeEach(() => {
@@ -57,27 +58,30 @@ describe("saveSessionCheckpoint idempotency covers provenance (CR #127.6)", () =
 
 describe("checkpoint signals of non-Latin topics", () => {
   // The signal's slug only names its file (the dream pass groups signals by
-  // topic); the Latin-only slug made "без восклицаний" `unnamed-<hash>`.
+  // topic); the Latin-only slug made a topic of caseless letters outside
+  // the Latin script `unnamed-<hash>`.
   test("the signal file keeps the topic's words, and a replay still dedupes", () => {
+    const caselessWords = wordsOutsideLatin(3, 4, "caseless");
+    const [ideographWord = ""] = wordsOutsideLatin(1, 5, "ideograph");
     const input = {
       ...base,
       signals: [
         {
-          topic: "без восклицаний",
+          topic: caselessWords.join(" "),
           signal: "positive" as const,
           principle: "Never use exclamation marks in technical docs",
         },
         {
-          topic: "不要感叹号",
+          topic: ideographWord,
           signal: "positive" as const,
-          principle: "Never use exclamation marks in Chinese docs",
+          principle: "Never use exclamation marks in translated docs",
         },
       ],
     };
     const first = saveSessionCheckpoint(vault, input);
     expect(first.signals.map((s) => s.id.replace(/^sig-\d{4}-\d{2}-\d{2}-/u, ""))).toEqual([
-      "без-восклицаний",
-      "不要感叹号",
+      caselessWords.join("-"),
+      ideographWord,
     ]);
     expect(saveSessionCheckpoint(vault, input).deduped).toBe(true);
   });

@@ -18,9 +18,12 @@ import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
 import { LaneEntryWithheldError } from "../../src/core/store/lane-reach-guard.ts";
 import { laneEntryInPrivate, writeLanePage } from "../../src/core/store/lane-pages.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
+import { wordsOutsideLatin } from "../helpers/unicode-samples.ts";
 import { REGION } from "./lane-private-partition-reach-writes-fixture.ts";
 
-const TOPIC = "Тема zqpanel";
+// A word of letters outside the Latin script: the topic's slug keeps it,
+// while the Latin-only slug an older release gave the topic drops it.
+const TOPIC = `${wordsOutsideLatin(1, 4, "caseless")[0]} zqpanel`;
 const NOW = "2026-11-20T10:00:00.000Z";
 const HELD = "Brain/decisions/panels/panel-2026-11-20-zqpanel.md";
 

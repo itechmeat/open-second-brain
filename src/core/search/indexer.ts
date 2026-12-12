@@ -30,7 +30,7 @@ import {
 import { sha256Hex } from "../integrity/digest.ts";
 import { parseAuthoredAtSeconds } from "./authored-at.ts";
 import { CHUNKER_VERSION, chunkMarkdown } from "./chunker.ts";
-import { expandTextForCjkFts } from "./cjk-tokenizer.ts";
+import { expandTextForDenseScriptFts } from "./dense-script-tokenizer.ts";
 import { effectiveInputWindowTokens, passagePrefixSentByProvider } from "./embeddings/presets.ts";
 import {
   activeEmbeddingModel,
@@ -741,7 +741,7 @@ async function indexIntoRun(
         const chunkInputs: ChunkInput[] = chunkResult.chunks.map((c) => ({
           chunkIndex: c.chunkIndex,
           content: c.content,
-          ftsContent: expandTextForCjkFts(c.content),
+          ftsContent: expandTextForDenseScriptFts(c.content),
           contentHash: sha256Hex(c.content),
           startLine: c.startLine,
           endLine: c.endLine,
@@ -955,7 +955,7 @@ async function indexIntoRun(
     // wrote, because the chunk boundaries the run produced are exactly
     // what the configured model's declared window has to hold - and the
     // configured chunk size is expressed in the chunker's units (words,
-    // or characters for unspaced scripts such as Han) while a
+    // or characters for scripts written without word spaces) while a
     // window is expressed in tokens, so the two settings can only be
     // compared through what they actually produced. The stored model
     // fills in a config that leaves `embedding_model` unset.

@@ -38,6 +38,7 @@ import type {
 } from "../../../src/core/search/types.ts";
 import { makeConfig } from "../../helpers/search-fixtures.ts";
 import { FAKE_PROVIDER_KEY } from "../../helpers/fake-credentials.ts";
+import { ideographs } from "../../helpers/unicode-samples.ts";
 import {
   estimateTokens,
   LOCAL_EMBEDDING_MODEL,
@@ -83,15 +84,15 @@ test("an ASCII query over the window is cut to the longest prefix that fits", ()
   expect(ceiling(PREFIX + fit.text + next!)).toBeGreaterThan(window);
 });
 
-test("a Han query is cut under the ceiling bound, never the floor", () => {
+test("a query of ideographs is cut under the ceiling bound, never the floor", () => {
   const window = 32;
-  const query = "知识管理系统".repeat(20);
+  const query = ideographs(6).join("").repeat(20);
   const fit = fitQueryToWindow(query, PREFIX, window);
   expect(fit.truncated).toBe(true);
   expect(ceiling(PREFIX + fit.text)).toBeLessThanOrEqual(window);
   expect(ceiling(PREFIX + fit.text + nextCodePoint(query, fit.text)!)).toBeGreaterThan(window);
   // The average-rate estimate would have admitted roughly four times as
-  // much Han text.
+  // many ideographs.
   const floorCut = [...query].slice(0, (window - 2) * 4).join("");
   expect(estimateTokens([PREFIX + floorCut])).toBeLessThanOrEqual(window);
   expect([...fit.text].length).toBeLessThan([...floorCut].length);

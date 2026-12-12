@@ -15,6 +15,7 @@ import sys
 import tempfile
 import threading
 import time
+import unicodedata
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -1040,14 +1041,29 @@ class ProviderLifecycleTests(unittest.TestCase):
             any("brain_context_pack" in line for line in logs.output), logs.output
         )
 
-    def test_prefetch_budget_holds_for_cyrillic_and_cjk(self):
+    def test_prefetch_budget_holds_for_letters_outside_latin_and_ideographs(self):
         # The budget is a TOKEN budget the server enforces, not a character
         # budget guessed in Python at four bytes per token - a ratio that is
-        # wrong by 2x to 4x on Cyrillic and CJK. Nothing is cut locally, and
-        # the declared budget travels with the request.
+        # wrong by 2x to 4x on alphabets outside the Latin script and on
+        # ideographs. Nothing is cut locally, and the declared budget travels
+        # with the request. The letters are built from Unicode properties:
+        # lowercase letters from U+0370 whose names are not Latin, and the
+        # Other_Letter ideographs from U+4E00.
+        def letters(start, category, count, accept=lambda ch: True):
+            out = []
+            cp = start
+            while len(out) < count:
+                ch = chr(cp)
+                if unicodedata.category(ch) == category and accept(ch):
+                    out.append(ch)
+                cp += 1
+            return "".join(out)
+
+        word = letters(0x370, "Ll", 7, lambda ch: "LATIN" not in unicodedata.name(ch, ""))
+        ideographs = letters(0x4E00, "Lo", 4)
         for script, body in (
-            ("cyrillic", "\u043f\u0440\u0430\u0432\u0438\u043b\u043e " * 800),
-            ("cjk", "\u5b9a\u4ef7\u89c4\u5219" * 1200),
+            ("alphabet", (word + " ") * 800),
+            ("ideographs", ideographs * 1200),
         ):
             with self.subTest(script=script):
                 bridge = FakeBrainBridge(
@@ -1218,7 +1234,7 @@ class ProviderLifecycleTests(unittest.TestCase):
             provider = self._init(bridge, hermes_home=hermes_home)
             provider.prefetch("what did we decide", session_id="sess-1")
             provider.prefetch("tell me something else", session_id="sess-1")
-            provider.prefetch("我之前说过，不对", session_id="sess-1")
+            provider.prefetch("je l'ai déjà dit, ce n'est pas ça", session_id="sess-1")
 
         self.assertEqual(gate_calls, 3)
         # The one gated turn ran on the context-pack lane, and no search lane

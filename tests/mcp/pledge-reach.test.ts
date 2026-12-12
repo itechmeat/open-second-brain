@@ -37,6 +37,7 @@ import {
   reachServer,
   type ReachLogFixture as Fixture,
 } from "../helpers/reach-log-fixture.ts";
+import { capitalised, wordsOutsideLatin } from "../helpers/unicode-samples.ts";
 
 const PRIVATE_TITLE = "Zzreservedpromise";
 const PRIVATE_SLUG = "zzreservedpromise";
@@ -271,7 +272,10 @@ describe("brain_pledge answers at the caller's reach", () => {
     // Vault A holds the promise under the Latin-only slug an older release
     // gave it, withheld; vault B never had it. Every refusal must name the
     // same slug in both, so the error cannot map which titles exist.
-    const title = "Отправить Аде release notes";
+    // Two capitalised words of cased letters outside the Latin script: the
+    // slug of this release keeps them, lowercased.
+    const [first, second] = wordsOutsideLatin(2, 4, "lower");
+    const title = `${capitalised(first!)} ${capitalised(second!)} release notes`;
     const a = fixture(false);
     const b = fixture(false);
     const page = addPledge(a.vault, {
@@ -293,7 +297,7 @@ describe("brain_pledge answers at the caller's reach", () => {
       expect(withheld).toBe(absent);
       expect(withheld).not.toContain("no pledge: release-notes");
       if (operation !== "show")
-        expect(withheld).toContain("no pledge: отправить-аде-release-notes");
+        expect(withheld).toContain(`no pledge: ${first}-${second}-release-notes`);
     }
     expect(readFileSync(old, "utf8")).toBe(before);
     // The operator's own shell still finds it by its title.

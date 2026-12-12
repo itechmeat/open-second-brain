@@ -35,13 +35,25 @@ import {
 import { STANDING_RULES_MAX_CHARS_MAX } from "../../../src/core/brain/standing-rules.ts";
 import { INSTALL_TARGET_IDS } from "../../../src/core/runtime/host-facts.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
+import {
+  astralLetters,
+  caselessLetters,
+  codePointsWhere,
+  graphemeOfCodePoints,
+  letterWithLastingMark,
+  OUTSIDE_LATIN_LETTER,
+  wordsOutsideLatin,
+} from "../../helpers/unicode-samples.ts";
 
 const mkTemp = tempDirs();
 
 describe("scopedRuleKey", () => {
-  test("keeps letters and digits of any script", () => {
-    expect(scopedRuleKey("プロジェクト 2")).toBe("プロジェクト-2");
-    expect(scopedRuleKey("Έργο Άλφα")).toBe("έργο-άλφα");
+  test("keeps letters and digits outside the Latin script", () => {
+    const [caseless = ""] = wordsOutsideLatin(1, 6, "caseless");
+    expect(scopedRuleKey(`${caseless} 2`)).toBe(`${caseless}-2`);
+    const [first = "", second = ""] = wordsOutsideLatin(2, 4, "lower");
+    const [firstUpper = "", secondUpper = ""] = wordsOutsideLatin(2, 4, "upper");
+    expect(scopedRuleKey(`${firstUpper} ${secondUpper}`)).toBe(`${first}-${second}`);
   });
 
   test("folds case and collapses every other run to one dash", () => {
@@ -61,23 +73,56 @@ describe("scopedRuleKey", () => {
     expect(key?.endsWith("-")).toBe(false);
     expect(scopedRuleKey("x".repeat(100))).toBe("x".repeat(64));
     // A letter outside the BMP at the cut is dropped whole, never halved.
-    const astral = scopedRuleKey(`${"a".repeat(63)}\u{20000}b`);
+    const [astralLetter = ""] = astralLetters(1);
+    expect(astralLetter.length).toBe(2);
+    const astral = scopedRuleKey(`${"a".repeat(63)}${astralLetter}b`);
     expect(astral).toBe("a".repeat(63));
   });
 
-  test("keeps combining marks, so a word in an abugida or with vowel marks keys whole", () => {
-    expect(scopedRuleKey("हिन्दी")).toBe("हिन्दी");
-    expect(scopedRuleKey("مُحَمَّد")).toBe("مُحَمَّد");
-    // The lowercase of a dotted capital I is i plus a combining dot above,
-    // which NFC cannot recompose; the mark stays part of the key.
-    expect(scopedRuleKey("İstanbul")).toBe("i\u0307stanbul");
+  test("keeps combining marks, so a word written with vowel signs or marks keys whole", () => {
+    // A caseless letter followed by a mark of its own block that NFC keeps,
+    // inside a word of letters of the same block.
+    const marked = letterWithLastingMark();
+    const [before = "", after = ""] = caselessLetters(2, marked.base.codePointAt(0));
+    const word = `${before}${marked.text}${after}`;
+    expect(scopedRuleKey(word)).toBe(word);
+    // One grapheme of a letter and three marks.
+    const stacked = graphemeOfCodePoints(4);
+    expect(scopedRuleKey(`${stacked}${after}`)).toBe(`${stacked}${after}`);
+    // A capital whose lowercase is a base letter plus a combining mark
+    // that NFC cannot recompose; the mark stays part of the key.
+    const [splitCapital = ""] = codePointsWhere((ch) => {
+      const lower = [...ch.toLowerCase()];
+      return (
+        /\p{Lu}/u.test(ch) &&
+        lower.length === 2 &&
+        /\p{M}/u.test(lower[1] ?? "") &&
+        ch.toLowerCase().normalize("NFC") === ch.toLowerCase()
+      );
+    }, 1);
+    const splitLower = splitCapital.toLowerCase();
+    expect([...splitLower]).toHaveLength(2);
+    expect(scopedRuleKey(`${splitCapital}tag`)).toBe(`${splitLower}tag`);
     expect(scopedRuleKey("Café")).toBe("café");
     expect(scopedRuleKey("café")).toBe("café");
     expect(scopedRuleKey("Cafe\u0301")).toBe("café");
     // A capital with no precomposed form whose lowercase has one: only an
     // NFC pass after lowercasing gives both spellings one key.
-    expect(scopedRuleKey("T\u0308ag")).toBe("\u1e97ag");
-    expect(scopedRuleKey("\u1e97ag")).toBe("\u1e97ag");
+    const [precomposedLower = ""] = codePointsWhere((ch) => {
+      if (!/\p{Ll}/u.test(ch) || !OUTSIDE_LATIN_LETTER.test(ch)) return false;
+      const [base = "", ...marks] = [...ch.normalize("NFD")];
+      const capital = base.toUpperCase() + marks.join("");
+      return (
+        marks.length > 0 &&
+        capital.normalize("NFC") === capital &&
+        capital.toLowerCase().normalize("NFC") === ch
+      );
+    }, 1);
+    const [lowerBase = "", ...lowerMarks] = [...precomposedLower.normalize("NFD")];
+    const decomposedCapital = lowerBase.toUpperCase() + lowerMarks.join("");
+    expect([...decomposedCapital].length).toBeGreaterThan(1);
+    expect(scopedRuleKey(`${decomposedCapital}ag`)).toBe(`${precomposedLower}ag`);
+    expect(scopedRuleKey(`${precomposedLower}ag`)).toBe(`${precomposedLower}ag`);
   });
 
   test("normalises to NFC so composed and decomposed spellings share a key", () => {

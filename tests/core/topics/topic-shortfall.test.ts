@@ -1,6 +1,7 @@
 /**
  * Why a dream pass made no topic (field check, fourth rerun item 15):
- * twelve records of a linked project with a non-Latin name (six notes,
+ * twelve records of a linked project named in a language other than
+ * English (six notes,
  * two signals, four decision events) made no topic, and the pass said
  * only that 12 of the records no topic holds name a project. The rule is
  * the documented one (a topic needs `topics.new_min_records` related
@@ -28,8 +29,8 @@ import { callTool, serverIn, switchedMachine } from "./fixtures/record-project.t
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
-const PROJECT = "тема-четыре";
-const SUBJECT = "Тема-четыре журнал изменений";
+const PROJECT = "thème-quatre";
+const SUBJECT = "thème-quatre journal des modifications";
 
 let fleet: Fleet | null = null;
 afterEach(() => {
@@ -55,24 +56,31 @@ async function note(server: MCPServer, text: string, agent: string): Promise<voi
 
 /** Six notes, two signals and four decisions, all written by one agent in one session. */
 async function fieldRecords(server: MCPServer): Promise<void> {
-  for (const text of ["ведём в README", "один файл", "дата и тег", "автор", "ссылки", "проверка"]) {
+  for (const text of [
+    "conservé dans le fichier README",
+    "un seul fichier",
+    "date et étiquette",
+    "auteur",
+    "liens",
+    "vérification",
+  ]) {
     // eslint-disable-next-line no-await-in-loop
     await note(server, text, "one");
   }
-  for (const tag of ["формат", "частота"]) {
+  for (const tag of ["format", "fréquence"]) {
     // eslint-disable-next-line no-await-in-loop
     await callTool(server, "brain_feedback", {
-      topic: `changelog-${tag === "формат" ? "format" : "cadence"}`,
+      topic: `changelog-${tag === "format" ? "format" : "cadence"}`,
       signal: "positive",
       principle: `${SUBJECT}: ${tag}`,
       agent: "one",
     });
   }
   for (const [title, chosen] of [
-    ["файл на релиз", "один файл"],
-    ["колонки", "дата, тег, автор"],
-    ["место", "README"],
-    ["частота тегов", "раз в неделю"],
+    ["un fichier par version", "un seul fichier"],
+    ["colonnes", "date, étiquette, auteur"],
+    ["emplacement", "README"],
+    ["fréquence des étiquettes", "une fois par semaine"],
   ] as const) {
     // eslint-disable-next-line no-await-in-loop
     await callTool(server, "brain_decision", {
@@ -112,7 +120,7 @@ test("twelve records of one session make no topic, and the pass says it lacks a 
   );
 
   // One record of a second session is what was missing.
-  await note(server, "из второй сессии", "two");
+  await note(server, "depuis une deuxième session", "two");
   const next = planned(a);
   expect((next.report["created"] as unknown[]).length).toBe(1);
   expect(next.summary).not.toContain("no topic was made");
@@ -120,8 +128,8 @@ test("twelve records of one session make no topic, and the pass says it lacks a 
 
 test("too few related records: the pass says how many more a topic needs", async () => {
   const { a, server } = project();
-  await note(server, "ведём в README", "one");
-  await note(server, "один файл", "two");
+  await note(server, "conservé dans le fichier README", "one");
+  await note(server, "un seul fichier", "two");
   const { summary } = planned(a);
   expect(summary).toContain(
     "records no topic holds, the group of related records " +
@@ -132,7 +140,7 @@ test("too few related records: the pass says how many more a topic needs", async
 test("records a topic held once are named as held back, not as missing", async () => {
   const { a, server } = project();
   await fieldRecords(server);
-  await note(server, "из второй сессии", "two");
+  await note(server, "depuis une deuxième session", "two");
   const first = planned(a);
   const [made] = first.report["created"] as Array<{ undo: string; record: string }>;
   runTopicAction({ action: "undo", record: made!.record });
@@ -169,9 +177,11 @@ test("the group named is the one closest to a topic, not the largest", () => {
     minNoteSessions: 1,
     minNoteDays: 1,
   };
-  const big = [0, 1, 2, 3, 4, 5].map((i) => candidate(`a${i}`, "журнал изменений README", "s1", i));
+  const big = [0, 1, 2, 3, 4, 5].map((i) =>
+    candidate(`a${i}`, "journal des modifications README", "s1", i),
+  );
   const near = [0, 1, 2, 3].map((i) =>
-    candidate(`b${i}`, "частота тегов релиза", `s${(i % 3) + 1}`, 10 + i),
+    candidate(`b${i}`, "fréquence des étiquettes de version", `s${(i % 3) + 1}`, 10 + i),
   );
   const plan = planTopics(foldTopics([]), [...big, ...near], settings, 0);
   expect(plan.creates).toEqual([]);
@@ -191,7 +201,7 @@ test("the group named is the one closest to a topic, not the largest", () => {
 
 test("a group a decision model vetoed is named as vetoed", () => {
   const members = [0, 1, 2, 3, 4].map((i) =>
-    candidate(`v${i}`, "журнал изменений README", i % 2 === 0 ? "s1" : "s2", i),
+    candidate(`v${i}`, "journal des modifications README", i % 2 === 0 ? "s1" : "s2", i),
   );
   const verdict = { use: "topic_new", model: "m", p: 0.1, confidence: 0.9 } as never;
   const verdicts = {

@@ -229,7 +229,7 @@ test("the language tie-break does not depend on the host collation", () => {
   seed("src/core/two.aab");
 
   const plain = renderUnderCollation("C", false);
-  const reversed = renderUnderCollation("tr_TR.UTF-8", true);
+  const reversed = renderUnderCollation("fr_FR.UTF-8", true);
 
   expect(reversed).toBe(plain);
   expect(plain).toContain(".aaa (1)");

@@ -9,7 +9,7 @@
  *
  * DELIMITERS. A quotation mark is any code point with the Unicode binary
  * property `Quotation_Mark`. No language list: the property already covers
- * the ASCII marks, the curly marks, low-9 marks, guillemets and the CJK corner
+ * the ASCII marks, the curly marks, low-9 marks, guillemets and the corner
  * brackets. `QUOTE_VARIANT_RE` in `entities/canonical.ts` is a different
  * population (identity-key folding, pinned over the whole code-point space)
  * and is deliberately not reused for detection.
@@ -17,8 +17,8 @@
  * DIRECTIONAL MARKS. A quotation mark whose general category is opening
  * (`Ps`: low-9 marks, corner brackets) or closing (`Pe`) punctuation says
  * which it is by itself: it opens before a non-space, closes after one, and
- * is never an apostrophe, because CJK running text glues corner brackets to
- * letters on both sides.
+ * is never an apostrophe, because text written without word spaces glues
+ * corner brackets to letters on both sides.
  *
  * PAIRING BY POSITION, NOT BY GLYPH. Which of the other marks opens and which
  * closes differs between writing traditions (`»…«` and `«…»`, `„…“` and

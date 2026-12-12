@@ -1,7 +1,6 @@
 import { test, expect, afterEach } from "bun:test";
 
 import {
-  containsCjk,
   extractTrigramTerms,
   isLowSelectivity,
   planTrigramPrefilter,
@@ -9,6 +8,14 @@ import {
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/index.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { ideographs } from "../../helpers/unicode-samples.ts";
+
+/**
+ * Three ideographs (Unicode property Ideographic), a script written without
+ * word spaces, from each region of the code space that holds them: the
+ * first above U+0080 (from U+3400), and the first from U+4E00.
+ */
+const IDEOGRAPH_REGIONS = [ideographs(3), ideographs(3, 0x4e00)] as const;
 
 // ─── pure planner ────────────────────────────────────────────────────────────
 
@@ -18,10 +25,12 @@ test("planTrigramPrefilter skips a short query (no term >= 3 chars)", () => {
   expect(plan).toEqual({ mode: "skip", reason: "short" });
 });
 
-test("planTrigramPrefilter skips a CJK query", () => {
-  expect(planTrigramPrefilter("日本語").mode).toBe("skip");
-  expect(planTrigramPrefilter("mix 日本").mode).toBe("skip");
-  expect(containsCjk("hello")).toBe(false);
+test("planTrigramPrefilter skips a query that holds ideographs", () => {
+  for (const ideo of IDEOGRAPH_REGIONS) {
+    expect(planTrigramPrefilter(ideo.join("")).mode).toBe("skip");
+    expect(planTrigramPrefilter(`mix ${ideo.slice(0, 2).join("")}`).mode).toBe("skip");
+  }
+  expect(planTrigramPrefilter("hello").mode).toBe("match");
 });
 
 test("planTrigramPrefilter builds a conjunctive FTS query for qualifying terms", () => {
@@ -86,7 +95,7 @@ test("enabled trigram prefilter surfaces a substring match the keyword lane miss
   expect(enabledPaths.has("a.md")).toBe(true);
 });
 
-test("short and CJK queries fall back (byte-identical to disabled)", async () => {
+test("a short query and a query of one ideograph fall back (byte-identical to disabled)", async () => {
   const v = await fixture();
   const enabledCfg = makeConfig({
     vault: v.vault,
@@ -97,7 +106,7 @@ test("short and CJK queries fall back (byte-identical to disabled)", async () =>
   await indexVault(enabledCfg, {});
   const offCfg = makeConfig({ vault: v.vault, dbPath: v.dbPath });
 
-  for (const q of ["ab", "海"]) {
+  for (const q of ["ab", ...IDEOGRAPH_REGIONS.map((ideo) => ideo[0]!)]) {
     const on = await search(enabledCfg, { query: q, limit: 10 });
     const off = await search(offCfg, { query: q, limit: 10 });
     expect(on.results.map((r) => r.path)).toEqual(off.results.map((r) => r.path));

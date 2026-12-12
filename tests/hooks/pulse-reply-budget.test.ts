@@ -6,7 +6,8 @@
  * instruction is never cut. With several reply lines the budget is
  * divided among them: every line keeps its own closing instruction, none
  * is dropped, no line names a language (change pulse-writing-language),
- * even on a store an earlier release gave the language `ru`, and the
+ * even on a store an earlier release gave a language other than English
+ * (`fr`), and the
  * notice of a cut is English. The lines
  * come from the public renderer over the files the refresh writes, and
  * the budget from the helper the hook applies.
@@ -38,10 +39,14 @@ import {
   slotRec,
 } from "../core/pulse/fixtures/records.ts";
 import { replyLines } from "../../src/core/pulse/reply.ts";
+import { ideographs } from "../helpers/unicode-samples.ts";
 
-/** A 400-code-point summary of CJK, its first characters naming `slot` and `i`. */
+/** An ideograph: one UTF-16 unit, three UTF-8 bytes. */
+const IDEOGRAPH = ideographs(1)[0]!;
+
+/** A 400-code-point summary of ideographs, its first characters naming `slot` and `i`. */
 const summary = (slot: number, i: number): string =>
-  `${slot}${String(i).padStart(2, "0")}${"\u7D30".repeat(397)}`;
+  `${slot}${String(i).padStart(2, "0")}${IDEOGRAPH.repeat(397)}`;
 
 /** `slots` numbers, each naming 21 items with such summaries, in `project` of each slot. */
 function crowded(
@@ -74,7 +79,7 @@ function crowded(
   );
 }
 
-/** A 64-code-point CJK project key, one per slot. */
+/** A 64-code-point project key of one ideograph, one per slot. */
 const longProject = (slot: number): string => String.fromCodePoint(0x4e00 + slot).repeat(64);
 
 const SPELLINGS = ["1", "2.1", "3.1", "4.1", "5.1"];
@@ -134,8 +139,8 @@ describe("several reply lines share the budget", () => {
     ["UTF-8 bytes", utf8Bytes],
     ["UTF-16 units", utf16Length],
   ] as const) {
-    test(`five lines of 21 items, 64-code-point CJK projects, on a ru board: every line keeps its instruction (${name})`, () => {
-      const board = crowded(5, { project: longProject, language: "ru" });
+    test(`five lines of 21 items, 64-code-point ideograph projects, on a board stored in French: every line keeps its instruction (${name})`, () => {
+      const board = crowded(5, { project: longProject, language: "fr" });
       const text = renderReplyContext(board.snapshot, board.index, "alpha", replies(SPELLINGS), {
         measure,
         ceiling: HOST_CONTEXT_CEILING_CHARS,
@@ -156,7 +161,7 @@ describe("several reply lines share the budget", () => {
   }
 
   test("the reviewer's input in UTF-8 bytes lists fewer candidates per line than one line alone does", () => {
-    const board = crowded(5, { project: longProject, language: "ru" });
+    const board = crowded(5, { project: longProject, language: "fr" });
     const budget = { measure: utf8Bytes, ceiling: HOST_CONTEXT_CEILING_CHARS };
     const alone = renderReplyContext(board.snapshot, board.index, "alpha", replies(["1"]), budget);
     const shared = renderReplyContext(
@@ -182,7 +187,7 @@ describe("several reply lines share the budget", () => {
         ),
       ],
       at(60),
-      "ru",
+      "fr",
     );
     const text = renderReplyContext(
       board.snapshot,
@@ -203,8 +208,8 @@ describe("several reply lines share the budget", () => {
     }
   });
 
-  test("a cut the last guard must still make ends with the English notice on a ru board", () => {
-    const board = crowded(5, { project: longProject, language: "ru" });
+  test("a cut the last guard must still make ends with the English notice on a board stored in French", () => {
+    const board = crowded(5, { project: longProject, language: "fr" });
     const text = renderReplyContext(board.snapshot, board.index, "alpha", replies(SPELLINGS), {
       measure: utf8Bytes,
       ceiling: HOST_CONTEXT_CEILING_CHARS,

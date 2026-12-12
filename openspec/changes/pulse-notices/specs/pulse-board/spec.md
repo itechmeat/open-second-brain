@@ -294,9 +294,9 @@ The board SHALL take the owner's mark of one item as seen, named by the item's i
 - **WHEN** the owner's mark names an open notice and its newest change, with board language `en`
 - **THEN** one close record with human authority is appended, the notice is `done`, and the newest entry of its changes has `op` `closed` and the text `Marked as seen by the owner on the page.`
 
-#### Scenario: The sentence in Russian
-- **WHEN** the owner marks a notice seen with board language `ru`
-- **THEN** the entry's text is `Отмечено владельцем как просмотренное на странице.`, stored with the record, and a later change of the board language does not change it
+#### Scenario: The sentence in the user's language
+- **WHEN** the owner marks a notice seen with the user's language as the board language
+- **THEN** the entry's text is the same sentence in the user's language, stored with the record, and a later change of the board language does not change it
 
 #### Scenario: The shape of the owner's terminal close
 - **WHEN** the record of a mark is compared with the record the owner's terminal `done` writes for the same notice

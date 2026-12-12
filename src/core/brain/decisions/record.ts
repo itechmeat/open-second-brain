@@ -353,8 +353,8 @@ function render(record: Omit<DecisionRecord, "path">): string {
  * it. A title names only a page that stores exactly that title: at its
  * {@link titleSlug}, or at the Latin-only slug an older release gave it.
  * So a title that only keys like a stored one ("Ship the parser, to Ada"
- * beside "Ship the parser to Ada", or the same Cyrillic words in another
- * case) reaches nothing, and the refusal names the value's own slug. An
+ * beside "Ship the parser to Ada", or the same words of a cased non-Latin script in
+ * another case) reaches nothing, and the refusal names the value's own slug. An
  * old slug the decision path refuses (`con`, a Windows device name) could
  * never hold a page and counts as absent. A page the caller may not read
  * is never parsed and answers like an absent one.

@@ -6,7 +6,7 @@
  * suggested relationship edge, scored by a structural PMI/document-
  * frequency metric over the wikilink graph. The derivation reads only
  * link structure - no natural-language word list in any language - so a
- * vault written in a non-Latin script produces structurally identical
+ * vault whose names are written outside the Latin script produces identical
  * scores. Suggestions never mutate notes; they persist to a versioned,
  * hashed artifact that re-validates on read and fails soft.
  */
@@ -22,6 +22,7 @@ import {
   readCoOccurrenceSuggestions,
   writeCoOccurrenceSuggestions,
 } from "../../../../src/core/brain/link-graph/co-occurrence.ts";
+import { wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
 
 let vault: string;
 
@@ -72,25 +73,26 @@ describe("computeCoOccurrenceSuggestions", () => {
     expect(result.suggestions.some((s) => s.left === "alpha" && s.right === "beta")).toBe(false);
   });
 
-  test("scores are language-agnostic: a non-Latin vault scores identically", () => {
+  test("scores ignore the script: a vault of ideograph names scores identically", () => {
     writeNote("notes/m1.md", "# M1\n\nSee [[alpha]] and [[beta]].\n");
     writeNote("notes/m2.md", "# M2\n\nAlso [[alpha]] with [[beta]].\n");
     writeNote("notes/m3.md", "# M3\n\nDifferent [[gamma]] and [[delta]].\n");
     const latin = computeCoOccurrenceSuggestions(vault, { minCoDocuments: 2 });
 
     rmSync(vault, { recursive: true, force: true });
-    vault = mkdtempSync(join(tmpdir(), "o2b-cooccurrence-cjk-"));
+    vault = mkdtempSync(join(tmpdir(), "o2b-cooccurrence-ideographs-"));
     // An unswitched vault: its Brain/ tree is the legacy layout under test.
     mkdirSync(join(vault, "Brain"), { recursive: true });
-    writeNote("notes/m1.md", "# M1\n\nSee [[行列]] and [[共鳴]].\n");
-    writeNote("notes/m2.md", "# M2\n\nAlso [[行列]] with [[共鳴]].\n");
-    writeNote("notes/m3.md", "# M3\n\nDifferent [[勾配]] and [[時系列]].\n");
-    const cjk = computeCoOccurrenceSuggestions(vault, { minCoDocuments: 2 });
+    const [first, second, third, fourth] = wordsOutsideLatin(4, 2, "ideograph");
+    writeNote("notes/m1.md", `# M1\n\nSee [[${first}]] and [[${second}]].\n`);
+    writeNote("notes/m2.md", `# M2\n\nAlso [[${first}]] with [[${second}]].\n`);
+    writeNote("notes/m3.md", `# M3\n\nDifferent [[${third}]] and [[${fourth}]].\n`);
+    const ideographic = computeCoOccurrenceSuggestions(vault, { minCoDocuments: 2 });
 
     expect(latin.suggestions[0]!.score).toBeGreaterThan(0);
-    expect(cjk.suggestions).toHaveLength(latin.suggestions.length);
-    expect(cjk.suggestions[0]!.coDocumentCount).toBe(latin.suggestions[0]!.coDocumentCount);
-    expect(cjk.suggestions[0]!.score).toBe(latin.suggestions[0]!.score);
+    expect(ideographic.suggestions).toHaveLength(latin.suggestions.length);
+    expect(ideographic.suggestions[0]!.coDocumentCount).toBe(latin.suggestions[0]!.coDocumentCount);
+    expect(ideographic.suggestions[0]!.score).toBe(latin.suggestions[0]!.score);
   });
 
   test("is deterministic: identical vault yields identical suggestions and order", () => {

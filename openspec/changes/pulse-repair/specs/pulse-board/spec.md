@@ -180,7 +180,7 @@ Every change an agent makes to an item SHALL carry `change_text` in the same too
 
 ### Requirement: A change text is refused by an exact rule
 
-A `change_text` SHALL be refused `invalid` naming `change_text` when, after both ends are trimmed, it is empty, longer than 200 code points, holds a line break, a square bracket, a backtick, an address (`://`) or, case-insensitively and as a substring, a phrase that refers to an earlier reading from the board language's row of the table in the design's D15 (`en` and `ru`; a language with no row uses `en`). The same rule SHALL hold on every machine.
+A `change_text` SHALL be refused `invalid` naming `change_text` when, after both ends are trimmed, it is empty, longer than 200 code points, holds a line break, a square bracket, a backtick, an address (`://`) or, case-insensitively and as a substring, a phrase that refers to an earlier reading from the board language's row of the table in the design's D15 (a row for English and one for the user's language; a language with no row uses `en`). The same rule SHALL hold on every machine.
 
 #### Scenario: A text in square brackets (A22)
 - **WHEN** an agent edits an item with the text `[note] moved`
@@ -191,7 +191,7 @@ A `change_text` SHALL be refused `invalid` naming `change_text` when, after both
 - **THEN** the call is refused `invalid` naming `change_text`, and no record is written
 
 #### Scenario: A text about an earlier reading (A22)
-- **WHEN** an agent edits an item with the text `moved since last time`, or, with the board language `ru`, the text `перенесено как раньше`
+- **WHEN** an agent edits an item with the text `moved since last time`, or, with the user's language as the board language, the text "moved as before" written in the user's language
 - **THEN** the call is refused `invalid` naming `change_text`
 
 #### Scenario: A text of two lines or too long
@@ -199,7 +199,7 @@ A `change_text` SHALL be refused `invalid` naming `change_text` when, after both
 - **THEN** the call is refused `invalid` naming `change_text`
 
 #### Scenario: Every phrase of the table
-- **WHEN** an agent sends a change text holding any one of `since last time`, `since the last time`, `like last time`, `as last time`, `as before`, `same as before`, `as earlier`, `as above`, `see above`, `as mentioned`, `as discussed`, `as previously` with board language `en`, or any one of `с прошлого раза`, `как в прошлый раз`, `как раньше`, `как ранее`, `как прежде`, `то же что раньше`, `как выше`, `см. выше`, `смотри выше`, `как упоминалось`, `как обсуждалось`, `как сказано выше` with board language `ru`
+- **WHEN** an agent sends a change text holding any one of `since last time`, `since the last time`, `like last time`, `as last time`, `as before`, `same as before`, `as earlier`, `as above`, `see above`, `as mentioned`, `as discussed`, `as previously` with board language `en`, or any one of the same twelve phrases in the user's language with the user's language as the board language
 - **THEN** each is refused `invalid` naming `change_text`, and a sentence holding none of them is accepted
 
 ### Requirement: A change no agent makes gets a fixed sentence
@@ -210,17 +210,17 @@ Only a change no agent makes (the owner's command typed in a shell, a renumber, 
 - **WHEN** the owner runs `o2b brain pulse answer osb5 "use B"` with board language `en`
 - **THEN** the item's list gains one entry with `op` `answered` and the text `Answered by the owner from a terminal.`
 
-#### Scenario: The same in Russian
-- **WHEN** the owner runs the same command with board language `ru`
-- **THEN** the entry's text is `Отвечено владельцем из терминала.`
+#### Scenario: The same in the user's language
+- **WHEN** the owner runs the same command with the user's language as the board language
+- **THEN** the entry's text is the same sentence in the user's language
 
 #### Scenario: A record of 2.2.0
 - **WHEN** a store written by 2.2.0 holds an item that was raised and then closed by 2.2.0 records, and it is folded with board language `en`
 - **THEN** the item's list holds one `raised` entry with the text `Raised by an earlier version.` and one `closed` entry with the text `Closed by an earlier version.`, each with its 2.2.0 record's id and time
 
 #### Scenario: The language changes
-- **WHEN** a renumber record is folded with board language `en`, and the board language is then changed to `ru`
-- **THEN** the next rebuild shows the `renumbered` entry's sentence in Russian, with the same id and time
+- **WHEN** a renumber record is folded with board language `en`, and the board language is then changed to the user's language
+- **THEN** the next rebuild shows the `renumbered` entry's sentence in the user's language, with the same id and time
 
 ### Requirement: Work lines are kept per project and session
 
@@ -262,9 +262,9 @@ Work lines SHALL be keyed by project and main conversation (the session stamp th
 
 The board language SHALL be the setting `pulse.language` when set. When it is not set, a write MAY carry `owner_language`, described as the language the owner writes to the agent in, to be left out when no owner is in the conversation; the first write that carries it SHALL set `pulse.language` through the settings store, marked as seeded. The server sees no conversation, so the agent SHALL be the only source; a write without the field SHALL never seed; the command line SHALL never seed. `en` SHALL be the language only while nothing has seeded the setting, and the setting SHALL stay unset then. An explicit setting SHALL always win and SHALL be changeable at any time; the change SHALL show on the next render with no board record changed. The instruction to write owner-facing text in the board language SHALL be in the tool description, in the descriptions of the text fields, in the agent instruction paragraph and in every read and write answer, together with the resolved language, also for an empty board. Stored enum values SHALL NOT change.
 
-#### Scenario: A fresh store and a Russian owner (A9)
-- **WHEN** a fresh store has no `pulse.language` and the first write carries `owner_language` `ru`
-- **THEN** the setting `pulse.language` is `ru`, marked seeded, and the next render is in Russian with no setting made by hand
+#### Scenario: A fresh store and an owner who writes in the user's language (A9)
+- **WHEN** a fresh store has no `pulse.language` and the first write carries `owner_language` with the tag of the user's language
+- **THEN** the setting `pulse.language` is that tag, marked seeded, and the next render is in the user's language with no setting made by hand
 
 #### Scenario: A write from a session with no owner conversation (A9)
 - **WHEN** the first write of a fresh store carries no `owner_language`
@@ -280,10 +280,10 @@ The board language SHALL be the setting `pulse.language` when set. When it is no
 
 ### Requirement: Every fixed word follows the board language
 
-Every fixed word of the page, of the session block and of the reply messages SHALL follow the board language, from tables `en` and `ru`; a language with no table SHALL fall back to `en` and the answer SHALL name that.
+Every fixed word of the page, of the session block and of the reply messages SHALL follow the board language, from a table for English and one for the user's language; a language with no table SHALL fall back to `en` and the answer SHALL name that.
 
-#### Scenario: A closed item in Russian (A9)
-- **WHEN** the board language is `ru` and the page, the session block and a reply message are produced
+#### Scenario: A closed item in the user's language (A9)
+- **WHEN** the board language is the user's language and the page, the session block and a reply message are produced
 - **THEN** none holds an English fixed word, and a closed item does not say it is waiting
 
 ### Requirement: Updated machines write no 2.2.0 record kind
@@ -639,7 +639,7 @@ A caller below local reach (a remote MCP transport) SHALL read every project and
 The board language SHALL be the setting `pulse.language` when set, else `en` while nothing has seeded it, as "The board language is seeded from the owner's language" states. Every tool response, the session start block and the page SHALL name the board language. Only the shape of the text is checked, never its language or wording.
 
 #### Scenario: Fallback to the view language
-- **WHEN** `pulse.language` is not set, nothing has seeded it, and `view.language` is `ru`
+- **WHEN** `pulse.language` is not set, nothing has seeded it, and `view.language` is the tag of the user's language
 - **THEN** every response names `en` as the board language, since the view language is no longer the fallback
 
 #### Scenario: Invalid language

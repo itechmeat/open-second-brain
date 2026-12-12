@@ -115,29 +115,32 @@ describe("checkEntityContamination (pure)", () => {
   });
 
   test("an inflected mention in the conclusion is a violation when no source cites it", () => {
-    // H1 (PR 268 review), missed violation: Russian attaches case
-    // endings with no space, so the two-sided boundary rule silenced the
-    // conclusion's "Иваном" and a conclusion asserting an uncited
-    // entity's presence read as clean. The leading-only rule anchors it.
+    // H1 (PR 268 review), missed violation: a language that attaches case
+    // endings with no space (a genitive glued onto a name) had the
+    // inflected mention silenced by the two-sided boundary rule, and a
+    // conclusion asserting an uncited entity's presence read as clean.
+    // An English plural glues its ending on the same way. The
+    // leading-only rule anchors it.
     const result = checkEntityContamination({
-      conclusion: "Встреча с Иваном перенесена на четверг",
-      sources: ["Протокол встречи: повестка без участников"],
-      entities: [person("ent-people-ivan", "Иван")],
+      conclusion: "The meeting with the Hendersons moved to Thursday",
+      sources: ["Meeting minutes. Agenda without attendees"],
+      entities: [person("ent-people-henderson", "Henderson")],
     });
     expect(result.clean).toBe(false);
     expect(result.violations).toHaveLength(1);
-    expect(result.violations[0]!.entityId).toBe("ent-people-ivan");
+    expect(result.violations[0]!.entityId).toBe("ent-people-henderson");
   });
 
   test("an inflected mention in a source clears the cited entity", () => {
-    // H1 (PR 268 review), false alarm: the conclusion names "Иван" while
-    // the cited source says "Ивану" - the two-sided rule refused the
-    // source hit and flagged a properly cited conclusion. The
-    // leading-only rule restores the citation.
+    // H1 (PR 268 review), false alarm: the conclusion names a person while
+    // the cited source glues an ending onto the name (a genitive, or here
+    // an English plural) - the two-sided rule refused the source hit and
+    // flagged a properly cited conclusion. The leading-only rule restores
+    // the citation.
     const result = checkEntityContamination({
-      conclusion: "Иван утвердил бюджет",
-      sources: ["Ивану показали проект бюджета на утреннем созвоне"],
-      entities: [person("ent-people-ivan", "Иван")],
+      conclusion: "Henderson approved the budget",
+      sources: ["The Hendersons presented the budget proposal on the morning call"],
+      entities: [person("ent-people-henderson", "Henderson")],
     });
     expect(result.clean).toBe(true);
     expect(result.violations).toHaveLength(0);

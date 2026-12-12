@@ -156,7 +156,8 @@ describe("recall-adequacy stamps the demand record (signals-that-survive, unit 6
     const record = recordRecallAdequacyDemand(vault, {
       // Punctuation only. "a b c" used to land here, because the term
       // floor dropped every token under three characters - which also
-      // dropped every CJK query, so those gaps could never be counted.
+      // dropped every query in ideographs, whose words are often one or
+      // two characters, so those gaps could never be counted.
       query: "?!? ...",
       verdict: assessRecallAdequacy(WEAK_RECALL),
     });

@@ -52,6 +52,9 @@ const VEC_AVAILABLE = sqliteVecLoadable();
 
 const NOW = "2026-10-11T00:00:00.000Z";
 
+/** U+10FFFF, the last code point: a noncharacter, nothing sorts above it. */
+const LAST = String.fromCodePoint(0x10ffff);
+
 interface SeedDoc {
   readonly path: string;
   readonly chunkText: string;
@@ -68,7 +71,7 @@ const DOCS: ReadonlyArray<SeedDoc> = [
   // no-increment case: its prefix has no incremented bound at all.
   { path: "notes/\u{1F680}-launch.md", chunkText: "apple launch rind" },
   { path: "notes/\u{1F680}\u{1F680}.md", chunkText: "apple twin rind" },
-  { path: "notes/launch\u{10FFFF}.md", chunkText: "apple sentinel rind" },
+  { path: `notes/launch${LAST}.md`, chunkText: "apple sentinel rind" },
 ];
 
 let db: Database;
@@ -176,15 +179,15 @@ describe("keyword lane prefix pushdown", () => {
     // U+10FFFF cannot increment, but nothing sorts above it either, so the
     // bound steps back to the last incrementable code point and stays exact
     // AND tight - byte-identical to the substr form, not a wide scan.
-    const prefix = "notes/launch\u{10FFFF}";
+    const prefix = `notes/launch${LAST}`;
     expect(pathPrefixRange(prefix)).toEqual({ lo: prefix, hi: "notes/launci" });
     expect(keywordTopKSql({ pathPrefix: prefix })).toContain("d.path < ?");
     expect(keywordPaths(prefix)).toEqual(keywordPathsUnderSubstr(prefix));
-    expect(keywordPaths(prefix)).toEqual(["notes/launch\u{10FFFF}.md"]);
+    expect(keywordPaths(prefix)).toEqual([`notes/launch${LAST}.md`]);
   });
 
   test("an all-U+10FFFF prefix has no bound and runs lower-bound-only", () => {
-    const prefix = "\u{10FFFF}\u{10FFFF}";
+    const prefix = `${LAST}${LAST}`;
     expect(pathPrefixRange(prefix).hi).toBeNull();
     expect(keywordTopKSql({ pathPrefix: prefix })).not.toContain("d.path < ?");
     expect(keywordTopKSql({ pathPrefix: prefix })).toContain("d.path >= ?");
@@ -207,16 +210,16 @@ describe("trigram lane prefix pushdown", () => {
       .query<{ id: number }, [string, string, number, number, string, string, string]>(
         "INSERT INTO documents(path, content_hash, mtime, size, created_at, updated_at, indexed_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id",
       )
-      .get("\u{10FFFF}\u{10FFFF}sentinel.md", "hash-sentinel", 0, 0, NOW, NOW, NOW)!.id;
+      .get(`${LAST}${LAST}sentinel.md`, "hash-sentinel", 0, 0, NOW, NOW, NOW)!.id;
     db.query(
       "INSERT INTO chunks(document_id, chunk_index, content, fts_override, content_hash, start_line, end_line, token_count, created_at, updated_at) " +
         "VALUES (?, 0, 'apple sentinel rind', 'apple sentinel rind', 'chash-sentinel', 1, 1, 3, ?, ?)",
     ).run(docId, NOW, NOW);
 
-    expect(pathPrefixRange("\u{10FFFF}\u{10FFFF}").hi).toBeNull();
+    expect(pathPrefixRange(`${LAST}${LAST}`).hi).toBeNull();
     const outcome = trigramCandidates(db, '"apple"', {
       limit: 50,
-      pathPrefix: "\u{10FFFF}\u{10FFFF}",
+      pathPrefix: `${LAST}${LAST}`,
     });
     // The defect: the lane bound `d.path < ?` unconditionally, so the
     // boundless prefix's null bound went into the scan as NULL and the
@@ -259,7 +262,7 @@ describe("prefix document census", () => {
       "notes/",
       "notes/\u{1F680}",
       "notes/\u{1F680}\u{1F680}.md",
-      "notes/launch\u{10FFFF}",
+      `notes/launch${LAST}`,
     ]) {
       expect(countDocumentsUnderPrefix(db, prefix)).toBe(substrCount(prefix));
     }

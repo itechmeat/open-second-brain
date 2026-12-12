@@ -19,6 +19,7 @@ import { test, expect } from "bun:test";
 
 import { chunkMarkdown, countChunkTokens } from "../../../src/core/search/chunker.ts";
 import { extractLinks } from "../../../src/core/search/links.ts";
+import { ideographs } from "../../helpers/unicode-samples.ts";
 
 const URL_LINE = "https://example.invalid/" + "alpha-beta-gamma-delta/".repeat(160);
 const DOC = `# Fictional link\n\n${URL_LINE}`;
@@ -144,8 +145,9 @@ test("the estimator charges long runs per character and prose per word", () => {
   expect(countChunkTokens("abcdefghijklmno")).toBe(1);
   expect(countChunkTokens("abcdefghijklmnop")).toBe(6);
   expect(countChunkTokens(URL_LINE)).toBe(URL_ESTIMATED_TOKENS);
-  // Han characters next to a URL charge the URL densely, not the Han.
-  expect(countChunkTokens(`索引${URL_LINE}`)).toBe(2 + URL_ESTIMATED_TOKENS);
+  // Ideographs (a script written without word spaces, one token per
+  // character) next to a URL charge the URL densely, not the ideographs.
+  expect(countChunkTokens(`${ideographs(2).join("")}${URL_LINE}`)).toBe(2 + URL_ESTIMATED_TOKENS);
 });
 
 test("a long hash between short prose lines chunks cleanly", () => {
@@ -163,11 +165,13 @@ test("a long hash between short prose lines chunks cleanly", () => {
   expect(flatChunks(r.chunks).join("")).toBe(doc.replace(/\n/g, ""));
 });
 
-test("pure Han text chunks exactly as before this change", () => {
-  const han = "向量索引把每一篇笔记切成若干片段并分别计算嵌入以便语义检索";
-  expect(countChunkTokens(han)).toBe(han.length);
-  const long = han.repeat(100);
-  const r = chunkMarkdown(long, "zh", { maxTokens: 100, minTokens: 10, overlapTokens: 0 });
+test("text of ideographs alone chunks exactly as before this change", () => {
+  // Thirty ideographs (Unicode property Ideographic), built from the
+  // property: a script written without word spaces, one token per character.
+  const dense = ideographs(30).join("");
+  expect(countChunkTokens(dense)).toBe(dense.length);
+  const long = dense.repeat(100);
+  const r = chunkMarkdown(long, "ideographs", { maxTokens: 100, minTokens: 10, overlapTokens: 0 });
   expect(r.chunks.length).toBeGreaterThan(1);
   for (const c of r.chunks) expect(c.tokenCount).toBeLessThanOrEqual(100);
   expect(flatChunks(r.chunks).join("")).toBe(long);

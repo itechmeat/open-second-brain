@@ -12,7 +12,7 @@
  */
 
 import type { KeywordHit, Store } from "./store.ts";
-import { containsCjk, tokenizeCjkSearchText } from "./cjk-tokenizer.ts";
+import { containsDenseScript, tokenizeDenseScriptText } from "./dense-script-tokenizer.ts";
 import { keywordTopKWithFtsSafety, type SafeKeywordOutcome } from "./fts-safety.ts";
 import type { PropertyPushdown } from "./property-pushdown.ts";
 import { RETRIEVAL_DEGRADATION, noteDegradation } from "./retrieval-trail.ts";
@@ -35,7 +35,9 @@ function dropStandaloneOperators(tokens: ReadonlyArray<string>): ReadonlyArray<s
 }
 
 export function buildFtsMatch(rawQuery: string, opts: FtsMatchOptions = {}): string {
-  const tokens = containsCjk(rawQuery) ? tokenizeCjkSearchText(rawQuery) : rawQuery.split(/\s+/);
+  const tokens = containsDenseScript(rawQuery)
+    ? tokenizeDenseScriptText(rawQuery)
+    : rawQuery.split(/\s+/);
   const cleaned = tokens.map((t) => t.trim()).filter((t) => t.length > 0);
   if (cleaned.length === 0) return "";
   const kept = dropStandaloneOperators(cleaned).map(quoteToken);

@@ -34,6 +34,13 @@ import { buildAnchorables } from "../../../src/core/brain/fact-extract.ts";
 import { diarize } from "../../../src/core/brain/diarization.ts";
 import { appendStatedClaims } from "../../../src/core/brain/truth/stated-claims.ts";
 import { withDeviceId } from "../../helpers/device-id.ts";
+import {
+  caselessLetters,
+  capitalised,
+  ideographs,
+  sentenceTerminalsBeyondAscii,
+  wordsOutsideLatin,
+} from "../../helpers/unicode-samples.ts";
 
 const ENTITIES: ReadonlyArray<AtomicEntityLike> = [
   { id: "ent-people-alice-mason", name: "Alice Mason", aliases: ["Alice"], status: "active" },
@@ -353,26 +360,46 @@ describe("anchorEntityForms - separator-tolerant matching (F3)", () => {
     ]);
   });
 
-  test("CJK text anchors a CJK form (no-space scripts need no word boundary)", () => {
-    // "田中太郎は" has a kana letter touching the name directly; a script
-    // written without word spaces never reads as a mid-word hit.
-    expect(anchorEntityForms("田中太郎は会議に出席した。", ["田中太郎"])).toEqual(["田中太郎"]);
+  test("ideograph text anchors an ideograph form (no-space scripts need no word boundary)", () => {
+    // A syllabary letter touches the name directly; a script written without
+    // word spaces never reads as a mid-word hit. The syllabary letters are
+    // the first caseless letters from U+3041, chosen by code point; the
+    // sentence end is the first one beyond ASCII from U+3000.
+    const letters = ideographs(8);
+    const name = letters.slice(0, 4).join("");
+    const rest = letters.slice(4).join("");
+    const [particle, joiner] = caselessLetters(2, 0x3041);
+    const [stop] = sentenceTerminalsBeyondAscii(1, 0x3000);
+    expect(anchorEntityForms(`${name}${particle}${rest}${joiner}${stop}`, [name])).toEqual([name]);
+    // An ideograph right before the name does not block it either.
+    expect(anchorEntityForms(`${rest}${name}${particle}${stop}`, [name])).toEqual([name]);
   });
 
   test("an inflected mention anchors the base form (the boundary binds the leading side only)", () => {
-    // H1 (PR 268 review): Russian and German attach endings to names with
-    // no space, and the two-sided boundary rule refused every inflected
+    // H1 (PR 268 review): many languages attach endings to names with no
+    // space, and the two-sided boundary rule refused every inflected
     // spelling the literal `includes` matching used to anchor. Only the
-    // character before the hit must be a token edge.
-    expect(anchorEntityForms("Ивана повысили до директора.", ["Иван"])).toEqual(["иван"]);
-    expect(anchorEntityForms("Встреча с Иваном перенесена.", ["Иван"])).toEqual(["иван"]);
-    expect(anchorEntityForms("Annas Buch liegt auf dem Tisch.", ["Anna"])).toEqual(["anna"]);
+    // character before the hit must be a token edge. The first name is a
+    // capitalised word of four cased letters outside the Latin script with
+    // two letters of the same script attached.
+    const [word = "", other = ""] = wordsOutsideLatin(2, 6, "lower");
+    const base = [...word].slice(0, 4).join("");
+    const ending = [...word].slice(4).join("");
+    const name = capitalised(base);
+    expect(anchorEntityForms(`${name}${ending} ${other}.`, [name])).toEqual([base]);
+    expect(anchorEntityForms("Les deux Hélènes sont arrivées.", ["Hélène"])).toEqual(["hélène"]);
+    expect(anchorEntityForms("Both Annas joined the call.", ["Anna"])).toEqual(["anna"]);
   });
 
-  test("an attached Korean particle does not block the anchor", () => {
-    // 조사 attach to a noun with no space: "김철수는" is the name plus the
-    // topic particle, not a longer word.
-    expect(anchorEntityForms("김철수는 회의에 출석했다.", ["김철수"])).toEqual(["김철수"]);
+  test("an attached particle in a caseless script written with word spaces does not block the anchor", () => {
+    // A particle attaches to a noun with no space: the name plus the
+    // particle is not a longer word. The letters are the first caseless
+    // letters from U+AC00, chosen by code point: a script that writes
+    // spaces between words, which the product does not list as written
+    // without them.
+    const [a, b, c, particle, d, e] = caselessLetters(6, 0xac00);
+    const name = `${a}${b}${c}`;
+    expect(anchorEntityForms(`${name}${particle} ${d}${e}.`, [name])).toEqual([name]);
   });
 });
 

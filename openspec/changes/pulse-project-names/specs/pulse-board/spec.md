@@ -11,8 +11,8 @@ The display name of a project SHALL be an entry of the shared setting `pulse.pro
 - **THEN** the setting holds the entry `my-app My App`, and every human reader shows `My App` for the project
 
 #### Scenario: A key in another script and a name of several words
-- **WHEN** the owner sets the display name `Главный проект 2` for the project of key `проект-1`
-- **THEN** the entry is `проект-1 Главный проект 2`, its key is `проект-1` and its name `Главный проект 2`
+- **WHEN** the owner sets a display name of three words in letters outside the Latin script ("Main project 2" in the user's language) for the project whose key is a word in that script followed by `-1` ("project-1" in the user's language)
+- **THEN** the entry is that key, one ASCII space and that name, its key is that key and its name is that name of three words
 
 #### Scenario: A whole list of the wrong shape
 - **WHEN** the owner sets the setting with `o2b brain settings set` to a string, to a list of 65 entries, to a list that names one key twice, or to a list with the entry `My-App Shop`, `my_app Shop` or `my-app` alone
@@ -343,9 +343,9 @@ The refusal's message SHALL be in the board language, SHALL say that the first w
 - **WHEN** the agent of the refused write reads the board with `brain_pulse` and lists it with `o2b brain pulse`
 - **THEN** both answer, and the session block shows what it showed before the write
 
-#### Scenario: A Russian board
-- **WHEN** the board language is `ru`
-- **THEN** the refusal holds the same facts in Russian and no English fixed word
+#### Scenario: A board in the user's language
+- **WHEN** the board language is the user's language
+- **THEN** the refusal holds the same facts in the user's language and no English fixed word
 
 ### Requirement: The owner binds a 2.2.0 key with adopt
 

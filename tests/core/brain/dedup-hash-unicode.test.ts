@@ -7,6 +7,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { computeDedupHash } from "../../../src/core/brain/dedup-hash.ts";
+import { capitalised, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 
 describe("computeDedupHash (unicode-aware)", () => {
   test("fullwidth vs halfwidth principle hashes identically", () => {
@@ -42,45 +43,51 @@ describe("computeDedupHash (unicode-aware)", () => {
     // decomposed form (NFD: `e` + U+0301 combining acute) so the
     // hash must collapse both to the same key.
     const a = computeDedupHash({
-      topic: "ru",
+      topic: "fr",
       signal: "positive",
       principle: "café au lait",
     });
     const b = computeDedupHash({
-      topic: "ru",
+      topic: "fr",
       signal: "positive",
       principle: "café au lait",
     });
     expect(a).toBe(b);
   });
 
-  test("CJK principle does not collapse to empty string", () => {
+  test("a principle of ideographs does not collapse to an empty string", () => {
+    // Ideographs, built from the Unicode property: no ASCII letter, no case.
+    const [first, second, third] = wordsOutsideLatin(3, 3, "ideograph");
     const a = computeDedupHash({
-      topic: "ja",
+      topic: "rule",
       signal: "positive",
-      principle: "テスト ルール",
+      principle: `${first} ${second}`,
     });
     const b = computeDedupHash({
-      topic: "ja",
+      topic: "rule",
       signal: "positive",
-      principle: "別のテスト",
+      principle: third!,
     });
     expect(a).not.toBe(b);
     expect(a.length).toBe(64);
     expect(b.length).toBe(64);
   });
 
-  test("Cyrillic principle hashes case-insensitively", () => {
+  test("a principle in a cased non-Latin script hashes case-insensitively", () => {
+    // Cased letters outside the Latin script, built from Unicode properties.
+    const [verb, object] = wordsOutsideLatin(2, 5, "lower");
+    const principle = `${capitalised(verb!)} ${object}`;
     const a = computeDedupHash({
-      topic: "ru-rule",
+      topic: "rule",
       signal: "positive",
-      principle: "Используй императив",
+      principle,
     });
     const b = computeDedupHash({
-      topic: "ru-rule",
+      topic: "rule",
       signal: "positive",
-      principle: "ИСПОЛЬЗУЙ ИМПЕРАТИВ",
+      principle: principle.toUpperCase(),
     });
+    expect(principle.toUpperCase()).not.toBe(principle);
     expect(a).toBe(b);
   });
 

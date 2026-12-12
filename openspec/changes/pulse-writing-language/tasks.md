@@ -3,7 +3,7 @@
 ## 1. Tests first
 
 - [x] 1.1 No `brain_pulse` answer or refusal names a board language, on a store an earlier release gave one (`tests/core/pulse/writing-language.test.ts`).
-- [x] 1.2 A spoken text in the Latin, Greek, Japanese and Arabic scripts is accepted, whatever tag the write states or an old record holds.
+- [x] 1.2 A spoken text in the Latin script and in three scripts outside it (an alphabet with case, a caseless script written without spaces between words, a right-to-left script) is accepted, whatever tag the write states or an old record holds.
 - [x] 1.3 A store with an old `pulse.language` record behaves as one without it; a write appends no setting; the settings verb names no such setting.
 - [x] 1.4 The session block and the turn reminder carry the one instruction and no tag.
 - [x] 1.5 The change document: per-change tags and the top-level value; an owner-made and a product-made change silent with a key (`tests/core/pulse/sentence-key.test.ts`).

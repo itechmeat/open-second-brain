@@ -534,7 +534,7 @@ export function commitDesignNote(
 /**
  * True when the design note at `path` exists and was written for `topic`
  * (its stored topic has the same {@link titleIdentity}). A different topic
- * that once shared the old slug (two titles of a Cyrillic word and the
+ * that once shared the old slug (two titles of a non-Latin word and the
  * Latin word "release") is another note and does not hold the name for this one.
  */
 function sameTopicNote(vault: string, path: string, topic: string): boolean {

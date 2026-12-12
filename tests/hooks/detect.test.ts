@@ -785,7 +785,7 @@ describe("runsPulseWrite reads a word as Bash passes it", () => {
     "\\x0",
     "\\x00",
     "\\x{}",
-    "\\x{100}",
+    "\\x{2000}",
     "\\u0",
     "\\u0000",
     "\\U00000000",
@@ -814,7 +814,7 @@ describe("runsPulseWrite reads a word as Bash passes it", () => {
     ["bash <<< $'o2b brain pulse adopt\\0x'"],
     // Bash's `\x{...}`, every digit read and the low byte kept.
     ["o2b brain pulse $'\\x{61}dopt' zz q"],
-    ["o2b brain pulse $'\\x{161}dopt' zz q"],
+    ["o2b brain pulse $'\\x{2061}dopt' zz q"],
     // The ANSI-C string ends at the first quote no backslash escapes: `\c\'` keeps it open.
     ["echo $'\\c\\''; o2b brain pulse done 5 #'"],
     // A backslash-newline inside a comment joins nothing: the comment ends at the line end.
@@ -843,7 +843,7 @@ describe("runsPulseWrite reads a word as Bash passes it", () => {
     ["o2b brain pulse a[d]opt zz q"],
     ["o2b brain pulse @(adopt) zz q"],
     ['o2b brain pulse $"adopt" zz q'],
-    ["o2b brain pulse $'ad\\u00f6pt' zz q"],
+    ["o2b brain pulse $'ad\\u00e9pt' zz q"],
     ["{o2b,} brain pulse adopt zz q"],
     ['"$B" brain pulse adopt zz q'],
     ["o2b $N pulse adopt zz q"],

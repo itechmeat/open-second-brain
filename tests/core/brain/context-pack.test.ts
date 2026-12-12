@@ -136,10 +136,10 @@ describe("packContext", () => {
   });
 
   test("cache-stable ordering is opt-in and annotates original rank", () => {
-    writePref("zulu", {
+    writePref("zebra", {
       topic: "x",
-      principle: "zulu body",
-      body: "zulu body",
+      principle: "zebra body",
+      body: "zebra body",
       tier: "core",
       created_at: "2026-05-02T00:00:00Z",
     });
@@ -152,13 +152,13 @@ describe("packContext", () => {
     });
 
     const defaultPack = packContext(vault, { maxTokens: 10_000 });
-    expect(defaultPack.items.map((item) => item.id)).toEqual(["pref-zulu", "pref-alpha"]);
+    expect(defaultPack.items.map((item) => item.id)).toEqual(["pref-zebra", "pref-alpha"]);
 
     const stablePack = packContext(vault, {
       maxTokens: 10_000,
       transforms: { cacheStableOrdering: true },
     });
-    expect(stablePack.items.map((item) => item.id)).toEqual(["pref-alpha", "pref-zulu"]);
+    expect(stablePack.items.map((item) => item.id)).toEqual(["pref-alpha", "pref-zebra"]);
     expect(stablePack.items.map((item) => item.originalRank)).toEqual([2, 1]);
     expect(stablePack.items.map((item) => item.stableRank)).toEqual([1, 2]);
   });
@@ -323,12 +323,14 @@ describe("packContext", () => {
   });
 
   test("query is case and Unicode insensitive", () => {
-    writePref("ja", {
-      topic: "テスト",
+    // The topic is accented text in decomposed form (NFD); the query is the
+    // same word composed and in capitals.
+    writePref("accented", {
+      topic: "Révision".normalize("NFD"),
       principle: "Hello world",
       tier: "core",
     });
-    const r = packContext(vault, { maxTokens: 10_000, query: "テスト" });
+    const r = packContext(vault, { maxTokens: 10_000, query: "RÉVISION" });
     expect(r.items.length).toBe(1);
   });
 
@@ -350,7 +352,7 @@ describe("packContext", () => {
       tier: "core",
       // The constraints lane is opt-in via the explicit context_lane
       // field - it is no longer inferred from prose words like "Never"
-      // (that only ever worked for English/Russian).
+      // (that only ever worked for the few languages a word list named).
       context_lane: "constraints",
     });
     writePref("consider", {

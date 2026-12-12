@@ -23,6 +23,23 @@ import {
   type PulseTextKind,
 } from "../../../src/core/pulse/text-shape.ts";
 import { textCarriesPrivateRegion } from "../../../src/core/store/private-region.ts";
+import { caselessLetters, codePointsOf, codePointsWhere } from "../../helpers/unicode-samples.ts";
+
+/**
+ * The letters that are default-ignorable (General Category L and the
+ * Unicode property Default_Ignorable_Code_Point), built from those
+ * properties: a summary of them alone shows nothing.
+ */
+const IGNORABLE_LETTERS = codePointsWhere(
+  (ch) => /\p{L}/u.test(ch) && /\p{Default_Ignorable_Code_Point}/u.test(ch),
+  4,
+);
+
+/** Visible caseless letters of the block that holds the first default-ignorable letter. */
+const VISIBLE_BESIDE_IGNORABLE = caselessLetters(
+  2,
+  IGNORABLE_LETTERS[0]!.codePointAt(0)! & ~0xff,
+).join("");
 
 const EMOJI = "\u{1F600}";
 
@@ -104,15 +121,14 @@ describe("a summary holds a visible character (change pulse-notices)", () => {
     ["a zero-width space", "​"],
     ["a combining grapheme joiner", "\u034F"],
     ["a variation selector", "\uFE0F"],
-    ["a Hangul choseong filler", "\u115F"],
-    ["a Hangul jungseong filler", "\u1160"],
-    ["a Hangul filler", "\u3164"],
-    ["a halfwidth Hangul filler", "\uFFA0"],
+    ...IGNORABLE_LETTERS.map(
+      (letter) => [`the default-ignorable letter ${codePointsOf(letter)}`, letter] as const,
+    ),
     ["a tag character", "\u{E0061}"],
     ["a supplementary variation selector", "\u{E0100}"],
     [
       "a mix of default-ignorable characters",
-      "\u034F\uFE0F\u115F\u1160\u3164\uFFA0\u{E0061}\u{E0100}",
+      `\u034F\uFE0F${IGNORABLE_LETTERS.join("")}\u{E0061}\u{E0100}`,
     ],
   ])("a summary of %s is refused naming summary", (_name, blank) => {
     expect(textProblem("summary", blank)).toEqual({
@@ -134,7 +150,7 @@ describe("a summary holds a visible character (change pulse-notices)", () => {
     expect(textProblem("summary", EMOJI)).toBeNull();
   });
 
-  test.each(["ok\uFE0F", "👩\u200D💻", "한글"])(
+  test.each(["ok\uFE0F", "👩\u200D💻", VISIBLE_BESIDE_IGNORABLE])(
     "a visible summary %s permits default-ignorable characters beside its text",
     (summary) => expect(textProblem("summary", summary)).toBeNull(),
   );

@@ -296,7 +296,7 @@ export function parseRecallBenchmarkDataset(raw: unknown): RecallBenchmarkDatase
         `benchmark query '${q.id}' lang must be a non-empty string when present`,
       );
     }
-    // A language group is a spelling-insensitive fold: " ZH" and "zh" are
+    // A language group is a spelling-insensitive fold: " FR" and "fr" are
     // one group, never two.
     const lang = q.lang !== undefined ? (q.lang as string).trim().toLowerCase() : undefined;
     return Object.freeze({

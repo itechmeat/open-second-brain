@@ -41,7 +41,7 @@ export function normalizeContextLane(raw: unknown): ContextLaneName | null {
  * Classify a source into a context lane.
  *
  * Language-agnostic by construction: the lane is never inferred from
- * the words of the principle/body (an English/Russian "never/forbidden"
+ * the words of the principle/body (an English "never/forbidden"
  * prose scan would silently misclassify every other language). The
  * `constraints` lane is opt-in via the explicit `context_lane:`
  * frontmatter field (surfaced here as `manualLane`); without it, the

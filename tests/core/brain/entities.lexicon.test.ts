@@ -41,6 +41,7 @@ import {
   resolveEntityLexicon,
   writeEntityLexicon,
 } from "../../../src/core/brain/entities/lexicon.ts";
+import { wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 
 let vault: string;
 let configHome: string;
@@ -118,8 +119,10 @@ describe("deriveEntityLexicon case buckets", () => {
     expect(doc.caseful).toBe(true);
   });
 
-  test("a caseless-script corpus resolves a caseless handle", () => {
-    writeCorpusPage(join("notes", "han.md"), "项目 笔记 设置 关于 项目");
+  test("a corpus of a script with no case resolves a caseless handle", () => {
+    // Words of ideographs: a script with no case.
+    const words = wordsOutsideLatin(4, 2, "ideograph");
+    writeCorpusPage(join("notes", "ideographs.md"), [...words, words[0]].join(" "));
     const doc = rebuild();
     expect(doc.caseful).toBe(false);
     const handle = resolveEntityLexicon(vault);

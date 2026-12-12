@@ -27,7 +27,7 @@ The budget of the session block SHALL count the block as it is printed, after it
 - **THEN** the block as printed, every `<` of a tag as `&lt;`, stays within its budget of 400 characters
 
 #### Scenario: A name too long for the block
-- **WHEN** the board language is `ru`, the display name is 64 emoji, and the host measures the block in UTF-8 bytes
+- **WHEN** the board language is the user's language, written in letters outside the Latin script, the display name is 64 emoji, and the host measures the block in UTF-8 bytes
 - **THEN** the header names the longest prefix of the name that fits followed by `...`, and the block stays within 400 bytes
 
 ### Requirement: An injected line names a project by its display name

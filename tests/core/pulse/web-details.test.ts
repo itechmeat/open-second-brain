@@ -15,7 +15,7 @@ import {
   type PulseDetailsBlock,
 } from "../../../src/core/pulse/details-blocks.ts";
 import { PULSE_WEB_SHELL_PATH } from "../../../src/core/pulse/web-page.ts";
-import { DETAILS_CASES, OWNER_SHAPE_RU, generatedDetails } from "./fixtures/details-cases.ts";
+import { DETAILS_CASES, OWNER_SHAPE, generatedDetails } from "./fixtures/details-cases.ts";
 import { oneProject, webItem } from "./fixtures/web-boards.ts";
 import {
   FakeElement,
@@ -228,14 +228,16 @@ describe("the details of an open item are drawn as blocks", () => {
   });
 
   test("the owner's text shape is an intro and a numbered list of seven options", async () => {
-    const b = await openWith(OWNER_SHAPE_RU);
+    const b = await openWith(OWNER_SHAPE);
     const [intro, list] = kids(detailsOf(b)!);
     expect(intro?.tagName).toBe("p");
-    expect(intro?.textContent).toBe("Какой вид выбрать для отчёта:");
+    expect(intro?.textContent).toBe("Quelle forme doit prendre le rapport :");
     expect(list?.tagName).toBe("ol");
     expect(kids(list!).map((li) => numberIn(li))).toEqual(["1", "2", "3", "4", "5", "6", "7"]);
-    expect(kids(list!)[1]?.textContent).toBe("2.сократить до одной страницы");
-    expect(kids(list!)[6]?.textContent).toBe("7.убрать совсем. Напишите номер, и я продолжу.");
+    expect(kids(list!)[1]?.textContent).toBe("2.tenir sur une page");
+    expect(kids(list!)[6]?.textContent).toBe(
+      "7.disparaître complètement. Écrivez le numéro et je continue.",
+    );
   });
 
   test("an ordered block of one item is a paragraph with its text as written", async () => {

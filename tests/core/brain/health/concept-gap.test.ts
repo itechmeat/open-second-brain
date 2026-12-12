@@ -83,10 +83,10 @@ describe("detectConceptGaps", () => {
   });
 
   test("is language-agnostic", () => {
-    const gaps = detectConceptGaps(["Бэклог растёт", "Бэклог завис", "разгрести Бэклог"], [], {
+    const gaps = detectConceptGaps(["Éditeur figé", "Éditeur relancé", "redémarrer Éditeur"], [], {
       minFrequency: 3,
     });
-    expect(gaps).toEqual([{ term: "бэклог", frequency: 3 }]);
+    expect(gaps).toEqual([{ term: "éditeur", frequency: 3 }]);
   });
 });
 

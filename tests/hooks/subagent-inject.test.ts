@@ -54,6 +54,7 @@ import { STANDING_RULES_MAX_CHARS_DEFAULT } from "../../src/core/brain/standing-
 import { parseFrontmatterText } from "../../src/core/vault.ts";
 import { CHMOD_CANNOT_DENY, homeEnv } from "../helpers/platform.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { wordsOutsideLatin } from "../helpers/unicode-samples.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -408,14 +409,15 @@ describe("subagent-inject hook", () => {
 
   test("a Codex sub-agent gets the payload under Codex's byte-counted limit, with one note", async () => {
     // Codex counts a hook's context in UTF-8 bytes (ceil(bytes / 4) tokens
-    // against 2,500); a Russian digest sized to the character ceiling is
+    // against 2,500); a digest of two-byte letters sized to the character ceiling is
     // far past that, so the carrier sizes it in bytes for Codex.
+    // Lowercase letters outside the Latin script, two UTF-8 bytes a letter.
+    const TWO_BYTE_RULE = wordsOutsideLatin(6, 6, "lower").join(" ");
     writeActive(
       "---\nkind: brain-active\ngenerated_at: 2026-05-15T10:00:00Z\n---\n\n## Confirmed (400)\n\n" +
-        Array.from(
-          { length: 400 },
-          (_, i) => `- \`pref-r${i}\` — пиши просто и подтверждай каждое утверждение ${i}`,
-        ).join("\n") +
+        Array.from({ length: 400 }, (_, i) => `- \`pref-r${i}\` — ${TWO_BYTE_RULE} ${i}`).join(
+          "\n",
+        ) +
         "\n",
     );
     writeFileSync(

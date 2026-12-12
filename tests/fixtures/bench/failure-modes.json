@@ -72,10 +72,10 @@
       ]
     },
     {
-      "id": "q-fidelity-non-latin",
+      "id": "q-fidelity-not-english",
       "category": "write_fidelity",
-      "intake_text": "Решение: ограничить пул девяноста соединениями.\nОткрытый вопрос: кто отвечает за выкатку?",
-      "expected_labels": ["решение", "открытый_вопрос"],
+      "intake_text": "Décision: limiter le pool à quatre-vingt-dix connexions.\nÉtape suivante: désigner le responsable de la disponibilité.",
+      "expected_labels": ["décision", "étape_suivante"],
       "expected_provenance": [
         "id",
         "kind",

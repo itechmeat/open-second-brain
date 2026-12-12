@@ -174,10 +174,10 @@ describe("brain_context_pack tool — round trip", () => {
 
   test("returns transform annotations when requested", async () => {
     writeFileSync(
-      join(vault, "Brain", "preferences", "pref-zulu.md"),
+      join(vault, "Brain", "preferences", "pref-zebra.md"),
       [
         "---",
-        "id: pref-zulu",
+        "id: pref-zebra",
         "topic: t",
         "principle: shared body",
         "tier: core",
@@ -209,7 +209,7 @@ describe("brain_context_pack tool — round trip", () => {
       dedup_repeated: true,
     });
     const items = out["items"] as Array<Record<string, unknown>>;
-    expect(items.map((item) => item["id"])).toEqual(["pref-alpha", "pref-zulu"]);
+    expect(items.map((item) => item["id"])).toEqual(["pref-alpha", "pref-zebra"]);
     expect(items[0]).toMatchObject({ original_rank: 2, stable_rank: 1 });
     expect(items[1]).toMatchObject({
       deduped_from: "pref-alpha",

@@ -3,7 +3,8 @@
  * list, extract and restore, on every platform.
  *
  * Decision, topic and preference slugs keep the letters of any script, so
- * `Brain/` holds names in Cyrillic, CJK and with combining marks. On
+ * `Brain/` holds names with letters outside the Latin script, ideographs and
+ * combining marks. On
  * Windows the snapshot used to hand those names to `tar.exe` (bsdtar) in a
  * `-T` list, which it reads in the ANSI code page: the names decoded to
  * paths that do not exist ("tar: : Couldn't visit directory") and the
@@ -42,15 +43,17 @@ import {
 } from "../../../src/core/brain/snapshot.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../../../src/core/brain/types.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
+import { ideographs, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 import { tarOf } from "./fixtures/tar-fixture.ts";
 
 const DREAM = { reason: BRAIN_SNAPSHOT_REASON.dream };
 
 /** One directory and its files, each name in another script or form, no two equal after normalization. */
-const DIR = "темы-主题";
+const LETTER_WORDS = wordsOutsideLatin(4, 6, "caseless");
+const DIR = `${LETTER_WORDS[0]}-${ideographs(2).join("")}`;
 const FILES: ReadonlyArray<readonly [string, string]> = [
-  ["decision-формат-заметок-релиза.md", "Cyrillic\n"],
-  ["decision-发布说明格式.md", "CJK\n"],
+  [`decision-${LETTER_WORDS.slice(1).join("-")}.md`, "letters outside the Latin script\n"],
+  [`decision-${ideographs(6, 0x4e10).join("")}.md`, "ideographs\n"],
   ["pref-cafe\u0301-plan.md", "a combining mark (NFD)\n"],
   ["pref-résumé-notes.md", "a precomposed accent (NFC)\n"],
   ["plain.md", "ASCII\n"],

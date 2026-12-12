@@ -37,6 +37,7 @@ import {
   VIEW_TARGET_ENV,
   VIEW_TEMP_PREFIX,
 } from "../../../src/core/view/constants.ts";
+import { wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 
 const REPO = join(import.meta.dir, "..", "..", "..");
 const KEY = "a".repeat(12);
@@ -232,9 +233,12 @@ describe("projectPageName", () => {
     expect(projectPageName("nul")).toMatch(/^nul-[a-z2-7]{6}$/);
   });
 
-  test("a key in a non-Latin script gives a valid name, cut at forty code units", () => {
-    const name = projectPageName("проект-альфа");
-    expect(name).toMatch(/^проект-альфа-[a-z2-7]{6}$/);
+  test("a key of letters outside the Latin script gives a valid name, cut at forty code units", () => {
+    // Two lowercase words of cased letters outside the Latin script.
+    const [first, second] = wordsOutsideLatin(2, 4, "lower");
+    const key = `${first}-${second}`;
+    const name = projectPageName(key);
+    expect(name).toMatch(new RegExp(`^${key}-[a-z2-7]{6}$`, "u"));
     expect(name).not.toMatch(/[<>:"/\\|?*]/);
     expect([...name].every((c) => c.codePointAt(0)! >= 0x20)).toBe(true);
     // A pair of surrogates is never split by the cut.
@@ -244,7 +248,17 @@ describe("projectPageName", () => {
   });
 
   test("no name differs from another only by case", () => {
-    const keys = ["app", "app-2", "café", "con", "проект", "a".repeat(40), `${"a".repeat(40)}-x`];
+    // A lowercase word of cased letters outside the Latin script.
+    const outsideLatin = wordsOutsideLatin(1, 7, "lower")[0]!;
+    const keys = [
+      "app",
+      "app-2",
+      "café",
+      "con",
+      outsideLatin,
+      "a".repeat(40),
+      `${"a".repeat(40)}-x`,
+    ];
     const names = keys.map(projectPageName);
     expect(new Set(names.map((n) => n.toLowerCase())).size).toBe(keys.length);
     for (const name of names) expect(name).toBe(name.toLowerCase());

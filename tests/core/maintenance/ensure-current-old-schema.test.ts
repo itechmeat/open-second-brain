@@ -31,6 +31,7 @@ import { CHUNKER_VERSION } from "../../../src/core/search/chunker.ts";
 import { readSelfHealReindexRows } from "../../../src/core/maintenance/self-heal-reindex.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { CLI_CHILD_LIMIT_MS, CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+import { waitForSelfHealChildren } from "../../helpers/self-heal-children.ts";
 
 // A test here starts the detached self-heal worker and waits for it;
 // see tests/helpers/cli-timeout.ts.
@@ -50,12 +51,21 @@ beforeEach(() => {
   process.env["OPEN_SECOND_BRAIN_CONFIG"] = configPath;
 });
 
-afterEach(() => {
-  if (prevConfigEnv === undefined) delete process.env["OPEN_SECOND_BRAIN_CONFIG"];
-  else process.env["OPEN_SECOND_BRAIN_CONFIG"] = prevConfigEnv;
-  rmSync(vault, { recursive: true, force: true });
-  rmSync(configHome, { recursive: true, force: true });
-});
+afterEach(async () => {
+  // A background `ensureVaultCurrent` starts the detached managed-file
+  // upgrade worker, and one test here a reindex child as well; neither is
+  // the test's to finish. Removing the vault under them lets a late write
+  // recreate it after the test is gone, so the removal waits for both
+  // first, and runs even when that wait throws.
+  try {
+    await waitForSelfHealChildren(vault, CLI_CHILD_LIMIT_MS);
+  } finally {
+    if (prevConfigEnv === undefined) delete process.env["OPEN_SECOND_BRAIN_CONFIG"];
+    else process.env["OPEN_SECOND_BRAIN_CONFIG"] = prevConfigEnv;
+    rmSync(vault, { recursive: true, force: true });
+    rmSync(configHome, { recursive: true, force: true });
+  }
+}, CLI_SPAWN_BUDGET_MS);
 
 function dbPath(): string {
   return resolveSearchConfig({ vault, configPath }).dbPath;

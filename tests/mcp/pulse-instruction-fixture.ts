@@ -99,7 +99,7 @@ export const PULSE_TAIL_SENTENCES: ReadonlyArray<string> = [
   CHANGE_TEXT_RULE,
   "A change text is read aloud to the owner: on a raise it is the item's gist in one sentence, and it holds no address, e-mail address, file path or file name, item token, identifier, hash, call or flag, and no reference to earlier messages; name each in words.",
   "Every change also carries spoken_text: one short sentence for the ear on what changed and what it concerns, with numbers and names in words and no address, file, token, code or mark.",
-  "On a write, owner_language may name the tag of the language you write in, such as en or pt-BR.",
+  "On a write, owner_language may name the tag of the language you write in, such as en or en-GB.",
 ];
 
 /** Between two sentences of one paragraph. */

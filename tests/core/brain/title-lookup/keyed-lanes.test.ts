@@ -22,9 +22,17 @@ import { preferencePathOf, retiredPathOf } from "../../../../src/core/brain/path
 import { resolveTitleSlug, slugify } from "../../../../src/core/vault.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { switchDevice } from "../store-only/fixtures.ts";
+import { capitalised, wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
 
-const TOPIC = "Проект release";
-const FIXED = "远程办公提高长期效率";
+// A capitalised word of cased letters outside the Latin script: the slug
+// of this release keeps it, lowercased; an older release dropped it.
+const WORD = wordsOutsideLatin(1, 7, "lower")[0]!;
+const TOPIC = `${capitalised(WORD)} release`;
+// Ten ideographs (from U+4E00): an older release filed them under a hashed
+// slug.
+const FIXED = wordsOutsideLatin(1, 10, "ideograph", 0x4e00)[0]!;
+/** The first four ideographs of `FIXED`, a title that keys like nothing stored. */
+const FIXED_HEAD = [...FIXED].slice(0, 4).join("");
 const KEYED = `${FIXED}!`;
 
 let env: StoreEnv | undefined;
@@ -101,7 +109,7 @@ for (const [where, setup, vaultless] of SETUPS) {
       env = setup();
       rule(vaultFor(vaultless), "release", TOPIC);
       expect(resolveIn(vaultless, TOPIC, only(retiredPathOf(null, "release")))).toBe(
-        "проект-release",
+        `${WORD}-release`,
       );
     });
 
@@ -124,6 +132,6 @@ describe("captured ideas (keying alike, resolveTitleSlug's default)", () => {
   });
 
   test("an idea that keys like nothing stored takes its own slug", () => {
-    expect(resolveTitleSlug("远程办公", stored)).toBe("远程办公");
+    expect(resolveTitleSlug(FIXED_HEAD, stored)).toBe(FIXED_HEAD);
   });
 });

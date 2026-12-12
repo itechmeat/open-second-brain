@@ -1,6 +1,16 @@
 import { describe, expect, test } from "bun:test";
 
 import { estimateTokens } from "../../../../src/core/brain/text/tokenizer.ts";
+import {
+  astralLetters,
+  codePointsWhere,
+  graphemeOfCodePoints,
+  ideographs,
+  letterWithLastingMark,
+  OUTSIDE_LATIN_LETTER,
+  rightToLeftLetters,
+  wordsOutsideLatin,
+} from "../../../helpers/unicode-samples.ts";
 
 // The heuristic is `ceil(utf8_bytes / 4)`, so tests assert language-
 // agnostic invariants (determinism, monotonicity, non-zero on
@@ -9,6 +19,17 @@ import { estimateTokens } from "../../../../src/core/brain/text/tokenizer.ts";
 // must not special-case any human language.
 
 const utf8Len = (s: string) => new TextEncoder().encode(s).length;
+
+// Samples built from Unicode properties, of one to four UTF-8 bytes a
+// code point: words of letters outside the Latin script, ideographs, a
+// letter with a combining mark, and letters NFKC rewrites (from U+FF61).
+const IDEOGRAPHS = ideographs(3, 0x4e00).join("");
+const RIGHT_TO_LEFT = rightToLeftLetters(5).join("");
+const NFKC_REWRITES = codePointsWhere(
+  (ch) => OUTSIDE_LATIN_LETTER.test(ch) && ch.normalize("NFKC") !== ch,
+  3,
+  0xff61,
+).join("");
 
 describe("estimateTokens", () => {
   test("empty input returns 0", () => {
@@ -26,15 +47,16 @@ describe("estimateTokens", () => {
     const samples = [
       "Hello", // Latin ASCII
       "café au lait", // Latin extended (NFC)
-      "Тест", // Cyrillic
-      "テスト", // Hiragana / Katakana
-      "안녕하세요", // Hangul
-      "مرحبا", // Arabic
-      "สวัสดี", // Thai (with combining marks)
-      "नमस्ते", // Devanagari (Hindi)
-      "ｱｲｳ", // Halfwidth katakana
+      RIGHT_TO_LEFT, // right-to-left letters, two bytes each
+      IDEOGRAPHS, // ideographs, three bytes each
+      wordsOutsideLatin(1, 5, "caseless", 0xac00)[0]!, // caseless letters, three bytes each
+      wordsOutsideLatin(1, 6, "lower")[0]!, // cased letters outside the Latin script
+      letterWithLastingMark(0xe01).text, // a letter with a combining mark
+      graphemeOfCodePoints(3), // one grapheme of three code points
+      NFKC_REWRITES, // letters NFKC rewrites
+      astralLetters(2).join(""), // letters of four bytes each
       "🦊🚀", // Emoji
-      "Hello テスト مرحبا 🦊", // Mixed
+      `Hello ${IDEOGRAPHS} ${RIGHT_TO_LEFT} 🦊`, // Mixed
     ];
     for (const s of samples) {
       expect(estimateTokens(s)).toBe(Math.ceil(utf8Len(s) / 4));
@@ -42,7 +64,7 @@ describe("estimateTokens", () => {
   });
 
   test("non-empty input always yields at least one token", () => {
-    const samples = ["a", "テ", "🦊", " ", "."];
+    const samples = ["a", IDEOGRAPHS[0]!, "🦊", " ", "."];
     for (const s of samples) {
       expect(estimateTokens(s)).toBeGreaterThanOrEqual(1);
     }
@@ -55,7 +77,7 @@ describe("estimateTokens", () => {
   });
 
   test("deterministic across runs", () => {
-    const sample = "The quick brown fox jumps over the lazy dog 123 #tag テスト";
+    const sample = `The quick brown fox jumps over the lazy dog 123 #tag ${IDEOGRAPHS}`;
     expect(estimateTokens(sample)).toBe(estimateTokens(sample));
   });
 
@@ -71,10 +93,11 @@ describe("estimateTokens", () => {
     // Construct two inputs in different scripts that share a byte
     // length, then assert the heuristic ignores which script they
     // come from.
-    const cyrillic = "тестт";
-    const len = utf8Len(cyrillic);
+    const twoByteScript = wordsOutsideLatin(1, 6, "lower")[0]!;
+    const len = utf8Len(twoByteScript);
     const ascii = "x".repeat(len);
     expect(utf8Len(ascii)).toBe(len);
-    expect(estimateTokens(cyrillic)).toBe(estimateTokens(ascii));
+    expect(len).toBe(2 * [...twoByteScript].length);
+    expect(estimateTokens(twoByteScript)).toBe(estimateTokens(ascii));
   });
 });

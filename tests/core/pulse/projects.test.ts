@@ -22,6 +22,7 @@ import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
 import { at, projectRec, raiseRec, ref } from "./fixtures/records.ts";
 import { repoProject } from "./fixtures/project.ts";
 import { withChangeText } from "./fixtures/change-text.ts";
+import { wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 
 describe("proposeLetters", () => {
   test.each([
@@ -40,8 +41,9 @@ describe("proposeLetters", () => {
     ["web3 tools", "wt"],
     // One letter in all: padded with x.
     ["Q", "qx"],
-    // No ASCII letter at all: the letters of "project".
-    ["Проект", "pr"],
+    // No ASCII letter at all (caseless letters outside the Latin script,
+    // built from Unicode properties): the letters of "project".
+    [wordsOutsideLatin(1, 6, "caseless")[0]!, "pr"],
   ])("%s proposes %s", (name, letters) => {
     expect(proposeLetters(name, [])).toBe(letters);
   });

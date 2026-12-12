@@ -52,6 +52,7 @@ import {
 } from "./fixtures/web-notify-cases.ts";
 import { withoutIconData } from "./fixtures/web-head.ts";
 import { Listeners } from "./fixtures/web-http.ts";
+import { rightToLeftLetters } from "../../helpers/unicode-samples.ts";
 
 const listeners = new Listeners();
 afterEach(() => listeners.closeAll());
@@ -327,7 +328,7 @@ describe("the line of the outdated servers", () => {
     "1 outdated Open Second Brain server on this machine cannot write the board: restart its session.";
 
   test("the English line from the number, as text, before the chips and the cards", async () => {
-    const board = { ...sampleBoard(), language: "ru", outdated_servers: 2 };
+    const board = { ...sampleBoard(), language: "fr", outdated_servers: 2 };
     const b = await open(board);
     const line = byId(b, "outdated");
     expect(line.hidden).toBe(false);
@@ -380,37 +381,44 @@ describe("the line of the outdated servers", () => {
 });
 
 describe("words, layout and connection", () => {
-  test("fixed words are English with board language ru, and summaries are as stored", async () => {
+  test("fixed words are English with board language fr, and summaries are as stored", async () => {
+    // Words of right-to-left letters, built from Unicode properties.
+    const rtl = rightToLeftLetters(24);
+    const [w0, w1, w2, w3, w4, w5, w6, w7] = Array.from({ length: 8 }, (_, i) =>
+      rtl.slice(i * 3, i * 3 + 3).join(""),
+    );
+    const question = `${w0} ${w1}?`;
+    const outsideName = `${w5} ${w6}`;
     const items = [
-      webItem({ id: "i1", token: "o2b1", summary: "Какую схему оставить?", agent: "агент" }),
+      webItem({ id: "i1", token: "o2b1", summary: question, agent: w2 }),
       webItem({
         id: "i2",
         token: "o2b2",
         section: "closed",
         state: "done",
         needs_owner: false,
-        summary: "Закрытый вопрос",
-        answer: "Вторую",
+        summary: `${w3} ${w4}`,
+        answer: w5,
       }),
     ];
     const board = webBoard(
       [
         webGroup({
           id: "p-o2b",
-          name: "проект",
+          name: w6!,
           items,
           sessions: [
             {
-              label: "агент",
+              label: w2!,
               tag: null,
-              lines: { now: "Пишу тесты", recent: ["Спека"], next: [] },
+              lines: { now: `${w7} ${w0}`, recent: [`${w1}${w2}`], next: [] },
             },
           ],
         }),
-        webGroup({ id: "outside", name: "Вне проектов", kind: "outside", letters: "q" }),
+        webGroup({ id: "outside", name: outsideName, kind: "outside", letters: "q" }),
       ],
       {
-        language: "ru",
+        language: "fr",
         counts: { waiting_for_owner: 1, news: 0, blocking_work: 0, closed_recently: 1 },
       },
     );
@@ -418,11 +426,14 @@ describe("words, layout and connection", () => {
     const stored = new Set(recordStrings(board));
     for (const { text } of textsOf(b.document.body)) {
       if (stored.has(text)) continue;
-      expect({ text, cyrillic: /[Ѐ-ӿ]/.test(text) }).toEqual({ text, cyrillic: false });
+      expect({ text, nonLatin: /(?!\p{Script=Latin})\p{L}/u.test(text) }).toEqual({
+        text,
+        nonLatin: false,
+      });
     }
-    expect(pageText(b)).toContain("Какую схему оставить?");
+    expect(pageText(b)).toContain(question);
     expect(pageText(b)).toContain("Outside projects");
-    expect(pageText(b)).not.toContain("Вне проектов");
+    expect(pageText(b)).not.toContain(outsideName);
   });
 
   test("per project: what needs the owner, the answered, now recent and next, then the closed tail", async () => {

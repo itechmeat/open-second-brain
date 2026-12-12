@@ -233,7 +233,7 @@ describe("renderPrefLink", () => {
     // NUL + bell + DC1 between two visible words.
     const link = renderPrefLink({
       id: "pref-foo",
-      principle: "alpha beta",
+      principle: "alpha\0\x07\x11beta",
     });
     expect(link).toBe("[[pref-foo|alpha beta]]");
   });

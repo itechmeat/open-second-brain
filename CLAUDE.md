@@ -139,6 +139,43 @@ by `.github/linux-test-timings.json`; `validate` is the one check over
 them and the static job. When the shards' summary lines in a run drift
 apart, fold that run in with `.github/scripts/linux-timings.sh <run-id>`.
 
+## Languages
+
+Open Second Brain knows two languages: English, the language of every
+fixed word it writes, and the user's language, whatever the user writes
+to the agent in, which the product never names. Nothing in the
+repository ties it to any other language: no source file, comment,
+test, fixture, document, spec, catalog text, skill, commit subject or
+pull request text names another language or script, holds a letter of
+another script, or uses a language tag other than `en` as an example
+(`fr` in tests). Replacing one language by several is the same fault:
+neutral means no language at all.
+
+- Literal text is English. A test that needs text that is not English
+  (bytes beyond ASCII, an accented capital) uses French, in natural
+  sentences, and no other language, Latin-script ones included.
+- A test that needs a property French does not have (a letter outside
+  the Latin script, a caseless letter, a combining mark that survives
+  composition, a letter of two UTF-16 units, a right-to-left letter, a
+  sentence end beyond ASCII, ideographs) builds its input from Unicode
+  properties through `tests/helpers/unicode-samples.ts`, says the
+  property in its title, and computes its expectations from the built
+  input. Where a product rule keys on a region of the code space, the
+  test picks that region by number; it never names the script.
+- Product code reads text by Unicode property (`\p{L}`, `\p{M}`,
+  `\p{Sentence_Terminal}`, `\p{Ideographic}`, `\p{Bidi_Control}`,
+  `Intl.Segmenter` with no locale), never by a list of one script's
+  letters or punctuation or of one language's words. A product table no
+  property can replace stays on the guard's allowed list, with its
+  reason, until the owner decides.
+- `tests/core/no-named-language.test.ts` enforces all of this over every
+  tracked file and fails closed; it holds the names and tags it looks for
+  as digests, so it names none. Only dated plans and brainstorm records
+  of released work sit on its history list, and only the released
+  sections of `CHANGELOG.md` and the archived change documents are out
+  of scope. `tests/core/english-only.test.ts` keeps every literal letter
+  beyond ASCII out of the shipped source.
+
 ## Git hooks
 
 Run `bun run hooks:install` once in a new checkout to enable the local pre-commit hook.

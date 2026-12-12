@@ -73,28 +73,28 @@ function resolved(records: ReadonlyArray<StoreRecord>): { value: unknown; seeded
 
 describe("seeds of a setting", () => {
   test("two machines seed at once: the first seed in record order holds, in every arrival order", () => {
-    expect(resolved([seed("ru", 1, "dev-a"), seed("en", 2, "dev-b")])).toEqual({
-      value: "ru",
+    expect(resolved([seed("ja", 1, "dev-a"), seed("en", 2, "dev-b")])).toEqual({
+      value: "ja",
       seeded: true,
     });
-    expect(resolved([seed("en", 2, "dev-b"), seed("ru", 1, "dev-a"), seed("fr", 3)])).toEqual({
-      value: "ru",
+    expect(resolved([seed("en", 2, "dev-b"), seed("ja", 1, "dev-a"), seed("fr", 3)])).toEqual({
+      value: "ja",
       seeded: true,
     });
   });
 
   test("an explicit set wins over every seed, before or after it, of either authority", () => {
-    expect(resolved([seed("ru", 1), set("de", 2)])).toEqual({ value: "de", seeded: false });
-    expect(resolved([set("de", 1), seed("ru", 2)])).toEqual({ value: "de", seeded: false });
-    expect(resolved([set("de", 1, "agent"), seed("ru", 2)])).toEqual({
+    expect(resolved([seed("ja", 1), set("de", 2)])).toEqual({ value: "de", seeded: false });
+    expect(resolved([set("de", 1), seed("ja", 2)])).toEqual({ value: "de", seeded: false });
+    expect(resolved([set("de", 1, "agent"), seed("ja", 2)])).toEqual({
       value: "de",
       seeded: false,
     });
   });
 
   test("after an explicit unset the first later seed holds; an earlier seed does not come back", () => {
-    expect(resolved([seed("ru", 1), unset(2)])).toEqual({ value: null, seeded: false });
-    expect(resolved([seed("ru", 1), unset(2), seed("en", 3), seed("fr", 4, "dev-b")])).toEqual({
+    expect(resolved([seed("ja", 1), unset(2)])).toEqual({ value: null, seeded: false });
+    expect(resolved([seed("ja", 1), unset(2), seed("en", 3), seed("fr", 4, "dev-b")])).toEqual({
       value: "en",
       seeded: true,
     });

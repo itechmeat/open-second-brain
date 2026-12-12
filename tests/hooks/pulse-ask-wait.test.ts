@@ -92,7 +92,7 @@ describe("the fixture of closing lines", () => {
     expect(WAITING_CLOSINGS.length).toBeGreaterThanOrEqual(8);
     expect(HONEST_CLOSINGS.length).toBeGreaterThanOrEqual(30);
     expect(WAITING_CLOSINGS.filter((c) => c.original).length).toBe(6);
-    for (const lang of ["en", "ru", "de"] as const) {
+    for (const lang of ["en", "fr"] as const) {
       expect(
         WAITING_CLOSINGS.some((c) => c.lang === lang),
         lang,

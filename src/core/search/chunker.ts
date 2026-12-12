@@ -3,12 +3,13 @@
  *
  * Anchored in docs/plans/2026-05-16-brain-search-design.md §6.
  *
- * Token approximation: whitespace word count, except for scripts written
- * without spaces between words (Han, Hiragana, Katakana, Hangul, Bopomofo,
- * Thai, Lao, Khmer, CJK punctuation and fullwidth forms), where every
- * character is one token - a paragraph of Chinese has no whitespace, and
- * counting it as one "word" sent 9,000-character chunks to providers that
- * reject them (issue #186). Long whitespace-free runs on the Latin side
+ * Token approximation: whitespace word count, except for the scripts
+ * listed in `UNSPACED_RE` (scripts written without spaces between words,
+ * one caseless script that a tokenizer also reads close to one token per
+ * character, the ideographic punctuation block and fullwidth forms), where
+ * every character is one token - a paragraph of ideographs has no
+ * whitespace, and counting it as one "word" sent 9,000-character chunks to
+ * providers that reject them (issue #186). Long whitespace-free runs on the Latin side
  * are the same trap with the sign flipped: a subword tokenizer spends
  * roughly one token per two to four characters on a URL, a file path or a
  * hash, so a run of sixteen or more such characters is charged one token
@@ -110,19 +111,22 @@ interface Block {
 }
 
 /**
- * A character of a script written without spaces between words, plus CJK
- * punctuation (U+3000-303F) and halfwidth/fullwidth forms (U+FF00-FFEF).
- * Sticky, so it tests the code point AT `lastIndex` without allocating.
- * Cyrillic, Greek, Arabic and every other spaced script is deliberately
- * absent: those keep the word count.
+ * A character of one of the listed scripts, plus the ideographic
+ * punctuation block (U+3000-303F) and halfwidth/fullwidth forms
+ * (U+FF00-FFEF). Sticky, so it tests the code point AT `lastIndex`
+ * without allocating. Every other script, cased or caseless, written
+ * left to right or right to left, is deliberately absent: those keep the
+ * word count. No Unicode property a regular expression can read says
+ * which scripts a tokenizer reads per character, so the scripts are
+ * listed.
  */
 const UNSPACED_RE =
-  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Bopomofo}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}　-〿＀-￯]/uy;
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Bopomofo}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\u3000-\u303f\uff00-\uffef]/uy;
 
-/** A combining mark (Thai vowel signs, the kana voicing marks, ...). */
+/** A combining mark (a vowel sign, a voicing mark, ...). */
 const MARK_RE = /\p{M}/uy;
 
-/** Every unspaced-script code point is at or above Thai (U+0E00). */
+/** Every code point `UNSPACED_RE` matches is at or above U+0E00. */
 const FIRST_UNSPACED_CODE_POINT = 0x0e00;
 
 /**
@@ -159,9 +163,8 @@ function matchesAt(re: RegExp, text: string, i: number): boolean {
  * {@link FIRST_UNSPACED_CODE_POINT} that starts at `from`: the run stops
  * at whitespace or at the first character of an unspaced script - exactly
  * the places the word walk stops, so the measured run is the same span
- * the old code counted as one "word". Cyrillic, Greek and the other
- * scripts below Thai take part, as they took part in the word they
- * extended.
+ * the old code counted as one "word". The spaced scripts below U+0E00
+ * take part, as they took part in the word they extended.
  */
 function wordRunEnd(text: string, from: number): number {
   let end = from;
@@ -552,8 +555,9 @@ function emitChunk(
 }
 
 /**
- * Sentence-final punctuation of the unspaced scripts. Each is a token of
- * its own, so a cut right after one is a token boundary.
+ * Sentence-final punctuation of the ideographic punctuation block and of
+ * the fullwidth and halfwidth forms. Each is a token of its own, so a cut
+ * right after one is a token boundary.
  */
 const SENTENCE_ENDS: ReadonlySet<string> = new Set(["。", "！", "？", "；", "｡", "．"]);
 

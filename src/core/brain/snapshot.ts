@@ -1080,8 +1080,8 @@ export function createSnapshot(
  * The tar stream of a snapshot on Windows, written in process
  * (`tar-writer.ts`). `tar.exe` there (bsdtar in `System32`) reads the
  * names of a `-T` list, and its `-C` directory, in the ANSI code page,
- * so a member named in Cyrillic, CJK or with an accent (a decision or topic
- * slug in any script) decoded to a name that does not exist, often an
+ * so a member named in letters outside the Latin script or with an accent
+ * (a decision or topic slug in any script) decoded to a name that does not exist, often an
  * empty one ("tar: : Couldn't visit directory"), and every snapshot of
  * such a tree failed. The writer takes the names as Node paths (UTF-16)
  * and stores them as UTF-8 pax records, which both tars extract under the
@@ -2393,7 +2393,7 @@ export function extractSnapshotToTemp(vault: string, runId: string): ExtractSnap
  * Extract the tar stream `read` gives into the empty folder `dir`, in
  * process (`tar-extract.ts`), after {@link refuseIndistinctMembers}. No
  * system tar is run: Windows `tar.exe` turned every UTF-8 name into the
- * ANSI code page and refused a name in Cyrillic, CJK or any script that
+ * ANSI code page and refused a name in any script that
  * code page lacks ("Archive entry has empty or unreadable filename"), so a
  * snapshot of such a tree could be taken and never restored; macOS bsdtar
  * renamed every NFC name to NFD. Every name now comes back as the archive

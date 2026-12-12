@@ -113,7 +113,7 @@ describe("a token", () => {
       pulseWrite(
         { caller: agent(SNB) },
         withChangeText({
-          owner_language: "ru",
+          owner_language: "fr",
           changes: [{ action: "raise", kind: "notice", summary: "named" }],
         }),
       ),
@@ -123,7 +123,7 @@ describe("a token", () => {
     const raises = readStreamRecords(store.root, "shared", { stream: PULSE_STREAM }).records.filter(
       (r) => r.kind === "pulse-raise",
     );
-    expect(raises.map((r) => r.body["owner_language"])).toEqual(["ru", undefined]);
+    expect(raises.map((r) => r.body["owner_language"])).toEqual(["fr", undefined]);
   });
 
   test("two raises of one call take two numbers", () => {

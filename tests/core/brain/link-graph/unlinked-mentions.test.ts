@@ -156,12 +156,12 @@ describe("findUnlinkedMentions - word-boundary discipline", () => {
   });
 
   test("non-ASCII title boundary is respected", () => {
-    writePref("pref-ru", {
+    writePref("pref-ete", {
       kind: "preference",
-      topic: "ru",
+      topic: "ete",
       status: "confirmed",
       principle: "x",
-      title: "Раздел",
+      title: "Été",
     });
     writePref(
       "pref-linker",
@@ -171,11 +171,11 @@ describe("findUnlinkedMentions - word-boundary discipline", () => {
         status: "confirmed",
         principle: "x",
       },
-      "В этом тексте есть Раздел вне ссылки.",
+      "Le carnet Été reste sans lien.",
     );
-    const out = findUnlinkedMentions(vault, "pref-ru");
+    const out = findUnlinkedMentions(vault, "pref-ete");
     expect(out.length).toBe(1);
-    expect(out[0]?.term).toBe("Раздел");
+    expect(out[0]?.term).toBe("Été");
   });
 
   test("single-codepoint term is rejected (too noisy)", () => {

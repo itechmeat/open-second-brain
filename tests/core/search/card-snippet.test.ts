@@ -1,7 +1,7 @@
 /**
  * `cardSnippet` truncates a layer-1 card snippet on CODE POINTS, not
  * UTF-16 units. A raw `.slice(0, 240)` can cut an astral character (emoji,
- * rare CJK) mid-surrogate-pair, shipping a lone surrogate that renders as
+ * rare ideographs) mid-surrogate-pair, shipping a lone surrogate that renders as
  * U+FFFD to the MCP `cards` disclosure surface. These fixtures place an
  * astral character exactly on the boundary and assert it survives whole.
  */

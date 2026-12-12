@@ -222,7 +222,7 @@ describe("the entries the snapshot family never touches", () => {
   });
 
   test("a bare Uint8Array holding multibyte UTF-8 decodes whole", () => {
-    const name = "笔记-2026.md";
+    const name = "note-été-2026.md";
     const arr = new Uint8Array(new TextEncoder().encode(name));
     expect(bufferEntryName(arr)).toBe(name);
     expect(isSnapshotExcludedEntry(bufferEntryName(arr))).toBe(false);

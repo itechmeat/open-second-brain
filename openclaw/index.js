@@ -8286,7 +8286,7 @@ var init_name_rule = __esm(() => {
   init_private_region();
   init_constants2();
   CONTROL_RE = /\p{Cc}/u;
-  BIDI_RE = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/u;
+  BIDI_RE = /\p{Bidi_Control}/u;
   VISIBLE_RE = /[\p{L}\p{N}\p{P}\p{S}]/u;
   MARK_RE = /\p{M}/gu;
   EDGE_SPACE_RE = /^\p{White_Space}|\p{White_Space}$/u;

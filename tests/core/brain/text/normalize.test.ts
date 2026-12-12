@@ -8,6 +8,12 @@
 import { describe, expect, test } from "bun:test";
 
 import { normalizeForDedup } from "../../../../src/core/brain/text/normalize.ts";
+import { capitalised, wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
+
+// Built from Unicode properties: a word of caseless letters outside the
+// Latin script, and a word of cased letters outside it in lowercase.
+const [CASELESS] = wordsOutsideLatin(1, 4, "caseless");
+const [CASED] = wordsOutsideLatin(1, 4, "lower");
 
 describe("normalizeForDedup", () => {
   test("collapses fullwidth and halfwidth Latin to the same form", () => {
@@ -28,19 +34,20 @@ describe("normalizeForDedup", () => {
     expect(precomposed).toBe(decomposed);
   });
 
-  test("preserves CJK content without collapsing to empty string", () => {
-    const out = normalizeForDedup("テスト");
+  test("preserves caseless letters outside the Latin script without collapsing to empty string", () => {
+    const out = normalizeForDedup(CASELESS!);
     expect(out.length).toBeGreaterThan(0);
-    expect(out).toContain("テスト");
+    expect(out).toContain(CASELESS!);
   });
 
-  test("preserves Cyrillic content with case folding", () => {
-    expect(normalizeForDedup("Тест")).toBe(normalizeForDedup("тест"));
-    expect(normalizeForDedup("ТЕСТ")).toBe(normalizeForDedup("тест"));
+  test("preserves cased letters outside the Latin script with case folding", () => {
+    expect(normalizeForDedup(capitalised(CASED!))).toBe(normalizeForDedup(CASED!));
+    expect(normalizeForDedup(CASED!.toUpperCase())).toBe(normalizeForDedup(CASED!));
+    expect(normalizeForDedup(CASED!)).toBe(CASED!);
   });
 
   test("idempotent — applying twice equals once", () => {
-    const inputs = ["Hello", "テスト", "café", "Тест", "Ｈ"];
+    const inputs = ["Hello", CASELESS!, "café", capitalised(CASED!), "Ｈ"];
     for (const s of inputs) {
       const once = normalizeForDedup(s);
       const twice = normalizeForDedup(once);

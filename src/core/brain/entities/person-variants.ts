@@ -22,10 +22,9 @@
  *   - REVERSED WORD ORDER: `ada lovelace` also answers to
  *     `lovelace ada`, the "Last, First" spelling read back as words.
  *     Like the initial form it is emitted only for a multi-token name
- *     with no unspaced-script character - in Han, Hiragana, Katakana,
- *     Thai, Lao, Khmer or Myanmar text a name's tokens are not word
- *     separable, and an unspaced-script (CJK) name emits NO word-order
- *     variants at all.
+ *     with no unspaced-script character - in a script written without
+ *     word spaces a name's tokens are not word separable, and such a
+ *     name emits NO word-order variants at all.
  *   - NICKNAMES: never derived from any shipped vocabulary. There is no
  *     hardcoded English word list here or downstream - the only
  *     nickname source is the operator-supplied map passed as an
@@ -182,10 +181,9 @@ export function personVariantQueryForms(normalizedQuery: string): ReadonlyArray<
 }
 
 /**
- * The scripts written WITHOUT word spaces - Han, Hiragana, Katakana,
- * Thai, Lao, Khmer, Myanmar. Mirrors `NO_SPACE_SCRIPT_RE` in
- * `canonical.ts` (which this leaf cannot import): Korean is
- * deliberately absent, because Hangul writes spaces between words.
+ * The scripts written WITHOUT word spaces. Mirrors `NO_SPACE_SCRIPT_RE`
+ * in `canonical.ts` (which this leaf cannot import): a caseless script
+ * that writes spaces between words is deliberately absent.
  * A name containing any character from these scripts emits no
  * structural (initial or word-order) variants.
  */

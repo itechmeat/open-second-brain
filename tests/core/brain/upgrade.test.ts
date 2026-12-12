@@ -294,7 +294,7 @@ describe("planUpgrade / applyUpgrade — preference principle repair", () => {
     // unescape - the \\{2,} amplification signature) plus a leaked
     // tool-call XML fragment, inside a double-quoted YAML scalar.
     const principle =
-      'When the user describes a rule like \\\\\\\\\\\\"давай так:\\\\\\\\\\\\" wait for approval.</principle>\\\\n<parameter name=\\\\\\\\\\\\"scope\\\\\\\\\\\\">collaboration';
+      'When the user describes a rule like \\\\\\\\\\\\"fais-le à ma façon:\\\\\\\\\\\\" wait for approval.</principle>\\\\n<parameter name=\\\\\\\\\\\\"scope\\\\\\\\\\\\">collaboration';
     const content = [
       "---",
       "kind: brain-preference",
@@ -371,7 +371,7 @@ describe("planUpgrade / applyUpgrade — preference principle repair", () => {
     expect(bytes).not.toContain("</principle>");
     expect(bytes).not.toContain("<parameter");
     expect(bytes).not.toContain('\\\\"');
-    expect(bytes).toContain('\\"давай так:\\"');
+    expect(bytes).toContain('\\"fais-le à ma façon:\\"');
     // Untouched fields survive verbatim.
     expect(bytes).toContain("_status: confirmed");
     expect(bytes).toContain("topic: broken");

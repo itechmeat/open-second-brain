@@ -23,6 +23,7 @@ import {
   TAVILY_API_KEY_ENV,
 } from "../../../../src/core/brain/research/research.ts";
 import { fakeCredential } from "../../../helpers/fake-credentials.ts";
+import { capitalised, wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
 import { acquireDirLock, STORE_LOCK_STALE_MS } from "../../../../src/core/store/local-lock.ts";
 
 let vault: string;
@@ -44,6 +45,18 @@ afterEach(() => {
   rmSync(configHome, { recursive: true, force: true });
 });
 
+/**
+ * Two titles of a word of letters outside the Latin script and the word
+ * "release": the report slug keeps only "release" of each, so both claim
+ * one page.
+ */
+const [REPORT_WORD, SURVEY_WORD] = wordsOutsideLatin(2, 7, "lower").map(capitalised) as [
+  string,
+  string,
+];
+const REPORT_TITLE = `${REPORT_WORD} release`;
+const SURVEY_TITLE = `${SURVEY_WORD} release`;
+
 const INPUT = {
   title: "Restaking risk survey",
   sources: ["Articles/a.md", "Articles/b.md"],
@@ -58,15 +71,15 @@ const INPUT = {
 
 describe("writeResearchReport", () => {
   test("a title spelled like another report's digest page never takes that page", () => {
-    // "Обзор release" takes release-<digest> once "Отчёт release" holds
-    // release; a report titled release-<digest> has that page as its base,
-    // so the two contend for one page.
-    const digest = createHash("sha256").update("Обзор release", "utf8").digest("hex").slice(0, 8);
+    // SURVEY_TITLE takes release-<digest> once REPORT_TITLE holds release; a
+    // report titled release-<digest> has that page as its base, so the two
+    // contend for one page.
+    const digest = createHash("sha256").update(SURVEY_TITLE, "utf8").digest("hex").slice(0, 8);
     const spelled = `release-${digest}`;
-    writeResearchReport(vault, { ...INPUT, title: "Отчёт release" }, { agent: "claude", now: NOW });
+    writeResearchReport(vault, { ...INPUT, title: REPORT_TITLE }, { agent: "claude", now: NOW });
     const b = writeResearchReport(
       vault,
-      { ...INPUT, title: "Обзор release" },
+      { ...INPUT, title: SURVEY_TITLE },
       { agent: "claude", now: NOW },
     );
     expect(b.reportPath).toBe(`Brain/reports/2026-06-13-${spelled}.md`);
@@ -76,12 +89,12 @@ describe("writeResearchReport", () => {
       { agent: "claude", now: NOW },
     );
     expect(c.reportPath).not.toBe(b.reportPath);
-    expect(readFileSync(join(vault, b.reportPath), "utf8")).toContain("# Обзор release");
+    expect(readFileSync(join(vault, b.reportPath), "utf8")).toContain(`# ${SURVEY_TITLE}`);
     expect(readFileSync(join(vault, c.reportPath), "utf8")).toContain(`# ${spelled}`);
   });
 
   test("every report of one date takes one lock, so overlapping candidate pages serialize", () => {
-    const digest = createHash("sha256").update("Обзор release", "utf8").digest("hex").slice(0, 8);
+    const digest = createHash("sha256").update(SURVEY_TITLE, "utf8").digest("hex").slice(0, 8);
     const lockTarget = reportSlotLockTarget(vault, "2026-06-13");
     mkdirSync(dirname(lockTarget), { recursive: true });
     const release = acquireDirLock(lockTarget, {
@@ -94,7 +107,7 @@ describe("writeResearchReport", () => {
     process.env["OPEN_SECOND_BRAIN_LOCK_WAIT_MS"] = "50";
     try {
       // Both writers of the pair whose candidate pages overlap wait on it.
-      for (const title of ["Обзор release", `release-${digest}`]) {
+      for (const title of [SURVEY_TITLE, `release-${digest}`]) {
         expect(() =>
           writeResearchReport(vault, { ...INPUT, title }, { agent: "claude", now: NOW }),
         ).toThrow(/busy/);
@@ -107,8 +120,8 @@ describe("writeResearchReport", () => {
   });
 
   test("a re-run finds its digest page after the base page is gone", () => {
-    const first = { ...INPUT, title: "Отчёт release" };
-    const second = { ...INPUT, title: "Обзор release" };
+    const first = { ...INPUT, title: REPORT_TITLE };
+    const second = { ...INPUT, title: SURVEY_TITLE };
     const a = writeResearchReport(vault, first, { agent: "claude", now: NOW });
     const b = writeResearchReport(vault, second, { agent: "claude", now: NOW });
     rmSync(join(vault, a.reportPath));
@@ -118,7 +131,7 @@ describe("writeResearchReport", () => {
   });
 
   test("choosing the page and writing it wait for the report's slot lock", () => {
-    const title = "Отчёт release";
+    const title = REPORT_TITLE;
     const lockTarget = reportSlotLockTarget(vault, "2026-06-13");
     mkdirSync(dirname(lockTarget), { recursive: true });
     const release = acquireDirLock(lockTarget, {
@@ -135,7 +148,7 @@ describe("writeResearchReport", () => {
       expect(() =>
         writeResearchReport(
           vault,
-          { ...INPUT, title: "Обзор release" },
+          { ...INPUT, title: SURVEY_TITLE },
           { agent: "claude", now: NOW },
         ),
       ).toThrow(/busy/);
@@ -151,14 +164,14 @@ describe("writeResearchReport", () => {
   });
 
   test("two titles that share only their Latin words keep two reports on one day", () => {
-    const first = { ...INPUT, title: "Отчёт release" };
-    const second = { ...INPUT, title: "Обзор release" };
+    const first = { ...INPUT, title: REPORT_TITLE };
+    const second = { ...INPUT, title: SURVEY_TITLE };
     const a = writeResearchReport(vault, first, { agent: "claude", now: NOW });
     const b = writeResearchReport(vault, second, { agent: "claude", now: LATER });
     expect(b.reportPath).not.toBe(a.reportPath);
     expect(b.created).toBe(true);
-    expect(readFileSync(join(vault, a.reportPath), "utf8")).toContain("# Отчёт release");
-    expect(readFileSync(join(vault, b.reportPath), "utf8")).toContain("# Обзор release");
+    expect(readFileSync(join(vault, a.reportPath), "utf8")).toContain(`# ${REPORT_TITLE}`);
+    expect(readFileSync(join(vault, b.reportPath), "utf8")).toContain(`# ${SURVEY_TITLE}`);
     // A re-run of either title still rewrites its own page in place.
     const again = writeResearchReport(vault, second, { agent: "claude", now: LATER });
     expect(again.reportPath).toBe(b.reportPath);

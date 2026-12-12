@@ -1293,7 +1293,7 @@ fields are added, as `project_name` was in 2.3.1.
 | `spoken_summary` | item change | string or `null` | with a key, the first sentence of the item's summary as the product cut it for the ear (at most 140 code points; a longer one is left out, `null`); `null` for a writer's own sentence, a renumber and the owner's mark of a notice seen |
 | `sentence_key` | project change | string | the key of the fixed sentence of `text`; a project change always carries one |
 | `sentence_values` | project change | object of strings | the values the sentence takes, by name |
-| `language` | item, line and project change | string or `null` | the language tag the writing agent stated with the write that made the change (`owner_language`, a BCP 47 style tag such as `pt-BR`, as the agent gave it); `null` when none was stated or no agent wrote the change |
+| `language` | item, line and project change | string or `null` | the language tag the writing agent stated with the write that made the change (`owner_language`, a BCP 47 style tag such as `en-GB`, as the agent gave it); `null` when none was stated or no agent wrote the change |
 
 A line change carries no fixed sentence (its `text` is the writing
 agent's sentence, or `null`) and no key, values or summary. Each value

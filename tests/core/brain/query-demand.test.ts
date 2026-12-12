@@ -23,6 +23,7 @@ import {
 } from "../../../src/core/brain/query-demand.ts";
 import { fakeCredential } from "../../helpers/fake-credentials.ts";
 import { withDeviceId } from "../../helpers/device-id.ts";
+import { ideographs } from "../../helpers/unicode-samples.ts";
 
 const SECRET_SHAPED_TERM = fakeCredential("sk-", "abcdef0123456789abcdef0123456789");
 
@@ -92,10 +93,12 @@ describe("normalizeQueryTerms", () => {
   test("empty only when the query carries no word characters at all", () => {
     // Short tokens are terms now. The three-character floor that dropped
     // them was an English-shaped stopword rule: it also erased every
-    // one- and two-character CJK query, so a whole class of recall gap
-    // could never form a bucket and was invisible to the promotion loop.
+    // one- and two-character query in ideographs (a script whose words
+    // are one or two characters), so a whole class of recall gap could
+    // never form a bucket and was invisible to the promotion loop.
+    const twoIdeographs = ideographs(2).join("");
     expect(normalizeQueryTerms("a it")).toEqual(["a", "it"]);
-    expect(normalizeQueryTerms("検索")).toEqual(["検索"]);
+    expect(normalizeQueryTerms(twoIdeographs)).toEqual([twoIdeographs]);
     expect(normalizeQueryTerms("?? -- ??")).toEqual([]);
   });
 });

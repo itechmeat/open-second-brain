@@ -195,7 +195,7 @@ describe("a writer record read only in part", () => {
     // setting stamped by the real clock lands in another month's shard
     // than the claim once the calendar leaves the claim's month, and the
     // line corrupted below is then not the setting.
-    for (const value of ["en", "ru"]) {
+    for (const value of ["en", "de"]) {
       appendRecord(
         a,
         {

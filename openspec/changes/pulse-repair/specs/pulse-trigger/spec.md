@@ -55,8 +55,8 @@ A rebuild SHALL report at most one change per item it held at the previous snaps
 - **THEN** the `archived` change carries that record's id, time and text, and when the retention of an item ends with no record the change carries `id` `null` and the fixed sentence
 
 #### Scenario: A fixed sentence in the board language
-- **WHEN** a renumber record, which stores no sentence, is folded on a machine with board language `ru`
-- **THEN** the `renumbered` change of the payload and the item's entry in the snapshot hold the Russian sentence; a payload queued before a change of the board language is delivered in the language it was built in
+- **WHEN** a renumber record, which stores no sentence, is folded on a machine with the user's language as the board language
+- **THEN** the `renumbered` change of the payload and the item's entry in the snapshot hold the sentence in the user's language; a payload queued before a change of the board language is delivered in the language it was built in
 
 #### Scenario: An item turns stale
 - **WHEN** an open item's author wrote its last board record in the project at 09:00 three days ago and a board entry point or a watch tick runs after 09:00 today

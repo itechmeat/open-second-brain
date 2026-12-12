@@ -32,6 +32,26 @@ import {
   type Readable,
   type TitledLane,
 } from "./lanes.ts";
+import {
+  capitalised,
+  casedLettersOutsideLatin,
+  ideographs,
+  wordsOutsideLatin,
+} from "../../../helpers/unicode-samples.ts";
+
+// Samples built from Unicode properties, never words of a language: words
+// of lowercase letters outside the Latin script (two UTF-8 bytes, one
+// UTF-16 code unit each), ideographs (from U+4E00, one code unit each),
+// astral ideographs (from U+20000, two code units each) and caseless
+// letters outside the Latin script.
+const [PROJECT, HASHED_A, HASHED_B, HASHED_C, TOPIC_A, TOPIC_B] = wordsOutsideLatin(6, 5, "lower");
+/** A title of a capitalised word outside the Latin script: its old Latin-only slug is `release`. */
+const PROJECT_TITLE = `${capitalised(PROJECT!)} release`;
+/** A statement of ten ideographs, its own slug. */
+const FIXED_TITLE = wordsOutsideLatin(1, 10, "ideograph", 0x4e00)[0]!;
+const [SPACED_A, SPACED_B] = wordsOutsideLatin(2, 2, "ideograph", 0x4e10);
+const [CASELESS] = wordsOutsideLatin(1, 6, "caseless");
+const CASED_LOWER = casedLettersOutsideLatin(1)[0]!.lower;
 
 let vault: string;
 
@@ -47,9 +67,9 @@ afterEach(() => {
 const TITLE_FORMS: ReadonlyArray<readonly [string, string]> = [
   ["ASCII", "Ship the parser to Ada"],
   ["ASCII at the cap", "a".repeat(80)],
-  ["Cyrillic at the cap (64 code units)", "я".repeat(64)],
-  ["CJK at the cap (64 code units)", "远".repeat(64)],
-  ["astral CJK cut at a pair boundary", "𠀀".repeat(40)],
+  ["a cased two-byte script at the cap (64 code units)", CASED_LOWER.repeat(64)],
+  ["ideographs at the cap (64 code units)", ideographs(1, 0x4e00)[0]!.repeat(64)],
+  ["astral ideographs cut at a pair boundary", ideographs(1, 0x20000)[0]!.repeat(40)],
   ["a Windows device name (suffixed slug)", "CON"],
   ["no letter (hashed slug)", "!!!"],
 ];
@@ -57,12 +77,12 @@ const TITLE_FORMS: ReadonlyArray<readonly [string, string]> = [
 /** A stored title and a value that keys like it but is another title. */
 const KEYING_ALIKE: ReadonlyArray<readonly [string, string, string]> = [
   ["other punctuation", "Ship the parser to Ada", "Ship the parser, to Ada"],
-  ["other case", "Проект release", "Проект Release"],
-  ["trailing punctuation", "远程办公提高长期效率", "远程办公提高长期效率!"],
+  ["other case", PROJECT_TITLE, `${capitalised(PROJECT!)} Release`],
+  ["trailing punctuation", FIXED_TITLE, `${FIXED_TITLE}!`],
 ];
 
 /** A statement that is its own slug, and one that keys to it. */
-const FIXED = "远程办公提高长期效率";
+const FIXED = FIXED_TITLE;
 const KEYED = `${FIXED}!`;
 
 /** A reach that reads every page but the one at `slug`. */
@@ -104,19 +124,19 @@ for (const lane of TITLED_LANES) {
 
   describe(`${lane.name}: a record under its old Latin-only slug`, () => {
     test("is reached by its title and by the old slug", () => {
-      const old = storeOld(lane, "Проект release");
+      const old = storeOld(lane, PROJECT_TITLE);
       expect(old).toBe("release");
-      expect(lane.show(vault, "Проект release")).toBe("Проект release");
-      expect(lane.show(vault, "release")).toBe("Проект release");
-      expect(lane.act(vault, "Проект release")).toBe("release");
+      expect(lane.show(vault, PROJECT_TITLE)).toBe(PROJECT_TITLE);
+      expect(lane.show(vault, "release")).toBe(PROJECT_TITLE);
+      expect(lane.act(vault, PROJECT_TITLE)).toBe("release");
     });
 
     test("a record under both its new and its old slug is met under the new one", () => {
-      const slug = lane.create(vault, "Проект release");
-      copyFileSync(join(vault, lane.rel(slug)), join(vault, lane.rel(slugify("Проект release"))));
-      expect(slug).toBe(titleSlug("Проект release"));
-      expect(lane.show(vault, "Проект release")).toBe("Проект release");
-      expect(lane.act(vault, "Проект release")).toBe(slug);
+      const slug = lane.create(vault, PROJECT_TITLE);
+      copyFileSync(join(vault, lane.rel(slug)), join(vault, lane.rel(slugify(PROJECT_TITLE))));
+      expect(slug).toBe(titleSlug(PROJECT_TITLE));
+      expect(lane.show(vault, PROJECT_TITLE)).toBe(PROJECT_TITLE);
+      expect(lane.act(vault, PROJECT_TITLE)).toBe(slug);
     });
 
     test("a statement that is its own slug meets its record under the old hashed slug", () => {
@@ -156,7 +176,7 @@ for (const lane of TITLED_LANES) {
   });
 
   describe(`${lane.name}: the slug a title keys to, typed with no page at it`, () => {
-    const HASHED = "Формат заметок релиза";
+    const HASHED = `${capitalised(HASHED_A!)} ${HASHED_B} ${HASHED_C}`;
     const NEW = titleSlug(HASHED);
 
     test("reaches the one record an older release filed under its hashed slug", () => {
@@ -168,7 +188,7 @@ for (const lane of TITLED_LANES) {
     });
 
     test("reaches a record whose old slug kept the Latin words", () => {
-      const title = "Тема-четыре release format t4";
+      const title = `${TOPIC_A}-${TOPIC_B} release format t4`;
       const old = storeOld(lane, title);
       expect(old).toBe("release-format-t4");
       expect(lane.show(vault, titleSlug(title))).toBe(title);
@@ -176,7 +196,7 @@ for (const lane of TITLED_LANES) {
     });
 
     test("never reaches a record whose title keys to another slug", () => {
-      storeOld(lane, "Формат заметок");
+      storeOld(lane, `${capitalised(HASHED_A!)} ${HASHED_B}`);
       expect(lane.show(vault, NEW)).toBeNull();
       expect(() => lane.act(vault, NEW)).toThrow(NEW);
     });
@@ -235,8 +255,8 @@ for (const lane of TITLED_LANES) {
     // spelling, spaces included; the title is the same record however its
     // spaces are typed.
     for (const [how, stored, typed] of [
-      ["more spaces than stored", "远程 办公", "远程   办公"],
-      ["fewer spaces than stored", "远程  办公", "远程 办公"],
+      ["more spaces than stored", `${SPACED_A} ${SPACED_B}`, `${SPACED_A}   ${SPACED_B}`],
+      ["fewer spaces than stored", `${SPACED_A}  ${SPACED_B}`, `${SPACED_A} ${SPACED_B}`],
     ] as const) {
       test(`${how}: meets its record under the old hashed slug, and is not minted twice`, () => {
         const old = storeOld(lane, stored);
@@ -277,9 +297,9 @@ for (const lane of TITLED_LANES) {
     describe(`${lane.name}: remove`, () => {
       test("by a listed slug and by a title removes that record only", () => {
         const a = lane.create(vault, "Ship the parser to Ada");
-        const b = lane.create(vault, "Проект release");
+        const b = lane.create(vault, PROJECT_TITLE);
         expect(lane.remove!(vault, a)).toBe(a);
-        expect(lane.remove!(vault, "Проект release")).toBe(b);
+        expect(lane.remove!(vault, PROJECT_TITLE)).toBe(b);
         expect(lane.show(vault, a)).toBeNull();
         expect(lane.show(vault, b)).toBeNull();
       });
@@ -289,17 +309,17 @@ for (const lane of TITLED_LANES) {
   if (lane.reach) {
     describe(`${lane.name}: reach`, () => {
       test("a withheld old-slug page answers as an absent one", () => {
-        const old = storeOld(lane, "Проект release");
+        const old = storeOld(lane, PROJECT_TITLE);
         const readable = denyPage(lane, old);
-        expect(lane.show(vault, "Проект release", readable)).toBeNull();
+        expect(lane.show(vault, PROJECT_TITLE, readable)).toBeNull();
         expect(lane.show(vault, old, readable)).toBeNull();
         let message = "";
         try {
-          lane.act(vault, "Проект release", readable);
+          lane.act(vault, PROJECT_TITLE, readable);
         } catch (err) {
           message = (err as Error).message;
         }
-        expect(message).toContain(titleSlug("Проект release"));
+        expect(message).toContain(titleSlug(PROJECT_TITLE));
         expect(message).not.toContain(`: ${old}`);
       });
 
@@ -345,7 +365,7 @@ describe("pledges: a title whose page is an identity-suffixed stem", () => {
   });
 
   test("an ordinary unnamed- base keeps its suffixed old stems reachable by the new slug", () => {
-    const title = "Проект unnamed release";
+    const title = `${CASELESS} unnamed release`;
     expect(slugify(title)).toBe("unnamed-release");
     lane().create(vault, title, 0);
     const suffixed = lane().create(vault, title, 1);
@@ -357,7 +377,7 @@ describe("pledges: a title whose page is an identity-suffixed stem", () => {
 });
 
 describe("pledges: an identity-suffixed slug at the cap", () => {
-  const LONG = "я".repeat(64);
+  const LONG = CASED_LOWER.repeat(64);
 
   test("is reached by show, fulfill and remove", () => {
     const lane = TITLED_LANES.find((l) => l.name === "pledges")!;

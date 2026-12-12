@@ -67,7 +67,7 @@ test("empty skill list and empty query fail soft", () => {
 
 test("includeTriggers lets a triggers-only keyword surface a skill", () => {
   const skills = [
-    entry("agent-search", "A general capability.", "调研 reconnaissance"),
+    entry("agent-search", "A general capability.", "enquête reconnaissance"),
     entry("brain-memory", "Record taste signals."),
   ];
   // The query word matches only the triggers field, not name or description.

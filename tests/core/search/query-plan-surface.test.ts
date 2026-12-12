@@ -1,5 +1,6 @@
 import { test, expect } from "bun:test";
 import { buildQueryPlan, routeSummarySurface } from "../../../src/core/search/query-plan.ts";
+import { wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 
 // The summary-search router (R1, t_7b96f242) is a deterministic structural
 // step layered onto the existing query plan. It NEVER perturbs ranking:
@@ -44,11 +45,13 @@ test("surface routing never perturbs the rest of the plan (byte-identical rankin
   expect(withVocab.planHash).toBe(withoutVocab.planHash);
 });
 
-test("routeSummarySurface is deterministic and structural (any-script vocabulary token)", () => {
-  const cjk = new Set(["要約"]);
-  expect(routeSummarySurface("kind:要約 配置", cjk)).toBe("summary");
-  expect(routeSummarySurface("kind:要約 配置", cjk)).toBe("summary");
-  expect(routeSummarySurface("配置 部署", cjk)).toBe("default");
+test("routeSummarySurface is deterministic and structural (a vocabulary token in ideographs)", () => {
+  // Three words of two ideographs each: the vocabulary token and two others.
+  const [kind, other, third] = wordsOutsideLatin(3, 2, "ideograph") as [string, string, string];
+  const vocabulary = new Set([kind]);
+  expect(routeSummarySurface(`kind:${kind} ${other}`, vocabulary)).toBe("summary");
+  expect(routeSummarySurface(`kind:${kind} ${other}`, vocabulary)).toBe("summary");
+  expect(routeSummarySurface(`${other} ${third}`, vocabulary)).toBe("default");
 });
 
 test("an empty vocabulary still honours the vocabulary-independent source signal", () => {

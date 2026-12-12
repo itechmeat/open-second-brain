@@ -104,7 +104,7 @@ export function toSearchCard(result: BrainSearchResult, query: string): SearchCa
 export function cardSnippet(content: string, query = ""): string {
   const collapsed = content.replace(/\s+/g, " ").trim();
   // Window and truncate on code points, not UTF-16 units: a raw `.slice`
-  // can cut an astral character (emoji, rare CJK) mid-surrogate-pair,
+  // can cut an astral character (an emoji, a rare ideograph) mid-surrogate-pair,
   // shipping a lone surrogate that renders as U+FFFD. Spreading into an
   // array iterates by code point, so neither edge splits a character —
   // and an index into that array is always a code-point boundary, which

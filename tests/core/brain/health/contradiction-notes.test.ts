@@ -89,23 +89,23 @@ describe("detectNoteContradictions", () => {
   });
 
   test("stance is derived structurally and is language-agnostic", () => {
-    // German prose with a caller-supplied negation lexicon: no English
+    // French prose with a caller-supplied negation lexicon: no English
     // wordlist is consulted, proving the derivation is not hardcoded.
     const findings = detectNoteContradictions(
       [
         note({
-          id: "notes/de-pro.md",
-          text: "Fernarbeit steigert die langfristige Produktivitaet des Teams.",
+          id: "notes/pro.md",
+          text: "Le télétravail augmente la productivité durable de toute l’équipe.",
         }),
         note({
-          id: "notes/de-contra.md",
-          text: "Fernarbeit steigert nicht die langfristige Produktivitaet des Teams.",
+          id: "notes/contra.md",
+          text: "Le télétravail n’augmente pas la productivité durable de toute l’équipe.",
         }),
       ],
-      { jaccard: 0.5, negationMarkers: new Set(["nicht"]) },
+      { jaccard: 0.5, negationMarkers: new Set(["pas"]) },
     );
     expect(findings.length).toBe(1);
-    expect(findings[0]!.aId).toBe("notes/de-contra.md");
+    expect(findings[0]!.aId).toBe("notes/contra.md");
     expect(findings[0]!.aSign).toBe(BRAIN_SIGNAL_SIGN.negative);
     expect(findings[0]!.bSign).toBe(BRAIN_SIGNAL_SIGN.positive);
   });
@@ -115,10 +115,10 @@ describe("detectNoteContradictions", () => {
     // same (positive) stance, so no spurious contradiction is emitted.
     const findings = detectNoteContradictions(
       [
-        note({ id: "notes/x.md", text: "Fernarbeit steigert die Produktivitaet des Teams." }),
+        note({ id: "notes/x.md", text: "Le télétravail augmente la productivité de l’équipe." }),
         note({
           id: "notes/y.md",
-          text: "Fernarbeit steigert nichtxx die Produktivitaet des Teams.",
+          text: "Le télétravail augmente pasxx la productivité de l’équipe.",
         }),
       ],
       { jaccard: 0.5 },

@@ -10,6 +10,15 @@ import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtu
 import { startFakeHttp, type FakeHttp } from "../../helpers/fake-http.ts";
 import { sqliteVecLoadable } from "../../helpers/sqlite-vec.ts";
 import { FAKE_PROVIDER_KEY } from "../../helpers/fake-credentials.ts";
+import { capitalised, ideographs, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
+
+/**
+ * Spaced words of cased letters outside the Latin script, built from
+ * Unicode properties: the body of one note, and the word a query asks for.
+ */
+const SPACED_WORDS = wordsOutsideLatin(8, 6, "lower");
+const SPACED_QUERY = SPACED_WORDS[4]!;
+const SPACED_BODY = `${capitalised(SPACED_WORDS[0]!)} ${SPACED_WORDS.slice(1).join(" ")}.`;
 
 let vault: string;
 let dbPath: string;
@@ -56,7 +65,7 @@ async function seedKeyword() {
     "# Foo\n\nThe quick brown fox jumps over the lazy dog. Foxes are interesting.",
   );
   writeMd(vault, "Other/bar.md", "# Bar\n\nA different note about cats and turtles.");
-  writeMd(vault, "Notes/ru.md", "# Ru\n\nКириллический текст про брожение тестового зерна.");
+  writeMd(vault, "Notes/spaced.md", `# Spaced\n\n${SPACED_BODY}`);
   return makeConfig({ vault, dbPath });
 }
 
@@ -252,25 +261,32 @@ test("search returns empty (no error) when no results match", async () => {
   expect(out.total).toBe(0);
 });
 
-test("search supports Cyrillic query against Cyrillic content", async () => {
+test("search supports a query in letters outside the Latin script against content in the same letters", async () => {
   const cfg = await seedKeyword();
   await indexVault(cfg);
-  const out = await search(cfg, { query: "брожение", limit: 5 });
+  const out = await search(cfg, { query: SPACED_QUERY, limit: 5 });
   expect(out.results.length).toBe(1);
-  expect(out.results[0]?.path).toBe("Notes/ru.md");
+  expect(out.results[0]?.path).toBe("Notes/spaced.md");
 });
 
-test("search supports unspaced CJK query segments without polluting result content", async () => {
-  writeMd(vault, "Notes/cjk.md", "# CJK\n\n我喜欢苹果派，也喜欢机器学习。");
+test("search supports unspaced query segments of ideographs without polluting result content", async () => {
+  // Ideographs (Unicode property Ideographic), built from the property: two
+  // clauses with no word spaces, joined by a full-width comma and ended by
+  // an ideographic full stop.
+  const [a, b, c, d, e, f, ...rest] = ideographs(12) as [string, ...string[]];
+  const clause = `${a}${b}${c}${d}${e}${f}`;
+  const comma = String.fromCodePoint(0xff0c);
+  const stop = String.fromCodePoint(0x3002);
+  writeMd(vault, "Notes/ideographs.md", `# Ideographs\n\n${clause}${comma}${rest.join("")}${stop}`);
   const cfg = makeConfig({ vault, dbPath });
   await indexVault(cfg);
 
-  const out = await search(cfg, { query: "苹果", limit: 5 });
+  const out = await search(cfg, { query: `${c}${d}`, limit: 5 });
 
-  expect(out.results.map((r) => r.path)).toContain("Notes/cjk.md");
-  const hit = out.results.find((r) => r.path === "Notes/cjk.md");
-  expect(hit?.content).toContain("我喜欢苹果派");
-  expect(hit?.content).not.toContain("苹果 果派");
+  expect(out.results.map((r) => r.path)).toContain("Notes/ideographs.md");
+  const hit = out.results.find((r) => r.path === "Notes/ideographs.md");
+  expect(hit?.content).toContain(clause);
+  expect(hit?.content).not.toContain(`${c}${d} ${d}${e}`);
 });
 
 test("path_prefix filter scopes results", async () => {

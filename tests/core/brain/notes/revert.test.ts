@@ -243,8 +243,8 @@ describe("planNoteRevert refusals", () => {
     // nothing ambiguous to refuse over.
     const target = "notes/two.md";
     const ts = at(2);
-    seedWrite({ target, bytes: "b0", agent: B, at: ts, device: "deva" });
-    seedWrite({ target, bytes: "a1", agent: A, at: ts, device: "deva" });
+    seedWrite({ target, bytes: "b0", agent: B, at: ts, device: "dev1" });
+    seedWrite({ target, bytes: "a1", agent: A, at: ts, device: "dev1" });
 
     const entry = planNoteRevert(vault, { agent: A }).entries[0]!;
     expect(entry.action).toBe(NOTE_REVERT_ACTION.restore);
@@ -256,8 +256,8 @@ describe("planNoteRevert refusals", () => {
     // to the shard id, which is a name, not a clock. Refuse on doubt.
     const target = "notes/two.md";
     const ts = at(2);
-    seedWrite({ target, bytes: "b0", agent: B, at: ts, device: "devb" });
-    seedWrite({ target, bytes: "a1", agent: A, at: ts, device: "deva" });
+    seedWrite({ target, bytes: "b0", agent: B, at: ts, device: "dev2" });
+    seedWrite({ target, bytes: "a1", agent: A, at: ts, device: "dev1" });
 
     const entry = planNoteRevert(vault, { agent: A }).entries[0]!;
     expect(entry.action).toBe(NOTE_REVERT_ACTION.refuse);

@@ -10,9 +10,9 @@ The header of the session block SHALL count the open items that are not notices,
 - **WHEN** a session starts in project `alpha`, which holds two open questions, one answered approval and three open notices, with board language `en`
 - **THEN** the block's header reads "2 open, 1 answered, 3 notices, 0 stale", and the block lists the two questions, then the notices from the newest to the oldest, each line naming its kind
 
-#### Scenario: A Russian board
-- **WHEN** the board language is `ru` and the project holds an open notice
-- **THEN** the header counts it under `уведомлений`, and the block holds no English fixed word
+#### Scenario: A board in the user's language
+- **WHEN** the board language is the user's language and the project holds an open notice
+- **THEN** the header counts it under the word for notices in the user's language, and the block holds no English fixed word
 
 #### Scenario: A burst of notices
 - **WHEN** the project holds fifteen open notices raised before two open questions
@@ -30,9 +30,9 @@ The closing line of the session block SHALL carry the notice rule's duty, in the
 - **WHEN** a session starts in a project with one open item and no answered item, with board language `en`
 - **THEN** the block ends with "Each turn: merge, release, verdict, failure, published task, changed decision, on the board with brain_pulse."
 
-#### Scenario: The footer in Russian
-- **WHEN** the same session starts with board language `ru`
-- **THEN** the block ends with "Итог этого хода (слияние, релиз, вердикт, сбой, задача, решение) на доску: поднимите через brain_pulse."
+#### Scenario: The footer in the user's language
+- **WHEN** the same session starts with the user's language as the board language
+- **THEN** the block ends with the same sentence in the user's language, which names the same outcome kinds and `brain_pulse`
 
 #### Scenario: Replies that wait
 - **WHEN** the project holds an answered item

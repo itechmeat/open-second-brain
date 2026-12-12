@@ -245,15 +245,16 @@ export function deriveNoteStance(
 }
 
 /**
- * Split prose into candidate spans on sentence terminators (Latin and
- * CJK) and hard line breaks, then return the span with the greatest
+ * Split prose into candidate spans on sentence ends (a code point with the
+ * Unicode property Sentence_Terminal, in any script, followed by white
+ * space) and hard line breaks, then return the span with the greatest
  * overlap with `subjectTokens`. Ties break to the earliest span; a note
  * with no scoring span falls back to its first non-empty span, or the
  * trimmed whole text. Deterministic for a given input.
  */
 export function extractSpan(text: string, subjectTokens: ReadonlySet<string>): string {
   const segments = text
-    .split(/(?<=[.!?。！？])\s+|\n+/u)
+    .split(/(?<=\p{Sentence_Terminal})\s+|\n+/u)
     .map((s) => s.trim())
     .filter((s) => s.length > 0);
   if (segments.length === 0) return text.trim();

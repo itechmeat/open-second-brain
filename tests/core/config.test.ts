@@ -164,8 +164,8 @@ describe("discoverConfig", () => {
   /** The opposite outcome: valid UTF-8 beyond ASCII stays readable. */
   test("non-ascii utf8 values are read, not refused", () => {
     const p = join(tmp, "config.yaml");
-    writeFileSync(p, 'instance_name: "Второй мозг"\n', "utf8");
-    expect(discoverConfig(p).data["instance_name"]).toBe("Второй мозг");
+    writeFileSync(p, 'instance_name: "Mon deuxième cerveau"\n', "utf8");
+    expect(discoverConfig(p).data["instance_name"]).toBe("Mon deuxième cerveau");
   });
 });
 

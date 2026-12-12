@@ -9,7 +9,7 @@
  *     chunk_fts table (after reindex);
  *   - invalid tokenizer options reject with a typed error listing the
  *     allowed values;
- *   - the CJK trigram path is untouched (chunk_trigram stays `trigram`);
+ *   - the trigram path is untouched (chunk_trigram stays `trigram`);
  *   - no implicit reindex (buildFtsTokenize is pure; changing config
  *     alone rewrites nothing).
  */
@@ -90,7 +90,7 @@ describe("applyMigrations tokenizer wiring", () => {
     db.close();
   });
 
-  test("the CJK trigram path stays trigram regardless of the tokenizer config", () => {
+  test("the trigram path stays trigram regardless of the tokenizer config", () => {
     const db = new Database(":memory:");
     applyMigrations(db, {
       ftsTokenize: buildFtsTokenize({ stemmer: "porter", diacritics: "0" }),

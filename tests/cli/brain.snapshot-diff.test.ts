@@ -15,6 +15,14 @@ import { join } from "node:path";
 
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import {
+  astralLetters,
+  casedLettersOutsideLatin,
+  composedLetterOutsideLatin,
+  ideographs,
+  rightToLeftLetters,
+  wordsOutsideLatin,
+} from "../helpers/unicode-samples.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -304,18 +312,26 @@ describe("brain rollback --dry-run outside the preference folders", () => {
     await bootstrap();
     // Files outside preferences/ and retired/, names in several scripts and
     // one in a nested folder: a real rollback restores every one of them.
+    // The names outside the Latin script are built from Unicode properties:
+    // right-to-left letters, ideographs, a long run of a two-byte cased
+    // letter, letters outside the Latin script that NFD splits into a base
+    // and a mark (written once composed, once decomposed), and letters of
+    // two UTF-16 code units.
     const probe = join(vault, "Brain", "probe-names");
-    const nested = join(probe, "папка-文件夹");
+    const ideo = ideographs(5);
+    const folder = `${wordsOutsideLatin(1, 6, "caseless")[0]}-${ideo.slice(0, 3).join("")}`;
+    const nested = join(probe, folder);
     mkdirSync(nested, { recursive: true });
+    const marked = [composedLetterOutsideLatin(0), composedLetterOutsideLatin(1)];
     const names = [
-      "кириллица.md",
-      "中文.md",
-      `${"й".repeat(100)}.md`,
+      `${rightToLeftLetters(4).join("")}.md`,
+      `${ideo.slice(3).join("")}.md`,
+      `${casedLettersOutsideLatin(1)[0]!.lower.repeat(100)}.md`,
       "café.md",
       "cafe\u0301-nfd.md",
-      "\u0439\u043e\u0434-nfc.md",
-      "\u0438\u0306\u043e\u0434-nfd.md",
-      "한국어.md",
+      `${marked.map((m) => m.composed).join("")}-nfc.md`,
+      `${marked.map((m) => m.decomposed).join("")}-nfd.md`,
+      `${astralLetters(3).join("")}.md`,
     ];
     for (const name of names) writeFileSync(join(probe, name), `${name}\n`);
     writeFileSync(join(nested, "🦦.md"), "otter\n");
@@ -335,7 +351,7 @@ describe("brain rollback --dry-run outside the preference folders", () => {
     expect(r.returncode).toBe(0);
     expect(r.stdout).toContain(`Brain/probe-names/${names[0]}`);
     expect(r.stdout).toContain(`Brain/probe-names/${names[1]}`);
-    expect(r.stdout).toContain("Brain/probe-names/папка-文件夹/🦦.md");
+    expect(r.stdout).toContain(`Brain/probe-names/${folder}/🦦.md`);
     expect(r.stdout).toContain(`Brain/probe-names/${names[2]}`);
     expect(r.stdout).toContain("Brain/probe-names/new-after.md");
     expect(r.stdout).toContain(`Brain/probe-names/${names[4]}`);

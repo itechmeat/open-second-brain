@@ -33,6 +33,7 @@ import {
   PersonNicknameConfigError,
 } from "../../../../src/core/brain/entities/person-nicknames.ts";
 import { BRAIN_ENTITY_STATUS } from "../../../../src/core/brain/entities/types.ts";
+import { astralLetters } from "../../../helpers/unicode-samples.ts";
 
 let vault: string;
 let configHome: string;
@@ -100,10 +101,11 @@ describe("getEntity resolves a unique derived match after the exact miss", () =>
   });
 
   test("an astral initial resolves through the derived initial form", () => {
-    // U+10414 DESERET CAPITAL LETTER AIL - a surrogate pair in UTF-16,
-    // so a UTF-16-unit initial slice would emit a lone surrogate.
-    const id = upsertPerson("\u{10414}avid Smith");
-    expect(getEntity(vault, { query: "\u{10414} smith" })!.id).toBe(id);
+    // A letter outside the Latin script above U+FFFF - a surrogate pair in
+    // UTF-16, so a UTF-16-unit initial slice would emit a lone surrogate.
+    const [astral = ""] = astralLetters(1);
+    const id = upsertPerson(`${astral}avid Smith`);
+    expect(getEntity(vault, { query: `${astral} smith` })!.id).toBe(id);
   });
 
   test("a two-letter operator nickname resolves the person it stands for", () => {

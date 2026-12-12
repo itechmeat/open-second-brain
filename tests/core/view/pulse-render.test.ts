@@ -39,11 +39,7 @@ import {
   type RenderCase,
 } from "../../fixtures/pulse-render-cases.ts";
 import type { PulseSnapshot } from "../../../src/core/pulse/types.ts";
-import {
-  DETAILS_CASES,
-  OWNER_SHAPE_RU,
-  generatedDetails,
-} from "../pulse/fixtures/details-cases.ts";
+import { DETAILS_CASES, OWNER_SHAPE, generatedDetails } from "../pulse/fixtures/details-cases.ts";
 
 /** Each case as its own row, so a tuple case arrives as one argument. */
 const rows = (cases: ReadonlyArray<RenderCase>): ReadonlyArray<readonly [RenderCase]> =>
@@ -96,12 +92,7 @@ const checkCase = (c: RenderCase, kind: "single-line" | "details" = "single-line
   // line by line.
   const html = commonMarkHtml(shown);
   if (kind === "details") {
-    expect(
-      html === "" ||
-        /^<blockquote>\n(?:<p>[\s\S]*<\/p>\n|<ul>\n[\s\S]*<\/ul>\n|<ol(?: start="\d+")?>\n[\s\S]*<\/ol>\n)+<\/blockquote>\n$/u.test(
-          html,
-        ),
-    ).toBe(true);
+    expect(html === "" || isQuoteOfBlocks(html)).toBe(true);
     // The text the reader sees is the record's, line by line: the blank
     // lines between blocks and the list markers the page draws are not text.
     expect(
@@ -224,16 +215,16 @@ const shownAs = (text: string): string[] => renderPulseText(text, "details").spl
 
 describe("details as blocks inside the quote (change pulse-notices, D6)", () => {
   test("the owner's text shape: the intro, an empty quote line, then each option behind its number", () => {
-    expect(shownAs(OWNER_SHAPE_RU)).toEqual([
-      "> Какой вид выбрать для отчёта:",
+    expect(shownAs(OWNER_SHAPE)).toEqual([
+      "> Quelle forme doit prendre le rapport :",
       ">",
-      "> 1. оставить как есть",
-      "> 2. сократить до одной страницы",
-      "> 3. разбить на два файла",
-      "> 4. перенести в таблицу",
-      "> 5. добавить графики",
-      "> 6. отложить до пятницы",
-      "> 7. убрать совсем. Напишите номер, и я продолжу.",
+      "> 1. rester tel quel",
+      "> 2. tenir sur une page",
+      "> 3. être coupé en deux fichiers",
+      "> 4. passer dans un tableau",
+      "> 5. recevoir des graphiques",
+      "> 6. attendre jusqu'à vendredi",
+      "> 7. disparaître complètement. Écrivez le numéro et je continue.",
     ]);
   });
 
@@ -664,3 +655,19 @@ describe("the page of scenario A8 read by CommonMark", () => {
     expect(page).toContain("- recent: 50% `%%done%%`");
   });
 });
+
+/** A quote that holds only paragraphs and lists: read by its ends, with no pattern that can backtrack. */
+function isQuoteOfBlocks(html: string): boolean {
+  const open = "<blockquote>\n";
+  const close = "</blockquote>\n";
+  if (!html.startsWith(open) || !html.endsWith(close) || html.length < open.length + close.length) {
+    return false;
+  }
+  const inner = html.slice(open.length, html.length - close.length);
+  const starts =
+    inner.startsWith("<p>") ||
+    inner.startsWith("<ul>\n") ||
+    /^<ol(?: start="\d{1,9}")?>\n/u.test(inner);
+  const ends = inner.endsWith("</p>\n") || inner.endsWith("</ul>\n") || inner.endsWith("</ol>\n");
+  return starts && ends;
+}

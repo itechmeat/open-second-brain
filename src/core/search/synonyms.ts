@@ -11,7 +11,7 @@
  *
  * Tokenization is purely structural - maximal Unicode letter/digit runs,
  * lowercased. There is deliberately NO language-specific segmentation
- * (a continuous CJK run stays one token, exactly as FTS5 indexes it), so
+ * (a continuous run of letters with no word spaces stays one token, exactly as FTS5 indexes it), so
  * the behaviour is identical across scripts and bit-stable on every
  * Syncthing peer.
  *

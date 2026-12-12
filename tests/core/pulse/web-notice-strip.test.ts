@@ -74,7 +74,7 @@ const LINE_FOUR =
 
 const withServers = (list: ReadonlyArray<PulseWebOutdatedServer>, count = list.length) => ({
   ...sampleBoard(),
-  language: "ru",
+  language: "fr",
   outdated_servers: count,
   outdated_server_list: list,
 });

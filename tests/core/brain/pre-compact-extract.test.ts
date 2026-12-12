@@ -7,6 +7,12 @@ import { fileURLToPath } from "node:url";
 import { listContinuityRecords } from "../../../src/core/brain/continuity/store.ts";
 import { extractPreCompactRecords } from "../../../src/core/brain/pre-compact-extract.ts";
 import { lexSource } from "../../helpers/source-lexer.ts";
+import {
+  capitalised,
+  rightToLeftLetters,
+  sentenceTerminalsBeyondAscii,
+  wordsOutsideLatin,
+} from "../../helpers/unicode-samples.ts";
 
 let vault: string;
 
@@ -95,29 +101,39 @@ describe("pre-compact extraction", () => {
 });
 
 describe("the label recognizer is structural, not a natural-language word list", () => {
-  test("recognises labelled lines in a non-Latin script and keeps the label verbatim", () => {
+  test("recognises labelled lines outside the Latin script and keeps the label verbatim", () => {
+    // A cased label (folded to lowercase), an ideograph label and a
+    // right-to-left label behind a bullet.
+    const [casedLabel, ...casedBody] = wordsOutsideLatin(5, 6, "lower");
+    const [ideographLabel, ...ideographBody] = wordsOutsideLatin(3, 2, "ideograph");
+    const rightToLeft = rightToLeftLetters(12);
+    const rightToLeftLabel = rightToLeft.slice(0, 4).join("");
+    const rightToLeftBody = rightToLeft.slice(4).join("");
+    const casedText = `${casedBody.join(" ")}.`;
     const result = extractPreCompactRecords(vault, {
       createdAt: "2026-05-20T17:00:00.000Z",
-      sessionId: "session-ru",
+      sessionId: "session-outside-latin",
       turnStart: "turn-1",
       turnEnd: "turn-2",
       text: [
-        "Решение: перейти на новый пул соединений.",
-        "決定: 明日リリースする。",
-        "- قرار: نشر الإصدار غدا.",
+        `${capitalised(casedLabel!)}: ${casedText}`,
+        `${ideographLabel}: ${ideographBody.join("")}${sentenceTerminalsBeyondAscii(1)[0]}`,
+        `- ${rightToLeftLabel}: ${rightToLeftBody}.`,
       ].join("\n"),
     });
 
     expect(result.errors).toEqual([]);
     expect(result.records.map((record) => record.payload["extract_type"])).toEqual([
-      "решение",
-      "決定",
-      "قرار",
+      casedLabel,
+      ideographLabel,
+      rightToLeftLabel,
     ]);
-    expect(result.records[0]!.payload["text"]).toBe("перейти на новый пул соединений.");
+    expect(result.records[0]!.payload["text"]).toBe(casedText);
   });
 
   test("a multi-word label collapses to one token, matching the English shape", () => {
+    // Words of caseless letters outside the Latin script.
+    const [first, second, ...question] = wordsOutsideLatin(5, 3, "caseless");
     const result = extractPreCompactRecords(vault, {
       createdAt: "2026-05-20T17:00:00.000Z",
       sessionId: "session-multiword",
@@ -125,12 +141,12 @@ describe("the label recognizer is structural, not a natural-language word list",
       turnEnd: "turn-1",
       text: [
         "Open question: Should presets be configurable?",
-        "Открытый вопрос: кто владелец?",
+        `${first} ${second}: ${question.join(" ")}?`,
       ].join("\n"),
     });
     expect(result.records.map((record) => record.payload["extract_type"])).toEqual([
       "open_question",
-      "открытый_вопрос",
+      `${first}_${second}`,
     ]);
   });
 

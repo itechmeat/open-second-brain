@@ -196,23 +196,23 @@ describe("the block of a group (pulseSessionBlock)", () => {
     );
   });
 
-  test("on a board an earlier release gave the language ru every fixed word is English, no language is named, and the block stays within the budget", () => {
+  test("on a board an earlier release gave the language fr every fixed word is English, no language is named, and the block stays within the budget", () => {
     const { records, ids } = items([
-      { summary: "Продолжаем работу", waiting: "continuing", meanwhile: "пишем тесты" },
-      { summary: "Стоит до указания", waiting: "blocked" },
-      { summary: "Отвеченный пункт", waiting: "blocked" },
+      { summary: "Le travail continue", waiting: "continuing", meanwhile: "on écrit les tests" },
+      { summary: "En attente de consignes", waiting: "blocked" },
+      { summary: "Point déjà répondu", waiting: "blocked" },
     ]);
-    const answered = [...records, answerRec({ item: ids[2]!, text: "да", at: at(10) })];
-    const block = blockOf(answered, "alpha", { now: at(0) + 4 * DAY, language: "ru", full: true });
+    const answered = [...records, answerRec({ item: ids[2]!, text: "oui", at: at(10) })];
+    const block = blockOf(answered, "alpha", { now: at(0) + 4 * DAY, language: "fr", full: true });
     const lines = block.split("\n");
     expect(lines.slice(0, 2)).toEqual([
       "Pulse board, project alpha: 2 open, 1 answered, 0 notices, 3 stale.",
       PULSE_LANGUAGE_RULE,
     ]);
     expect(lines.slice(2, 5)).toEqual([
-      "=1 question continuing stale: Продолжаем работу",
-      "=2 question blocked stale: Стоит до указания",
-      "=3 question blocked stale: Отвеченный пункт",
+      "=1 question continuing stale: Le travail continue",
+      "=2 question blocked stale: En attente de consignes",
+      "=3 question blocked stale: Point déjà répondu",
     ]);
     expect(lines[5]).toBe(`Replies waiting: =3. ${FOOTER_EN}`);
     expect(block.length).toBeLessThanOrEqual(PULSE_BLOCK_CHARS);
@@ -261,7 +261,7 @@ describe("the block of a group (pulseSessionBlock)", () => {
 
   test("a language an earlier release stored is not named; the block is the one of a store without it", () => {
     const { records } = items([{ summary: "x" }]);
-    expect(blockOf(records, "alpha", { language: "de", full: true })).toBe(
+    expect(blockOf(records, "alpha", { language: "fr", full: true })).toBe(
       blockOf(records, "alpha", { full: true }),
     );
   });
@@ -503,8 +503,8 @@ describe("the notices in the block (change pulse-notices, D6)", () => {
     expect(lines).toHaveLength(8);
   });
 
-  test("a board an earlier release gave the language ru counts the notices in English and names no language", () => {
-    const block = blockOf(asksAndNotices().records, "alpha", { language: "ru", full: true });
+  test("a board an earlier release gave the language fr counts the notices in English and names no language", () => {
+    const block = blockOf(asksAndNotices().records, "alpha", { language: "fr", full: true });
     expect(block.split("\n").slice(0, 2)).toEqual([
       "Pulse board, project alpha: 2 open, 1 answered, 3 notices, 0 stale.",
       PULSE_LANGUAGE_RULE,
@@ -548,7 +548,7 @@ describe("the notices in the block (change pulse-notices, D6)", () => {
   test("the footer ends with the rule's sentence, on every board", () => {
     const { records } = items([{ summary: "Which database?" }]);
     expect(blockOf(records, "alpha").split("\n").at(-1)).toBe(FOOTER_EN);
-    expect(blockOf(records, "alpha", { language: "ru" }).split("\n").at(-1)).toBe(FOOTER_EN);
+    expect(blockOf(records, "alpha", { language: "fr" }).split("\n").at(-1)).toBe(FOOTER_EN);
   });
 
   test("a project with nothing live gives the reminder block and nothing else of the board", () => {

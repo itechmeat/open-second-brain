@@ -21,9 +21,9 @@ describe("sanitisePrinciple", () => {
 
   test("collapses multi-level backslash-quote chains to a single quote", () => {
     const corrupted =
-      'phrasing like \\\\\\"давай так:\\\\\\" or \\\\\\"пусть агент делает X\\\\\\"';
+      'phrasing like \\\\\\"faisons ainsi :\\\\\\" or \\\\\\"confie X à un agent\\\\\\"';
     expect(sanitisePrinciple(corrupted)).toBe(
-      'phrasing like "давай так:" or "пусть агент делает X"',
+      'phrasing like "faisons ainsi :" or "confie X à un agent"',
     );
   });
 

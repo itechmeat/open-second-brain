@@ -18,6 +18,7 @@ import {
   significantTerms,
   termIncludedIn,
 } from "../../../src/core/search/coverage.ts";
+import { ideographs } from "../../helpers/unicode-samples.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
@@ -39,12 +40,15 @@ describe("coverage engine (pure)", () => {
 
   test("a query whose words are one or two characters is weighed, not dropped", () => {
     // The length floor was an English-shaped stopword rule wearing a
-    // structural disguise: it removed every term of a CJK query, whose
-    // common word length IS one or two characters, and the report then
-    // had nothing to weigh. Nothing here is about CJK specifically - the
-    // splitter never asks what script a token is in - it is about a
-    // character count meaning different things in different ones.
-    expect(significantTerms("検索")).toEqual(["検索"]);
+    // structural disguise: it removed every term of a query in a script
+    // written without word spaces, whose common word length IS one or two
+    // characters, and the report then had nothing to weigh. Nothing here is
+    // about one script specifically - the splitter never asks what script a
+    // token is in - it is about a character count meaning different things
+    // in different ones. The word is two ideographs, built from the Unicode
+    // property.
+    const word = ideographs(2).join("");
+    expect(significantTerms(word)).toEqual([word]);
     expect(significantTerms("ai")).toEqual(["ai"]);
     expect(significantTerms("x")).toEqual(["x"]);
   });

@@ -15,9 +15,9 @@ describe("extractFacts quantity family", () => {
     expect(extractFacts("hosting cost $120 last month").some((f) => f.family === "quantity")).toBe(
       true,
     );
-    expect(
-      extractFacts("стоимость хостинга составила $120").some((f) => f.family === "quantity"),
-    ).toBe(true);
+    expect(extractFacts("l’hébergement a coûté $120").some((f) => f.family === "quantity")).toBe(
+      true,
+    );
     expect(extractFacts("budget is 3.5 USD per call").some((f) => f.family === "quantity")).toBe(
       true,
     );

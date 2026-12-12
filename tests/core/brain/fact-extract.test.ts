@@ -16,29 +16,36 @@ function families(text: string): string[] {
   return extractFacts(text).map((f) => f.family);
 }
 
+/** The text of every url fact, in order. */
+function urls(text: string): string[] {
+  return extractFacts(text)
+    .filter((f) => f.family === "url")
+    .map((f) => f.text);
+}
+
 describe("extractFacts - structural families (language-neutral)", () => {
   test("url: a bare URL extracts regardless of surrounding language", () => {
-    const en = extractFacts("see the writeup at https://techmeat.dev/post for details");
-    expect(en.some((f) => f.family === "url" && f.text.includes("https://techmeat.dev/post"))).toBe(
-      true,
-    );
-    // Non-Latin wrapper: same structural signal, same extraction.
-    const ru = extractFacts("мой сайт https://techmeat.dev живёт на статике");
-    expect(ru.some((f) => f.family === "url" && f.text.includes("https://techmeat.dev"))).toBe(
-      true,
-    );
+    // The whole value, compared exactly: the URL is found and ends where
+    // the whitespace does, taking none of the words around it.
+    expect(urls("see the writeup at https://example.com/post for details")).toEqual([
+      "https://example.com/post",
+    ]);
+    // A wrapper in another language: same structural signal, same extraction.
+    expect(urls("mon site https://example.com tourne sur un hébergement statique")).toEqual([
+      "https://example.com",
+    ]);
   });
 
   test("email: a bare address extracts regardless of surrounding language", () => {
     const en = extractFacts("ping ada@example.com for anything urgent");
     expect(en.some((f) => f.family === "email" && f.text.includes("ada@example.com"))).toBe(true);
-    const jp = extractFacts("連絡先は ada@example.com です");
-    expect(jp.some((f) => f.family === "email" && f.text.includes("ada@example.com"))).toBe(true);
+    const fr = extractFacts("Écrivez à ada@example.com pour toute urgence.");
+    expect(fr.some((f) => f.family === "email" && f.text.includes("ada@example.com"))).toBe(true);
   });
 
   test("quantity: currency symbol, ISO code, and percent extract", () => {
     expect(families("the invoice was $1200 this month")).toContain("quantity");
-    expect(families("стоимость проекта составила $1200")).toContain("quantity");
+    expect(families("le coût du projet s’élève à $1200")).toContain("quantity");
     expect(families("budget is 3.5 USD per call")).toContain("quantity");
     expect(families("conversion improved to 50% last week")).toContain("quantity");
   });

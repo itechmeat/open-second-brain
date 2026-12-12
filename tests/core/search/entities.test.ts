@@ -9,6 +9,7 @@
 import { test, expect } from "bun:test";
 
 import { extractEntities } from "../../../src/core/search/entities.ts";
+import { capitalised, ideographs, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 
 test("extracts a capitalized multi-word run", () => {
   const e = extractEntities("Open Second Brain ships a recall suite.");
@@ -37,9 +38,20 @@ test("extracts a double-quoted span", () => {
   expect(e).toContain("second brain");
 });
 
-test("uses Unicode categories, not an English word list (Cyrillic name)", () => {
-  const e = extractEntities("Автор Сергей пишет код.");
-  expect(e).toContain("сергей");
+test("uses Unicode categories, not an English word list (a name in cased letters outside the Latin script)", () => {
+  // Words of cased letters outside the Latin script, built from Unicode
+  // properties; the capitalised word mid-sentence is the name.
+  const [first, second, name, fourth, fifth] = wordsOutsideLatin(5, 5, "lower") as [
+    string,
+    string,
+    string,
+    string,
+    string,
+  ];
+  const e = extractEntities(
+    `${capitalised(first)} ${second} ${capitalised(name)} ${fourth} ${fifth}.`,
+  );
+  expect(e).toContain(name);
 });
 
 test("dedupes and drops single-character noise", () => {
@@ -56,20 +68,21 @@ test("returns a frozen array", () => {
 });
 
 test("a long unbroken letter run does not make extraction backtrack catastrophically", () => {
-  // A Han, Thai or Lao paragraph is one unbroken `\p{L}` run carrying no
-  // digits, which is the worst input for a naive `\p{L}+\p{N}+`: the engine
-  // retries every shorter prefix at every start position. Measured on this
-  // exact input before the alternatives were made atomic: 11.7 seconds and
-  // zero matches. A 500-note Chinese vault could not be indexed at all.
+  // A paragraph in a script written without word spaces is one unbroken
+  // `\p{L}` run carrying no digits, which is the worst input for a naive
+  // `\p{L}+\p{N}+`: the engine retries every shorter prefix at every start
+  // position. Measured on such input (one ideograph repeated) before the
+  // alternatives were made atomic: 11.7 seconds and zero matches. A
+  // 500-note vault in such a script could not be indexed at all.
   //
   // The bound is deliberately loose - two orders of magnitude above the
   // post-fix cost - so this asserts "not catastrophic" rather than a
   // machine-specific number, and cannot flake on a slow runner.
   const CATASTROPHE_GUARD_MS = 1000;
-  const han = "中".repeat(2160);
+  const run = ideographs(1)[0]!.repeat(2160);
 
   const started = performance.now();
-  const entities = extractEntities(han);
+  const entities = extractEntities(run);
   const elapsed = performance.now() - started;
 
   // Non-vacuous: this input really does drive the alternative that used to
@@ -86,8 +99,15 @@ test("the mixed-script rule still catches every shape it exists for", () => {
   // matches: every shape the mixed-script alternatives exist to catch
   // still comes back, across scripts, as one whole token.
   expect(extractEntities("H2O and GPT4 and v2 and NASA")).toEqual(["h2o", "gpt4", "nasa", "v2"]);
-  expect(extractEntities("東京2020 and 2020東京")).toEqual(["東京2020", "2020東京"]);
-  expect(extractEntities("тест2 and 2тест")).toEqual(["тест2", "2тест"]);
+  // Two ideographs, and a lowercase word of cased letters outside the
+  // Latin script, built from Unicode properties.
+  const dense = ideographs(2).join("");
+  const [word] = wordsOutsideLatin(1, 4, "lower") as [string];
+  expect(extractEntities(`${dense}2020 and 2020${dense}`)).toEqual([
+    `${dense}2020`,
+    `2020${dense}`,
+  ]);
+  expect(extractEntities(`${word}2 and 2${word}`)).toEqual([`${word}2`, `2${word}`]);
   expect(extractEntities("abc123def456")).toEqual(["abc123def456"]);
 });
 

@@ -18,6 +18,7 @@ import { readStoreEntities } from "../../src/core/store/read/store-entities.ts";
 import { LANE_ENTRY_WITHHELD_MESSAGE } from "../../src/core/store/lane-reach-guard.ts";
 import { slugify } from "../../src/core/vault.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
+import { wordsOutsideLatin } from "../helpers/unicode-samples.ts";
 import {
   REGION,
   call,
@@ -25,7 +26,11 @@ import {
   server,
 } from "./lane-private-partition-reach-writes-fixture.ts";
 
-const TOPIC = "不要感叹号规则";
+// A topic of ideographs (from U+4E00), built from Unicode properties: the
+// slug an older release gave it differs from the slug of this release.
+const TOPIC = wordsOutsideLatin(1, 7, "ideograph", 0x4e00)[0]!;
+/** A run of letters inside the topic, which every slug of this release keeps. */
+const TOPIC_PART = [...TOPIC].slice(2, 5).join("");
 
 const lanes: LaneEnv[] = [];
 afterEach(() => {
@@ -54,7 +59,7 @@ function seed(): { e: LaneEnv; old: string } {
 
 const rulesOfTopic = (): string[] =>
   [...(readStoreEntities()?.preferences.keys() ?? [])]
-    .filter((id) => id.includes("感叹号") || id.startsWith("pref-unnamed"))
+    .filter((id) => id.includes(TOPIC_PART) || id.startsWith("pref-unnamed"))
     .toSorted();
 
 const ARGS = {

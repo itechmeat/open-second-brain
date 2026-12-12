@@ -67,6 +67,7 @@ import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { writePreference } from "../../../src/core/brain/preference.ts";
 import { writeSignal } from "../../../src/core/brain/signal.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
+import { wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 
 // U+2018/U+2019 SINGLE, U+201C/U+201D DOUBLE, U+00AB/U+00BB GUILLEMET.
 const SINGLE_TYPO = "use-‘strict’";
@@ -172,7 +173,8 @@ describe("the entity-identity kernel does not move", () => {
       "deploy cadence",
       "Node.js",
       "café rules",
-      "ガイド ライン",
+      // Two words of caseless letters outside the Latin script.
+      wordsOutsideLatin(2, 3, "caseless").join(" "),
       "AT&T",
       "  padded   spaces  ",
       "operator's consent",

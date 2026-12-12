@@ -2,10 +2,10 @@
  * Thesis slugs keep letters of any script, and a thesis an older release
  * stored under its Latin-only slug stays the same record.
  *
- * Before, `slugify` dropped every non-Latin letter, so "Удалёнка повышает
- * velocity" and "Офис повышает velocity" were both `velocity` and the
- * second was refused as "thesis already exists"; a statement with no Latin
- * letter was `unnamed-<hash>`.
+ * Before, `slugify` dropped every letter outside the Latin script, so two
+ * statements whose other words differed beside the Latin word "velocity"
+ * were both `velocity` and the second was refused as "thesis already
+ * exists"; a statement with no Latin letter was `unnamed-<hash>`.
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -22,10 +22,21 @@ import {
   updateThesis,
 } from "../../../../src/core/brain/health/thesis.ts";
 import { slugify } from "../../../../src/core/vault.ts";
+import { capitalised, ideographs, wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
 
 const NOW = new Date("2026-07-08T12:00:00Z");
-const CYRILLIC = "Удалёнка повышает velocity";
-const CJK = "远程办公提高长期效率";
+/** Words of cased letters outside the Latin script, for a script that writes spaces between words. */
+const [W0 = "", W1 = "", W2 = "", W3 = "", W4 = ""] = wordsOutsideLatin(5, 4, "lower");
+/** Three words outside the Latin script beside the Latin word "velocity": its old slug is `velocity`. */
+const SPACED_OUTSIDE_LATIN = `${capitalised(W0)} ${W1} ${W2} velocity`;
+const SPACED_OUTSIDE_LATIN_SLUG = `${W0}-${W1}-${W2}-velocity`;
+/** Another such statement: it shares the old slug `velocity`, not the new one. */
+const OTHER_SPACED = `${capitalised(W3)} ${W4} ${W2} velocity`;
+const OTHER_SPACED_SLUG = `${W3}-${W4}-${W2}-velocity`;
+/** A statement of ten ideographs: no Latin letter, written without word spaces. */
+const IDEOGRAPHS = ideographs(10).join("");
+/** Four ideographs, for a statement beside a Latin word. */
+const IDEOGRAPH_WORD = ideographs(4).join("");
 
 let vault: string;
 
@@ -54,21 +65,24 @@ function storeUnderOldSlug(statement: string): string {
   return old;
 }
 
-describe("thesis slugs of non-Latin statements", () => {
-  test("a Cyrillic or CJK statement keeps its words", () => {
-    expect(record(CYRILLIC).slug).toBe("удалёнка-повышает-velocity");
-    expect(record(CJK).slug).toBe("远程办公提高长期效率");
+describe("thesis slugs of statements outside the Latin script", () => {
+  test("a statement of spaced words outside the Latin script, or of ideographs, keeps its words", () => {
+    expect(record(SPACED_OUTSIDE_LATIN).slug).toBe(SPACED_OUTSIDE_LATIN_SLUG);
+    expect(record(IDEOGRAPHS).slug).toBe(IDEOGRAPHS);
   });
 
-  test("two statements that differ only in Cyrillic words can both be recorded", () => {
-    record("Удалёнка повышает velocity");
-    expect(record("Офис повышает velocity").slug).toBe("офис-повышает-velocity");
+  test("two statements that differ only in words outside the Latin script can both be recorded", () => {
+    record(SPACED_OUTSIDE_LATIN);
+    expect(record(OTHER_SPACED).slug).toBe(OTHER_SPACED_SLUG);
   });
 });
 
 describe("a thesis stored under its old Latin-only slug", () => {
-  for (const statement of [CYRILLIC, CJK]) {
-    test(`its statement finds it on show, update, support and close (${statement})`, () => {
+  for (const [label, statement] of [
+    ["spaced words", SPACED_OUTSIDE_LATIN],
+    ["ideographs", IDEOGRAPHS],
+  ] as const) {
+    test(`its statement finds it on show, update, support and close (${label})`, () => {
       const old = storeUnderOldSlug(statement);
       expect(showThesis(vault, statement)?.slug).toBe(old);
       expect(showThesis(vault, old)?.statement).toBe(statement);
@@ -78,7 +92,7 @@ describe("a thesis stored under its old Latin-only slug", () => {
       expect(readdirSync(thesesDir())).toEqual([`thesis-${old}.md`]);
     });
 
-    test(`recording the same statement again is refused (${statement})`, () => {
+    test(`recording the same statement again is refused (${label})`, () => {
       const old = storeUnderOldSlug(statement);
       expect(() => record(statement)).toThrow(new RegExp(`thesis already exists: ${old}`, "u"));
       expect(readdirSync(thesesDir())).toEqual([`thesis-${old}.md`]);
@@ -86,10 +100,10 @@ describe("a thesis stored under its old Latin-only slug", () => {
   }
 
   test("another statement that shared the old slug does not reach the page", () => {
-    storeUnderOldSlug(CYRILLIC);
-    expect(showThesis(vault, "Офис повышает velocity")).toBeNull();
-    expect(() => closeThesis(vault, "Офис повышает velocity")).toThrow(ThesisError);
-    expect(record("Офис повышает velocity").slug).toBe("офис-повышает-velocity");
+    storeUnderOldSlug(SPACED_OUTSIDE_LATIN);
+    expect(showThesis(vault, OTHER_SPACED)).toBeNull();
+    expect(() => closeThesis(vault, OTHER_SPACED)).toThrow(ThesisError);
+    expect(record(OTHER_SPACED).slug).toBe(OTHER_SPACED_SLUG);
   });
 });
 
@@ -97,10 +111,12 @@ describe("a statement names only the thesis that stores it", () => {
   test("a statement whose old slug is a bare device name is recorded", () => {
     // Its old slug `con` is no name a thesis page can have, so it counts
     // as absent instead of failing the path check.
-    const page = record("远程办公 CON");
-    expect(page.slug).toBe("远程办公-con");
-    expect(showThesis(vault, "远程办公 CON")?.slug).toBe("远程办公-con");
-    expect(() => record("远程办公 CON")).toThrow("thesis already exists: 远程办公-con");
+    const page = record(`${IDEOGRAPH_WORD} CON`);
+    expect(page.slug).toBe(`${IDEOGRAPH_WORD}-con`);
+    expect(showThesis(vault, `${IDEOGRAPH_WORD} CON`)?.slug).toBe(`${IDEOGRAPH_WORD}-con`);
+    expect(() => record(`${IDEOGRAPH_WORD} CON`)).toThrow(
+      `thesis already exists: ${IDEOGRAPH_WORD}-con`,
+    );
   });
 
   test("a statement that only keys like a stored one reaches nothing", () => {

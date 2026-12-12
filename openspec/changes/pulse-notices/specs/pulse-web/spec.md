@@ -96,7 +96,7 @@ The board JSON SHALL be built from the same snapshot as the Markdown page, in th
 - **THEN** `markdown_page` is the page's place inside the vault in the first case and its file name alone in the second, and no value of the document is a path of the machine
 
 #### Scenario: Fixed words in English, content as stored (A16)
-- **WHEN** the board language is `ru` and the page is built from the board JSON
+- **WHEN** the board language is the user's language and the page is built from the board JSON
 - **THEN** every fixed word of the page is English and every summary is exactly as stored
 
 #### Scenario: Asks and notices in the document
@@ -602,7 +602,7 @@ A block of one line that holds an inline enumeration SHALL be read as the text b
 - **THEN** each is one paragraph as written
 
 #### Scenario: Prose that only passes the markers
-- **WHEN** the details are "See 1) above and 2) below", "Items 1. and 2. are missing", "1. 5 and 2. 10", "I have 1. 5 GB free, need 2. 3 GB" or "Между 1) и 2) нет разницы"
+- **WHEN** the details are "See 1) above and 2) below", "Items 1. and 2. are missing", "1. 5 and 2. 10", "I have 1. 5 GB free, need 2. 3 GB" or "Between 1) and 2) there is no difference" written in letters outside the Latin script
 - **THEN** each is one paragraph as written, the text before the first marker being no introduction and a full-stop item starting with a digit
 
 #### Scenario: One marker at the start of the line

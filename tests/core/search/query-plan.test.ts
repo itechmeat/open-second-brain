@@ -1,5 +1,6 @@
 import { test, expect } from "bun:test";
 import { buildQueryPlan, NEUTRAL_PROFILE } from "../../../src/core/search/query-plan.ts";
+import { wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 
 test("an empty query is neutral with the neutral weight profile", () => {
   const plan = buildQueryPlan("   ");
@@ -40,9 +41,9 @@ test("a plain short query trips no rule and stays neutral", () => {
 });
 
 test("classification is structural, not lexical: any-script tokens behave the same as latin", () => {
-  // Two CJK tokens carry no latin words yet must classify by shape
-  // (token count / entity structure), never by a language word list.
-  const plan = buildQueryPlan("配置 部署");
+  // Two tokens of ideographs carry no latin words yet must classify by
+  // shape (token count / entity structure), never by a language word list.
+  const plan = buildQueryPlan(wordsOutsideLatin(2, 2, "ideograph").join(" "));
   expect(["neutral", "broad", "entity"]).toContain(plan.intent);
   // bounded profile regardless of script
   for (const m of Object.values(plan.weightProfile)) {

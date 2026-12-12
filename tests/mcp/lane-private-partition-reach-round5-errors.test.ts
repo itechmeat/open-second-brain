@@ -24,6 +24,7 @@ import {
 import { laneEntryInPrivate, writeLaneText } from "../../src/core/store/lane-pages.ts";
 import { titleSlug } from "../../src/core/vault.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
+import { wordsOutsideLatin } from "../helpers/unicode-samples.ts";
 import { dropPrivateEvents } from "./lane-private-partition-reach-store-fixture.ts";
 import {
   REGION,
@@ -130,8 +131,11 @@ const report = (title: string, statement: string) => ({
 });
 
 describe("a research report whose two pages other titles hold, one in private (finding 6)", () => {
-  const TITLE_A = "Отчёт zqrel";
-  const TITLE_B = "Обзор zqrel";
+  // Two titles that differ only in a word of ideographs (from U+4E00): the
+  // Latin part of their slugs is the same.
+  const [WORD_A, WORD_B] = wordsOutsideLatin(2, 2, "ideograph", 0x4e00);
+  const TITLE_A = `${WORD_A} zqrel`;
+  const TITLE_B = `${WORD_B} zqrel`;
   const digest = createHash("sha256").update(TITLE_B, "utf8").digest("hex").slice(0, 8);
 
   async function seeded(): Promise<LaneEnv> {

@@ -17,8 +17,11 @@ import {
 } from "../../../src/core/brain/preference.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { switchDevice } from "./store-only/fixtures.ts";
+import { capitalised, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 
-const TOPIC = "Проект release";
+/** Two words of cased letters outside the Latin script, which the Latin-only slug dropped. */
+const [WORD, OTHER_WORD] = wordsOutsideLatin(2, 6, "lower") as [string, string];
+const TOPIC = `${capitalised(WORD)} release`;
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -74,7 +77,7 @@ for (const [where, setup, vaultless] of SETUPS) {
       env = setup();
       const written = storeOldRule(vaultFor(vaultless));
       expect(resolveIn(vaultless, TOPIC)).toBe("release");
-      expect(resolveIn(vaultless, "проект   release")).toBe("release");
+      expect(resolveIn(vaultless, `${WORD}   release`)).toBe("release");
       moveToRetired(vaultFor(vaultless), written.path, "stale-no-evidence", {
         now: new Date("2026-11-07T12:00:00Z"),
         retired_by: "@t",
@@ -85,21 +88,23 @@ for (const [where, setup, vaultless] of SETUPS) {
     test("a topic that only keys alike does not reach the rule", () => {
       env = setup();
       storeOldRule(vaultFor(vaultless));
-      expect(resolveIn(vaultless, "Проект: release")).toBe("проект-release");
-      expect(resolveIn(vaultless, "Тема release")).toBe("тема-release");
+      expect(resolveIn(vaultless, `${capitalised(WORD)}: release`)).toBe(`${WORD}-release`);
+      expect(resolveIn(vaultless, `${capitalised(OTHER_WORD)} release`)).toBe(
+        `${OTHER_WORD}-release`,
+      );
     });
 
     test("a rule the caller may not read answers as an absent one", () => {
       env = setup();
       storeOldRule(vaultFor(vaultless));
       expect(resolveIn(vaultless, TOPIC, (rel) => !rel.endsWith("pref-release.md"))).toBe(
-        "проект-release",
+        `${WORD}-release`,
       );
     });
 
     test("an old slug no rule can hold counts as absent", () => {
       env = setup();
-      expect(resolveIn(vaultless, "Проект CON")).toBe("проект-con");
+      expect(resolveIn(vaultless, `${capitalised(WORD)} CON`)).toBe(`${WORD}-con`);
     });
   });
 }

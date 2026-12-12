@@ -22,6 +22,20 @@ import {
 } from "../../../../src/core/brain/git/decisions.ts";
 import { appendGitRecords } from "../../../../src/core/brain/git/store.ts";
 import type { GitCommitRecord } from "../../../../src/core/brain/git/store.ts";
+import {
+  capitalised,
+  graphemeOfCodePoints,
+  ideographs,
+  wordsOutsideLatin,
+} from "../../../helpers/unicode-samples.ts";
+
+/** Two words of cased letters outside the Latin script, in lowercase. */
+const [CASED_A = "", CASED_B = ""] = wordsOutsideLatin(2, 5, "lower");
+/** A subject whose words are cased letters outside the Latin script, then a Latin word. */
+const CASED_SUBJECT = `feat!: ${capitalised(CASED_A)} ${CASED_B} Postgres`;
+/** A subject in ideographs: a script written without word spaces. */
+const IDEOGRAPHS = ideographs(8, 0x4e00).join("");
+const IDEOGRAPH_SUBJECT = `feat!: ${IDEOGRAPHS}`;
 
 let tmp: string;
 let vault: string;
@@ -132,16 +146,17 @@ test("candidate paths are stable, 12-hex-prefixed, and slugged from the subject"
 });
 
 test("a non-Latin subject keeps its words in the candidate path", () => {
-  // The Latin-only slug dropped every non-Latin letter: a Cyrillic subject
-  // kept only its Latin words, a CJK one became `decision`.
+  // The Latin-only slug dropped every non-Latin letter: a subject of cased
+  // letters outside the Latin script kept only its Latin words, a subject
+  // in ideographs became `decision`.
   appendGitRecords(vault, KEY, [
-    commit("e".repeat(40), "feat!: Перейти на Postgres"),
-    commit("f".repeat(40), "feat!: 切换到新的存储格式"),
+    commit("e".repeat(40), CASED_SUBJECT),
+    commit("f".repeat(40), IDEOGRAPH_SUBJECT),
   ]);
   const res = mineCommitDecisions(vault, KEY);
   expect(res.notes.map((n) => n.slice(n.lastIndexOf("adr-")))).toEqual([
-    `adr-${"e".repeat(12)}-feat-перейти-на-postgres.md`,
-    `adr-${"f".repeat(12)}-feat-切换到新的存储格式.md`,
+    `adr-${"e".repeat(12)}-feat-${CASED_A}-${CASED_B}-postgres.md`,
+    `adr-${"f".repeat(12)}-feat-${IDEOGRAPHS}.md`,
   ]);
 });
 
@@ -151,18 +166,18 @@ test("a candidate stored under its old Latin-only slug is matched by its sha pre
   // a second candidate for the same commit under the new slug.
   const dir = join(vault, "Brain", "decisions", "candidates");
   mkdirSync(dir, { recursive: true });
-  const ru = join(dir, `adr-${"e".repeat(12)}-feat-postgres.md`);
-  const cjk = join(dir, `adr-${"f".repeat(12)}-feat.md`);
-  writeFileSync(ru, "curated\n", "utf8");
-  writeFileSync(cjk, "curated\n", "utf8");
+  const mixed = join(dir, `adr-${"e".repeat(12)}-feat-postgres.md`);
+  const ideographic = join(dir, `adr-${"f".repeat(12)}-feat.md`);
+  writeFileSync(mixed, "curated\n", "utf8");
+  writeFileSync(ideographic, "curated\n", "utf8");
   appendGitRecords(vault, KEY, [
-    commit("e".repeat(40), "feat!: Перейти на Postgres"),
-    commit("f".repeat(40), "feat!: 切换到新的存储格式"),
+    commit("e".repeat(40), CASED_SUBJECT),
+    commit("f".repeat(40), IDEOGRAPH_SUBJECT),
   ]);
   const res = mineCommitDecisions(vault, KEY);
   expect(res.created).toBe(0);
   expect(res.skippedExisting).toBe(2);
-  expect(res.notes).toEqual([ru, cjk]);
+  expect(res.notes).toEqual([mixed, ideographic]);
   expect(readdirSync(dir).toSorted()).toEqual(
     [`adr-${"e".repeat(12)}-feat-postgres.md`, `adr-${"f".repeat(12)}-feat.md`].toSorted(),
   );
@@ -196,12 +211,15 @@ test("an ASCII subject's candidate is found by its name, not by a sha listing", 
 });
 
 test("a long subject is cut between characters, never inside one", () => {
-  // "क्षि" is one character of four code units; a cut by code point at the
-  // 40-unit limit would leave its base letter without its marks.
-  const subject = `feat!: ${"क्षि".repeat(12)}`;
+  // One grapheme of four code units (a letter and three combining marks); a
+  // cut by code point at the 40-unit limit would leave its base letter
+  // without its marks.
+  const grapheme = graphemeOfCodePoints(4);
+  expect(grapheme.length).toBe(4);
+  const subject = `feat!: ${grapheme.repeat(12)}`;
   appendGitRecords(vault, KEY, [commit("5".repeat(40), subject)]);
   const name = mineCommitDecisions(vault, KEY).notes[0]!;
   const slug = name.slice(name.lastIndexOf("adr-") + 4 + 13, -".md".length);
-  expect(slug).toBe(`feat-${"क्षि".repeat(8)}`);
+  expect(slug).toBe(`feat-${grapheme.repeat(8)}`);
   expect(slug.length).toBeLessThanOrEqual(40);
 });

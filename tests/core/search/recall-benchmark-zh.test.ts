@@ -5,7 +5,7 @@
  * A bundled, self-authored Chinese fixture vault + dataset (22 queries,
  * 3 answer-bearing) scored through `runRerankEvalGate` on the OFFLINE
  * stack: the deterministic local embedding provider plus the bundled
- * jieba/tiny-segmenter CJK FTS expansion (`cjk-tokenizer.ts`). No model
+ * jieba/tiny-segmenter CJK FTS expansion (`dense-script-tokenizer.ts`). No model
  * call, no network: the run is reproducible byte for byte.
  *
  * What the pins prove and what they do not. The local provider is a

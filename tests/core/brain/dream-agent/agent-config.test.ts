@@ -24,7 +24,7 @@ const mkTemp = tempDirs();
 
 describe("dream_agent_command", () => {
   test("a JSON array is the program and its arguments, nothing split", () => {
-    const args = ["two words", `"quoted" 'single'`, "Привет", "{prompt}"];
+    const args = ["two words", `"quoted" 'single'`, "à bientôt", "{prompt}"];
     const command = parseDreamAgentCommand(JSON.stringify(["/usr/bin/agent", ...args]));
     expect(command).toEqual({ label: "custom", preset: null, program: "/usr/bin/agent", args });
   });

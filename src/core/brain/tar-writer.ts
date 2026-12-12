@@ -2,7 +2,7 @@
  * A tar (POSIX pax) writer for the snapshot of `Brain/`, in process.
  *
  * Windows `tar.exe` (bsdtar in `System32`) reads the names of a `-T` list
- * in the ANSI code page, not UTF-8. A Cyrillic, CJK or accented file name
+ * in the ANSI code page, not UTF-8. A file name outside ASCII
  * (a decision or topic slug in any script) then decodes to a name that does
  * not exist, or to an empty one ("tar: : Couldn't visit directory"), and
  * the snapshot fails. Its `-C <dir>` argument goes through the same code

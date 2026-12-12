@@ -286,7 +286,7 @@ describe("the record kinds beside 2.2.0", () => {
 
   test("a raise may name the owner's language as a tag", () => {
     const raise = VALID["pulse-raise"]!;
-    expect(pulseV2BodyRejection("pulse-raise", { ...raise, owner_language: "ru" })).toBeNull();
+    expect(pulseV2BodyRejection("pulse-raise", { ...raise, owner_language: "fr-CA" })).toBeNull();
     expect(
       pulseV2BodyRejection("pulse-raise", { ...raise, owner_language: "not a tag" }),
     ).not.toBeNull();

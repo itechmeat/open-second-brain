@@ -21,6 +21,7 @@ import {
 } from "../../../src/core/search/schema.ts";
 import { trigramCandidates } from "../../../src/core/search/store/trigram.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { ideographs } from "../../helpers/unicode-samples.ts";
 
 let vault: string;
 let dbPath: string;
@@ -109,9 +110,15 @@ describe("schema v18", () => {
     expect(MIGRATIONS[MIGRATIONS.length - 1]!.version).toBe(18);
   });
 
-  test("a fresh index stores a chunk's text once and the CJK expansion only where it differs", async () => {
+  test("a fresh index stores a chunk's text once and the expansion of ideographs only where it differs", async () => {
+    // Headings and sentences written in ideographs, with no word spaces: one
+    // note from each region of the code space that holds them, the first
+    // above U+0080 (from U+3400) and the first from U+4E00.
+    const runs = [ideographs(9).join(""), ideographs(9, 0x4e00).join("")];
     writeMd(vault, "notes/heron.md", "# Heron\n\nGrey herons wade in shallow water.\n");
-    writeMd(vault, "notes/zh.md", "# 苍鹭\n\n苍鹭在浅水中涉水。\n");
+    for (const [i, run] of runs.entries()) {
+      writeMd(vault, `notes/ideographs-${i}.md`, `# ${run.slice(0, 2)}\n\n${run}.\n`);
+    }
     await indexVault(makeConfig({ vault, dbPath }));
     const db = open();
     try {
@@ -121,14 +128,16 @@ describe("schema v18", () => {
         )
         .all();
       const latin = rows.filter((r) => r.content.includes("herons"));
-      const han = rows.filter((r) => r.content.includes("苍鹭在"));
+      const ideographic = runs.map((run) =>
+        rows.filter((r) => r.content.includes(run.slice(0, 3))),
+      );
       expect(latin.length).toBeGreaterThan(0);
-      expect(han.length).toBeGreaterThan(0);
+      for (const found of ideographic) expect(found.length).toBeGreaterThan(0);
       for (const r of latin) {
         expect(r.fts_override).toBe("");
         expect(r.fts_content).toBe(r.content);
       }
-      for (const r of han) {
+      for (const r of ideographic.flat()) {
         expect(r.fts_override).not.toBe("");
         expect(r.fts_content).toBe(r.fts_override);
       }

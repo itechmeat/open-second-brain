@@ -21,6 +21,7 @@ import { HYGIENE_DETECTOR_IDS } from "../../../src/core/brain/hygiene/types.ts";
 import type { HygieneFinding } from "../../../src/core/brain/hygiene/types.ts";
 import { hygieneFindingId } from "../../../src/core/brain/hygiene/detectors/id.ts";
 import { detectSlugCollisions } from "../../../src/core/brain/hygiene/detectors/slug-collisions.ts";
+import { capitalised, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 
 let vault: string;
 
@@ -181,26 +182,31 @@ describe("slug-collisions scan integration", () => {
   });
 });
 
-describe("slug-collisions detector on non-Latin names", () => {
-  // The detector grouped by the Latin-only slug, which drops non-Latin
-  // words: "Проект release.md" and "Тема release.md" were one `release`
-  // group (a false collision), and the real ladder pair
-  // "Проект.md" + "Проект-2.md" split into `unnamed-<hash>` and `2`.
-  test("two pages whose names differ only in Cyrillic or CJK words are not a collision", () => {
-    writeNote("Notes/Проект release.md");
-    writeNote("Notes/Тема release.md");
-    writeNote("Notes/向量 release.md");
-    writeNote("Notes/索引 release.md");
+describe("slug-collisions detector on names outside the Latin script", () => {
+  // The detector grouped by the Latin-only slug, which drops letters
+  // outside the Latin script: two pages "<word> release.md" whose words
+  // outside it differ were one `release` group (a false collision), and
+  // the real ladder pair "<word>.md" + "<word>-2.md" split into
+  // `unnamed-<hash>` and `2`. The words below are capitalised words of
+  // cased letters outside the Latin script, and words of ideographs.
+  const [cased1 = "", cased2 = ""] = wordsOutsideLatin(2, 6, "lower");
+  const [ideo1 = "", ideo2 = ""] = wordsOutsideLatin(2, 2, "ideograph");
+
+  test("two pages whose names differ only in cased words outside the Latin script or in ideographs are not a collision", () => {
+    writeNote(`Notes/${capitalised(cased1)} release.md`);
+    writeNote(`Notes/${capitalised(cased2)} release.md`);
+    writeNote(`Notes/${ideo1} release.md`);
+    writeNote(`Notes/${ideo2} release.md`);
     expect(collisions()).toEqual([]);
   });
 
-  test("a Cyrillic or CJK ladder pair is reported under its own stem", () => {
-    writeNote("Notes/Проект.md");
-    writeNote("Notes/Проект-2.md");
-    writeNote("Notes/向量索引.md");
-    writeNote("Notes/向量索引-2.md");
+  test("a ladder pair of cased letters outside the Latin script or of ideographs is reported under its own stem", () => {
+    writeNote(`Notes/${capitalised(cased1)}.md`);
+    writeNote(`Notes/${capitalised(cased1)}-2.md`);
+    writeNote(`Notes/${ideo1}${ideo2}.md`);
+    writeNote(`Notes/${ideo1}${ideo2}-2.md`);
     const stems = collisions().map((f) => f.evidence.stem);
-    expect(stems.toSorted()).toEqual(["проект", "向量索引"]);
+    expect(stems.toSorted()).toEqual([cased1, `${ideo1}${ideo2}`].toSorted());
   });
 
   test("a device-name ladder pair keeps the stem and finding id the Latin-only grouping gave it", () => {

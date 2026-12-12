@@ -31,25 +31,42 @@ import {
 import { renderPulsePage } from "../../../src/core/view/pulse-page.ts";
 import { boardStore } from "./fixtures/board-store.ts";
 import { at, claimAndItem, projectRec, raiseRec, ref, transitionRec } from "./fixtures/records.ts";
+import {
+  astralLetters,
+  capitalised,
+  casedLettersOutsideLatin,
+  ideographs,
+  rightToLeftLetters,
+  sentenceTerminalsBeyondAscii,
+  wordsOutsideLatin,
+} from "../../helpers/unicode-samples.ts";
 
-/** Sample texts an owner or an agent writes, in three scripts. */
-const RU_SUMMARY = "Какую базу выбрать?";
-const CJK = "数据库";
-const ARABIC = "قاعدة";
+/**
+ * Sample texts an owner or an agent writes, built from Unicode properties:
+ * a question of cased letters outside the Latin script, a word of
+ * ideographs and a word of right-to-left letters.
+ */
+const [head, middle, tail] = wordsOutsideLatin(3, 5, "lower");
+const BOARD_SUMMARY = `${capitalised(head!)} ${middle} ${tail}?`;
+const IDEOGRAPHS = ideographs(3).join("");
+const RIGHT_TO_LEFT = rightToLeftLetters(5).join("");
+/** A sentence end beyond ASCII (Unicode property Sentence_Terminal). */
+const [FAR_STOP] = sentenceTerminalsBeyondAscii(1);
 
-const CYRILLIC = /\p{Script=Cyrillic}/u;
+/** A letter of any script but Latin: no fixed word may hold one, whatever the board's script. */
+const NON_LATIN_LETTER = /(?!\p{Script=Latin})\p{L}/u;
 
-/** A board an earlier release gave the language `ru`, holding one open question of project alpha whose summary is in Cyrillic. */
-function ruBoard() {
+/** A board an earlier release gave the language `fr`, holding one open question of project alpha whose summary is in letters outside the Latin script. */
+function nonLatinBoard() {
   const board = boardStore("o2b-pulse-english-");
-  board.setting("pulse.language", "ru");
-  board.put(claimAndItem({ at: at(0), summary: RU_SUMMARY }).records);
+  board.setting("pulse.language", "fr");
+  board.put(claimAndItem({ at: at(0), summary: BOARD_SUMMARY }).records);
   return board;
 }
 
-describe("a board an earlier release gave the language ru", () => {
+describe("a board an earlier release gave a language other than English", () => {
   test("the Markdown page has English fixed words and the agent's summary untouched", () => {
-    const board = ruBoard();
+    const board = nonLatinBoard();
     try {
       const { snapshot } = board.refresh(at(10));
       const page = renderPulsePage(snapshot);
@@ -57,16 +74,16 @@ describe("a board an earlier release gave the language ru", () => {
       expect(page).toContain("Last change:");
       expect(page).not.toContain("Language");
       expect(page).toContain("1 waiting for the owner");
-      expect(page).toContain(RU_SUMMARY);
-      // The summary is the only text in Cyrillic.
-      expect(CYRILLIC.test(page.replaceAll(RU_SUMMARY, ""))).toBe(false);
+      expect(page).toContain(BOARD_SUMMARY);
+      // The summary is the only text beyond the Latin script.
+      expect(NON_LATIN_LETTER.test(page.replaceAll(BOARD_SUMMARY, ""))).toBe(false);
     } finally {
       board.cleanup();
     }
   });
 
   test("the session block is English and carries the one instruction, naming no language", () => {
-    const board = ruBoard();
+    const board = nonLatinBoard();
     setSystemTime(new Date(at(10)));
     try {
       const workspaceDir = join(dirname(board.root), "alpha");
@@ -76,7 +93,7 @@ describe("a board an earlier release gave the language ru", () => {
       expect(block).toEqual([
         "Pulse board, project alpha: 1 open, 0 answered, 0 notices, 0 stale.",
         PULSE_LANGUAGE_RULE,
-        `=1 question blocked: ${RU_SUMMARY}`,
+        `=1 question blocked: ${BOARD_SUMMARY}`,
         `${PULSE_STRINGS.blockFooter} ${PULSE_ASK_RULE.footer}`,
       ]);
     } finally {
@@ -86,7 +103,7 @@ describe("a board an earlier release gave the language ru", () => {
   });
 
   test("the reply hook's context is English and names no language", () => {
-    const board = ruBoard();
+    const board = nonLatinBoard();
     try {
       const { snapshot } = board.refresh(at(10));
       const index = pulseReplyIndex(board.handle, snapshot);
@@ -96,10 +113,10 @@ describe("a board an earlier release gave the language ru", () => {
       });
       const lines = text.split("\n").slice(1, -1);
       expect(lines[0]).toStartWith("Pulse =1 (question, open, project alpha), summary ");
-      expect(lines[0]).toContain(RU_SUMMARY);
+      expect(lines[0]).toContain(BOARD_SUMMARY);
       expect(lines).toHaveLength(1);
       expect(text).not.toMatch(/language/i);
-      expect(CYRILLIC.test(text.replaceAll(RU_SUMMARY, ""))).toBe(false);
+      expect(NON_LATIN_LETTER.test(text.replaceAll(BOARD_SUMMARY, ""))).toBe(false);
       expect(renderReplyBusy().split("\n").slice(1, -1)).toEqual([PULSE_STRINGS.replyBoardBusy]);
     } finally {
       board.cleanup();
@@ -107,7 +124,7 @@ describe("a board an earlier release gave the language ru", () => {
   });
 
   test("a snapshot an earlier release wrote, with no fixed_words stamp, is rebuilt once and replays nothing", () => {
-    const board = ruBoard();
+    const board = nonLatinBoard();
     try {
       board.refresh(at(10));
       const path = pulseSnapshotPath(board.handle);
@@ -135,7 +152,7 @@ describe("the fixed sentences a snapshot holds", () => {
       const seen = ref(at(2));
       board.put([
         projectRec({ key: "alpha", id: project, letters: "al", at: at(0) }),
-        raiseRec({ item: closed, project_id: project, n: 1, at: at(1), text: RU_SUMMARY }),
+        raiseRec({ item: closed, project_id: project, n: 1, at: at(1), text: BOARD_SUMMARY }),
         raiseRec({ item: seen, project_id: project, n: 2, at: at(2), kind: "notice" }),
         transitionRec({
           item: closed,
@@ -143,7 +160,7 @@ describe("the fixed sentences a snapshot holds", () => {
           at: at(3),
           authority: "human",
           fixed: true,
-          text: "\u0417\u0430\u043a\u0440\u044b\u0442\u043e.",
+          text: "Fermé par le propriétaire depuis un terminal.",
         }),
         transitionRec({
           item: seen,
@@ -152,7 +169,7 @@ describe("the fixed sentences a snapshot holds", () => {
           authority: "human",
           fixed: true,
           via: "seen",
-          text: "\u041f\u0440\u043e\u0441\u043c\u043e\u0442\u0440\u0435\u043d\u043e.",
+          text: "Marqué comme vu par le propriétaire sur la page.",
         }),
       ]);
       const { snapshot } = board.refresh(at(10));
@@ -160,7 +177,7 @@ describe("the fixed sentences a snapshot holds", () => {
       const diff = (id: string) =>
         snapshot.groups.flatMap((g) => g.items).find((i) => i.id === id)!.diff;
       expect(diff(closed).map((e) => [e.op, e.text, e.fixed])).toEqual([
-        ["raised", RU_SUMMARY, false],
+        ["raised", BOARD_SUMMARY, false],
         ["closed", "Closed by the owner from a terminal.", true],
       ]);
       expect(diff(seen).at(-1)!.text).toBe("Marked as seen by the owner on the page.");
@@ -171,21 +188,22 @@ describe("the fixed sentences a snapshot holds", () => {
 });
 
 describe("no spoken text is refused for its script", () => {
-  test("a spoken text in any script passes, and so does a Latin word inside another script", () => {
-    expect(spokenTextProblem(RU_SUMMARY, NO_TOKENS, "spoken_text")).toBeNull();
-    expect(spokenTextProblem(`${ARABIC}.`, NO_TOKENS, "spoken_text")).toBeNull();
-    expect(spokenTextProblem(`${CJK}。`, NO_TOKENS, "spoken_text")).toBeNull();
-    expect(spokenTextProblem(`${ARABIC} merge.`, NO_TOKENS, "spoken_text")).toBeNull();
+  test("a spoken text in any script passes, and so does a Latin word among letters outside the Latin script", () => {
+    expect(spokenTextProblem(BOARD_SUMMARY, NO_TOKENS, "spoken_text")).toBeNull();
+    expect(spokenTextProblem(`${RIGHT_TO_LEFT}.`, NO_TOKENS, "spoken_text")).toBeNull();
+    expect(spokenTextProblem(`${IDEOGRAPHS}${FAR_STOP}`, NO_TOKENS, "spoken_text")).toBeNull();
+    expect(spokenTextProblem(`${RIGHT_TO_LEFT} merge.`, NO_TOKENS, "spoken_text")).toBeNull();
   });
 });
 
 describe("texts in any script are counted by code points", () => {
+  // Letters built from Unicode properties, one per property.
   const scripts = [
-    ["Cyrillic", "ж"],
-    ["CJK", "字"],
-    ["Arabic", "ع"],
+    ["a cased letter outside the Latin script", casedLettersOutsideLatin(1)[0]!.lower],
+    ["an ideograph", ideographs(1)[0]!],
+    ["a right-to-left letter", rightToLeftLetters(1)[0]!],
     // A letter beyond the Basic Multilingual Plane is two UTF-16 units and one code point.
-    ["CJK extension B", "\u{20000}"],
+    ["a letter beyond the Basic Multilingual Plane", astralLetters(1)[0]!],
   ] as const;
 
   for (const [name, letter] of scripts) {

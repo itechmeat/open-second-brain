@@ -13,6 +13,7 @@ import * as continuityStore from "../../../src/core/brain/continuity/store.ts";
 import { appendContinuityRecord } from "../../../src/core/brain/continuity/store.ts";
 import type { ContinuityRecord } from "../../../src/core/brain/continuity/types.ts";
 import type { SessionTurn } from "../../../src/core/brain/sessions/types.ts";
+import { codePointsWhere } from "../../helpers/unicode-samples.ts";
 
 let vault: string;
 
@@ -156,14 +157,19 @@ describe("session recall DAG", () => {
   });
 
   test("line span stays correct when an earlier line lowercases to more code units", () => {
-    // U+0130 (Turkish dotted capital I) lowercases to two code units, so a
-    // match offset taken from the lowercased copy would be shifted ahead of
-    // its true position in the original text. Nine of them on line 1 shift a
-    // line-2 match onto line 3 under the bug; the offset must index the
-    // original text so the line span stays line 2.
+    // A capital whose lowercase is longer in code units than the capital,
+    // so a match offset taken from the lowercased copy would be shifted
+    // ahead of its true position in the original text. Nine of them on
+    // line 1 shift a line-2 match onto line 3 under the bug; the offset
+    // must index the original text so the line span stays line 2.
+    const [longerLower = ""] = codePointsWhere(
+      (ch) => /\p{Lu}/u.test(ch) && ch.toLowerCase().length === ch.length + 1,
+      1,
+    );
+    expect(longerLower).not.toBe("");
     importSessionRecall(vault, {
       sessionId: "session-locale",
-      turns: [turn("t1", "user", `${"İ".repeat(9)}\nreceipts\nfinal line three`)],
+      turns: [turn("t1", "user", `${longerLower.repeat(9)}\nreceipts\nfinal line three`)],
       summaryGroupSize: 2,
       createdAt: "2026-05-20T18:00:00.000Z",
     });

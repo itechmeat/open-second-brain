@@ -146,19 +146,19 @@ describe("listShardedFiles", () => {
 
   test("lists every shard sorted by name and excludes conflict copies", () => {
     touch("2026-08.jsonl");
-    touch("2026-08.devb.jsonl");
-    touch("2026-08.deva.jsonl");
+    touch("2026-08.dev2.jsonl");
+    touch("2026-08.dev1.jsonl");
     touch("2026-08.sync-conflict-20260801-120000-ABCDEFG.jsonl");
     touch("README.md");
     mkdirSync(join(dir, "2026-09.jsonl"));
     const shards = listShardedFiles(dir, MONTH_GRAMMAR);
     expect(shards.map((s) => s.name)).toEqual([
-      "2026-08.deva.jsonl",
-      "2026-08.devb.jsonl",
+      "2026-08.dev1.jsonl",
+      "2026-08.dev2.jsonl",
       "2026-08.jsonl",
     ]);
-    expect(shards.map((s) => s.shardId)).toEqual(["deva", "devb", ""]);
-    expect(shards[0]!.path).toBe(join(dir, "2026-08.deva.jsonl"));
+    expect(shards.map((s) => s.shardId)).toEqual(["dev1", "dev2", ""]);
+    expect(shards[0]!.path).toBe(join(dir, "2026-08.dev1.jsonl"));
   });
 });
 

@@ -7,8 +7,8 @@
 Every item, line and project change SHALL carry `language`: the tag the writing agent stated with the write that made it, `null` when none was stated or no agent wrote the change. The document's top-level `language` SHALL stay a string: the tag of its newest change that carries one, else `en`.
 
 #### Scenario: Two agents and the owner
-- **WHEN** one agent raises an item stating `pt-BR`, another writes work lines stating `ja` after it, and the owner closes the item
-- **THEN** the raise carries `pt-BR`, the line change `ja`, the close `null`, and the document of the first two names `ja`
+- **WHEN** one agent raises an item stating the tag of the user's language, another writes work lines stating `en-GB` after it, and the owner closes the item
+- **THEN** the raise carries the tag of the user's language, the line change `en-GB`, the close `null`, and the document of the first two names `en-GB`
 
 ### Requirement: No fixed sentence is spoken
 

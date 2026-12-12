@@ -6,7 +6,7 @@
  *
  * 1. `String.prototype.normalize("NFKC")` - compatibility composition.
  *    Folds visually-equivalent codepoint variants (fullwidth /
- *    halfwidth Latin, half-width katakana vs full-width, composed vs
+ *    halfwidth Latin, half-width vs full-width letters, composed vs
  *    decomposed accents, ligature decomposition, etc.) into one
  *    canonical form. NFC is too narrow - it keeps the fullwidth
  *    `H` (U+FF28) distinct from the halfwidth `H`. NFKC merges them.
@@ -16,9 +16,8 @@
  *    Unicode case mapping (per the spec it uses the
  *    `String.prototype.toLowerCase` algorithm from ECMA-262 §22.1).
  *    Not as exhaustive as Python's `str.casefold` but close enough
- *    for vault dedup: Cyrillic capital Te (U+0422) to small te
- *    (U+0442), Greek capital sigma (U+03A3) to small sigma (U+03C3),
- *    Latin capital A with diaeresis (U+00C4) to its small form, etc.
+ *    for vault dedup: a capital letter of any cased script to its small
+ *    form (U+0531 to U+0561, U+03A3 to U+03C3, U+00C4 to U+00E4), etc.
  *
  * The resulting string is suitable as the canonical input to a hash
  * function or as a comparison key for near-duplicate detection.

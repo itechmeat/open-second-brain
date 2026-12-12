@@ -660,7 +660,7 @@ export function slugify(value: string): string {
  * ({@link scopedRuleKey}: NFC, lowercase, NFC again, every other run one
  * `-`, at most {@link SLUG_MAX_LEN} code units, never half of a surrogate
  * pair). `slugify` keeps only `a-z0-9`, so two titles of different
- * Cyrillic words, each beside the Latin word "release", both became
+ * non-Latin words, each beside the Latin word "release", both became
  * `release` and the second record was refused
  * as a duplicate, and a title with no Latin letter had no words at all.
  *
@@ -721,7 +721,7 @@ export function titleIdentity(value: string): string {
 /**
  * The slug of the page a lookup by `value` names, for a lane whose pages
  * were once written under {@link slugify} and are never renamed: an older
- * release dropped a title's non-Latin words (a Cyrillic word beside
+ * release dropped a title's non-Latin words (a non-Latin word beside
  * "release" was `release`), gave a title with no Latin letter `unnamed-<hash>`, and kept
  * a bare Windows device name (`nul`). The {@link titleSlug} page is taken
  * when it is this record: one of its stored titles matches `value` under
@@ -730,7 +730,7 @@ export function titleIdentity(value: string): string {
  * itself, a listed slug passed back, or a stored title matches): the
  * value's own old slug, or the old slug of its new slug, where a record
  * whose new slug `value` takes was filed. So a different title that once
- * shared the old slug (another Cyrillic word beside "release") does not
+ * shared the old slug (another non-Latin word beside "release") does not
  * reach the page, and a page
  * at the new slug that holds another record does not hide this one. When
  * nothing matches the answer is the `titleSlug`, which a new record is
@@ -755,7 +755,7 @@ export function resolveTitleSlug(
   if (atSlug !== null && atSlug.some((t) => sameRecord(t, value))) return slug;
   // The old slug of the value, then the old slug of the value's new slug:
   // a record an older release filed under `slugify(S)` whose own new slug
-  // is `S` (a Han title at `unnamed-<hash of that title>`) is the record
+  // is `S` (a title with no ASCII letter at `unnamed-<hash of that title>`) is the record
   // a keying-alike value meets (the same title and an exclamation mark),
   // though the old hash of that value differs.
   for (const candidate of new Set([...legacies, slugify(slug)])) {
@@ -962,8 +962,8 @@ function locate<T>(
     // An absent slug both rules give alike (every ASCII one) reads nothing
     // more: the old helper's answer, unless the lane files a title at more
     // stems than its slugs (an identity-suffixed pledge, whose base may
-    // have been removed). A title that is its own `titleSlug` (a CJK
-    // title) may still sit under its old slug, so it goes on.
+    // have been removed). A title that is its own `titleSlug` (a title
+    // with no ASCII letter) may still sit under its old slug, so it goes on.
     if (listed === null && legacies.length === 0 && lookup.more === undefined) return miss;
   }
   // The old slug of every Unicode form of the value: a title stored as
@@ -986,7 +986,7 @@ function locate<T>(
   }
   // A title with no Latin letter was filed at `unnamed-<hash>` of its exact
   // spelling, spaces included, so the same title typed with other runs of
-  // spaces (one space or three between two Han words) derives another
+  // spaces (one space or three between two words) derives another
   // hash: the lane's
   // hashed old stems are read for the page that stores it. Only such a
   // title pays for the listing.

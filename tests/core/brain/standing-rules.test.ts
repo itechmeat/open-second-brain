@@ -25,6 +25,7 @@ import { join } from "node:path";
 
 import { brainStandingRulesPath } from "../../../src/core/brain/paths.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
+import { caselessLetters, ideographs } from "../../helpers/unicode-samples.ts";
 import {
   STANDING_RULES_HEADER,
   STANDING_RULES_MAX_CHARS_DEFAULT,
@@ -102,8 +103,10 @@ describe("readStandingRules: operator bytes are opaque", () => {
   const LINES = 6;
   const WIDTH = 20;
   const LATIN = bodyOf("a", LINES, WIDTH);
-  const NON_LATIN = bodyOf("ф", LINES, WIDTH);
-  const IDEOGRAPHIC = bodyOf("方", LINES, WIDTH);
+  const [OUTSIDE_LATIN = ""] = caselessLetters(1);
+  const [IDEOGRAPH = ""] = ideographs(1);
+  const NON_LATIN = bodyOf(OUTSIDE_LATIN, LINES, WIDTH);
+  const IDEOGRAPHIC = bodyOf(IDEOGRAPH, LINES, WIDTH);
 
   test("a non-Latin body round-trips byte-identically", () => {
     writeRules(NON_LATIN);
@@ -126,11 +129,11 @@ describe("readStandingRules: operator bytes are opaque", () => {
     const wide = (char: string): string => bodyOf(char, 200, WIDTH);
     writeRules(wide("a"));
     const latin = readStandingRules(vault, { maxChars: cap })!;
-    writeRules(wide("ф"));
+    writeRules(wide(OUTSIDE_LATIN));
     const nonLatin = readStandingRules(vault, { maxChars: cap })!;
     expect(nonLatin.keptLines).toBe(latin.keptLines);
     expect(nonLatin.keptChars).toBe(latin.keptChars);
-    expect(nonLatin.text).toBe(bodyOf("ф", latin.keptLines, WIDTH));
+    expect(nonLatin.text).toBe(bodyOf(OUTSIDE_LATIN, latin.keptLines, WIDTH));
   });
 });
 

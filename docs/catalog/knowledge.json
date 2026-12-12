@@ -216,7 +216,7 @@
       ],
       "limits": [
         "Detection runs only on an explicit detect call; a vault with no notes.read_paths scans nothing",
-        "Single-glyph CJK negations are not detected by the whitespace tokenizer",
+        "A one-ideograph negation in text without word spaces is not detected by the whitespace tokenizer",
         "verify answers available: false unless the tension decision-model use is configured"
       ],
       "surfaces": {

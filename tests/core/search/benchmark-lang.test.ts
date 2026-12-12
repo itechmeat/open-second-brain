@@ -10,8 +10,8 @@
  * moves, so existing datasets without a `lang` field stay valid and the
  * single-language report keeps its numbers.
  *
- * The offline ZH fixture gate that consumes the split lives in
- * `recall-benchmark-zh.test.ts`.
+ * The offline fixture gate that consumes the split lives in its own
+ * test file.
  */
 
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
@@ -40,14 +40,14 @@ describe("lang group folding", () => {
   test("spelling variants of one language fold into one group", () => {
     const dataset = {
       queries: [
-        { id: "q1", query: "a", expected: ["a.md"], lang: " ZH" },
-        { id: "q2", query: "b", expected: ["b.md"], lang: "zh" },
-        { id: "q3", query: "c", expected: ["c.md"], lang: "ZH" },
+        { id: "q1", query: "a", expected: ["a.md"], lang: " FR" },
+        { id: "q2", query: "b", expected: ["b.md"], lang: "fr" },
+        { id: "q3", query: "c", expected: ["c.md"], lang: "FR" },
       ],
     };
     const parsed = parseRecallBenchmarkDataset(dataset);
     const langs = new Set(parsed.queries.map((q) => q.lang));
-    expect([...langs]).toEqual(["zh"]);
+    expect([...langs]).toEqual(["fr"]);
   });
 });
 
@@ -61,9 +61,9 @@ describe("parseRecallBenchmarkDataset lang field", () => {
 
   test("an explicit lang is preserved verbatim", () => {
     const dataset = parseRecallBenchmarkDataset({
-      queries: [{ id: "q1", query: "灰度发布", expected: ["zh-canary.md"], lang: "zh" }],
+      queries: [{ id: "q1", query: "déploiement canari", expected: ["fr-canary.md"], lang: "fr" }],
     });
-    expect(dataset.queries[0]!.lang).toBe("zh");
+    expect(dataset.queries[0]!.lang).toBe("fr");
   });
 
   test("a blank or non-string lang is refused naming the field, like answer", () => {
@@ -108,7 +108,7 @@ function foldExpected(rows: ReadonlyArray<RecallBenchmarkQueryResult>) {
   };
 }
 
-/** The mixed en/zh dataset every gate and fold test below scores. */
+/** The mixed en/fr dataset every gate and fold test below scores. */
 const mixedDataset = () =>
   parseRecallBenchmarkDataset({
     queries: [
@@ -120,13 +120,18 @@ const mixedDataset = () =>
       },
       { id: "en-garden", query: "compost tomato balcony", expected: ["garden.md"] },
       {
-        id: "zh-canary",
-        query: "金丝雀发布 错误预算",
-        expected: ["zh-canary.md"],
-        answer: "错误预算",
-        lang: "zh",
+        id: "fr-canary",
+        query: "déploiement canari budget d'erreurs",
+        expected: ["fr-canary.md"],
+        answer: "budget d'erreurs",
+        lang: "fr",
       },
-      { id: "zh-garden", query: "阳台种植 番茄", expected: ["zh-garden.md"], lang: "zh" },
+      {
+        id: "fr-garden",
+        query: "jardinière balcon tomates",
+        expected: ["fr-garden.md"],
+        lang: "fr",
+      },
     ],
   });
 
@@ -151,13 +156,13 @@ describe("runRecallBenchmark byLang fold", () => {
     );
     writeMd(
       vault,
-      "zh-canary.md",
-      "# 灰度发布笔记\n\n金丝雀发布先把小部分流量切到新版本，再逐步扩大范围，扩量之前要盯住错误预算并演练一次回滚。",
+      "fr-canary.md",
+      "# Notes de déploiement canari\n\nLe déploiement canari envoie d'abord une petite part du trafic vers la nouvelle version, puis élargit la portée pas à pas ; avant d'élargir, surveillez le budget d'erreurs et répétez un retour arrière.",
     );
     writeMd(
       vault,
-      "zh-garden.md",
-      "# 阳台种植笔记\n\n春季把番茄和罗勒移到朝南的花箱，堆肥提前两周翻一次，浇水选在清晨进行。",
+      "fr-garden.md",
+      "# Notes du jardin de balcon\n\nAu printemps, déplacez les tomates et le basilic vers la jardinière exposée au sud, retournez le compost deux semaines avant et arrosez tôt le matin.",
     );
     config = makeConfig({
       vault,
@@ -171,24 +176,24 @@ describe("runRecallBenchmark byLang fold", () => {
 
   test("perQuery rows carry their language and untagged rows read en", async () => {
     const report = await runRecallBenchmark(config, mixedDataset(), { k: 5 });
-    expect(report.perQuery.map((q) => q.lang)).toEqual(["en", "en", "zh", "zh"]);
+    expect(report.perQuery.map((q) => q.lang)).toEqual(["en", "en", "fr", "fr"]);
   });
 
   test("byLang partitions perQuery and folds each group with the overall reduce", async () => {
     const report = await runRecallBenchmark(config, mixedDataset(), { k: 5 });
-    expect(Object.keys(report.byLang).toSorted()).toEqual(["en", "zh"]);
+    expect(Object.keys(report.byLang).toSorted()).toEqual(["en", "fr"]);
     expect(report.byLang["en"]!.total).toBe(2);
-    expect(report.byLang["zh"]!.total).toBe(2);
+    expect(report.byLang["fr"]!.total).toBe(2);
     // The language aggregate IS the overall fold applied to the group.
     expect(report.byLang["en"]).toEqual(
       foldExpected(report.perQuery.filter((q) => q.lang === "en")),
     );
-    expect(report.byLang["zh"]).toEqual(
-      foldExpected(report.perQuery.filter((q) => q.lang === "zh")),
+    expect(report.byLang["fr"]).toEqual(
+      foldExpected(report.perQuery.filter((q) => q.lang === "fr")),
     );
     // Answer-bearing queries are counted per group, not pooled.
     expect(report.byLang["en"]!.answerQueries).toBe(1);
-    expect(report.byLang["zh"]!.answerQueries).toBe(1);
+    expect(report.byLang["fr"]!.answerQueries).toBe(1);
     // The overall numbers stay the pooled ones the report always had.
     expect(report.total).toBe(4);
     expect(report.answerQueries).toBe(2);
@@ -236,13 +241,13 @@ describe("runRerankEvalGate per-language deltas", () => {
     );
     writeMd(
       vault,
-      "zh-canary.md",
-      "# 灰度发布笔记\n\n金丝雀发布先把小部分流量切到新版本，再逐步扩大范围，扩量之前要盯住错误预算并演练一次回滚。",
+      "fr-canary.md",
+      "# Notes de déploiement canari\n\nLe déploiement canari envoie d'abord une petite part du trafic vers la nouvelle version, puis élargit la portée pas à pas ; avant d'élargir, surveillez le budget d'erreurs et répétez un retour arrière.",
     );
     writeMd(
       vault,
-      "zh-garden.md",
-      "# 阳台种植笔记\n\n春季把番茄和罗勒移到朝南的花箱，堆肥提前两周翻一次，浇水选在清晨进行。",
+      "fr-garden.md",
+      "# Notes du jardin de balcon\n\nAu printemps, déplacez les tomates et le basilic vers la jardinière exposée au sud, retournez le compost deux semaines avant et arrosez tôt le matin.",
     );
     config = makeConfig({
       vault,
@@ -256,8 +261,8 @@ describe("runRerankEvalGate per-language deltas", () => {
 
   test("deltas.byLang carries a hit and MRR delta per language, each equal to the arm difference", async () => {
     const gate = await runRerankEvalGate(config, mixedDataset(), { kind: "local", k: 5 });
-    expect(Object.keys(gate.deltas.byLang).toSorted()).toEqual(["en", "zh"]);
-    for (const lang of ["en", "zh"]) {
+    expect(Object.keys(gate.deltas.byLang).toSorted()).toEqual(["en", "fr"]);
+    for (const lang of ["en", "fr"]) {
       const before = gate.baseline.byLang[lang]!;
       const after = gate.reranked.byLang[lang]!;
       expect(gate.deltas.byLang[lang]!.hitAtK).toBeCloseTo(after.hitAtK - before.hitAtK, 12);
@@ -305,45 +310,45 @@ describe("rerankEvalVerdict blocks on a one-language regression", () => {
     perQuery: [],
     byLang,
   });
-  // Baseline: en weak (the reranker has room to help), zh already perfect.
-  const baseline = report(0.75, 0.75, { en: group(0.5, 0.5), zh: group(1, 1) });
+  // Baseline: en weak (the reranker has room to help), fr already perfect.
+  const baseline = report(0.75, 0.75, { en: group(0.5, 0.5), fr: group(1, 1) });
 
-  test("a zh MRR regression blocks enable despite a pooled lift on both families", () => {
-    // en doubles its numbers; zh loses 0.2 MRR. The pooled delta is
+  test("an MRR regression in the fr group blocks enable despite a pooled lift on both families", () => {
+    // en doubles its numbers; fr loses 0.2 MRR. The pooled delta is
     // +0.25 hit@k and +0.15 MRR - the pooled-only rule read this as
     // enable, which is exactly the M14 hole.
-    const reranked = report(1, 0.9, { en: group(1, 1), zh: group(1, 0.8) });
+    const reranked = report(1, 0.9, { en: group(1, 1), fr: group(1, 0.8) });
     const v = rerankEvalVerdict(baseline, reranked, 0.01, 0.01);
     expect(v.deltas.hitAtK).toBeGreaterThan(0.01);
     expect(v.deltas.mrr).toBeGreaterThan(0.01);
-    expect(v.deltas.byLang["zh"]!.mrr).toBeCloseTo(-0.2, 12);
+    expect(v.deltas.byLang["fr"]!.mrr).toBeCloseTo(-0.2, 12);
     expect(v.improves).toBe(false);
     expect(v.recommendation).toBe("keep-disabled");
   });
 
-  test("a zh hit@k regression blocks enable despite a pooled MRR lift", () => {
-    const reranked = report(0.875, 0.9, { en: group(1, 1), zh: group(0.75, 0.8) });
+  test("a hit@k regression in the fr group blocks enable despite a pooled MRR lift", () => {
+    const reranked = report(0.875, 0.9, { en: group(1, 1), fr: group(0.75, 0.8) });
     const v = rerankEvalVerdict(baseline, reranked, 0.01, 0.01);
     expect(v.deltas.mrr).toBeGreaterThan(0.01);
-    expect(v.deltas.byLang["zh"]!.hitAtK).toBeCloseTo(-0.25, 12);
+    expect(v.deltas.byLang["fr"]!.hitAtK).toBeCloseTo(-0.25, 12);
     expect(v.improves).toBe(false);
     expect(v.recommendation).toBe("keep-disabled");
   });
 
   test("every language lifting enables", () => {
-    const reranked = report(1, 1, { en: group(1, 1), zh: group(1, 1) });
+    const reranked = report(1, 1, { en: group(1, 1), fr: group(1, 1) });
     const v = rerankEvalVerdict(baseline, reranked, 0.01, 0.01);
     expect(v.improves).toBe(true);
     expect(v.recommendation).toBe("enable");
   });
 
   test("a flat language is not a regression", () => {
-    // zh stays exactly where it was while en lifts: no regression, so
+    // fr stays exactly where it was while en lifts: no regression, so
     // the pooled hit@k lift is enough to enable.
-    const reranked = report(0.875, 0.875, { en: group(1, 1), zh: group(1, 1) });
+    const reranked = report(0.875, 0.875, { en: group(1, 1), fr: group(1, 1) });
     const v = rerankEvalVerdict(baseline, reranked, 0.01, 0.01);
-    expect(v.deltas.byLang["zh"]!.hitAtK).toBe(0);
-    expect(v.deltas.byLang["zh"]!.mrr).toBe(0);
+    expect(v.deltas.byLang["fr"]!.hitAtK).toBe(0);
+    expect(v.deltas.byLang["fr"]!.mrr).toBe(0);
     expect(v.improves).toBe(true);
     expect(v.recommendation).toBe("enable");
   });
@@ -363,13 +368,17 @@ describe("o2b search rerank-eval language split", () => {
     configPath = join(tmp, "config.yaml");
     writeFileSync(configPath, `vault: "${vault}"\n`);
     writeMd(vault, "ml.md", "# Machine learning\n\nGradient descent optimizes the loss surface.\n");
-    writeMd(vault, "zh-ml.md", "# 机器学习笔记\n\n梯度下降法沿着损失面往下走，逐步逼近极小值。\n");
+    writeMd(
+      vault,
+      "fr-ml.md",
+      "# Notes d'apprentissage automatique\n\nLa descente de gradient suit la surface de perte vers le bas et s'approche pas à pas d'un minimum.\n",
+    );
     writeFileSync(
       join(tmp, "dataset.json"),
       JSON.stringify({
         queries: [
           { id: "en-q", query: "gradient descent", expected: ["ml.md"] },
-          { id: "zh-q", query: "梯度下降 损失", expected: ["zh-ml.md"], lang: "zh" },
+          { id: "fr-q", query: "descente de gradient perte", expected: ["fr-ml.md"], lang: "fr" },
         ],
       }),
     );
@@ -396,11 +405,11 @@ describe("o2b search rerank-eval language split", () => {
     const out = JSON.parse(res.stdout) as Record<string, Record<string, unknown>>;
     expect(out["baseline"]!["by_lang"]).toMatchObject({
       en: { total: 1 },
-      zh: { total: 1 },
+      fr: { total: 1 },
     });
     expect(out["local"]!["by_lang"]).toMatchObject({
       en: { total: 1 },
-      zh: { total: 1 },
+      fr: { total: 1 },
     });
   });
 
@@ -410,9 +419,9 @@ describe("o2b search rerank-eval language split", () => {
     const out = JSON.parse(res.stdout) as Record<string, Record<string, unknown>>;
     const baselineByLang = out["baseline"]!["by_lang"] as Record<string, Record<string, number>>;
     // The baseline arm is the reference: absolute numbers only.
-    expect(baselineByLang["zh"]).not.toHaveProperty("delta_mrr");
+    expect(baselineByLang["fr"]).not.toHaveProperty("delta_mrr");
     const armByLang = out["local"]!["by_lang"] as Record<string, Record<string, number>>;
-    for (const lang of ["en", "zh"]) {
+    for (const lang of ["en", "fr"]) {
       const d = armByLang[lang]!;
       expect(d).toHaveProperty("delta_hit_at_k");
       expect(d).toHaveProperty("delta_mrr");
@@ -436,6 +445,6 @@ describe("o2b search rerank-eval language split", () => {
     const res = await runCli(args(), { env: { OPEN_SECOND_BRAIN_CONFIG: configPath } });
     expect(res.returncode).toBe(0);
     expect(res.stdout).toContain("en: 1 query(ies)");
-    expect(res.stdout).toContain("zh: 1 query(ies)");
+    expect(res.stdout).toContain("fr: 1 query(ies)");
   });
 });

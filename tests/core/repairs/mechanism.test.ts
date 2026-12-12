@@ -333,19 +333,19 @@ test("a store holding a retired language setting folds without an error", () => 
       partition: "shared",
       stream: "settings",
       kind: "setting-set",
-      body: { authority: "human", key: "view.language", value: "ru" },
+      body: { authority: "human", key: "view.language", value: "fr" },
     },
     {
       partition: "shared",
       stream: "settings",
       kind: "setting-set",
-      body: { authority: "human", key: "pulse.language", value: "ru" },
+      body: { authority: "human", key: "pulse.language", value: "fr" },
     },
   ]);
   const fold = foldSettings(records(store, "shared", "settings"));
   expect(fold.rejected).toEqual([]);
   // The retired key folds as a key this release does not know: kept, with no effect.
-  expect(settingValue(fold, "view.language")).toBe("ru");
+  expect(settingValue(fold, "view.language")).toBe("fr");
   const report = runRepairs({ store });
   expect(report.results.every((r) => r.status !== "failed")).toBe(true);
 });

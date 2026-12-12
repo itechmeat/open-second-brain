@@ -36,6 +36,7 @@ import {
   OLD_PROJECT,
   oldLegacyFiles,
 } from "./fixtures/old-decisions.ts";
+import { capitalised, ideographs, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -100,6 +101,15 @@ function decisionLines(page: string): string[] {
   return (end < 0 ? rest : rest.slice(0, end)).filter((l) => l.startsWith("- "));
 }
 
+/**
+ * A topic title of two words of cased letters outside the Latin script,
+ * built from Unicode properties from U+0400, apart from the fixture's
+ * letters, and the folder its slug names.
+ */
+const [LOG_WORD, RELEASES_WORD] = wordsOutsideLatin(2, 5, "lower", 0x400) as [string, string];
+const LOG_TOPIC = `${capitalised(LOG_WORD)} ${RELEASES_WORD}`;
+const LOG_FOLDER = `${LOG_WORD}-${RELEASES_WORD}`;
+
 describe.each(["switched", "unswitched"] as const)("old decisions, %s machine", (layout) => {
   test("the view's decisions and history pages name each decision by its page's title", () => {
     const a = machineWithOldDecisions(layout);
@@ -122,7 +132,7 @@ describe.each(["switched", "unswitched"] as const)("old decisions, %s machine", 
     const topic = String(
       runTopicAction({
         action: "create",
-        title: "Журнал релизов",
+        title: LOG_TOPIC,
         scope: `project:${OLD_PROJECT}`,
       })["topic"],
     );
@@ -138,7 +148,7 @@ describe.each(["switched", "unswitched"] as const)("old decisions, %s machine", 
     render(a);
     const topicsDir = join(fleet!.parent, "view", "topics");
     // The folder is the slug of the topic's first title.
-    const folder = readdirSync(topicsDir).find((n) => n === "журнал-релизов");
+    const folder = readdirSync(topicsDir).find((n) => n === LOG_FOLDER);
     const rendered = readFileSync(join(topicsDir, folder!, `${folder!}.md`), "utf8");
     expect(decisionLines(rendered).toSorted()).toEqual(
       OLD_DECISION_LINES.map((l) => `- ${l}`).toSorted(),
@@ -155,6 +165,13 @@ describe.each(["switched", "unswitched"] as const)("old decisions, %s machine", 
 });
 
 test("a private decision page's title never names a shared event", () => {
+  // A title with no Latin letter (ideographs, built from the Unicode
+  // property), its first two ideographs the secret, and an option of a
+  // digit and caseless letters outside the Latin script.
+  const title = ideographs(8).join("");
+  const secret = title.slice(0, 2);
+  const [letters] = wordsOutsideLatin(1, 3, "caseless") as [string];
+  const chosen = `1${letters}`;
   fleet = makeFleet(["dev-a"]);
   const a = fleet.machine("dev-a");
   a.use();
@@ -162,7 +179,7 @@ test("a private decision page's title never names a shared event", () => {
   const page = laneEntryRecord({
     lane: "decisions",
     entry: "decision-secret-plan",
-    fields: { type: "decision", id: "decision-secret-plan", title: "Секретный план запуска" },
+    fields: { type: "decision", id: "decision-secret-plan", title },
     text: "",
     authority: "agent",
     private: true,
@@ -170,7 +187,7 @@ test("a private decision page's title never names a shared event", () => {
   const event = logEventRecord({
     timestamp: "2026-11-21T09:00:00Z",
     eventType: "decision-record",
-    body: { decision: "[[decision-secret-plan]]", chosen: "одна страница", agent: "t4" },
+    body: { decision: "[[decision-secret-plan]]", chosen, agent: "t4" },
   });
   appendRecord(store, { ...page, partition: "private", agent: "t4", scope: null });
   appendRecord(store, { ...event, partition: "shared", agent: "t4", scope: null });
@@ -178,13 +195,13 @@ test("a private decision page's title never names a shared event", () => {
   claimSettled(store, foldViewWriter(catchUpSettings(store)!));
   render(a);
   const decisions = viewPage("decisions.md");
-  expect(decisions).toContain("- 2026-11-21: одна страница\n");
-  expect(decisions).not.toContain("Секретный");
+  expect(decisions).toContain(`- 2026-11-21: ${chosen}\n`);
+  expect(decisions).not.toContain(secret);
   const records = a.records();
   const privateIds = new Set(records.filter((r) => r.kind === "lane-entry").map((r) => r.id));
   const [shared] = topicCandidates(records, privateIds);
   // The slug's words, as for an event whose page this reader does not hold.
-  expect(shared?.text).toBe("secret plan: одна страница");
+  expect(shared?.text).toBe(`secret plan: ${chosen}`);
 });
 
 /**
@@ -199,8 +216,20 @@ describe.each([
   { order: "public, then private", winner: "private" },
   { order: "private, then public", winner: "public" },
 ] as const)("a decision page written $order", ({ winner }) => {
-  const PUBLIC = "Публичный план релиза";
-  const PRIVATE = "План <private>тайный</private> релиза";
+  // Words of caseless letters outside the Latin script, built from Unicode
+  // properties: a public title, a title with a private word, an option and
+  // a topic named like the titles' last word.
+  const [OPEN, LAUNCH, PLAN, HIDDEN, ONE, PAGE] = wordsOutsideLatin(6, 2, "caseless") as [
+    string,
+    string,
+    string,
+    string,
+    string,
+    string,
+  ];
+  const PUBLIC = `${OPEN} ${LAUNCH} ${PLAN}`;
+  const PRIVATE = `${LAUNCH} <private>${HIDDEN}</private> ${PLAN}`;
+  const CHOSEN = `${ONE} ${PAGE}`;
 
   function machine(): { a: Machine; topic: string } {
     fleet = makeFleet(["dev-a"]);
@@ -224,7 +253,7 @@ describe.each([
       eventType: "decision-record",
       body: {
         decision: "[[decision-plan-x]]",
-        chosen: "одна страница",
+        chosen: CHOSEN,
         agent: "t4",
         project: OLD_PROJECT,
       },
@@ -233,7 +262,7 @@ describe.each([
     claimViewWriter(store, { agent: "t" });
     claimSettled(store, foldViewWriter(catchUpSettings(store)!));
     const topic = String(
-      runTopicAction({ action: "create", title: "План", scope: `project:${OLD_PROJECT}` })["topic"],
+      runTopicAction({ action: "create", title: PLAN, scope: `project:${OLD_PROJECT}` })["topic"],
     );
     const id = decisionEvents(a)[0]!.id;
     runTopicAction({ action: "assign", topic, record: id });
@@ -241,7 +270,7 @@ describe.each([
   }
 
   /** What a shared surface must say: the public title, or the event alone. */
-  const named = winner === "public" ? `${PUBLIC}: одна страница` : null;
+  const named = winner === "public" ? `${PUBLIC}: ${CHOSEN}` : null;
 
   test("the view's decisions, history and topic pages", () => {
     const { a } = machine();
@@ -249,15 +278,15 @@ describe.each([
     const decisions = viewPage("decisions.md");
     const week = viewPage("history/2026-W47.md");
     const topicsDir = join(fleet!.parent, "view", "topics");
-    const folder = readdirSync(topicsDir).find((n) => n === "план");
+    const folder = readdirSync(topicsDir).find((n) => n === PLAN);
     const topicPage = readFileSync(join(topicsDir, folder!, `${folder!}.md`), "utf8");
     for (const page of [decisions, week, topicPage]) {
-      expect(page).not.toContain("тайный");
+      expect(page).not.toContain(HIDDEN);
       if (named === null) expect(page).not.toContain(PUBLIC);
     }
-    expect(decisions).toContain(`- 2026-11-21: ${named ?? "одна страница"}\n`);
-    expect(week).toContain(`- Decision: ${named ?? "одна страница"}\n`);
-    expect(decisionLines(topicPage)).toEqual([`- ${named ?? "plan x: одна страница"}`]);
+    expect(decisions).toContain(`- 2026-11-21: ${named ?? CHOSEN}\n`);
+    expect(week).toContain(`- Decision: ${named ?? CHOSEN}\n`);
+    expect(decisionLines(topicPage)).toEqual([`- ${named ?? `plan x: ${CHOSEN}`}`]);
   });
 
   test("topic show and its held listing, at local reach and below it", () => {
@@ -268,16 +297,16 @@ describe.each([
         const held = runTopicAction({ action: "show", topic, held: true })["records"] as Array<
           Record<string, unknown>
         >;
-        const expected = named ?? "plan x: одна страница";
+        const expected = named ?? `plan x: ${CHOSEN}`;
         expect(decisionLines(page)).toEqual([`- ${expected}`]);
         // Below local reach a text arrives framed as stored, untrusted text.
         expect(held).toHaveLength(1);
         expect(String(held[0]!["text"])).toContain(expected);
-        expect(String(held[0]!["text"])).not.toContain("тайный");
+        expect(String(held[0]!["text"])).not.toContain(HIDDEN);
       });
     }
     // The planner reads the same.
     const [candidate] = plannerCandidates(a);
-    expect(candidate?.text).toBe(named ?? "plan x: одна страница");
+    expect(candidate?.text).toBe(named ?? `plan x: ${CHOSEN}`);
   });
 });

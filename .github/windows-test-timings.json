@@ -1711,7 +1711,7 @@
     "tests/core/search/chunker-dense-scripts.test.ts": 2049,
     "tests/core/search/chunker-heading-path.test.ts": 6,
     "tests/core/search/chunker.test.ts": 17,
-    "tests/core/search/cjk-tokenizer.test.ts": 7,
+    "tests/core/search/dense-script-tokenizer.test.ts": 7,
     "tests/core/search/co-access.test.ts": 221,
     "tests/core/search/completeness.test.ts": 98,
     "tests/core/search/config.test.ts": 266,

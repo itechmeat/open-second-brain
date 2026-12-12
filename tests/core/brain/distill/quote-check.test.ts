@@ -17,6 +17,7 @@ import {
   QUOTE_SPAN_PREVIEW_MAX_CHARS,
 } from "../../../../src/core/brain/distill/quote-verdict.ts";
 import * as blockResolve from "../../../../src/core/brain/distill/block-resolve.ts";
+import { astralLetters, wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
 
 const SOURCE = [
   "# Restaking",
@@ -206,12 +207,16 @@ describe("checkClaimQuotes - the report", () => {
     expect(res.report!.verified_in_block).toBe(1);
   });
 
-  test("a fabricated quote in CJK running text is checked and unquoted", () => {
-    const res = one({ text: "他说「完全捏造」。" });
+  test("a fabricated quote in running text of ideographs is checked and unquoted", () => {
+    // A script written without word spaces: the corner brackets and the
+    // full stop are glued to the letters. Built from Unicode properties.
+    const [said, made] = wordsOutsideLatin(2, 4, "ideograph");
+    const [open, close, stop] = [0x300c, 0x300d, 0x3002].map((c) => String.fromCodePoint(c));
+    const res = one({ text: `${said}${open}${made}${close}${stop}` });
     expect(res.report!.findings).toEqual([
-      { claim: 0, outcome: QUOTE_CHECK_OUTCOME.notInSource, span: "完全捏造" },
+      { claim: 0, outcome: QUOTE_CHECK_OUTCOME.notInSource, span: made! },
     ]);
-    expect(res.claims[0]!.text).toBe("他说完全捏造。");
+    expect(res.claims[0]!.text).toBe(`${said}${made}${stop}`);
   });
 
   test("a CRLF source verifies a span that crosses its line break", () => {
@@ -226,9 +231,10 @@ describe("checkClaimQuotes - the report", () => {
   });
 
   test("the preview cap never splits an astral code point", () => {
-    // An astral LETTER (CJK Extension B): a span must hold letters or digits.
-    const res = one({ text: `“${"\u{20000}".repeat(200)}”` });
-    expect(res.report!.findings[0]!.span).toBe("\u{20000}".repeat(QUOTE_SPAN_PREVIEW_MAX_CHARS));
+    // An astral LETTER (two UTF-16 code units): a span must hold letters or digits.
+    const [astral] = astralLetters(1);
+    const res = one({ text: `“${astral!.repeat(200)}”` });
+    expect(res.report!.findings[0]!.span).toBe(astral!.repeat(QUOTE_SPAN_PREVIEW_MAX_CHARS));
   });
 
   test("findings index the claim they came from", () => {

@@ -126,7 +126,7 @@ describe("the definition", () => {
   test("every text is English and one, whatever the board language: no per-language variant", () => {
     for (const [name, value] of Object.entries(PULSE_ASK_RULE)) {
       expect(typeof value, name).toBe("string");
-      expect(value, name).not.toMatch(/[\u0400-\u04FF]/u);
+      expect(value, name).not.toMatch(/(?!\p{Script=Latin})\p{L}/u);
     }
   });
 });

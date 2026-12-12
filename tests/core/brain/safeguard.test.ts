@@ -139,7 +139,7 @@ describe("capOutput", () => {
   });
 
   test("multibyte input is not split mid-character", () => {
-    const out = capOutput("я".repeat(200), 100);
+    const out = capOutput("é".repeat(200), 100);
     expect(out.truncated).toBe(true);
     // Every kept character survives intact (no U+FFFD replacement).
     expect(out.text).not.toContain("�");

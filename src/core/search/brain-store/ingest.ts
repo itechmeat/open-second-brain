@@ -16,7 +16,7 @@ import { sha256Hex } from "../../integrity/digest.ts";
 import { STORE_FORMAT_VERSION } from "../../store/constants.ts";
 import type { StoreRecord } from "../../store/envelope.ts";
 import { chunkMarkdown } from "../chunker.ts";
-import { expandTextForCjkFts } from "../cjk-tokenizer.ts";
+import { expandTextForDenseScriptFts } from "../dense-script-tokenizer.ts";
 import { extractEntities } from "../entities.ts";
 import type { Store } from "../store.ts";
 import {
@@ -90,7 +90,7 @@ function indexText(
   const inputs: ChunkInput[] = chunked.chunks.map((c) => ({
     chunkIndex: c.chunkIndex,
     content: c.content,
-    ftsContent: expandTextForCjkFts(c.content),
+    ftsContent: expandTextForDenseScriptFts(c.content),
     contentHash: sha256Hex(c.content),
     startLine: c.startLine,
     endLine: c.endLine,

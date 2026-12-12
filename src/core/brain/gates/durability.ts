@@ -6,7 +6,7 @@
  * before it reaches the inbox. The decision is made from STRUCTURAL signals
  * ONLY - there is deliberately zero built-in natural-language word list, in
  * any language, so the gate behaves identically across scripts (a plain
- * sentence in Russian, Japanese, Arabic, or English is durable unless it
+ * sentence in any script, English or the user's language, is durable unless it
  * carries a structural transient shape).
  *
  * The allowed structural signal classes are:

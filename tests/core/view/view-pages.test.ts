@@ -49,7 +49,7 @@ function seed(): void {
     chosen: "Keep the store outside the vault",
     review_date: "2026-12-01",
   });
-  seedLogEvent(a, MON + 3 * DAY, "note", { text: "Заметка на русском." });
+  seedLogEvent(a, MON + 3 * DAY, "note", { text: "Une note de l’équipe, à relire." });
 }
 
 function render(): void {
@@ -143,7 +143,7 @@ describe("view pages", () => {
         "",
         "## Thursday, 2026-11-05",
         "",
-        "- Заметка на русском.",
+        "- Une note de l’équipe, à relire.",
         "",
       ].join("\n"),
     );
@@ -151,12 +151,12 @@ describe("view pages", () => {
 
   test("a view.language an earlier release stored is read and ignored: fixed words stay English, quoted lines as written", () => {
     seed();
-    seedSetting(a, MON + 4 * DAY, "view.language", "ru");
+    seedSetting(a, MON + 4 * DAY, "view.language", "fr");
     render();
     const english = page("history/2026-W45.md");
     expect(english).toContain("# Week 45 of 2026");
     expect(english).toContain("## Thursday, 2026-11-05");
-    expect(english).toContain("- Заметка на русском.");
+    expect(english).toContain("- Une note de l’équipe, à relire.");
     expect(page("about-me.md")).toContain("# About me");
     expect(page("decisions.md")).toContain(
       "- 2026-11-04: Keep the store outside the vault (review on 2026-12-01)",

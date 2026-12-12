@@ -48,6 +48,7 @@ import {
 import { archiveEntity, upsertEntity } from "../../../src/core/brain/entities/registry.ts";
 import { acquireLockSync, LOCK_WAIT_BUDGET_ENV } from "../../../src/core/brain/sync-lockfile.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../../src/core/graph/visibility.ts";
+import { wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 import { parseFrontmatter, slugify } from "../../../src/core/vault.ts";
 
 const NOW = new Date("2026-06-19T12:00:00Z");
@@ -249,8 +250,16 @@ test("a withheld pledge page reads as absent and the create arm refuses the take
   expect(listPledges(vault, { now: NOW })).toHaveLength(1);
 });
 
+/** Words with no ASCII letter (caseless letters outside the Latin script): `slugify` drops them whole. */
+const [SEND_WORD, TO_WORD, REPORT_WORD] = wordsOutsideLatin(3, 4, "caseless") as [
+  string,
+  string,
+  string,
+];
+
 test("a readable legacy duplicate wins over an earlier withheld current slot", () => {
-  const posted = item({ title: "Отправить Аде migration recap" });
+  const posted = item({ title: `${SEND_WORD} ${TO_WORD} migration recap` });
+  expect(slugify(posted.title)).toBe("migration-recap");
   intake([posted]);
   const title = posted.title;
   const fresh = showPledge(vault, { slug: title })!;
@@ -272,7 +281,8 @@ test("a readable legacy duplicate wins over an earlier withheld current slot", (
 });
 
 test("a mixed-normalization legacy suffix is found by pledge intake", () => {
-  const original = "Отчёт Cafe\u0301";
+  const original = `${REPORT_WORD} Cafe\u0301`;
+  expect(slugify(original)).toBe("cafe");
   const posted = item({ title: original });
   intake([posted]);
   const fresh = showPledge(vault, { slug: original })!;
@@ -283,7 +293,7 @@ test("a mixed-normalization legacy suffix is found by pledge intake", () => {
   const legacy = `cafe-${digest}`;
   renameSync(fresh.path, join(vault, pledgeRel(legacy)));
 
-  const result = intake([item({ title: "Отчёт Café" })]);
+  const result = intake([item({ title: `${REPORT_WORD} Café` })]);
   expect(result.duplicates).toEqual([legacy]);
   expect(result.created).toEqual([]);
 });

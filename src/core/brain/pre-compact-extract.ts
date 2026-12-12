@@ -10,8 +10,8 @@
  * recognizer left on any write path, and a direct contradiction of the
  * rule its sibling {@link ../brain/fact-extract.ts} states in its own
  * header: we cannot enumerate the world's languages, so a per-language
- * phrase list is a defect, not a feature. A session captured in Russian,
- * Japanese or Arabic extracted NOTHING, and the zero was indistinguishable
+ * phrase list is a defect, not a feature. A session captured in a language
+ * other than English extracted NOTHING, and the zero was indistinguishable
  * from "this session recorded no decisions".
  *
  * What is recognised now is the SHAPE of a labelled line - an opening
