@@ -31,7 +31,7 @@ import { PULSE_ASK_RULE } from "./ask-rule.ts";
 import { PULSE_LANGUAGE_RULE } from "./language-rule.ts";
 import { PULSE_BLOCK_CHARS, PULSE_BLOCK_ORIGIN } from "./constants.ts";
 import { openPulseStore } from "./handler.ts";
-import { pulseFolderKeyOf, pulseGroupOf } from "./identity.ts";
+import { pulseFolderKeyOf, pulseGroupOf, pulseKnownIn } from "./identity.ts";
 import { PULSE_STRINGS, pulseGroupLabel, pulseTokenMarks, type PulseStrings } from "./i18n.ts";
 import { readPulseSnapshot, pulseTurnReminderOn, refreshPulse } from "./snapshot.ts";
 import { pulseLiveItems, pulseSections, pulseShownStale } from "./listing.ts";
@@ -258,7 +258,8 @@ export function pulseSessionBlock(input: PulseSessionInput): string {
         ? readPulseSnapshot(opened.store)
         : refreshed.snapshot;
     if (snapshot === null) return "";
-    const group = pulseGroupOf(input.workspaceDir, input.vault);
+    // The group an earlier release gave the folder stays its own while the board holds it.
+    const group = pulseGroupOf(input.workspaceDir, input.vault, pulseKnownIn(snapshot));
     const folderKey = pulseFolderKeyOf(input.workspaceDir, input.vault);
     // The reminder block is only for a board that was read whole: a fold
     // of a partial stream may miss items, so it claims no empty board

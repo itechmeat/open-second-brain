@@ -33,7 +33,7 @@
 import { sessionStamp } from "../src/core/agent-context/session-identity.ts";
 import { hookAuditDir } from "../src/core/brain/paths.ts";
 import { pulseSessionEnd } from "../src/core/pulse/handler.ts";
-import { pulseProjectOf } from "../src/core/pulse/identity.ts";
+import { pulseEarlierProjectOf, pulseProjectOf } from "../src/core/pulse/identity.ts";
 import { appendAuditRecord } from "../src/core/reliability/audit.ts";
 import { deviceHookAuditDir } from "../src/core/view/auto-render.ts";
 import { resolveHookTarget } from "./lib/hook-vault.ts";
@@ -91,7 +91,12 @@ async function main(): Promise<void> {
       const cwd =
         typeof payload.cwd === "string" && payload.cwd.length > 0 ? payload.cwd : process.cwd();
       pulseSessionEnd({
-        caller: { project: pulseProjectOf(cwd, vault), session, authority: "agent" },
+        caller: {
+          project: pulseProjectOf(cwd, vault),
+          earlier: pulseEarlierProjectOf(cwd, vault),
+          session,
+          authority: "agent",
+        },
       });
     } catch (err) {
       audit(vault, "pulse_session_end", {

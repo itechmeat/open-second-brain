@@ -33,11 +33,12 @@ import { realpathSync } from "node:fs";
 import { basename, resolve } from "node:path";
 
 import { writerSessionKey } from "../agent-context/session-identity.ts";
-import { repositoryRootName } from "../brain/git/repo-root.ts";
+import { repositoryRoot, repositoryRootName } from "../brain/git/repo-root.ts";
 import { projectPlaceOf } from "../brain/project-identity.ts";
 import { resolveProjectScope } from "../brain/scope-identity.ts";
 import { scopedRuleKey } from "../brain/scoped-rule-key.ts";
 import { PULSE_OUTSIDE_GROUP, type PulseProjectOrigin } from "./constants.ts";
+import type { PulseSnapshot } from "./types.ts";
 
 /** A project a working folder resolves to. */
 export interface PulseProjectIdentity {
@@ -66,9 +67,20 @@ function canonical(path: string): string {
  * a folder inside a repository or an association belongs to it; a path
  * that cannot be resolved is walked as written.
  */
-export function pulseProjectOf(dir: string | null, vault: string | null): PulseProject | null {
-  return pulseProjectAt(dir, vault)?.project ?? null;
+export function pulseProjectOf(
+  dir: string | null,
+  vault: string | null,
+  known?: PulseKnownProject,
+): PulseProject | null {
+  return pulseProjectAt(dir, vault, known)?.project ?? null;
 }
+
+/**
+ * Whether the board holds a project of key `key` (a project record, empty
+ * ones included): the test that keeps a folder in the group an earlier
+ * release gave it ({@link pulseEarlierProjectOf}).
+ */
+export type PulseKnownProject = (key: string) => boolean;
 
 /** A caller's project and the folder it is named after, `null` outside projects. */
 export interface PulseProjectPlace {
@@ -86,9 +98,77 @@ export interface PulseProjectPlace {
  * {@link pulseProjectOf}) with the folder it is named after; `null` with no
  * working directory.
  */
-export function pulseProjectAt(dir: string | null, vault: string | null): PulseProjectPlace | null {
+export function pulseProjectAt(
+  dir: string | null,
+  vault: string | null,
+  known?: PulseKnownProject,
+): PulseProjectPlace | null {
   if (dir === null || dir.trim() === "") return null;
-  return projectOfFolder(canonical(dir), vault);
+  const folder = canonical(dir);
+  const place = projectOfFolder(folder, vault);
+  if (known === undefined) return place;
+  const earlier = earlierProjectOf(folder, place.project);
+  if (earlier === null || !known(earlier.key)) return place;
+  return { project: earlier, root: repositoryRoot(folder)?.folder ?? null };
+}
+
+/**
+ * The project the release before change topics-by-project gave a caller in
+ * `dir` serving `vault`, when the board may hold a group under it that the
+ * project rule now names otherwise; `null` when the two agree, when the
+ * caller is in an associated folder (both name it alike, and a pointer's
+ * `project` field is the owner's own later word), and with no working
+ * directory.
+ *
+ * That release named a folder outside an association by its repository's
+ * root folder (`repositoryRootName`, the main repository's for a linked
+ * worktree), refused no folder, and read no remote. A folder whose group
+ * the board holds under that key keeps it: upgrading renames, splits and
+ * orphans no group, and the project rule names only a project the board
+ * holds no group of yet. Nothing is moved; the owner moves a group.
+ */
+export function pulseEarlierProjectOf(
+  dir: string | null,
+  vault: string | null,
+): PulseProjectIdentity | null {
+  if (dir === null || dir.trim() === "") return null;
+  const folder = canonical(dir);
+  return earlierProjectOf(folder, projectOfFolder(folder, vault).project);
+}
+
+/** {@link pulseEarlierProjectOf} of the real folder `dir`, whose project is now `now`. */
+function earlierProjectOf(dir: string, now: PulseProject): PulseProjectIdentity | null {
+  if (now !== "outside" && now.origin === "association") return null;
+  const name = repositoryRootName(dir);
+  const key = name === null ? null : scopedRuleKey(name);
+  if (name === null || key === null) return null;
+  if (now !== "outside" && now.key === key) return null;
+  return { origin: "repository", name, key };
+}
+
+/**
+ * Whether snapshot `snapshot` names a project of a key: its projects, empty
+ * ones included, and for a snapshot of an earlier build its groups.
+ */
+export function pulseKnownIn(snapshot: PulseSnapshot): PulseKnownProject {
+  const keys = new Set([
+    ...(snapshot.projects ?? []).map((p) => p.project),
+    ...snapshot.groups.map((g) => g.project),
+  ]);
+  return (key) => keys.has(key);
+}
+
+/**
+ * The caller's project `project`, or the earlier one `earlier` when the
+ * board holds a project of that key (see {@link pulseEarlierProjectOf}).
+ */
+export function settledPulseProject(
+  project: PulseProject | null,
+  earlier: PulseProjectIdentity | null | undefined,
+  known: PulseKnownProject,
+): PulseProject | null {
+  if (project === null || earlier === null || earlier === undefined) return project;
+  return known(earlier.key) ? earlier : project;
 }
 
 /** The project of the real folder `dir` (see {@link pulseProjectOf}). */
@@ -125,8 +205,12 @@ export function pulseGroupKey(project: PulseProject): string {
 }
 
 /** The group of a caller in `dir` serving `vault`, or `null` for no group. */
-export function pulseGroupOf(dir: string | null, vault: string | null): string | null {
-  const project = pulseProjectOf(dir, vault);
+export function pulseGroupOf(
+  dir: string | null,
+  vault: string | null,
+  known?: PulseKnownProject,
+): string | null {
+  const project = pulseProjectOf(dir, vault, known);
   return project === null ? null : pulseGroupKey(project);
 }
 
