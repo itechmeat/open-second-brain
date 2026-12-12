@@ -1638,7 +1638,8 @@ the run that wrote it.
 What you see: one line in `o2b brain doctor`, the rules and the journal of
 runs in `o2b brain repair status`, and, once per release and only when a
 repair changed what your pages show, one notice on the pulse board (an
-agent raises it, in your board language). Nothing asks you a question.
+agent raises it, in the language it speaks with you). Nothing asks you a
+question.
 
 To undo: `o2b brain repair undo --run <id>` or `--rule <id>` (with
 `--target <target>` for one target; `--dry-run` first names them). What

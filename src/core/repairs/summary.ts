@@ -7,9 +7,9 @@
  *    what a page shows on this machine: how many targets each rule
  *    changed, where the detail is, and how the owner undoes it. The agent
  *    is asked to raise one notice for the owner on the pulse board, in the
- *    board language: the product writes no board text itself, since a
- *    board text is in the owner's language and the product hard-wires
- *    none but English.
+ *    language it speaks with the owner: the product writes no board text
+ *    itself, since the board has no language of its own and the product
+ *    hard-wires none but English.
  *  - Once per device and version: a device that runs an older version of
  *    the product (`requirements.ts`), so the owner updates it.
  *
@@ -75,7 +75,7 @@ function sessionLines(deviceStateDir: string): Array<{ key: string; message: str
       key: release,
       message:
         `Content repairs of release ${summary.version} changed what the owner's pages show (${counts}); ` +
-        "nothing was deleted. Raise one pulse notice for the owner, in the board language, with these " +
+        "nothing was deleted. Raise one pulse notice for the owner, in the language you speak with them, with these " +
         "counts, the detail (o2b brain repair status) and the undo (o2b brain repair undo --rule <rule>).",
     });
   }

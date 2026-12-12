@@ -67,8 +67,8 @@ Pages SHALL be plain Markdown readable in any viewer, without YAML frontmatter a
 The fixed words of the view (headings, introductions, labels) SHALL be English. Quoted source text (a rule, a note, a decision, a board answer) SHALL stay as written, in any language.
 
 #### Scenario: A rule written in another language
-- **WHEN** a rule was written in Russian
-- **THEN** its line shows it in Russian under an English heading
+- **WHEN** a rule was written in a language other than English
+- **THEN** its line shows it as written, under an English heading
 
 ### Requirement: Human edits flow back
 An edit the user makes to a view page SHALL be detected by the view writer before it rewrites that page, and recorded in the store as a human record. The last rendered text SHALL be kept in the store as the merge base. Pages that are summaries only (history, the user profile page) SHALL accept edits as corrections that the next render keeps.
