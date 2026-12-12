@@ -482,9 +482,13 @@ describe("a stale lock name this process may not remove", () => {
       expect(removals.calls()).toBe(0);
       expect(caught).not.toBeInstanceOf(LockRemovalRefusedError);
       expect((caught as NodeJS.ErrnoException).code).toBe("ELOCKED");
-      // The release finishes: the next attempt takes the lock.
+      // The release finishes, and the name is free: the next attempt
+      // creates the lock, with no stale lock to remove first.
       releasing = false;
+      rmSync(lockPath, { recursive: true, force: true });
       const release = lockDirSync(target, { stale: 2_000 });
+      expect(removals.calls()).toBe(0);
+      expect(existsSync(lockPath)).toBe(true);
       release();
       expect(existsSync(lockPath)).toBe(false);
     } finally {
@@ -848,7 +852,182 @@ describe("a stale lock two waiters take over", () => {
     release();
     expect(readdirSync(root)).toEqual([]);
   });
+
+  test("a waiter reaching the lock through a linked folder is refused while a waiter through the real one holds the claim", () => {
+    // One lock, two names for its folder: a waiter that names it through
+    // a link to the folder reaches the same stale directory as one that
+    // names the folder itself.
+    const real = join(root, "real");
+    mkdirSync(real);
+    const linked = join(root, "linked");
+    fs.symlinkSync(real, linked, process.platform === "win32" ? "junction" : "dir");
+    const target = join(real, "notes.md");
+    const lockPath = staleLock(target);
+    // The first waiter holds its claim and has looked again at the stale
+    // directory; from inside that second look, after it has read the
+    // directory, the waiter through the link asks for the lock.
+    const realLstat = fs.lstatSync;
+    let looks = 0;
+    let other: unknown = null;
+    let otherRelease: (() => void) | undefined;
+    const spy = spyOn(fs, "lstatSync").mockImplementation(((path, ...rest: unknown[]) => {
+      const stat = (realLstat as (...args: unknown[]) => unknown)(path, ...rest);
+      if (String(path) === lockPath && (looks += 1) === 2) {
+        try {
+          otherRelease = lockDirSync(join(linked, "notes.md"), { stale: STALE });
+        } catch (err) {
+          other = err;
+        }
+      }
+      return stat;
+    }) as typeof fs.lstatSync);
+    let release: (() => void) | undefined;
+    let caught: unknown;
+    try {
+      release = lockDirSync(target, { stale: STALE });
+    } catch (err) {
+      caught = err;
+    }
+    spy.mockRestore();
+    const held = directoryAt(lockPath);
+    otherRelease?.();
+    release?.();
+    // Non-vacuous: the waiter through the link asked inside the second look.
+    expect(looks).toBeGreaterThanOrEqual(2);
+    expect(caught).toBeUndefined();
+    // One holder: the waiter through the link is refused, not handed a
+    // lock whose directory the first waiter then removes and makes again.
+    expect(otherRelease).toBeUndefined();
+    expect((other as NodeJS.ErrnoException | null)?.code).toBe("ELOCKED");
+    expect(held).not.toBeNull();
+    expect(readdirSync(real)).toEqual([]);
+  });
+
+  test("an attempt retried after its probe failed takes a stale lock over with the same checks", async () => {
+    const target = join(root, "retried.md");
+    const lockPath = `${resolve(target)}.lock`;
+    // The first attempt makes the lock directory, and the library's probe
+    // of it fails: the library removes the directory it made and answers
+    // the error, which this caller retries. Before the retry another
+    // holder's lock is left at the name, stale. The retry's look at it
+    // answers only after a third waiter has taken that stale lock over.
+    const realStat = fs.stat;
+    let stats = 0;
+    let third: (() => void) | undefined;
+    const spy = spyOn(fs, "stat").mockImplementation(((path, ...rest: unknown[]) => {
+      if (String(path) !== lockPath) {
+        return (realStat as (...args: unknown[]) => unknown)(path, ...rest);
+      }
+      stats += 1;
+      const answer = rest.pop() as (err: NodeJS.ErrnoException | null, stat?: fs.Stats) => void;
+      if (stats === 1) {
+        process.nextTick(
+          answer,
+          Object.assign(new Error("simulated probe I/O failure"), { code: "EIO" }),
+        );
+        return undefined;
+      }
+      return (realStat as (...args: unknown[]) => unknown)(
+        path,
+        ...rest,
+        (err: NodeJS.ErrnoException | null, stat: fs.Stats) => {
+          if (stats === 2) third = lockDirSync(target, { stale: STALE });
+          answer(err, stat);
+        },
+      );
+    }) as typeof fs.stat);
+    let release: (() => Promise<void>) | undefined;
+    let caught: unknown;
+    try {
+      release = await lockDir(target, {
+        stale: STALE,
+        retries: 1,
+        minTimeoutMs: 1,
+        maxTimeoutMs: 1,
+        retryOnError: (err) => {
+          if (codeOf(err) === "EIO") staleLock(target);
+          return true;
+        },
+      });
+    } catch (err) {
+      caught = err;
+    }
+    spy.mockRestore();
+    const held = directoryAt(lockPath);
+    await release?.();
+    // Non-vacuous: the third waiter took the stale lock over inside the retry's look.
+    expect(third).toBeDefined();
+    // One holder: the retry is refused, the third waiter's lock stands.
+    expect(release).toBeUndefined();
+    expect((caught as NodeJS.ErrnoException | undefined)?.code).toBe("ELOCKED");
+    expect(held).not.toBeNull();
+    third?.();
+    expect(readdirSync(root)).toEqual([]);
+  });
 });
+
+describe("what the lock library learns of a file system", () => {
+  test("two first takes on file systems of different time precision both hold their lock", async () => {
+    // A fresh copy of the lock module: nothing learned yet.
+    const fresh = (await import(
+      `../../src/core/fs-lock.ts?precision-${Date.now()}`
+    )) as typeof import("../../src/core/fs-lock.ts");
+    const fine = join(root, "fine");
+    const coarse = join(root, "coarse");
+    mkdirSync(fine);
+    mkdirSync(coarse);
+    // The folder `coarse` keeps modification times to the second, as FAT
+    // and some network mounts do.
+    const realStat = fs.stat;
+    const spy = spyOn(fs, "stat").mockImplementation(((path, ...rest: unknown[]) => {
+      if (!String(path).startsWith(coarse)) {
+        return (realStat as (...args: unknown[]) => unknown)(path, ...rest);
+      }
+      const answer = rest.pop() as (err: NodeJS.ErrnoException | null, stat?: fs.Stats) => void;
+      return (realStat as (...args: unknown[]) => unknown)(
+        path,
+        ...rest,
+        (err: NodeJS.ErrnoException | null, stat: fs.Stats) => {
+          if (err !== null) return answer(err);
+          const second = new Date(Math.floor(stat.mtime.getTime() / 1000) * 1000);
+          answer(
+            null,
+            new Proxy(stat, {
+              get: (of, key) =>
+                key === "mtime"
+                  ? second
+                  : key === "mtimeMs"
+                    ? second.getTime()
+                    : (Reflect.get(of, key) as unknown),
+            }),
+          );
+        },
+      );
+    }) as typeof fs.stat);
+    const options = { stale: 10_000, retries: 0, minTimeoutMs: 1, maxTimeoutMs: 1 };
+    const takes = await Promise.allSettled([
+      fresh.lockDir(join(fine, "a.md"), options),
+      fresh.lockDir(join(coarse, "b.md"), options),
+    ]);
+    spy.mockRestore();
+    await Promise.all(takes.map((take) => (take.status === "fulfilled" ? take.value() : null)));
+    // A lock the library made is never answered as a failure.
+    for (const target of [join(fine, "a.md"), join(coarse, "b.md")]) {
+      try {
+        lockfile.unlockSync(target, { realpath: false });
+      } catch {
+        // Released above.
+      }
+    }
+    expect(takes.map((take) => take.status)).toEqual(["fulfilled", "fulfilled"]);
+    expect(readdirSync(fine)).toEqual([]);
+    expect(readdirSync(coarse)).toEqual([]);
+  });
+});
+
+function codeOf(err: unknown): string | undefined {
+  return (err as NodeJS.ErrnoException | null)?.code;
+}
 
 describe("a record that cannot be written into a lock name", () => {
   test("the write's error is the answer, and the file the create made is gone", () => {

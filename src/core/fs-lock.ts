@@ -557,16 +557,48 @@ export interface DirLockAttemptOptions {
  * it keeps on that object itself: the precision of a directory's
  * modification time, which it probes with one write per object. Every
  * lock is handed a layer of its own ({@link lockFsFor}), so what the
- * layer of the lock taken last learned is carried to the next
- * ({@link carryLockMemory}), and the probe stays one per process.
+ * layer of a lock learned is carried to the next lock of the same folder
+ * ({@link carryLockMemory}), and the probe stays one per folder: a folder
+ * lies on one file system, and two file systems may keep times to the
+ * millisecond and to the second.
  */
-const lockMemory: object = {};
+const lockMemory = new Map<string, object>();
 
-/** Carry what the layer `from` remembered ({@link lockMemory}) over to the layer `to`. */
+/** How many folders {@link lockMemory} remembers before it forgets the oldest. */
+const LOCK_MEMORY_FOLDERS = 256;
+
+/** What the layers of locks in the folder of `lockPath` learned ({@link lockMemory}). */
+function lockMemoryOf(lockPath: string): object {
+  const folder = dirname(lockPath);
+  let memory = lockMemory.get(folder);
+  if (memory === undefined) {
+    if (lockMemory.size >= LOCK_MEMORY_FOLDERS) {
+      const oldest = lockMemory.keys().next();
+      if (oldest.done !== true) lockMemory.delete(oldest.value);
+    }
+    memory = {};
+    lockMemory.set(folder, memory);
+  }
+  return memory;
+}
+
+/**
+ * Carry what the layer `from` remembered ({@link lockMemory}) over to the
+ * layer `to`, where `to` holds nothing under that key yet. The library
+ * keeps what it learned as a property that cannot be redefined, and two
+ * locks of one folder taken at once both learn it: what `to` holds stays.
+ * Never throws, so a lock the library made is never answered as a failure.
+ */
 function carryLockMemory(from: object, to: object): void {
   for (const key of Object.getOwnPropertySymbols(from)) {
+    if (Object.getOwnPropertyDescriptor(to, key) !== undefined) continue;
     const remembered = Object.getOwnPropertyDescriptor(from, key);
-    if (remembered !== undefined) Object.defineProperty(to, key, remembered);
+    if (remembered === undefined) continue;
+    try {
+      Object.defineProperty(to, key, remembered);
+    } catch {
+      // Not carried: the next lock probes again.
+    }
   }
 }
 
@@ -592,7 +624,8 @@ function attemptDirLockSync(
   lockFs: LockFs,
 ): () => void {
   const lockPath = `${resolve(target)}.lock`;
-  carryLockMemory(lockMemory, lockFs.fs);
+  const memory = lockMemoryOf(lockPath);
+  carryLockMemory(memory, lockFs.fs);
   const outcome = tryCreateLockName(
     lockPath,
     "directory",
@@ -606,7 +639,7 @@ function attemptDirLockSync(
     options.settle,
   );
   if ("created" in outcome) {
-    carryLockMemory(lockFs.fs, lockMemory);
+    carryLockMemory(lockFs.fs, memory);
     return outcome.created;
   }
   throw codeOf(outcome.held) === "ELOCKED" ? outcome.held : heldError(lockPath, outcome.held);
@@ -675,7 +708,8 @@ async function waitForDirLock(
   lockFs: LockFs,
 ): Promise<() => Promise<void>> {
   const lockPath = `${resolve(target)}.lock`;
-  carryLockMemory(lockMemory, lockFs.fs);
+  const memory = lockMemoryOf(lockPath);
+  carryLockMemory(memory, lockFs.fs);
   let delay = options.minTimeoutMs;
   for (let attempt = 0; ; attempt++) {
     let outcome: LockCreateOutcome<() => Promise<void>>;
@@ -704,7 +738,7 @@ async function waitForDirLock(
       continue;
     }
     if ("created" in outcome) {
-      carryLockMemory(lockFs.fs, lockMemory);
+      carryLockMemory(lockFs.fs, memory);
       return outcome.created;
     }
     if (attempt >= options.retries) {
@@ -742,9 +776,11 @@ function sameLockDir(seen: LockDirIdentity | null, now: LockDirIdentity | null):
 /**
  * Prefix of the directory beside a stale lock directory that elects the
  * one taker of it ({@link takeOverStaleLock}): in the lock's folder, this
- * prefix, a hash of the lock's own path and a hash of the stale
- * directory's identity. Its name is as long as this whatever the lock is
- * called, so it fits beside a lock whose own name fills the limit.
+ * prefix and a hash of the stale directory's identity. The name says
+ * nothing of the path a waiter reached the lock by, so waiters that name
+ * one folder by two paths (a link to it, a folder linked above it) claim
+ * one takeover. Its name is as long as this whatever the lock is called,
+ * so it fits beside a lock whose own name fills the limit.
  */
 const LOCK_TAKEOVER_CLAIM_PREFIX = ".o2b-lock-take-";
 
@@ -878,10 +914,8 @@ function claimTakeover(claim: string, staleMs: number): string | null {
 function takeOverStaleLock(lockPath: string, staleMs: number): void {
   const stale = lookAtLockDir(lockPath);
   if (stale === null || stale.mtimeNs / 1_000_000n >= BigInt(Date.now() - staleMs)) return;
-  const claim = join(
-    dirname(lockPath),
-    `${LOCK_TAKEOVER_CLAIM_PREFIX}${shortHash(lockPath)}-${stale.stamp}`,
-  );
+  // Named after the directory alone: two paths to one lock elect one taker.
+  const claim = join(dirname(lockPath), `${LOCK_TAKEOVER_CLAIM_PREFIX}${stale.stamp}`);
   const mine = claimTakeover(claim, staleMs);
   if (mine === null) return;
   try {
@@ -984,16 +1018,38 @@ function lockFsFor(lockPath: string, stale: number, ownsRelease: boolean): LockF
       made = null;
     }
   };
+  /** This layer holds no directory at the lock's name any more. */
+  const forget = (): void => {
+    taken = false;
+    made = undefined;
+  };
   const remove = (path: fs.PathLike, ...rest: unknown[]): void => {
-    // Before this lock made its directory, the library removes a lock it judged stale.
-    if (!taken) {
-      if (isLock(path)) takeOverStaleLock(lockPath, stale);
-      else plainRemoval(path, ...rest);
+    if (!isLock(path)) {
+      plainRemoval(path, ...rest);
       return;
     }
+    // Before this lock made its directory, the library removes a lock it judged stale.
+    if (!taken) {
+      takeOverStaleLock(lockPath, stale);
+      return;
+    }
+    // The removal of the directory this lock made: its release, or the
+    // clean-up of an attempt whose probe of the directory failed, which a
+    // caller may retry through this same layer. Either way the layer holds
+    // nothing at the name afterwards, so a stale lock the retry finds there
+    // is taken over with the same checks as at the first attempt.
     // Still open: a takeover between this look and the removal; a path cannot name the folder.
-    if (ownsRelease && isLock(path) && !isOwn()) return;
-    plainRemoval(path, ...rest);
+    if (ownsRelease && !isOwn()) {
+      forget();
+      return;
+    }
+    try {
+      plainRemoval(path, ...rest);
+    } catch (err) {
+      if (codeOf(err) === "ENOENT") forget();
+      throw err;
+    }
+    forget();
   };
   const lockFs: Record<string, unknown> = {
     ...FS_CALLS,
