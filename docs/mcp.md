@@ -1114,7 +1114,13 @@ Since 1.79.0 the HTTP transport also answers per-agent credentials. `o2b mcp
 token mint` (or `o2b bootstrap --token`) mints a named token per agent into
 the vault's hash-at-rest store (`.open-second-brain/secrets/mcp-tokens.json`;
 only a sha-256 hash and a non-secret prefix are stored, the material is shown
-exactly once). A request whose `Authorization: Bearer` or `X-API-Key`
+exactly once). The mint refuses a placeholder agent name - one the identity
+layer treats as absent, a harness's own name among them - with exit 2, the
+refusal `o2b bootstrap --token` gives. A token minted under such a name before
+the refusal existed keeps authenticating: `o2b mcp token list` flags it and
+`o2b brain doctor` reports it as `mcp-token-placeholder-agent`. Every write of
+a token's holder is recorded under the name the token was minted for,
+`brain_note` included. A request whose `Authorization: Bearer` or `X-API-Key`
 credential matches a stored token authenticates as that token's agent for
 that one request - identity threads as a request parameter, never as server
 state, so concurrent callers with different tokens never observe each other's

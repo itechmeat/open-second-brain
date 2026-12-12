@@ -377,6 +377,25 @@ describe("brain_write_batch - the lint attached to the receipt", () => {
     expect(PAGE_LINT_KEY in res).toBe(false);
   });
 
+  test("a token under a placeholder name has its log line recorded under that name", async () => {
+    // The batch's config identity is the one `beforeEach` names; the
+    // request came on a credential minted for a name the placeholder
+    // filter drops. The line is the token's, as the brain_note tool
+    // records it.
+    const tokenCtx: ServerContext = {
+      ...ctx,
+      requestIdentity: { agent: "codex", via: "token" },
+    };
+    await tool.handler(tokenCtx, {
+      operations: [{ op: "append_log_line", text: "shipped the thing" }],
+    });
+    const day = readLogDay(vault, new Date().toISOString().slice(0, 10));
+    const notes = day.entries.filter((e) => e.eventType === BRAIN_LOG_EVENT_KIND.note);
+    expect(notes).toHaveLength(1);
+    expect(JSON.stringify(notes[0])).toContain("codex");
+    expect(JSON.stringify(notes[0])).not.toContain("claude");
+  });
+
   test("a byte-identical rewrite that skipped names no page for the lint", async () => {
     // The write that happened carries its finding; the re-apply that
     // skipped carries the receipt but no lint, the same rule the

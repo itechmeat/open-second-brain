@@ -35,6 +35,7 @@ import { queryDecisionLedger } from "../../src/core/brain/permissions/ledger.ts"
 import { mintAgentToken } from "../../src/core/brain/secrets/token-store.ts";
 import { GATE_MODE } from "../../src/core/integrity/stamp.ts";
 import { JSONRPC_VERSION } from "../../src/mcp/protocol.ts";
+import { plantAgentToken } from "../helpers/mcp-tokens.ts";
 
 let vault: string;
 let handle: HttpServerHandle | null = null;
@@ -249,6 +250,29 @@ describe("write-side decisions answer for the token's agent", () => {
     expect(JSON.stringify(noteRows)).not.toContain("operator");
   });
 
+  test("a token under a placeholder name has its brain_note recorded under that name", async () => {
+    // Minted before the mint refused placeholder names.
+    const tokenMaterial = plantAgentToken(vault, "mcp_token_codex", "codex");
+    await start();
+    const body = await postJson(
+      rpc("tools/call", 1, {
+        name: "brain_note",
+        arguments: { text: "shipped the thing" },
+      }),
+      tokenMaterial,
+    );
+    const result = (body.result as Record<string, any>).structuredContent as Record<string, any>;
+    expect(body.error).toBeUndefined();
+    // The receipt and the log line name the credential's agent as it was
+    // minted, the name the other log writers record for the same caller;
+    // the placeholder filter must not trade it for the config identity.
+    expect(result["agent"]).toBe("codex");
+    const noteRows = logRows().filter((row) => row["kind"] === "note");
+    expect(noteRows.length).toBeGreaterThan(0);
+    expect(JSON.stringify(noteRows)).toContain("codex");
+    expect(JSON.stringify(noteRows)).not.toContain("operator");
+  });
+
   test("a token caller's brain_expire without agent stamps the token's agent in the audit log", async () => {
     const { tokenMaterial } = mintAgentToken(vault, "mcp_token_bob", "bob");
     writePreference(vault, {
@@ -349,5 +373,26 @@ describe("the identity fallback answers for tokens only", () => {
     const setRows = logRows().filter((row) => row["kind"] === "expiration-set");
     expect(setRows).toHaveLength(1);
     expect((setRows[0]!["payload"] as Record<string, unknown>)["agent"]).toBe("bob");
+  });
+
+  test("a token identity under a placeholder name is stamped as it was minted", async () => {
+    setEnv("VAULT_AGENT_NAME", "cfgagent");
+    configHome = mkdtempSync(join(tmpdir(), "o2b-identity-cfg-"));
+    const configPath = join(configHome, "config.yaml");
+    writeFileSync(configPath, `vault: ${vault}\nagent_name: cfgagent\n`);
+    const noteTool = FEEDBACK_TOOLS.find((t) => t.name === "brain_note")!;
+    const ctx = {
+      vault,
+      configPath,
+      repoRoot: null,
+      requestIdentity: { agent: "codex", via: "token" as const },
+    };
+    const note = (await noteTool.handler(ctx, { text: "token note" })) as Record<string, unknown>;
+    // A placeholder name is filtered out of a caller's `agent` argument;
+    // minted into a credential it is the caller's identity, and is kept.
+    expect(note["agent"]).toBe("codex");
+    const noteRows = logRows().filter((row) => row["kind"] === "note");
+    expect(noteRows).toHaveLength(1);
+    expect(JSON.stringify(noteRows)).not.toContain("cfgagent");
   });
 });

@@ -122,6 +122,7 @@ import { gitTrackedStateCheck } from "./doctor/git-tracked-state-check.ts";
 import { secretsSyncExposureCheck } from "./doctor/secrets-sync-check.ts";
 import { logChainCheck } from "./doctor/log-chain-check.ts";
 import { lessonsBlockCheck } from "./doctor/lessons-block-check.ts";
+import { mcpTokenAgentCheck } from "./doctor/mcp-token-agent-check.ts";
 import { attestationCheck } from "./doctor/attestation-check.ts";
 import { checkSemanticHealth } from "./doctor/semantic-health-check.ts";
 import {
@@ -248,6 +249,9 @@ const DOCTOR_CHECKS: ReadonlyArray<DoctorCheck> = Object.freeze([
   syncConflictLogCheck,
   frozenVaultCheck,
   secretsSyncExposureCheck,
+  // The names of the HTTP MCP callers, beside the key material above:
+  // a token under a placeholder agent name records its calls as nobody's.
+  mcpTokenAgentCheck,
   // The git-side twin of the sync-exposure check above: derived state
   // the vault scope ignores but git still carries (t_206562ae).
   gitTrackedStateCheck,
