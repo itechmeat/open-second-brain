@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { redactRawOutput } from "../../src/core/redactor.ts";
-import { LINEAR_CEILING_MS } from "../helpers/linear-time.ts";
+import { expectLinear, LINEAR_TEST_TIMEOUT_MS } from "../helpers/linear-time.ts";
 import { Draw } from "../helpers/redactor-corpus.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
 
@@ -211,22 +211,45 @@ describe("generated quoted values", () => {
   });
 });
 
+/**
+ * Each reading is timed at a size and at four times that size in the same
+ * process, and the ratio of the best times is bounded (see
+ * `tests/helpers/linear-time.ts`): linear work gives about 4, quadratic work
+ * about 16, whatever the speed of the machine.
+ */
 describe("the readings of long values stay linear", () => {
-  const LONG = 256 * 1024;
-  for (const [form, text] of [
-    ["a long closed JSON value", `{"db_password": "${"a b ".repeat(LONG / 4)}", "x": 1}`],
-    ["a long closed env value", `PASSWORD="${"a b ".repeat(LONG / 4)}" tail`],
-    ["a long closed value of doubled quotes", `password: '${"a'' ".repeat(LONG / 4)}' tail`],
-    ["a long closed value of escapes", `"db_password": "${'a\\" '.repeat(LONG / 5)}" tail`],
-    ["many long values", `{"db_password": "${"a b ".repeat(1100)}", `.repeat(LONG / 4500)],
-    ["many unclosed long values", `--password "${"a b ".repeat(1100)}\n`.repeat(LONG / 4500)],
-    ["a long value across lines", `password: "${"a b\n".repeat(LONG / 4)}" tail`],
-    ["a long unclosed value across lines", `DB_PASSWORD="${"a b\n".repeat(LONG / 4)}`],
-  ] as const) {
-    test(form, () => {
-      const started = performance.now();
-      redactRawOutput(text, { maxInput: Number.POSITIVE_INFINITY, redactTokens: true });
-      expect(performance.now() - started).toBeLessThan(LINEAR_CEILING_MS);
-    });
+  const SIZE = 64 * 1024;
+  const CASES: ReadonlyArray<readonly [string, (n: number) => string, number]> = [
+    ["a long closed JSON value", (n) => `{"db_password": "${"a b ".repeat(n / 4)}", "x": 1}`, SIZE],
+    ["a long closed env value", (n) => `PASSWORD="${"a b ".repeat(n / 4)}" tail`, SIZE],
+    [
+      "a long closed value of doubled quotes",
+      (n) => `password: '${"a'' ".repeat(n / 4)}' tail`,
+      SIZE / 2,
+    ],
+    [
+      "a long closed value of escapes",
+      (n) => `"db_password": "${'a\\" '.repeat(n / 5)}" tail`,
+      SIZE / 2,
+    ],
+    // Sized in entries of about 4500 characters each.
+    ["many long values", (n) => `{"db_password": "${"a b ".repeat(1100)}", `.repeat(n), 4],
+    ["many unclosed long values", (n) => `--password "${"a b ".repeat(1100)}\n`.repeat(n), 2],
+    ["a long value across lines", (n) => `password: "${"a b\n".repeat(n / 4)}" tail`, SIZE],
+    ["a long unclosed value across lines", (n) => `DB_PASSWORD="${"a b\n".repeat(n / 4)}`, SIZE],
+  ];
+  for (const [form, build, size] of CASES) {
+    test(
+      form,
+      () => {
+        expectLinear(
+          build,
+          (text) =>
+            redactRawOutput(text, { maxInput: Number.POSITIVE_INFINITY, redactTokens: true }),
+          size,
+        );
+      },
+      LINEAR_TEST_TIMEOUT_MS,
+    );
   }
 });
