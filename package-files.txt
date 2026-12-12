@@ -1850,6 +1850,7 @@ src/core/store/store-write.ts
 src/core/store/test-isolation.ts
 src/core/store/torn-line.ts
 src/core/store/ulid.ts
+src/core/store/vault-of-store.ts
 src/core/store/verified-prefixes.ts
 src/core/strings.ts
 src/core/surface/descriptor.ts
@@ -1988,6 +1989,7 @@ src/mcp/brain/ner-tools.ts
 src/mcp/brain/notes-shared.ts
 src/mcp/brain/notes-tools.ts
 src/mcp/brain/notes-write-tools.ts
+src/mcp/brain/owner-quote.ts
 src/mcp/brain/pack-context-tools.ts
 src/mcp/brain/pack-preset-tools.ts
 src/mcp/brain/pack-receipt-tools.ts

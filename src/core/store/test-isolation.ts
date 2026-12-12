@@ -11,10 +11,17 @@
  * store under the machine's real device id: two sample decisions with
  * their review obligations reached a live store that way.
  *
- * A test runner is recognised by the entry file of the process: `bun
- * test` runs with the test file as `process.argv[1]`. A product process
- * (the CLI, a hook, the MCP server) never has a `*.test.*` or `*.spec.*`
- * file as its entry, so this check cannot refuse a product write. A child
+ * A test runner is recognised by two signs together: the entry file of
+ * the process is a `*.test.*` or `*.spec.*` file (`bun test` runs with
+ * the first test file as `process.argv[1]`, a run of a folder included),
+ * and `NODE_ENV` is set (`bun test`, like the other runners, sets it to
+ * `test` when it is not set). A product process (the CLI, a hook, the MCP
+ * server) never has a test file as its entry, so this check cannot refuse
+ * a product write; a user's own script that happens to be named
+ * `*.test.ts`, run with `bun run` and no `NODE_ENV`, is not refused
+ * either. Limits: a test run under a `NODE_ENV` the developer set to
+ * something else is still recognised (the variable is set); a script
+ * named like a test and run with `NODE_ENV` set is refused. A child
  * process a test spawns inherits the marker from the preload's
  * environment; a child of a test run without the preload is not a test
  * runner and is not recognised here.
@@ -42,7 +49,8 @@ export class UnisolatedTestWriteError extends Error {
 
 /** Throws {@link UnisolatedTestWriteError} when a test runner without the preload writes. */
 export function assertIsolatedTestWrite(): void {
-  underTestRunner ??= TEST_ENTRY_RE.test(process.argv[1] ?? "");
+  underTestRunner ??=
+    TEST_ENTRY_RE.test(process.argv[1] ?? "") && process.env["NODE_ENV"] !== undefined;
   if (!underTestRunner) return;
   if (process.env[TEST_PRELOAD_ENV] === "1") return;
   throw new UnisolatedTestWriteError();

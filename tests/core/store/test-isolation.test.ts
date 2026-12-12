@@ -117,3 +117,76 @@ test("a suite test file run from another directory stops before it writes the st
   expect(said).toContain("runs without the suite's preload");
   expect(recordFiles(s.root)).toEqual([]);
 }, 90_000);
+
+/** A probe file under `parent` that writes the store named by the environment, as a test or a script. */
+function probeFile(parent: string, name: string, asTest: boolean): string {
+  const path = join(parent, name);
+  const write = [
+    `appendRecord(openStore({ root: process.env.OPEN_SECOND_BRAIN_STORE_ROOT!, device: 'probe' }), {`,
+    '  partition: "shared", stream: "log", kind: "log-event", agent: "t",',
+    '  body: { timestamp: "2026-12-01T00:00:00Z", event_type: "note", body: { text: "probe" } },',
+    "});",
+  ];
+  writeFileSync(
+    path,
+    [
+      ...(asTest ? ['import { test } from "bun:test";'] : []),
+      `import { appendRecord } from ${JSON.stringify(join(REPO, "src/core/store/appender.ts"))};`,
+      `import { openStore } from ${JSON.stringify(join(REPO, "src/core/store/store-open.ts"))};`,
+      ...(asTest ? ['test("writes", () => {', ...write, "});"] : write),
+    ].join("\n"),
+  );
+  return path;
+}
+
+/** The environment of a run outside the suite: no preload mark, no test mode of this run. */
+function outsideEnv(root: string): Record<string, string> {
+  const env: Record<string, string> = { ...(process.env as Record<string, string>) };
+  delete env[TEST_PRELOAD_ENV];
+  delete env["NODE_ENV"];
+  env["OPEN_SECOND_BRAIN_STORE_ROOT"] = root;
+  return env;
+}
+
+test("a directory of test files run from another directory stops before it writes", () => {
+  const s = store();
+  const parent = mkdtempSync(join(tmpdir(), "o2b-test-isolation-dir-"));
+  cleanups.push(() => rmSync(parent, { recursive: true, force: true }));
+  const dir = join(parent, "suite");
+  mkdirSync(dir);
+  probeFile(dir, "a.test.ts", true);
+  probeFile(dir, "b.test.ts", true);
+  const cwd = join(parent, "elsewhere");
+  mkdirSync(cwd);
+  const run = Bun.spawnSync([process.execPath, "test", dir], {
+    cwd,
+    env: outsideEnv(s.root),
+    stdout: "pipe",
+    stderr: "pipe",
+    timeout: 60_000,
+  });
+  expect(run.exitCode).not.toBe(0);
+  expect(`${run.stdout.toString()}${run.stderr.toString()}`).toContain(
+    "runs without the suite's preload",
+  );
+  expect(recordFiles(s.root)).toEqual([]);
+}, 90_000);
+
+test("a user's own script whose name ends in .test.ts, run as a script, writes", () => {
+  const s = store();
+  const parent = mkdtempSync(join(tmpdir(), "o2b-test-isolation-script-"));
+  cleanups.push(() => rmSync(parent, { recursive: true, force: true }));
+  const script = probeFile(parent, "check.test.ts", false);
+  const run = Bun.spawnSync([process.execPath, "run", script], {
+    cwd: parent,
+    env: outsideEnv(s.root),
+    stdout: "pipe",
+    stderr: "pipe",
+    timeout: 60_000,
+  });
+  expect(`${run.stdout.toString()}${run.stderr.toString()}`).not.toContain(
+    "runs without the suite's preload",
+  );
+  expect(run.exitCode).toBe(0);
+  expect(recordFiles(s.root).length).toBe(1);
+}, 90_000);

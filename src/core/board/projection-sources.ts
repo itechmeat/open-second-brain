@@ -94,25 +94,28 @@ export function localProjectedSources(
   vault: string | null,
   now: Date,
   readable: (rel: string) => boolean,
+  configPath?: string,
 ): ProjectedSources {
   const root = laneVaultRoot(vault);
   const partial: string[] = [];
+  // A pledge or an obligation a content repair holds in quarantine (a
+  // test run's sample) is not projected (`repairs/records.ts`).
+  const quarantined = laneQuarantine(configPath);
   let pledges: PledgeSource[] = [];
   try {
-    pledges = listPledges(root, { now, readable, includeFulfilled: true }).map((item) => ({
-      slug: item.slug,
-      title: item.title,
-      due: item.due,
-      fulfilled: item.fulfilled,
-    }));
+    pledges = listPledges(root, { now, readable, includeFulfilled: true })
+      .filter((item) => !quarantined.has(laneTarget("pledges", item.slug)))
+      .map((item) => ({
+        slug: item.slug,
+        title: item.title,
+        due: item.due,
+        fulfilled: item.fulfilled,
+      }));
   } catch {
     partial.push(PLEDGES_SOURCE);
   }
   let obligations: ObligationSource[] = [];
   try {
-    // An obligation a content repair holds in quarantine (a test run's
-    // sample) is not projected (`repairs/records.ts`).
-    const quarantined = laneQuarantine();
     obligations = listObligations(root, { now })
       .filter((item) => readable(obligationStemRel(item.slug)))
       .filter((item) => !quarantined.has(laneTarget("obligations", item.slug)))
@@ -134,9 +137,9 @@ export function localProjectedSources(
 }
 
 /** The lane targets held in quarantine, from the cached lane fold; none when it cannot be read. */
-function laneQuarantine(): ReadonlySet<string> {
+function laneQuarantine(configPath?: string): ReadonlySet<string> {
   try {
-    return laneStoreFold().quarantined ?? new Set();
+    return laneStoreFold(configPath).quarantined ?? new Set();
   } catch {
     return new Set();
   }

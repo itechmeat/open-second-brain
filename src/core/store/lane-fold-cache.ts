@@ -254,6 +254,8 @@ function sharedView(narrow: LaneFolded, whole: LaneFolded): LaneFolded {
     authorities: keep(narrow.authorities),
     unreadable: narrow.unreadable,
     pendingBlobs: narrow.pendingBlobs,
+    // What a content repair holds in quarantine stays held for this caller.
+    ...(narrow.quarantined !== undefined ? { quarantined: narrow.quarantined } : {}),
     ...(unknown ? { partitionUnknown: true as const } : {}),
   };
   return remember(view);

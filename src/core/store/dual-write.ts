@@ -45,6 +45,7 @@
  * and their bodies are built in `dual-write-records.ts`.
  */
 
+import { foreignVaultProblem } from "./vault-of-store.ts";
 import { readFileSync, realpathSync } from "node:fs";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
@@ -503,6 +504,12 @@ export function dualWrite(build: DualWriteBuild, context: DualWriteContext = {})
       if (!(err instanceof NoStoreError)) throw err;
       recordNoStore(err.root);
       return;
+    }
+    // A write for another vault than the one bound to the configured
+    // store stays in that vault's own tree (`vault-of-store.ts`).
+    if (context.store === undefined) {
+      const foreign = foreignVaultProblem(context.vault, context.configPath);
+      if (foreign !== null) throw new Error(foreign);
     }
     appendStoreRecords(store, records, context);
   } catch (err) {

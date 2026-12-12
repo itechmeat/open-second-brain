@@ -48,7 +48,7 @@ import { storeOnlyMode, type StoreOnlyOptions } from "./store-only.ts";
 import { NoStoreError } from "./store-open.ts";
 import { StoreRootInsideVaultError, storesStateDir } from "./store-paths.ts";
 import { noVaultRoot } from "../platform-dirs.ts";
-import { vaultBindingStatus } from "../vault-adapter/vault-binding.ts";
+import { foreignVaultProblem } from "./vault-of-store.ts";
 
 /** Why a store-only write failed. */
 export type StoreWriteFailure =
@@ -163,22 +163,10 @@ export function storeWrite(build: DualWriteBuild, context: DualWriteContext = {}
   }
 }
 
-/**
- * Refuse a store write whose vault is not the vault bound to the
- * configured store (`vault-binding.ts`): another directory than the bound
- * one, at another path or at the bound path after it was replaced. No
- * vault, the no-vault root, and a store with no vault bound pass, as do
- * every caller that names the bound vault.
- */
+/** Refuse a store write whose vault is not the vault bound to the configured store. */
 function assertVaultOfStore(vault: string | null | undefined, configPath?: string): void {
-  if (vault === undefined || vault === null || vault.trim() === "") return;
-  if (vault === noVaultRoot()) return;
-  const status = vaultBindingStatus(vault, configPath !== undefined ? { configPath } : {});
-  if (status.state !== "mismatch") return;
-  throw new StoreWriteError(
-    "store-error",
-    `${status.reason}, so nothing was written to the store (the write was made for ${vault})`,
-  );
+  const problem = foreignVaultProblem(vault, configPath);
+  if (problem !== null) throw new StoreWriteError("store-error", problem);
 }
 
 /** What {@link routeWrite} did. */
