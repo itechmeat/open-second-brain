@@ -246,6 +246,10 @@ export function projectPlaceOf(
     }
     const repository = repositoryRoot(start);
     if (repository === null || !isDirectory(repository.folder)) return null;
+    // A `.git` that leads to no git directory (a worktree whose main
+    // repository moved, a file naming nothing) is no repository: git
+    // itself refuses to work there, and a folder's name alone is no project.
+    if (repository.gitDir === null || !isDirectory(repository.gitDir)) return null;
     if (refusedFolder(repository.folder, vault, options)) return null;
     const remote = repository.gitDir === null ? null : remoteNameOfGitDir(repository.gitDir);
     const remoteKey = remote === null ? null : scopedRuleKey(remote);

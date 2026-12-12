@@ -10,7 +10,7 @@
  */
 
 import { describe, expect, test } from "bun:test";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
@@ -231,6 +231,28 @@ describe("projectIdentityOf", () => {
     const dirConfig = repo(join(root, "dir-config"));
     mkdirSync(join(dirConfig, ".git", "config"), { recursive: true });
     expect(projectIdentityOf(dirConfig, null, opts(root))).toMatchObject({ key: "dir-config" });
+  });
+
+  test("a broken or malformed .git names no project; a bare repository's .git suffix in any case", () => {
+    const root = mkTemp("o2b-identity-broken-");
+    // A worktree whose main repository moved away: its gitdir is gone.
+    const main = repo(join(root, "atlas"));
+    const wt = worktree(main, join(root, "atlas-wt"), "atlas-wt");
+    renameSync(main, join(root, "atlas-moved"));
+    expect(projectIdentityOf(wt, null, opts(root))).toBeNull();
+    // A .git file that names no git directory.
+    const junk = join(root, "junk");
+    mkdirSync(junk, { recursive: true });
+    writeFileSync(join(junk, ".git"), "not a gitdir\n");
+    expect(projectIdentityOf(junk, null, opts(root))).toBeNull();
+    // A bare repository named in upper case, from a worktree.
+    const bare = join(root, "Atlas.GIT");
+    mkdirSync(join(bare, "worktrees", "wt"), { recursive: true });
+    writeFileSync(join(bare, "worktrees", "wt", "commondir"), "../..\n");
+    const linked = join(root, "linked");
+    mkdirSync(linked, { recursive: true });
+    writeFileSync(join(linked, ".git"), `gitdir: ${join(bare, "worktrees", "wt")}\n`);
+    expect(projectIdentityOf(linked, null, opts(root))?.key).toBe("atlas");
   });
 
   test("no process is started: the identity is read from files with an empty PATH", () => {
