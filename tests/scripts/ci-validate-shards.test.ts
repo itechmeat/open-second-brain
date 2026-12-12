@@ -17,7 +17,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
-import { runShellCase } from "../helpers/shell-case.ts";
+import { runShellCase, type ShellCaseResult } from "../helpers/shell-case.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -232,9 +232,26 @@ async function expectVerdicts(
     // under a deadline (tests/helpers/shell-case.ts).
     const run = await runShellCase(first.run!, { shell: "bash", shellArgs: ["-e"], env });
     const want = green(read) ? 0 : 1;
-    expect({ combo, status: run.status === 0 ? 0 : 1 }).toEqual({ combo, status: want });
+    expect({ combo, status: exitOf(run) }).toEqual({ combo, status: want });
   }
 }
+
+/**
+ * Whether a step's script exited 0 (0) or not (1). A script its deadline
+ * killed gave no exit, so it is never read as the failure a case wants.
+ */
+function exitOf(run: ShellCaseResult): 0 | 1 {
+  if (run.timedOut) throw new Error("the script outlived its deadline: no exit to read");
+  return run.status === 0 ? 0 : 1;
+}
+
+describe("the exit of a step's script", () => {
+  test("a script that outlives its deadline is no exit at all", async () => {
+    const run = await runShellCase("sleep 5; exit 0", { shell: "bash", timeoutMs: 200 });
+    expect(run.timedOut).toBe(true);
+    expect(() => exitOf(run)).toThrow();
+  });
+});
 
 /** Every value `ci-scope.sh` writes to each output, and the empty value of a scope that wrote none. */
 const SCOPE_OUTPUTS: Record<string, ReadonlyArray<string>> = {
@@ -284,7 +301,7 @@ describe("ci.yml: an aggregate fails a cancelled run", () => {
       expect(cancel).toHaveLength(1);
       if (process.platform === "win32") return;
       const run = await runShellCase(cancel[0]!.run!, { shell: "bash", shellArgs: ["-e"] });
-      expect(run.status).not.toBe(0);
+      expect(exitOf(run)).toBe(1);
     });
   }
 });
