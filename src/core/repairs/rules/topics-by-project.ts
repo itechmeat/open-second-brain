@@ -46,6 +46,7 @@ import {
   TOPIC_STATUS_KIND,
 } from "../../topics/constants.ts";
 import { foldTopics, topicOfRecord } from "../../topics/fold.ts";
+import { isTopicRecordKind } from "../../topics/records.ts";
 import { PRODUCT_AUTHORITY, REPAIR_UNDO_KIND } from "../records.ts";
 import type { PlannedRecord, RepairRule, Violation } from "../types.ts";
 
@@ -96,7 +97,8 @@ export const topicsByProjectRule: RepairRule = {
   after: [],
   reads: [
     { stream: "topics", kinds: ["*"] },
-    { stream: "log", kinds: ["log-event"] },
+    // Only the notes a topic holds: a log of years holds far more.
+    { stream: "log", kinds: ["log-event"], held: true },
     { stream: "events", kinds: ["signal", REPAIR_UNDO_KIND] },
     { stream: "settings", kinds: ["setting-set", "setting-unset", "setting-entry"] },
   ],
@@ -109,7 +111,13 @@ export const topicsByProjectRule: RepairRule = {
   detect(state) {
     const store = state.store;
     if (store === null) return [];
-    const fold = foldTopics(store.records, { privateIds: store.privateIds });
+    // The fold reads only topic records; the notes it is handed would be
+    // sorted and skipped, at the cost of a copy of every held note.
+    const topicRecords = store.records.filter(
+      (r) =>
+        isTopicRecordKind(r.kind) || r.kind === TOPIC_PROJECT_KIND || r.kind === TOPIC_DORMANT_KIND,
+    );
+    const fold = foldTopics(topicRecords, { privateIds: store.privateIds });
     // The projects the records each topic holds name, shared and private apart.
     const named = new Map<
       string,
@@ -133,7 +141,7 @@ export const topicsByProjectRule: RepairRule = {
     // Topics whose create or status the owner wrote: never repaired over.
     const ownerCreate = new Set<string>();
     const ownerStatus = new Set<string>();
-    for (const r of store.records) {
+    for (const r of topicRecords) {
       if (r.topic === null || r.body["authority"] !== "human" || fold.voided.has(r.id)) continue;
       if (r.kind === TOPIC_CREATE_KIND) ownerCreate.add(r.topic);
       if (r.kind === TOPIC_STATUS_KIND) ownerStatus.add(r.topic);

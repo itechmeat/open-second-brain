@@ -11,7 +11,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { vaultProjectedSources } from "../../../src/core/board/projection-sources.ts";
-import { runRepairs } from "../../../src/core/repairs/runner.ts";
+import { readRepairState, runRepairs } from "../../../src/core/repairs/runner.ts";
 import {
   isLeakedTestSample,
   leakedTestSamplesRule,
@@ -75,6 +75,19 @@ test("the signature needs the fixture's writer, its clock to the millisecond and
   expect(isLeakedTestSample(logEvent("claude-agent", CLOCK, later + 3))).toBe(false);
   // One millisecond off the fixture's clock.
   expect(isLeakedTestSample(logEvent("tester", "2026-08-22T10:00:00.001Z", later + 4))).toBe(false);
+});
+
+test("its read keeps only the log events with a sample's signature, never the whole log", () => {
+  const later = Date.parse(CLOCK) + 90 * DAY;
+  const sample = logEvent("tester", CLOCK, later);
+  const real = [
+    logEvent("claude-agent", new Date(later + 1).toISOString(), later + 1),
+    logEvent("tester", new Date(later + 2).toISOString(), later + 2),
+  ];
+  const state = readRepairState(a, [leakedTestSamplesRule], later + 10);
+  const logIds = state.store!.records.filter((r) => r.kind === "log-event").map((r) => r.id);
+  expect(logIds).toEqual([sample.id]);
+  expect(real.some((r) => logIds.includes(r.id))).toBe(false);
 });
 
 function render(now: number) {
