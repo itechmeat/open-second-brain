@@ -16,6 +16,7 @@ import {
   isEventAnchorSource,
   resolveEventAnchor,
 } from "../../../src/core/search/event-anchor.ts";
+import { capitalised, ideographs, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -71,17 +72,18 @@ describe("forms the design refuses", () => {
     expect(resolveEventAnchor({}, "Signed 2026/03/04 in the meeting.")).toBeNull();
   });
 
-  test("body text in three non-English scripts yields no anchor", () => {
+  test("body text that is not English yields no anchor, in any script", () => {
+    // A date spelled in words in text that is not English, then text in
+    // spaced words of letters outside the Latin script and text of
+    // ideographs with no word spaces, both built from Unicode properties.
+    const words = wordsOutsideLatin(6, 5, "lower");
     expect(
-      resolveEventAnchor(
-        {},
-        "Η συνάντηση έγινε στις τέσσερις Μαρτίου του δύο χιλιάδες είκοσι έξι.",
-      ),
+      resolveEventAnchor({}, "La réunion a eu lieu le quatre mars deux mille vingt-six."),
     ).toBeNull();
     expect(
-      resolveEventAnchor({}, "La reunión fue el cuatro de marzo de dos mil veintiséis."),
+      resolveEventAnchor({}, `${capitalised(words[0]!)} ${words.slice(1).join(" ")}.`),
     ).toBeNull();
-    expect(resolveEventAnchor({}, "会议于二零二六年三月四日举行。")).toBeNull();
+    expect(resolveEventAnchor({}, ideographs(12).join(""))).toBeNull();
   });
 
   test("a clock-relative body derivation yields no anchor, because a stored value derived from a clock drifts", () => {

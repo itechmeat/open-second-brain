@@ -1,7 +1,8 @@
 /**
  * The one shared tag rule (src/core/tags.ts) - review-round regression
  * pins. v1.78.0 shipped the rule with an ASCII letter/underscore onset,
- * which refused Obsidian-valid Unicode tags (#תכנות) and digit-led
+ * which refused Obsidian-valid Unicode tags (a tag of right-to-left
+ * letters, or of letters outside the Latin script) and digit-led
  * non-numeric tags (#2fa, #2024-notes) at the write sites and froze
  * every dream refresh or rewrite carrying such a scope over. The rule
  * is Obsidian's documented grammar now; these tests round-trip the
@@ -15,6 +16,35 @@ import { describe, expect, test } from "bun:test";
 
 import { TAG_RE, extractTagValues, isObsidianTagValue, stripCode } from "../../src/core/tags.ts";
 import { slugify } from "../../src/core/vault.ts";
+import {
+  capitalised,
+  codePointsMatching,
+  ideographs,
+  rightToLeftLetters,
+  wordsOutsideLatin,
+} from "../helpers/unicode-samples.ts";
+
+// Samples built from Unicode properties, not words of a language.
+const RTL = rightToLeftLetters(14);
+/** A tag of right-to-left letters. */
+const RTL_TAG = RTL.slice(0, 5).join("");
+/** A topic of two right-to-left words. */
+const RTL_TOPIC = `${RTL.slice(5, 9).join("")} ${RTL.slice(9).join("")}`;
+/** A tag of two ideographs. */
+const IDEOGRAPH_TAG = ideographs(2).join("");
+/** Four decimal digits beyond ASCII (General Category Nd). */
+const DIGITS_BEYOND_ASCII = codePointsMatching(/\p{Nd}/u, 4).join("");
+/** Lowercase words of cased letters outside the Latin script. */
+const [PAIR, IN_CODE, REAL, TOPIC_WORD] = wordsOutsideLatin(4, 4, "lower") as [
+  string,
+  string,
+  string,
+  string,
+];
+/** A digit-led tag of letters outside the Latin script. */
+const DIGIT_LED = `2${[...PAIR].slice(0, 2).join("")}`;
+/** A tag that starts with a letter outside the Latin script and goes on in Latin letters. */
+const MIXED = `${[...PAIR][0]}odos`;
 
 /** The single tag value TAG_RE captures from `text`, or null. */
 function capturedTag(text: string): string | null {
@@ -33,9 +63,9 @@ describe("isObsidianTagValue — Obsidian's documented grammar", () => {
   });
 
   test("accepts Unicode tags", () => {
-    expect(isObsidianTagValue("תכנות")).toBe(true);
+    expect(isObsidianTagValue(RTL_TAG)).toBe(true);
     expect(isObsidianTagValue("réunion")).toBe(true);
-    expect(isObsidianTagValue("中文")).toBe(true);
+    expect(isObsidianTagValue(IDEOGRAPH_TAG)).toBe(true);
   });
 
   test("accepts digit-led non-numeric values", () => {
@@ -48,7 +78,7 @@ describe("isObsidianTagValue — Obsidian's documented grammar", () => {
     expect(isObsidianTagValue("2024")).toBe(false);
     expect(isObsidianTagValue("42")).toBe(false);
     // Digits are digits in any script: the guard is \p{Nd}, not [0-9].
-    expect(isObsidianTagValue("٢٠٢٤")).toBe(false);
+    expect(isObsidianTagValue(DIGITS_BEYOND_ASCII)).toBe(false);
   });
 
   test("slash characters themselves satisfy the non-digit requirement", () => {
@@ -77,13 +107,13 @@ describe("TAG_RE round-trips the predicate", () => {
       "_under",
       "Foo_1-b/c",
       "trail-",
-      "תכנות",
+      RTL_TAG,
       "réunion",
-      "中文",
+      IDEOGRAPH_TAG,
       "2fa",
       "2024-notes",
       "3d-print",
-      "2αβ",
+      DIGIT_LED,
       "12/34",
     ];
     for (const value of accepted) {
@@ -92,7 +122,7 @@ describe("TAG_RE round-trips the predicate", () => {
   });
 
   test("no refused value is captured whole", () => {
-    const refused = ["", "2024", "42", "٢٠٢٤", "foo bar", "foo.bar", "/leading"];
+    const refused = ["", "2024", "42", DIGITS_BEYOND_ASCII, "foo bar", "foo.bar", "/leading"];
     for (const value of refused) {
       expect(capturedTag(`x #${value}`)).not.toBe(value);
     }
@@ -103,10 +133,10 @@ describe("TAG_RE round-trips the predicate", () => {
   });
 
   test("the index extraction carries digit-led and Unicode tags", () => {
-    expect(extractTagValues("#2fa and #2024-notes plus #תכנות")).toEqual([
+    expect(extractTagValues(`#2fa and #2024-notes plus #${RTL_TAG}`)).toEqual([
       "2fa",
       "2024-notes",
-      "תכנות",
+      RTL_TAG,
     ]);
   });
 
@@ -115,8 +145,10 @@ describe("TAG_RE round-trips the predicate", () => {
   });
 
   test("Unicode tags ride the shared code cleaning like ASCII ones", () => {
-    expect(extractTagValues(stripCode("```\n#תכנות\n```\n\n#τodos"))).toEqual(["τodos"]);
-    expect(extractTagValues(stripCode("inline `#կոդավորված` and #իրական"))).toEqual(["իրական"]);
+    expect(extractTagValues(stripCode(`\`\`\`\n#${RTL_TAG}\n\`\`\`\n\n#${MIXED}`))).toEqual([
+      MIXED,
+    ]);
+    expect(extractTagValues(stripCode(`inline \`#${IN_CODE}\` and #${REAL}`))).toEqual([REAL]);
   });
 });
 
@@ -127,7 +159,7 @@ describe("the slug composer's output obeys the one tag rule", () => {
   // slug, which the rule still refuses. Pin the agreement so the two
   // modules cannot drift.
   test("slugified topics satisfy the rule unless the slug is purely numeric", () => {
-    for (const topic of ["Κώδικας", "2024 retrospective", "foo bar", "בקשת בדיקה"]) {
+    for (const topic of [capitalised(TOPIC_WORD), "2024 retrospective", "foo bar", RTL_TOPIC]) {
       const slug = slugify(topic);
       expect(isObsidianTagValue(slug)).toBe(!/^\d+$/.test(slug));
     }

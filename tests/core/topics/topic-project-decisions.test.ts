@@ -5,7 +5,8 @@
  * decision whose choice alone ("one markdown page") shares no subject word
  * with the notes still groups with them when the topic is made, and is
  * routed to that topic by a later pass. Found on a linked project with a
- * non-Latin hyphenated name, which also names the topic whole.
+ * hyphenated name of cased letters outside the Latin script, which also
+ * names the topic whole.
  */
 import { afterEach, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import { cpSync, mkdirSync, readFileSync, rmSync } from "node:fs";
@@ -30,11 +31,17 @@ import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { lowestTopicBar } from "../../helpers/topic-bar.ts";
 import type { Fleet, Machine } from "../store-migration/fixtures/fleet.ts";
 import { callTool, serverIn, switchedMachine } from "./fixtures/record-project.ts";
+import { capitalised, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
-const PROJECT = "θέμα-τρία";
-const NOTE = "Θέμα-τρία release checklist";
+// Two words of cased letters outside the Latin script, built from Unicode
+// properties: the linked directory's name, and the same name capitalised
+// as the records write it.
+const [ONE, TWO] = wordsOutsideLatin(2, 4, "lower") as [string, string];
+const PROJECT = `${ONE}-${TWO}`;
+const NAME = `${capitalised(ONE)}-${TWO}`;
+const NOTE = `${NAME} release checklist`;
 
 let fleet: Fleet | null = null;
 let savedView: string | undefined;
@@ -56,7 +63,7 @@ interface Project {
   readonly two: MCPServer;
 }
 
-/** A switched machine with a view folder and two sessions in the linked directory `θέμα-τρία`. */
+/** A switched machine with a view folder and two sessions in the linked directory {@link PROJECT}. */
 function project(): Project {
   const made = switchedMachine();
   fleet = made.fleet;
@@ -84,7 +91,7 @@ async function notes(p: Project): Promise<void> {
 async function recordPageFormat(p: Project): Promise<void> {
   await callTool(p.one, "brain_decision", {
     action: "record",
-    title: "Θέμα-τρία release page format",
+    title: `${NAME} release page format`,
     chosen: "one markdown page",
     assumption: "One page is enough for a release",
     review_date: "2027-01-01",
@@ -96,7 +103,7 @@ async function resolveCadence(p: Project): Promise<void> {
   const opened = out(
     await callTool(p.two, "brain_decision", {
       action: "open",
-      title: "Θέμα-τρία release cadence",
+      title: `${NAME} release cadence`,
       question: "How often is the checklist reviewed?",
       options: ["per release", "weekly"],
       agent: "two",
@@ -135,7 +142,7 @@ function heldIds(topic: string): string[] {
 function quarantineLastLine(a: Machine, path: string): void {
   const shared = partitionDir(a.storeRoot, "shared");
   rmSync(join(shared, "blobs"), { recursive: true, force: true });
-  // A byte offset: the shard holds non-Latin text, so a string index is not one.
+  // A byte offset: the shard holds text beyond ASCII, so a string index is not one.
   const bytes = readFileSync(path);
   const offset = bytes.lastIndexOf(0x0a, bytes.length - 2) + 1;
   addQuarantine(a.storeRoot, {
@@ -174,15 +181,15 @@ test("a topic made from a project's notes holds the project's decisions, each li
   const topic = report.created[0]!.topic;
   expect(report.created[0]!.members).toBe(8);
   // The project's name stays whole in the drafted title.
-  expect(report.created[0]!.title).toBe("Θέμα-τρία release checklist");
+  expect(report.created[0]!.title).toBe(`${NAME} release checklist`);
   const held = heldIds(topic);
   for (const e of events) expect(held).toContain(e.id);
 
   const page = String(runTopicAction({ action: "show", topic })["page"]);
   expect(decisionLines(page).toSorted()).toEqual(
     [
-      "- Θέμα-τρία release cadence: per release (resolved open decision)",
-      "- Θέμα-τρία release page format: one markdown page",
+      `- ${NAME} release cadence: per release (resolved open decision)`,
+      `- ${NAME} release page format: one markdown page`,
     ].toSorted(),
   );
 });
@@ -214,12 +221,13 @@ test("a decision of another project is never offered this project's topic", asyn
   await notes(p);
   const first = dreamAnswered(p.a.vault, p.a.store()).topics?.report;
   if (first?.status !== "planned") throw new Error(`not planned: ${first?.status}`);
-  const other = join(fleet!.parent, "projects", "プロジェクト");
+  // Another linked directory, named in caseless letters outside the Latin script.
+  const other = join(fleet!.parent, "projects", wordsOutsideLatin(1, 6, "caseless")[0]!);
   mkdirSync(other, { recursive: true });
   writeVaultPointer(other, p.a.vault);
   await callTool(serverIn(p.a, other), "brain_decision", {
     action: "record",
-    title: "Θέμα-τρία release page format",
+    title: `${NAME} release page format`,
     chosen: "one markdown page",
     assumption: "One page is enough for a release",
     review_date: "2027-01-01",
@@ -240,10 +248,10 @@ test("a decision event written before events carried a title reads its title fro
   const { title: _title, ...payload } = event!.body["body"] as Record<string, unknown>;
   const older: StoreRecord = { ...event!, body: { ...event!.body, body: payload } };
   expect(topicCandidates([older], new Set()).map((c) => c.text)).toEqual([
-    "θέμα τρία release page format: one markdown page",
+    `${ONE} ${TWO} release page format: one markdown page`,
   ]);
   expect(topicCandidates([event!], new Set()).map((c) => c.text)).toEqual([
-    "Θέμα-τρία release page format: one markdown page",
+    `${NAME} release page format: one markdown page`,
   ]);
 });
 

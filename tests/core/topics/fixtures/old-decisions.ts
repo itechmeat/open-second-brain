@@ -1,19 +1,39 @@
 /**
  * Two decisions as the release before decision events carried a title
- * wrote them (in a linked project directory named in a non-Latin script,
- * `θέμα-τέσσερα`): the legacy decision pages and log lines byte for byte
- * as that build writes them, and the store records its dual write kept
- * beside them on an unswitched machine. The events name only the page and
- * the option chosen; the pages hold the titles, one of them with no Latin
- * letter at all and so stored under the hashed fallback slug that release
- * gave such a title.
+ * wrote them (in a linked project directory named in two words of cased
+ * letters outside the Latin script): the legacy decision pages and log
+ * lines byte for byte as that build writes them, and the store records its
+ * dual write kept beside them on an unswitched machine. The events name
+ * only the page and the option chosen; the pages hold the titles, one of
+ * them with no Latin letter at all and so stored under the hashed fallback
+ * slug that release gave such a title.
+ *
+ * The words are built from Unicode properties (lowercase forms of cased
+ * letters outside the Latin script), so the slug, the chain hashes and the
+ * receipt keys below are pinned values computed once over them.
  */
 import { appendRecord } from "../../../../src/core/store/appender.ts";
 import { logEventRecord } from "../../../../src/core/store/dual-write-records.ts";
 import { laneEntryRecord } from "../../../../src/core/store/lane-records.ts";
 import type { StoreHandle } from "../../../../src/core/store/store-open.ts";
+import { capitalised, wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
 
-export const OLD_PROJECT = "θέμα-τέσσερα";
+const [PROJECT_ONE, PROJECT_TWO, TITLE_ONE, TITLE_TWO, TITLE_THREE, OPTION_ONE, OPTION_TWO, TABLE] =
+  wordsOutsideLatin(8, 5, "lower") as [
+    string,
+    string,
+    string,
+    string,
+    string,
+    string,
+    string,
+    string,
+  ];
+
+export const OLD_PROJECT = `${PROJECT_ONE}-${PROJECT_TWO}`;
+
+/** The hashed fallback slug that release gave the second title, which has no Latin letter. */
+const UNNAMED_SLUG = "unnamed-74846465";
 
 export interface OldDecision {
   readonly slug: string;
@@ -25,14 +45,14 @@ export interface OldDecision {
 export const OLD_DECISIONS: ReadonlyArray<OldDecision> = [
   {
     slug: "release-format-t4",
-    title: "Θέμα-τέσσερα release format t4",
-    chosen: "μία σελίδα",
+    title: `${capitalised(PROJECT_ONE)}-${PROJECT_TWO} release format t4`,
+    chosen: `${OPTION_ONE} ${OPTION_TWO}`,
     timestamp: "2026-11-21T09:00:00Z",
   },
   {
-    slug: "unnamed-21ca2fef",
-    title: "Μορφή σημειώσεων έκδοσης",
-    chosen: "πίνακας",
+    slug: UNNAMED_SLUG,
+    title: `${capitalised(TITLE_ONE)} ${TITLE_TWO} ${TITLE_THREE}`,
+    chosen: TABLE,
     timestamp: "2026-11-21T09:05:00Z",
   },
 ];
@@ -80,7 +100,7 @@ function eventPayload(d: OldDecision): Record<string, string> {
     decision: `[[decision-${d.slug}]]`,
     chosen: d.chosen,
     review_date: "2027-01-01",
-    obligation: d.slug === "unnamed-21ca2fef" ? "review-decision" : `review-decision-${d.slug}`,
+    obligation: d.slug === UNNAMED_SLUG ? "review-decision" : `review-decision-${d.slug}`,
     agent: "t4",
     project: OLD_PROJECT,
     origin_channel: "unset",
@@ -88,15 +108,53 @@ function eventPayload(d: OldDecision): Record<string, string> {
 }
 
 /**
+ * The chain hashes (`h`, sha256 over each line's link and projection) and
+ * the change receipts' idempotency keys that release wrote for the two
+ * decisions, in log order.
+ */
+const CHAIN = [
+  {
+    record: "867f7cb04d63be4697c5ba000721dcd7e13fcd17a05a5a9de399d504ce62fe00",
+    key: "28716a3fe4722fd09ea61410c296e9cc0e5dd4b2fa87b475dc5b445924212d3d",
+    receipt: "15764fe1164ad628fdc9e01a841fd4a1f43f5e5cbf13c0b97eae78ef3d8a361c",
+  },
+  {
+    record: "b62b78f2c661d425cc2655b317b602744d4bcb8180ea4b9269e2b9f84f59eb5a",
+    key: "af832a7ccc9f014aabc687db893d196f79f5534c89588256aeadd2258bef1bdf",
+    receipt: "40291f36224ad343798ef40bf314a531db87654b8db25b8846f78c0138d79e87",
+  },
+] as const;
+
+/**
  * That release's log of the day, line for line: each `decision-record`
  * with the change receipt it chained after it.
  */
-const LEGACY_LOG_LINES = [
-  '{"ts":"2026-11-21T09:00:00Z","kind":"decision-record","payload":{"decision":"[[decision-release-format-t4]]","chosen":"μία σελίδα","review_date":"2027-01-01","obligation":"review-decision-release-format-t4","agent":"t4","project":"θέμα-τέσσερα","origin_channel":"unset"},"prev":null,"h":"69b1c930d19ccbea5f99866b74e498e5a89e583ae4e2e67f1a5175be6acf2ed7"}',
-  '{"ts":"2026-11-21T09:00:00Z","kind":"decision-change-receipt","payload":{"subject":"[[decision-release-format-t4]]","reason_code":"decision-record","idempotency_key":"b4ba010cc2fc2e3b0faa39d44c4e3c579a758eeb43b9258db1afb4831dd14b19","agent":"t4","origin_channel":"unset"},"prev":"69b1c930d19ccbea5f99866b74e498e5a89e583ae4e2e67f1a5175be6acf2ed7","h":"11bfb8c76547fc0b41fe97b5ab0e0dbeb8909fe9965082231f455cfa2050e5aa"}',
-  '{"ts":"2026-11-21T09:05:00Z","kind":"decision-record","payload":{"decision":"[[decision-unnamed-21ca2fef]]","chosen":"πίνακας","review_date":"2027-01-01","obligation":"review-decision","agent":"t4","project":"θέμα-τέσσερα","origin_channel":"unset"},"prev":"11bfb8c76547fc0b41fe97b5ab0e0dbeb8909fe9965082231f455cfa2050e5aa","h":"6623a9b5d8b16fed57a8bb68a573e96b43e605e5dd69cea13bd50bbf3c7922a2"}',
-  '{"ts":"2026-11-21T09:05:00Z","kind":"decision-change-receipt","payload":{"subject":"[[decision-unnamed-21ca2fef]]","reason_code":"decision-record","idempotency_key":"316c861038c1b031d95a673a4aa1a7a580138c2c9b8f97c5f91de520f96f07b6","agent":"t4","origin_channel":"unset"},"prev":"6623a9b5d8b16fed57a8bb68a573e96b43e605e5dd69cea13bd50bbf3c7922a2","h":"5d21026212f106a734c6be0415ae06421b06ff7ad303a020361a0994c704ed84"}',
-];
+const LEGACY_LOG_LINES = OLD_DECISIONS.flatMap((d, i) => {
+  const chain = CHAIN[i]!;
+  const prev = i === 0 ? null : CHAIN[i - 1]!.receipt;
+  return [
+    JSON.stringify({
+      ts: d.timestamp,
+      kind: "decision-record",
+      payload: eventPayload(d),
+      prev,
+      h: chain.record,
+    }),
+    JSON.stringify({
+      ts: d.timestamp,
+      kind: "decision-change-receipt",
+      payload: {
+        subject: `[[decision-${d.slug}]]`,
+        reason_code: "decision-record",
+        idempotency_key: chain.key,
+        agent: "t4",
+        origin_channel: "unset",
+      },
+      prev: chain.record,
+      h: chain.receipt,
+    }),
+  ];
+});
 
 /** The device whose legacy log day file holds the two events. */
 export const OLD_DEVICE = "dev-old";

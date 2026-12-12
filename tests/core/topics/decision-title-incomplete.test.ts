@@ -31,12 +31,30 @@ import { claimSettled, claimViewWriter } from "../../../src/core/view/writer.ts"
 import { foldViewWriter } from "../../../src/core/view/writer-fold.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { makeFleet, type Fleet, type Machine } from "../store-migration/fixtures/fleet.ts";
+import { capitalised, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
-const PROJECT = "נושא-ארבע";
-const PUBLIC = "Δημόσιο σχέδιο έκδοσης";
-const FALLBACK = "plan x: עמוד אחד";
+// Samples built from Unicode properties: words of cased letters outside
+// the Latin script for the page titles, and words of caseless letters
+// outside it for the project, another page and the option chosen.
+const [PUBLIC_WORD, PLAN, RELEASE, SECRET] = wordsOutsideLatin(4, 5, "lower") as [
+  string,
+  string,
+  string,
+  string,
+];
+const [PROJECT_ONE, PROJECT_TWO, OTHER, PAGE, ONE] = wordsOutsideLatin(5, 3, "caseless") as [
+  string,
+  string,
+  string,
+  string,
+  string,
+];
+const PROJECT = `${PROJECT_ONE}-${PROJECT_TWO}`;
+const PUBLIC = `${capitalised(PUBLIC_WORD)} ${PLAN} ${RELEASE}`;
+const CHOSEN = `${PAGE} ${ONE}`;
+const FALLBACK = `plan x: ${CHOSEN}`;
 
 let fleet: Fleet | null = null;
 afterEach(() => {
@@ -85,7 +103,7 @@ function machine(loss: Loss): { a: Machine; topic: string } {
   const newer = appendRecord(store, {
     ...pageVersion(
       "decision-plan-x",
-      "Σχέδιο <private>μυστικό</private> έκδοσης",
+      `${capitalised(PLAN)} <private>${SECRET}</private> ${RELEASE}`,
       "x".repeat(300_000),
     ),
     partition: "shared",
@@ -93,7 +111,7 @@ function machine(loss: Loss): { a: Machine; topic: string } {
     scope: null,
   });
   appendRecord(store, {
-    ...pageVersion("decision-other", "אחר", ""),
+    ...pageVersion("decision-other", OTHER, ""),
     partition: "shared",
     agent: "t4",
     scope: null,
@@ -103,7 +121,7 @@ function machine(loss: Loss): { a: Machine; topic: string } {
     eventType: "decision-record",
     body: {
       decision: "[[decision-plan-x]]",
-      chosen: "עמוד אחד",
+      chosen: CHOSEN,
       agent: "t4",
       project: PROJECT,
     },
@@ -112,7 +130,9 @@ function machine(loss: Loss): { a: Machine; topic: string } {
   claimViewWriter(store, { agent: "t" });
   claimSettled(store, foldViewWriter(catchUpSettings(store)!));
   const topic = String(
-    runTopicAction({ action: "create", title: "Σχέδιο", scope: `project:${PROJECT}` })["topic"],
+    runTopicAction({ action: "create", title: capitalised(PLAN), scope: `project:${PROJECT}` })[
+      "topic"
+    ],
   );
   const id = a
     .records()
@@ -184,10 +204,10 @@ describe.each(["unreadable", "pending"] as const)("the newer page version is %s"
     expect(report.status).toBe("rendered");
     const decisions = readFileSync(join(view, "decisions.md"), "utf8");
     const week = readFileSync(join(view, "history", "2026-W47.md"), "utf8");
-    const folder = readdirSync(join(view, "topics")).find((n) => n === "σχέδιο")!;
+    const folder = readdirSync(join(view, "topics")).find((n) => n === PLAN)!;
     const topicPage = readFileSync(join(view, "topics", folder, `${folder}.md`), "utf8");
     for (const text of [decisions, week, topicPage]) expect(text).not.toContain(PUBLIC);
-    expect(decisions).toContain("- 2026-11-21: עמוד אחד\n");
+    expect(decisions).toContain(`- 2026-11-21: ${CHOSEN}\n`);
     expect(decisionLines(topicPage)).toEqual([`- ${FALLBACK}`]);
   });
 });

@@ -20,6 +20,22 @@ import {
   titleKeySlug,
   titleSlug,
 } from "../../src/core/vault.ts";
+import {
+  capitalised,
+  letterWithLastingMark,
+  wordsOutsideLatin,
+} from "../helpers/unicode-samples.ts";
+
+// Samples built from Unicode properties, not words of a language.
+/** A lowercase word of cased letters outside the Latin script, and its capitalised title. */
+const [CASED_WORD] = wordsOutsideLatin(1, 4, "lower") as [string];
+const CASED_TITLE = capitalised(CASED_WORD);
+/**
+ * A title of four ideographs (a script written without word spaces), and
+ * its two halves; the first half also names a folder.
+ */
+const [IDEOGRAPH_LEFT, IDEOGRAPH_RIGHT] = wordsOutsideLatin(2, 2, "ideograph") as [string, string];
+const IDEOGRAPH_TITLE = `${IDEOGRAPH_LEFT}${IDEOGRAPH_RIGHT}`;
 
 const ASCII = [
   "release",
@@ -39,16 +55,19 @@ describe("titleKeySlug", () => {
   });
 
   test("letters of any script stay, as in titleSlug", () => {
-    expect(titleKeySlug("Έργο release")).toBe(titleSlug("Έργο release"));
-    expect(titleKeySlug("Έργο release")).toBe("έργο-release");
-    expect(titleKeySlug("远程办公 CON")).toBe("远程办公-con");
+    expect(titleKeySlug(`${CASED_TITLE} release`)).toBe(titleSlug(`${CASED_TITLE} release`));
+    expect(titleKeySlug(`${CASED_TITLE} release`)).toBe(`${CASED_WORD}-release`);
+    expect(titleKeySlug(`${IDEOGRAPH_TITLE} CON`)).toBe(`${IDEOGRAPH_TITLE}-con`);
   });
 });
 
 describe("hasTitleWords", () => {
   test("is asked of the value, so a literal fallback-shaped title has words", () => {
     expect(hasTitleWords("unnamed-deadbeef")).toBe(true);
-    expect(hasTitleWords("ย้ายไป Postgres")).toBe(true);
+    // Caseless letters outside the Latin script, the first with a
+    // combining mark NFC keeps, before a Latin word.
+    const [caseless] = wordsOutsideLatin(1, 3, "caseless") as [string];
+    expect(hasTitleWords(`${letterWithLastingMark().text}${caseless} Postgres`)).toBe(true);
     expect(hasTitleWords("!!! ---")).toBe(false);
     expect(hasTitleWords("❤️")).toBe(false);
   });
@@ -82,8 +101,8 @@ describe("resolveSuffixedTitleSlug", () => {
   });
 
   for (const [how, stored, typed] of [
-    ["NFD then, NFC now", "記事/Cafe\u0301.md", "記事/Café.md"],
-    ["NFC then, NFD now", "記事/Café.md", "記事/Cafe\u0301.md"],
+    ["NFD then, NFC now", `${IDEOGRAPH_LEFT}/Cafe\u0301.md`, `${IDEOGRAPH_LEFT}/Café.md`],
+    ["NFC then, NFD now", `${IDEOGRAPH_LEFT}/Café.md`, `${IDEOGRAPH_LEFT}/Cafe\u0301.md`],
   ] as const) {
     test(`the page under the old slug of another Unicode form is the record (${how})`, () => {
       const old = `${slugify(stored)}-abc123`;
@@ -109,7 +128,9 @@ test("an identity-suffixed NFD spelling remains a listed title slug", () => {
 describe("legacySlugForms", () => {
   test("names the old slug of every Unicode form and spacing, once each", () => {
     expect(legacySlugForms("Café plan")).toEqual(["caf-plan", "cafe-plan"]);
-    expect(legacySlugForms("远程   办公")).toContain(slugify("远程 办公"));
+    expect(legacySlugForms(`${IDEOGRAPH_LEFT}   ${IDEOGRAPH_RIGHT}`)).toContain(
+      slugify(`${IDEOGRAPH_LEFT} ${IDEOGRAPH_RIGHT}`),
+    );
     expect(legacySlugForms("Ship the parser")).toEqual(["ship-the-parser"]);
   });
 });
@@ -145,17 +166,21 @@ describe("locateTitledPage reads", () => {
   });
 
   test("a value that is a slug and a stored title reaches the title's record", () => {
-    const pages = { 远程办公: "远程办公!", [slugify("远程办公")]: "远程办公" };
-    expect(locateTitledPage("远程办公", lookup(pages, []))).toEqual({
-      slug: slugify("远程办公"),
-      page: "远程办公",
+    const pages = {
+      [IDEOGRAPH_TITLE]: `${IDEOGRAPH_TITLE}!`,
+      [slugify(IDEOGRAPH_TITLE)]: IDEOGRAPH_TITLE,
+    };
+    expect(locateTitledPage(IDEOGRAPH_TITLE, lookup(pages, []))).toEqual({
+      slug: slugify(IDEOGRAPH_TITLE),
+      page: IDEOGRAPH_TITLE,
     });
   });
 });
 
 describe("locateTitledPage by the slug a title keys to", () => {
   test("reads only the old slugs: the Latin-only one and the hashed ones", () => {
-    const title = "გამოშვების შენიშვნების ფორმატი";
+    // Three words of caseless letters outside the Latin script: no Latin letter at all.
+    const title = wordsOutsideLatin(3, 6, "caseless").join(" ");
     const pages = {
       [slugify(title)]: title,
       "ship-the-parser": "Ship the parser",
@@ -187,9 +212,12 @@ describe("locateTitledPage by the slug a title keys to", () => {
 
 describe("claimedTitleSlot", () => {
   test("a title whose slug is another record's own new slug claims it", () => {
-    expect(claimedTitleSlot("远程办公!", lookup({ [slugify("远程办公")]: "远程办公" }))).toBe(
-      "远程办公",
-    );
+    expect(
+      claimedTitleSlot(
+        `${IDEOGRAPH_TITLE}!`,
+        lookup({ [slugify(IDEOGRAPH_TITLE)]: IDEOGRAPH_TITLE }),
+      ),
+    ).toBe(IDEOGRAPH_TITLE);
   });
 
   test("a title that is another record's listed slug claims it", () => {
@@ -199,22 +227,22 @@ describe("claimedTitleSlot", () => {
   });
 
   test("nothing stored claims nothing", () => {
-    expect(claimedTitleSlot("远程办公!", lookup({}))).toBeNull();
+    expect(claimedTitleSlot(`${IDEOGRAPH_TITLE}!`, lookup({}))).toBeNull();
   });
 });
 
 describe("locateSuffixedTitleStem", () => {
   test("the selected page withheld, under either slug, answers the new stem as withheld", () => {
-    const fresh = `${titleKeySlug("Έργο")}-abc`;
-    const legacy = `${slugify("Έργο")}-abc`;
+    const fresh = `${titleKeySlug(CASED_TITLE)}-abc`;
+    const legacy = `${slugify(CASED_TITLE)}-abc`;
     for (const present of [[fresh], [legacy]]) {
       const exists = (stem: string): boolean => present.includes(stem);
-      expect(locateSuffixedTitleStem("Έργο", "abc", exists, withheld)).toEqual({
+      expect(locateSuffixedTitleStem(CASED_TITLE, "abc", exists, withheld)).toEqual({
         stem: fresh,
         withheld: true,
       });
     }
-    expect(locateSuffixedTitleStem("Έργο", "abc", (s) => s === legacy)).toEqual({
+    expect(locateSuffixedTitleStem(CASED_TITLE, "abc", (s) => s === legacy)).toEqual({
       stem: legacy,
       withheld: false,
     });

@@ -5,9 +5,10 @@
  * confidence for a query it had measured nothing about. Two inputs
  * produced it, and one of them was routine rather than exotic: the
  * significant-term splitter dropped tokens under three characters, and
- * `\p{L}` matches CJK, so every one- or two-character Chinese or Japanese
- * query - the common word length in those scripts - arrived at the report
- * with no terms and left it with a perfect score. Four thresholds read
+ * `\p{L}` matches ideographs, so every one- or two-character query in a
+ * script written without word spaces - the common word length in such
+ * scripts - arrived at the report with no terms and left it with a perfect
+ * score. Four thresholds read
  * that number, two of them with no result-count guard at all.
  *
  * This file drives the shipped indexer and search rather than the pure
@@ -23,35 +24,42 @@ import { search } from "../../../src/core/search/search.ts";
 import { decideRecallInject } from "../../../src/core/brain/recall-inject.ts";
 import { buildCoverageReport, planSubQueryGroups } from "../../../src/core/search/coverage.ts";
 import { createTempVault, writeMd, makeConfig } from "../../helpers/search-fixtures.ts";
+import { wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 
 const { vault, dbPath, cleanup } = createTempVault("coverage-unmeasurable");
 afterAll(cleanup);
 
 const config = makeConfig({ vault, dbPath });
 
+// Words of two ideographs (Unicode property Ideographic), the common word
+// length of a script written without word spaces. `SEARCH` heads a note;
+// `ABSENT` appears in no note.
+const [SEARCH, ...REST] = wordsOutsideLatin(7, 2, "ideograph") as [string, ...string[]];
+const ABSENT = REST.pop()!;
+
 beforeAll(async () => {
   writeMd(vault, "ai.md", "# AI notes\n\nai systems and their evaluation.\n");
-  writeMd(vault, "kensaku.md", "# 検索\n\n検索 は 全文 の 索引 を 使う。\n");
+  writeMd(vault, "ideographs.md", `# ${SEARCH}\n\n${SEARCH} ${REST.join(" ")}.\n`);
   writeMd(vault, "other.md", "# Other\n\nA note about gardening tools.\n");
   await indexVault(config);
 });
 
 describe("unmeasurable match quality", () => {
   test("a two-character query is weighed rather than dropped", async () => {
-    // Before: `significantTerms("検索")` was empty, coverage came back 1,
+    // Before: `significantTerms(SEARCH)` was empty, coverage came back 1,
     // and a query that matched a real note was indistinguishable from one
     // that matched nothing. Now the term is weighed, and because the note
     // does cover it the coverage is a real number at the top of the range.
-    const outcome = await search(config, { query: "検索", limit: 5 });
+    const outcome = await search(config, { query: SEARCH, limit: 5 });
     expect(outcome.results.length).toBeGreaterThan(0);
     expect(outcome.idfWeightedCoverage).not.toBeNull();
     expect(outcome.idfWeightedCoverage).toBe(1);
   });
 
   test("a two-character query that matches nothing scores zero, not one", async () => {
-    // The reviewer's reproduction, inverted into an assertion: a CJK
-    // query the corpus does not answer reported `results=0 coverage=1`.
-    const outcome = await search(config, { query: "犬猫", limit: 5 });
+    // The reviewer's reproduction, inverted into an assertion: a query of
+    // ideographs the corpus does not answer reported `results=0 coverage=1`.
+    const outcome = await search(config, { query: ABSENT, limit: 5 });
     expect(outcome.results).toHaveLength(0);
     expect(outcome.idfWeightedCoverage).toBe(0);
   });

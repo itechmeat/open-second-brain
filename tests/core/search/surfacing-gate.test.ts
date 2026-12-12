@@ -11,6 +11,7 @@ import {
   SURFACING_ADMISSION_FLOORS,
   SurfacingKeyError,
 } from "../../../src/core/search/surfacing-key.ts";
+import { ideographs, rightToLeftLetters } from "../../helpers/unicode-samples.ts";
 
 test("evaluateSurfacingGate suppresses only structural non-recall prompts", () => {
   expect(evaluateSurfacingGate({ prompt: "" }).reason).toBe("empty");
@@ -26,15 +27,18 @@ test("evaluateSurfacingGate suppresses only structural non-recall prompts", () =
 
 test("evaluateSurfacingGate fails open for any non-suppressed prompt, in any language", () => {
   // No natural-language keyword list: an English memory question, a
-  // greeting, a long uncertain question, and a non-Latin prompt all
-  // fall through to the same language-agnostic retrieve decision.
+  // greeting, a long uncertain question, a question that is not English,
+  // a prompt of ideographs with no word spaces and a prompt of
+  // right-to-left words (both built from Unicode properties) all fall
+  // through to the same language-agnostic retrieve decision.
+  const rtl = rightToLeftLetters(12);
   for (const prompt of [
     "what did we decide about recall diagnostics?",
     "hello",
     "Can you compare the options we discussed and tell me which path is less risky?",
     "Qu’avons-nous décidé pour le diagnostic de recall ?",
-    "私たちは何を決めましたか",
-    "هل ناقشنا هذا من قبل",
+    ideographs(10).join(""),
+    [rtl.slice(0, 3), rtl.slice(3, 8), rtl.slice(8)].map((w) => w.join("")).join(" "),
   ]) {
     expect(evaluateSurfacingGate({ prompt })).toEqual({
       retrieve: true,

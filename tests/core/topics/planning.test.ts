@@ -32,6 +32,13 @@ import { makeMachines, type Machines } from "../view/fixtures/machines.ts";
 import { seedTopicRecord } from "../view/fixtures/seed.ts";
 import { answerClosedQuestions } from "../../helpers/closed-answers.ts";
 import { homeEnv } from "../../helpers/platform.ts";
+import {
+  astralLetters,
+  capitalised,
+  caselessLetters,
+  letterWithLastingMark,
+  wordsOutsideLatin,
+} from "../../helpers/unicode-samples.ts";
 
 const T0 = Date.UTC(2026, 10, 2, 9, 0, 0);
 const DAY = 86_400_000;
@@ -176,6 +183,10 @@ describe("topic planning", () => {
   });
 
   test("a hyphenated name in the records stays whole in the title, in any script", () => {
+    // Two words of cased letters outside the Latin script, built from
+    // Unicode properties.
+    const [first, second] = wordsOutsideLatin(2, 4, "lower") as [string, string];
+    const name = `${capitalised(first)}-${second}`;
     for (const [session, i] of [
       ["s1", 0],
       ["s1", 1],
@@ -183,9 +194,12 @@ describe("topic planning", () => {
       ["s2", 3],
       ["s3", 4],
     ] as const) {
-      note(`Թեմա-երեք release checklist covers step ${i}`, { project: "թեմա-երեք", session });
+      note(`${name} release checklist covers step ${i}`, {
+        project: `${first}-${second}`,
+        session,
+      });
     }
-    expect(planned(plan()).created[0]!.title).toBe("Թեմա-երեք release checklist");
+    expect(planned(plan()).created[0]!.title).toBe(`${name} release checklist`);
   });
 
   test("a compound whose parts are both subject words is named once in the title", () => {
@@ -222,6 +236,13 @@ describe("topic planning", () => {
   });
 
   test("a word written with vowel signs is one subject word, not split at its marks", () => {
+    // Three words of caseless letters outside the Latin script, each with a
+    // combining mark that NFC keeps inside it, built from Unicode
+    // properties.
+    const { base, mark } = letterWithLastingMark();
+    const around = caselessLetters(6, base.codePointAt(0)! + 1);
+    const words = [0, 2, 4].map((k) => `${around[k]}${base}${mark}${around[k + 1]}`);
+    const subject = words.join(" ");
     for (const [session, i] of [
       ["s1", 0],
       ["s1", 1],
@@ -229,16 +250,21 @@ describe("topic planning", () => {
       ["s2", 3],
       ["s3", 4],
     ] as const) {
-      note(`रिलीज़ सूची नमस्ते ${i}`, { session });
+      note(`${subject} ${i}`, { session });
     }
-    expect(planned(plan()).created[0]!.title).toBe("रिलीज़ सूची नमस्ते".normalize("NFC"));
+    expect(planned(plan()).created[0]!.title).toBe(subject.normalize("NFC"));
   });
 
   test("a cluster written without word spaces still becomes a topic, its title cut to fit", () => {
-    const longA = "シャードの圧縮".repeat(18);
-    const longB = "毎月の小さなファイル".repeat(12);
+    // Ideographs and caseless letters outside the Latin script, built from
+    // Unicode properties, between ideographic commas.
+    const [ideographWord] = wordsOutsideLatin(1, 7, "ideograph") as [string];
+    const [caselessWord] = wordsOutsideLatin(1, 10, "caseless") as [string];
+    const longA = ideographWord.repeat(18);
+    const longB = caselessWord.repeat(12);
+    const comma = String.fromCodePoint(0x3001);
     const members = ["s1", "s1", "s2", "s2", "s3"].map((session, i) =>
-      note(`${longA}、${longB}、${i}`, { session }),
+      note(`${longA}${comma}${longB}${comma}${i}`, { session }),
     );
     const created = planned(plan()).created[0]!;
     const state = fold();
@@ -251,11 +277,14 @@ describe("topic planning", () => {
   });
 
   test("a cluster in astral-plane characters becomes a topic, its title cut on a whole character", () => {
-    // CJK Extension B: two UTF-16 code units per character.
-    const longA = "𠀀𠀁𠀂𠀃𠀄𠀅".repeat(30);
-    const longB = "𠁀𠁁𠁂𠁃𠁄".repeat(30);
+    // Letters above U+FFFF, built from Unicode properties: two UTF-16
+    // code units per character.
+    const astral = astralLetters(11);
+    const longA = astral.slice(0, 6).join("").repeat(30);
+    const longB = astral.slice(6).join("").repeat(30);
+    const comma = String.fromCodePoint(0x3001);
     const members = ["s1", "s1", "s2", "s2", "s3"].map((session, i) =>
-      note(`${longA}、${longB}、${i}`, { session }),
+      note(`${longA}${comma}${longB}${comma}${i}`, { session }),
     );
     const report = planned(plan());
     expect(report.created).toHaveLength(1);

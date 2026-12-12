@@ -1,5 +1,6 @@
 import { test, expect } from "bun:test";
 import { chunkMarkdown } from "../../../src/core/search/chunker.ts";
+import { capitalised, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 
 test("empty file yields no chunks but a title from filename", () => {
   const r = chunkMarkdown("", "my_note");
@@ -136,14 +137,18 @@ After table.`;
   expect(tableChunk?.content).toContain("| 3 | 4 |");
 });
 
-test("UTF-8 content in a spaced non-Latin script roundtrips and tokenises sensibly", () => {
-  const text = `# Γεια σας
+test("UTF-8 content in spaced words of letters outside the Latin script roundtrips and tokenises sensibly", () => {
+  // Cased letters outside the Latin script, below U+0E00 (where the
+  // chunker counts words, not characters), built from Unicode properties.
+  const w = wordsOutsideLatin(9, 5, "lower");
+  const heading = `${capitalised(w[0]!)} ${w[1]}`;
+  const text = `# ${heading}
 
-Αυτή είναι μια σύντομη γραμμή δοκιμής. Γεια σου, κόσμε!`;
-  const r = chunkMarkdown(text, "el-doc");
+${capitalised(w[2]!)} ${w[3]} ${w[4]} ${w[5]} ${w[6]}. ${capitalised(w[7]!)} ${w[1]}, ${w[8]}!`;
+  const r = chunkMarkdown(text, "spaced-doc");
   expect(r.chunks.length).toBe(1);
-  expect(r.chunks[0]?.content).toContain("Γεια σας");
-  expect(r.chunks[0]?.content).toContain("δοκιμής");
+  expect(r.chunks[0]?.content).toContain(heading);
+  expect(r.chunks[0]?.content).toContain(w[6]!);
   expect(r.chunks[0]?.tokenCount).toBeGreaterThan(5);
 });
 

@@ -10,10 +10,10 @@
  *     recommended e5 default) and the census did not, so a chunk sitting
  *     inside the prefix's width of the window was over in the request and
  *     zero in the count;
- *   - characters-over-four is not a token estimate on Han text, where a
- *     BERT-family tokenizer is roughly character-level. A vault under
- *     `BAAI/bge-small-zh-v1.5` was several times over its window and the
- *     census emitted nothing on any surface;
+ *   - characters-over-four is not a token estimate on text of ideographs,
+ *     where a BERT-family tokenizer is roughly character-level. A vault
+ *     under the character-level preset model was several times over its
+ *     window and the census emitted nothing on any surface;
  *   - SQLite counts code points where the estimator counts UTF-16 code
  *     units, so fully-astral text reads HALF its estimated size in the
  *     database - a chunk estimated at twice the window was missed.
@@ -43,6 +43,7 @@ import {
 import {
   declaredInputWindowTokens,
   E5_PASSAGE_PREFIX,
+  EMBEDDING_MODEL_PRESETS,
   passagePrefixSentByProvider,
   RECOMMENDED_EMBEDDING_MODEL,
   resolveEmbeddingPrefixes,
@@ -55,6 +56,11 @@ import type {
 } from "../../../src/core/search/types.ts";
 import { createTempVault, makeConfig } from "../../helpers/search-fixtures.ts";
 import { FAKE_PROVIDER_KEY } from "../../helpers/fake-credentials.ts";
+import {
+  codePointsWhere,
+  ideographs,
+  OUTSIDE_LATIN_LETTER,
+} from "../../helpers/unicode-samples.ts";
 
 let vault: string;
 let dbPath: string;
@@ -72,8 +78,21 @@ afterEach(() => {
 });
 
 const RECOMMENDED_WINDOW = declaredInputWindowTokens(RECOMMENDED_EMBEDDING_MODEL)!;
-const ZH_MODEL = "BAAI/bge-small-zh-v1.5";
-const ZH_WINDOW = declaredInputWindowTokens(ZH_MODEL)!;
+/**
+ * The curated preset trained for one language other than English (the
+ * table's only preset that is not multilingual), whose tokenizer reads
+ * ideographs about one per token.
+ */
+const CHARACTER_LEVEL_MODEL = EMBEDDING_MODEL_PRESETS.find((p) => !p.multilingual)!.model;
+const CHARACTER_LEVEL_WINDOW = declaredInputWindowTokens(CHARACTER_LEVEL_MODEL)!;
+
+/** An ideograph (Unicode property Ideographic): three UTF-8 bytes, one UTF-16 unit. */
+const [IDEOGRAPH] = ideographs(1) as [string];
+/** A letter outside the Latin script of two UTF-8 bytes. */
+const [TWO_BYTE_LETTER] = codePointsWhere(
+  (ch) => OUTSIDE_LATIN_LETTER.test(ch) && Buffer.byteLength(ch, "utf8") === 2,
+  1,
+) as [string];
 
 /** The prefix real config resolution hands the recommended default. */
 const RESOLVED_PASSAGE_PREFIX = resolveEmbeddingPrefixes(
@@ -188,17 +207,17 @@ test("a provider that sends no prefix has none subtracted", async () => {
   expect(surface.undeclared).toBe(false);
 });
 
-// ── 2. Han text against a Han model ──────────────────────────────────────────
+// ── 2. ideographs against a character-level model ───────────────────────────
 
-test("a Han-script vault over its declared window is not silent", async () => {
-  // A BERT-family Chinese tokenizer is roughly character-level, so this
-  // body is about 3.6x the model's 512-token window. Characters-over-four
+test("a vault of ideographs over its declared window is not silent", async () => {
+  // A BERT-family tokenizer for ideographs is roughly character-level, so
+  // this body is about 3.6x the model's 512-token window. Characters-over-four
   // estimates it at a quarter of that and reports a clean census.
-  const han = "文".repeat(Math.round(ZH_WINDOW * 3.6));
-  expect(estimateTokens([han])).toBeLessThan(ZH_WINDOW);
+  const dense = IDEOGRAPH.repeat(Math.round(CHARACTER_LEVEL_WINDOW * 3.6));
+  expect(estimateTokens([dense])).toBeLessThan(CHARACTER_LEVEL_WINDOW);
 
-  const config = cfg({ model: ZH_MODEL, passagePrefix: "" });
-  await seedOneChunk(config, han);
+  const config = cfg({ model: CHARACTER_LEVEL_MODEL, passagePrefix: "" });
+  await seedOneChunk(config, dense);
   const surface = await censusSurface(config);
   expect(`${surface.warnings.length} warning(s), undeclared=${surface.undeclared}`).not.toBe(
     "0 warning(s), undeclared=false",
@@ -263,11 +282,11 @@ test("the hold bound clears prose the average estimate would hold", () => {
   expect(tokenHoldFloor(extent)).toBeLessThanOrEqual(128);
 });
 
-test("the ceiling brackets what the average estimate under-reports on Han and astral text", () => {
-  // Han: about one token per character under a BERT-family tokenizer.
-  const han = "文".repeat(400);
-  expect(estimateTokens([han])).toBe(100);
-  expect(tokenEstimateCeiling(textExtent(han))).toBe(400);
+test("the ceiling brackets what the average estimate under-reports on ideographs and astral text", () => {
+  // Ideographs: about one token per character under a BERT-family tokenizer.
+  const dense = IDEOGRAPH.repeat(400);
+  expect(estimateTokens([dense])).toBe(100);
+  expect(tokenEstimateCeiling(textExtent(dense))).toBe(400);
   // Astral: SQLite reads half of what String.length reads, and the
   // ceiling covers both readings.
   const astral = "\u{1F600}".repeat(400);
@@ -277,7 +296,7 @@ test("the ceiling brackets what the average estimate under-reports on Han and as
 });
 
 test("the hold bound never exceeds the ceiling, over every script mixture", () => {
-  const alphabets = ["a", "é", "文", "\u{1F600}", " ", "Ω"];
+  const alphabets = ["a", "é", IDEOGRAPH, "\u{1F600}", " ", TWO_BYTE_LETTER];
   for (const first of alphabets) {
     for (const second of alphabets) {
       for (const repeats of [0, 1, 3, 17]) {
@@ -299,7 +318,16 @@ test("the byte prefilter never skips a text either census arm would flag", () =>
   // provably under BOTH arms - the hold bound and the high estimate - so
   // prove it by brute force over every script mixture and every length
   // either arm can straddle.
-  const units = ["a", "ab", "é", "文", "\u{1F600}", "Ω文", "a文", "\u{1F600}a"];
+  const units = [
+    "a",
+    "ab",
+    "é",
+    IDEOGRAPH,
+    "\u{1F600}",
+    TWO_BYTE_LETTER + IDEOGRAPH,
+    `a${IDEOGRAPH}`,
+    "\u{1F600}a",
+  ];
   for (const windowTokens of [1, 4, 16, 128, 512]) {
     const floor = utf8ByteFloorUnderTokenBudget(windowTokens);
     for (const unit of units) {
@@ -336,7 +364,7 @@ test("the SQL tally reproduces the two census arms chunk for chunk", async () =>
   for (const len of [averageBoundary - prefix.length - 1, averageBoundary - prefix.length]) {
     bodies.push("a".repeat(Math.max(0, len)));
   }
-  for (const unit of ["文", "\u{1F600}", "Ω", "é"]) {
+  for (const unit of [IDEOGRAPH, "\u{1F600}", TWO_BYTE_LETTER, "é"]) {
     for (const count of [1, windowTokens, windowTokens + 1, averageBoundary, holdBoundary + 1]) {
       bodies.push(unit.repeat(count));
     }

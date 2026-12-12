@@ -28,7 +28,7 @@ beforeEach(() => {
   writeMd(vault, LOG, `# Log\n\n${section("alpha")}\n${section("bravo")}\n${section("charlie")}`);
   // Indexed after the log, so the log's chunks are not the highest rowids:
   // SQLite would otherwise hand a delete-and-reinsert the same ids back.
-  writeMd(vault, "notes/zz-other.md", `# Other\n\n${section("zulu")}`);
+  writeMd(vault, "notes/zz-other.md", `# Other\n\n${section("yankee")}`);
 });
 
 afterEach(() => cleanup());

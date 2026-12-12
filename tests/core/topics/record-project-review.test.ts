@@ -27,6 +27,7 @@ import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { lowestTopicBar } from "../../helpers/topic-bar.ts";
 import type { Fleet } from "../store-migration/fixtures/fleet.ts";
 import { callTool, serverIn, stampedProjects, switchedMachine } from "./fixtures/record-project.ts";
+import { capitalised, ideographs, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -36,12 +37,27 @@ afterEach(() => {
   fleet = null;
 });
 
+/**
+ * A directory named in cased letters outside the Latin script, with a
+ * capital first letter, and the key it stamps (every letter lowercased).
+ * Built from Unicode properties.
+ */
+const [CASED_WORD] = wordsOutsideLatin(1, 6, "lower") as [string];
+const CASED_DIR = `${capitalised(CASED_WORD)}-X`;
+const CASED_KEY = `${CASED_WORD}-x`;
+/** A directory named in ideographs and Latin letters with no space: caseless, its own key. */
+const IDEOGRAPH_DIR = `${ideographs(3).join("")}repo`;
+
 /** Linked directory name, the key it stamps, and a subject of its own. */
 const PROJECTS = [
-  { dir: "Նախագիծ-X", key: "նախագիծ-x", subject: "Release notes list every migration step" },
+  { dir: CASED_DIR, key: CASED_KEY, subject: "Release notes list every migration step" },
   { dir: "café", key: "café", subject: "Menu cards print the allergens first" },
   { dir: "cafe", key: "cafe", subject: "Opening hours move to the summer table" },
-  { dir: "日本語repo", key: "日本語repo", subject: "Translation memory exports keep the glossary" },
+  {
+    dir: IDEOGRAPH_DIR,
+    key: IDEOGRAPH_DIR,
+    subject: "Translation memory exports keep the glossary",
+  },
 ] as const;
 
 test("projects named in any script keep their own key from the record to the topic and the digest", async () => {
@@ -118,9 +134,9 @@ test("projects named in any script keep their own key from the record to the top
 test("a topic made by hand for a project spelled as its directory is that project's topic", () => {
   const made = switchedMachine();
   fleet = made.fleet;
-  runTopicAction({ action: "create", title: "Launch plan", scope: "project:Նախագիծ-X" }, {});
+  runTopicAction({ action: "create", title: "Launch plan", scope: `project:${CASED_DIR}` }, {});
   const fold = readTopics().fold;
-  expect([...fold.topics.values()].map((t) => t.scope)).toEqual(["project:նախագիծ-x"]);
+  expect([...fold.topics.values()].map((t) => t.scope)).toEqual([`project:${CASED_KEY}`]);
 });
 
 test("a caller below local reach gets no project stamped, a local one does", async () => {

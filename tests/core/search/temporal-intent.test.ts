@@ -15,6 +15,7 @@ import {
 } from "../../../src/core/search/temporal-intent.ts";
 import { buildQueryPlan } from "../../../src/core/search/query-plan.ts";
 import { SearchError } from "../../../src/core/search/types.ts";
+import { wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const NOW = Date.UTC(2026, 6, 27, 12, 0, 0);
@@ -36,18 +37,21 @@ describe("detectTemporalIntent (pure)", () => {
     );
   });
 
-  test("a non-Latin-script query with an ISO date is detected identically to the English one", () => {
-    // The language-agnostic proof: the same ISO token surrounded by a
-    // spaced non-Latin script, by Han characters with NO whitespace at
-    // all, and by English must produce byte-identical windows.
+  test("a query in letters outside the Latin script with an ISO date is detected identically to the English one", () => {
+    // The language-agnostic proof: the same ISO token surrounded by spaced
+    // words of letters outside the Latin script, by ideographs with NO
+    // whitespace at all, and by English must produce byte-identical
+    // windows. The words are built from Unicode properties.
+    const [before, after] = wordsOutsideLatin(2, 6, "lower");
+    const [left, right] = wordsOutsideLatin(2, 2, "ideograph");
     const english = detectTemporalIntent("incident 2024-06-15 report", NOW);
-    const spaced = detectTemporalIntent("περιστατικό 2024-06-15 αναφορά", NOW);
-    const han = detectTemporalIntent("事故2024-06-15报告", NOW);
+    const spaced = detectTemporalIntent(`${before} 2024-06-15 ${after}`, NOW);
+    const unspaced = detectTemporalIntent(`${left}2024-06-15${right}`, NOW);
     expect(english).not.toBeNull();
     expect(spaced!.range).toEqual(english!.range);
-    expect(han!.range).toEqual(english!.range);
+    expect(unspaced!.range).toEqual(english!.range);
     expect(spaced!.signature).toBe(english!.signature);
-    expect(han!.signature).toBe(english!.signature);
+    expect(unspaced!.signature).toBe(english!.signature);
     expect(spaced!.historical).toBe(english!.historical);
   });
 
@@ -154,7 +158,8 @@ describe("detectTemporalIntent (pure)", () => {
   // ----- no phrase, in any language, is recognised ------------------------
 
   test("a natural-language field value is refused in every language alike", () => {
-    for (const value of ["yesterday", "today", "ayer", "hoy", "gestern", "昨天"]) {
+    const [ideographWord] = wordsOutsideLatin(1, 2, "ideograph");
+    for (const value of ["yesterday", "today", "hier", "demain", "aujourd’hui", ideographWord!]) {
       expect(() => detectTemporalIntent(`coolant since:${value}`, NOW)).toThrow(SearchError);
     }
   });

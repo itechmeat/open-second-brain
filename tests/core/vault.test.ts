@@ -35,6 +35,14 @@ import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { isRemotelyReadable } from "../../src/core/graph/visibility.ts";
 import { remoteDenyVisibilityTokens } from "../../src/core/graph/privacy-markers.ts";
 import { classifyRetrievalTrust } from "../../src/core/brain/trust/retrieval-gate.ts";
+import {
+  capitalised,
+  codePointsMatching,
+  composedLetterOutsideLatin,
+  graphemeOfCodePoints,
+  letterWithLastingMark,
+  wordsOutsideLatin,
+} from "../helpers/unicode-samples.ts";
 
 /** The real read-scope predicate over a page text's parsed frontmatter. */
 function remoteReadable(text: string): boolean {
@@ -451,15 +459,29 @@ describe("titleSlug", () => {
   });
 
   test("letters and digits of any script stay", () => {
-    expect(titleSlug("Θέμα-τρία release checklist")).toBe("θέμα-τρία-release-checklist");
+    // Built from Unicode properties: cased letters outside the Latin
+    // script, words written with combining marks that NFC keeps,
+    // ideographs, and a decimal digit beyond ASCII.
+    const [first, second] = wordsOutsideLatin(2, 4, "lower") as [string, string];
+    expect(titleSlug(`${capitalised(first)}-${second} release checklist`)).toBe(
+      `${first}-${second}-release-checklist`,
+    );
     expect(titleSlug("Café crème brûlée")).toBe("café-crème-brûlée");
-    expect(titleSlug("नमस्ते दुनिया")).toBe("नमस्ते-दुनिया");
-    expect(titleSlug("会议 记录 ٣")).toBe("会议-记录-٣");
+    const markedOne = graphemeOfCodePoints(3);
+    const markedTwo = letterWithLastingMark().text;
+    expect(titleSlug(`${markedOne} ${markedTwo}`)).toBe(`${markedOne}-${markedTwo}`);
+    const [left, right] = wordsOutsideLatin(2, 2, "ideograph") as [string, string];
+    const [digit] = codePointsMatching(/\p{Nd}/u, 1) as [string];
+    expect(titleSlug(`${left} ${right} ${digit}`)).toBe(`${left}-${right}-${digit}`);
   });
 
   test("composed and decomposed forms give one NFC slug", () => {
-    const composed = titleSlug("Άλφα é");
-    expect(titleSlug("\u0391\u0301λφα e\u0301")).toBe(composed);
+    // A letter outside the Latin script that NFD splits into a base and a
+    // combining mark, beside an accented Latin letter.
+    const { composed: letter, decomposed } = composedLetterOutsideLatin();
+    const [tail] = wordsOutsideLatin(1, 3, "lower") as [string];
+    const composed = titleSlug(`${letter}${tail} é`);
+    expect(titleSlug(`${decomposed}${tail} e\u0301`)).toBe(composed);
     expect(composed).toBe(composed.normalize("NFC"));
   });
 
@@ -501,11 +523,15 @@ describe("titleSlug", () => {
   });
 
   test("it caps at 64 code units without splitting a surrogate pair and is idempotent", () => {
-    const long = titleSlug("ա".repeat(200));
-    expect(long).toBe("ա".repeat(64));
+    // A lowercase letter outside the Latin script, one code unit, and two
+    // words of such letters; built from Unicode properties.
+    const [run, one, two] = wordsOutsideLatin(3, 4, "lower") as [string, string, string];
+    const letter = [...run][0]!;
+    const long = titleSlug(letter.repeat(200));
+    expect(long).toBe(letter.repeat(64));
     const astral = titleSlug(`${"a".repeat(63)}𝐀𝐀`);
     expect(astral).toBe("a".repeat(63));
-    for (const title of ["Թեմա-երեք release", "Café", "★", "x".repeat(90)]) {
+    for (const title of [`${capitalised(one)}-${two} release`, "Café", "★", "x".repeat(90)]) {
       const once = titleSlug(title);
       expect(titleSlug(once)).toBe(once);
     }
