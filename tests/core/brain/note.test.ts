@@ -109,12 +109,12 @@ describe("brainNotePrivacy", () => {
   });
 
   test("judges the agent a token names, as it judges a caller's agent argument", () => {
-    const secret = "[[Private/secret.md]]";
+    const privateLink = "[[Private/secret.md]]";
     // The agent argument names the private page: the note is private.
-    expect(brainNotePrivacy(vault, { text: "plain", agent: secret })()).toBe(true);
+    expect(brainNotePrivacy(vault, { text: "plain", agent: privateLink })()).toBe(true);
     // The token's agent is the agent the note records: the same verdict.
     expect(
-      brainNotePrivacy(vault, { text: "plain", subject: { via: "token", agent: secret } })(),
+      brainNotePrivacy(vault, { text: "plain", subject: { via: "token", agent: privateLink } })(),
     ).toBe(true);
     // An ordinary agent name keeps the note open, by argument or by token.
     expect(brainNotePrivacy(vault, { text: "plain", agent: "bob" })()).toBe(false);
@@ -123,7 +123,10 @@ describe("brainNotePrivacy", () => {
     ).toBe(false);
     // A shared key names nobody of its own: its subject is not the note's agent.
     expect(
-      brainNotePrivacy(vault, { text: "plain", subject: { via: "shared-key", agent: secret } })(),
+      brainNotePrivacy(vault, {
+        text: "plain",
+        subject: { via: "shared-key", agent: privateLink },
+      })(),
     ).toBe(false);
   });
 });
