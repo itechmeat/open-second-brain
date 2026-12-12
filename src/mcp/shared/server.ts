@@ -75,6 +75,12 @@ import {
   type SharedRefusal,
 } from "./protocol.ts";
 
+/**
+ * How long the process stays quiet after work before it collects its heap
+ * once: one wake per burst of work, and no timer at all while it idles.
+ */
+export const SHARED_QUIET_COLLECT_MS = 10_000;
+
 /** The launch of one connection this process serves. */
 export type ServedLaunch = Extract<McpLaunch, { kind: "serve" }>;
 
@@ -127,6 +133,16 @@ export interface SharedServerOptions {
    * the service's own start takes its place.
    */
   readonly standIn?: boolean;
+  /**
+   * One full collection, run once the process has been quiet for
+   * {@link SHARED_QUIET_COLLECT_MS} after work (`Bun.gc(true)`; a test
+   * passes a counter). The process starts with the runtime's repeating heap
+   * timer off, which would otherwise keep a burst's heap until the next
+   * allocation: measured, 76 MiB of a burst stayed for as long as it idled.
+   */
+  readonly collect?: () => void;
+  /** Test seam: the quiet period before that collection. */
+  readonly quietCollectMs?: number;
   /** Release the single-instance lock: called when the process hands over. */
   readonly releaseLock?: () => void;
 }
@@ -328,6 +344,18 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
       return { cancel: () => clearTimeout(timer) };
     });
 
+  // One collection after work: a timer armed at the end of each request,
+  // pushed back by the next, gone once it ran.
+  let quietTimer: { cancel(): void } | null = null;
+  const collect = opts.collect ?? (() => Bun.gc(true));
+  const afterWork = (): void => {
+    quietTimer?.cancel();
+    quietTimer = setTimer(() => {
+      quietTimer = null;
+      collect();
+    }, opts.quietCollectMs ?? SHARED_QUIET_COLLECT_MS);
+  };
+
   let finish!: (how: SharedServerEnd) => void;
   const done = new Promise<SharedServerEnd>((resolveDone) => {
     finish = resolveDone;
@@ -377,6 +405,7 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
     if (stopped) return;
     stopped = true;
     idleTimer?.cancel();
+    quietTimer?.cancel();
     // No connection is accepted from here: the listener closes and the
     // socket goes before the watch module's stop, which can take a while,
     // so a session that connects now starts the next process instead of
@@ -594,7 +623,11 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
           server: mcp,
           writeGate,
           readSlots,
-          withinRequest: (fn) => runInConnection(context, fn),
+          withinRequest: (fn) => {
+            const ran = runInConnection(context, fn);
+            void Promise.resolve(ran).then(afterWork, afterWork);
+            return ran;
+          },
           onStart: (handle) => {
             connection.handle = handle;
           },

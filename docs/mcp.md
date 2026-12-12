@@ -1622,8 +1622,13 @@ one, and the collector's helper threads); the shared process starts with
 brings an idle shared process to about two wakeups a minute for about
 3 MiB more memory at rest; the collector still runs when the program
 allocates, and the process removes the variable from its environment so
-its children run with the default. With the watch module the memory
-allocator's scavenger thread adds about ten more after each minute check.
+its children run with the default. Without that timer a burst's heap
+would stay while the process idles (measured: 76 MiB kept for as long as
+it idled, against about 5 s with the timer on), so the process runs one
+full collection once it has been quiet for 10 seconds after work: one
+wake per burst, and no timer while it idles. With the watch module the
+memory allocator's scavenger thread adds about ten more after each minute
+check.
 
 ### Not in this release
 

@@ -147,6 +147,8 @@ async function startFixture(
     events?: string[];
     takeOver?: boolean;
     readConcurrency?: number;
+    collect?: () => void;
+    quietCollectMs?: number;
   } = {},
 ): Promise<Fixture> {
   const dir = join(mkTemp("o2b-shared-server-"), "run");
@@ -166,6 +168,8 @@ async function startFixture(
     resolveLaunch: resolveMcpLaunch,
     ...(options.takeOver === false ? { takeOver: false } : {}),
     ...(options.readConcurrency !== undefined ? { readConcurrency: options.readConcurrency } : {}),
+    ...(options.collect !== undefined ? { collect: options.collect } : {}),
+    ...(options.quietCollectMs !== undefined ? { quietCollectMs: options.quietCollectMs } : {}),
     ...(options.probe === true
       ? { makeServer: (launch: ServedLaunch) => probeServer(launch, events) }
       : {}),
@@ -636,6 +640,32 @@ describe("shared server: no session is welcomed by a process on its way out", ()
     });
     early.destroy();
     expect(JSON.parse(line.split("\n")[0] ?? "{}")["o2b_refused"]).toBe("draining");
+  });
+});
+
+describe("shared server: memory after work", () => {
+  test("one collection once the process falls quiet after work, none while it idles", async () => {
+    let collections = 0;
+    const fixture = await startFixture({
+      probe: true,
+      collect: () => {
+        collections += 1;
+      },
+      quietCollectMs: 60,
+    });
+    const a = await connectAs(fixture);
+    await pause(150);
+    // A connection opening is no work: nothing to collect yet.
+    expect(collections).toBe(0);
+    await a.request("test/probe");
+    await pause(30);
+    await a.request("test/probe");
+    expect(collections).toBe(0);
+    await pause(150);
+    expect(collections).toBe(1);
+    // Idle: no repeating timer, no more collections.
+    await pause(250);
+    expect(collections).toBe(1);
   });
 });
 

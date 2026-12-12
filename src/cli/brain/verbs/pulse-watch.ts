@@ -37,7 +37,11 @@ import {
 } from "../../../core/pulse/watch.ts";
 import { PULSE_WATCH_CONFIG_EXIT } from "../../../core/pulse/watch-unit.ts";
 import { runningPulseWatch } from "../../../core/pulse/watch-state.ts";
-import { SHARED_SERVER_SWITCH_ENV, SHARED_STAND_IN_ENV } from "../../../mcp/shared/protocol.ts";
+import {
+  SHARED_GC_TIMER_ENV,
+  SHARED_SERVER_SWITCH_ENV,
+  SHARED_STAND_IN_ENV,
+} from "../../../mcp/shared/protocol.ts";
 import { readPulseWebSettings } from "../../../core/pulse/web-settings.ts";
 import type { FlagsSchema } from "../../argparse.ts";
 import { CliError, fail, ok, okJson, parse, usageError } from "../helpers.ts";
@@ -213,6 +217,10 @@ async function cmdRun(argv: ReadonlyArray<string>): Promise<number> {
     const shared = await runAsSharedProcess(opened.store, configPath);
     if (shared !== null) return shared;
   }
+  // The service of its own: the launcher may have set the shared process's
+  // heap timer setting and stand-in mark; its children run with neither.
+  delete process.env[SHARED_GC_TIMER_ENV];
+  delete process.env[SHARED_STAND_IN_ENV];
   let start: Awaited<ReturnType<typeof startPulseWatch>>;
   try {
     start = await startPulseWatch(opened.store, { configPath, clock: SYSTEM_WATCH_CLOCK });
