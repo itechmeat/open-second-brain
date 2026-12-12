@@ -155,7 +155,16 @@ export interface TopicPageOptions {
    * many rules were learned in its records (`topic-held.ts` `topicRules`).
    */
   readonly rules?: TopicRuleView;
+  /**
+   * Per topic id, the history week pages that show its records, newest
+   * first (`view-links.ts`): the page links the newest
+   * {@link TOPIC_WEEKS_SHOWN} and counts the rest.
+   */
+  readonly weeks?: ReadonlyMap<string, ReadonlyArray<string>>;
 }
+
+/** How many history weeks a topic page links; the earlier ones are counted. */
+export const TOPIC_WEEKS_SHOWN = 8;
 
 /** The rules a topic page leaves out, and counts. */
 export interface TopicRuleView {
@@ -307,6 +316,8 @@ interface LineContext {
   /** The topic's page and its archive page, view-relative. */
   readonly page: string;
   readonly archivePage: string;
+  /** The history week pages that show its records, newest first. */
+  readonly weeks: ReadonlyArray<string>;
 }
 
 /** When an item's event happened: the held record it names, else when it was recorded. */
@@ -482,6 +493,22 @@ function relatedLines(
   return out;
 }
 
+/** The fixed lines linking the history weeks that show the topic's records. */
+function weekLines(c: LineContext): PageLine[] {
+  const out: PageLine[] = c.weeks.slice(0, TOPIC_WEEKS_SHOWN).map((week) => ({
+    key: `${FIXED_LINE_KEY_PREFIX}${c.topic.id}:week:${week}`,
+    text: `- [${week.split("/").at(-1)!.replace(/\.md$/u, "")}](${relativeLink(c.page, week)})`,
+  }));
+  const more = c.weeks.length - TOPIC_WEEKS_SHOWN;
+  if (more > 0) {
+    out.push({
+      key: `${FIXED_LINE_KEY_PREFIX}${c.topic.id}:weeks-more`,
+      text: `- ${c.strings.topicWeeksMore(more)}`,
+    });
+  }
+  return out;
+}
+
 function topicPage(
   storeId: string,
   fold: TopicFold,
@@ -492,12 +519,14 @@ function topicPage(
   held: ReadonlyMap<string, number>,
   records: ReadonlyMap<string, ViewHeldRecord> | undefined,
   rules: TopicRuleView | undefined,
+  weeks: ReadonlyArray<string>,
 ): PageModel[] {
   const folder = folders.get(topic.id)!;
   const page = topicPagePath(folder);
   const c: LineContext = {
     page,
     archivePage: topicArchivePath(folder),
+    weeks,
     includePrivate,
     topic,
     strings,
@@ -565,6 +594,7 @@ function topicPage(
     strings.topicLog,
     log.toSorted((a, b) => b.at - a.at).map((e) => e.line),
   );
+  section(lines, `${FIXED_LINE_KEY_PREFIX}${topic.id}:h:weeks`, strings.topicWeeks, weekLines(c));
   section(
     lines,
     c.key("h:related"),
@@ -634,6 +664,7 @@ export function topicPages(
       held,
       options.records,
       options.rules,
+      options.weeks?.get(topic.id) ?? [],
     ),
   );
 }

@@ -1,0 +1,90 @@
+/**
+ * The links between the brain's pages that carry meaning (spec
+ * `human-view` "Pages link by meaning"), all derived from the records the
+ * render already holds, with no model:
+ *
+ *  - a topic and the history weeks that show the records it holds (a note
+ *    or a decision event the week page has a line for);
+ *  - a history week and the topics whose records it shows;
+ *  - a decision line and the topic that holds its decision event.
+ *
+ * Only rendered topics take part (`topic-pages.ts` `topicFolders`: shared,
+ * not merged away), and a link names only a page the render writes, so
+ * every link resolves. A topic is linked to another only by a `link`
+ * record (`topic-pages.ts`), never here. Pure.
+ */
+
+import { compareCodeUnits } from "../store/compare.ts";
+import { heldRecordIds } from "../topics/held-records.ts";
+import type { TopicFold } from "../topics/fold.ts";
+import { historyPagePath, isoWeek, plainText, type ViewEntry } from "./pages.ts";
+import { topicPagePath } from "./topic-pages.ts";
+
+/** A rendered topic as a link names it. */
+export interface TopicRef {
+  readonly id: string;
+  readonly title: string;
+  /** Its page, view-relative. */
+  readonly page: string;
+}
+
+export interface ViewLinks {
+  /** Topic id to the history week pages that show its records, newest first. */
+  readonly topicWeeks: ReadonlyMap<string, ReadonlyArray<string>>;
+  /** History week page to the topics whose records it shows, by title. */
+  readonly weekTopics: ReadonlyMap<string, ReadonlyArray<TopicRef>>;
+  /** Decision line key (`rec:<id>`) to the topic that holds its decision. */
+  readonly decisionTopic: ReadonlyMap<string, TopicRef>;
+}
+
+/** The record ids an entry's line shows: its own key's record and those merged into it. */
+function entryRecords(entry: ViewEntry): string[] {
+  const own = entry.key.startsWith("rec:") ? [entry.key.slice(4)] : [];
+  return [...own, ...(entry.records ?? [])];
+}
+
+/** The links of one render: `entries` of its history and decision pages, `folders` of its topics. */
+export function viewLinks(
+  entries: ReadonlyArray<ViewEntry>,
+  fold: TopicFold,
+  folders: ReadonlyMap<string, string>,
+): ViewLinks {
+  const lineOf = new Map<string, ViewEntry>();
+  for (const entry of entries) {
+    if (entry.kind !== "note" && entry.kind !== "decision") continue;
+    for (const id of entryRecords(entry)) if (!lineOf.has(id)) lineOf.set(id, entry);
+  }
+  const refs = new Map<string, TopicRef>();
+  for (const [id, folder] of folders) {
+    const topic = fold.topics.get(id);
+    if (topic !== undefined) {
+      refs.set(id, { id, title: plainText(topic.title), page: topicPagePath(folder) });
+    }
+  }
+  const topicWeeks = new Map<string, string[]>();
+  const weekTopics = new Map<string, TopicRef[]>();
+  const decisionTopic = new Map<string, TopicRef>();
+  for (const ref of refs.values()) {
+    const weeks = new Set<string>();
+    for (const id of heldRecordIds(fold, ref.id)) {
+      const entry = lineOf.get(id);
+      if (entry === undefined) continue;
+      const { year, week } = isoWeek(entry.day);
+      weeks.add(historyPagePath(year, week));
+      if (entry.kind === "decision" && !decisionTopic.has(entry.key)) {
+        decisionTopic.set(entry.key, ref);
+      }
+    }
+    if (weeks.size === 0) continue;
+    const newestFirst = [...weeks].toSorted((a, b) => compareCodeUnits(b, a));
+    topicWeeks.set(ref.id, newestFirst);
+    for (const week of newestFirst) weekTopics.set(week, [...(weekTopics.get(week) ?? []), ref]);
+  }
+  for (const [week, list] of weekTopics) {
+    weekTopics.set(
+      week,
+      list.toSorted((a, b) => compareCodeUnits(a.title, b.title) || compareCodeUnits(a.id, b.id)),
+    );
+  }
+  return { topicWeeks, weekTopics, decisionTopic };
+}

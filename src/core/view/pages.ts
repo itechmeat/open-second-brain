@@ -179,6 +179,8 @@ export interface ViewEntry {
   readonly review?: string;
   /** A decision that closed an open decision (`decision-resolved`). */
   readonly resolved?: boolean;
+  /** The ids of later records shown by this entry's line (decision events of one decision). */
+  readonly records?: ReadonlyArray<string>;
   /** Fold position, for a stable order within a day. */
   readonly order: StoreRecord;
   /**
@@ -322,6 +324,7 @@ export function viewEntries(
           ...first,
           ...(first.review === undefined && review !== undefined ? { review } : {}),
           ...(resolved ? { resolved: true } : {}),
+          records: [...(first.records ?? []), record.id],
         };
         continue;
       }
@@ -405,11 +408,24 @@ export function historyPagePath(year: number, week: number): string {
   return `${VIEW_HISTORY_DIR}/${year}-W${String(week).padStart(2, "0")}${VIEW_PAGE_EXT}`;
 }
 
-/** One history page per ISO week that has entries. */
+/** A topic a history week links (`view-links.ts` `TopicRef`). */
+interface WeekTopic {
+  readonly id: string;
+  readonly title: string;
+  readonly page: string;
+}
+
+/**
+ * One history page per ISO week that has entries. Each closes with two
+ * fixed parts: the topics whose records the week shows (`weekTopics`, by
+ * week page), and links to the nearest earlier and later weeks that have
+ * a page.
+ */
 export function historyPages(
   storeId: string,
   entries: ReadonlyArray<ViewEntry>,
   strings: ViewStrings,
+  weekTopics: ReadonlyMap<string, ReadonlyArray<WeekTopic>> = new Map(),
 ): PageModel[] {
   const weeks = new Map<string, { year: number; week: number; entries: ViewEntry[] }>();
   for (const entry of entries) {
@@ -420,7 +436,8 @@ export function historyPages(
     weeks.set(path, bucket);
   }
   const pages: PageModel[] = [];
-  for (const [path, bucket] of [...weeks].toSorted(([a], [b]) => compareCodeUnits(a, b))) {
+  const ordered = [...weeks].toSorted(([a], [b]) => compareCodeUnits(a, b));
+  for (const [index, [path, bucket]] of ordered.entries()) {
     const lines: PageLine[] = [idLine(storeId, path), BLANK];
     lines.push({ key: "h:title", text: `# ${strings.historyTitle(bucket.year, bucket.week)}` });
     lines.push(BLANK, { key: "p:intro", text: strings.historyIntro });
@@ -439,6 +456,29 @@ export function historyPages(
         );
       }
       lines.push({ key: entry.key, text: `- ${historyLabel(strings, entry)}` });
+    }
+    const topics = weekTopics.get(path) ?? [];
+    if (topics.length > 0) {
+      lines.push(
+        BLANK,
+        { key: `${FIXED_LINE_KEY_PREFIX}h:topics`, text: `## ${strings.historyTopics}` },
+        BLANK,
+        ...topics.map((topic) => ({
+          key: `${FIXED_LINE_KEY_PREFIX}topic:${topic.id}`,
+          text: `- [${topic.title}](${relativeLink(path, topic.page)})`,
+        })),
+      );
+    }
+    const weekLink = (other: string): string =>
+      `[${other.split("/").at(-1)!.replace(/\.md$/u, "")}](${relativeLink(path, other)})`;
+    const earlier = ordered[index - 1]?.[0];
+    const later = ordered[index + 1]?.[0];
+    const neighbours = [
+      ...(earlier !== undefined ? [strings.historyEarlier(weekLink(earlier))] : []),
+      ...(later !== undefined ? [strings.historyLater(weekLink(later))] : []),
+    ];
+    if (neighbours.length > 0) {
+      lines.push(BLANK, { key: `${FIXED_LINE_KEY_PREFIX}weeks`, text: neighbours.join("; ") });
     }
     pages.push({ page: path, lines });
   }

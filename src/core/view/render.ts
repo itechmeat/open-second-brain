@@ -116,7 +116,8 @@ import {
 } from "./page-stats.ts";
 import { pageFileInside } from "./page-path.ts";
 import { retirePages, type RetireContext } from "./retire.ts";
-import { topicPages } from "./topic-pages.ts";
+import { topicFolders, topicPages } from "./topic-pages.ts";
+import { viewLinks } from "./view-links.ts";
 import { topicRules, viewHeldRecords } from "./topic-held.ts";
 import { withHeldDecisions } from "../topics/held-decisions.ts";
 import { decisionTitlesOfCatchUp } from "../topics/decision-titles.ts";
@@ -230,12 +231,23 @@ export function buildPages(
     ),
     SETTING_VIEW_ABOUT_ME_LIMIT,
   );
+  // The links that carry meaning between the pages (`view-links.ts`):
+  // topic and weeks, week and topics, decision and topic. None from About
+  // me or the rules page, and no index that links every topic.
+  const links = viewLinks(entries, topics, topicFolders(topics));
   const models = [
     aboutMePage(store.storeId, prefs, subjects, strings, typeof limit === "number" ? limit : 40),
     rulesPage(store.storeId, prefs, subjects, strings),
-    ...decisionsPages(store.storeId, entries, boardDecisions(shared, now), strings, now),
-    ...historyPages(store.storeId, entries, strings),
-    ...topicPages(store.storeId, topics, strings, { records, rules }),
+    ...decisionsPages(
+      store.storeId,
+      entries,
+      boardDecisions(shared, now),
+      strings,
+      now,
+      links.decisionTopic,
+    ),
+    ...historyPages(store.storeId, entries, strings, links.weekTopics),
+    ...topicPages(store.storeId, topics, strings, { records, rules, weeks: links.topicWeeks }),
     ...lanePages(store.storeId, shared, strings),
   ];
   return new Map(models.map((m) => [m.page, applyCorrections(m, corrections)]));
