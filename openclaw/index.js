@@ -2092,6 +2092,7 @@ function classifyLockCreateError(err, lockPath, kind) {
   throw new LockDirectoryRefusedError(lockPath, err);
 }
 function tryCreateLockName(lockPath, kind, create, bound) {
+  let cutShort = false;
   for (let settle = 0;; settle++) {
     try {
       return { created: create() };
@@ -2101,7 +2102,7 @@ function tryCreateLockName(lockPath, kind, create, bound) {
         throw err;
       const delay = RELEASE_SETTLE_DELAYS_MS[settle];
       if (delay === undefined) {
-        if (answer === "removal-refused") {
+        if (answer === "removal-refused" && !cutShort) {
           throw new LockRemovalRefusedError(lockPath, err);
         }
         return { held: err };
@@ -2115,6 +2116,8 @@ function tryCreateLockName(lockPath, kind, create, bound) {
           const left = bound.deadline - bound.now();
           if (left <= 0)
             return { held: err };
+          if (left < delay)
+            cutShort = true;
           (bound.sleep ?? sleepSync)(Math.min(delay, left));
         }
       }
@@ -4004,7 +4007,8 @@ function keyFreeQuoted(quote, escape) {
   return `${quote}(?:${NOT_KEY}(?:${unit})){0,${QUOTED_VALUE_MAX}}${quote}`;
 }
 function quotedWord(quote) {
-  return `${quote}[^\\s${quote}]*${quote}[^\\s]*`;
+  const unit = quote === '"' ? `[^\\s"\\\\]|\\\\[^\\s]` : `[^\\s']`;
+  return `${quote}(?:${unit}){0,${QUOTED_VALUE_MAX}}${quote}[^\\s]*`;
 }
 function quotedOnOneLine(quote, escape) {
   const unit = escape === "backslash" ? `[^${quote}\\\\\\r\\n]|\\\\[^\\r\\n]` : escape === "doubled" ? `[^${quote}\\r\\n]|${quote}${quote}` : `[^${quote}\\r\\n]`;
@@ -4027,7 +4031,7 @@ function wordValue(singleQuoteEscape, whole) {
       quotedAcrossLines("'", singleQuoteEscape)
     ] : []
   ];
-  return `${quoted.join("|")}|Bearer[ \\t]+${BEARER_TOKEN}${GLUED_TAIL}|` + `${PLACEHOLDER_PATTERN}(?=${GLUED_LABEL}|[^A-Za-z0-9\\s]${PLACEHOLDER_PATTERN})|[^\\s]+`;
+  return `${quoted.join("|")}|Bearer[ \\t]+${BEARER_TOKEN}${GLUED_TAIL}|` + `${PLACEHOLDER_PATTERN}(?=${GLUED_LABEL}|${GLUED_PREFIX}${WHOLE_KEY}|[^A-Za-z0-9\\s]${PLACEHOLDER_PATTERN})|[^\\s]+`;
 }
 function isSecretKeyName(name) {
   return typeof name === "string" && SECRET_KEY_NAME_RE.test(name);
@@ -4068,6 +4072,9 @@ function isSignalId(run) {
 }
 function isPreservedIdentifier(run) {
   return isContentAddress(run) || isSignalId(run);
+}
+function bareTokenPassTakes(run) {
+  return HIGH_ENTROPY_RUN_RE.test(run) && !isPreservedIdentifier(run);
 }
 function redactBareTokens(text) {
   return text.replace(VENDOR_TOKEN_RE, PLACEHOLDER).replace(BASE64_SECRET_RE, PLACEHOLDER).replace(HIGH_ENTROPY_TOKEN_RE, (run) => isPreservedIdentifier(run) ? run : PLACEHOLDER);
@@ -4179,12 +4186,8 @@ function scanRawOutput(text, opts = {}) {
   if (truncated)
     out = out.slice(0, maxInput) + SCAN_TRUNCATED_MARKER;
   out = stripPrivateRegions(out);
-  out = out.replace(JSON_ENTRY_RE, (_match, keyPart, value) => {
-    if (value.startsWith('"'))
-      return `${keyPart}"${PLACEHOLDER}"`;
-    return `${keyPart}${PLACEHOLDER}`;
-  });
-  out = out.replace(JSON_WIDE_ENTRY_RE, (_match, keyPart, _quote, value) => `${keyPart}${quotedPlaceholder(value)}${lineBreaksOf(value)}`);
+  out = out.replace(JSON_ENTRY_RE, (_match, keyPart) => `${keyPart}"${PLACEHOLDER}"`);
+  out = out.replace(JSON_WIDE_ENTRY_RE, (_match, keyPart, quote, value) => `${keyPart}${quote}${PLACEHOLDER}${quote}${lineBreaksOf(value)}`);
   out = out.replace(ENV_RE, (_match, key, sep, value) => `${key}${sep}${PLACEHOLDER}${lineBreaksOf(value)}`);
   out = out.replace(BEARER_RE, (_match, prefix) => `${prefix}${PLACEHOLDER}`);
   out = out.replace(JWT_RE, PLACEHOLDER);
@@ -4199,8 +4202,10 @@ function scanRawOutput(text, opts = {}) {
   out = out.replace(COLON_VALUE_RE, redactColonValue);
   out = out.replace(COLON_WIDE_RE, redactColonValue);
   out = out.replace(FLAG_VALUE_RE, (_match, flag, gap, value) => `${flag}${gap}${PLACEHOLDER}${lineBreaksOf(value)}`);
-  if (opts.redactTokens)
+  if (opts.redactTokens) {
+    out = out.replace(ENV_SUFFIXED_TOKEN_LABEL_RE, (match, key, sep, value) => bareTokenPassTakes(key) ? `${key}${sep}${PLACEHOLDER}${lineBreaksOf(value)}` : match);
     out = redactBareTokens(out);
+  }
   if (opts.redactInfra)
     out = redactInfraTopology(out);
   else if (opts.redactUrlCredentials)
@@ -4283,7 +4288,8 @@ function redactStructured(input, opts = {}) {
     if (underSecretKey) {
       if (value === null || value === undefined)
         return value;
-      redacted = true;
+      if (value !== PLACEHOLDER)
+        redacted = true;
       return PLACEHOLDER;
     }
     if (typeof value === "string" && (underIdentifierKey || isPathLikeValue(value))) {
@@ -4304,11 +4310,13 @@ function redactStructured(input, opts = {}) {
       return scan.text;
     }
     if (Array.isArray(value)) {
+      let valueTaken = false;
       return value.map((item, index) => {
         const itemLocation = `${location}[${index}]`;
-        if (index > 0 && argvValueOfSecretFlag(value[index - 1], item)) {
+        const isValue = index > 0 && !valueTaken && argvValueOfSecretFlag(value[index - 1], item);
+        valueTaken = isValue;
+        if (isValue)
           return walk(item, itemLocation, true, false);
-        }
         if (!siblingPairDeclaresSecret(item)) {
           return walk(item, itemLocation, false, underIdentifierKey);
         }
@@ -4329,7 +4337,7 @@ function redactStructured(input, opts = {}) {
     secretIdentifiers: Object.freeze([...secretIdentifiers].toSorted())
   };
 }
-var REDACTION_PLACEHOLDER = "***REDACTED***", PLACEHOLDER, PLACEHOLDER_PATTERN, PRIVATE_REGION_PLACEHOLDER = "***PRIVATE***", MAX_REDACTOR_INPUT, SCAN_TRUNCATED_SENTINEL = "***SCAN_TRUNCATED***", SCAN_TRUNCATED_MARKER, PRIVATE_OPEN_TAG_RE, PRIVATE_CLOSE_TAG_RE, SECRET_KEYS, KEY_PATTERN, LABEL_PREFIX = "(?:[A-Za-z0-9]+[-_.])*", LABEL_SUFFIX = "[-_](?:access[-_]?)?key", LABEL_PATTERN, QUOTED_VALUE_MAX = 4096, NOT_KEY, GLUED_PREFIX = "(?:[A-Za-z0-9]+[-_.]){0,8}", WHOLE_KEY, GLUED_LABEL, GLUED_TAIL, BEARER_TOKEN, SECRET_KEY_NAME_FRAGMENTS, SECRET_KEY_NAME_RE, ENV_RE, ENV_SUFFIXED_RE, COLON_VALUE_RE, COLON_QUOTED_LINES_RE, COLON_WIDE_RE, REDACTED_BEARER_VALUE_RE, SECRET_FLAG_PATTERN, FLAG_VALUE_RE, BLOCK_HEAD_TAIL = `[ \\t]*:[ \\t]*(?:[|>][+-]?\\d{0,2}[ \\t]*)?\\r?\\n`, YAML_SECRET_BLOCK_RE, YAML_SECRET_LIST_BLOCK_RE, JSON_ENTRY_RE, JSON_WIDE_ENTRY_RE, BEARER_RE, JWT_RE, IPV4_OCTET = "(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)", IPV4, BASIC_AUTH_URL_RE, IPV4_PORT_RE, FQDN_PORT_SOURCE_EXTS, FQDN_PORT_RE, INTERNAL_HOST_RE, IPV6_RE, IPV4_BARE_RE, VENDOR_TOKEN_RE, HIGH_ENTROPY_TOKEN_RE, CONTENT_ADDRESS_RE, SIGNAL_ID_RE, BASE64_SECRET_RE, CREDENTIAL_QUERY_KEYS, CREDENTIAL_QUERY_KEY_SET, TOKEN_USERINFO_SCHEMES, FRONTMATTER_BLOCK_RE, FRONTMATTER_SCALAR_RE, FRONTMATTER_QUOTED_TAIL_RE, FRONTMATTER_ITEM_RE, FRONTMATTER_FLOW_ITEM_RE, IDENTIFIER_KEY_RE, PATH_ANCHOR_RE, VENDOR_TOKEN_TEST_RE, MAX_REPORTED_IDENTIFIERS = 12, SECRET_FLAG_RE;
+var REDACTION_PLACEHOLDER = "***REDACTED***", PLACEHOLDER, PLACEHOLDER_PATTERN, PRIVATE_REGION_PLACEHOLDER = "***PRIVATE***", MAX_REDACTOR_INPUT, SCAN_TRUNCATED_SENTINEL = "***SCAN_TRUNCATED***", SCAN_TRUNCATED_MARKER, PRIVATE_OPEN_TAG_RE, PRIVATE_CLOSE_TAG_RE, SECRET_KEYS, KEY_PATTERN, LABEL_PREFIX = "(?:[A-Za-z0-9]+[-_.])*", LABEL_SUFFIX = "[-_](?:access[-_]?)?key", LABEL_PATTERN, QUOTED_VALUE_MAX = 4096, NOT_KEY, GLUED_PREFIX = "(?:[A-Za-z0-9]+[-_.]){0,8}", WHOLE_KEY, GLUED_LABEL, GLUED_TAIL, BEARER_TOKEN, SECRET_KEY_NAME_FRAGMENTS, SECRET_KEY_NAME_RE, ENV_RE, ENV_SUFFIXED_RE, ENV_SUFFIXED_TOKEN_LABEL_RE, COLON_VALUE_RE, COLON_QUOTED_LINES_RE, COLON_WIDE_RE, REDACTED_BEARER_VALUE_RE, SECRET_FLAG_PATTERN, FLAG_VALUE_RE, BLOCK_HEAD_TAIL = `[ \\t]*:[ \\t]*(?:[|>](?:[+-]?\\d{0,2}|\\d{1,2}[+-])[ \\t]*)?(?:#[^\\r\\n]*)?\\r?\\n`, YAML_SECRET_BLOCK_RE, YAML_SECRET_LIST_BLOCK_RE, JSON_NUMBER = "-?\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?", JSON_ENTRY_RE, JSON_WIDE_ENTRY_RE, BEARER_RE, JWT_RE, IPV4_OCTET = "(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)", IPV4, BASIC_AUTH_URL_RE, IPV4_PORT_RE, FQDN_PORT_SOURCE_EXTS, FQDN_PORT_RE, INTERNAL_HOST_RE, IPV6_RE, IPV4_BARE_RE, VENDOR_TOKEN_RE, HIGH_ENTROPY_TOKEN_RE, CONTENT_ADDRESS_RE, SIGNAL_ID_RE, BASE64_SECRET_RE, HIGH_ENTROPY_RUN_RE, CREDENTIAL_QUERY_KEYS, CREDENTIAL_QUERY_KEY_SET, TOKEN_USERINFO_SCHEMES, FRONTMATTER_BLOCK_RE, FRONTMATTER_SCALAR_RE, FRONTMATTER_QUOTED_TAIL_RE, FRONTMATTER_ITEM_RE, FRONTMATTER_FLOW_ITEM_RE, IDENTIFIER_KEY_RE, PATH_ANCHOR_RE, VENDOR_TOKEN_TEST_RE, MAX_REPORTED_IDENTIFIERS = 12, SECRET_FLAG_RE;
 var init_redactor = __esm(() => {
   PLACEHOLDER = REDACTION_PLACEHOLDER;
   PLACEHOLDER_PATTERN = PLACEHOLDER.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -4359,15 +4367,16 @@ ${SCAN_TRUNCATED_SENTINEL} [redactor scan window exceeded (> 1 MiB); the unscann
   ];
   KEY_PATTERN = SECRET_KEYS.map((k) => k.replace(/[-_]/g, "[-_]?")).join("|");
   LABEL_PATTERN = `${LABEL_PREFIX}(?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?`;
-  NOT_KEY = `(?!(?:${KEY_PATTERN}))`;
+  NOT_KEY = `(?!(?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?["']?\\s*[:=]|` + `(?<![^\\s"'(\\[=])-{1,2}(?:[A-Za-z0-9]+[-_.]){0,8}(?:${KEY_PATTERN}))`;
   WHOLE_KEY = `(?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?(?![A-Za-z0-9])`;
   GLUED_LABEL = `(?:[^A-Za-z0-9\\s._-]${GLUED_PREFIX}|[._-])${WHOLE_KEY}`;
   GLUED_TAIL = `(?:(?!${GLUED_PREFIX}${WHOLE_KEY})(?:(?!${GLUED_LABEL})[^\\s]){0,${QUOTED_VALUE_MAX}})?`;
-  BEARER_TOKEN = `(?:(?!${GLUED_LABEL})[A-Za-z0-9._\\-+/=]){1,${QUOTED_VALUE_MAX}}`;
+  BEARER_TOKEN = `[A-Za-z0-9._\\-+/=]+?(?=${GLUED_LABEL}["']?[ \\t]*[:=]|[^A-Za-z0-9._\\-+/=]|(?![\\s\\S]))`;
   SECRET_KEY_NAME_FRAGMENTS = ["key"];
   SECRET_KEY_NAME_RE = new RegExp(`(?:${KEY_PATTERN}|${SECRET_KEY_NAME_FRAGMENTS.join("|")})`, "i");
   ENV_RE = new RegExp(`(?<![A-Za-z0-9])(${KEY_PATTERN})(\\s*=\\s*)(${wordValue("none", false)})`, "gi");
   ENV_SUFFIXED_RE = new RegExp(`(?<![A-Za-z0-9])((?:${KEY_PATTERN})${LABEL_SUFFIX})(\\s*=\\s*)(${wordValue("none", true)})`, "gi");
+  ENV_SUFFIXED_TOKEN_LABEL_RE = new RegExp(`(?<![A-Za-z0-9_])((?:[A-Za-z0-9]+[-_]){1,8}(?:${KEY_PATTERN})${LABEL_SUFFIX})` + `(\\s*=\\s*)(${wordValue("none", true)})`, "gi");
   COLON_VALUE_RE = new RegExp(`(?<!")\\b(${KEY_PATTERN})([ \\t]*:[ \\t]*)` + `(${keyFreeQuoted('"', "backslash")}|${keyFreeQuoted("'", "doubled")}|"[^"\\r\\n]*"|'[^'\\r\\n]*'|` + `"[^"]*"[^\\r\\n]*|'[^']*'[^\\r\\n]*|Bearer\\s+${PLACEHOLDER_PATTERN}|[^\\r\\n]+)`, "gi");
   COLON_QUOTED_LINES_RE = new RegExp(`(?<![A-Za-z0-9])((?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?)([ \\t]*[:=][ \\t]*)` + `(${keyFreeQuoted('"', "backslash")}|${keyFreeQuoted("'", "doubled")})`, "gi");
   COLON_WIDE_RE = new RegExp(`(?<![A-Za-z0-9])((?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?)([ \\t]*:[ \\t]*)` + `(${keyFreeQuoted('"', "backslash")}|${keyFreeQuoted("'", "doubled")}|` + `${quotedOnOneLine('"', "backslash")}|${quotedOnOneLine("'", "doubled")}|` + `${quotedAcrossLines('"', "backslash")}|${quotedAcrossLines("'", "doubled")}|` + `Bearer\\s+${PLACEHOLDER_PATTERN}|[^\\r\\n]+)`, "gi");
@@ -4376,8 +4385,8 @@ ${SCAN_TRUNCATED_SENTINEL} [redactor scan window exceeded (> 1 MiB); the unscann
   FLAG_VALUE_RE = new RegExp(`(?<![^\\s"'(\\[=])(${SECRET_FLAG_PATTERN})([ \\t]+)` + `((?:=[ \\t]*)?(?:${wordValue("none", true)}))`, "gi");
   YAML_SECRET_BLOCK_RE = new RegExp(`^([ \\t]*)(${LABEL_PATTERN})${BLOCK_HEAD_TAIL}` + "(?:(?:[ \\t]*\\r?\\n)*\\1[ \\t]+[^\\r\\n]*\\r?\\n?)+", "gim");
   YAML_SECRET_LIST_BLOCK_RE = new RegExp(`^([ \\t]*)-([ \\t]+)(${LABEL_PATTERN})${BLOCK_HEAD_TAIL}` + "(?:(?:[ \\t]*\\r?\\n)*\\1[ \\t]\\2[ \\t]+[^\\r\\n]*\\r?\\n?)+", "gim");
-  JSON_ENTRY_RE = new RegExp(`("(?:${KEY_PATTERN})"\\s*:\\s*)("(?:[^"\\\\]|\\\\.)*"|true|false|null|-?\\d+(?:\\.\\d+)?)`, "gi");
-  JSON_WIDE_ENTRY_RE = new RegExp(`((["'])${LABEL_PATTERN}\\2\\s*:\\s*)` + `(${keyFreeQuoted('"', "backslash")}|${keyFreeQuoted("'", "backslash")}|` + "true|false|null|none|-?\\d+(?:\\.\\d+)?)", "gi");
+  JSON_ENTRY_RE = new RegExp(`("(?:${KEY_PATTERN})"\\s*:\\s*)("(?:[^"\\\\]|\\\\.)*"|true|false|null|${JSON_NUMBER})`, "gi");
+  JSON_WIDE_ENTRY_RE = new RegExp(`((["'])${LABEL_PATTERN}\\2\\s*:\\s*)` + `(${keyFreeQuoted('"', "backslash")}|${keyFreeQuoted("'", "backslash")}|` + `true|false|null|none|${JSON_NUMBER})`, "gi");
   BEARER_RE = new RegExp(`\\b(Bearer\\s+)(=\\s*${PLACEHOLDER_PATTERN}|[A-Za-z0-9._\\-+/=]+)`, "gi");
   JWT_RE = /\b(?:eyJ|eyA|ewo|ew0|ewk)[A-Za-z0-9_-]{9,65533}(?:\.[A-Za-z0-9_-]{4,65536}){2}(?![A-Za-z0-9_-])/g;
   IPV4 = `${IPV4_OCTET}(?:\\.${IPV4_OCTET}){3}`;
@@ -4401,6 +4410,7 @@ ${SCAN_TRUNCATED_SENTINEL} [redactor scan window exceeded (> 1 MiB); the unscann
   CONTENT_ADDRESS_RE = /^[0-9a-fA-F]+(?:-[0-9a-fA-F]+)*$/;
   SIGNAL_ID_RE = /^sig-\d{4}-\d{2}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*$/;
   BASE64_SECRET_RE = new RegExp("(?<![A-Za-z0-9+/=])" + "(?=[A-Za-z0-9+/=]{32,64}(?![A-Za-z0-9+/=]))" + "(?=[A-Za-z0-9+/=]{0,63}[a-z])" + "(?=[A-Za-z0-9+/=]{0,63}[A-Z])" + "(?=[A-Za-z0-9+/=]{0,63}\\d)" + "(?=[A-Za-z0-9+/=]{0,63}[+/=])" + "[A-Za-z0-9+=][A-Za-z0-9+/=]{30,62}[A-Za-z0-9+=]", "g");
+  HIGH_ENTROPY_RUN_RE = /^(?=[A-Za-z0-9_-]{24,200}$)(?=[A-Za-z0-9_-]{0,199}[A-Za-z])(?=[A-Za-z0-9_-]{0,199}\d)/;
   CREDENTIAL_QUERY_KEYS = Object.freeze([
     "sshkey",
     "token",
@@ -12851,9 +12861,7 @@ function appendAuditRecord(auditRoot, record, vault, options = {}) {
   if (!Number.isFinite(timestamp.getTime())) {
     throw new Error(`invalid audit timestamp: ${record.timestamp}`);
   }
-  const line = redactRawOutput(JSON.stringify(record), {
-    maxInput: Number.POSITIVE_INFINITY
-  });
+  const line = redactedAuditLine(record);
   const effectiveVault = vault ?? configuredVaultOrUndefined();
   const context = vault !== undefined ? { vault } : {};
   if (!trailInsideVault(auditRoot, effectiveVault) && isStoreOnly(effectiveVault !== undefined ? { vault: effectiveVault } : {})) {
@@ -12876,6 +12884,35 @@ function appendAuditRecord(auditRoot, record, vault, options = {}) {
   if (routed.mode === "legacy")
     return routed.value;
   return routed.records.length > 0 ? AUDIT_STORE_LEDGER_NAME : "";
+}
+function keyHidesValue(key) {
+  const entry = JSON.stringify({ [key]: 0 });
+  return redactRawOutput(entry, WHOLE) !== entry;
+}
+function redactLeaves(value, underCredentialKey = false) {
+  if (value === null || typeof value !== "object") {
+    if (underCredentialKey && value !== undefined)
+      return REDACTION_PLACEHOLDER;
+    return typeof value === "string" ? redactRawOutput(value, WHOLE) : value;
+  }
+  if (Array.isArray(value))
+    return value.map((item) => redactLeaves(item, underCredentialKey));
+  return Object.fromEntries(Object.entries(value).map(([key, child]) => [
+    key,
+    redactLeaves(child, keyHidesValue(key))
+  ]));
+}
+function redactedAuditLine(record) {
+  const line = JSON.stringify(redactLeaves(record));
+  const scanned = redactRawOutput(line, WHOLE);
+  if (scanned === line)
+    return line;
+  try {
+    const parsed = JSON.parse(scanned);
+    if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed))
+      return scanned;
+  } catch {}
+  return line;
 }
 function configuredVaultOrUndefined() {
   try {
@@ -12927,7 +12964,7 @@ function isoWeekLabel(input) {
   const week = Math.ceil(((date.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
   return `${year}-W${String(week).padStart(2, "0")}`;
 }
-var AUDIT_WEEK_SHARD_GRAMMAR, HOOK_AUDIT_TRAIL = "hook-audit", AUDIT_STORE_LEDGER_NAME;
+var AUDIT_WEEK_SHARD_GRAMMAR, HOOK_AUDIT_TRAIL = "hook-audit", AUDIT_STORE_LEDGER_NAME, WHOLE;
 var init_audit = __esm(() => {
   init_redactor();
   init_ledger_shards();
@@ -12943,6 +12980,7 @@ var init_audit = __esm(() => {
     extensions: Object.freeze([JSONL_LEDGER_EXT])
   });
   AUDIT_STORE_LEDGER_NAME = `store:ledgers/${DUAL_WRITE_LEDGERS.reliabilityAudit}`;
+  WHOLE = { maxInput: Number.POSITIVE_INFINITY };
 });
 
 // src/core/brain/audit-dirs.ts
