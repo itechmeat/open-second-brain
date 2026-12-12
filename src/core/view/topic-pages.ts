@@ -212,14 +212,20 @@ export function renderedTopics(fold: TopicFold, options: TopicPageOptions = {}):
  * The name is the slug of the topic's first title, so a rename keeps the
  * page where it is (links into it, and a notes application's graph, stay
  * whole for the weeks a topic lives); the creation day is on the page, not
- * in the name. A name another topic made earlier holds, or a reserved one
+ * in the name. A name another topic made earlier holds, a hub's name, a
+ * name whose archive page would have a hub's name, or a reserved one
  * ({@link RESERVED_NAMES}), takes the tail of the topic's id; a counter
  * after that keeps even such a name unique.
  */
 export function topicFolders(fold: TopicFold, options: TopicPageOptions = {}): Map<string, string> {
   const out = new Map<string, string>();
-  // A hub's name is taken: a topic named after a project gives way to its hub.
-  const taken = new Set([...projectHubNames(fold).values()].map(caseBlind));
+  // A hub's name is taken: a topic named after a project gives way to its
+  // hub, and so does a topic whose archive page would take a hub's name
+  // (`atlas` beside the hub `atlas-archive`).
+  const hubs = new Set([...projectHubNames(fold).values()].map(caseBlind));
+  const taken = new Set(hubs);
+  const clash = (name: string): boolean =>
+    taken.has(caseBlind(name)) || hubs.has(caseBlind(`${name}${VIEW_TOPIC_ARCHIVE_SUFFIX}`));
   for (const topic of renderedTopics(fold, options)) {
     const slug = topicSlug(topic.firstTitle === "" ? topic.title : topic.firstTitle);
     const tail = topic.id.slice(-6).toLowerCase();
@@ -228,8 +234,8 @@ export function topicFolders(fold: TopicFold, options: TopicPageOptions = {}): M
       RESERVED_NAMES.has(slug) ||
       RESERVED_SHAPE_RE.test(slug) ||
       RESERVED_DEVICE_NAME_RE.test(slug);
-    let name = taken.has(caseBlind(slug)) || reserved ? `${slug}-${tail}` : slug;
-    for (let n = 2; taken.has(caseBlind(name)); n++) name = `${slug}-${tail}-${n}`;
+    let name = clash(slug) || reserved ? `${slug}-${tail}` : slug;
+    for (let n = 2; clash(name); n++) name = `${slug}-${tail}-${n}`;
     taken.add(caseBlind(name));
     out.set(topic.id, `${VIEW_TOPICS_DIR}/${name}`);
   }
