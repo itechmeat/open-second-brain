@@ -27,7 +27,10 @@
  * digits are ({@link nameSkeleton}): case, width, accents, separators and
  * the punctuation around a name do not tell them apart. Names that differ
  * only in those meet too, which errs toward keeping a name out of
- * `shared`.
+ * `shared`. A name with fewer than two letters and digits (one letter
+ * and symbols, symbols only) cannot be told by them: it is looked for as
+ * written ({@link exactAlternative}), in every spelling a private source
+ * holds, and never left out of the checks.
  *
  * Pure: the caller hands in the records it read and which of them came
  * from `private`. Both the store's subject writers
@@ -112,6 +115,99 @@ function skeletonPattern(skeletons: ReadonlyArray<string>): RegExp {
 /** Whether `text` spells the name of `skeleton` anywhere ({@link skeletonPattern}). */
 function spellsName(text: string, skeleton: string): boolean {
   return skeletonPattern([skeleton]).test(text.normalize("NFKD"));
+}
+
+/** Whether the letters and digits of `name` tell it apart: two or more of them. */
+function identifiable(name: string): boolean {
+  return [...nameSkeleton(name)].length >= 2;
+}
+
+/** The separators of a name's words, as {@link namedProject} reads them. */
+const WORD_SEPARATORS = /[\s_.-]+/gu;
+
+/**
+ * The forms of a stored name its letters cannot identify that a text is
+ * searched for: as written, and with the separators of its words left
+ * out (compatibility forms and invisible characters folded).
+ */
+function storedForms(name: string): string[] {
+  const plain = normalizeRuleText(name).trim();
+  return [...new Set([plain, plain.replaceAll(WORD_SEPARATORS, "")])].filter((f) => f !== "");
+}
+
+/**
+ * The forms of an answer its letters cannot identify that private words
+ * are searched for: {@link storedForms}, and those of the answer without
+ * the punctuation and spaces around it.
+ */
+function answerForms(name: string): string[] {
+  const plain = normalizeRuleText(name).trim();
+  const core = plain.replaceAll(/^[\p{P}\p{Z}\p{Sk}]+|[\p{P}\p{Z}\p{Sk}]+$/gu, "");
+  return [...new Set([...storedForms(plain), ...storedForms(core)])];
+}
+
+/** Whether `c` is a letter, a digit or a mark: an end a neighbouring letter would glue onto. */
+function wordy(c: string | undefined): boolean {
+  return c !== undefined && /[\p{L}\p{N}\p{M}]/u.test(c);
+}
+
+/**
+ * The pattern of `form` as written, in a text folded by `NFKD`: its
+ * characters in order with only invisible characters between them, and no
+ * letter or digit glued to an end that is a letter or a digit (one letter
+ * of a name with symbols, `C` of `C++`, is no match). Case is ignored
+ * unless the form is one character.
+ */
+function exactAlternative(form: string): { readonly source: string; readonly cased: boolean } {
+  const chars = [...form.normalize("NFKD")];
+  return {
+    source:
+      (wordy(chars[0]) ? "(?<![\\p{L}\\p{N}]\\p{M}*)" : "") +
+      chars.map(escapeRe).join("\\p{Cf}*") +
+      (wordy(chars.at(-1)) ? "(?![\\p{L}\\p{N}])" : ""),
+    cased: [...form].length === 1,
+  };
+}
+
+/**
+ * The patterns of `forms` as written ({@link exactAlternative}): one
+ * ignoring case, one keeping it; with `anyCase` (a check that withholds,
+ * where finding more only keeps more out of `shared`) all ignore case.
+ */
+function exactPatterns(forms: ReadonlyArray<string>, anyCase = false): RegExp[] {
+  const all = forms
+    .toSorted((a, b) => b.length - a.length)
+    .map(exactAlternative)
+    .map((a) => (anyCase ? { ...a, cased: false } : a));
+  const out: RegExp[] = [];
+  for (const cased of [false, true]) {
+    const sources = all.filter((a) => a.cased === cased).map((a) => a.source);
+    if (sources.length > 0) out.push(new RegExp(sources.join("|"), cased ? "gu" : "giu"));
+  }
+  return out;
+}
+
+/**
+ * Where `patterns` match `folded` (a text folded by `NFKD`), as ranges
+ * sorted and merged, so one pass replaces each once.
+ */
+function matchedRanges(
+  folded: string,
+  patterns: ReadonlyArray<RegExp>,
+): Array<readonly [number, number]> {
+  const found: Array<readonly [number, number]> = [];
+  for (const pattern of patterns) {
+    for (const m of folded.matchAll(pattern)) {
+      if (m[0] !== "") found.push([m.index, m.index + m[0].length]);
+    }
+  }
+  const merged: Array<[number, number]> = [];
+  for (const [from, to] of found.toSorted((a, b) => a[0] - b[0] || b[1] - a[1])) {
+    const last = merged.at(-1);
+    if (last !== undefined && from < last[1]) last[1] = Math.max(last[1], to);
+    else merged.push([from, to]);
+  }
+  return merged;
 }
 
 /** Where a rule's subject records live, as one read of the records decides it. */
@@ -236,16 +332,27 @@ export function subjectPlacement(
   for (const name of privateSpellings) add(privateNames, name);
   // The private names `shared` does not hold, in every spelling held: a
   // short name a source holds as `ui` and another as `UI` is masked in both.
-  const privateOnly = new Set(
-    privateSpellings
-      .filter((name) => !sharedNames.has(projectKey(name)))
-      .map(nameSkeleton)
-      .filter((s) => s !== ""),
+  const privateOnlySpellings = privateSpellings.filter(
+    (name) => !sharedNames.has(projectKey(name)),
   );
-  // A one-letter name is never named as a project (`namedProject`), and
-  // masking it would rewrite a reason's own words.
-  const maskable = [...privateOnly].filter((s) => [...s].length >= 2);
-  const mask = maskable.length === 0 ? null : skeletonPattern(maskable);
+  const privateOnly = new Set(privateOnlySpellings.map(nameSkeleton).filter((s) => s !== ""));
+  // A name its letters identify is found by them; any other (one letter
+  // and symbols, symbols only) as written, in every form stored, so a
+  // lone letter of it is never masked and the name is never left out.
+  const identified = [...new Set(privateOnlySpellings.filter(identifiable).map(nameSkeleton))];
+  const masks = [
+    ...(identified.length === 0 ? [] : [skeletonPattern(identified)]),
+    ...exactPatterns([
+      ...new Set(privateOnlySpellings.filter((n) => !identifiable(n)).flatMap(storedForms)),
+    ]),
+  ];
+  /** Whether `text` holds a private-only name, also with its words' separators left out. */
+  const holdsPrivate = (text: string): boolean => {
+    const plain = normalizeRuleText(text);
+    return [plain, plain.replaceAll(WORD_SEPARATORS, "")].some(
+      (t) => matchedRanges(t.normalize("NFKD"), masks).length > 0,
+    );
+  };
 
   const historyOf = (preference: string): ReadonlyArray<StoreRecord> =>
     folded.get(preference)?.history ?? [];
@@ -273,13 +380,26 @@ export function subjectPlacement(
   };
 
   const projectWithheld = (preference: string, project: string): boolean => {
+    if (projectShared(preference, project)) return false;
     const skeleton = nameSkeleton(project);
-    if (skeleton === "" || projectShared(preference, project)) return false;
-    if (privateOnly.has(skeleton)) return true;
-    // The rule's private words, in any spelling, a short name in any case too.
-    return historyOf(preference)
+    if (skeleton !== "" && privateOnly.has(skeleton)) return true;
+    // The answer holds a private-only name, however it is written around it.
+    if (holdsPrivate(project)) return true;
+    // The rule's private words, in any spelling, a short name in any case
+    // too; a name its letters cannot identify, as written, in any case.
+    const privateWords = historyOf(preference)
       .filter((r) => r.kind === PREFERENCE_SET_KIND && privateIds.has(r.id))
-      .some((r) => spellsName(wordsOf(r), skeleton));
+      .map(wordsOf);
+    if (identifiable(project)) return privateWords.some((t) => spellsName(t, skeleton));
+    const forms = answerForms(project);
+    if (forms.length === 0) return false;
+    const patterns = exactPatterns(forms, true);
+    return privateWords.some((t) => {
+      const plain = normalizeRuleText(t);
+      return [plain, plain.replaceAll(WORD_SEPARATORS, "")].some(
+        (w) => matchedRanges(w.normalize("NFKD"), patterns).length > 0,
+      );
+    });
   };
 
   return {
@@ -297,16 +417,20 @@ export function subjectPlacement(
       // Only a record of a rule only `private` holds keeps the name: a
       // shared rule's, and one of a rule no record names yet (the
       // operation's partition, `shared` unless the write is private), drop it.
-      if (mask === null || partition(preference) === "private") return reason;
-      // Found and replaced in one pass over one spelling (compatibility
-      // forms and accents taken apart), so the words put in are never read
-      // again; the result is composed back.
-      let masked = false;
-      const out = reason.normalize("NFKD").replace(mask, () => {
-        masked = true;
-        return PRIVATE_PROJECT_WORDS;
-      });
-      return masked ? out.normalize("NFC") : reason;
+      if (masks.length === 0 || partition(preference) === "private") return reason;
+      // Found in one spelling (compatibility forms and accents taken apart)
+      // and replaced in one pass, so the words put in are never read again;
+      // the result is composed back.
+      const apart = reason.normalize("NFKD");
+      const ranges = matchedRanges(apart, masks);
+      if (ranges.length === 0) return reason;
+      let out = "";
+      let at = 0;
+      for (const [from, to] of ranges) {
+        out += apart.slice(at, from) + PRIVATE_PROJECT_WORDS;
+        at = to;
+      }
+      return (out + apart.slice(at)).normalize("NFC");
     },
     sharedSubjects,
     projectNames: [

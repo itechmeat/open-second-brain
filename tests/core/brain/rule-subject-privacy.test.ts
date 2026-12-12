@@ -25,6 +25,7 @@ import {
   subjectPlacement,
   type SubjectPlacement,
 } from "../../../src/core/brain/rule-subject-place.ts";
+import { readRuleSubjects } from "../../../src/core/brain/rule-subject-store.ts";
 import {
   checkSubject,
   recordSubject,
@@ -211,10 +212,130 @@ describe("the strike of a refused write for a rule the store does not hold yet",
   });
 });
 
+// ----- Names their letters cannot identify ----------------------------------------
+
+/** One symbol, no letter or digit (its general category is a symbol). */
+const STAR = String.fromCodePoint(0x2605);
+/** A name of three symbols: no letter or digit at all. */
+const SYMBOLS = STAR.repeat(3);
+/** A name of one symbol outside the basic plane. */
+const ONE_SYMBOL = String.fromCodePoint(0x1f680);
+
+test("the names built for these checks hold no letter or digit", () => {
+  for (const name of [SYMBOLS, ONE_SYMBOL]) {
+    expect(/[\p{L}\p{N}]/u.test(name)).toBe(false);
+    expect(/^\p{So}+$/u.test(name)).toBe(true);
+  }
+});
+
+describe("a name its letters cannot identify keeps exact masking and withholding", () => {
+  test("a strike for a shared rule whose private words name a one-letter name with symbols does not name it", () => {
+    appendRecords(store, [privateTopic("Q++"), version("shared", "pref-q", "Keep notes short.")]);
+    appendRecords(store, [version("private", "pref-q", "Keep Q++ notes short.")]);
+    const [out] = classifyRules(
+      [{ preference: "pref-q", about: "person", facet: "working-style" }],
+      { ...AGENT, now: new Date() },
+    );
+    expect(out!.status).toBe("refused");
+    const strikes = records(store, "shared").filter((r) => r.kind === "rule-strike");
+    expect(strikes.length).toBe(1);
+    const reason = String(strikes[0]!.body["reason"]);
+    expect(reason).toContain(PRIVATE_PROJECT_WORDS);
+    expect(reason.toLowerCase()).not.toContain("q++");
+    // The letter alone is no spelling of the name.
+    const placement = readRuleSubjects()!.placement;
+    expect(placement.reasonFor("pref-q", "refused: it holds the letter Q")).toBe(
+      "refused: it holds the letter Q",
+    );
+  });
+
+  test("a project named only by symbols that a private topic holds stays out of shared", () => {
+    appendRecords(store, [
+      privateTopic(SYMBOLS),
+      privateTopic(ONE_SYMBOL),
+      version("shared", "pref-s", "Keep notes short."),
+      version("shared", "pref-o", "Keep the log short."),
+      version("shared", "pref-t", "Keep the review short."),
+    ]);
+    appendRecords(store, [version("private", "pref-t", `Keep the ${SYMBOLS} review short.`)]);
+    const outs = classifyRules(
+      [
+        { preference: "pref-s", about: "project", project: SYMBOLS },
+        { preference: "pref-o", about: "project", project: ONE_SYMBOL },
+        { preference: "pref-t", about: "person", facet: "working-style" },
+      ],
+      { ...AGENT, now: new Date() },
+    );
+    expect(outs.map((o) => o.status)).toEqual(["classified", "classified", "refused"]);
+    const shared = JSON.stringify(records(store, "shared"));
+    expect(shared).not.toContain(STAR);
+    expect(shared).not.toContain(ONE_SYMBOL);
+    expect(records(store, "private").filter((r) => r.kind === "rule-subject").length).toBe(2);
+  });
+});
+
 // ----- A generated table of spellings ---------------------------------------------
 
 /** The names a private source holds, in the spelling it holds them. */
-const HELD = ["Hidden Lab", "UI", "Équipe Rouge", "Café Noir"] as const;
+const HELD = [
+  "Hidden Lab",
+  "UI",
+  "Équipe Rouge",
+  "Café Noir",
+  "Q++",
+  "Q",
+  SYMBOLS,
+  ONE_SYMBOL,
+] as const;
+
+/** Whether the letters and digits of `name` identify it: two or more of them. */
+function identifiable(name: string): boolean {
+  return words(name).join("").length >= 2;
+}
+
+/**
+ * Whether `out` still holds `name` as written (compatibility forms and
+ * invisible characters folded; case too, unless the name is one
+ * character), with no letter or digit glued to a letter or digit at its
+ * ends. The masking words are left out.
+ */
+function holdsExactly(out: string, name: string): boolean {
+  const one = [...name.normalize("NFKC")].length === 1;
+  const fold = (t: string): string => {
+    const n = t.normalize("NFKC").replaceAll(/\p{Cf}/gu, "");
+    return one ? n : n.toLowerCase();
+  };
+  const text = fold(out.replaceAll(PRIVATE_PROJECT_WORDS, " "));
+  const target = fold(name);
+  for (let at = text.indexOf(target); at >= 0; at = text.indexOf(target, at + 1)) {
+    const before = Array.from(text.slice(0, at)).at(-1);
+    const after = Array.from(text.slice(at + target.length))[0];
+    if (letterOrDigit(Array.from(target)[0]) && letterOrDigit(before)) continue;
+    if (letterOrDigit(Array.from(target).at(-1)) && letterOrDigit(after)) continue;
+    return true;
+  }
+  return false;
+}
+
+function letterOrDigit(c: string | undefined): boolean {
+  return c !== undefined && /[\p{L}\p{N}]/u.test(c);
+}
+
+/** Text that holds no spelling of `name`, though it may hold part of it. */
+const ORDINARY: Readonly<Record<string, ReadonlyArray<string>>> = {
+  UI: ["refused: it holds a build step", "a suite of quiet tools"],
+  "Q++": ["refused: it holds the letter Q", "a Q and a + apart"],
+  Q: ["Quiet tools stay", "refused: it holds a link"],
+  [SYMBOLS]: [`a ${STAR} rating`, "refused: it holds a link"],
+  [ONE_SYMBOL]: ["refused: it holds a link"],
+};
+
+/** Answers that hold no spelling of `name`, so a rule about them is shown. */
+const ORDINARY_ANSWERS: Readonly<Record<string, ReadonlyArray<string>>> = {
+  UI: ["Build"],
+  "Q++": ["Quality"],
+  Q: ["Quality"],
+};
 
 /** Where a private-only name is held. */
 const SOURCES = [
@@ -248,6 +369,8 @@ const CASES: ReadonlyArray<(t: string) => string> = [
   (t) => [...t].map((c, i) => (i % 2 === 0 ? c.toUpperCase() : c.toLowerCase())).join(""),
 ];
 const SEPARATORS = [" ", "-", "_", ".", "", " - ", "/"] as const;
+/** The separators a name's words take where its letters cannot identify it. */
+const NAME_SEPARATORS = [" ", "-", "_", ".", "", " - "] as const;
 const MARKS: ReadonlyArray<(t: string) => string> = [
   (t) => t,
   // Accents written apart: each letter, then its combining mark.
@@ -271,7 +394,7 @@ const WRAPS: ReadonlyArray<readonly [string, string]> = [
 
 /** One spelling of `name`, every choice taken from `rng`. */
 function spelling(rng: () => number, name: string): string {
-  const sep = pick(rng, SEPARATORS);
+  const sep = pick(rng, identifiable(name) ? SEPARATORS : NAME_SEPARATORS);
   // The words apart, or every letter apart.
   const parts = rng() < 0.2 ? [...name.replaceAll(" ", "")] : name.split(" ");
   let out = pick(rng, MARKS)(pick(rng, CASES)(parts.join(sep)));
@@ -346,20 +469,19 @@ describe("no spelling of a private-only name reaches shared", () => {
           if (source === "the rule's own private words") continue;
           for (const reason of REASONS) {
             const out = placement.reasonFor("pref-shown", reason(answer));
-            if (spells(out, name)) leaks.push(`${source}: reason ${JSON.stringify(out)}`);
+            const left = identifiable(name) ? spells(out, name) : holdsExactly(out, name);
+            if (left) leaks.push(`${source}: reason ${JSON.stringify(out)}`);
           }
         }
-        if (name === "UI") {
-          // An ordinary word that holds a short name is no spelling of it.
-          for (const text of ["refused: it holds a build step", "a suite of quiet tools"]) {
-            const out = placement.reasonFor("pref-shown", text);
-            if (out !== text) leaks.push(`${source}: changed ${JSON.stringify(out)}`);
-          }
-          const build = placement.subjectPartition("pref-shown", {
-            about: "project",
-            project: "Build",
-          });
-          if (build !== "shared") leaks.push(`${source}: Build -> ${build}`);
+        // Text that holds only part of a name (a short name inside an
+        // ordinary word, one letter of a name with symbols) is left as it is.
+        for (const text of ORDINARY[name] ?? []) {
+          const out = placement.reasonFor("pref-shown", text);
+          if (out !== text) leaks.push(`${source}: changed ${JSON.stringify(out)}`);
+        }
+        for (const project of ORDINARY_ANSWERS[name] ?? []) {
+          const at = placement.subjectPartition("pref-shown", { about: "project", project });
+          if (at !== "shared") leaks.push(`${source}: ${project} -> ${at}`);
         }
       }
     }
