@@ -190,9 +190,17 @@ function arm(
     done: false,
     calls: 0,
     rewrite: () => {
+      const firstWrite = fsNamespace.statSync(path);
       const wfd = realOpenSync(path, "r+");
       realWriteSync(wfd, Buffer.from(replace), 0, Buffer.byteLength(replace), at);
       realCloseSync(wfd);
+      // Never rest on the file system's timestamp grain (about 16 ms on
+      // Windows, longer than a test takes): the shard's times were made to
+      // look settled with a clock moved forward, so a rewrite in the same
+      // tick would keep them, which no rewrite of a settled file does. The
+      // rewrite carries a modification time the first write did not have,
+      // as in `verified-prefixes.test.ts`.
+      fsNamespace.utimesSync(path, firstWrite.atime, new Date(firstWrite.mtimeMs + 5_000));
     },
   };
   return lineStart;
