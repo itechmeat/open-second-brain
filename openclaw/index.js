@@ -4002,28 +4002,38 @@ var init_config = __esm(() => {
 });
 
 // src/core/redactor.ts
-function closeEnds(quote, escape) {
-  return escape === "doubled" ? `(?!${quote})` : "";
+function closeEnds(quote) {
+  return `(?!${quote})`;
+}
+function plainChar(quote, escape, lines) {
+  return `[^${quote}${escape === "backslash" ? "\\\\" : ""}${lines ? "" : "\\r\\n"}]`;
+}
+function escapeOf(quote, escape, lines) {
+  const pair = `${quote}${quote}`;
+  return escape === "backslash" ? `\\\\${lines ? "[\\s\\S]" : "[^\\r\\n]"}|${pair}` : pair;
+}
+function closedRest(quote, escape, lines) {
+  const plain = plainChar(quote, escape, lines);
+  return `${plain}*(?:(?:${escapeOf(quote, escape, lines)})${plain}*)*${quote}${closeEnds(quote)}`;
 }
 function keyFreeQuoted(quote, escape) {
-  const unit = escape === "backslash" ? `[^${quote}\\\\]|\\\\${NOT_KEY}[\\s\\S]` : escape === "doubled" ? `[^${quote}]|${quote}${quote}` : `[^${quote}]`;
-  return `${quote}(?:${NOT_KEY}(?:${unit})){0,${QUOTED_VALUE_MAX}}${quote}${closeEnds(quote, escape)}`;
+  const unit = escape === "backslash" ? `[^${quote}\\\\]|\\\\${NOT_KEY}[\\s\\S]|${quote}${quote}` : `[^${quote}]|${quote}${quote}`;
+  const bounded = `${quote}(?:${NOT_KEY}(?:${unit})){0,${QUOTED_VALUE_MAX}}${quote}${closeEnds(quote)}`;
+  const longer = `${quote}(?=(?:${plainChar(quote, escape, false)}|${escapeOf(quote, escape, false)}){${QUOTED_VALUE_MAX + 1}})` + `(?![^${quote}\\r\\n]*?(?:${INNER_LABEL}))${closedRest(quote, escape, false)}`;
+  return `(?:${bounded}|${longer})`;
 }
 function quotedWord(quote) {
-  const unit = quote === '"' ? `[^\\s"\\\\]|\\\\[^\\s]` : `[^\\s']`;
-  return `${quote}(?:${unit}){0,${QUOTED_VALUE_MAX}}${quote}[^\\s]*`;
+  return quote === '"' ? `"[^\\s"\\\\]*(?:(?:\\\\[^\\s]|"")[^\\s"\\\\]*)*"${closeEnds('"')}[^\\s]*` : `'[^\\s']*(?:''[^\\s']*)*'${closeEnds("'")}[^\\s]*`;
 }
 function quotedOnOneLine(quote, escape) {
-  const unit = escape === "backslash" ? `[^${quote}\\\\\\r\\n]|\\\\[^\\r\\n]` : escape === "doubled" ? `[^${quote}\\r\\n]|${quote}${quote}` : `[^${quote}\\r\\n]`;
-  return `${quote}(?:${unit}){0,${QUOTED_VALUE_MAX}}${quote}${closeEnds(quote, escape)}`;
+  return `${quote}${closedRest(quote, escape, false)}`;
 }
 function quotedAcrossLines(quote, escape) {
-  const unit = escape === "backslash" ? `[^${quote}\\\\]|\\\\[\\s\\S]` : escape === "doubled" ? `[^${quote}]|${quote}${quote}` : `[^${quote}]`;
-  return `${quote}(?:${unit}){0,${QUOTED_VALUE_MAX}}${quote}${closeEnds(quote, escape)}[^\\r\\n]*`;
+  const unit = escape === "backslash" ? `[^${quote}\\\\]|\\\\[\\s\\S]|${quote}${quote}` : `[^${quote}]|${quote}${quote}`;
+  return `${quote}(?:${unit}){0,${QUOTED_VALUE_MAX}}${quote}${closeEnds(quote)}[^\\r\\n]*`;
 }
 function unfinishedQuoted(quote, escape) {
-  const unit = escape === "backslash" ? `[^${quote}\\\\\\r\\n]|\\\\[^\\r\\n]` : escape === "doubled" ? `[^${quote}\\r\\n]|${quote}${quote}` : `[^${quote}\\r\\n]`;
-  return `${quote}(?!(?:${unit}){0,${QUOTED_VALUE_MAX}}${quote}${closeEnds(quote, escape)})[^\\r\\n]*`;
+  return `${quote}(?!${closedRest(quote, escape, false)})[^\\r\\n]*`;
 }
 function wordValue(singleQuoteEscape, whole) {
   const quoted = [
@@ -4180,9 +4190,7 @@ function unfinishedQuote(value, atLineEnd) {
     return null;
   for (let k = 1;k < value.length; k += 1) {
     const char = value[k];
-    if (quote === '"' && char === "\\")
-      k += 1;
-    else if (quote === "'" && char === quote && value[k + 1] === quote)
+    if (char === "\\" || char === quote && value[k + 1] === quote)
       k += 1;
     else if (char === quote)
       return null;
@@ -4262,6 +4270,23 @@ function scanRawOutput(text, opts = {}) {
 }
 function redactRawOutput(text, opts = {}) {
   return scanRawOutput(text, opts).text;
+}
+function wordAbsentFrom(text, stem) {
+  let word = stem;
+  for (let n = 0;text.includes(word); n += 1)
+    word = `${stem}${n}`;
+  return word;
+}
+function endsWithLabel(text, opts = {}) {
+  const head = text.trimEnd();
+  if (head === "" || !MAY_END_WITH_LABEL_RE.test(head))
+    return false;
+  const alone = redactRawOutput(head, opts);
+  if (alone.endsWith(`"${PLACEHOLDER}`) || alone.endsWith(`'${PLACEHOLDER}`))
+    return true;
+  const probe = wordAbsentFrom(head, "q7probe");
+  const read = redactRawOutput(`${head} ${probe}`, opts);
+  return !read.includes(probe) && read !== alone;
 }
 function isIdentifierKeyName(name) {
   return typeof name === "string" && IDENTIFIER_KEY_RE.test(name);
@@ -4383,7 +4408,7 @@ function redactStructured(input, opts = {}) {
     secretIdentifiers: Object.freeze([...secretIdentifiers].toSorted())
   };
 }
-var REDACTION_PLACEHOLDER = "***REDACTED***", PLACEHOLDER, PLACEHOLDER_PATTERN, PRIVATE_REGION_PLACEHOLDER = "***PRIVATE***", MAX_REDACTOR_INPUT, SCAN_TRUNCATED_SENTINEL = "***SCAN_TRUNCATED***", SCAN_TRUNCATED_MARKER, PRIVATE_OPEN_TAG_RE, PRIVATE_CLOSE_TAG_RE, SECRET_KEYS, KEY_PATTERN, LABEL_PREFIX = "(?:[A-Za-z0-9]+[-_.])*", LABEL_SUFFIX = "[-_](?:access[-_]?)?key", LABEL_PATTERN, QUOTED_VALUE_MAX = 4096, NOT_KEY, GLUED_PREFIX = "(?:[A-Za-z0-9]+[-_.]){0,8}", WHOLE_KEY, GLUED_LABEL, GLUED_TAIL, BEARER_TOKEN, SECRET_KEY_NAME_FRAGMENTS, SECRET_KEY_NAME_RE, ENV_RE, ENV_SUFFIXED_RE, ENV_SUFFIXED_TOKEN_LABEL_RE, COLON_VALUE_RE, COLON_QUOTED_LINES_RE, COLON_WIDE_RE, REDACTED_BEARER_VALUE_RE, SECRET_FLAG_PATTERN, FLAG_VALUE_RE, BLOCK_HEAD_TAIL = `[ \\t]*:[ \\t]*(?:[|>](?:[+-]?\\d{0,2}|\\d{1,2}[+-])[ \\t]*)?(?:#[^\\r\\n]*)?\\r?\\n`, YAML_SECRET_BLOCK_RE, YAML_SECRET_LIST_BLOCK_RE, JSON_NUMBER = "-?\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?", JSON_ENTRY_RE, JSON_WIDE_ENTRY_RE, BEARER_RE, JWT_RE, IPV4_OCTET = "(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)", IPV4, BASIC_AUTH_URL_RE, IPV4_PORT_RE, FQDN_PORT_SOURCE_EXTS, FQDN_PORT_RE, INTERNAL_HOST_RE, IPV6_RE, IPV4_BARE_RE, VENDOR_TOKEN_RE, HIGH_ENTROPY_TOKEN_RE, CONTENT_ADDRESS_RE, SIGNAL_ID_RE, BASE64_SECRET_RE, HIGH_ENTROPY_RUN_RE, CREDENTIAL_QUERY_KEYS, CREDENTIAL_QUERY_KEY_SET, TOKEN_USERINFO_SCHEMES, FRONTMATTER_BLOCK_RE, FRONTMATTER_SCALAR_RE, FRONTMATTER_QUOTED_TAIL_RE, FRONTMATTER_ITEM_RE, FRONTMATTER_FLOW_ITEM_RE, IDENTIFIER_KEY_RE, PATH_ANCHOR_RE, VENDOR_TOKEN_TEST_RE, MAX_REPORTED_IDENTIFIERS = 12, SECRET_FLAG_RE;
+var REDACTION_PLACEHOLDER = "***REDACTED***", PLACEHOLDER, PLACEHOLDER_PATTERN, PRIVATE_REGION_PLACEHOLDER = "***PRIVATE***", MAX_REDACTOR_INPUT, SCAN_TRUNCATED_SENTINEL = "***SCAN_TRUNCATED***", SCAN_TRUNCATED_MARKER, PRIVATE_OPEN_TAG_RE, PRIVATE_CLOSE_TAG_RE, SECRET_KEYS, KEY_PATTERN, LABEL_PREFIX = "(?:[A-Za-z0-9]+[-_.])*", LABEL_SUFFIX = "[-_](?:access[-_]?)?key", LABEL_PATTERN, QUOTED_VALUE_MAX = 4096, INNER_LABEL, NOT_KEY, GLUED_PREFIX = "(?:[A-Za-z0-9]+[-_.]){0,8}", WHOLE_KEY, GLUED_LABEL, GLUED_TAIL, BEARER_TOKEN, SECRET_KEY_NAME_FRAGMENTS, SECRET_KEY_NAME_RE, ENV_RE, ENV_SUFFIXED_RE, ENV_SUFFIXED_TOKEN_LABEL_RE, COLON_VALUE_RE, COLON_QUOTED_LINES_RE, COLON_WIDE_RE, REDACTED_BEARER_VALUE_RE, SECRET_FLAG_PATTERN, FLAG_VALUE_RE, BLOCK_HEAD_TAIL = `[ \\t]*:[ \\t]*(?:[|>](?:[+-]?\\d{0,2}|\\d{1,2}[+-])[ \\t]*)?(?:#[^\\r\\n]*)?\\r?\\n`, YAML_SECRET_BLOCK_RE, YAML_SECRET_LIST_BLOCK_RE, JSON_NUMBER = "-?\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?", JSON_ENTRY_RE, JSON_WIDE_ENTRY_RE, BEARER_RE, JWT_RE, IPV4_OCTET = "(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)", IPV4, BASIC_AUTH_URL_RE, IPV4_PORT_RE, FQDN_PORT_SOURCE_EXTS, FQDN_PORT_RE, INTERNAL_HOST_RE, IPV6_RE, IPV4_BARE_RE, VENDOR_TOKEN_RE, HIGH_ENTROPY_TOKEN_RE, CONTENT_ADDRESS_RE, SIGNAL_ID_RE, BASE64_SECRET_RE, HIGH_ENTROPY_RUN_RE, CREDENTIAL_QUERY_KEYS, CREDENTIAL_QUERY_KEY_SET, TOKEN_USERINFO_SCHEMES, FRONTMATTER_BLOCK_RE, FRONTMATTER_SCALAR_RE, FRONTMATTER_QUOTED_TAIL_RE, FRONTMATTER_ITEM_RE, FRONTMATTER_FLOW_ITEM_RE, MAY_END_WITH_LABEL_RE, IDENTIFIER_KEY_RE, PATH_ANCHOR_RE, VENDOR_TOKEN_TEST_RE, MAX_REPORTED_IDENTIFIERS = 12, SECRET_FLAG_RE;
 var init_redactor = __esm(() => {
   PLACEHOLDER = REDACTION_PLACEHOLDER;
   PLACEHOLDER_PATTERN = PLACEHOLDER.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -4413,7 +4438,8 @@ ${SCAN_TRUNCATED_SENTINEL} [redactor scan window exceeded (> 1 MiB); the unscann
   ];
   KEY_PATTERN = SECRET_KEYS.map((k) => k.replace(/[-_]/g, "[-_]?")).join("|");
   LABEL_PATTERN = `${LABEL_PREFIX}(?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?`;
-  NOT_KEY = `(?!(?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?["']?\\s*[:=]|` + `(?<![^\\s"'(\\[=])-{1,2}(?:[A-Za-z0-9]+[-_.]){0,8}(?:${KEY_PATTERN}))`;
+  INNER_LABEL = `(?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?["']?\\s*[:=]|` + `(?<![^\\s"'(\\[=])-{1,2}(?:[A-Za-z0-9]+[-_.]){0,8}(?:${KEY_PATTERN})`;
+  NOT_KEY = `(?!${INNER_LABEL})`;
   WHOLE_KEY = `(?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?(?![A-Za-z0-9])`;
   GLUED_LABEL = `(?:[^A-Za-z0-9\\s._-]${GLUED_PREFIX}|[._-])${WHOLE_KEY}`;
   GLUED_TAIL = `(?:(?!${GLUED_PREFIX}${WHOLE_KEY})(?:(?!${GLUED_LABEL})[^\\s]){0,${QUOTED_VALUE_MAX}})?`;
@@ -4431,7 +4457,7 @@ ${SCAN_TRUNCATED_SENTINEL} [redactor scan window exceeded (> 1 MiB); the unscann
   FLAG_VALUE_RE = new RegExp(`(?<![^\\s"'(\\[=])(${SECRET_FLAG_PATTERN})([ \\t]+)` + `((?:=[ \\t]*)?(?:${wordValue("none", true)}))`, "gi");
   YAML_SECRET_BLOCK_RE = new RegExp(`^([ \\t]*)(${LABEL_PATTERN})${BLOCK_HEAD_TAIL}` + "(?:(?:[ \\t]*\\r?\\n)*\\1[ \\t]+[^\\r\\n]*\\r?\\n?)+", "gim");
   YAML_SECRET_LIST_BLOCK_RE = new RegExp(`^([ \\t]*)-([ \\t]+)(${LABEL_PATTERN})${BLOCK_HEAD_TAIL}` + "(?:(?:[ \\t]*\\r?\\n)*\\1[ \\t]\\2[ \\t]+[^\\r\\n]*\\r?\\n?)+", "gim");
-  JSON_ENTRY_RE = new RegExp(`("(?:${KEY_PATTERN})"\\s*:\\s*)("(?:[^"\\\\]|\\\\.)*"|${unfinishedQuoted('"', "backslash")}|true|false|null|${JSON_NUMBER})`, "gi");
+  JSON_ENTRY_RE = new RegExp(`("(?:${KEY_PATTERN})"\\s*:\\s*)("${closedRest('"', "backslash", true)}|${unfinishedQuoted('"', "backslash")}|true|false|null|${JSON_NUMBER})`, "gi");
   JSON_WIDE_ENTRY_RE = new RegExp(`((["'])${LABEL_PATTERN}\\2\\s*:\\s*)` + `(${keyFreeQuoted('"', "backslash")}|${keyFreeQuoted("'", "backslash")}|` + `${unfinishedQuoted('"', "backslash")}|${unfinishedQuoted("'", "backslash")}|` + `true|false|null|none|${JSON_NUMBER})`, "gi");
   BEARER_RE = new RegExp(`\\b(Bearer\\s+)(=\\s*${PLACEHOLDER_PATTERN}|[A-Za-z0-9._\\-+/=]+)`, "gi");
   JWT_RE = /\b(?:eyJ|eyA|ewo|ew0|ewk)[A-Za-z0-9_-]{9,65533}(?:\.[A-Za-z0-9_-]{4,65536}){2}(?![A-Za-z0-9_-])/g;
@@ -4488,6 +4514,7 @@ ${SCAN_TRUNCATED_SENTINEL} [redactor scan window exceeded (> 1 MiB); the unscann
   FRONTMATTER_QUOTED_TAIL_RE = new RegExp(`^([ \\t]*[^\\s#][^:\\r\\n]*:[ \\t]*)("${PLACEHOLDER_PATTERN}"|'${PLACEHOLDER_PATTERN}')[ \\t]+[^\\s#][^\\r\\n]*$`, "gm");
   FRONTMATTER_ITEM_RE = new RegExp(`^([ \\t]*-[ \\t]+)(${PLACEHOLDER_PATTERN}[^\\r\\n]*)$`, "gm");
   FRONTMATTER_FLOW_ITEM_RE = new RegExp(`([[{,][ \\t]*)(${PLACEHOLDER_PATTERN})(?=[ \\t]*[,\\]}])`, "g");
+  MAY_END_WITH_LABEL_RE = new RegExp(`["']|(?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?["']?\\s*[:=][ \\t]*$|` + `-{1,2}[A-Za-z0-9._-]*(?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?$|\\bbearer$`, "i");
   IDENTIFIER_KEY_RE = /(^|[_-])(id|ids|uuid|uuids|guid|path|paths|slug|slugs|filename|filenames|basename)$/i;
   PATH_ANCHOR_RE = /^(?:[/\\]|~[/\\]|\.{1,2}[/\\]|[A-Za-z]:[/\\])/;
   VENDOR_TOKEN_TEST_RE = new RegExp(VENDOR_TOKEN_RE.source);
@@ -12958,38 +12985,69 @@ function keyHidesValue(key) {
   const entry = JSON.stringify({ [key]: 0 });
   return redactRawOutput(entry, WHOLE) !== entry || credentialKeyWords(key);
 }
-function endsWithLabel(text) {
-  const head = text.trimEnd();
-  if (head === "")
+function endsWithLabel2(text) {
+  return endsWithLabel(text, WHOLE);
+}
+function readsAcrossLines(text) {
+  const lines = text.split(/\r\n|\n|\r/u);
+  if (lines.length === 1)
     return false;
-  const alone = redactRawOutput(head, WHOLE);
-  if (alone.endsWith(`"${REDACTION_PLACEHOLDER}`) || alone.endsWith(`'${REDACTION_PLACEHOLDER}`)) {
+  if (lines.slice(0, -1).some((line) => endsWithLabel2(line)))
     return true;
-  }
-  const read = redactRawOutput(`${head} ${PROBE}`, WHOLE);
-  return !read.includes(PROBE) && read !== alone;
+  const joined = redactRawOutput(text, WHOLE).replace(/\r\n|\n|\r/gu, "\\n");
+  return redactRawOutput(joined, WHOLE) !== joined;
 }
 function scalarText(value) {
   return typeof value === "string" ? value : JSON.stringify(value);
 }
-function rowTexts(value, top, out = []) {
+function rowTexts(value, top, depth = 0, out = []) {
   if (value === null || typeof value !== "object") {
-    out.push(scalarText(value));
+    out.push({ text: scalarText(value), key: false, depth });
   } else if (Array.isArray(value)) {
-    for (const item of value)
-      rowTexts(item, false, out);
+    for (const item of value) {
+      rowTexts(item, false, item !== null && typeof item === "object" ? depth + 1 : depth, out);
+    }
   } else {
     for (const [key, child] of Object.entries(value)) {
       if (keptField(top, key, child))
         continue;
       if (!(top && RECORD_FIELDS.has(key)))
-        out.push(key);
-      rowTexts(child, false, out);
+        out.push({ text: key, key: true, depth });
+      const nested = child !== null && typeof child === "object";
+      rowTexts(child, false, nested ? depth + 1 : depth, out);
     }
   }
   return out;
 }
-function crossedTexts(texts) {
+function valueOfKey(texts, at) {
+  const depth = texts[at].depth;
+  const next = texts[at + 1];
+  if (next === undefined)
+    return [];
+  if (!next.key && next.depth === depth)
+    return [at + 1];
+  const out = [];
+  for (let k = at + 1;k < texts.length && texts[k].depth > depth; k += 1)
+    out.push(k);
+  return out;
+}
+function nextValue(texts, at) {
+  const here = texts[at];
+  if (here.key)
+    return valueOfKey(texts, at);
+  const next = texts[at + 1];
+  if (next === undefined)
+    return [];
+  if (next.depth > here.depth) {
+    const out = [];
+    for (let k = at + 1;k < texts.length && texts[k].depth > here.depth; k += 1)
+      out.push(k);
+    return out;
+  }
+  return next.key ? [at + 1, ...valueOfKey(texts, at + 1)] : [at + 1];
+}
+function crossedTexts(rows) {
+  const texts = rows.map((row) => row.text);
   const hidden = new Set;
   const starts = [];
   let at = 0;
@@ -13009,8 +13067,12 @@ function crossedTexts(texts) {
     });
   }
   texts.forEach((text, k) => {
-    if (k + 1 < texts.length && endsWithLabel(text))
-      hidden.add(k + 1);
+    if (readsAcrossLines(text))
+      hidden.add(k);
+    if (k + 1 < texts.length && endsWithLabel2(text)) {
+      for (const place of nextValue(rows, k))
+        hidden.add(place);
+    }
   });
   return hidden;
 }
@@ -13032,7 +13094,7 @@ function rebuilt(value, hidden, place, top, underCredential) {
   if (Array.isArray(value)) {
     return value.map((item) => rebuilt(item, hidden, place, false, underCredential));
   }
-  const out = {};
+  const out = Object.create(null);
   for (const [key, child] of Object.entries(value)) {
     if (keptField(top, key, child)) {
       out[key] = typeof child === "string" ? redactRawOutput(child, WHOLE) : child;
@@ -13047,16 +13109,36 @@ function rebuilt(value, hidden, place, top, underCredential) {
   }
   return out;
 }
+function sameShape(row, scanned) {
+  if (row === null || typeof row !== "object") {
+    return typeof row === "string" ? typeof scanned === "string" : Object.is(row, scanned);
+  }
+  if (scanned === null || typeof scanned !== "object")
+    return false;
+  if (Array.isArray(row)) {
+    return Array.isArray(scanned) && row.length === scanned.length && row.every((item, k) => sameShape(item, scanned[k]));
+  }
+  if (Array.isArray(scanned))
+    return false;
+  const own = Object.values(row);
+  const theirs = Object.values(scanned);
+  return own.length === theirs.length && own.every((value, k) => sameShape(value, theirs[k]));
+}
 function redactedAuditLine(record) {
   const tree = JSON.parse(JSON.stringify(record));
+  if (tree === null || typeof tree !== "object" || Array.isArray(tree)) {
+    throw new Error("an audit record must be a JSON object");
+  }
   const hidden = crossedTexts(rowTexts(tree, true));
-  const line = JSON.stringify(rebuilt(tree, hidden, { next: 0 }, true, false));
+  const row = rebuilt(tree, hidden, { next: 0 }, true, false);
+  const line = JSON.stringify(row);
   const scanned = redactRawOutput(line, WHOLE);
   if (scanned === line)
     return line;
   try {
     const parsed = JSON.parse(scanned);
-    if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed))
+    const kept = [...KEPT_FIELDS].every((field) => Object.is(parsed[field], row[field]));
+    if (kept && sameShape(row, parsed))
       return scanned;
   } catch {}
   return line;
@@ -13111,7 +13193,7 @@ function isoWeekLabel(input) {
   const week = Math.ceil(((date.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
   return `${year}-W${String(week).padStart(2, "0")}`;
 }
-var AUDIT_WEEK_SHARD_GRAMMAR, HOOK_AUDIT_TRAIL = "hook-audit", AUDIT_STORE_LEDGER_NAME, WHOLE, RECORD_FIELDS, KEPT_FIELDS, PROBE = "q7probe";
+var AUDIT_WEEK_SHARD_GRAMMAR, HOOK_AUDIT_TRAIL = "hook-audit", AUDIT_STORE_LEDGER_NAME, WHOLE, RECORD_FIELDS, KEPT_FIELDS;
 var init_audit = __esm(() => {
   init_redactor();
   init_ledger_shards();
