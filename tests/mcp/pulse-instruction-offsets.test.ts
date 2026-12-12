@@ -101,10 +101,10 @@ const TABLE: ReadonlyArray<readonly [string, ToolScope, string, Offsets]> = [
     {
       core: [304, 1950],
       guards: [1952, 2598],
-      tail: [4901, 6281],
-      board: [3064, 4899],
-      lastGuardEnd: 3860,
-      total: 6881,
+      tail: [4930, 6310],
+      board: [3093, 4928],
+      lastGuardEnd: 3889,
+      total: 7539,
     },
   ],
   [
@@ -117,7 +117,7 @@ const TABLE: ReadonlyArray<readonly [string, ToolScope, string, Offsets]> = [
       tail: [2600, 3980],
       board: null,
       lastGuardEnd: 2598,
-      total: 5776,
+      total: 6406,
     },
   ],
   [
@@ -130,7 +130,7 @@ const TABLE: ReadonlyArray<readonly [string, ToolScope, string, Offsets]> = [
       tail: [5074, 6454],
       board: [3237, 5072],
       lastGuardEnd: 4033,
-      total: 6454,
+      total: 7083,
     },
   ],
   [
@@ -140,10 +140,10 @@ const TABLE: ReadonlyArray<readonly [string, ToolScope, string, Offsets]> = [
     {
       core: [359, 2005],
       guards: [2007, 2653],
-      tail: [4956, 6336],
-      board: [3119, 4954],
-      lastGuardEnd: 3915,
-      total: 6936,
+      tail: [4985, 6365],
+      board: [3148, 4983],
+      lastGuardEnd: 3944,
+      total: 7594,
     },
   ],
   [
@@ -156,7 +156,7 @@ const TABLE: ReadonlyArray<readonly [string, ToolScope, string, Offsets]> = [
       tail: [2655, 4035],
       board: null,
       lastGuardEnd: 2653,
-      total: 5831,
+      total: 6461,
     },
   ],
   [
@@ -169,7 +169,7 @@ const TABLE: ReadonlyArray<readonly [string, ToolScope, string, Offsets]> = [
       tail: [5129, 6509],
       board: [3292, 5127],
       lastGuardEnd: 4088,
-      total: 6509,
+      total: 7138,
     },
   ],
 ];
@@ -258,9 +258,7 @@ describe("with an agent name of 64 characters no pin is broken", () => {
     expect(kept).toContain(
       "Call check before saying everything is done. When a session leaves work",
     );
-    expect(
-      kept.endsWith("When a session leaves work, capture the next steps, every request of th"),
-    ).toBe(true);
+    expect(kept.endsWith("When a session leaves work, capture the ne")).toBe(true);
     for (const guard of GUARDING_SENTENCES) expect(cut, guard.text).not.toContain(guard.text);
   });
 });
