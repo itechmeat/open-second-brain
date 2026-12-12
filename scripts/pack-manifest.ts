@@ -18,6 +18,12 @@ export interface PackSizes {
 
 export interface PackManifest {
   paths: string[];
+  /**
+   * Paths the package carries when they were built and lacks otherwise
+   * (`? <path>` lines): the stdio forwarder's binaries, which only CI builds
+   * for every platform. A missing one is never an error; an unlisted one is.
+   */
+  optional: string[];
   ceilings: PackSizes;
 }
 
@@ -40,7 +46,37 @@ export function normalize(path: string): string {
   return path.replaceAll("\\", "/").replace(/^\.\//, "");
 }
 
-export function checkTarball(tarball: string, manifest: PackManifest): string[] {
+/**
+ * What a release tarball must carry beyond the manifest: every optional
+ * path (the four forwarder binaries the release job built), as a regular
+ * file with the owner's execute bit, read from `tar -tvzf` lines. A local
+ * build leaves them out, and that is never an error there; a release that
+ * lacks one would run every session of that platform on the old path.
+ */
+export function checkReleaseBinaries(tarVerbose: string, optional: readonly string[]): string[] {
+  const modes = new Map<string, string>();
+  for (const line of tarVerbose.split(/\r?\n/)) {
+    // The tar of macOS ends a mode with `@` (extended attributes) or `+`
+    // (an access list); the ten mode characters are what is read.
+    const match = /^(\S{10})[@+.]?\s.*\s(package\/\S+)$/.exec(line.trim());
+    if (match) modes.set(normalize(match[2]!).slice("package/".length), match[1]!);
+  }
+  const errors: string[] = [];
+  for (const path of optional) {
+    const mode = modes.get(path);
+    if (mode === undefined) errors.push(`release binary not packed: ${path}`);
+    else if (mode[0] !== "-" || mode[3] !== "x") {
+      errors.push(`release binary not an executable file (${mode}): ${path}`);
+    }
+  }
+  return errors;
+}
+
+export function checkTarball(
+  tarball: string,
+  manifest: PackManifest,
+  options: { readonly release?: boolean } = {},
+): string[] {
   const absolute = resolve(tarball);
   const listing = Bun.spawnSync(["tar", "-tzf", absolute], { stdout: "pipe", stderr: "pipe" });
   if (listing.exitCode !== 0)
@@ -87,19 +123,29 @@ export function checkTarball(tarball: string, manifest: PackManifest): string[] 
     };
     walk(root);
     return [
-      ...comparePathLists(paths, manifest.paths),
+      ...comparePathLists(paths, manifest.paths, manifest.optional),
       ...checkSizes({ packedSize: statSync(absolute).size, unpackedSize }, manifest.ceilings),
+      ...(options.release === true
+        ? checkReleaseBinaries(new TextDecoder().decode(details.stdout), manifest.optional)
+        : []),
     ];
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 }
 
-export function comparePathLists(packedPaths: string[], manifestPaths: string[]): string[] {
+export function comparePathLists(
+  packedPaths: string[],
+  manifestPaths: string[],
+  optionalPaths: string[] = [],
+): string[] {
   const packed = new Set(packedPaths.map(normalize));
   const manifest = new Set(manifestPaths.map(normalize));
+  const optional = new Set(optionalPaths.map(normalize));
   const errors: string[] = [];
-  for (const candidate of [...packed].filter((path) => !manifest.has(path)).toSorted()) {
+  for (const candidate of [...packed]
+    .filter((path) => !manifest.has(path) && !optional.has(path))
+    .toSorted()) {
     errors.push(`unlisted packed path: ${candidate}`);
   }
   for (const candidate of [...manifest].filter((path) => !packed.has(path)).toSorted()) {
@@ -158,28 +204,31 @@ export function parseManifest(text: string): PackManifest {
   let packedSize: number | undefined;
   let unpackedSize: number | undefined;
   const paths: string[] = [];
+  const optional: string[] = [];
   for (const line of text.split(/\r?\n/)) {
     const packed = line.match(/^# Maximum packed size: (\d+) bytes$/);
     const unpacked = line.match(/^# Maximum unpacked size: (\d+) bytes$/);
     if (packed) packedSize = Number(packed[1]);
     else if (unpacked) unpackedSize = Number(unpacked[1]);
+    else if (line.startsWith("? ")) optional.push(normalize(line.slice(2)));
     else if (line && !line.startsWith("#")) paths.push(normalize(line));
   }
   if (packedSize === undefined || unpackedSize === undefined)
     throw new Error("package-files.txt must declare both size ceilings");
-  return { paths, ceilings: { packedSize, unpackedSize } };
+  return { paths, optional, ceilings: { packedSize, unpackedSize } };
 }
 
 export function validatePack(input: {
   packedPaths: string[];
   manifestPaths: string[];
+  optionalPaths?: string[];
   forbiddenPatterns?: readonly string[];
   sizes: PackSizes;
   ceilings: PackSizes;
   packageJson: unknown;
 }): string[] {
   return [
-    ...comparePathLists(input.packedPaths, input.manifestPaths),
+    ...comparePathLists(input.packedPaths, input.manifestPaths, input.optionalPaths ?? []),
     ...findForbiddenPaths(input.packedPaths, input.forbiddenPatterns),
     ...checkSizes(input.sizes, input.ceilings),
     ...findLifecycleScripts(input.packageJson),
@@ -204,6 +253,13 @@ function runPack(): { paths: string[]; sizes: PackSizes } {
   };
 }
 
+/** The forwarder binaries the package carries when CI built them (`native/forward/build.sh`). */
+export const OPTIONAL_PACKED_PATHS: readonly string[] = Object.freeze(
+  ["linux-x64", "linux-arm64", "darwin-x64", "darwin-arm64"].map(
+    (platform) => `native/forward/bin/${platform}/o2b-forward`,
+  ),
+);
+
 function manifestText(paths: string[], sizes: PackSizes): string {
   const packedCeiling = Math.ceil(sizes.packedSize * 1.1);
   const unpackedCeiling = Math.ceil(sizes.unpackedSize * 1.1);
@@ -211,7 +267,9 @@ function manifestText(paths: string[], sizes: PackSizes): string {
     "# Open Second Brain packed file manifest",
     `# Maximum packed size: ${packedCeiling} bytes`,
     `# Maximum unpacked size: ${unpackedCeiling} bytes`,
-    ...paths,
+    "# Optional paths (`? <path>`): packed when built, never required.",
+    ...OPTIONAL_PACKED_PATHS.map((path) => `? ${path}`),
+    ...paths.filter((path) => !OPTIONAL_PACKED_PATHS.includes(path)),
     "",
   ].join("\n");
 }
@@ -222,13 +280,19 @@ function main(): void {
     const tarball = process.argv[tarballFlag + 1];
     if (!tarball) throw new Error("--tarball requires a file path");
     const manifest = parseManifest(readFileSync("package-files.txt", "utf8"));
-    const errors = checkTarball(tarball, manifest);
+    // `--release`: the release job's tarball, which must carry every
+    // forwarder binary (`checkReleaseBinaries`).
+    const errors = checkTarball(tarball, manifest, { release: process.argv.includes("--release") });
     if (errors.length) {
       for (const error of errors) process.stderr.write(`${error}\n`);
       process.exitCode = 1;
       return;
     }
-    process.stdout.write("tarball paths and sizes verified\n");
+    process.stdout.write(
+      process.argv.includes("--release")
+        ? "tarball paths, sizes and the four forwarder binaries verified\n"
+        : "tarball paths and sizes verified\n",
+    );
     return;
   }
   const packed = runPack();
@@ -242,6 +306,7 @@ function main(): void {
   const errors = validatePack({
     packedPaths: packed.paths,
     manifestPaths: manifest.paths,
+    optionalPaths: manifest.optional,
     sizes: packed.sizes,
     ceilings: manifest.ceilings,
     packageJson,

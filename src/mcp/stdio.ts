@@ -93,12 +93,35 @@ export interface ServeStdioOptions {
    * The loop still claims the origin channel, reads the stream and
    * writes every frame; a caller passing a server owns everything else
    * about it - its `sendNotification` wiring and its reach (tests, which
-   * need handlers they can hold and release). Production callers leave
-   * this unset: the built server is how the transport facts get set
-   * after the caller's options, and no production caller can supply a
-   * server that carries them.
+   * need handlers they can hold and release, and the shared MCP process,
+   * which builds each connection's server inside that connection's
+   * context and sets the same transport facts this loop would). A
+   * process of its own leaves this unset: the built server is how the
+   * transport facts get set after the caller's options.
    */
   readonly server?: MCPServer;
+  /**
+   * The write gate this loop's writes pass through; a gate of its own when
+   * absent. The shared MCP process hands every connection's loop the ONE
+   * gate it holds, so writes of all its sessions run one at a time, in
+   * arrival order, as one process's writes always have.
+   */
+  readonly writeGate?: WriteGate;
+  /**
+   * The process-wide read slots every read of this loop also takes, beside
+   * the loop's own {@link STDIO_READ_CONCURRENCY}. The shared MCP process
+   * hands every connection's loop the ONE set it holds
+   * ({@link SHARED_READ_CONCURRENCY}), so N sessions open at most that many
+   * concurrent readers in all, not 4N. A process of its own leaves it
+   * unset: its loop's cap is already the process's.
+   */
+  readonly readSlots?: ReadSlots;
+  /**
+   * Run each dispatch inside this scope. The shared MCP process passes its
+   * connection's context here (`runInConnection`), so a request's work,
+   * and everything it starts, reads that connection's caller.
+   */
+  readonly withinRequest?: <T>(fn: () => T) => T;
 }
 
 /**
@@ -133,7 +156,7 @@ export const STDIO_READ_CONCURRENCY = 4;
  * exclusively. Clients correlate out-of-order responses by id and
  * interleaved progress by progress token.
  */
-class WriteGate {
+export class WriteGate {
   #tail: Promise<void> = Promise.resolve();
 
   run(body: () => Promise<void>): Promise<void> {
@@ -143,6 +166,60 @@ class WriteGate {
       () => undefined,
     );
     return run;
+  }
+}
+
+/**
+ * The most reads the shared MCP process runs at once across all its
+ * connections (`src/mcp/shared/server.ts`): two sessions' worth of
+ * {@link STDIO_READ_CONCURRENCY}. One process of its own per session had
+ * at most four SQLite readers; one shared process for N sessions would
+ * otherwise allow 4N. A read beyond the cap waits, in arrival order, for a
+ * slot any connection frees; it is already accepted (a drain waits for it),
+ * and its connection's own cap still applies.
+ */
+export const SHARED_READ_CONCURRENCY = 8;
+
+/**
+ * A counting set of read slots, FIFO: {@link ReadSlots.acquire} resolves to
+ * the release of one slot, at once while one is free, else when a release
+ * hands its slot over in arrival order.
+ */
+export class ReadSlots {
+  readonly #limit: number;
+  #used = 0;
+  readonly #waiting: Array<() => void> = [];
+
+  constructor(limit: number) {
+    if (!Number.isInteger(limit) || limit < 1) throw new Error(`read slots: ${limit}`);
+    this.#limit = limit;
+  }
+
+  /** Slots taken now. */
+  get inUse(): number {
+    return this.#used;
+  }
+
+  /** Reads waiting for a slot now. */
+  get waiting(): number {
+    return this.#waiting.length;
+  }
+
+  async acquire(): Promise<() => void> {
+    if (this.#used < this.#limit) {
+      this.#used += 1;
+    } else {
+      // The releasing read hands its slot straight over: `#used` stays.
+      await new Promise<void>((handed) => this.#waiting.push(handed));
+    }
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      const next = this.#waiting.shift();
+      if (next !== undefined) next();
+      else this.#used -= 1;
+    };
   }
 }
 
@@ -240,7 +317,9 @@ export async function serveStdio(
   const dispatch = async (request: Record<string, unknown>, finish: () => void): Promise<void> => {
     let wrote = false;
     try {
-      const response = await server.handleRequest(request);
+      const response = await (ioOpts.withinRequest === undefined
+        ? server.handleRequest(request)
+        : ioOpts.withinRequest(() => server.handleRequest(request)));
       if (response !== null) {
         writeFrame(stdout, response);
         wrote = true;
@@ -284,7 +363,19 @@ export async function serveStdio(
     // settled twin, so every `Promise.all` over it (the write gate's
     // wait, this loop's exit barrier) stays rejection-free by
     // construction.
-    const run = dispatch(request, drain.begin(requestLabel(request))).then(
+    const finish = drain.begin(requestLabel(request));
+    const slots = ioOpts.readSlots;
+    const run = (
+      slots === undefined
+        ? dispatch(request, finish)
+        : slots.acquire().then(async (release) => {
+            try {
+              await dispatch(request, finish);
+            } finally {
+              release();
+            }
+          })
+    ).then(
       () => undefined,
       () => undefined,
     );
@@ -302,7 +393,7 @@ export async function serveStdio(
   // flight at a time and no further line is read until it settles; the
   // gate is the FIFO order, and its body first waits out the reads that
   // were already running when the write arrived.
-  const writeGate = new WriteGate();
+  const writeGate = ioOpts.writeGate ?? new WriteGate();
   const writePromises = new Set<Promise<void>>();
   const dispatchWrite = (request: Record<string, unknown>): Promise<void> => {
     // The drain window opens at ACCEPTANCE, not when the write finally
@@ -436,7 +527,7 @@ function frameLine(frame: OutboundFrame): string {
  * stream's queue atomically, so no other frame can be spliced between a
  * frame's body and its newline.
  */
-function writeFrame(out: Writable, frame: OutboundFrame): void {
+export function writeFrame(out: Writable, frame: OutboundFrame): void {
   out.write(frameLine(frame) + "\n");
 }
 

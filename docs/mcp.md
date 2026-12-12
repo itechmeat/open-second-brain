@@ -1402,6 +1402,247 @@ legacy `Brain/` tree after that machine moved into the brain store. That
 refusal for the layout keeps its own text: it names no way to the board
 and leaves no mark, so the pages do not count it.
 
+## Shared server (behind `OPEN_SECOND_BRAIN_SHARED_SERVER`, off by default)
+
+Without the switch every MCP session runs its own `o2b mcp` process, two
+per session where the host registers the writer split. With
+`OPEN_SECOND_BRAIN_SHARED_SERVER=on` in the environment the host starts
+its servers with, a stdio `o2b mcp` is served by one shared process per OS
+user, code root, installed version and machine config instead. Host
+configurations do not change: hosts keep calling `scripts/o2b mcp ...`.
+Linux and macOS only; Windows, any other value of the switch, and a
+package without the forwarder binary for the platform keep the process of
+its own.
+
+### The forwarder
+
+`scripts/o2b` (and `scripts/o2b-mcp`) run the native forwarder
+`native/forward/bin/<platform>/o2b-forward` (source
+`native/forward/o2b-forward.c`, standard C and POSIX only) in place of a
+Bun server when the switch is on, the verb is a stdio `mcp` server (not
+`token`, `shared`, `--transport http`, `--probe` or `--help`) and the binary
+for the platform exists. A session that carries
+`OPEN_SECOND_BRAIN_SECRETS_PASSPHRASE` runs as a process of its own at
+once, and starts no shared process. Otherwise the forwarder:
+
+1. derives the socket from the code root, the installed version (read from
+   `package.json`), the machine config file the session reads (the
+   `--config` argument made absolute, else `OPEN_SECOND_BRAIN_CONFIG`, else
+   `$XDG_CONFIG_HOME/open-second-brain/config.yaml`, else
+   `$HOME/.config/open-second-brain/config.yaml`) and `HOME`, so a session
+   that names no config and the watch service's unit, which names the one
+   the installer read, meet on one socket: the socket is
+   `s-<digest>.sock` in `$XDG_RUNTIME_DIR/open-second-brain/`, else in
+   `$TMPDIR/open-second-brain-<uid>/` (`/tmp` when `TMPDIR` is unset or
+   relative; trailing slashes of either variable make no difference). The
+   folder must be a real folder of this user with mode 0700; otherwise the
+   session runs as a process of its own;
+2. connects; when nothing answers it takes the start lock beside the
+   socket, connects again, and otherwise starts
+   `o2b mcp shared serve --socket <path>` detached (its own session,
+   folder `/`, output to the log beside the socket, the runtime's repeating
+   heap timer off, see "Wakeups" below), waiting at most 5 seconds
+   (`O2B_FORWARD_START_MS`). The process starts with the session's
+   environment less the variables that name one session, its agent or its
+   secret (`OPEN_SECOND_BRAIN_SECRETS_PASSPHRASE`,
+   `OPEN_SECOND_BRAIN_SESSION_ID`, `CLAUDE_CODE_SESSION_ID`,
+   `OPEN_SECOND_BRAIN_SESSION_ROLE`, `OPEN_SECOND_BRAIN_LANE_ID`,
+   `OPEN_SECOND_BRAIN_WORK_ID`, `VAULT_AGENT_NAME`; the launcher and the
+   watch service's detached start leave them out too), and with no
+   descriptor of the forwarder's but its standard three, so the first
+   session's identity and the host's pipes stay with that session;
+3. sends a hello: protocol number, installed version, code root, the
+   launcher's argv, its working folder and its whole environment, and
+   reads one line back;
+4. copies whole lines both ways, noting each request the session sends
+   (a top-level `id`, a JSON number or string, and a top-level `method`;
+   nested members and a line that is no JSON object are never taken for
+   one) and each answer the server sends.
+   When the shared process goes away while the session's input is open
+   (a crash, a kill, a drain), every request still in flight is answered
+   at once with a JSON-RPC error (`-32603`, "the shared MCP server stopped
+   while this request ran; ... send it again"), half a line from the
+   broken server is dropped, and the forwarder connects again (starting a
+   process when needed), replays the session's cached `initialize` and
+   `notifications/initialized`, drops the answer to that `initialize`, and
+   goes on. When no shared process can be reached it starts a server of
+   the session's own as its child and replays the same lines to it;
+5. ends when its input ends, after the answers still on their way.
+
+Any failure before the session's first byte is read (no folder, no lock,
+no start within the bound, a refused or unanswered hello) replaces the
+forwarder with the old command, `bun run src/cli/main.ts mcp ...`, with
+one line on its standard error naming why. A session never fails to start
+because of the shared process.
+
+### What a connection gets
+
+The hello's argv is resolved by the same code `o2b mcp` uses, inside the
+connection's context, after its `--config`, `--vault` and `--repo` values
+are made absolute against the hello's folder. A connection therefore gets
+exactly the scope, tool profile, capability window, harness, host target,
+vault and working folder a process of its own would have resolved from the
+same argv and environment, and nothing more: its own server and tool
+table, at local reach (the socket's folder admits only this user, the fact
+that makes stdio local). There is no hello field for reach, scope or
+identity beyond what the argv and environment say.
+
+Every request runs inside the connection's context
+(`src/core/runtime/connection-context.ts`): `callerEnv()` and `callerCwd()`
+answer the connection's environment and folder, and the shared process
+also routes `process.env` and `process.cwd()` by connection, so the
+session, agent and harness variables of one session are never seen by
+another session's call. A child process started for a call gets the
+connection's environment and folder. Writes of all connections pass one
+write gate, one at a time in arrival order, as one process's writes do.
+The start-up maintenance of a session (the background vault refresh,
+which also runs the content repairs' start check) runs when a full-scope
+connection first lists tools, in that connection's context, as a process
+of its own runs it at its start, so every session start counts and reads
+its own `O2B_REPAIRS_OFF`; a session that starts while another session's
+refresh of the same vault still runs skips its own.
+Reads keep each connection's own cap of four in flight and also take one
+of the process's eight read slots (`SHARED_READ_CONCURRENCY`, in arrival
+order), so N sessions open at most eight SQLite readers at once, not 4N.
+
+The hello is refused, and the session runs as a process of its own, for:
+
+| refusal | when |
+|---|---|
+| `protocol` | another hello protocol number |
+| `version` | another installed version |
+| `root` | another code root |
+| `config` | another machine config file than the one the process serves (compared as the file each resolves to, so `OPEN_SECOND_BRAIN_CONFIG` set or unset makes no difference when both name the same file) |
+| `environment` | a process-wide variable differs from the shared process's (`HOME`, `USERPROFILE`, the `XDG_*` data, state, config and cache folders, `APPDATA`, `LOCALAPPDATA`, `OPEN_SECOND_BRAIN_STORE_ROOT`, `OPEN_SECOND_BRAIN_STORE_DUAL_WRITE`, `OPEN_SECOND_BRAIN_SEARCH_DB`, `OPEN_SECOND_BRAIN_DEDUP_CACHE_DIR`, `O2B_DEVICE_ID`, `O2B_INSTALLATION_SECRET`, `VAULT_DIR`, `OPEN_SECOND_BRAIN_VAULT`, `O2B_PLUGIN_ROOT`, `O2B_SKIP_DEP_BOOTSTRAP`, every `OPEN_SECOND_BRAIN_EMBEDDING_*` and `OPEN_SECOND_BRAIN_SEARCH_RERANK_*`), one of them is a relative path, or the session carries `OPEN_SECOND_BRAIN_SECRETS_PASSPHRASE` |
+| `not_shareable` | the argv asks for HTTP, a probe or the dream executor profile |
+| `launch` | `o2b mcp` would refuse the argv; the message is its own |
+| `draining` | the process is draining |
+| `malformed` | the first line is not a hello or control request |
+
+### Life cycle and control
+
+The shared process holds an exclusive `flock` on the `.lock` file beside
+its socket while it accepts sessions, so a second start exits at once; ten
+sessions starting together leave one process. It exits by itself after
+`mcp_shared_idle_exit_s` seconds with no connection (machine config key,
+whole seconds from 1 to 86400, default 600; environment twin
+`OPEN_SECOND_BRAIN_MCP_SHARED_IDLE_EXIT_S`), and removes its socket,
+unless the watch service's start holds it (below). A signal drains it like
+a process of its own (`## Shutdown and draining`).
+
+```text
+o2b mcp shared status   [--json] [--config <path>] [--socket <path>]
+o2b mcp shared drain    [--config <path>] [--socket <path>]
+o2b mcp shared handover [--config <path>] [--socket <path>]
+```
+
+`status` names the process's pid, version, config, socket, whether the
+watch service's start holds it, whether it handed over, its watch module
+and its open connections (scope, harness, folder, whether each is carried
+as a descriptor or on the runtime's socket, and the session's stamp: the
+hash a writer of that session stamps its records with, never the session
+id); `drain` stops it accepting, lets every connection finish its
+in-flight calls, and exits it (the forwarders then start a new one at
+their next request); `handover` stops it accepting new sessions, moves its
+socket to a name of its own (`s-<digest>.h<pid>.sock`, where it answers
+control requests only and refuses every hello), releases its lock and
+stops its watch module, and lets it serve the sessions it has until they
+end, then exit and remove that socket: the next session starts the next
+process. The log beside the socket (`s-<digest>.log`) has one line per
+start, connection, refusal, hand-over and stop, each with its connection
+id; it is cut when it passes 4 MiB at a start. `o2b doctor` reports the
+mode a session takes, the process (pid, version, sessions, held or not,
+watch module on or off), every older process of this install that handed
+over and still serves sessions (with the advice that a restart of those
+sessions runs the installed version), and any socket nothing answers on
+(`shared_mcp`; only such a socket fails the check, since the lock, start
+lock and log every exit leaves are no fault, and the check creates no
+file).
+
+A session that a process of an older version still serves after an update
+handed it over is told so once, at its next session start (a resume, a
+clear or a compaction in the same host process): `Open Second Brain <X> is
+installed, and this session's MCP server still runs <Y> in a shared
+process that handed over after the update: restart the session to run
+<X>.` The session start finds the session by its stamp
+(`OPEN_SECOND_BRAIN_SESSION_ID`, else the host's session id, the rule a
+writer and a hook share), asks the handed-over processes of this install
+for their status, and tells the process the session was told (control
+request `told`), so a later start says nothing. A session that names no
+session id is not told. When the hook's own code is the outdated one, its
+own line (`hooks/README.md`, outdated session) is printed instead.
+
+### The watch module
+
+With the switch on, the pulse board's watch service (`o2b brain pulse
+watch`, `docs/pulse-web.md`) runs as a module of the shared process
+instead of a process of its own. It is the same service, event-driven and
+writing nothing while idle; only its process changes:
+
+- `o2b brain pulse watch` (the installer's unit, a session start's
+  detached start, or a start by hand) becomes the shared process of its
+  machine config and holds the module. A process held this way does not
+  exit for idleness. When a shared process of that config already runs (a
+  session's forwarder started it), the start asks it to hand over and
+  takes its place. A detached start (a session start's, or `o2b update`'s
+  restart of the watch after a hand-over, which always starts the shared
+  form) holds the process as a stand-in (`stand_in` in `status`): the
+  unit's or a start by hand takes its place the same way. A held process
+  that is no stand-in is the service already running: a second start
+  beside it says so and exits 0, as with a service of its own, and never
+  hands it over. The process stops its watch module before it releases
+  its lock, so the start that takes its place finds the store's watch
+  free. A stop is a clean end (exit 0); a held process that handed over
+  exits 75 after its last session, so its unit starts it again. The
+  installer's unit carries the switch from the installer's environment.
+- A process a session's forwarder started runs the module only where
+  nothing else would: the machine switch
+  `OPEN_SECOND_BRAIN_PULSE_WATCH_AUTO` allows it, no unit of the installer
+  is on the machine, and the machine is on the brain store and serves the
+  web page or writes the Markdown page. It still exits after its idle
+  period, and the service with it.
+- One service per store, whichever way it starts: the module goes through
+  the service's own single-instance claim, so a service of its own that
+  already runs (one started with the switch off) keeps the module off and
+  is reported, and a start of the service of its own reports the module's.
+
+With the switch off nothing changes: the unit runs the service of its own.
+
+### Wakeups
+
+Measured on Linux with Bun 1.4.5 (temp config and store, 120 s windows):
+while the runtime holds a connected socket of its own (`node:net` and
+`Bun.listen` alike) its event loop arms a 1 s and a 4 s housekeeping
+timer, which kept an idle shared process with one session at about 200
+wakeups a minute; a listening socket alone costs none. So the process
+takes each accepted connection over after its hello: it duplicates the
+descriptor (`dup`), lets the runtime close its socket object, and serves
+the duplicate with `Bun.file(fd).stream()` for reading and `node:fs`
+writes (an `EAGAIN` retry timer exists only while a write is blocked).
+Where the runtime does not expose the descriptor the connection stays on
+the runtime's socket and works the same. What then remained was the
+runtime's own repeating heap timer (a 1 s timer reading
+`/proc/self/statm` for about thirty seconds after any work, then a 30 s
+one, and the collector's helper threads); the shared process starts with
+`BUN_GC_TIMER_DISABLE=1`, not a documented setting of the runtime, which
+brings an idle shared process to about two wakeups a minute for about
+3 MiB more memory at rest; the collector still runs when the program
+allocates, and the process removes the variable from its environment so
+its children run with the default. Without that timer a burst's heap
+would stay while the process idles (measured: 76 MiB kept for as long as
+it idled, against about 5 s with the timer on), so the process runs one
+full collection once it has been quiet for 10 seconds after work: one
+wake per burst, and no timer while it idles. With the watch module the
+memory allocator's scavenger thread adds about ten more after each minute
+check.
+
+### Not in this release
+
+Windows keeps a process per session (a named pipe, a per-user secret in
+the first frame and a forwarder that copies with two threads are the next
+step), and hosts that could speak HTTP still use the forwarder. The
+switch is off by default.
+
 ## Runtime capability window
 
 Runtime capability flags are evaluated after the static scope. They can narrow

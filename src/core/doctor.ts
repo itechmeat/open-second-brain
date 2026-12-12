@@ -6,6 +6,7 @@
  * Hermes / OpenClaw without taking on doctor's logic themselves.
  */
 
+import { callerCwd } from "./runtime/connection-context.ts";
 import { checkLauncher, runningRoot } from "./install/launcher-check.ts";
 import type { PlatformDirsEnv } from "./platform-dirs.ts";
 import {
@@ -545,7 +546,7 @@ export function doctor(opts: DoctorOptions): CheckResult[] {
     results.push(...checkOpenclawInstallability(root));
   }
   const cg = checkCodegraph({
-    cwd: opts.cwd ?? process.cwd(),
+    cwd: opts.cwd ?? callerCwd(),
     vault: opts.vault,
     scanExtraPaths: opts.partner?.codegraph?.scanExtraPaths,
     disabled: codegraphCheckDisabled(opts),
