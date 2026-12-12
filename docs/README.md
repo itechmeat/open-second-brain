@@ -59,5 +59,6 @@ The user documentation, grouped by what you are trying to do. Agents that instal
 ## Contribute
 
 - [Agent and contributor guide](../CLAUDE.md): versioning, plugin mirrors, Hermes plugin schemas, test shards, git hooks
+- [Module conventions](module-conventions.md): how the source tree is divided into modules, what a module exposes and declares, and how a file is relocated
 - [Releasing](releasing.md): how a release is published
 - [Security policy](../SECURITY.md): how to report a vulnerability

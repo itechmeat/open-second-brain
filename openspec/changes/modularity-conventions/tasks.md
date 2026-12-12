@@ -37,9 +37,9 @@ first; the checks of sections 3 and 5 stand in for tests.
 
 ## 2. Links (spec: "One tracked conventions document")
 
-- [ ] 2.1 `docs/README.md`: the line of design Decision 1 item 2, in "Contribute", after the `CLAUDE.md` line.
-- [ ] 2.2 `docs/architecture.md`: the one paragraph of design Decision 1 item 3 at the end of "Layers". No other edit.
-- [ ] 2.3 `CLAUDE.md`: the section of design Decision 1 item 4, after "Feature catalog", at most 15 lines, with the Markdown link and the scope of C2 and C3.
+- [x] 2.1 `docs/README.md`: the line of design Decision 1 item 2, in "Contribute", after the `CLAUDE.md` line.
+- [x] 2.2 `docs/architecture.md`: the one paragraph of design Decision 1 item 3 at the end of "Layers". No other edit.
+- [x] 2.3 `CLAUDE.md`: the section of design Decision 1 item 4, after "Feature catalog", at most 15 lines, with the Markdown link and the scope of C2 and C3.
 
 ## 3. Self-check against the spec
 
@@ -52,15 +52,15 @@ first; the checks of sections 3 and 5 stand in for tests.
 
 ## 4. Docs
 
-- [ ] 4.1 No `CHANGELOG.md` entry and no change to `docs/catalog/` (no verb, tool, hook, skill or setting is added).
+- [x] 4.1 No `CHANGELOG.md` entry and no change to `docs/catalog/` (no verb, tool, hook, skill or setting is added).
 
 ## 5. The gate
 
-- [ ] 5.1 `bun test tests/docs tests/scripts/ci-scope.test.ts --timeout 30000`: no new failure against 0.2 (`table-columns` covers the new file). The full suite is not required: no file a test executes changes.
-- [ ] 5.2 `bun run fmt:check`, `bun run link-ratchet:check`, `bun run catalog:check`, `bun run check:paths`, `bun run sync-plugin-mirrors:check`, `bun run scripts/sync-version.ts --check`, each on its own.
-- [ ] 5.3 `git status --short` lists exactly the four files of rule 2 and this change's directory.
-- [ ] 5.4 The wording rules of design Decision 2 item 5 hold in all four files.
-- [ ] 5.5 Every relative link added in the three edited files and in the new document resolves to an existing file.
+- [x] 5.1 `bun test tests/docs tests/scripts/ci-scope.test.ts --timeout 30000`: no new failure against 0.2 (`table-columns` covers the new file). The full suite is not required: no file a test executes changes.
+- [x] 5.2 `bun run fmt:check`, `bun run link-ratchet:check`, `bun run catalog:check`, `bun run check:paths`, `bun run sync-plugin-mirrors:check`, `bun run scripts/sync-version.ts --check`, each on its own.
+- [x] 5.3 `git status --short` lists exactly the four files of rule 2 and this change's directory.
+- [x] 5.4 The wording rules of design Decision 2 item 5 hold in all four files.
+- [x] 5.5 Every relative link added in the three edited files and in the new document resolves to an existing file.
 
 ## 6. Summary
 
