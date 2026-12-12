@@ -37,7 +37,15 @@ interface Counters {
 
 let runs = 0;
 
-async function runHook(e: StoreEnv): Promise<{ context: string; counters: Counters }> {
+/**
+ * Run the hook once on the store of `e`. `beside`, when given, runs once
+ * the hook has started, for as long as it runs (`running` says whether it
+ * still does): what goes on beside the hook in another process.
+ */
+async function runHook(
+  e: StoreEnv,
+  beside?: (running: () => boolean) => Promise<void>,
+): Promise<{ context: string; counters: Counters }> {
   runs += 1;
   const record = join(e.parent, `log-reads-${runs}.json`);
   const proc = Bun.spawn(["bun", "--preload", SPAWNS, "--preload", PRELOAD, HOOK], {
@@ -53,6 +61,7 @@ async function runHook(e: StoreEnv): Promise<{ context: string; counters: Counte
   });
   proc.stdin.write(JSON.stringify({ hook_event_name: "SessionStart", source: "startup" }));
   await proc.stdin.end();
+  if (beside !== undefined) await beside(() => proc.exitCode === null);
   const [stdout, stderr] = await Promise.all([
     new Response(proc.stdout).text(),
     new Response(proc.stderr).text(),
@@ -113,5 +122,30 @@ describe("active-inject on a store-only machine", () => {
     expect(second.counters.log.storeReads).toBe(1);
     expect(second.counters.prefixes?.trustedLines ?? 0).toBeGreaterThan(0);
     expect(second.context).toBe(first.context);
+  });
+
+  test("a log event another process appends while the session start runs does not make it read the log again", async () => {
+    storeOnlyWithEvidence();
+    const e = env!;
+    let appended = 0;
+    const { context, counters } = await runHook(e, async (running) => {
+      // This test process is another process to the hook. It appends to
+      // the log for as long as the hook runs, as the session's own
+      // capture does beside it.
+      while (running()) {
+        appendApplyEvidence(e.vault, {
+          pref_id: "pref-alpha",
+          artifact: "[[notes/b]]",
+          agent: "claude",
+          result: "applied",
+        });
+        appended += 1;
+        // oxlint-disable-next-line no-await-in-loop -- one append at a time, until the hook exits
+        await Bun.sleep(1);
+      }
+    });
+    expect(appended).toBeGreaterThan(0);
+    expect(counters.log.storeReads).toBe(1);
+    expect(context).toContain("principle alpha");
   });
 });
