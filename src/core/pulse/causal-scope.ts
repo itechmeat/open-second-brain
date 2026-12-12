@@ -294,7 +294,11 @@ const isLive = (state: string): boolean => state === "open" || state === "answer
 /**
  * Whether an item live at `from` was still live at `at`: no close or
  * withdrawal of its recent changes after `from` and up to `at` stands
- * without a reopen after it, by the records' clocks.
+ * without a reopen or an answer after it, by the records' clocks. An
+ * answer that orders after a close brings the round back as answered
+ * with no reopen (a device that answered before the close reached it),
+ * so it makes the item live as a reopen does; the recent changes are in
+ * the fold's order, the order that decides the round.
  */
 function liveAt(item: SnapshotItem, from: number, at: number): boolean {
   let live = true;
@@ -302,7 +306,7 @@ function liveAt(item: SnapshotItem, from: number, at: number): boolean {
     const when = Date.parse(entry.at);
     if (!(when > from) || when > at) continue;
     if (entry.op === "closed" || entry.op === "withdrawn") live = false;
-    else if (entry.op === "reopened") live = true;
+    else if (entry.op === "reopened" || entry.op === "answered") live = true;
   }
   return live;
 }

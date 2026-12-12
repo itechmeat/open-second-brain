@@ -102,7 +102,7 @@ import {
   type PulseChangeActor,
 } from "./constants.ts";
 import {
-  PULSE_PLACEMENT_OPS,
+  PULSE_NOT_FIRST_SIGHT_OPS,
   foldPulse,
   readPulseRecords,
   recordMs,
@@ -752,11 +752,13 @@ const PROJECT_OPS: ReadonlySet<string> = new Set(["renamed", "adopted"]);
 /**
  * The ops a first sight of an item does not report (change
  * pulse-causal-scope): a record of a project, a renumber, the board's own
- * repair of a collision, and a move, where the owner put an item this
- * machine never showed. An item new to this machine is reported by its
- * newest own change of another op: its own words, never its placement.
+ * repair of a collision, a move, where the owner put an item this
+ * machine never showed, and an archive of an earlier round. An item new
+ * to this machine is reported by its newest own change of another op:
+ * its own words, never its placement or the board's housekeeping. The
+ * fold's `firstSight` keeps the newest such change by the same rule.
  */
-const NOT_FIRST_SIGHT: ReadonlySet<string> = PULSE_PLACEMENT_OPS;
+const NOT_FIRST_SIGHT: ReadonlySet<string> = PULSE_NOT_FIRST_SIGHT_OPS;
 
 const isOver = (item: { readonly state: string }): boolean =>
   item.state === "done" || item.state === "withdrawn";
@@ -906,7 +908,7 @@ interface ItemChange {
  *
  *  - an item the previous snapshot did not hold (new to this machine, or
  *    back after its retention) is one change, its newest own entry that
- *    is no placement (no move, no renumber) with that entry's op
+ *    is no placement (no move, no renumber) and no archive, with that entry's op
  *    (`raised` when the raise is the newest), `firstSight` (the fold's,
  *    kept apart from the ten) when the ten hold none, unless the item is
  *    already closed or withdrawn: then it makes none;

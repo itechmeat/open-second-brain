@@ -37,10 +37,13 @@ import {
   MINUTE,
   T0,
   adoptRec,
+  answerRec,
+  closeRec,
   projectRec,
   raiseRec,
   ref,
   renameRec,
+  reopenRec,
   transitionRec,
 } from "./fixtures/records.ts";
 import { commandCalls, commandLine, writeMachineConfig } from "./fixtures/trigger.ts";
@@ -391,6 +394,58 @@ describe("a silence boundary that passed while the item was closed (change pulse
   });
 });
 
+describe("an owner's answer that brought a closed item back before its boundary (change pulse-causal-scope)", () => {
+  // Two devices held the open question: the owner closed it on one and
+  // answered it on the other before the close reached it. The answer
+  // orders after the close, so the round stands answered with no reopen
+  // record; the agent wrote nothing since its raise.
+  const step = (answerAt: (boundary: number) => number) => {
+    const item = ref(T0 + MINUTE);
+    const machine = machineOf("dev-a", [
+      ...projects(),
+      raiseRec({ at: T0 + MINUTE, item, project_id: PINE, n: 1 }),
+    ]);
+    machine.refresh(T0 + HOUR);
+    const boundary = T0 + MINUTE + PULSE_STALE_MS;
+    putRecords(machine.m, [
+      transitionRec({
+        at: boundary - 2 * HOUR,
+        item,
+        op: "closed",
+        ref: ref(boundary - 2 * HOUR),
+        authority: "human",
+        agent: "owner",
+      }),
+      answerRec({
+        at: answerAt(boundary),
+        item,
+        text: "Yes, go on.",
+        agent: "owner",
+        device: "dev-b",
+      }),
+    ]);
+    const changes = machine.refresh(boundary + 2 * HOUR);
+    const shown = readPulseSnapshot(machine.handle)!
+      .groups.flatMap((g) => g.items)
+      .find((i) => i.id === item)!;
+    return { changes, shown };
+  };
+
+  test("before the boundary: the item was live when the boundary passed, so the agent's silence is told once", () => {
+    const { changes, shown } = step((boundary) => boundary - HOUR);
+    expect([shown.state, shown.stale]).toEqual(["answered", true]);
+    expect(events(changes).filter(([list]) => list === "project")).toEqual([
+      ["project", "agent_stale"],
+    ]);
+  });
+
+  test("after the boundary: the item was closed when the boundary passed, so no silence is told", () => {
+    const { changes, shown } = step((boundary) => boundary + HOUR);
+    expect([shown.state, shown.stale]).toEqual(["answered", true]);
+    expect(events(changes).filter(([list]) => list === "project")).toEqual([]);
+  });
+});
+
 /** Whether the item of id `id` is stale on the snapshot on disk. */
 const staleOnDisk = (h: StoreHandle, id: string): boolean =>
   readPulseSnapshot(h)!
@@ -410,6 +465,39 @@ describe("an item first seen after more moves than its recent changes hold (chan
     const changes = b.refresh(T0 + HOUR);
     expect(changes.changes.map((c) => [c.op, c.item])).toEqual([["raised", item]]);
   });
+
+  // A device that missed the reopen archives the round it closed: the fold
+  // keeps the archive in the item's history and the item stays live. That
+  // archive is the board's housekeeping of an earlier round, never what a
+  // first sight tells; the reopen that brought the item back is.
+  const reopenedThenArchived = (moves: number) => {
+    const item = ref(T0 + MINUTE);
+    const close = ref(T0 + 2 * MINUTE);
+    const records: StoreRecord[] = [
+      raiseRec({ at: T0 + MINUTE, item, project_id: PINE, n: 1 }),
+      closeRec({ at: T0 + 2 * MINUTE, item, ref: close, authority: "human", agent: "owner" }),
+      reopenRec({ at: T0 + 3 * MINUTE, item, closes: close, authority: "human", agent: "owner" }),
+      archive2Rec(item, T0 + 4 * MINUTE, "retention", close, "dev-c"),
+    ];
+    for (let i = 0; i < moves; i++) {
+      records.push(moveRec(item, i % 2 === 0 ? QUAY : PINE, i + 2, T0 + (5 + i) * MINUTE));
+    }
+    return { item, records };
+  };
+  for (const moves of [2, 10]) {
+    test(`with ${moves} moves after an earlier round's archive: told by the reopen`, () => {
+      const { item, records } = reopenedThenArchived(moves);
+      const b = machineOf("dev-b", projects());
+      b.refresh(T0);
+      putRecords(b.m, records);
+      const changes = b.refresh(T0 + HOUR);
+      const shown = readPulseSnapshot(b.handle)!
+        .groups.flatMap((g) => g.items)
+        .find((i) => i.id === item);
+      expect(shown?.state).toBe("open");
+      expect(changes.changes.map((c) => [c.op, c.item])).toEqual([["reopened", item]]);
+    });
+  }
 });
 
 // ---------------------------------------------------------------------------

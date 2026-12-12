@@ -194,6 +194,31 @@ describe("the keyboard", () => {
     expect(posted(b)).toEqual([{ order: ["p-b", "p-a", "old:notes", "old:work", "outside"] }]);
   });
 
+  test("a project's name in an announcement is marked as its writer's text; Outside projects is the page's own", async () => {
+    const b = await open();
+    const live = byId(b, "live");
+    /** The live region's parts marked language unknown (`lang=""`), as text. */
+    const own = (): string[] =>
+      live.children.filter((c) => c.getAttribute("lang") === "").map((c) => c.textContent);
+    const alpha = chip(b, "alpha");
+    fire(alpha, "keydown", ev({ key: " " }));
+    expect(live.textContent).toStartWith("Moving alpha, position 1 of 5");
+    expect(own()).toEqual(["alpha"]);
+    fire(alpha, "keydown", ev({ key: "ArrowLeft" }));
+    expect(live.textContent).toBe("alpha is first");
+    expect(own()).toEqual(["alpha"]);
+    fire(alpha, "keydown", ev({ key: "ArrowRight" }));
+    expect(own()).toEqual(["alpha"]);
+    fire(alpha, "keydown", ev({ key: " " }));
+    expect(live.textContent).toBe("Dropped alpha at position 2 of 5");
+    expect(own()).toEqual(["alpha"]);
+    const outside = chip(b, "Outside projects");
+    fire(outside, "keydown", ev({ key: " " }));
+    fire(outside, "keydown", ev({ key: "Escape" }));
+    expect(live.textContent).toBe("Put back: Outside projects at position 5 of 5");
+    expect(own()).toEqual([]);
+  });
+
   test("Escape puts the chip back and posts nothing", async () => {
     const b = await open();
     const notes = chip(b, "notes");

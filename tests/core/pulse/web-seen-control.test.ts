@@ -311,6 +311,10 @@ describe("a successful mark", () => {
     expect(card(b).textContent).toContain("News: 2");
     const live = byId(b, "live");
     expect(live.textContent).toBe("Marked as seen. 2 left in open-second-brain.");
+    // The project's name is its writer's text: marked language unknown, the fixed words stay English.
+    expect(
+      live.children.map((c) => [c.textContent, c.getAttribute("lang"), c.getAttribute("dir")]),
+    ).toEqual([["open-second-brain", "", "auto"]]);
     // The closed tail: the notice first, marked seen, before the next board arrives.
     const tail = withClass(card(b), "closed")[0] as FakeElement;
     tail.open = true;

@@ -296,9 +296,10 @@ export interface FoldedItem {
    */
   readonly diff: ReadonlyArray<FoldedDiffEntry>;
   /**
-   * The newest of all the item's changes that is no placement and no
-   * project's record (no move, renumber, rename or adoption), whether or
-   * not it is among the ten of `diff`; `null` when it has none (change
+   * The newest of all the item's changes that is no placement, no
+   * project's record and no archive (no move, renumber, rename, adoption
+   * or archive: {@link PULSE_NOT_FIRST_SIGHT_OPS}), whether or not it is
+   * among the ten of `diff`; `null` when it has none (change
    * pulse-causal-scope). A first sight of the item tells it, however many
    * moves came after it.
    */
@@ -509,6 +510,19 @@ export const PULSE_PLACEMENT_OPS: ReadonlySet<string> = new Set([
   "adopted",
   "renumbered",
   "moved",
+]);
+
+/**
+ * The ops a first sight of an item never tells (change
+ * pulse-causal-scope): its placements (above) and an archive. An item
+ * first seen on the board is live, so an archive among its changes is
+ * the board's housekeeping of an earlier round (a device that missed a
+ * reopen archived the round it closed), and the board's housekeeping is
+ * no change; the reopen after it, or the raise, is what the item says.
+ */
+export const PULSE_NOT_FIRST_SIGHT_OPS: ReadonlySet<string> = new Set([
+  ...PULSE_PLACEMENT_OPS,
+  "archived",
 ]);
 
 /** When a project was made, and the renames applied to it (change pulse-causal-scope). */
@@ -2575,7 +2589,7 @@ function finishItem(
     noticeChangedAt: acc.noticeChangedAt,
     // The ten newest in record order, newest last: the eleventh change drops the oldest (design D15).
     diff: all.slice(-PULSE_DIFF_MAX),
-    firstSight: all.findLast((entry) => !PULSE_PLACEMENT_OPS.has(entry.op)) ?? null,
+    firstSight: all.findLast((entry) => !PULSE_NOT_FIRST_SIGHT_OPS.has(entry.op)) ?? null,
   };
   return { item, due, retentionEnd: close !== null && !archived ? timeEnd : null };
 }

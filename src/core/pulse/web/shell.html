@@ -2349,25 +2349,45 @@ function address(name) {
 }
 
 /*
- * Say `text` in the live region. A screen reader announces a change of the
+ * Say a line in the live region. A screen reader announces a change of the
  * region, and the same text set again is no change: a repeated line empties
  * the region first and is set on the next frame, so it is said again. A
  * line said meanwhile stands, and that frame then changes nothing.
+ *
+ * The line is its parts in order: a string is the page's own English, a
+ * part made by `ownPart` is a text someone wrote (a project's name), set
+ * as a record text is, language unknown, so no reader takes it for English.
  */
 let announced = 0;
 
-function announce(text) {
+function ownPart(text) {
+  return { own: str(text) };
+}
+
+/* A project's name as an announcement part: Outside projects is the page's own words. */
+function namePart(entry) {
+  return entry.own === true ? ownPart(entry.name) : str(entry.name);
+}
+
+function announce(...parts) {
   const live = document.getElementById("live");
   if (!live) return;
   announced += 1;
   const turn = announced;
+  const text = parts.map((part) => (typeof part === "string" ? part : part.own)).join("");
+  const set = () =>
+    live.replaceChildren(
+      ...parts.map((part) =>
+        typeof part === "string" ? document.createTextNode(part) : recordText("span", "", part.own),
+      ),
+    );
   if (live.textContent !== text || typeof window.requestAnimationFrame !== "function") {
-    live.textContent = text;
+    set();
     return;
   }
   live.textContent = "";
   window.requestAnimationFrame(() => {
-    if (turn === announced) live.textContent = text;
+    if (turn === announced) set();
   });
 }
 
@@ -3120,6 +3140,7 @@ function renderJump(groups) {
       section: null,
       id: str(group.id),
       name: projectName(group),
+      own: group.kind !== "outside",
       movable: movable,
     };
     if (movable) {
@@ -3676,7 +3697,7 @@ function cancelDrag(drag, later) {
 function putBack(drag, later) {
   cancelDrag(drag, later);
   const entry = entryById(drag.entry.id) || drag.entry;
-  announce("Put back: " + entry.name + " at " + positionOf(entry));
+  announce("Put back: ", namePart(entry), " at " + positionOf(entry));
   return entry;
 }
 
@@ -3896,14 +3917,16 @@ function onChipKey(entry, event) {
       state.drag = next;
       lift(next);
       announce(
-        "Moving " + target.name + ", " + positionOf(target) + ". The arrow keys move it, Space drops it, Escape puts it back",
+        "Moving ",
+        namePart(target),
+        ", " + positionOf(target) + ". The arrow keys move it, Space drops it, Escape puts it back",
       );
       return;
     }
     dropByKey(drag);
     // The drop may have shown a board that waited: the chip on screen now is asked.
     const dropped = entryById(entry.id) || entry;
-    announce("Dropped " + dropped.name + " at " + positionOf(dropped));
+    announce("Dropped ", namePart(dropped), " at " + positionOf(dropped));
     return;
   }
   if (!lifted) return;
@@ -3913,7 +3936,7 @@ function onChipKey(entry, event) {
     const from = movable.indexOf(entry);
     const to = from + (key === "ArrowLeft" || key === "ArrowUp" ? -1 : 1);
     if (to < 0 || to >= movable.length) {
-      announce(entry.name + " is " + (to < 0 ? "first" : "last"));
+      announce(namePart(entry), " is " + (to < 0 ? "first" : "last"));
       return;
     }
     movable.splice(from, 1);
@@ -3921,7 +3944,7 @@ function onChipKey(entry, event) {
     placeChips(movable.concat(state.chips.filter((other) => !other.movable)));
     entry.chip.focus();
     entry.chip.scrollIntoView({ block: "nearest", inline: "nearest" });
-    announce(entry.name + ", " + positionOf(entry));
+    announce(namePart(entry), ", " + positionOf(entry));
     return;
   }
   if (key === "Escape") {
@@ -4035,7 +4058,7 @@ function controlPlace(doc, id) {
     const listed = list(group.items).some(
       (item) => item && typeof item === "object" && str(item.id) === id,
     );
-    if (listed) return { group: at, groupId: str(group.id), name: projectName(group), place: shownControlIds(group).indexOf(id) };
+    if (listed) return { group: at, groupId: str(group.id), name: projectName(group), own: group.kind !== "outside", place: shownControlIds(group).indexOf(id) };
   }
   return null;
 }
@@ -4154,9 +4177,9 @@ function markDone(out) {
     if (focusTarget && focusTarget.isConnected) focusTarget.focus({ preventScroll: true });
     const left = newsLeft(reconciled, place.groupId);
     announce(
-      left > 0
-        ? "Marked as seen. " + left + " left in " + place.name + "."
-        : "Marked as seen. No news left in " + place.name + ".",
+      left > 0 ? "Marked as seen. " + left + " left in " : "Marked as seen. No news left in ",
+      namePart(place),
+      ".",
     );
   }
 }
