@@ -49,7 +49,14 @@ describe("redactStructured: a credential flag's value in the next argv item", ()
     ["a near-miss flag name", ["--max-tokens", "4096", "--token-file", "/run/t"]],
     ["a secret flag as the last item", ["serve", "--password"]],
     ["a word that is no flag", ["password", "hunter"]],
+    ["a value already hidden", ["--password", REDACTION_PLACEHOLDER]],
   ];
+  test("a flag taken as the value of the flag before it reads no value of its own", () => {
+    const result = redactStructured({ args: ["--password", "--token", "serve"] });
+    expect(result.value).toEqual({ args: ["--password", REDACTION_PLACEHOLDER, "serve"] });
+    expect(result.redacted).toBe(true);
+  });
+
   for (const [name, args] of UNTOUCHED) {
     test(name, () => {
       const result = redactStructured({ args });

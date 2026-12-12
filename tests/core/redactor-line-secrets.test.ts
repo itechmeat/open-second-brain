@@ -51,11 +51,44 @@ describe("what each shape comes out as", () => {
     ["password='a b';api_key: c d", `password=${PH};api_key: ${Q}`],
     // A Bearer value is the scheme word and the whole token.
     ["authorization=Bearer abcpwdxyz123 next", `authorization=${PH} next`],
-    // A quoted value that holds a credential word and crosses a line break
-    // runs to the end of its closing quote's line; its line breaks stay.
+    // A quoted value that holds a label and crosses a line break runs to
+    // the end of its closing quote's line; its line breaks stay.
     [fakeCredential('password: "a', '\ntoken: b" next\nline2'), `password: ${Q}\n\nline2`],
-    [fakeCredential('DB_PASSWORD: "a', '\ntoken b" next\nline2'), `DB_PASSWORD: ${Q}\n\nline2`],
+    [fakeCredential('DB_PASSWORD: "a', '\ntoken: b" next\nline2'), `DB_PASSWORD: ${Q}\n\nline2`],
+    // One that holds a credential word that is no label is read like any
+    // other quoted value: to its closing quote, line breaks kept.
+    [
+      fakeCredential('DB_PASSWORD: "a', '\ntoken b" next\nline2'),
+      `DB_PASSWORD: ${Q}\n next\nline2`,
+    ],
     [fakeCredential('password: "open', '\ntoken: "c d" x\nline3'), `password: ${Q}\n\nline3`],
+    // A Bearer token is read whole, a credential word inside it included;
+    // only a label with its own sign stops it.
+    ["token=Bearer abc9-token next", `token=${PH} next`],
+    ["token=Bearer abc9_token,password: c d", `token=${PH},password: ${Q}`],
+    // An escaped quote is no end of a quoted value.
+    [fakeCredential('PASSWORD="first', '\\"second third" next'), `PASSWORD=${PH} next`],
+    // A label glued behind a quoted value stays glued on a second run.
+    ['password="a b"token: c d', `password=${PH}token: ${Q}`],
+    // A credential word inside a quoted value that is no label of its own.
+    [fakeCredential('PASSWORD="first', ' token last" next'), `PASSWORD=${PH} next`],
+    [
+      fakeCredential('{"db_password": "alpha', ' token beta", "user": "bob"}'),
+      `{"db_password": ${Q}, "user": "bob"}`,
+    ],
+    // A credential word inside a quoted value that is a label keeps its own reading.
+    [fakeCredential('PASSWORD="first', ' token: last" next'), `PASSWORD=${PH} token: ${Q}`],
+    // Block headers with the indentation indicator first, and with a comment.
+    ["- password: |2-\n    hunter2x\n- other: kept", `- password: ${Q}\n- other: kept`],
+    ["password: | # rotated\n  hunter2x\nother: kept", `password: ${Q}\nother: kept`],
+    ["password: # rotated\n  - hunter2x\nother: kept", `password: ${Q}\nother: kept`],
+    // A JSON number is replaced whole, by a JSON string.
+    ['{"db_password":1e5}', `{"db_password":${Q}}`],
+    ['{"db_password": -1.5E+3, "a": 1}', `{"db_password": ${Q}, "a": 1}`],
+    ['{"password": 2e5}', `{"password": ${Q}}`],
+    // A suffixed label that looks like a token keeps its value hidden with the token pass on.
+    ["tenant-12345678-password_KEY= demo123", `tenant-12345678-password_KEY= ${PH}`],
+    ["tenant-12345678-password_KEY= demo123", `${PH}= ${PH}`, { redactTokens: true }],
     // Blocks across blank lines.
     ["- password: |\n    first\n\n    last\n- other: kept", `- password: ${Q}\n- other: kept`],
     ["password: |\n  first\n\n  last\nother: kept", `password: ${Q}\nother: kept`],
@@ -125,5 +158,19 @@ describe("ordinary text the wider labels leave alone", () => {
     expect(redactRawOutput("pass --token to the tool")).toBe(`pass --token ${PH} the tool`);
     expect(redactRawOutput("reset_password: /account/reset")).toBe(`reset_password: ${Q}`);
     expect(redactRawOutput('{"next_page_token": "p2"}')).toBe(`{"next_page_token": ${Q}}`);
+  });
+});
+
+describe("a Bearer token longer than a quoted value's bound", () => {
+  const long = "a1".repeat(4600);
+
+  test("is hidden whole", () => {
+    const out = redactRawOutput(`token=Bearer ${long} next`);
+    expect(out).toBe(`token=${PH} next`);
+  });
+
+  test("still leaves a label glued behind it its own value", () => {
+    const out = redactRawOutput(`token=Bearer ${long},password: c d`);
+    expect(out).toBe(`token=${PH},password: ${Q}`);
   });
 });

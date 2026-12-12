@@ -77,6 +77,18 @@ describe("normalizeQueryTerms", () => {
     expect(normalizeQueryTerms("rotate api_key=k9zq7v now")).toEqual(["api_key", "now", "rotate"]);
   });
 
+  test("the word after a Bearer scheme is never recorded, however short", () => {
+    // The redactor cannot tell a short token from an ordinary word after
+    // the scheme, so the word goes: a term lost from a demand bucket is
+    // the cost of never writing a credential to the log.
+    expect(normalizeQueryTerms("why does Bearer ab12cd fail")).toEqual([
+      "bearer",
+      "does",
+      "fail",
+      "why",
+    ]);
+  });
+
   test("empty only when the query carries no word characters at all", () => {
     // Short tokens are terms now. The three-character floor that dropped
     // them was an English-shaped stopword rule: it also erased every

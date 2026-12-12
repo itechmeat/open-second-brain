@@ -115,11 +115,7 @@ const LABEL_SUFFIXES = ["", "", "", "_KEY", "-key", "_ACCESS_KEY"];
 function label(d: Draw, plain = false): string {
   const word = spell(d, d.pick(SECRET_KEYS));
   if (plain) return word;
-  const prefix = d.pick(LABEL_PREFIXES);
-  // A token-shaped prefix (digits) never meets a suffix: the bare-token pass
-  // replaces such a label before the suffixed env rule can read it, as it
-  // did before that rule existed.
-  return `${prefix}${word}${/\d/.test(prefix) ? "" : d.pick(LABEL_SUFFIXES)}`;
+  return `${d.pick(LABEL_PREFIXES)}${word}${d.pick(LABEL_SUFFIXES)}`;
 }
 
 /** A value part that carries a digit, so no ordinary word or label contains it. */
@@ -183,10 +179,17 @@ function words(d: Draw, min: number, max: number, tokens: boolean): string[] {
   );
 }
 
+/** A double-quoted value holding a credential word that is no label: no sign after it. */
+function wordInsideQuoted(d: Draw): { text: string; values: string[] } {
+  const parts = [valueWord(d), valueWord(d)];
+  const word = spell(d, d.pick(SECRET_KEYS));
+  return { text: `"${parts[0]} ${word} ${parts[1]}"`, values: parts };
+}
+
 /** A double-quoted value: spaces, maybe an escaped quote, maybe a line break. */
 function doubleQuoted(d: Draw): { text: string; values: string[] } {
   const parts = [valueWord(d), valueWord(d), valueWord(d)];
-  const joints = [d.pick([" ", ' \\"', "\n", " "]), d.pick([" ", "\\\\ ", "\n"])];
+  const joints = [d.pick([" ", ' \\"', "\n", " ", '\\"']), d.pick([" ", "\\\\ ", "\n"])];
   return { text: `"${parts[0]}${joints[0]}${parts[1]}${joints[1]}${parts[2]}"`, values: parts };
 }
 
@@ -194,9 +197,13 @@ function envSecret(d: Draw): CorpusSecret {
   const pre = d.pick(["", "", "export ", "--", "$"]);
   const sep = d.pick(["=", " = ", "= "]);
   const head = `${pre}${label(d)}${sep}`;
-  switch (d.int(0, 5)) {
+  switch (d.int(0, 6)) {
     case 0: {
       const q = doubleQuoted(d);
+      return { text: `${head}${q.text}`, values: q.values };
+    }
+    case 6: {
+      const q = wordInsideQuoted(d);
       return { text: `${head}${q.text}`, values: q.values };
     }
     case 1: {
@@ -239,10 +246,20 @@ function colonSecret(d: Draw, tokens: boolean): CorpusSecret {
 function jsonSecret(d: Draw): CorpusSecret {
   const key = label(d);
   const sep = d.pick([": ", ":", " : "]);
-  switch (d.int(0, 3)) {
+  switch (d.int(0, 5)) {
     case 0: {
       const value = d.chars("123456789", 6, 9);
       return { text: `"${key}"${sep}${value}`, values: [value] };
+    }
+    case 4: {
+      // A JSON number with a fraction and an exponent.
+      const digits = d.chars("123456789", 3, 5);
+      const value = `-${digits}.${d.chars(DIGITS, 1, 3)}${d.pick(["e", "E"])}${d.pick(["", "+", "-"])}${d.chars("123456789", 1, 2)}`;
+      return { text: `"${key}"${sep}${value}`, values: [value.slice(1)] };
+    }
+    case 5: {
+      const q = wordInsideQuoted(d);
+      return { text: `"${key}"${sep}${q.text}`, values: q.values };
     }
     case 1: {
       const parts = [valueWord(d), valueWord(d)];
@@ -300,7 +317,7 @@ function tokenSecret(d: Draw): CorpusSecret {
 function blockSecret(d: Draw): CorpusSecret {
   const key = label(d);
   const parts = [valueWord(d), valueWord(d), valueWord(d)];
-  const indicator = d.pick([" |", " >", " |-", ""]);
+  const indicator = d.pick([" |", " >", " |-", "", " |2-", " >-2", " | # note", " # note"]);
   if (d.int(0, 1) === 0) {
     return {
       text: `${key}:${indicator}\n  ${parts[0]}\n\n  ${parts[1]} ${parts[2]}`,

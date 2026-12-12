@@ -1,7 +1,7 @@
 import { closeSync, fsyncSync, mkdirSync, openSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
-import { redactRawOutput } from "../redactor.ts";
+import { REDACTION_PLACEHOLDER, redactRawOutput } from "../redactor.ts";
 import {
   JSONL_LEDGER_EXT,
   resolveAppendShardId,
@@ -106,9 +106,7 @@ export function appendAuditRecord(
   if (!Number.isFinite(timestamp.getTime())) {
     throw new Error(`invalid audit timestamp: ${record.timestamp}`);
   }
-  const line = redactRawOutput(JSON.stringify(record), {
-    maxInput: Number.POSITIVE_INFINITY,
-  });
+  const line = redactedAuditLine(record);
   // A trail outside the vault is device-local (the store's hook audit,
   // design D14 item 1): a store-only machine keeps writing it as a file,
   // since it is no part of the legacy tree and no other machine reads it.
@@ -156,6 +154,64 @@ export function appendAuditRecord(
   });
   if (routed.mode === "legacy") return routed.value;
   return routed.records.length > 0 ? AUDIT_STORE_LEDGER_NAME : "";
+}
+
+/** No scan window: an audit row is redacted whole. */
+const WHOLE = { maxInput: Number.POSITIVE_INFINITY } as const;
+
+/**
+ * Whether the raw redactor hides the value of a JSON entry under `key`:
+ * the key names a credential the way the scan of a serialised row reads
+ * one (`"token": …`, `"db_password": …`).
+ */
+function keyHidesValue(key: string): boolean {
+  const entry = JSON.stringify({ [key]: 0 });
+  return redactRawOutput(entry, WHOLE) !== entry;
+}
+
+/**
+ * `value` with every string leaf through the raw redactor and every
+ * string, number or literal under a key that names a credential
+ * ({@link keyHidesValue}), an array's items included, replaced by the
+ * placeholder; keys and structure are kept.
+ */
+function redactLeaves(value: unknown, underCredentialKey = false): unknown {
+  if (value === null || typeof value !== "object") {
+    if (underCredentialKey && value !== undefined) return REDACTION_PLACEHOLDER;
+    return typeof value === "string" ? redactRawOutput(value, WHOLE) : value;
+  }
+  if (Array.isArray(value)) return value.map((item) => redactLeaves(item, underCredentialKey));
+  return Object.fromEntries(
+    Object.entries(value as Record<string, unknown>).map(([key, child]) => [
+      key,
+      redactLeaves(child, keyHidesValue(key)),
+    ]),
+  );
+}
+
+/**
+ * The audit row as written: one JSON line with every credential hidden.
+ *
+ * Redacting the serialised row alone is unsafe: a rule that reads a value
+ * to the end of a word or a line runs on past the closing quote of a
+ * string and takes the JSON around it, and the row is then no JSON. So
+ * the record is redacted as a tree first, each string on its own and each
+ * value under a credential key whole, and then serialised, which is always
+ * JSON. The serialised row is then scanned whole once more, for a label in
+ * one string whose value stands in the next; that result is kept only when
+ * it is still a JSON object, else the tree's line stands.
+ */
+function redactedAuditLine(record: AuditRecord): string {
+  const line = JSON.stringify(redactLeaves(record));
+  const scanned = redactRawOutput(line, WHOLE);
+  if (scanned === line) return line;
+  try {
+    const parsed = JSON.parse(scanned) as unknown;
+    if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) return scanned;
+  } catch {
+    // The scan took JSON delimiters with a value: the tree's line stands.
+  }
+  return line;
 }
 
 /** The configured vault, or `undefined` when none resolves. */

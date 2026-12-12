@@ -14,6 +14,7 @@ import {
   shardedFileName,
 } from "../../src/core/brain/ledger-shards.ts";
 import { withFileLock } from "../../src/core/reliability/lock.ts";
+import { REDACTION_PLACEHOLDER } from "../../src/core/redactor.ts";
 import { buildProbeReport } from "../../src/core/reliability/probe.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
 import { withDeviceId, useUnshardedLegacyLog } from "../helpers/device-id.ts";
@@ -102,6 +103,50 @@ describe("appendAuditRecord", () => {
     expect(lines[0]).toContain("schema_apply_mutations");
     expect(lines[0]).toContain("***REDACTED***");
     expect(lines[0]).not.toContain(LOGGED_KEY);
+  });
+
+  test("a row whose text holds a labelled value stays one JSON line that hides the value", () => {
+    const auditRoot = join(tmp, "Brain", "log", "secret-custody");
+    const path = appendAuditRecord(auditRoot, {
+      timestamp: "2026-05-30T12:00:00.000Z",
+      actor: "tester",
+      action: "set_secret",
+      target: "Brain/x",
+      ok: true,
+      details: {
+        allow: ["curl --password shortpass", "my token: abc9q"],
+        note: "PASSWORD=zz9q next",
+        source_path: "/srv/app/password=pp9q",
+      },
+    });
+    const lines = readFileSync(path, "utf8").trim().split("\n");
+    expect(lines).toHaveLength(1);
+    const row = JSON.parse(lines[0]!) as { details: Record<string, unknown> };
+    expect(lines[0]).not.toContain("shortpass");
+    expect(lines[0]).not.toContain("abc9q");
+    expect(lines[0]).not.toContain("zz9q");
+    expect(lines[0]).not.toContain("pp9q");
+    expect(row.details["allow"]).toEqual([
+      `curl --password ${REDACTION_PLACEHOLDER}`,
+      `my token: ${JSON.stringify(REDACTION_PLACEHOLDER)}`,
+    ]);
+  });
+
+  test("every item of a list under a credential key is hidden whole", () => {
+    const auditRoot = join(tmp, "Brain", "log", "secret-list");
+    const path = appendAuditRecord(auditRoot, {
+      timestamp: "2026-05-30T12:00:00.000Z",
+      actor: "tester",
+      action: "set_secret",
+      target: "Brain/x",
+      ok: true,
+      details: { token: ["ab9q", 42], kept: "plain words" },
+    });
+    const line = readFileSync(path, "utf8").trim();
+    const row = JSON.parse(line) as { details: Record<string, unknown> };
+    expect(line).not.toContain("ab9q");
+    expect(row.details["token"]).toEqual([REDACTION_PLACEHOLDER, REDACTION_PLACEHOLDER]);
+    expect(row.details["kept"]).toBe("plain words");
   });
 
   test("the device id shards the week file name (t_774dea61)", () => {
