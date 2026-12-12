@@ -1,13 +1,11 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 8507212 bytes
-# Maximum unpacked size: 28887549 bytes
+# Maximum packed size: 8536195 bytes
+# Maximum unpacked size: 28988262 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
 ? native/forward/bin/darwin-x64/o2b-forward
 ? native/forward/bin/darwin-arm64/o2b-forward
-# Maximum packed size: 8462934 bytes
-# Maximum unpacked size: 28737083 bytes
 .claude-plugin/marketplace.json
 .claude-plugin/plugin.json
 .codex-plugin/plugin.json
