@@ -38,7 +38,7 @@
 
 import { isPulseGroupKey, PULSE_NAMES_MAX, pulseNamesValueProblem } from "../pulse/name-rule.ts";
 import {
-  PULSE_OWNER_SETTINGS,
+  OWNER_SETTINGS,
   SETTING_PULSE_TURN_REMINDER,
   SETTING_PULSE_PROJECT_NAMES,
   SETTING_VIEW_ABOUT_ME_LIMIT,
@@ -259,11 +259,12 @@ function rejection(record: StoreRecord): string | null {
   if (recordAuthority(record) === null) return "missing or invalid authority";
   const key = record.body["key"];
   if (typeof key !== "string" || !SETTING_KEY_RE.test(key)) return "missing or invalid key";
-  // The pulse board's settings only the owner writes (change
-  // pulse-project-names, design D4.1: the order and the display names): a
-  // set, a seed, an unset or an entry of any other authority is ignored,
-  // whatever machine wrote it.
-  if (PULSE_OWNER_SETTINGS.has(key) && recordAuthority(record) !== "human") {
+  // The settings only the owner writes (change pulse-project-names, design
+  // D4.1: the board's order and display names; the content repairs' kill
+  // switch and the strike limit of the rules about the person): a set, a
+  // seed, an unset or an entry of any other authority is ignored, whatever
+  // machine wrote it.
+  if (OWNER_SETTINGS.has(key) && recordAuthority(record) !== "human") {
     return `${key} is the owner's: a record of another authority is ignored`;
   }
   if (record.kind === SETTING_UNSET_KIND) return null;

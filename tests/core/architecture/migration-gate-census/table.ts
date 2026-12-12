@@ -543,6 +543,7 @@ export const CLI_CENSUS: Readonly<Record<string, CliRow>> = Object.freeze({
   "brain repair run": o("store"),
   "brain repair status": r,
   "brain repair undo": o("store"),
+  "brain repair withdraw": o("store"),
   "brain settings get": r,
   "brain settings list": r,
   "brain settings set": u("inputs"),

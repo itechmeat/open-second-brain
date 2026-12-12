@@ -124,15 +124,22 @@
         "Moves obsolete device-local files aside for fourteen days instead of deleting them",
         "Undoes a run or a rule as the owner (`brain repair undo`); the target is exempt from then on",
         "Names every target of a pass without writing a byte (`brain repair run --dry-run`)",
-        "Publishes store requirements and each device's version; an older release stops writing a reserved kind"
+        "Publishes store requirements and each device's version; an older release stops writing a reserved kind",
+        "Withdraws a store requirement as the owner (`brain repair withdraw`); a release never publishes it again"
       ],
       "limits": [
         "Never writes a tombstone and never overrides a record of the owner's authority",
         "Releases before the content repairs are not taught; their late records are repaired when they sync in",
-        "Off by `repairs.off` in the store or `O2B_REPAIRS_OFF` in the environment, for one rule or all"
+        "Off by `repairs.off` in the store (the owner's setting) or `O2B_REPAIRS_OFF` in the environment",
+        "A requirement never gates the records a machine needs to stay coherent; one no release wrote is ignored"
       ],
       "surfaces": {
-        "cli": ["brain repair status", "brain repair run", "brain repair undo"],
+        "cli": [
+          "brain repair status",
+          "brain repair run",
+          "brain repair undo",
+          "brain repair withdraw"
+        ],
         "config": ["repairs.off"]
       },
       "docs": [

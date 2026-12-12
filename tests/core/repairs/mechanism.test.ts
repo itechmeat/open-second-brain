@@ -8,7 +8,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { foldSettings, settingValue } from "../../../src/core/store/fold-settings.ts";
@@ -25,6 +25,7 @@ import { REPAIR_RULES } from "../../../src/core/repairs/registry.ts";
 import {
   DEVICE_RELEASE_KIND,
   PRODUCT_AUTHORITY,
+  REPAIR_AGENT,
   STORE_REQUIREMENT_KIND,
 } from "../../../src/core/repairs/records.ts";
 import {
@@ -187,12 +188,18 @@ describe("the runner", () => {
 });
 
 describe("the start check and the worker", () => {
-  test("a start with every repair off by the environment reads and writes nothing", () => {
+  test("a start with every repair off by the environment runs no rule and starts no worker", () => {
     process.env[REPAIRS_OFF_ENV] = "all";
     let spawned = false;
+    mkdirSync(store.deviceStateDir, { recursive: true });
+    writeFileSync(join(store.deviceStateDir, "decide-asked.json"), "{}\n");
     expect(repairsAtStart({ startWorker: () => (spawned = true) })).toBe("all-off");
     expect(spawned).toBe(false);
-    expect(existsSync(join(store.deviceStateDir, "repairs"))).toBe(false);
+    // The instant rule did not run, nothing was journalled or fingerprinted;
+    // only the store requirements' file is kept (a gate, not a repair).
+    expect(existsSync(join(store.deviceStateDir, "decide-asked.json"))).toBe(true);
+    expect(existsSync(join(store.deviceStateDir, "repairs", "journal.jsonl"))).toBe(false);
+    expect(existsSync(join(store.deviceStateDir, "repairs", "fingerprint.json"))).toBe(false);
   });
 
   test("a changed store starts the worker; after its pass the next start is idle", () => {
@@ -249,25 +256,49 @@ function requirement(min: string, kinds: string[]) {
     partition: "shared" as const,
     stream: "settings" as const,
     kind: STORE_REQUIREMENT_KIND,
-    body: requirementBody({ rule: "r", kinds, minVersion: min, line: `needs ${min}` }),
+    agent: REPAIR_AGENT,
+    body: requirementBody({
+      rule: "r-test",
+      kinds,
+      minVersion: min,
+      release: min,
+      line: `needs ${min}`,
+    }),
   };
 }
 
 describe("store requirements", () => {
-  test("a version older than a requirement does not write its kind; an unreadable one blocks too", () => {
+  test("a version older than a requirement does not write its kind; an unreadable one is ignored", () => {
     append(store, [requirement("99.0.0", ["future-kind"])]);
     append(store, [
       {
         partition: "shared",
         stream: "settings",
         kind: STORE_REQUIREMENT_KIND,
-        body: { authority: PRODUCT_AUTHORITY, rule: "x", kinds: ["odd-kind"], min_version: "soon" },
+        agent: REPAIR_AGENT,
+        body: {
+          authority: PRODUCT_AUTHORITY,
+          rule: "x-rule",
+          kinds: ["odd-kind"],
+          min_version: "soon",
+          release: "2.7.0",
+        },
       },
     ]);
-    append(store, [requirement("0.0.1", ["old-kind"])]);
+    append(store, [
+      {
+        ...requirement("0.0.1", ["old-kind"]),
+        body: requirementBody({
+          rule: "r-old",
+          kinds: ["old-kind"],
+          minVersion: "0.0.1",
+          line: "x",
+        }),
+      },
+    ]);
     const reqs = foldRequirements(records(store, "shared", "settings"));
     const blocked = blockedKinds(reqs);
-    expect([...blocked.keys()].toSorted()).toEqual(["future-kind", "odd-kind"]);
+    expect([...blocked.keys()].toSorted()).toEqual(["future-kind"]);
     refreshRequirementsFile(store.deviceStateDir, records(store, "shared", "settings"));
     expect(() => assertKindsAllowed(store.deviceStateDir, ["future-kind"])).toThrow(
       StoreRequirementError,

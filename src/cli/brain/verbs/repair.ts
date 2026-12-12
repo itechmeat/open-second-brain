@@ -4,13 +4,19 @@
  *   o2b brain repair status [--json]
  *   o2b brain repair run [--dry-run] [--rule <id>] [--json]
  *   o2b brain repair undo (--run <id> | --rule <id>) [--target <target>] [--dry-run] [--json]
+ *   o2b brain repair withdraw <rule> [--json]
  *
  * `status` lists the registered rules with what each declares, the kill
  * switch, the back-offs and the last runs of the journal. `run` runs every
  * rule now (in the foreground, under the worker's lock); `--dry-run`
  * writes no byte and names what a run would do. `undo` is the owner's:
  * it voids what the named repairs wrote and exempts their targets; the
- * pulse gate denies it to an agent's shell. A session start runs the
+ * pulse gate denies it to an agent's shell. `withdraw` is the owner's too:
+ * it ends the store requirement of a rule (`requirements.ts`), which the
+ * release then never publishes again; the pulse gate denies it to an
+ * agent's shell. `status` also lists the requirements in force, the
+ * withdrawn ones and any requirement record the fold ignored. A session
+ * start runs the
  * worker by itself (`run --worker`); a person never needs to.
  */
 
@@ -18,6 +24,12 @@ import { defaultConfigPath, resolveVault } from "../../../core/config.ts";
 import { repairsOff } from "../../../core/repairs/kill-switch.ts";
 import { readBackoffs, readJournal } from "../../../core/repairs/local-state.ts";
 import { REPAIR_RULES } from "../../../core/repairs/registry.ts";
+import {
+  foldRequirementState,
+  readRequirementRecords,
+  RequirementRuleError,
+  withdrawRequirement,
+} from "../../../core/repairs/requirements.ts";
 import { runRepairs, type RunReport } from "../../../core/repairs/runner.ts";
 import {
   configuredRepairStore,
@@ -31,7 +43,8 @@ import { fail, ok, okJson, parse, resolveBrainAgent, usageError } from "../helpe
 const USAGE =
   "usage: o2b brain repair status [--json]\n" +
   "       o2b brain repair run [--dry-run] [--rule <id>] [--json]\n" +
-  "       o2b brain repair undo (--run <id> | --rule <id>) [--target <target>] [--dry-run] [--json]";
+  "       o2b brain repair undo (--run <id> | --rule <id>) [--target <target>] [--dry-run] [--json]\n" +
+  "       o2b brain repair withdraw <rule> [--json]";
 
 function printReport(report: RunReport): void {
   ok(`${report.dry ? "dry run" : "run"} ${report.runId}`);
@@ -88,16 +101,30 @@ export async function cmdBrainRepair(argv: string[]): Promise<number> {
         off: off.all || off.rules.has(r.id),
         ...(backoffs.has(r.id) ? { backoff: backoffs.get(r.id) } : {}),
       }));
+      const requirements =
+        store === null ? null : foldRequirementState(readRequirementRecords(store.root));
       if (json) {
         okJson({
           store: store !== null,
           off: { all: off.all, rules: [...off.rules] },
           rules,
           journal,
+          requirements: requirements?.requirements ?? [],
+          withdrawn: [...(requirements?.withdrawn ?? [])].toSorted(),
+          ignored: requirements?.ignored ?? [],
         });
         return 0;
       }
       if (store === null) ok("no brain store on this machine: only the rule list is shown");
+      for (const r of requirements?.requirements ?? []) {
+        ok(`requirement of ${r.rule}: ${r.kinds.join(", ")} need ${r.minVersion} or newer`);
+      }
+      for (const w of [...(requirements?.withdrawn ?? [])].toSorted()) {
+        ok(`requirement of ${w}: withdrawn by the owner`);
+      }
+      for (const i of requirements?.ignored ?? []) {
+        ok(`requirement record ${i.record} ignored: ${i.reason}`);
+      }
       for (const r of rules) {
         ok(
           `${r.id} (since ${r.since}, ${r.kind}, ${r.cost})${r.off ? " [off]" : ""}: ${r.summary}`,
@@ -138,7 +165,7 @@ export async function cmdBrainRepair(argv: string[]): Promise<number> {
         configPath: config,
         vault: resolveVault(config),
         costs: ["instant", "background", "agent"],
-        ...(rule !== undefined ? { rules: REPAIR_RULES.filter((r) => r.id === rule) } : {}),
+        ...(rule !== undefined ? { only: rule } : {}),
         render: () => void runAutoViewPass({ trigger: "worker", configPath: config }),
       });
       if (worker.status !== "ran" || worker.report === undefined) {
@@ -186,6 +213,29 @@ export async function cmdBrainRepair(argv: string[]): Promise<number> {
         return 0;
       } catch (err) {
         if (err instanceof UndoSelectionError) return usageError(`${err.message}\n${USAGE}`);
+        throw err;
+      }
+    }
+    case "withdraw": {
+      const store = configuredRepairStore(config);
+      if (store === null) return fail("no brain store on this machine");
+      const name = positional[1];
+      if (name === undefined || positional.length > 2) return usageError(USAGE);
+      try {
+        const wrote = withdrawRequirement(store, name, {
+          agent: resolveBrainAgent(flags, config),
+          configPath: config,
+        });
+        if (json) okJson({ rule: name, wrote });
+        else
+          ok(
+            wrote === 0
+              ? `the requirement of ${name} was already withdrawn`
+              : `withdrew the store requirement of ${name}: every version may write its kinds again`,
+          );
+        return 0;
+      } catch (err) {
+        if (err instanceof RequirementRuleError) return usageError(`${err.message}\n${USAGE}`);
         throw err;
       }
     }

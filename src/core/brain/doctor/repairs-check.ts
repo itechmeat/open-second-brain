@@ -10,6 +10,10 @@
  *    its back-off, with its error;
  *  - `store-requirement-update` (warning): this version must not write a
  *    record kind a newer version reserved; update this machine;
+ *  - `store-requirement-ignored` (warning): a requirement record the
+ *    fold ignored (not written by a release, a version that does not parse
+ *    or lies above the release that wrote it, a kind never gated); it
+ *    blocks nothing, and the owner withdraws it;
  *  - `device-older-version` (warning): another device writes to the store
  *    with an older version of the product.
  */
@@ -17,6 +21,7 @@
 import { repairsOff } from "../../repairs/kill-switch.ts";
 import { readBackoffs, readJournal } from "../../repairs/local-state.ts";
 import { readBlockedKinds } from "../../repairs/requirement-gate.ts";
+import { keptIgnoredRequirements } from "../../repairs/requirements.ts";
 import { readRepairSummary } from "../../repairs/summary.ts";
 import { configuredStore } from "../../store/read/store-entities.ts";
 import { deviceStateDirFor } from "../../store/store-paths.ts";
@@ -25,6 +30,7 @@ import type { DoctorFindings, StoreSideCheckContext, StoreSideDoctorCheck } from
 export const CONTENT_REPAIRS_CODE = "content-repairs";
 export const CONTENT_REPAIRS_FAILING_CODE = "content-repairs-failing";
 export const STORE_REQUIREMENT_UPDATE_CODE = "store-requirement-update";
+export const STORE_REQUIREMENT_IGNORED_CODE = "store-requirement-ignored";
 export const DEVICE_OLDER_VERSION_CODE = "device-older-version";
 
 export const repairsCheck: StoreSideDoctorCheck = {
@@ -71,6 +77,16 @@ export const repairsCheck: StoreSideDoctorCheck = {
         severity: "warning",
         code: STORE_REQUIREMENT_UPDATE_CODE,
         message: `this version must not write ${kind} records to this store (${line}); update Open Second Brain on this machine`,
+      });
+    }
+    for (const i of keptIgnoredRequirements(dir)) {
+      out.issues.push({
+        severity: "warning",
+        code: STORE_REQUIREMENT_IGNORED_CODE,
+        message:
+          `store requirement record ${i.record}${i.rule !== "" ? ` (rule ${i.rule})` : ""} is ` +
+          `ignored: ${i.reason}; it blocks nothing. The owner removes it from the report with ` +
+          `o2b brain repair withdraw ${i.rule !== "" ? i.rule : "<rule>"}`,
       });
     }
     for (const d of summary?.older ?? []) {

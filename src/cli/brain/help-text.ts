@@ -317,12 +317,16 @@ export const VERB_HELP: Record<string, string> = {
     "usage: o2b brain repair status [--json]\n" +
     "       o2b brain repair run [--dry-run] [--rule <id>] [--json]\n" +
     "       o2b brain repair undo (--run <id> | --rule <id>) [--target <target>] [--dry-run] [--json]\n" +
+    "       o2b brain repair withdraw <rule> [--json]\n" +
     "The content repairs: rules that bring an existing brain in line when a release changes\n" +
     "what correct content is. A session start runs them by itself in a detached worker. status\n" +
     "lists the rules, the kill switch and the last runs; run runs them now, and --dry-run\n" +
     "writes nothing and names every target a run would change; undo is the owner's: what the\n" +
     "named repairs wrote no longer counts and their targets are exempt from then on (the pulse\n" +
-    "gate denies it to an agent). A repair never deletes. Off: repairs.off or O2B_REPAIRS_OFF.\n",
+    "gate denies it to an agent). withdraw is the owner's too: it ends the store requirement of\n" +
+    "a rule (a newer release's reservation of record kinds), and the release never publishes\n" +
+    "it again; status lists the requirements. A repair never deletes. Off: repairs.off or\n" +
+    "O2B_REPAIRS_OFF.\n",
   dream:
     "usage: o2b brain dream [run] [--dry-run] | stage | validate <run-id> | apply <run-id> |\n" +
     "  retriage <run-id> | discard <run-id> | list  [--now <ISO-8601>] [--agent <name>]\n" +

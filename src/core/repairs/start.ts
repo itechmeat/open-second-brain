@@ -6,10 +6,14 @@
  * {@link repairsAtStart} (called from `ensureVaultCurrent`, never throws):
  *
  *  1. opens the configured store (none: nothing to do);
- *  2. compares the device-local fingerprint (`fingerprint.ts`); equal (or
- *     changed shards within an hour of the last pass): returns `idle`;
- *  3. refreshes the record kinds this version must not write
- *     (`requirements.ts`), from the `settings` stream;
+ *  2. keeps the store requirements current (`requirements.ts`): when the
+ *     `shared` `settings` shards changed since the device-local file was
+ *     written, it reads them again; this step runs inside the recheck
+ *     window and with every repair switched off too, since it is a gate,
+ *     not a repair;
+ *  3. with `O2B_REPAIRS_OFF=all` returns `all-off`; else compares the
+ *     device-local fingerprint (`fingerprint.ts`); equal (or changed
+ *     shards within an hour of the last pass): returns `idle`;
  *  4. runs the instant rules (device-local) in place;
  *  5. starts the detached worker (`o2b brain repair run --worker`) when a
  *     store rule is on and no worker holds the lock; with every store rule
@@ -49,14 +53,17 @@ import { REPAIR_RULES } from "./registry.ts";
 import {
   deviceReleaseBody,
   deviceReleases,
-  foldRequirements,
+  foldRequirementState,
+  keepRequirementsCurrent,
   olderDevices,
   readRequirementRecords,
   refreshRequirementsFile,
   requirementBody,
+  requirementsStamp,
 } from "./requirements.ts";
 import { runRepairs, type RunReport } from "./runner.ts";
 import { writeRepairSummary } from "./summary.ts";
+import { writeRuleSummary } from "../brain/rule-subject-summary.ts";
 import type { RepairCost, RepairRule } from "./types.ts";
 
 /** The worker's flag on `o2b brain repair run`. */
@@ -103,12 +110,17 @@ function storeRules(rules: ReadonlyArray<RepairRule>, off: RepairsOff): RepairRu
 /** The check of a session start or a server start. Never throws. */
 export function repairsAtStart(options: StartOptions = {}): StartDecision {
   try {
-    // Everything off for this process: not one byte read or written.
-    if (envRepairsOff().all) return "all-off";
+    const envOff = envRepairsOff().all;
     const now = options.now ?? Date.now;
     const rules = options.rules ?? REPAIR_RULES;
     const store = configuredRepairStore(options.configPath);
-    if (store === null) return "no-store";
+    if (store === null) return envOff ? "all-off" : "no-store";
+    // The store requirements are a gate, not a repair: they are kept
+    // current whenever the settings shards changed, inside the recheck
+    // window and with every repair off too.
+    keepRequirementsCurrent(store);
+    // Every repair off for this process: no rule runs, no worker starts.
+    if (envOff) return "all-off";
     const partitions = [...store.partitions] as StorePartition[];
     const fingerprint = currentFingerprint({
       root: store.root,
@@ -118,7 +130,6 @@ export function repairsAtStart(options: StartOptions = {}): StartDecision {
     });
     if (idle(readFingerprint(store.deviceStateDir), fingerprint, now())) return "idle";
     const off = repairsOff(store.root);
-    refreshRequirementsFile(store.deviceStateDir, readRequirementRecords(store.root));
     runRepairs({
       store,
       rules,
@@ -178,18 +189,23 @@ function publishVersions(
       body: deviceReleaseBody(store.device, OPEN_SECOND_BRAIN_VERSION),
     });
   }
-  const published = foldRequirements(records);
+  const state = foldRequirementState(records);
   for (const rule of rules) {
     if (rule.requires === undefined || rule.requires.length === 0) continue;
     // Only a release that carries the rule publishes it.
     if ((compareVersions(OPEN_SECOND_BRAIN_VERSION, rule.since) ?? -1) < 0) continue;
-    if (published.some((p) => p.rule === rule.id && p.minVersion === rule.since)) continue;
+    // The owner withdrew it: never again.
+    if (state.withdrawn.has(rule.id)) continue;
+    if (state.requirements.some((p) => p.rule === rule.id && p.minVersion === rule.since)) {
+      continue;
+    }
     writes.push({
       kind: STORE_REQUIREMENT_KIND,
       body: requirementBody({
         rule: rule.id,
         kinds: rule.requires.map((r) => r.kind),
         minVersion: rule.since,
+        release: OPEN_SECOND_BRAIN_VERSION,
         line: rule.requires.map((r) => r.line).join("; "),
       }),
     });
@@ -216,6 +232,12 @@ export interface WorkerOptions {
   readonly rules?: ReadonlyArray<RepairRule>;
   /** The costs this pass runs (default the worker's: background and agent). */
   readonly costs?: ReadonlyArray<RepairCost>;
+  /**
+   * Run only this rule (`o2b brain repair run --rule`); the fingerprint is
+   * still the whole registry's, so the next start is not misled into a
+   * pass of its own.
+   */
+  readonly only?: string;
   /** Renders the view on the writer's machine (default: the automatic view pass). */
   readonly render?: () => void;
 }
@@ -245,10 +267,12 @@ export function runRepairWorker(options: WorkerOptions = {}): WorkerReport {
     // A dry look first: the view is rendered (which takes in the owner's
     // page edits) only when a repair is about to write, so an idle pass
     // costs one read of the store and no render.
+    const only = options.only !== undefined ? { only: options.only } : {};
     const preview = runRepairs({
       store,
       rules,
       costs,
+      ...only,
       dryRun: true,
       now,
       ...(options.configPath !== undefined ? { configPath: options.configPath } : {}),
@@ -265,17 +289,25 @@ export function runRepairWorker(options: WorkerOptions = {}): WorkerReport {
       store,
       rules,
       costs,
+      ...only,
       now,
       ...(options.budgetMs !== undefined ? { budgetMs: options.budgetMs } : {}),
       ...(options.configPath !== undefined ? { configPath: options.configPath } : {}),
     });
+    // The rule summary (the session start's counts and the digest order of
+    // a machine whose rules come from the vault) follows a pass that wrote.
+    if (report.results.some((r) => r.wrote > 0)) {
+      writeRuleSummary(new Date(now()), options.configPath);
+    }
     try {
       publishVersions(store, rules, options.configPath);
     } catch {
       // the next pass publishes
     }
     const versionRecords = readRequirementRecords(store.root);
-    refreshRequirementsFile(store.deviceStateDir, versionRecords);
+    refreshRequirementsFile(store.deviceStateDir, versionRecords, {
+      stamp: requirementsStamp(store.root),
+    });
     try {
       writeRepairSummary(
         store.deviceStateDir,

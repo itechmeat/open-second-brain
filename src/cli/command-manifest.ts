@@ -764,7 +764,7 @@ export const CLI_COMMAND_MANIFEST: CliRootManifest = Object.freeze({
         ),
         command(
           "repair",
-          "Content repairs of the brain: list the rules, run them now or as a dry run, or undo what they did",
+          "Content repairs of the brain: list the rules, run them now or as a dry run, undo what they did, or withdraw a store requirement",
           [flag("config", "string"), flag("json", "boolean")],
           [
             command("status", "List the repair rules, the kill switch and the last runs"),
@@ -783,6 +783,11 @@ export const CLI_COMMAND_MANIFEST: CliRootManifest = Object.freeze({
                 flag("dry-run", "boolean"),
                 flag("agent", "string"),
               ],
+            ),
+            command(
+              "withdraw",
+              "Withdraw the store requirement of a repair rule, as the owner: every version may write its kinds again",
+              [flag("agent", "string")],
             ),
           ],
         ),

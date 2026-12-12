@@ -329,6 +329,18 @@ export const SETTING_REPAIRS_OFF = "repairs.off";
 export const PULSE_OWNER_SETTINGS: ReadonlySet<string> = Object.freeze(
   new Set([SETTING_PULSE_PROJECT_ORDER, SETTING_PULSE_PROJECT_NAMES]),
 );
+/**
+ * Every setting only the owner writes, by the same mechanism as the pulse
+ * board's two (`PULSE_OWNER_SETTINGS`): the settings fold ignores a record
+ * of another authority, `brain_settings` refuses it to an agent
+ * (`operator_only_setting`), and the write gate denies an agent's shell
+ * run of `o2b brain settings set` or `unset` of it. Besides the board's
+ * two: the kill switch of the content repairs and the strike limit of the
+ * rules about the person, which an agent must not loosen for itself.
+ */
+export const OWNER_SETTINGS: ReadonlySet<string> = Object.freeze(
+  new Set([...PULSE_OWNER_SETTINGS, SETTING_REPAIRS_OFF, SETTING_RULES_STRIKE_LIMIT]),
+);
 export const SETTING_KEYS = Object.freeze([
   SETTING_TOPIC_MIN_RECORDS,
   SETTING_TOPIC_MIN_SESSIONS,

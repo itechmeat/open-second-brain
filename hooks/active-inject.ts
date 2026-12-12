@@ -70,7 +70,7 @@ import {
 } from "../src/core/config.ts";
 import { keepCliLauncher } from "../src/cli/install-cli.ts";
 import { ensureVaultCurrent } from "../src/core/maintenance/ensure-current.ts";
-import { repairSessionLines } from "../src/core/repairs/summary.ts";
+import { markRepairLinesTold, repairSessionLines } from "../src/core/repairs/summary.ts";
 import { pendingDreamDigest } from "../src/core/brain/digest-brief.ts";
 import { sessionBoardSource } from "../src/core/board/session-block.ts";
 import { TRANSPORT_REACH } from "../src/core/graph/transport-reach.ts";
@@ -172,6 +172,19 @@ function ruleSubjectNotices(
     ];
   } catch {
     return [];
+  }
+}
+
+/**
+ * Mark said the content repair lines that reached the session in
+ * `delivered`: a line the budget cut is said at the next start. Never throws.
+ */
+function markRepairNoticesDelivered(configPath: string | undefined, delivered: string): void {
+  try {
+    const store = configuredStore(configPath);
+    if (store !== null) markRepairLinesTold(deviceStateDirFor(store.storeId), delivered);
+  } catch {
+    // said again next time
   }
 }
 
@@ -609,6 +622,7 @@ async function main(): Promise<void> {
     process.stdout.write(JSON.stringify(out) + "\n");
     unshowDayNote(first);
     recordNoticeDelivered(vault, digestBlock.length > 0 ? pendingDigest : null, first);
+    if (startsEpoch) markRepairNoticesDelivered(target.config?.path, first);
 
     // After stdout, like the meter: the ledger serves later hooks in this
     // session and must never delay or alter what was injected. A split

@@ -99,6 +99,8 @@ export interface RuleResult {
   readonly targets: ReadonlyArray<string>;
   /** Records appended (planned, in a dry run). */
   readonly wrote: number;
+  /** Of {@link wrote}, the records that change what a page shows. */
+  readonly visible: number;
   /** Device-local files moved aside (planned, in a dry run). */
   readonly moved: number;
   /** Targets left for agents or the owner. */
@@ -218,6 +220,11 @@ function checkPlan(rule: RepairRule, plan: RepairPlan): void {
 }
 
 /** The record a planned record becomes, with its provenance. */
+/** Whether a planned record changes what a page shows (a quarantine, a rule's subject). */
+function isVisibleRecord(planned: { readonly kind: string }): boolean {
+  return planned.kind === CONTENT_QUARANTINE_KIND || planned.kind === "rule-subject";
+}
+
 export function repairRecord(
   rule: RepairRule,
   planned: PlannedRecord,
@@ -384,7 +391,7 @@ export function runRepairs(options: RunOptions): RunReport {
   };
 
   for (const rule of rules) {
-    const empty = { targets: [], wrote: 0, moved: 0, work: [] };
+    const empty = { targets: [], wrote: 0, visible: 0, moved: 0, work: [] };
     if (ruleOff(off, rule.id)) {
       settle({ rule: rule.id, status: "off", ...empty });
       continue;
@@ -420,12 +427,14 @@ export function runRepairs(options: RunOptions): RunReport {
           status: mechanical > 0 ? "would-repair" : "converged",
           targets,
           wrote: plan.records.length,
+          visible: plan.records.filter(isVisibleRecord).length,
           moved: plan.moves.length,
           work: plan.work,
         });
         continue;
       }
       let wrote = 0;
+      let shown = 0;
       let overBudget = false;
       for (let i = 0; i < plan.records.length; i += APPEND_CHUNK) {
         if (i > 0 && now() - started >= budget) {
@@ -433,11 +442,19 @@ export function runRepairs(options: RunOptions): RunReport {
           break;
         }
         const chunk = plan.records.slice(i, i + APPEND_CHUNK);
-        storeWrite(() => chunk.map((p) => repairRecord(rule, p, runId)), {
-          store: store!,
-          ...(options.configPath !== undefined ? { configPath: options.configPath } : {}),
-        });
+        // One write per partition: an operation never mixes shared and private.
+        for (const partition of ["shared", "private"] as const) {
+          const part = chunk.filter(
+            (p) => (p.partition === "private") === (partition === "private"),
+          );
+          if (part.length === 0) continue;
+          storeWrite(() => part.map((p) => repairRecord(rule, p, runId)), {
+            store: store!,
+            ...(options.configPath !== undefined ? { configPath: options.configPath } : {}),
+          });
+        }
         wrote += chunk.length;
+        shown += chunk.filter(isVisibleRecord).length;
       }
       let moved = 0;
       if (!overBudget && localDir !== null) {
@@ -448,11 +465,7 @@ export function runRepairs(options: RunOptions): RunReport {
       }
       if (wrote > 0) {
         stale = true;
-        if (
-          plan.records.some((r) => r.kind === CONTENT_QUARANTINE_KIND || r.kind === "rule-subject")
-        ) {
-          visible = true;
-        }
+        if (shown > 0) visible = true;
       }
       if (backoffs.delete(rule.id)) backoffChanged = true;
       settle({
@@ -460,6 +473,7 @@ export function runRepairs(options: RunOptions): RunReport {
         status: overBudget ? "over-budget" : mechanical > 0 ? "repaired" : "converged",
         targets,
         wrote,
+        visible: shown,
         moved,
         work: plan.work,
       });

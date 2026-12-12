@@ -10,6 +10,13 @@
  * only records that carry repair provenance, so the owner's own later
  * edit of a repaired target stands.
  *
+ * A run selects (rule, target) pairs; the undo then voids every live
+ * repair record of each pair, whichever run or machine wrote it (the key
+ * of a repair is deterministic per rule and target), so a run undone on
+ * one machine also takes back the same repair another machine made before
+ * the two synced. An undo of a private target is written to `private`,
+ * one write per partition.
+ *
  * The undo reads the store, not the journal: the records carry their
  * provenance, so an undo works on any machine, for repairs another
  * machine made.
@@ -21,7 +28,7 @@ import type { DualWriteRecord } from "../store/dual-write.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { storeWrite } from "../store/store-write.ts";
-import { foldRepairUndos, repairOf, REPAIR_UNDO_KIND } from "./records.ts";
+import { foldRepairUndos, repairKey, repairOf, REPAIR_UNDO_KIND } from "./records.ts";
 
 export interface UndoSelection {
   readonly run?: string;
@@ -82,7 +89,8 @@ export function undoRepairs(
   }
   records.sort(compareRecords);
   const undos = foldRepairUndos(records);
-  const groups = new Map<string, UndoneTarget>();
+  // The (rule, target) pairs the selection names: by run, rule or target.
+  const chosen = new Set<string>();
   for (const record of records) {
     const repair = repairOf(record);
     const target = targetOf(record);
@@ -90,12 +98,27 @@ export function undoRepairs(
     if (selection.run !== undefined && repair.run !== selection.run) continue;
     if (selection.rule !== undefined && repair.rule !== selection.rule) continue;
     if (selection.target !== undefined && target !== selection.target) continue;
-    const key = `${repair.rule}\u0000${target}`;
+    chosen.add(repairKey(repair.rule, target));
+  }
+  // Every live repair record of a chosen pair, whatever run or machine
+  // wrote it: two machines that repaired one target before they saw each
+  // other's record wrote one deterministic key, and an undo of either run
+  // takes back both.
+  const groups = new Map<string, UndoneTarget>();
+  for (const record of records) {
+    const repair = repairOf(record);
+    const target = targetOf(record);
+    if (repair === null || target === null || undos.voided.has(record.id)) continue;
+    const key = repairKey(repair.rule, target);
+    if (!chosen.has(key)) continue;
     const held = groups.get(key);
     groups.set(key, {
       rule: repair.rule,
       target,
-      partition: held?.partition ?? partitionOf.get(record.id) ?? "shared",
+      partition:
+        held?.partition === "private" || partitionOf.get(record.id) === "private"
+          ? "private"
+          : "shared",
       voids: [...(held?.voids ?? []), record.id],
     });
   }
@@ -103,24 +126,29 @@ export function undoRepairs(
   if (options.dryRun === true || targets.length === 0) {
     return { targets, wrote: 0, dry: options.dryRun === true };
   }
-  storeWrite(
-    () =>
-      targets.map((t): DualWriteRecord => ({
-        stream: "events",
-        kind: REPAIR_UNDO_KIND,
-        agent: options.agent,
-        body: {
-          authority: "human",
-          rule: t.rule,
-          target: t.target,
-          voids: [...t.voids],
-          ...(selection.run !== undefined ? { run: selection.run } : {}),
-        },
-        ...(t.partition === "private"
-          ? { private: true }
-          : { located: { partition: "shared" as StorePartition, content: true } }),
-      })),
-    { store, ...(options.configPath !== undefined ? { configPath: options.configPath } : {}) },
-  );
+  // One write per partition: an operation never mixes shared and private.
+  for (const partition of ["shared", "private"] as const) {
+    const part = targets.filter((t) => t.partition === partition);
+    if (part.length === 0) continue;
+    storeWrite(
+      () =>
+        part.map((t): DualWriteRecord => ({
+          stream: "events",
+          kind: REPAIR_UNDO_KIND,
+          agent: options.agent,
+          body: {
+            authority: "human",
+            rule: t.rule,
+            target: t.target,
+            voids: [...t.voids],
+            ...(selection.run !== undefined ? { run: selection.run } : {}),
+          },
+          ...(partition === "private"
+            ? { private: true }
+            : { located: { partition: "shared" as StorePartition, content: true } }),
+        })),
+      { store, ...(options.configPath !== undefined ? { configPath: options.configPath } : {}) },
+    );
+  }
   return { targets, wrote: targets.length, dry: false };
 }

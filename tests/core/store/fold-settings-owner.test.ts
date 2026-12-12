@@ -141,3 +141,23 @@ describe("a machine still on 2.3.0", () => {
     expect(settingValue230(fold, NAMES)).toEqual(["my-app My App"]);
   });
 });
+
+describe("the settings that steer the content repairs and the strikes are the owner's too", () => {
+  test.each([
+    ["repairs.off", "all", "leaked-test-samples", "none"],
+    ["rules.strike_limit", 100, 5, 3],
+  ])(
+    "an agent's record of %s is ignored, the owner's holds",
+    (key, agentValue, ownerValue, fallback) => {
+      const agentOnly = foldSettings([set(key, agentValue, T + 1, "agent")]);
+      expect(settingValue(agentOnly, key)).toEqual(fallback);
+      expect(agentOnly.rejected).toHaveLength(1);
+      const both = foldSettings([
+        set(key, ownerValue, T + 1, "human"),
+        set(key, agentValue, T + 2, "agent"),
+        unset(key, T + 3, "agent"),
+      ]);
+      expect(settingValue(both, key)).toEqual(ownerValue);
+    },
+  );
+});

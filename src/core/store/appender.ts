@@ -268,10 +268,7 @@ export function appendRecords(
   assertIsolatedTestWrite();
   // A kind a store requirement reserves for a newer version is not
   // written by this one (`repairs/requirements.ts`).
-  assertKindsAllowed(
-    store.deviceStateDir,
-    inputs.map((input) => input.kind),
-  );
+  assertKindsAllowed(store.deviceStateDir, inputs);
   let target = writeTarget(store);
   for (const input of inputs) {
     if (!target.partitions.has(input.partition)) {

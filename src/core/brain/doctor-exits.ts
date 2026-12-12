@@ -763,6 +763,14 @@ const EXCLUSIONS: ReadonlyArray<DoctorExitExclusion> = [
       "the product on this machine, which no command here can do for the person",
   },
   {
+    code: "store-requirement-ignored",
+    reason:
+      "a store requirement record that no release could have written (another authority or " +
+      "writer, a version that does not parse or lies above its release, a kind that is never " +
+      "gated) is ignored, so nothing is blocked; the remedy is the owner's withdrawal of its " +
+      "rule, a decision of the owner's that an agent is denied",
+  },
+  {
     code: "device-older-version",
     reason:
       "another device runs an older version of Open Second Brain; the remedy is updating it on " +
