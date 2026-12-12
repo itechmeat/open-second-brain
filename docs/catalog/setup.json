@@ -248,6 +248,49 @@
       ]
     },
     {
+      "slug": "shared-mcp-process",
+      "name": "Shared MCP process",
+      "summary": "One MCP process per user, code root, version and config serves every session through a native forwarder.",
+      "status": "experimental",
+      "capabilities": [
+        "`OPEN_SECOND_BRAIN_SHARED_SERVER=on` makes `scripts/o2b mcp` run the C forwarder instead of a Bun server",
+        "The forwarder starts `mcp shared serve` on a 0700 Unix socket when none answers, and falls back on failure",
+        "Each connection gets its own scope, tool table, folder and environment, resolved as `o2b mcp` would",
+        "One write gate and eight read slots for all sessions; refuses another version, root, config or wide variable",
+        "A `flock` keeps one process per socket; it exits after `mcp_shared_idle_exit_s` (600 s) with no connection",
+        "`mcp shared status`, `drain` and `handover`; `o2b update` hands older versions over to their sessions' end",
+        "A crash answers in-flight requests with an error; the forwarder reconnects and replays `initialize`",
+        "Sessions are served as plain descriptors and the runtime's heap timer is off: an idle process barely wakes",
+        "With the switch on, `brain pulse watch` runs the pulse watch as a module of the process and holds it",
+        "`o2b doctor` and the session start name an older process still serving a session, with the restart"
+      ],
+      "limits": [
+        "Off by default; Linux and macOS only, Windows keeps one process per session",
+        "A request in flight when the shared process ends is answered with an error, not completed",
+        "The package carries a forwarder binary only for the four platforms the release builds"
+      ],
+      "surfaces": {
+        "cli": ["mcp shared serve", "mcp shared status", "mcp shared drain", "mcp shared handover"]
+      },
+      "docs": [
+        "docs/mcp.md#shared-server-behind-open_second_brain_shared_server-off-by-default",
+        "docs/architecture.md#brain-layer"
+      ],
+      "code": [
+        "src/mcp/shared/server.ts",
+        "native/forward/o2b-forward.c",
+        "src/mcp/shared/watch-module.ts"
+      ],
+      "keywords": [
+        "daemon",
+        "shared server",
+        "stdio forwarder",
+        "unix socket",
+        "memory footprint",
+        "idle exit"
+      ]
+    },
+    {
       "slug": "install-health",
       "name": "Install health checks",
       "summary": "Reports configuration, vault and plugin health, the installed version and a redacted config snapshot.",

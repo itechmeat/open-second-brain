@@ -1,0 +1,313 @@
+/**
+ * The shared MCP process across `o2b update` and `o2b uninstall
+ * --apply-local` (`src/cli/shared-update.ts`): an older version's process
+ * of this install hands over (stops accepting, removes its socket, keeps
+ * its session to the end), the watch service starts again when it ran
+ * there, a current or another install's process is left alone, files no
+ * process holds are removed, and the uninstall drains every process of
+ * this install and leaves no socket, lock or log behind.
+ *
+ * The processes run in this test process on sockets in a folder the test
+ * owns; each is stopped here.
+ */
+
+import { afterEach, describe, expect, test } from "bun:test";
+import { chmodSync, existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { resolveMcpLaunch } from "../../src/cli/dispatch.ts";
+import { SHARED_CODE_ROOT } from "../../src/cli/mcp-shared.ts";
+import { sharedUpdateStep } from "../../src/cli/shared-update.ts";
+import { SERVER_VERSION } from "../../src/mcp/protocol.ts";
+import type { MCPServer } from "../../src/mcp/server.ts";
+import { takeSharedLock, type SharedLock } from "../../src/mcp/shared/lock.ts";
+import { pathsBeside } from "../../src/mcp/shared/protocol.ts";
+import { startSharedServer, type SharedServerHandle } from "../../src/mcp/shared/server.ts";
+import type { SharedWatchModule, WatchModuleState } from "../../src/mcp/shared/watch-module.ts";
+import { helloFor, openShared, type SharedTestClient } from "../helpers/shared-client.ts";
+import { tempDirs } from "../helpers/temp-dir.ts";
+
+const mkTemp = tempDirs();
+const servers: SharedServerHandle[] = [];
+const clients: SharedTestClient[] = [];
+const locks: SharedLock[] = [];
+const posix = process.platform !== "win32";
+
+afterEach(async () => {
+  await Promise.all(clients.splice(0).map((c) => c.close()));
+  // oxlint-disable-next-line no-await-in-loop -- each in turn
+  for (const s of servers.splice(0)) await s.drain();
+  for (const l of locks.splice(0)) l.release();
+});
+
+function runtimeDir(): string {
+  const run = join(mkTemp("o2b-shared-update-"), "run");
+  const dir = join(run, "open-second-brain");
+  mkdirSync(dir, { recursive: true });
+  chmodSync(dir, 0o700);
+  return run;
+}
+
+/** A stand-in for the watch module that only reports a state. */
+function fakeWatch(on: boolean): SharedWatchModule & { stops: number } {
+  let state: WatchModuleState = on
+    ? { state: "on", mode: "held", address: null, since: new Date().toISOString() }
+    : { state: "off", mode: "auto", reason: "test" };
+  const module = {
+    mode: on ? ("held" as const) : ("auto" as const),
+    stops: 0,
+    start: async () => state,
+    stop: async () => {
+      if (state.state === "on") module.stops += 1;
+      state = { state: "off", mode: module.mode, reason: "stopped" };
+    },
+    state: () => state,
+  };
+  return module;
+}
+
+function echoServer(): MCPServer {
+  return {
+    vault: null,
+    reach: "local",
+    classifiesWrite: () => false,
+    async handleRequest(request: Record<string, unknown>) {
+      return { jsonrpc: "2.0", id: request["id"], result: { method: request["method"] } };
+    },
+  } as unknown as MCPServer;
+}
+
+/** A shared process of `version` on a keyed socket under `run`, holding its lock like the real one. */
+async function startAt(
+  run: string,
+  key: string,
+  version: string,
+  options: { watch?: SharedWatchModule; root?: string; config?: string } = {},
+): Promise<{ handle: SharedServerHandle; socket: string }> {
+  const socket = join(run, "open-second-brain", `s-${key}.sock`);
+  const lock = await takeSharedLock(pathsBeside(socket).lock);
+  if (lock === "held" || lock === "unavailable") throw new Error(`lock ${lock}`);
+  locks.push(lock);
+  const handle = await startSharedServer({
+    socketPath: socket,
+    configPath: options.config ?? process.env["OPEN_SECOND_BRAIN_CONFIG"] ?? "",
+    root: options.root ?? SHARED_CODE_ROOT,
+    version,
+    idleExitMs: 60_000,
+    log: () => {},
+    ownEnv: { ...process.env },
+    resolveLaunch: resolveMcpLaunch,
+    makeServer: () => echoServer(),
+    releaseLock: () => lock.release(),
+    ...(options.watch !== undefined ? { watch: options.watch, held: true } : {}),
+  });
+  servers.push(handle);
+  return { handle, socket };
+}
+
+const config = (): string => process.env["OPEN_SECOND_BRAIN_CONFIG"] ?? "";
+
+describe.skipIf(!posix)("o2b update and the shared MCP process", () => {
+  test("an older version's process hands over, keeps its session, and the watch starts again", async () => {
+    const run = runtimeDir();
+    const watch = fakeWatch(true);
+    const old = await startAt(run, "1111111111111111", "0.0.1", { watch });
+    const session = await openShared(
+      old.socket,
+      helloFor({
+        root: SHARED_CODE_ROOT,
+        version: "0.0.1",
+        cwd: mkTemp("o2b-shared-update-cwd-"),
+        env: { ...process.env },
+      }),
+    );
+    clients.push(session);
+    const current = await startAt(run, "2222222222222222", SERVER_VERSION);
+    let started = 0;
+    const report = await sharedUpdateStep({
+      configPath: config(),
+      env: { XDG_RUNTIME_DIR: run },
+      running: SERVER_VERSION,
+      dryRun: false,
+      startWatch: async () => {
+        started += 1;
+        return 4242;
+      },
+    });
+    const byKey = (key: string) => report.processes.find((p) => p.socket.includes(key));
+    expect(byKey("1111111111111111")?.action).toBe("handed-over");
+    expect(byKey("1111111111111111")?.connections).toBe(1);
+    expect(byKey("1111111111111111")?.watch).toBe("stopped");
+    expect(byKey("2222222222222222")?.action).toBe("current");
+    expect(watch.stops).toBe(1);
+    expect(started).toBe(1);
+    expect(report.watch_started).toBe(4242);
+    expect(report.detail).toContain("handed over");
+    // The old process takes no new session, and serves the one it has.
+    expect(existsSync(old.socket)).toBe(false);
+    expect(old.handle.status().handed_over).toBe(true);
+    expect((await session.request("still/here"))["result"]).toEqual({ method: "still/here" });
+    await session.close();
+    expect(await old.handle.done).toBe("handed-over");
+    servers.splice(servers.indexOf(old.handle), 1);
+    // The current one is untouched.
+    expect(current.handle.status().handed_over).toBe(false);
+  });
+
+  test("a dry run hands nothing over; another install's process is left alone", async () => {
+    const run = runtimeDir();
+    const old = await startAt(run, "3333333333333333", "0.0.1");
+    const other = await startAt(run, "4444444444444444", "0.0.1", { root: "/another/install" });
+    const report = await sharedUpdateStep({
+      configPath: config(),
+      env: { XDG_RUNTIME_DIR: run },
+      running: SERVER_VERSION,
+      dryRun: true,
+      startWatch: async () => null,
+    });
+    expect(report.processes.map((p) => p.action).toSorted()).toEqual([
+      "other-install",
+      "would-hand-over",
+    ]);
+    expect(old.handle.status().handed_over).toBe(false);
+    expect(other.handle.status().handed_over).toBe(false);
+  });
+
+  test("files of a key no process holds are removed; a held one's are kept", async () => {
+    const run = runtimeDir();
+    const dir = join(run, "open-second-brain");
+    for (const ext of ["sock", "lock", "start", "log"]) {
+      writeFileSync(join(dir, `s-5555555555555555.${ext}`), "");
+    }
+    const live = await startAt(run, "6666666666666666", SERVER_VERSION);
+    const report = await sharedUpdateStep({
+      configPath: config(),
+      env: { XDG_RUNTIME_DIR: run },
+      running: SERVER_VERSION,
+      dryRun: false,
+      startWatch: async () => null,
+    });
+    expect(report.removed.length).toBe(4);
+    expect(readdirSync(dir).filter((n) => n.startsWith("s-5555"))).toEqual([]);
+    expect(existsSync(live.socket)).toBe(true);
+    expect(existsSync(pathsBeside(live.socket).lock)).toBe(true);
+  });
+
+  test("a process that handed over keeps its files while it serves, a dead one's socket goes, and uninstall drains it", async () => {
+    const run = runtimeDir();
+    const dir = join(run, "open-second-brain");
+    const old = await startAt(run, "9999999999999999", "0.0.1");
+    writeFileSync(join(dir, "s-9999999999999999.log"), "a log\n");
+    const session = await openShared(
+      old.socket,
+      helloFor({
+        root: SHARED_CODE_ROOT,
+        version: "0.0.1",
+        cwd: mkTemp("o2b-shared-update-cwd-"),
+        env: { ...process.env },
+      }),
+    );
+    clients.push(session);
+    await old.handle.handOver();
+    locks.splice(0);
+    // A handed-over socket nothing answers on: its process is gone.
+    writeFileSync(join(dir, "s-aaaaaaaaaaaaaaaa.h1.sock"), "");
+    const update = await sharedUpdateStep({
+      configPath: config(),
+      env: { XDG_RUNTIME_DIR: run },
+      running: SERVER_VERSION,
+      dryRun: false,
+      startWatch: async () => null,
+    });
+    expect(update.removed).toEqual([join(dir, "s-aaaaaaaaaaaaaaaa.h1.sock")]);
+    expect(existsSync(join(dir, "s-9999999999999999.lock"))).toBe(true);
+    expect(existsSync(join(dir, "s-9999999999999999.log"))).toBe(true);
+    expect((await session.request("still/here"))["result"]).toEqual({ method: "still/here" });
+    const uninstall = await sharedUpdateStep({
+      configPath: config(),
+      env: { XDG_RUNTIME_DIR: run },
+      running: SERVER_VERSION,
+      dryRun: false,
+      uninstall: true,
+      startWatch: async () => null,
+    });
+    expect(uninstall.processes.map((p) => p.action)).toEqual(["drained"]);
+    expect(await old.handle.done).toBe("drained");
+    servers.splice(0);
+    expect(readdirSync(dir)).toEqual([]);
+  });
+
+  test("a start lock a forwarder holds keeps its key's files while its process starts", async () => {
+    const run = runtimeDir();
+    const dir = join(run, "open-second-brain");
+    writeFileSync(join(dir, "s-bbbbbbbbbbbbbbbb.log"), "");
+    const start = await takeSharedLock(join(dir, "s-bbbbbbbbbbbbbbbb.start"));
+    if (start === "held" || start === "unavailable") throw new Error(`lock ${start}`);
+    locks.push(start);
+    const report = await sharedUpdateStep({
+      configPath: config(),
+      env: { XDG_RUNTIME_DIR: run },
+      running: SERVER_VERSION,
+      dryRun: false,
+      startWatch: async () => null,
+    });
+    expect(report.removed).toEqual([]);
+    expect(existsSync(join(dir, "s-bbbbbbbbbbbbbbbb.start"))).toBe(true);
+    expect(existsSync(join(dir, "s-bbbbbbbbbbbbbbbb.log"))).toBe(true);
+  });
+
+  test("uninstall waits for none of another install's processes and leaves its files alone", async () => {
+    const run = runtimeDir();
+    const dir = join(run, "open-second-brain");
+    const other = await startAt(run, "cccccccccccccccc", "0.0.1", { root: "/another/install" });
+    writeFileSync(join(dir, "s-cccccccccccccccc.log"), "theirs\n");
+    const ours = await startAt(run, "dddddddddddddddd", SERVER_VERSION);
+    void ours.handle.done.then(() => locks.pop()?.release());
+    const began = Date.now();
+    const report = await sharedUpdateStep({
+      configPath: config(),
+      env: { XDG_RUNTIME_DIR: run },
+      running: SERVER_VERSION,
+      dryRun: false,
+      uninstall: true,
+      startWatch: async () => null,
+    });
+    expect(Date.now() - began).toBeLessThan(2000);
+    expect(report.processes.map((p) => p.action).toSorted()).toEqual(["drained", "other-install"]);
+    expect(await ours.handle.done).toBe("drained");
+    servers.splice(servers.indexOf(ours.handle), 1);
+    expect(
+      readdirSync(dir)
+        .filter((n) => n.startsWith("s-cccc"))
+        .toSorted(),
+    ).toEqual(["s-cccccccccccccccc.lock", "s-cccccccccccccccc.log", "s-cccccccccccccccc.sock"]);
+    expect(other.handle.status().draining).toBe(false);
+  });
+
+  test("uninstall drains every process of this install and leaves no socket, lock or log", async () => {
+    const run = runtimeDir();
+    const dir = join(run, "open-second-brain");
+    const watch = fakeWatch(true);
+    const a = await startAt(run, "7777777777777777", SERVER_VERSION, { watch });
+    const b = await startAt(run, "8888888888888888", "0.0.1");
+    writeFileSync(join(dir, "s-7777777777777777.log"), "a log\n");
+    // The drained servers release their locks when their command ends; here
+    // the test holds them, so release them as the drain completes.
+    void a.handle.done.then(() => locks.shift()?.release());
+    void b.handle.done.then(() => locks.shift()?.release());
+    const report = await sharedUpdateStep({
+      configPath: config(),
+      env: { XDG_RUNTIME_DIR: run },
+      running: SERVER_VERSION,
+      dryRun: false,
+      uninstall: true,
+      startWatch: async () => null,
+    });
+    expect(report.processes.map((p) => p.action)).toEqual(["drained", "drained"]);
+    expect(await a.handle.done).toBe("drained");
+    expect(await b.handle.done).toBe("drained");
+    servers.splice(0);
+    expect(watch.stops).toBe(1);
+    expect(readdirSync(dir)).toEqual([]);
+  });
+});

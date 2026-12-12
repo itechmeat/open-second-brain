@@ -36,6 +36,12 @@ import {
   type PulseWatchStatus,
 } from "../../../core/pulse/watch.ts";
 import { PULSE_WATCH_CONFIG_EXIT } from "../../../core/pulse/watch-unit.ts";
+import { runningPulseWatch } from "../../../core/pulse/watch-state.ts";
+import {
+  SHARED_GC_TIMER_ENV,
+  SHARED_SERVER_SWITCH_ENV,
+  SHARED_STAND_IN_ENV,
+} from "../../../mcp/shared/protocol.ts";
 import { readPulseWebSettings } from "../../../core/pulse/web-settings.ts";
 import type { FlagsSchema } from "../../argparse.ts";
 import { CliError, fail, ok, okJson, parse, usageError } from "../helpers.ts";
@@ -133,6 +139,69 @@ function cmdStatus(argv: ReadonlyArray<string>): number {
   return 0;
 }
 
+/**
+ * Whether `watch` runs as a module of the shared MCP process: the shared
+ * switch is on (`OPEN_SECOND_BRAIN_SHARED_SERVER`), on Linux or macOS.
+ * Off, the service runs as a process of its own, as before.
+ */
+export function sharedWatchOn(env: Readonly<Record<string, string | undefined>>): boolean {
+  return (
+    env[SHARED_SERVER_SWITCH_ENV] === "on" &&
+    (process.platform === "linux" || process.platform === "darwin")
+  );
+}
+
+/**
+ * `watch` with the shared switch on: this process becomes the shared MCP
+ * process of this machine config, holding the watch module (no idle exit),
+ * and serves the sessions that join it. A shared process that already runs
+ * for the config hands over to it: it stops accepting, stops its watch
+ * module and serves its own sessions until they end. A watch service of
+ * its own (one started with the switch off) is reported, as a second start
+ * always was, and nothing starts. `null` when the shared process cannot
+ * run here (no `flock`, no private socket folder): the caller runs the
+ * service as a process of its own.
+ */
+async function runAsSharedProcess(
+  store: NonNullable<ReturnType<typeof openPulseStore>["store"]>,
+  configPath: string,
+): Promise<number | null> {
+  const { control, ensurePrivateFolder, runSharedProcess, watchServicePaths } =
+    await import("../../mcp-shared.ts");
+  const paths = watchServicePaths(configPath);
+  if (!ensurePrivateFolder(paths.dir)) return null;
+  const running = runningPulseWatch(store);
+  if (running !== null) {
+    // A shared process a session started (its module "auto") is taken
+    // over, and so is a stand-in a detached start holds, by a start of the
+    // service itself; a held one is the watch service already running, as
+    // a service of its own would be, and is reported, never handed over.
+    const status = await control(paths.socket, { o2b_control: "status" });
+    const selfStandIn = process.env[SHARED_STAND_IN_ENV] === "1";
+    const replaceable =
+      status !== null &&
+      status["pid"] === running.pid &&
+      (status["held"] !== true || (status["stand_in"] === true && !selfStandIn));
+    if (!replaceable) {
+      ok(`pulse watch: already running for this store (pid ${running.pid})`);
+      return 0;
+    }
+  }
+  // The shared process's lock is a `flock` through the C library.
+  const { loadLibc } = await import("../../../mcp/shared/libc.ts");
+  if ((await loadLibc()) === null) return null;
+  ok(`pulse watch: runs in the shared MCP process (socket ${paths.socket}); press Ctrl+C to stop`);
+  return await runSharedProcess({
+    paths,
+    configPath,
+    watch: "held",
+    takeOver: true,
+    log: (line) => {
+      process.stderr.write(`${new Date().toISOString()} ${line}\n`);
+    },
+  });
+}
+
 /** `watch`: the service in the foreground until a signal stops it. */
 async function cmdRun(argv: ReadonlyArray<string>): Promise<number> {
   if (argv.length > 0) return usageError(WATCH_USAGE);
@@ -144,6 +213,14 @@ async function cmdRun(argv: ReadonlyArray<string>): Promise<number> {
     notOnStore("watch", opened.cause);
     return PULSE_WATCH_CONFIG_EXIT;
   }
+  if (sharedWatchOn(process.env)) {
+    const shared = await runAsSharedProcess(opened.store, configPath);
+    if (shared !== null) return shared;
+  }
+  // The service of its own: the launcher may have set the shared process's
+  // heap timer setting and stand-in mark; its children run with neither.
+  delete process.env[SHARED_GC_TIMER_ENV];
+  delete process.env[SHARED_STAND_IN_ENV];
   let start: Awaited<ReturnType<typeof startPulseWatch>>;
   try {
     start = await startPulseWatch(opened.store, { configPath, clock: SYSTEM_WATCH_CLOCK });

@@ -19,6 +19,7 @@
  * the CLI, which finds Bun on PATH or in `~/.bun/bin`, and `bun` on PATH
  * for any other entry script and on Windows.
  */
+import { callerCwd, callerSpawnCwd } from "../runtime/connection-context.ts";
 import { closeSync, mkdirSync, openSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, posix, resolve, win32 } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -156,6 +157,7 @@ export function detachedSpawnOptions(
   readonly windowsHide: true;
   readonly detached: true;
   readonly env: Record<string, string | undefined>;
+  readonly cwd?: string;
 } {
   return {
     stdin: "ignore",
@@ -164,6 +166,8 @@ export function detachedSpawnOptions(
     windowsHide: true,
     detached: true,
     env: { ...env },
+    // The session's folder in the shared MCP process; inherited elsewhere.
+    ...callerSpawnCwd(),
   };
 }
 
@@ -284,7 +288,7 @@ export function spawnSelfDetached(
       cwd: "/",
       env: {
         ...env,
-        [REPARENT_PAYLOAD_ENV]: JSON.stringify({ argv: [...argv], cwd: process.cwd() }),
+        [REPARENT_PAYLOAD_ENV]: JSON.stringify({ argv: [...argv], cwd: callerCwd() }),
       },
       stdin: "ignore",
       stdout: "pipe",

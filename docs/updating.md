@@ -6,6 +6,47 @@ git marketplace snapshot). **An update must never break an existing install or
 the agent.** This document is the contract that guarantees it, for both
 operators and any agent that edits the plugin.
 
+## The shared MCP process across an update
+
+With `OPEN_SECOND_BRAIN_SHARED_SERVER=on` (off by default; `docs/mcp.md`
+"Shared server") the sessions of a machine config share one MCP process,
+and the pulse watch service runs inside it. An update hands that process
+over without ending a session:
+
+1. New sessions go to the new version's process at once: the installed
+   version is part of the socket's name, so a session started after the
+   update never reaches the old one.
+2. `o2b update` asks every shared process of an older version of this
+   install (same code root and machine config) to hand over. Each stops
+   accepting, moves its socket to a name of its own where it answers only
+   control requests, releases its lock, stops its watch module, serves the
+   sessions it has until they end, and exits. Each of those sessions is
+   told once, at its next session start, that a restart runs the new
+   version, and `o2b doctor` names the processes still serving with the
+   same advice. The run
+   prints one `shared MCP process:` line (`shared_mcp` in `--json`): which
+   processes handed over and how many sessions each still serves. A dry
+   run hands nothing over; a process of another install or of the current
+   version is left alone.
+3. When one of them ran the watch module, the watch service starts again
+   at once for the new version, as a session start would start it, so the
+   board is watched again within a second, and a change is delivered once:
+   the new service's first check finds what the old one already wrote.
+   Where the installer's unit held the old process, the old process exits
+   with 75 after its last session and the unit starts the new version,
+   which takes over from the one the update started.
+4. The same step removes what no process holds in the socket folder: a
+   socket nothing answers on, and the lock, start lock and log of a key
+   whose lock and start lock no process holds (a forwarder starting a
+   process holds the start lock) and no handed-over process still serves;
+   it removes them while it holds both locks. `o2b doctor` names a socket
+   that is left (`shared_mcp`).
+
+`o2b uninstall --apply-local` drains every shared process of this install
+(its watch module with it), those that handed over and still serve
+sessions among them, and removes their sockets, locks and logs before it
+removes the machine-local config.
+
 ## Upgrading to 2.3.1
 
 2.3.1 changes what applies an update of the Claude Code plugin and how

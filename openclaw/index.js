@@ -76,6 +76,19 @@ var __esm = (fn, res, err) => () => {
 };
 var __require = /* @__PURE__ */ createRequire(import.meta.url);
 
+// src/core/runtime/connection-context.ts
+import { AsyncLocalStorage } from "node:async_hooks";
+function callerCwd() {
+  const connection = storage.getStore();
+  return connection === undefined ? realCwd() : connection.cwd;
+}
+var storage, realEnv, realCwd;
+var init_connection_context = __esm(() => {
+  storage = new AsyncLocalStorage;
+  realEnv = process.env;
+  realCwd = process.cwd.bind(process);
+});
+
 // src/core/fs-atomic.ts
 import { isUtf8 } from "node:buffer";
 import {
@@ -2616,7 +2629,9 @@ var init_digest = __esm(() => {
 });
 
 // src/core/reliability/command-bridge.ts
-var init_command_bridge = () => {};
+var init_command_bridge = __esm(() => {
+  init_connection_context();
+});
 
 // src/core/brain/llm-step.ts
 var NEEDS_LLM_STEP_KEYS;
@@ -2909,6 +2924,8 @@ __export(exports_config, {
   MAINTENANCE_CUSTOM_TASKS_ENV: () => MAINTENANCE_CUSTOM_TASKS_ENV,
   MAINTENANCE_EMBEDDINGS_CONFIG_KEY: () => MAINTENANCE_EMBEDDINGS_CONFIG_KEY,
   MAINTENANCE_EMBEDDINGS_ENV: () => MAINTENANCE_EMBEDDINGS_ENV,
+  MCP_SHARED_IDLE_EXIT_ENV: () => MCP_SHARED_IDLE_EXIT_ENV,
+  MCP_SHARED_IDLE_EXIT_S: () => MCP_SHARED_IDLE_EXIT_S,
   MODEL_CONTEXT_WINDOW_ENV_KEY: () => MODEL_CONTEXT_WINDOW_ENV_KEY,
   PARTNER_CODEGRAPH_DISABLED_CONFIG_KEY: () => PARTNER_CODEGRAPH_DISABLED_CONFIG_KEY,
   PARTNER_CODEGRAPH_DISABLED_ENV: () => PARTNER_CODEGRAPH_DISABLED_ENV,
@@ -2973,6 +2990,7 @@ __export(exports_config, {
   resolveMaintenanceCustomTasksSwitch: () => resolveMaintenanceCustomTasksSwitch,
   resolveMaintenanceEmbeddings: () => resolveMaintenanceEmbeddings,
   resolveMcpRouteMetricsEnabled: () => resolveMcpRouteMetricsEnabled,
+  resolveMcpSharedIdleExitS: () => resolveMcpSharedIdleExitS,
   resolveMcpToolProfile: () => resolveMcpToolProfile,
   resolveModelContextWindowEnvTokens: () => resolveModelContextWindowEnvTokens,
   resolveNavTierCadenceMinutes: () => resolveNavTierCadenceMinutes,
@@ -3188,7 +3206,7 @@ function resolveVault(configPath, opts = {}) {
   const env = process.env["VAULT_DIR"];
   if (env)
     return expandTilde(env);
-  const pointerVault = resolvePointerVault(opts.cwd ?? process.cwd());
+  const pointerVault = resolvePointerVault(opts.cwd ?? callerCwd());
   if (pointerVault !== null)
     return expandTilde(pointerVault);
   return machineConfiguredVault(opts.discovery ?? discoverConfig(configPath));
@@ -3812,6 +3830,17 @@ function resolvePulseCommandWindowMs(configPath, onIgnored) {
 function resolvePulseWatchIntervalS(configPath, onIgnored) {
   return resolvePulseMs("pulse_watch_interval_s", PULSE_WATCH_INTERVAL_S, configPath, onIgnored);
 }
+function resolveMcpSharedIdleExitS(configPath, onIgnored) {
+  const twin = process.env[MCP_SHARED_IDLE_EXIT_ENV]?.trim();
+  if (twin !== undefined && twin !== "") {
+    const value = /^\d+$/.test(twin) ? Number(twin) : Number.NaN;
+    if (Number.isSafeInteger(value) && value >= MCP_SHARED_IDLE_EXIT_S.min && value <= MCP_SHARED_IDLE_EXIT_S.max) {
+      return value;
+    }
+    onIgnored?.(twin);
+  }
+  return resolvePulseMs("mcp_shared_idle_exit_s", MCP_SHARED_IDLE_EXIT_S, configPath, onIgnored);
+}
 function resolvePulseWeb(configPath, onIgnored) {
   const raw = discoverConfig(configPath).data["pulse_web"]?.trim();
   if (raw === undefined || raw === "")
@@ -3912,8 +3941,9 @@ function expandTilde(p, platform = process.platform, home = homedir2()) {
     return join6(home, p.slice(2));
   return p;
 }
-var namedSecretResolver, CONFIG_VALUE_REJECTED_CHARS, UNSUPPORTED_CONFIG_PLATFORMS, UnsupportedPlatformError, ConfigReadError, UNCONFIGURED_AGENT_NAME = "agent", SHARED_NAMESPACE_KEY = "shared_namespace", DEVICE_ID_RE, WINDOWS_RESERVED_DEVICE_NAME_RE, DEVICE_ID_ENV = "O2B_DEVICE_ID", INSTALLATION_SECRET_CONFIG_KEY = "installation_secret", INSTALLATION_SECRET_ENV_KEY = "O2B_INSTALLATION_SECRET", INSTALLATION_SECRET_RE, VAULT_STORE_REF_PREFIX = "vault://", VAULT_STORE_REF_HEX_LEN = 32, AUTO_STORE_MIGRATION_ENV = "OPEN_SECOND_BRAIN_AUTO_STORE_MIGRATION", AUTO_STORE_MIGRATION_KEY = "auto_store_migration", AUTO_STORE_MIGRATION_ON_VALUES, AUTO_STORE_MIGRATION_OFF_VALUES, AUTO_LEGACY_REMOVAL_ENV = "OPEN_SECOND_BRAIN_AUTO_LEGACY_REMOVAL", AUTO_LEGACY_REMOVAL_KEY = "auto_legacy_removal", DECISION_RECALL_MAX_PER_SESSION_CONFIG_KEY = "decision_recall.max_per_session", DECISION_RECALL_MAX_PER_SESSION_ENV_KEY = "OPEN_SECOND_BRAIN_DECISION_RECALL_MAX_PER_SESSION", DECISION_RECALL_MIN_SPACING_TURNS_CONFIG_KEY = "decision_recall.min_spacing_turns", DECISION_RECALL_MIN_SPACING_TURNS_ENV_KEY = "OPEN_SECOND_BRAIN_DECISION_RECALL_MIN_SPACING_TURNS", LESSONS_PROMOTION_SCOPES_ENV_KEY = "OPEN_SECOND_BRAIN_LESSONS_PROMOTION_SCOPES", MODEL_CONTEXT_WINDOW_ENV_KEY = "OPEN_SECOND_BRAIN_MODEL_CONTEXT_WINDOW", ANSWER_QUOTE_CHECK_MODES, QUOTE_CHECK_BLOCK = "quote_check", ANSWER_QUOTE_CHECK_PHASES, ANSWER_QUOTE_CHECK_DEFAULT = "shadow", QUOTE_CHECK_DEFAULT, quoteCheckWarnedUnknownKeys, RECALL_INJECT_CAP_SPECS, REGROUND_PART_CHARS_DEFAULT = 9000, MAINTENANCE_EMBEDDINGS_ENV = "OPEN_SECOND_BRAIN_MAINTENANCE_EMBEDDINGS", MAINTENANCE_EMBEDDINGS_CONFIG_KEY = "maintenance_embeddings", MAINTENANCE_CUSTOM_TASKS_ENV = "OPEN_SECOND_BRAIN_MAINTENANCE_CUSTOM_TASKS", MAINTENANCE_CUSTOM_TASKS_CONFIG_KEY = "maintenance_custom_tasks", PARTNER_CODEGRAPH_DISABLED_ENV = "OPEN_SECOND_BRAIN_PARTNER_CODEGRAPH_DISABLED", PARTNER_CODEGRAPH_DISABLED_CONFIG_KEY = "partner_codegraph_disabled", PULSE_COMMAND_TIMEOUT_MS, PULSE_COMMAND_WINDOW_MS, PULSE_WATCH_INTERVAL_S, PULSE_WEB_DEFAULT_BIND = "127.0.0.1", PULSE_WEB_TOKEN_MIN_CHARS = 16, HOST_NAME_RE, SESSION_CAPTURE_ROLES, SKILL_REWRITE_MODE_CONFIG_KEY = "skill_rewrite.mode", SKILL_REWRITE_MODE_ENV_KEY = "OPEN_SECOND_BRAIN_SKILL_REWRITE_MODE", SKILL_REWRITE_JUDGE_CMD_CONFIG_KEY = "skill_rewrite_judge_cmd", SKILL_REWRITE_JUDGE_CMD_ENV_KEY = "OPEN_SECOND_BRAIN_SKILL_REWRITE_JUDGE_CMD";
+var namedSecretResolver, CONFIG_VALUE_REJECTED_CHARS, UNSUPPORTED_CONFIG_PLATFORMS, UnsupportedPlatformError, ConfigReadError, UNCONFIGURED_AGENT_NAME = "agent", SHARED_NAMESPACE_KEY = "shared_namespace", DEVICE_ID_RE, WINDOWS_RESERVED_DEVICE_NAME_RE, DEVICE_ID_ENV = "O2B_DEVICE_ID", INSTALLATION_SECRET_CONFIG_KEY = "installation_secret", INSTALLATION_SECRET_ENV_KEY = "O2B_INSTALLATION_SECRET", INSTALLATION_SECRET_RE, VAULT_STORE_REF_PREFIX = "vault://", VAULT_STORE_REF_HEX_LEN = 32, AUTO_STORE_MIGRATION_ENV = "OPEN_SECOND_BRAIN_AUTO_STORE_MIGRATION", AUTO_STORE_MIGRATION_KEY = "auto_store_migration", AUTO_STORE_MIGRATION_ON_VALUES, AUTO_STORE_MIGRATION_OFF_VALUES, AUTO_LEGACY_REMOVAL_ENV = "OPEN_SECOND_BRAIN_AUTO_LEGACY_REMOVAL", AUTO_LEGACY_REMOVAL_KEY = "auto_legacy_removal", DECISION_RECALL_MAX_PER_SESSION_CONFIG_KEY = "decision_recall.max_per_session", DECISION_RECALL_MAX_PER_SESSION_ENV_KEY = "OPEN_SECOND_BRAIN_DECISION_RECALL_MAX_PER_SESSION", DECISION_RECALL_MIN_SPACING_TURNS_CONFIG_KEY = "decision_recall.min_spacing_turns", DECISION_RECALL_MIN_SPACING_TURNS_ENV_KEY = "OPEN_SECOND_BRAIN_DECISION_RECALL_MIN_SPACING_TURNS", LESSONS_PROMOTION_SCOPES_ENV_KEY = "OPEN_SECOND_BRAIN_LESSONS_PROMOTION_SCOPES", MODEL_CONTEXT_WINDOW_ENV_KEY = "OPEN_SECOND_BRAIN_MODEL_CONTEXT_WINDOW", ANSWER_QUOTE_CHECK_MODES, QUOTE_CHECK_BLOCK = "quote_check", ANSWER_QUOTE_CHECK_PHASES, ANSWER_QUOTE_CHECK_DEFAULT = "shadow", QUOTE_CHECK_DEFAULT, quoteCheckWarnedUnknownKeys, RECALL_INJECT_CAP_SPECS, REGROUND_PART_CHARS_DEFAULT = 9000, MAINTENANCE_EMBEDDINGS_ENV = "OPEN_SECOND_BRAIN_MAINTENANCE_EMBEDDINGS", MAINTENANCE_EMBEDDINGS_CONFIG_KEY = "maintenance_embeddings", MAINTENANCE_CUSTOM_TASKS_ENV = "OPEN_SECOND_BRAIN_MAINTENANCE_CUSTOM_TASKS", MAINTENANCE_CUSTOM_TASKS_CONFIG_KEY = "maintenance_custom_tasks", PARTNER_CODEGRAPH_DISABLED_ENV = "OPEN_SECOND_BRAIN_PARTNER_CODEGRAPH_DISABLED", PARTNER_CODEGRAPH_DISABLED_CONFIG_KEY = "partner_codegraph_disabled", PULSE_COMMAND_TIMEOUT_MS, PULSE_COMMAND_WINDOW_MS, PULSE_WATCH_INTERVAL_S, MCP_SHARED_IDLE_EXIT_S, MCP_SHARED_IDLE_EXIT_ENV = "OPEN_SECOND_BRAIN_MCP_SHARED_IDLE_EXIT_S", PULSE_WEB_DEFAULT_BIND = "127.0.0.1", PULSE_WEB_TOKEN_MIN_CHARS = 16, HOST_NAME_RE, SESSION_CAPTURE_ROLES, SKILL_REWRITE_MODE_CONFIG_KEY = "skill_rewrite.mode", SKILL_REWRITE_MODE_ENV_KEY = "OPEN_SECOND_BRAIN_SKILL_REWRITE_MODE", SKILL_REWRITE_JUDGE_CMD_CONFIG_KEY = "skill_rewrite_judge_cmd", SKILL_REWRITE_JUDGE_CMD_ENV_KEY = "OPEN_SECOND_BRAIN_SKILL_REWRITE_JUDGE_CMD";
 var init_config = __esm(() => {
+  init_connection_context();
   init_fs_atomic();
   init_secret_ref();
   init_platform_dirs();
@@ -4004,6 +4034,7 @@ var init_config = __esm(() => {
   });
   PULSE_COMMAND_WINDOW_MS = Object.freeze({ fallback: 2000, min: 0, max: 60000 });
   PULSE_WATCH_INTERVAL_S = Object.freeze({ fallback: 60, min: 5, max: 3600 });
+  MCP_SHARED_IDLE_EXIT_S = Object.freeze({ fallback: 600, min: 1, max: 86400 });
   HOST_NAME_RE = /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/;
   SESSION_CAPTURE_ROLES = ["user", "assistant", "system", "tool", "meta"];
 });
@@ -4987,6 +5018,10 @@ var init_package = __esm(() => {
       "scripts/o2b-aider.cmd",
       "scripts/_bun-precheck.sh",
       "scripts/_macos-sqlite.sh",
+      "scripts/_shared-forward.sh",
+      "native/forward/o2b-forward.c",
+      "native/forward/build.sh",
+      "native/forward/bin/",
       "README.md",
       "LICENSE",
       "pyproject.toml",
@@ -5021,6 +5056,7 @@ var init_package = __esm(() => {
       "check:hermes-scan": "bun run scripts/hermes-plugin-scan.ts",
       "hooks:install": "git config core.hooksPath .githooks && echo 'git hooks enabled (core.hooksPath=.githooks)'",
       "pack:check": "bun run scripts/pack-manifest.ts --check",
+      "test:mcp-modes": "bun run scripts/test-mcp-modes.ts",
       "catalog:build": "bun run scripts/feature-catalog.ts build",
       "catalog:check": "bun run scripts/feature-catalog.ts --check"
     },
@@ -10527,7 +10563,7 @@ var init_freeze_marker = __esm(() => {
 });
 
 // src/core/migration-gate.ts
-import { AsyncLocalStorage } from "node:async_hooks";
+import { AsyncLocalStorage as AsyncLocalStorage2 } from "node:async_hooks";
 import { mkdirSync as mkdirSync15, readFileSync as readFileSync20, realpathSync as realpathSync4, statSync as statSync16, unlinkSync as unlinkSync10 } from "node:fs";
 import { basename as basename12, dirname as dirname18, isAbsolute as isAbsolute3, join as join27, relative as relative7, resolve as resolve17, sep as sep6 } from "node:path";
 function gateRunKind(gate) {
@@ -10795,8 +10831,8 @@ var init_migration_gate = __esm(() => {
   });
   NAMES = new Map;
   HOLDERS = new Map;
-  JUDGE = new AsyncLocalStorage;
-  REFUSALS = new AsyncLocalStorage;
+  JUDGE = new AsyncLocalStorage2;
+  REFUSALS = new AsyncLocalStorage2;
 });
 
 // src/core/brain/vault-identity.ts
@@ -11543,10 +11579,10 @@ var init_fold_signals = __esm(() => {
 });
 
 // src/core/store/caller-reach.ts
-import { AsyncLocalStorage as AsyncLocalStorage2 } from "node:async_hooks";
-var storage;
+import { AsyncLocalStorage as AsyncLocalStorage3 } from "node:async_hooks";
+var storage2;
 var init_caller_reach = __esm(() => {
-  storage = new AsyncLocalStorage2;
+  storage2 = new AsyncLocalStorage3;
 });
 
 // src/core/store/read/read-view.ts
@@ -13107,13 +13143,13 @@ var init_origin_channel = __esm(() => {
 });
 
 // src/core/store/operation-scope.ts
-import { AsyncLocalStorage as AsyncLocalStorage3 } from "node:async_hooks";
+import { AsyncLocalStorage as AsyncLocalStorage4 } from "node:async_hooks";
 function activeOperationPrivate() {
-  return storage2.getStore()?.() ?? false;
+  return storage3.getStore()?.() ?? false;
 }
-var storage2;
+var storage3;
 var init_operation_scope = __esm(() => {
-  storage2 = new AsyncLocalStorage3;
+  storage3 = new AsyncLocalStorage4;
 });
 
 // src/core/store/dual-write.ts
@@ -15079,6 +15115,9 @@ function probeVaultDirectory(vault) {
   }
 }
 
+// src/core/doctor.ts
+init_connection_context();
+
 // src/core/install/launcher-check.ts
 import { lstatSync as lstatSync13, readFileSync as readFileSync31 } from "node:fs";
 import { join as join43 } from "node:path";
@@ -16691,7 +16730,7 @@ function doctor(opts) {
     results.push(...checkOpenclawInstallability(root));
   }
   const cg = checkCodegraph({
-    cwd: opts.cwd ?? process.cwd(),
+    cwd: opts.cwd ?? callerCwd(),
     vault: opts.vault,
     scanExtraPaths: opts.partner?.codegraph?.scanExtraPaths,
     disabled: codegraphCheckDisabled(opts)

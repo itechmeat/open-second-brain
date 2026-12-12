@@ -25,6 +25,7 @@
  * words - see the note that used to be blanket in `_json-mcp.ts`.
  */
 
+import { callerSpawnEnv } from "../../runtime/connection-context.ts";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
@@ -107,7 +108,13 @@ export interface CopilotRunner {
 const defaultRunner: CopilotRunner = {
   available(): boolean {
     try {
-      const r = Bun.spawnSync({ cmd: ["copilot", "--version"], stdout: "pipe", stderr: "pipe" });
+      const r = Bun.spawnSync({
+        cmd: ["copilot", "--version"],
+        stdout: "pipe",
+        stderr: "pipe",
+        // The session's PATH in the shared MCP process; nothing elsewhere.
+        ...callerSpawnEnv(),
+      });
       return r.exitCode === 0;
     } catch {
       return false;

@@ -206,9 +206,67 @@ jobs:
             --generate-notes \
             "${prerelease_args[@]}"
 
+  # The stdio forwarder of the shared MCP process (`native/forward/`), built
+  # for every platform the package carries it for, twice, and the two builds
+  # must be byte-identical (the same steps as CI's `forwarder` job). The
+  # binaries pass to the publish job as this run's artifacts; this job
+  # publishes nothing and needs no write permission.
+  forwarder:
+    name: Build forwarder (${{ matrix.platform }})
+    needs: verify
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - platform: linux-x64
+            runner: ubuntu-26.04
+          - platform: linux-arm64
+            runner: ubuntu-24.04-arm
+          - platform: darwin-x64
+            runner: macos-15-intel
+          - platform: darwin-arm64
+            runner: macos-15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install musl (Linux static build)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends musl-tools
+
+      - name: Build twice and compare
+        env:
+          EXPECTED: ${{ matrix.platform }}
+        run: |
+          set -euo pipefail
+          test "$(bash native/forward/build.sh --print)" = "$EXPECTED"
+          bash native/forward/build.sh
+          first=$(shasum -a 256 "native/forward/bin/$EXPECTED/o2b-forward" | cut -d' ' -f1)
+          mv "native/forward/bin/$EXPECTED/o2b-forward" "$RUNNER_TEMP/o2b-forward.first"
+          bash native/forward/build.sh
+          second=$(shasum -a 256 "native/forward/bin/$EXPECTED/o2b-forward" | cut -d' ' -f1)
+          echo "sha256 $first $second"
+          test "$first" = "$second"
+          "native/forward/bin/$EXPECTED/o2b-forward" --print-socket "$PWD" bun mcp
+
+      - name: Hand the binary to the publish job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-forwarder-${{ matrix.platform }}
+          path: native/forward/bin/${{ matrix.platform }}/o2b-forward
+          if-no-files-found: error
+          retention-days: 7
+
   publish:
     name: Publish registry package
-    needs: verify
+    needs: [verify, forwarder]
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     concurrency:
       group: registry-publish-open-second-brain
@@ -252,6 +310,27 @@ jobs:
       - name: Compare release tag to package version
         run: bun run scripts/publish-plan.ts --compare-only
 
+      # The four forwarder binaries the `forwarder` job built go where the
+      # package's `files` and `package-files.txt` expect them, executable,
+      # before the pack; the tarball check below refuses a release without
+      # all four (`--release`).
+      - name: Fetch the forwarder binaries
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-forwarder-*
+          path: ${{ runner.temp }}/forwarder
+
+      - name: Place the forwarder binaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          for platform in linux-x64 linux-arm64 darwin-x64 darwin-arm64; do
+            mkdir -p "native/forward/bin/$platform"
+            install -m 0755 "$RUNNER_TEMP/forwarder/release-forwarder-$platform/o2b-forward" \
+              "native/forward/bin/$platform/o2b-forward"
+          done
+          ls -l native/forward/bin/*/o2b-forward
+
       - name: Pack checked tarball
         id: pack
         shell: bash
@@ -260,7 +339,7 @@ jobs:
           version=$(node -p "require('./package.json').version")
           tarball="$RUNNER_TEMP/open-second-brain-$version.tgz"
           npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP" >/dev/null
-          bun run scripts/pack-manifest.ts --tarball "$tarball"
+          bun run scripts/pack-manifest.ts --tarball "$tarball" --release
           echo "path=$tarball" >> "$GITHUB_OUTPUT"
 
       - name: Decide whether to publish

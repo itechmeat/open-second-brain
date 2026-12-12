@@ -6,6 +6,7 @@
  * registry, which preserves the public KNOWLEDGE_TOOLS surface.
  */
 
+import { callerCwd } from "../../core/runtime/connection-context.ts";
 import { resolveAgentName } from "../../core/config.ts";
 import { isoSecond } from "../../core/brain/time.ts";
 import { normalizeAgentArgument } from "../../core/agent-identity.ts";
@@ -398,7 +399,7 @@ export function toolBrainCodegraphReport(
   ctx: ServerContext,
   _args: Record<string, unknown>,
 ): Record<string, unknown> {
-  const report = buildCodegraphReport({ cwd: process.cwd(), vault: ctx.vault });
+  const report = buildCodegraphReport({ cwd: callerCwd(), vault: ctx.vault });
   // The CLI binary, the project and the Cargo manifest are host paths
   // that may sit outside every root the server's egress pass knows (a
   // package manager's bin folder, a checkout under /srv): each is named

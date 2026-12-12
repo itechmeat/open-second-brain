@@ -35,9 +35,9 @@ sandbox-vault/
 .claude/worktrees/
 .code-ranker/
 
-# Agentic-playbooks runner artifacts (never committed; exclude from lint/fmt)
-.apb/runs/
-.apb/tmp/
+# Local agentic-playbooks workspace: not part of the product, never
+# committed (also keeps lint and fmt out of it).
+.apb/
 
 # Local zg (zvec-grep) index. Listed here, not in .git/info/exclude, because
 # oxfmt reads .gitignore only and would otherwise format its manifest.
@@ -49,3 +49,7 @@ sandbox-vault/
 # Operator-handed external review scratch: never tracked (security reproductions stay out of the public repository)
 .reviews/
 .grok/
+
+# The stdio forwarder's binaries: built by native/forward/build.sh (and in CI),
+# never committed.
+native/forward/bin/

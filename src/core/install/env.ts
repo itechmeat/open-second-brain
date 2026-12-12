@@ -12,6 +12,7 @@
  * layer they share; nothing here writes to stdout or exits.
  */
 
+import { callerCwd } from "../runtime/connection-context.ts";
 import { homedir } from "node:os";
 
 import { discoverConfig } from "../config.ts";
@@ -61,7 +62,7 @@ export function buildInstallEnv(input: InstallEnvInput): InstallEnv {
   return {
     vault: input.vault,
     home: input.home ?? homedir(),
-    cwd: input.cwd ?? process.cwd(),
+    cwd: input.cwd ?? callerCwd(),
     env,
     now: input.now ?? new Date(),
     origin: installOrigin(),

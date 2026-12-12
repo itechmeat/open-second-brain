@@ -1,6 +1,11 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 8425134 bytes
-# Maximum unpacked size: 28606480 bytes
+# Maximum packed size: 8507212 bytes
+# Maximum unpacked size: 28887549 bytes
+# Optional paths (`? <path>`): packed when built, never required.
+? native/forward/bin/linux-x64/o2b-forward
+? native/forward/bin/linux-arm64/o2b-forward
+? native/forward/bin/darwin-x64/o2b-forward
+? native/forward/bin/darwin-arm64/o2b-forward
 .claude-plugin/marketplace.json
 .claude-plugin/plugin.json
 .codex-plugin/plugin.json
@@ -61,6 +66,8 @@ hooks/stop-advisory-deliver.ts
 hooks/stop-log-guardrail.ts
 hooks/subagent-inject.ts
 hooks/view-render.ts
+native/forward/build.sh
+native/forward/o2b-forward.c
 openclaw.plugin.json
 openclaw/index.js
 package.json
@@ -95,6 +102,7 @@ schemas/brain/retention-review.schema.json
 schemas/brain/search-query.schema.json
 scripts/_bun-precheck.sh
 scripts/_macos-sqlite.sh
+scripts/_shared-forward.sh
 scripts/o2b
 scripts/o2b-aider
 scripts/o2b-aider.cmd
@@ -327,6 +335,7 @@ src/cli/main.ts
 src/cli/maintenance-cron.ts
 src/cli/mcp-drain.ts
 src/cli/mcp-fault-guard.ts
+src/cli/mcp-shared.ts
 src/cli/onboarding.ts
 src/cli/output.ts
 src/cli/partner-codegraph-cron.ts
@@ -354,6 +363,8 @@ src/cli/search/verbs/status.ts
 src/cli/search/verbs/vector-backfill.ts
 src/cli/search/verbs/watch.ts
 src/cli/setup.ts
+src/cli/shared-doctor.ts
+src/cli/shared-update.ts
 src/cli/sorted-replacer.ts
 src/cli/state.ts
 src/cli/stdin.ts
@@ -1513,7 +1524,9 @@ src/core/repairs/types.ts
 src/core/repairs/undo.ts
 src/core/route-scope.ts
 src/core/runtime/collect-garbage.ts
+src/core/runtime/connection-context.ts
 src/core/runtime/host-facts.ts
+src/core/runtime/session-only-env.ts
 src/core/scope-key.ts
 src/core/search/activation/decay.ts
 src/core/search/activation/store.ts
@@ -2058,6 +2071,15 @@ src/mcp/resources.ts
 src/mcp/schema-tools.ts
 src/mcp/search-tools.ts
 src/mcp/server.ts
+src/mcp/shared/control.ts
+src/mcp/shared/fd-channel.ts
+src/mcp/shared/handed-over.ts
+src/mcp/shared/launch.ts
+src/mcp/shared/libc.ts
+src/mcp/shared/lock.ts
+src/mcp/shared/protocol.ts
+src/mcp/shared/server.ts
+src/mcp/shared/watch-module.ts
 src/mcp/skill-tools.ts
 src/mcp/stale-server.ts
 src/mcp/stdio.ts

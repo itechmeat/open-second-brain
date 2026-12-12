@@ -54,6 +54,8 @@ import { CliError, parseFlags } from "./argparse.ts";
 import { describeErrorChain } from "./output.ts";
 import type { McpSignalDrainHandle } from "./mcp-drain.ts";
 import { installMcpFaultGuard } from "./mcp-fault-guard.ts";
+import { callerCwd } from "../core/runtime/connection-context.ts";
+import type { McpLaunch } from "../mcp/shared/launch.ts";
 import {
   NoVaultConfiguredError,
   normalizeFlagString,
@@ -591,6 +593,10 @@ async function cmdDoctor(argv: string[]): Promise<number> {
     if (parity) results.push(parity);
     // Also outside `doctor()`, which is bundled into the OpenClaw artifact.
     results.push(checkSelfHealUpgrade(vault));
+    // The shared MCP process: the mode a session takes, the process, the
+    // leftovers (`./shared-doctor.ts`); outside `doctor()` for the same reason.
+    const { checkSharedMcp } = await import("./shared-doctor.ts");
+    results.push(await checkSharedMcp({ configPath: config, env: process.env }));
   } catch (exc) {
     process.stderr.write(`error: doctor failed: ${(exc as Error).message ?? exc}\n`);
     return DOCTOR_EXIT.failed;
@@ -1024,17 +1030,14 @@ function quoteRefusedValue(value: string): string {
   );
 }
 
-async function cmdMcp(argv: string[]): Promise<number> {
-  // `o2b mcp token` is a management sub-dispatcher, not the server: it
-  // mints, rotates, revokes and lists the named per-agent tokens in the
-  // vault's store. Routed before any flag parsing - the server's schema
-  // would read `token` as a stray positional and start serving - and it
-  // is dispatched through the same switch-case-visible `mcp` command, so
-  // the manifest census stays untouched.
-  if (argv[0] === "token") {
-    const { handleMcpTokenCommand } = await import("./bootstrap/index.ts");
-    return await handleMcpTokenCommand(argv.slice(1));
-  }
+export type { McpLaunch } from "../mcp/shared/launch.ts";
+
+export async function resolveMcpLaunch(
+  argv: string[],
+  err: (text: string) => void = (text) => {
+    process.stderr.write(text);
+  },
+): Promise<McpLaunch | number> {
   const { flags } = parseFlags(argv, {
     vault: { type: "string" },
     config: { type: "string" },
@@ -1063,11 +1066,13 @@ async function cmdMcp(argv: string[]): Promise<number> {
   if (toolProfileFlag !== undefined) {
     const { DREAM_EXECUTOR_PROFILE, serveDreamExecutor } = await import("../mcp/dream-executor.ts");
     if (toolProfileFlag === DREAM_EXECUTOR_PROFILE) {
-      return await serveDreamExecutor({
-        env: process.env,
-        configPath: (flags["config"] as string | undefined) ?? defaultConfigPath(),
-        vault: normalizeFlagString(flags["vault"] as string | undefined) ?? null,
-      });
+      const dreamConfigPath = (flags["config"] as string | undefined) ?? defaultConfigPath();
+      const dreamVault = normalizeFlagString(flags["vault"] as string | undefined) ?? null;
+      return {
+        kind: "dream",
+        run: () =>
+          serveDreamExecutor({ env: process.env, configPath: dreamConfigPath, vault: dreamVault }),
+      };
     }
   }
 
@@ -1080,13 +1085,13 @@ async function cmdMcp(argv: string[]): Promise<number> {
   const explicitScope =
     (flags["scope"] as string | undefined) ?? (writerOnly ? TOOL_SCOPE.writer : undefined);
   if (explicitScope !== undefined && !isToolScope(explicitScope)) {
-    process.stderr.write(
+    err(
       `o2b mcp: invalid --scope value: ${explicitScope}; expected one of: ${TOOL_SCOPES.join(", ")}\n`,
     );
     return 2;
   }
   if (writerOnly && explicitScope !== TOOL_SCOPE.writer) {
-    process.stderr.write(`o2b mcp: --writer-only conflicts with --scope ${explicitScope}\n`);
+    err(`o2b mcp: --writer-only conflicts with --scope ${explicitScope}\n`);
     return 2;
   }
 
@@ -1100,7 +1105,7 @@ async function cmdMcp(argv: string[]): Promise<number> {
   // so a control character in it reaches stderr escaped.
   const hostTargetFlag = flags["host-target"] as string | undefined;
   if (hostTargetFlag !== undefined && !isInstallTargetId(hostTargetFlag)) {
-    process.stderr.write(
+    err(
       `o2b mcp: invalid --host-target value: ${quoteRefusedValue(hostTargetFlag)}; ` +
         `expected one of: ${INSTALL_TARGET_IDS.join(", ")}\n`,
     );
@@ -1116,7 +1121,7 @@ async function cmdMcp(argv: string[]): Promise<number> {
   const harnessFlag = flags["harness"] as string | undefined;
   const { HARNESS_IDS, isHarnessId } = await import("../core/brain/scoped-rules.ts");
   if (harnessFlag !== undefined && !isHarnessId(harnessFlag)) {
-    process.stderr.write(
+    err(
       `o2b mcp: invalid --harness value: ${quoteRefusedValue(harnessFlag)}; ` +
         `expected one of: ${HARNESS_IDS.join(", ")}\n`,
     );
@@ -1125,20 +1130,18 @@ async function cmdMcp(argv: string[]): Promise<number> {
   const harness = harnessFlag as HarnessId | undefined;
   // Captured once, at launch: the project scope is the directory the
   // runtime started this server in, not wherever a later chdir points.
-  const workspaceDir = process.cwd();
+  const workspaceDir = callerCwd();
 
   const config = (flags["config"] as string | undefined) ?? defaultConfigPath();
-  const transport = flags["transport"] as string;
+  const transport = flags["transport"] as "stdio" | "http";
   if (transport !== "stdio" && transport !== "http") {
-    process.stderr.write(
-      `o2b mcp: invalid --transport value: ${transport}; expected one of: stdio, http\n`,
-    );
+    err(`o2b mcp: invalid --transport value: ${transport}; expected one of: stdio, http\n`);
     return 2;
   }
   const rawPort = flags["port"] as string;
   const port = Number(rawPort);
   if (!Number.isInteger(port) || port < 0 || port > 65535) {
-    process.stderr.write(`o2b mcp: --port must be an integer from 0 to 65535\n`);
+    err(`o2b mcp: --port must be an integer from 0 to 65535\n`);
     return 2;
   }
   const host = flags["host"] as string;
@@ -1176,7 +1179,7 @@ async function cmdMcp(argv: string[]): Promise<number> {
       (apiKey === undefined || apiKey === "") &&
       !(await mintedTokenKnown({ vault: mapVault, configPath: config }))
     ) {
-      process.stderr.write(
+      err(
         "o2b mcp: --api-key (or OPEN_SECOND_BRAIN_MCP_API_KEY) or at least one minted agent token " +
           "is required when --transport http binds a non-loopback --host\n",
       );
@@ -1198,7 +1201,7 @@ async function cmdMcp(argv: string[]): Promise<number> {
     ...(explicitWindow !== undefined ? { explicitWindow } : {}),
   });
   if (surface.unknownProfile !== undefined) {
-    process.stderr.write(
+    err(
       `o2b mcp: unknown tool profile "${surface.unknownProfile}" ` +
         `(from ${flags["tool-profile"] !== undefined ? "--tool-profile" : "mcp_tool_profile / OPEN_SECOND_BRAIN_MCP_TOOL_PROFILE"}); ` +
         `refusing to start rather than serve the full surface ` +
@@ -1211,7 +1214,7 @@ async function cmdMcp(argv: string[]): Promise<number> {
   const capabilityWindow = surface.window;
 
   if (flags["probe"]) {
-    return await runMcpProbe({
+    const probe = {
       vault: flags["vault"] as string | undefined,
       config,
       scope,
@@ -1219,15 +1222,72 @@ async function cmdMcp(argv: string[]): Promise<number> {
       json: Boolean(flags["json"]),
       capabilityWindow,
       hostTarget,
-    });
+    };
+    return { kind: "probe", run: () => runMcpProbe(probe) };
   }
 
   // The vault is optional (design D14): a server with none starts, answers
   // `second_brain_status` and the store tools, and refuses each
   // vault-adapter tool by name.
   const vault = resolveOptionalVault(flags["vault"] as string | undefined, config);
-  const vaultLabel = vault ?? "none";
   const repoRoot = (flags["repo"] as string | undefined) ?? null;
+  return {
+    kind: "serve",
+    scope,
+    serverName,
+    capabilityWindow,
+    hostTarget,
+    harness,
+    workspaceDir,
+    config,
+    transport,
+    host,
+    port,
+    apiKey,
+    vault,
+    repoRoot,
+  };
+}
+
+async function cmdMcp(argv: string[]): Promise<number> {
+  // `o2b mcp token` is a management sub-dispatcher, not the server: it
+  // mints, rotates, revokes and lists the named per-agent tokens in the
+  // vault's store. Routed before any flag parsing - the server's schema
+  // would read `token` as a stray positional and start serving - and it
+  // is dispatched through the same switch-case-visible `mcp` command, so
+  // the manifest census stays untouched.
+  if (argv[0] === "token") {
+    const { handleMcpTokenCommand } = await import("./bootstrap/index.ts");
+    return await handleMcpTokenCommand(argv.slice(1));
+  }
+  // The shared MCP process's own verbs (`serve`, `status`, `drain`):
+  // routed before flag parsing for the reason `token` is.
+  if (argv[0] === "shared") {
+    const { cmdMcpShared } = await import("./mcp-shared.ts");
+    return await cmdMcpShared(argv.slice(1));
+  }
+  const launch = await resolveMcpLaunch(argv);
+  if (typeof launch === "number") return launch;
+  if (launch.kind !== "serve") return await launch.run();
+  const {
+    scope,
+    serverName,
+    capabilityWindow,
+    hostTarget,
+    harness,
+    workspaceDir,
+    config,
+    transport,
+    host,
+    port,
+    apiKey,
+    vault,
+    repoRoot,
+  } = launch;
+  const vaultLabel = vault ?? "none";
+  // The HTTP transport's module is an HTTP server's alone: a stdio server
+  // never loads it.
+  const loadHttp = (): Promise<typeof import("../mcp/http.ts")> => import("../mcp/http.ts");
 
   // A served transport outlives every other verb, so it is the one place
   // a stray rejection from core can end the process mid-session, and
@@ -1518,6 +1578,21 @@ async function cmdUninstall(argv: string[]): Promise<number> {
     "remove-cli": { type: "boolean" },
   });
   const config = (flags["config"] as string | undefined) ?? defaultConfigPath();
+  // The shared MCP processes of this install go first, with their sockets,
+  // locks and logs (`./shared-update.ts`): drained, their watch module with
+  // them, so the watch step below finds no service of theirs.
+  const shared = flags["apply-local"]
+    ? await (
+        await import("./shared-update.ts")
+      ).sharedUpdateStep({
+        configPath: config,
+        env: process.env,
+        running: SERVER_VERSION,
+        dryRun: false,
+        uninstall: true,
+        startWatch: async () => null,
+      })
+    : null;
   // The pulse board's watch service and its unit go with the machine-local
   // state (design D10.1): stopped and removed before the config that
   // finds the store goes. The watch unit is `--apply-local`'s alone.
@@ -1531,6 +1606,10 @@ async function cmdUninstall(argv: string[]): Promise<number> {
     applyLocal: Boolean(flags["apply-local"]) && watch?.serviceStillRuns !== true,
   });
   process.stdout.write(renderPlan(plan));
+  if (shared !== null) {
+    const { describeSharedUpdate } = await import("./shared-update.ts");
+    process.stdout.write(`${describeSharedUpdate(shared)}\n`);
+  }
   for (const line of watch?.lines ?? []) process.stdout.write(`${line}\n`);
   let returnCode = watch?.serviceStillRuns === true ? 1 : 0;
   if (flags["remove-cli"]) {

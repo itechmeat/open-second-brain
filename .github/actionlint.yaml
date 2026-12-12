@@ -1,6 +1,8 @@
 # Local lint of the workflows with actionlint (CI does not run it). Its
 # built-in list of GitHub-hosted runner labels predates `ubuntu-26.04`, the
-# image every Linux job here is pinned to, and reads it as unknown.
+# image every Linux job here is pinned to, and `macos-15-intel`, the x64
+# macOS image the forwarder job builds on, and reads them as unknown.
 self-hosted-runner:
   labels:
     - ubuntu-26.04
+    - macos-15-intel

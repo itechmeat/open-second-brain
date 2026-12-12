@@ -637,6 +637,13 @@ export const CLI_CENSUS: Readonly<Record<string, CliRow>> = Object.freeze({
   // drives every tool of the full table; the dream executor's three tools
   // (`o2b mcp --tool-profile dream-executor`) are not driven by the census.
   mcp: o("server"),
+  // The shared MCP process and its three control requests (behind the
+  // OPEN_SECOND_BRAIN_SHARED_SERVER switch): its socket, lock and log live in
+  // the user's runtime folder, and its tools pass the same guards as `mcp`.
+  "mcp shared drain": o("server"),
+  "mcp shared handover": o("server"),
+  "mcp shared serve": o("server"),
+  "mcp shared status": o("server"),
   "mcp token list": r,
   "mcp token mint": w(V, [
     "mcp",
