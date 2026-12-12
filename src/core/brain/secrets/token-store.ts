@@ -162,8 +162,8 @@ export class McpTokenStoreError extends Error {
 }
 
 /**
- * A mint refused for the agent it named: a placeholder name, one the
- * identity layer treats as absent ({@link isPlaceholderAgentName}). A
+ * A mint refused for the agent it named: a blank or placeholder name, one
+ * the identity layer treats as absent ({@link isPlaceholderAgentName}). A
  * credential under such a name would give its holder an identity no log
  * can tell from any other holder of the same name, so the mint is where
  * it stops. The surfaces that mint present it as a usage refusal: the
@@ -407,7 +407,14 @@ function validatedName(name: string): string {
 
 function validatedAgent(name: string, agent: string): string {
   const trimmed = agent.trim();
-  if (trimmed.length === 0) throw new McpTokenStoreError("token agent must not be empty");
+  // A blank name is one the identity layer treats as absent too: the
+  // same refusal, so every command answers it as the operator's flag.
+  if (trimmed.length === 0) {
+    throw new McpTokenPlaceholderAgentError(
+      `minting ${name} requires a real agent identity: the agent name is empty. ` +
+        "Re-run with --agent <name>.",
+    );
+  }
   if (isPlaceholderAgentName(trimmed)) {
     throw new McpTokenPlaceholderAgentError(
       `minting ${name} requires a real agent identity: ${JSON.stringify(trimmed)} is a ` +
