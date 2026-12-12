@@ -122,3 +122,58 @@ describe("the log read of topics-by-project", () => {
     expect(fold.topics.get(topic)!.scope).toBe("project:atlas");
   });
 });
+
+describe("what a shared topic's project rests on", () => {
+  test("only shared records and shared assignments: a machine without private decides alike", () => {
+    const old = Date.now() - 60 * DAY;
+    const topic = (title: string) => {
+      const id = newUlid(old);
+      append(store, [
+        {
+          partition: "shared",
+          stream: "topics",
+          kind: "topic-create",
+          topic: id,
+          body: { authority: "model", title, scope: "personal" },
+        },
+      ]);
+      return id;
+    };
+    const assign = (partition: "shared" | "private", t: string, record: string) =>
+      append(store, [
+        {
+          partition,
+          stream: "topics",
+          kind: "assign",
+          topic: t,
+          body: { authority: "model", record },
+        },
+      ]);
+    // One shared note naming atlas and one private note it holds.
+    const mixed = topic("Mixed holdings");
+    assign("shared", mixed, note("Shared step", "atlas").id);
+    assign("private", mixed, note("Private step", null, "private").id);
+    // Two shared notes naming atlas, held only through private assignments.
+    const hidden = topic("Held in private");
+    assign("private", hidden, note("First hidden step", "atlas").id);
+    assign("private", hidden, note("Second hidden step", "atlas").id);
+
+    const full = readRepairState(store, [topicsByProjectRule], Date.now());
+    const sharedOnly = {
+      ...full,
+      store: {
+        ...full.store!,
+        records: full.store!.records.filter((r) => !full.store!.privateIds.has(r.id)),
+        privateIds: new Set<string>(),
+      },
+    };
+    const projects = (state: typeof full) =>
+      topicsByProjectRule
+        .detect(state)
+        .map((v) => v.target)
+        .filter((t) => t.startsWith("topic-project:"))
+        .toSorted();
+    expect(projects(full)).toEqual(projects(sharedOnly));
+    expect(projects(full)).toEqual([`topic-project:${mixed}`]);
+  });
+});

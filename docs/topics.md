@@ -135,7 +135,7 @@ Every project a shared topic belongs to has a hub page, `hubs/<project>.md` in t
 
 A content repair (`topics-by-project`, see [updating.md](updating.md)) keeps the topics an earlier release made usable, on its own and undoably:
 
-- **Their project.** A topic of the personal scope that you did not make, whose records name exactly one project (by at least two of them, or by its only record), joins that project. A shared topic reads only its shared records for this.
+- **Their project.** A topic of the personal scope that you did not make, whose records name exactly one project (by at least two of them, or by its only record), joins that project. A shared topic reads only the shared records its shared records hold, so a private record or a private assignment never decides it and a machine without the private partition decides alike.
 - **Dormant.** An active topic with no record in the quiet period (`topics.quiet_days`, 30 days), whose status you never set, reads as Dormant: its page and its hub say so, the session start and the nightly routing leave it out, and nothing is closed, hidden or deleted. It is Active again as soon as anything is recorded on it (a note an agent attaches by name, an assignment, a status), and quiet again later it is marked again.
 - **Merges** are never made by the repair: small topics of one project that look like one are asked about in the nightly queue (see "Proposes" above).
 

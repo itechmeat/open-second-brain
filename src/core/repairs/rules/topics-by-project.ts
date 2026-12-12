@@ -9,8 +9,10 @@
  *  - **Project.** A topic of the personal scope that the owner did not
  *    create, whose held records name exactly one project, by at least two
  *    of them (or by its only record), gets that project
- *    (`topic-project`). A shared topic reads only its shared records'
- *    projects, so nothing a private record says reaches a shared record.
+ *    (`topic-project`). A shared topic reads only the shared records its
+ *    shared records hold (a private assignment counts for nothing), so
+ *    nothing private reaches a shared record and a machine without the
+ *    private partition decides alike.
  *    A record that names no project counts for nothing; two projects
  *    named leave the topic as it is.
  *  - **Dormant.** An active topic with no topic record inside the quiet
@@ -118,25 +120,29 @@ export const topicsByProjectRule: RepairRule = {
         isTopicRecordKind(r.kind) || r.kind === TOPIC_PROJECT_KIND || r.kind === TOPIC_DORMANT_KIND,
     );
     const fold = foldTopics(topicRecords, { privateIds: store.privateIds });
-    // The projects the records each topic holds name, shared and private apart.
-    const named = new Map<
-      string,
-      { shared: Map<string, number>; all: Map<string, number>; held: number }
-    >();
+    // A shared topic's project rests on shared records alone: the shared
+    // notes its shared records hold, so a machine without the private
+    // partition decides alike and nothing private shapes a shared record.
+    const sharedFold = foldTopics(topicRecords.filter((r) => !store.privateIds.has(r.id)));
+    type Tally = { projects: Map<string, number>; held: number };
+    const count = (tallies: Map<string, Tally>, topic: string, project: string | null): void => {
+      const tally = tallies.get(topic) ?? { projects: new Map(), held: 0 };
+      tally.held += 1;
+      if (project !== null) tally.projects.set(project, (tally.projects.get(project) ?? 0) + 1);
+      tallies.set(topic, tally);
+    };
+    // The projects the records each topic holds name: every record (for a
+    // private topic) and the shared ones (for a shared topic).
+    const allTallies = new Map<string, Tally>();
+    const sharedTallies = new Map<string, Tally>();
     for (const record of store.records) {
       if (record.kind !== "log-event" && record.kind !== "signal") continue;
-      const topic = topicOfRecord(fold, record);
-      if (topic === null) continue;
-      const tally = named.get(topic) ?? { shared: new Map(), all: new Map(), held: 0 };
-      tally.held += 1;
       const project = recordProject(record);
-      if (project !== null) {
-        tally.all.set(project, (tally.all.get(project) ?? 0) + 1);
-        if (!store.privateIds.has(record.id)) {
-          tally.shared.set(project, (tally.shared.get(project) ?? 0) + 1);
-        }
-      }
-      named.set(topic, tally);
+      const topic = topicOfRecord(fold, record);
+      if (topic !== null) count(allTallies, topic, project);
+      if (store.privateIds.has(record.id)) continue;
+      const shared = topicOfRecord(sharedFold, record);
+      if (shared !== null) count(sharedTallies, shared, project);
     }
     // Topics whose create or status the owner wrote: never repaired over.
     const ownerCreate = new Set<string>();
@@ -154,15 +160,9 @@ export const topicsByProjectRule: RepairRule = {
       if (topic.mergedInto !== null) continue;
       const partition = topic.private ? "private" : "shared";
       if (topic.scope === TOPIC_PERSONAL_SCOPE && !ownerCreate.has(topic.id)) {
-        const tally = named.get(topic.id);
-        const counts =
-          tally === undefined
-            ? new Map<string, number>()
-            : topic.private
-              ? tally.all
-              : tally.shared;
-        if (counts.size === 1 && tally !== undefined) {
-          const [project, count] = [...counts][0]!;
+        const tally = (topic.private ? allTallies : sharedTallies).get(topic.id);
+        if (tally !== undefined && tally.projects.size === 1) {
+          const [project, count] = [...tally.projects][0]!;
           const target = topicProjectTarget(topic.id);
           if (count >= Math.min(2, tally.held) && !store.exempt(TOPICS_BY_PROJECT_RULE, target)) {
             out.push({ target, partition, detail: { topic: topic.id, project } });
