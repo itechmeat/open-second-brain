@@ -72,6 +72,8 @@ export interface RepositoryRoot {
    * repository's folder for a linked worktree, the bare repository itself.
    */
   readonly folder: string;
+  /** The folder holding the `.git` the walk found: the checkout itself, a linked worktree's own. */
+  readonly checkout: string;
   /**
    * The repository's git directory that holds its `config`: the common
    * directory (`.git` of the main working tree, a bare repository), the
@@ -83,12 +85,12 @@ export interface RepositoryRoot {
 
 /** The repository root for a folder `d` whose `.git` is a file. */
 function rootFromGitFile(d: string): RepositoryRoot {
-  const unknown: RepositoryRoot = { name: basename(d), folder: d, gitDir: null };
+  const unknown: RepositoryRoot = { name: basename(d), folder: d, checkout: d, gitDir: null };
   const line = firstLine(join(d, ".git"));
   const match = line === null ? null : /^gitdir:\s*(.+?)\s*$/.exec(line);
   if (match === null) return unknown;
   const gitdir = resolve(d, match[1]!);
-  const own: RepositoryRoot = { name: basename(d), folder: d, gitDir: gitdir };
+  const own: RepositoryRoot = { name: basename(d), folder: d, checkout: d, gitDir: gitdir };
   const common = firstLine(join(gitdir, "commondir"));
   if (common === null || common.trim() === "") return own;
   const commonDir = resolve(gitdir, common.trim());
@@ -97,20 +99,22 @@ function rootFromGitFile(d: string): RepositoryRoot {
     // The main repository's folder, a file system root included (its name
     // is empty, and no caller takes a root for a project).
     const main = dirname(commonDir);
-    return { name: basename(main), folder: main, gitDir: commonDir };
+    return { name: basename(main), folder: main, checkout: d, gitDir: commonDir };
   }
   const bare = /\.git$/i.test(name) ? name.slice(0, -".git".length) : name;
   return bare === ""
     ? { ...own, gitDir: commonDir }
-    : { name: bare, folder: commonDir, gitDir: commonDir };
+    : { name: bare, folder: commonDir, checkout: d, gitDir: commonDir };
 }
 
 /** The repository root of `dir` (see the module docblock), or `null` when it is in no repository. */
 export function repositoryRoot(dir: string): RepositoryRoot | null {
   for (let d = resolve(dir); ; d = dirname(d)) {
     const entry = gitEntry(d);
-    if (entry === "dir") return { name: basename(d), folder: d, gitDir: join(d, ".git") };
-    if (entry === "other") return { name: basename(d), folder: d, gitDir: null };
+    if (entry === "dir") {
+      return { name: basename(d), folder: d, checkout: d, gitDir: join(d, ".git") };
+    }
+    if (entry === "other") return { name: basename(d), folder: d, checkout: d, gitDir: null };
     if (entry === "file") return rootFromGitFile(d);
     if (dirname(d) === d) return null;
   }

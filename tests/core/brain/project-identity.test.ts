@@ -80,12 +80,27 @@ describe("remoteRepositoryName", () => {
     for (const [url, want] of cases) expect([url, remoteRepositoryName(url)]).toEqual([url, want]);
   });
 
+  test("a one-letter ssh host alias is a host, with or without a user; a drive path stays a path", () => {
+    const cases: Array<[string, string | null]> = [
+      ["h:org/atlas.git", "atlas"],
+      ["git@h:org/atlas.git", "atlas"],
+      ["C:/repos/atlas.git", null],
+      ["C:\\repos\\atlas.git", null],
+      ["d:\\atlas", null],
+    ];
+    for (const [url, want] of cases) expect([url, remoteRepositoryName(url)]).toEqual([url, want]);
+  });
+
   test("a query, a fragment or an inline comment never reaches the name", () => {
     const cases: Array<[string, string | null]> = [
       ["https://host/org/atlas.git?token=s3cret", "atlas"],
       ["https://host/org/atlas.git#main", "atlas"],
       ["https://host/org/atlas?ref=x#y", "atlas"],
       ["git@host:org/atlas.git?x=1", "atlas"],
+      // A query or a fragment right after the host holds no repository path.
+      ["https://git.example?token=/secret-token", null],
+      ["https://git.example#/secret-token", null],
+      ["https://alice@git.example?x=/org/secret-token.git", null],
     ];
     for (const [url, want] of cases) expect([url, remoteRepositoryName(url)]).toEqual([url, want]);
     const root = mkTemp("o2b-identity-query-");
@@ -98,10 +113,19 @@ describe("remoteRepositoryName", () => {
       const id = projectIdentityOf(main, null, opts(root));
       expect([line, id]).toEqual([line, { key: "atlas", name: "atlas", via: "remote" }]);
     }
-    const leaky = repo(join(root, "leaky"), origin("https://h/o/atlas.git?token=s3cret"));
-    const text = JSON.stringify(projectIdentityOf(leaky, null, opts(root)));
-    expect(text).not.toContain("token");
-    expect(text).not.toContain("s3cret");
+    for (const url of ["https://h/o/atlas.git?token=s3cret", "https://h?token=/s3cret"]) {
+      const leaky = repo(join(root, "leaky"), origin(url));
+      const text = JSON.stringify(projectIdentityOf(leaky, null, opts(root)));
+      expect(text).not.toContain("token");
+      expect(text).not.toContain("s3cret");
+    }
+    // The folder names a repository whose remote holds no repository path.
+    const hostOnly = repo(join(root, "host-query"), origin("https://h?token=/s3cret"));
+    expect(projectIdentityOf(hostOnly, null, opts(root))).toEqual({
+      key: "host-query",
+      name: "host-query",
+      via: "repository",
+    });
   });
 });
 
@@ -219,6 +243,40 @@ describe("projectIdentityOf", () => {
 
     expect(projectIdentityOf(null, null, opts(root))).toBeNull();
     expect(projectIdentityOf("", null, opts(root))).toBeNull();
+  });
+
+  test("a remote defined in an included config file names the project; includes are bounded", () => {
+    const root = mkTemp("o2b-identity-include-");
+    const main = repo(join(root, "checkout-a"), "[include]\n\tpath = remote.cfg\n");
+    writeFileSync(join(main, ".git", "remote.cfg"), origin("https://h/o/atlas.git"));
+    expect(projectIdentityOf(main, null, opts(root))).toEqual({
+      key: "atlas",
+      name: "atlas",
+      via: "remote",
+    });
+    // An include that includes itself ends; the folder then names the project.
+    const loop = repo(join(root, "looping"), "[include]\n\tpath = config\n");
+    expect(projectIdentityOf(loop, null, opts(root))).toMatchObject({ key: "looping" });
+    // A conditional include is not followed: git decides it from facts this rule does not read.
+    const conditional = repo(
+      join(root, "conditional"),
+      '[includeIf "gitdir:~/work/"]\n\tpath = remote.cfg\n',
+    );
+    writeFileSync(join(conditional, ".git", "remote.cfg"), origin("https://h/o/atlas.git"));
+    expect(projectIdentityOf(conditional, null, opts(root))).toMatchObject({ key: "conditional" });
+  });
+
+  test("a linked worktree whose own folder is the home folder is no project, as the board says", () => {
+    const root = mkTemp("o2b-identity-home-worktree-");
+    const main = repo(join(root, "atlas"), origin("https://h/o/atlas.git"));
+    const home = worktree(main, join(root, "home"), "home");
+    mkdirSync(join(home, "notes"), { recursive: true });
+    expect(
+      projectIdentityOf(join(home, "notes"), null, { homeDir: home, tempRoots: [] }),
+    ).toBeNull();
+    // A worktree outside the refused folders still names the project.
+    const wt = worktree(main, join(root, "atlas-wt"), "atlas-wt");
+    expect(projectIdentityOf(wt, null, { homeDir: home, tempRoots: [] })?.key).toBe("atlas");
   });
 
   test("a remote that names no repository falls back to the folder; a bad config never throws", () => {

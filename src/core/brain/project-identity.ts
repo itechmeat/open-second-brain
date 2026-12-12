@@ -102,8 +102,10 @@ function isDirectory(path: string): boolean {
 
 /** A URL with a scheme (`https://`, `ssh://`, `file://`, `git+ssh://`). */
 const SCHEME_RE = /^[a-z][a-z0-9+.-]*:\/\//i;
-/** An scp-like remote, `[user@]host:path`, not a Windows drive (`C:\`). */
-const SCP_RE = /^(?:[^@/\\\s]+@)?[^/\\:\s]{2,}:(.*)$/;
+/** An scp-like remote, `[user@]host:path`; a one-letter host alias too (`h:org/x`). */
+const SCP_RE = /^(?:[^@/\\\s]+@)?[^@/\\:\s]+:(.*)$/;
+/** A Windows drive path (`C:\x`, `C:/x`, `C:`), which is on this machine, never an scp host. */
+const DRIVE_RE = /^[a-z]:(?:[/\\]|$)/i;
 
 /** A URL whose scheme names this machine's files, never a host. */
 const FILE_SCHEME_RE = /^file:\/\//i;
@@ -121,12 +123,14 @@ export function remoteRepositoryName(url: string): string | null {
   if (value === "" || FILE_SCHEME_RE.test(value)) return null;
   let path: string;
   if (SCHEME_RE.test(value)) {
-    const afterScheme = value.replace(SCHEME_RE, "");
+    // A query or a fragment ends the authority too (`https://host?x=/y`):
+    // cut before looking for the path, so its text never names one.
+    const afterScheme = value.replace(SCHEME_RE, "").replace(/[?#].*$/s, "");
     const slash = afterScheme.indexOf("/");
     // `https://host` with no slash names no path.
     path = slash === -1 ? "" : afterScheme.slice(slash);
   } else {
-    const scp = SCP_RE.exec(value);
+    const scp = DRIVE_RE.test(value) ? null : SCP_RE.exec(value);
     // A plain path (`/srv/git/x.git`, `../x`, `C:\\x`) is on this machine.
     if (scp === null) return null;
     path = scp[1]!;
@@ -140,22 +144,57 @@ export function remoteRepositoryName(url: string): string | null {
   return name === "" ? null : name;
 }
 
-/** The remotes a git `config` text names, `name` to `url`, in order. */
-function remotesOf(config: string): Array<{ name: string; url: string }> {
-  const out: Array<{ name: string; url: string }> = [];
+/** How deep `[include]` files are followed, as git bounds it. */
+const INCLUDE_DEPTH_MAX = 10;
+
+/**
+ * The remotes the git `config` file `file` names, `name` to `url`, in
+ * order, with each `[include] path` read where it stands, as git reads
+ * it: a relative path from the including file's folder, `~/` from the
+ * home folder, at most {@link INCLUDE_DEPTH_MAX} deep (a file that
+ * includes itself ends there). A conditional `[includeIf]` is not
+ * followed: git decides it from facts this rule does not read.
+ */
+function remotesOfFile(
+  file: string,
+  home: string,
+  depth = 0,
+  out: Array<{ name: string; url: string }> = [],
+): Array<{ name: string; url: string }> {
+  if (depth > INCLUDE_DEPTH_MAX) return out;
+  const text = readOwnRegularFile(file, CONFIG_MAX_BYTES, { whole: true });
+  if (text === null) return out;
+  let section: "remote" | "include" | null = null;
   let remote: string | null = null;
-  for (const raw of config.split(/\r?\n/)) {
+  for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
     if (line === "" || line.startsWith("#") || line.startsWith(";")) continue;
-    const section = /^\[\s*([A-Za-z0-9.-]+)(?:\s+"((?:[^"\\]|\\.)*)")?\s*\]/.exec(line);
-    if (section !== null) {
-      remote =
-        section[1]!.toLowerCase() === "remote" && section[2] !== undefined ? section[2] : null;
+    const header = /^\[\s*([A-Za-z0-9.-]+)(?:\s+"((?:[^"\\]|\\.)*)")?\s*\]/.exec(line);
+    if (header !== null) {
+      const name = header[1]!.toLowerCase();
+      remote = name === "remote" && header[2] !== undefined ? header[2] : null;
+      section =
+        remote !== null
+          ? "remote"
+          : name === "include" && header[2] === undefined
+            ? "include"
+            : null;
       continue;
     }
-    if (remote === null) continue;
+    if (section === null) continue;
     const kv = /^([A-Za-z][A-Za-z0-9-]*)\s*=\s*(.*)$/.exec(line);
-    if (kv === null || kv[1]!.toLowerCase() !== "url") continue;
+    if (kv === null) continue;
+    const key = kv[1]!.toLowerCase();
+    if (section === "include" && key === "path") {
+      const path = configValue(kv[2]!);
+      if (path === "") continue;
+      const target = path.startsWith("~/")
+        ? join(home, path.slice(2))
+        : resolve(dirname(file), path);
+      remotesOfFile(target, home, depth + 1, out);
+      continue;
+    }
+    if (section !== "remote" || remote === null || key !== "url") continue;
     if (out.some((r) => r.name === remote)) continue;
     out.push({ name: remote, url: configValue(kv[2]!) });
   }
@@ -184,11 +223,12 @@ function configValue(raw: string): string {
   return out.trim();
 }
 
-/** The repository name of `gitDir`'s remote `origin`, else of its only remote, else `null`. */
-export function remoteNameOfGitDir(gitDir: string): string | null {
-  const text = readOwnRegularFile(join(gitDir, "config"), CONFIG_MAX_BYTES, { whole: true });
-  if (text === null) return null;
-  const remotes = remotesOf(text);
+/**
+ * The repository name of `gitDir`'s remote `origin`, else of its only
+ * remote, else `null`; a remote an `[include]` file defines counts too.
+ */
+export function remoteNameOfGitDir(gitDir: string, home: string = homedir()): string | null {
+  const remotes = remotesOfFile(join(gitDir, "config"), home);
   const chosen =
     remotes.find((r) => r.name === "origin") ?? (remotes.length === 1 ? remotes[0] : undefined);
   return chosen === undefined ? null : remoteRepositoryName(chosen.url);
@@ -253,8 +293,19 @@ export function projectPlaceOf(
     // repository moved, a file naming nothing) is no repository: git
     // itself refuses to work there, and a folder's name alone is no project.
     if (repository.gitDir === null || !isDirectory(repository.gitDir)) return null;
-    if (refusedFolder(repository.folder, vault, options)) return null;
-    const remote = repository.gitDir === null ? null : remoteNameOfGitDir(repository.gitDir);
+    // Both the caller's own checkout (a linked worktree's folder) and the
+    // repository's main folder: a worktree checked out at the home folder
+    // is no project, as the task board refuses it.
+    if (
+      refusedFolder(repository.checkout, vault, options) ||
+      refusedFolder(repository.folder, vault, options)
+    ) {
+      return null;
+    }
+    const remote =
+      repository.gitDir === null
+        ? null
+        : remoteNameOfGitDir(repository.gitDir, options.homeDir ?? homedir());
     const remoteKey = remote === null ? null : scopedRuleKey(remote);
     if (remote !== null && remoteKey !== null) {
       return { identity: { key: remoteKey, name: remote, via: "remote" }, root: repository.folder };
