@@ -123,10 +123,12 @@ export async function checkSharedMcp(input: SharedDoctorInput): Promise<CheckRes
           : " until they end"),
     );
   }
-  // Leftovers: a socket nothing answers on, a lock no process holds.
+  // Leftovers: a socket nothing answers on and no process holds the lock
+  // of. A lock, start lock or log with no socket is what every exit leaves
+  // (`o2b update` clears them), never a fault.
   const stale: string[] = [];
   if (folder) {
-    const { takeSharedLock } = await import("../mcp/shared/lock.ts");
+    const { takeExistingSharedLock } = await import("../mcp/shared/lock.ts");
     for (const name of readdirSync(dir).toSorted()) {
       const aside = HANDED_OVER_SOCKET_NAME.exec(name);
       if (aside !== null) {
@@ -135,24 +137,17 @@ export async function checkSharedMcp(input: SharedDoctorInput): Promise<CheckRes
         if (!serving.has(aside[1]!)) stale.push(name);
         continue;
       }
-      const match = /^(s-[0-9a-f]{16})\.(sock|lock)$/.exec(name);
+      const match = /^(s-[0-9a-f]{16})\.sock$/.exec(name);
       if (match === null || serving.has(match[1]!)) continue;
       const stem = join(dir, match[1]!);
-      const kind = match[2]!;
       // oxlint-disable-next-line no-await-in-loop -- one file at a time
-      const lock = await takeSharedLock(pathsBeside(`${stem}.sock`).lock);
-      const free = lock !== "held" && lock !== "unavailable";
-      if (free) lock.release();
-      if (!free) continue;
-      if (kind === "sock") {
-        // oxlint-disable-next-line no-await-in-loop
-        const answer = await control(`${stem}.sock`, { o2b_control: "status" });
-        // A process that handed over still answers on no socket; one that
-        // answers here is alive whatever its lock says.
-        if (answer === null) stale.push(name);
-      } else if (!existsSync(`${stem}.sock`)) {
-        stale.push(name);
-      }
+      const lock = await takeExistingSharedLock(pathsBeside(`${stem}.sock`).lock);
+      if (lock === "held" || lock === "unavailable") continue;
+      if (lock !== "absent") lock.release();
+      // oxlint-disable-next-line no-await-in-loop
+      const answer = await control(`${stem}.sock`, { o2b_control: "status" });
+      // One that answers here is alive whatever its lock says.
+      if (answer === null) stale.push(name);
     }
   }
   if (stale.length > 0) {

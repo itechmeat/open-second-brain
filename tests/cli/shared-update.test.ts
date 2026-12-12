@@ -237,6 +237,53 @@ describe.skipIf(!posix)("o2b update and the shared MCP process", () => {
     expect(readdirSync(dir)).toEqual([]);
   });
 
+  test("a start lock a forwarder holds keeps its key's files while its process starts", async () => {
+    const run = runtimeDir();
+    const dir = join(run, "open-second-brain");
+    writeFileSync(join(dir, "s-bbbbbbbbbbbbbbbb.log"), "");
+    const start = await takeSharedLock(join(dir, "s-bbbbbbbbbbbbbbbb.start"));
+    if (start === "held" || start === "unavailable") throw new Error(`lock ${start}`);
+    locks.push(start);
+    const report = await sharedUpdateStep({
+      configPath: config(),
+      env: { XDG_RUNTIME_DIR: run },
+      running: SERVER_VERSION,
+      dryRun: false,
+      startWatch: async () => null,
+    });
+    expect(report.removed).toEqual([]);
+    expect(existsSync(join(dir, "s-bbbbbbbbbbbbbbbb.start"))).toBe(true);
+    expect(existsSync(join(dir, "s-bbbbbbbbbbbbbbbb.log"))).toBe(true);
+  });
+
+  test("uninstall waits for none of another install's processes and leaves its files alone", async () => {
+    const run = runtimeDir();
+    const dir = join(run, "open-second-brain");
+    const other = await startAt(run, "cccccccccccccccc", "0.0.1", { root: "/another/install" });
+    writeFileSync(join(dir, "s-cccccccccccccccc.log"), "theirs\n");
+    const ours = await startAt(run, "dddddddddddddddd", SERVER_VERSION);
+    void ours.handle.done.then(() => locks.pop()?.release());
+    const began = Date.now();
+    const report = await sharedUpdateStep({
+      configPath: config(),
+      env: { XDG_RUNTIME_DIR: run },
+      running: SERVER_VERSION,
+      dryRun: false,
+      uninstall: true,
+      startWatch: async () => null,
+    });
+    expect(Date.now() - began).toBeLessThan(2000);
+    expect(report.processes.map((p) => p.action).toSorted()).toEqual(["drained", "other-install"]);
+    expect(await ours.handle.done).toBe("drained");
+    servers.splice(servers.indexOf(ours.handle), 1);
+    expect(
+      readdirSync(dir)
+        .filter((n) => n.startsWith("s-cccc"))
+        .toSorted(),
+    ).toEqual(["s-cccccccccccccccc.lock", "s-cccccccccccccccc.log", "s-cccccccccccccccc.sock"]);
+    expect(other.handle.status().draining).toBe(false);
+  });
+
   test("uninstall drains every process of this install and leaves no socket, lock or log", async () => {
     const run = runtimeDir();
     const dir = join(run, "open-second-brain");

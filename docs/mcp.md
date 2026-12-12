@@ -1548,8 +1548,10 @@ id; it is cut when it passes 4 MiB at a start. `o2b doctor` reports the
 mode a session takes, the process (pid, version, sessions, held or not,
 watch module on or off), every older process of this install that handed
 over and still serves sessions (with the advice that a restart of those
-sessions runs the installed version), and any socket nothing answers on or
-lock no process holds (`shared_mcp`).
+sessions runs the installed version), and any socket nothing answers on
+(`shared_mcp`; only such a socket fails the check, since the lock, start
+lock and log every exit leaves are no fault, and the check creates no
+file).
 
 A session that a process of an older version still serves after an update
 handed it over is told so once, at its next session start (a resume, a

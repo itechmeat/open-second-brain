@@ -7,7 +7,7 @@
  */
 
 import { afterEach, describe, expect, test } from "bun:test";
-import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { resolveMcpLaunch } from "../../src/cli/dispatch.ts";
@@ -158,7 +158,7 @@ describe.skipIf(!posix)("o2b doctor: the shared MCP process", () => {
     }
   });
 
-  test("a socket nothing answers on and a lock no process holds fail the check, with the fix", async () => {
+  test("a socket nothing answers on fails the check, with the fix; a free lock is the usual rest of an exit", async () => {
     const s = setup();
     const dir = join(s.run, "open-second-brain");
     writeFileSync(join(dir, "s-0123456789abcdef.sock"), "");
@@ -167,8 +167,39 @@ describe.skipIf(!posix)("o2b doctor: the shared MCP process", () => {
     const check = await checkSharedMcp({ configPath: s.config, env: s.env, root: s.root });
     expect(check.ok).toBe(false);
     expect(check.fix).toBe("o2b update");
-    expect(check.message).toContain(
-      "left behind with no process: s-0123456789abcdef.sock, s-fedcba9876543210.lock",
-    );
+    expect(check.message).toContain("left behind with no process: s-0123456789abcdef.sock");
+    expect(check.message).not.toContain("s-fedcba9876543210.lock");
+  });
+
+  test("after an idle exit the check passes, and looking creates no file", async () => {
+    const s = setup();
+    const dir = join(s.run, "open-second-brain");
+    const paths = sharedPaths({
+      root: SHARED_CODE_ROOT,
+      version: SERVER_VERSION,
+      argv: ["--config", s.config],
+      cwd: "/",
+      env: s.env,
+    });
+    const lock = await takeSharedLock(paths.lock);
+    if (lock === "held" || lock === "unavailable") throw new Error(`lock ${lock}`);
+    const handle = await startSharedServer({
+      socketPath: paths.socket,
+      configPath: s.config,
+      root: SHARED_CODE_ROOT,
+      version: SERVER_VERSION,
+      idleExitMs: 50,
+      log: () => {},
+      ownEnv: { ...process.env },
+      resolveLaunch: resolveMcpLaunch,
+    });
+    expect(await handle.done).toBe("idle");
+    lock.release();
+    const check = await checkSharedMcp({ configPath: s.config, env: s.env });
+    expect(check.ok).toBe(true);
+    // A socket with no lock beside it: the look takes no lock file into being.
+    writeFileSync(join(dir, "s-1111111111111111.sock"), "");
+    await checkSharedMcp({ configPath: s.config, env: s.env });
+    expect(existsSync(join(dir, "s-1111111111111111.lock"))).toBe(false);
   });
 });

@@ -36,9 +36,11 @@ over without ending a session:
    with 75 after its last session and the unit starts the new version,
    which takes over from the one the update started.
 4. The same step removes what no process holds in the socket folder: a
-   socket nothing answers on, and the lock, start lock and log of a key no
-   process holds and no handed-over process still serves. `o2b doctor`
-   names any that are left (`shared_mcp`).
+   socket nothing answers on, and the lock, start lock and log of a key
+   whose lock and start lock no process holds (a forwarder starting a
+   process holds the start lock) and no handed-over process still serves;
+   it removes them while it holds both locks. `o2b doctor` names a socket
+   that is left (`shared_mcp`).
 
 `o2b uninstall --apply-local` drains every shared process of this install
 (its watch module with it), those that handed over and still serve

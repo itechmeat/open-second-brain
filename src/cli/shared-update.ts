@@ -74,13 +74,25 @@ export interface SharedUpdateInput {
   readonly root?: string;
 }
 
-/** Whether a lock file is free: no process holds its `flock`. */
-async function lockFree(path: string): Promise<boolean> {
-  const { takeSharedLock } = await import("../mcp/shared/lock.ts");
-  const lock = await takeSharedLock(path);
-  if (lock === "held" || lock === "unavailable") return false;
-  lock.release();
-  return true;
+/**
+ * Hold the lock and the start lock of a key no process holds, without
+ * creating either: `null` when a process holds one (a shared process that
+ * runs, or a forwarder starting one). The files are removed while held, so
+ * no process takes a lock that is then removed under it.
+ */
+async function holdIdleKey(lockPath: string, startPath: string): Promise<(() => void) | null> {
+  const { takeExistingSharedLock } = await import("../mcp/shared/lock.ts");
+  const lock = await takeExistingSharedLock(lockPath);
+  if (lock === "held" || lock === "unavailable") return null;
+  const start = await takeExistingSharedLock(startPath);
+  if (start === "held" || start === "unavailable") {
+    if (lock !== "absent") lock.release();
+    return null;
+  }
+  return () => {
+    if (start !== "absent") start.release();
+    if (lock !== "absent") lock.release();
+  };
 }
 
 function remove(path: string, removed: string[]): void {
@@ -107,6 +119,9 @@ export async function sharedUpdateStep(input: SharedUpdateInput): Promise<Shared
   // nothing answers on is left by a process that is gone.
   const serving = new Set<string>();
   const answered = new Set<string>();
+  // The keys of this install's processes an uninstall drained: only their
+  // files are waited for and removed at its end.
+  const drained = new Set<string>();
   for (const found of await handedOverProcesses(dir, 5000)) {
     serving.add(found.stem);
     answered.add(found.socket);
@@ -125,6 +140,7 @@ export async function sharedUpdateStep(input: SharedUpdateInput): Promise<Shared
     }
     // oxlint-disable-next-line no-await-in-loop -- one process at a time
     await control(found.socket, { o2b_control: "drain" });
+    drained.add(found.stem);
     processes.push({ ...base, action: "drained", watch: "off" });
   }
   if (!input.dryRun) {
@@ -150,21 +166,26 @@ export async function sharedUpdateStep(input: SharedUpdateInput): Promise<Shared
       // no process that handed over from this key still serves.
       if (input.dryRun || serving.has(stem)) continue;
       // oxlint-disable-next-line no-await-in-loop
-      if (!(await lockFree(paths.lock))) continue;
-      if (existsSync(paths.socket)) {
-        remove(paths.socket, removed);
-        processes.push({
-          socket: paths.socket,
-          pid: null,
-          version: null,
-          action: "no-answer-removed",
-          connections: 0,
-          watch: "off",
-        });
+      const release = await holdIdleKey(paths.lock, start);
+      if (release === null) continue;
+      try {
+        if (existsSync(paths.socket)) {
+          remove(paths.socket, removed);
+          processes.push({
+            socket: paths.socket,
+            pid: null,
+            version: null,
+            action: "no-answer-removed",
+            connections: 0,
+            watch: "off",
+          });
+        }
+        remove(paths.lock, removed);
+        remove(start, removed);
+        remove(paths.log, removed);
+      } finally {
+        release();
       }
-      remove(paths.lock, removed);
-      remove(start, removed);
-      remove(paths.log, removed);
       continue;
     }
     const pid = typeof status["pid"] === "number" ? status["pid"] : null;
@@ -190,6 +211,7 @@ export async function sharedUpdateStep(input: SharedUpdateInput): Promise<Shared
       }
       // oxlint-disable-next-line no-await-in-loop
       await control(paths.socket, { o2b_control: "drain" });
+      drained.add(stem);
       processes.push({ ...base, action: "drained", watch: watchOn ? "stopped" : "off" });
       continue;
     }
@@ -218,16 +240,26 @@ export async function sharedUpdateStep(input: SharedUpdateInput): Promise<Shared
     // The drained processes remove their sockets; their locks, start locks
     // and logs go once no process holds them.
     const deadline = Date.now() + 5000;
-    for (const stem of [...stems].toSorted()) {
+    for (const stem of [...drained].toSorted()) {
       const paths = pathsBeside(join(dir, `${stem}.sock`));
+      const start = join(dir, `${stem}.start`);
       // oxlint-disable-next-line no-await-in-loop -- waiting for each drained process to let go
-      while (!(await lockFree(paths.lock)) && Date.now() < deadline) await Bun.sleep(50);
-      // oxlint-disable-next-line no-await-in-loop
-      if (!(await lockFree(paths.lock))) continue;
-      if (existsSync(paths.socket)) remove(paths.socket, removed);
-      remove(paths.lock, removed);
-      remove(join(dir, `${stem}.start`), removed);
-      remove(paths.log, removed);
+      let release = await holdIdleKey(paths.lock, start);
+      while (release === null && Date.now() < deadline) {
+        // oxlint-disable-next-line no-await-in-loop
+        await Bun.sleep(50);
+        // oxlint-disable-next-line no-await-in-loop
+        release = await holdIdleKey(paths.lock, start);
+      }
+      if (release === null) continue;
+      try {
+        if (existsSync(paths.socket)) remove(paths.socket, removed);
+        remove(paths.lock, removed);
+        remove(start, removed);
+        remove(paths.log, removed);
+      } finally {
+        release();
+      }
     }
   }
   const watchStarted = watchStopped && !input.dryRun ? await input.startWatch() : null;

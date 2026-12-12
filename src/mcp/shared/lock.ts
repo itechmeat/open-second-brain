@@ -16,7 +16,7 @@
  * session as a process of its own. Linux and macOS only in this stage.
  */
 
-import { closeSync, constants, openSync } from "node:fs";
+import { closeSync, constants, existsSync, openSync } from "node:fs";
 
 /** A held lock; {@link SharedLock.release} closes its descriptor. */
 export interface SharedLock {
@@ -42,6 +42,39 @@ export async function takeSharedLock(path: string): Promise<SharedLock | LockRef
   // Opened for reading and writing, never written: the lock is the flock on
   // the open file, not its content.
   const fd = openSync(path, constants.O_RDWR | constants.O_CREAT, 0o600);
+  if (libc.flock(fd, LOCK_EX | LOCK_NB) !== 0) {
+    closeSync(fd);
+    return "held";
+  }
+  let released = false;
+  return {
+    fd,
+    release() {
+      if (released) return;
+      released = true;
+      closeSync(fd);
+    },
+  };
+}
+
+/**
+ * Take the lock at `path` only when the file is there, without creating
+ * it: `"absent"` when there is no such file (no process can hold it), else
+ * as {@link takeSharedLock}. For those who look or clear up (`o2b doctor`,
+ * `o2b update`), so a look never brings a lock file into being.
+ */
+export async function takeExistingSharedLock(
+  path: string,
+): Promise<SharedLock | LockRefusal | "absent"> {
+  if (!existsSync(path)) return "absent";
+  const libc = await loadLibc();
+  if (libc === null) return "unavailable";
+  let fd: number;
+  try {
+    fd = openSync(path, constants.O_RDWR);
+  } catch {
+    return "absent";
+  }
   if (libc.flock(fd, LOCK_EX | LOCK_NB) !== 0) {
     closeSync(fd);
     return "held";
