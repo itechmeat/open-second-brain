@@ -256,17 +256,18 @@
         "`OPEN_SECOND_BRAIN_SHARED_SERVER=on` makes `scripts/o2b mcp` run the C forwarder instead of a Bun server",
         "The forwarder starts `mcp shared serve` on a 0700 Unix socket when none answers, and falls back on failure",
         "Each connection gets its own scope, tool table, folder and environment, resolved as `o2b mcp` would",
-        "Every call runs in its connection's context; writes of all connections pass one write gate",
-        "Refuses another version, root, config or process-wide variable; that session runs as a process of its own",
+        "One write gate and eight read slots for all sessions; refuses another version, root, config or wide variable",
         "A `flock` keeps one process per socket; it exits after `mcp_shared_idle_exit_s` (600 s) with no connection",
-        "`mcp shared status` lists the pid and connections; `mcp shared drain` finishes calls and exits it",
-        "After a drain or crash the forwarder reconnects and replays the session's `initialize`"
+        "`mcp shared status`, `drain` and `handover`; `o2b update` hands older versions over to their sessions' end",
+        "A crash answers in-flight requests with an error; the forwarder reconnects and replays `initialize`",
+        "Sessions are served as plain descriptors and the runtime's heap timer is off: an idle process barely wakes",
+        "With the switch on, `brain pulse watch` runs the pulse watch as a module of the process and holds it",
+        "`o2b doctor` names the mode, the process, its watch module and leftover sockets or locks"
       ],
       "limits": [
         "Off by default; Linux and macOS only, Windows keeps one process per session",
-        "Requests in flight when the shared process ends get no answer",
-        "An update does not hand a running process over; new sessions of the new version start another",
-        "The package carries a forwarder binary only for a platform CI built it for"
+        "A request in flight when the shared process ends is answered with an error, not completed",
+        "The package carries a forwarder binary only for the four platforms the release builds"
       ],
       "surfaces": {
         "cli": ["mcp shared serve", "mcp shared status", "mcp shared drain", "mcp shared handover"]
@@ -278,7 +279,7 @@
       "code": [
         "src/mcp/shared/server.ts",
         "native/forward/o2b-forward.c",
-        "src/core/runtime/connection-context.ts"
+        "src/mcp/shared/watch-module.ts"
       ],
       "keywords": [
         "daemon",
