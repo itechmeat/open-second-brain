@@ -246,6 +246,11 @@ async function serve(flags: Record<string, unknown>): Promise<number> {
   });
 }
 
+/** `yes` for `true`, `no` for anything else. */
+function yes(value: unknown): string {
+  return value === true ? "yes" : "no";
+}
+
 /** `o2b mcp shared <serve|status|drain|handover>`. */
 export async function cmdMcpShared(argv: string[]): Promise<number> {
   const sub = argv[0];
@@ -269,7 +274,6 @@ export async function cmdMcpShared(argv: string[]): Promise<number> {
       return 0;
     }
     const connections = (answer["connections"] as Array<Record<string, unknown>> | undefined) ?? [];
-    const yes = (value: unknown): string => (value === true ? "yes" : "no");
     const watch = answer["watch"] as { state?: unknown } | null | undefined;
     process.stdout.write(
       [
