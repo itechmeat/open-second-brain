@@ -620,11 +620,11 @@ describe("no language on the command line (change pulse-writing-language)", () =
     expect(shown.stdout).toContain("  summary: איזה מסד נתונים לקחת?");
     expect(shown.stdout).toContain("  waiting: blocked");
     expect(shown.stdout).toMatch(/  answer, round 1, human, \S+: קחו את השני/u);
-    // The record texts are the only Hebrew letters printed.
+    // The record texts are the only letters beyond the Latin script printed.
     const printed = [listed.stdout, shown.stdout, answered.stdout]
       .join("\n")
       .replaceAll(/איזה מסד נתונים לקחת\?|קחו את השני/gu, "");
-    expect(printed).not.toMatch(/\p{Script=Hebrew}/u);
+    expect(printed).not.toMatch(/(?!\p{Script=Latin})\p{L}/u);
     const json = JSON.parse((await o2b(["show", "al2", "--json"])).stdout);
     expect(json).toMatchObject({ status: "ok" });
     expect(JSON.stringify(json)).not.toMatch(/"language"|language_note|Board language/u);

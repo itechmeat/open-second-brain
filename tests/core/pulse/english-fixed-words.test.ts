@@ -37,10 +37,10 @@ const BOARD_SUMMARY = "Ποια βάση να διαλέξω;";
 const CJK = "数据库";
 const ARABIC = "قاعدة";
 
-/** A letter of the board's script, a non-Latin one. */
-const BOARD_SCRIPT = /\p{Script=Greek}/u;
+/** A letter of any script but Latin: no fixed word may hold one, whatever the board's script. */
+const NON_LATIN_LETTER = /(?!\p{Script=Latin})\p{L}/u;
 
-/** An board an earlier release gave the language `el`, holding one open question of project alpha whose summary is in the board's script. */
+/** A board an earlier release gave the language `el`, holding one open question of project alpha whose summary is in the board's script. */
 function nonLatinBoard() {
   const board = boardStore("o2b-pulse-english-");
   board.setting("pulse.language", "el");
@@ -59,8 +59,8 @@ describe("a board an earlier release gave the language el", () => {
       expect(page).not.toContain("Language");
       expect(page).toContain("1 waiting for the owner");
       expect(page).toContain(BOARD_SUMMARY);
-      // The summary is the only text in the board's script.
-      expect(BOARD_SCRIPT.test(page.replaceAll(BOARD_SUMMARY, ""))).toBe(false);
+      // The summary is the only text beyond the Latin script.
+      expect(NON_LATIN_LETTER.test(page.replaceAll(BOARD_SUMMARY, ""))).toBe(false);
     } finally {
       board.cleanup();
     }
@@ -100,7 +100,7 @@ describe("a board an earlier release gave the language el", () => {
       expect(lines[0]).toContain(BOARD_SUMMARY);
       expect(lines).toHaveLength(1);
       expect(text).not.toMatch(/language/i);
-      expect(BOARD_SCRIPT.test(text.replaceAll(BOARD_SUMMARY, ""))).toBe(false);
+      expect(NON_LATIN_LETTER.test(text.replaceAll(BOARD_SUMMARY, ""))).toBe(false);
       expect(renderReplyBusy().split("\n").slice(1, -1)).toEqual([PULSE_STRINGS.replyBoardBusy]);
     } finally {
       board.cleanup();

@@ -1115,12 +1115,12 @@ describe("the layout of the page (design D7)", () => {
         "",
       ].join("\n"),
     );
-    // The record texts are the only letters of the board language's script on the page.
+    // The record texts are the only letters beyond the Latin script on the page.
     const fixed = rendered.replaceAll(
       /Ποια βάση παίρνουμε για την έκδοση;|Χρειάζεται ως την Τετάρτη\.|Μπορούμε να κυκλοφορήσουμε την Παρασκευή;|Ποια θύρα να ανοίξουμε;|Ανανέωση του κλειδιού πρόσβασης|ετοιμάζω τη μετάβαση|Γράφω τα τεστ της σελίδας|Ανέλυσα την αναφορά|Κυκλοφορία της έκδοσης|Η κατασκευή ήταν κόκκινη/gu,
       "",
     );
-    expect(fixed).not.toMatch(/\p{Script=Greek}/u);
+    expect(fixed).not.toMatch(/(?!\p{Script=Latin})\p{L}/u);
   });
 });
 
@@ -1550,6 +1550,6 @@ describe("the notices on the page (change pulse-notices, D6)", () => {
     expect(rendered).toContain("3 news");
     expect(rendered).toContain("News: 3");
     const fixed = rendered.replaceAll(/הבנייה נכשלה|הגרסה יצאה|ההעברה הסתיימה/gu, "");
-    expect(fixed).not.toMatch(/\p{Script=Hebrew}/u);
+    expect(fixed).not.toMatch(/(?!\p{Script=Latin})\p{L}/u);
   });
 });

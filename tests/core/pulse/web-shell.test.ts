@@ -418,9 +418,9 @@ describe("words, layout and connection", () => {
     const stored = new Set(recordStrings(board));
     for (const { text } of textsOf(b.document.body)) {
       if (stored.has(text)) continue;
-      expect({ text, boardScript: /\p{Script=Arabic}/u.test(text) }).toEqual({
+      expect({ text, nonLatin: /(?!\p{Script=Latin})\p{L}/u.test(text) }).toEqual({
         text,
-        boardScript: false,
+        nonLatin: false,
       });
     }
     expect(pageText(b)).toContain("أي مخطط نبقي؟");
