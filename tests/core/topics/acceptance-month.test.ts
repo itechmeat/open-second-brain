@@ -301,7 +301,7 @@ test("one click from the newest week to a feature and its hub, from a decision t
   const syncPage = "topics/sync-engine-rewrite/sync-engine-rewrite.md";
   const hub = "hubs/atlas.md";
   // 1. The newest week links the feature and the project's hub; the feature links its hub.
-  const newest = all.filter((p) => p.startsWith("history/")).at(-1)!;
+  const newest = all.findLast((p) => p.startsWith("history/"))!;
   expect(outgoing(newest)).toContain(syncPage);
   expect(outgoing(newest)).toContain(hub);
   expect(outgoing(syncPage)).toContain(hub);
