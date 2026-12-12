@@ -4026,38 +4026,43 @@ function closedRest(quote, escape, lines) {
 function keyFreeQuoted(quote, escape) {
   const unit = escape === "backslash" ? `[^${quote}\\\\]|\\\\${NOT_KEY}[\\s\\S]|${quote}${quote}` : `[^${quote}]|${quote}${quote}`;
   const bounded = `${quote}(?:${NOT_KEY}(?:${unit})){0,${QUOTED_VALUE_MAX}}${quote}${closeEnds(quote)}`;
-  const longer = `${quote}(?=(?:${plainChar(quote, escape, false)}|${escapeOf(quote, escape, false)}){${QUOTED_VALUE_MAX + 1}})` + `(?![^${quote}\\r\\n]*?(?:${INNER_LABEL}))${closedRest(quote, escape, false)}`;
+  const inner = escape === "backslash" ? `[^${quote}\\\\]|\\\\[^${quote}]` : `[^${quote}]`;
+  const longer = `${quote}(?=(?:${inner}){${QUOTED_VALUE_MAX + 1}})` + `(?![^${quote}]*?(?:${INNER_LABEL}))` + `${escape === "backslash" ? `[^${quote}\\\\]*(?:\\\\[^${quote}][^${quote}\\\\]*)*` : `[^${quote}]*`}` + `${quote}${closeEnds(quote)}`;
   return `(?:${bounded}|${longer})`;
 }
 function quotedWord(quote) {
-  return quote === '"' ? `"[^\\s"\\\\]*(?:(?:\\\\[^\\s]|"")[^\\s"\\\\]*)*"${closeEnds('"')}[^\\s]*` : `'[^\\s']*(?:''[^\\s']*)*'${closeEnds("'")}[^\\s]*`;
+  const rest = `[^\\s]*?${WORD_END}`;
+  return quote === '"' ? `"[^\\s"\\\\]*(?:(?:\\\\[^\\s]|"")[^\\s"\\\\]*)*"${closeEnds('"')}${rest}` : `'[^\\s']*(?:''[^\\s']*)*'${closeEnds("'")}${rest}`;
 }
 function quotedOnOneLine(quote, escape) {
   return `${quote}${closedRest(quote, escape, false)}`;
 }
 function quotedAcrossLines(quote, escape) {
-  const unit = escape === "backslash" ? `[^${quote}\\\\]|\\\\[\\s\\S]|${quote}${quote}` : `[^${quote}]|${quote}${quote}`;
-  return `${quote}(?:${unit}){0,${QUOTED_VALUE_MAX}}${quote}${closeEnds(quote)}[^\\r\\n]*`;
+  return `${quote}(?!${closedRest(quote, escape, false)})` + `${closedRest(quote, escape, true)}[^\\r\\n]*`;
 }
 function unfinishedQuoted(quote, escape) {
-  return `${quote}(?!${closedRest(quote, escape, false)})[^\\r\\n]*`;
+  return `${quote}(?!${closedRest(quote, escape, true)})[^\\r\\n]*`;
 }
 function wordValue(singleQuoteEscape, whole) {
   const quoted = [
+    UNFINISHED_HELD,
     quotedWord('"'),
     quotedWord("'"),
     `${keyFreeQuoted('"', "backslash")}${GLUED_TAIL}`,
     `${keyFreeQuoted("'", singleQuoteEscape)}${GLUED_TAIL}`,
     ...whole ? [
       `${quotedOnOneLine('"', "backslash")}${GLUED_TAIL}`,
-      `${quotedOnOneLine("'", singleQuoteEscape)}${GLUED_TAIL}`,
-      quotedAcrossLines('"', "backslash"),
-      quotedAcrossLines("'", singleQuoteEscape)
-    ] : [],
+      `${quotedOnOneLine("'", singleQuoteEscape)}${GLUED_TAIL}`
+    ] : [
+      `${quotedOnOneLine('"', "backslash")}[^\\r\\n]*`,
+      `${quotedOnOneLine("'", singleQuoteEscape)}[^\\r\\n]*`
+    ],
+    quotedAcrossLines('"', "backslash"),
+    quotedAcrossLines("'", singleQuoteEscape),
     unfinishedQuoted('"', "backslash"),
     unfinishedQuoted("'", singleQuoteEscape)
   ];
-  return `${quoted.join("|")}|Bearer[ \\t]+${BEARER_TOKEN}${GLUED_TAIL}|` + `${PLACEHOLDER_PATTERN}(?=${GLUED_LABEL}|${GLUED_PREFIX}${WHOLE_KEY}|[^A-Za-z0-9\\s]${PLACEHOLDER_PATTERN})|[^\\s]+`;
+  return `${quoted.join("|")}|${LABEL_VALUE}|Bearer[ \\t]+${LABEL_VALUE}|` + `Bearer[ \\t]+${BEARER_TOKEN}${GLUED_TAIL}|` + `${PLACEHOLDER_PATTERN}(?=${GLUED_LABEL}|${GLUED_PREFIX}${WHOLE_KEY}|[^A-Za-z0-9\\s]${PLACEHOLDER_PATTERN}|${STRING_END})|${WORD}`;
 }
 function isSecretKeyName(name) {
   return typeof name === "string" && SECRET_KEY_NAME_RE.test(name);
@@ -4191,13 +4196,14 @@ function endsLine(match, where) {
   const next = text.charCodeAt(offset + match.length);
   return Number.isNaN(next) || next === 10 || next === 13;
 }
-function unfinishedQuote(value, atLineEnd) {
+function unfinishedQuote(value, atLineEnd, singleQuoteEscape) {
   const quote = value[0];
   if (!atLineEnd || quote !== '"' && quote !== "'")
     return null;
+  const backslash = quote === '"' || singleQuoteEscape === "backslash";
   for (let k = 1;k < value.length; k += 1) {
     const char = value[k];
-    if (char === "\\" || char === quote && value[k + 1] === quote)
+    if (backslash && char === "\\" || char === quote && value[k + 1] === quote)
       k += 1;
     else if (char === quote)
       return null;
@@ -4215,16 +4221,27 @@ function redactColonValue(match, key, sep, value, ...where) {
   if (REDACTED_BEARER_VALUE_RE.test(value))
     return match;
   const breaks = lineBreaksOf(value);
-  const open = unfinishedQuote(value, endsLine(match, where));
+  const open = unfinishedQuote(value, endsLine(match, where), "doubled");
   if (open !== null)
     return `${key}${sep}${open}${PLACEHOLDER}`;
   if (value.startsWith("'") && value.endsWith("'"))
     return `${key}${sep}'${PLACEHOLDER}'${breaks}`;
   return `${key}${sep}"${PLACEHOLDER}"${breaks}`;
 }
+function quotedLinesReplacement(match, key, sep, value) {
+  const breaks = lineBreaksOf(value);
+  return breaks === "" ? match : `${key}${sep}${quotedPlaceholder(value)}${breaks}`;
+}
+function jsonWideReplacement(match, keyPart, quote, value, ...where) {
+  const open = unfinishedQuote(value, endsLine(match, where), "backslash");
+  if (open !== null)
+    return `${keyPart}${open}${PLACEHOLDER}`;
+  const own = value.startsWith('"') || value.startsWith("'") ? value[0] : quote === "`" ? '"' : quote;
+  return `${keyPart}${own}${PLACEHOLDER}${own}${lineBreaksOf(value)}`;
+}
 function wordValueReplacement(match, label, sep, value, ...where) {
   const bare = value.replace(/^=[ \t]*/u, "");
-  const open = unfinishedQuote(bare, endsLine(match, where));
+  const open = unfinishedQuote(bare, endsLine(match, where), "none");
   return open !== null ? `${label}${sep}${open}${PLACEHOLDER}` : `${label}${sep}${PLACEHOLDER}${lineBreaksOf(value)}`;
 }
 function scanRawOutput(text, opts = {}) {
@@ -4242,13 +4259,11 @@ function scanRawOutput(text, opts = {}) {
     out = out.slice(0, maxInput) + SCAN_TRUNCATED_MARKER;
   out = stripPrivateRegions(out);
   out = out.replace(JSON_ENTRY_RE, (match, keyPart, value, ...where) => {
-    const open = unfinishedQuote(value, endsLine(match, where));
+    const open = unfinishedQuote(value, endsLine(match, where), "backslash");
     return open !== null ? `${keyPart}${open}${PLACEHOLDER}` : `${keyPart}"${PLACEHOLDER}"`;
   });
-  out = out.replace(JSON_WIDE_ENTRY_RE, (match, keyPart, quote, value, ...where) => {
-    const open = unfinishedQuote(value, endsLine(match, where));
-    return open !== null ? `${keyPart}${open}${PLACEHOLDER}` : `${keyPart}${quote}${PLACEHOLDER}${quote}${lineBreaksOf(value)}`;
-  });
+  out = out.replace(JSON_WIDE_ENTRY_RE, jsonWideReplacement);
+  out = out.replace(ESCAPED_JSON_ENTRY_RE, (_match, keyPart, quote, value) => value.startsWith("\\") ? `${keyPart}\\${quote}${PLACEHOLDER}\\${quote}` : `${keyPart}${PLACEHOLDER}`);
   out = out.replace(ENV_RE, wordValueReplacement);
   out = out.replace(BEARER_RE, (_match, prefix) => `${prefix}${PLACEHOLDER}`);
   out = out.replace(JWT_RE, PLACEHOLDER);
@@ -4256,10 +4271,7 @@ function scanRawOutput(text, opts = {}) {
 `);
   out = out.replace(YAML_SECRET_LIST_BLOCK_RE, (_match, indent, gap, key) => `${indent}-${gap}${key}: "${PLACEHOLDER}"
 `);
-  out = out.replace(COLON_QUOTED_LINES_RE, (match, key, sep, value) => {
-    const breaks = lineBreaksOf(value);
-    return breaks === "" ? match : `${key}${sep}${quotedPlaceholder(value)}${breaks}`;
-  });
+  out = out.replace(COLON_QUOTED_LINES_RE, quotedLinesReplacement);
   out = out.replace(COLON_VALUE_RE, redactColonValue);
   out = out.replace(COLON_WIDE_RE, redactColonValue);
   out = out.replace(FLAG_VALUE_RE, wordValueReplacement);
@@ -4272,6 +4284,7 @@ function scanRawOutput(text, opts = {}) {
   else if (opts.redactUrlCredentials)
     out = redactUrlCredentials(out);
   out = out.replace(ENV_SUFFIXED_RE, wordValueReplacement);
+  out = out.replace(JSON_WIDE_LAST_RE, jsonWideReplacement);
   out = quoteRedactedFrontmatter(out);
   return { text: out, truncated };
 }
@@ -4279,21 +4292,59 @@ function redactRawOutput(text, opts = {}) {
   return scanRawOutput(text, opts).text;
 }
 function wordAbsentFrom(text, stem) {
-  let word = stem;
-  for (let n = 0;text.includes(word); n += 1)
-    word = `${stem}${n}`;
-  return word;
+  if (stem === "")
+    throw new Error("the stem of an absent word is empty");
+  const ends = [];
+  for (let at = text.indexOf(stem);at !== -1; at = text.indexOf(stem, at + 1)) {
+    ends.push(at + stem.length);
+  }
+  if (ends.length === 0)
+    return stem;
+  let width = 1;
+  while (10 ** width <= ends.length * width)
+    width += 1;
+  const taken = new Set;
+  for (const end of ends) {
+    let k = end;
+    while (k < text.length && k - end < width) {
+      const code = text.charCodeAt(k);
+      if (code < 48 || code > 57)
+        break;
+      k += 1;
+      taken.add(text.slice(end, k));
+    }
+  }
+  let n = 0;
+  while (taken.has(String(n)))
+    n += 1;
+  return `${stem}${n}`;
+}
+function identifierCode(code) {
+  return code >= 48 && code <= 57 || code >= 65 && code <= 90 || code >= 97 && code <= 122 || code === 46 || code === 95 || code === 45;
+}
+function mayEndWithLabel(text) {
+  if (MAY_END_WITH_LABEL_RE.test(text))
+    return true;
+  let start = text.length;
+  while (start > 0 && identifierCode(text.charCodeAt(start - 1)))
+    start -= 1;
+  return FLAG_AT_END_RE.test(text.slice(start));
 }
 function endsWithLabel(text, opts = {}) {
+  return labelEnding(text, opts) !== null;
+}
+function labelEnding(text, opts = {}) {
   const head = text.trimEnd();
-  if (head === "" || !MAY_END_WITH_LABEL_RE.test(head))
-    return false;
+  if (head === "" || !mayEndWithLabel(head))
+    return null;
   const alone = redactRawOutput(head, opts);
-  if (alone.endsWith(`"${PLACEHOLDER}`) || alone.endsWith(`'${PLACEHOLDER}`))
-    return true;
+  if (alone.endsWith(`"${PLACEHOLDER}`))
+    return { unfinished: '"' };
+  if (alone.endsWith(`'${PLACEHOLDER}`))
+    return { unfinished: "'" };
   const probe = wordAbsentFrom(head, "q7probe");
   const read = redactRawOutput(`${head} ${probe}`, opts);
-  return !read.includes(probe) && read !== alone;
+  return !read.includes(probe) && read !== alone ? { unfinished: null } : null;
 }
 function isIdentifierKeyName(name) {
   return typeof name === "string" && IDENTIFIER_KEY_RE.test(name);
@@ -4415,7 +4466,7 @@ function redactStructured(input, opts = {}) {
     secretIdentifiers: Object.freeze([...secretIdentifiers].toSorted())
   };
 }
-var REDACTION_PLACEHOLDER = "***REDACTED***", PLACEHOLDER, PLACEHOLDER_PATTERN, PRIVATE_REGION_PLACEHOLDER = "***PRIVATE***", MAX_REDACTOR_INPUT, SCAN_TRUNCATED_SENTINEL = "***SCAN_TRUNCATED***", SCAN_TRUNCATED_MARKER, PRIVATE_OPEN_TAG_RE, PRIVATE_CLOSE_TAG_RE, SECRET_KEYS, KEY_PATTERN, LABEL_PREFIX = "(?:[A-Za-z0-9]+[-_.])*", LABEL_SUFFIX = "[-_](?:access[-_]?)?key", LABEL_PATTERN, QUOTED_VALUE_MAX = 4096, INNER_LABEL, NOT_KEY, GLUED_PREFIX = "(?:[A-Za-z0-9]+[-_.]){0,8}", WHOLE_KEY, GLUED_LABEL, GLUED_TAIL, BEARER_TOKEN, SECRET_KEY_NAME_FRAGMENTS, SECRET_KEY_NAME_RE, ENV_RE, ENV_SUFFIXED_RE, ENV_SUFFIXED_TOKEN_LABEL_RE, COLON_VALUE_RE, COLON_QUOTED_LINES_RE, COLON_WIDE_RE, REDACTED_BEARER_VALUE_RE, SECRET_FLAG_PATTERN, FLAG_VALUE_RE, BLOCK_HEAD_TAIL = `[ \\t]*:[ \\t]*(?:[|>](?:[+-]?\\d{0,2}|\\d{1,2}[+-])[ \\t]*)?(?:#[^\\r\\n]*)?\\r?\\n`, YAML_SECRET_BLOCK_RE, YAML_SECRET_LIST_BLOCK_RE, JSON_NUMBER = "-?\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?", JSON_ENTRY_RE, JSON_WIDE_ENTRY_RE, BEARER_RE, JWT_RE, IPV4_OCTET = "(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)", IPV4, BASIC_AUTH_URL_RE, IPV4_PORT_RE, FQDN_PORT_SOURCE_EXTS, FQDN_PORT_RE, INTERNAL_HOST_RE, IPV6_RE, IPV4_BARE_RE, VENDOR_TOKEN_RE, HIGH_ENTROPY_TOKEN_RE, CONTENT_ADDRESS_RE, SIGNAL_ID_RE, BASE64_SECRET_RE, HIGH_ENTROPY_RUN_RE, CREDENTIAL_QUERY_KEYS, CREDENTIAL_QUERY_KEY_SET, TOKEN_USERINFO_SCHEMES, FRONTMATTER_BLOCK_RE, FRONTMATTER_SCALAR_RE, FRONTMATTER_QUOTED_TAIL_RE, FRONTMATTER_ITEM_RE, FRONTMATTER_FLOW_ITEM_RE, MAY_END_WITH_LABEL_RE, IDENTIFIER_KEY_RE, PATH_ANCHOR_RE, VENDOR_TOKEN_TEST_RE, MAX_REPORTED_IDENTIFIERS = 12, SECRET_FLAG_RE;
+var REDACTION_PLACEHOLDER = "***REDACTED***", PLACEHOLDER, PLACEHOLDER_PATTERN, PRIVATE_REGION_PLACEHOLDER = "***PRIVATE***", MAX_REDACTOR_INPUT, SCAN_TRUNCATED_SENTINEL = "***SCAN_TRUNCATED***", SCAN_TRUNCATED_MARKER, PRIVATE_OPEN_TAG_RE, PRIVATE_CLOSE_TAG_RE, SECRET_KEYS, KEY_PATTERN, LABEL_PREFIX = "(?:[A-Za-z0-9]+[-_.])*", LABEL_SUFFIX = "[-_](?:access[-_]?)?key", LABEL_PATTERN, QUOTED_VALUE_MAX = 4096, INNER_LABEL, NOT_KEY, GLUED_PREFIX = "(?:[A-Za-z0-9]+[-_.]){0,8}", WHOLE_KEY, GLUED_LABEL, STRING_END = `["'](?:[\\s,;:)\\]}]|(?![\\s\\S]))`, WORD_STRING_END = `["'][,;:)\\]}]*(?:\\s|(?![\\s\\S]))`, GLUED_FLAG, WORD_END, WORD, UNFINISHED_HELD, LABEL_START, LABEL_VALUE, BEARER_CHARS = "A-Za-z0-9._\\-+/=~%", GLUED_TAIL, BEARER_TOKEN, SECRET_KEY_NAME_FRAGMENTS, SECRET_KEY_NAME_RE, ENV_RE, ENV_SUFFIXED_RE, ENV_SUFFIXED_TOKEN_LABEL_RE, BEARER_HEADER_DONE, COLON_VALUE_RE, COLON_QUOTED_LINES_RE, COLON_WIDE_RE, REDACTED_BEARER_VALUE_RE, SECRET_FLAG_PATTERN, FLAG_VALUE_RE, BLOCK_HEAD_TAIL = `[ \\t]*:[ \\t]*(?:[|>](?:[+-]?\\d{0,2}|\\d{1,2}[+-])[ \\t]*)?(?:#[^\\r\\n]*)?\\r?\\n`, YAML_SECRET_BLOCK_RE, YAML_SECRET_LIST_BLOCK_RE, BARE_ENTRY_VALUE = `[^\\s"',:{}\\[\\]][^\\s,}\\]]*`, JSON_ENTRY_RE, JSON_WIDE_ENTRY_RE, JSON_WIDE_LAST_RE, BEARER_RE, ESCAPED_JSON_ENTRY_RE, JWT_RE, IPV4_OCTET = "(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)", IPV4, BASIC_AUTH_URL_RE, IPV4_PORT_RE, FQDN_PORT_SOURCE_EXTS, FQDN_PORT_RE, INTERNAL_HOST_RE, IPV6_RE, IPV4_BARE_RE, VENDOR_TOKEN_RE, HIGH_ENTROPY_TOKEN_RE, CONTENT_ADDRESS_RE, SIGNAL_ID_RE, BASE64_SECRET_RE, HIGH_ENTROPY_RUN_RE, CREDENTIAL_QUERY_KEYS, CREDENTIAL_QUERY_KEY_SET, TOKEN_USERINFO_SCHEMES, FRONTMATTER_BLOCK_RE, FRONTMATTER_SCALAR_RE, FRONTMATTER_QUOTED_TAIL_RE, FRONTMATTER_ITEM_RE, FRONTMATTER_FLOW_ITEM_RE, MAY_END_WITH_LABEL_RE, FLAG_AT_END_RE, IDENTIFIER_KEY_RE, PATH_ANCHOR_RE, VENDOR_TOKEN_TEST_RE, MAX_REPORTED_IDENTIFIERS = 12, SECRET_FLAG_RE;
 var init_redactor = __esm(() => {
   PLACEHOLDER = REDACTION_PLACEHOLDER;
   PLACEHOLDER_PATTERN = PLACEHOLDER.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -4445,28 +4496,37 @@ ${SCAN_TRUNCATED_SENTINEL} [redactor scan window exceeded (> 1 MiB); the unscann
   ];
   KEY_PATTERN = SECRET_KEYS.map((k) => k.replace(/[-_]/g, "[-_]?")).join("|");
   LABEL_PATTERN = `${LABEL_PREFIX}(?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?`;
-  INNER_LABEL = `(?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?["']?\\s*[:=]|` + `(?<![^\\s"'(\\[=])-{1,2}(?:[A-Za-z0-9]+[-_.]){0,8}(?:${KEY_PATTERN})`;
+  INNER_LABEL = `(?<![A-Za-z0-9])(?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?["']?\\s*[:=]|` + `(?<![A-Za-z0-9._-])-{1,2}(?:[A-Za-z0-9]+[-_.]){0,8}(?:${KEY_PATTERN})`;
   NOT_KEY = `(?!${INNER_LABEL})`;
   WHOLE_KEY = `(?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?(?![A-Za-z0-9])`;
   GLUED_LABEL = `(?:[^A-Za-z0-9\\s._-]${GLUED_PREFIX}|[._-])${WHOLE_KEY}`;
-  GLUED_TAIL = `(?:(?!${GLUED_PREFIX}${WHOLE_KEY})(?:(?!${GLUED_LABEL})[^\\s]){0,${QUOTED_VALUE_MAX}})?`;
-  BEARER_TOKEN = `[A-Za-z0-9._\\-+/=]+?(?=${GLUED_LABEL}["']?[ \\t]*[:=]|[^A-Za-z0-9._\\-+/=]|(?![\\s\\S]))`;
+  GLUED_FLAG = `[^A-Za-z0-9\\s._-](?:-{1,2}${GLUED_PREFIX}(?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?|Bearer)[ \\t]`;
+  WORD_END = `(?=${WORD_STRING_END}|\\s|(?![\\s\\S]))`;
+  WORD = `(?=[^\\s]*?(?:${GLUED_LABEL}["']?[ \\t]*[:=]|${GLUED_FLAG}))[^\\r\\n]+|` + `[^\\s]+?${WORD_END}`;
+  UNFINISHED_HELD = `["']${PLACEHOLDER_PATTERN}(?=\\r|\\n|(?![\\s\\S]))`;
+  LABEL_START = `${GLUED_PREFIX}(?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?["']?[ \\t]*[:=]|` + `-{1,2}${GLUED_PREFIX}(?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?(?![A-Za-z0-9])`;
+  LABEL_VALUE = `(?=${LABEL_START})[^\\r\\n]+`;
+  GLUED_TAIL = `(?:(?!${GLUED_PREFIX}${WHOLE_KEY})(?:(?!${GLUED_LABEL})(?!${STRING_END})[^\\s]){0,${QUOTED_VALUE_MAX}})?`;
+  BEARER_TOKEN = `[${BEARER_CHARS}]+?(?=${GLUED_LABEL}["']?[ \\t]*[:=]|[^${BEARER_CHARS}]|(?![\\s\\S]))`;
   SECRET_KEY_NAME_FRAGMENTS = ["key"];
   SECRET_KEY_NAME_RE = new RegExp(`(?:${KEY_PATTERN}|${SECRET_KEY_NAME_FRAGMENTS.join("|")})`, "i");
-  ENV_RE = new RegExp(`(?<![A-Za-z0-9])(${KEY_PATTERN})(\\s*=\\s*)(${wordValue("none", false)})`, "gi");
-  ENV_SUFFIXED_RE = new RegExp(`(?<![A-Za-z0-9])((?:${KEY_PATTERN})${LABEL_SUFFIX})(\\s*=\\s*)(${wordValue("none", true)})`, "gi");
-  ENV_SUFFIXED_TOKEN_LABEL_RE = new RegExp(`(?<![A-Za-z0-9_])((?:[A-Za-z0-9]+[-_]){1,8}(?:${KEY_PATTERN})${LABEL_SUFFIX})` + `(\\s*=\\s*)(${wordValue("none", true)})`, "gi");
-  COLON_VALUE_RE = new RegExp(`(?<!")\\b(${KEY_PATTERN})([ \\t]*:[ \\t]*)` + `(${keyFreeQuoted('"', "backslash")}|${keyFreeQuoted("'", "doubled")}|` + `${quotedOnOneLine('"', "backslash")}|${quotedOnOneLine("'", "doubled")}|` + `${quotedAcrossLines('"', "backslash")}|${quotedAcrossLines("'", "doubled")}|` + `"[^"]*"[^\\r\\n]*|'[^']*'[^\\r\\n]*|Bearer\\s+${PLACEHOLDER_PATTERN}|[^\\r\\n]+)`, "gi");
-  COLON_QUOTED_LINES_RE = new RegExp(`(?<![A-Za-z0-9])((?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?)([ \\t]*[:=][ \\t]*)` + `(${keyFreeQuoted('"', "backslash")}|${keyFreeQuoted("'", "doubled")})`, "gi");
-  COLON_WIDE_RE = new RegExp(`(?<![A-Za-z0-9])((?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?)([ \\t]*:[ \\t]*)` + `(${keyFreeQuoted('"', "backslash")}|${keyFreeQuoted("'", "doubled")}|` + `${quotedOnOneLine('"', "backslash")}|${quotedOnOneLine("'", "doubled")}|` + `${quotedAcrossLines('"', "backslash")}|${quotedAcrossLines("'", "doubled")}|` + `Bearer\\s+${PLACEHOLDER_PATTERN}|[^\\r\\n]+)`, "gi");
+  ENV_RE = new RegExp(`(?<![A-Za-z0-9])(${KEY_PATTERN})(\\s*=>?\\s*)(${wordValue("none", false)})`, "gi");
+  ENV_SUFFIXED_RE = new RegExp(`(?<![A-Za-z0-9])((?:${KEY_PATTERN})${LABEL_SUFFIX})(\\s*=>?\\s*)(${wordValue("none", true)})`, "gi");
+  ENV_SUFFIXED_TOKEN_LABEL_RE = new RegExp(`(?<![A-Za-z0-9_])((?:[A-Za-z0-9]+[-_]){1,8}(?:${KEY_PATTERN})${LABEL_SUFFIX})` + `(\\s*=>?\\s*)(${wordValue("none", true)})`, "gi");
+  BEARER_HEADER_DONE = `Bearer\\s+${PLACEHOLDER_PATTERN}`;
+  COLON_VALUE_RE = new RegExp(`(?<!")\\b(${KEY_PATTERN})([ \\t]*:[ \\t]*)` + `(${UNFINISHED_HELD}|${keyFreeQuoted('"', "backslash")}|${keyFreeQuoted("'", "doubled")}|` + `${quotedOnOneLine('"', "backslash")}[^\\r\\n]*|${quotedOnOneLine("'", "doubled")}[^\\r\\n]*|` + `${quotedAcrossLines('"', "backslash")}|${quotedAcrossLines("'", "doubled")}|` + `"[^"]*"[^\\r\\n]*|'[^']*'[^\\r\\n]*|${BEARER_HEADER_DONE}|[^\\r\\n]+)`, "gi");
+  COLON_QUOTED_LINES_RE = new RegExp(`(?<![A-Za-z0-9])((?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?)([ \\t]*[:=][ \\t]*)` + `(${UNFINISHED_HELD}|${keyFreeQuoted('"', "backslash")}|${keyFreeQuoted("'", "doubled")})`, "gi");
+  COLON_WIDE_RE = new RegExp(`(?<![A-Za-z0-9])((?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?)([ \\t]*:[ \\t]*)` + `(${UNFINISHED_HELD}|${keyFreeQuoted('"', "backslash")}|${keyFreeQuoted("'", "doubled")}|` + `${quotedOnOneLine('"', "backslash")}[^\\r\\n]*|${quotedOnOneLine("'", "doubled")}[^\\r\\n]*|` + `${quotedAcrossLines('"', "backslash")}|${quotedAcrossLines("'", "doubled")}|` + `${BEARER_HEADER_DONE}|[^\\r\\n]+)`, "gi");
   REDACTED_BEARER_VALUE_RE = new RegExp(`^Bearer\\s+${PLACEHOLDER_PATTERN}$`, "i");
   SECRET_FLAG_PATTERN = `-{1,2}(?!no[-_])${LABEL_PATTERN}`;
-  FLAG_VALUE_RE = new RegExp(`(?<![^\\s"'(\\[=])(${SECRET_FLAG_PATTERN})([ \\t]+)` + `((?:=[ \\t]*)?(?:${wordValue("none", true)}))`, "gi");
+  FLAG_VALUE_RE = new RegExp(`(?<![A-Za-z0-9._-])(${SECRET_FLAG_PATTERN})([ \\t]+)` + `((?:=[ \\t]*)?(?:${wordValue("none", true)}))`, "gi");
   YAML_SECRET_BLOCK_RE = new RegExp(`^([ \\t]*)(${LABEL_PATTERN})${BLOCK_HEAD_TAIL}` + "(?:(?:[ \\t]*\\r?\\n)*\\1[ \\t]+[^\\r\\n]*\\r?\\n?)+", "gim");
   YAML_SECRET_LIST_BLOCK_RE = new RegExp(`^([ \\t]*)-([ \\t]+)(${LABEL_PATTERN})${BLOCK_HEAD_TAIL}` + "(?:(?:[ \\t]*\\r?\\n)*\\1[ \\t]\\2[ \\t]+[^\\r\\n]*\\r?\\n?)+", "gim");
-  JSON_ENTRY_RE = new RegExp(`("(?:${KEY_PATTERN})"\\s*:\\s*)("${closedRest('"', "backslash", true)}|${unfinishedQuoted('"', "backslash")}|true|false|null|${JSON_NUMBER})`, "gi");
-  JSON_WIDE_ENTRY_RE = new RegExp(`((["'])${LABEL_PATTERN}\\2\\s*:\\s*)` + `(${keyFreeQuoted('"', "backslash")}|${keyFreeQuoted("'", "backslash")}|` + `${unfinishedQuoted('"', "backslash")}|${unfinishedQuoted("'", "backslash")}|` + `true|false|null|none|${JSON_NUMBER})`, "gi");
-  BEARER_RE = new RegExp(`\\b(Bearer\\s+)(=\\s*${PLACEHOLDER_PATTERN}|[A-Za-z0-9._\\-+/=]+)`, "gi");
+  JSON_ENTRY_RE = new RegExp(`("(?:${KEY_PATTERN})"\\]?\\s*(?:=>|[:=])\\s*)(${UNFINISHED_HELD}|"${closedRest('"', "backslash", true)}|${unfinishedQuoted('"', "backslash")}|${BARE_ENTRY_VALUE})`, "gi");
+  JSON_WIDE_ENTRY_RE = new RegExp(`((["'\`])${LABEL_PATTERN}\\2\\]?\\s*(?:=>|[:=])\\s*)` + `(${UNFINISHED_HELD}|${keyFreeQuoted('"', "backslash")}|${keyFreeQuoted("'", "backslash")}|` + `${unfinishedQuoted('"', "backslash")}|${unfinishedQuoted("'", "backslash")}|` + `${BARE_ENTRY_VALUE})`, "gi");
+  JSON_WIDE_LAST_RE = new RegExp(`((["'\`])${LABEL_PATTERN}\\2\\]?\\s*(?:=>|[:=])\\s*)` + `(${UNFINISHED_HELD}|${quotedOnOneLine('"', "backslash")}|${quotedOnOneLine("'", "backslash")}|` + `${quotedAcrossLines('"', "backslash")}|${quotedAcrossLines("'", "backslash")}|` + `${unfinishedQuoted('"', "backslash")}|${unfinishedQuoted("'", "backslash")})`, "gi");
+  BEARER_RE = new RegExp(`\\b(Bearer\\s+)(${LABEL_VALUE}|=\\s*${PLACEHOLDER_PATTERN}|[${BEARER_CHARS}]+)`, "gi");
+  ESCAPED_JSON_ENTRY_RE = new RegExp(`(\\\\(["'])${LABEL_PATTERN}\\\\\\2\\s*:\\s*)` + `(\\\\\\2[^\\r\\n]*?\\\\\\2(?=\\s*(?:[,}\\]]|\\\\[nrt]|(?![\\s\\S])))|\\\\\\2[^\\r\\n]*|[^\\s,}\\]\\\\]+)`, "gi");
   JWT_RE = /\b(?:eyJ|eyA|ewo|ew0|ewk)[A-Za-z0-9_-]{9,65533}(?:\.[A-Za-z0-9_-]{4,65536}){2}(?![A-Za-z0-9_-])/g;
   IPV4 = `${IPV4_OCTET}(?:\\.${IPV4_OCTET}){3}`;
   BASIC_AUTH_URL_RE = /\b([a-zA-Z][a-zA-Z0-9+.-]{0,31}:\/\/)([^\s/:@]{0,256}):(?!\d{1,5}\/)([^\s@]{1,4096})@/g;
@@ -4521,7 +4581,8 @@ ${SCAN_TRUNCATED_SENTINEL} [redactor scan window exceeded (> 1 MiB); the unscann
   FRONTMATTER_QUOTED_TAIL_RE = new RegExp(`^([ \\t]*[^\\s#][^:\\r\\n]*:[ \\t]*)("${PLACEHOLDER_PATTERN}"|'${PLACEHOLDER_PATTERN}')[ \\t]+[^\\s#][^\\r\\n]*$`, "gm");
   FRONTMATTER_ITEM_RE = new RegExp(`^([ \\t]*-[ \\t]+)(${PLACEHOLDER_PATTERN}[^\\r\\n]*)$`, "gm");
   FRONTMATTER_FLOW_ITEM_RE = new RegExp(`([[{,][ \\t]*)(${PLACEHOLDER_PATTERN})(?=[ \\t]*[,\\]}])`, "g");
-  MAY_END_WITH_LABEL_RE = new RegExp(`["']|(?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?["']?\\s*[:=][ \\t]*$|` + `-{1,2}[A-Za-z0-9._-]*(?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?$|\\bbearer$`, "i");
+  MAY_END_WITH_LABEL_RE = new RegExp(`["']|(?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?["']?\\s*(?:=>|[:=])[ \\t]*$|\\bbearer$`, "i");
+  FLAG_AT_END_RE = new RegExp(`^-{1,2}[A-Za-z0-9._-]*(?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?$`, "i");
   IDENTIFIER_KEY_RE = /(^|[_-])(id|ids|uuid|uuids|guid|path|paths|slug|slugs|filename|filenames|basename)$/i;
   PATH_ANCHOR_RE = /^(?:[/\\]|~[/\\]|\.{1,2}[/\\]|[A-Za-z]:[/\\])/;
   VENDOR_TOKEN_TEST_RE = new RegExp(VENDOR_TOKEN_RE.source);
@@ -13610,7 +13671,13 @@ function appendAuditRecord(auditRoot, record, vault, options = {}) {
   return routed.records.length > 0 ? AUDIT_STORE_LEDGER_NAME : "";
 }
 function keptField(top, key, value) {
-  return top && KEPT_FIELDS.has(key) && (value === null || typeof value !== "object");
+  if (!top)
+    return false;
+  if (key === "timestamp")
+    return typeof value === "string";
+  if (key === "ok")
+    return typeof value === "boolean";
+  return false;
 }
 function keyWords(key) {
   return key.replace(/([a-z0-9])([A-Z])/gu, "$1_$2").replace(/([A-Z]+)([A-Z][a-z])/gu, "$1_$2").toLowerCase().split(/[^a-z0-9]+/u).filter((word) => word !== "");
@@ -13651,88 +13718,122 @@ function readsAcrossLines(text) {
 function scalarText(value) {
   return typeof value === "string" ? value : JSON.stringify(value);
 }
-function rowTexts(value, top, depth = 0, out = []) {
-  if (value === null || typeof value !== "object") {
-    out.push({ text: scalarText(value), key: false, depth });
-  } else if (Array.isArray(value)) {
-    for (const item of value) {
-      rowTexts(item, false, item !== null && typeof item === "object" ? depth + 1 : depth, out);
+function rowTexts(tree) {
+  const texts = [];
+  const items = [];
+  const own = [];
+  const valueItem = new Map;
+  const open = () => {
+    const item = { start: texts.length, end: texts.length };
+    items.push(item);
+    return item;
+  };
+  const leaf = (text, kept = false) => {
+    const item = open();
+    own.push(items.length - 1);
+    texts.push({ text, named: [0, 0], kept });
+    item.end = texts.length;
+    return texts.length - 1;
+  };
+  const walk = (value, top) => {
+    if (value === null || typeof value !== "object") {
+      leaf(scalarText(value));
+      return;
     }
-  } else {
-    for (const [key, child] of Object.entries(value)) {
-      if (keptField(top, key, child))
-        continue;
-      if (!(top && RECORD_FIELDS.has(key)))
-        out.push({ text: key, key: true, depth });
-      const nested = child !== null && typeof child === "object";
-      rowTexts(child, false, nested ? depth + 1 : depth, out);
+    const container = open();
+    if (Array.isArray(value)) {
+      for (const child of value)
+        walk(child, false);
+    } else {
+      for (const [key, child] of Object.entries(value)) {
+        if (keptField(top, key, child)) {
+          leaf(scalarText(child), true);
+          continue;
+        }
+        const entry = open();
+        if (!(top && RECORD_FIELDS.has(key))) {
+          const at = leaf(key);
+          valueItem.set(at, items.length);
+        }
+        walk(child, false);
+        entry.end = texts.length;
+      }
     }
+    container.end = texts.length;
+  };
+  walk(tree, true);
+  for (let k = 0;k < texts.length; k += 1) {
+    const at = valueItem.get(k) ?? own[k] + 1;
+    const item = items[at];
+    texts[k].named = item === undefined ? [0, 0] : [item.start, item.end];
   }
-  return out;
-}
-function valueOfKey(texts, at) {
-  const depth = texts[at].depth;
-  const next = texts[at + 1];
-  if (next === undefined)
-    return [];
-  if (!next.key && next.depth === depth)
-    return [at + 1];
-  const out = [];
-  for (let k = at + 1;k < texts.length && texts[k].depth > depth; k += 1)
-    out.push(k);
-  return out;
-}
-function nextValue(texts, at) {
-  const here = texts[at];
-  if (here.key)
-    return valueOfKey(texts, at);
-  const next = texts[at + 1];
-  if (next === undefined)
-    return [];
-  if (next.depth > here.depth) {
-    const out = [];
-    for (let k = at + 1;k < texts.length && texts[k].depth > here.depth; k += 1)
-      out.push(k);
-    return out;
-  }
-  return next.key ? [at + 1, ...valueOfKey(texts, at + 1)] : [at + 1];
+  return texts;
 }
 function crossedTexts(rows) {
   const texts = rows.map((row) => row.text);
-  const hidden = new Set;
+  const count = texts.length;
+  const marks = new Int32Array(count + 1);
+  const hide = (start, end) => {
+    if (start >= end)
+      return;
+    marks[start] += 1;
+    marks[end] -= 1;
+  };
   const starts = [];
   let at = 0;
   for (const text of texts) {
     starts.push(at);
     at += text.length + 1;
   }
+  let first = 0;
   for (const span of privateRegionSpans(texts.join(`
 `))) {
-    texts.forEach((text, k) => {
+    while (first < count && starts[first] + texts[first].length + 1 <= span.start)
+      first += 1;
+    for (let k = first;k < count && starts[k] < span.end; k += 1) {
       const start = starts[k];
-      const end = start + text.length;
-      const overlaps = span.start < end + 1 && span.end > start;
-      const inside = span.start >= start && span.end <= end;
-      if (overlaps && !inside)
-        hidden.add(k);
-    });
+      const inside = span.start >= start && span.end <= start + texts[k].length;
+      if (!inside)
+        hide(k, k + 1);
+    }
+  }
+  const nextDouble = new Int32Array(count + 1).fill(count);
+  const nextSingle = new Int32Array(count + 1).fill(count);
+  for (let k = count - 1;k >= 0; k -= 1) {
+    nextDouble[k] = texts[k].includes('"') ? k : nextDouble[k + 1];
+    nextSingle[k] = texts[k].includes("'") ? k : nextSingle[k + 1];
   }
   texts.forEach((text, k) => {
     if (readsAcrossLines(text))
-      hidden.add(k);
-    if (k + 1 < texts.length && endsWithLabel2(text)) {
-      for (const place of nextValue(rows, k))
-        hidden.add(place);
+      hide(k, k + 1);
+    if (k + 1 >= count)
+      return;
+    const ending = labelEnding(text, WHOLE);
+    if (ending === null)
+      return;
+    const [start, end] = rows[k].named;
+    hide(start, end);
+    if (ending.unfinished !== null) {
+      const close = (ending.unfinished === '"' ? nextDouble : nextSingle)[k + 1];
+      hide(k + 1, Math.min(close + 1, count));
     }
   });
+  const hidden = new Set;
+  let depth = 0;
+  for (let k = 0;k < count; k += 1) {
+    depth += marks[k];
+    if (depth > 0 && !rows[k].kept)
+      hidden.add(k);
+  }
   return hidden;
 }
-function freeName(name, taken) {
+function freeName(name, taken, tried) {
   if (!Object.hasOwn(taken, name))
     return name;
-  let n = 2;
+  let n = tried.get(name) ?? 2;
   while (Object.hasOwn(taken, `${name} (${n})`))
     n += 1;
+  tried.set(name, n + 1);
   return `${name} (${n})`;
 }
 function rebuilt(value, hidden, place, top, underCredential) {
@@ -13746,15 +13847,17 @@ function rebuilt(value, hidden, place, top, underCredential) {
     return value.map((item) => rebuilt(item, hidden, place, false, underCredential));
   }
   const out = Object.create(null);
+  const tried = new Map;
   for (const [key, child] of Object.entries(value)) {
     if (keptField(top, key, child)) {
+      place.next += 1;
       out[key] = typeof child === "string" ? redactRawOutput(child, WHOLE) : child;
       continue;
     }
     let name = key;
     if (!(top && RECORD_FIELDS.has(key))) {
       const k = place.next++;
-      name = freeName(hidden.has(k) ? REDACTION_PLACEHOLDER : redactRawOutput(key, WHOLE), out);
+      name = freeName(underCredential || hidden.has(k) ? REDACTION_PLACEHOLDER : redactRawOutput(key, WHOLE), out, tried);
     }
     out[name] = rebuilt(child, hidden, place, false, underCredential || keyHidesValue(key));
   }
@@ -13780,7 +13883,7 @@ function redactedAuditLine(record) {
   if (tree === null || typeof tree !== "object" || Array.isArray(tree)) {
     throw new Error("an audit record must be a JSON object");
   }
-  const hidden = crossedTexts(rowTexts(tree, true));
+  const hidden = crossedTexts(rowTexts(tree));
   const row = rebuilt(tree, hidden, { next: 0 }, true, false);
   const line = JSON.stringify(row);
   const scanned = redactRawOutput(line, WHOLE);
