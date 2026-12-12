@@ -5,17 +5,22 @@
  *  1. {@link planNoteTopic} reads the topics as the caller may see them and
  *     finds the open topic of the caller's scope the name names
  *     (`named-topic.ts`). Anything else is refused before the note is
- *     written: no store, a topic read that is not whole, a name that names
- *     no open topic or several. The refusal lists the open topics.
+ *     written: no store, a machine that still writes notes to the vault's
+ *     day log (no topic can hold such a note), a topic read that is not
+ *     whole, a name that names no open topic or several. The refusal lists
+ *     the open topics.
  *  2. The caller writes the note.
  *  3. {@link attachNoteToTopic} assigns the note to the topic with the
  *     agent's authority (`brain_topic` action `assign`), so the topic holds
  *     it at once, without a nightly question, and its activity moves (a
  *     dormant topic wakes). A failure here leaves the note written and
- *     says why it is not attached.
+ *     says why it is not attached; the outcome names the note either way
+ *     (`note`), so the caller can assign it with `brain_topic` instead of
+ *     writing it again.
  */
 
 import { configuredStore } from "../store/read/store-entities.ts";
+import { isStoreOnly } from "../store/store-only.ts";
 import { runTopicAction } from "./actions.ts";
 import type { TopicState } from "./fold.ts";
 import { callerTopicScope, findNamedTopic, namedTopicRefusal, topicNameOf } from "./named-topic.ts";
@@ -44,6 +49,9 @@ export type NoteTopicOutcome =
       readonly id: string;
       readonly name: string;
       readonly title: string;
+      /** The note's record id. */
+      readonly note: string;
+      /** The assignment's record id. */
       readonly record: string;
     }
   | {
@@ -51,6 +59,8 @@ export type NoteTopicOutcome =
       readonly id: string;
       readonly name: string;
       readonly title: string;
+      /** The note's record id, when the note went to the store. */
+      readonly note?: string;
       readonly reason: string;
     };
 
@@ -63,10 +73,17 @@ export function planNoteTopic(
   name: string,
   project: string | null | undefined,
   configPath: string | undefined,
+  vault: string | null = null,
 ): NoteTopicPlan {
   if (configuredStore(configPath) === null) {
     throw new NoteTopicError(
       "topic: topics live in the brain store and this machine has none; nothing was written",
+    );
+  }
+  if (!writesNotesToStore(vault, configPath)) {
+    throw new NoteTopicError(
+      "topic: this machine still writes notes to the vault's day log, not to the brain store, " +
+        "so no topic can hold one; nothing was written, write the note without a topic",
     );
   }
   const read = readTopics(configPath);
@@ -82,6 +99,15 @@ export function planNoteTopic(
     throw new NoteTopicError(`topic: ${namedTopicRefusal(name, scope, result, read.fold)}`);
   }
   return { topic: result.found, name: topicNameOf(result.found, topicFolders(read.fold)) };
+}
+
+/** Whether a note written now goes to the brain store (a store-only machine). */
+function writesNotesToStore(vault: string | null, configPath: string | undefined): boolean {
+  try {
+    return isStoreOnly({ vault, ...(configPath !== undefined ? { configPath } : {}) });
+  } catch {
+    return false;
+  }
 }
 
 /** Attach the note `record` to the planned topic; never throws. */
@@ -109,9 +135,14 @@ export function attachNoteToTopic(
     );
     const written = (answer["records"] as string[] | undefined)?.[0];
     return written === undefined
-      ? { ...head, attached: false, reason: "the assignment wrote no record" }
-      : { ...head, attached: true, record: written };
+      ? { ...head, attached: false, note: record, reason: "the assignment wrote no record" }
+      : { ...head, attached: true, note: record, record: written };
   } catch (err) {
-    return { ...head, attached: false, reason: (err as Error).message ?? String(err) };
+    return {
+      ...head,
+      attached: false,
+      note: record,
+      reason: (err as Error).message ?? String(err),
+    };
   }
 }

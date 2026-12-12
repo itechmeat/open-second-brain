@@ -208,7 +208,12 @@ export async function toolBrainNote(
   let topicPlan: NoteTopicPlan | null = null;
   if (topicName !== null && topicName !== undefined && topicName.trim() !== "") {
     try {
-      topicPlan = planNoteTopic(topicName, origin.project ?? null, ctx.configPath ?? undefined);
+      topicPlan = planNoteTopic(
+        topicName,
+        origin.project ?? null,
+        ctx.configPath ?? undefined,
+        vault,
+      );
     } catch (err) {
       if (err instanceof NoteTopicError) throw new MCPError(INVALID_PARAMS, err.message);
       throw err;

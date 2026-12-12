@@ -72,7 +72,7 @@ export async function cmdBrainNote(argv: string[]): Promise<number> {
   let topicPlan: NoteTopicPlan | null = null;
   if (topicName !== null) {
     try {
-      topicPlan = planNoteTopic(topicName, origin.project ?? null, config);
+      topicPlan = planNoteTopic(topicName, origin.project ?? null, config, vault);
     } catch (exc) {
       if (exc instanceof NoteTopicError) return usageError(exc.message);
       throw exc;
@@ -113,7 +113,10 @@ export async function cmdBrainNote(argv: string[]): Promise<number> {
     ok(
       topic.attached
         ? `attached to topic ${topic.name} (${topic.title})`
-        : `not attached to topic ${topic.name}: ${topic.reason}`,
+        : `not attached to topic ${topic.name}: ${topic.reason}` +
+            (topic.note !== undefined
+              ? `; the note is ${topic.note}: assign it to the topic rather than writing it again`
+              : ""),
     );
   }
   return 0;

@@ -16,6 +16,8 @@ import { readPartition } from "../../src/core/store/state-digest.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { runTopicAction } from "../../src/core/topics/actions.ts";
 import { readTopics } from "../../src/core/topics/read.ts";
+import { attachNoteToTopic, planNoteTopic } from "../../src/core/topics/note-topic.ts";
+import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
 import { FEEDBACK_TOOLS } from "../../src/mcp/brain/feedback-tools.ts";
 import { MCPError } from "../../src/mcp/protocol.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
@@ -151,5 +153,49 @@ describe("brain_note with a topic", () => {
     ctx = { ...ctx, ruleScope: { workspaceDir: outside, harness: "claude-code" } };
     const err = await refusal(call({ text: "x", topic: "Sync engine rewrite" }));
     expect(err.message).toContain("names no open topic of the personal scope");
+  });
+});
+
+describe("brain_note with a topic: reach, no vault, a failed attachment", () => {
+  test("a remote caller sees no private topic and no private region in the refusal", async () => {
+    runTopicAction(
+      { action: "create", title: "Secret merger", scope: "personal", private: true },
+      { configPath: env.configPath },
+    );
+    create("Plan <private>codename</private>", "personal");
+    create("Public roadmap", "personal");
+    ctx = { ...ctx, reach: TRANSPORT_REACH.remote };
+    const notes = logNotes();
+    // The server runs every remote tools/call below local reach.
+    const remote = (args: Answer) => withPrivateWithheld(true, () => call(args));
+    const err = await refusal(remote({ text: "x", topic: "nonexistent" }));
+    expect(err.message).toContain("public-roadmap (Public roadmap)");
+    for (const hidden of ["Secret merger", "secret-merger", "codename"]) {
+      expect(err.message).not.toContain(hidden);
+    }
+    const named = await refusal(remote({ text: "x", topic: "Secret merger" }));
+    expect(named.message).not.toContain("Secret merger (");
+    expect(logNotes()).toBe(notes);
+  });
+
+  test("a machine with no vault still names the project and attaches the note", async () => {
+    const topic = create("Sync engine rewrite", "project:atlas");
+    ctx = { ...ctx, vaultOrNull: null };
+    const answer = await call({ text: "Store-only note", topic: "Sync engine rewrite" });
+    expect(answer["topic"]).toMatchObject({ attached: true, id: topic });
+  });
+
+  test("the answer names the note, attached or not, so it can be assigned without a second note", async () => {
+    const topic = create("Sync engine rewrite", "project:atlas");
+    const answer = await call({ text: "Named note", topic: "Sync engine rewrite" });
+    const joined = answer["topic"] as Answer;
+    const fold = readTopics(env.configPath).fold;
+    expect(fold.assignments.get(joined["note"] as string)).toBe(topic);
+    const plan = planNoteTopic("Sync engine rewrite", "atlas", env.configPath);
+    const gone = { ...plan, topic: { ...plan.topic, id: "01JZZZZZZZZZZZZZZZZZZZZZZZ" } };
+    const failed = attachNoteToTopic(gone, "01JNOTE0000000000000000000", {
+      configPath: env.configPath,
+    });
+    expect(failed).toMatchObject({ attached: false, note: "01JNOTE0000000000000000000" });
   });
 });
