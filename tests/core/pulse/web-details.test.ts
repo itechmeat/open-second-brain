@@ -231,13 +231,11 @@ describe("the details of an open item are drawn as blocks", () => {
     const b = await openWith(OWNER_SHAPE);
     const [intro, list] = kids(detailsOf(b)!);
     expect(intro?.tagName).toBe("p");
-    expect(intro?.textContent).toBe("Welche Form soll der Bericht bekommen:");
+    expect(intro?.textContent).toBe("Ποια μορφή να πάρει η αναφορά:");
     expect(list?.tagName).toBe("ol");
     expect(kids(list!).map((li) => numberIn(li))).toEqual(["1", "2", "3", "4", "5", "6", "7"]);
-    expect(kids(list!)[1]?.textContent).toBe("2.auf eine Seite kürzen");
-    expect(kids(list!)[6]?.textContent).toBe(
-      "7.ganz streichen. Schreiben Sie die Nummer, dann mache ich weiter.",
-    );
+    expect(kids(list!)[1]?.textContent).toBe("2.να γίνει μία σελίδα");
+    expect(kids(list!)[6]?.textContent).toBe("7.να φύγει εντελώς. Γράψτε τον αριθμό και συνεχίζω.");
   });
 
   test("an ordered block of one item is a paragraph with its text as written", async () => {

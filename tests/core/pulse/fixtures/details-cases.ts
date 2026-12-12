@@ -36,20 +36,20 @@ export const ul = (...items: ReadonlyArray<readonly [string, ...string[]]>): Pul
  * written inline as "1) ... 2) ...", and a closing sentence, on one line.
  */
 export const OWNER_SHAPE =
-  "Welche Form soll der Bericht bekommen: 1) so lassen 2) auf eine Seite kürzen " +
-  "3) in zwei Dateien aufteilen 4) in eine Tabelle übertragen 5) Diagramme hinzufügen " +
-  "6) auf Freitag verschieben 7) ganz streichen. Schreiben Sie die Nummer, dann mache ich weiter.";
+  "Ποια μορφή να πάρει η αναφορά: 1) να μείνει ως έχει 2) να γίνει μία σελίδα " +
+  "3) να χωριστεί σε δύο αρχεία 4) να μπει σε πίνακα 5) να πάρει γραφήματα " +
+  "6) να περιμένει ως την Παρασκευή 7) να φύγει εντελώς. Γράψτε τον αριθμό και συνεχίζω.";
 
 const OWNER_BLOCKS: ReadonlyArray<PulseDetailsBlock> = [
-  p("Welche Form soll der Bericht bekommen:"),
+  p("Ποια μορφή να πάρει η αναφορά:"),
   ol(
-    ["1)", "so lassen"],
-    ["2)", "auf eine Seite kürzen"],
-    ["3)", "in zwei Dateien aufteilen"],
-    ["4)", "in eine Tabelle übertragen"],
-    ["5)", "Diagramme hinzufügen"],
-    ["6)", "auf Freitag verschieben"],
-    ["7)", "ganz streichen. Schreiben Sie die Nummer, dann mache ich weiter."],
+    ["1)", "να μείνει ως έχει"],
+    ["2)", "να γίνει μία σελίδα"],
+    ["3)", "να χωριστεί σε δύο αρχεία"],
+    ["4)", "να μπει σε πίνακα"],
+    ["5)", "να πάρει γραφήματα"],
+    ["6)", "να περιμένει ως την Παρασκευή"],
+    ["7)", "να φύγει εντελώς. Γράψτε τον αριθμό και συνεχίζω."],
   ),
 ];
 

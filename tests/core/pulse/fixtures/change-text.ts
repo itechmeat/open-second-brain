@@ -15,15 +15,16 @@ export const LINES_CHANGE_TEXT = "The work lines changed for this test.";
 
 /**
  * The sentence for the ear a test gives a change of an item when it is not
- * its subject. In a non-Latin script, so it passes on every board: a board
- * whose language is not written in the Latin script refuses a Latin letter
- * in a sentence for the ear, and no board refuses a letter of another script.
+ * its subject: a plain sentence with no digit, address or token, so the
+ * rule for the ear accepts it. No board refuses a letter for its script
+ * (change pulse-writing-language); this one is in a non-Latin script only
+ * so that the samples are not all English.
  */
 export const SPOKEN_TEXT = "Το στοιχείο άλλαξε για τη δοκιμή.";
 
 /**
  * The sentence for the ear a test gives a write of the work lines when it
- * is not its subject; in a non-Latin script too, for the same reason.
+ * is not its subject; a plain sentence too, in another non-Latin script.
  */
 export const LINES_SPOKEN_TEXT = "作業の行はテストのために変わりました。";
 
