@@ -134,11 +134,11 @@ describe("a leading frontmatter block is not source data", () => {
     // 8 ASCII bytes and one blank line follows it.
     const res = extractSource(
       "Clips/h.html",
-      utf8("---\n---\n\n<h1>Ünï 北京</h1>\n<p>nach文本</p>"),
+      utf8("---\n---\n\n<h1>Été à Noël — 3 €</h1>\n<p>Le travail continue.</p>"),
     );
     if (!("html" in res) || !res.html.extracted) throw new Error("expected an extraction");
     expect(res.html.parts.map((p) => p.sourceOffset)).toEqual([9]);
-    expect(res.html.parts.map((p) => p.heading)).toEqual(["Ünï 北京"]);
+    expect(res.html.parts.map((p) => p.heading)).toEqual(["Été à Noël — 3 €"]);
   });
 
   test("an unclosed block is data, as the frontmatter reader treats it", () => {

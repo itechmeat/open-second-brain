@@ -9,8 +9,8 @@
  * received, apply moves them verbatim into the decoded target, and
  * reject renders into `Brain/retired/` with a `o2b_pending_lane` stamp.
  * The target encoding is a reversible percent-encoding over a
- * Windows-legal alphabet, round-tripped here against CJK, spaces, dots
- * and nested paths, with the 255-character filename bound refused by
+ * Windows-legal alphabet, round-tripped here against accented text and
+ * other bytes beyond ASCII, spaces, dots and nested paths, with the 255-character filename bound refused by
  * name rather than truncated into a collision.
  */
 
@@ -92,7 +92,7 @@ describe("encodePendingTargetPath / decodePendingTargetPath", () => {
   const ROUND_TRIPS = [
     "notes/foo/bar",
     "notes with spaces/and more",
-    "CJK/项目/笔记",
+    "accents/Été/réunion à 3 €",
     "dots.dotted/.hidden/ends.",
     "trailing-dash-",
     "under_scores and+mixed:chars",

@@ -33,6 +33,7 @@ import {
   showDecision,
 } from "../../../../src/core/brain/decisions/record.ts";
 import { slugify } from "../../../../src/core/vault.ts";
+import { capitalised, wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
 import { BRAIN_DECISIONS_REL } from "../../../../src/core/brain/path-constants.ts";
 import { decisionsDir } from "../../../../src/core/brain/paths.ts";
 import {
@@ -55,6 +56,12 @@ import {
 // other event still lands, so the module is wrapped in a forwarding mock
 // (captured before the mock is installed, or the forward would recurse).
 import * as logModule from "../../../../src/core/brain/log.ts";
+
+/**
+ * A word of caseless letters outside the Latin script beside Latin words:
+ * the old Latin-only slug keeps only `which-http-client`.
+ */
+const MIXED_TITLE = `${wordsOutsideLatin(1, 7, "caseless")[0]!} which HTTP client`;
 
 const realAppendLogEvent = logModule.appendLogEvent;
 let failResolvedLogMirror = false;
@@ -205,16 +212,19 @@ describe("openDecision", () => {
   });
 
   test("a title with no Latin character keeps its words in the filename and the minted decision", () => {
-    const rec = openDecision(vault, baseInput({ title: "Ρυθμός εκδόσεων" }));
-    expect(rec.id).toBe("open-ρυθμός-εκδόσεων");
-    expect(existsSync(join(decisionsDir(vault), "open-ρυθμός-εκδόσεων.md"))).toBe(true);
+    // Two words of cased letters outside the Latin script, the first capitalised.
+    const [first = "", second = ""] = wordsOutsideLatin(2, 5, "lower");
+    const slug = `${first}-${second}`;
+    const rec = openDecision(vault, baseInput({ title: `${capitalised(first)} ${second}` }));
+    expect(rec.id).toBe(`open-${slug}`);
+    expect(existsSync(join(decisionsDir(vault), `open-${slug}.md`))).toBe(true);
     const res = resolveOpenDecision(vault, rec.id, {
       choice: "undici",
       actor: "tester",
       now: T1,
     });
-    expect(res.decision).toBe("decision-ρυθμός-εκδόσεων");
-    expect(showDecision(vault, "ρυθμός-εκδόσεων")?.chosen).toBe("undici");
+    expect(res.decision).toBe(`decision-${slug}`);
+    expect(showDecision(vault, slug)?.chosen).toBe("undici");
   });
 
   test("an empty question, empty title or zero options refuses with a typed error", () => {
@@ -591,13 +601,13 @@ describe("resolveOpenDecision", () => {
   });
 
   test("a crashed resolve whose page an older release minted under the Latin-only slug converges", () => {
-    const rec = openDecision(vault, baseInput({ title: "โครงการ which HTTP client" }));
+    const rec = openDecision(vault, baseInput({ title: MIXED_TITLE }));
     const first = resolveOpenDecision(vault, rec.id, {
       choice: "bun's fetch",
       actor: "tester",
       now: T1,
     });
-    // The page as an older release named it: the title's non-Latin words
+    // The page as an older release named it: the title's words outside the Latin script
     // dropped. Then the crash: the record rewound to its open shape.
     const dir = decisionsDir(vault);
     renameSync(join(dir, `${first.decision}.md`), join(dir, "decision-which-http-client.md"));
@@ -622,7 +632,7 @@ describe("resolveOpenDecision", () => {
 
   test("a resolve whose title another decision holds under the old Latin-only slug mints a page of its own", () => {
     // An older release recorded a decision of this title by hand, under its Latin words.
-    const title = "โครงการ which HTTP client";
+    const title = MIXED_TITLE;
     const other = recordDecision(vault, {
       title,
       chosen: "undici",
@@ -648,7 +658,7 @@ describe("resolveOpenDecision", () => {
   });
 
   test("a crashed resolve whose page an older release minted under the old slug of a derived title converges", () => {
-    const title = "โครงการ which HTTP client";
+    const title = MIXED_TITLE;
     // The bare title is taken by an unrelated decision, so the resolve mints under a derived title.
     recordDecision(vault, {
       title,

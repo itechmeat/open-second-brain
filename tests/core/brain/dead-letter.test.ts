@@ -161,7 +161,7 @@ describe("a dead letter round-trips", () => {
     const v = vault();
     const older = recordDeadLetter(v, {
       envelope: ENVELOPE,
-      report: report(["items[0]:zulu"]),
+      report: report(["items[0]:zebra"]),
       firstError: "disk full",
       now: NOW,
     });

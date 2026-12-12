@@ -19,6 +19,10 @@ import {
   deriveEntityLexicon,
   writeEntityLexicon,
 } from "../../../src/core/brain/entities/lexicon.ts";
+import { capitalised, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
+
+/** An alias with no ASCII form: a capitalised word of three cased letters outside the Latin script. */
+const ADA_ALIAS = capitalised(wordsOutsideLatin(1, 3, "lower")[0]!);
 
 let vault: string;
 let configHome: string;
@@ -44,7 +48,7 @@ function seedAda() {
   return upsertEntity(vault, {
     category: "people",
     name: "Ada",
-    aliases: ["Άδα", "S.E."],
+    aliases: [ADA_ALIAS, "S.E."],
     agent: "claude-dev-agent",
     now: NOW,
   });
@@ -80,7 +84,7 @@ describe("upsertEntity", () => {
     seedAda();
     const viaAlias = upsertEntity(vault, {
       category: "people",
-      name: "Άδα",
+      name: ADA_ALIAS,
       agent: "claude-dev-agent",
       now: LATER,
       body: "## Current state\nOperator of the vault.",
@@ -100,7 +104,7 @@ describe("upsertEntity", () => {
       agent: "claude-dev-agent",
       now: LATER,
     });
-    expect(updated.entity.aliases).toContain("Άδα");
+    expect(updated.entity.aliases).toContain(ADA_ALIAS);
     expect(updated.entity.aliases).toContain("the operator");
   });
 
@@ -110,7 +114,7 @@ describe("upsertEntity", () => {
       upsertEntity(vault, {
         category: "people",
         name: "Adam Petrov",
-        aliases: ["Άδα"],
+        aliases: [ADA_ALIAS],
         agent: "claude-dev-agent",
         now: LATER,
       }),
@@ -364,7 +368,7 @@ describe("getEntity", () => {
 
   test("resolves without category when unambiguous", () => {
     seedAda();
-    const hit = getEntity(vault, { query: "Άδα" });
+    const hit = getEntity(vault, { query: ADA_ALIAS });
     expect(hit?.id).toBe("ent-people-ada");
   });
 
@@ -569,7 +573,7 @@ describe("buildEntityIndex", () => {
     upsertEntity(vault, {
       category: "people",
       name: "Ada",
-      aliases: ["Άδα", "S.E.", "Newnym"],
+      aliases: [ADA_ALIAS, "S.E.", "Newnym"],
       agent: "claude-dev-agent",
       now: LATER,
     });

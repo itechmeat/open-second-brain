@@ -44,6 +44,17 @@ import {
   ENTITY_QUOTE_VARIANT_COLLISION_CODE,
 } from "../../../../src/core/brain/entities/canonical.ts";
 import { archiveEntity, upsertEntity } from "../../../../src/core/brain/entities/registry.ts";
+import {
+  caselessLetters,
+  capitalised,
+  composedLetterOutsideLatin,
+  ideographs,
+  rightToLeftLetters,
+  wordsOutsideLatin,
+} from "../../../helpers/unicode-samples.ts";
+
+/** A capitalised word of three cased letters outside the Latin script. */
+const OUTSIDE_LATIN_NAME = capitalised(wordsOutsideLatin(1, 3, "lower")[0]!);
 
 /**
  * The identity kernel EXACTLY as it shipped before the fold: NFC, trim,
@@ -136,9 +147,16 @@ describe("kernel byte-stability", () => {
   /**
    * Currently-valid labels that carry no quote variant: the population
    * whose identity keys must not move. Latin with internal punctuation,
-   * an ASCII apostrophe, a comma, CJK, other non-Latin scripts, emoji,
-   * mixed scripts, combining marks, digits and symbols.
+   * an ASCII apostrophe, a comma, ideographs, other letters outside the
+   * Latin script (cased, caseless, right-to-left, precomposed), emoji,
+   * mixed scripts, combining marks, digits and symbols. The samples
+   * outside the Latin script are built from Unicode properties.
    */
+  const [first = "", second = ""] = wordsOutsideLatin(2, 5, "lower");
+  /** Two capitalised words outside the Latin script, the first ending in a precomposed letter. */
+  const TWO_WORD_NAME = `${capitalised(first)}${composedLetterOutsideLatin().composed} ${capitalised(second)}`;
+  /** Six caseless letters outside the Latin script. */
+  const CASELESS_RUN = caselessLetters(6).join("");
   const CORPUS: ReadonlyArray<string> = [
     "Ada",
     "Open Second Brain",
@@ -148,13 +166,13 @@ describe("kernel byte-stability", () => {
     "e.g",
     "café",
     "café",
-    "Άδα",
-    "Γιώργος Παππάς",
-    "北京",
-    "日本語のエンティティ",
-    "한국어",
+    OUTSIDE_LATIN_NAME,
+    TWO_WORD_NAME,
+    ideographs(2).join(""),
+    `${ideographs(3).join("")}${CASELESS_RUN}`,
+    rightToLeftLetters(3).join(""),
     "🙂 emoji label",
-    "Mixed 混合 Script Ադա",
+    `Mixed ${ideographs(2).join("")} Script ${OUTSIDE_LATIN_NAME}`,
     "Taylor's Version",
     "6' 2\"",
     "AT&T",
@@ -165,7 +183,7 @@ describe("kernel byte-stability", () => {
     "50% off",
     "@handle #tag",
     "a\tb\nc",
-    "ʻokina Hawaiʻi",
+    "label ʻ with a turned comma",
   ];
 
   test("every corpus label keys identically to the pre-fold kernel", () => {
@@ -195,7 +213,7 @@ describe("differsOnlyByQuoteVariant", () => {
   });
 
   test("false when the labels differ by anything other than quote form", () => {
-    expect(differsOnlyByQuoteVariant("Ada", "Άδα")).toBe(false);
+    expect(differsOnlyByQuoteVariant("Ada", OUTSIDE_LATIN_NAME)).toBe(false);
     expect(differsOnlyByQuoteVariant("Taylor's Version", "Taylor's Album")).toBe(false);
   });
 });
@@ -285,7 +303,7 @@ describe("the collision the fold creates names its exit", () => {
     upsertEntity(vault, {
       category: "people",
       name: "Ada",
-      aliases: ["Άδα"],
+      aliases: [OUTSIDE_LATIN_NAME],
       agent: AGENT,
       now: NOW,
     });
@@ -294,7 +312,7 @@ describe("the collision the fold creates names its exit", () => {
       upsertEntity(vault, {
         category: "people",
         name: "Adam",
-        aliases: ["Άδα"],
+        aliases: [OUTSIDE_LATIN_NAME],
         agent: AGENT,
         now: LATER,
       });

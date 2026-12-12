@@ -107,7 +107,7 @@ describe("readTail - appended deltas", () => {
   });
 
   test("multi-byte characters inside the delta decode cleanly", () => {
-    const appended = "café — naïve 中文 \u{1F600}\nsecond line\n";
+    const appended = "Le café coûte 3 € — naïf \u{1F600}\nsecond line\n";
     const path = write("log.txt", "base\n");
     appendFileSync(path, appended, "utf8");
     const tail = readTail(path, 5);

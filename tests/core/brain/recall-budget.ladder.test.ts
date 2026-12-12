@@ -15,6 +15,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { applyCharBudget } from "../../../src/core/brain/recall-budget.ts";
+import { ideographs, sentenceTerminalsBeyondAscii } from "../../helpers/unicode-samples.ts";
 
 describe("applyCharBudget — staged degradation", () => {
   test("default mode stays a hard cut with no degradation report", () => {
@@ -36,15 +37,19 @@ describe("applyCharBudget — staged degradation", () => {
     expect(result.kept[0]?.degradation).toBe("sentence");
   });
 
-  test("stage 1 works with CJK terminators", () => {
-    const result = applyCharBudget(
-      [{ item: "a", text: "第一句话。第二句话。第三句话很长很长很长" }],
-      {
-        maxCharsPerEntry: 10,
-        degradation: "staged",
-      },
-    );
-    expect(result.kept[0]?.text).toBe("第一句话。第二句话。");
+  test("stage 1 works with sentence ends beyond ASCII", () => {
+    // Sentences of four ideographs, each ended by the first sentence end
+    // from U+3000, chosen by code point; the third runs on without one.
+    const [stop] = sentenceTerminalsBeyondAscii(1, 0x3000);
+    const letters = ideographs(8);
+    const first = `${letters.slice(0, 4).join("")}${stop}`;
+    const second = `${letters.slice(4, 8).join("")}${stop}`;
+    const third = letters.join("").repeat(2);
+    const result = applyCharBudget([{ item: "a", text: `${first}${second}${third}` }], {
+      maxCharsPerEntry: 10,
+      degradation: "staged",
+    });
+    expect(result.kept[0]?.text).toBe(`${first}${second}`);
     expect(result.kept[0]?.degradation).toBe("sentence");
   });
 

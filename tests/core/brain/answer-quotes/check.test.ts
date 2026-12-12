@@ -24,6 +24,11 @@ import {
 } from "../../../../src/core/brain/answer-quotes/check.ts";
 import { QUOTE_SPAN_PREVIEW_MAX_CHARS } from "../../../../src/core/brain/distill/quote-verdict.ts";
 import { findQuoteSpans } from "../../../../src/core/brain/distill/quote-spans.ts";
+import {
+  codePointsWhere,
+  ideographs,
+  sentenceTerminalsBeyondAscii,
+} from "../../../helpers/unicode-samples.ts";
 
 /**
  * The distill suite's source, verbatim, so its verified spans are the
@@ -210,8 +215,24 @@ describe("checkAnswerQuotes - the distill suite's verified spans verify here", (
     expect(verdictOf("“Reuses staked capital”", TEXT)).toBe(ANSWER_QUOTE_VERDICT.notInNote);
   });
 
-  test("a fabricated quote in CJK running text does not verify", () => {
-    expect(verdictOf("他说「完全捏造」。", TEXT)).toBe(ANSWER_QUOTE_VERDICT.notInNote);
+  test("a fabricated quote in running text written without word spaces does not verify", () => {
+    // Ideographs around a quote in the first opening and closing quotation
+    // brackets from U+3000, ended by a sentence end beyond ASCII, all
+    // chosen by code point.
+    const [open] = codePointsWhere(
+      (ch) => /\p{Quotation_Mark}/u.test(ch) && /\p{Ps}/u.test(ch),
+      1,
+      0x3000,
+    );
+    const [close] = codePointsWhere(
+      (ch) => /\p{Quotation_Mark}/u.test(ch) && /\p{Pe}/u.test(ch),
+      1,
+      0x3000,
+    );
+    const [stop] = sentenceTerminalsBeyondAscii(1, 0x3000);
+    const letters = ideographs(6);
+    const answer = `${letters.slice(0, 2).join("")}${open}${letters.slice(2).join("")}${close}${stop}`;
+    expect(verdictOf(answer, TEXT)).toBe(ANSWER_QUOTE_VERDICT.notInNote);
   });
 });
 

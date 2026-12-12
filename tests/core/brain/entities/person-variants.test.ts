@@ -20,6 +20,15 @@ import {
   personVariantQueryForms,
   type PersonNicknameMap,
 } from "../../../../src/core/brain/entities/person-variants.ts";
+import { astralLetters, ideographs } from "../../../helpers/unicode-samples.ts";
+
+/** A letter outside the Latin script above U+FFFF: two UTF-16 code units. */
+const [ASTRAL = ""] = astralLetters(1);
+/** A family and a given name of two ideographs each: a script written without word spaces. */
+const [FAMILY = "", GIVEN = ""] = [
+  ideographs(4).slice(0, 2).join(""),
+  ideographs(4).slice(2).join(""),
+];
 
 function mapOf(entries: Record<string, string[]>): PersonNicknameMap {
   return Object.freeze(
@@ -125,26 +134,26 @@ describe("derivePersonNameVariants", () => {
   });
 
   test("the initial is taken by code point, so an astral first letter stays whole", () => {
-    // U+10414 DESERET CAPITAL LETTER AIL - a surrogate pair in UTF-16.
-    const out = derivePersonNameVariants("\u{10414}avid smith");
-    expect([...out]).toContain("\u{10414} smith");
+    // A letter above U+FFFF - a surrogate pair in UTF-16.
+    const out = derivePersonNameVariants(`${ASTRAL}avid smith`);
+    expect([...out]).toContain(`${ASTRAL} smith`);
     expect([...out].join("")).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/);
   });
 
   test("unspaced-script names emit no word-order or initial variants", () => {
-    expect([...derivePersonNameVariants("田中太郎")]).toEqual([]);
+    expect([...derivePersonNameVariants(FAMILY + GIVEN)]).toEqual([]);
     // Even when the operator spells the family and given names with a
-    // space, a CJK name gets no structural variants: the reversed and
-    // initial forms are spaced-script conventions.
-    expect([...derivePersonNameVariants("田中 太郎")]).toEqual([]);
+    // space, a name in ideographs gets no structural variants: the
+    // reversed and initial forms are spaced-script conventions.
+    expect([...derivePersonNameVariants(`${FAMILY} ${GIVEN}`)]).toEqual([]);
     // A mixed-script name carries an unspaced-script token, so its
     // structural variants stay silent too.
-    expect([...derivePersonNameVariants("ada 田中")]).toEqual([]);
+    expect([...derivePersonNameVariants(`ada ${FAMILY}`)]).toEqual([]);
   });
 
   test("operator nicknames still apply to unspaced-script names", () => {
-    const index = indexOf({ taro: ["田中 太郎"] });
-    expect([...derivePersonNameVariants("田中 太郎", index)]).toEqual(["taro"]);
+    const index = indexOf({ taro: [`${FAMILY} ${GIVEN}`] });
+    expect([...derivePersonNameVariants(`${FAMILY} ${GIVEN}`, index)]).toEqual(["taro"]);
   });
 
   test("an empty or whitespace name derives nothing", () => {
@@ -185,7 +194,7 @@ describe("personNameComparisonForm", () => {
   });
 
   test("the dot fold is measured in code points, not UTF-16 units", () => {
-    expect(personNameComparisonForm("\u{10414}. smith")).toBe("\u{10414} smith");
+    expect(personNameComparisonForm(`${ASTRAL}. smith`)).toBe(`${ASTRAL} smith`);
   });
 
   test("a comma-carrying token moves behind the rest", () => {

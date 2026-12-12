@@ -124,9 +124,9 @@ describe("capture-scope frontmatter", () => {
 });
 
 describe("the excerpt section", () => {
-  const TRICKY = "first line\n```js\ncode()\n```\n漢字の引用 and ````four````\n";
+  const TRICKY = "first line\n```js\ncode()\n```\n« Le travail continue. » and ````four````\n";
 
-  test("render then read round-trips backtick runs, CJK and a trailing newline", () => {
+  test("render then read round-trips backtick runs, accented text and a trailing newline", () => {
     const rendered = renderExcerptSection(TRICKY);
     expect(rendered.startsWith(`${CAPTURE_EXCERPT_HEADING}\n\n`)).toBe(true);
     expect(rendered).toContain(`\`\`\`\`\`${CAPTURE_EXCERPT_FENCE_INFO}\n`);

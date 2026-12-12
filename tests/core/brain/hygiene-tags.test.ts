@@ -26,6 +26,7 @@ import { hygieneFindingId } from "../../../src/core/brain/hygiene/detectors/id.t
 import { detectTags } from "../../../src/core/brain/hygiene/detectors/tags.ts";
 import { TAG_RE, extractTagValues, stripCode } from "../../../src/core/tags.ts";
 import { extractLinks } from "../../../src/core/search/links.ts";
+import { wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 
 let vault: string;
 
@@ -69,13 +70,14 @@ describe("tags detector - malformed", () => {
     expect(values).toContain("2024notes");
   });
 
-  test("Unicode tokens ride the index too and are not reported malformed", () => {
-    writeNote("Brain/notes/a.md", "#კოდირება note");
+  test("tokens of letters outside the Latin script ride the index too and are not reported malformed", () => {
+    const [word = ""] = wordsOutsideLatin(1, 8, "caseless");
+    writeNote("Brain/notes/a.md", `#${word} note`);
     expect(byClass(tagsFindings(), "malformed")).toHaveLength(0);
-    const values = extractLinks("#კოდირება note")
+    const values = extractLinks(`#${word} note`)
       .filter((l) => l.linkType === "tag")
       .map((l) => l.linkText);
-    expect(values).toContain("კოდირება");
+    expect(values).toContain(word);
   });
 
   test("tokens both rules reject (pure numeric) are not reported", () => {

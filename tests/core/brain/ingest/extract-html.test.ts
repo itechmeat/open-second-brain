@@ -321,7 +321,7 @@ describe("extractHtml - parts", () => {
   });
 
   test("a source offset counts UTF-8 bytes, a byte-order mark included", () => {
-    const prefix = "<p>\u00e9\u4e2d\u{1F600}</p>"; // 2 + 3 + 4 bytes of text
+    const prefix = "<p>\u00e9\u20ac\u{1F600}</p>"; // 2 + 3 + 4 bytes of text
     const bytes = new Uint8Array([
       0xef,
       0xbb,

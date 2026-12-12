@@ -13,7 +13,7 @@
  *
  * Every variant spelling is a named constant carrying the code points it is
  * built from, because the differences these tests turn on - a combining mark
- * versus a precomposed character, an ideographic space versus an ASCII one -
+ * versus a precomposed character, a space beyond ASCII versus an ASCII one -
  * are invisible in an editor and unreadable at the call site.
  *
  * These tests exercise the fold through the public `dream()` entry point, so
@@ -44,6 +44,15 @@ import { writeSignal } from "../../../src/core/brain/signal.ts";
 import { BRAIN_RETIRED_REASON } from "../../../src/core/brain/types.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { useUnshardedLegacyLog } from "../../helpers/device-id.ts";
+import {
+  OUTSIDE_LATIN_LETTER,
+  caselessLetters,
+  capitalised,
+  codePointsMatching,
+  codePointsWhere,
+  ideographs,
+  wordsOutsideLatin,
+} from "../../helpers/unicode-samples.ts";
 
 // The legacy day log and ledgers are read under their un-sharded names.
 useUnshardedLegacyLog();
@@ -59,14 +68,37 @@ const CAFE_NFC = "café rules";
 /** NFC plus an internal whitespace run. */
 const CAFE_NFC_WIDE = "café    rules";
 
-/** U+30AC KATAKANA LETTER GA — precomposed. */
-const GUIDE_NFC = "ガイド ライン";
-/** U+30AB + U+3099 COMBINING KATAKANA-HIRAGANA VOICED SOUND MARK — the same. */
-const GUIDE_NFD = "ガイド ライン";
-/** Precomposed, with a run of U+3000 IDEOGRAPHIC SPACE for the separator. */
-const GUIDE_WIDE_SPACE = "ガイド　　ライン";
-/** A genuinely different caseless topic. */
-const RULES_JA = "テスト規則";
+/**
+ * A caseless letter outside the Latin script that NFD writes as a base
+ * letter and a combining mark and NFC composes back, its base sorting
+ * below it: the first such from U+0080.
+ */
+const [COMPOSED_CASELESS = ""] = codePointsWhere((ch) => {
+  const decomposed = ch.normalize("NFD");
+  return (
+    /\p{Lo}/u.test(ch) &&
+    OUTSIDE_LATIN_LETTER.test(ch) &&
+    ch.normalize("NFC") === ch &&
+    [...decomposed].length >= 2 &&
+    /\p{M}/u.test(decomposed) &&
+    decomposed.codePointAt(0)! < ch.codePointAt(0)!
+  );
+}, 1);
+/** Caseless letters that follow it in the code space. */
+const [G1 = "", G2 = "", G3 = "", G4 = "", G5 = ""] = caselessLetters(
+  5,
+  COMPOSED_CASELESS.codePointAt(0)! + 1,
+);
+/** The first space separator beyond ASCII. */
+const [WIDE_SPACE = ""] = codePointsMatching(/\p{Zs}/u, 1);
+/** Two caseless words, the first opening with the precomposed letter. */
+const GUIDE_NFC = `${COMPOSED_CASELESS}${G1}${G2} ${G3}${G4}${G5}`;
+/** The same, in NFD: the first letter is its base and a combining mark. */
+const GUIDE_NFD = GUIDE_NFC.normalize("NFD");
+/** Precomposed, with a run of the space separator beyond ASCII between the words. */
+const GUIDE_WIDE_SPACE = `${COMPOSED_CASELESS}${G1}${G2}${WIDE_SPACE}${WIDE_SPACE}${G3}${G4}${G5}`;
+/** A genuinely different caseless topic: five ideographs. */
+const RULES_CASELESS = ideographs(5).join("");
 
 /** U+2019 RIGHT SINGLE QUOTATION MARK. */
 const CONSENT_CURLY = "operator’s consent";
@@ -182,8 +214,8 @@ describe("the fold is structural, not language-specific", () => {
     seed(vault, { topic: GUIDE_NFD, slug: "b" });
     seed(vault, { topic: GUIDE_WIDE_SPACE, slug: "c" });
 
-    // U+30AB sorts below U+30AC, so the decomposed spelling represents the
-    // group. A script with no case distinction reaches exactly one cluster by
+    // The base letter sorts below the precomposed one, so the decomposed
+    // spelling represents the group. A script with no case distinction reaches exactly one cluster by
     // the same rule that folds a cased one — nothing in the fold asks what
     // language a topic is written in.
     expect(planOf(vault).new_unconfirmed).toEqual([`pref-${GUIDE_NFD}`]);
@@ -193,22 +225,30 @@ describe("the fold is structural, not language-specific", () => {
     const vault = newVault("caseless-distinct");
     for (const i of ["a", "b", "c"]) {
       seed(vault, { topic: GUIDE_NFC, slug: `g-${i}` });
-      seed(vault, { topic: RULES_JA, slug: `t-${i}` });
+      seed(vault, { topic: RULES_CASELESS, slug: `t-${i}` });
     }
 
     expect(planOf(vault).new_unconfirmed.toSorted()).toEqual([
       `pref-${GUIDE_NFC}`,
-      `pref-${RULES_JA}`,
+      `pref-${RULES_CASELESS}`,
     ]);
   });
 
-  test("a cased non-Latin script folds on case", () => {
-    const vault = newVault("cased-non-latin");
-    seed(vault, { topic: "Թողարկման կանոններ", slug: "a" });
-    seed(vault, { topic: "թողարկման կանոններ", slug: "b" });
-    seed(vault, { topic: "ԹՈՂԱՐԿՄԱՆ ԿԱՆՈՆՆԵՐ", slug: "c" });
+  test("cased letters outside the Latin script fold on case", () => {
+    const vault = newVault("cased-outside-latin");
+    // Two words of cased letters outside the Latin script; their capitals
+    // sort below their lowercase forms, so the all-capitals spelling
+    // represents the group.
+    const [first = "", second = ""] = wordsOutsideLatin(2, 9, "lower");
+    const lower = `${first} ${second}`;
+    const upper = lower.toUpperCase();
+    const titled = `${capitalised(first)} ${second}`;
+    expect([lower, titled, upper].toSorted()[0]).toBe(upper);
+    seed(vault, { topic: titled, slug: "a" });
+    seed(vault, { topic: lower, slug: "b" });
+    seed(vault, { topic: upper, slug: "c" });
 
-    expect(planOf(vault).new_unconfirmed).toEqual(["pref-ԹՈՂԱՐԿՄԱՆ ԿԱՆՈՆՆԵՐ"]);
+    expect(planOf(vault).new_unconfirmed).toEqual([`pref-${upper}`]);
   });
 });
 
