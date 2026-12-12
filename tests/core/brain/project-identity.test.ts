@@ -79,6 +79,30 @@ describe("remoteRepositoryName", () => {
     ];
     for (const [url, want] of cases) expect([url, remoteRepositoryName(url)]).toEqual([url, want]);
   });
+
+  test("a query, a fragment or an inline comment never reaches the name", () => {
+    const cases: Array<[string, string | null]> = [
+      ["https://host/org/atlas.git?token=s3cret", "atlas"],
+      ["https://host/org/atlas.git#main", "atlas"],
+      ["https://host/org/atlas?ref=x#y", "atlas"],
+      ["git@host:org/atlas.git?x=1", "atlas"],
+    ];
+    for (const [url, want] of cases) expect([url, remoteRepositoryName(url)]).toEqual([url, want]);
+    const root = mkTemp("o2b-identity-query-");
+    for (const [i, line] of [
+      "https://github.com/org/atlas.git # mirror",
+      "https://github.com/org/atlas.git ; mirror",
+      '"https://github.com/org/atlas.git" # quoted',
+    ].entries()) {
+      const main = repo(join(root, `clone-${i}`), origin(line));
+      const id = projectIdentityOf(main, null, opts(root));
+      expect([line, id]).toEqual([line, { key: "atlas", name: "atlas", via: "remote" }]);
+    }
+    const leaky = repo(join(root, "leaky"), origin("https://h/o/atlas.git?token=s3cret"));
+    const text = JSON.stringify(projectIdentityOf(leaky, null, opts(root)));
+    expect(text).not.toContain("token");
+    expect(text).not.toContain("s3cret");
+  });
 });
 
 describe("projectIdentityOf", () => {

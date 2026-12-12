@@ -131,7 +131,9 @@ export function remoteRepositoryName(url: string): string | null {
     if (scp === null) return null;
     path = scp[1]!;
   }
-  const segments = path.split(/[/\\]+/).filter((s) => s !== "" && s !== "." && s !== "..");
+  // A query or a fragment (`?token=…`, `#main`) is no part of the name.
+  const bare = path.replace(/[?#].*$/s, "");
+  const segments = bare.split(/[/\\]+/).filter((s) => s !== "" && s !== "." && s !== "..");
   const last = segments.at(-1);
   if (last === undefined) return null;
   const name = last.replace(/\.git$/i, "");
@@ -155,9 +157,31 @@ function remotesOf(config: string): Array<{ name: string; url: string }> {
     const kv = /^([A-Za-z][A-Za-z0-9-]*)\s*=\s*(.*)$/.exec(line);
     if (kv === null || kv[1]!.toLowerCase() !== "url") continue;
     if (out.some((r) => r.name === remote)) continue;
-    out.push({ name: remote, url: kv[2]!.trim() });
+    out.push({ name: remote, url: configValue(kv[2]!) });
   }
   return out;
+}
+
+/**
+ * A git config value as git reads it: double quotes taken off, and an
+ * unquoted `#` or `;` starting a comment that is no part of it.
+ */
+function configValue(raw: string): string {
+  let out = "";
+  let quoted = false;
+  for (let i = 0; i < raw.length; i++) {
+    const c = raw[i]!;
+    if (c === "\\" && i + 1 < raw.length) {
+      out += raw[++i]!;
+    } else if (c === '"') {
+      quoted = !quoted;
+    } else if (!quoted && (c === "#" || c === ";")) {
+      break;
+    } else {
+      out += c;
+    }
+  }
+  return out.trim();
 }
 
 /** The repository name of `gitDir`'s remote `origin`, else of its only remote, else `null`. */
