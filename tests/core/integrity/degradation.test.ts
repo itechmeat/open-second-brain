@@ -188,7 +188,7 @@ describe("formatDegradationNotice", () => {
   test("passes the detail through verbatim - no vocabulary classification", () => {
     // A structural formatter must not inspect, translate, or match words:
     // arbitrary script survives to the rendered line unchanged.
-    const detail = "το πεδίο _status απορρίφθηκε";
+    const detail = "le champ _status a été rejeté";
     const notice = degradationNotice({
       code: DEGRADATION_CODE.frontmatterLineDropped,
       site: "parseFrontmatterText",

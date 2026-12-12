@@ -32,7 +32,7 @@ test("evaluateSurfacingGate fails open for any non-suppressed prompt, in any lan
     "what did we decide about recall diagnostics?",
     "hello",
     "Can you compare the options we discussed and tell me which path is less risky?",
-    "מה החלטנו לגבי אבחון recall?",
+    "Qu’avons-nous décidé pour le diagnostic de recall ?",
     "私たちは何を決めましたか",
     "هل ناقشنا هذا من قبل",
   ]) {

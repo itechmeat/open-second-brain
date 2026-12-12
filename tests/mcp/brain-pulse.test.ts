@@ -765,8 +765,8 @@ describe("no board language (change pulse-writing-language)", () => {
     expect(empty).not.toHaveProperty("language");
     expect(empty).not.toHaveProperty("language_note");
     const written = await call({
-      ...raise("どのデータベースを使いますか？"),
-      owner_language: "ja",
+      ...raise("Quelle base de données utiliser ?"),
+      owner_language: "fr",
     });
     expect(written).toMatchObject({ status: "ok" });
     expect(JSON.stringify(written)).not.toMatch(/"language"|language_note|seed_warning/u);
@@ -843,7 +843,7 @@ const writeLines = (lines: Answer): Promise<Answer> =>
 
 describe("the sentence of a write that changes the work lines (change pulse-spoken-text)", () => {
   const LINES = { now: "Migrating the index" };
-  const SENTENCE = "इंडेक्स नए स्कीमा पर जा रहा है";
+  const SENTENCE = "Le nouvel index passe à un autre schéma";
 
   test("the descriptions tell that lines need change_text and what it is", () => {
     const tool = PULSE_TOOLS[0]!;

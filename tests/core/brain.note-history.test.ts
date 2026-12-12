@@ -111,8 +111,8 @@ describe("decomposeNoteHistory", () => {
   });
 
   test("phase splitting is independent of commit-message language", () => {
-    // Same dates and structure, non-Latin subjects: the split is identical.
-    commitFileAt("notes/topic.md", "v1", "αρχή του θέματος", "2026-05-01T10:00:00Z");
+    // Same dates and structure, subjects in other languages: the split is identical.
+    commitFileAt("notes/topic.md", "v1", "début du sujet", "2026-05-01T10:00:00Z");
     commitFileAt("notes/topic.md", "v2", "主题更新", "2026-05-12T10:00:00Z");
     const result = decomposeNoteHistory(repo, "notes/topic.md", { repoPath: repo, gapHours: 72 });
     expect(result.phases.length).toBe(2);

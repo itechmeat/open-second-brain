@@ -58,19 +58,22 @@ const INPUT = {
 
 describe("writeResearchReport", () => {
   test("a title spelled like another report's digest page never takes that page", () => {
-    // "समीक्षा release" takes release-<digest> once "रिपोर्ट release" holds
+    // "Επισκόπηση release" takes release-<digest> once "Αναφορά release" holds
     // release; a report titled release-<digest> has that page as its base,
     // so the two contend for one page.
-    const digest = createHash("sha256").update("समीक्षा release", "utf8").digest("hex").slice(0, 8);
+    const digest = createHash("sha256")
+      .update("Επισκόπηση release", "utf8")
+      .digest("hex")
+      .slice(0, 8);
     const spelled = `release-${digest}`;
     writeResearchReport(
       vault,
-      { ...INPUT, title: "रिपोर्ट release" },
+      { ...INPUT, title: "Αναφορά release" },
       { agent: "claude", now: NOW },
     );
     const b = writeResearchReport(
       vault,
-      { ...INPUT, title: "समीक्षा release" },
+      { ...INPUT, title: "Επισκόπηση release" },
       { agent: "claude", now: NOW },
     );
     expect(b.reportPath).toBe(`Brain/reports/2026-06-13-${spelled}.md`);
@@ -80,12 +83,15 @@ describe("writeResearchReport", () => {
       { agent: "claude", now: NOW },
     );
     expect(c.reportPath).not.toBe(b.reportPath);
-    expect(readFileSync(join(vault, b.reportPath), "utf8")).toContain("# समीक्षा release");
+    expect(readFileSync(join(vault, b.reportPath), "utf8")).toContain("# Επισκόπηση release");
     expect(readFileSync(join(vault, c.reportPath), "utf8")).toContain(`# ${spelled}`);
   });
 
   test("every report of one date takes one lock, so overlapping candidate pages serialize", () => {
-    const digest = createHash("sha256").update("समीक्षा release", "utf8").digest("hex").slice(0, 8);
+    const digest = createHash("sha256")
+      .update("Επισκόπηση release", "utf8")
+      .digest("hex")
+      .slice(0, 8);
     const lockTarget = reportSlotLockTarget(vault, "2026-06-13");
     mkdirSync(dirname(lockTarget), { recursive: true });
     const release = acquireDirLock(lockTarget, {
@@ -98,7 +104,7 @@ describe("writeResearchReport", () => {
     process.env["OPEN_SECOND_BRAIN_LOCK_WAIT_MS"] = "50";
     try {
       // Both writers of the pair whose candidate pages overlap wait on it.
-      for (const title of ["समीक्षा release", `release-${digest}`]) {
+      for (const title of ["Επισκόπηση release", `release-${digest}`]) {
         expect(() =>
           writeResearchReport(vault, { ...INPUT, title }, { agent: "claude", now: NOW }),
         ).toThrow(/busy/);
@@ -111,8 +117,8 @@ describe("writeResearchReport", () => {
   });
 
   test("a re-run finds its digest page after the base page is gone", () => {
-    const first = { ...INPUT, title: "रिपोर्ट release" };
-    const second = { ...INPUT, title: "समीक्षा release" };
+    const first = { ...INPUT, title: "Αναφορά release" };
+    const second = { ...INPUT, title: "Επισκόπηση release" };
     const a = writeResearchReport(vault, first, { agent: "claude", now: NOW });
     const b = writeResearchReport(vault, second, { agent: "claude", now: NOW });
     rmSync(join(vault, a.reportPath));
@@ -122,7 +128,7 @@ describe("writeResearchReport", () => {
   });
 
   test("choosing the page and writing it wait for the report's slot lock", () => {
-    const title = "रिपोर्ट release";
+    const title = "Αναφορά release";
     const lockTarget = reportSlotLockTarget(vault, "2026-06-13");
     mkdirSync(dirname(lockTarget), { recursive: true });
     const release = acquireDirLock(lockTarget, {
@@ -139,7 +145,7 @@ describe("writeResearchReport", () => {
       expect(() =>
         writeResearchReport(
           vault,
-          { ...INPUT, title: "समीक्षा release" },
+          { ...INPUT, title: "Επισκόπηση release" },
           { agent: "claude", now: NOW },
         ),
       ).toThrow(/busy/);
@@ -155,14 +161,14 @@ describe("writeResearchReport", () => {
   });
 
   test("two titles that share only their Latin words keep two reports on one day", () => {
-    const first = { ...INPUT, title: "रिपोर्ट release" };
-    const second = { ...INPUT, title: "समीक्षा release" };
+    const first = { ...INPUT, title: "Αναφορά release" };
+    const second = { ...INPUT, title: "Επισκόπηση release" };
     const a = writeResearchReport(vault, first, { agent: "claude", now: NOW });
     const b = writeResearchReport(vault, second, { agent: "claude", now: LATER });
     expect(b.reportPath).not.toBe(a.reportPath);
     expect(b.created).toBe(true);
-    expect(readFileSync(join(vault, a.reportPath), "utf8")).toContain("# रिपोर्ट release");
-    expect(readFileSync(join(vault, b.reportPath), "utf8")).toContain("# समीक्षा release");
+    expect(readFileSync(join(vault, a.reportPath), "utf8")).toContain("# Αναφορά release");
+    expect(readFileSync(join(vault, b.reportPath), "utf8")).toContain("# Επισκόπηση release");
     // A re-run of either title still rewrites its own page in place.
     const again = writeResearchReport(vault, second, { agent: "claude", now: LATER });
     expect(again.reportPath).toBe(b.reportPath);

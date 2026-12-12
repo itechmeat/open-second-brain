@@ -83,14 +83,10 @@ describe("detectConceptGaps", () => {
   });
 
   test("is language-agnostic", () => {
-    const gaps = detectConceptGaps(
-      ["Ευρετήριο μεγαλώνει", "Ευρετήριο κόλλησε", "καθάρισε Ευρετήριο"],
-      [],
-      {
-        minFrequency: 3,
-      },
-    );
-    expect(gaps).toEqual([{ term: "ευρετήριο", frequency: 3 }]);
+    const gaps = detectConceptGaps(["Éditeur figé", "Éditeur relancé", "redémarrer Éditeur"], [], {
+      minFrequency: 3,
+    });
+    expect(gaps).toEqual([{ term: "éditeur", frequency: 3 }]);
   });
 });
 

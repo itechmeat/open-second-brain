@@ -48,7 +48,7 @@ afterEach(() => {
   rmSync(parent, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 });
 
-const RULES = "# Rules\r\n\r\n- Ask before pushing.  \r\n- संक्षेप में उत्तर दें।\r\n";
+const RULES = "# Rules\r\n\r\n- Ask before pushing.  \r\n- Réponds brièvement, sans détour.\r\n";
 
 function laneRecords(): Array<{ kind: string; body: Record<string, unknown> }> {
   return (["shared", "private"] as const).flatMap((partition) =>

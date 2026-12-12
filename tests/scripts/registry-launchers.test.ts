@@ -66,7 +66,7 @@ describe("registry launchers", () => {
   test("preserves arguments and inserts command prefixes", () => {
     const packageRoot = makeRoot();
     const argsFile = join(packageRoot, "args.json");
-    const args = ["space value", `quote'"`, "$HOME; *", "ყვითელი"];
+    const args = ["space value", `quote'"`, "$HOME; *", "déjà vu"];
     for (const [launcher, input, expected] of [
       ["o2b.js", args, args],
       ["o2b-mcp.js", args, ["mcp", ...args]],

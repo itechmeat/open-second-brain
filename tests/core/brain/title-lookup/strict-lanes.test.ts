@@ -156,7 +156,7 @@ for (const lane of TITLED_LANES) {
   });
 
   describe(`${lane.name}: the slug a title keys to, typed with no page at it`, () => {
-    const HASHED = "रिलीज नोट्स का प्रारूप";
+    const HASHED = "Μορφή σημειώσεων έκδοσης";
     const NEW = titleSlug(HASHED);
 
     test("reaches the one record an older release filed under its hashed slug", () => {
@@ -176,7 +176,7 @@ for (const lane of TITLED_LANES) {
     });
 
     test("never reaches a record whose title keys to another slug", () => {
-      storeOld(lane, "रिलीज नोट्स");
+      storeOld(lane, "Μορφή σημειώσεων");
       expect(lane.show(vault, NEW)).toBeNull();
       expect(() => lane.act(vault, NEW)).toThrow(NEW);
     });

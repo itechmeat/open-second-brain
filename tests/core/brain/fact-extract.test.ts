@@ -30,8 +30,8 @@ describe("extractFacts - structural families (language-neutral)", () => {
     expect(urls("see the writeup at https://example.com/post for details")).toEqual([
       "https://example.com/post",
     ]);
-    // Non-Latin wrapper: same structural signal, same extraction.
-    expect(urls("मेरी साइट https://example.com स्थिर होस्टिंग पर चलती है")).toEqual([
+    // A wrapper in another language: same structural signal, same extraction.
+    expect(urls("mon site https://example.com tourne sur un hébergement statique")).toEqual([
       "https://example.com",
     ]);
   });
@@ -45,7 +45,7 @@ describe("extractFacts - structural families (language-neutral)", () => {
 
   test("quantity: currency symbol, ISO code, and percent extract", () => {
     expect(families("the invoice was $1200 this month")).toContain("quantity");
-    expect(families("ค่าใช้จ่ายของโครงการคือ $1200")).toContain("quantity");
+    expect(families("le coût du projet s’élève à $1200")).toContain("quantity");
     expect(families("budget is 3.5 USD per call")).toContain("quantity");
     expect(families("conversion improved to 50% last week")).toContain("quantity");
   });

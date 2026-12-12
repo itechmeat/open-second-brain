@@ -416,31 +416,31 @@ describe("the line of one number (renderReplyLines)", () => {
     expect(renderReplyLine(snapshot, "alpha", "404")).toBe("Pulse =404: no item has this number.");
   });
 
-  test("on a ja board every reply message is English, the agents' texts as written, and a closed item does not say it waits (A9)", () => {
+  test("on a fr board every reply message is English, the agents' texts as written, and a closed item does not say it waits (A9)", () => {
     const claim = ref(at(0));
     const open = ref(at(1));
     const shut = ref(at(2));
     const records = [
       slotRec({ ref: claim, at: at(0) }),
-      itemRec({ ref: open, claim, n: 12, at: at(1), summary: "どの案を採るか" }),
-      itemRec({ ref: shut, claim, n: 13, at: at(2), summary: "閉じた項目" }),
-      closeRec({ item: shut, ref: ref(at(3)), at: at(3), answer: "完了" }),
+      itemRec({ ref: open, claim, n: 12, at: at(1), summary: "Quelle option retenir" }),
+      itemRec({ ref: shut, claim, n: 13, at: at(2), summary: "Point clos" }),
+      closeRec({ item: shut, ref: ref(at(3)), at: at(3), answer: "Terminé" }),
     ];
-    const ja = boardOfRecords(records, at(60), "ja");
-    expect(renderReplyLine(ja, "alpha", "12")).toBe(
-      `Pulse =12 (question, open, project alpha), summary "どの案を採るか". ${OWN_TAIL}`,
+    const fr = boardOfRecords(records, at(60), "fr");
+    expect(renderReplyLine(fr, "alpha", "12")).toBe(
+      `Pulse =12 (question, open, project alpha), summary "Quelle option retenir". ${OWN_TAIL}`,
     );
-    expect(renderReplyLine(ja, "beta", "12")).toBe(otherProject("12", "alpha"));
-    expect(renderReplyLine(ja, "beta", "12", "show")).toBe(
-      `Pulse =12 (question, open, project alpha), summary "どの案を採るか". ${SHOW_TAIL}`,
+    expect(renderReplyLine(fr, "beta", "12")).toBe(otherProject("12", "alpha"));
+    expect(renderReplyLine(fr, "beta", "12", "show")).toBe(
+      `Pulse =12 (question, open, project alpha), summary "Quelle option retenir". ${SHOW_TAIL}`,
     );
-    expect(renderReplyLine(ja, "beta", "12", "insist")).toBe(
-      `Pulse =12 (question, open, project alpha), summary "どの案を採るか". ${insistTail(open, "alpha")}`,
+    expect(renderReplyLine(fr, "beta", "12", "insist")).toBe(
+      `Pulse =12 (question, open, project alpha), summary "Quelle option retenir". ${insistTail(open, "alpha")}`,
     );
-    const closed = renderReplyLine(ja, "alpha", "13");
+    const closed = renderReplyLine(fr, "alpha", "13");
     expect(closed).toEndWith(" It is done; reopen it with a reason if the reply needs it.");
     expect(closed).not.toMatch(/waiting|stale|deadline|\bby\b/u);
-    expect(renderReplyLine(ja, "alpha", "404")).toBe("Pulse =404: no item has this number.");
+    expect(renderReplyLine(fr, "alpha", "404")).toBe("Pulse =404: no item has this number.");
   });
 
   test("a number one item holds and another lost names the holder alone until the other gets a number; the displaced form names the other", () => {

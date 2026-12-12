@@ -30,7 +30,7 @@ describe("classifyDurability - determinism (pure)", () => {
       "step 3/10 done",
       "run-20260718-120000",
       "process died with SIGKILL",
-      "Αυτός είναι ένας σημαντικός κανόνας για την ομάδα",
+      "C’est une règle importante pour toute l’équipe",
       "重要な設計上の決定です",
     ];
     for (const s of samples) {
@@ -175,7 +175,7 @@ describe("language agnosticism (no built-in word lists)", () => {
     // The SAME structural shape embedded in non-Latin prose is still caught -
     // structure, not language, is what the gate reads.
     expect(classifyDurability("ログは /tmp/run.log にあります").durable).toBe(false);
-    expect(classifyDurability("प्रगति 3/10 पूरी").durable).toBe(false);
+    expect(classifyDurability("πρόοδος 3/10 ολοκληρώθηκε").durable).toBe(false);
   });
 });
 

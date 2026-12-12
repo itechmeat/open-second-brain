@@ -365,7 +365,7 @@ describe("writeFrontmatter", () => {
     // parse -> format cycle doubled the backslashes, which is how the
     // live vault accumulated \\\\\\" chains in preference frontmatter.
     const path = join(tmp, "note.md");
-    const value = 'phrasing like "こうしよう:" or "それでいい"';
+    const value = 'phrasing like "faisons ainsi :" or "ça me va"';
     writeFrontmatter(path, { principle: value }, "Body.");
     const [meta] = parseFrontmatter(path);
     expect(meta["principle"]).toBe(value);

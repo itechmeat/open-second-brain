@@ -72,7 +72,12 @@ describe("forms the design refuses", () => {
   });
 
   test("body text in three non-English scripts yields no anchor", () => {
-    expect(resolveEventAnchor({}, "बैठक दो हज़ार छब्बीस के चार मार्च को हुई।")).toBeNull();
+    expect(
+      resolveEventAnchor(
+        {},
+        "Η συνάντηση έγινε στις τέσσερις Μαρτίου του δύο χιλιάδες είκοσι έξι.",
+      ),
+    ).toBeNull();
     expect(
       resolveEventAnchor({}, "La reunión fue el cuatro de marzo de dos mil veintiséis."),
     ).toBeNull();

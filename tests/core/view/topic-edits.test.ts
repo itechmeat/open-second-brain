@@ -36,11 +36,7 @@ describe("topicCorrection", () => {
     ]);
     // Status words exist in English alone: a line in other words names no status.
     expect(
-      topicCorrection(
-        key("status"),
-        "Status: Active",
-        "Κατάσταση: Ολοκληρώθηκε (επιλύθηκε 2026-11-10)",
-      ),
+      topicCorrection(key("status"), "Status: Active", "État : terminé (résolu le 2026-11-10)"),
     ).toEqual(STATUS_REFUSED);
     expect(bodies(topicCorrection(key("status"), "Status: Active", "Status: on hold"))).toEqual([
       ["topic-status", ID, { authority: "human", status: "on-hold" }],

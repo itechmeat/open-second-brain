@@ -152,8 +152,8 @@ describe("the title's head (the owner's decision, change pulse-notices)", () => 
 
   test("the head is the same word whatever the board language", () => {
     const c = byName("a raised notice");
-    const inAnother = { ...c.next, language: "hi" };
-    expect(pulseNotifications({ ...c.previous!, language: "hi" }, inAnother)[0]?.title).toBe(
+    const inAnother = { ...c.next, language: "fr" };
+    expect(pulseNotifications({ ...c.previous!, language: "fr" }, inAnother)[0]?.title).toBe(
       "Pulse: open-second-brain: news",
     );
   });

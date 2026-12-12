@@ -123,7 +123,7 @@ const REFUSED: ReadonlyArray<RefusedRow> = [
   ],
   ["اكتبوا إلى mailto:owner@example.org", "holds an address", "mailto:owner@example.org"],
   ["היכנסו אל www.example.org", "holds an address", "www.example.org"],
-  ["साइट example.dev अपडेट हो गई", "holds a domain", "example.dev"],
+  ["Le site example.dev a été mis à jour", "holds a domain", "example.dev"],
   ["ჩანაწერი dev.example.org ძველ სერვერზე მიუთითებს", "holds a domain", "dev.example.org"],
   ["Σφάλμα στο src/core/pulse/watch.ts", "holds a file path", "src/core/pulse/watch.ts"],
   ["Änderung in ~/.config/example", "holds a file path", "~/.config/example"],
@@ -164,7 +164,7 @@ const ACCEPTED: ReadonlyArray<string> = [
   "การซิงค์ใช้เวลา 47 วินาที",
   "ASP.NET 및 Vue.js 빌드가 통과했습니다.",
   "Η δουλειά με TCP/IP και CI/CD τελείωσε, ή/και μένει για αύριο.",
-  "GPT-5.4 और RTX 4080 SUPER की जाँच हो गई।",
+  "Vérification de GPT-5.4 et de la RTX 4080 SUPER terminée.",
   "Madde o2b9 kapatıldı",
   "Release 2.5.0 is out; the old table stays.",
   "Պատրաստ է - ստուգումները կանաչ են, գործակալներից մեկը պատասխան է սպասում։",
@@ -212,7 +212,7 @@ const REWORK_REFUSED: ReadonlyArray<RefusedRow> = [
   // A product is one only as a whole dotted word.
   ["Veja Socket.IO.example.com", "holds a domain", "Socket.IO.example.com"],
   // A dotted chain a call ends is the call's.
-  ["कॉल store.cache.write() विफल हो रही है।", "holds a call", "store.cache.write()"],
+  ["Un appel à store.cache.write() échoue.", "holds a call", "store.cache.write()"],
 ];
 
 const REWORK_ACCEPTED: ReadonlyArray<string> = [
@@ -312,7 +312,7 @@ describe("what the second review changed in the rule", () => {
     for (const text of ["ボードは Wi-Fi/Bluetooth 経由で聞こえます。", "შევადარეთ GPT-5.4/Claude."])
       expect(changeTextProblem(text, TOKENS), text).toBeNull();
     // After the first name a hyphen is a path, while the first name is not all capitals.
-    expect(refusalOf("ब्रांच releases/pulse-notices तैयार है")).toBe(
+    expect(refusalOf("Branche releases/pulse-notices prête")).toBe(
       "change_text holds a file path (releases/pulse-notices): name the file in words",
     );
     expect(changeTextProblem("A TCP/IP-based fix.", TOKENS)).toBeNull();
@@ -437,8 +437,8 @@ describe("what the third review changed in the rule", () => {
     for (const [text, name] of [
       // The same names without the dot are files, as before: in a run too, each name for its own.
       ["تم تحديث utils/M.H", "utils/M.H"],
-      ["फ़ाइलें M.H/J.C जाँची गईं", "M.H/J.C"],
-      ["फ़ाइलें M.H/J.C. जाँची गईं", "M.H/J.C"],
+      ["Fichiers M.H/J.C vérifiés", "M.H/J.C"],
+      ["Fichiers M.H/J.C. vérifiés", "M.H/J.C"],
     ] as const)
       expect(refusalOf(text), text).toContain(`holds a file path (${name})`);
     for (const [text, name] of [
@@ -556,7 +556,7 @@ describe("what the fourth review changed in the rule", () => {
       "Node.js/Python を比較しました。",
       "Συγκρίναμε node.js/vue.js.",
       "الخادم مبني على ASP.NET/Socket.IO.",
-      "Wi-Fi/Node.js की जाँच हुई।",
+      "Wi-Fi/Node.js vérifiés.",
     ])
       expect(changeTextProblem(text, TOKENS), text).toBeNull();
     // Every other sign of a path stands: a directory, an opening slash, an underscore.
@@ -712,7 +712,7 @@ describe("what the review found in the rule", () => {
     ])
       expect(changeTextProblem(text, TOKENS), text).toBeNull();
     // A run made only of digits is never a path, with or without a leading slash.
-    expect(changeTextProblem("बिंदु /05/12/2026 तय हुआ।", TOKENS)).toBeNull();
+    expect(changeTextProblem("Point /05/12/2026 validé.", TOKENS)).toBeNull();
   });
 
   test("names round a slash: a common directory or a backslash make a path, and three lower-case names are words", () => {
@@ -777,7 +777,7 @@ describe("what the review found in the rule", () => {
       "change_text holds a domain (Socket.IO.example.com): name the site in words",
     );
     // A file of a product is a file.
-    expect(changeTextProblem("फ़ाइल three.min.js अपडेट हुई", TOKENS)?.message).toContain(
+    expect(changeTextProblem("Fichier three.min.js mis à jour", TOKENS)?.message).toContain(
       "holds a file name (three.min.js)",
     );
   });
@@ -807,7 +807,7 @@ describe("what the review found in the rule", () => {
   });
 
   test("a dotted chain a call ends is the call's: none of its names is a domain or a file name", () => {
-    expect(changeTextProblem("कॉल store.cache.write() विफल हो रही है।", TOKENS)?.message).toBe(
+    expect(changeTextProblem("Un appel à store.cache.write() échoue.", TOKENS)?.message).toBe(
       "change_text holds a call (store.cache.write()): say what it does in words",
     );
     expect(changeTextProblem("การเรียก settings.json.load() ล้มเหลว", TOKENS)?.message).toBe(
@@ -845,7 +845,7 @@ describe("what a refusal of the ear rule says", () => {
       "mailto:owner@example.org",
       "say where it leads in words",
     ],
-    ["a domain", "साइट example.dev अपडेट हो गई", "example.dev", "name the site in words"],
+    ["a domain", "Le site example.dev a été mis à jour", "example.dev", "name the site in words"],
     ["a file name", "Arquivo watch.ts corrigido", "watch.ts", "name the file in words"],
     [
       "an e-mail address",
@@ -883,9 +883,9 @@ describe("what a refusal of the ear rule says", () => {
         .message,
     ).toContain("holds an e-mail address");
     expect(
-      changeTextProblem("साइट example.dev अपडेट हुई, गलती src/x.ts में", TOKENS)!.message,
+      changeTextProblem("Site example.dev mis à jour, erreur dans src/x.ts", TOKENS)!.message,
     ).toContain("holds a file path (src/x.ts)");
-    expect(changeTextProblem("साइट example.dev, कॉल foo() विफल", TOKENS)!.message).toContain(
+    expect(changeTextProblem("Site example.dev, appel foo() en échec", TOKENS)!.message).toContain(
       "holds a domain",
     );
     // A call is named by itself too: a bare one, and one reached through names.
@@ -1000,7 +1000,9 @@ describe("a change text that carries a private region is refused", () => {
   });
 
   test("an ordinary sentence is still accepted", () => {
-    expect(changeTextProblem("सुधार हो गया, जाँचें हरी हैं", NO_TOKENS)).toBeNull();
+    expect(
+      changeTextProblem("Correction faite, les vérifications sont au vert", NO_TOKENS),
+    ).toBeNull();
   });
 });
 
@@ -1378,14 +1380,14 @@ describe("the writes the sentence is checked on", () => {
               kind: "question",
               summary: "One",
               waiting: "blocked",
-              change_text: "नियम जाँचने के लिए पहला सवाल उठाया गया",
+              change_text: "Première question soulevée pour vérifier la règle",
             },
             {
               action: "raise",
               kind: "question",
               summary: "Two",
               waiting: "blocked",
-              change_text: "नियम जाँचने के लिए दूसरा सवाल उठाया गया",
+              change_text: "Deuxième question soulevée pour vérifier la règle",
             },
           ],
         }),
@@ -1842,19 +1844,22 @@ describe("the change command's document", () => {
           summary: "Which database?",
           waiting: "blocked",
           change_text: SENTENCE,
-          spoken_text: "डेटाबेस चुनना ज़रूरी है",
+          spoken_text: "Il faut choisir la base de données",
         },
       ],
     });
     const [queued] = queue().changes;
-    expect(queued).toMatchObject({ text: SENTENCE, spoken_text: "डेटाबेस चुनना ज़रूरी है" });
+    expect(queued).toMatchObject({
+      text: SENTENCE,
+      spoken_text: "Il faut choisir la base de données",
+    });
     expect(await dispatch()).toBe(0);
     const [payload] = commandCalls(out);
     const [change] = payload!.changes;
     expect(change).toMatchObject({
       text: SENTENCE,
-      spoken_text: "डेटाबेस चुनना ज़रूरी है",
-      spoken: "डेटाबेस चुनना ज़रूरी है",
+      spoken_text: "Il faut choisir la base de données",
+      spoken: "Il faut choisir la base de données",
     });
   });
 
@@ -1973,7 +1978,7 @@ describe("the rule of a spoken text", () => {
     ["a file path", "Changed src/core/pulse", "en", "holds a file path"],
     ["a file name", "Fixed README.md today", "en", "holds a file name (README.md)"],
     ["a backtick", "Ran `bun test`", "en", "no backtick"],
-    ["a line break", "दो पंक्तियाँ\nएक संदेश में", "hi", "must be one line"],
+    ["a line break", "Deux lignes\ndans un message", "fr", "must be one line"],
   ])("%s is refused: %j", (_label, text, language, message) => {
     const problem = spokenTextProblem(text, TOKENS, "spoken_text");
     expect(problem).not.toBeNull();
@@ -2002,9 +2007,9 @@ describe("the rule of a spoken text", () => {
     expect(spokenTextProblem("Το θέμα o2b4 έκλεισε", TOKENS, "spoken_text")!.message).toContain(
       "holds an item token (o2b4)",
     );
-    expect(spokenTextProblem("दो पंक्तियाँ\nएक संदेश में", TOKENS, "spoken_text")!.message).toContain(
-      "must be one line",
-    );
+    expect(
+      spokenTextProblem("Deux lignes\ndans un message", TOKENS, "spoken_text")!.message,
+    ).toContain("must be one line");
     expect(spokenTextProblem("الملف [notes.md] حُدّث", TOKENS, "spoken_text")!.message).toContain(
       "holds no square bracket, no backtick and no address",
     );
