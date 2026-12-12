@@ -3,7 +3,7 @@
  * the pages rebuilt from the folds equal the legacy pages the same
  * writers leave on an unswitched one.
  */
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, readdirSync } from "node:fs";
 
 import {
@@ -22,6 +22,9 @@ let twins: MemoryTwins;
 beforeAll(() => {
   twins = makeMemoryTwins("o2b-wp2a-pages-");
 });
+// Each test points the process at the twin it reads; the next starts
+// from the switched twin, as the file's setup left it.
+afterEach(() => useEnv(twins.switched));
 afterAll(() => twins.cleanup());
 
 function legacyPages(vault: string, folder: MemoryFolder): MemoryPage[] {

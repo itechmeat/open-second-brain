@@ -58,7 +58,7 @@
  * `XDG_STATE_HOME` on a developer machine names the real one, and the
  * suite must never write there. Other variables a run exports are kept.
  */
-import { afterAll, beforeEach } from "bun:test";
+import { afterAll, afterEach, beforeEach } from "bun:test";
 import { mkdtempSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -68,6 +68,7 @@ import { MARKDOWN_NEUTRALIZE_MODE_ENV } from "../src/core/brain/text/neutralize-
 import { forgetMachineStateCache } from "../src/core/state/machine-state.ts";
 import { storeWriteStatusPath } from "../src/core/store/store-write.ts";
 import { installInflightRecorder } from "./helpers/inflight-recorder.ts";
+import { envLeak, guardedEnv } from "./helpers/env-leak-guard.ts";
 import { DEFAULT_STORE_ROOT_ENV } from "./helpers/test-store.ts";
 import { TEST_DEVICE_ID } from "./helpers/test-vault.ts";
 import { installRealHomeGuard } from "./helpers/real-home-guard.ts";
@@ -416,5 +417,21 @@ if (
       `(tests/helpers/temp-dir.ts).`;
     if (process.platform === "win32") console.warn(`warning: ${message}`);
     else throw new Error(message);
+  });
+}
+
+// A test that leaves the store root, the config path, a vault variable or
+// a per-user root other than it found them fails by itself, whatever
+// files share its process (`tests/helpers/env-leak-guard.ts`). The
+// preload's afterEach runs after the file's own, so a teardown that
+// restores the value in time passes.
+{
+  let before = guardedEnv();
+  beforeEach(() => {
+    before = guardedEnv();
+  });
+  afterEach(() => {
+    const leak = envLeak(before);
+    if (leak !== null) throw new Error(leak);
   });
 }

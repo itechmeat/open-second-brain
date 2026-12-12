@@ -51,6 +51,8 @@ let store: TestStore;
 let handle: StoreHandle;
 let config: string;
 let out: string;
+/** Stores of further machines a test makes (`machineOf`), after the test's own. */
+const extra: TestStore[] = [];
 
 beforeEach(() => {
   store = makeTestStore("o2b-causal-edges-");
@@ -59,7 +61,15 @@ beforeEach(() => {
   out = join(dirname(store.root), "calls.jsonl");
   writeMachineConfig(config, { pulse_command: commandLine(out), pulse_command_window_ms: "0" });
 });
-afterEach(() => store.cleanup());
+// One teardown, last made first: every store points the store root at
+// itself until its cleanup, which restores the value it found. Removed in
+// any other order, a further machine's cleanup would put back the root of
+// the test's own store, already removed, for every later file of the
+// process (the Windows shards run files in one process).
+afterEach(() => {
+  for (const s of extra.splice(0).toReversed()) s.cleanup();
+  store.cleanup();
+});
 
 const files = () => pulseTriggerFiles(handle);
 const log = (): string => (existsSync(files().log) ? readFileSync(files().log, "utf8") : "");
@@ -196,10 +206,6 @@ function machineOf(device: string, records: ReadonlyArray<StoreRecord>) {
   putRecords(m, records);
   return { m, handle: h, refresh };
 }
-const extra: TestStore[] = [];
-afterEach(() => {
-  for (const s of extra.splice(0).toReversed()) s.cleanup();
-});
 
 /** Every change of a rebuild, of the three lists, as `[list, op]`. */
 const events = (changes: PulseChanges): Array<[string, string]> => [
