@@ -16,6 +16,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { appendFileSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
+import { WINDOWS_RENAME_RETRY_BUDGET_MS } from "../../../src/core/fs-atomic.ts";
 import { PULSE_RENUMBER_KIND, PULSE_STREAM } from "../../../src/core/pulse/constants.ts";
 import type { PulseCaller } from "../../../src/core/pulse/handler.ts";
 import { PULSE_STRINGS } from "../../../src/core/pulse/i18n.ts";
@@ -470,21 +471,45 @@ describe("a state file that cannot be written", () => {
 });
 
 describe("a state file that stops being writable while the service runs", () => {
-  test("the service goes on and its log names the failure once", async () => {
-    const a = writerMachine();
-    const b = other();
-    const clock = new TestClock();
-    await start(a, clock);
-    const state = pulseWatchFiles(a.store).state;
-    rmSync(state);
-    mkdirSync(state);
-    raiseOn(b, caller, "Still followed");
-    deliver(b, a.machine);
-    expect(await until(() => (a.page() ?? "").includes("Still followed"))).toBe(true);
-    expect(await until(() => clock.sleeps.length >= 40)).toBe(true);
-    const named = a.log().filter((l) => l.includes("the state file cannot be written"));
-    expect(named).toHaveLength(1);
-  });
+  /*
+   * A folder in the state file's place makes every write of it fail, on
+   * Windows only after the rename's retry budget for a sharing violation,
+   * as the same refusal code is spent there first. Each check that fails
+   * may take that long, so the waits count checks (one wait each) and are
+   * bounded by that budget per check.
+   */
+  const CHECKS_AFTER = 3;
+  const CHECK_BOUND_MS = 5000 + (CHECKS_AFTER + 1) * WINDOWS_RENAME_RETRY_BUDGET_MS;
+
+  test(
+    "the service goes on and its log names the failure once",
+    async () => {
+      const a = writerMachine();
+      const b = other();
+      const clock = new TestClock();
+      await start(a, clock);
+      const state = pulseWatchFiles(a.store).state;
+      rmSync(state);
+      mkdirSync(state);
+      raiseOn(b, caller, "Still followed");
+      deliver(b, a.machine);
+      const named = (): string[] =>
+        a.log().filter((l) => l.includes("the state file cannot be written"));
+      expect(
+        await until(
+          () => (a.page() ?? "").includes("Still followed") && named().length > 0,
+          CHECK_BOUND_MS,
+        ),
+      ).toBe(true);
+      // Further checks that each fail the write again name nothing more.
+      const seen = clock.sleeps.length;
+      expect(await until(() => clock.sleeps.length >= seen + CHECKS_AFTER, CHECK_BOUND_MS)).toBe(
+        true,
+      );
+      expect(named()).toHaveLength(1);
+    },
+    2 * CHECK_BOUND_MS,
+  );
 });
 
 /*
