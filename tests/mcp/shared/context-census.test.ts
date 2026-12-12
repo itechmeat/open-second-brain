@@ -99,7 +99,7 @@ const RAW_ENV_READS: Readonly<Record<string, number>> = {
   "src/core/process/run-program.ts": 1,
   "src/core/pulse/handler.ts": 1,
   "src/core/pulse/trigger.ts": 1,
-  "src/core/pulse/watch.ts": 1,
+  "src/core/pulse/watch.ts": 2,
   "src/core/reliability/command-bridge.ts": 1,
   "src/core/search/brain-store/catch-up.ts": 1,
   "src/core/search/embeddings/provider-resolve.ts": 1,

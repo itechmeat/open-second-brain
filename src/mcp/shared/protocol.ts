@@ -26,6 +26,21 @@ export const SHARED_PROTOCOL = 1;
 /** The launcher switch: `on` makes `scripts/o2b mcp` use the forwarder. */
 export const SHARED_SERVER_SWITCH_ENV = "OPEN_SECOND_BRAIN_SHARED_SERVER";
 
+/**
+ * The runtime setting the shared process starts with: Bun's own repeating
+ * heap timer off. With it on, an idle shared process wakes about thirty
+ * times a minute (a 1 s timer that reads `/proc/self/statm` for about
+ * thirty seconds after any work, then a 30 s one, and the garbage
+ * collector's helper threads each time it collects); off, about twice a
+ * minute, for about 3 MiB more memory at rest (measured, `docs/mcp.md`
+ * "Wakeups"). The collector still runs when the program allocates. Not a
+ * documented setting of the runtime: where it is ignored the process only
+ * wakes more. Set by whoever starts the shared process (the forwarder, the
+ * launcher, the watch service's start) and removed from the process's
+ * environment once it runs, so its children run with the runtime's default.
+ */
+export const SHARED_GC_TIMER_ENV = "BUN_GC_TIMER_DISABLE";
+
 /** The largest first line the process reads (a hello carries an environment). */
 export const SHARED_HELLO_MAX_BYTES = 1024 * 1024;
 

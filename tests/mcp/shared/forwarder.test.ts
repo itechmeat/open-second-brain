@@ -481,6 +481,20 @@ describe.skipIf(!canRun)("forwarder", () => {
     { timeout: 60_000 },
   );
 
+  test.skipIf(process.platform !== "linux")(
+    "the shared process the forwarder starts runs with the runtime's heap timer off",
+    async () => {
+      const { env } = runDir();
+      const session = startSession(env);
+      await handshake(session);
+      const pid = Number((await statusOf(socketOf(env)))?.["pid"]);
+      const environ = readFileSync(`/proc/${pid}/environ`, "utf8").split("\0");
+      expect(environ).toContain("BUN_GC_TIMER_DISABLE=1");
+      expect(await session.end()).toBe(0);
+    },
+    { timeout: 60_000 },
+  );
+
   test(
     "a hand-over: the old process keeps its session to the end and exits, a new session starts the next one",
     async () => {
@@ -556,9 +570,10 @@ function launch(
   const script = [
     `. ${JSON.stringify(join(SHARED_CODE_ROOT, "scripts", "_shared-forward.sh"))}`,
     `o2b_shared_forward ${JSON.stringify(root)} "$@"`,
-    'echo "old path"',
+    'echo "old path${BUN_GC_TIMER_DISABLE:+ (heap timer off)}"',
   ].join("\n");
   const env: Record<string, string | undefined> = { ...process.env };
+  delete env["BUN_GC_TIMER_DISABLE"];
   if (options.switchValue === undefined) delete env["OPEN_SECOND_BRAIN_SHARED_SERVER"];
   else env["OPEN_SECOND_BRAIN_SHARED_SERVER"] = options.switchValue;
   const run = Bun.spawnSync({
@@ -611,6 +626,29 @@ describe.skipIf(process.platform === "win32")("launcher switch", () => {
       out: "old path",
     },
     { name: "on, a probe", argv: ["mcp", "--probe"], switchValue: "on", out: "old path" },
+    {
+      name: "on, the watch service: the usual path, with the runtime's heap timer off",
+      argv: ["brain", "pulse", "watch"],
+      switchValue: "on",
+      out: "old path (heap timer off)",
+    },
+    {
+      name: "on, the shared process itself: the same",
+      argv: ["mcp", "shared", "serve", "--socket", "/x.sock"],
+      switchValue: "on",
+      out: "old path (heap timer off)",
+    },
+    {
+      name: "off, the watch service: the heap timer as the runtime keeps it",
+      argv: ["brain", "pulse", "watch"],
+      out: "old path",
+    },
+    {
+      name: "on, watch status: no change",
+      argv: ["brain", "pulse", "watch", "status"],
+      switchValue: "on",
+      out: "old path",
+    },
     {
       name: "on, no binary for the platform",
       argv: ["mcp"],

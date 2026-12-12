@@ -14,6 +14,15 @@ o2b_shared_forward() {
   local root=$1
   shift
   [[ "${OPEN_SECOND_BRAIN_SHARED_SERVER:-}" == "on" ]] || return 0
+  # The shared process itself (the watch service's start, or a start by
+  # hand) runs with the runtime's repeating heap timer off
+  # (SHARED_GC_TIMER_ENV in src/mcp/shared/protocol.ts), then returns to
+  # the usual path.
+  if [[ "$#" -eq 3 && "$1" == "brain" && "$2" == "pulse" && "$3" == "watch" ]] ||
+    [[ "${1:-}" == "mcp" && "${2:-}" == "shared" && "${3:-}" == "serve" ]]; then
+    export BUN_GC_TIMER_DISABLE=1
+    return 0
+  fi
   [[ "${1:-}" == "mcp" ]] || return 0
   # Management verbs, HTTP and probes are not shared (the shared process
   # refuses the dream executor itself, and the forwarder then falls back).

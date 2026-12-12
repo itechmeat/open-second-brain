@@ -16,7 +16,12 @@ import { fileURLToPath } from "node:url";
 import { defaultConfigPath, resolveMcpSharedIdleExitS } from "../core/config.ts";
 import { SERVER_VERSION } from "../mcp/protocol.ts";
 import { parseFlags } from "./argparse.ts";
-import { pathsBeside, sharedPaths, type SharedPaths } from "../mcp/shared/protocol.ts";
+import {
+  pathsBeside,
+  SHARED_GC_TIMER_ENV,
+  sharedPaths,
+  type SharedPaths,
+} from "../mcp/shared/protocol.ts";
 
 /** The code root this CLI runs from (`<root>/src/cli/mcp-shared.ts`). */
 export const SHARED_CODE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -114,6 +119,8 @@ export interface RunSharedOptions {
  */
 export async function runSharedProcess(opts: RunSharedOptions): Promise<number> {
   const { paths, configPath, log } = opts;
+  // Read by the runtime at its start; its children run with the default.
+  delete process.env[SHARED_GC_TIMER_ENV];
   if (!privateFolder(paths.dir)) {
     log(`server: ${paths.dir} is not a folder only this user can enter; not serving`);
     return 2;

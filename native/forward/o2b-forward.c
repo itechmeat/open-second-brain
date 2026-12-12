@@ -383,6 +383,9 @@ static void start_shared(void) {
     args[i++] = g_config_arg;
   }
   args[i] = NULL;
+  /* The runtime's repeating heap timer off (SHARED_GC_TIMER_ENV in
+     src/mcp/shared/protocol.ts): an idle shared process then barely wakes. */
+  setenv("BUN_GC_TIMER_DISABLE", "1", 1);
   execvp(g_bun, args);
   _exit(127);
 }
