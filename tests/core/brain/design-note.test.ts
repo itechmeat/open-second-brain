@@ -212,11 +212,11 @@ test("non-Latin topics keep their words, so two same-day notes do not collide", 
   // The Latin-only slug folded two topics of one non-Latin script to
   // `release` and a CJK topic to `unnamed-<hash>`, so the second note of
   // that script was refused as a duplicate of the first.
-  const first = commitDesignNote(vault, "프로젝트 release", payload(false, true), {
+  const first = commitDesignNote(vault, "Έργο release", payload(false, true), {
     agent: "tester",
     now: NOW,
   });
-  const other = commitDesignNote(vault, "주제 release", payload(false, true), {
+  const other = commitDesignNote(vault, "Θέμα release", payload(false, true), {
     agent: "tester",
     now: NOW,
   });
@@ -225,8 +225,8 @@ test("non-Latin topics keep their words, so two same-day notes do not collide", 
     now: NOW,
   });
   const dir = join(vault, "Brain", "decisions");
-  expect(first.path).toBe(join(dir, "design-2026-08-22-프로젝트-release.md"));
-  expect(other.path).toBe(join(dir, "design-2026-08-22-주제-release.md"));
+  expect(first.path).toBe(join(dir, "design-2026-08-22-έργο-release.md"));
+  expect(other.path).toBe(join(dir, "design-2026-08-22-θέμα-release.md"));
   expect(cjk.path).toBe(join(dir, "design-2026-08-22-向量索引存储.md"));
   const plan = planDesignNote(vault, "向量索引存储", { now: NOW, ownerScope: null });
   expect(plan.slug).toBe("向量索引存储");

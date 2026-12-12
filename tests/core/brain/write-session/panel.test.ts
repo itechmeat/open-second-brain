@@ -225,14 +225,14 @@ test("panel responses survive process restarts via the session file", () => {
 });
 
 test("a non-Latin topic keeps its words in the panel path", () => {
-  // The Latin-only slug folded "परियोजना release" and "विषय release" to one
+  // The Latin-only slug folded "Նախագիծ release" and "Թեմա release" to one
   // `release` path, so the second panel of the day was refused at
   // finalize; a CJK topic had no words at all (`unnamed-<hash>`).
-  expect(openPanel({ topic: "परियोजना release" }).target_path).toBe(
-    "Brain/decisions/panels/panel-2026-06-04-परियोजना-release.md",
+  expect(openPanel({ topic: "Նախագիծ release" }).target_path).toBe(
+    "Brain/decisions/panels/panel-2026-06-04-նախագիծ-release.md",
   );
-  expect(openPanel({ topic: "विषय release" }).target_path).toBe(
-    "Brain/decisions/panels/panel-2026-06-04-विषय-release.md",
+  expect(openPanel({ topic: "Թեմա release" }).target_path).toBe(
+    "Brain/decisions/panels/panel-2026-06-04-թեմա-release.md",
   );
   expect(openPanel({ topic: "采用新的同步引擎" }).target_path).toBe(
     "Brain/decisions/panels/panel-2026-06-04-采用新的同步引擎.md",

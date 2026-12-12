@@ -35,7 +35,7 @@ import { makeFleet, type Fleet, type Machine } from "../store-migration/fixtures
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 const PROJECT = "נושא-ארבע";
-const PUBLIC = "תוכנית שחרור ציבורית";
+const PUBLIC = "Δημόσιο σχέδιο έκδοσης";
 const FALLBACK = "plan x: עמוד אחד";
 
 let fleet: Fleet | null = null;
@@ -85,7 +85,7 @@ function machine(loss: Loss): { a: Machine; topic: string } {
   const newer = appendRecord(store, {
     ...pageVersion(
       "decision-plan-x",
-      "תוכנית <private>סודית</private> לשחרור",
+      "Σχέδιο <private>μυστικό</private> έκδοσης",
       "x".repeat(300_000),
     ),
     partition: "shared",
@@ -112,7 +112,7 @@ function machine(loss: Loss): { a: Machine; topic: string } {
   claimViewWriter(store, { agent: "t" });
   claimSettled(store, foldViewWriter(catchUpSettings(store)!));
   const topic = String(
-    runTopicAction({ action: "create", title: "תוכנית", scope: `project:${PROJECT}` })["topic"],
+    runTopicAction({ action: "create", title: "Σχέδιο", scope: `project:${PROJECT}` })["topic"],
   );
   const id = a
     .records()
@@ -184,7 +184,7 @@ describe.each(["unreadable", "pending"] as const)("the newer page version is %s"
     expect(report.status).toBe("rendered");
     const decisions = readFileSync(join(view, "decisions.md"), "utf8");
     const week = readFileSync(join(view, "history", "2026-W47.md"), "utf8");
-    const folder = readdirSync(join(view, "topics")).find((n) => n === "תוכנית")!;
+    const folder = readdirSync(join(view, "topics")).find((n) => n === "σχέδιο")!;
     const topicPage = readFileSync(join(view, "topics", folder, `${folder}.md`), "utf8");
     for (const text of [decisions, week, topicPage]) expect(text).not.toContain(PUBLIC);
     expect(decisions).toContain("- 2026-11-21: עמוד אחד\n");

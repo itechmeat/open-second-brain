@@ -158,7 +158,7 @@ function finishPanel(sessionId: string) {
 
 describe("panels: two sessions of one topic and day across an upgrade", () => {
   test("the second is refused at publication when the first published under the old name", () => {
-    const topic = "โครงการ release";
+    const topic = "Նախագիծ release";
     const legacy = `Brain/decisions/panels/panel-${DAY}-${slugify(topic)}.md`;
     // A session an older release opened, aimed at the old name.
     const first = openPanelSession(vault, {
@@ -238,7 +238,7 @@ const EXCLUSIVE_LANES: readonly ExclusiveLane[] = [
 
 for (const lane of EXCLUSIVE_LANES) {
   describe(`${lane.name}: one note per topic and day`, () => {
-    const TOPIC = "პროექტი release";
+    const TOPIC = "Პროექტი release";
 
     test("a same-topic note of the day under the old slug holds the name", () => {
       lane.seed(TOPIC, slugify(TOPIC));
@@ -273,7 +273,7 @@ for (const lane of EXCLUSIVE_LANES) {
     }
 
     test("another topic that once shared the old slug does not hold the name", () => {
-      lane.seed("თემა release", slugify(TOPIC));
+      lane.seed("Თემა release", slugify(TOPIC));
       expect(lane.write(TOPIC)).toBe(lane.rel(TOPIC, titleKeySlug(TOPIC)));
     });
 

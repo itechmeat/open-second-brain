@@ -142,10 +142,11 @@ describe("a title that only keys like a stored one reaches nothing", () => {
   });
 
   test("a whitespace run and a decomposed form are the same title", () => {
-    record("형식 선택 확인");
-    expect(showDecision(vault, "형식  \u1109\u1165\u11ab\u1110\u1162\u11a8 확인")?.title).toBe(
-      "형식 선택 확인",
-    );
+    record("Επιλογή μορφής");
+    // The typed title carries real combining marks: each tonos is its own code point.
+    const typed = "Επιλογ\u03b7\u0301  μορφ\u03b7\u0301ς";
+    expect(typed).toMatch(/\p{M}/u);
+    expect(showDecision(vault, typed)?.title).toBe("Επιλογή μορφής");
   });
 });
 

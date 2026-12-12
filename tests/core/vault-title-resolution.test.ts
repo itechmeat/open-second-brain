@@ -39,7 +39,8 @@ describe("titleKeySlug", () => {
   });
 
   test("letters of any script stay, as in titleSlug", () => {
-    expect(titleKeySlug("פרויקט release")).toBe(titleSlug("פרויקט release"));
+    expect(titleKeySlug("Έργο release")).toBe(titleSlug("Έργο release"));
+    expect(titleKeySlug("Έργο release")).toBe("έργο-release");
     expect(titleKeySlug("远程办公 CON")).toBe("远程办公-con");
   });
 });
@@ -204,16 +205,16 @@ describe("claimedTitleSlot", () => {
 
 describe("locateSuffixedTitleStem", () => {
   test("the selected page withheld, under either slug, answers the new stem as withheld", () => {
-    const fresh = `${titleKeySlug("프로젝트")}-abc`;
-    const legacy = `${slugify("프로젝트")}-abc`;
+    const fresh = `${titleKeySlug("Έργο")}-abc`;
+    const legacy = `${slugify("Έργο")}-abc`;
     for (const present of [[fresh], [legacy]]) {
       const exists = (stem: string): boolean => present.includes(stem);
-      expect(locateSuffixedTitleStem("프로젝트", "abc", exists, withheld)).toEqual({
+      expect(locateSuffixedTitleStem("Έργο", "abc", exists, withheld)).toEqual({
         stem: fresh,
         withheld: true,
       });
     }
-    expect(locateSuffixedTitleStem("프로젝트", "abc", (s) => s === legacy)).toEqual({
+    expect(locateSuffixedTitleStem("Έργο", "abc", (s) => s === legacy)).toEqual({
       stem: legacy,
       withheld: false,
     });
