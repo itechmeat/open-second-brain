@@ -270,6 +270,43 @@ describe("the readings of long values stay linear", () => {
       (n) => `{"db_password": "a token: b"${' "'.repeat(n / 2)}`,
       SIZE,
     ],
+    // What proves a member: the white space before its key, the next key, the closing brace.
+    [
+      "long white space around a member",
+      (n) => `{${" ".repeat(n / 2)}"db_password": "a token: b"${" ".repeat(n / 2)}}`,
+      SIZE,
+    ],
+    [
+      "many members whose next key is too long",
+      (n) => `{${`"db_password": "a token: b", "${"k".repeat(300)}" `.repeat(n / 340)}}`,
+      SIZE,
+    ],
+    [
+      "long white space after a member's closing brace",
+      (n) => `{"db_password": "a token: b"}${" ".repeat(n)}x`,
+      SIZE,
+    ],
+    [
+      "many quotes after long white space",
+      (n) => `${`,${" ".repeat(60)}'db_password': 'a`.repeat(n / 80)}`,
+      SIZE,
+    ],
+    // A value with a label inside that closes on a later line, or never.
+    [
+      "many values across lines with a label inside",
+      (n) => `${`'db_password': "a token: b\n${"x\n".repeat(8)}", `.repeat(n / 48)}`,
+      SIZE,
+    ],
+    [
+      "many plain-key values across lines with a label inside",
+      (n) => `${`env["password"] = "a token: b\n${"x\n".repeat(8)}" `.repeat(n / 50)}`,
+      SIZE,
+    ],
+    [
+      "many unclosed values with a label inside",
+      (n) => `${`"db_password": 'a token: b\n`.repeat(n / 28)}`,
+      SIZE,
+    ],
     // A value in escaped quotes, its escapes read as the inner string's.
     [
       "a long escaped JSON value",
@@ -742,5 +779,144 @@ describe("a JSON value is hidden to its real closing quote, its siblings kept", 
     const out = redactRawOutput(`\\"${P}\\":\\"ab\\\\\\",cd7rest\\"x zq7s1\nnext line`, WHOLE);
     for (const w of ["cd7rest", "zq7s1"]) expect(out).not.toContain(w);
     expect(out).toContain("\nnext line");
+  });
+});
+
+/**
+ * A value hidden to its closing quote only when it is a member of an object
+ * or a literal: its key follows `{` or a comma, a colon or `=>` follows the
+ * key, and the next member's key or the object's closing brace follows the
+ * value. In every other place (an assignment, a subscript, a flag, prose) a
+ * label inside the value may name what follows the closing quote, so the
+ * value stays hidden to the end of its line, as the readings before hid it.
+ */
+describe("a value with a label inside is read as a member only where it is one", () => {
+  const DB = fakeCredential("db_pass", "word");
+  const APP = fakeCredential("app.", "to", "ken");
+  const T = fakeCredential("to", "ken");
+  const P = fakeCredential("pass", "word");
+
+  test("after a subscript or an assignment, the text after the closing quote is hidden", () => {
+    const texts = [
+      `config['${DB}'] = "a ${T}: zq7first", "zq7second"`,
+      `config["${DB}"] = 'a ${T}: zq7first', 'zq7second'`,
+      `'${DB}' = "a ${T}: zq7first", "zq7second"`,
+      `config["${P}"] = "a ${T}: zq7first", "zq7second"`,
+      `env["${P}"] = "a ${T}: zq7first\nzq7third", "zq7second"`,
+      `"${P}" = "a ${T}: zq7first\nzq7third" zq7second`,
+    ];
+    for (const text of texts) {
+      const out = redactRawOutput(text, WHOLE);
+      for (const w of ["zq7first", "zq7second", "zq7third"]) expect(out).not.toContain(w);
+      expect(redactRawOutput(out, WHOLE)).toBe(out);
+    }
+  });
+
+  /**
+   * A key, its sign and the text before them. `member` marks a key that
+   * starts a member of an object: after `{` or a comma, a colon or `=>`
+   * after it.
+   */
+  const PLACES: ReadonlyArray<{ readonly member: boolean; readonly at: (key: string) => string }> =
+    [
+      { member: false, at: (k) => `config['${k}'] = ` },
+      { member: false, at: (k) => `env["${k}"] = ` },
+      { member: false, at: (k) => `h['${k}'] => ` },
+      { member: false, at: (k) => `["${k}"]: ` },
+      { member: false, at: (k) => `'${k}' = ` },
+      { member: false, at: (k) => `x = "${k}" = ` },
+      { member: false, at: (k) => `{"${k}" = ` },
+      { member: false, at: (k) => `run --set '${k}': ` },
+      { member: false, at: (k) => `run -e "${k}": ` },
+      { member: false, at: (k) => `the "${k}": ` },
+      { member: false, at: (k) => `see '${k}' => ` },
+      { member: false, at: (k) => `note: "${k}": ` },
+      { member: true, at: (k) => `{"${k}": ` },
+      { member: true, at: (k) => `{"a": 1,\n  '${k}' => ` },
+      { member: true, at: (k) => `[1, '${k}': ` },
+    ];
+  /**
+   * What follows the value's closing quote on its line, each `W` a word.
+   * `next` marks the next member of an object: a quoted key and its sign.
+   */
+  const AFTER: ReadonlyArray<{ readonly next: boolean; readonly text: string }> = [
+    { next: true, text: `, "W": "W"` },
+    { next: true, text: `,\n  'W' => 'W'` },
+    { next: false, text: `, "W"` },
+    { next: false, text: `, 'W'` },
+    { next: false, text: `,"W" W` },
+    { next: false, text: `, "W" = "W"` },
+    { next: false, text: `} W` },
+    { next: false, text: `}, W` },
+    { next: false, text: `}, "W"` },
+    { next: false, text: `}} W` },
+    { next: false, text: `] W` },
+    { next: false, text: ` W` },
+  ];
+  /** A label whose value runs to the end of its line, and labels whose value is one word. */
+  const LINE_LABELS: readonly string[] = [`${T}: `, `${fakeCredential("api", "_key")}: `];
+  const WORD_LABELS: readonly string[] = [`${P}=`, `${P} = `, `--${P} `];
+
+  test("in a generated mix of places, the words a label inside the value names are hidden", () => {
+    const d = new Draw(420);
+    for (const place of PLACES) {
+      for (const after of AFTER) {
+        for (const quote of ['"', "'"]) {
+          for (const label of [...LINE_LABELS, ...WORD_LABELS]) {
+            const inner = `zq7${d.chars("abcdefghjkmnpqrstuvwxyz", 5, 7)}`;
+            // A value may cross lines: its later lines are hidden as well.
+            const lines =
+              d.int(0, 2) === 0 ? [`zq7${d.chars("abcdefghjkmnpqrstuvwxyz", 5, 7)}`] : [];
+            const rest: string[] = [];
+            const tail = after.text.replace(/W/gu, () => {
+              const w = `zq7${d.chars("abcdefghjkmnpqrstuvwxyz", 5, 7)}`;
+              rest.push(w);
+              return w;
+            });
+            const key = d.pick([DB, APP, P]);
+            const body = `${d.pick(["a", "x y", ""])} ${label}${inner}${lines.map((w) => `\n${w}`).join("")}`;
+            const text = `${place.at(key)}${quote}${body}${quote}${tail}`;
+            const out = redactRawOutput(text, WHOLE);
+            for (const w of [inner, ...lines]) expect(out.includes(w) ? text : "").toBe("");
+            expect(redactRawOutput(out, WHOLE)).toBe(out);
+            const line = rest.filter((w) => !tail.slice(0, tail.indexOf(w)).includes("\n"));
+            if (place.member && after.next && lines.length === 0) {
+              // The next member of an object stays. A value across lines is
+              // no JSON string, and is hidden to the end of its closing line.
+              for (const w of rest) expect(out.includes(w) ? "" : text).toBe("");
+            } else if (LINE_LABELS.includes(label)) {
+              // A label's value runs on past the closing quote to the end of its line.
+              for (const w of line) expect(out.includes(w) ? text : "").toBe("");
+            }
+          }
+        }
+      }
+    }
+  });
+
+  test("a member keeps the members after it, on one line and pretty-printed", () => {
+    for (const label of [...LINE_LABELS, ...WORD_LABELS]) {
+      for (const key of [DB, APP]) {
+        for (const lead of ["", '{"n": 1, ']) {
+          const value = `a ${label}zq7inner`;
+          for (const text of [
+            `${lead || "{"}"${key}": "${value}", "note": "kept7"}`,
+            `${lead || "{"}"${key}": "${value}"}`,
+            `{\n  "${key}": "${value}",\n  "note": "kept7"\n}`,
+            `{\n  "${key}": "${value}"\n}`,
+          ]) {
+            const out = redactRawOutput(text, WHOLE);
+            expect(out).not.toContain("zq7inner");
+            const row = JSON.parse(out) as Record<string, unknown>;
+            expect(row[key]).toBe("***REDACTED***");
+            if (text.includes("note")) expect(row["note"]).toBe("kept7");
+          }
+          const literal = `{'${key}': '${value}', 'note': 'kept7'}`;
+          const out = redactRawOutput(literal, WHOLE);
+          expect(out).not.toContain("zq7inner");
+          expect(out).toContain("'note': 'kept7'");
+        }
+      }
+    }
   });
 });

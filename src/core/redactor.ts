@@ -759,30 +759,71 @@ const YAML_SECRET_LIST_BLOCK_RE = new RegExp(
  */
 const BARE_ENTRY_VALUE = `[^\\s"',:{}\\[\\]][^\\s,}\\]]*`;
 
-/**
- * What follows a value that is a whole member of a JSON object or a
- * Python literal: the next member's quoted key after a comma, or the
- * bracket that closes the object or list, white space and line breaks
- * allowed around them.
- */
-const NEXT_MEMBER = `(?=\\s*(?:,\\s*["']|[}\\]]))`;
+/** Bound on the length of the next member's key {@link NEXT_MEMBER} reads. */
+const MEMBER_KEY_MAX = 256;
 
 /**
- * A quoted value of an entry read to its real closing quote on its line,
- * when the next member or a closing bracket follows that quote: the value
- * is a whole string of the object, so a label inside it names nothing past
- * its closing quote, and the whole string is hidden with it while the next
- * members stay. A value that no such text follows is left to the readings
- * that hide a value with a label inside it to the end of its line.
+ * A key that starts a member of an object or a literal: its opening quote
+ * follows `{` or a comma, white space and line breaks allowed between them.
+ * Read after the quote, so the look back runs once per quote, over the
+ * white space before it only.
+ */
+const MEMBER_KEY_START = `(["'])(?<=[{,]\\s*["'])`;
+
+/**
+ * What follows a value that is a whole member of an object or a literal:
+ * the next member's quoted key and its sign after a comma (a key of at most
+ * {@link MEMBER_KEY_MAX} characters with no escape in it), or the brace that
+ * closes the object, then only more closing brackets and a comma before
+ * the end of the line. White space and line breaks are allowed before the
+ * comma or the brace. Any other text after the value (a quoted string with
+ * no sign after it, prose after the brace) is no proof that the value is a
+ * member.
+ */
+const NEXT_MEMBER =
+  `(?=\\s*(?:,\\s*(?:"[^"\\\\\\r\\n]{0,${MEMBER_KEY_MAX}}"|'[^'\\\\\\r\\n]{0,${MEMBER_KEY_MAX}}')\\s*(?::|=>)|` +
+  `\\}(?:[ \\t]*[}\\]])*[ \\t]*(?:,[ \\t]*)?(?:\\r|\\n|(?![\\s\\S]))))`;
+
+/**
+ * A quoted value of a member read to its real closing quote on its line,
+ * when the next member or the closing brace follows that quote
+ * ({@link NEXT_MEMBER}): the value is a whole string of the object, so a
+ * label inside it names nothing past its closing quote, and the whole
+ * string is hidden with it while the next members stay. A value that no
+ * such text follows is left to the readings that hide a value with a label
+ * inside it to the end of its line.
  */
 function entryValue(quote: '"' | "'"): string {
   return `${quotedOnOneLine(quote, "backslash")}${NEXT_MEMBER}`;
 }
 
+/**
+ * A member of an object or a literal under a credential key
+ * (`{"db_password": "…", "next": …}`, `{'password': '…'}`): the key
+ * starts a member ({@link MEMBER_KEY_START}), a colon or `=>` follows it, and
+ * its quoted value is a whole member ({@link entryValue}). Only such a value
+ * is hidden to its closing quote with a label inside it. An assignment, a
+ * subscript, a flag or prose with the same key is left to
+ * {@link JSON_ENTRY_RE}, {@link JSON_WIDE_ENTRY_RE} and the rules after
+ * them, where a value with a label inside is hidden to the end of its line.
+ */
+const JSON_MEMBER_RE = new RegExp(
+  `(${MEMBER_KEY_START}${LABEL_PATTERN}\\2\\s*(?::|=>)\\s*)` +
+    `(${entryValue('"')}|${entryValue("'")})`,
+  "gi",
+);
+
 // `"key": "value"` JSON entries. Every value, a number or a literal
-// included, becomes a JSON string, so the entry stays valid JSON.
+// included, becomes a JSON string, so the entry stays valid JSON. A quoted
+// value is taken whole here when no label stands inside it
+// ({@link keyFreeQuoted}). With one inside, a member of an object was read
+// before ({@link JSON_MEMBER_RE}); in any other place (an assignment, a
+// subscript) the label may name what follows the closing quote, so a value
+// that closes on a later line is hidden to its close and the rest of that
+// line ({@link quotedAcrossLines}), and one that closes on its own line is
+// left to the rules after this one, which hide it to the end of its line.
 const JSON_ENTRY_RE = new RegExp(
-  `("(?:${KEY_PATTERN})"\\]?\\s*(?:=>|[:=])\\s*)(${UNFINISHED_HELD}|"${closedRest('"', "backslash", true)}|${unfinishedQuoted('"', "backslash")}|${BARE_ENTRY_VALUE})`,
+  `("(?:${KEY_PATTERN})"\\]?\\s*(?:=>|[:=])\\s*)(${UNFINISHED_HELD}|${keyFreeQuoted('"', "backslash")}|${quotedAcrossLines('"', "backslash")}|${unfinishedQuoted('"', "backslash")}|${BARE_ENTRY_VALUE})`,
   "gi",
 );
 
@@ -791,13 +832,17 @@ const JSON_ENTRY_RE = new RegExp(
  * read: a key with identifier parts around the credential word
  * (`"db_password"`, `"secret_key"`), or a key in single quotes
  * (`{'password': …}`). No rule before read these entries, so the value is
- * taken only when no credential word stands inside it, or when it is a
- * whole member of its object ({@link entryValue}).
+ * taken whole only when no credential word stands inside it; a member of
+ * an object with one inside is read before ({@link JSON_MEMBER_RE}). A
+ * value with one inside that closes on a later line is hidden to its close
+ * and the rest of that line ({@link quotedAcrossLines}): read line by line,
+ * the label's rule would end at its own line and leave the later lines of
+ * the value standing.
  */
 const JSON_WIDE_ENTRY_RE = new RegExp(
   `((["'\`])${LABEL_PATTERN}\\2\\]?\\s*(?:=>|[:=])\\s*)` +
-    `(${UNFINISHED_HELD}|${entryValue('"')}|${entryValue("'")}|` +
-    `${keyFreeQuoted('"', "backslash")}|${keyFreeQuoted("'", "backslash")}|` +
+    `(${UNFINISHED_HELD}|${keyFreeQuoted('"', "backslash")}|${keyFreeQuoted("'", "backslash")}|` +
+    `${quotedAcrossLines('"', "backslash")}|${quotedAcrossLines("'", "backslash")}|` +
     `${unfinishedQuoted('"', "backslash")}|${unfinishedQuoted("'", "backslash")}|` +
     `${BARE_ENTRY_VALUE})`,
   "gi",
@@ -1706,7 +1751,9 @@ export function scanRawOutput(text: string, opts: RedactRawOutputOptions = {}): 
   // first, a value like `"token": "abc123"` could be partially
   // mangled).
   // A value that never closes keeps its opening quote and no closing one
-  // ({@link unfinishedQuote}), in every rule below.
+  // ({@link unfinishedQuote}), in every rule below. A member of an object
+  // first, to its closing quote, whatever stands inside it.
+  out = out.replace(JSON_MEMBER_RE, jsonWideReplacement);
   out = out.replace(
     JSON_ENTRY_RE,
     (match: string, keyPart: string, value: string, ...where: unknown[]) => {
