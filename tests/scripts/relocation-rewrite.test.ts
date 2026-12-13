@@ -141,6 +141,16 @@ describe("rewrite", () => {
     expect(result.report.edited.length).toBeGreaterThan(0);
     expect(readTree(root, "src/core/late/shim.ts")).toBe(late);
   });
+
+  test("a bare specifier that reads like a path beside the importer is left alone", () => {
+    const root = movedTree();
+    const bare = `import { read } from "./read.ts";\nimport { other } from "read.ts";\n`;
+    writeBoundariesTree(root, { "src/cli/bare.ts": bare });
+    const result = run(root, "rewrite", plan([OLD, NEW]));
+    expect(result.exitCode).toBe(0);
+    expect(readTree(root, "src/cli/bare.ts")).toBe(bare.replace(`"./read.ts"`, DOOR_SPEC));
+    expect(result.report.edited).toContainEqual({ path: "src/cli/bare.ts", replacements: 1 });
+  });
 });
 
 describe("remove", () => {

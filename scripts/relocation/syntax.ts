@@ -91,8 +91,9 @@ export function relativeSpecifier(from: string, target: string): string {
   return path.startsWith("../") ? path : `./${path}`;
 }
 
-/** The repository-relative path a relative specifier written in `from` names, or `null` outside. */
+/** The repository-relative path a relative specifier written in `from` names, or `null` for a bare specifier or a path outside. */
 export function resolvedPath(from: string, specifier: string): string | null {
+  if (!isRelativeSpecifier(specifier)) return null;
   const path = join(dirname(from), specifier);
   return path === ".." || path.startsWith("../") ? null : path;
 }
