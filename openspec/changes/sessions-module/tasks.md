@@ -45,7 +45,7 @@ Read `openspec/project.md`, `docs/module-conventions.md`, `docs/module-catalogue
 
 ## 2. Declaration and door (design Decisions 1 to 3; spec: declared host module, door, explicit instant)
 
-- [ ] 2.1 In `src/core/brain/sessions/checkpoint.ts`, `discover.ts` and `import.ts`, replace the import of `../time.ts` with an import of `isoSecondAt` and `isoDateAt` from `../../paths/index.ts`. Rewrite each call `isoSecond(d)` as `isoSecondAt({ nowMs: d.getTime() })`, and each `isoDate(d)` as `isoDateAt({ nowMs: d.getTime() })`, keeping the same `Date`. No other line changes. Run `bun test tests/core/brain.sessions.import.test.ts tests/core/brain/sessions tests/core/brain/sessions-import-offline.test.ts tests/core/state/surfaces.test.ts`, and compare with the counts from 0.4.
+- [x] 2.1 In `src/core/brain/sessions/checkpoint.ts`, `discover.ts` and `import.ts`, replace the import of `../time.ts` with an import of `isoSecondAt` and `isoDateAt` from `../../paths/index.ts`. Rewrite each call `isoSecond(d)` as `isoSecondAt({ nowMs: d.getTime() })`, and each `isoDate(d)` as `isoDateAt({ nowMs: d.getTime() })`, keeping the same `Date`. No other line changes. Run `bun test tests/core/brain.sessions.import.test.ts tests/core/brain/sessions tests/core/brain/sessions-import-offline.test.ts tests/core/state/surfaces.test.ts`, and compare with the counts from 0.4.
 - [x] 2.2 Create `src/core/brain/sessions/index.ts`.
   - It contains only `export { ... } from "./<file>.ts";` and `export type { ... } from "./<file>.ts";` statements, grouped by the eight files of the Decision 3 table.
   - `isSessionAdapterId` is forwarded from `./types.ts`.
