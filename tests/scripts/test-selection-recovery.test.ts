@@ -397,6 +397,21 @@ describe.skipIf(!POSIX)("a real failure is never retried away", () => {
     expect(run.jobs.get("windows")!.result).toBe("failure");
   });
 
+  test("a plan fault on one shard does not hide a test failure on another shard of its job", async () => {
+    const run = await deliver({
+      lose: lostForLinuxShard2,
+      testExit: (job, matrix) => (job === "validate-tests" && matrix["shard"] === 1 ? 1 : 0),
+    });
+    expect(run.jobs.get("validate-tests")!.instances.map((i) => i.result)).toEqual([
+      "failure",
+      "failure",
+    ]);
+    expect(run.jobs.get("execution")!.outputs).toMatchObject({ fault: "test", recover: "false" });
+    for (const id of RECOVERY)
+      expect({ id, r: run.jobs.get(id)!.result }).toEqual({ id, r: "skipped" });
+    expect(run.jobs.get("validate")!.result).toBe("failure");
+  });
+
   test("a transfer fault beside a test failure still fails: the failure is not obscured", async () => {
     const run = await deliver({
       lose: lostForLinuxShard2,

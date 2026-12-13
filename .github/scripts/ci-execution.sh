@@ -8,8 +8,11 @@
 # PY, MCP, MACOS) and the results of the five primary test jobs (LINUX,
 # WINDOWS, PYTHON_JOB, MCP_JOB, MACOS_JOB). <evidence-dir> holds the
 # downloaded `linux-failed-<k>`, `windows-failed-<k>` and `mcp-failed`
-# uploads; a `plan-fault.txt` in one of them marks a job that failed
-# because its plan could not be consumed, not because a test failed.
+# uploads; a `plan-fault.txt` in one of them marks a shard that failed
+# because its plan could not be consumed, not because a test failed. A
+# matrix job failed by a plan fault only when each of its other shards
+# recorded a passing run (`evidence-shard.json` with exit code 0); any
+# other shard's failure, or a shard without that record, is a test fault.
 # Appends to $GITHUB_OUTPUT:
 #
 #   decision    none, affected, full (a verified full plan) or fallback
@@ -39,11 +42,24 @@ emit() {
   exit 0
 }
 
-marked() {
-  # Whether an upload of the job named by its artifact prefix carries a plan fault.
-  local prefix="$1"
+PLAN_FAULT=plan-fault.txt
+SHARD_EVIDENCE=evidence-shard.json
+
+plan_fault_only() {
+  # Whether the job named by its artifact prefix failed only by plan faults:
+  # at least one shard upload carries one, and every other shard passed.
+  local prefix="$1" upload faulted=0
   [ -n "$evidence" ] && [ -d "$evidence" ] || return 1
-  find "$evidence" -path "*/${prefix}*/plan-fault.txt" -print -quit 2>/dev/null | grep -q .
+  for upload in "$evidence/$prefix"*/; do
+    [ -d "$upload" ] || continue
+    if [ -f "$upload/$PLAN_FAULT" ]; then
+      faulted=1
+    elif ! jq -e '.exitCode == 0' "$upload/$SHARD_EVIDENCE" >/dev/null 2>&1; then
+      echo "$(basename "$upload") carries no plan fault and no passing run"
+      return 1
+    fi
+  done
+  [ "$faulted" = 1 ]
 }
 
 jobs=(LINUX WINDOWS PYTHON_JOB MCP_JOB MACOS_JOB)
@@ -85,7 +101,7 @@ for job in "${jobs[@]}"; do
   if [ "$expected" = "skipped" ]; then
     extra=1
   elif [ "$got" = "failure" ] && [ "$decision" = "affected" ] && [ -n "${prefix[$job]:-}" ] \
-    && marked "${prefix[$job]}"; then
+    && plan_fault_only "${prefix[$job]}"; then
     transfer=1
   elif [ "$got" = "failure" ]; then
     test=1
