@@ -161,7 +161,7 @@ The following 47 storage and 52 doctor pairs include all 14 raw signal pairs. PR
 
 ## Further removals after the checkpoint
 
-The direction report (`bun run boundaries:report -- --json`) holds 17 direction faults, all `cli->mcp`, which are exactly the 17 remaining pairs above with the kinds listed there. Of the measured rows assigned to PR 1, the following 15 pairs no longer exist on this branch.
+The direction report (`bun run boundaries:report -- --json`) holds 17 direction faults, all `cli->mcp`, which are exactly the 17 remaining pairs above with the kinds listed there. Of the measured rows assigned to PR 1, the following 16 pairs no longer exist on this branch.
 
 | Importer under `src/` | Target under `src/` | Removed by |
 | --- | --- | --- |
@@ -176,9 +176,20 @@ The direction report (`bun run boundaries:report -- --json`) holds 17 direction 
 | `core/brain/notes/scaffold-stub.ts` | `core/brain/diagnostics.ts` | codes read from `core/brain/policy/signals/codes.ts` |
 | `core/brain/operator-snapshot.ts` | `core/brain/diagnostics.ts` | registry in `core/brain/policy/signals/registry.ts` |
 | `core/brain/trust/operator-summary.ts` | `core/brain/diagnostics.ts` | naming contract in `core/brain/policy/signals/naming.ts` |
+| `core/brain/stale-dependency.ts` | `core/brain/doctor/stale-dependency-check.ts` | join in `core/brain/hygiene/stale-dependency-join.ts` |
 | `core/state/machine-state.ts` | `core/store-migration/device-state-layout.ts` | directory names in `core/state/layout.ts` |
 | `core/state/machine-state.ts` | `core/store-migration/journal.ts` | directory names in `core/state/layout.ts` |
 | `core/store-migration/outcome.ts` | `core/brain/doctor/permissions-check.ts` | predicate in `core/brain/permissions/legacy-conflict.ts` |
 | `mcp/brain/ingest-source-tools.ts` | `core/brain/doctor/storage-capacity.ts` | codes read from `core/brain/policy/signals/check-codes.ts` |
 
-The other eight PR 1 rows remain: `core/brain/link-graph/orphan-repair.ts` to `core/brain/doctor/orphan-session-check.ts`, `core/brain/page-lint.ts` and `core/brain/stale-dependency.ts` to `core/brain/doctor/records.ts`, `core/brain/stale-dependency.ts` to `core/brain/doctor/stale-dependency-check.ts`, `core/brain/observed-use.ts`, `core/brain/tensions.ts` and `core/brain/write-advisory.ts` to `core/brain/health/contradiction.ts`, and `mcp/brain/brief-view-tools.ts` to `core/brain/diagnostics.ts` for `doctorIssueRefs`. Each needs a destination whose permitted dependencies cover every consumer, which task 4.5b has not settled.
+The other seven PR 1 rows remain, each for a reason the code shows; none can be cut in this pull request without a forbidden dependency or a later move:
+
+| Importer under `src/` | Target under `src/` | What holds it |
+| --- | --- | --- |
+| `core/brain/link-graph/orphan-repair.ts` | `core/brain/doctor/orphan-session-check.ts` | The predicates read the log snapshot of `doctor/records.ts` and the sweep of `doctor/unreadable-path.ts`, which PR 3 relocates; moved before them, they would only exchange one doctor import for another. |
+| `core/brain/page-lint.ts` | `core/brain/doctor/records.ts` | `collectAllBasenames` lists through `readSweptDir` of `doctor/unreadable-path.ts` (PR 3). |
+| `core/brain/stale-dependency.ts` | `core/brain/doctor/records.ts` | `readAllRetiredRecords` lists through the same sweep (PR 3). |
+| `core/brain/observed-use.ts` | `core/brain/health/contradiction.ts` | The stance primitives use `STANCE_SCRIPTS`, whose entry on the allowed list of `tests/core/no-named-language.test.ts` is held by this path; moving the table is the owner's decision. |
+| `core/brain/tensions.ts` | `core/brain/health/contradiction.ts` | `detectNoteContradictions` shares `extractSpan` and the same stance table. |
+| `core/brain/write-advisory.ts` | `core/brain/health/contradiction.ts` | `adviseOnIncoming` scores with `findNearDuplicates` of `core/brain/near-duplicate.ts`, owned by `core/search`, which neither `core/brain/notes` nor `core/audit` may import. |
+| `mcp/brain/brief-view-tools.ts` | `core/brain/diagnostics.ts` | `doctorIssueRefs` needs `extractId` (delivery), link parsing (link-graph) and record refs (storage); no unit below the entry holds all three without a new upward dependency. |

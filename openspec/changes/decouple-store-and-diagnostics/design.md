@@ -126,11 +126,11 @@ No whole-file moves, copies, shims, declarations or new exceptions. Keep new sou
 
 ### Shared-mode test environment
 
-Run from the repository root with dependencies present. Start with a fresh temporary home and private XDG directories, `CI=true` and all Open Second Brain variables unset. The clean environment drops any inherited long `TMPDIR`. Use the short absolute directory returned by `mktemp` inside that environment. The forwarder ignores relative temporary paths. A nested root can push Unix socket paths past `SOCKET_PATH_MAX_BYTES` (103 bytes) and cause `connect EINVAL`.
+Run from the repository root with dependencies present. Start with a fresh temporary home and private XDG directories, `CI=true` and all Open Second Brain variables unset. The clean environment drops any inherited long `TMPDIR`. Use the shortest absolute directory `mktemp` returns inside that environment, `mktemp -d /tmp/XXX`: the common test preload nests a per-run folder below `TMPDIR` and the shared tests nest their own below that, so with the default template (`/tmp/tmp.XXXXXXXXXX`) the name a process that handed over moves its socket to reaches 105 to 112 bytes and the hand-over falls back to closing its listener, which fails the handed-over cases. The forwarder ignores relative temporary paths. A nested root can push Unix socket paths past `SOCKET_PATH_MAX_BYTES` (103 bytes) and cause `connect EINVAL`.
 
 ```sh
 env -i PATH="$PATH" CI=true sh -ec '
-  short=$(mktemp -d)
+  short=$(mktemp -d /tmp/XXX)
   export TMPDIR="$short"
   export HOME="$short/h" XDG_CONFIG_HOME="$short/c" XDG_DATA_HOME="$short/d"
   export XDG_STATE_HOME="$short/s" XDG_CACHE_HOME="$short/k" XDG_RUNTIME_DIR="$short/r"
@@ -151,13 +151,25 @@ Measured against the merged base `e5525911e` with the measurement program above 
 | `cli->mcp` | 17 | 17 | 5 |
 | `unit` | 28 | 28 | 18 |
 | `rest` | 19 | 17 | 11 |
-| `doctor-core` | 27 | 21 | 18 |
+| `doctor-core` | 27 | 20 | 18 |
 | `doctor-cli` | 17 | 11 | 6 |
 | `doctor-mcp` | 8 | 7 | 3 |
 | `signals` | 14 | 3 | 3 |
 
-The direction report holds 17 faults, all `cli->mcp`, which are the 17 remaining pairs of the [pair inventory](pairs.md) with the kinds it lists. The Y2 records fell from 37 to 17: three core to CLI, one OpenClaw to MCP and sixteen CLI to MCP records left, none was added. Cycle cuts fell from 706 to 656. The files under `boundaries/` only lose lines against the base. The 15 further PR 1 removals and the eight PR 1 rows still open are listed in the pair inventory. Operational status keeps its delivery owner and imports no diagnostic implementation directly. The branch differs from the base in 243 files, 125 under `src/` and 98 under `tests/`.
+The direction report holds 17 faults, all `cli->mcp`, which are the 17 remaining pairs of the [pair inventory](pairs.md) with the kinds it lists. The Y2 records fell from 37 to 17: three core to CLI, one OpenClaw to MCP and sixteen CLI to MCP records left, none was added. Cycle cuts fell from 706 to 655. The files under `boundaries/` only lose lines against the base. The 16 further PR 1 removals and the seven PR 1 rows still open, each with what holds it, are listed in the pair inventory. Operational status keeps its delivery owner and imports no diagnostic implementation directly. The branch differs from the base in 265 files, 131 under `src/` and 114 under `tests/`.
 
-The OpenClaw bundle rebuilt with `bunx bun@1.4.4` is byte-identical across two builds, and the same toolchain reproduces the committed bundle of the base commit. Its run-time reach and the bundle hold no `core/serving` file and no `bun:ffi`, and `node:child_process` is imported only through `core/brain/secrets/owner-acl.ts` and `core/store-migration/process-identity.ts` in the bundle and through `owner-acl.ts` and `core/reliability/command-bridge.ts` in the source reach, as at the base.
+### Transports and traces
 
-Gates run on Linux: the type check, lint, format, hardcoded paths, plugin mirrors, version sync, feature catalogue, link ratchet, boundaries, pack manifest, both catalogue aid commands with their two negative controls, the Hermes scan, the registry install test, the harness and contract suites (259 passes, one Windows-only skip), the launcher, parity, census, graph, catalogue and packaging tests (940 passes, 22 platform skips) and the Python plugin tests, whose live schema case ran against this checkout. The shared-mode commands fail six cases (forwarder socket path, handed-over doctor, update and session start) identically on the base commit in this environment, so they are not counted as passing. The whole suite, the Windows live schema run and the shared MCP mode run are left to CI.
+The HTTP, stdio and shared transports receive their server construction and error answers through `src/core/serving/transport-contract.ts`; the command line supplies `MCP_ASSEMBLY` from the server module it already loads on demand (`loadMcpAssembly` in `src/cli/dispatch.ts`, used by the shared start after its lock). The JSON-RPC facts live in `src/core/serving/json-rpc.ts`, and `src/mcp/index.ts` no longer forwards `slugify`. The 14 files of the projected move set import no entry file outside the set (`tests/core/architecture/serving-move-set.test.ts`), and the run-time reach of the serving door holds no entry file, no `node:http`, no `node:net` and no `bun:ffi`. A transport started without its operations refuses with `TransportAssemblyMissingError` (`tests/mcp/transport-contract.test.ts`). Fresh-process traces (`tests/cli/serving-load-trace.test.ts`) hold that version and help load no serving code, that the probe loads the tool table and no transport, drain register or HTTP listener, that a malformed shell tool call is refused before the server loads and a valid one loads it, and that stdio, HTTP and shared starts each load their own transport and not the others; each trace carries a source and a built-in positive control.
+
+### Passes
+
+`tests/core/brain/doctor-pass-recording.test.ts` holds the recording `tests/fixtures/doctor-passes/recording.json`: the full pass runs 70 checks, the archived-tree pass 36 and the store-only pass 17, each in the recorded order and with the recorded failure policy. A fail-soft check that throws is passed over and a later check still reports; a structural check that throws ends the pass and reaches the caller.
+
+### Bundle
+
+The OpenClaw bundle rebuilt with `bunx bun@1.4.4` is byte-identical across two builds, and the same toolchain reproduces the committed bundle of the base commit. Its run-time reach and the bundle hold no `core/serving` file and no `bun:ffi`, and `node:child_process` is imported only through `core/brain/secrets/owner-acl.ts` and `core/store-migration/process-identity.ts` in the bundle and through `owner-acl.ts` and `core/reliability/command-bridge.ts` in the source reach, as at the base. The transport contract changed no byte of it.
+
+### Gates
+
+Run on Linux: the type check, lint, format, hardcoded paths, plugin mirrors, version sync, feature catalogue, link ratchet, boundaries, pack manifest, both catalogue aid commands with their two negative controls, the Hermes scan, the registry install test, the harness and contract suites (259 passes, one Windows-only skip), the launcher, parity, census, graph, catalogue and packaging tests (940 passes, 22 platform skips), the Python plugin tests with the live schema case run against this checkout, both shared-mode commands of this design (46 and 108 passes under `mktemp -d /tmp/XXX`) and `bun run scripts/test-mcp-modes.ts --mode shared` with the forwarder built (3,916 passes, one skip, no failure). The whole suite and the Windows live schema run are left to CI: the step's brief forbids running the whole suite locally, and no Windows machine is part of it.

@@ -57,7 +57,7 @@ Use `bun test tests/helpers/in-process-cli.test.ts tests/helpers/in-process-mcp.
 ## 6. Acceptance
 
 - [x] 6.1 Run the harness and contract commands above with unchanged snapshots and exclusions. Confirm the negative controls for changed surfaces, failed loads, stored fields and incompatible upgrades.
-- [ ] 6.2 Run both shared-mode commands in `design.md`, first the three socket tests and then `TMPDIR="$short" bun test tests/mcp/shared tests/cli/shared-doctor.test.ts tests/cli/shared-update.test.ts` inside the same isolated environment.
+- [x] 6.2 Run both shared-mode commands in `design.md`, first the three socket tests and then `TMPDIR="$short" bun test tests/mcp/shared tests/cli/shared-doctor.test.ts tests/cli/shared-update.test.ts` inside the same isolated environment.
 - [x] 6.3 Run launcher, feature parity, context census, graph, catalogue and packaging tests on the combined tree. Check `bun test tests/core/architecture/import-cycles.test.ts`.
 - [ ] 6.4 Run `TMPDIR="$short" bun run test` inside the isolated environment in `design.md`.
 - [x] 6.5 Run `bunx tsc --noEmit -p .`.
@@ -68,7 +68,7 @@ Use `bun test tests/helpers/in-process-cli.test.ts tests/helpers/in-process-mcp.
 - [x] 6.10 Run `bun run scripts/sync-version.ts --check`.
 - [x] 6.11 Run `bun run catalog:check`, `bun run link-ratchet:check`, any additional required checks installed by the merged verification toolchain.
 - [ ] 6.12 Run `PATH="$PWD/scripts:$PATH" python -m unittest discover -s tests/python -v` in the CI environments on Linux and Windows. From `tests/python` with the same scripts directory on PATH, run `python -m unittest test_static_schemas -v`. Confirm `test_static_schemas_match_live_tools_list` ran against the live server on each platform. A missing or skipped case fails the gate.
-- [ ] 6.13 Run `bun run scripts/test-mcp-modes.ts --mode shared` with the CI forwarder setup. Verify shared server start, forwarding, lock ownership and handover.
+- [x] 6.13 Run `bun run scripts/test-mcp-modes.ts --mode shared` with the CI forwarder setup. Verify shared server start, forwarding, lock ownership and handover.
 - [x] 6.14 Run `bun run check:hermes-scan`.
 - [x] 6.15 Run `bun test tests/scripts/registry-install.test.ts --timeout 30000` against the reconciled package.
 - [x] 6.16 Run `openspec validate decouple-store-and-diagnostics --strict`. Compare the full diff and untracked files against scope.
