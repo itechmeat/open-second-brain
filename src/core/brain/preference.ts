@@ -72,7 +72,7 @@ import {
 import { FileAlreadyExistsError } from "../fs-atomic.ts";
 import { routeWrite, storeWrite } from "../store/store-write.ts";
 import { DERIVED_FIELDS, storeEntryMeta } from "./preference-page-meta.ts";
-import { withRuleState } from "./rule-state-place.ts";
+import { currentEntry, withRuleState, type CheckedRuleEntry } from "./rule-state-place.ts";
 import {
   fieldsUnchanged,
   isRetiredEntry,
@@ -443,12 +443,15 @@ export interface MoveToRetiredOptions {
   readonly authority?: Authority;
   /**
    * The store's fold entry of the preference, already read by the caller
-   * (a store-only retire). A dream pass retires many preferences in one
-   * loop and reads the fold once for all of them; without this each retire
-   * re-read the whole `events` stream, since the previous retire's record
-   * changed the shard the fold cache is stamped on. Absent: read here.
+   * (a store-only retire), with the mark taken before that read. A dream
+   * pass retires many preferences in one loop and reads the fold once for
+   * all of them; without this each retire re-read the whole `events`
+   * stream, since the previous retire's record changed the shard the fold
+   * cache is stamped on. Used only while its mark proves it current for
+   * the rule (`rule-state-place.ts` `currentEntry`); absent or not proven:
+   * read here.
    */
-  readonly storeEntry?: StorePreference;
+  readonly storeEntry?: CheckedRuleEntry;
 }
 
 export interface MoveToRetiredResult {
@@ -1394,7 +1397,7 @@ export function preferenceStoreRecords(
   isPrivate: boolean,
   decided: ReadonlyArray<string> = [],
   configPath?: string,
-  checked?: StorePreference,
+  checked?: CheckedRuleEntry,
 ): DualWriteRecord[] | null {
   const whole = preferenceSetRecord({ id, frontmatter: fields, authority, private: isPrivate });
   if (whole === null) return null;
@@ -1934,8 +1937,16 @@ export function moveToRetired(
   // Store-only (task 2.10): the preference is read from the store's fold
   // and the retire is records only; no page is written or removed.
   const storeOnly = vault === null || preferencesStoreOnly(vault);
+  // The caller's checked entry only while its mark proves it current for
+  // the rule; a read made now otherwise (a record about the rule, or a
+  // partition, that arrived since may change what the retire writes and
+  // where).
+  const retireSlug = basename(prefPath, ".md").slice("pref-".length);
+  const storeEntry = storeOnly
+    ? currentEntry(`pref-${retireSlug}`, undefined, opts.storeEntry)
+    : undefined;
   const [meta, body] = storeOnly
-    ? storeRetireSource(prefPath, opts.storeEntry)
+    ? storeRetireSource(prefPath, storeEntry)
     : parseFrontmatter(prefPath);
   if (meta["kind"] !== "brain-preference") {
     throw new Error(
@@ -2031,9 +2042,10 @@ export function moveToRetired(
     // A rule the pages show also gets the retirement's state alone in
     // `shared` (`rule-state-place.ts`), so it leaves the pages.
     const heldPrivate =
-      storeOnly && ((opts.storeEntry ?? storePreferenceEntry(slug))?.private ?? true);
+      storeOnly && (storeEntry?.state.exists === true ? storeEntry.private : true);
     // The retirement loop's checked entry decides the state's place
-    // too: a batch reads the whole store once, not once per retirement.
+    // too, while its mark still proves it current for the rule: a batch
+    // reads the whole store once, not once per retirement.
     return preferenceStoreRecords(
       oldId,
       lifecycle,

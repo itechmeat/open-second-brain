@@ -76,10 +76,15 @@ an agent set to the same value: then it is recorded as yours. A state
 record never makes a rule exist: it cannot bring back a rule another
 machine forgot meanwhile. Nothing is added either while this machine
 cannot read the store whole (a shard it cannot read, or a record whose
-body has not arrived yet), since what it misses may be the mark that
-makes the rule private; the repair below carries the state once the read
-is whole. A write to the store an explicit configuration names decides
-this from that store, never from the default one.
+body has not arrived yet, also one written after the point a resumed
+dream pass reads up to), since what it misses may be the mark that
+makes the rule private, nor when something about the rule, or a part of
+the store this machine did not hold, arrived after the read the write
+was decided from (a batch of retirements checks this for each rule
+before it uses what it read at the start); the repair below carries the
+state once the read is whole and current. A write to the store an
+explicit configuration names decides this from that store, never from
+the default one.
 
 **What the first start does.** The repair pass of the new version runs
 the new store rule `rule-states-follow-rules`, after
@@ -1936,7 +1941,9 @@ What runs where:
    on. A rule that needs another to converge first names it. A store
    rule whose read is not whole (a shard that cannot be read, or a record
    of a kind it reads whose body has not arrived yet) writes nothing in
-   that pass and reports `incomplete-read`; a later pass runs it.
+   that pass and reports `incomplete-read`; a later pass runs it. So does
+   a rule about to write records about a preference when a record about
+   one of them, or a partition, arrived after its read.
 4. On the machine that writes the human view, the worker first looks
    without writing; when a repair is about to write, it renders the view
    first, which takes in your edits of the pages before any repair runs.

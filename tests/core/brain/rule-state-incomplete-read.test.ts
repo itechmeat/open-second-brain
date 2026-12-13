@@ -24,7 +24,8 @@ import { RULE_STATES_FOLLOW_RULES_RULE } from "../../../src/core/repairs/rules/r
 import { appendRecords, type AppendInput } from "../../../src/core/store/appender.ts";
 import type { DualWriteRecord } from "../../../src/core/store/dual-write.ts";
 import * as entities from "../../../src/core/store/read/store-entities.ts";
-import { readStoreEntities } from "../../../src/core/store/read/store-entities.ts";
+import { markEvents } from "../../../src/core/store/read/events-mark.ts";
+import { configuredStore, readStoreEntities } from "../../../src/core/store/read/store-entities.ts";
 import { addQuarantine } from "../../../src/core/store/shard-quarantine-write.ts";
 import { lineSha256At } from "../../../src/core/store/shard-quarantine.ts";
 import { listShards } from "../../../src/core/store/shard-list.ts";
@@ -160,6 +161,12 @@ function pendingPrivateMark(): void {
   expect(read.skippedPending).toBe(true);
 }
 
+/** The retirement loop's snapshot of the rule: its entry, and the mark taken before the read. */
+function checkedEntry() {
+  const mark = markEvents(configuredStore()!);
+  return { entry: readStoreEntities()!.preferences.get(RULE)!, mark };
+}
+
 /** A retirement of the rule whose partition verdict is private. */
 function retirement(): DualWriteRecord {
   return {
@@ -272,7 +279,7 @@ test("a retirement given the loop's checked entry decides from it, its completen
   appendRecords(other, [set("private", fields())]);
   const restore = breakOtherPrivateShard();
   // The retirement loop's snapshot, read while the other shard was not whole.
-  const entry = readStoreEntities()!.preferences.get(RULE)!;
+  const entry = checkedEntry();
   restore();
   // A fresh read is whole now and would put the state in shared.
   expect(added([retirement()])).toHaveLength(1);
@@ -287,7 +294,7 @@ test("a retirement given the loop's checked entry decides from it, its completen
 
 test("a retirement given a whole checked entry puts the state in shared", () => {
   seedRule();
-  const entry = readStoreEntities()!.preferences.get(RULE)!;
+  const entry = checkedEntry();
   moveToRetired(env.vault, preferencePath(env.vault, "ask"), "stale-no-evidence", {
     now: new Date(Date.now() + 5_000),
     authority: "agent",
@@ -300,7 +307,7 @@ test("a retirement given a whole checked entry puts the state in shared", () => 
 
 test("a retirement given a whole checked entry reads the store no more for the rule's state", () => {
   seedRule();
-  const entry = readStoreEntities()!.preferences.get(RULE)!;
+  const entry = checkedEntry();
   const reads = spyOn(entities, "readStoreEntities");
   try {
     moveToRetired(env.vault, preferencePath(env.vault, "ask"), "stale-no-evidence", {

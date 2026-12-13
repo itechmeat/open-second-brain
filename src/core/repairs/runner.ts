@@ -28,6 +28,7 @@ import { OPEN_SECOND_BRAIN_VERSION } from "../version.ts";
 import { compareRecords, type StoreRecord } from "../store/envelope.ts";
 import type { StorePartition, StoreStream } from "../store/constants.ts";
 import type { DualWriteRecord } from "../store/dual-write.ts";
+import { markEvents, preferencesTouchedSince, type EventsMark } from "../store/read/events-mark.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
 import {
   TOPIC_ASSIGN_KIND,
@@ -253,6 +254,22 @@ export function readRepairState(
 
 // ----- Checks of a plan ------------------------------------------------------------------
 
+/**
+ * Whether the read `plan` was made from is still current for every rule
+ * the plan writes about (a planned record naming a `preference`): nothing
+ * about those rules, and no partition, arrived since `mark`, the mark
+ * taken just before the read. A plan that names no rule is not held to it.
+ */
+function planIsCurrent(plan: RepairPlan, mark: EventsMark | null): boolean {
+  const rules = new Set<string>();
+  for (const record of plan.records) {
+    const preference = record.body["preference"];
+    if (typeof preference === "string") rules.add(preference);
+  }
+  if (rules.size === 0) return true;
+  return mark !== null && preferencesTouchedSince(mark, rules) === false;
+}
+
 function checkPlan(rule: RepairRule, plan: RepairPlan): void {
   const kinds = new Set(rule.writes.kinds);
   const local = new Set(rule.writes.local);
@@ -408,6 +425,8 @@ export function runRepairs(options: RunOptions): RunReport {
   const journal: JournalLine[] = [];
   const statusOf = new Map<string, RuleStatus>();
   let state: RepairState | null = null;
+  // Where the `events` stream stood just before `state` was read.
+  let stateMark: EventsMark | null = null;
   let stale = true;
   let visible = false;
   let backoffChanged = false;
@@ -416,6 +435,7 @@ export function runRepairs(options: RunOptions): RunReport {
   const freshState = (): RepairState => {
     if (state === null || stale) {
       const readStarted = now();
+      stateMark = store === null ? null : markEvents(store);
       state =
         store === null
           ? {
@@ -515,6 +535,15 @@ export function runRepairs(options: RunOptions): RunReport {
           moved: plan.moves.length,
           work: plan.work,
         });
+        continue;
+      }
+      if (!planIsCurrent(plan, stateMark)) {
+        // A record about a rule the plan writes, or a partition, arrived
+        // since the read: the plan may add to `shared` what that record
+        // keeps private (`rule-state-place.ts`, the invariant). Nothing is
+        // written; the next pass reads again.
+        stale = true;
+        settle({ rule: rule.id, status: "incomplete-read", ...empty });
         continue;
       }
       let wrote = 0;

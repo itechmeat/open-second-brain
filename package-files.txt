@@ -1832,6 +1832,7 @@ src/core/store/partition-view.ts
 src/core/store/private-page.ts
 src/core/store/private-region.ts
 src/core/store/process-lock.ts
+src/core/store/read/events-mark.ts
 src/core/store/read/ledger-rows.ts
 src/core/store/read/log-events.ts
 src/core/store/read/memory-ids.ts

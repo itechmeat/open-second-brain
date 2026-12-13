@@ -23,10 +23,9 @@
  * knows where that point is.
  */
 
-import { sameDevIno } from "../fs-identity.ts";
 import { legacyVaultOf } from "./no-vault.ts";
 import type { Authority } from "../store/constants.ts";
-import { existsSync, lstatSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { basename } from "node:path";
 
 import { openReceiptBatch } from "./decisions/receipts.ts";
@@ -62,10 +61,8 @@ import {
   type HeldEntities,
   type StorePreference,
 } from "../store/read/store-entities.ts";
-import { readShard, shardReadGap } from "../store/reader.ts";
-import { listShards } from "../store/shard-list.ts";
-import type { StoreInspection } from "../store/store-open.ts";
-import { partitionDir } from "../store/store-paths.ts";
+import { markEvents, preferenceTouchedSince, type EventsMark } from "../store/read/events-mark.ts";
+import type { CheckedRuleEntry } from "./rule-state-place.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../graph/visibility.ts";
 import type { WindowContext, WindowEvidence } from "./dream-replay/window.ts";
 import { effectId } from "./dream-replay/ledgers.ts";
@@ -504,14 +501,19 @@ function executeRetires(
     // the fold is read afresh, and a preference no longer active is left
     // alone. A stale entry would otherwise propose, with the snapshot's
     // fields, that a removed preference exists again.
-    let storeEntry = held?.entries.get(r.slug);
-    if (held !== null && storeEntry !== undefined) {
+    // The snapshot's entry is handed on with its mark, so the retire
+    // proves it current again where it decides (`rule-state-place.ts`);
+    // a fresh one is not: the retire reads it again (from the cache).
+    let storeEntry: CheckedRuleEntry | undefined;
+    const snapshot = held?.entries.get(r.slug);
+    if (held !== null && snapshot !== undefined) {
       const touched =
         held.mark === null ? null : preferenceTouchedSince(held.mark, `pref-${r.slug}`);
       if (touched !== false) {
         const fresh = storePreferenceEntry(r.slug);
         if (fresh === undefined || isRetiredEntry(fresh)) continue;
-        storeEntry = fresh;
+      } else if (held.mark !== null) {
+        storeEntry = { entry: snapshot, mark: held.mark };
       }
     }
     try {
@@ -588,79 +590,6 @@ function heldPreferences(vault: string | null): HeldPreferences | null {
 interface HeldPreferences {
   readonly entries: ReadonlyMap<string, StorePreference>;
   readonly mark: EventsMark | null;
-}
-
-/** Each `events` shard as it was at a moment: its identity and the bytes it held. */
-interface EventsMark {
-  readonly shards: ReadonlyArray<{
-    readonly path: string;
-    readonly partitionRoot: string;
-    /** null: the shard did not exist then (read whole now). */
-    /** Device and inode as `bigint` (`fs-identity.ts`), and the size the mark saw. */
-    readonly stamp: { readonly ino: bigint; readonly dev: bigint; readonly size: bigint } | null;
-  }>;
-  readonly store: StoreInspection;
-}
-
-function markEvents(store: StoreInspection): EventsMark {
-  const shards: Array<EventsMark["shards"][number]> = [];
-  for (const partition of store.partitions) {
-    const partitionRoot = partitionDir(store.root, partition);
-    for (const shard of listShards(partitionRoot, { stream: "events" })) {
-      try {
-        const st = lstatSync(shard.path, { bigint: true });
-        shards.push({
-          path: shard.path,
-          partitionRoot,
-          stamp: { ino: st.ino, dev: st.dev, size: st.size },
-        });
-      } catch {
-        shards.push({ path: shard.path, partitionRoot, stamp: null });
-      }
-    }
-  }
-  return { shards, store };
-}
-
-/**
- * Whether a record about preference `id` (a set, a removal, evidence) was
- * appended to the `events` stream since `mark`: only the bytes after the
- * mark are read, so the check costs what arrived, not the stream. `null`
- * when it cannot tell (a shard replaced, shorter, unreadable, or one that
- * appeared since): the caller then reads the fold afresh.
- */
-function preferenceTouchedSince(mark: EventsMark, id: string): boolean | null {
-  const known = new Set(mark.shards.map((s) => s.path));
-  for (const partition of mark.store.partitions) {
-    const partitionRoot = partitionDir(mark.store.root, partition);
-    try {
-      for (const shard of listShards(partitionRoot, { stream: "events" })) {
-        if (!known.has(shard.path)) return null;
-      }
-    } catch {
-      return null;
-    }
-  }
-  for (const shard of mark.shards) {
-    if (shard.stamp === null) return null;
-    let read: ReturnType<typeof readShard>;
-    try {
-      const st = lstatSync(shard.path, { bigint: true });
-      if (!sameDevIno(st, shard.stamp) || st.size < shard.stamp.size) {
-        return null;
-      }
-      if (st.size === shard.stamp.size) continue;
-      read = readShard(shard.path, {
-        partitionRoot: shard.partitionRoot,
-        offset: Number(shard.stamp.size),
-      });
-    } catch {
-      return null;
-    }
-    if (shardReadGap(read) !== null) return null;
-    if (read.records.some((r) => r.record.body["preference"] === id)) return true;
-  }
-  return false;
 }
 
 /**

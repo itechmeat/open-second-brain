@@ -53,7 +53,12 @@ import { authorityRank, isAuthority } from "../store/fold.ts";
 import { activeOperationPrivate } from "../store/operation-scope.ts";
 import { isPrivateFrontmatter } from "../store/private-page.ts";
 import { valueCarriesPrivateRegion } from "../store/private-region.ts";
-import { readStoreEntities, type StorePreference } from "../store/read/store-entities.ts";
+import { preferenceTouchedSince, type EventsMark } from "../store/read/events-mark.ts";
+import {
+  configuredStore,
+  readStoreEntities,
+  type StorePreference,
+} from "../store/read/store-entities.ts";
 
 export { PREFERENCE_STATE_FIELDS };
 
@@ -140,26 +145,83 @@ export interface SharedRuleState {
 }
 
 /**
+ * A rule's entry a caller already holds (the retirement loop's snapshot,
+ * `dream-apply.ts`), with the mark of the `events` stream taken before
+ * the read it comes from: what proves the entry still current for the
+ * rule ({@link decidingEntry}).
+ */
+export interface CheckedRuleEntry {
+  readonly entry: StorePreference;
+  readonly mark: EventsMark;
+}
+
+/**
+ * The entry rule `id`'s place in `shared` is decided from, under the one
+ * invariant every caller of this module meets:
+ *
+ *   A rule's state is added to `shared` only when the read it is decided
+ *   from is WHOLE (no shard it could not read, no record left out because
+ *   its body has not arrived, anywhere the read could not see, beyond a
+ *   dream window's boundary too: `StorePreference.readWhole`) and CURRENT
+ *   for the rule (nothing about the rule, and no partition, arrived since
+ *   that read). In every other case nothing is added (fail closed): the
+ *   whole write still lands where its privacy puts it, and the repair
+ *   `rule-states-follow-rules` brings the state later.
+ *
+ * A read made here is current by being made now (the entity read is
+ * re-stamped on every call: `store-entities.ts`); a viewed read (a dream
+ * window) reads every state record beyond the boundary too
+ * (`viewed-read.ts`). A `checked` entry is used only when its mark proves
+ * that nothing about the rule, and no partition, arrived since
+ * (`preferenceTouchedSince` answers `false`) and the mark is of the store
+ * `configPath` names; otherwise the store is read afresh. A checked entry
+ * whose read was not whole decides nothing, even when a fresh read would
+ * be whole: it is what the caller wrote the rest of the write from.
+ * `null`: nothing may be added.
+ */
+export function decidingEntry(
+  id: string,
+  configPath?: string,
+  checked?: CheckedRuleEntry,
+): StorePreference | null {
+  const entry = currentEntry(id, configPath, checked);
+  return entry !== undefined && entry.readWhole ? entry : null;
+}
+
+/**
+ * Rule `id`'s entry from a read current for it: `checked` when its mark
+ * proves it ({@link decidingEntry}), else a read made now. `undefined`
+ * when the store holds no such rule or there is no store.
+ */
+export function currentEntry(
+  id: string,
+  configPath?: string,
+  checked?: CheckedRuleEntry,
+): StorePreference | undefined {
+  if (checked !== undefined && checkedIsCurrent(id, configPath, checked)) return checked.entry;
+  return readStoreEntities(configPath)?.preferences.get(id);
+}
+
+function checkedIsCurrent(id: string, configPath: string | undefined, checked: CheckedRuleEntry) {
+  if (configuredStore(configPath)?.root !== checked.mark.root) return false;
+  return preferenceTouchedSince(checked.mark, id) === false;
+}
+
+/**
  * Rule `id` as `shared` alone folds it (what the pages read), when the
  * store `configPath` names shows the rule as it exists now
- * ({@link shownNow}) and nothing marks it private; `null` when it does
- * not, when there is no store, or when it cannot be read whole (a shard
- * it could not read or a body not yet arrived may hold the mark that
- * makes the rule private): then nothing is added to `shared`, as before.
- *
- * `checked` is the rule's entry a caller already holds from a read of
- * that store that is current for the rule (the retirement loop's
- * snapshot, read afresh when a record about the rule arrived since,
- * `dream-apply.ts`): it decides in place of a new read of the whole store.
+ * ({@link shownNow}) and nothing marks it private, decided from an entry
+ * that meets the invariant of {@link decidingEntry}; `null` otherwise, or
+ * when there is no store: then nothing is added to `shared`.
  */
 export function sharedRuleState(
   id: string,
   configPath?: string,
-  checked?: StorePreference,
+  checked?: CheckedRuleEntry,
 ): SharedRuleState | null {
   try {
-    const entry = checked ?? readStoreEntities(configPath)?.preferences.get(id);
-    if (entry === undefined || !entry.readWhole) return null;
+    const entry = decidingEntry(id, configPath, checked);
+    if (entry === null) return null;
     const whole = entry.state;
     if (isPrivateFrontmatter(whole.fields)) return null;
     if (!shownNow(whole, entry.privateRecordIds)) return null;
@@ -220,7 +282,7 @@ function textOf(value: unknown): string | null {
  * record's state fields at its authority when they change what `shared`
  * holds (`shared`, the rule's state there), a removal's tombstone as it is.
  */
-export function ruleStateRecords(
+function ruleStateRecords(
   records: ReadonlyArray<DualWriteRecord>,
   shared: SharedRuleState,
 ): DualWriteRecord[] {
@@ -270,7 +332,7 @@ export function withRuleState(
   id: string,
   records: ReadonlyArray<DualWriteRecord>,
   configPath?: string,
-  checked?: StorePreference,
+  checked?: CheckedRuleEntry,
 ): DualWriteRecord[] {
   const mayBePrivate =
     activeOperationPrivate() ||

@@ -66,6 +66,15 @@ export function activeStoreReadView(): StoreReadView | null {
   return active;
 }
 
+/**
+ * Whether every record of `kind` is an input of a window, by its kind
+ * alone: what a record whose body has not arrived can still be judged by
+ * (an `apply-evidence` event needs its body to tell).
+ */
+export function isInputKind(kind: string): boolean {
+  return kind === SIGNAL_KIND || kind === PREFERENCE_EVIDENCE_KIND;
+}
+
 /** Whether `record` is an input of a window (a capture or an application). */
 export function isInputRecord(record: StoreRecord): boolean {
   if (record.kind === SIGNAL_KIND || record.kind === PREFERENCE_EVIDENCE_KIND) return true;
