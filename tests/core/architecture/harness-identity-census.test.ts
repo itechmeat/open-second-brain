@@ -12,10 +12,10 @@
  * write path refuses.
  */
 
+import { TOOL_SCOPES, type ToolScope } from "../../../src/core/serving/index.ts";
 import { describe, expect, test } from "bun:test";
 import { BRAIN_SCOPED_RULES_DIR } from "../../../src/core/brain/path-constants.ts";
 import { TOOL_SURFACE_PROFILES } from "../../../src/mcp/profiles.ts";
-import { TOOL_SCOPES, type ToolScope } from "../../../src/mcp/tool-contract.ts";
 import { buildToolTable } from "../../../src/mcp/tools.ts";
 
 /** Any property key spelling the harness, in any case or position. */

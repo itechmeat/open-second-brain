@@ -17,13 +17,14 @@
  * belongs to the CLI, which owns the process (`src/cli/mcp-drain.ts`).
  */
 
+import type { DrainOutcome } from "../core/serving/index.ts";
 import { createInterface } from "node:readline";
 import type { Readable, Writable } from "node:stream";
 
 import { MCPServer, type MCPServerOptions, type MCPServerRuntimeOptions } from "./server.ts";
 import { errorResponse, internalErrorResponse, type JsonRpcResponse } from "./server.ts";
 import { INVALID_REQUEST, PARSE_ERROR, type JsonRpcNotification } from "./protocol.ts";
-import { RequestDrain, resolveDrainDeadlineMs, type DrainOutcome } from "./drain.ts";
+import { RequestDrain, resolveDrainDeadlineMs } from "./drain.ts";
 import { ORIGIN_CHANNEL, setOriginChannel } from "../core/origin-channel.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../core/graph/transport-reach.ts";
 

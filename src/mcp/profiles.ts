@@ -1,3 +1,4 @@
+import type { RuntimeCapabilityWindow, ToolScope } from "../core/serving/index.ts";
 /**
  * Adaptive tool-surface profiles (Agent Surface Suite, t_20dcb192).
  *
@@ -16,9 +17,6 @@
  * the `catalog` and `full` surfaces, where every catalogued tool is
  * actually callable.
  */
-
-import type { RuntimeCapabilityWindow } from "./capabilities.ts";
-import type { ToolScope } from "./tool-contract.ts";
 
 export interface ToolSurfaceProfile {
   readonly name: string;

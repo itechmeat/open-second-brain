@@ -546,7 +546,7 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
       "single-instance lock, the forwarders' start lock and its log, one line per start, " +
       "connection, refusal and stop (connection ids, scopes, harnesses and working folders; no " +
       "tool arguments or results).",
-    sources: ["src/mcp/shared/protocol.ts"],
+    sources: ["src/core/serving/shared-socket.ts"],
   },
 ]);
 
@@ -563,6 +563,12 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
  * belongs in {@link OUT_OF_VAULT_STATE} instead, no matter how small.
  */
 export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Map([
+  [
+    "src/mcp/shared/protocol.ts",
+    "it names the XDG variables only in the lists of environment a shared session carries or " +
+      "keeps private, and builds no path; the shared process's socket folder is built in " +
+      "src/core/serving/shared-socket.ts, the source of the shared socket row",
+  ],
   [
     "src/core/brain/project-identity.ts",
     "it names the home folder and the temp roots only to compare a repository's folder with " +

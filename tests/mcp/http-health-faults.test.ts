@@ -4,12 +4,13 @@
  * one, so a supervisor already parsing the body sees no change.
  */
 
+import type { McpFaultCounts } from "../../src/core/serving/index.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { startHttp, type HttpServerHandle, type McpFaultCounts } from "../../src/mcp/http.ts";
+import { startHttp, type HttpServerHandle } from "../../src/mcp/http.ts";
 
 const temps: string[] = [];
 const handles: HttpServerHandle[] = [];

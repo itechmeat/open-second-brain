@@ -18,6 +18,7 @@
  * supervisor nothing about which state it is in.
  */
 
+import { DRAIN_STATE, type DrainOutcome, type McpFaultCounts } from "../core/serving/index.ts";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { once } from "node:events";
@@ -28,7 +29,7 @@ import { MCPServer, type MCPServerOptions, type MCPServerRuntimeOptions } from "
 import { errorResponse, internalErrorResponse, type JsonRpcResponse } from "./server.ts";
 import type { RequestIdentity } from "./server.ts";
 import { INVALID_REQUEST, PARSE_ERROR } from "./protocol.ts";
-import { DRAIN_STATE, RequestDrain, resolveDrainDeadlineMs, type DrainOutcome } from "./drain.ts";
+import { RequestDrain, resolveDrainDeadlineMs } from "./drain.ts";
 import { ORIGIN_CHANNEL, setOriginChannel } from "../core/origin-channel.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../core/graph/transport-reach.ts";
 import { discoverConfig, resolveAgentName } from "../core/config.ts";
@@ -53,21 +54,6 @@ export function resolveMcpTokensRequired(configPath?: string): boolean {
       ? env
       : discoverConfig(configPath).data[MCP_TOKENS_REQUIRED_CONFIG_KEY];
   return typeof raw === "string" && raw.trim().toLowerCase() === "true";
-}
-
-/**
- * The process-level fault counts a served transport reports on `/health`.
- *
- * Typed here and filled by a getter the CLI injects
- * ({@link ServeHttpOptions.faultCounts}): the guard that counts them is
- * process-global and lives in `src/cli/mcp-fault-guard.ts`, and this
- * module imports nothing from the CLI.
- */
-export interface McpFaultCounts {
-  readonly unhandled_rejection: number;
-  readonly uncaught_exception: number;
-  /** ISO time of the latest fault of either kind, `null` before any. */
-  readonly last_fault_at: string | null;
 }
 
 export interface ServeHttpOptions {

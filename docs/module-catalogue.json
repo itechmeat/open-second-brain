@@ -928,8 +928,8 @@
       "name": "core/serving",
       "layer": "host",
       "tier": 1,
-      "hypothesis": true,
-      "units": [],
+      "hypothesis": false,
+      "units": ["core/serving"],
       "groups": [],
       "allow": [],
       "intended": [
@@ -978,6 +978,7 @@
         "core/repairs",
         "core/rules",
         "core/search",
+        "core/serving",
         "core/snapshots",
         "core/sources",
         "core/store",
@@ -988,7 +989,7 @@
         "core/upkeep",
         "core/view"
       ],
-      "intended": ["core/pages", "core/serving"]
+      "intended": ["core/pages"]
     },
     {
       "name": "mcp",
@@ -1024,6 +1025,7 @@
         "core/repairs",
         "core/rules",
         "core/search",
+        "core/serving",
         "core/sources",
         "core/store",
         "core/store-migration",
@@ -1033,7 +1035,7 @@
         "core/upkeep",
         "core/view"
       ],
-      "intended": ["core/pages", "core/serving"]
+      "intended": ["core/pages"]
     },
     {
       "name": "openclaw",

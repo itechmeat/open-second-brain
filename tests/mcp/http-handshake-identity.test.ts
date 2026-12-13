@@ -11,6 +11,7 @@
  * and their instructions stay byte-identical to each other.
  */
 
+import { TOOL_SCOPE, type ToolScope } from "../../src/core/serving/index.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -23,7 +24,6 @@ import { mintAgentToken } from "../../src/core/brain/secrets/token-store.ts";
 import { writePreference } from "../../src/core/brain/preference.ts";
 import { BRAIN_PREFERENCE_STATUS } from "../../src/core/brain/types.ts";
 import { JSONRPC_VERSION, PROTOCOL_VERSION } from "../../src/mcp/protocol.ts";
-import { TOOL_SCOPE, type ToolScope } from "../../src/mcp/tool-contract.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
 import { plantAgentToken } from "../helpers/mcp-tokens.ts";
 

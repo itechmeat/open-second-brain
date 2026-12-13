@@ -6,6 +6,11 @@
  * "Hosts without hooks follow the rule from the instructions"), through
  * the MCP server in-process.
  */
+import {
+  type RuntimeCapabilityWindow,
+  TOOL_SCOPE,
+  type ToolScope,
+} from "../../src/core/serving/index.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -26,17 +31,13 @@ import { VIEW_TARGET_ENV } from "../../src/core/view/constants.ts";
 import { PULSE_ASK_RULE } from "../../src/core/pulse/ask-rule.ts";
 import { PULSE_LANGUAGE_RULE } from "../../src/core/pulse/language-rule.ts";
 import { PULSE_TOOLS } from "../../src/mcp/brain/pulse-tools.ts";
-import {
-  evaluateToolCapabilities,
-  type RuntimeCapabilityWindow,
-} from "../../src/mcp/capabilities.ts";
+import { evaluateToolCapabilities } from "../../src/mcp/capabilities.ts";
 import { WITHHELD_BLOCK_HEADING } from "../../src/mcp/instruction-segments.ts";
 import { buildInstructions } from "../../src/mcp/instructions.ts";
 import { TOOL_SURFACE_PROFILES } from "../../src/mcp/profiles.ts";
 import { INVALID_PARAMS, MCPError } from "../../src/mcp/protocol.ts";
 import { PROPERTY_DESCRIPTION_MAX, auditToolDescriptions } from "../../src/mcp/registry-guard.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
-import { TOOL_SCOPE, type ToolScope } from "../../src/mcp/tool-contract.ts";
 import { TOOL_ERROR_CODE } from "../../src/mcp/tool-error-codes.ts";
 import { buildToolTable } from "../../src/mcp/tools.ts";
 import { claudeSession } from "../core/pulse/fixtures/claude-session.ts";

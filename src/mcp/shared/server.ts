@@ -34,6 +34,12 @@
  * connection can never claim a reach: there is no such field.
  */
 
+import {
+  DRAIN_STATE,
+  type DrainOutcome,
+  handedOverSocketPath,
+  SOCKET_PATH_MAX_BYTES,
+} from "../../core/serving/index.ts";
 import { lstatSync, renameSync, unlinkSync } from "node:fs";
 import { createServer, type Server, type Socket } from "node:net";
 import { isAbsolute, resolve } from "node:path";
@@ -55,13 +61,11 @@ import {
   writeFrame,
 } from "../stdio.ts";
 import type { StdioTransportHandle } from "../stdio.ts";
-import { DRAIN_STATE, type DrainOutcome } from "../drain.ts";
 import { socketChannel, takeOverSocket, type ConnectionChannel } from "./fd-channel.ts";
 import type { McpLaunch } from "./launch.ts";
 import { loadLibc } from "./libc.ts";
 import type { SharedWatchModule, WatchModuleState } from "./watch-module.ts";
 import {
-  handedOverSocketPath,
   PATH_FLAGS,
   PROCESS_PRIVATE_ENV,
   PROCESS_WIDE_ENV,
@@ -71,7 +75,6 @@ import {
   SHARED_HELLO_TIMEOUT_MS,
   SHARED_PROTOCOL,
   SHARED_REFUSAL,
-  SOCKET_PATH_MAX_BYTES,
   type SharedRefusal,
 } from "./protocol.ts";
 

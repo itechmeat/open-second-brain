@@ -397,7 +397,7 @@ const TREE_B: Readonly<Record<string, string>> = {
 const TREE_C: Readonly<Record<string, string>> = {
   "src/cli/main.ts": "export const ok = 1;\n",
   "src/cli/command-manifest.ts": `throw new Error("manifest boom");\n`,
-  "src/mcp/tool-contract.ts": `export const TOOL_SCOPES = ["alpha", "beta", "gamma", "delta"];\n`,
+  "src/core/serving/index.ts": `export const TOOL_SCOPES = ["alpha", "beta", "gamma", "delta"];\n`,
   "src/mcp/tools.ts":
     "export function buildToolTable(scope: string) {\n" +
     `  if (scope === "alpha") throw new Error("alpha boom");\n` +

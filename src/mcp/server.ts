@@ -4,6 +4,7 @@
  * class, including handshake instructions and error semantics.
  */
 
+import type { RuntimeCapabilityWindow, ToolScope } from "../core/serving/index.ts";
 import {
   ConfigReadError,
   discoverConfig,
@@ -69,7 +70,7 @@ import {
 } from "./progress.ts";
 import { PROGRESS_REASON, type ProgressSink } from "../core/brain/progress.ts";
 import { listResources, listResourceTemplates, readResource } from "./resources.ts";
-import { buildToolTable, findTool } from "./tools.ts";
+import { evaluateToolSurface, findTool } from "./tools.ts";
 import {
   VAULT_REQUIRED_CODE,
   vaultRequiredToolMessage,
@@ -78,14 +79,12 @@ import {
   type ServerContext,
   type ToolCapabilityReport,
   type ToolDefinition,
-  type ToolScope,
   type VaultMissing,
 } from "./tool-contract.ts";
 import { noVaultRoot } from "../core/platform-dirs.ts";
 import { assertOutputContract } from "./output-contract.ts";
 import { ArtifactStore } from "./artifact-store.ts";
 import { applyPreviewBudget } from "./preview-budget.ts";
-import { evaluateToolCapabilities, type RuntimeCapabilityWindow } from "./capabilities.ts";
 import { pathsForCaller } from "./brain/device-path.ts";
 import { redactErrorForCaller } from "./error-redaction.ts";
 import { resolvedSecretLiterals } from "../core/secret-resolver.ts";
@@ -284,7 +283,7 @@ export class MCPServer {
     this.repoRoot = opts.repoRoot ?? null;
     this.serverName = runtimeOpts.serverName ?? SERVER_NAME;
     this.scope = runtimeOpts.scope ?? "full";
-    const evaluated = evaluateToolCapabilities(buildToolTable(this.scope), {
+    const evaluated = evaluateToolSurface({
       scope: this.scope,
       serverName: this.serverName,
       window: runtimeOpts.capabilityWindow,

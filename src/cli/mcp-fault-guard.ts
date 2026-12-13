@@ -45,7 +45,7 @@
  * because a closed stderr must not turn the guard into the crash.
  */
 
-import type { McpFaultCounts } from "../mcp/http.ts";
+import type { McpFaultCounts } from "../core/serving/index.ts";
 import { redactRawOutput } from "../core/redactor.ts";
 import type { DrainReportStream } from "./mcp-drain.ts";
 

@@ -13,6 +13,7 @@
  * pid in `afterEach`, and nothing is left behind.
  */
 
+import { sharedPaths } from "../../../src/core/serving/index.ts";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import {
   chmodSync,
@@ -30,7 +31,7 @@ import { dirname, join } from "node:path";
 
 import { SHARED_CODE_ROOT } from "../../../src/cli/mcp-shared.ts";
 import { SERVER_VERSION } from "../../../src/mcp/protocol.ts";
-import { SHARED_SESSION_ONLY_ENV, sharedPaths } from "../../../src/mcp/shared/protocol.ts";
+import { SHARED_SESSION_ONLY_ENV } from "../../../src/mcp/shared/protocol.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { openShared } from "../../helpers/shared-client.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";

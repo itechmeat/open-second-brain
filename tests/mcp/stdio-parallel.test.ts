@@ -19,6 +19,7 @@
  * file pins the transport's concurrency invariants.
  */
 
+import type { DrainOutcome } from "../../src/core/serving/index.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -26,7 +27,7 @@ import { join } from "node:path";
 import { PassThrough } from "node:stream";
 
 import { serveStdio, STDIO_READ_CONCURRENCY } from "../../src/mcp/stdio.ts";
-import { RequestDrain, type DrainOutcome } from "../../src/mcp/drain.ts";
+import { RequestDrain } from "../../src/mcp/drain.ts";
 import { MCPServer, type JsonRpcRequest, type JsonRpcResponse } from "../../src/mcp/server.ts";
 import { INTERNAL_ERROR, JSONRPC_VERSION, PROTOCOL_VERSION } from "../../src/mcp/protocol.ts";
 import { bootstrapBrain } from "../../src/core/brain/init.ts";

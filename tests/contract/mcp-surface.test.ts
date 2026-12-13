@@ -10,13 +10,14 @@
  * function writes lies below a temporary root.
  */
 
+import { TOOL_SCOPES } from "../../src/core/serving/index.ts";
 import { beforeAll, describe, expect, test } from "bun:test";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { TOOL_SURFACE_PROFILES, resolveToolSurface } from "../../src/mcp/profiles.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
-import { TOOL_SCOPES, type ToolDefinition } from "../../src/mcp/tool-contract.ts";
+import { type ToolDefinition } from "../../src/mcp/tool-contract.ts";
 import { buildToolTable } from "../../src/mcp/tools.ts";
 import {
   MCP_SNAPSHOT_HEADER_LINES,

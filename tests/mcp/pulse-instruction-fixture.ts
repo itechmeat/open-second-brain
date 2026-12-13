@@ -13,11 +13,12 @@
  */
 
 import {
-  evaluateToolCapabilities,
   type RuntimeCapabilityWindow,
-} from "../../src/mcp/capabilities.ts";
+  TOOL_SCOPE,
+  type ToolScope,
+} from "../../src/core/serving/index.ts";
+import { evaluateToolCapabilities } from "../../src/mcp/capabilities.ts";
 import { buildInstructions } from "../../src/mcp/instructions.ts";
-import { TOOL_SCOPE, type ToolScope } from "../../src/mcp/tool-contract.ts";
 import { buildToolTable } from "../../src/mcp/tools.ts";
 
 /** The cut the core of the pulse rule arrives before. */

@@ -31,8 +31,12 @@
  * taking too long is never trapped by it.
  */
 
+import {
+  describeAbandonedRequests,
+  DRAIN_STATE,
+  type DrainOutcome,
+} from "../core/serving/index.ts";
 import { EXIT_INTERRUPTED, EXIT_TERMINATED } from "./interrupt.ts";
-import { describeAbandonedRequests, DRAIN_STATE, type DrainOutcome } from "../mcp/drain.ts";
 
 /** The signals a served transport shuts down for. */
 const HANDLED_SIGNALS = Object.freeze(["SIGINT", "SIGTERM"] as const);

@@ -1727,6 +1727,11 @@ src/core/search/watch-runner.ts
 src/core/search/with-timeout.ts
 src/core/secret-ref.ts
 src/core/secret-resolver.ts
+src/core/serving/drain-state.ts
+src/core/serving/index.ts
+src/core/serving/scopes.ts
+src/core/serving/serving-types.ts
+src/core/serving/shared-socket.ts
 src/core/shell-quote.ts
 src/core/short-name.ts
 src/core/sqlite-close.ts

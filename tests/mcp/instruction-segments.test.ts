@@ -35,6 +35,12 @@
  * text.
  */
 
+import {
+  type RuntimeCapabilityWindow,
+  TOOL_SCOPE,
+  TOOL_SCOPES,
+  type ToolScope,
+} from "../../src/core/serving/index.ts";
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -54,15 +60,9 @@ import {
 import {
   CAPABILITY_DIAGNOSTIC_TOOL,
   evaluateToolCapabilities,
-  type RuntimeCapabilityWindow,
 } from "../../src/mcp/capabilities.ts";
 import { buildToolTable } from "../../src/mcp/tools.ts";
-import {
-  TOOL_SCOPE,
-  TOOL_SCOPES,
-  type ToolCapabilityReport,
-  type ToolScope,
-} from "../../src/mcp/tool-contract.ts";
+import { type ToolCapabilityReport } from "../../src/mcp/tool-contract.ts";
 import {
   BOARD_FIRST_SENTENCE,
   BOARD_GUARD_SENTENCES,

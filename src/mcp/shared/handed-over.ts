@@ -17,13 +17,17 @@
  * exist costs one `stat`.
  */
 
+import {
+  HANDED_OVER_SOCKET_NAME,
+  privateFolder,
+  sharedSocketDir,
+} from "../../core/serving/index.ts";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { sessionStamp } from "../../core/agent-context/session-identity.ts";
 import { compareVersions } from "../../core/install/semver.ts";
 import { controlRequest } from "./control.ts";
-import { HANDED_OVER_SOCKET_NAME, privateFolder, sharedSocketDir } from "./protocol.ts";
 import type { SharedStatus } from "./server.ts";
 
 /** How long a session start waits for one handed-over process to answer. */

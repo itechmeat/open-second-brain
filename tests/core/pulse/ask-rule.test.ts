@@ -9,6 +9,11 @@
  * every surface is rendered from it. This file holds each surface to the
  * definition and the definition to the words the rule needs.
  */
+import {
+  type RuntimeCapabilityWindow,
+  TOOL_SCOPE,
+  type ToolScope,
+} from "../../../src/core/serving/index.ts";
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -18,10 +23,7 @@ import { PULSE_ASK_RULE } from "../../../src/core/pulse/ask-rule.ts";
 import { PULSE_STRINGS } from "../../../src/core/pulse/i18n.ts";
 import { PULSE_NOTICE_RULE } from "../../../src/core/pulse/notice-rule.ts";
 import { PULSE_TOOLS } from "../../../src/mcp/brain/pulse-tools.ts";
-import {
-  evaluateToolCapabilities,
-  type RuntimeCapabilityWindow,
-} from "../../../src/mcp/capabilities.ts";
+import { evaluateToolCapabilities } from "../../../src/mcp/capabilities.ts";
 import { buildInstructions } from "../../../src/mcp/instructions.ts";
 import { TOOL_SURFACE_PROFILES } from "../../../src/mcp/profiles.ts";
 import {
@@ -29,7 +31,6 @@ import {
   TOOL_DESCRIPTION_MAX,
   auditToolDescriptions,
 } from "../../../src/mcp/registry-guard.ts";
-import { TOOL_SCOPE, type ToolScope } from "../../../src/mcp/tool-contract.ts";
 import { buildToolTable } from "../../../src/mcp/tools.ts";
 
 const REPO = join(import.meta.dir, "..", "..", "..");

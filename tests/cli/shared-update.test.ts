@@ -11,6 +11,7 @@
  * owns; each is stopped here.
  */
 
+import { pathsBeside } from "../../src/core/serving/index.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -21,7 +22,6 @@ import { sharedUpdateStep } from "../../src/cli/shared-update.ts";
 import { SERVER_VERSION } from "../../src/mcp/protocol.ts";
 import type { MCPServer } from "../../src/mcp/server.ts";
 import { takeSharedLock, type SharedLock } from "../../src/mcp/shared/lock.ts";
-import { pathsBeside } from "../../src/mcp/shared/protocol.ts";
 import { startSharedServer, type SharedServerHandle } from "../../src/mcp/shared/server.ts";
 import type { SharedWatchModule, WatchModuleState } from "../../src/mcp/shared/watch-module.ts";
 import { helloFor, openShared, type SharedTestClient } from "../helpers/shared-client.ts";

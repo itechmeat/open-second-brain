@@ -1,3 +1,4 @@
+import type { RuntimeCapabilityWindow, ToolScope } from "../core/serving/index.ts";
 import {
   RUNTIME_FACTS,
   TOOL_CEILING_KIND,
@@ -8,14 +9,7 @@ import type {
   ToolCapabilityEntry,
   ToolCapabilityReport,
   ToolDefinition,
-  ToolScope,
 } from "./tool-contract.ts";
-
-export interface RuntimeCapabilityWindow {
-  readonly allowedTools?: ReadonlyArray<string>;
-  readonly disabledTools?: ReadonlyArray<string>;
-  readonly maxTools?: number;
-}
 
 export interface RuntimeCapabilityContext {
   readonly scope: ToolScope;

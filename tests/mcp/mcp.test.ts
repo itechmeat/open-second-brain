@@ -1,3 +1,4 @@
+import { TOOL_SCOPE, TOOL_SCOPES, type ToolScope } from "../../src/core/serving/index.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -921,7 +922,6 @@ describe("serveStdioFromString respects scope+name", () => {
 import { buildInstructions } from "../../src/mcp/instructions.ts";
 import { evaluateToolCapabilities } from "../../src/mcp/capabilities.ts";
 import { buildToolTable } from "../../src/mcp/tools.ts";
-import { TOOL_SCOPE, TOOL_SCOPES, type ToolScope } from "../../src/mcp/tool-contract.ts";
 
 /**
  * The capability report of a runtime that withholds nothing. The

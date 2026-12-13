@@ -14,6 +14,11 @@
  * prove the bookkeeping and nothing about the server.
  */
 
+import {
+  describeAbandonedRequests,
+  DRAIN_DEADLINE_ENV,
+  DRAIN_STATE,
+} from "../../src/core/serving/index.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { connect, type Socket } from "node:net";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -22,13 +27,7 @@ import { join } from "node:path";
 
 import { installMcpSignalDrain } from "../../src/cli/mcp-drain.ts";
 import { EXIT_TERMINATED } from "../../src/cli/interrupt.ts";
-import {
-  DEFAULT_DRAIN_DEADLINE_MS,
-  DRAIN_DEADLINE_ENV,
-  DRAIN_STATE,
-  describeAbandonedRequests,
-  resolveDrainDeadlineMs,
-} from "../../src/mcp/drain.ts";
+import { DEFAULT_DRAIN_DEADLINE_MS, resolveDrainDeadlineMs } from "../../src/mcp/drain.ts";
 import { startHttp, type HttpServerHandle } from "../../src/mcp/http.ts";
 
 const temps: string[] = [];

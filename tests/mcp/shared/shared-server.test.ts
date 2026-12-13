@@ -7,6 +7,7 @@
  * to a process of its own, idle exit, status and drain.
  */
 
+import { pathsBeside } from "../../../src/core/serving/index.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync } from "node:fs";
 import { connect } from "node:net";
@@ -25,7 +26,6 @@ import {
   type ServedLaunch,
   type SharedServerHandle,
 } from "../../../src/mcp/shared/server.ts";
-import { pathsBeside } from "../../../src/mcp/shared/protocol.ts";
 import type { WatchModuleState } from "../../../src/mcp/shared/watch-module.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { helloFor, openShared, type SharedTestClient } from "../../helpers/shared-client.ts";

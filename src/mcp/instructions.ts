@@ -14,11 +14,12 @@
  * remaining `brain_*` surface ships on the deferred full server.
  */
 
+import { TOOL_SCOPE, type ToolScope } from "../core/serving/index.ts";
 import { PARAGRAPH_BREAK, renderScopeBody } from "./instruction-segments.ts";
 import { pendingDreamDigest } from "../core/brain/digest-brief.ts";
 import type { TransportReach } from "../core/graph/transport-reach.ts";
 import { withTrustedVerifiedPrefixes } from "../core/store/verified-prefixes.ts";
-import { TOOL_SCOPE, type ToolCapabilityReport, type ToolScope } from "./tool-contract.ts";
+import { type ToolCapabilityReport } from "./tool-contract.ts";
 
 export interface BuildInstructionsOpts {
   /**

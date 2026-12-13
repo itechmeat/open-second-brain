@@ -8,6 +8,7 @@
  * not hand over and a process of the installed version say nothing.
  */
 
+import { sharedPaths } from "../../../src/core/serving/index.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -20,7 +21,6 @@ import {
   handedOverProcesses,
   sharedOutdatedSessionNotice,
 } from "../../../src/mcp/shared/handed-over.ts";
-import { sharedPaths } from "../../../src/mcp/shared/protocol.ts";
 import { startSharedServer, type SharedServerHandle } from "../../../src/mcp/shared/server.ts";
 import { sessionStartSharedOutdatedLine } from "../../../hooks/lib/outdated-session.ts";
 import { helloFor, openShared, type SharedTestClient } from "../../helpers/shared-client.ts";
