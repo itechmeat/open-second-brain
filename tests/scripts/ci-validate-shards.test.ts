@@ -49,6 +49,7 @@ interface Step {
 
 interface Job {
   readonly name?: string;
+  readonly "runs-on"?: string;
   readonly needs?: string | string[];
   readonly if?: string;
   readonly env?: Record<string, string>;
@@ -214,6 +215,23 @@ describe("ci.yml: validate is one check over its static job and its test shards"
       const lines = steps(id).flatMap((s) => (s.run ?? "").split("\n").map((l) => l.trim()));
       const missing = WINDOWS_ONCE.filter((needle) => !lines.some((l) => l.startsWith(needle)));
       expect({ id, missing }).toEqual({ id, missing: [] });
+    }
+  });
+
+  test("a job that can run on Windows pins npm on its path where npm installs it there", () => {
+    const pinsOf = (id: string) =>
+      steps(id).filter((s) => s.run?.includes("npm install --global --prefix"));
+    const windowsCapable = Object.entries(jobs).filter(
+      ([id, job]) =>
+        pinsOf(id).length > 0 &&
+        JSON.stringify([job["runs-on"], job.strategy?.matrix ?? null]).includes("windows"),
+    );
+    expect(windowsCapable.length).toBeGreaterThan(1);
+    for (const [id] of windowsCapable) {
+      const pins = pinsOf(id);
+      const onWindows = pins.filter((s) => !/runner\.os\s*!=\s*'Windows'/.test(s.if ?? ""));
+      expect({ id, pins: onWindows.length }).toEqual({ id, pins: 1 });
+      expect({ id, bin: onWindows[0]!.run!.includes("/bin") }).toEqual({ id, bin: false });
     }
   });
 

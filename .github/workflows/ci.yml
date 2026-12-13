@@ -1892,12 +1892,23 @@ jobs:
         with:
           bun-version: 1.4.4
 
+      # npm puts its launchers in `<prefix>/bin` on Linux and in `<prefix>`
+      # itself on Windows, as `windows-tests` pins it.
       - name: Pin npm for package manifests
+        if: runner.os != 'Windows'
         shell: bash
         run: |
           npm_prefix="$RUNNER_TEMP/npm-global"
           npm install --global --prefix "$npm_prefix" "npm@$NPM_VERSION"
           echo "$npm_prefix/bin" >> "$GITHUB_PATH"
+
+      - name: Pin npm for package manifests (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $prefix = Join-Path $env:RUNNER_TEMP 'npm-global'
+          npm install --global --prefix "$prefix" "npm@$env:NPM_VERSION"
+          $prefix | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
