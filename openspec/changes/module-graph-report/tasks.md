@@ -33,17 +33,17 @@ Nothing else changes in any phase: no file under `src/`, `docs/`, `.githooks/`, 
 
 ## 0. Preconditions
 
-- [ ] 0.1 Read `openspec/project.md`, `CLAUDE.md`, `docs/module-conventions.md` (sections "Vocabulary", "The baseline", "Layout", "Context", "Layers", "Relocation"), then this change's artifacts.
-- [ ] 0.2 Run `bun install --frozen-lockfile`. For each of the twenty deliverable paths and the package script `boundaries:report`: it is absent, or it is partial work of this change (keep it and go on from the first open box). A file at one of those paths that is something else is a conflict: stop.
-- [ ] 0.3 Confirm the structure the design relies on: `ls src` shows `cli`, `core`, `mcp`, `openclaw`; `tsconfig.json` includes `scripts/**/*.ts` and `tests/**/*.ts`; `package.json` `files` holds no entry that is the `scripts/` directory; `tests/helpers/temp-dir.ts` exports `tempDirs`. A difference here is a stop condition of rule 5. A file directly in `src/`, a `module.json` or a new top directory is not: the program handles them, and they are recorded for the summary.
-- [ ] 0.4 Run `bun test tests/scripts tests/core/architecture/import-cycles.test.ts --timeout 30000` and record the counts.
+- [x] 0.1 Read `openspec/project.md`, `CLAUDE.md`, `docs/module-conventions.md` (sections "Vocabulary", "The baseline", "Layout", "Context", "Layers", "Relocation"), then this change's artifacts.
+- [x] 0.2 Run `bun install --frozen-lockfile`. For each of the twenty deliverable paths and the package script `boundaries:report`: it is absent, or it is partial work of this change (keep it and go on from the first open box). A file at one of those paths that is something else is a conflict: stop.
+- [x] 0.3 Confirm the structure the design relies on: `ls src` shows `cli`, `core`, `mcp`, `openclaw`; `tsconfig.json` includes `scripts/**/*.ts` and `tests/**/*.ts`; `package.json` `files` holds no entry that is the `scripts/` directory; `tests/helpers/temp-dir.ts` exports `tempDirs`. A difference here is a stop condition of rule 5. A file directly in `src/`, a `module.json` or a new top directory is not: the program handles them, and they are recorded for the summary.
+- [x] 0.4 Run `bun test tests/scripts tests/core/architecture/import-cycles.test.ts --timeout 30000` and record the counts.
 
 ## 1. Types, tree files, units and declarations (design Decisions 2 and 3; spec "Units follow from the path", "Declarations are discovered from the inventory of all files")
 
-- [ ] 1.1 Create `scripts/boundaries/types.ts` with the types of Decision 2, verbatim in names and fields, and `EMPTY_POLICY`.
-- [ ] 1.2 Create `tests/helpers/boundaries-tree.ts`: `writeBoundariesTree(root: string, files: Record<string, string>): void` writes each entry below `root`, creating parent directories. Test files obtain `root` from `tempDirs()` with the prefix `o2b-boundaries-`.
-- [ ] 1.3 Test first: `tests/scripts/boundaries-units.test.ts` with every case Decision 3 lists. Run it and see it fail.
-- [ ] 1.4 Create `scripts/boundaries/tree-files.ts` and `scripts/boundaries/units.ts`. Verified by `bun test tests/scripts/boundaries-units.test.ts`.
+- [x] 1.1 Create `scripts/boundaries/types.ts` with the types of Decision 2, verbatim in names and fields, and `EMPTY_POLICY`.
+- [x] 1.2 Create `tests/helpers/boundaries-tree.ts`: `writeBoundariesTree(root: string, files: Record<string, string>): void` writes each entry below `root`, creating parent directories. Test files obtain `root` from `tempDirs()` with the prefix `o2b-boundaries-`.
+- [x] 1.3 Test first: `tests/scripts/boundaries-units.test.ts` with every case Decision 3 lists. Run it and see it fail.
+- [x] 1.4 Create `scripts/boundaries/tree-files.ts` and `scripts/boundaries/units.ts`. Verified by `bun test tests/scripts/boundaries-units.test.ts`.
 
 ## 2. Import collection (design Decision 4; spec "Import edges are read with a parser", "Every edge carries the kinds the conventions give it", "Excluded loading forms and export stars are counted")
 
