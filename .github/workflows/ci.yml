@@ -1,14 +1,24 @@
 name: CI
 
-# Runs the full validation gate on every pull request and on pushes to main.
-# This is the check branch protection should require, so unformatted,
-# lint-erroring, or type-broken code can never merge to main again.
+# The validation gate of every pull request and every push to main, and
+# the complete suite every day on main and on dispatch.
+#
+# One verified plan decides how much of the test suite a run needs
+# (`scripts/test-selection.ts`): `none` for eligible documents alone,
+# `affected` for the tests a change can reach, `full` for everything.
+# The static checks run on every head whatever the plan says. A plan that
+# cannot be produced, delivered or verified is a complete run, and a plan
+# lost after the test jobs started is replaced by a complete recovery
+# pass. The required checks `validate` and `windows` always report.
 
 on:
   pull_request:
   push:
     branches:
       - main
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -16,68 +26,147 @@ permissions:
 env:
   NPM_VERSION: 11.14.1
 
+# A newer head of one pull request cancels the run of the older one. Every
+# other run (each push to main, the schedule, a dispatch) has a group of
+# its own and is never cancelled by another, so a pending push still runs.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.event_name == 'pull_request' && format('ci-pr-{0}', github.ref) || format('ci-{0}-{1}', github.event_name, github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Linux jobs are pinned to Ubuntu 26.04: `ubuntu-latest` moves there between
 # 2026-10-19 and 2026-11-19, and pinning means that move happened in a pull
 # request that proved it, not on a random day in the rollout window.
 
 jobs:
-  # Decides which heavy jobs are worth their runners (`.github/scripts/ci-scope.sh`).
-  # `code`: only a pull request that touches nothing but prose skips the
-  # Windows shards. `delta`: a follow-up push whose previous head already
-  # passed this workflow over the same base, and that changes nothing but
-  # prose and version lines, is `light` and skips the Windows shards and the
-  # macOS package job. `validate` (its static job and its test shards)
-  # never reads `delta` and runs its whole suite on every head: which tests a prose or version line reaches cannot
-  # be listed from the tree, because the product reads the version through
-  # most of its code and reads Markdown from folders chosen at run time,
-  # the repository root included (the CLI test helper's default working
-  # folder), so no light test set could be shown complete. A light run is a
-  # successful run for its head, so light pushes chain; that holds because
-  # a chain of light deltas is itself light and `validate` runs everything
-  # on every head (see the script). Only the Windows shards and the macOS
-  # package job skip on `delta`, and the `windows` check reads it only to
-  # accept their skip (`tests/scripts/ci-scope.test.ts`). Any doubt,
-  # a fork whose token cannot read the API included, is `full`. A push to
-  # main never reads `delta`.
+  # Selects once per attempt and publishes the plan with the envelope that
+  # binds it to this repository, event, run, attempt and checkout. The
+  # pull request's live labels are read on every attempt: `full-suite`
+  # forces a complete run, and labels that cannot be read force one too.
+  # Outputs exist only after the upload succeeded.
   changes:
     name: changes
     runs-on: ubuntu-26.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       actions: read
       contents: read
+      pull-requests: read
     outputs:
-      code: ${{ steps.scope.outputs.code }}
-      delta: ${{ steps.scope.outputs.delta }}
+      published: ${{ steps.publish.outputs.published }}
+      mode: ${{ steps.publish.outputs.mode }}
+      plan_digest: ${{ steps.publish.outputs.plan_digest }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 0
 
-      - name: Classify the changed paths
-        id: scope
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+
+      - name: Install JS dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Read the live pull request labels
+        id: labels
+        if: github.event_name == 'pull_request'
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          PR_ACTION: ${{ github.event.action }}
-          PR_BEFORE: ${{ github.event.before }}
-          PR_AFTER: ${{ github.event.pull_request.head.sha }}
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
-        run: .github/scripts/ci-scope.sh
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: bun .github/scripts/pr-labels.ts --repository "$GITHUB_REPOSITORY" --number "$PR_NUMBER"
 
-  # `validate` is the Linux gate, in three jobs. The static checks, the
-  # Python tests and the anti-drift assertion run once, in `validate-static`.
-  # The TypeScript suite runs in the `validate-tests` shards: it was 12 to 17
-  # of the 13 to 18 minutes of the single job this replaces (main, December
-  # 2026), next to a quarter of a minute of setup and half a minute of
-  # static checks. `validate` is the one check name over both, the name a
-  # ruleset requires and `release.yml` reads. None of the three reads
-  # `delta`: every test runs on every head.
+      - name: Select the tests this run needs
+        env:
+          EVENT: ${{ github.event_name }}
+          HEAD_SHA: ${{ github.sha }}
+          BEFORE: ${{ github.event.before }}
+          LABEL_FORCE: ${{ steps.labels.outputs.force }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: .github/scripts/ci-select.sh "$RUNNER_TEMP/selection"
+
+      - name: Publish the plan
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-selection
+          path: |
+            ${{ runner.temp }}/selection/plan.json
+            ${{ runner.temp }}/selection/envelope.json
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Expose the published plan
+        id: publish
+        run: |
+          set -euo pipefail
+          check="$RUNNER_TEMP/selection/check.txt"
+          echo "published=true" >> "$GITHUB_OUTPUT"
+          echo "mode=$(sed -n 's/^mode=//p' "$check" | tail -n 1)" >> "$GITHUB_OUTPUT"
+          echo "plan_digest=$(sed -n 's/^plan_digest=//p' "$check" | tail -n 1)" >> "$GITHUB_OUTPUT"
+
+  # Verifies the delivered plan against what `changes` published and this
+  # attempt before any job reduces work. Its default is full: any doubt
+  # gives `verified=false mode=full`, and a failed `plan` is read as full
+  # by every consumer.
+  plan:
+    name: plan
+    needs: changes
+    if: ${{ always() && cancelled() == false }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      verified: ${{ steps.verify.outputs.verified }}
+      mode: ${{ steps.verify.outputs.mode }}
+      linux_slices: ${{ steps.verify.outputs.linux_slices }}
+      windows_slices: ${{ steps.verify.outputs.windows_slices }}
+      python: ${{ steps.verify.outputs.python }}
+      mcp_shared: ${{ steps.verify.outputs.mcp_shared }}
+      macos: ${{ steps.verify.outputs.macos }}
+      plan_digest: ${{ steps.verify.outputs.plan_digest }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+
+      - name: Install JS dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Fetch the plan
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: test-selection
+          path: ${{ runner.temp }}/selection
+
+      - name: Verify the plan
+        id: verify
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          CHANGES_PUBLISHED: ${{ needs.changes.outputs.published }}
+          CHANGES_MODE: ${{ needs.changes.outputs.mode }}
+          CHANGES_DIGEST: ${{ needs.changes.outputs.plan_digest }}
+          EVENT: ${{ github.event_name }}
+          HEAD_SHA: ${{ github.sha }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: .github/scripts/ci-plan.sh "$RUNNER_TEMP/selection"
+
+  # The static checks, on every head whatever the plan says. They read the
+  # tree and write nothing in it, so they run side by side; the group takes
+  # as long as the slowest one (typecheck) instead of their sum. No test
+  # runs here: the Python tests and the live anti-drift assertion are the
+  # job `validate-python`.
   validate-static:
     name: validate (static)
     runs-on: ubuntu-26.04
@@ -101,7 +190,7 @@ jobs:
           npm install --global --prefix "$npm_prefix" "npm@$NPM_VERSION"
           echo "$npm_prefix/bin" >> "$GITHUB_PATH"
 
-      - name: Set up Python (Hermes plugin tests)
+      - name: Set up Python (Hermes plugin compilation)
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.11"
@@ -109,27 +198,6 @@ jobs:
       - name: Install JS dependencies
         run: bun install --frozen-lockfile
 
-      # The anti-drift test compares the vendored Hermes schemas against a
-      # LIVE `tools/list`, and skips itself when `o2b` is not on PATH. It has
-      # been skipping here since it was written - `OK (skipped=1)` - so the
-      # one guard against a vendored copy diverging from the server ran only
-      # on a developer machine that happened to have the symlink. That is how
-      # two tools drifted structurally and nobody was told. Published before
-      # the background Python step below, because a PATH change made by a
-      # background step is only visible after its `wait`.
-      - name: Publish o2b on PATH (the anti-drift test needs the live server)
-        run: echo "$GITHUB_WORKSPACE/scripts" >> "$GITHUB_PATH"
-
-      # The Python tests take seconds and share nothing with the static
-      # checks, so they run in the background while those do.
-      - name: Python plugin tests
-        id: python-tests
-        background: true
-        run: python -m unittest discover -s tests/python -v
-
-      # The static checks below read the tree and write nothing in it, so
-      # they run side by side; the group takes as long as the slowest one
-      # (typecheck) instead of their sum.
       - parallel:
           - name: Verify manifest version sync
             run: bun run sync-version:check
@@ -177,8 +245,46 @@ jobs:
           - name: Typecheck
             run: bun run typecheck
 
-      - name: Wait for the Python plugin tests
-        wait: python-tests
+      - name: Python package compiles
+        run: python -m compileall -q plugins/hermes
+
+  # The Hermes plugin's Python tests and the live anti-drift assertion, on
+  # Linux. They run for every complete run and for every affected change
+  # that can reach the CLI or the MCP server; a verified plan that says no
+  # such change happened skips them. The Windows shard 1 reads the same
+  # decision.
+  validate-python:
+    name: validate (python)
+    needs: [changes, plan]
+    if: ${{ cancelled() == false && !(needs.changes.result == 'success' && needs.plan.result == 'success' && needs.plan.outputs.verified == 'true' && needs.plan.outputs.python == 'false') }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+
+      - name: Set up Python (Hermes plugin tests)
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Install JS dependencies
+        run: bun install --frozen-lockfile
+
+      # The anti-drift test compares the vendored Hermes schemas against a
+      # LIVE `tools/list` from this checkout's own launcher.
+      - name: Publish o2b on PATH (the anti-drift test needs the live server)
+        run: echo "$GITHUB_WORKSPACE/scripts" >> "$GITHUB_PATH"
+
+      - name: Python plugin tests
+        run: python -m unittest discover -s tests/python -v
 
       # A skip is indistinguishable from a pass in the summary line, so the
       # anti-drift test is asserted rather than trusted: if the CLI stops
@@ -201,32 +307,23 @@ jobs:
           fi
         working-directory: tests/python
 
-      - name: Python package compiles
-        run: python -m compileall -q plugins/hermes
-
-  # The TypeScript suite in four shards, one runner each. A healthy runner
-  # ran the whole suite in 12 to 17 minutes, so a shard is about 3 to 4.5
-  # minutes plus a quarter of a minute of setup. Four and not more: one
-  # runner in a run is often much slower than the rest, so past four the
-  # slowest shard and the fixed setup set the wall-clock more than the
-  # split does, and four keeps a whole run (with the ten Windows shards and
-  # the jobs beside them) inside twenty concurrent jobs.
-  #
-  # `--shard` cuts the file list into shards of equal total time by
-  # `.github/linux-test-timings.json`, and `--parallel` starts the slowest
-  # files of a shard first by it. The file is committed, not restored from
-  # a cache, so every shard of a run reads the same bytes and cuts the list
-  # the same way: two shards reading two cache entries (a run on main saving
-  # one in between) could leave a file out of every shard. A test file the
-  # file does not list still runs; it only weighs the median. Each green
-  # shard uploads what it measured as `linux-timings-<shard>`;
-  # `.github/scripts/linux-timings.sh <run-id>` folds a run's uploads back
-  # into the committed file.
+  # The TypeScript suite on Linux. A complete run cuts it into four shards
+  # natively: `--shard` balances by the committed
+  # `.github/linux-test-timings.json` and `--parallel` starts the slowest
+  # files first. A verified affected run runs only its slices of the plan,
+  # as exact paths in bounded batches. Each shard records what it ran
+  # (`linux-failed-<shard>`, always) and, when green, what it measured
+  # (`linux-timings-<shard>`), from which `validate` proves the coverage.
+  # A verified none skips the job; anything else that is not a verified
+  # affected plan runs the four complete shards.
   validate-tests:
     name: validate (${{ matrix.shard }}/4)
+    needs: [changes, plan]
+    if: ${{ cancelled() == false && !(needs.changes.result == 'success' && needs.plan.result == 'success' && needs.plan.outputs.verified == 'true' && needs.plan.outputs.mode == 'none') }}
     runs-on: ubuntu-26.04
     env:
       O2B_REQUIRE_REGISTRY_INSTALL: "1"
+      SELECTION: ${{ needs.changes.result == 'success' && needs.plan.result == 'success' && needs.plan.outputs.verified == 'true' && needs.plan.outputs.mode == 'affected' && 'affected' || 'full' }}
     # A shard takes about 4 minutes, twice that on a slow runner. The bound
     # is there so a hung run cannot hold a runner for GitHub's six-hour
     # default; the watchdog below fires first and names what was running.
@@ -234,7 +331,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: ${{ fromJSON(needs.changes.result == 'success' && needs.plan.result == 'success' && needs.plan.outputs.verified == 'true' && needs.plan.outputs.mode == 'affected' && (needs.plan.outputs.linux_slices == '1' && '[1]' || needs.plan.outputs.linux_slices == '2' && '[1,2]' || needs.plan.outputs.linux_slices == '3' && '[1,2,3]') || '[1,2,3,4]') }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -264,7 +361,7 @@ jobs:
       # without touching the checkout.
       - name: Stage the Linux test timings
         run: |
-          mkdir -p "$RUNNER_TEMP/timings"
+          mkdir -p "$RUNNER_TEMP/timings" "$RUNNER_TEMP/junit"
           cp .github/linux-test-timings.json "$RUNNER_TEMP/timings/linux-timings.json"
 
       # The suite ran with `o2b` on PATH in the single job this replaces;
@@ -272,20 +369,33 @@ jobs:
       - name: Publish o2b on PATH
         run: echo "$GITHUB_WORKSPACE/scripts" >> "$GITHUB_PATH"
 
+      - name: Fetch the plan
+        if: env.SELECTION == 'affected'
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: test-selection
+          path: ${{ runner.temp }}/selection
+
+      - name: Verify the plan of this slice
+        if: env.SELECTION == 'affected'
+        env:
+          PLAN_DIGEST: ${{ needs.plan.outputs.plan_digest }}
+          EVENT: ${{ github.event_name }}
+          HEAD_SHA: ${{ github.sha }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: .github/scripts/ci-consume-plan.sh "$RUNNER_TEMP/selection" "$RUNNER_TEMP/junit" linux ${{ matrix.shard }}
+
       # One worker per core (each file in a fresh global, `--parallel`
-      # implies `--isolate`): serially the suite was five to seven minutes
-      # on its own. `--update-timings` writes only this shard's files.
-      #
-      # The watchdog bounds a shard at 15 minutes (a healthy one is about 4)
-      # and, past it, prints which test file and test every worker was
-      # still running before it stops the run: a test that blocks its worker
-      # synchronously is out of reach of bun's per-test timeout, and four
-      # runs on Bun 1.4.0 sat silent until the job timeout that way (a
-      # `spawnSync` that spun forever under `--isolate`, fixed in Bun
-      # 1.4.3). The step bound is the backstop if the wrapper itself sticks.
-      # The last line names the shard's file count and wall-clock, so a
-      # shard that ran too few files or ran long shows in the summary.
+      # implies `--isolate`). The watchdog bounds a shard at 15 minutes (a
+      # healthy one is about 4) and, past it, prints which test file and
+      # test every worker was still running before it stops the run. The
+      # last line names the shard's file count and wall-clock.
       - name: TypeScript test suite (shard ${{ matrix.shard }}/4)
+        id: full
+        if: env.SELECTION == 'full'
         timeout-minutes: 20
         run: |
           start=$SECONDS
@@ -293,7 +403,9 @@ jobs:
           timings="$RUNNER_TEMP/timings/linux-timings.json"
           .github/scripts/test-watchdog.sh 900 \
             bun test --shard=${{ matrix.shard }}/4 --parallel \
-            --timings="$timings" --update-timings || status=$?
+            --timings="$timings" --update-timings \
+            --reporter=junit --reporter-outfile="$RUNNER_TEMP/junit/shard.xml" || status=$?
+          echo "exit=$status" >> "$GITHUB_OUTPUT"
           if cmp -s .github/linux-test-timings.json "$timings"; then
             files="unknown (no timings written)"
           else
@@ -302,9 +414,46 @@ jobs:
           echo "::notice title=validate (${{ matrix.shard }}/4)::$files in $((SECONDS - start)) s, exit $status"
           exit "$status"
 
+      - name: TypeScript test suite (affected slice ${{ matrix.shard }})
+        id: affected
+        if: env.SELECTION == 'affected'
+        timeout-minutes: 20
+        run: |
+          start=$SECONDS
+          status=0
+          .github/scripts/test-watchdog.sh 900 \
+            bun scripts/test-selection.ts run --plan "$RUNNER_TEMP/selection/plan.json" \
+            --platform linux --slice ${{ matrix.shard }} --junit-dir "$RUNNER_TEMP/junit" \
+            --timings-in .github/linux-test-timings.json \
+            --timings-out "$RUNNER_TEMP/timings/linux-timings.json" -- --parallel || status=$?
+          echo "exit=$status" >> "$GITHUB_OUTPUT"
+          echo "::notice title=validate (${{ matrix.shard }}/4)::affected slice in $((SECONDS - start)) s, exit $status"
+          exit "$status"
+
+      - name: Record what this shard ran
+        if: always()
+        continue-on-error: true
+        env:
+          EXIT_CODE: ${{ steps.affected.outputs.exit || steps.full.outputs.exit || 'unknown' }}
+        run: |
+          observed=()
+          [ "$SELECTION" = "affected" ] && observed=(--observed "$RUNNER_TEMP/junit/observed.txt")
+          bun scripts/test-selection-evidence.ts shard --platform linux --shard ${{ matrix.shard }} \
+            --mode "$SELECTION" --junit-dir "$RUNNER_TEMP/junit" "${observed[@]}" \
+            --exit-code "$EXIT_CODE" --out "$RUNNER_TEMP/junit/evidence-shard.json"
+
+      - name: Upload what this shard ran
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-failed-${{ matrix.shard }}
+          path: ${{ runner.temp }}/junit/
+          retention-days: 14
+          if-no-files-found: warn
+
       # What this shard ran and measured: `validate` checks from these that
-      # every test file ran, and `linux-timings.sh` folds them into the
-      # committed file. Only a green shard uploads.
+      # every assigned test file ran, and `linux-timings.sh` folds them into
+      # the committed file. Only a green shard uploads.
       - name: Upload test timings
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -313,58 +462,12 @@ jobs:
           retention-days: 30
           if-no-files-found: error
 
-  # One stable check name over the static job and the four shards, so a
-  # ruleset can require `validate` without listing shard names, and
-  # `release.yml` reads it by that name. It runs even when the run is
-  # cancelled (`always()`): a cancelled shard then fails this check instead
-  # of skipping it, because a skipped check reads as passed to a ruleset;
-  # its verdict step runs under `always()` too, and a cancelled run fails
-  # its own step whatever the results say.
-  # None of the jobs it waits for is ever skipped on purpose, so only
-  # `success` passes. A run whose shards all passed then proves from their
-  # uploads that every test file ran in exactly one shard.
-  validate:
-    name: validate
-    needs: [validate-static, validate-tests]
-    if: ${{ always() }}
-    runs-on: ubuntu-26.04
-    timeout-minutes: 5
-    steps:
-      - name: The static checks and every test shard passed
-        if: ${{ always() }}
-        env:
-          STATIC: ${{ needs.validate-static.result }}
-          SHARDS: ${{ needs.validate-tests.result }}
-        run: |
-          echo "validate (static): $STATIC"
-          echo "validate test shards: $SHARDS"
-          [ "$STATIC" = "success" ] && [ "$SHARDS" = "success" ]
-
-      - name: The run was not cancelled
-        if: ${{ cancelled() }}
-        run: |
-          echo "the run was cancelled, so the suite is not proven"
-          exit 1
-
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Download what each shard ran
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: linux-timings-*
-          path: ${{ runner.temp }}/shard-timings
-
-      - name: Every test file ran in exactly one shard
-        run: .github/scripts/shard-coverage.sh "$RUNNER_TEMP/shard-timings"
-
   # `hermes plugins install itechmeat/open-second-brain` runs Hermes' own
   # scanner over the whole clone and refuses a "dangerous" verdict with no
   # override (#188). This runs that scanner, fetched at a pinned commit and
   # digest-checked, so the pull request that adds a line it reads as critical
-  # is the one that fails. Actions are pinned by commit SHA.
+  # is the one that fails. It runs on every head. Actions are pinned by
+  # commit SHA.
   hermes-plugin-scan:
     name: hermes plugin scan
     runs-on: ubuntu-26.04
@@ -391,12 +494,12 @@ jobs:
           PYTHON: python
           GITHUB_TOKEN: ${{ github.token }}
 
+  # The package installed from its tarball on macOS. A complete run always
+  # runs it; an affected run only when the plan selected the package test.
   package-macos:
     name: package (macOS)
-    needs: changes
-    # Skipped for a light follow-up push (prose and version lines over a
-    # head that passed); a failed or empty filter runs it.
-    if: ${{ !cancelled() && needs.changes.outputs.delta != 'light' }}
+    needs: [changes, plan]
+    if: ${{ cancelled() == false && !(needs.changes.result == 'success' && needs.plan.result == 'success' && needs.plan.outputs.verified == 'true' && needs.plan.outputs.macos == 'false') }}
     runs-on: macos-15
     timeout-minutes: 20
     env:
@@ -430,13 +533,14 @@ jobs:
   # The stdio forwarder of the shared MCP process (`native/forward/`), behind
   # the `OPEN_SECOND_BRAIN_SHARED_SERVER` switch, which is off by default.
   # Built on each platform it ships for, twice, and the two builds must be
-  # byte-identical (reproducible). The binaries are uploaded as a workflow
-  # artifact for inspection only: nothing here publishes them. The release
-  # workflow builds its own the same way and places them in the package
-  # (`release.yml`, job `forwarder`); a local package without them runs every
-  # session on the old path.
+  # byte-identical (reproducible). It needs only the planning jobs, so the
+  # four builds start beside the test jobs; the `--print-socket` smoke probe
+  # is skipped only for a verified none. The binaries are uploaded as a
+  # workflow artifact for inspection only: nothing here publishes them.
   forwarder:
     name: forwarder (${{ matrix.platform }})
+    needs: [changes, plan]
+    if: ${{ cancelled() == false }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 10
     strategy:
@@ -475,7 +579,12 @@ jobs:
           echo "sha256 $first $second"
           test "$first" = "$second"
           ls -l "native/forward/bin/$EXPECTED/o2b-forward"
-          "native/forward/bin/$EXPECTED/o2b-forward" --print-socket "$PWD" bun mcp
+
+      - name: Smoke the forwarder
+        if: ${{ !(needs.changes.result == 'success' && needs.plan.result == 'success' && needs.plan.outputs.verified == 'true' && needs.plan.outputs.mode == 'none') }}
+        env:
+          EXPECTED: ${{ matrix.platform }}
+        run: '"native/forward/bin/$EXPECTED/o2b-forward" --print-socket "$PWD" bun mcp'
 
       - name: Upload the binary (inspection only)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -485,13 +594,18 @@ jobs:
           retention-days: 7
 
   # The MCP test area in the shared mode of `scripts/test-mcp-modes.ts` (the
-  # process mode is the `validate` shards' own run of the same files), with
-  # the forwarder built, so the real servers a test starts join a shared
-  # process.
+  # process mode is the shards' own run of the same files), with the
+  # forwarder built, so the real servers a test starts join a shared
+  # process. A complete run runs the whole area; an affected run exactly
+  # the plan's shared set; an empty shared set skips the job.
   mcp-shared-mode:
     name: MCP tests (shared mode)
+    needs: [changes, plan]
+    if: ${{ cancelled() == false && !(needs.changes.result == 'success' && needs.plan.result == 'success' && needs.plan.outputs.verified == 'true' && needs.plan.outputs.mcp_shared == 'false') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 25
+    env:
+      SELECTION: ${{ needs.changes.result == 'success' && needs.plan.result == 'success' && needs.plan.outputs.verified == 'true' && needs.plan.outputs.mode == 'affected' && 'affected' || 'full' }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -506,48 +620,75 @@ jobs:
       - name: Install JS dependencies
         run: bun install --frozen-lockfile
 
+      - name: Fetch the plan
+        if: env.SELECTION == 'affected'
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: test-selection
+          path: ${{ runner.temp }}/selection
+
+      - name: Verify the plan of the shared set
+        if: env.SELECTION == 'affected'
+        env:
+          PLAN_DIGEST: ${{ needs.plan.outputs.plan_digest }}
+          EVENT: ${{ github.event_name }}
+          HEAD_SHA: ${{ github.sha }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          .github/scripts/ci-consume-plan.sh "$RUNNER_TEMP/selection" "$RUNNER_TEMP/mcp-evidence"
+          bun scripts/test-selection.ts mcp-files --plan "$RUNNER_TEMP/selection/plan.json" \
+            > "$RUNNER_TEMP/mcp-files.txt" \
+            || { echo "no shared MCP files in the plan" > "$RUNNER_TEMP/mcp-evidence/plan-fault.txt"; exit 1; }
+          [ -s "$RUNNER_TEMP/mcp-files.txt" ] \
+            || { echo "the shared MCP set is empty" > "$RUNNER_TEMP/mcp-evidence/plan-fault.txt"; exit 1; }
+
       - name: MCP test area, shared mode
+        if: env.SELECTION == 'full'
         run: bun run scripts/test-mcp-modes.ts --mode shared
 
-  # Native Windows. The validate jobs above are the full gate (format, lint,
+      - name: MCP tests of the plan, shared mode
+        if: env.SELECTION == 'affected'
+        run: |
+          set -euo pipefail
+          mapfile -t files < "$RUNNER_TEMP/mcp-files.txt"
+          bun run scripts/test-mcp-modes.ts --mode shared -- --parallel "${files[@]}"
+
+      - name: Upload what the shared mode could not consume
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mcp-failed
+          path: ${{ runner.temp }}/mcp-evidence/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # Native Windows. The validate jobs are the full gate (format, lint,
   # manifests, link ratchet); this one proves the code paths that differ on
   # Windows - config under %LOCALAPPDATA%, `.cmd` launchers, SQLite handles
   # that must be closed before a rename, in-process gzip snapshots - on the
-  # platform they exist for. Checks that are platform-independent are not
-  # repeated here.
+  # platform they exist for.
   #
-  # The suite is bound by the disk and Defender here, not by the CPU: run
-  # with `--parallel` on one runner it took as long as serially (21 minutes,
-  # every test about 3.5x slower). So it is split across ten runners, each
-  # with its own disk: about 32 minutes of tests in all, about 3.5 minutes
-  # a shard. Ten and not fewer because one runner in a run is often 2 to
-  # 2.5x slower than the rest across every file it runs, and that shard
-  # sets the wall-clock.
-  #
-  # `--shard` cuts the sorted file list into runs of equal total time from a
-  # timings file. The Linux timings the `validate` shards cut by
-  # (`.github/linux-test-timings.json`) are the wrong scale for that: on
-  # Windows the hook and CLI tests that spawn `bun` slow down far more than
-  # the rest, so with them three shards came out at 5, 10 and 16 minutes.
-  # The shards balance by `.github/windows-test-timings.json` instead, measured
-  # on Windows, and each uploads what it measured as `windows-timings-<shard>`;
-  # `.github/scripts/windows-timings.sh` folds a run's uploads back into the
-  # committed file. A test file the file does not list yet still runs, it just
-  # weighs the median of the listed files. Shards are contiguous runs of the
-  # sorted paths, so new slow files in one directory all land in one shard at
-  # that weight and can push it past the job limit before main is refreshed:
-  # a pull request that adds slow test files folds a run of its own into the
-  # committed file (`windows-timings.sh <run-id>`; a shard that was cancelled
-  # uploads nothing, so its files' times come from its log).
+  # The suite is bound by the disk and Defender here, not by the CPU, so a
+  # complete run is split across ten runners, each with its own disk, cut by
+  # `.github/windows-test-timings.json` (measured on Windows; the Linux
+  # timings are the wrong scale for the hook and CLI tests that spawn
+  # `bun`). A verified affected run runs the plan's Windows slices instead.
+  # Each shard uploads what it ran (`windows-failed-<shard>`, always) and,
+  # when green, what it measured (`windows-timings-<shard>`), which the
+  # `windows` check reads and `.github/scripts/windows-timings.sh` folds
+  # into the committed file.
   windows-tests:
     name: windows (${{ matrix.shard }}/10)
-    needs: changes
+    needs: [changes, plan]
+    if: ${{ cancelled() == false && !(needs.changes.result == 'success' && needs.plan.result == 'success' && needs.plan.outputs.verified == 'true' && needs.plan.outputs.mode == 'none') }}
     env:
       O2B_REQUIRE_REGISTRY_INSTALL: "1"
-    # Runs unless the filter positively said "prose only" or "a light
-    # follow-up push": a failed or empty filter falls back to running the
-    # shards, never to skipping them.
-    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' && needs.changes.outputs.delta != 'light' }}
+      SELECTION: ${{ needs.changes.result == 'success' && needs.plan.result == 'success' && needs.plan.outputs.verified == 'true' && needs.plan.outputs.mode == 'affected' && 'affected' || 'full' }}
+      PYTHON_RUN: ${{ !(needs.changes.result == 'success' && needs.plan.result == 'success' && needs.plan.outputs.verified == 'true' && needs.plan.outputs.python == 'false') }}
     runs-on: windows-latest
     # A shard takes about 4 minutes, twice that on a slow runner. The bound
     # is there so a hung test cannot hold a runner for GitHub's six-hour
@@ -557,7 +698,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        shard: ${{ fromJSON(needs.changes.result == 'success' && needs.plan.result == 'success' && needs.plan.outputs.verified == 'true' && needs.plan.outputs.mode == 'affected' && (needs.plan.outputs.windows_slices == '1' && '[1]' || needs.plan.outputs.windows_slices == '2' && '[1,2]' || needs.plan.outputs.windows_slices == '3' && '[1,2,3]' || needs.plan.outputs.windows_slices == '4' && '[1,2,3,4]' || needs.plan.outputs.windows_slices == '5' && '[1,2,3,4,5]' || needs.plan.outputs.windows_slices == '6' && '[1,2,3,4,5,6]' || needs.plan.outputs.windows_slices == '7' && '[1,2,3,4,5,6,7]' || needs.plan.outputs.windows_slices == '8' && '[1,2,3,4,5,6,7,8]' || needs.plan.outputs.windows_slices == '9' && '[1,2,3,4,5,6,7,8,9]') || '[1,2,3,4,5,6,7,8,9,10]') }}
     steps:
       # Real-time scanning inspects every file the fixtures write and every
       # bun.exe the hook and CLI tests spawn. The runner is thrown away after
@@ -606,7 +747,7 @@ jobs:
         shell: bash
         run: |
           pwsh -NoProfile -Command "Get-Volume -DriveLetter C,D | Format-Table DriveLetter,FileSystemType,FileSystemLabel,DriveType -AutoSize | Out-String -Width 200" || true
-          mkdir -p "$RUNNER_TEMP/timings" "$RUNNER_TEMP/tmp" "$RUNNER_TEMP/bun-transpiler-cache"
+          mkdir -p "$RUNNER_TEMP/timings" "$RUNNER_TEMP/tmp" "$RUNNER_TEMP/bun-transpiler-cache" "$RUNNER_TEMP/junit"
           cp .github/windows-test-timings.json "$RUNNER_TEMP/timings/windows-timings.json"
 
       - name: Publish o2b on PATH (the anti-drift test needs the live server)
@@ -620,9 +761,30 @@ jobs:
       - name: Codex plugin mirrors are in sync
         run: bun run sync-plugin-mirrors:check
 
+      - name: Fetch the plan
+        if: env.SELECTION == 'affected'
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: test-selection
+          path: ${{ runner.temp }}/selection
+
+      - name: Verify the plan of this slice
+        if: env.SELECTION == 'affected'
+        shell: bash
+        env:
+          PLAN_DIGEST: ${{ needs.plan.outputs.plan_digest }}
+          EVENT: ${{ github.event_name }}
+          HEAD_SHA: ${{ github.sha }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: .github/scripts/ci-consume-plan.sh "$RUNNER_TEMP/selection" "$RUNNER_TEMP/junit" windows ${{ matrix.shard }}
+
       # Steps that need to run once, not once per shard, run on shard 1. The
       # check sits in the script rather than in `if:`, so the `wait` below
-      # always has a step to join.
+      # always has a step to join. The Python tests also follow the plan's
+      # Python decision, the same one `validate-python` reads.
       - name: Typecheck (shard 1)
         id: typecheck
         background: true
@@ -641,6 +803,7 @@ jobs:
           SHARD: ${{ matrix.shard }}
         run: |
           [ "$SHARD" = "1" ] || { echo "runs on shard 1"; exit 0; }
+          [ "$PYTHON_RUN" = "true" ] || { echo "the plan needs no Python tests"; exit 0; }
           python -m unittest discover -s tests/python -v
 
       # Samples CPU, disk queue, free memory and the bun.exe count every 10 s
@@ -717,24 +880,46 @@ jobs:
       # times out tests that pass locally. Tests with their own timeout keep it.
       #
       # TEMP and the transpiler cache on D:, the runner's temp folder, not
-      # on the system disk C:. A child that hung on the runner had started,
+      # on the system disk C:: a child that hung on the runner had started,
       # used a fraction of a second of processor time and then waited on
       # the kernel with no output, while the disk queue stayed at two or
-      # more with the processor idle, for half a minute to three and a half
-      # minutes, about eight minutes into the job. Every fixture the suite
-      # writes, and every transpiled file a bun child caches, went to C:
-      # until now.
+      # more with the processor idle.
       - name: TypeScript test suite (shard ${{ matrix.shard }}/10)
+        id: full
+        if: env.SELECTION == 'full'
+        shell: bash
         env:
           O2B_TEST_INFLIGHT_DIR: ${{ runner.temp }}/test-inflight
           TEMP: ${{ runner.temp }}\tmp
           TMP: ${{ runner.temp }}\tmp
           TMPDIR: ${{ runner.temp }}\tmp
           BUN_RUNTIME_TRANSPILER_CACHE_PATH: ${{ runner.temp }}\bun-transpiler-cache
-        run: >-
-          bun test --shard=${{ matrix.shard }}/10
-          --timings=${{ runner.temp }}/timings/windows-timings.json --update-timings
-          --timeout 30000
+        run: |
+          status=0
+          bun test --shard=${{ matrix.shard }}/10 \
+            --timings="$RUNNER_TEMP/timings/windows-timings.json" --update-timings \
+            --timeout 30000 --reporter=junit --reporter-outfile="$RUNNER_TEMP/junit/shard.xml" || status=$?
+          echo "exit=$status" >> "$GITHUB_OUTPUT"
+          exit "$status"
+
+      - name: TypeScript test suite (affected slice ${{ matrix.shard }})
+        id: affected
+        if: env.SELECTION == 'affected'
+        shell: bash
+        env:
+          O2B_TEST_INFLIGHT_DIR: ${{ runner.temp }}/test-inflight
+          TEMP: ${{ runner.temp }}\tmp
+          TMP: ${{ runner.temp }}\tmp
+          TMPDIR: ${{ runner.temp }}\tmp
+          BUN_RUNTIME_TRANSPILER_CACHE_PATH: ${{ runner.temp }}\bun-transpiler-cache
+        run: |
+          status=0
+          bun scripts/test-selection.ts run --plan "$RUNNER_TEMP/selection/plan.json" \
+            --platform windows --slice ${{ matrix.shard }} --junit-dir "$RUNNER_TEMP/junit" \
+            --timings-in .github/windows-test-timings.json \
+            --timings-out "$RUNNER_TEMP/timings/windows-timings.json" -- --timeout 30000 || status=$?
+          echo "exit=$status" >> "$GITHUB_OUTPUT"
+          exit "$status"
 
       - name: Wait for the typecheck and the Python plugin tests
         wait: [typecheck, python-tests]
@@ -745,11 +930,11 @@ jobs:
       - name: Stop the hang watchdog
         cancel: watchdog
 
-      # Same assertion as in `validate (static)`: on Windows the anti-drift test
-      # reaches the server through `o2b.cmd`, a path of its own, and a skip
-      # would read as a pass here just as it did there.
+      # Same assertion as in `validate (python)`: on Windows the anti-drift
+      # test reaches the server through `o2b.cmd`, a path of its own, and a
+      # skip would read as a pass here just as it did there.
       - name: The anti-drift test actually ran
-        if: matrix.shard == 1
+        if: matrix.shard == 1 && env.PYTHON_RUN == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -769,6 +954,28 @@ jobs:
         shell: cmd
         run: scripts\o2b.cmd --version
 
+      - name: Record what this shard ran
+        if: always()
+        continue-on-error: true
+        shell: bash
+        env:
+          EXIT_CODE: ${{ steps.affected.outputs.exit || steps.full.outputs.exit || 'unknown' }}
+        run: |
+          observed=()
+          [ "$SELECTION" = "affected" ] && observed=(--observed "$RUNNER_TEMP/junit/observed.txt")
+          bun scripts/test-selection-evidence.ts shard --platform windows --shard ${{ matrix.shard }} \
+            --mode "$SELECTION" --junit-dir "$RUNNER_TEMP/junit" "${observed[@]}" \
+            --exit-code "$EXIT_CODE" --out "$RUNNER_TEMP/junit/evidence-shard.json"
+
+      - name: Upload what this shard ran
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-failed-${{ matrix.shard }}
+          path: ${{ runner.temp }}/junit/
+          retention-days: 14
+          if-no-files-found: warn
+
       - name: Upload runner telemetry
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -778,51 +985,825 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-      # What this shard measured, for `.github/scripts/windows-timings.sh`.
-      # Only a green shard uploads, so a run that failed half-way never feeds
-      # partial numbers back.
+      # What this shard measured, for the `windows` check and
+      # `.github/scripts/windows-timings.sh`. Only a green shard uploads, so
+      # a run that failed half-way never feeds partial numbers back.
       - name: Upload test timings
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-timings-${{ matrix.shard }}
           path: ${{ runner.temp }}/timings/windows-timings.json
           retention-days: 30
-          if-no-files-found: ignore
+          if-no-files-found: error
 
-  # One stable check name over the ten shards, so a ruleset can require
-  # `windows` without listing shard names. It runs even when the run is
-  # cancelled (`always()`), and then fails: with `!cancelled()` it was
-  # skipped on a cancelled run, and a skipped check reads as passed to a
-  # ruleset. Skipped shards pass only when the scope skipped them on
-  # purpose: the `changes` job succeeded and said "prose only" or "a light
-  # follow-up push", the complement of the shards' own condition. Any other
-  # skip (a cancelled run, a failed scope) fails.
-  windows:
-    name: windows
-    needs: [changes, windows-tests]
+  # Compares what ran with what the verified plan assigned and decides
+  # whether the complete recovery pass must run (`ci-execution.sh`).
+  execution:
+    name: execution
+    needs: [changes, plan, validate-tests, windows-tests, validate-python, mcp-shared-mode, package-macos]
     if: ${{ always() }}
     runs-on: ubuntu-26.04
-    timeout-minutes: 2
+    timeout-minutes: 10
+    outputs:
+      decision: ${{ steps.decide.outputs.decision }}
+      fault: ${{ steps.decide.outputs.fault }}
+      recover: ${{ steps.decide.outputs.recover }}
+      primary_ok: ${{ steps.decide.outputs.primary_ok }}
     steps:
-      - name: Every Windows shard passed, or the scope skipped them on purpose
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Fetch what the test jobs ran
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "*-failed*"
+          path: ${{ runner.temp }}/evidence
+
+      - name: Decide on recovery
+        id: decide
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          PLAN: ${{ needs.plan.result }}
+          VERIFIED: ${{ needs.plan.outputs.verified }}
+          MODE: ${{ needs.plan.outputs.mode }}
+          PY: ${{ needs.plan.outputs.python }}
+          MCP: ${{ needs.plan.outputs.mcp_shared }}
+          MACOS: ${{ needs.plan.outputs.macos }}
+          LINUX: ${{ needs.validate-tests.result }}
+          WINDOWS: ${{ needs.windows-tests.result }}
+          PYTHON_JOB: ${{ needs.validate-python.result }}
+          MCP_JOB: ${{ needs.mcp-shared-mode.result }}
+          MACOS_JOB: ${{ needs.package-macos.result }}
+        run: .github/scripts/ci-execution.sh "$RUNNER_TEMP/evidence"
+
+  # The complete recovery pass. It starts when `execution` found a plan
+  # lost after dispatch or a job that should have run and did not, or when
+  # `execution` itself gave no decision; it needs nothing from the plan.
+  # Its artifacts carry names of their own, so a partial primary run and a
+  # recovery run are never spliced together.
+  recover-linux:
+    name: recover (linux ${{ matrix.shard }}/4)
+    needs: execution
+    if: ${{ cancelled() == false && !(needs.execution.result == 'success' && needs.execution.outputs.recover == 'false') }}
+    runs-on: ubuntu-26.04
+    env:
+      O2B_REQUIRE_REGISTRY_INSTALL: "1"
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+
+      - name: Pin npm for package manifests
+        run: |
+          npm_prefix="$RUNNER_TEMP/npm-global"
+          npm install --global --prefix "$npm_prefix" "npm@$NPM_VERSION"
+          echo "$npm_prefix/bin" >> "$GITHUB_PATH"
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Install JS dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Stage the Linux test timings
+        run: |
+          mkdir -p "$RUNNER_TEMP/timings" "$RUNNER_TEMP/junit"
+          cp .github/linux-test-timings.json "$RUNNER_TEMP/timings/linux-timings.json"
+
+      - name: Publish o2b on PATH
+        run: echo "$GITHUB_WORKSPACE/scripts" >> "$GITHUB_PATH"
+
+      - name: TypeScript test suite (recovery shard ${{ matrix.shard }}/4)
+        id: full
+        timeout-minutes: 20
+        run: |
+          status=0
+          .github/scripts/test-watchdog.sh 900 \
+            bun test --shard=${{ matrix.shard }}/4 --parallel \
+            --timings="$RUNNER_TEMP/timings/linux-timings.json" --update-timings \
+            --reporter=junit --reporter-outfile="$RUNNER_TEMP/junit/shard.xml" || status=$?
+          echo "exit=$status" >> "$GITHUB_OUTPUT"
+          exit "$status"
+
+      - name: Record what this shard ran
+        if: always()
+        continue-on-error: true
+        env:
+          EXIT_CODE: ${{ steps.full.outputs.exit || 'unknown' }}
+        run: |
+          bun scripts/test-selection-evidence.ts shard --platform linux --shard ${{ matrix.shard }} \
+            --mode recovery --junit-dir "$RUNNER_TEMP/junit" \
+            --exit-code "$EXIT_CODE" --out "$RUNNER_TEMP/junit/evidence-shard.json"
+
+      - name: Upload what this shard ran
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: recovery-linux-failed-${{ matrix.shard }}
+          path: ${{ runner.temp }}/junit/
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Upload test timings
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: recovery-linux-timings-${{ matrix.shard }}
+          path: ${{ runner.temp }}/timings/linux-timings.json
+          retention-days: 30
+          if-no-files-found: error
+
+  recover-windows:
+    name: recover (windows ${{ matrix.shard }}/10)
+    needs: execution
+    if: ${{ cancelled() == false && !(needs.execution.result == 'success' && needs.execution.outputs.recover == 'false') }}
+    runs-on: windows-latest
+    env:
+      O2B_REQUIRE_REGISTRY_INSTALL: "1"
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    steps:
+      - name: Turn off Defender real-time scanning
+        continue-on-error: true
+        shell: pwsh
+        run: Set-MpPreference -DisableRealtimeMonitoring $true
+
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+
+      - name: Pin npm for package manifests
+        shell: pwsh
+        run: |
+          $prefix = Join-Path $env:RUNNER_TEMP 'npm-global'
+          npm install --global --prefix "$prefix" "npm@$env:NPM_VERSION"
+          $prefix | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Install JS dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Stage the Windows test timings
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/timings" "$RUNNER_TEMP/tmp" "$RUNNER_TEMP/bun-transpiler-cache" "$RUNNER_TEMP/junit"
+          cp .github/windows-test-timings.json "$RUNNER_TEMP/timings/windows-timings.json"
+
+      - name: Publish o2b on PATH
+        shell: bash
+        run: echo "$GITHUB_WORKSPACE/scripts" >> "$GITHUB_PATH"
+
+      - name: TypeScript test suite (recovery shard ${{ matrix.shard }}/10)
+        id: full
+        shell: bash
+        env:
+          TEMP: ${{ runner.temp }}\tmp
+          TMP: ${{ runner.temp }}\tmp
+          TMPDIR: ${{ runner.temp }}\tmp
+          BUN_RUNTIME_TRANSPILER_CACHE_PATH: ${{ runner.temp }}\bun-transpiler-cache
+        run: |
+          status=0
+          bun test --shard=${{ matrix.shard }}/10 \
+            --timings="$RUNNER_TEMP/timings/windows-timings.json" --update-timings \
+            --timeout 30000 --reporter=junit --reporter-outfile="$RUNNER_TEMP/junit/shard.xml" || status=$?
+          echo "exit=$status" >> "$GITHUB_OUTPUT"
+          exit "$status"
+
+      - name: Record what this shard ran
+        if: always()
+        continue-on-error: true
+        shell: bash
+        env:
+          EXIT_CODE: ${{ steps.full.outputs.exit || 'unknown' }}
+        run: |
+          bun scripts/test-selection-evidence.ts shard --platform windows --shard ${{ matrix.shard }} \
+            --mode recovery --junit-dir "$RUNNER_TEMP/junit" \
+            --exit-code "$EXIT_CODE" --out "$RUNNER_TEMP/junit/evidence-shard.json"
+
+      - name: Upload what this shard ran
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: recovery-windows-failed-${{ matrix.shard }}
+          path: ${{ runner.temp }}/junit/
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Upload test timings
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: recovery-windows-timings-${{ matrix.shard }}
+          path: ${{ runner.temp }}/timings/windows-timings.json
+          retention-days: 30
+          if-no-files-found: error
+
+  recover-python:
+    name: recover (python)
+    needs: execution
+    if: ${{ cancelled() == false && !(needs.execution.result == 'success' && needs.execution.outputs.recover == 'false') }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Install JS dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Publish o2b on PATH
+        run: echo "$GITHUB_WORKSPACE/scripts" >> "$GITHUB_PATH"
+
+      - name: Python plugin tests
+        run: python -m unittest discover -s tests/python -v
+
+      - name: The anti-drift test actually ran
+        run: |
+          set -euo pipefail
+          python -m unittest test_static_schemas -v 2>&1 | tee "$RUNNER_TEMP/anti-drift.log"
+          grep -q "test_static_schemas_match_live_tools_list" "$RUNNER_TEMP/anti-drift.log"
+          if grep -qE 'test_static_schemas_match_live_tools_list.* \.\.\. skipped' \
+            "$RUNNER_TEMP/anti-drift.log"; then
+            echo "anti-drift skipped itself; the live server was not reachable" >&2
+            exit 1
+          fi
+        working-directory: tests/python
+
+  recover-mcp:
+    name: recover (MCP shared mode)
+    needs: execution
+    if: ${{ cancelled() == false && !(needs.execution.result == 'success' && needs.execution.outputs.recover == 'false') }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 25
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+
+      - name: Install JS dependencies
+        run: bun install --frozen-lockfile
+
+      - name: MCP test area, shared mode
+        run: bun run scripts/test-mcp-modes.ts --mode shared
+
+  recover-macos:
+    name: recover (package macOS)
+    needs: execution
+    if: ${{ cancelled() == false && !(needs.execution.result == 'success' && needs.execution.outputs.recover == 'false') }}
+    runs-on: macos-15
+    timeout-minutes: 20
+    env:
+      O2B_REQUIRE_REGISTRY_INSTALL: "1"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+
+      - name: Pin npm for package manifests
+        run: |
+          npm_prefix="$RUNNER_TEMP/npm-global"
+          npm install --global --prefix "$npm_prefix" "npm@$NPM_VERSION"
+          echo "$npm_prefix/bin" >> "$GITHUB_PATH"
+
+      - name: Install JS dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Verify packed package manifest
+        run: bun run pack:check
+
+      - name: Test package installed from tarball
+        run: bun test tests/scripts/registry-install.test.ts --timeout 30000
+
+  # Records the run's evidence once the primary jobs, the execution
+  # decision and any recovery pass are done: the plan, each shard's
+  # observed files and outcomes, the auxiliary and recovery results and
+  # how complete the record is, kept for 14 days under a name per attempt.
+  # No check depends on it: a record that cannot be written is evidence
+  # marked unavailable, never a verdict.
+  evidence:
+    name: evidence
+    needs:
+      - changes
+      - plan
+      - validate-tests
+      - windows-tests
+      - validate-python
+      - mcp-shared-mode
+      - package-macos
+      - execution
+      - recover-linux
+      - recover-windows
+      - recover-python
+      - recover-mcp
+      - recover-macos
+    if: ${{ always() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Fetch what the test jobs ran
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "*-failed*"
+          path: ${{ runner.temp }}/evidence
+
+      - name: Fetch the plan
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: test-selection
+          path: ${{ runner.temp }}/selection
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+
+      - name: Record the run's evidence
+        continue-on-error: true
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$NEEDS" > "$RUNNER_TEMP/needs.json"
+          plan=absent
+          envelope=absent
+          [ -f "$RUNNER_TEMP/selection/plan.json" ] && plan="$RUNNER_TEMP/selection/plan.json"
+          [ -f "$RUNNER_TEMP/selection/envelope.json" ] && envelope="$RUNNER_TEMP/selection/envelope.json"
+          mkdir -p "$RUNNER_TEMP/evidence"
+          bun scripts/test-selection-evidence.ts record --plan "$plan" --envelope "$envelope" \
+            --shards-dir "$RUNNER_TEMP/evidence" --results "$RUNNER_TEMP/needs.json" \
+            --out "$RUNNER_TEMP/test-selection-evidence.json"
+
+      - name: Keep the run's evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-selection-evidence-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/test-selection-evidence.json
+          retention-days: 14
+          if-no-files-found: warn
+
+  # One stable check name over the static job, the Linux shards, the
+  # Python job and everything a pass depends on, so a ruleset requires
+  # `validate` without listing shard names. It runs even when the run is
+  # cancelled (`always()`) and then fails: a skipped check reads as passed
+  # to a ruleset. The verdict (`ci-verdict.sh`) follows the plan: planned
+  # empty work passes, anything else must have succeeded. After a passing
+  # verdict, the shards' uploads prove exact coverage of what they were
+  # assigned, on both platforms after a recovery pass.
+  validate:
+    name: validate
+    needs:
+      - changes
+      - plan
+      - execution
+      - forwarder
+      - mcp-shared-mode
+      - package-macos
+      - recover-linux
+      - recover-windows
+      - recover-python
+      - recover-mcp
+      - recover-macos
+      - validate-static
+      - validate-python
+      - validate-tests
+    if: ${{ always() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    env:
+      SELECTION: ${{ needs.changes.result == 'success' && needs.plan.result == 'success' && needs.plan.outputs.verified == 'true' && needs.plan.outputs.mode == 'affected' && 'affected' || 'full' }}
+    steps:
+      - name: Every required job ended as the plan assigned
         if: ${{ always() }}
         env:
-          SHARDS: ${{ needs.windows-tests.result }}
-          SCOPE: ${{ needs.changes.result }}
-          CODE: ${{ needs.changes.outputs.code }}
-          DELTA: ${{ needs.changes.outputs.delta }}
+          CHANGES: ${{ needs.changes.result }}
+          PLAN: ${{ needs.plan.result }}
+          VERIFIED: ${{ needs.plan.outputs.verified }}
+          MODE: ${{ needs.plan.outputs.mode }}
+          PY: ${{ needs.plan.outputs.python }}
+          MCP: ${{ needs.plan.outputs.mcp_shared }}
+          MACOS: ${{ needs.plan.outputs.macos }}
+          EXECUTION: ${{ needs.execution.result }}
+          DECISION: ${{ needs.execution.outputs.decision }}
+          FAULT: ${{ needs.execution.outputs.fault }}
+          RECOVER: ${{ needs.execution.outputs.recover }}
+          PRIMARY_OK: ${{ needs.execution.outputs.primary_ok }}
+          FORWARDER: ${{ needs.forwarder.result }}
+          MCP_JOB: ${{ needs.mcp-shared-mode.result }}
+          MACOS_JOB: ${{ needs.package-macos.result }}
+          R_LINUX: ${{ needs.recover-linux.result }}
+          R_WINDOWS: ${{ needs.recover-windows.result }}
+          R_PYTHON: ${{ needs.recover-python.result }}
+          R_MCP: ${{ needs.recover-mcp.result }}
+          R_MACOS: ${{ needs.recover-macos.result }}
+          STATIC: ${{ needs.validate-static.result }}
+          PYTHON_JOB: ${{ needs.validate-python.result }}
+          LINUX: ${{ needs.validate-tests.result }}
+        run: .github/scripts/ci-verdict.sh validate
+
+      - name: The run was not cancelled
+        if: ${{ cancelled() }}
         run: |
-          echo "windows shards: $SHARDS (scope: $SCOPE, code=$CODE, delta=$DELTA)"
-          case "$SHARDS" in
-            success) ;;
-            skipped)
-              [ "$SCOPE" = "success" ] && { [ "$CODE" = "false" ] || [ "$DELTA" = "light" ]; }
-              ;;
-            *) exit 1 ;;
-          esac
+          echo "the run was cancelled, so the suite is not proven"
+          exit 1
+
+      - name: Check out repository
+        if: needs.validate-tests.result == 'success' || needs.execution.outputs.recover == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download what each Linux shard ran
+        if: needs.validate-tests.result == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: linux-timings-*
+          path: ${{ runner.temp }}/shard-timings
+
+      - name: Download the plan
+        if: needs.validate-tests.result == 'success' && env.SELECTION == 'affected'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: test-selection
+          path: ${{ runner.temp }}/selection
+
+      - name: Every assigned test file ran in exactly one Linux shard
+        if: needs.validate-tests.result == 'success'
+        run: |
+          plan=()
+          [ "$SELECTION" = "affected" ] && plan=(--plan "$RUNNER_TEMP/selection/plan.json")
+          .github/scripts/shard-coverage.sh "$RUNNER_TEMP/shard-timings" --platform linux "${plan[@]}"
+
+      - name: Download what each Linux recovery shard ran
+        if: needs.execution.outputs.recover == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: recovery-linux-timings-*
+          path: ${{ runner.temp }}/recovery-linux
+
+      - name: Download what each Windows recovery shard ran
+        if: needs.execution.outputs.recover == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: recovery-windows-timings-*
+          path: ${{ runner.temp }}/recovery-windows
+
+      - name: The Linux recovery pass ran every test file once
+        if: needs.execution.outputs.recover == 'true'
+        run: .github/scripts/shard-coverage.sh "$RUNNER_TEMP/recovery-linux" --platform linux --prefix recovery-linux-timings-
+
+      - name: The Windows recovery pass ran every test file once
+        if: needs.execution.outputs.recover == 'true'
+        run: .github/scripts/shard-coverage.sh "$RUNNER_TEMP/recovery-windows" --platform windows --prefix recovery-windows-timings-
+
+  # The same for Windows: one check name over the ten shards, which fails
+  # a cancelled run, passes planned empty work and proves coverage from
+  # the shards' uploads.
+  windows:
+    name: windows
+    needs:
+      - changes
+      - plan
+      - execution
+      - forwarder
+      - mcp-shared-mode
+      - package-macos
+      - recover-linux
+      - recover-windows
+      - recover-python
+      - recover-mcp
+      - recover-macos
+      - windows-tests
+    if: ${{ always() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    env:
+      SELECTION: ${{ needs.changes.result == 'success' && needs.plan.result == 'success' && needs.plan.outputs.verified == 'true' && needs.plan.outputs.mode == 'affected' && 'affected' || 'full' }}
+    steps:
+      - name: Every required job ended as the plan assigned
+        if: ${{ always() }}
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          PLAN: ${{ needs.plan.result }}
+          VERIFIED: ${{ needs.plan.outputs.verified }}
+          MODE: ${{ needs.plan.outputs.mode }}
+          PY: ${{ needs.plan.outputs.python }}
+          MCP: ${{ needs.plan.outputs.mcp_shared }}
+          MACOS: ${{ needs.plan.outputs.macos }}
+          EXECUTION: ${{ needs.execution.result }}
+          DECISION: ${{ needs.execution.outputs.decision }}
+          FAULT: ${{ needs.execution.outputs.fault }}
+          RECOVER: ${{ needs.execution.outputs.recover }}
+          PRIMARY_OK: ${{ needs.execution.outputs.primary_ok }}
+          FORWARDER: ${{ needs.forwarder.result }}
+          MCP_JOB: ${{ needs.mcp-shared-mode.result }}
+          MACOS_JOB: ${{ needs.package-macos.result }}
+          R_LINUX: ${{ needs.recover-linux.result }}
+          R_WINDOWS: ${{ needs.recover-windows.result }}
+          R_PYTHON: ${{ needs.recover-python.result }}
+          R_MCP: ${{ needs.recover-mcp.result }}
+          R_MACOS: ${{ needs.recover-macos.result }}
+          WINDOWS: ${{ needs.windows-tests.result }}
+        run: .github/scripts/ci-verdict.sh windows
 
       - name: The run was not cancelled
         if: ${{ cancelled() }}
         run: |
           echo "the run was cancelled, so the Windows shards are not proven"
           exit 1
+
+      - name: Check out repository
+        if: needs.windows-tests.result == 'success' || needs.execution.outputs.recover == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download what each Windows shard ran
+        if: needs.windows-tests.result == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: windows-timings-*
+          path: ${{ runner.temp }}/shard-timings
+
+      - name: Download the plan
+        if: needs.windows-tests.result == 'success' && env.SELECTION == 'affected'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: test-selection
+          path: ${{ runner.temp }}/selection
+
+      - name: Every assigned test file ran in exactly one Windows shard
+        if: needs.windows-tests.result == 'success'
+        run: |
+          plan=()
+          [ "$SELECTION" = "affected" ] && plan=(--plan "$RUNNER_TEMP/selection/plan.json")
+          .github/scripts/shard-coverage.sh "$RUNNER_TEMP/shard-timings" --platform windows "${plan[@]}"
+
+      - name: Download what each Linux recovery shard ran
+        if: needs.execution.outputs.recover == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: recovery-linux-timings-*
+          path: ${{ runner.temp }}/recovery-linux
+
+      - name: Download what each Windows recovery shard ran
+        if: needs.execution.outputs.recover == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: recovery-windows-timings-*
+          path: ${{ runner.temp }}/recovery-windows
+
+      - name: The Linux recovery pass ran every test file once
+        if: needs.execution.outputs.recover == 'true'
+        run: .github/scripts/shard-coverage.sh "$RUNNER_TEMP/recovery-linux" --platform linux --prefix recovery-linux-timings-
+
+      - name: The Windows recovery pass ran every test file once
+        if: needs.execution.outputs.recover == 'true'
+        run: .github/scripts/shard-coverage.sh "$RUNNER_TEMP/recovery-windows" --platform windows --prefix recovery-windows-timings-
+
+  # The complete gate: the one job whose success proves that every test,
+  # every platform and every auxiliary job passed on this commit, and the
+  # one `release.yml` looks for. It is evaluated for every forced, full,
+  # fallback or uncertain run and skipped only for a clean verified none
+  # or affected run, which proves no complete result.
+  full-suite:
+    name: full-suite
+    needs:
+      - changes
+      - plan
+      - execution
+      - validate-static
+      - validate-python
+      - validate-tests
+      - windows-tests
+      - validate
+      - windows
+      - mcp-shared-mode
+      - package-macos
+      - forwarder
+      - hermes-plugin-scan
+      - recover-linux
+      - recover-windows
+      - recover-python
+      - recover-mcp
+      - recover-macos
+    if: ${{ always() && !(needs.changes.result == 'success' && needs.plan.result == 'success' && needs.plan.outputs.verified == 'true' && (needs.plan.outputs.mode == 'none' || needs.plan.outputs.mode == 'affected') && needs.execution.result == 'success' && needs.execution.outputs.recover == 'false') }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: The complete suite passed
+        if: ${{ always() }}
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          PLAN: ${{ needs.plan.result }}
+          VERIFIED: ${{ needs.plan.outputs.verified }}
+          MODE: ${{ needs.plan.outputs.mode }}
+          PY: ${{ needs.plan.outputs.python }}
+          MCP: ${{ needs.plan.outputs.mcp_shared }}
+          MACOS: ${{ needs.plan.outputs.macos }}
+          EXECUTION: ${{ needs.execution.result }}
+          DECISION: ${{ needs.execution.outputs.decision }}
+          FAULT: ${{ needs.execution.outputs.fault }}
+          RECOVER: ${{ needs.execution.outputs.recover }}
+          PRIMARY_OK: ${{ needs.execution.outputs.primary_ok }}
+          FORWARDER: ${{ needs.forwarder.result }}
+          MCP_JOB: ${{ needs.mcp-shared-mode.result }}
+          MACOS_JOB: ${{ needs.package-macos.result }}
+          R_LINUX: ${{ needs.recover-linux.result }}
+          R_WINDOWS: ${{ needs.recover-windows.result }}
+          R_PYTHON: ${{ needs.recover-python.result }}
+          R_MCP: ${{ needs.recover-mcp.result }}
+          R_MACOS: ${{ needs.recover-macos.result }}
+          STATIC: ${{ needs.validate-static.result }}
+          PYTHON_JOB: ${{ needs.validate-python.result }}
+          LINUX: ${{ needs.validate-tests.result }}
+          WINDOWS: ${{ needs.windows-tests.result }}
+          HERMES: ${{ needs.hermes-plugin-scan.result }}
+          VALIDATE: ${{ needs.validate.result }}
+          WINDOWS_CHECK: ${{ needs.windows.result }}
+        run: .github/scripts/ci-verdict.sh full-suite
+
+      - name: The run was not cancelled
+        if: ${{ cancelled() }}
+        run: |
+          echo "the run was cancelled, so the complete suite is not proven"
+          exit 1
+
+  # The scheduled run's verdict: red unless the complete gate passed, a
+  # missing or skipped `full-suite` included. The failed scheduled run is
+  # the only signal; the audit below cannot change this verdict.
+  scheduled-verdict:
+    name: scheduled verdict
+    needs: full-suite
+    if: ${{ always() && github.event_name == 'schedule' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 2
+    steps:
+      - name: The complete suite passed on main
+        if: ${{ always() }}
+        env:
+          FULL_SUITE: ${{ needs.full-suite.result }}
+        run: |
+          echo "full-suite: ${FULL_SUITE:-missing}"
+          [ "$FULL_SUITE" = "success" ]
+
+  # When the scheduled complete result is missing or unsuccessful, replays
+  # the failed files on their platform against the evidence of earlier
+  # main pushes and says, per file, whether an affected run missed it. It
+  # reads only; its diagnostics stay in this run's summary and artifacts.
+  daily-audit:
+    name: daily audit (${{ matrix.platform }})
+    needs:
+      - changes
+      - plan
+      - execution
+      - validate-static
+      - validate-python
+      - validate-tests
+      - windows-tests
+      - validate
+      - windows
+      - mcp-shared-mode
+      - package-macos
+      - forwarder
+      - hermes-plugin-scan
+      - recover-linux
+      - recover-windows
+      - recover-python
+      - recover-mcp
+      - recover-macos
+      - full-suite
+    if: ${{ always() && github.event_name == 'schedule' && needs.full-suite.result != 'success' }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux
+            runner: ubuntu-26.04
+          - platform: windows
+            runner: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+
+      - name: Pin npm for package manifests
+        shell: bash
+        run: |
+          npm_prefix="$RUNNER_TEMP/npm-global"
+          npm install --global --prefix "$npm_prefix" "npm@$NPM_VERSION"
+          echo "$npm_prefix/bin" >> "$GITHUB_PATH"
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Install JS dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Fetch this run's failures
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "*-failed*"
+          path: ${{ runner.temp }}/failures
+
+      - name: Attribute the failures
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          NEEDS: ${{ toJSON(needs) }}
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/failures" "$RUNNER_TEMP/selection-audit"
+          printf '%s' "$NEEDS" > "$RUNNER_TEMP/jobs.json"
+          status=0
+          bun scripts/test-selection-audit.ts --repository "$GITHUB_REPOSITORY" --run-id "$GITHUB_RUN_ID" \
+            --head "$GITHUB_SHA" --platform "$PLATFORM" --failures "$RUNNER_TEMP/failures" \
+            --jobs "$RUNNER_TEMP/jobs.json" --out "$RUNNER_TEMP/selection-audit" || status=$?
+          if [ -f "$RUNNER_TEMP/selection-audit/summary.md" ]; then
+            cat "$RUNNER_TEMP/selection-audit/summary.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$status"
+
+      - name: Keep the audit
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: selection-audit-${{ matrix.platform }}
+          path: ${{ runner.temp }}/selection-audit/
+          retention-days: 14
+          if-no-files-found: warn
