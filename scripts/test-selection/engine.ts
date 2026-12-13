@@ -10,7 +10,7 @@
  */
 
 import { Bits, propagate } from "./bits.ts";
-import { type FileFacts, INIT, NAMESPACE } from "./analyze.ts";
+import { type FileFacts, INIT, NAMESPACE } from "./facts.ts";
 import { resolveTarget, type ResolveContext, type Target } from "./resolve.ts";
 import { classifyLaunch, type LaunchClass, prefixesOf, resolveValue, substitute } from "./sites.ts";
 import type { Value } from "./values.ts";

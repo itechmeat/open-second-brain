@@ -349,7 +349,7 @@ export function parsePlan(bytes: string): Plan {
   try {
     value = JSON.parse(bytes);
   } catch (error) {
-    throw new Error(`the plan is not JSON: ${(error as Error).message}`);
+    throw new Error(`the plan is not JSON: ${(error as Error).message}`, { cause: error });
   }
   const errors = planErrors(value);
   if (errors.length > 0) throw new Error(`invalid plan: ${errors.join("; ")}`);

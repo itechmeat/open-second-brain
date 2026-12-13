@@ -331,8 +331,9 @@ describe("loading forms, anchors and segments", () => {
   ])("a read anchored by %s names its root", (_name, text, prefix) => {
     const found = facts(text);
     const target = found.observations[0]?.target;
-    expect(target?.t).toBe("repo");
-    expect((target as { segs: string[] }).segs.join("/").startsWith(prefix)).toBe(true);
+    if (target?.t !== "repo")
+      throw new Error(`the read is not anchored: ${JSON.stringify(target)}`);
+    expect(target.segs.join("/").startsWith(prefix)).toBe(true);
   });
 
   test("lone directory names count in literals and template fragments, import specifiers do not", () => {

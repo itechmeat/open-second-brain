@@ -7,7 +7,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
 
-import { analyzeFile, type FileFacts, ROOT_SEGMENTS } from "./analyze.ts";
+import { analyzeFile } from "./analyze.ts";
+import { type FileFacts, ROOT_SEGMENTS } from "./facts.ts";
 import { Bits } from "./bits.ts";
 import { Engine, type ObservationSite, type SiteRef } from "./engine.ts";
 import { InputError } from "./inputs.ts";
