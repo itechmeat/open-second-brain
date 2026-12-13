@@ -113,6 +113,43 @@ function loadingFormOf(call: ts.CallExpression, creators: ReadonlySet<string>): 
 }
 
 /**
+ * The raw import one node creates, or `null` when it creates none: an
+ * import or export declaration with a specifier, a dynamic `import()`
+ * whose first argument is a string literal, or an `import("x")` type.
+ */
+export function rawImportOf(node: ts.Node): RawImport | null {
+  if (ts.isImportDeclaration(node)) {
+    const specifier = declarationSpecifier(node);
+    if (specifier === null) return null;
+    const clause = node.importClause;
+    if (clause === undefined) return raw(specifier, "value", "side-effect");
+    return raw(specifier, isTypeOnlyClause(clause) ? "type" : "value", "import-from");
+  }
+  if (ts.isExportDeclaration(node)) {
+    const specifier = declarationSpecifier(node);
+    if (specifier === null) return null;
+    const clause = node.exportClause;
+    const star = clause === undefined || ts.isNamespaceExport(clause);
+    return raw(specifier, node.isTypeOnly ? "type" : "value", "re-export", star);
+  }
+  if (ts.isImportTypeNode(node)) {
+    const argument = node.argument;
+    if (!ts.isLiteralTypeNode(argument) || !ts.isStringLiteral(argument.literal)) return null;
+    return raw(argument.literal.text, "type", "import-type");
+  }
+  if (ts.isCallExpression(node) && isDynamicImport(node)) {
+    const first = node.arguments[0];
+    if (first === undefined || !ts.isStringLiteral(first)) return null;
+    return raw(first.text, "dynamic", "dynamic-import");
+  }
+  return null;
+}
+
+function raw(specifier: string, kind: EdgeKind, form: ImportForm, exportStar = false): RawImport {
+  return { specifier, kind, form, exportStar };
+}
+
+/**
  * The raw imports of one file in source order, its unresolved dynamic
  * imports, its loading forms and its `export *` statements.
  */
@@ -123,39 +160,14 @@ export function collectImports(sourceFile: ts.SourceFile): ImportFacts {
   let unresolvedDynamic = 0;
   let exportStars = 0;
 
-  const add = (specifier: string, kind: EdgeKind, form: ImportForm, exportStar = false): void => {
-    imports.push({ specifier, kind, form, exportStar });
-  };
-
   const visit = (node: ts.Node): void => {
-    if (ts.isImportDeclaration(node)) {
-      const specifier = declarationSpecifier(node);
-      if (specifier !== null) {
-        const clause = node.importClause;
-        if (clause === undefined) add(specifier, "value", "side-effect");
-        else add(specifier, isTypeOnlyClause(clause) ? "type" : "value", "import-from");
-      }
-    } else if (ts.isExportDeclaration(node)) {
-      const specifier = declarationSpecifier(node);
-      if (specifier !== null) {
-        const clause = node.exportClause;
-        const star = clause === undefined || ts.isNamespaceExport(clause);
-        if (star) exportStars += 1;
-        add(specifier, node.isTypeOnly ? "type" : "value", "re-export", star);
-      }
-    } else if (ts.isImportTypeNode(node)) {
-      const argument = node.argument;
-      if (ts.isLiteralTypeNode(argument) && ts.isStringLiteral(argument.literal)) {
-        add(argument.literal.text, "type", "import-type");
-      }
+    const found = rawImportOf(node);
+    if (found !== null) {
+      imports.push(found);
+      if (found.exportStar) exportStars += 1;
     } else if (ts.isCallExpression(node)) {
       if (isDynamicImport(node)) {
-        const first = node.arguments[0];
-        if (first !== undefined && ts.isStringLiteral(first)) {
-          add(first.text, "dynamic", "dynamic-import");
-        } else {
-          unresolvedDynamic += 1;
-        }
+        unresolvedDynamic += 1;
       } else {
         const form = loadingFormOf(node, creators);
         if (form !== null) loadingForms[form] = (loadingForms[form] ?? 0) + 1;

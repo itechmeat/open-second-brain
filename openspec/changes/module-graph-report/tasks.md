@@ -53,8 +53,8 @@ Nothing else changes in any phase: no file under `src/`, `docs/`, `.githooks/`, 
 
 ## 3. Counted uses (design Decision 7; spec "Uses of process state are counted by syntactic form", "Uses of child processes are counted by syntactic form", "A count is not changed by a rename or a shadowed name")
 
-- [ ] 3.1 Test first: `tests/scripts/boundaries-process-uses.test.ts` with one case per row of the table of Decision 7 and the further cases listed under it. Run it and see it fail.
-- [ ] 3.2 Create `scripts/boundaries/scopes.ts` and `scripts/boundaries/process-uses.ts`. Verified by `bun test tests/scripts/boundaries-process-uses.test.ts`.
+- [x] 3.1 Test first: `tests/scripts/boundaries-process-uses.test.ts` with one case per row of the table of Decision 7 and the further cases listed under it. Run it and see it fail.
+- [x] 3.2 Create `scripts/boundaries/scopes.ts` and `scripts/boundaries/process-uses.ts`. Verified by `bun test tests/scripts/boundaries-process-uses.test.ts`.
 
 ## 4. Resolution, graph, cycles, directions, breaches (design Decisions 5, 6 and 8; spec "Relative specifiers resolve exactly as written", "Targets are named as the conventions name them", "Importers outside the source tree are part of the graph", "Cycles are maximal components at file level and at unit level", "Unit cycles are computed without the flat roots and again with them", "Direction faults are found", "Breaches are produced in the two shapes of a baseline entry")
 
