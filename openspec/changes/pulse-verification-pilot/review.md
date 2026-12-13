@@ -195,11 +195,93 @@ Per check, from the run of item 1:
    record Q, outside the row's alphabet, exits 1 with `the guided run has
    2 states, expected 3` although Quint itself exited 0.
 
-### Open work
+### Generated properties and seeded faults (task 4)
 
-Task 4 (generated properties with their counters and the fifteen seeded
-faults with the isolated loader), 6 (acceptance) and 7 (archive) are not
-done. Every row of `verification/pulse/invariants.md` therefore stays
-**modelled**: none is conformant or gated, and the completeness test
-refuses a row that claims either without its seeded fault and kept
-traces.
+1. Each row's property (`tests/verification/pulse/properties.ts`) holds on
+   `foldPulse` for the fixed seed 20261214 and 1000 histories; the fifteen
+   properties take about 2 s together. Every generated envelope has a
+   lowercase device id and fresh distinct ULIDs and passes
+   `verifyEnvelope` before the fold.
+2. Counted situations for that seed (each history counted once per
+   situation, threshold 10): sameBoard left 105, right 145; oncePerId left
+   85, right 415; fieldMerge left 255, right 246, reversed 132; shownShape
+   left 169, right 500, reversed 242; closeRank left 266, right 246,
+   reversed 121; latestSeen left 25, right 40, winning G 13, unseen 37;
+   afterAnswer left 139, right 190, answered first 55, reversed 32;
+   reopenOnce left 62, right 64, second 25; roundFence left 101, right 84,
+   reversed 13; answerRound left 126, right 193, reversed 31; retentionDue
+   left 62, right 52, recorded 301; archiveWinner left 130, right 191,
+   reversed 27; archiveSuperseded left 137, right 195, reversed 36;
+   firstClaim left 247, right 256, reversed 122; repairClaim left 116,
+   right 204, renumber first 97. A generator filtered so that it cannot
+   reach a situation fails the same assertion for every situation.
+3. A violation is reproduced from the seed and path fast-check reports,
+   with the same shrunk history and message (`properties.test.ts`).
+4. `bun tests/verification/pulse/faults.ts` proves all fifteen patches in
+   about one second, each in a copy of `src/core/pulse/fold.ts` staged
+   alone, with its relative imports rewritten to the checkout files: the
+   row's own property fails with the row's named wrong result and a kept
+   trace of the row fails. The clean staged copy loads as a distinct
+   module and agrees with the checkout on every property and trace. The
+   loader refuses a missing and a repeated context, another target, a
+   relative, a drive and a linked escape, a copy that does not load, a
+   proof past its deadline, a report of another loaded file and a
+   protocol copy without one patch (`fault-loader.test.ts`), and leaves
+   the checkout's files unchanged.
+
+Fault evidence, seed 20261214 for every row; the full path is printed by
+the fault command:
+
+| Row | Property failure (shrunk history) | Path head | Catching trace and first state |
+| --- | --- | --- | --- |
+| sameBoard | The two stored summaries differ: Blue and Red | 1:0:0... | sameBoard-right, state 4 (deliver) |
+| oncePerId | One answer id occurs twice: P appears 2 times (after P P) | 0:0:0... | oncePerId-right, state 2 (deliver) |
+| fieldMerge | Stored details survive the clear: details Extra (after V U) | 3:1:1... | fieldMerge-witness, state 2 (deliver) |
+| shownShape | Shown meanwhile is non-null: meanwhile Later (after N M) | 2:0:0... | shownShape-witness, state 2 (deliver) |
+| closeRank | The W withdrawal replaces the H decision: F won over D (after F D) | 5:0:0... | closeRank-left, state 2 (deliver) |
+| latestSeen | The stale close escapes rejection and withdraws an answered item: G naming Q after P took the round (after G P) | 2:0:0... | latestSeen-witness, state 4 (deliver) |
+| afterAnswer | The H close remains the winner: D wins after P and F (after F P D) | 4:0:0... | afterAnswer-restart, state 4 (deliver) |
+| reopenOnce | The losing reference starts round two: L naming F started round two (after D F L) | 22:0:0... | reopenOnce-left, state 3 (deliver) |
+| roundFence | The reopened item is withdrawn instead of open: round 2 (after F L D) | 4:0:0... | roundFence-witness, state 3 (deliver) |
+| answerRound | The new answer carries round one: Q in round one (after D L Q) | 0:0:0... | answerRound-witness, state 3 (deliver) |
+| retentionDue | The item is still visible and the due entry is missing: at offset 0 (after E) | 6:0:0... | retentionDue-witness, state 2 (deliver) |
+| archiveWinner | The obsolete archive id is missing from rejections: Z admitted after D (after D Z) | 0:0:0... | archiveWinner-right, state 3 (deliver) |
+| archiveSuperseded | The live later winner is archived with archive recorded: D archived by Z (after Z D E) | 5:0:0... | archiveSuperseded-witness, state 3 (deliver) |
+| firstClaim | Both items show the same token without displacement: Y holds al1 beside X (after X Y) | 4:0:0... | firstClaim-witness, state 2 (deliver) |
+| repairClaim | The loser remains displaced at its original token: R left Y at al1 (after Y R X) | 6:0:0... | repairClaim-witness, state 3 (deliver) |
+### Acceptance (task 6)
+
+1. `bun test tests/verification/pulse --timeout 60000` in the isolated
+   environment: 120 tests in 10 files, all passing, about 10 s; no test
+   file takes 5 s alone (the longest, `faults.test.ts`, 4.1 s). With
+   `tests/scripts/verify-models-run.test.ts`,
+   `tests/scripts/verify-models-verdict.test.ts`,
+   `tests/scripts/ci-validate-shards.test.ts`, `tests/verification/sample`
+   and `tests/core/pulse/fold.test.ts`: 278 passing, none failing.
+2. The local gate of `openspec/project.md` without its full test run,
+   which the pull request's CI runs: `bunx tsc --noEmit -p .`, the lint,
+   the format check, the path check, the plugin mirror check and the
+   version sync check pass; so do the catalog check, the link ratchet
+   check, the pack check and the Hermes scan. No baseline was updated.
+3. The boundary check against `origin/main` reports 72 findings, none in
+   a file this change touches: `origin/main` holds one commit the branch
+   does not (#438, which reworks imports between entry units), so the
+   comparison reads that commit's changes as this branch's. Against the
+   branch's own base the check passes. The pull request's preparation
+   brings the branch up to date.
+4. Scope: the branch changes `verification/pulse/`,
+   `tests/verification/pulse/`, the discovery case of
+   `tests/scripts/verify-models-run.test.ts`, the `verification` job of
+   `.github/workflows/ci.yml` (its timeout and the trace step) and this
+   change's `tasks.md` and `review.md`; nothing else, and no checker
+   output is left in the tree. The run engine's own entry under `.apb/`
+   stays uncommitted.
+
+### Limits of the claim
+
+Every row is conformant: no violation of its invariant up to its bound
+(four steps, five for `sameBoard`) over its own records, readers and time
+choices, as `verification/pulse/decisions.md` lists them, with the
+exclusions stated there. No claim covers a combination of the rows'
+separate input families. The deviation of the row files from rule 12 and
+the timeout escalation are the contract changes recorded above.

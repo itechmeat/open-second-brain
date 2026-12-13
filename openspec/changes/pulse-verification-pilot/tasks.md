@@ -62,9 +62,9 @@ Share a trace when the complete execution is the same.
 
 ## 6. Acceptance
 
-- [ ] 6.1 Run the local gate in `openspec/project.md` (including `bun run fmt:check`), then `bun run boundaries:check -- --base origin/main`, `bun run catalog:check`, `bun run link-ratchet:check`, `bun run pack:check` and `bun run check:hermes-scan`. Require success without updating any baseline.
-- [ ] 6.2 Compare `git diff --name-only origin/main...HEAD`, `git diff --name-only HEAD` and `git status --short --untracked-files=all` with the starting state and phase table. An unrelated new path attributable to the change or a left-over checker output fails scope acceptance.
-- [ ] 6.3 Record commands and results, property statuses, coverage counts, fault evidence, warm elapsed times and tool versions (paired with `verification/pulse/decisions.md`'s bounds and assumptions), limits of the claim and any deviations in `openspec/changes/pulse-verification-pilot/review.md`. Run `openspec validate pulse-verification-pilot --strict`.
+- [x] 6.1 Run the local gate in `openspec/project.md` (including `bun run fmt:check`), then `bun run boundaries:check -- --base origin/main`, `bun run catalog:check`, `bun run link-ratchet:check`, `bun run pack:check` and `bun run check:hermes-scan`. Require success without updating any baseline.
+- [x] 6.2 Compare `git diff --name-only origin/main...HEAD`, `git diff --name-only HEAD` and `git status --short --untracked-files=all` with the starting state and phase table. An unrelated new path attributable to the change or a left-over checker output fails scope acceptance.
+- [x] 6.3 Record commands and results, property statuses, coverage counts, fault evidence, warm elapsed times and tool versions (paired with `verification/pulse/decisions.md`'s bounds and assumptions), limits of the claim and any deviations in `openspec/changes/pulse-verification-pilot/review.md`. Run `openspec validate pulse-verification-pilot --strict`.
 
 ## 7. Archive in the same pull request
 
