@@ -75,8 +75,8 @@ Nothing else changes in any phase. Keep `package.json`, both timing bases, snaps
 
 ## 7. Archive (same pull request)
 
-- [ ] 7.1 Tick this box and 7.2 first so no open box is archived. Run `openspec archive registration-per-domain --yes` once. Confirm the move and new spec in the archive row.
-- [ ] 7.2 Run `openspec validate registration-per-domain --type spec --strict`. Check `git status --short --untracked-files=all` for only archive bookkeeping beyond unrelated work recorded in 0.1. Commit the archive on the branch, then push and open the pull request with the summary.
+- [x] 7.1 Tick this box and 7.2 first so no open box is archived. Run `openspec archive registration-per-domain --yes` once. Confirm the move and new spec in the archive row.
+- [x] 7.2 Run `openspec validate registration-per-domain --type spec --strict`. Check `git status --short --untracked-files=all` for only archive bookkeeping beyond unrelated work recorded in 0.1. Commit the archive on the branch, then push and open the pull request with the summary.
 
 ## After CI (same pull request, a procedure without boxes)
 
