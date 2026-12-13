@@ -5433,6 +5433,7 @@ var init_package = __esm(() => {
       "search-schema:check": "bun run scripts/search-schema.ts --check",
       "link-ratchet": "bun run scripts/link-ratchet.ts",
       "link-ratchet:check": "bun run scripts/link-ratchet.ts --check",
+      "boundaries:report": "bun run scripts/module-boundaries.ts --report",
       "check:paths": "bun run scripts/check-hardcoded-paths.ts",
       "check:paths:strict": "bun run scripts/check-hardcoded-paths.ts --strict",
       "check:hermes-scan": "bun run scripts/hermes-plugin-scan.ts",
