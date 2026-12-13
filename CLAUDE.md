@@ -121,9 +121,70 @@ adds is bound by B1 (no breach that is not recorded in the baseline), L1
 no tests), D2 (no new `export *`), Y2 (`src/core` imports no entry unit,
 and no entry unit imports another), R1 to R5 (every relocation), and C2
 and C3 (no process state, no child process) for code under `src/core` that
-is not host code, which review decides for code outside declared modules.
-Existing breaches are tolerated and not rewritten merely to conform.
-Static rules are applied by hand until a program checks them.
+is not host code. Which code is host code follows from the layers in
+`docs/module-catalogue.json`. Existing breaches are tolerated and not
+rewritten merely to conform.
+
+The baseline of B1 is `boundaries/`: one file per unit under
+`boundaries/baseline/`, one entry per line, and `boundaries/recorded.txt`.
+It only loses entries. Never add or edit a line by hand: a new breach is
+removed from the code, not recorded. After removing a breach, or moving a
+file that has entries, run:
+
+```
+bun run boundaries:update -- --base origin/main
+bun run boundaries:check -- --base origin/main
+```
+
+A merge conflict in a file under `boundaries/` is resolved by deleting the
+marker lines, keeping the lines of both sides, and running the same two
+commands. CI gates on `bun run boundaries:check` against the first parent
+(the `validate` job), and the pre-commit hook runs it against `HEAD`.
+`bun run boundaries:report` prints the progress numbers.
+
+A `module.json` and a relocation shim are checked by the same gate. A
+finding marked `forbidden` cannot be recorded: repair the code, the
+declaration or the catalogue row. The pull request that declares a module
+or leaves a shim runs `bun run boundaries:update -- --base origin/main`
+once, which records the imports that already reach past the door or point
+at the shim; no later change can add to them.
+
+`boundaries/cycle-cuts.jsonl` lists the imports to remove so that the
+cycles end: imports against the order of `docs/module-catalogue.json`
+inside a cycle of planned modules, and dynamic imports without a value kind
+inside a run-time cycle of files. Type-only edges never qualify at file
+level. Run `bun run boundaries:update -- --base origin/main` to remove
+obsolete lines and transfer entries after moves.
+`bun run boundaries:cycles` prints the members of every cycle and the
+proposed cuts; a proposal that is not listed is reported and not gated.
+
+A relocation is carried out with `bun scripts/relocate.ts` on a JSON
+move plan, in three commands for the three steps of rule R3: `move`
+(the file, its shim and the references that are not imports), then
+`rewrite` (every importer), then `remove` (the shims nothing imports),
+each in its own pull request; `check` previews `move` and `--dry-run`
+previews any step. The regeneration commands each report lists are run
+afterwards.
+
+## Verification
+
+[docs/verification.md](docs/verification.md) holds the rules of protocol
+verification for modules of tier 2: what a model covers, when a property
+is accepted, the result words `PASS`, `FAIL` and `INCONCLUSIVE`, and the
+changes that weaken a check and are stated as contract changes. Each
+protocol has a folder `verification/<protocol>/` whose `checks.json`
+lists its checks; every invariant has a negative control and a witness
+at its own bound. Run them with:
+
+```
+bun run verify:models
+```
+
+The CI job `verification` runs every list on Linux and then
+`bun run verify:models --self-test`, which proves the job can fail. The
+checker needs Java 17 or newer and downloads Apalache into `QUINT_HOME`
+on first use; the runner's own tests use a stand-in checker and run in
+the test shards whenever the test selection reaches them.
 
 ## Hermes plugin schemas
 
@@ -214,7 +275,10 @@ A test or helper that launches a command it cannot prove, or reads a
 repository path it builds from runtime values, is selected for every
 change of its kind; prefer fixed paths and proven entry files. Fixtures,
 snapshots, child entry scripts, the common preload (`tests/setup.ts` and
-its imports) and anything outside `src/` and `tests/` run everything.
+its imports) and anything outside `src/` and `tests/` run everything,
+except boundary metadata: a `module.json`, `docs/module-catalogue.json`,
+`boundaries/recorded.txt` and the unit files under `boundaries/baseline/`
+select the boundary tooling's tests and the repository readers.
 The common preload stays small: the shared MCP mode lives in
 `tests/helpers/shared-mode-preload.ts`, which only the shared row of
 `scripts/test-mcp-modes.ts` loads. A change to the selection rules bumps
@@ -258,6 +322,23 @@ neutral means no language at all.
   sections of `CHANGELOG.md` and the archived change documents are out
   of scope. `tests/core/english-only.test.ts` keeps every literal letter
   beyond ASCII out of the shipped source.
+
+## Stored data baseline
+
+Three kinds of recorded file pin what the product writes and declares:
+the golden store `tests/contract/snapshots/store-golden.txt` (every file
+of a store and its view folder, as a fixed scenario writes them), the
+plugin surface `tests/contract/snapshots/plugin-surface.txt` (hooks, skill
+headers, manifests, the curated Hermes tool list), and the vaults four
+released versions wrote, `tests/fixtures/released-stores/<version>.txt`.
+Their update commands are `bun run scripts/store-golden.ts`,
+`bun run scripts/plugin-surface.ts` and
+`bun run scripts/released-store-fixture.ts <version>`. A change that
+alters what the product writes, a recorded manifest field, a hook
+definition or a skill header runs the matching command and commits the
+changed file. A released fixture is never rebuilt to make a test pass.
+The tests under `tests/contract/` are the gate, with no CI step and no
+hook of their own.
 
 ## Git hooks
 

@@ -28,10 +28,12 @@ export const AUDITED_COMMON_OPERATIONS: ReadonlyArray<{
   readonly purpose: string;
 }> = [];
 
-/** The boundary tooling whose consumers read boundary metadata. */
 /** The documentation root whose readers every change of a document reaches. */
 const DOCS_ROOT = "docs";
+/** The boundary tooling whose consumers read boundary metadata. */
 const BOUNDARY_TOOLING = /^scripts\/(?:boundaries\/[^/]+\.ts|module-boundaries\.ts)$/;
+/** The top directory of the boundary gate's tracked data, whose readers every metadata change reaches. */
+const BOUNDARIES_ROOT = "boundaries";
 
 export interface SelectionInput {
   readonly records: ReadonlyArray<ChangeRecord>;
@@ -337,7 +339,11 @@ function metadataConsumers(reach: Reach, path: string, universe: Universe): Bits
     .or(reach.observers(path));
   for (const file of universe.facts.keys())
     if (BOUNDARY_TOOLING.test(file)) out.or(reach.closure(file));
-  out.or(reach.rootObservers("src")).or(reach.rootObservers(DOCS_ROOT));
+  out
+    .or(reach.rootObservers("src"))
+    .or(reach.rootObservers(DOCS_ROOT))
+    .or(reach.rootObservers(BOUNDARIES_ROOT))
+    .or(reach.segmentReaders(BOUNDARIES_ROOT));
   return out;
 }
 

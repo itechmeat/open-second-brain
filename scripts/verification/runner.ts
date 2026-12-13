@@ -1,0 +1,252 @@
+/**
+ * Running the listed checks with the pinned checker, the verdict of a
+ * run and the self-test (design Decisions 4 and 5).
+ */
+
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import {
+  CHECKS_FILE,
+  InputError,
+  readProtocol,
+  selectProtocols,
+  VERIFICATION_DIR,
+  type Check,
+  type CheckKind,
+  type Protocol,
+} from "./checks.ts";
+import { wordOf, type CheckerOutcome, type Word } from "./verdict.ts";
+
+/** The Apalache version every check asks Quint for. */
+export const APALACHE_VERSION = "0.62.4";
+
+/** How long one check may run. */
+export const CHECK_TIMEOUT_MS = 180_000;
+
+/** The protocol the self-test copies. */
+export const SAMPLE_PROTOCOL = "sample";
+
+/** What the self-test changes in its copy: the invariant takes the control's model. */
+export const SELF_TEST_REDIRECT = {
+  id: "one-holder",
+  file: "controls.qnt",
+  main: "unguardedClaim",
+} as const;
+
+/** One call of the checker: `quint verify` with these values, in `cwd`. */
+export interface CheckerCall {
+  readonly file: string;
+  readonly main: string;
+  readonly name: string;
+  readonly maxSteps: number;
+  readonly itfPath: string;
+  readonly cwd: string;
+  readonly env: Readonly<Record<string, string>>;
+  readonly timeoutMs: number;
+}
+
+/** Runs one check; never throws for anything the checker does. */
+export type Checker = (call: CheckerCall) => Promise<CheckerOutcome>;
+
+export const EXPECTED: Readonly<Record<CheckKind, Word>> = {
+  invariant: "PASS",
+  control: "FAIL",
+  witness: "FAIL",
+};
+
+export interface CheckResult {
+  readonly protocol: string;
+  readonly id: string;
+  readonly kind: CheckKind;
+  readonly name: string;
+  readonly maxSteps: number;
+  readonly actual: Word;
+  readonly expected: Word;
+  readonly durationMs: number;
+}
+
+export interface RunReport {
+  readonly quintVersion: string;
+  readonly apalacheVersion: string;
+  readonly selfTest: boolean;
+  readonly checks: ReadonlyArray<CheckResult>;
+  readonly mismatches: ReadonlyArray<string>;
+  readonly error: string | null;
+}
+
+/** The environment of a checker call: colour off, the Apalache version exported. */
+export function checkerEnv(
+  base: Readonly<Record<string, string | undefined>>,
+): Record<string, string> {
+  const env: Record<string, string> = {};
+  for (const [key, value] of Object.entries(base)) {
+    if (value !== undefined && key !== "FORCE_COLOR") env[key] = value;
+  }
+  env["NO_COLOR"] = "1";
+  env["APALACHE_VERSION"] = APALACHE_VERSION;
+  return env;
+}
+
+/** The arguments of `quint verify` for one check. */
+export function verifyArguments(call: CheckerCall): string[] {
+  return [
+    "verify",
+    call.file,
+    "--main",
+    call.main,
+    "--invariant",
+    call.name,
+    "--max-steps",
+    String(call.maxSteps),
+    "--apalache-version",
+    APALACHE_VERSION,
+    "--out-itf",
+    call.itfPath,
+  ];
+}
+
+/** Run every check of the protocols once, in list order. */
+export async function runChecks(
+  protocols: ReadonlyArray<Protocol>,
+  checker: Checker,
+  env: Readonly<Record<string, string>>,
+): Promise<CheckResult[]> {
+  const scratch = mkdtempSync(join(tmpdir(), "o2b-verify-"));
+  const results: CheckResult[] = [];
+  try {
+    let index = 0;
+    for (const protocol of protocols) {
+      for (const check of protocol.checks) {
+        index += 1;
+        const cwd = join(scratch, `run-${index}`);
+        const itfPath = join(scratch, `check-${index}.itf.json`);
+        if (existsSync(itfPath)) throw new Error(`${itfPath} exists before its check`);
+        mkdirSync(cwd);
+        const started = performance.now();
+        let outcome: CheckerOutcome;
+        try {
+          // oxlint-disable-next-line no-await-in-loop -- checks run one at a time, in list order.
+          outcome = await checker({
+            file: join(protocol.dir, ...check.file.split("/")),
+            main: check.main,
+            name: check.name,
+            maxSteps: check.maxSteps,
+            itfPath,
+            cwd,
+            env,
+            timeoutMs: CHECK_TIMEOUT_MS,
+          });
+        } catch (error) {
+          outcome = { exitCode: null, stdout: "", stderr: (error as Error).message };
+        }
+        results.push(resultOf(check, wordOf(outcome, check.name, itfPath), started));
+      }
+    }
+  } finally {
+    rmSync(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+  return results;
+}
+
+function resultOf(check: Check, actual: Word, started: number): CheckResult {
+  return {
+    protocol: check.protocol,
+    id: check.id,
+    kind: check.kind,
+    name: check.name,
+    maxSteps: check.maxSteps,
+    actual,
+    expected: EXPECTED[check.kind],
+    durationMs: Math.round(performance.now() - started),
+  };
+}
+
+/** Every check whose word is not the expected one. */
+export function mismatchesOf(results: ReadonlyArray<CheckResult>): string[] {
+  return results
+    .filter((result) => result.actual !== result.expected)
+    .map(
+      (result) =>
+        `${result.protocol}/${result.id}: expected ${result.expected}, got ${result.actual}`,
+    );
+}
+
+/** Copy the sample into a temporary root and point the invariant at the control's model. */
+export function prepareSelfTest(root: string, scratch: string): Protocol {
+  const source = join(root, VERIFICATION_DIR, SAMPLE_PROTOCOL);
+  const target = join(scratch, VERIFICATION_DIR, SAMPLE_PROTOCOL);
+  cpSync(source, target, { recursive: true });
+  const listPath = join(target, CHECKS_FILE);
+  const list = JSON.parse(readFileSync(listPath, "utf8")) as {
+    checks: Array<Record<string, unknown>>;
+  };
+  const entry = list.checks.find((check) => check["id"] === SELF_TEST_REDIRECT.id);
+  if (entry === undefined) throw new InputError(`the sample has no check ${SELF_TEST_REDIRECT.id}`);
+  entry["file"] = SELF_TEST_REDIRECT.file;
+  entry["main"] = SELF_TEST_REDIRECT.main;
+  writeFileSync(listPath, `${JSON.stringify(list, null, 2)}\n`);
+  return readProtocol(scratch, SAMPLE_PROTOCOL);
+}
+
+/** Whether a self-test run proved that the job can fail. */
+export function selfTestPassed(results: ReadonlyArray<CheckResult>): boolean {
+  return (
+    results.length === 3 &&
+    results.every((result) => result.actual === "FAIL") &&
+    mismatchesOf(results).length > 0
+  );
+}
+
+/** The arguments of one run of the runner. */
+export interface RunnerOptions {
+  readonly root: string;
+  readonly only: string | null;
+  readonly selfTest: boolean;
+  readonly checker: Checker;
+  readonly env: Readonly<Record<string, string | undefined>>;
+  readonly quintVersion: string;
+}
+
+/** Validate the selection, run it and give the exit code with the report. */
+export async function runVerification(
+  options: RunnerOptions,
+): Promise<{ exitCode: number; report: RunReport }> {
+  const base = {
+    quintVersion: options.quintVersion,
+    apalacheVersion: APALACHE_VERSION,
+    selfTest: options.selfTest,
+  };
+  const env = checkerEnv(options.env);
+  if (options.selfTest) {
+    const scratch = mkdtempSync(join(tmpdir(), "o2b-verify-self-test-"));
+    try {
+      readProtocol(options.root, selectProtocols(options.root, SAMPLE_PROTOCOL)[0]!);
+      const protocol = prepareSelfTest(options.root, scratch);
+      const checks = await runChecks([protocol], options.checker, env);
+      const mismatches = mismatchesOf(checks);
+      const passed = selfTestPassed(checks);
+      return { exitCode: passed ? 0 : 1, report: { ...base, checks, mismatches, error: null } };
+    } finally {
+      rmSync(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    }
+  }
+  const protocols = selectProtocols(options.root, options.only).map((name) =>
+    readProtocol(options.root, name),
+  );
+  const checks = await runChecks(protocols, options.checker, env);
+  const mismatches = mismatchesOf(checks);
+  return {
+    exitCode: mismatches.length === 0 ? 0 : 1,
+    report: { ...base, checks, mismatches, error: null },
+  };
+}

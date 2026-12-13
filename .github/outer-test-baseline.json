@@ -1,0 +1,371 @@
+{
+  "version": 1,
+  "measured": "2026-12-13",
+  "files": {
+    "tests": 2942,
+    "starting": 358,
+    "share": 0.122,
+    "by_rule": {
+      "direct": 246,
+      "subprocess": 26,
+      "stdin": 30,
+      "helper": 85
+    },
+    "stdin_only": 19,
+    "by_area": {
+      "cli": {
+        "tests": 333,
+        "starting": 74
+      },
+      "mcp": {
+        "tests": 396,
+        "starting": 11
+      },
+      "hooks": {
+        "tests": 89,
+        "starting": 64
+      },
+      "core": {
+        "tests": 2009,
+        "starting": 166
+      },
+      "other": {
+        "tests": 115,
+        "starting": 43
+      }
+    }
+  },
+  "time": {
+    "linux": {
+      "listed": 2798,
+      "unlisted": 144,
+      "total_ms": 4145101,
+      "starting_ms": 1960965,
+      "share": 0.473
+    },
+    "windows": {
+      "listed": 2751,
+      "unlisted": 191,
+      "total_ms": 4041418,
+      "starting_ms": 1902024,
+      "share": 0.471
+    }
+  },
+  "repeat": {
+    "outer": 729,
+    "candidates": [
+      ["tests/cli/bootstrap.test.ts", "tests/core/brain/dream-replay/bootstrap.test.ts"],
+      ["tests/cli/brain-architect-progress.test.ts", "tests/core/brain/architect-progress.test.ts"],
+      ["tests/cli/brain-architect.test.ts", "tests/core/brain/architect.test.ts"],
+      [
+        "tests/cli/brain-authored-at-backfill-cli.test.ts",
+        "tests/core/brain/authored-at-backfill.test.ts"
+      ],
+      [
+        "tests/cli/brain-batch-plan-scoping.test.ts",
+        "tests/core/brain/ingest/batch-plan-scoping.test.ts"
+      ],
+      [
+        "tests/cli/brain-co-occurrence.test.ts",
+        "tests/core/brain/link-graph/co-occurrence.test.ts"
+      ],
+      ["tests/cli/brain-context-pack.test.ts", "tests/core/brain/context-pack.test.ts"],
+      ["tests/cli/brain-context-presets.test.ts", "tests/core/brain/context-presets.test.ts"],
+      ["tests/cli/brain-context-receipts.test.ts", "tests/core/brain/context-receipts.test.ts"],
+      ["tests/cli/brain-deep-synthesis.test.ts", "tests/core/brain/deep-synthesis.test.ts"],
+      ["tests/cli/brain-design-note.test.ts", "tests/core/brain/design-note.test.ts"],
+      ["tests/cli/brain-dream-progress.test.ts", "tests/core/brain/dream-progress.test.ts"],
+      ["tests/cli/brain-dream-stage.test.ts", "tests/core/brain/dream-stage.test.ts"],
+      ["tests/cli/brain-event-trace.test.ts", "tests/core/brain/event-trace.test.ts"],
+      ["tests/cli/brain-expiration.test.ts", "tests/core/brain/expiration.test.ts"],
+      ["tests/cli/brain-explorer.test.ts", "tests/core/brain/explorer.test.ts"],
+      ["tests/cli/brain-export.test.ts", "tests/core/board/export.test.ts"],
+      ["tests/cli/brain-extract-signals.test.ts", "tests/core/brain/extract-signals.test.ts"],
+      ["tests/cli/brain-extract.test.ts", "tests/core/brain/research/extract.test.ts"],
+      ["tests/cli/brain-foresight.test.ts", "tests/core/brain/temporal/foresight.test.ts"],
+      ["tests/cli/brain-freeze.test.ts", "tests/core/brain/freeze.test.ts"],
+      ["tests/cli/brain-hallways.test.ts", "tests/core/brain/link-graph/hallways.test.ts"],
+      ["tests/cli/brain-health-baseline.test.ts", "tests/core/brain/health-baseline.test.ts"],
+      ["tests/cli/brain-inbox-drain.test.ts", "tests/core/brain/capture/inbox-drain.test.ts"],
+      [
+        "tests/cli/brain-knowledge-pack.test.ts",
+        "tests/core/brain/portability/knowledge-pack.test.ts"
+      ],
+      ["tests/cli/brain-lessons.test.ts", "tests/core/brain/lessons.test.ts"],
+      ["tests/cli/brain-lifecycle-cli.test.ts", "tests/core/brain/page-meta/lifecycle.test.ts"],
+      ["tests/cli/brain-maintenance.test.ts", "tests/core/brain/maintenance/maintenance.test.ts"],
+      ["tests/cli/brain-merge.test.ts", "tests/core/brain/merge.test.ts"],
+      ["tests/cli/brain-moc-audit-cli.test.ts", "tests/core/brain/link-graph/moc-audit.test.ts"],
+      ["tests/cli/brain-note-lifecycle.test.ts", "tests/core/brain/notes/note-lifecycle.test.ts"],
+      ["tests/cli/brain-note.test.ts", "tests/core/brain/note.test.ts"],
+      [
+        "tests/cli/brain-orphan-repair.test.ts",
+        "tests/core/brain/link-graph/orphan-repair.test.ts"
+      ],
+      ["tests/cli/brain-page-dedup.test.ts", "tests/core/brain/page-dedup.test.ts"],
+      ["tests/cli/brain-panel.test.ts", "tests/core/brain/write-session/panel.test.ts"],
+      ["tests/cli/brain-payload.test.ts", "tests/core/install/payload.test.ts"],
+      ["tests/cli/brain-pending.test.ts", "tests/core/brain/pending.test.ts"],
+      ["tests/cli/brain-permissions.test.ts", "tests/core/board/permissions.test.ts"],
+      ["tests/cli/brain-post-compact-audit.test.ts", "tests/core/brain/post-compact-audit.test.ts"],
+      [
+        "tests/cli/brain-pre-compact-extract.test.ts",
+        "tests/core/brain/pre-compact-extract.test.ts"
+      ],
+      ["tests/cli/brain-pre-extract.test.ts", "tests/core/brain/ingest/pre-extract.test.ts"],
+      ["tests/cli/brain-recall-telemetry.test.ts", "tests/core/brain/recall-telemetry.test.ts"],
+      ["tests/cli/brain-repair-lane.test.ts", "tests/core/brain/link-graph/repair-lane.test.ts"],
+      ["tests/cli/brain-retention.test.ts", "tests/core/pulse/retention.test.ts"],
+      ["tests/cli/brain-scaffold-stub.test.ts", "tests/core/brain/notes/scaffold-stub.test.ts"],
+      ["tests/cli/brain-schema-cli.test.ts", "tests/core/search/schema.test.ts"],
+      [
+        "tests/cli/brain-semantics-backfill-cli.test.ts",
+        "tests/core/brain/semantics-backfill.test.ts"
+      ],
+      ["tests/cli/brain-session-recall.test.ts", "tests/core/brain/session-recall.test.ts"],
+      ["tests/cli/brain-settings-cli.test.ts", "tests/core/store-migration/brain-settings.test.ts"],
+      ["tests/cli/brain-signal-retire.test.ts", "tests/core/brain/signal-retire.test.ts"],
+      ["tests/cli/brain-skill-page-drafts.test.ts", "tests/core/brain/skill-page-drafts.test.ts"],
+      ["tests/cli/brain-standing-rules-cli.test.ts", "tests/core/brain/standing-rules.test.ts"],
+      [
+        "tests/cli/brain-telegram-capture.test.ts",
+        "tests/core/brain/capture/telegram-capture.test.ts"
+      ],
+      ["tests/cli/brain-trigger.test.ts", "tests/core/pulse/trigger.test.ts"],
+      ["tests/cli/brain-upgrade.test.ts", "tests/core/brain/upgrade.test.ts"],
+      ["tests/cli/brain-validate.test.ts", "tests/core/brain/write-session/validate.test.ts"],
+      ["tests/cli/brain-watchdog.test.ts", "tests/core/brain/watchdog.test.ts"],
+      ["tests/cli/brain.snapshot-diff.test.ts", "tests/core/brain.snapshot-diff.test.ts"],
+      ["tests/cli/brain/verbs/receipts.test.ts", "tests/core/brain/decisions/receipts.test.ts"],
+      [
+        "tests/cli/context-receipts-verify-cli.test.ts",
+        "tests/core/brain/context-receipts-verify.test.ts"
+      ],
+      ["tests/cli/links-verb.test.ts", "tests/core/search/links.test.ts"],
+      ["tests/cli/okf-cli.test.ts", "tests/core/brain/portability/okf.test.ts"],
+      ["tests/cli/project-verb.test.ts", "tests/core/board/project.test.ts"],
+      ["tests/cli/search.test.ts", "tests/core/search/search.test.ts"],
+      ["tests/cli/skill-rewrite-verb.test.ts", "tests/core/brain/skill-rewrite.test.ts"],
+      ["tests/cli/update.test.ts", "tests/core/install/update.test.ts"],
+      ["tests/cli/vault.test.ts", "tests/core/vault.test.ts"],
+      ["tests/cli/version.test.ts", "tests/core/version.test.ts"],
+      ["tests/mcp/brain-create-note.test.ts", "tests/core/brain/notes/create-note.test.ts"],
+      ["tests/mcp/brain-expire-tool.test.ts", "tests/core/board/expire.test.ts"],
+      ["tests/mcp/brain-receipts.test.ts", "tests/core/brain/decisions/receipts.test.ts"],
+      ["tests/mcp/brain-retention.test.ts", "tests/core/pulse/retention.test.ts"],
+      ["tests/mcp/brain-retrieval-plan.test.ts", "tests/core/brain/retrieval-plan.test.ts"],
+      ["tests/mcp/brain-review-candidates.test.ts", "tests/core/brain/review-candidates.test.ts"],
+      [
+        "tests/mcp/brain-settings-tool.test.ts",
+        "tests/core/store-migration/brain-settings.test.ts"
+      ],
+      ["tests/mcp/brain-trigger-tool.test.ts", "tests/core/pulse/trigger.test.ts"],
+      ["tests/mcp/brain-write-batch.test.ts", "tests/core/brain/write-batch.test.ts"],
+      [
+        "tests/mcp/brain-write-destinations-tool.test.ts",
+        "tests/core/brain/notes/write-destinations.test.ts"
+      ],
+      ["tests/mcp/codegraph-report-tool.test.ts", "tests/core/partner/codegraph-report.test.ts"],
+      ["tests/mcp/config-read-failure-tools.test.ts", "tests/core/config-read-failure.test.ts"],
+      [
+        "tests/mcp/context-pack-evidence-tool.test.ts",
+        "tests/core/brain/context-pack-evidence.test.ts"
+      ],
+      [
+        "tests/mcp/context-pack-outcome-tool.test.ts",
+        "tests/core/brain/context-pack-outcome.test.ts"
+      ],
+      [
+        "tests/mcp/context-pack-packing-tool.test.ts",
+        "tests/core/brain/context-pack-packing.test.ts"
+      ],
+      ["tests/mcp/context-pack-tool.test.ts", "tests/core/brain/context-pack.test.ts"],
+      ["tests/mcp/context-presets-tool.test.ts", "tests/core/brain/context-presets.test.ts"],
+      ["tests/mcp/context-receipts-reach.test.ts", "tests/core/brain/context-receipts.test.ts"],
+      ["tests/mcp/context-receipts-tool.test.ts", "tests/core/brain/context-receipts.test.ts"],
+      [
+        "tests/mcp/context-receipts-verify-tool.test.ts",
+        "tests/core/brain/context-receipts-verify.test.ts"
+      ],
+      ["tests/mcp/count-guard.test.ts", "tests/core/brain/count-guard.test.ts"],
+      ["tests/mcp/dead-ends-reach.test.ts", "tests/core/brain/dead-ends.test.ts"],
+      ["tests/mcp/deep-synthesis-tool.test.ts", "tests/core/brain/deep-synthesis.test.ts"],
+      ["tests/mcp/dream-stage-tool.test.ts", "tests/core/brain/dream-stage.test.ts"],
+      ["tests/mcp/event-trace-tool.test.ts", "tests/core/brain/event-trace.test.ts"],
+      ["tests/mcp/expire-reach.test.ts", "tests/core/board/expire.test.ts"],
+      [
+        "tests/mcp/extract-signals-prefilter-tool.test.ts",
+        "tests/core/brain/extract-signals-prefilter.test.ts"
+      ],
+      ["tests/mcp/extract-signals-tool.test.ts", "tests/core/brain/extract-signals.test.ts"],
+      ["tests/mcp/foresight-reach.test.ts", "tests/core/brain/temporal/foresight.test.ts"],
+      [
+        "tests/mcp/hygiene-capture-scope-reach.test.ts",
+        "tests/core/brain/hygiene-capture-scope.test.ts"
+      ],
+      ["tests/mcp/idea-discovery-reach.test.ts", "tests/core/brain/idea-discovery.test.ts"],
+      ["tests/mcp/idea-discovery-tool.test.ts", "tests/core/brain/idea-discovery.test.ts"],
+      ["tests/mcp/ingest-tool.test.ts", "tests/core/brain/git/ingest.test.ts"],
+      ["tests/mcp/labels-reach.test.ts", "tests/core/brain/labels.test.ts"],
+      ["tests/mcp/lane-standing-reach.test.ts", "tests/core/store/lane-standing.test.ts"],
+      ["tests/mcp/lifecycle-reach.test.ts", "tests/core/brain/page-meta/lifecycle.test.ts"],
+      ["tests/mcp/lifecycle-tool.test.ts", "tests/core/brain/page-meta/lifecycle.test.ts"],
+      ["tests/mcp/log-readers-reach.test.ts", "tests/core/lanes/log-readers.test.ts"],
+      ["tests/mcp/note-lifecycle.test.ts", "tests/core/brain/notes/note-lifecycle.test.ts"],
+      [
+        "tests/mcp/operator-summary-tool.test.ts",
+        "tests/core/brain/trust/operator-summary.test.ts"
+      ],
+      [
+        "tests/mcp/pre-compact-extract-tool.test.ts",
+        "tests/core/brain/pre-compact-extract.test.ts"
+      ],
+      ["tests/mcp/procedural-memory-reach.test.ts", "tests/core/brain/procedural-memory.test.ts"],
+      ["tests/mcp/profiles.test.ts", "tests/core/brain/portability/profiles.test.ts"],
+      ["tests/mcp/recall-adequacy-tool.test.ts", "tests/core/brain/recall-adequacy.test.ts"],
+      ["tests/mcp/recall-telemetry-tool.test.ts", "tests/core/brain/recall-telemetry.test.ts"],
+      ["tests/mcp/receipts-reach.test.ts", "tests/core/brain/decisions/receipts.test.ts"],
+      ["tests/mcp/research-tool.test.ts", "tests/core/brain/research/research.test.ts"],
+      ["tests/mcp/scaffold-stub-reach.test.ts", "tests/core/brain/notes/scaffold-stub.test.ts"],
+      ["tests/mcp/scaffold-stub.test.ts", "tests/core/brain/notes/scaffold-stub.test.ts"],
+      ["tests/mcp/schema-tools.test.ts", "tests/core/search/schema.test.ts"],
+      ["tests/mcp/scope-filter.test.ts", "tests/core/search/scope-filter.test.ts"],
+      ["tests/mcp/search.test.ts", "tests/core/search/search.test.ts"],
+      ["tests/mcp/session-recall-tool.test.ts", "tests/core/brain/session-recall.test.ts"],
+      ["tests/mcp/skill-offer-tools.test.ts", "tests/core/surface/skill-offer.test.ts"],
+      ["tests/mcp/token-impact-tool.test.ts", "tests/core/brain/token-impact.test.ts"],
+      ["tests/mcp/watchdog-tools.test.ts", "tests/core/brain/watchdog.test.ts"]
+    ],
+    "sample": [
+      {
+        "outer": "tests/cli/bootstrap.test.ts",
+        "core": "tests/core/brain/dream-replay/bootstrap.test.ts",
+        "verdict": "surface",
+        "reason": "Cases check token mint, receipt, exit codes and output of o2b bootstrap; the core file tests dream replay inventory, so nothing repeats."
+      },
+      {
+        "outer": "tests/cli/brain-context-pack.test.ts",
+        "core": "tests/core/brain/context-pack.test.ts",
+        "verdict": "mixed",
+        "reason": "Section and transform cases re-assert the sections, stable rank and dedup the core proves; receipt, telemetry and budget derivation cases are its own."
+      },
+      {
+        "outer": "tests/cli/brain-dream-stage.test.ts",
+        "core": "tests/core/brain/dream-stage.test.ts",
+        "verdict": "surface",
+        "reason": "Cases check exit codes, JSON fields and validate/apply/discard wiring; the core file asserts only stage bundles and listing, not those results."
+      },
+      {
+        "outer": "tests/cli/brain-extract.test.ts",
+        "core": "tests/core/brain/research/extract.test.ts",
+        "verdict": "surface",
+        "reason": "Cases pin text and JSON output and exit codes of local file extract; the core file tests web page extract for research, an unrelated step."
+      },
+      {
+        "outer": "tests/cli/brain-knowledge-pack.test.ts",
+        "core": "tests/core/brain/portability/knowledge-pack.test.ts",
+        "verdict": "mixed",
+        "reason": "Redaction and exit codes are its own, but blocked private pages, verified preview, install, uninstall and tamper refusal repeat the core file."
+      },
+      {
+        "outer": "tests/cli/brain-note.test.ts",
+        "core": "tests/core/brain/note.test.ts",
+        "verdict": "mixed",
+        "reason": "The write case repeats the core check of the text and author lines in the day log; the JSON, override flag and exit 2 cases test only the verb."
+      },
+      {
+        "outer": "tests/cli/brain-permissions.test.ts",
+        "core": "tests/core/board/permissions.test.ts",
+        "verdict": "surface",
+        "reason": "Cases check permissions show, ledger and doctor output; the core file tests task board transition rules, which the outer cases never repeat."
+      },
+      {
+        "outer": "tests/cli/brain-retention.test.ts",
+        "core": "tests/core/pulse/retention.test.ts",
+        "verdict": "surface",
+        "reason": "Cases check the JSON prune count and the rejection of a bad --now flag; the core file tests archiving of closed pulse items, a separate feature."
+      },
+      {
+        "outer": "tests/cli/brain-signal-retire.test.ts",
+        "core": "tests/core/brain/signal-retire.test.ts",
+        "verdict": "mixed",
+        "reason": "The first case repeats the core check that the signal moves from inbox to retired; the missing reason and exit 2 cases test only the verb."
+      },
+      {
+        "outer": "tests/cli/brain-validate.test.ts",
+        "core": "tests/core/brain/write-session/validate.test.ts",
+        "verdict": "surface",
+        "reason": "Cases check selector parsing, exit codes, dirty-mode git selection and help wiring; the core file tests write-session target and artifact checks."
+      },
+      {
+        "outer": "tests/cli/project-verb.test.ts",
+        "core": "tests/core/board/project.test.ts",
+        "verdict": "surface",
+        "reason": "Cases check exit codes, JSON output and pointer files of the link, list, status and remove verbs; the core file only tests board project-key normalization."
+      },
+      {
+        "outer": "tests/mcp/brain-create-note.test.ts",
+        "core": "tests/core/brain/notes/create-note.test.ts",
+        "verdict": "mixed",
+        "reason": "Creating a note and refusing traversal, the Brain root and clobbering repeat core cases; schema, MCPError codes, receipt keys, lint, refresh claim and timings are new."
+      },
+      {
+        "outer": "tests/mcp/brain-settings-tool.test.ts",
+        "core": "tests/core/store-migration/brain-settings.test.ts",
+        "verdict": "surface",
+        "reason": "Cases check tool set, get and unset replies, refusal codes and remote-reach gating; the core file tests the _brain.yaml key census and migration import."
+      },
+      {
+        "outer": "tests/mcp/context-pack-evidence-tool.test.ts",
+        "core": "tests/core/brain/context-pack-evidence.test.ts",
+        "verdict": "mixed",
+        "reason": "Unclaimed, match, mismatch, gate-off and sample_absent verdicts repeat core cases; refusing a malformed claim and the byte-identical disk line are new."
+      },
+      {
+        "outer": "tests/mcp/context-receipts-tool.test.ts",
+        "core": "tests/core/brain/context-receipts.test.ts",
+        "verdict": "mixed",
+        "reason": "Reply-presence join, unjoined, verified-wins fold and reserved-row withholding repeat core cases; registration, list, summary, cursor paging and param errors are new."
+      },
+      {
+        "outer": "tests/mcp/expire-reach.test.ts",
+        "core": "tests/core/board/expire.test.ts",
+        "verdict": "surface",
+        "reason": "Cases check that brain_expire refuses preferences hidden by remote reach and lets local reach write them; the core file tests unrelated task-board Inbox expiry."
+      },
+      {
+        "outer": "tests/mcp/idea-discovery-tool.test.ts",
+        "core": "tests/core/brain/idea-discovery.test.ts",
+        "verdict": "mixed",
+        "reason": "One case repeats the core claims that an orphan note surfaces and triggers get created; the other only checks that the tool rejects a cap above 50."
+      },
+      {
+        "outer": "tests/mcp/log-readers-reach.test.ts",
+        "core": "tests/core/lanes/log-readers.test.ts",
+        "verdict": "surface",
+        "reason": "Cases check that many log-reading tools hide withheld records from remote callers; the core file only checks that store-mode day readers and OKF export see a note."
+      },
+      {
+        "outer": "tests/mcp/recall-adequacy-tool.test.ts",
+        "core": "tests/core/brain/recall-adequacy.test.ts",
+        "verdict": "mixed",
+        "reason": "Gate cases repeat the core adequacy levels and the out-of-range refusal; the rest check config thresholds, receipts, negative blocks, reach and the demand log."
+      },
+      {
+        "outer": "tests/mcp/schema-tools.test.ts",
+        "core": "tests/core/search/schema.test.ts",
+        "verdict": "surface",
+        "reason": "Cases check the Brain schema admin tools (mutations, dry runs, integrity, lint); the core file only tests SQLite search index migrations, which is unrelated."
+      }
+    ],
+    "judged": {
+      "repeats": 0,
+      "mixed": 9,
+      "surface": 11
+    },
+    "estimate": {
+      "low": 0,
+      "high": 56
+    }
+  }
+}

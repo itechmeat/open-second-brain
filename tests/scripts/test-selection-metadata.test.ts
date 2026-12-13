@@ -168,8 +168,53 @@ describe("what is not selectable metadata", () => {
     }).plan;
     expect(got.mode).toBe("full");
   });
+});
 
-  test("the production baseline path set is empty while no gate declares one", () => {
-    expect(declaredBaselinePaths().size).toBe(0);
+describe("the paths the boundary gate declares", () => {
+  const tree = (paths: ReadonlyArray<string>): ReadonlyMap<string, string> =>
+    new Map(paths.map((path) => [path, "100644"]));
+
+  test("the record of recording moments and every unit baseline file, nothing else", () => {
+    const declared = [
+      "boundaries/recorded.txt",
+      "boundaries/baseline/cli.jsonl",
+      "boundaries/baseline/core.jsonl",
+      "boundaries/baseline/core/store.jsonl",
+      "boundaries/baseline/core/brain/text.jsonl",
+    ];
+    const other = [
+      "boundaries/cycle-cuts.jsonl",
+      "boundaries/baseline/notes.md",
+      "boundaries/baseline/cli/store.jsonl",
+      "boundaries/baseline/core/brain/text/deep.jsonl",
+      "boundaries/baseline/core/..jsonl",
+      "docs/boundaries/baseline/core.jsonl",
+      "src/core/baseline.json",
+    ];
+    expect([...declaredBaselinePaths(tree([...other, ...declared]))].toSorted()).toEqual(
+      declared.toSorted(),
+    );
+  });
+
+  test("a tree without the gate's data declares none", () => {
+    expect(declaredBaselinePaths(tree(Object.keys(TREE))).size).toBe(0);
+  });
+
+  test("a plan reads the declaration from the head tree", () => {
+    const gated = fixtureRepo(mint("o2b-metadata-gate-"), {
+      ...TREE,
+      "boundaries/recorded.txt": "rule L1\n",
+      "boundaries/baseline/core.jsonl": "",
+      "boundaries/cycle-cuts.jsonl": "",
+    });
+    const head = gated.head();
+    const at = (path: string) =>
+      gated.plan({ base: head, records: [{ status: "M", path, mode: "100644" }] }).plan;
+    for (const path of ["boundaries/recorded.txt", "boundaries/baseline/core.jsonl"]) {
+      const got = at(path);
+      expect(got.mode).toBe("affected");
+      expect(got.selected).toEqual(METADATA_CONSUMERS);
+    }
+    expect(at("boundaries/cycle-cuts.jsonl").mode).toBe("full");
   });
 });

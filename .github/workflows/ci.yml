@@ -178,6 +178,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
 
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
@@ -232,6 +233,11 @@ jobs:
 
           - name: Broken-link ratchet
             run: bun run link-ratchet:check
+
+          # No new breach of docs/module-conventions.md, and the baseline
+          # under boundaries/ only loses entries against the first parent.
+          - name: Module boundaries
+            run: bun run boundaries:check -- --base HEAD^1
 
           - name: Hardcoded path hygiene (report-only)
             run: bun run check:paths
@@ -1957,3 +1963,61 @@ jobs:
           path: ${{ runner.temp }}/selection-audit/
           retention-days: 14
           if-no-files-found: warn
+
+  # The model checks of `verification/` (docs/verification.md): every
+  # listed check must have its expected word, then the self-test proves
+  # the job can fail. Linux only; the runner's own tests run in the test
+  # shards with a stand-in checker whenever the plan selects them.
+  # Apalache (about 190 MB) is cached per platform and version in the
+  # job's temporary folder.
+  verification:
+    name: verification
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install JS dependencies
+        run: bun install --frozen-lockfile
+
+      # Set here and not in job-level `env`, where the `runner` context
+      # is not available.
+      - name: Point QUINT_HOME at the temporary folder
+        run: echo "QUINT_HOME=$RUNNER_TEMP/quint" >> "$GITHUB_ENV"
+
+      - name: Cache Apalache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/quint
+          key: ${{ runner.os }}-apalache-0.62.4
+
+      - name: Model checks
+        shell: bash
+        run: |
+          set -o pipefail
+          bun run verify:models --json | tee "$RUNNER_TEMP/verification-report.json"
+
+      - name: Upload the model check report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verification-report
+          path: ${{ runner.temp }}/verification-report.json
+          if-no-files-found: warn
+
+      - name: Self-test of the model checks
+        run: bun run verify:models --self-test

@@ -6,6 +6,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { BASELINE_DIR, unitOfBaselineComponents } from "../boundaries/entries.ts";
+import { RECORDED_PATH } from "../boundaries/store.ts";
 import type { ChangeRecord } from "./classify.ts";
 import {
   checkInventory,
@@ -53,11 +55,23 @@ export const TIMINGS_FILES = {
 
 /**
  * The exact baseline data paths the boundary gate declares under rule B1
- * of `docs/module-conventions.md`. The tree has no such gate yet, so the
- * production set is empty; a gate that declares its files extends this.
+ * of `docs/module-conventions.md`, among the paths of a tree: the record
+ * of recording moments and every per-unit baseline file the gate reads
+ * as a unit by its path. Any other file under `boundaries/`, the cut list
+ * of the cycle report included, stays ordinary data.
  */
-export function declaredBaselinePaths(): ReadonlySet<string> {
-  return new Set();
+export function declaredBaselinePaths(tree: ReadonlyMap<string, string>): ReadonlySet<string> {
+  const out = new Set<string>();
+  const prefix = `${BASELINE_DIR}/`;
+  for (const path of tree.keys()) {
+    if (path === RECORDED_PATH) out.add(path);
+    else if (
+      path.startsWith(prefix) &&
+      unitOfBaselineComponents(path.slice(prefix.length).split("/")) !== null
+    )
+      out.add(path);
+  }
+  return out;
 }
 
 export interface PlanRequest {
@@ -143,7 +157,7 @@ export function buildPlan(request: PlanRequest): PlanOutcome {
     tree: checkout.tree,
     inventory,
     preloads,
-    baselinePaths: request.baselinePaths ?? declaredBaselinePaths(),
+    baselinePaths: request.baselinePaths ?? declaredBaselinePaths(checkout.tree),
     universe: () => universeOf(request.root, request.head, checkout.tree),
   });
   if (documentsOnly(records) && selection.mode !== "none")

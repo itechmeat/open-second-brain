@@ -7,6 +7,7 @@ import { writeVaultPointer } from "../../src/core/brain/portability/pointer.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import { homeEnv } from "../helpers/platform.ts";
 import { waitForSelfHealChildren } from "../helpers/self-heal-children.ts";
+import { mcpHarness } from "../helpers/in-process-mcp.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
@@ -21,7 +22,7 @@ function tokensOf(text: string): ReadonlySet<string> {
 
 describe("o2b mcp --harness", () => {
   test("an unknown harness exits 2 with the pinned message listing every harness", async () => {
-    const res = await runCli(["mcp", "--harness", "nope"], { stdin: "" });
+    const res = await runCli(["mcp", "--harness", "nope"]);
     expect(res.returncode).toBe(2);
     expect(res.stderr).toBe(
       `o2b mcp: invalid --harness value: "nope"; expected one of: ${HARNESS_IDS.join(", ")}\n`,
@@ -37,11 +38,9 @@ describe("o2b mcp --harness", () => {
     const value = "x\u001b[31my\nz\u009b1mw";
     const quoted = '"x\\u001b[31my\\nz\\u009b1mw"';
     const flags = ["--harness", "--host-target"];
-    const results = await Promise.all(
-      flags.map((flag) => runCli(["mcp", flag, value], { stdin: "" })),
-    );
-    for (const [i, flag] of flags.entries()) {
-      const res = results[i]!;
+    for (const flag of flags) {
+      // oxlint-disable-next-line no-await-in-loop -- in-process runs cannot overlap
+      const res = await runCli(["mcp", flag, value]);
       expect(res.returncode).toBe(2);
       expect(res.stderr).toStartWith(`o2b mcp: invalid ${flag} value: ${quoted}; `);
       expect(res.stderr).not.toContain("\u001b");
@@ -54,7 +53,6 @@ describe("o2b mcp --harness", () => {
     const tmp = mkdtempSync(join(tmpdir(), "o2b-mcp-harness-"));
     try {
       const res = await runCli(["mcp", "--probe", "--harness", "cursor"], {
-        stdin: "",
         env: { VAULT_DIR: tmp },
       });
       expect(res.stderr).toBe("");
@@ -68,7 +66,6 @@ describe("o2b mcp --harness", () => {
     const tmp = mkdtempSync(join(tmpdir(), "o2b-mcp-harness-"));
     try {
       const res = await runCli(["mcp", "--probe", "--harness", "claude-code"], {
-        stdin: "",
         env: { VAULT_DIR: tmp },
       });
       expect(res.stderr).toBe("");
@@ -119,6 +116,17 @@ function frame(id: number | null, method: string, params: Record<string, unknown
   return `${JSON.stringify(body)}\n`;
 }
 
+/** The harness file for `cursor` and the project file for `proj-e2e`, each with a marker. */
+function writeMarkers(vault: string): void {
+  for (const [axis, key] of [
+    ["harness", "cursor"],
+    ["project", "proj-e2e"],
+  ] as const) {
+    mkdirSync(join(vault, "Brain", "standing-rules", axis), { recursive: true });
+    writeFileSync(join(vault, "Brain", "standing-rules", axis, `${key}.md`), `zz${axis}markerzz`);
+  }
+}
+
 /**
  * The launch options reach the served `brain_context` in a real stdio
  * process: `--harness` (else `--host-target`) picks the harness file and
@@ -138,16 +146,7 @@ describe("o2b mcp forwards the launch scope to brain_context", () => {
       for (const dir of [join(vault, "Brain"), project, home]) mkdirSync(dir, { recursive: true });
       writeFileSync(join(vault, "Brain", "_brain.yaml"), "schema_version: 1\n");
       writeVaultPointer(project, vault);
-      for (const [axis, key] of [
-        ["harness", "cursor"],
-        ["project", "proj-e2e"],
-      ] as const) {
-        mkdirSync(join(vault, "Brain", "standing-rules", axis), { recursive: true });
-        writeFileSync(
-          join(vault, "Brain", "standing-rules", axis, `${key}.md`),
-          `zz${axis}markerzz`,
-        );
-      }
+      writeMarkers(vault);
       const proc = Bun.spawn([process.execPath, CLI, "mcp", "--vault", vault, ...args], {
         cwd: project,
         stdin: "pipe",
@@ -194,6 +193,14 @@ describe("o2b mcp forwards the launch scope to brain_context", () => {
   });
 
   test("no harness option matches no harness file", async () => {
-    expect(await servedContext([])).not.toContain("zzharnessmarkerzz");
+    // Nothing on a command line to forward here: the server built with
+    // neither option, over a vault with the same marker files, is the
+    // subject, so the tool call runs in this process.
+    const h = mcpHarness(mkTemp);
+    writeFileSync(join(h.vault, "Brain", "_brain.yaml"), "schema_version: 1\n");
+    writeMarkers(h.vault);
+    const outcome = await h.call("brain_context");
+    expect(outcome.isError).toBe(false);
+    expect(outcome.text).not.toContain("zzharnessmarkerzz");
   });
 });

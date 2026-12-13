@@ -1,0 +1,2 @@
+{"rule":"C2","file":"src/core/brain/maintenance/custom-tasks.ts","count":2}
+{"rule":"C3","file":"src/core/brain/maintenance/custom-tasks.ts","external":"node:child_process"}

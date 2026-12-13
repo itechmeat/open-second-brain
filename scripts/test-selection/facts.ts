@@ -16,6 +16,7 @@ export const ROOT_SEGMENTS: ReadonlySet<string> = new Set([
   "docs",
   "openspec",
   ".github",
+  "boundaries",
 ]);
 
 export interface Edge {
