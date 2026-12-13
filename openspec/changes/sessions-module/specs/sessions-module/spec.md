@@ -27,12 +27,17 @@ The directory `src/core/brain/sessions/` SHALL be the declared module `core/brai
 
 ### Requirement: The door exports what other code uses
 
-The door SHALL export by explicit name exactly the 25 values and 8 types that source files outside the module imported from the unit before it was declared. Each export SHALL be the original binding. Types SHALL be exported by whole `export type` statements. Names that only tests use SHALL stay private.
+The door SHALL export by explicit name exactly the 17 values and 7 types of the inventory in the design: the names that outside source files which may ever use the door imported from the unit before it was declared. Each export SHALL be the original binding. Types SHALL be exported by whole `export type` statements. Names that only tests use, or only importers the plan keeps from the door, SHALL stay private.
 
 #### Scenario: Public inventory
 
 - **WHEN** a consumer imports the door
 - **THEN** its value names and type names equal the inventory in the design, and nothing else is exported
+
+#### Scenario: A name only kept-out importers use
+
+- **WHEN** a name was imported before the declaration only by files planned into the module, by files the module reaches, or by files whose planned module may not import this one
+- **THEN** the door does not export it
 
 #### Scenario: A test helper stays private
 
@@ -41,7 +46,7 @@ The door SHALL export by explicit name exactly the 25 values and 8 types that so
 
 ### Requirement: Code reaches the module through its door or a recorded edge
 
-The module's own command handler and every outside importer that meets the rule of the design SHALL import only the door. Every other outside importer SHALL keep only the inner imports recorded when the module was declared. A new import of an inner file from outside the module SHALL fail the gate.
+The module's own command handler and every outside importer that meets the four conditions of the design SHALL import only the door. Every other outside importer SHALL keep only the inner imports recorded when the module was declared, and the design SHALL name for each the way its recorded edges end. A new import of an inner file from outside the module SHALL fail the gate. Declaring the module SHALL leave the list of cycle cuts unchanged.
 
 #### Scenario: The import command
 
@@ -53,19 +58,24 @@ The module's own command handler and every outside importer that meets the rule 
 - **WHEN** an outside file that imported the door imports an inner file instead
 - **THEN** the gate fails with a finding of rule D1 for that edge
 
-### Requirement: Declaring the module loads no more code
+#### Scenario: An importer the plan keeps from the door
 
-Declaring the module and moving importers to its door SHALL leave unchanged, for every load point, the number of files its static value imports load. A load point is the command-line entry, the MCP entry, the OpenClaw entry, a top-level hook file or the target of a dynamic import.
+- **WHEN** an outside file whose planned module may not import this module, or whose edge is a listed cut, imports the unit
+- **THEN** it keeps its recorded inner edge, and the list of cycle cuts is identical to the base
+
+### Requirement: Declaring the module loads nothing beyond doors and its declared dependency
+
+Declaring the module and moving importers to its door SHALL add to no load point a file other than a door of a declared module or a file of a module that the declaration allows, among the files its static value imports load. No load point SHALL be added. A load point is the command-line entry, the MCP entry, the OpenClaw entry, a top-level hook file or the target of a dynamic import.
 
 #### Scenario: Load points compared with the base
 
-- **WHEN** the load-point listing of the design runs on the base and on the change
-- **THEN** both outputs are identical
+- **WHEN** the load-point listings of the design taken on the base and on the change are compared
+- **THEN** every file a load point gains is a door of a declared module or a file of `core/paths`, and the comparison reports no finding
 
 #### Scenario: A light importer moved to the door
 
 - **WHEN** an importer whose move would load the import pipeline is pointed at the door
-- **THEN** the listing differs from the base for at least one hook or entry
+- **THEN** the comparison reports inner files of the module for at least one hook or entry
 
 ### Requirement: Timestamps come from an explicit instant
 
@@ -120,7 +130,7 @@ A second applied import of an unchanged log into the same vault SHALL create no 
 
 ### Requirement: Discovery judges by content and writes nothing
 
-Discovery SHALL report a log as outstanding until its import is recorded. After that it SHALL report the log as imported for as long as its bytes are unchanged, whatever its modification time. A log whose bytes change SHALL be outstanding again. Discovery itself SHALL write nothing.
+Discovery SHALL report a log as outstanding until its import is recorded. After that it SHALL report the log as imported for as long as its bytes are unchanged, whatever its modification time. A log whose bytes change SHALL be outstanding again. Discovery itself SHALL write nothing, neither into the vault nor into the machine state that holds the vault's import ledger.
 
 #### Scenario: Recorded, touched, changed
 
@@ -130,7 +140,7 @@ Discovery SHALL report a log as outstanding until its import is recorded. After 
 #### Scenario: Discovery is read-only
 
 - **WHEN** discovery runs against a vault
-- **THEN** the vault's import ledger and every other file of the vault are unchanged
+- **THEN** every file of the vault folder and every file of the machine state, the import ledger included, is byte-identical to before
 
 ### Requirement: Vaults do not affect each other
 
@@ -139,7 +149,7 @@ Operations of the module on one vault SHALL NOT change what the module reports f
 #### Scenario: Two vaults in one process
 
 - **WHEN** imports and ledger records run alternately against two temporary vaults with the same logs
-- **THEN** each vault's signals, ledger and discovery result reflect only the operations made on that vault
+- **THEN** each vault's signals and discovery result, which reads its ledger, reflect only the operations made on that vault
 
 ### Requirement: Surfaces and stored data stay as they were
 
