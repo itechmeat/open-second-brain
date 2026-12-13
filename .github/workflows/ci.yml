@@ -2051,3 +2051,9 @@ jobs:
 
       - name: Self-test of the model checks
         run: bun run verify:models --self-test
+
+      # Rederive every kept pulse trace from the current model on Quint's
+      # TypeScript simulator and compare it with the committed one; it
+      # writes nothing and downloads nothing (change pulse-verification-pilot).
+      - name: Trace rederivation
+        run: bun tests/verification/pulse/traces.ts --check
