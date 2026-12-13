@@ -27,7 +27,7 @@ import {
   type LauncherOutcome,
   type LauncherTrigger,
 } from "../../src/cli/launcher.ts";
-import { CLI_NAMES, launcherScriptBody } from "../../src/cli/launcher-layout.ts";
+import { CLI_NAMES, launcherScriptBody } from "../../src/core/install/launcher-layout.ts";
 import {
   makeInstalledCache,
   makeLauncherMachine,

@@ -75,8 +75,6 @@ import {
 } from "./launcher-entries.ts";
 import { takeLauncherLock, type LockWait } from "./launcher-lock.ts";
 import {
-  BINDIRS_NAME,
-  bindirsWith,
   CLI_NAMES,
   LAUNCHER_FILE_MAX_BYTES,
   LAUNCHER_FORMAT,
@@ -88,12 +86,14 @@ import {
   launcherScriptBody,
   pointerPath,
   pointerProblem,
+  pointerWorks,
   POINTER_MAX_BYTES,
   POINTER_NAME,
-  readLauncherBindirs,
   readLauncherFormat,
+  readPointer,
   scriptOf,
-} from "./launcher-layout.ts";
+} from "../core/install/launcher-layout.ts";
+import { BINDIRS_NAME, bindirsWith, readLauncherBindirs } from "./launcher-layout.ts";
 
 export { removeLauncherFolder, type PublishGuard };
 
@@ -202,30 +202,6 @@ const posix = process.platform !== "win32";
 
 function effectiveUid(): number | null {
   return posix && typeof process.geteuid === "function" ? process.geteuid() : null;
-}
-
-/**
- * The root the pointer names, or `null` when there is no pointer, when it
- * is not a regular file (a symbolic link included) or its text fails the
- * rule of `pointerProblem`: what the launcher would not run, the writer
- * treats as missing, so the next step that may set it replaces it.
- */
-export function readPointer(dir: string, platform: string): string | null {
-  const file = join(dir, POINTER_NAME);
-  let seen: Stats;
-  try {
-    seen = lstatSync(file);
-  } catch {
-    return null;
-  }
-  if (!seen.isFile() || seen.size > POINTER_MAX_BYTES) return null;
-  const text = readSeenFile(file, seen);
-  return text === null ? null : pointerPath(text, platform);
-}
-
-/** Whether `root` holds the launcher's own target, the `o2b` script of its `scripts` folder. */
-export function pointerWorks(root: string | null, platform: string): boolean {
-  return root !== null && root.length > 0 && existsSync(scriptOf(root, "o2b", platform));
 }
 
 /** The record's counted `user` entry, else the entry that applies to `cwd` (a project-only install). */

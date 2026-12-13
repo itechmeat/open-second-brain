@@ -42,24 +42,24 @@ import { readInstallRecord } from "../core/install/installed-version.ts";
 import { processDirsEnv, userBinDir, type PlatformDirsEnv } from "../core/platform-dirs.ts";
 import type { InstallResult, UninstallResult } from "../core/types.ts";
 import { installCliWindows, uninstallCliWindows } from "./install-cli-windows.ts";
+import { entryState } from "../core/install/launcher-entry-state.ts";
+import {
+  CLI_NAMES,
+  launcherDir,
+  launcherFileName,
+  samePath,
+  within,
+} from "../core/install/launcher-layout.ts";
 import {
   anyEntryLeadsToLauncher,
   entryIsExactly,
-  entryState,
   linkEntryToLauncher,
   PublicationRefused,
   removeLauncherFolder,
   type PublishGuard,
 } from "./launcher-entries.ts";
 import { takeLauncherLockSync } from "./launcher-lock.ts";
-import {
-  CLI_NAMES,
-  launcherDir,
-  launcherFileName,
-  readLauncherBindirs,
-  samePath,
-  within,
-} from "./launcher-layout.ts";
+import { readLauncherBindirs } from "./launcher-layout.ts";
 import {
   keepLauncher,
   LAUNCHER_LOCK_LOST,

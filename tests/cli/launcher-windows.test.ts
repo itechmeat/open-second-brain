@@ -11,7 +11,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { launcherBody } from "../../src/cli/install-cli-windows.ts";
-import { CLI_NAMES, launcherScriptBody } from "../../src/cli/launcher-layout.ts";
+import { CLI_NAMES, launcherScriptBody } from "../../src/core/install/launcher-layout.ts";
 import { IS_WINDOWS } from "../helpers/platform.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 

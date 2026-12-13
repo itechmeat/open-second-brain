@@ -28,7 +28,7 @@ import {
   LAUNCHER_FORMAT,
   launcherScriptBody,
   readLauncherFormat,
-} from "../../src/cli/launcher-layout.ts";
+} from "../../src/core/install/launcher-layout.ts";
 import {
   keepLauncher,
   type LauncherOutcome,
@@ -686,13 +686,23 @@ describe("a FIFO in the launcher folder", () => {
       for (const name of ["o2b", "bindirs"]) {
         expect(Bun.spawnSync(["mkfifo", join(dir, name)]).exitCode).toBe(0);
       }
-      const module = join(import.meta.dir, "..", "..", "src", "cli", "launcher-layout.ts");
+      const layout = join(
+        import.meta.dir,
+        "..",
+        "..",
+        "src",
+        "core",
+        "install",
+        "launcher-layout.ts",
+      );
+      const bindirs = join(import.meta.dir, "..", "..", "src", "cli", "launcher-layout.ts");
       const proc = Bun.spawn(
         [
           process.execPath,
           "-e",
-          `const m = await import(${JSON.stringify(module)});` +
-            `process.stdout.write(JSON.stringify([m.readLauncherFormat(${JSON.stringify(dir)}, "linux"), m.readLauncherBindirs(${JSON.stringify(dir)})]));`,
+          `const m = await import(${JSON.stringify(layout)});` +
+            `const b = await import(${JSON.stringify(bindirs)});` +
+            `process.stdout.write(JSON.stringify([m.readLauncherFormat(${JSON.stringify(dir)}, "linux"), b.readLauncherBindirs(${JSON.stringify(dir)})]));`,
         ],
         { stdout: "pipe", stderr: "ignore", env: { ...process.env } },
       );
@@ -718,7 +728,15 @@ describe("a FIFO in the launcher folder", () => {
       const bindir = mkFifoTemp("o2b-bindir-fifo-");
       const launcherFolder = mkFifoTemp("o2b-launcher-dir-");
       expect(Bun.spawnSync(["mkfifo", join(bindir, "o2b.cmd")]).exitCode).toBe(0);
-      const module = join(import.meta.dir, "..", "..", "src", "cli", "launcher-entries.ts");
+      const module = join(
+        import.meta.dir,
+        "..",
+        "..",
+        "src",
+        "core",
+        "install",
+        "launcher-entry-state.ts",
+      );
       const proc = Bun.spawn(
         [
           process.execPath,

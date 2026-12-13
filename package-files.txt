@@ -1394,6 +1394,8 @@ src/core/install/integrations.ts
 src/core/install/json-merge.ts
 src/core/install/jsonc.ts
 src/core/install/launcher-check.ts
+src/core/install/launcher-entry-state.ts
+src/core/install/launcher-layout.ts
 src/core/install/managed-block.ts
 src/core/install/manifest.ts
 src/core/install/opencode-plugin-asset.ts

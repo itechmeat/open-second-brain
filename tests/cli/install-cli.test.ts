@@ -32,7 +32,7 @@ import {
   uninstallCli,
 } from "../../src/cli/install-cli.ts";
 import { keepLauncher } from "../../src/cli/launcher.ts";
-import { CLI_NAMES } from "../../src/cli/launcher-layout.ts";
+import { CLI_NAMES } from "../../src/core/install/launcher-layout.ts";
 import { IS_WINDOWS } from "../helpers/platform.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 import { makeLauncherMachine, type LauncherMachine } from "../helpers/installed-cache.ts";
