@@ -67,12 +67,12 @@ Read `openspec/project.md`, `docs/module-conventions.md`, `docs/module-catalogue
 
 ## 4. Contract page (design Decision 6; spec: promises)
 
-- [ ] 4.1 Write `docs/modules/core/brain/sessions.md` in the shape of `docs/modules/core/fs.md`, in at most 80 lines.
+- [x] 4.1 Write `docs/modules/core/brain/sessions.md` in the shape of `docs/modules/core/fs.md`, in at most 80 lines.
   - It names the door and the test file.
   - Its State section follows Decision 6.
   - It states the five promises in the order and wording of the spec requirements, from "A log's format is decided by its content" to "Vaults do not affect each other".
   - It does not repeat the dependencies.
-- [ ] 4.2 Check that each numbered promise has the matching `describe` in `tests/contract/sessions-promises.test.ts`.
+- [x] 4.2 Check that each numbered promise has the matching `describe` in `tests/contract/sessions-promises.test.ts`.
 
 ## 5. Records (design Decision 7)
 
