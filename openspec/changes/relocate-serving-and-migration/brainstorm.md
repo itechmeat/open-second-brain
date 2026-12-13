@@ -6,7 +6,7 @@ Moving only the transport entry files would leave imports into MCP. Moving the s
 
 ## Related work
 
-R1 to R5 in `docs/module-conventions.md`, `openspec/specs/relocation-tool/spec.md` and catalogue hypotheses 3, 11, 15 and 21 govern the plan. The preceding change separates assembly and read-only layout in place.
+R1 to R5 in `docs/module-conventions.md`, `openspec/specs/relocation-tool/spec.md` and catalogue hypotheses 3, 11, 15 and 21 govern the plan. The preceding change, now merged, separated assembly and read-only layout in place.
 
 ## Decision
 

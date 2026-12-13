@@ -29,13 +29,23 @@ A former source path SHALL forward the original exports directly to the single r
 
 ### Requirement: The command line chooses a tool profile without MCP
 
-The command line SHALL resolve the tool profile choice through the serving door without importing an MCP file. The profile windows SHALL remain built from the MCP tool registrations and SHALL be applied where the tool surface is evaluated.
+The command line SHALL resolve the tool profile choice through the serving door without importing an MCP file. The profile windows SHALL remain built from the MCP tool registrations and SHALL be applied where the tool surface is evaluated. A named window that reaches capability evaluation without its expansion SHALL be refused.
 
 #### Scenario: A profile is named
 
 - **WHEN** `o2b mcp` names a profile, an unknown or inherited name, or explicit scope and window flags beside a profile, in its own process or on a shared connection
 - **THEN** the scope, the tools served, the capability report, the refusal text and the exit code match the previous layout
 - **AND** the command line has no import of `src/mcp/profiles.ts`
+
+#### Scenario: A profile is refused
+
+- **WHEN** `o2b mcp` refuses an unknown or inherited profile name
+- **THEN** the refusal loads none of `src/mcp/profiles.ts`, the tool registrations, the tool table or the server
+
+#### Scenario: A named window is not expanded
+
+- **WHEN** a window that names a registered window and lists no allowed tools reaches capability evaluation
+- **THEN** the evaluation fails instead of serving the full surface
 
 ### Requirement: Machine-state lookup preserves automatic settlement
 
