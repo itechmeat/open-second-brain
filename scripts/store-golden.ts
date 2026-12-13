@@ -121,6 +121,7 @@ export function goldenEnvironment(places: GoldenPlaces): Record<string, string |
     OPEN_SECOND_BRAIN_DEDUP_CACHE_DIR: at("dedup-cache"),
     OPEN_SECOND_BRAIN_STORE_ROOT: places.store,
     O2B_DEVICE_ID: GOLDEN_DEVICE,
+    VAULT_AGENT_NAME: GOLDEN_AGENT,
     O2B_REPAIRS_OFF: "all",
     OPEN_SECOND_BRAIN_DREAM_AUTO: "false",
     OPEN_SECOND_BRAIN_AUTO_STORE_MIGRATION: "false",

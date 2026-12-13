@@ -226,6 +226,11 @@ describe("a broken source is an error that names it", () => {
       (f) => ({ ...f, "skills/beta/SKILL.md": "# Beta without a header\n" }),
     ],
     [
+      "a SKILL.md whose header block does not open its first line",
+      "skills/beta/SKILL.md",
+      (f) => ({ ...f, "skills/beta/SKILL.md": "# Intro\n---\nname: beta\n---\n" }),
+    ],
+    [
       "a plain file under skills/",
       "skills/README.md",
       (f) => ({ ...f, "skills/README.md": "x\n" }),

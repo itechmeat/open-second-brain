@@ -57,6 +57,7 @@ const HOOKS_SOURCE = "hooks/hooks.json";
 const SKILLS_DIR = "skills";
 const SKILL_FILE = "SKILL.md";
 const HEADER_FENCE = "---";
+const BYTE_ORDER_MARK = "\uFEFF";
 
 export class PluginSurfaceError extends Error {
   constructor(source: string, reason: string) {
@@ -150,13 +151,18 @@ function render(root: string, source: string, rendering: Rendering): string[] {
   }
 }
 
-/** The header block of a skill: the lines between its first two `---` lines. */
+/**
+ * The header block of a skill: the lines between its opening `---` line,
+ * the first line after an optional byte-order mark, and the next `---`
+ * line. A fence further down opens no header, as for the product's
+ * frontmatter reader.
+ */
 function skillHeader(root: string, source: string): string[] {
-  const lines = linesOf(readSource(root, source));
-  const first = lines.indexOf(HEADER_FENCE);
-  const second = first < 0 ? -1 : lines.indexOf(HEADER_FENCE, first + 1);
+  const text = readSource(root, source);
+  const lines = linesOf(text.startsWith(BYTE_ORDER_MARK) ? text.slice(1) : text);
+  const second = lines[0] === HEADER_FENCE ? lines.indexOf(HEADER_FENCE, 1) : -1;
   if (second < 0) throw new PluginSurfaceError(source, "has no header block");
-  return lines.slice(first + 1, second);
+  return lines.slice(1, second);
 }
 
 /** One section per directory of `skills/`, sorted; anything else there is an error. */
