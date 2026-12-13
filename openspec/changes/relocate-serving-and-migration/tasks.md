@@ -1,0 +1,75 @@
+# Tasks for mechanical relocation
+
+Start only after `decouple-store-and-diagnostics` merges. Use `PLAN=openspec/changes/relocate-serving-and-migration/moves.json` at the repository root. Save the original, step-one and step-two evidence separately outside the checkout. Resume from the last verified state. Never relocate tests, edit product logic or remove a shim here.
+
+## Scope and commands
+
+Only the 19 plan files, destinations, exact shims, importer specifiers, R5 references, affected declaration and catalogue paths, generated records and this change's archive may differ. Keep historical evidence, exclusions, test assertions, lockfile, dependencies, release metadata and launch logic intact. No new tests or contracts implemented inside the mechanical diff. Use existing tests and isolated comparisons.
+
+Use the merged base for this pull request. For Unix tests use the isolated environment in `design.md` from the repository root. On Windows use equivalent fresh home, application data and XDG directories with `CI=true` and Open Second Brain variables unset. Record the affected paths before edits and reconcile them against the combined diff. Use temporary trees for adverse cases. Run compatibility tests green on the old paths first. Keep existing tests and assertions when adapting call sites. Keep snapshots, golden data, release files, dependencies, verification commands and exclusions unchanged.
+
+Use `scripts/boundaries/graph.ts`, `bun run boundaries:report -- --json` and `bun run boundaries:cycles`. Host classification comes from `docs/module-catalogue.json`. Compare `boundaries/baseline/`, `boundaries/recorded.txt` and `boundaries/cycle-cuts.jsonl` with the base. Use `bun run boundaries:update -- --base origin/main` then `bun run boundaries:check -- --base origin/main`. A second update must be clean. Preserve independent changes and never hand-edit tolerances.
+
+Set `O2B_CATALOGUE_AID=openspec/changes/archive/2026-12-13-module-catalogue/measure.py`. Use `python3 -I "$O2B_CATALOGUE_AID" check docs/module-catalogue.json` and `python3 -I "$O2B_CATALOGUE_AID" doc docs/module-catalogue.json docs/module-catalogue.md`. Recompute measured `allow` and residual `intended` together. A forbidden direction never becomes an allowed dependency.
+
+Use `bun test tests/helpers/in-process-cli.test.ts tests/helpers/in-process-mcp.test.ts` for the harness and `bun test tests/contract --timeout 60000` for surfaces, startup, stored golden data and released stores. Include the inventory and every supported upgrade, currently 2.0.1, 2.2.0, 2.6.1 and 2.6.4.
+
+## 0. Establish the base
+
+- [ ] 0.1 Verify the archived prerequisite, its entry assertions, prepared transport operations and read-only layout. Preserve original and projected owner maps, file bytes, surfaces, package files, baseline, cycle cuts and both graph lists. Verify that all four migration directory names come from storage layout and `machine-state.ts` no longer imports migration. Record the R3 exception from the design in this pull request, including its expiry on merge.
+- [ ] 0.2 Run `bun scripts/relocate.ts check --plan "$PLAN" --json` and `bun scripts/relocate.ts move --plan "$PLAN" --dry-run --json`. Add `--other` for any concurrent plan. Require 19 fresh moves on a new base, no refusal or overlap and no write. On resume account for every already applied endpoint. Compare distinct destinations, edited paths and importers with the estimate. Resolve each unreadable mock note by inspection, including the two `mock.module` sites in `tests/core/pulse/board-write-store.test.ts`. At the checkpoint `switchAfter` receives only pulse outcomes and snapshot paths, both outside the plan.
+- [ ] 0.3 Check exact casing and projected imports for all plan files against Decision 1. Reject entry, door, resource, path-sensitive or destination conflicts and any projected core import of MCP. Confirm `core/store-migration/migrate.ts` is preserved. Run the comparison suites in section 4 before moving.
+
+## 1. Move and leave shims
+
+- [ ] 1.1 Run `bun scripts/relocate.ts move --plan "$PLAN" --json`. Check normalized bytes, export identity, resources, intra-plan references, exact R2 shims and direct targets. Compare every outside importer with the original. Test old and new module identity in isolation.
+- [ ] 1.2 Audit the R5 inventory in Decision 3, including computed mocks, hooks, launch comments, feature references, source censuses, smoke inventory and package paths. Point `native/forward/o2b-forward.c` lines 19, 266 and 411 to `src/core/serving/shared-socket.ts` and correct `scripts/_shared-forward.sh` line 19 from the automatic `src/core/serving/shared/protocol.ts` rewrite to `src/core/serving/shared-socket.ts`. Point native line 77 and shell line 25 to `src/core/runtime/session-only-env.ts`. Verify R5 leaves `tests/core/architecture/dependency-direction.test.ts` unchanged, including all 20 frozen pairs and synthetic targets. Run the reported follow-up commands as specified in section 3.
+- [ ] 1.3 Verify R4 captures only the existing incoming shim edges. Check the complete first-step diff and all gates in sections 3 and 4 before rewriting. Repeat the move preview and confirm no further relocation edits.
+
+## 2. Rewrite importers
+
+- [ ] 2.1 Preview `bun scripts/relocate.ts rewrite --plan "$PLAN" --dry-run --json` against the actual first step. Compare the importer inventory with preflight, including every type and dynamic occurrence. Run `bun scripts/relocate.ts rewrite --plan "$PLAN" --json` separately.
+- [ ] 2.2 Inspect every rewrite fallback. Check both graph lists and literal references. Require zero incoming imports of moved shims. Verify all 14 CLI pairs now resolve into serving and the remaining three are unchanged unless already retired. Check type and value imports from the same file separately. A second rewrite preview must be clean.
+- [ ] 2.3 Keep all 19 forwarding paths for a separate R3 step 3 pull request. Verify the life and removal condition of each in the summary. Repeat sections 3 and 4 on the combined result. Record the storage prerequisite from Decision 2 as satisfied only with graph and behaviour evidence.
+
+## 3. Regenerate and reconcile after each step
+
+- [ ] 3.1 Run the reported follow-ups at the relevant step. Include `bun run catalog:build`, `bun run fmt`, `bun run scripts/pack-manifest.ts --write` and `bunx bun@1.4.4 run build:openclaw` as indicated by the tool and the merged CI pin. Keep formatting confined to mechanical edits. Rebuild the bundle twice, compare and check manifest ceilings with `bun run pack:check`.
+- [ ] 3.2 Run the boundary and catalogue commands above. Check R4, existing declarations, the revised Hypothesis 3, unit membership and both ownership maps. Verify retirement of the ACL C2 and C3 breaches in host code without adding allowances. Inspect exact successors for C2, C3, Y2 and cycle cuts. After rewrite shrink obsolete shim and direction records. Compare with both the prior step and the merged base.
+- [ ] 3.3 Run `bun test tests/scripts/relocation-*.test.ts tests/scripts/boundaries-*.test.ts tests/core/architecture/dependency-direction.test.ts tests/core/architecture/import-cycles.test.ts`. Check a fresh shim importer and shim chain are rejected by existing negative cases.
+
+## 4. Comparison suites
+
+- [ ] 4.1 Run `bun test tests/core/state tests/core/store-migration tests/core/architecture/state-surface-census.test.ts tests/core/architecture/write-site-census.test.ts --timeout 60000`. Compare the full Decision 2 matrix in independent temporary roots, including direct calls, read-only trees, competing writers, injected interruption and Windows protection.
+- [ ] 4.2 Run `TMPDIR="$short" bun test tests/cli/entry-lazy.test.ts tests/mcp/profiles.test.ts tests/mcp/http*.test.ts tests/mcp/stdio*.test.ts tests/mcp/shared tests/cli/shared-doctor.test.ts tests/cli/shared-update.test.ts`. Use the short root in design.md. Compare default probe, stdio handshake and EOF, HTTP, authentication, lock, takeover, handover, watch and drain before and after each step.
+- [ ] 4.3 Run the harness and contract suites above, affected version, health, history, policy, status, launcher, reach, context and OpenClaw tests. Preserve startup inventory and compare all original assertions, snapshots and golden data.
+
+## 5. Settlement and ownership
+
+- [ ] 5.1 Compare the read-only inventory and the settling facade across both steps. Check each original storage importer against its effective target. Show that settlement stays in storage and neither layout nor settlement reaches migration orchestration through imports or re-exports. Report dormant shim edges separately. Preserve the uncut storage and doctor rows for the final change.
+- [ ] 5.2 Verify `state-migrate.ts` in migration and `machine-state.ts` and `state-moves.ts` in storage. Trace the unchanged `restrictToOwner` call to `core/runtime/owner-acl.ts` through the shim and then directly. Check OpenClaw against the mapped PR 1 limits. Compare the installed path, ordinary path lookup and read-only peek on the same fixture. Record the precise evidence for the next change.
+
+## 6. Combined gate
+
+- [ ] 6.4 Run `TMPDIR="$short" bun run test` inside the isolated environment in `design.md`.
+- [ ] 6.5 Run `bunx tsc --noEmit -p .`.
+- [ ] 6.6 Run `bun run lint`.
+- [ ] 6.7 Run `bun run fmt:check`.
+- [ ] 6.8 Run `bun run check:paths`.
+- [ ] 6.9 Run `bun run sync-plugin-mirrors:check`.
+- [ ] 6.10 Run `bun run scripts/sync-version.ts --check`.
+- [ ] 6.11 Run `bun run catalog:check`, `bun run link-ratchet:check`, any additional required checks installed by the merged verification toolchain.
+- [ ] 6.12 Run `PATH="$PWD/scripts:$PATH" python -m unittest discover -s tests/python -v` in the CI environments on Linux and Windows. From `tests/python` with the same scripts directory on PATH, run `python -m unittest test_static_schemas -v`. Confirm `test_static_schemas_match_live_tools_list` ran against the live server on each platform. A missing or skipped case fails the gate.
+- [ ] 6.13 Run `bun run scripts/test-mcp-modes.ts --mode shared` with the CI forwarder setup. Verify shared server start, forwarding, lock ownership and handover.
+- [ ] 6.14 Run `bun run check:hermes-scan`.
+- [ ] 6.15 Run `bun test tests/scripts/registry-install.test.ts --timeout 30000` against the reconciled package.
+- [ ] 6.16 Run `openspec validate relocate-serving-and-migration --strict`. Check both diffs, actual distinct file count, untouched expectations, idempotence, shared file reconciliation, settlement evidence and remaining shims against the plan. Record all results before archive.
+
+## Workflow follow-up
+
+- Confirm all listed sections are complete and the implementation passed the gate. Run `openspec archive relocate-serving-and-migration --yes`.
+- Verify the archive contains this change and `openspec/specs/dependency-direction/spec.md` contains the accumulated requirements. Run `openspec validate dependency-direction --type spec --strict`. Limit archive edits to the dated move of this change and the accumulated specification. On resume verify an existing archive instead of archiving a second time.
+- After CI, inspect Windows shard measurements for every new test file. If any exceeds 5000 milliseconds, run `.github/scripts/windows-timings.sh <run-id>` once for that run and include the changed `.github/windows-test-timings.json`. Otherwise leave it unchanged.
+- Inspect Linux `validate-tests` shard summaries against the preceding successful base run. If new or changed tests cause shard durations to drift apart, run `.github/scripts/linux-timings.sh <run-id>` and include the changed `.github/linux-test-timings.json`. Otherwise leave it unchanged.
+- Use the measured run for the corresponding platform. If the shared file changed meanwhile, start with the latest base version and run the corresponding script again. Verify the resulting JSON retains unrelated entries and names existing test paths with forward slashes and exact case.
+- Resolve failed tests, missing measurements and incomplete shards before adjusting timing data. No other file is in scope for this phase.
