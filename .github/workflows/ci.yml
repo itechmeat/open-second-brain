@@ -1591,21 +1591,21 @@ jobs:
           exit 1
 
       - name: Download what each Linux shard ran
-        if: needs.validate-tests.result == 'success'
+        if: needs.validate-tests.result == 'success' && needs.execution.outputs.recover != 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: linux-timings-*
           path: ${{ runner.temp }}/shard-timings
 
       - name: Download the plan
-        if: needs.validate-tests.result == 'success' && env.SELECTION == 'affected'
+        if: needs.validate-tests.result == 'success' && needs.execution.outputs.recover != 'true' && env.SELECTION == 'affected'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: test-selection
           path: ${{ runner.temp }}/selection
 
       - name: Every assigned test file ran in exactly one Linux shard
-        if: needs.validate-tests.result == 'success'
+        if: needs.validate-tests.result == 'success' && needs.execution.outputs.recover != 'true'
         run: |
           plan=()
           [ "$SELECTION" = "affected" ] && plan=(--plan "$RUNNER_TEMP/selection/plan.json")
@@ -1696,21 +1696,21 @@ jobs:
           exit 1
 
       - name: Download what each Windows shard ran
-        if: needs.windows-tests.result == 'success'
+        if: needs.windows-tests.result == 'success' && needs.execution.outputs.recover != 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: windows-timings-*
           path: ${{ runner.temp }}/shard-timings
 
       - name: Download the plan
-        if: needs.windows-tests.result == 'success' && env.SELECTION == 'affected'
+        if: needs.windows-tests.result == 'success' && needs.execution.outputs.recover != 'true' && env.SELECTION == 'affected'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: test-selection
           path: ${{ runner.temp }}/selection
 
       - name: Every assigned test file ran in exactly one Windows shard
-        if: needs.windows-tests.result == 'success'
+        if: needs.windows-tests.result == 'success' && needs.execution.outputs.recover != 'true'
         run: |
           plan=()
           [ "$SELECTION" = "affected" ] && plan=(--plan "$RUNNER_TEMP/selection/plan.json")

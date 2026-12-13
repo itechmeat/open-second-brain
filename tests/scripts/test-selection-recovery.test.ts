@@ -349,6 +349,23 @@ describe.skipIf(!POSIX)("a plan lost after dispatch", () => {
     expect(run.jobs.get("full-suite")!.result).toBe("success");
   });
 
+  test("a recovery pass alone decides both checks: the primary plan is not read again", async () => {
+    const run = await deliver({
+      lose: (artifact, job, matrix) =>
+        lostForLinuxShard2(artifact, job, matrix) ||
+        (artifact === "test-selection" && (job === "validate" || job === "windows")),
+    });
+    expect(run.jobs.get("windows-tests")!.result).toBe("success");
+    expect(run.jobs.get("execution")!.outputs).toMatchObject({ recover: "true" });
+    for (const id of ["validate", "windows"]) {
+      const job = run.jobs.get(id)!;
+      const primary = job.instances[0]!.steps.filter(
+        (s) => s.ran && (s.name === "Download the plan" || s.name.includes("ran in exactly one")),
+      );
+      expect({ id, r: job.result, primary }).toEqual({ id, r: "success", primary: [] });
+    }
+  });
+
   test("an incomplete recovery fails both checks", async () => {
     const run = await deliver({
       lose: lostForLinuxShard2,
