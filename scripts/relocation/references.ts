@@ -12,6 +12,7 @@ import ts from "typescript";
 import { isRelativeSpecifier } from "../boundaries/resolve.ts";
 import {
   isMockModuleCall,
+  MOCK_MEMBER,
   parseSource,
   relativeSpecifier,
   resolvedPath,
@@ -166,22 +167,47 @@ function lineAndColumn(sourceFile: ts.SourceFile, position: number): string {
   return `${line + 1}:${character + 1}`;
 }
 
-/** The literal initializers of the `const` declarations of a file, by name. */
+/** The name a declaration binds, when it binds one identifier. */
+function boundName(node: ts.Node): ts.Identifier | null {
+  if (
+    ts.isVariableDeclaration(node) ||
+    ts.isParameter(node) ||
+    ts.isBindingElement(node) ||
+    ts.isFunctionDeclaration(node) ||
+    ts.isClassDeclaration(node) ||
+    ts.isEnumDeclaration(node) ||
+    ts.isImportClause(node) ||
+    ts.isImportSpecifier(node) ||
+    ts.isNamespaceImport(node) ||
+    ts.isImportEqualsDeclaration(node)
+  ) {
+    const name = node.name;
+    return name !== undefined && ts.isIdentifier(name) ? name : null;
+  }
+  return null;
+}
+
+/**
+ * Every binding of each name in a file: the literal initializer of a
+ * `const` declaration, or `null` for any other binding (a parameter, a
+ * `let`, an import, a declaration of another kind). A name is read only
+ * when its one binding is a literal constant, whatever scope the call is in.
+ */
 function constLiterals(sourceFile: ts.SourceFile): Map<string, Array<ts.StringLiteralLike | null>> {
   const found = new Map<string, Array<ts.StringLiteralLike | null>>();
   const visit = (node: ts.Node): void => {
-    if (
-      ts.isVariableDeclaration(node) &&
-      ts.isIdentifier(node.name) &&
-      ts.isVariableDeclarationList(node.parent) &&
-      (node.parent.flags & ts.NodeFlags.Const) !== 0
-    ) {
-      const list = found.get(node.name.text) ?? [];
-      const initializer = node.initializer;
+    const name = boundName(node);
+    if (name !== null) {
+      const list = found.get(name.text) ?? [];
+      const constant =
+        ts.isVariableDeclaration(node) &&
+        ts.isVariableDeclarationList(node.parent) &&
+        (node.parent.flags & ts.NodeFlags.Const) !== 0;
+      const initializer = constant ? node.initializer : undefined;
       list.push(
         initializer !== undefined && ts.isStringLiteralLike(initializer) ? initializer : null,
       );
-      found.set(node.name.text, list);
+      found.set(name.text, list);
     }
     ts.forEachChild(node, visit);
   };
@@ -197,7 +223,8 @@ export function mockEdits(
 ): { edits: ReferenceEdit[]; unreadable: string[] } {
   const edits: ReferenceEdit[] = [];
   const unreadable: string[] = [];
-  if (!text.includes("mock.module")) return { edits, unreadable };
+  // Every spelling of the call holds the member name; whitespace or a comment may stand before it.
+  if (!text.includes(MOCK_MEMBER)) return { edits, unreadable };
   const sourceFile = parseSource(path, text);
   let constants: Map<string, Array<ts.StringLiteralLike | null>> | null = null;
   const consider = (literal: ts.StringLiteralLike): void => {
@@ -231,10 +258,11 @@ export function mockEdits(
   return { edits, unreadable };
 }
 
-/** Drop edits that overlap an earlier one. */
+/** Drop edits that overlap an earlier one, the longest first at one start. */
 export function disjointEdits<T extends TextEdit>(edits: ReadonlyArray<T>): T[] {
   const kept: T[] = [];
-  for (const edit of edits.toSorted((a, b) => a.start - b.start)) {
+  // At one start the longer edit wins: it covers the complete path, whatever order the moves came in.
+  for (const edit of edits.toSorted((a, b) => a.start - b.start || b.end - a.end)) {
     const last = kept.at(-1);
     if (last !== undefined && edit.start < last.end) continue;
     kept.push(edit);

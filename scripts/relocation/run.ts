@@ -266,20 +266,24 @@ export function runCommand(options: RunOptions): RunResult {
     if ("error" in other) return inputError(options, "plan-invalid", `${file}: ${other.error}`);
     others.push({ label: file, plan: other.plan });
   }
+  // The whole preflight reads the tree and writes nothing: a file it cannot read is an input error.
   let facts: TreeFacts;
+  let outcome: Outcome;
+  let refusals: Refusal[];
+  let report: Report;
   try {
     facts = new TreeFacts(options.root);
+    outcome = computePlan(facts, primary.plan, options.command);
+    const otherCommand = options.command === "check" ? "move" : options.command;
+    const compared = others.map(({ label, plan }) => ({
+      label,
+      outcome: computePlan(facts, plan, otherCommand),
+    }));
+    refusals = [...outcome.refusals, ...overlapRefusals(outcome, compared)];
+    report = assemble(facts, options, outcome, refusals);
   } catch (error) {
     return inputError(options, "usage", `cannot read the tree: ${(error as Error).message}`);
   }
-  const outcome = computePlan(facts, primary.plan, options.command);
-  const otherCommand = options.command === "check" ? "move" : options.command;
-  const compared = others.map(({ label, plan }) => ({
-    label,
-    outcome: computePlan(facts, plan, otherCommand),
-  }));
-  const refusals = [...outcome.refusals, ...overlapRefusals(outcome, compared)];
-  const report = assemble(facts, options, outcome, refusals);
   if (refusals.length > 0) return { exitCode: EXIT_REFUSED, report };
   if (options.dryRun || options.command === "check") return { exitCode: EXIT_OK, report };
 

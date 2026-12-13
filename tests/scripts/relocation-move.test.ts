@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { disjointEdits } from "../../scripts/relocation/references.ts";
 import { FOLLOW_UP } from "../../scripts/relocation/run.ts";
 import { SHIM_PREFIX } from "../../scripts/relocation/types.ts";
 import { readTree, relocationFixtures, snapshotTree, UNTIL } from "../helpers/relocation-tree.ts";
@@ -181,11 +182,13 @@ describe("references that are not imports", () => {
     const test1 = `import { mock } from "bun:test";\nmock.module("../src/cli/a.ts", () => ({}));\nmock.module("node:fs", () => ({}));\n`;
     const test2 = `const TARGET = "../../src/cli/a.ts";\nmock.module(TARGET, () => ({}));\n`;
     const test3 = `import { join } from "node:path";\nmock.module(join("..", "src"), () => ({}));\nfunction f(p: string) { mock.module(p, () => ({})); }\n`;
+    const test4 = `const TARGET = "../src/cli/a.ts";\nfunction g(TARGET: string) { mock.module(TARGET, () => ({})); }\nmock /* spaced */ .module("../src/cli/a.ts", () => ({}));\n`;
     const root = tree({
       [A]: BODY,
       "tests/one.test.ts": test1,
       "tests/deep/two.test.ts": test2,
       "tests/three.test.ts": test3,
+      "tests/four.test.ts": test4,
     });
     const report = moveOk(root, [A, A_NEW]);
     expect(readTree(root, "tests/one.test.ts")).toBe(
@@ -195,7 +198,11 @@ describe("references that are not imports", () => {
       test2.replace("../../src/cli/a.ts", "../../src/core/moved/a.ts"),
     );
     expect(readTree(root, "tests/three.test.ts")).toBe(test3);
+    expect(readTree(root, "tests/four.test.ts")).toBe(
+      test4.replace('module("../src/cli/a.ts"', 'module("../src/core/moved/a.ts"'),
+    );
     expect(report.notes).toEqual([
+      "unreadable mock argument: tests/four.test.ts:2:42",
       "unreadable mock argument: tests/three.test.ts:2:13",
       "unreadable mock argument: tests/three.test.ts:3:37",
     ]);
@@ -252,5 +259,15 @@ describe("regeneration commands", () => {
       "src/openclaw/y.ts": `export const y = 1;\n`,
     });
     expect(moveOk(apart, [A, A_NEW]).followUp).not.toContain(FOLLOW_UP.openclaw);
+  });
+});
+
+describe("overlapping reference edits", () => {
+  test("at one start the longer edit is kept, in either order", () => {
+    const short = { start: 4, end: 14, text: "src/b/x.ts" };
+    const long = { start: 4, end: 21, text: "src/b/y.ts" };
+    const later = { start: 30, end: 35, text: "z" };
+    expect(disjointEdits([short, long, later])).toEqual([long, later]);
+    expect(disjointEdits([long, short, later])).toEqual([long, later]);
   });
 });

@@ -159,6 +159,20 @@ function isPropertyName(node: ts.Identifier): boolean {
   return ts.isMethodDeclaration(parent) && parent.name === node;
 }
 
+/**
+ * Whether `node`, parentheses looked through, is the object of a member
+ * access by name. Any other use of `import.meta` (destructuring, an
+ * alias, a computed member) may read the location and counts as a read.
+ */
+function isMemberObject(node: ts.Node): boolean {
+  let outer = node;
+  while (outer.parent !== undefined && ts.isParenthesizedExpression(outer.parent)) {
+    outer = outer.parent;
+  }
+  const member = outer.parent === undefined ? null : memberAccess(outer.parent);
+  return member !== null && member.object === node;
+}
+
 /** What the code of a file says about how it is run and where it is. */
 export interface CodeFacts {
   readonly testsMain: boolean;
@@ -174,6 +188,8 @@ export function codeFacts(sourceFile: ts.SourceFile): CodeFacts {
     if (member !== null && isImportMeta(member.object)) {
       if (member.name === "main") testsMain = true;
       if (LOCATION_MEMBERS.has(member.name)) readsLocation = true;
+    } else if (isImportMeta(node as ts.Expression) && !isMemberObject(node)) {
+      readsLocation = true;
     } else if (ts.isIdentifier(node) && LOCATION_GLOBALS.has(node.text) && !isPropertyName(node)) {
       readsLocation = true;
     } else if (ts.isCallExpression(node) && isDynamicImport(node) && rawImportOf(node) === null) {
@@ -199,6 +215,10 @@ export function shimExportSites(sourceFile: ts.SourceFile): SpecifierSite[] {
   return sites;
 }
 
+/** The object and the member of a mock call, `mock.module(...)`. */
+const MOCK_OBJECT = "mock";
+export const MOCK_MEMBER = "module";
+
 /** Whether a call is `mock.module(...)`. */
 export function isMockModuleCall(node: ts.Node): node is ts.CallExpression {
   if (!ts.isCallExpression(node)) return false;
@@ -206,8 +226,8 @@ export function isMockModuleCall(node: ts.Node): node is ts.CallExpression {
   return (
     ts.isPropertyAccessExpression(callee) &&
     ts.isIdentifier(callee.expression) &&
-    callee.expression.text === "mock" &&
-    callee.name.text === "module"
+    callee.expression.text === MOCK_OBJECT &&
+    callee.name.text === MOCK_MEMBER
   );
 }
 

@@ -16,6 +16,10 @@ export type PlanResult = { readonly plan: Plan } | { readonly error: string };
 const PLAN_KEYS: ReadonlyArray<string> = ["moves", "until"];
 const MOVE_KEYS: ReadonlyArray<string> = ["from", "to"];
 const DRIVE_PREFIX = /^[A-Za-z]:/;
+/** A control character or a quote, which a path written into a string literal cannot hold. */
+const UNSAFE_PATH_CHARACTER = /[\p{Cc}"'`]/u;
+/** A character that ends a line comment, which the `until` text of a shim header cannot hold. */
+const LINE_TERMINATOR = /[\r\n\u2028\u2029]/;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -30,6 +34,9 @@ function hasExactKeys(value: Record<string, unknown>, keys: ReadonlyArray<string
 export function planPathError(path: unknown): string | null {
   if (typeof path !== "string" || path.length === 0) return "a path is not a nonempty string";
   if (path.includes("\\")) return `${path} holds a backslash`;
+  if (UNSAFE_PATH_CHARACTER.test(path)) {
+    return `${JSON.stringify(path)} holds a control character or a quote`;
+  }
   if (DRIVE_PREFIX.test(path)) return `${path} has a drive prefix`;
   for (const part of path.split("/")) {
     if (part === "") return `${path} has an empty component`;
@@ -44,7 +51,7 @@ export function validatePlan(value: unknown): PlanResult {
     return { error: "a plan is an object with exactly the keys until and moves" };
   }
   const { until, moves } = value;
-  if (typeof until !== "string" || until.trim() === "" || /[\r\n]/.test(until)) {
+  if (typeof until !== "string" || until.trim() === "" || LINE_TERMINATOR.test(until)) {
     return { error: "until is not a nonblank single-line string" };
   }
   if (!Array.isArray(moves) || moves.length === 0)
@@ -63,7 +70,31 @@ export function validatePlan(value: unknown): PlanResult {
     }
     parsed.push({ from: move["from"] as string, to: move["to"] as string });
   }
+  const conflict = destinationConflict(parsed.map((move) => move.to));
+  if (conflict !== null) return { error: conflict };
   return { plan: { until, moves: parsed } };
+}
+
+/**
+ * Why two destinations cannot both be written, or `null`: they differ
+ * only in case (one file on a case-insensitive file system), or one is
+ * a directory of the other.
+ */
+function destinationConflict(destinations: ReadonlyArray<string>): string | null {
+  const folded = new Map<string, string>();
+  for (const to of destinations) {
+    const key = to.toLowerCase();
+    const other = folded.get(key);
+    if (other !== undefined) return `${other} and ${to} differ only in case`;
+    folded.set(key, to);
+  }
+  for (const to of destinations) {
+    for (let slash = to.indexOf("/"); slash >= 0; slash = to.indexOf("/", slash + 1)) {
+      const ancestor = folded.get(to.slice(0, slash).toLowerCase());
+      if (ancestor !== undefined) return `${to} lies below the destination ${ancestor}`;
+    }
+  }
+  return null;
 }
 
 /** Read and validate the plan in `file`. */

@@ -26,7 +26,25 @@ describe("invalid plans exit 2 and change nothing", () => {
     ["no until", { moves: [move] }],
     ["a blank until", { until: "  ", moves: [move] }],
     ["a multi-line until", { until: "one\ntwo", moves: [move] }],
+    ["a line separator in until", { until: "one\u2028two", moves: [move] }],
+    ["a paragraph separator in until", { until: "one\u2029two", moves: [move] }],
     ["empty moves", { until: UNTIL, moves: [] }],
+    ["a NUL character", { until: UNTIL, moves: [{ from: A, to: "src/core/m/b\u0000.ts" }] }],
+    ["a quote", { until: UNTIL, moves: [{ from: A, to: 'src/core/m/a"b.ts' }] }],
+    [
+      "destinations that differ only in case",
+      {
+        until: UNTIL,
+        moves: [move, { from: "src/cli/b.ts", to: "src/core/moved/A.ts" }],
+      },
+    ],
+    [
+      "a destination below another destination",
+      {
+        until: UNTIL,
+        moves: [move, { from: "src/cli/b.ts", to: `${A_NEW}/b.ts` }],
+      },
+    ],
     ["a move with an extra key", { until: UNTIL, moves: [{ ...move, why: "x" }] }],
     ["a backslash", { until: UNTIL, moves: [{ from: "src\\cli\\a.ts", to: A_NEW }] }],
     ["a drive prefix", { until: UNTIL, moves: [{ from: "C:/src/a.ts", to: A_NEW }] }],
@@ -241,6 +259,11 @@ describe("what the shim procedure excludes", () => {
     ).toBeNull();
     expect(refusalOf({ [A]: `export const u = import.meta.url;\n` })).toBe("path-sensitive");
     expect(refusalOf({ [A]: `export const u = import.meta["dir"];\n` })).toBe("path-sensitive");
+    expect(refusalOf({ [A]: `export const { url } = import.meta;\n` })).toBe("path-sensitive");
+    expect(refusalOf({ [A]: `const m = (import.meta);\nexport const u = m.url;\n` })).toBe(
+      "path-sensitive",
+    );
+    expect(refusalOf({ [A]: `export const t = (import.meta).env;\n` })).toBeNull();
     expect(refusalOf({ [A]: `export const d = __dirname;\n` })).toBe("path-sensitive");
     expect(refusalOf({ [A]: `/* import.meta.url */ export const s = "__filename";\n` })).toBeNull();
     expect(refusalOf({ [A]: `export const o = { __dirname: 1 };\n` })).toBeNull();
