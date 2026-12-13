@@ -82,8 +82,8 @@ Nothing else changes in any phase: no file under `src/`, `plugins/`, `docs/`, `.
 
 ## 8. Archive (same pull request)
 
-- [ ] 8.1 Tick this box and 8.2 first, so that the list holds no open box, as every archived list does. Then run `openspec archive mcp-surface-snapshot --yes`. It moves this directory to `openspec/changes/archive/<date>-mcp-surface-snapshot/` and writes `openspec/specs/mcp-surface-snapshot/spec.md`.
-- [ ] 8.2 After the command: `openspec validate mcp-surface-snapshot --type spec --strict` passes, and `git status --short --untracked-files=all` lists only paths under `openspec/`. Commit the archive on the branch, then push the branch and open the pull request with the summary.
+- [x] 8.1 Tick this box and 8.2 first, so that the list holds no open box, as every archived list does. Then run `openspec archive mcp-surface-snapshot --yes`. It moves this directory to `openspec/changes/archive/<date>-mcp-surface-snapshot/` and writes `openspec/specs/mcp-surface-snapshot/spec.md`.
+- [x] 8.2 After the command: `openspec validate mcp-surface-snapshot --type spec --strict` passes, and `git status --short --untracked-files=all` lists only paths under `openspec/`. Commit the archive on the branch, then push the branch and open the pull request with the summary. Pushing and opening the pull request belong to the pull request preparation that follows this run.
 
 ## After CI (same pull request; a procedure without boxes, because the archived list holds none that is open)
 
