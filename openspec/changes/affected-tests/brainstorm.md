@@ -2,22 +2,34 @@
 
 ## Problem
 
-A pure document edit should wait only for static checks. A narrower run for code needs evidence that all possible consumers of every changed path are covered. A daily complete run can expose some mistakes but cannot justify a guess.
+Open Second Brain runs thousands of tests for changes that affect only a few files. A document correction should run no tests. A source change should run the tests that can observe it. A daily complete run and a complete release gate provide independent protection.
 
-## Related work
+## Evidence from the tree
 
-- The boundary extractor exposes raw imports. Its filtered graph loses edges between test helpers. The module catalogue records plans for source modules and cannot establish test reach.
-- The startup smoke test discovers modules in a child process. The common Bun preload reaches both process helpers and the MCP server. Neither case is described by imports from individual test files alone.
-- The current scope script skips some Windows and macOS runs. Linux checks timing uploads against tracked tests, while Windows can pass an empty shard. Python discovery and the live schema assertion also run in the static job.
-- Release verification currently accepts check names and otherwise reruns on Linux. A green subset would make that evidence insufficient.
+- The boundary extractor exposes raw imports. Its filtered graph drops edges between importers outside `src/`. Selection needs the raw edges.
+- The startup smoke child discovers source modules at runtime. A visible importer alone cannot identify every consumer.
+- The common Bun preload reaches cleanup helpers and currently imports shared server setup eagerly. Shared mode belongs only to its MCP test population.
+- The current common setup also imports heavyweight modules for three constants. Removing those imports reduces its closure.
+- Even after that separation, the store and machine-state imports reach `src/core/store/seen-shards.ts`, which uses a literal `require` of `./local-lock.ts`.
+- A read-only runtime import census of the current tree found 2,923 test files. Explicit closures of 2,392 files contain a loading form or computed import. Explicit closures of 2,555 contain a C3 process signal. Treating every syntactic occurrence as an unavoidable dependency on every change would exceed the real-tree acceptance limits.
+- Tests inspect files under `openspec/`. Mixed document changes need to include those readers.
+- The module boundary report exists before the baseline gate. The current tree has no boundary baseline data file. The future gate defines its exact paths.
+- Python discovery and the live schema assertion currently run in static work. An isolated TypeScript test edit cannot change the live server.
+- Release verification currently accepts check names or reruns on Linux. A successful subset cannot establish complete release coverage.
 
 ## Decision
 
-Use the existing document rule only for a whole verified change. For ordinary tests and helpers, use complete runtime reach and require proof of independence for every omission. Default to the complete suite whenever proof is absent. Verify what ran against one plan, retain the historical decision and check surviving daily failures against push boundaries.
+Use a verified document exemption, runtime import reach and conservative per-test classification of indirect dependencies. Resolve exact loads and bound identifiable operations before assigning broad consumers. Preserve broad coverage whenever a narrower target cannot be established.
+
+Handle common and shared preloads separately. Select boundary metadata consumers. Require actual affected decisions with bounded file counts on the repository tree.
+
+Record what ran. Use the failed daily run itself as the only signal and investigate surviving failures with existing execution evidence and bounded file replay.
 
 ## Alternatives
 
-- Runner change filtering, directory maps and literal path searches cannot account for dynamic discovery.
-- A preload edge for every test captures common dependencies. Using it to classify each test as a process starter confuses common setup with explicit imports.
-- Recomputing historical selections loses the actual push range, rules and recovery decisions. Replaying every commit spends time without providing finer evidence about the run that made the decision.
-- An external notification would publish information beyond the scheduled run.
+- Directory maps omit cross-area imports.
+- A global fallback for each open operation prevents meaningful selection.
+- Counting every process import or literal loader in a transitive module closure as an arbitrary executable dependency prevents the required reduction on this tree.
+- Timing thresholds can expand an otherwise valid selection because one platform has expensive process tests.
+- Recomputing old selections loses the actual push ranges, rule versions and recovery decisions.
+- Replaying every commit or publishing separate notifications adds cost without improving the required daily signal.
