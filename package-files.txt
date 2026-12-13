@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 8632519 bytes
-# Maximum unpacked size: 29284638 bytes
+# Maximum packed size: 8633356 bytes
+# Maximum unpacked size: 29289534 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -1194,6 +1194,7 @@ src/core/brain/sessions/hermes.ts
 src/core/brain/sessions/import.ts
 src/core/brain/sessions/index.ts
 src/core/brain/sessions/mining-census.ts
+src/core/brain/sessions/module.json
 src/core/brain/sessions/opencode.ts
 src/core/brain/sessions/read-lines.ts
 src/core/brain/sessions/registry.ts

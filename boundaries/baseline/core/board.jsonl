@@ -3,4 +3,13 @@
 {"rule":"C2","file":"src/core/board/opener.ts","count":1}
 {"rule":"C2","file":"src/core/board/show.ts","count":2}
 {"rule":"C3","file":"src/core/board/opener.ts","count":1}
+{"rule":"D1","file":"src/core/board/capture-health.ts","target":"src/core/brain/sessions/types.ts"}
+{"rule":"D1","file":"src/core/board/provenance.ts","target":"src/core/brain/sessions/head.ts"}
+{"rule":"D1","file":"src/core/board/provenance.ts","target":"src/core/brain/sessions/registry.ts"}
+{"rule":"D1","file":"src/core/board/provenance.ts","target":"src/core/brain/sessions/types.ts"}
+{"rule":"D1","file":"src/core/board/session-logs.ts","target":"src/core/brain/sessions/discover.ts"}
+{"rule":"D1","file":"src/core/board/session-logs.ts","target":"src/core/brain/sessions/dream-transcript.ts"}
+{"rule":"D1","file":"src/core/board/session-logs.ts","target":"src/core/brain/sessions/head.ts"}
+{"rule":"D1","file":"src/core/board/session-logs.ts","target":"src/core/brain/sessions/registry.ts"}
+{"rule":"D1","file":"src/core/board/session-logs.ts","target":"src/core/brain/sessions/types.ts"}
 {"rule":"R4","file":"src/core/board/session-paths.ts","target":"src/core/brain/time.ts"}

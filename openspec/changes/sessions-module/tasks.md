@@ -50,20 +50,20 @@ Read `openspec/project.md`, `docs/module-conventions.md`, `docs/module-catalogue
   - It contains only `export { ... } from "./<file>.ts";` and `export type { ... } from "./<file>.ts";` statements, grouped by the eight files of the Decision 3 table.
   - `isSessionAdapterId` is forwarded from `./types.ts`.
   - The file has no other statement and no default export.
-- [ ] 2.3 Create `src/core/brain/sessions/module.json`.
+- [x] 2.3 Create `src/core/brain/sessions/module.json`.
   - It holds `layer` `"host"`, `tier` 1, `allow` `["core/paths"]`, and `exceptions` sorted by `imports`.
   - There is one entry for each `exception` line that the dependency command of Decision 7 now prints: 34 in all. Each `imports` path is relative to `src/`. Each `until` is the text the Decision 2 table gives for the file's planned owner, with `<owner>` replaced by the module name.
   - Rerun that command. It must print `allow core/paths` and exactly the 34 entries.
-- [ ] 2.4 Run `bun test tests/contract/sessions-door.test.ts tests/contract/sessions-promises.test.ts tests/cli/import-session-door.test.ts`. All three pass. If a promise fails on the unchanged behaviour, stop and report it. Do not change product code to make it pass.
+- [x] 2.4 Run `bun test tests/contract/sessions-door.test.ts tests/contract/sessions-promises.test.ts tests/cli/import-session-door.test.ts`. All three pass. If a promise fails on the unchanged behaviour, stop and report it. Do not change product code to make it pass.
 
 ## 3. Consumers (design Decisions 4 and 5; spec: door or recorded edge, nothing loaded beyond doors and the declared dependency)
 
 - [x] 3.1 In `src/cli/brain/verbs/import-session.ts`, replace the six imports of `../../../core/brain/sessions/*.ts` with one value import and one whole `import type` statement from `../../../core/brain/sessions/index.ts`. Keep the same names. `isSessionAdapterId`, which the file took from `registry.ts`, now comes through the door from `types.ts`, the same binding.
 - [x] 3.2 Leave `src/core/brain/handoff.ts` and every other importer named in the Decision 4 table, and every test, unchanged. `handoff.ts` fails condition 3: its edge is a listed cut, and moving it would rewrite `boundaries/cycle-cuts.jsonl`.
-- [ ] 3.3 Check the load and the edges.
+- [x] 3.3 Check the load and the edges.
   - Run the load-point listing and redirect it to `"$T/head/load.json"`. Run the load comparison. It prints `load points 316 added 19 findings 0`.
   - Rerun the inner-edge count. It prints `source 11 29` and `importers 52 89`.
-- [ ] 3.4 Run `bun test tests/cli/import-session-door.test.ts tests/cli/import-session-roles.test.ts tests/cli/session-discovery.test.ts tests/core/brain/handoff.test.ts tests/core/brain/handoff-rederive-authority.test.ts tests/core/architecture/import-cycles.test.ts`. All pass.
+- [x] 3.4 Run `bun test tests/cli/import-session-door.test.ts tests/cli/import-session-roles.test.ts tests/cli/session-discovery.test.ts tests/core/brain/handoff.test.ts tests/core/brain/handoff-rederive-authority.test.ts tests/core/architecture/import-cycles.test.ts`. All pass.
 
 ## 4. Contract page (design Decision 6; spec: promises)
 
@@ -76,23 +76,23 @@ Read `openspec/project.md`, `docs/module-conventions.md`, `docs/module-catalogue
 
 ## 5. Records (design Decision 7)
 
-- [ ] 5.1 Run `bun run boundaries:update -- --base origin/main`, then `bun run boundaries:check -- --base origin/main`, which prints `boundaries: ok`. A second update leaves identical bytes. Compare the baseline with `origin/main` by `(rule, file, target)`:
+- [x] 5.1 Run `bun run boundaries:update -- --base origin/main`, then `bun run boundaries:check -- --base origin/main`, which prints `boundaries: ok`. A second update leaves identical bytes. Compare the baseline with `origin/main` by `(rule, file, target)`:
   - D1 entries are added for exactly the 118 edges that the inner-edge count reports: 89 in `core/brain/sessions.jsonl`, 15 in `core/brain.jsonl`, 9 in `core/board.jsonl`, 3 in `cli.jsonl`, 1 in `mcp.jsonl` and 1 in the new `core/runtime.jsonl`.
   - The three R4 entries of `boundaries/baseline/core/brain/sessions.jsonl` are gone.
   - `boundaries/recorded.txt` gains `module core/brain/sessions`.
   - Nothing else grows, and `boundaries/cycle-cuts.jsonl` is unchanged.
-- [ ] 5.2 Compare `bun run boundaries:report -- --json` with the base:
+- [x] 5.2 Compare `bun run boundaries:report -- --json` with the base:
   - `units.declared` and `declarations.total` are both 5.
   - `modules` shows 5 declared, 34 exceptions and 6 shims.
   - `fileCycles` and `unitCycles` are identical.
 
   Compare `bun run boundaries:cycles -- --json`: no new proposal, and the `proposals`, `listed` and `unlisted` counts are those of the base.
-- [ ] 5.3 Update the catalogue.
+- [x] 5.3 Update the catalogue.
   - In both `docs/module-catalogue.json` and `docs/module-catalogue.md`, the `core/brain/sessions` row takes `allow: ["core/paths"]` and an `intended` list of the 19 other modules its `allow` named on the base, in the order Decision 7 gives. In the Markdown row, the last column reads `` `core/paths`; intended: `` followed by those 19 names, each in backticks, separated by commas.
   - In `docs/module-catalogue.md`, the status names five directories with a `module.json`, and hypothesis 17 adds that the unit `core/brain/sessions` is declared alone with 34 exceptions, and that the other feeding units and groups join when they are claimed.
   - Set `O2B_CATALOGUE_AID=openspec/changes/archive/2026-12-13-module-catalogue/measure.py`. Both `python3 -I "$O2B_CATALOGUE_AID" check docs/module-catalogue.json` and `python3 -I "$O2B_CATALOGUE_AID" doc docs/module-catalogue.json docs/module-catalogue.md` print `RESULT pass`.
-- [ ] 5.4 Run `bun run scripts/pack-manifest.ts --write`. Check that `package-files.txt` gains only `src/core/brain/sessions/index.ts` and `src/core/brain/sessions/module.json`, then run `bun run pack:check`.
-- [ ] 5.5 Run `bunx bun@1.4.4 run build:openclaw`. If `openclaw/index.js` changed, build again in a temporary directory and confirm the bytes are identical. Otherwise leave the file unchanged.
+- [x] 5.4 Run `bun run scripts/pack-manifest.ts --write`. Check that `package-files.txt` gains only `src/core/brain/sessions/index.ts` and `src/core/brain/sessions/module.json`, then run `bun run pack:check`.
+- [x] 5.5 Run `bunx bun@1.4.4 run build:openclaw`. If `openclaw/index.js` changed, build again in a temporary directory and confirm the bytes are identical. Otherwise leave the file unchanged.
 
 ## 6. Acceptance (design "Acceptance")
 
