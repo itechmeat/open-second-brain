@@ -29,7 +29,7 @@ import { Database } from "bun:sqlite";
 import { closeSync, mkdirSync, openSync, statSync, writeSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { DIAGNOSTIC_SIGNALS } from "../../src/core/brain/diagnostics.ts";
+import { DIAGNOSTIC_SIGNALS } from "../../src/core/brain/policy/signals/registry.ts";
 import { indexVault } from "../../src/core/search/indexer.ts";
 import { Store } from "../../src/core/search/store.ts";
 import {

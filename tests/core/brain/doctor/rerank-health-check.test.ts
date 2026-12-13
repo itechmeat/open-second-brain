@@ -15,7 +15,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { DIAGNOSTIC_SIGNALS } from "../../../../src/core/brain/diagnostics.ts";
+import { DIAGNOSTIC_SIGNALS } from "../../../../src/core/brain/policy/signals/registry.ts";
 import type { DoctorCheckContext } from "../../../../src/core/brain/doctor/check.ts";
 import { EMBEDDING_SUNSET_WARNING_WINDOW_DAYS } from "../../../../src/core/brain/doctor/embedding-sunset-check.ts";
 import {

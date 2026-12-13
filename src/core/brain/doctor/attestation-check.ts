@@ -47,9 +47,7 @@ import { verifyAttestation } from "../attestation/verify.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
 import { pushUncertain } from "./uncertain-stream.ts";
-
-/** The one code every finding of this check carries. */
-export const ATTESTATION_CHECK_CODE = "attestation-stale-or-diverged";
+import { ATTESTATION_CHECK_CODE } from "../policy/signals/check-codes.ts";
 
 /** The attestation family could not be read, so its state is unknown. */
 export const ATTESTATION_STATE_UNMEASURED_CODE = "attestation-state-unmeasured";

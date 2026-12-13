@@ -16,11 +16,8 @@ import { runDoctor } from "../../core/brain/doctor.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { annotateEntityAliasIssues } from "../../core/brain/doctor/entity-alias-verdicts.ts";
 import { verdictFields } from "../../core/decision-model/pair-verdict.ts";
-import {
-  applyRepair,
-  doctorIssueRefs,
-  type DoctorIssueNaming,
-} from "../../core/brain/diagnostics.ts";
+import { applyRepair, doctorIssueRefs } from "../../core/brain/diagnostics.ts";
+import { type DoctorIssueNaming } from "../../core/brain/policy/signals/naming.ts";
 import { nextCommandField } from "../../core/brain/next-step.ts";
 import { NO_EXIT_KEY, noExitReasons } from "../../core/brain/doctor-exits.ts";
 import { buildOperatorSnapshot } from "../../core/brain/operator-snapshot.ts";

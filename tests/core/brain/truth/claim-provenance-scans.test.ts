@@ -19,7 +19,7 @@ import { join } from "node:path";
 
 import { appendClaimEvent } from "../../../../src/core/brain/truth/store.ts";
 import { TRANSPORT_REACH } from "../../../../src/core/graph/transport-reach.ts";
-import { claimEventsReport } from "../../../../src/mcp/brain/knowledge-tools.ts";
+import { claimEventsReport } from "../../../../src/core/brain/truth/claim-events-report.ts";
 
 // The counters live beside forwarding mocks installed over the three
 // ledger-reader modules. Captured before the mock is installed, or the

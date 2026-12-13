@@ -39,8 +39,8 @@ import { join } from "node:path";
 
 import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
-import { DIAGNOSTIC_SIGNALS } from "../../../../src/core/brain/diagnostics.ts";
-import { ENTITY_QUOTE_VARIANT_COLLISION_CODE } from "../../../../src/core/brain/entities/canonical.ts";
+import { DIAGNOSTIC_SIGNALS } from "../../../../src/core/brain/policy/signals/registry.ts";
+import { ENTITY_QUOTE_VARIANT_COLLISION_CODE } from "../../../../src/core/brain/policy/signals/check-codes.ts";
 import { entityRegistryCheck } from "../../../../src/core/brain/doctor/entity-checks.ts";
 import {
   archiveEntity,

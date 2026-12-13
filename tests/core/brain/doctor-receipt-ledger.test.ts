@@ -182,7 +182,8 @@ describe("receiptLedgerCheck", () => {
   );
 
   test("both codes are classified: growth registered, unmeasured excused with a reason", async () => {
-    const { DIAGNOSTIC_SIGNALS } = await import("../../../src/core/brain/diagnostics.ts");
+    const { DIAGNOSTIC_SIGNALS } =
+      await import("../../../src/core/brain/policy/signals/registry.ts");
     const { DOCTOR_EXIT_EXCLUSIONS } = await import("../../../src/core/brain/doctor-exits.ts");
     expect(DIAGNOSTIC_SIGNALS.get(RECEIPT_LEDGER_GROWTH_CODE)?.nextCommand).toBe(
       "o2b brain receipts scan",

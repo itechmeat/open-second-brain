@@ -22,7 +22,7 @@ import { TRANSPORT_REACH, type TransportReach } from "../core/graph/transport-re
 import { ENTITY_STATUS_SCOPE, vaultPageInStatusScope } from "../core/brain/entities/page-scope.ts";
 import { deriveRuntimeAgentName, normalizeAgentArgument } from "../core/agent-identity.ts";
 import { vaultRelative as vaultRelativePath } from "../core/path-safety.ts";
-import { vaultPathField } from "../mcp/vault-path-field.ts";
+import { vaultPathField } from "../core/runtime/vault-path-field.ts";
 
 /**
  * What this runtime establishes about the caller of its tools.

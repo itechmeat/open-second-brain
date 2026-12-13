@@ -6,6 +6,7 @@
  * answers on, a lock no process holds.
  */
 
+import { sharedPaths } from "../../src/core/serving/index.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -15,10 +16,10 @@ import { SHARED_CODE_ROOT } from "../../src/cli/mcp-shared.ts";
 import { checkSharedMcp, forwarderBinaryOf } from "../../src/cli/shared-doctor.ts";
 import { SERVER_VERSION } from "../../src/mcp/protocol.ts";
 import { takeSharedLock, type SharedLock } from "../../src/mcp/shared/lock.ts";
-import { sharedPaths } from "../../src/mcp/shared/protocol.ts";
 import { startSharedServer, type SharedServerHandle } from "../../src/mcp/shared/server.ts";
 import { helloFor, openShared } from "../helpers/shared-client.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
+import { MCP_ASSEMBLY } from "../../src/mcp/server.ts";
 
 const mkTemp = tempDirs();
 const servers: SharedServerHandle[] = [];
@@ -85,6 +86,7 @@ describe.skipIf(!posix)("o2b doctor: the shared MCP process", () => {
     if (lock === "held" || lock === "unavailable") throw new Error(`lock ${lock}`);
     locks.push(lock);
     const handle = await startSharedServer({
+      assembly: MCP_ASSEMBLY,
       socketPath: paths.socket,
       configPath: s.config,
       root: SHARED_CODE_ROOT,
@@ -122,6 +124,7 @@ describe.skipIf(!posix)("o2b doctor: the shared MCP process", () => {
     if (lock === "held" || lock === "unavailable") throw new Error(`lock ${lock}`);
     locks.push(lock);
     const handle = await startSharedServer({
+      assembly: MCP_ASSEMBLY,
       socketPath: paths.socket,
       configPath: s.config,
       root: SHARED_CODE_ROOT,
@@ -184,6 +187,7 @@ describe.skipIf(!posix)("o2b doctor: the shared MCP process", () => {
     const lock = await takeSharedLock(paths.lock);
     if (lock === "held" || lock === "unavailable") throw new Error(`lock ${lock}`);
     const handle = await startSharedServer({
+      assembly: MCP_ASSEMBLY,
       socketPath: paths.socket,
       configPath: s.config,
       root: SHARED_CODE_ROOT,

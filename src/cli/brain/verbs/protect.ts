@@ -13,7 +13,7 @@ import {
   type ProtectCompute,
   type UnprotectResult,
 } from "../../../core/brain/protect.ts";
-import type { LaneConsentVerdict } from "../../../core/brain/diagnostics.ts";
+import type { LaneConsentVerdict } from "../../../core/brain/policy/signals/consent.ts";
 import { hookAuditDir } from "../../../core/brain/paths.ts";
 import { appendAuditRecord } from "../../../core/reliability/audit.ts";
 import { renderUnifiedDiff } from "../../../core/diff.ts";

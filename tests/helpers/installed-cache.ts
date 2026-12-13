@@ -20,7 +20,7 @@ import { chmodSync, cpSync, mkdirSync, realpathSync, symlinkSync, writeFileSync 
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { CLI_NAMES } from "../../src/cli/launcher-layout.ts";
+import { CLI_NAMES } from "../../src/core/install/launcher-layout.ts";
 
 /** The three commands of the bin folder, as `src/cli/launcher-layout.ts` names them. */
 export { CLI_NAMES };

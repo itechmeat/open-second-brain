@@ -13,7 +13,10 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { DIAGNOSTIC_SIGNALS, resolveSignal } from "../../../src/core/brain/diagnostics.ts";
+import {
+  DIAGNOSTIC_SIGNALS,
+  resolveSignal,
+} from "../../../src/core/brain/policy/signals/registry.ts";
 import { resolveNextStep } from "../../../src/core/brain/next-step.ts";
 
 /** A code no registry entry uses, and none plausibly will. */

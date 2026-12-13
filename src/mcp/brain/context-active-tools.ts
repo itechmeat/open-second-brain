@@ -60,7 +60,7 @@ import {
   type VaultMissing,
   type VaultUnreachable,
 } from "../tool-contract.ts";
-import { vaultPathField } from "../vault-path-field.ts";
+import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
 import { deliveryView } from "./reach-events.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { toolPath } from "./device-path.ts";

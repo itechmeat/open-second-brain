@@ -35,6 +35,7 @@ import {
   revokeAgentToken,
   rotateAgentToken,
 } from "../../src/core/brain/secrets/token-store.ts";
+import { MCP_ASSEMBLY } from "../../src/mcp/server.ts";
 
 let vault: string;
 let handle: HttpServerHandle | null = null;
@@ -78,8 +79,8 @@ async function postJson(body: unknown, opts: { key?: string } = {}): Promise<Rec
   return (await res.json()) as Record<string, any>;
 }
 
-async function start(opts: Parameters<typeof startHttp>[1] = {}): Promise<void> {
-  handle = await startHttp({ vault }, { host: "127.0.0.1", port: 0, ...opts });
+async function start(opts: Parameters<typeof startHttp>[2] = {}): Promise<void> {
+  handle = await startHttp(MCP_ASSEMBLY, { vault }, { host: "127.0.0.1", port: 0, ...opts });
 }
 
 /** The identity a token caller named, via a foreign-scope probe under the fail gate. */
@@ -290,7 +291,7 @@ describe("HTTP token authentication", () => {
 
   test("a non-loopback bind accepts a token map without an api key", async () => {
     const { tokenMaterial } = mintAgentToken(vault, "mcp_token_edge", "edge-agent");
-    handle = await startHttp({ vault }, { host: "0.0.0.0", port: 0 });
+    handle = await startHttp(MCP_ASSEMBLY, { vault }, { host: "0.0.0.0", port: 0 });
     const keyless = await post(rpc("ping", 1));
     expect(keyless.status).toBe(401);
     const withToken = await post(rpc("ping", 2), { key: tokenMaterial });
@@ -357,7 +358,9 @@ describe("HTTP token authentication", () => {
       // A non-loopback bind requires a credential source by itself; an
       // unreadable map is not "no tokens, come on in" - the bind fails
       // closed at startup instead of exposing an unauthenticated endpoint.
-      await expect(startHttp({ vault }, { host: "0.0.0.0", port: 0 })).rejects.toThrow();
+      await expect(
+        startHttp(MCP_ASSEMBLY, { vault }, { host: "0.0.0.0", port: 0 }),
+      ).rejects.toThrow();
     } finally {
       process.stderr.write = original;
     }
@@ -369,7 +372,7 @@ describe("HTTP token authentication", () => {
     // itself, not the map's current readability, so credential-less calls
     // stay refused.
     mintAgentToken(vault, "mcp_token_edge", "edge-agent");
-    handle = await startHttp({ vault }, { host: "0.0.0.0", port: 0 });
+    handle = await startHttp(MCP_ASSEMBLY, { vault }, { host: "0.0.0.0", port: 0 });
     corruptTokenStore();
     const anonymous = await post(rpc("ping", 1));
     expect(anonymous.status).toBe(401);

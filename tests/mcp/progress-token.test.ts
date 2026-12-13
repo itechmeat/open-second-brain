@@ -43,6 +43,7 @@ import {
   PROGRESS_SCHEMA,
 } from "../../src/core/brain/progress.ts";
 import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { MCP_ASSEMBLY } from "../../src/mcp/server.ts";
 
 interface JsonObject {
   readonly [key: string]: any;
@@ -114,7 +115,7 @@ function lines(out: string): JsonObject[] {
 describe("stdio carries a progress token", () => {
   test("a valid token yields progress frames before the response frame", async () => {
     const input = JSON.stringify(INITIALIZE) + "\n" + JSON.stringify(dreamCall(2, "tok-42")) + "\n";
-    const frames = lines(await serveStdioFromString({ vault }, input));
+    const frames = lines(await serveStdioFromString(MCP_ASSEMBLY, { vault }, input));
 
     const responseIndex = frames.findIndex((f) => f["id"] === 2);
     expect(responseIndex).toBeGreaterThan(-1);
@@ -139,7 +140,7 @@ describe("stdio carries a progress token", () => {
 
   test("an integer token is accepted and echoed back unchanged", async () => {
     const input = JSON.stringify(INITIALIZE) + "\n" + JSON.stringify(dreamCall(2, 7)) + "\n";
-    const frames = lines(await serveStdioFromString({ vault }, input));
+    const frames = lines(await serveStdioFromString(MCP_ASSEMBLY, { vault }, input));
     const notifications = frames.filter((f) => f["method"] === PROGRESS_NOTIFICATION_METHOD);
     expect(notifications.length).toBeGreaterThan(0);
     expect((notifications[0]!["params"] as JsonObject)["progressToken"]).toBe(7);
@@ -148,12 +149,14 @@ describe("stdio carries a progress token", () => {
   test("the response frame is identical with and without a token", async () => {
     const withToken = lines(
       await serveStdioFromString(
+        MCP_ASSEMBLY,
         { vault },
         JSON.stringify(INITIALIZE) + "\n" + JSON.stringify(dreamCall(2, "tok")) + "\n",
       ),
     ).find((f) => f["id"] === 2);
     const without = lines(
       await serveStdioFromString(
+        MCP_ASSEMBLY,
         { vault },
         JSON.stringify(INITIALIZE) + "\n" + JSON.stringify(dreamCall(2)) + "\n",
       ),
@@ -171,6 +174,7 @@ describe("stdio carries a progress token", () => {
   test("no token produces no notification frames at all", async () => {
     const frames = lines(
       await serveStdioFromString(
+        MCP_ASSEMBLY,
         { vault },
         JSON.stringify(INITIALIZE) + "\n" + JSON.stringify(dreamCall(2)) + "\n",
       ),
@@ -202,7 +206,7 @@ describe("stdio carries a progress token", () => {
       },
     });
 
-    const done = serveStdio({ vault }, { stdin, stdout });
+    const done = serveStdio(MCP_ASSEMBLY, { vault }, { stdin, stdout });
     stdin.write(JSON.stringify(INITIALIZE) + "\n");
     stdin.write(JSON.stringify(briefCall(2, "tok-a")) + "\n");
     stdin.write(JSON.stringify(briefCall(3, "tok-b")) + "\n");
@@ -232,7 +236,7 @@ describe("stdio carries a progress token", () => {
     const stdout = new PassThrough();
     stdout.on("data", (c: Buffer) => chunks.push(c.toString("utf8")));
 
-    const done = serveStdio({ vault }, { stdin, stdout });
+    const done = serveStdio(MCP_ASSEMBLY, { vault }, { stdin, stdout });
     stdin.write(JSON.stringify(INITIALIZE) + "\n");
     stdin.write(JSON.stringify(dreamCall(2, "tok")) + "\n");
     stdin.end();
@@ -281,6 +285,7 @@ describe("a dispatched view carries the sink", () => {
   test("brain_brief view=operator emits progress frames for its dream pass", async () => {
     const frames = lines(
       await serveStdioFromString(
+        MCP_ASSEMBLY,
         { vault },
         JSON.stringify(INITIALIZE) + "\n" + JSON.stringify(briefCall(2, "tok-brief")) + "\n",
       ),
@@ -312,6 +317,7 @@ describe("a dispatched view carries the sink", () => {
     // caused by the token, not by the tool being noisy.
     const frames = lines(
       await serveStdioFromString(
+        MCP_ASSEMBLY,
         { vault },
         JSON.stringify(INITIALIZE) + "\n" + JSON.stringify(briefCall(2)) + "\n",
       ),
@@ -370,7 +376,7 @@ describe("a malformed progress token is refused by name", () => {
 
 describe("HTTP refuses a progress token by name", () => {
   test("the refusal rides on result._meta and no progress frames are sent", async () => {
-    const handle = await startHttp({ vault }, { host: "127.0.0.1", port: 0 });
+    const handle = await startHttp(MCP_ASSEMBLY, { vault }, { host: "127.0.0.1", port: 0 });
     try {
       const res = await fetch(handle.url, {
         method: "POST",
@@ -391,7 +397,7 @@ describe("HTTP refuses a progress token by name", () => {
   });
 
   test("a call with no token carries no _meta at all", async () => {
-    const handle = await startHttp({ vault }, { host: "127.0.0.1", port: 0 });
+    const handle = await startHttp(MCP_ASSEMBLY, { vault }, { host: "127.0.0.1", port: 0 });
     try {
       const res = await fetch(handle.url, {
         method: "POST",

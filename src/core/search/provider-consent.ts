@@ -37,7 +37,7 @@
  * be parsed, both resolve to DECLINED. Reading either as "unset" would
  * turn a broken record back into a silent default - the same defect the
  * configuration reader itself refuses elsewhere ("an unreadable config is
- * not consent to print host paths", `src/mcp/vault-path-field.ts`). The
+ * not consent to print host paths", `src/core/runtime/vault-path-field.ts`). The
  * default `search_semantic_enabled` is `false`, so "unset" and "off" are
  * the same configuration; a record that cannot be read must not be allowed
  * to look like a record that says nothing, because only one of those two

@@ -30,7 +30,7 @@ import { fileURLToPath } from "node:url";
 
 import { RACY_WINDOW_MS } from "../../../src/core/fs-stamp.ts";
 import { runDoctor } from "../../../src/core/brain/doctor.ts";
-import { STORE_SHARD_CORRUPT_LINE_CODE } from "../../../src/core/brain/doctor/store-gap-check.ts";
+import { STORE_SHARD_CORRUPT_LINE_CODE } from "../../../src/core/brain/policy/signals/check-codes.ts";
 import { buildOperatorSnapshot } from "../../../src/core/brain/operator-snapshot.ts";
 import { appendRecords } from "../../../src/core/store/appender.ts";
 import { readShard } from "../../../src/core/store/reader.ts";

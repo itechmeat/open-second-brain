@@ -28,11 +28,9 @@
  * when a real write from this machine would actually be refused.
  */
 
-import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { resolveAgentName } from "../../config.ts";
-import { canonicalJson } from "../../integrity/digest.ts";
 import { isStoreOnly } from "../../store/store-only.ts";
 import { StoreUnavailableError } from "../../store/read/protection-store.ts";
 import { storeOpenFailureDetail, withholdsPrivate } from "./store-check.ts";
@@ -43,12 +41,12 @@ import {
 } from "../permissions/document-source.ts";
 import {
   loadPermissionsDocument,
-  parsePermissionsDocumentText,
   PERMISSIONS_DOCUMENT_REL,
   PermissionsDocumentError,
   type PermissionsDocument,
 } from "../permissions/document.ts";
 import { resolvePermission } from "../permissions/resolve.ts";
+import { denyRulesOutside } from "../permissions/legacy-conflict.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
 
@@ -136,24 +134,6 @@ export const permissionsDocumentCheck: DoctorCheck = {
 /** Deny rules that live only in a legacy file no reader of this machine sees. */
 export const PERMISSIONS_LEGACY_ONLY_CODE = "permissions-legacy-only";
 
-/** Whether one verdict table holds a deny. */
-function denies(verdicts: Readonly<Record<string, unknown>>): boolean {
-  return Object.values(verdicts).includes("deny");
-}
-
-/** Whether `document` denies anything: its default, a role, an agent, or one entry. */
-function deniesAnything(document: PermissionsDocument): boolean {
-  if (document.default_action === "deny") return true;
-  if (Object.values(document.roles).some(denies)) return true;
-  if (Object.values(document.agents).some(denies)) return true;
-  return document.entries.some((e) => e.verdict === "deny");
-}
-
-/** The parsed document's rules, comparable across texts that differ only in layout. */
-function sameRules(a: PermissionsDocument, b: PermissionsDocument): boolean {
-  return canonicalJson(a) === canonicalJson(b);
-}
-
 /**
  * Does a legacy `Brain/_permissions.yaml` hold deny rules that no gate of
  * this machine reads? The gates read the `permissions.document` shared
@@ -198,48 +178,3 @@ export const permissionsLegacyOnlyCheck: DoctorCheck = {
     } satisfies DoctorIssue);
   },
 };
-
-/** Whether `legacy` holds deny rules and `stored` is not a document of the same rules. */
-function denyRulesOutside(legacy: PermissionsDocument | null, stored: string | null): boolean {
-  if (legacy === null || !deniesAnything(legacy)) return false;
-  return stored === null || !sameStored(stored, legacy);
-}
-
-/**
- * Whether the legacy `Brain/_permissions.yaml` of `vault` holds deny rules
- * the stored document (`stored`, the setting's text or null) does not
- * hold the same way: the conflict the transition import of a vault
- * configured after the switch refuses to bind over. A file that cannot be
- * parsed counts as a conflict unless the setting holds its exact text
- * (fail closed: its rules cannot be compared).
- */
-export function legacyPermissionsConflict(vault: string, stored: string | null): boolean {
-  const path = join(vault, ...PERMISSIONS_DOCUMENT_REL.split("/"));
-  if (!existsSync(path)) return false;
-  let legacy: PermissionsDocument | null;
-  try {
-    legacy = loadPermissionsDocument(vault).document;
-  } catch (err) {
-    if (!(err instanceof PermissionsDocumentError)) throw err;
-    return stored === null || stored !== readText(path);
-  }
-  return denyRulesOutside(legacy, stored);
-}
-
-function readText(path: string): string | null {
-  try {
-    return readFileSync(path, "utf8");
-  } catch {
-    return null;
-  }
-}
-
-/** Whether the stored text parses to the same rules as `legacy`. */
-function sameStored(stored: string, legacy: PermissionsDocument): boolean {
-  try {
-    return sameRules(parsePermissionsDocumentText(stored, PERMISSIONS_SETTING_LABEL), legacy);
-  } catch (err) {
-    if (!(err instanceof PermissionsDocumentError)) throw err;
-    return false;
-  }
-}

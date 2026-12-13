@@ -194,7 +194,7 @@ export const SECRET_STORE_PASSPHRASE_ENV = "OPEN_SECOND_BRAIN_SECRETS_PASSPHRASE
  * The MESSAGE is path-free by construction: the prose travels into model
  * context through consumers that surface error text verbatim (a config
  * probe's error list, a search refusal, a CLI catch), and the keyfile
- * path under the vault is exactly what `src/mcp/vault-path-field.ts`
+ * path under the vault is exactly what `src/core/runtime/vault-path-field.ts`
  * degrades to keep out. The structured `keyPath` field stays for the
  * callers that legitimately name the file.
  */

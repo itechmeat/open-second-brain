@@ -20,6 +20,13 @@
  * command. A type-only import costs nothing and stays static.
  */
 
+import {
+  isToolScope,
+  type RuntimeCapabilityWindow,
+  TOOL_SCOPE,
+  TOOL_SCOPES,
+  type ToolScope,
+} from "../core/serving/index.ts";
 import { mkdirSync, statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -80,9 +87,7 @@ import { planUninstall, renderPlan } from "./uninstall.ts";
 import { CLI_COMMAND_MANIFEST, manifestForJson } from "./command-manifest.ts";
 import { COMPLETION_SHELLS, isCompletionShell, renderCompletions } from "./completions.ts";
 import { CLI_TRANSPORT_REACH } from "./transport-reach.ts";
-import { SERVER_VERSION } from "../mcp/protocol.ts";
-import type { RuntimeCapabilityWindow } from "../mcp/capabilities.ts";
-import { TOOL_SCOPE, TOOL_SCOPES, isToolScope, type ToolScope } from "../mcp/tool-contract.ts";
+import { OPEN_SECOND_BRAIN_VERSION } from "../core/version.ts";
 import {
   INSTALL_TARGET_IDS,
   isInstallTargetId,
@@ -1032,6 +1037,18 @@ function quoteRefusedValue(value: string): string {
 
 export type { McpLaunch } from "../mcp/shared/launch.ts";
 
+/**
+ * The MCP operations the transports are given (`MCP_ASSEMBLY`,
+ * `core/serving/transport-contract.ts`), loaded once a transport is
+ * selected: through the server module this command already loads on
+ * demand, so no transport imports the MCP assembly and no new import of
+ * MCP is added. The shared process takes it from here after its lock.
+ */
+export async function loadMcpAssembly() {
+  const { MCP_ASSEMBLY } = await import("../mcp/server.ts");
+  return MCP_ASSEMBLY;
+}
+
 export async function resolveMcpLaunch(
   argv: string[],
   err: (text: string) => void = (text) => {
@@ -1355,6 +1372,7 @@ async function cmdMcp(argv: string[]): Promise<number> {
         );
       }
       const handle = await http.startHttp(
+        await loadMcpAssembly(),
         { vault, configPath: config, repoRoot },
         { host, port, apiKey, faultCounts: () => faults.counts() },
         {
@@ -1372,7 +1390,7 @@ async function cmdMcp(argv: string[]): Promise<number> {
       // assigns an ephemeral port, so the requested `port` value ("0") would
       // advertise the wrong URL. handle.url carries the real bound port.
       process.stderr.write(
-        `[mcp] ${serverName} ${SERVER_VERSION} listening on ${handle.url} (vault=${vaultLabel})\n`,
+        `[mcp] ${serverName} ${OPEN_SECOND_BRAIN_VERSION} listening on ${handle.url} (vault=${vaultLabel})\n`,
       );
       // A served transport outlives every other verb in this CLI, so it is
       // the one place a shutdown signal has work to do: stop accepting,
@@ -1391,7 +1409,7 @@ async function cmdMcp(argv: string[]): Promise<number> {
     }
 
     process.stderr.write(
-      `[mcp] ${serverName} ${SERVER_VERSION} listening on stdio (vault=${vaultLabel})\n`,
+      `[mcp] ${serverName} ${OPEN_SECOND_BRAIN_VERSION} listening on stdio (vault=${vaultLabel})\n`,
     );
     // A holder rather than a `let`, because the assignment happens inside a
     // callback: the compiler cannot see that it ran and would narrow a bare
@@ -1410,6 +1428,7 @@ async function cmdMcp(argv: string[]): Promise<number> {
       vaultRefreshTimer.unref();
       const { serveStdio } = await import("../mcp/stdio.ts");
       const code = await serveStdio(
+        await loadMcpAssembly(),
         { vault, configPath: config, repoRoot },
         {
           onStart: (live) => {
@@ -1519,11 +1538,8 @@ export async function runMcpProbe(args: {
     return 1;
   }
   try {
-    const [{ buildToolTable }, { evaluateToolCapabilities }] = await Promise.all([
-      import("../mcp/tools.ts"),
-      import("../mcp/capabilities.ts"),
-    ]);
-    const evaluated = evaluateToolCapabilities(buildToolTable(args.scope), {
+    const { evaluateToolSurface } = await import("../mcp/tools.ts");
+    const evaluated = evaluateToolSurface({
       scope: args.scope,
       serverName: args.serverName,
       window: args.capabilityWindow,
@@ -1587,7 +1603,7 @@ async function cmdUninstall(argv: string[]): Promise<number> {
       ).sharedUpdateStep({
         configPath: config,
         env: process.env,
-        running: SERVER_VERSION,
+        running: OPEN_SECOND_BRAIN_VERSION,
         dryRun: false,
         uninstall: true,
         startWatch: async () => null,

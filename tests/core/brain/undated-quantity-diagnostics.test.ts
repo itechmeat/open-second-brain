@@ -14,7 +14,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { DIAGNOSTIC_SIGNALS } from "../../../src/core/brain/diagnostics.ts";
+import { DIAGNOSTIC_SIGNALS } from "../../../src/core/brain/policy/signals/registry.ts";
 import { nextCommandField, resolveNextStep } from "../../../src/core/brain/next-step.ts";
 import { UNDATED_QUANTITY_CODE, lintWrittenPages } from "../../../src/core/brain/page-lint.ts";
 import { READ_ALL_REFS } from "../../../src/core/brain/near-duplicate.ts";

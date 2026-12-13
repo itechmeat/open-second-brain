@@ -2,7 +2,7 @@
  * `o2b brain changes [--since <watermark>]` - the brain store change probe.
  *
  * One builder serves this verb and the `brain_changes` MCP tool
- * (`../../../mcp/brain/changes-tools.ts`); the watermark contract lives in
+ * (`../../../core/search/brain-store/changes-probe.ts`); the watermark contract lives in
  * `../../../core/search/brain-store/changes.ts`. The verb prints the new
  * record ids grouped by partition, stream, scope and topic, then the
  * watermark to pass next time. `--json` prints the builder's object as-is.
@@ -15,7 +15,10 @@ import {
   CHANGES_MAX_LIMIT,
 } from "../../../core/search/brain-store/changes.ts";
 import { TRANSPORT_REACH } from "../../../core/graph/transport-reach.ts";
-import { buildBrainChanges, type BrainChangesView } from "../../../mcp/brain/changes-tools.ts";
+import {
+  buildBrainChanges,
+  type BrainChangesView,
+} from "../../../core/search/brain-store/changes-probe.ts";
 import { CliError } from "../../argparse.ts";
 import { brainVerbContext, failWith, parse, writeJson } from "../helpers.ts";
 

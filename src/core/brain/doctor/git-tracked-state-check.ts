@@ -48,9 +48,7 @@ import { DERIVED_STORE_DIR } from "../path-constants.ts";
 import { GITIGNORE_GUARD_IGNORE_LINE } from "../gitignore-guard.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
-
-/** Derived brain state git is already carrying. */
-export const GIT_TRACKED_DERIVED_STATE_CODE = "git-tracked-derived-state";
+import { GIT_TRACKED_DERIVED_STATE_CODE } from "../policy/signals/check-codes.ts";
 
 /** How many tracked paths one finding names before it counts the rest. */
 const NAMED_PATH_LIMIT = 5;

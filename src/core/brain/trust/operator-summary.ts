@@ -32,7 +32,7 @@ import {
   type MaintenanceCollectSignal,
 } from "../maintenance/collect.ts";
 import type { ActionItem } from "../maintenance/action-scorer.ts";
-import type { DoctorIssueNaming } from "../diagnostics.ts";
+import type { DoctorIssueNaming } from "../policy/signals/naming.ts";
 import { brainDirs } from "../paths.ts";
 import { BRAIN_GUARDRAIL_DEFAULTS } from "../policy.ts";
 import type {

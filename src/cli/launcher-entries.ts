@@ -20,27 +20,28 @@ import {
   lstatSync,
   readdirSync,
   readlinkSync,
-  realpathSync,
   renameSync,
   rmSync,
   symlinkSync,
 } from "node:fs";
 import { randomBytes } from "node:crypto";
-import { dirname, join, resolve, sep } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 import { readOwnRegularFile } from "../core/board/regular-file.ts";
 import { atomicWriteFileSync } from "../core/fs-atomic.ts";
-import { underPluginCache } from "../core/install/origin.ts";
-import { isWindows } from "../core/platform-dirs.ts";
-import { launcherBody, launcherTarget } from "./install-cli-windows.ts";
+import {
+  entryState,
+  posixEntryState,
+  windowsEntryState,
+} from "../core/install/launcher-entry-state.ts";
 import {
   CLI_NAMES,
   LAUNCHER_FILE_MAX_BYTES,
   launcherFileName,
-  realOrResolved,
   samePath,
-  within,
-} from "./launcher-layout.ts";
+} from "../core/install/launcher-layout.ts";
+import { isWindows } from "../core/platform-dirs.ts";
+import { launcherBody } from "./install-cli-windows.ts";
 
 /** What happened, or would have had to happen, to one entry. */
 export type EntryOutcomeName = "moved" | "unchanged" | "skipped" | "refused";
@@ -52,106 +53,6 @@ export interface EntryOutcome {
   readonly target: string | null;
   /** Why a move was refused, or `null`. */
   readonly error: string | null;
-}
-
-/** What an entry of the bin folder is. */
-export type EntryKind = "absent" | "file" | "launcher" | "cache-script" | "other";
-
-export interface EntryState {
-  readonly kind: EntryKind;
-  /** The absolute path the entry names, or `null` for an absent entry or a real file. */
-  readonly target: string | null;
-  /** Whether the entry names an Open Second Brain `scripts/<name>` of some install, cache or not. */
-  readonly o2b: boolean;
-  /** Whether the entry's target does not exist, so the entry is dangling. */
-  readonly dangling: boolean;
-}
-
-/** `<anything>/scripts/<name>`: the entry an earlier release of this product wrote. */
-function looksLikeScript(target: string, name: string, platform: string): boolean {
-  const parts = resolve(target).split(sep);
-  return (
-    parts.at(-1)?.toLowerCase() === launcherFileName(name, platform).toLowerCase() &&
-    parts.at(-2)?.toLowerCase() === "scripts"
-  );
-}
-
-const ABSENT: EntryState = { kind: "absent", target: null, o2b: false, dangling: false };
-const FILE: EntryState = { kind: "file", target: null, o2b: false, dangling: false };
-
-/**
- * The state of the POSIX entry `link`, named `name` (a command name, or
- * the file name a listing of the bin folder gives).
- */
-function posixEntryState(link: string, name: string, launcherDir: string): EntryState {
-  let raw: string;
-  try {
-    if (!lstatSync(link).isSymbolicLink()) return FILE;
-    raw = readlinkSync(link);
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "ENOENT"
-      ? ABSENT
-      : { kind: "other", target: null, o2b: false, dangling: false };
-  }
-  const target = resolve(dirname(link), raw);
-  let real: string | null = null;
-  try {
-    real = realpathSync(link);
-  } catch {
-    // dangling
-  }
-  const dangling = real === null || !existsSync(real);
-  const o2b = looksLikeScript(target, name, "linux");
-  const state = (kind: EntryKind): EntryState => ({ kind, target, o2b, dangling });
-  if (
-    samePath(target, join(launcherDir, name)) ||
-    within(launcherDir, target) ||
-    (real !== null && within(realOrResolved(launcherDir), real))
-  ) {
-    return state("launcher");
-  }
-  return state(o2b && underPluginCache(target) ? "cache-script" : "other");
-}
-
-/**
- * The state of the Windows entry `file`, the `.cmd` launcher of the
- * command `name`, or of a file a listing of the bin folder gives, whose
- * command is not known (`null`): it is judged by its marker as it is.
- */
-function windowsEntryState(file: string, name: string | null, launcherDir: string): EntryState {
-  if (!existsSync(file)) return ABSENT;
-  const target = launcherTarget(file);
-  if (target === null) return FILE;
-  const o2b = name !== null && looksLikeScript(target, name, "win32");
-  const state = (kind: EntryKind): EntryState => ({
-    kind,
-    target,
-    o2b,
-    dangling: !existsSync(target),
-  });
-  if (
-    (name !== null && samePath(target, join(launcherDir, launcherFileName(name, "win32")))) ||
-    within(launcherDir, target)
-  ) {
-    return state("launcher");
-  }
-  return state(o2b && underPluginCache(target) ? "cache-script" : "other");
-}
-
-/**
- * What the entry `name` of `bindir` is, with the launcher folder at
- * `launcherDir`: absent, a real file, the launcher's, a script of a
- * plugin-cache install, or something else.
- */
-export function entryState(
-  bindir: string,
-  name: string,
-  launcherDir: string,
-  platform: string,
-): EntryState {
-  return isWindows({ platform })
-    ? windowsEntryState(join(bindir, launcherFileName(name, "win32")), name, launcherDir)
-    : posixEntryState(join(bindir, name), name, launcherDir);
 }
 
 /**

@@ -3,10 +3,9 @@
  * shared MCP process import (the shared process never imports the CLI).
  */
 
+import type { RuntimeCapabilityWindow, ToolScope } from "../../core/serving/index.ts";
 import type { HarnessId } from "../../core/brain/scoped-rules.ts";
 import type { InstallTargetId } from "../../core/runtime/host-facts.ts";
-import type { RuntimeCapabilityWindow } from "../capabilities.ts";
-import type { ToolScope } from "../tool-contract.ts";
 
 /**
  * What `o2b mcp <flags>` asks for, resolved and checked, or the exit code

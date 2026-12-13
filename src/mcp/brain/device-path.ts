@@ -44,7 +44,7 @@ import { dirname, isAbsolute, posix, relative, resolve } from "node:path";
 import { resolveExposeHostPaths } from "../../core/config.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../core/graph/transport-reach.ts";
 import { toPosix } from "../../core/path-safety.ts";
-import { deviceLocalStateRoot } from "../../core/state/machine-state.ts";
+import { deviceLocalStateRoot } from "../../core/state/layout.ts";
 import {
   isPathInside,
   isPathInsideResolved,

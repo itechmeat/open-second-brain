@@ -8,22 +8,22 @@
  * version, `--config` and the environment) unless `--socket` names one.
  */
 
-import { mkdirSync, unlinkSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-
-import { defaultConfigPath, resolveMcpSharedIdleExitS } from "../core/config.ts";
-import { SERVER_VERSION } from "../mcp/protocol.ts";
-import { parseFlags } from "./argparse.ts";
-import { controlRequest } from "../mcp/shared/control.ts";
 import {
   pathsBeside,
   privateFolder,
   SHARED_GC_TIMER_ENV,
   SHARED_STAND_IN_ENV,
-  sharedPaths,
   type SharedPaths,
-} from "../mcp/shared/protocol.ts";
+  sharedPaths,
+} from "../core/serving/index.ts";
+import { mkdirSync, unlinkSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { defaultConfigPath, resolveMcpSharedIdleExitS } from "../core/config.ts";
+import { OPEN_SECOND_BRAIN_VERSION } from "../core/version.ts";
+import { parseFlags } from "./argparse.ts";
+import { controlRequest } from "../mcp/shared/control.ts";
 
 export { privateFolder };
 
@@ -36,7 +36,7 @@ function pathsFor(flags: Record<string, unknown>, argv: string[]): SharedPaths {
   const config = flags["config"] as string | undefined;
   return sharedPaths({
     root: SHARED_CODE_ROOT,
-    version: SERVER_VERSION,
+    version: OPEN_SECOND_BRAIN_VERSION,
     argv: config !== undefined ? ["--config", config] : argv.filter(() => false),
     cwd: process.cwd(),
     env: process.env,
@@ -131,7 +131,7 @@ export async function runSharedProcess(opts: RunSharedOptions): Promise<number> 
     const { installMcpFaultGuard } = await import("./mcp-fault-guard.ts");
     const faults = installMcpFaultGuard();
     try {
-      const { resolveMcpLaunch } = await import("./dispatch.ts");
+      const { loadMcpAssembly, resolveMcpLaunch } = await import("./dispatch.ts");
       const { startSharedServer } = await import("../mcp/shared/server.ts");
       const { installMcpSignalDrain } = await import("./mcp-drain.ts");
       const { setOriginChannel, ORIGIN_CHANNEL } = await import("../core/origin-channel.ts");
@@ -149,10 +149,11 @@ export async function runSharedProcess(opts: RunSharedOptions): Promise<number> 
       let handle: Awaited<ReturnType<typeof startSharedServer>>;
       try {
         handle = await startSharedServer({
+          assembly: await loadMcpAssembly(),
           socketPath: paths.socket,
           configPath,
           root: SHARED_CODE_ROOT,
-          version: SERVER_VERSION,
+          version: OPEN_SECOND_BRAIN_VERSION,
           idleExitMs: idleExitS * 1000,
           log,
           ownEnv,
@@ -213,7 +214,7 @@ export async function runSharedProcess(opts: RunSharedOptions): Promise<number> 
 export function watchServicePaths(configPath: string): SharedPaths {
   return sharedPaths({
     root: SHARED_CODE_ROOT,
-    version: SERVER_VERSION,
+    version: OPEN_SECOND_BRAIN_VERSION,
     argv: ["--config", configPath],
     cwd: process.cwd(),
     env: process.env,

@@ -14,7 +14,7 @@ import { planBatches } from "../../../core/brain/ingest/batch-plan.ts";
 import { serializeImportCensus } from "../../../core/brain/import-census.ts";
 import { reconcilePlan } from "../../../core/brain/ingest/reconcile.ts";
 import { formatIgnoreWarning } from "../../../core/fs/git-discovery.ts";
-import { serializeBatchPlan } from "../../../mcp/brain/ingest-tools.ts";
+import { serializeBatchPlan } from "../../../core/brain/ingest/batch-plan-wire.ts";
 import { brainVerbContext, fail, info, ok, okJson, parse, usageError } from "../helpers.ts";
 
 /** Default caps, mirroring the MCP surface (1 MiB / 25 files per batch). */

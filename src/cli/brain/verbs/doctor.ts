@@ -19,11 +19,8 @@ import {
 } from "../../../core/brain/provenance/source-archive.ts";
 import { annotateEntityAliasIssues } from "../../../core/brain/doctor/entity-alias-verdicts.ts";
 import { verdictFields, verdictLine } from "../../../core/decision-model/pair-verdict.ts";
-import {
-  applyRepair,
-  type RepairConsent,
-  type RepairOutcome,
-} from "../../../core/brain/diagnostics.ts";
+import { applyRepair, type RepairOutcome } from "../../../core/brain/diagnostics.ts";
+import { type RepairConsent } from "../../../core/brain/policy/signals/consent.ts";
 import {
   applyRemediation,
   collectDriftedSlugs,

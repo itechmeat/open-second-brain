@@ -16,11 +16,11 @@
  * The pins hold for an agent name of up to 64 characters; the offsets of
  * the design's table are held for both lengths it gives.
  */
+import { TOOL_SCOPE, type ToolScope } from "../../src/core/serving/index.ts";
 import { describe, expect, test } from "bun:test";
 
 import { PARAGRAPH_BREAK } from "../../src/mcp/instruction-segments.ts";
 import { TOOL_SURFACE_PROFILES } from "../../src/mcp/profiles.ts";
-import { TOOL_SCOPE, type ToolScope } from "../../src/mcp/tool-contract.ts";
 import {
   ASK_RULE,
   BOARD_FIRST_SENTENCE,

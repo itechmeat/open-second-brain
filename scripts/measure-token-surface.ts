@@ -10,6 +10,7 @@
  * Usage: bun run scripts/measure-token-surface.ts [--json]
  */
 
+import { TOOL_SCOPE, TOOL_SCOPES, type ToolScope } from "../src/core/serving/index.ts";
 import { existsSync, readFileSync } from "node:fs";
 
 import { resolveVault } from "../src/core/config.ts";
@@ -22,12 +23,7 @@ import { buildInstructions } from "../src/mcp/instructions.ts";
 import { evaluateToolCapabilities } from "../src/mcp/capabilities.ts";
 import { SERVER_NAME } from "../src/mcp/protocol.ts";
 import { buildToolTable } from "../src/mcp/tools.ts";
-import {
-  TOOL_SCOPE,
-  TOOL_SCOPES,
-  type ToolDefinition,
-  type ToolScope,
-} from "../src/mcp/tool-contract.ts";
+import { type ToolDefinition } from "../src/mcp/tool-contract.ts";
 
 interface ToolRow {
   readonly name: string;

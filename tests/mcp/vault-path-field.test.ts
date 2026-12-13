@@ -30,7 +30,7 @@ import {
   SECRET_REFERENCE_UNRESOLVED_REASON,
   SECRET_STORE_KEYFILE_MISSING_REASON,
   SECRET_STORE_LOCKED_REASON,
-} from "../../src/mcp/vault-path-field.ts";
+} from "../../src/core/runtime/vault-path-field.ts";
 
 let tmp: string;
 let vault: string;

@@ -25,8 +25,6 @@ import {
   toolBrainMocAudit,
 } from "./knowledge-lane-tools.ts";
 
-export { statedClaimEntities, claimEventsReport } from "./knowledge-claim-tools.ts";
-
 export const KNOWLEDGE_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
   {
     name: "brain_claims",

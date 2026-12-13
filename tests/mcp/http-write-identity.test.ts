@@ -38,6 +38,7 @@ import { mintAgentToken } from "../../src/core/brain/secrets/token-store.ts";
 import { GATE_MODE } from "../../src/core/integrity/stamp.ts";
 import { JSONRPC_VERSION } from "../../src/mcp/protocol.ts";
 import { plantAgentToken } from "../helpers/mcp-tokens.ts";
+import { MCP_ASSEMBLY } from "../../src/mcp/server.ts";
 
 let vault: string;
 let handle: HttpServerHandle | null = null;
@@ -86,7 +87,7 @@ async function postJson(body: unknown, key?: string): Promise<Record<string, any
 }
 
 async function start(): Promise<void> {
-  handle = await startHttp({ vault }, { host: "127.0.0.1", port: 0 });
+  handle = await startHttp(MCP_ASSEMBLY, { vault }, { host: "127.0.0.1", port: 0 });
 }
 
 function writeDoc(text: string): void {

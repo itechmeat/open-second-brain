@@ -16,7 +16,8 @@ import { afterEach, expect, test } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
-import { applyRepair, REPAIR_CODE } from "../../../../src/core/brain/diagnostics.ts";
+import { applyRepair } from "../../../../src/core/brain/diagnostics.ts";
+import { REPAIR_CODE } from "../../../../src/core/brain/policy/signals/codes.ts";
 import {
   clearOriginChannel,
   ORIGIN_CHANNEL,

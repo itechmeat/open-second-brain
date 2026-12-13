@@ -22,12 +22,12 @@
  * among them, and leaves the folder empty of its files.
  */
 
+import { HANDED_OVER_SOCKET_NAME, pathsBeside, sharedSocketDir } from "../core/serving/index.ts";
 import { existsSync, readdirSync, unlinkSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { compareVersions } from "../core/install/semver.ts";
 import { handedOverProcesses } from "../mcp/shared/handed-over.ts";
-import { HANDED_OVER_SOCKET_NAME, pathsBeside, sharedSocketDir } from "../mcp/shared/protocol.ts";
 import { control, privateFolder, SHARED_CODE_ROOT } from "./mcp-shared.ts";
 
 /** One shared process the step found, and what it did. */

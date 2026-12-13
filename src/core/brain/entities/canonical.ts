@@ -8,6 +8,8 @@
  * collapsed whitespace - plus the quote-variant fold below.
  */
 
+import { ENTITY_QUOTE_VARIANT_COLLISION_COMMAND } from "../policy/signals/check-codes.ts";
+
 /** A run of whitespace of any kind, collapsed to one space. */
 const WHITESPACE_RUN_RE = /\s+/g;
 
@@ -395,32 +397,6 @@ export function normalizeEntityShape(raw: string): string {
 export function normalizeEntityName(raw: string): string {
   return foldQuoteVariants(normalizeEntityShape(raw));
 }
-
-/**
- * Registry code the quote-variant collision resolves its forward pointer
- * through, and the structural command that resolves it.
- *
- * Both live in this LEAF module rather than at the consumer, and the
- * `DIAGNOSTIC_SIGNALS` entry in `diagnostics.ts` is built from them, so
- * the string still has exactly one definition. The usual arrangement -
- * the consumer resolving `requireNextStep(code)` at module scope - is not
- * available to the REGISTRY: `next-step.ts` reads `diagnostics.ts`, which
- * reaches the entity registry through the doctor's entity checks and the
- * search query-expansion module, so a registry import of `next-step.ts`
- * closes an import cycle the architecture ratchet refuses
- * (`tests/core/architecture/import-cycles.test.ts`). This module imports
- * nothing, so both consumers can read it.
- *
- * The code's PRODUCER is `doctor/entity-checks.ts`, which spells it on the
- * finding for a collision the fold created; every doctor surface resolves
- * a finding's code through the rail (`nextCommandField` / `emitNextStep`),
- * which is how the other registered doctor codes reach an operator. The
- * registry's own refusals are thrown synchronously out of core and name
- * the command from {@link ENTITY_QUOTE_VARIANT_COLLISION_COMMAND} - the
- * same constant the registration is built from, so the two cannot drift.
- */
-export const ENTITY_QUOTE_VARIANT_COLLISION_CODE = "entity-quote-variant-collision";
-export const ENTITY_QUOTE_VARIANT_COLLISION_COMMAND = "o2b brain entity archive <name>";
 
 /**
  * The one sentence naming WHY two labels that coexisted before the fold

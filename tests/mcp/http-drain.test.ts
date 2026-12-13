@@ -14,6 +14,11 @@
  * prove the bookkeeping and nothing about the server.
  */
 
+import {
+  describeAbandonedRequests,
+  DRAIN_DEADLINE_ENV,
+  DRAIN_STATE,
+} from "../../src/core/serving/index.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { connect, type Socket } from "node:net";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -22,14 +27,9 @@ import { join } from "node:path";
 
 import { installMcpSignalDrain } from "../../src/cli/mcp-drain.ts";
 import { EXIT_TERMINATED } from "../../src/cli/interrupt.ts";
-import {
-  DEFAULT_DRAIN_DEADLINE_MS,
-  DRAIN_DEADLINE_ENV,
-  DRAIN_STATE,
-  describeAbandonedRequests,
-  resolveDrainDeadlineMs,
-} from "../../src/mcp/drain.ts";
+import { DEFAULT_DRAIN_DEADLINE_MS, resolveDrainDeadlineMs } from "../../src/mcp/drain.ts";
 import { startHttp, type HttpServerHandle } from "../../src/mcp/http.ts";
+import { MCP_ASSEMBLY } from "../../src/mcp/server.ts";
 
 const temps: string[] = [];
 
@@ -127,7 +127,11 @@ describe("the drain deadline", () => {
 
 describe("the HTTP transport drains before it closes", () => {
   test("reports draining on the unauthenticated /health while a request is in flight", async () => {
-    const handle = await startHttp({ vault: tempVault() }, { host: "127.0.0.1", port: 0 });
+    const handle = await startHttp(
+      MCP_ASSEMBLY,
+      { vault: tempVault() },
+      { host: "127.0.0.1", port: 0 },
+    );
     const held = await holdRequestOpen(handle);
     try {
       expect((await health(handle)).status).toBe("ok");
@@ -158,7 +162,11 @@ describe("the HTTP transport drains before it closes", () => {
   });
 
   test("a request refused with 503 is not counted as work the drain waits for", async () => {
-    const handle = await startHttp({ vault: tempVault() }, { host: "127.0.0.1", port: 0 });
+    const handle = await startHttp(
+      MCP_ASSEMBLY,
+      { vault: tempVault() },
+      { host: "127.0.0.1", port: 0 },
+    );
     const held = await holdRequestOpen(handle);
     try {
       const closing = handle.close();
@@ -193,6 +201,7 @@ describe("the HTTP transport drains before it closes", () => {
 
   test("names the still-open requests on stderr when the deadline expires", async () => {
     const handle = await startHttp(
+      MCP_ASSEMBLY,
       { vault: tempVault() },
       { host: "127.0.0.1", port: 0, drainDeadlineMs: 120 },
     );
@@ -212,7 +221,11 @@ describe("the HTTP transport drains before it closes", () => {
   });
 
   test("a close with nothing in flight resolves at once and shuts the listener", async () => {
-    const handle = await startHttp({ vault: tempVault() }, { host: "127.0.0.1", port: 0 });
+    const handle = await startHttp(
+      MCP_ASSEMBLY,
+      { vault: tempVault() },
+      { host: "127.0.0.1", port: 0 },
+    );
     const outcome = await handle.close();
     expect(outcome.state).toBe(DRAIN_STATE.drained);
     await expect(fetch(`${handle.url}/health`)).rejects.toThrow();
@@ -226,7 +239,11 @@ describe("a signal drains the transport", () => {
   test.skipIf(process.platform === "win32")(
     "SIGTERM drains, then exits with the signal's code so the exit hooks run",
     async () => {
-      const handle = await startHttp({ vault: tempVault() }, { host: "127.0.0.1", port: 0 });
+      const handle = await startHttp(
+        MCP_ASSEMBLY,
+        { vault: tempVault() },
+        { host: "127.0.0.1", port: 0 },
+      );
       const held = await holdRequestOpen(handle);
       const stderr: string[] = [];
       const exits: number[] = [];

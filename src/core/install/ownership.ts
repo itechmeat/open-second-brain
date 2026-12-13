@@ -253,6 +253,8 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
       "src/cli/launcher.ts",
       "src/cli/launcher-entries.ts",
       "src/cli/launcher-layout.ts",
+      "src/core/install/launcher-layout.ts",
+      "src/core/install/launcher-entry-state.ts",
       "src/core/install/launcher-check.ts",
       "hooks/active-inject.ts",
     ],
@@ -544,7 +546,7 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
       "single-instance lock, the forwarders' start lock and its log, one line per start, " +
       "connection, refusal and stop (connection ids, scopes, harnesses and working folders; no " +
       "tool arguments or results).",
-    sources: ["src/mcp/shared/protocol.ts"],
+    sources: ["src/core/serving/shared-socket.ts"],
   },
 ]);
 
@@ -561,6 +563,12 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
  * belongs in {@link OUT_OF_VAULT_STATE} instead, no matter how small.
  */
 export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Map([
+  [
+    "src/mcp/shared/protocol.ts",
+    "it names the XDG variables only in the lists of environment a shared session carries or " +
+      "keeps private, and builds no path; the shared process's socket folder is built in " +
+      "src/core/serving/shared-socket.ts, the source of the shared socket row",
+  ],
   [
     "src/core/brain/project-identity.ts",
     "it names the home folder and the temp roots only to compare a repository's folder with " +
@@ -879,7 +887,7 @@ export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Ma
 export const SOURCES_INVISIBLE_TO_THE_SWEEP: ReadonlyMap<string, string> = new Map([
   [
     "src/cli/launcher.ts",
-    "the launcher folder is `launcherDir(dirs)` of src/cli/launcher-layout.ts and the bin folder is " +
+    "the launcher folder is `launcherDir(dirs)` of src/core/install/launcher-layout.ts and the bin folder is " +
       "`userBinDir(dirs)` of core/platform-dirs.ts (swept); this module builds no root of its own, " +
       "so it carries no home or XDG token to match on",
   ],
@@ -890,7 +898,18 @@ export const SOURCES_INVISIBLE_TO_THE_SWEEP: ReadonlyMap<string, string> = new M
       "there is no home or XDG token in this file's own source",
   ],
   [
+    "src/core/install/launcher-entry-state.ts",
+    "it classifies entries of the bin directory its caller hands it and reads back the launcher's " +
+      "`.cmd` entry form; the folder's root arrives from the caller, so there is no home or XDG " +
+      "token in this file's own source",
+  ],
+  [
     "src/cli/launcher-layout.ts",
+    "it reads and extends the list of bin folders inside the launcher folder its caller hands it; " +
+      "the folder's root arrives from the caller, so there is no home or XDG token in this file's own source",
+  ],
+  [
+    "src/core/install/launcher-layout.ts",
     "the launcher folder is `join(dataBaseDir(dirs), ...)` of core/platform-dirs.ts, which IS swept " +
       "and holds the XDG tokens; this module only appends the product's folder names to that root",
   ],

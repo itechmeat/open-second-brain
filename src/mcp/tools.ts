@@ -14,6 +14,7 @@
  * scope filtering.
  */
 
+import { TOOL_SCOPE, TOOL_SCOPES, type ToolScope } from "../core/serving/index.ts";
 import { callerEnv } from "../core/runtime/connection-context.ts";
 import { ConfigReadError, discoverConfig } from "../core/config.ts";
 import { redactConfigMapping } from "../core/egress/guard.ts";
@@ -46,17 +47,20 @@ import { INVALID_PARAMS, METHOD_NOT_FOUND, MCPError } from "./protocol.ts";
 import { AGENT_SCOPE_SCHEMA, coerceAgentScope, coerceStr, coerceInt } from "./coerce.ts";
 import type { OutputSchema } from "./output-contract.ts";
 import { MCP_PREVIEW_BUDGET } from "./preview-budget.ts";
-import { CAPABILITY_DIAGNOSTIC_TOOL } from "./capabilities.ts";
-import { unresolvedField, vaultPathField } from "./vault-path-field.ts";
 import {
-  TOOL_SCOPE,
-  TOOL_SCOPES,
+  CAPABILITY_DIAGNOSTIC_TOOL,
+  evaluateToolCapabilities,
+  type RuntimeCapabilityContext,
+  type ToolCapabilityEvaluation,
+} from "./capabilities.ts";
+import { vaultPathField } from "../core/runtime/vault-path-field.ts";
+import { unresolvedField } from "./vault-path-field.ts";
+import {
   contextReach,
   contextVault,
   type ServerContext,
   type ToolCapabilityReport,
   type ToolDefinition,
-  type ToolScope,
 } from "./tool-contract.ts";
 
 // PLACEHOLDER_AGENT_VALUES + normalizeAgentArgument live in
@@ -608,6 +612,16 @@ export function buildToolTable(scope: ToolScope = TOOL_SCOPE.full): ToolDefiniti
   return all.map((t) =>
     CATALOG_ADVERTISED_NAMES.has(t.name) || t.hidden === true ? t : { ...t, hidden: true },
   );
+}
+
+/**
+ * The tool surface a launch advertises: the table of its scope narrowed by
+ * its capability window. One operation for the server and for the probe of
+ * `o2b mcp --probe`, so the command line binds the probe through this one
+ * import and both count the same tools.
+ */
+export function evaluateToolSurface(context: RuntimeCapabilityContext): ToolCapabilityEvaluation {
+  return evaluateToolCapabilities(buildToolTable(context.scope), context);
 }
 
 export function findTool(tools: ReadonlyArray<ToolDefinition>, name: string): ToolDefinition {

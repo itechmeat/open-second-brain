@@ -47,7 +47,7 @@ import { verifyAttestation } from "../../../core/brain/attestation/verify.ts";
 import {
   ATTESTATION_STORE_DAMAGED_CODE,
   ATTESTATIONS_ABSENT_CODE,
-} from "../../../core/brain/diagnostics.ts";
+} from "../../../core/brain/policy/signals/codes.ts";
 import { emitNextStep } from "../../advisory-rail.ts";
 import { brainVerbContext, fail, info, parse, writeJson, ok, okJson } from "../helpers.ts";
 import { readStdinText } from "../../stdin.ts";

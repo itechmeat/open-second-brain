@@ -21,7 +21,7 @@
 
 import type { DataOwnership } from "../../core/install/ownership.ts";
 import type { FrictionDiff, FrictionMatrix } from "../../core/install/friction.ts";
-import type { LaneConsentVerdict } from "../../core/brain/diagnostics.ts";
+import type { LaneConsentVerdict } from "../../core/brain/policy/signals/consent.ts";
 import type {
   ApplyResult,
   DetectResult,

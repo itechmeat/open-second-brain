@@ -38,6 +38,7 @@ import {
   watchedMachine,
   type Watched,
 } from "../../core/pulse/fixtures/watch.ts";
+import { MCP_ASSEMBLY } from "../../../src/mcp/server.ts";
 
 const mkTemp = tempDirs();
 const stores: TestStore[] = [];
@@ -118,6 +119,7 @@ async function startServer(
     clock: options.clock,
   });
   const handle = await startSharedServer({
+    assembly: MCP_ASSEMBLY,
     socketPath: socket,
     configPath: w.config,
     root: SHARED_CODE_ROOT,

@@ -39,6 +39,7 @@
  * nothing fails too, so the list cannot outlive what it excuses.
  */
 
+import { TOOL_SCOPES, type ToolScope } from "../../../src/core/serving/index.ts";
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -48,7 +49,6 @@ import { buildInstructions } from "../../../src/mcp/instructions.ts";
 import { evaluateToolCapabilities } from "../../../src/mcp/capabilities.ts";
 import { listResources, listResourceTemplates } from "../../../src/mcp/resources.ts";
 import { buildToolTable } from "../../../src/mcp/tools.ts";
-import { TOOL_SCOPES, type ToolScope } from "../../../src/mcp/tool-contract.ts";
 import { lexSource } from "../../helpers/source-lexer.ts";
 
 const REPO = join(import.meta.dir, "..", "..", "..");

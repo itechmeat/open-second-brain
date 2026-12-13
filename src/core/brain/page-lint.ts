@@ -98,8 +98,8 @@ import { parseFrontmatterText } from "../vault.ts";
 import type { FrontmatterMap } from "../types.ts";
 import { memoryFromStore, storeMemoryRel } from "../store/read/memory-ids.ts";
 import { collectAllBasenames } from "./doctor/records.ts";
+import { LINT_CONSOLIDATE_KIND } from "./policy/signals/lint-kinds.ts";
 import {
-  LINT_CONSOLIDATE_KIND,
   createMergedLinkResolver,
   type MergedLinkResolution,
   type MergedLinkResolver,

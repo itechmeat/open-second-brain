@@ -42,10 +42,8 @@ import {
 } from "../../../src/core/brain/storage/gate.ts";
 import { sampleStorageUsage } from "../../../src/core/brain/storage/forecast.ts";
 import { runMaintenance } from "../../../src/core/brain/maintenance/lane.ts";
-import {
-  STORAGE_CAPACITY_CRITICAL_CODE,
-  storageCapacityCheck,
-} from "../../../src/core/brain/doctor/storage-capacity.ts";
+import { storageCapacityCheck } from "../../../src/core/brain/doctor/storage-capacity.ts";
+import { STORAGE_CAPACITY_CRITICAL_CODE } from "../../../src/core/brain/policy/signals/check-codes.ts";
 import type { BrainConfig } from "../../../src/core/brain/types.ts";
 import type { DoctorFindings } from "../../../src/core/brain/doctor/check.ts";
 import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../../helpers/platform.ts";
