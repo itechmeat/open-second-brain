@@ -1091,6 +1091,7 @@ src/core/brain/retrieval-plan.ts
 src/core/brain/review-candidates.ts
 src/core/brain/rollup-ladder.ts
 src/core/brain/rule-classify.ts
+src/core/brain/rule-state-place.ts
 src/core/brain/rule-subject-place.ts
 src/core/brain/rule-subject-store.ts
 src/core/brain/rule-subject-summary.ts
@@ -1519,6 +1520,7 @@ src/core/repairs/requirement-gate.ts
 src/core/repairs/requirements.ts
 src/core/repairs/rules/leaked-test-samples.ts
 src/core/repairs/rules/obsolete-local-files.ts
+src/core/repairs/rules/rule-states-follow-rules.ts
 src/core/repairs/rules/rule-subjects-follow-rules.ts
 src/core/repairs/rules/rules-without-subject.ts
 src/core/repairs/rules/topics-by-project.ts
@@ -1830,6 +1832,7 @@ src/core/store/partition-view.ts
 src/core/store/private-page.ts
 src/core/store/private-region.ts
 src/core/store/process-lock.ts
+src/core/store/read/events-mark.ts
 src/core/store/read/ledger-rows.ts
 src/core/store/read/log-events.ts
 src/core/store/read/memory-ids.ts

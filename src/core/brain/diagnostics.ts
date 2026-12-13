@@ -1762,7 +1762,12 @@ function applyStoreEvidencePrune(
           const scope = typeof fields["scope"] === "string" ? fields["scope"].trim() : "";
           return records === null
             ? null
-            : records.map((record) => ({ ...record, scope: scope === "" ? null : scope }));
+            : records.map((record) =>
+                // A record placed in `shared` for the rule's state keeps no scope.
+                record.located !== undefined
+                  ? record
+                  : { ...record, scope: scope === "" ? null : scope },
+              );
         },
         context: { vault },
       }),

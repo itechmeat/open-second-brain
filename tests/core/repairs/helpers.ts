@@ -19,6 +19,7 @@ import { join, relative } from "node:path";
 
 import { canonicalJson } from "../../../src/core/integrity/digest.ts";
 import { foldRuleSubjects } from "../../../src/core/brain/rule-subject.ts";
+import { foldPreferences } from "../../../src/core/store/fold-preferences.ts";
 import { REPAIRS_OFF_ENV } from "../../../src/core/repairs/kill-switch.ts";
 import { foldQuarantine } from "../../../src/core/repairs/records.ts";
 import { foldTopics } from "../../../src/core/topics/fold.ts";
@@ -139,9 +140,10 @@ export function repairRecords(store: StoreHandle): StoreRecord[] {
 
 /**
  * The folded state a repair changes, as canonical JSON: which targets are
- * quarantined, whom each rule is about (with the deciding authority) in
- * the whole store and as `shared` alone folds it (what the pages and a
- * machine without `private` read), and each topic's scope and status.
+ * quarantined, whom each rule is about (with the deciding authority) and
+ * each rule's existence and status, in the whole store and as `shared`
+ * alone folds it (what the pages and a machine without `private` read),
+ * and each topic's scope and status.
  */
 export function observed(store: StoreHandle): string {
   const events = [...records(store, "shared"), ...records(store, "private")];
@@ -155,6 +157,12 @@ export function observed(store: StoreHandle): string {
       .toSorted();
   const subjects = fold(events);
   const shown = fold(records(store, "shared"));
+  const states = (list: ReadonlyArray<StoreRecord>) =>
+    [...foldPreferences(list).preferences]
+      .map(([id, p]) => [id, p.exists, p.fields["status"] ?? null])
+      .toSorted();
+  const rules = states(events);
+  const shownRules = states(records(store, "shared"));
   // What a topic repair changes: each topic's scope and status as the fold reads them.
   const topics = [
     ...foldTopics([
@@ -164,7 +172,7 @@ export function observed(store: StoreHandle): string {
   ]
     .map((t) => [t.id, t.scope, t.status])
     .toSorted();
-  return canonicalJson({ quarantine, subjects, shown, topics });
+  return canonicalJson({ quarantine, subjects, shown, rules, shownRules, topics });
 }
 
 /** Every file under `dir` with its bytes, for a "wrote nothing" check. */

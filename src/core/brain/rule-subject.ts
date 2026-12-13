@@ -289,21 +289,47 @@ export function movedAt(record: StoreRecord): string | null {
 }
 
 /**
- * The fold order of subject records: a re-homed copy stands at the clock
- * of the subject it copies (`moved.at`), just after that subject, so it
- * wins exactly where its original wins and a classification stamped
- * later, wherever it arrives from, beats both. Every other record keeps
- * its own clock; the store order breaks the rest.
+ * The fold order of subject records: a re-homed copy stands at the place
+ * of the subject it copies (`moved.at`, then `moved.device`), just after
+ * that subject, so it wins exactly where its original wins, a
+ * classification that beat the original at the same clock beats it too,
+ * and one stamped later, wherever it arrives from, beats both. A copy
+ * 2.6.4 wrote names no device and stands after every record at its
+ * clock, as it did. Every other record keeps its own clock and device;
+ * the store order breaks the rest.
  */
 function subjectOrder(a: StoreRecord, b: StoreRecord): number {
   const ka = orderKey(a);
   const kb = orderKey(b);
-  return compareHlc(ka.hlc, kb.hlc) || ka.copy - kb.copy || compareRecords(a, b);
+  return (
+    compareHlc(ka.hlc, kb.hlc) ||
+    compareDevice(ka.device, kb.device) ||
+    ka.copy - kb.copy ||
+    compareRecords(a, b)
+  );
 }
 
-function orderKey(record: StoreRecord): { readonly hlc: Hlc; readonly copy: number } {
+/** Devices in code unit order; `null` (a copy that names none) after every device. */
+function compareDevice(a: string | null, b: string | null): number {
+  if (a === b) return 0;
+  if (a === null) return 1;
+  if (b === null) return -1;
+  return a < b ? -1 : 1;
+}
+
+function orderKey(record: StoreRecord): {
+  readonly hlc: Hlc;
+  readonly device: string | null;
+  readonly copy: number;
+} {
   const at = record.kind === RULE_SUBJECT_KIND ? movedAt(record) : null;
-  return at !== null ? { hlc: parseHlc(at)!, copy: 1 } : { hlc: parseHlc(record.hlc)!, copy: 0 };
+  if (at === null) return { hlc: parseHlc(record.hlc)!, device: record.device, copy: 0 };
+  return { hlc: parseHlc(at)!, device: movedDevice(record), copy: 1 };
+}
+
+/** The device of the subject a re-homed copy was moved from (`moved.device`), or `null`. */
+function movedDevice(record: StoreRecord): string | null {
+  return textOf((record.body["moved"] as Record<string, unknown>)["device"]);
 }
 
 /** The agent a re-homed subject's classification came from, or `null`. */

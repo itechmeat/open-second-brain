@@ -50,6 +50,107 @@ removes the machine-local config.
 An update from 2.6.2 or earlier has no shared process to hand over: those
 releases have none, so this step reports nothing to do.
 
+## Upgrading from 2.6.4
+
+This release takes retired rules off the Rules page. Up to 2.6.4 a rule
+with any record in the private partition (the private history a brain
+gathers beside the shared version the pages show) was retired, confirmed
+or forgotten in that partition whole, while the pages read the shared
+partition only. So a retired rule stayed on `rules.md` under "Not yet
+classified" for good (classification sees it retired and never offers
+it), a rule confirmed later never appeared, and the page counted more
+rules than `o2b brain status`.
+
+**What changes.** The whole write still goes where its privacy puts it.
+For a rule the pages show, the same write now also records the rule's
+state where the pages read it: its status word and the times it became
+so (`status`, `confirmed_at`, `retired_at`, `unconfirmed_until`,
+`expiration_date`), and, when the rule is forgotten, a removal that names
+only the rule. Neither carries the rule's words, a reason, a link, a
+scope or anything that names a private record, and nothing is added for
+a rule only the private partition holds (also one that reuses the id of
+a rule forgotten in private) or for a rule you marked private
+(`visibility: private` and its kin), not even its removal. A write that
+changes no state adds nothing, unless it is your own change of a state
+an agent set to the same value: then it is recorded as yours. A state
+record never makes a rule exist: it cannot bring back a rule another
+machine forgot meanwhile. Nothing is added either while this machine
+cannot read the store whole (a shard it cannot read, or a record whose
+body has not arrived yet, also one written after the point a resumed
+dream pass reads up to), since what it misses may be the mark that
+makes the rule private, nor when something about the rule, or a part of
+the store this machine did not hold, arrived after the read the write
+was decided from (a batch of retirements checks this for each rule
+before it uses what it read at the start); the repair below carries the
+state once the read is whole and current. A write to the store an
+explicit configuration names decides this from that store, never from
+the default one.
+
+**What the first start does.** The repair pass of the new version runs
+the new store rule `rule-states-follow-rules`, after
+`rule-subjects-follow-rules`. For each rule the pages show whose status
+or times in the whole store differ from what the pages read, because
+the change sits in private (and you did not mark it private), it writes
+a copy of that state to `shared`: the fields that differ, taken from the
+record that decides each of them, ranked as that record's writer (an
+agent's), at that record's place in the store, so a change made later,
+also one that reaches this machine only after the copy, still wins. A
+copy never makes a rule exist. The original stays where it is and wins
+over the copy where both are read. A retirement whose reason or words
+hold a `<private>` region is copied too: the copy holds only the status
+and times, so nothing of those words reaches `shared`. A second pass
+writes nothing.
+
+**What you see afterwards.** At the next render the retired rules leave
+`rules.md` and About me, rules confirmed in private appear, and the
+number of rules on `rules.md` matches the confirmed count of `o2b brain
+status`. On the next start the agent raises one notice that a repair
+changed what the pages show.
+
+What it leaves for you, listed with the reason for each rule in the
+result of `o2b brain repair run --json` (the `work` of each rule):
+
+1. A rule you retired yourself whose retirement sat in private: no
+   product record carries your authority, so the repair does not copy it.
+   Delete its line from `rules.md` (or About me); that retires it where
+   the pages read it.
+2. A rule forgotten in private that the pages still show, also when a
+   rule only the private partition holds reuses its id since: a repair
+   never forgets anything, so it stays on the page, and nothing of the
+   private rule is copied onto it.
+3. A rule whose state in private holds a value that is no status word or
+   time: the repair copies the rest of its state and leaves that value;
+   change the rule's state again to write it where the pages read it.
+
+**How to undo.** `o2b brain repair undo --rule rule-states-follow-rules`
+takes back the copies; the pages return to what 2.6.4 showed, and the
+rule leaves those rules alone from then on.
+
+**Rule subjects.** The same rule decides where a rule's subject goes: a
+rule that a removal in private ended, whose id a rule only the private
+partition holds reuses, is no longer taken for a rule the pages show,
+so the subjects of the private rule stay in private. A subject that
+`rule-subjects-follow-rules` already copied to `shared` for such a rule
+stays there; `o2b brain repair undo --rule rule-subjects-follow-rules`
+takes back every copy of that rule. A subject copy written from now on
+also names the device of the subject it copies, so a classification
+another machine wrote at the same moment, which beat that subject, beats
+the copy too; a copy 2.6.4 wrote is read as before.
+
+**What needs you.** Update every machine of the store, the machine that
+writes the human view first: an older release does not read the copies
+(it rejects their product authority and applies nothing), so its pages
+keep the retired rules, and until it is updated `o2b brain doctor` may
+report the preference digest of the shared partition as divergent
+between it and an updated machine (`store-digest-divergent`): the two
+fold the copies differently. An older release also reads the state
+record a write adds as an ordinary rule record: a machine that has not
+been updated can show a rule another machine forgot again, without its
+words, when such a record was written before the forget reached the
+writing machine. The finding ends once both run this release
+and their older digests age out (seven days). Quit and start every host
+process so its sessions write the new way.
+
 ## Upgrading to 2.6.4
 
 2.6.4 brings the classification of your rules to the pages. In 2.6.3 a
@@ -77,7 +178,11 @@ provenance kept, and its hold from About me when it had one. A copy
 stands at the time of the classification it copies, so a classification
 made later, also one that reaches this machine only after the copy, still
 wins, and a hold that arrives later is copied at the next pass. The
-original stays where it is. A second pass writes nothing.
+original stays where it is. A second pass can still write: a project
+subject is copied only once `shared` names its project, and the copies
+of the first pass can name a project there for the first time, so the
+rules of that project the first pass held back are copied by the next
+one. A pass after that writes nothing.
 
 **What you see afterwards.** At the next render (a session start renders
 at most once an hour) About me holds the rules classified as about you,
@@ -85,7 +190,10 @@ and `rules.md` files the others under their projects and under the
 environment. On the next start the agent raises one notice that a repair
 changed what the pages show.
 
-What it leaves for you, listed in `o2b brain repair status`:
+What it leaves for you, listed with the reason for each rule in the
+result of `o2b brain repair run --json` (the `work` of each rule; `o2b
+brain repair status` shows only how many targets each pass found and
+wrote):
 
 1. A rule you classified yourself with 2.6.3 whose classification sat in
    `private`: no product record carries your authority, so the repair
@@ -1830,7 +1938,12 @@ What runs where:
    once anything else changed the store, and a day after it at the
    latest. A rule that
    fails backs off one hour, doubling to twenty-four; the other rules go
-   on. A rule that needs another to converge first names it.
+   on. A rule that needs another to converge first names it. A store
+   rule whose read is not whole (a shard that cannot be read, or a record
+   of a kind it reads whose body has not arrived yet) writes nothing in
+   that pass and reports `incomplete-read`; a later pass runs it. So does
+   a rule about to write records about a preference when a record about
+   one of them, or a partition, arrived after its read.
 4. On the machine that writes the human view, the worker first looks
    without writing; when a repair is about to write, it renders the view
    first, which takes in your edits of the pages before any repair runs.
@@ -1916,6 +2029,9 @@ The repairs of the releases since 2.6.3:
 - `rule-subjects-follow-rules` (since 2.6.4): a subject that sits in
   `private` for a rule the shared partition holds is copied to `shared`,
   where the pages read it; see "Upgrading to 2.6.4".
+- `rule-states-follow-rules`: the state of a rule the shared partition
+  holds (retired, confirmed, and when) that sits in `private` is copied to
+  `shared`, where the pages read it; see "Upgrading from 2.6.4".
 - `obsolete-local-files`: `decide-asked.json`, which no release reads any
   more, is moved aside from the device-local folder.
 - `topics-by-project`: topics an earlier release made, and every topic

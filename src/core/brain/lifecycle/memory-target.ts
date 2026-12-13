@@ -612,13 +612,15 @@ export function memoryIdOfStoreRef(rawRef: string, configPath?: string): string 
  *    (`_status` is the field `status`), every one decided by this write;
  *  - a lane entry: the whole entry with the patch applied.
  *
- * A vault note has no store record: `[]`.
+ * A vault note has no store record: `[]`. `configPath` names the store
+ * the records go to, which decides where a record lives.
  */
 export function memoryPatchRecords(
   vault: string,
   target: MemoryTarget,
   patch: Readonly<Record<string, unknown>>,
   authority: Authority,
+  configPath?: string,
 ): DualWriteRecord[] {
   switch (target.kind) {
     case "signal": {
@@ -632,12 +634,20 @@ export function memoryPatchRecords(
     case "preference": {
       const fields = typedPreferenceFields(storeFieldsOf({ ...patch }));
       const slug = target.storeId.slice(PREFERENCE_PREFIX.length);
-      const held = target.inStore ? (storePreferenceEntry(slug)?.private ?? true) : false;
+      const held = target.inStore
+        ? (storePreferenceEntry(slug, configPath)?.private ?? true)
+        : false;
       const isPrivate =
         held || isPrivateFrontmatter(target.meta) || preferencePrivacy(vault, fields)();
       return (
-        preferenceStoreRecords(target.storeId, fields, authority, isPrivate, Object.keys(fields)) ??
-        []
+        preferenceStoreRecords(
+          target.storeId,
+          fields,
+          authority,
+          isPrivate,
+          Object.keys(fields),
+          configPath,
+        ) ?? []
       );
     }
     case "lane": {
@@ -717,7 +727,9 @@ export function writeMemoryPatches(
     }
   }
   const build = (items: ReadonlyArray<MemoryPatch>): DualWriteRecord[] =>
-    items.flatMap((p) => memoryPatchRecords(vault, p.target, p.patch, authority));
+    items.flatMap((p) =>
+      memoryPatchRecords(vault, p.target, p.patch, authority, options.configPath),
+    );
   if (stored.length > 0) {
     const lanes = stored.filter((p) => p.target.kind === "lane").map((p) => p.target.abs);
     assertLaneWriteAtReach(vault, lanes, options.configPath);
@@ -805,7 +817,7 @@ export function assertPatchesApply(
         }
       }
     } else if (target.kind === "lane") {
-      const [record] = memoryPatchRecords(vault, target, patch, authority);
+      const [record] = memoryPatchRecords(vault, target, patch, authority, configPath);
       if (record === undefined || record.body["authority"] === "human") continue;
       const place = lanePlaceOf(target.rel.slice(BRAIN_ROOT_REL.length + 1));
       if (place === null) continue;

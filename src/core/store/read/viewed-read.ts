@@ -6,10 +6,16 @@
  * admission and are left out.
  */
 
-import type { StorePartition } from "../constants.ts";
+import { BLOB_REF_KEY, type StorePartition } from "../constants.ts";
 import type { StoreRecord } from "../envelope.ts";
 import type { StreamRef } from "../store-paths.ts";
-import { boundaryOf, isInputRecord, visibleInView, type StoreReadView } from "./read-view.ts";
+import {
+  boundaryOf,
+  isInputKind,
+  isInputRecord,
+  visibleInView,
+  type StoreReadView,
+} from "./read-view.ts";
 import { scanShard, shardScanGap } from "../reader.ts";
 import { listShards } from "../shard-list.ts";
 import { partitionDir } from "../store-paths.ts";
@@ -69,6 +75,11 @@ export function readStreamViewed(
   // of an admission, which hashes every shard on every read.
   const records = [...below.records];
   const unreadable = [...below.unreadable];
+  // A record beyond the boundary whose body has not arrived is missed as
+  // one below it is: counted, so the read is not whole and is not kept.
+  let skippedPending = below.skippedPending;
+  const pendingBlobs = [...below.pendingBlobs];
+  const pendingKinds = new Map(below.pendingKinds);
   const seen = new Set(below.records.map((record) => record.id));
   const partitionRoot = partitionDir(root, partition);
   const offsets = boundaryOf(view, partition, folder);
@@ -87,7 +98,17 @@ export function readStreamViewed(
         shard.path,
         { partitionRoot, ...(offset > 0 ? { offset } : {}) },
         (r) => {
-          if (r.bodyState === "pending") return;
+          if (r.bodyState === "pending") {
+            // An input of a later window is left out by its kind alone;
+            // any other kept kind may be state the window reads.
+            if (!keep(r.record) || isInputKind(r.record.kind) || seen.has(r.record.id)) return;
+            seen.add(r.record.id);
+            skippedPending = true;
+            pendingKinds.set(r.record.kind, (pendingKinds.get(r.record.kind) ?? 0) + 1);
+            const sha = r.record.body[BLOB_REF_KEY];
+            if (typeof sha === "string" && !pendingBlobs.includes(sha)) pendingBlobs.push(sha);
+            return;
+          }
           if (!keep(r.record) || isInputRecord(r.record) || seen.has(r.record.id)) return;
           seen.add(r.record.id);
           records.push(r.record);
@@ -98,7 +119,14 @@ export function readStreamViewed(
       unreadable.push(shard.rel);
     }
   }
-  return { ...below, records, unreadable: [...new Set(unreadable)] };
+  return {
+    ...below,
+    records,
+    unreadable: [...new Set(unreadable)],
+    skippedPending,
+    pendingBlobs,
+    pendingKinds,
+  };
 }
 
 function monthOfShard(rel: string): string {

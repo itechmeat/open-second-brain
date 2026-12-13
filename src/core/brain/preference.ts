@@ -72,6 +72,7 @@ import {
 import { FileAlreadyExistsError } from "../fs-atomic.ts";
 import { routeWrite, storeWrite } from "../store/store-write.ts";
 import { DERIVED_FIELDS, storeEntryMeta } from "./preference-page-meta.ts";
+import { currentEntry, withRuleState, type CheckedRuleEntry } from "./rule-state-place.ts";
 import {
   fieldsUnchanged,
   isRetiredEntry,
@@ -442,12 +443,15 @@ export interface MoveToRetiredOptions {
   readonly authority?: Authority;
   /**
    * The store's fold entry of the preference, already read by the caller
-   * (a store-only retire). A dream pass retires many preferences in one
-   * loop and reads the fold once for all of them; without this each retire
-   * re-read the whole `events` stream, since the previous retire's record
-   * changed the shard the fold cache is stamped on. Absent: read here.
+   * (a store-only retire), with the mark taken before that read. A dream
+   * pass retires many preferences in one loop and reads the fold once for
+   * all of them; without this each retire re-read the whole `events`
+   * stream, since the previous retire's record changed the shard the fold
+   * cache is stamped on. Used only while its mark proves it current for
+   * the rule (`rule-state-place.ts` `currentEntry`); absent or not proven:
+   * read here.
    */
-  readonly storeEntry?: StorePreference;
+  readonly storeEntry?: CheckedRuleEntry;
 }
 
 export interface MoveToRetiredResult {
@@ -616,7 +620,14 @@ function writeJudgedPreference(
   // Brain store dual write (task 1.11): off by default, never fails this write.
   dualWrite(
     () =>
-      preferenceStoreRecords(id, written, options.authority ?? authorityFromOrigin(), privacy()),
+      preferenceStoreRecords(
+        id,
+        written,
+        options.authority ?? authorityFromOrigin(),
+        privacy(),
+        [],
+        options.configPath,
+      ),
     { vault, ...(options.configPath !== undefined ? { configPath: options.configPath } : {}) },
   );
   return { path, id };
@@ -681,7 +692,15 @@ function writeStorePreference(
   }
   const fields = { ...written, ...cleared };
   storeWrite(
-    () => preferenceStoreRecords(id, fields, options.authority ?? authorityFromOrigin(), privacy()),
+    () =>
+      preferenceStoreRecords(
+        id,
+        fields,
+        options.authority ?? authorityFromOrigin(),
+        privacy(),
+        [],
+        options.configPath,
+      ),
     { vault, ...(options.configPath !== undefined ? { configPath: options.configPath } : {}) },
   );
   recordPreferenceKey(vault, idKey, idContentHash, owned.created_at, id, path, privacy);
@@ -1364,7 +1383,12 @@ export function preferencePrivacy(
  * ones this write itself decides) go out in a second record at agent
  * authority, so a later dream write can still win them, as it does on the
  * file. Every record keeps the scope the whole preference has and the
- * partition of the write's one privacy verdict (`isPrivate`).
+ * partition of the write's one privacy verdict (`isPrivate`). A rule the
+ * pages show also gets its state (status and times, no words) in
+ * `shared` when the write lands in `private` (`rule-state-place.ts`);
+ * `configPath` names the store that decides whether `shared` shows it,
+ * the store the write goes to, and `checked` is the rule's entry a caller
+ * already holds from a current read of it (`sharedRuleState`).
  */
 export function preferenceStoreRecords(
   id: string,
@@ -1372,10 +1396,14 @@ export function preferenceStoreRecords(
   authority: Authority,
   isPrivate: boolean,
   decided: ReadonlyArray<string> = [],
+  configPath?: string,
+  checked?: CheckedRuleEntry,
 ): DualWriteRecord[] | null {
   const whole = preferenceSetRecord({ id, frontmatter: fields, authority, private: isPrivate });
   if (whole === null) return null;
-  if (authority !== "human") return [whole];
+  // A rule the pages show gets its state where they read it, whatever
+  // partition the write's words go to (`rule-state-place.ts`).
+  if (authority !== "human") return withRuleState(id, [whole], configPath, checked);
   const keep = new Set(decided);
   const own: Record<string, unknown> = {};
   const derived: Record<string, unknown> = {};
@@ -1391,7 +1419,7 @@ export function preferenceStoreRecords(
   ]) {
     if (record !== null) out.push({ ...record, ...placement });
   }
-  return out;
+  return withRuleState(id, out, configPath, checked);
 }
 
 /**
@@ -1909,8 +1937,16 @@ export function moveToRetired(
   // Store-only (task 2.10): the preference is read from the store's fold
   // and the retire is records only; no page is written or removed.
   const storeOnly = vault === null || preferencesStoreOnly(vault);
+  // The caller's checked entry only while its mark proves it current for
+  // the rule; a read made now otherwise (a record about the rule, or a
+  // partition, that arrived since may change what the retire writes and
+  // where).
+  const retireSlug = basename(prefPath, ".md").slice("pref-".length);
+  const storeEntry = storeOnly
+    ? currentEntry(`pref-${retireSlug}`, undefined, opts.storeEntry)
+    : undefined;
   const [meta, body] = storeOnly
-    ? storeRetireSource(prefPath, opts.storeEntry)
+    ? storeRetireSource(prefPath, storeEntry)
     : parseFrontmatter(prefPath);
   if (meta["kind"] !== "brain-preference") {
     throw new Error(
@@ -2003,14 +2039,21 @@ export function moveToRetired(
     // Once switched, a preference the fold holds as private (any of its
     // records sits in `private/`, whatever its fields say) keeps its
     // retire there too: one entity, one partition, as the other writers.
+    // A rule the pages show also gets the retirement's state alone in
+    // `shared` (`rule-state-place.ts`), so it leaves the pages.
     const heldPrivate =
-      storeOnly && ((opts.storeEntry ?? storePreferenceEntry(slug))?.private ?? true);
+      storeOnly && (storeEntry?.state.exists === true ? storeEntry.private : true);
+    // The retirement loop's checked entry decides the state's place
+    // too, while its mark still proves it current for the rule: a batch
+    // reads the whole store once, not once per retirement.
     return preferenceStoreRecords(
       oldId,
       lifecycle,
       opts.authority ?? authorityFromOrigin(),
       heldPrivate || preferencePrivacy(vault, lifecycle)(),
       RETIRE_DECIDED_FIELDS,
+      undefined,
+      opts.storeEntry,
     );
   };
   routeWrite({

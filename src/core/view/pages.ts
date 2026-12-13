@@ -39,7 +39,11 @@ import { posix } from "node:path";
 
 import { DAY_MS, LOG_EVENT_KIND, PREFERENCE_EVIDENCE_KIND } from "../store/constants.ts";
 import { compareRecords, type StoreRecord } from "../store/envelope.ts";
-import { foldPreferences, type PreferenceState } from "../store/fold-preferences.ts";
+import {
+  foldPreferences,
+  preferenceRecordAuthority,
+  type PreferenceState,
+} from "../store/fold-preferences.ts";
 import { parseHlc } from "../store/hlc.ts";
 import { valueCarriesPrivateRegion } from "../store/private-region.ts";
 import { compareCodeUnits } from "../store/compare.ts";
@@ -299,7 +303,8 @@ function decisionEntryText(
 function humanRetirement(pref: PreferenceState): StoreRecord | null {
   if (!pref.exists || pref.fields["status"] !== RETIRED || principleOf(pref) === null) return null;
   const winner = pref.history.find((r) => r.id === pref.fieldWinners["status"]);
-  return winner !== undefined && winner.body["authority"] === "human" ? winner : null;
+  // A state copy (`rule-states-follow-rules`) ranks as the record it copies.
+  return winner !== undefined && preferenceRecordAuthority(winner) === "human" ? winner : null;
 }
 
 /**
