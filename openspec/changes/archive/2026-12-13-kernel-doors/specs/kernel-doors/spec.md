@@ -79,7 +79,8 @@ The root SHALL be a fully qualified native path. Before filesystem access, `reso
 
 - **WHEN** an existing note is excluded by the readable predicate
 - **THEN** it has the same missing-note error as an absent note with the default options
-- **AND** a lexical escape or an existing link escaping the vault is refused even if existence is optional
+- **AND** a lexical escape, or an existing path whose canonical form leaves the vault through a link, is refused even if existence is optional
+- **AND** with optional existence an absent path below such a link is returned lexically, as `resolveNotePath` returns it, so the caller's own existence check finds no file there
 
 ### Requirement: Explicit observation time
 

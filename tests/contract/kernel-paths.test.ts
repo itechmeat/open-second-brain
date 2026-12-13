@@ -97,6 +97,15 @@ describe("explicit vault root", () => {
     );
   });
 
+  test("an optional absent path below an escaping directory link resolves lexically, as the legacy resolver does", () => {
+    const root = vault("a");
+    const outside = vault("outside");
+    symlinkSync(outside, join(root, "link"), IS_WINDOWS ? "junction" : "dir");
+    expect(resolveNotePathIn({ vaultRoot: root }, "link/absent.md", { mustExist: false })).toBe(
+      join(root, "link", "absent.md"),
+    );
+  });
+
   test("a missing context or a missing, non-string, empty, blank or relative root is refused", () => {
     const optional = { mustExist: false } as const;
     const invalid: ReadonlyArray<unknown> = [
