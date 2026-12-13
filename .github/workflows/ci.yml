@@ -2000,7 +2000,10 @@ jobs:
   verification:
     name: verification
     runs-on: ubuntu-26.04
-    timeout-minutes: 10
+    # Twice the combined warm time of the model checks and the self-test
+    # with room for a slower runner (decision 7 of the change
+    # pulse-verification-pilot, recorded as a contract change).
+    timeout-minutes: 30
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
