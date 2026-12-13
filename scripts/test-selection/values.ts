@@ -136,6 +136,8 @@ function repoText(path: RepoPath): string {
 /** Concatenate two values as text. */
 export function concat(a: Value, b: Value): Value {
   if (isSymbolic(a) || isSymbolic(b)) return { t: "op", op: "concat", parts: [a, b] };
+  if (a.t === "str" && a.v === "") return b;
+  if (b.t === "str" && b.v === "") return a;
   if (a.t === "alt") return alt(a.vs.map((one) => concat(one, b)));
   if (b.t === "alt") return alt(b.vs.map((one) => concat(a, one)));
   if (a.t === "str" && b.t === "str") return { t: "str", v: a.v + b.v };
@@ -471,6 +473,44 @@ export class Evaluator {
 
   private callValue(node: ts.CallExpression): Value {
     const callee = node.expression;
+    // `[...].join(sep)`: the items joined as text.
+    if (
+      ts.isPropertyAccessExpression(callee) &&
+      callee.name.text === "join" &&
+      !isPathHelper(this.bindings, callee)
+    ) {
+      const list = this.value(callee.expression);
+      const sepNode = node.arguments[0];
+      const sep = sepNode === undefined ? ({ t: "str", v: "," } as Value) : this.value(sepNode);
+      if (list.t === "arr" && list.rest === null && sep.t === "str") {
+        let acc: Value = { t: "str", v: "" };
+        for (const [i, item] of list.items.entries()) {
+          if (i > 0) acc = concat(acc, sep);
+          acc = concat(acc, item);
+        }
+        return acc;
+      }
+      return UNKNOWN;
+    }
+    // `Buffer.from(text, enc).toString(enc2)`: an encoding of fixed text runs what the text says.
+    if (
+      ts.isPropertyAccessExpression(callee) &&
+      callee.name.text === "toString" &&
+      ts.isCallExpression(callee.expression)
+    ) {
+      const inner = callee.expression;
+      const from = inner.expression;
+      if (
+        ts.isPropertyAccessExpression(from) &&
+        from.name.text === "from" &&
+        ts.isIdentifier(from.expression) &&
+        from.expression.text === "Buffer" &&
+        inner.arguments[0] !== undefined
+      ) {
+        const text = this.value(inner.arguments[0]);
+        return text.t === "str" || text.t === "text" || isSymbolic(text) ? text : UNKNOWN;
+      }
+    }
     if (ts.isPropertyAccessExpression(callee) && ts.isIdentifier(callee.expression)) {
       if (callee.expression.text === "process" && callee.name.text === "cwd")
         return { t: "repo", segs: [] };

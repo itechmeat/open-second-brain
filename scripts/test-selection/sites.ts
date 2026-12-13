@@ -209,7 +209,15 @@ function cwdPrefixes(cwd: Value | null): string[] {
  * text it is handed.
  */
 const SCRIPT_RISK =
-  /\b(?:bun|bunx|node|npx|deno|tsx|python\d*|py|uv|uvx|pwsh|powershell|bash|sh|zsh|cmd|start-process|invoke-expression|iex|invoke-command|eval|exec|source|test|tests|src)\b|[`]|\$\(|\.(?:ts|js|mjs|cjs|ps1|sh|bat|cmd)\b/i;
+  /\b(?:bun|bunx|node|npx|deno|tsx|python\d*|py|uv|uvx|pwsh|powershell|bash|sh|zsh|cmd|start-process|invoke-expression|iex|invoke-command|eval|exec|source|test|tests|src)\b|\.(?:ts|js|mjs|cjs|ps1|sh|bat|cmd)\b/i;
+
+/** Whether a fixed fragment leaves a command substitution open across the hole after it. */
+function opensSubstitution(fragment: string): boolean {
+  return (
+    fragment.lastIndexOf("$(") > fragment.lastIndexOf(")") ||
+    (fragment.split("`").length - 1) % 2 === 1
+  );
+}
 
 /**
  * Whether every argument of a shell is fixed script text, or such text
@@ -222,7 +230,8 @@ function boundedScript(args: ReadonlyArray<Value>, rest: Value | null): boolean 
     if (arg.t === "str") {
       if (SCRIPT_RISK.test(arg.v)) return false;
     } else if (arg.t === "text") {
-      if (arg.fixed.some((fragment) => SCRIPT_RISK.test(fragment))) return false;
+      if (arg.fixed.some((fragment) => SCRIPT_RISK.test(fragment) || opensSubstitution(fragment)))
+        return false;
     } else {
       return false;
     }
@@ -241,9 +250,37 @@ function externalLaunch(
   rest: Value | null,
   cwd: Value | null,
 ): LaunchClass {
-  const observes = [...args.flatMap(prefixesOf), ...(rest === null ? [] : prefixesOf(rest))];
+  const observes = [
+    ...args.flatMap(argumentPrefixes),
+    ...(rest === null ? [] : argumentPrefixes(rest)),
+  ];
   if (cwd !== null && cwd.t === "repo") observes.push(...prefixesOf(cwd));
   return { observes, entries: [], broad: null };
+}
+
+/**
+ * The repository prefixes a program argument names: a repository path
+ * value, or literal text shaped like a relative path (no whitespace, not
+ * a flag, with a separator or a dot segment). Flags, scripts and other
+ * text are not paths.
+ */
+function argumentPrefixes(value: Value): string[] {
+  if (value.t === "str") {
+    const v = value.v;
+    const pathLike =
+      v !== "" &&
+      !/\s/.test(v) &&
+      !v.startsWith("-") &&
+      (/[\\/]/.test(v) || v === "." || v === "..");
+    return pathLike ? prefixesOf(value) : [];
+  }
+  if (value.t === "alt") return [...new Set(value.vs.flatMap(argumentPrefixes))];
+  if (value.t === "arr")
+    return [
+      ...value.items.flatMap(argumentPrefixes),
+      ...(value.rest === null ? [] : argumentPrefixes(value.rest)),
+    ];
+  return prefixesOf(value);
 }
 
 /** Classify an interpreter launch by its arguments. */

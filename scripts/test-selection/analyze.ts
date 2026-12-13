@@ -427,13 +427,23 @@ export function analyzeFile(path: string, sourceFile: ts.SourceFile): FileFacts 
   const segs = path.split("/");
   const bindings: Bindings = { imports: c.imports, dirSegs: segs.slice(0, -1), path, topFunctions };
   const evaluator = new Evaluator(bindings);
+  // Exported constants and return values are evaluated on their own, so
+  // their literals count as path text only where a site uses them.
+  const declarations = new Evaluator(bindings);
   const topNames = new Set<string>([...c.decls, ...c.imports.keys()]);
+  const requireMakers = new Set(
+    [...c.imports]
+      .filter(
+        ([, b]) => (b.spec === "node:module" || b.spec === "module") && b.name === "createRequire",
+      )
+      .map(([local]) => local),
+  );
 
   for (const [name, exp] of c.exports) {
     if (!("local" in exp)) continue;
     const declaration = findTopConst(sourceFile, exp.local);
     if (declaration?.initializer !== undefined) {
-      const value = evaluator.value(declaration.initializer);
+      const value = declarations.value(declaration.initializer);
       if (value.t !== "unknown") c.exportedValues.set(name, value);
     }
   }
@@ -443,12 +453,14 @@ export function analyzeFile(path: string, sourceFile: ts.SourceFile): FileFacts 
     const body = (fn as ts.FunctionLikeDeclaration).body;
     if (body === undefined) continue;
     if (!ts.isBlock(body)) {
-      returned.push(evaluator.value(body));
+      returned.push(declarations.value(body));
     } else {
       const visitReturns = (node: ts.Node): void => {
         if (isFunctionLike(node)) return;
         if (ts.isReturnStatement(node))
-          returned.push(node.expression === undefined ? UNKNOWN : evaluator.value(node.expression));
+          returned.push(
+            node.expression === undefined ? UNKNOWN : declarations.value(node.expression),
+          );
         ts.forEachChild(node, visitReturns);
       };
       ts.forEachChild(body, visitReturns);
@@ -495,7 +507,7 @@ export function analyzeFile(path: string, sourceFile: ts.SourceFile): FileFacts 
     if (
       ts.isCallExpression(callee) &&
       ts.isIdentifier(callee.expression) &&
-      /createRequire/.test(callee.expression.text)
+      (callee.expression.text === "createRequire" || requireMakers.has(callee.expression.text))
     )
       return "createRequire-call";
     return null;
@@ -698,7 +710,10 @@ export function analyzeFile(path: string, sourceFile: ts.SourceFile): FileFacts 
       c.calls.push({ owner, callee: `${callee.expression.text}\u0000${callee.name.text}`, args });
       return;
     }
-    // A repository path handed to a callee this pass cannot follow may be read there.
+    // A repository path handed to a callee this pass cannot follow may be
+    // read there. Changing the working directory reads nothing: the reads
+    // that follow it are sites of their own.
+    if (isChdir(callee)) return;
     for (const value of args) {
       if (value.t === "repo" || (value.t === "alt" && value.vs.some((one) => one.t === "repo"))) {
         c.observations.push({ owner, form: "argument", target: value });
@@ -1039,6 +1054,16 @@ function isFixedCode(node: ts.Expression, sourceFile: ts.SourceFile): boolean {
     return init !== undefined && !ts.isIdentifier(init) && isFixedCode(init, sourceFile);
   }
   return false;
+}
+
+/** Whether a callee is `process.chdir`. */
+function isChdir(callee: ts.Expression): boolean {
+  return (
+    ts.isPropertyAccessExpression(callee) &&
+    callee.name.text === "chdir" &&
+    ts.isIdentifier(callee.expression) &&
+    callee.expression.text === "process"
+  );
 }
 
 /** The literal specifier of `mock.module("x", ...)`, which replaces a module for later loads. */

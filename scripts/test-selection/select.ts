@@ -9,13 +9,12 @@ import {
   type ChangeRecord,
   classifyRecord,
   COMMON_PRELOAD_REASON,
-  DOCUMENT_PATTERN,
   isGenerated,
   type Role,
 } from "./classify.ts";
 import { MACOS_PACKAGE_TEST, normalizeReasons, type Reason } from "./plan.ts";
 import { SHARED_AREA, SHARED_PRELOAD } from "./preload.ts";
-import { covers, Reach, SERVER_ENTRIES, type Universe } from "./universe.ts";
+import { covers, isTestSide, Reach, SERVER_ENTRIES, type Universe } from "./universe.ts";
 
 /**
  * Operations of the common preload's closure that were audited: they keep
@@ -285,8 +284,15 @@ function indirectConsumers(reach: Reach, path: string, isSource: boolean): Bits 
     out.or(reach.observers(path));
   } else {
     out.or(reach.processBroadTests);
-    out.or(reach.observers(path, (site) => site.prefix !== ""));
-    out.or(reach.observers(path, (site) => site.prefix === "").and(reach.testIngredients));
+    // A read of an unknown repository root covers the test tree when it is
+    // test-side code; product code, published without the test tree, covers
+    // it only where its reach can name the tree or the runner.
+    out.or(reach.observers(path, (site) => site.prefix !== "" || isTestSide(site.file)));
+    out.or(
+      reach
+        .observers(path, (site) => site.prefix === "" && !isTestSide(site.file))
+        .and(reach.testIngredients),
+    );
   }
   return out;
 }
@@ -329,7 +335,7 @@ function metadataConsumers(reach: Reach, path: string, universe: Universe): Bits
 export function documentsOnly(records: ReadonlyArray<ChangeRecord>): boolean {
   return (
     records.length > 0 &&
-    records.every((record) => record.status !== "T" && DOCUMENT_PATTERN.test(record.path))
+    records.every((record) => classifyRecord(record, new Set()).kind === "document")
   );
 }
 

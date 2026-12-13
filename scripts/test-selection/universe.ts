@@ -66,6 +66,11 @@ export function loadUniverse(root: string, tree: ReadonlyMap<string, string>): U
   return { facts, texts, packages };
 }
 
+/** Code that runs only under the test runner or the repository's own tooling. */
+export function isTestSide(file: string): boolean {
+  return file.startsWith("tests/") || file.startsWith("scripts/");
+}
+
 /** Whether `path` lies at or below the prefix `prefix` (`""` is everything). */
 export function covers(prefix: string, path: string): boolean {
   return prefix === "" || path === prefix || path.startsWith(`${prefix}/`);
@@ -107,9 +112,16 @@ export class Reach {
       for (const owner of file.metadataNames.keys()) readers.push({ file: path, owner });
     }
     this.testIngredients = engine.reachUnion(ingredients);
+    // A launch that can run tests counts for a test edit when it is test-side
+    // code; product code counts only where its reach can name the runner or the tree.
     this.processBroadTests = engine
-      .reachUnion(engine.broadSites.filter((site) => site.testCapable))
-      .and(this.testIngredients);
+      .reachUnion(engine.broadSites.filter((site) => site.testCapable && !isTestSide(site.file)))
+      .and(this.testIngredients)
+      .or(
+        engine.reachUnion(
+          engine.broadSites.filter((site) => site.testCapable && isTestSide(site.file)),
+        ),
+      );
     this.metadataReaders = engine.reachUnion(readers);
   }
 
