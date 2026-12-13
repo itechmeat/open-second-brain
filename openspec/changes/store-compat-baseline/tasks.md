@@ -79,9 +79,9 @@ Nothing else changes in any phase: no file under `src/`, `docs/`, `.githooks/`, 
 
 ## 5. The plugin surface (design Decision 6; spec "The plugin surface is compared with a recorded state", "Each record has one update command and a check form")
 
-- [ ] 5.1 Test first: create `tests/contract/plugin-surface.test.ts` with every case of design Decision 6 that runs on the synthetic tree. Run and see them fail.
-- [ ] 5.2 Create `scripts/plugin-surface.ts`. Verified by the cases of 5.1.
-- [ ] 5.3 Run `bun run scripts/plugin-surface.ts`; it writes `tests/contract/snapshots/plugin-surface.txt`. Add the case "the recorded surface is current". Run the `--check` form: exit code 0. Confirm by reading the file that it holds twelve kinds of section, that no line holds the current version of `package.json` as the value of a `version` key, and that the tool names are those of `MEMORY_TOOLS` in order.
+- [x] 5.1 Test first: create `tests/contract/plugin-surface.test.ts` with every case of design Decision 6 that runs on the synthetic tree. Run and see them fail.
+- [x] 5.2 Create `scripts/plugin-surface.ts`. Verified by the cases of 5.1.
+- [x] 5.3 Run `bun run scripts/plugin-surface.ts`; it writes `tests/contract/snapshots/plugin-surface.txt`. Add the case "the recorded surface is current". Run the `--check` form: exit code 0. Confirm by reading the file that it holds twelve kinds of section, that no line holds the current version of `package.json` as the value of a `version` key, and that the tool names are those of `MEMORY_TOOLS` in order.
 
 ## 6. The section in `CLAUDE.md` (design Decision 7)
 
