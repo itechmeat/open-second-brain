@@ -8,6 +8,7 @@ import { join } from "node:path";
 
 import { BASELINE_DIR, unitOfBaselineComponents } from "../boundaries/entries.ts";
 import { RECORDED_PATH } from "../boundaries/store.ts";
+import { stageTimings, TimingError } from "../test-timings.ts";
 import type { ChangeRecord } from "./classify.ts";
 import {
   checkInventory,
@@ -24,6 +25,7 @@ import {
   normalizeReasons,
   PLAN_SCHEMA,
   type Plan,
+  type Platform,
   type Range,
   type Reason,
   SELECTOR_VERSION,
@@ -47,11 +49,23 @@ function universeOf(root: string, head: string, tree: ReadonlyMap<string, string
   return universe;
 }
 
-/** The committed timings files, by platform. */
-export const TIMINGS_FILES = {
-  linux: ".github/linux-test-timings.json",
-  windows: ".github/windows-test-timings.json",
-} as const;
+/**
+ * The staged timing map of a platform as JSON text: the bytes every shard
+ * of the same revision stages before it runs.
+ */
+export type StagedTimings = (platform: Platform) => string;
+
+/** The staged maps of the checkout at `root`; an invalid input is an input fault. */
+export function stagedTimingsOf(root: string): StagedTimings {
+  return (platform) => {
+    try {
+      return stageTimings(root, platform);
+    } catch (error) {
+      if (error instanceof TimingError) throw new InputError("timings", error.message);
+      throw error;
+    }
+  };
+}
 
 /**
  * The exact baseline data paths the boundary gate declares under rule B1
@@ -162,7 +176,10 @@ export function buildPlan(request: PlanRequest): PlanOutcome {
   });
   if (documentsOnly(records) && selection.mode !== "none")
     throw new InputError("internal", "a document-only range was not none");
-  return { plan: planOf(selection, range, inventory, request.root), selection };
+  return {
+    plan: planOf(selection, range, inventory, stagedTimingsOf(request.root)),
+    selection,
+  };
 }
 
 function selectionOf(plan: Plan): Selection {
@@ -180,26 +197,22 @@ function selectionOf(plan: Plan): Selection {
   };
 }
 
-/** The canonical plan of a selection. */
+/** The canonical plan of a selection; only an affected one reads the staged timings. */
 export function planOf(
   selection: Selection,
   range: Range,
   inventory: ReadonlyArray<string>,
-  root: string,
+  timings: StagedTimings,
 ): Plan {
   if (selection.mode === "full") return fullPlan(range, inventory, [], selection.reasons);
   const slices =
     selection.mode === "affected"
       ? {
-          linux: assignSlices(
-            "linux",
-            selection.selected,
-            weights(inventory, readOptional(root, TIMINGS_FILES.linux)),
-          ),
+          linux: assignSlices("linux", selection.selected, weights(inventory, timings("linux"))),
           windows: assignSlices(
             "windows",
             selection.selected,
-            weights(inventory, readOptional(root, TIMINGS_FILES.windows)),
+            weights(inventory, timings("windows")),
           ),
         }
       : null;
@@ -219,6 +232,9 @@ export function planOf(
       reasons: normalizeReasons(selection.mcpShared.reasons),
     },
     macos: { run: selection.macos },
-    python: { run: selection.python.run, reasons: normalizeReasons(selection.python.reasons) },
+    python: {
+      run: selection.python.run,
+      reasons: normalizeReasons(selection.python.reasons),
+    },
   };
 }

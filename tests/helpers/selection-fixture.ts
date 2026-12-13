@@ -10,11 +10,16 @@ import { dirname, join } from "node:path";
 import { buildPlan, type PlanOutcome } from "../../scripts/test-selection/build.ts";
 import type { ChangeRecord } from "../../scripts/test-selection/classify.ts";
 
-/** A minimal manifest and preload, so a tree of tests is a valid checkout. */
+/**
+ * A minimal manifest, preload and starting timing maps, so a tree of tests
+ * is a valid checkout whose affected plans can be cut.
+ */
 export const BASE_FILES: Readonly<Record<string, string>> = {
   "package.json": `${JSON.stringify({ name: "fixture", private: true, devDependencies: { typescript: "5" } }, null, 2)}\n`,
   "bunfig.toml": '[test]\npreload = ["./tests/setup.ts"]\n',
   "tests/setup.ts": 'import { afterAll } from "bun:test";\nafterAll(() => {});\n',
+  ".github/linux-test-timings.json": '{\n  "version": 1,\n  "files": {}\n}\n',
+  ".github/windows-test-timings.json": '{\n  "version": 1,\n  "files": {}\n}\n',
 };
 
 export interface FixtureRepo {

@@ -124,8 +124,7 @@ describe("weights never decide the mode", () => {
     "a proper subset carrying %i percent of the weight stays affected on both platforms",
     (percent) => {
       const heavy = inventory.slice(0, 4);
-      const root = "/nonexistent-root";
-      const plan = planOf(selection(heavy), range, inventory, root);
+      const plan = planOf(selection(heavy), range, inventory, () => timings({}));
       expect(plan.mode).toBe("affected");
       expect(planErrors(plan)).toEqual([]);
       const weight = new Map(
@@ -148,7 +147,7 @@ describe("weights never decide the mode", () => {
     ["a missing file", (s: string[][]) => [s[0]!.slice(1), ...s.slice(1)]],
     ["an empty slice", (s: string[][]) => [...s, []]],
   ])("plan validation rejects %s", (_name, mutate) => {
-    const plan = planOf(selection(inventory.slice(0, 12)), range, inventory, "/nonexistent-root");
+    const plan = planOf(selection(inventory.slice(0, 12)), range, inventory, () => timings({}));
     const broken = {
       ...plan,
       slices: { linux: mutate(plan.slices!.linux), windows: plan.slices!.windows },
