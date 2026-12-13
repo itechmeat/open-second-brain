@@ -1,6 +1,6 @@
 # Tasks for mechanical relocation
 
-Start from `main` with `decouple-store-and-diagnostics` merged. Use `PLAN=openspec/changes/relocate-serving-and-migration/moves.json` at the repository root. Save the original, step-one and step-two evidence separately outside the checkout. Resume from the last verified state. Never relocate tests or remove a shim here, and edit product logic only in the profile cut of design Decision 5.
+Start from `main` with `decouple-store-and-diagnostics` merged. Use `PLAN=openspec/changes/relocate-serving-and-migration/moves.json` at the repository root. The plan holds 16 moves: the two into the declared `core/text` are withheld (design, Decision 1, implementation note), so the counts of 18 below read as 16 for this pull request. Save the original, step-one and step-two evidence separately outside the checkout. Resume from the last verified state. Never relocate tests or remove a shim here, and edit product logic only in the profile cut of design Decision 5.
 
 ## Scope and commands
 
@@ -37,36 +37,36 @@ Use `bun test tests/helpers/in-process-cli.test.ts tests/helpers/in-process-mcp.
 
 ## 3. Regenerate and reconcile after each step
 
-- [ ] 3.1 Run the reported follow-ups at the relevant step. Include `bun run catalog:build`, `bun run fmt`, `bun run scripts/pack-manifest.ts --write` and `bunx bun@1.4.4 run build:openclaw` as indicated by the tool and the merged CI pin. Keep formatting confined to mechanical edits. Rebuild the bundle twice, compare and check manifest ceilings with `bun run pack:check`.
-- [ ] 3.2 Run the boundary and catalogue commands above. Check R4, existing declarations, the revised Hypothesis 3, unit membership and both ownership maps. Record in Hypothesis 21, in both catalogue forms, that the profile choice lies in `core/serving` and the registration-derived windows stay in `mcp`. Verify retirement of the ACL C2 and C3 breaches in host code without adding allowances. Inspect exact successors for C2, C3, Y2 and cycle cuts. After rewrite shrink obsolete shim and direction records. Compare with both the prior step and the merged base.
-- [ ] 3.3 Run `bun test tests/scripts/relocation-*.test.ts tests/scripts/boundaries-*.test.ts tests/core/architecture/dependency-direction.test.ts tests/core/architecture/import-cycles.test.ts`. Check a fresh shim importer and shim chain are rejected by existing negative cases.
+- [x] 3.1 Run the reported follow-ups at the relevant step. Include `bun run catalog:build`, `bun run fmt`, `bun run scripts/pack-manifest.ts --write` and `bunx bun@1.4.4 run build:openclaw` as indicated by the tool and the merged CI pin. Keep formatting confined to mechanical edits. Rebuild the bundle twice, compare and check manifest ceilings with `bun run pack:check`.
+- [x] 3.2 Run the boundary and catalogue commands above. Check R4, existing declarations, the revised Hypothesis 3, unit membership and both ownership maps. Record in Hypothesis 21, in both catalogue forms, that the profile choice lies in `core/serving` and the registration-derived windows stay in `mcp`. Verify retirement of the ACL C2 and C3 breaches in host code without adding allowances. Inspect exact successors for C2, C3, Y2 and cycle cuts. After rewrite shrink obsolete shim and direction records. Compare with both the prior step and the merged base.
+- [x] 3.3 Run `bun test tests/scripts/relocation-*.test.ts tests/scripts/boundaries-*.test.ts tests/core/architecture/dependency-direction.test.ts tests/core/architecture/import-cycles.test.ts`. Check a fresh shim importer and shim chain are rejected by existing negative cases.
 
 ## 4. Comparison suites
 
-- [ ] 4.1 Run `bun test tests/core/state tests/core/store-migration tests/core/architecture/state-surface-census.test.ts tests/core/architecture/write-site-census.test.ts --timeout 60000`. Compare the full Decision 2 matrix in independent temporary roots, including direct calls, read-only trees, competing writers, injected interruption and Windows protection.
-- [ ] 4.2 Run `TMPDIR="$short" bun test tests/cli/entry-lazy.test.ts tests/cli/mcp-scope-arg.test.ts tests/cli/serving-load-trace.test.ts tests/cli/tool-profile-parity.test.ts tests/mcp/profiles.test.ts tests/mcp/dream-executor-profile.test.ts tests/core/install/tool-ceiling.test.ts tests/mcp/http*.test.ts tests/mcp/stdio*.test.ts tests/mcp/shared tests/cli/shared-doctor.test.ts tests/cli/shared-update.test.ts`. Use the short root in design.md. Compare default probe, profile probes and refusals, stdio handshake and EOF, HTTP, authentication, lock, takeover, handover, watch and drain before and after each step.
-- [ ] 4.3 Run the harness and contract suites above, affected version, health, history, policy, status, launcher, reach, context and OpenClaw tests. Preserve startup inventory and compare all original assertions, snapshots and golden data.
+- [x] 4.1 Run `bun test tests/core/state tests/core/store-migration tests/core/architecture/state-surface-census.test.ts tests/core/architecture/write-site-census.test.ts --timeout 60000`. Compare the full Decision 2 matrix in independent temporary roots, including direct calls, read-only trees, competing writers, injected interruption and Windows protection.
+- [x] 4.2 Run `TMPDIR="$short" bun test tests/cli/entry-lazy.test.ts tests/cli/mcp-scope-arg.test.ts tests/cli/serving-load-trace.test.ts tests/cli/tool-profile-parity.test.ts tests/mcp/profiles.test.ts tests/mcp/dream-executor-profile.test.ts tests/core/install/tool-ceiling.test.ts tests/mcp/http*.test.ts tests/mcp/stdio*.test.ts tests/mcp/shared tests/cli/shared-doctor.test.ts tests/cli/shared-update.test.ts`. Use the short root in design.md. Compare default probe, profile probes and refusals, stdio handshake and EOF, HTTP, authentication, lock, takeover, handover, watch and drain before and after each step.
+- [x] 4.3 Run the harness and contract suites above, affected version, health, history, policy, status, launcher, reach, context and OpenClaw tests. Preserve startup inventory and compare all original assertions, snapshots and golden data.
 
 ## 5. Settlement and ownership
 
-- [ ] 5.1 Compare the read-only inventory and the settling facade across both steps. Check each original storage importer against its effective target. Show that settlement stays in storage and neither layout nor settlement reaches migration orchestration through imports or re-exports. Report dormant shim edges separately. Preserve the uncut storage and doctor rows for the final change.
-- [ ] 5.2 Verify `state-migrate.ts` in migration and `machine-state.ts` and `state-moves.ts` in storage. Trace the unchanged `restrictToOwner` call to `core/runtime/owner-acl.ts` through the shim and then directly. Check OpenClaw against the mapped PR 1 limits. Compare the installed path, ordinary path lookup and read-only peek on the same fixture. Record the precise evidence for the next change.
+- [x] 5.1 Compare the read-only inventory and the settling facade across both steps. Check each original storage importer against its effective target. Show that settlement stays in storage and neither layout nor settlement reaches migration orchestration through imports or re-exports. Report dormant shim edges separately. Preserve the uncut storage and doctor rows for the final change.
+- [x] 5.2 Verify `state-migrate.ts` in migration and `machine-state.ts` and `state-moves.ts` in storage. Trace the unchanged `restrictToOwner` call to `core/runtime/owner-acl.ts` through the shim and then directly. Check OpenClaw against the mapped PR 1 limits. Compare the installed path, ordinary path lookup and read-only peek on the same fixture. Record the precise evidence for the next change.
 
 ## 6. Combined gate
 
 - [ ] 6.4 Run `TMPDIR="$short" bun run test` inside the isolated environment in `design.md`.
-- [ ] 6.5 Run `bunx tsc --noEmit -p .`.
-- [ ] 6.6 Run `bun run lint`.
-- [ ] 6.7 Run `bun run fmt:check`.
-- [ ] 6.8 Run `bun run check:paths`.
-- [ ] 6.9 Run `bun run sync-plugin-mirrors:check`.
-- [ ] 6.10 Run `bun run scripts/sync-version.ts --check`.
-- [ ] 6.11 Run `bun run catalog:check`, `bun run link-ratchet:check`, any additional required checks installed by the merged verification toolchain.
+- [x] 6.5 Run `bunx tsc --noEmit -p .`.
+- [x] 6.6 Run `bun run lint`.
+- [x] 6.7 Run `bun run fmt:check`.
+- [x] 6.8 Run `bun run check:paths`.
+- [x] 6.9 Run `bun run sync-plugin-mirrors:check`.
+- [x] 6.10 Run `bun run scripts/sync-version.ts --check`.
+- [x] 6.11 Run `bun run catalog:check`, `bun run link-ratchet:check`, any additional required checks installed by the merged verification toolchain.
 - [ ] 6.12 Run `PATH="$PWD/scripts:$PATH" python -m unittest discover -s tests/python -v` in the CI environments on Linux and Windows. From `tests/python` with the same scripts directory on PATH, run `python -m unittest test_static_schemas -v`. Confirm `test_static_schemas_match_live_tools_list` ran against the live server on each platform. A missing or skipped case fails the gate.
-- [ ] 6.13 Run `bun run scripts/test-mcp-modes.ts --mode shared` with the CI forwarder setup. Verify shared server start, forwarding, lock ownership and handover.
-- [ ] 6.14 Run `bun run check:hermes-scan`.
-- [ ] 6.15 Run `bun test tests/scripts/registry-install.test.ts --timeout 30000` against the reconciled package.
-- [ ] 6.16 Run `openspec validate relocate-serving-and-migration --strict`. Check both diffs, actual distinct file count, untouched expectations, idempotence, shared file reconciliation, settlement evidence and remaining shims against the plan. Record all results before archive.
+- [x] 6.13 Run `bun run scripts/test-mcp-modes.ts --mode shared` with the CI forwarder setup. Verify shared server start, forwarding, lock ownership and handover.
+- [x] 6.14 Run `bun run check:hermes-scan`.
+- [x] 6.15 Run `bun test tests/scripts/registry-install.test.ts --timeout 30000` against the reconciled package.
+- [x] 6.16 Run `openspec validate relocate-serving-and-migration --strict`. Check both diffs, actual distinct file count, untouched expectations, idempotence, shared file reconciliation, settlement evidence and remaining shims against the plan. Record all results before archive.
 
 ## Workflow follow-up
 
