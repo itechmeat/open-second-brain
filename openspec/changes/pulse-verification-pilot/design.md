@@ -21,8 +21,11 @@ failure detector. There is no progress or fairness assumption.
 Excluded are allocation under lock, clock production, conflicting content
 under one id, incomplete blobs, malformed bodies, legacy numbering, moves,
 renames, adoptions, replacement, session lines, checkpoints, rendering,
-notifications and the act of writing a repair. No claim extends to every
-combination of the separate finite input families below.
+notifications, the act of writing a repair and the two non-notice
+`shownWaiting` fallback branches (`question`, `approval` or `action` with
+null `waiting`, and `continuing` with null `meanwhile`, both repairing to
+`blocked`). Record these exclusions explicitly in `verification/pulse/decisions.md`.
+No claim extends to every combination of the separate finite input families below.
 
 ## Decisions
 
@@ -40,7 +43,7 @@ from the test suite out of the packet.
 | `fieldMerge`, `shownShape` | Pulse board rule 2 and the offline edit scenario in `openspec/specs/pulse-board/spec.md` |
 | `closeRank`, `latestSeen`, `afterAnswer` | Pulse board rules 3 and 4 and the close, answer and `sees` requirements of that spec |
 | `reopenOnce`, `roundFence`, `answerRound` | Rules 3 to 5 and that spec's reopening, current round and answer history requirements |
-| `retentionDue`, `archiveWinner` | Rule 6 and “Retention applies without any session running” |
+| `retentionDue`, `archiveWinner`, `archiveSuperseded` | Rule 6 (including that an archive never archives a close another close superseded) and “Retention applies without any session running” |
 | `firstClaim`, `repairClaim` | The kinds beside 2.2.0 in the format and “An item is named by a token”, “Items raised at the same time in one project converge by record order” and “A renumbered item is marked for seven days” in `openspec/changes/pulse-repair/specs/pulse-board/spec.md` |
 
 Apply Pulse board rule 1 to unknown items. The format applies the earlier
@@ -52,21 +55,32 @@ observation types. Translate the authority symbols of the spec delta exactly
 at the record boundary.
 
 Record the source, pair, status and evidence keys of each definition in
-`invariants.md`. Keep the scope, bounds, assumptions and their rationale in
-`decisions.md` and the translation and reproduction commands in `mapping.md`.
+`invariants.md`. Keep the scope, non-goals (including the two non-notice
+`shownWaiting` fallback branches and the `reopenOnce` fault scope), a
+machine-checked per-id table of full bounds and assumptions keyed to
+`checks.json`, and their rationale in `decisions.md`, and keep the
+translation dictionary and reproduction commands in `mapping.md`.
 Use the statuses of rule 11. A missing source, pair, control, witness, trace,
 counter or patch leaves a required row incomplete. A reason for deferral
-cannot turn that row green.
+cannot turn that row green. Completeness tests check the quoted headings and
+clauses inside `source-packet.md` without asserting that the unarchived path
+`openspec/changes/pulse-repair/specs/pulse-board/spec.md` remains present
+after archival into `openspec/specs/pulse-board/spec.md`.
 
 ### 2. Finite inputs
 
 Each definition ranges over its own input family, including all listed
 alternatives. No input depends on a predicted winner.
-Use three possible writing devices A, B, C in ascending code unit order,
-one reader except for the two readers of `sameBoard`, one project with
-letters `al` and the two possible item ids X and Y. Use distinct fixed legal ULIDs
-for each project, item, close reference and envelope, shared by readers. A duplicate
-uses the entire original envelope. Equal content under fresh ids is distinct.
+Use three symbolic writing devices A, B, C mapped by the published dictionary
+to legal lowercase store device ids in ascending code unit order (`dev-a`,
+`dev-b`, `dev-c`), one reader except for the two readers of `sameBoard`, one
+project with letters `al` and the two possible item ids X and Y. Use distinct
+fixed legal ULIDs for each project, item, close reference and envelope,
+shared by readers. A duplicate uses the entire original envelope. Equal
+content under fresh ids is distinct. Every concrete `StoreRecord` built for
+replay or fast-check properties is constructed with `buildRecord` (from
+`src/core/store/envelope.ts`, or the `core/store` door once declared) and must
+pass `verifyEnvelope(record).ok` equal to `true` before reaching `foldPulse`.
 
 Let T be 2030-01-02 at midnight UTC in milliseconds. Initialize with one
 `pulse-project` at T minus 20000 and a `pulse-raise` X at T minus 10000,
@@ -87,7 +101,7 @@ omission or permutation. Read at T minus one unless specified.
 | U, V | W edits on A, B. U sets summary Red and details Extra. V sets summary Blue and optionally clears details |
 | N, M | W edits on A, B. N sets kind notice and clears waiting and meanwhile. M sets only meanwhile to Later |
 | P, Q | H answers on A, B with equal answer text Yes and separate ids |
-| D | H close on A, done, note Done, kept through January 3 |
+| D | H close on A, done, note Done, kept through January 3 (at T plus two in `archiveSuperseded`) |
 | F | W withdrawal on C, note Stop, kept through January 2, with the indicated `sees` or null |
 | G | W close on B, done, note Seen, naming Q |
 | L, K | Reopens on A, B with reasons First and Second, naming D unless stated, with no field offers |
@@ -132,7 +146,8 @@ the model or product to generate the answers.
 | `roundFence` | D L F, F authority W / H | Round two stays open with F rejected / is withdrawn by F |
 | `answerRound` | D L Q | D Q / D L Q gives answered with Q in round one / two, Done remains in round one |
 | `retentionDue` | E Z | E at T minus one / T gives visible with no archive due / archived with one due entry naming E |
-| `archiveWinner` | E D Z, read at T plus two | E Z / E D Z gives recorded archive / live D and rejected Z |
+| `archiveWinner` | E D Z, read at T plus two | E Z / E D Z gives recorded archive / live D with Z rejected |
+| `archiveSuperseded` | E Z D (D at T plus two), read at T plus three | E Z / E Z D gives recorded archive / live D with archive not recorded and no rejection |
 | `firstClaim` | X Y tied, Y claims 1 / 2 | X holds al1, Y shows displaced al1 / undisplaced al2 |
 | `repairClaim` | X Y tied, Y claims 1, R | X Y / X Y R leaves Y displaced / holding al2 marked as formerly al1, X unchanged |
 
@@ -147,6 +162,20 @@ same final time with the same final projection. In D P restart F for
 
 ### 4. Model and evidence
 
+Factor the Quint specification up front so Apalache encodes only the state
+required for each check. Keep shared pure merge definitions (HLC, device and
+id ordering, field register merge, shown-shape projection, round, close,
+reopen and archive rules, and token claim walks) in a shared pure module
+imported by small per-row (or tightly scoped per-topic) bounded state-machine
+modules. Each bounded module carries only the state variables, readers (one
+reader except for the two readers of `sameBoard`), time actions (`retentionDue`
+only) and delivery alphabet needed for its check, so unrelated state never
+enters any of the 45 pulse SMT problems. Keep `model.qnt` and `controls.qnt`
+under `verification/pulse/` per rule 12 of `docs/verification.md`, with each
+control in `controls.qnt` importing and weakening the exact matching bounded
+module via a single rule parameter while preserving its predicate and
+environment.
+
 Keep each reader's durable deliveries, time, action and choices and its full
 observation as state. Interpret distinct ids once in numeric physical and
 counter order, then by device and id in code unit order. Resolve references
@@ -156,25 +185,73 @@ current close. Its previous winning note remains in history until displaced.
 Losing closes are distinct from rejected records. A reopened round starts
 without a winner. A close for an expired date still determines state.
 
+Mirror both archive guards of `src/core/pulse/fold.ts` in the shared pure
+Quint fold: admission rejection when an archive's non-null `closes` differs
+from the winning close of its round at its place (`applyItemRecord`), and
+effective-archive filtering requiring an archive to order after the round's
+last close and name either null or the final winning close (`finishItem`).
+In `archiveWinner` (`E < D < Z`), the control and code patch weaken only
+admission rejection while effective-archive filtering remains active, so both
+model and patched code report `Z` missing from `rejected` with `archived`
+remaining false. In `archiveSuperseded` (`E < Z < D`), `Z` is validly admitted
+before `D`, and the control and code patch weaken only effective-archive
+filtering so both report the live later winner `D` as archived with
+`archiveRecorded` true.
+
+For `reopenOnce`, record in `verification/pulse/decisions.md` that the single
+control and seeded fault target the losing-close guard (`round.winner.ref`
+differing from `closes` on `D F L`), while the non-closed-round guard against
+a second reopen (`roundStatus(round)` other than `closed` on `D F L K`) is
+covered in the ordinary model, kept traces, replay and fast-check properties.
+
 In `model.qnt` check consequences against input facts, independently of
 the decision being tested. Never test a helper against itself. Encode each
 control in `controls.qnt` by the single change in the delta, retaining
 the predicate and environment. In `checks.json` use the definition as id
 and name, companion ids suffixed `-control` and `-witness` with `guards`
 equal to that id. Give each witness a distinct definition. Use the existing
-runner schema and verdicts. Report assumptions and full bounds beside
-the runner's versions and results, keyed to the same ids.
+runner schema and verdicts. Maintain a structured per-id table in
+`verification/pulse/decisions.md` holding every invariant's actors, data
+alphabet, time choices, step count (`maxSteps`) and assumptions, machine-checked
+against `checks.json`, and pair that table with the runner's versions, results
+and elapsed times in the verification run record in `review.md`.
 
 ### 5. Export and replay
 
 Keep a finite inventory of named action schedules independent of expected
 values and of the listing of `traces/`. Derive one JSON trace per distinct
-schedule from the pinned Quint evaluation of the ordinary module. A schedule
-selects choices only. Quint model-based testing output (`--mbt`) is one
-source of action and choice data. A fixed seed alone proves no coverage. Check that the model actually takes each step. Neither
-a hand-built state sequence nor an implementation result can seed the export.
-The runner removes its ITF files, and a solver may find different witnesses.
-Reproducibility rests on the choices, independent of solver search order.
+schedule deterministically through the exact `init` and `step` bodies of the
+pinned Quint 0.35.0 ordinary module by parameterizing each per-row state
+machine on a choice-domain filter: `const guided: bool`, the initial variant
+choice and `schedule` (the finite list of step action and argument choices).
+Its unguided instantiation (`guided = false`, empty schedule) is the ordinary
+module checked by Apalache, where every `oneOf()` and branch explores its full
+nondeterministic domain and the schedule index stays constant. Its guided
+instantiation (`guided = true`, concrete named schedule) executes the exact
+same `init` and `step` bodies while narrowing only `oneOf()` and branch
+selection to the singleton choice at the current step index, yielding an empty
+choice domain if the index passes the schedule or the scheduled branch is
+disabled.
+
+`tests/verification/pulse/traces.ts` generates a temporary guided instantiation
+per named schedule and runs the pinned pure JavaScript simulator with
+`quint run --mbt --max-samples=1 --max-steps=<N> --out-itf=<path>`. Because
+every domain is a singleton at every index, a single sample is deterministic
+and incurs zero Java or Apalache cost. `traces.ts` verifies that the emitted
+ITF trace has exact length `N + 1` and matches every scheduled action and
+choice in `mbt::actionTaken` and state variables before projecting to JSON.
+Disabling an action in `step` or removing a branch deadlocks or truncates the
+guided run and immediately fails export. Neither a hand-built state sequence
+nor an implementation result can seed the export. Reproducibility rests on the
+choices, independent of solver search order. Add a structural test in
+`tests/verification/pulse/` verifying across every `.qnt` file under
+`verification/pulse/` that `guided` appears only inside choice-domain narrowing
+and schedule indexing and alters no guard, fold rule or observation definition.
+Unit tests of `traces.ts` under `tests/verification/pulse/*.test.ts` exercise
+all refusals, intermediate-state mismatch detection and disabled-action
+handling through an injected stand-in exporter so ordinary test shards never
+spawn Quint or Java; real-Quint rederivation (`traces.ts --check`) and the
+temporary-model disabled-action probe run in the Linux verification environment.
 
 Store format version, schedule and property ids, bound, reader and input
 dictionary, initial choices and observation, then every named action with
@@ -182,17 +259,26 @@ target, record identity or time choice and resulting observations. Choices
 must recover the full concrete input including clock, authority, references,
 optional fields and nulls. Omit machine paths, elapsed time and random ids.
 Compare parsed values exactly, including array order and field presence.
-Reject unknown versions, choices outside the domain, truncated or extra
-steps, duplicate keys in the inventory, empty, missing or extra traces.
-Generate into fresh space and compare without updating kept files in CI.
+Format committed files under `verification/pulse/traces/` with `bun run fmt`
+(or emit `oxfmt`-clean JSON) so `bun run fmt:check` stays green while
+`traces.ts --check` compares parsed values. Reject unknown versions, choices
+outside the domain, truncated or extra steps, duplicate keys in the inventory,
+empty, missing or extra traces. Generate into fresh space and compare without
+updating kept files in CI.
 
-Call `foldPulse(input, { now })` from `src/core/pulse/fold.ts` in process.
-Start each reader with its initial envelopes. Append exactly one envelope
-on delivery, change only the supplied time on advance, and rebuild from
-unchanged inputs on restart. Read every reader at every position. Translate
-symbolic values by the published dictionary, including explicit nulls.
-Preserve record identities across redelivery and check the call inputs with
-a recording substitute. Compare these model variables to the real result.
+Build every concrete `StoreRecord` via `buildRecord` (from
+`src/core/store/envelope.ts`, or the `core/store` door once declared) using
+the published lowercase device ids (`dev-a`, `dev-b`, `dev-c`), assert
+`verifyEnvelope(record).ok` is `true` before calling `foldPulse(input, { now })`
+from `src/core/pulse/fold.ts` in process, and refuse any invalid envelope
+(such as an uppercase device id, invalid ULID or mismatched checksum) before
+it reaches `foldPulse`. Start each reader with its initial envelopes. Append
+exactly one envelope on delivery, change only the supplied time on advance,
+and rebuild from unchanged inputs on restart. Read every reader at every
+position. Translate symbolic values by the published dictionary, including
+explicit nulls. Preserve record identities across redelivery and check the
+call inputs with a recording substitute. Compare these model variables to the
+real result.
 
 - Exact membership of `items` by immutable key, and each item's `id`,
   `projectId`, `number`, `displaced`, `was`, `wasUntil`, `round`, `state`,
@@ -207,37 +293,88 @@ a recording substitute. Compare these model variables to the real result.
 
 Use fixed published seeds and run counts with fast-check. Vary deliveries,
 ids, clock gaps and each row's choices while preserving the intended order,
-date classes and ties. Test the stated relation at each applicable prefix directly
-against input facts. For each definition assert at least ten generated
-histories per side of its pair and ten reaching its witness situation.
-Count a history at most once per situation before shrinking. Also count the
-additional histories in decision 3 by situation with the same minimum.
-Exclude hand examples. Report actual counts, configuration and shrink paths.
+date classes and ties. Construct every generated `StoreRecord` with
+`buildRecord` using legal lowercase device ids in ascending code unit order
+and verify `verifyEnvelope(record).ok` is `true` before calling `foldPulse`.
+Test the stated relation at each applicable prefix directly against input
+facts. For each definition assert at least ten generated histories per side of
+its pair and ten reaching its witness situation. Count a history at most once
+per situation before shrinking. Also count the additional histories in
+decision 3 by situation with the same minimum. Exclude hand examples. Report
+actual counts, configuration and shrink paths.
 
 Keep one patch per definition under `faults/`, acting on the actual merge
-rule in a disposable copy of `src/core/pulse/fold.ts` and its required
-context. For delivery faults the copy can bypass ordering or deduplication
-at the fold input. Preserve surrounding
-rules. Establish clean parity first. Prove which copy loaded, change only
-the intended rule once, then run the same property and discriminating replay
-against it. Require both to fail with the semantic evidence in the delta.
-Reject an unapplied, ambiguous, escaping or surviving patch, an unrelated
-mismatch, a timeout or a load error. A failure before the
-required action cannot count. Remove temporary trees on all exits.
+rule in a disposable directory outside the checkout. Stage only
+`src/core/pulse/fold.ts` (one file per fault, copying no transitive closure
+and linking no `node_modules`). Validate and apply the unified diff patch to
+that unmodified copy first (enforcing a single target, exact context and
+path, link and drive confinement inside the disposable temp root) and verify
+that the patched text differs from the clean copy. Only after patching and
+confirming text change, rewrite `fold.ts`'s direct relative import specifiers
+(`./...`, `../...`, resolved relative to `src/core/pulse/`) to absolute
+`file://` URLs pointing into the checkout's `src/` (or declared module doors)
+and load via dynamic `import(pathToFileURL(stagedFile).href)`. Because every
+direct import of `fold.ts` is relative, transitive imports (including
+`../store/envelope.ts` through `../config.ts` and `./fs-lock.ts` to
+`proper-lockfile`) resolve cleanly from the checkout on both Linux and
+Windows without duplicating files or breaking under future refactors. For
+delivery faults the copy can bypass ordering or deduplication at the fold
+input while preserving surrounding rules.
+
+Prove which copy loaded without adding any test-only seam to
+`src/core/pulse/fold.ts`: establish clean staged copy parity first (staging
+an unpatched copy with rewritten specifiers, asserting strict function-identity
+inequality between its `foldPulse` and the checkout's `foldPulse`, and running
+the clean properties and replay against it), assert strict inequality between
+each patched copy's `foldPulse` and the checkout's `foldPulse`, and verify
+that the loader checks resolved `realpath` containment inside the disposable
+temp root and refuses any target resolving outside that root. Change only the
+intended rule once, then run the same property and discriminating replay
+against the patched copy. Require both to fail with the semantic evidence in
+the delta. Reject an unapplied, ambiguous, escaping or surviving patch, an
+unrelated mismatch, a timeout or a load error. A failure before the required
+action cannot count. Remove temporary trees on all exits.
 
 ### 7. Integration and risks
 
 The unfiltered real-tree case in `tests/scripts/verify-models-run.test.ts`
 assumes only the sample exists. Keep its exact sample assertions, exercise
-unfiltered discovery with every protocol and support the pulse triples
+unfiltered discovery with every protocol and support all 15 pulse triples
 with a stand-in. Check the pulse matrix independently of its manifest.
 A missing entire triple must fail even though the runner accepts the rest.
 
-Use the Linux verification job for real checks and deterministic trace
-rederivation. Keep ordinary tests independent of Quint execution. The
-serial checker and job time limits remain in force. Measure the combined
-cost early. Factor the finite checks if necessary while preserving all
-histories and limits. An overrun is inconclusive.
+Use the Linux `verification` job for real Apalache checks and deterministic
+pure-JavaScript trace rederivation (`bun tests/verification/pulse/traces.ts --check`).
+Keep ordinary test shards under `tests/verification/pulse/*.test.ts` completely
+independent of Quint and Java by testing `traces.ts` through an injected
+stand-in exporter.
+
+The CI time budget of the `verification` job is part of the contract. The job
+in `.github/workflows/ci.yml` runs with `timeout-minutes: 10` (600 seconds),
+covering 45 pulse checks, 3 sample checks, 3 self-test checks (51 serial
+Apalache invocations in total), `traces.ts --check`, job setup and optional
+cold-cache Apalache download. Combined warm execution on Linux of
+`bun run verify:models --json`, `bun run verify:models --self-test` and
+`bun tests/verification/pulse/traces.ts --check` must complete within
+300 seconds (5 minutes), leaving twofold headroom under the 10-minute job
+timeout for slow shared runners, setup overhead and cold-cache downloads.
+This bound holds through three mechanisms: upfront per-row Quint module
+factoring (Decision 4) keeping every SMT problem minimal, tight step bounds
+(4 steps, 5 for `sameBoard`) over 2 to 4 record alphabets, and pure-JavaScript
+guided trace rederivation (`quint run --mbt --max-samples=1`) adding zero
+Apalache invocations. Measure pulse warm duration early in task 2.3 and
+combined warm duration in task 5.3. An overrun is inconclusive and fails the
+gate. If measured warm execution after upfront factoring still exceeds
+300 seconds, do not ship with degraded headroom; record a contract change per
+rule 7 of `docs/verification.md` and apply one of two permitted escalations
+before merging: raise `timeout-minutes` on the `verification` job in
+`.github/workflows/ci.yml` to restore at least twofold headroom while keeping
+`CHECK_TIMEOUT_MS` unchanged, or lift the runner restriction in `tasks.md` to
+add bounded concurrency or Apalache server reuse in
+`scripts/verification/runner.ts` (preserving deterministic report order,
+distinct ITF paths, strict verdict rules, no retries and runner unit tests)
+so combined warm duration stays within 300 seconds under the 10-minute job
+limit.
 
 Use native paths for I/O and forward slashes for logical inventory names.
 Compare actual directory-entry spelling with exact case on every platform,

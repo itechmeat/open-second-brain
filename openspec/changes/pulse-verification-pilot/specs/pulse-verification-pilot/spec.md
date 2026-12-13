@@ -44,7 +44,8 @@ The lower authority is called W and human authority H. A winner carries its stat
 | `roundFence` — A W close written for an earlier round is rejected while an H close takes the round at its place. | A W close for round one orders after a valid reopen | Accept the old written round | The reopened item is withdrawn instead of open |
 | `answerRound` — An owner answer belongs to the round at its place and earlier winning notes keep their original rounds. | An answer follows a reopen of a close with a note | Attribute the answer to the initial round | The new answer carries round one |
 | `retentionDue` — A date alone archives a closed item at the end of its UTC day and leaves an archive due until recorded. | The fold reaches the exact boundary with a close whose archive has yet to be recorded | Require time strictly beyond the boundary | The item is still visible and the due entry is missing |
-| `archiveWinner` — An archive naming a superseded close at its place is rejected and cannot hide the later winner. | An archive for an expired close orders after its unexpired successor | Accept a mismatched close reference on admission | The obsolete archive id is missing from rejections |
+| `archiveWinner` — An archive naming a superseded close at its place is rejected on admission. | An archive for an expired close orders after its unexpired successor | Accept a mismatched close reference on admission | The obsolete archive id is missing from rejections |
+| `archiveSuperseded` — An earlier archive admitted for a close cannot hide a later superseding close. | An archive for an expired close orders before its unexpired successor | Count any admitted archive of the round without checking the winning close or close order | The live later winner is archived with archive recorded |
 | `firstClaim` — The first claim keeps a token and the later colliding raise shows that token displaced. | Two devices claim the same number in one project at equal clocks | Grant both raises the number | Both items show the same token without displacement |
 | `repairClaim` — A renumber to a free number settles a displaced item and leaves the holder untouched. | A free renumber follows a collision | Ignore the free renumber | The loser remains displaced at its original token |
 
@@ -60,7 +61,7 @@ The lower authority is called W and human authority H. A winner carries its stat
 
 ### Requirement: Kept traces are executions of the current model
 
-Each kept trace SHALL be derived from the ordinary Quint model's own `init` and `step`, with a reproducible selection of actions, every choice and every expected observation, including the initial state. CI SHALL independently rederive the complete expected collection and reject any discrepancy. The expected collection SHALL cover both sides of every pair, every witness situation and the discriminating prefixes for every patch.
+Each kept trace SHALL be derived from the ordinary Quint model's own `init` and `step` by narrowing only choice selection to a reproducible schedule, recording every action, choice and expected observation from the initial state. CI SHALL independently rederive the complete expected collection and reject any discrepancy. The collection SHALL cover both sides of every pair, every witness situation and every patch's discriminating prefixes.
 
 #### Scenario: The last state hides a change
 
@@ -74,7 +75,7 @@ Each kept trace SHALL be derived from the ordinary Quint model's own `init` and 
 
 ### Requirement: Replay compares the real fold at every prefix
 
-Replay SHALL call the unchanged `foldPulse` with the delivered records in arrival order and explicit fold time, from the initial state through every action. It SHALL compare every mapped field directly with the stored model observation and preserve missing values, nulls, identities, sequence order and multiplicity. A discrepancy SHALL identify trace, reader, step, action, field path, expected and actual values.
+Replay SHALL build valid store envelopes passing `verifyEnvelope` and call the unchanged `foldPulse` with delivered records in arrival order and explicit fold time at every prefix. It SHALL compare every mapped field directly with the stored model observation, preserving nulls, identities, sequence order and multiplicity, and identify trace, reader, step, action, field path, expected and actual values on mismatch.
 
 #### Scenario: A translator masks a defect
 
@@ -85,6 +86,11 @@ Replay SHALL call the unchanged `foldPulse` with the delivered records in arriva
 
 - **WHEN** a trace repeats an envelope
 - **THEN** the fold receives both copies and replay checks the resulting answer count and ids
+
+#### Scenario: An invalid store envelope is supplied
+
+- **WHEN** an input record carries an uppercase device id or a mismatched body checksum
+- **THEN** envelope verification refuses it before `foldPulse` is called
 
 ### Requirement: Generated histories and seeded faults discriminate each rule
 
@@ -113,3 +119,17 @@ The Linux verification job SHALL include pulse through the existing all-protocol
 
 - **WHEN** a trace or patch key has the wrong case on a case-insensitive file system
 - **THEN** the inventory rejects it just as on Linux
+
+### Requirement: Verification runs stay within the CI time budget
+
+Combined warm execution of all model checks, the sample self-test and trace rederivation SHALL finish within 300 seconds on Linux, leaving twofold headroom under the 10-minute `verification` job timeout. This bound SHALL hold via small per-row Quint modules sharing pure fold rules and pure JavaScript trace rederivation without Apalache. Raising the job timeout or adding bounded runner concurrency to restore headroom SHALL be recorded as a contract change.
+
+#### Scenario: Factored checks hold the warm budget
+
+- **WHEN** `bun run verify:models --json`, `bun run verify:models --self-test` and `bun tests/verification/pulse/traces.ts --check` run on Linux with cached Apalache
+- **THEN** all checks return their expected words and combined elapsed time stays at or below 300 seconds
+
+#### Scenario: Measured warm time exceeds the headroom
+
+- **WHEN** measured warm execution after module factoring exceeds 300 seconds
+- **THEN** acceptance blocks until either the `verification` job timeout is raised or bounded runner concurrency is added as a recorded contract change restoring twofold headroom
