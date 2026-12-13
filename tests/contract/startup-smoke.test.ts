@@ -253,6 +253,13 @@ describe("the output parser", () => {
     expect(output.report).toEqual(REPORT);
   });
 
+  test("keeps a line of text before the report the same with a carriage return and a line feed", () => {
+    const withLineFeed = parseSmokeOutput(`hello from a module\n${REPORT_LINE}\n`);
+    const withCarriageReturn = parseSmokeOutput(`hello from a module\r\n${REPORT_LINE}\r\n`);
+    expect(withCarriageReturn).toEqual(withLineFeed);
+    expect(withCarriageReturn.extra).toBe("hello from a module");
+  });
+
   test("reports two report lines", () => {
     const output = parseSmokeOutput(`${REPORT_LINE}\n${REPORT_LINE}\n`);
     expect(output.problems).toContain("more than one report line");

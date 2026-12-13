@@ -290,8 +290,10 @@ export function parseSmokeOutput(stdout: string): SmokeOutput {
   const offending = new Set<number>();
   const terminated = stdout.endsWith(LINE_FEED);
   const raw = (terminated ? stdout.slice(0, -LINE_FEED.length) : stdout).split(LINE_FEED);
-  const lines = raw.map((line) =>
-    line.endsWith(CARRIAGE_RETURN) ? line.slice(0, -CARRIAGE_RETURN.length) : line,
+  const lines = raw.map((line, index) =>
+    (terminated || index < raw.length - 1) && line.endsWith(CARRIAGE_RETURN)
+      ? line.slice(0, -CARRIAGE_RETURN.length)
+      : line,
   );
   if (!terminated) {
     problems.push(OUTPUT_UNTERMINATED);
@@ -317,7 +319,7 @@ export function parseSmokeOutput(stdout: string): SmokeOutput {
   }
   const extra = [...offending]
     .toSorted((a, b) => a - b)
-    .map((index) => raw[index])
+    .map((index) => lines[index])
     .join(LINE_FEED);
   return {
     report: parsed?.report ?? null,
