@@ -178,6 +178,9 @@ export interface RunResult {
   readonly order: Array<{ job: string; complete: string[] }>;
 }
 
+/** What `github.token` reads in a scenario: no credential, only a mark that one was passed. */
+const JOB_TOKEN_PLACEHOLDER = "unset";
+
 /** The action whose success populates the job's workspace. */
 const CHECKOUT_ACTION = "actions/checkout";
 
@@ -366,7 +369,7 @@ export class WorkflowRun {
       run_id: event.runId ?? "100",
       run_attempt: event.attempt ?? "1",
       ref: event.ref ?? (event.name === "pull_request" ? "refs/pull/7/merge" : "refs/heads/main"),
-      token: "test-token",
+      token: JOB_TOKEN_PLACEHOLDER,
       workspace: this.scenario.workspace,
       event: event.payload ?? {},
     };
