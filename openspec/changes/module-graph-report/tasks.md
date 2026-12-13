@@ -84,14 +84,14 @@ Nothing else changes in any phase: no file under `src/`, `docs/`, `.githooks/`, 
 
 ## 8. The gate
 
-- [ ] 8.1 `bun test tests/scripts --timeout 30000`: no new failure against 0.4, and the five new files pass. Record the run time of each new file as `bun test <file>` prints it, against the budgets of design Decision 13 item 2.
-- [ ] 8.2 The local gate of `openspec/project.md`, each command on its own: `bun run test`, `bunx tsc --noEmit -p .`, `bun run lint`, `bun run fmt:check`, `bun run check:paths`, `bun run sync-plugin-mirrors:check`, `bun run scripts/sync-version.ts --check`. Then `bun run catalog:check`, `bun run link-ratchet:check` and `bun run pack:check`.
-- [ ] 8.3 `git status --short --untracked-files=all` lists exactly: the twenty new files, `package.json`, and files under `openspec/changes/module-graph-report/`.
+- [x] 8.1 `bun test tests/scripts --timeout 30000`: no new failure against 0.4, and the five new files pass. Record the run time of each new file as `bun test <file>` prints it, against the budgets of design Decision 13 item 2.
+- [x] 8.2 The local gate of `openspec/project.md`, each command on its own: `bun run test`, `bunx tsc --noEmit -p .`, `bun run lint`, `bun run fmt:check`, `bun run check:paths`, `bun run sync-plugin-mirrors:check`, `bun run scripts/sync-version.ts --check`. Then `bun run catalog:check`, `bun run link-ratchet:check` and `bun run pack:check`.
+- [x] 8.3 `git status --short --untracked-files=all` lists exactly: the twenty new files, `package.json`, and files under `openspec/changes/module-graph-report/`.
 
 ## 9. Summary and commit
 
-- [ ] 9.1 Write the summary for the pull request text: the files and their line counts; the result of each check of sections 6 and 8; the largest elapsed figure; the first real report in full (JSON); every figure of "Context" that drifted, old and new; every deviation from `design.md` with its reason; any corrected hand count of Decision 11.
-- [ ] 9.2 Commit the implementation on the branch.
+- [x] 9.1 Write the summary for the pull request text: the files and their line counts; the result of each check of sections 6 and 8; the largest elapsed figure; the first real report in full (JSON); every figure of "Context" that drifted, old and new; every deviation from `design.md` with its reason; any corrected hand count of Decision 11.
+- [x] 9.2 Commit the implementation on the branch.
 
 ## 10. Archive (same pull request)
 
