@@ -97,7 +97,7 @@ Each executing shard stages the same platform and revision into its own temporar
 
 ### Decision 5. Integration
 
-Update `CLAUDE.md` for registration locations, selection and both timing procedures. Apply the Windows start-up smoke threshold independently on both platforms. If either new test file takes more than 5000 ms on a platform, run `.github/scripts/<platform>-timings.sh <run-id>` once for that platform and run. Exactly 5000 ms does not qualify.
+Record the registration locations, the selection rules and both timing procedures in the repository guidance at its root. Apply the Windows start-up smoke threshold independently on both platforms. If either new test file takes more than 5000 ms on a platform, run `.github/scripts/<platform>-timings.sh <run-id>` once for that platform and run. Exactly 5000 ms does not qualify.
 
 Add new packed source paths to `package-files.txt`, retaining existing size ceilings and optional entries. `package.json` already ships `src/`.
 
