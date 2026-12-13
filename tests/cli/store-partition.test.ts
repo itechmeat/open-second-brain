@@ -39,7 +39,7 @@ function env(): Record<string, string> {
 
 /** Every test starts from a store this machine initialized and opened. */
 async function initedStore(): Promise<void> {
-  const r = await runCli(["store", "init"], { env: env(), stdin: "" });
+  const r = await runCli(["store", "init"], { env: env() });
   expect(r.returncode).toBe(0);
 }
 
@@ -47,7 +47,7 @@ describe("o2b store partition leave", () => {
   test("a lost private partition fails closed and names the verb", async () => {
     await initedStore();
     rmSync(join(root, "private"), { recursive: true, force: true });
-    const r = await runCli(["store", "device", "list"], { env: env(), stdin: "" });
+    const r = await runCli(["store", "device", "list"], { env: env() });
     expect(r.returncode).toBe(1);
     expect(r.stderr).toContain("o2b store partition leave private");
   });
@@ -87,12 +87,12 @@ describe("o2b store partition leave", () => {
     for (const { name, setup, argv } of cases) {
       setup?.();
       // eslint-disable-next-line no-await-in-loop -- one refusal at a time
-      const text = await runCli(argv, { env: env(), stdin: "" });
+      const text = await runCli(argv, { env: env() });
       expect(text.returncode, name).toBe(1);
       expect(text.stderr.startsWith("error: "), name).toBe(true);
       expect(text.stdout, name).toBe("");
       // eslint-disable-next-line no-await-in-loop -- one refusal at a time
-      const j = await runCli([...argv, "--json"], { env: env(), stdin: "" });
+      const j = await runCli([...argv, "--json"], { env: env() });
       expect(j.returncode, name).toBe(1);
       const body = JSON.parse(j.stdout) as { ok: boolean; reason: string };
       expect(body.ok, name).toBe(false);
@@ -105,7 +105,6 @@ describe("o2b store partition leave", () => {
     rmSync(join(root, "private", "store.json"));
     const j = await runCli(["store", "partition", "leave", "private", "--force", "--json"], {
       env: env(),
-      stdin: "",
     });
     expect(j.returncode).toBe(0);
     const body = JSON.parse(j.stdout) as { ok: boolean; left: boolean };
@@ -122,7 +121,6 @@ describe("o2b store partition leave", () => {
     e[STORE_ROOT_ENV] = join(vault, "store");
     const j = await runCli(["store", "partition", "leave", "private", "--json"], {
       env: e,
-      stdin: "",
     });
     expect(j.returncode).toBe(1);
     const body = JSON.parse(j.stdout) as { ok: boolean; reason: string };
@@ -135,7 +133,6 @@ describe("o2b store partition leave", () => {
     mkdirSync(join(parent, "config.yaml"), { recursive: true });
     const j = await runCli(["store", "partition", "leave", "private", "--json"], {
       env: env(),
-      stdin: "",
     });
     expect(j.returncode).toBe(1);
     const body = JSON.parse(j.stdout) as { ok: boolean; reason: string };
@@ -148,7 +145,6 @@ describe("o2b store partition leave", () => {
     rmSync(join(root, "private"), { recursive: true, force: true });
     const j = await runCli(["store", "partition", "leave", "private", "--json"], {
       env: env(),
-      stdin: "",
     });
     expect(j.returncode).toBe(0);
     const body = JSON.parse(j.stdout) as {
@@ -161,14 +157,14 @@ describe("o2b store partition leave", () => {
     expect(body.left).toBe(true);
     expect(body.partition).toBe("private");
     expect(body.cleared.held_marker).toBe(true);
-    const list = await runCli(["store", "device", "list"], { env: env(), stdin: "" });
+    const list = await runCli(["store", "device", "list"], { env: env() });
     expect(list.returncode).toBe(0);
   });
 
   test("the text answer", async () => {
     await initedStore();
     rmSync(join(root, "private"), { recursive: true, force: true });
-    const r = await runCli(["store", "partition", "leave", "private"], { env: env(), stdin: "" });
+    const r = await runCli(["store", "partition", "leave", "private"], { env: env() });
     expect(r.returncode).toBe(0);
     expect(r.stdout).toContain("Left the private partition");
     expect(r.stdout).toContain("next catch-up");
@@ -178,17 +174,15 @@ describe("o2b store partition leave", () => {
   test("leaving twice", async () => {
     await initedStore();
     rmSync(join(root, "private"), { recursive: true, force: true });
-    await runCli(["store", "partition", "leave", "private", "--json"], { env: env(), stdin: "" });
+    await runCli(["store", "partition", "leave", "private", "--json"], { env: env() });
     const second = await runCli(["store", "partition", "leave", "private", "--json"], {
       env: env(),
-      stdin: "",
     });
     expect(second.returncode).toBe(0);
     const body = JSON.parse(second.stdout) as { left: boolean };
     expect(body.left).toBe(false);
     const text = await runCli(["store", "partition", "leave", "private"], {
       env: env(),
-      stdin: "",
     });
     expect(text.stdout).toContain("nothing to leave");
   });
@@ -202,11 +196,11 @@ describe("o2b store partition leave", () => {
       ["store", "partition"],
     ];
     for (const argv of cases) {
-      const r = await runCli(argv, { env: env(), stdin: "" });
+      const r = await runCli(argv, { env: env() });
       expect(r.returncode).toBe(2);
       expect(r.stderr.startsWith("error: ")).toBe(true);
       expect(r.stderr).toContain("usage: o2b store partition leave");
-      const j = await runCli([...argv, "--json"], { env: env(), stdin: "" });
+      const j = await runCli([...argv, "--json"], { env: env() });
       const body = JSON.parse(j.stdout) as { ok: boolean; reason: string; error: string };
       expect(body.ok).toBe(false);
       expect(body.reason).toBe("usage");

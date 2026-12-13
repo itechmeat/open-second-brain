@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 
-// Tests here spawn processes; see tests/helpers/cli-timeout.ts.
+// Tests here run whole CLI commands; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 let tmp: string;
@@ -54,11 +54,11 @@ describe("o2b discipline report", () => {
   test("install and uninstall are unknown commands and help names report only", async () => {
     const env = isolatedEnv();
     for (const verb of ["install", "uninstall"]) {
-      const result = await runCli(["discipline", verb], { env, subprocess: true });
+      const result = await runCli(["discipline", verb], { env });
       expect(result.returncode).toBe(2);
       expect(result.stderr).toContain("unknown discipline subcommand");
     }
-    const help = await runCli(["help"], { env, subprocess: true });
+    const help = await runCli(["help"], { env });
     expect(help.returncode).toBe(0);
     expect(help.stdout).toContain("discipline report");
     expect(help.stdout).not.toContain("discipline install");
@@ -84,10 +84,7 @@ describe("o2b discipline report", () => {
       OPEN_SECOND_BRAIN_STORE_ROOT: join(tmp, "store"),
       O2B_HERMES_JOBS: jobsFile,
     };
-    const init = await runCli(["init", "--vault", vault], {
-      env,
-      subprocess: true,
-    });
+    const init = await runCli(["init", "--vault", vault], { env });
     expect(init.returncode, init.stderr).toBe(0);
     writeFileSync(
       join(vault, "Brain", "_brain.yaml"),
@@ -100,8 +97,7 @@ describe("o2b discipline report", () => {
         "  known_agents:",
       ].join("\n") + "\n",
     );
-    const runDoctor = () =>
-      runCli(["brain", "doctor", "--vault", vault], { env, subprocess: true });
+    const runDoctor = () => runCli(["brain", "doctor", "--vault", vault], { env });
 
     const baseline = await runDoctor();
     const contents =
@@ -146,10 +142,7 @@ describe("o2b discipline report", () => {
       "utf8",
     );
 
-    const r = await runCli(["discipline", "report", "--vault", vault], {
-      env: isolatedEnv(),
-      subprocess: true,
-    });
+    const r = await runCli(["discipline", "report", "--vault", vault], { env: isolatedEnv() });
     expect(r.returncode).toBe(0);
     expect(r.stdout).toContain("Open Second Brain discipline");
     expect(r.stdout).not.toContain("\\-");
@@ -170,10 +163,7 @@ describe("o2b discipline report", () => {
       "utf8",
     );
 
-    const r = await runCli(["discipline", "report", "--vault", vault], {
-      env: isolatedEnv(),
-      subprocess: true,
-    });
+    const r = await runCli(["discipline", "report", "--vault", vault], { env: isolatedEnv() });
     expect(r.returncode).toBe(0);
     expect(r.stderr).toContain("disabled");
   });
