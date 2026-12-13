@@ -54,17 +54,23 @@ Ready for implementation: yes
    and the control's rule.
 2. Contract change under rule 7 of `docs/verification.md`: the timeout of
    the `verification` job in `.github/workflows/ci.yml` is raised from 10
-   to 30 minutes. Prompted by the measured warm time below (392 s for the
-   model checks and the self-test, against a ceiling of half the timeout,
-   300 s at 10 minutes) after the upfront factoring. 30 minutes is more
-   than twice the measured time and leaves room for a slower runner and
-   for the trace step still to come. `CHECK_TIMEOUT_MS` is unchanged.
+   to 30 minutes. Prompted by the measured warm time below (416 s for the
+   model checks, the self-test and the trace rederivation, against a
+   ceiling of half the timeout, 300 s at 10 minutes) after the upfront
+   factoring. 30 minutes is more than twice the measured time and leaves
+   room for a slower runner. `CHECK_TIMEOUT_MS` is unchanged.
 3. A first full run reported `answerRound` and its control as
    `INCONCLUSIVE`: a reading helper of `records.qnt` and the row's
    invariant shared the name `answerRound`, which Apalache's type checker
    refused. A defect of the model, not of the product; the helper is now
    `roundOfAnswer`. No counterexample of any check was unexpected.
-4. The hand-worked pairs of `verification/pulse/invariants.md` were
+4. The replay of the first kept traces against `foldPulse` found one
+   difference on every state of the thirteen item rows: the model's view
+   of item X showed no number where the fold shows `al1`. A gap of the
+   model, not of the product: the item fold did not carry the number its
+   raise claimed. `merge.qnt` now keeps the claim and shows it; every check
+   and every trace was run again on the corrected model, below.
+5. The hand-worked pairs of `verification/pulse/invariants.md` were
    compared with the ordinary folds of the model through a temporary Quint
    test outside the checkout (`quint test --backend typescript`, one run
    per row asserting both sides of its pair and the additional cases of
@@ -93,20 +99,21 @@ Ready for implementation: yes
 ### Verification run of the pulse protocol
 
 Linux, Quint 0.35.0, Apalache 0.62.4, OpenJDK 25.0.5.1, Bun 1.4.4, warm
-`QUINT_HOME`, in the isolated environment of the QA wrapper. The bounds
-and assumptions of each id are the table of
+`QUINT_HOME`, in the isolated environment of the QA wrapper, on the
+corrected model. The bounds and assumptions of each id are the table of
 `verification/pulse/decisions.md`, "Bounds and assumptions", which
 `tests/verification/pulse/completeness.test.ts` holds to `checks.json`.
 
 1. `bun run verify:models --json`: exit 0, 48 checks with their expected
    words (45 of pulse, 3 of the sample), no mismatch, no input error. Wall
-   time 381 s; the pulse checks sum to 371.0 s, the sample to 10.7 s.
+   time 387 s; the pulse checks sum to 375.3 s, the sample to 10.9 s.
 2. `bun run verify:models --self-test`: exit 0, "the bad model is caught",
    11 s.
-3. Combined warm time of the two: 392 s. `bun tests/verification/pulse/traces.ts --check`
-   does not exist yet (task 3), so the combined budget of task 5.3 is not
-   measured in full.
-4. Known violation (task 5.2): a copy of `verification/pulse/` with only
+3. `bun tests/verification/pulse/traces.ts --check`: exit 0, "49 traces
+   agree", 18 s.
+4. Combined warm time of the three (task 5.3): 416 s, within half of the
+   30 minutes in force (900 s).
+5. Known violation (task 5.2): a copy of `verification/pulse/` with only
    the `latestSeen` triple and the invariant's `file` and `main` set to its
    control's, run as `bun run verify:models --root <temp> --only pulse --json`
    from the real root: exit 1, exactly one mismatch,
@@ -117,60 +124,82 @@ Per check, from the run of item 1:
 
 | Check | Kind | Steps | Expected | Actual | Seconds |
 | --- | --- | --- | --- | --- | --- |
-| pulse/sameBoard | invariant | 5 | PASS | PASS | 10.9 |
-| pulse/sameBoard-control | control | 5 | FAIL | FAIL | 8.3 |
-| pulse/sameBoard-witness | witness | 5 | FAIL | FAIL | 8.3 |
+| pulse/sameBoard | invariant | 5 | PASS | PASS | 12.7 |
+| pulse/sameBoard-control | control | 5 | FAIL | FAIL | 11.8 |
+| pulse/sameBoard-witness | witness | 5 | FAIL | FAIL | 7.8 |
 | pulse/oncePerId | invariant | 4 | PASS | PASS | 7.5 |
-| pulse/oncePerId-control | control | 4 | FAIL | FAIL | 8.7 |
-| pulse/oncePerId-witness | witness | 4 | FAIL | FAIL | 8.0 |
-| pulse/fieldMerge | invariant | 4 | PASS | PASS | 7.7 |
-| pulse/fieldMerge-control | control | 4 | FAIL | FAIL | 7.3 |
-| pulse/fieldMerge-witness | witness | 4 | FAIL | FAIL | 7.6 |
+| pulse/oncePerId-control | control | 4 | FAIL | FAIL | 9.0 |
+| pulse/oncePerId-witness | witness | 4 | FAIL | FAIL | 8.2 |
+| pulse/fieldMerge | invariant | 4 | PASS | PASS | 7.6 |
+| pulse/fieldMerge-control | control | 4 | FAIL | FAIL | 7.6 |
+| pulse/fieldMerge-witness | witness | 4 | FAIL | FAIL | 7.8 |
 | pulse/shownShape | invariant | 4 | PASS | PASS | 7.9 |
 | pulse/shownShape-control | control | 4 | FAIL | FAIL | 7.7 |
 | pulse/shownShape-witness | witness | 4 | FAIL | FAIL | 7.7 |
-| pulse/closeRank | invariant | 4 | PASS | PASS | 8.1 |
+| pulse/closeRank | invariant | 4 | PASS | PASS | 7.9 |
 | pulse/closeRank-control | control | 4 | FAIL | FAIL | 7.6 |
-| pulse/closeRank-witness | witness | 4 | FAIL | FAIL | 7.4 |
-| pulse/latestSeen | invariant | 4 | PASS | PASS | 9.0 |
+| pulse/closeRank-witness | witness | 4 | FAIL | FAIL | 7.7 |
+| pulse/latestSeen | invariant | 4 | PASS | PASS | 8.5 |
 | pulse/latestSeen-control | control | 4 | FAIL | FAIL | 8.6 |
-| pulse/latestSeen-witness | witness | 4 | FAIL | FAIL | 8.1 |
-| pulse/afterAnswer | invariant | 4 | PASS | PASS | 8.4 |
+| pulse/latestSeen-witness | witness | 4 | FAIL | FAIL | 7.8 |
+| pulse/afterAnswer | invariant | 4 | PASS | PASS | 7.9 |
 | pulse/afterAnswer-control | control | 4 | FAIL | FAIL | 7.8 |
-| pulse/afterAnswer-witness | witness | 4 | FAIL | FAIL | 8.3 |
-| pulse/reopenOnce | invariant | 4 | PASS | PASS | 10.8 |
-| pulse/reopenOnce-control | control | 4 | FAIL | FAIL | 10.4 |
-| pulse/reopenOnce-witness | witness | 4 | FAIL | FAIL | 10.6 |
-| pulse/roundFence | invariant | 4 | PASS | PASS | 9.6 |
-| pulse/roundFence-control | control | 4 | FAIL | FAIL | 9.2 |
+| pulse/afterAnswer-witness | witness | 4 | FAIL | FAIL | 8.0 |
+| pulse/reopenOnce | invariant | 4 | PASS | PASS | 10.4 |
+| pulse/reopenOnce-control | control | 4 | FAIL | FAIL | 9.6 |
+| pulse/reopenOnce-witness | witness | 4 | FAIL | FAIL | 9.5 |
+| pulse/roundFence | invariant | 4 | PASS | PASS | 10.2 |
+| pulse/roundFence-control | control | 4 | FAIL | FAIL | 9.6 |
 | pulse/roundFence-witness | witness | 4 | FAIL | FAIL | 9.0 |
-| pulse/answerRound | invariant | 4 | PASS | PASS | 10.0 |
-| pulse/answerRound-control | control | 4 | FAIL | FAIL | 9.5 |
-| pulse/answerRound-witness | witness | 4 | FAIL | FAIL | 9.3 |
-| pulse/retentionDue | invariant | 4 | PASS | PASS | 8.3 |
-| pulse/retentionDue-control | control | 4 | FAIL | FAIL | 7.6 |
-| pulse/retentionDue-witness | witness | 4 | FAIL | FAIL | 7.7 |
-| pulse/archiveWinner | invariant | 4 | PASS | PASS | 8.1 |
-| pulse/archiveWinner-control | control | 4 | FAIL | FAIL | 7.4 |
-| pulse/archiveWinner-witness | witness | 4 | FAIL | FAIL | 7.8 |
-| pulse/archiveSuperseded | invariant | 4 | PASS | PASS | 7.8 |
-| pulse/archiveSuperseded-control | control | 4 | FAIL | FAIL | 7.9 |
-| pulse/archiveSuperseded-witness | witness | 4 | FAIL | FAIL | 7.7 |
-| pulse/firstClaim | invariant | 4 | PASS | PASS | 6.7 |
-| pulse/firstClaim-control | control | 4 | FAIL | FAIL | 6.7 |
-| pulse/firstClaim-witness | witness | 4 | FAIL | FAIL | 6.3 |
-| pulse/repairClaim | invariant | 4 | PASS | PASS | 7.4 |
-| pulse/repairClaim-control | control | 4 | FAIL | FAIL | 7.2 |
-| pulse/repairClaim-witness | witness | 4 | FAIL | FAIL | 6.9 |
+| pulse/answerRound | invariant | 4 | PASS | PASS | 10.4 |
+| pulse/answerRound-control | control | 4 | FAIL | FAIL | 9.3 |
+| pulse/answerRound-witness | witness | 4 | FAIL | FAIL | 9.2 |
+| pulse/retentionDue | invariant | 4 | PASS | PASS | 7.9 |
+| pulse/retentionDue-control | control | 4 | FAIL | FAIL | 7.7 |
+| pulse/retentionDue-witness | witness | 4 | FAIL | FAIL | 7.6 |
+| pulse/archiveWinner | invariant | 4 | PASS | PASS | 8.2 |
+| pulse/archiveWinner-control | control | 4 | FAIL | FAIL | 7.1 |
+| pulse/archiveWinner-witness | witness | 4 | FAIL | FAIL | 8.1 |
+| pulse/archiveSuperseded | invariant | 4 | PASS | PASS | 8.0 |
+| pulse/archiveSuperseded-control | control | 4 | FAIL | FAIL | 7.8 |
+| pulse/archiveSuperseded-witness | witness | 4 | FAIL | FAIL | 7.9 |
+| pulse/firstClaim | invariant | 4 | PASS | PASS | 6.9 |
+| pulse/firstClaim-control | control | 4 | FAIL | FAIL | 7.0 |
+| pulse/firstClaim-witness | witness | 4 | FAIL | FAIL | 6.9 |
+| pulse/repairClaim | invariant | 4 | PASS | PASS | 7.6 |
+| pulse/repairClaim-control | control | 4 | FAIL | FAIL | 7.3 |
+| pulse/repairClaim-witness | witness | 4 | FAIL | FAIL | 7.3 |
 | sample/one-holder | invariant | 6 | PASS | PASS | 3.6 |
-| sample/one-holder-control | control | 6 | FAIL | FAIL | 3.6 |
-| sample/one-holder-witness | witness | 6 | FAIL | FAIL | 3.5 |
+| sample/one-holder-control | control | 6 | FAIL | FAIL | 3.7 |
+| sample/one-holder-witness | witness | 6 | FAIL | FAIL | 3.7 |
+
+### Traces and replay
+
+1. `bun tests/verification/pulse/traces.ts --out verification/pulse/traces`
+   wrote the 49 traces of the schedule inventory
+   (`tests/verification/pulse/schedules.ts`: both sides of every pair, a
+   third execution reaching every witness situation and the additional
+   cases) in 18 s; run with an empty `QUINT_HOME`, it left that directory
+   empty, so the TypeScript backend downloaded nothing.
+2. The replay of every kept trace against `foldPulse`
+   (`tests/verification/pulse/replay.test.ts`) checks 180 states and 195
+   fold calls, every reader at every state, with no difference, and the
+   recorded calls equal the planned ones.
+3. Real-Quint probes on temporary copies: `--check --dir <copy>` with the
+   round of an intermediate state of `latestSeen-left` changed exits 1
+   with `trace latestSeen-left: step 2 (deliver) differs at
+   .readers.1.obs.x.round`; `--check --model <copy>` with the `restart`
+   action of `afterAnswer` disabled exits 1 with `trace
+   afterAnswer-restart: the guided run has 3 states, expected 5`, no
+   kept trace used in its place; a schedule of `closeRank` naming the
+   record Q, outside the row's alphabet, exits 1 with `the guided run has
+   2 states, expected 3` although Quint itself exited 0.
 
 ### Open work
 
-Tasks 3 (trace export and replay), 4 (generated properties and seeded
-faults), 5.1 (the trace step of the CI job), the trace part of 5.3, 6
-(acceptance) and 7 (archive) are not done. Every row of
-`verification/pulse/invariants.md` therefore stays **modelled**: none is
-conformant or gated, and the completeness test refuses a row that claims
-either without its seeded fault and kept traces.
+Task 4 (generated properties with their counters and the fifteen seeded
+faults with the isolated loader), 6 (acceptance) and 7 (archive) are not
+done. Every row of `verification/pulse/invariants.md` therefore stays
+**modelled**: none is conformant or gated, and the completeness test
+refuses a row that claims either without its seeded fault and kept
+traces.
