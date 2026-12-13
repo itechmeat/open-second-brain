@@ -163,3 +163,12 @@ export function compareCodeUnits(a: string, b: string): number {
   if (a === b) return 0;
   return a < b ? -1 : 1;
 }
+
+/** File system error codes that mean a directory of the path does not exist. */
+const MISSING_DIRECTORY_CODES: ReadonlySet<string> = new Set(["ENOENT", "ENOTDIR"]);
+
+/** Whether a file system error means that a directory of the path does not exist. */
+export function isMissingDirectoryError(error: unknown): boolean {
+  const code = (error as NodeJS.ErrnoException).code;
+  return code !== undefined && MISSING_DIRECTORY_CODES.has(code);
+}

@@ -89,6 +89,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
 
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
@@ -164,6 +165,11 @@ jobs:
 
           - name: Broken-link ratchet
             run: bun run link-ratchet:check
+
+          # No new breach of docs/module-conventions.md, and the baseline
+          # under boundaries/ only loses entries against the first parent.
+          - name: Module boundaries
+            run: bun run boundaries:check -- --base HEAD^1
 
           - name: Hardcoded path hygiene (report-only)
             run: bun run check:paths

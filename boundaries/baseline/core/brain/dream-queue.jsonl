@@ -1,0 +1,5 @@
+{"rule":"C2","file":"src/core/brain/dream-queue/agent-check.ts","count":1}
+{"rule":"C2","file":"src/core/brain/dream-queue/agent-executor.ts","count":2}
+{"rule":"C2","file":"src/core/brain/dream-queue/decision-executor.ts","count":1}
+{"rule":"C2","file":"src/core/brain/dream-queue/status-view.ts","count":3}
+{"rule":"C3","file":"src/core/brain/dream-queue/agent-check.ts","external":"node:child_process"}

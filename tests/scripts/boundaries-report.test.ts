@@ -2,13 +2,18 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { readdirSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 
+import { cutFigures } from "../../scripts/boundaries/cuts.ts";
+import { gateInputs } from "../../scripts/boundaries/gate.ts";
 import { buildGraph } from "../../scripts/boundaries/graph.ts";
 import {
   buildReport,
+  NO_CUTS,
+  NO_MODULES,
   renderReportJson,
   renderReportText,
   type ModuleReport,
 } from "../../scripts/boundaries/report.ts";
+import { parseStore } from "../../scripts/boundaries/store.ts";
 import { EMPTY_POLICY, type ModuleGraph } from "../../scripts/boundaries/types.ts";
 import { runModuleBoundaries } from "../../scripts/module-boundaries.ts";
 import { BOUNDARIES_TEMP_PREFIX, writeBoundariesTree } from "../helpers/boundaries-tree.ts";
@@ -22,7 +27,22 @@ function treeOf(files: Record<string, string>): string {
   return root;
 }
 
+/** The smallest valid catalogue: no planned module, so no host path. */
+const EMPTY_CATALOGUE = { "docs/module-catalogue.json": `{"modules":[]}` };
+
+/** The report of a tree under the policy of its catalogue, as the report form builds it. */
+function reportOf(root: string): ModuleReport {
+  const inputs = gateInputs(root, null);
+  if (inputs.declared === null) throw new Error(inputs.catalogueError ?? "no catalogue");
+  return buildReport(inputs.graph, inputs.policy, {
+    store: inputs.store,
+    modules: inputs.declared.figures,
+    cuts: cutFigures(inputs.cuts!.proposals, inputs.cuts!.tree),
+  });
+}
+
 const TREE_1 = {
+  ...EMPTY_CATALOGUE,
   "src/core/a.ts": `export const a = [process.env.A, process.env.B];`,
   "src/core/fs/b.ts": `export * from "./c.ts";\nrequire("x");`,
   "src/core/fs/c.ts": `export const c = 1;`,
@@ -31,6 +51,7 @@ const TREE_1 = {
 };
 
 const TREE_2 = {
+  ...EMPTY_CATALOGUE,
   "src/cli/main.ts": `import { a } from "../core/fs/a.ts"; import type { A } from "../core/fs/a.ts"; import { b } from "../core/fs/b.ts"; import { x } from "../core/x.ts"; export async function load(name: string) { return import(name); }`,
   "src/mcp/tool.ts": `import { a } from "../core/fs/a.ts"; import { readFileSync } from "node:fs"; export const tool = [a, readFileSync];`,
   "src/core/fs/a.ts": `import { t } from "../text/t.ts"; export const a = t; export type A = number;`,
@@ -43,7 +64,7 @@ const TREE_2 = {
 };
 
 const REPORT_1: ModuleReport = {
-  schema: 1,
+  schema: 4,
   treeFiles: 5,
   sourceFiles: 5,
   units: { total: 4, entry: 2, flatRoot: 1, declared: 0 },
@@ -82,9 +103,18 @@ const REPORT_1: ModuleReport = {
   nodeFsImporters: 0,
   breaches: { L1: 1, L4: 1, L5: 0, D2: 1, Y2: 1, C2: 1, C3: 0 },
   errors: 0,
+  policy: { hostPaths: 0 },
+  baseline: {
+    recordedRules: 0,
+    files: 0,
+    entries: { C2: 0, C3: 0, D1: 0, D2: 0, L1: 0, L4: 0, L5: 0, R4: 0, Y2: 0 },
+    total: 0,
+  },
+  modules: { declared: 0, exceptions: 0, shims: 0 },
+  cuts: { listed: 0, module: 0, file: 0, unlisted: 0 },
 };
 
-const TEXT_1 = `schema: 1
+const TEXT_1 = `schema: 4
 treeFiles: 5
 sourceFiles: 5
 units.total: 4
@@ -161,12 +191,32 @@ breaches.Y2: 1
 breaches.C2: 1
 breaches.C3: 0
 errors: 0
+policy.hostPaths: 0
+baseline.recordedRules: 0
+baseline.files: 0
+baseline.entries.C2: 0
+baseline.entries.C3: 0
+baseline.entries.D1: 0
+baseline.entries.D2: 0
+baseline.entries.L1: 0
+baseline.entries.L4: 0
+baseline.entries.L5: 0
+baseline.entries.R4: 0
+baseline.entries.Y2: 0
+baseline.total: 0
+modules.declared: 0
+modules.exceptions: 0
+modules.shims: 0
+cuts.listed: 0
+cuts.module: 0
+cuts.file: 0
+cuts.unlisted: 0
 note: uses are counted by syntax inside one file; in an aliased file (aliasedFiles) the count is a lower bound
 note: importers outside src/ are counted in importers only
 `;
 
 const REPORT_2: ModuleReport = {
-  schema: 1,
+  schema: 4,
   treeFiles: 8,
   sourceFiles: 7,
   units: { total: 6, entry: 2, flatRoot: 2, declared: 1 },
@@ -205,9 +255,18 @@ const REPORT_2: ModuleReport = {
   nodeFsImporters: 1,
   breaches: { L1: 0, L4: 2, L5: 0, D2: 0, Y2: 0, C2: 0, C3: 1 },
   errors: 0,
+  policy: { hostPaths: 0 },
+  baseline: {
+    recordedRules: 0,
+    files: 0,
+    entries: { C2: 0, C3: 0, D1: 0, D2: 0, L1: 0, L4: 0, L5: 0, R4: 0, Y2: 0 },
+    total: 0,
+  },
+  modules: { declared: 1, exceptions: 0, shims: 0 },
+  cuts: { listed: 0, module: 0, file: 0, unlisted: 1 },
 };
 
-const TEXT_2 = `schema: 1
+const TEXT_2 = `schema: 4
 treeFiles: 8
 sourceFiles: 7
 units.total: 6
@@ -284,6 +343,26 @@ breaches.Y2: 0
 breaches.C2: 0
 breaches.C3: 1
 errors: 0
+policy.hostPaths: 0
+baseline.recordedRules: 0
+baseline.files: 0
+baseline.entries.C2: 0
+baseline.entries.C3: 0
+baseline.entries.D1: 0
+baseline.entries.D2: 0
+baseline.entries.L1: 0
+baseline.entries.L4: 0
+baseline.entries.L5: 0
+baseline.entries.R4: 0
+baseline.entries.Y2: 0
+baseline.total: 0
+modules.declared: 1
+modules.exceptions: 0
+modules.shims: 0
+cuts.listed: 0
+cuts.module: 0
+cuts.file: 0
+cuts.unlisted: 1
 note: uses are counted by syntax inside one file; in an aliased file (aliasedFiles) the count is a lower bound
 note: importers outside src/ are counted in importers only
 `;
@@ -294,20 +373,20 @@ describe("literal reports", () => {
     ["tree 2", TREE_2, REPORT_2, TEXT_2],
   ] as const) {
     test(`${name}: the JSON report is complete`, () => {
-      const report = buildReport(buildGraph(treeOf(files)), EMPTY_POLICY);
+      const report = reportOf(treeOf(files));
       expect(JSON.parse(renderReportJson(report))).toEqual(json);
       expect(Object.keys(report)).toEqual(Object.keys(json));
     });
 
     test(`${name}: the text report is complete`, () => {
-      expect(renderReportText(buildReport(buildGraph(treeOf(files)), EMPTY_POLICY))).toBe(text);
+      expect(renderReportText(reportOf(treeOf(files)))).toBe(text);
     });
   }
 
   test("two runs over one tree give identical JSON", () => {
     const root = treeOf(TREE_2);
-    const first = renderReportJson(buildReport(buildGraph(root), EMPTY_POLICY));
-    const second = renderReportJson(buildReport(buildGraph(root), EMPTY_POLICY));
+    const first = renderReportJson(reportOf(root));
+    const second = renderReportJson(reportOf(root));
     expect(second).toBe(first);
   });
 });
@@ -357,7 +436,7 @@ describe("the entry", () => {
   });
 
   test("an extraction error returns 1, still prints the report and names the error", () => {
-    const root = treeOf({ "src/cli/a.ts": `import "./missing.ts";` });
+    const root = treeOf({ ...EMPTY_CATALOGUE, "src/cli/a.ts": `import "./missing.ts";` });
     const text = run(root, ["--report"]);
     expect(text.code).toBe(1);
     expect(text.stdout).toContain("errors: 1\n");
@@ -390,7 +469,11 @@ describe("the real repository", () => {
 
   beforeAll(() => {
     graph = buildGraph(repositoryRoot, { importerRoots: ["hooks"] });
-    report = buildReport(graph, EMPTY_POLICY);
+    report = buildReport(graph, EMPTY_POLICY, {
+      store: parseStore(new Map()),
+      modules: NO_MODULES,
+      cuts: NO_CUTS,
+    });
   }, 30000);
 
   function independentWalk(): string[] {

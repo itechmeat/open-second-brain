@@ -1,0 +1,131 @@
+/**
+ * The base a change is compared with: the list of every path of a git
+ * revision (the base inventory) and the texts of its files under
+ * `boundaries/`. The working tree and the index are never touched, and
+ * the sources of the base are never read.
+ *
+ * Git is started with an argument list, never through a shell, and its
+ * listings are split on NUL so that no path is quoted or escaped.
+ */
+
+import { spawnSync } from "node:child_process";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { BOUNDARIES_DIR } from "./store.ts";
+
+export interface BaseSnapshot {
+  readonly inventory: ReadonlySet<string>;
+  /** The raw text of every file of the base under `boundaries/`, by path. */
+  readonly files: ReadonlyMap<string, string>;
+}
+
+const NUL = "\u0000";
+const GIT_BUFFER = 512 * 1024 * 1024;
+const SKIPPED_DIRECTORIES: ReadonlySet<string> = new Set([".git", "node_modules"]);
+
+function git(
+  root: string,
+  args: ReadonlyArray<string>,
+  input?: string,
+): { ok: boolean; stdout: Buffer } {
+  const result = spawnSync("git", args as string[], {
+    cwd: root,
+    input,
+    maxBuffer: GIT_BUFFER,
+    stdio: ["pipe", "pipe", "pipe"],
+  });
+  return { ok: result.status === 0 && result.error === undefined, stdout: result.stdout };
+}
+
+function splitNul(output: Buffer): string[] {
+  return output
+    .toString("utf8")
+    .split(NUL)
+    .filter((part) => part !== "");
+}
+
+/** Read the blobs of `ids` in one `git cat-file --batch` run, in order. */
+function readBlobs(root: string, ids: ReadonlyArray<string>): string[] | null {
+  if (ids.length === 0) return [];
+  const result = git(root, ["cat-file", "--batch"], ids.map((id) => `${id}\n`).join(""));
+  if (!result.ok) return null;
+  const out = result.stdout;
+  const texts: string[] = [];
+  let offset = 0;
+  for (let index = 0; index < ids.length; index += 1) {
+    const headerEnd = out.indexOf(0x0a, offset);
+    if (headerEnd < 0) return null;
+    const header = out.subarray(offset, headerEnd).toString("utf8").split(" ");
+    const size = Number(header[2]);
+    if (header[1] !== "blob" || !Number.isSafeInteger(size)) return null;
+    texts.push(out.subarray(headerEnd + 1, headerEnd + 1 + size).toString("utf8"));
+    offset = headerEnd + 1 + size + 1;
+  }
+  return texts;
+}
+
+/**
+ * The snapshot of revision `ref` of the git work tree at `root`, or a
+ * usage message when `root` is no git work tree or `ref` names no commit.
+ */
+export function baseFromGit(root: string, ref: string): BaseSnapshot | { readonly usage: string } {
+  const inside = git(root, ["rev-parse", "--is-inside-work-tree"]);
+  if (!inside.ok || inside.stdout.toString("utf8").trim() !== "true") {
+    return { usage: `--base: ${root} is no git work tree` };
+  }
+  const commit = git(root, [
+    "rev-parse",
+    "--verify",
+    "--quiet",
+    "--end-of-options",
+    `${ref}^{commit}`,
+  ]);
+  if (!commit.ok) return { usage: `--base: git cannot resolve ${ref} to a commit` };
+  const id = commit.stdout.toString("utf8").trim();
+  const listing = git(root, ["ls-tree", "-r", "-z", "--full-tree", "--name-only", id]);
+  if (!listing.ok) return { usage: `--base: git cannot list ${ref}` };
+  const inventory = new Set(splitNul(listing.stdout));
+  const entries = git(root, ["ls-tree", "-r", "-z", "--full-tree", id, "--", BOUNDARIES_DIR]);
+  if (!entries.ok) return { usage: `--base: git cannot list ${BOUNDARIES_DIR} of ${ref}` };
+  const blobs: { path: string; id: string }[] = [];
+  for (const record of splitNul(entries.stdout)) {
+    const tab = record.indexOf("\t");
+    const [, type, blobId] = record.slice(0, tab).split(" ");
+    if (type === "blob" && blobId !== undefined)
+      blobs.push({ path: record.slice(tab + 1), id: blobId });
+  }
+  const texts = readBlobs(
+    root,
+    blobs.map((blob) => blob.id),
+  );
+  if (texts === null) return { usage: `--base: git cannot read ${BOUNDARIES_DIR} of ${ref}` };
+  return { inventory, files: new Map(blobs.map((blob, index) => [blob.path, texts[index]!])) };
+}
+
+function walk(root: string, components: string[], into: Map<string, string | null>): void {
+  for (const entry of readdirSync(join(root, ...components), { withFileTypes: true })) {
+    if (entry.isDirectory()) {
+      if (!SKIPPED_DIRECTORIES.has(entry.name)) walk(root, [...components, entry.name], into);
+    } else if (entry.isFile()) {
+      const path = [...components, entry.name];
+      into.set(
+        path.join("/"),
+        path[0] === BOUNDARIES_DIR ? readFileSync(join(root, ...path), "utf8") : null,
+      );
+    }
+  }
+}
+
+/**
+ * The snapshot of a tree written to a directory: every file below it
+ * (`.git` and `node_modules` skipped) and the texts of its files under
+ * `boundaries/`. It reads what `baseFromGit` reads from a revision.
+ */
+export function baseFromDirectory(dir: string): BaseSnapshot {
+  const found = new Map<string, string | null>();
+  walk(dir, [], found);
+  const files = new Map<string, string>();
+  for (const [path, text] of found) if (text !== null) files.set(path, text);
+  return { inventory: new Set(found.keys()), files };
+}

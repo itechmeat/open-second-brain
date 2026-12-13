@@ -1,0 +1,6 @@
+{"rule":"C2","file":"src/core/brain/dream-trigger/check.ts","count":3}
+{"rule":"C2","file":"src/core/brain/dream-trigger/outcome.ts","count":1}
+{"rule":"C2","file":"src/core/brain/dream-trigger/record.ts","count":4}
+{"rule":"C2","file":"src/core/brain/dream-trigger/status.ts","count":1}
+{"rule":"L1","file":"src/core/brain/dream-trigger/check.ts","count":1}
+{"rule":"L1","file":"src/core/brain/dream-trigger/record.ts","count":2}

@@ -1,0 +1,16 @@
+{"rule":"C2","file":"src/core/search/brain-store/catch-up.ts","count":1}
+{"rule":"C2","file":"src/core/search/embeddings/provider-resolve.ts","count":1}
+{"rule":"C2","file":"src/core/search/index.ts","count":2}
+{"rule":"C2","file":"src/core/search/indexer.ts","count":3}
+{"rule":"C2","file":"src/core/search/paths.ts","count":1}
+{"rule":"C2","file":"src/core/search/pipeline/relational-arm.ts","count":3}
+{"rule":"C2","file":"src/core/search/provider-consent.ts","count":1}
+{"rule":"C2","file":"src/core/search/semantic-phase.ts","count":1}
+{"rule":"C2","file":"src/core/search/store/writer-lock.ts","count":1}
+{"rule":"L1","file":"src/core/search/dense-script-tokenizer.ts","count":2}
+{"rule":"L1","file":"src/core/search/embeddings/provider.ts","count":4}
+{"rule":"L1","file":"src/core/search/indexer.ts","count":1}
+{"rule":"L1","file":"src/core/search/rerank-fit-check.ts","count":1}
+{"rule":"L1","file":"src/core/search/rerank/index.ts","count":2}
+{"rule":"L1","file":"src/core/search/rerank/provider.ts","count":1}
+{"rule":"L1","file":"src/core/search/store/vectors.ts","count":1}

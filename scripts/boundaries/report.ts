@@ -16,6 +16,11 @@ import {
   type EdgeSetName,
 } from "./cycles.ts";
 import { directionFaults } from "./directions.ts";
+import type { CutFigures } from "./cuts.ts";
+import type { ModuleFigures } from "./declared.ts";
+import { ENTRY_RULE_SHAPES } from "./entries.ts";
+import { ruleOfLine } from "./recording.ts";
+import type { BoundariesStore } from "./store.ts";
 import {
   compareCodeUnits,
   type BoundaryPolicy,
@@ -33,7 +38,7 @@ import {
 } from "./units.ts";
 
 /** The schema number of the JSON report; it rises when a key is added. */
-export const REPORT_SCHEMA = 1;
+export const REPORT_SCHEMA = 4;
 
 /** The fixed lines that close the text report. */
 export const REPORT_NOTES: ReadonlyArray<string> = [
@@ -113,6 +118,51 @@ export interface ModuleReport {
   readonly nodeFsImporters: number;
   readonly breaches: Readonly<Record<ReportedRule, number>>;
   readonly errors: number;
+  readonly policy: { readonly hostPaths: number };
+  readonly baseline: BaselineFigures;
+  readonly modules: ModuleFigures;
+  readonly cuts: CutFigures;
+}
+
+/** The progress numbers of the baseline: what the files under `boundaries/` hold. */
+export interface BaselineFigures {
+  readonly recordedRules: number;
+  readonly files: number;
+  readonly entries: Readonly<Record<string, number>>;
+  readonly total: number;
+}
+
+/** What the report reads besides the graph and the policy. */
+export interface ReportExtras {
+  readonly store: BoundariesStore;
+  readonly modules: ModuleFigures;
+  readonly cuts: CutFigures;
+}
+
+/** The `modules` key of a tree without a declaration or a shim. */
+export const NO_MODULES: ModuleFigures = Object.freeze({ declared: 0, exceptions: 0, shims: 0 });
+
+/** The `cuts` key of a tree without a cut list or a proposal. */
+export const NO_CUTS: CutFigures = Object.freeze({ listed: 0, module: 0, file: 0, unlisted: 0 });
+
+/**
+ * Count the lines of a store it can read: the `rule` lines, the
+ * baseline files, and the entries per rule in rule id order, zero
+ * included. Nothing is judged.
+ */
+export function baselineFigures(store: BoundariesStore): BaselineFigures {
+  const entries = new Map<string, number>(
+    [...ENTRY_RULE_SHAPES.keys()].toSorted(compareCodeUnits).map((rule) => [rule, 0]),
+  );
+  for (const file of store.baselineFiles) {
+    for (const entry of file.entries) increment(entries, entry.rule);
+  }
+  return {
+    recordedRules: store.recorded.lines.filter((line) => ruleOfLine(line) !== null).length,
+    files: store.baselineFiles.length,
+    entries: Object.fromEntries(entries),
+    total: sum(entries.values()),
+  };
 }
 
 function sum(values: Iterable<number>): number {
@@ -184,7 +234,11 @@ function topDirectory(path: string): string {
 }
 
 /** Build the report of `graph` under `policy`. */
-export function buildReport(graph: ModuleGraph, policy: BoundaryPolicy): ModuleReport {
+export function buildReport(
+  graph: ModuleGraph,
+  policy: BoundaryPolicy,
+  extras: ReportExtras,
+): ModuleReport {
   const sourceEdges = graph.edges.filter(EDGE_SETS.all);
   const typeOnly = sourceEdges.filter(isTypeOnly).length;
   const coreFiles = graph.files.filter((facts) => isCorePath(facts.path));
@@ -272,6 +326,10 @@ export function buildReport(graph: ModuleGraph, policy: BoundaryPolicy): ModuleR
     nodeFsImporters: nodeFsImporters.size,
     breaches: Object.fromEntries(breachCounts) as Record<ReportedRule, number>,
     errors: graph.errors.length,
+    policy: { hostPaths: policy.hostPaths.length },
+    baseline: baselineFigures(extras.store),
+    modules: extras.modules,
+    cuts: extras.cuts,
   };
 }
 

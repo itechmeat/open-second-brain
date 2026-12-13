@@ -1,0 +1,8 @@
+cuts
+rule C2
+rule C3
+rule D2
+rule L1
+rule L4
+rule L5
+rule Y2

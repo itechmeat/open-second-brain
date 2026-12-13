@@ -362,7 +362,7 @@ A reference to the global `process` is an identifier that is named `process` and
 | Source | Rule and form |
 | --- | --- |
 | a member access of a `process` reference named `env`, `argv`, `cwd`, `chdir` or `exit`: `process.env`, `process.env.X`, `process?.env`, `process["env"]`, `(process).exit(1)` | C2 `process.env`, `process.argv`, `process.cwd`, `process.chdir`, `process.exit` |
-| a counted member access handed to another name, through parentheses, `as`, `satisfies` or `!`: `const env = process.env;`, `const spawn = Bun.spawn;`, `e = process.env;`, `(e = process.env) => 1` | the form of the member; the file is `aliased` |
+| a counted member access handed to another name, through parentheses, `as`, `satisfies` or a non-null assertion: `const env = process.env;`, `const spawn = Bun.spawn;`, `e = process.env;`, `(e = process.env) => 1` | the form of the member; the file is `aliased` |
 | the same on a `process` name: `import p from "node:process"; p.env`; `import * as proc from "process"; proc.exit(1)` | the same forms |
 | a member access of a `Bun` reference named `env`: `Bun.env`, `Bun["env"]`; `import b from "bun"; b.env`; `import * as b from "bun"; b.env` | C2 `Bun.env` |
 | a member access of a reference named anything else: `process.platform`, `process["platform"]`, `process.stdout.write(x)`, `Bun.file(p)` | nothing: a direct member access of a name the rules do not list |

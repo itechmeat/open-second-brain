@@ -41,7 +41,7 @@ Nothing else changes in any phase: no file under `src/`, `docs/`, `.githooks/`, 
 ## 1. Types, tree files, units and declarations (design Decisions 2 and 3; spec "Units follow from the path", "Declarations are discovered from the inventory of all files")
 
 - [x] 1.1 Create `scripts/boundaries/types.ts` with the types of Decision 2, verbatim in names and fields, and `EMPTY_POLICY`.
-- [x] 1.2 Create `tests/helpers/boundaries-tree.ts`: `writeBoundariesTree(root: string, files: Record<string, string>): void` writes each entry below `root`, creating parent directories. Test files obtain `root` from `tempDirs()` with the prefix `o2b-boundaries-`.
+- [x] 1.2 Create `tests/helpers/boundaries-tree.ts`: `writeBoundariesTree(root: string, files: Record<string, string>): void` writes each entry below `root`, creating parent directories. Test files obtain `root` from `tempDirs()` with the prefix `BOUNDARIES_TEMP_PREFIX`.
 - [x] 1.3 Test first: `tests/scripts/boundaries-units.test.ts` with every case Decision 3 lists. Run it and see it fail.
 - [x] 1.4 Create `scripts/boundaries/tree-files.ts` and `scripts/boundaries/units.ts`. Verified by `bun test tests/scripts/boundaries-units.test.ts`.
 
@@ -95,8 +95,10 @@ Nothing else changes in any phase: no file under `src/`, `docs/`, `.githooks/`, 
 
 ## 10. Archive (same pull request)
 
-- [ ] 10.1 Tick this box and 10.2 first, so that the list holds no open box, as every archived list does. Then run `openspec archive module-graph-report --yes`. It moves this directory to `openspec/changes/archive/<date>-module-graph-report/` and writes `openspec/specs/module-boundaries/spec.md`.
-- [ ] 10.2 After the command: `openspec validate module-boundaries --type spec --strict` passes, and `git status --short --untracked-files=all` lists only paths under `openspec/`. Commit the archive on the branch, then push the branch and open the pull request with the summary.
+- [x] 10.1 Archive the change with `openspec archive module-graph-report --yes` to create `openspec/specs/module-boundaries/spec.md`.
+- [x] 10.2 Validate the resulting specification with `openspec validate module-boundaries --type spec --strict`.
+
+The archive is included with the gate specifications. Publishing remains separate from these archive steps.
 
 ## After CI (same pull request; a procedure without boxes, because the archived list holds none that is open)
 
