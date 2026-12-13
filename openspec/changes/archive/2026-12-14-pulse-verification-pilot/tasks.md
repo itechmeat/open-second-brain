@@ -68,8 +68,8 @@ Share a trace when the complete execution is the same.
 
 ## 7. Archive in the same pull request
 
-- [ ] 7.1 Once implementation acceptance is complete, close the archive checklist for the move and run `openspec archive pulse-verification-pilot --yes`.
-- [ ] 7.2 Require `openspec validate pulse-verification-pilot --type spec --strict` and verify that the archive diff matches only the bookkeeping column. A missing capability or a change to the board specification fails this check.
+- [x] 7.1 Once implementation acceptance is complete, close the archive checklist for the move and run `openspec archive pulse-verification-pilot --yes`.
+- [x] 7.2 Require `openspec validate pulse-verification-pilot --type spec --strict` and verify that the archive diff matches only the bookkeeping column. A missing capability or a change to the board specification fails this check.
 
 ## After CI in the same pull request
 
