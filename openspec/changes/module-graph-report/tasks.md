@@ -47,9 +47,9 @@ Nothing else changes in any phase: no file under `src/`, `docs/`, `.githooks/`, 
 
 ## 2. Import collection (design Decision 4; spec "Import edges are read with a parser", "Every edge carries the kinds the conventions give it", "Excluded loading forms and export stars are counted")
 
-- [ ] 2.1 Test first: `tests/scripts/boundaries-imports.test.ts` with one case per row of both tables of Decision 4. Run it and see it fail.
-- [ ] 2.2 Create `scripts/boundaries/imports.ts`. It imports the parser as `import ts from "typescript"` and decides by node predicates only. Verified by `bun test tests/scripts/boundaries-imports.test.ts`.
-- [ ] 2.3 Confirm that no regular expression over source text decides an edge: `grep -n "RegExp\|\.match(\|\.test(" scripts/boundaries/imports.ts` prints nothing.
+- [x] 2.1 Test first: `tests/scripts/boundaries-imports.test.ts` with one case per row of both tables of Decision 4. Run it and see it fail.
+- [x] 2.2 Create `scripts/boundaries/imports.ts`. It imports the parser as `import ts from "typescript"` and decides by node predicates only. Verified by `bun test tests/scripts/boundaries-imports.test.ts`.
+- [x] 2.3 Confirm that no regular expression over source text decides an edge: `grep -n "RegExp\|\.match(\|\.test(" scripts/boundaries/imports.ts` prints nothing.
 
 ## 3. Counted uses (design Decision 7; spec "Uses of process state are counted by syntactic form", "Uses of child processes are counted by syntactic form", "A count is not changed by a rename or a shadowed name")
 
