@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { disjointEdits } from "../../scripts/relocation/references.ts";
@@ -11,6 +11,7 @@ import {
   specifierSites,
 } from "../../scripts/relocation/syntax.ts";
 import { SHIM_PREFIX } from "../../scripts/relocation/types.ts";
+import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 import { readTree, relocationFixtures, snapshotTree, UNTIL } from "../helpers/relocation-tree.ts";
 
 const { tree, plan, run } = relocationFixtures();
@@ -275,6 +276,31 @@ describe("overlapping reference edits", () => {
     const later = { start: 30, end: 35, text: "z" };
     expect(disjointEdits([short, long, later])).toEqual([long, later]);
     expect(disjointEdits([long, short, later])).toEqual([long, later]);
+  });
+});
+
+describe.skipIf(CHMOD_CANNOT_DENY)("a reference directory that cannot be read", () => {
+  test("refuses the run before any write instead of skipping its files", () => {
+    const root = tree({ [A]: BODY, "docs/private/guide.md": `See ${A}.\n` });
+    const locked = join(root, "docs", "private");
+    chmodSync(locked, 0o000);
+    try {
+      const before = snapshotTree(join(root, "src"));
+      const result = run(root, "move", plan([A, A_NEW]));
+      expect(result.exitCode).toBe(2);
+      expect(result.report.refusals.map((r) => r.code)).toEqual(["usage"]);
+      expect(result.report.refusals[0]!.detail).toContain("cannot read the tree");
+      expect(snapshotTree(join(root, "src"))).toEqual(before);
+    } finally {
+      chmodSync(locked, 0o755);
+    }
+    expect(readTree(root, "docs/private/guide.md")).toBe(`See ${A}.\n`);
+  });
+
+  test("a reference directory that is not there is still skipped", () => {
+    const root = tree({ [A]: BODY });
+    moveOk(root, [A, A_NEW]);
+    expect(readTree(root, A_NEW)).toBe(BODY);
   });
 });
 

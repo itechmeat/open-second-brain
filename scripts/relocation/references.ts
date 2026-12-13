@@ -76,12 +76,22 @@ export const EXCLUDED_FILES: ReadonlyArray<string> = [
 
 const SKIPPED_NAMES: ReadonlySet<string> = new Set(["node_modules", "module.json"]);
 
+/** The codes of a directory that is not there: absent, or a file in its place. */
+const MISSING_DIRECTORY: ReadonlySet<string> = new Set(["ENOENT", "ENOTDIR"]);
+
+/**
+ * Walk one directory of the reference set. Only a directory that is not
+ * there is skipped; one that cannot be read (permissions, an I/O error)
+ * throws, so the preflight refuses the run before any write instead of
+ * leaving its files with the old path.
+ */
 function walk(root: string, dir: string, into: string[]): void {
   let entries;
   try {
     entries = readdirSync(join(root, ...dir.split("/")), { withFileTypes: true });
-  } catch {
-    return;
+  } catch (error) {
+    if (MISSING_DIRECTORY.has((error as NodeJS.ErrnoException).code ?? "")) return;
+    throw error;
   }
   for (const entry of entries) {
     if (SKIPPED_NAMES.has(entry.name)) continue;
