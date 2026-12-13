@@ -21,6 +21,7 @@ import {
   type GraphError,
   type ImportEdge,
   type ImportForm,
+  isMissingDirectoryError,
   type ModuleGraph,
   type RawImport,
   type SourceFileFacts,
@@ -42,9 +43,6 @@ const IMPORT_FORM_ORDER: ReadonlyArray<ImportForm> = [
   "import-type",
 ];
 
-/** File system errors that mean a directory of the path does not exist. */
-const MISSING_DIRECTORY_CODES: ReadonlySet<string> = new Set(["ENOENT", "ENOTDIR"]);
-
 export interface BuildGraphOptions {
   readonly importerRoots?: ReadonlyArray<string>;
   readonly visit?: (path: string, sourceFile: ts.SourceFile, text: string) => void;
@@ -65,8 +63,7 @@ function readListing(root: string, dir: string): Listing | null {
       ),
     };
   } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code;
-    if (code !== undefined && MISSING_DIRECTORY_CODES.has(code)) return null;
+    if (isMissingDirectoryError(error)) return null;
     throw error;
   }
 }

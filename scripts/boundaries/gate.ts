@@ -45,6 +45,7 @@ import {
   RECORDED_PATH,
   storeEntries,
   storeUnreadable,
+  UNSUPPORTED_ENTRY_DEFECT,
   type BoundariesStore,
 } from "./store.ts";
 import {
@@ -56,6 +57,7 @@ import {
 import {
   compareCodeUnits,
   EMPTY_POLICY,
+  isMissingDirectoryError,
   type Breach,
   type BoundaryPolicy,
   type ModuleGraph,
@@ -200,6 +202,7 @@ function malformedFindings(store: BoundariesStore): Finding[] {
     for (const defect of file.defects) malformed(file.path, defect);
   }
   for (const path of store.unknownFiles) malformed(path, "is no file of boundaries/");
+  for (const path of store.unsupportedPaths) malformed(path, UNSUPPORTED_ENTRY_DEFECT);
   return findings;
 }
 
@@ -464,8 +467,9 @@ export function writeFiles(
   }
   try {
     removeEmptyDirectories(root, BASELINE_DIR.split("/"));
-  } catch {
-    // No baseline directory: nothing to remove.
+  } catch (error) {
+    // No baseline directory: nothing to remove. Any other failure stops the write.
+    if (!isMissingDirectoryError(error)) throw error;
   }
   for (const [path, text] of files) {
     if (current.get(path) === text) continue;

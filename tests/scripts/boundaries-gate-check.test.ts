@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { rmSync } from "node:fs";
+import { readFileSync, rmSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 
 import {
@@ -22,6 +22,8 @@ import {
 import { tempDirs } from "../helpers/temp-dir.ts";
 
 const { treeOf, copyOf } = gateFixtures(tempDirs());
+
+const LINK_TYPE = process.platform === "win32" ? "junction" : "dir";
 
 const ENFORCED = ["C2", "C3", "D2", "L1", "L4", "L5", "Y2"];
 
@@ -535,6 +537,22 @@ describe("files that are not in the written form", () => {
       expect(boundariesOf(root)).toEqual(before);
     });
   }
+
+  test("case 9: the update refuses a link under boundaries/ and writes through no link", () => {
+    const outside = treeOf({ "kept.txt": "kept\n" });
+    const root = copyOf(RECORDED);
+    // A junction on Windows needs no privilege; a symbolic link elsewhere.
+    symlinkSync(outside, join(root, "boundaries", "linked"), LINK_TYPE);
+    const result = update(root);
+    expect(result.code).toBe(1);
+    expect(findingsOf(result, "malformed")).toEqual([
+      "malformed - boundaries/linked: is no regular file or directory",
+    ]);
+    expect(findingsOf(check(root), "malformed")).toEqual([
+      "malformed - boundaries/linked: is no regular file or directory",
+    ]);
+    expect(readFileSync(join(outside, "kept.txt"), "utf8")).toBe("kept\n");
+  });
 
   test("a resolved conflict: the union of both sides in any order is written sorted, each once", () => {
     const root = copyOf(RECORDED);

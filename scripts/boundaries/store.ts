@@ -23,7 +23,7 @@ import {
   unitOfBaselineComponents,
 } from "./entries.ts";
 import { isKnownRecordedLine } from "./recording.ts";
-import { compareCodeUnits, type Breach } from "./types.ts";
+import { compareCodeUnits, isMissingDirectoryError, type Breach } from "./types.ts";
 
 /** The directory of the tracked data, relative to the repository root. */
 export const BOUNDARIES_DIR = "boundaries";
@@ -83,7 +83,12 @@ export interface BoundariesStore {
   readonly baselineFiles: ReadonlyArray<BaselineFileRead>;
   /** Paths under `boundaries/` that no capability defines. */
   readonly unknownFiles: ReadonlyArray<string>;
+  /** Paths under `boundaries/` that are neither a regular file nor a directory, such as a symbolic link. */
+  readonly unsupportedPaths: ReadonlyArray<string>;
 }
+
+/** The defect of a path under `boundaries/` that is neither a regular file nor a directory. */
+export const UNSUPPORTED_ENTRY_DEFECT = "is no regular file or directory";
 
 function readRecorded(raw: string | undefined): RecordedRead {
   if (raw === undefined) return { exists: false, lines: [], defects: [], unreadable: false };
@@ -164,7 +169,10 @@ function readBaselineFile(path: string, components: string[], raw: string): Base
 }
 
 /** Read the data under `boundaries/` from a map of repository-relative paths to raw texts. */
-export function parseStore(raw: ReadonlyMap<string, string>): BoundariesStore {
+export function parseStore(
+  raw: ReadonlyMap<string, string>,
+  unsupportedPaths: ReadonlyArray<string> = [],
+): BoundariesStore {
   const baselineFiles: BaselineFileRead[] = [];
   const unknownFiles: string[] = [];
   const baselinePrefix = `${BASELINE_DIR}/`;
@@ -178,33 +186,53 @@ export function parseStore(raw: ReadonlyMap<string, string>): BoundariesStore {
       unknownFiles.push(path);
     }
   }
-  return { raw, recorded: readRecorded(raw.get(RECORDED_PATH)), baselineFiles, unknownFiles };
+  return {
+    raw,
+    recorded: readRecorded(raw.get(RECORDED_PATH)),
+    baselineFiles,
+    unknownFiles,
+    unsupportedPaths,
+  };
 }
 
-function walkFiles(root: string, components: string[], into: Map<string, string>): void {
+interface BoundariesListing {
+  readonly files: Map<string, string>;
+  readonly unsupportedPaths: string[];
+}
+
+function walkFiles(root: string, components: string[], into: BoundariesListing): void {
   let entries;
   try {
     entries = readdirSync(join(root, ...components), { withFileTypes: true });
-  } catch {
-    return;
+  } catch (error) {
+    // An absent `boundaries/` is an empty store; any other read failure stops the run.
+    if (isMissingDirectoryError(error)) return;
+    throw error;
   }
   for (const entry of entries) {
     const next = [...components, entry.name];
+    const path = next.join("/");
     if (entry.isDirectory()) walkFiles(root, next, into);
-    else if (entry.isFile()) into.set(next.join("/"), readFileSync(join(root, ...next), "utf8"));
+    else if (entry.isFile()) into.files.set(path, readFileSync(join(root, ...next), "utf8"));
+    else into.unsupportedPaths.push(path);
   }
 }
 
-/** The raw texts of every file under `<root>/boundaries`, by repository-relative path. */
+function listBoundaries(root: string): BoundariesListing {
+  const listing: BoundariesListing = { files: new Map(), unsupportedPaths: [] };
+  walkFiles(root, [BOUNDARIES_DIR], listing);
+  return listing;
+}
+
+/** The raw texts of every regular file under `<root>/boundaries`, by repository-relative path. */
 export function readBoundariesFiles(root: string): Map<string, string> {
-  const files = new Map<string, string>();
-  walkFiles(root, [BOUNDARIES_DIR], files);
-  return files;
+  return listBoundaries(root).files;
 }
 
 /** Read the data under `<root>/boundaries`. */
 export function readStore(root: string): BoundariesStore {
-  return parseStore(readBoundariesFiles(root));
+  const listing = listBoundaries(root);
+  return parseStore(listing.files, listing.unsupportedPaths.toSorted(compareCodeUnits));
 }
 
 /** Every readable entry of a store, each identity once with its lowest count, in canonical order. */
@@ -230,6 +258,7 @@ export function storeUnreadable(store: BoundariesStore): boolean {
   return (
     store.recorded.unreadable ||
     store.unknownFiles.length > 0 ||
+    store.unsupportedPaths.length > 0 ||
     store.baselineFiles.some((file) => file.unreadable)
   );
 }
