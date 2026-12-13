@@ -93,6 +93,20 @@ stays within 22000 bytes. The catalog and its schema are repository
 documentation under `docs/`, which the npm package does not ship.
 `docs/catalog/README.md` holds the field and slug rules.
 
+## Module conventions
+
+[docs/module-conventions.md](docs/module-conventions.md) binds every
+declared module (a directory with a `module.json`) in full. What any change
+adds is bound by B1 (no breach that is not recorded in the baseline), L1
+(no new `require()` or other loading form), L4 (no new file directly in
+`src/core` or `src/core/brain`), L5 (`src/` holds only what is published,
+no tests), D2 (no new `export *`), Y2 (`src/core` imports no entry unit,
+and no entry unit imports another), R1 to R5 (every relocation), and C2
+and C3 (no process state, no child process) for code under `src/core` that
+is not host code, which review decides for code outside declared modules.
+Existing breaches are tolerated and not rewritten merely to conform.
+Static rules are applied by hand until a program checks them.
+
 ## Hermes plugin schemas
 
 `plugins/hermes/_schemas.py` vendors the name, description and input

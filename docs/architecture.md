@@ -61,6 +61,11 @@ installation on one device) runs live dream passes. Both start on the
 installation that creates the brain and move independently:
 `o2b view writer --here` and `o2b dream owner --here`.
 
+The layers above are the runtime path from a client to the core. How the
+source tree itself is divided into modules, and the source layers with
+their import directions, are in
+[`module-conventions.md`](module-conventions.md).
+
 ## Core responsibilities
 
 The core (`src/core/`) provides deterministic operations for:
