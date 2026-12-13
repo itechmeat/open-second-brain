@@ -20,9 +20,23 @@ Verification SHALL reject every closing edge and every file-level cycle proposal
 - **WHEN** a change adds an import that follows the planned order and thereby makes an existing import of a completed owner closing
 - **THEN** verification fails and names that existing import
 
+### Requirement: Residual cycles of completed owners are cut
+
+Verification SHALL remove every closing edge and every exception edge from the graph and SHALL reject each module cycle that remains whose lowest module is a completed owner. On the graph without every closing edge, verification SHALL reject a proposal of a completed owner that the exception edges alone hold, unless it is recorded as held by a relocation shim exception.
+
+#### Scenario: Two upward edges close a cycle together
+
+- **WHEN** two imports against the order, neither of them closing, form a cycle with imports that follow the order, and the lowest module of that cycle is a completed owner
+- **THEN** verification fails and names the edges of that module in the cycle
+
+#### Scenario: A storage exception holds an edge of a completed owner
+
+- **WHEN** an import of a completed owner stays a proposal only because an exception from the storage row to `core/machine` keeps its cycle alive
+- **THEN** verification fails and names that import
+
 ### Requirement: The lane ends with no cycle beyond named exceptions
 
-Once every owner is complete, the proposals of the cycle report SHALL be only the named exceptions and the proposals that relocation shim exceptions hold. With the exception edges removed, the graph SHALL have no module cycle and no file cycle in any edge set. Every unit cycle of that graph SHALL lie inside one planned module.
+Once every owner is complete, the proposals of the cycle report SHALL be only the named exceptions and the proposals that relocation shim exceptions hold. With the exception edges removed, the graph SHALL have no module cycle and no file cycle in any edge set, type-only edges included. Every unit cycle of that graph SHALL lie inside one planned module.
 
 #### Scenario: A cycle ends
 
@@ -34,9 +48,14 @@ Once every owner is complete, the proposals of the cycle report SHALL be only th
 - **WHEN** two units that feed the same planned module still import each other at the end of the lane
 - **THEN** verification accepts the unit cycle because it lies inside one planned module
 
+#### Scenario: A type-only back reference keeps a file cycle
+
+- **WHEN** two files import each other and one of the two imports is type-only
+- **THEN** the final form of verification fails on that file cycle
+
 ### Requirement: Cuts follow the planned order
 
-Each cut SHALL either remove the import, move the shared fact to the importing module or to an earlier module, or hand the importing module a result or an operation named for its subject. A cut SHALL add no import against the planned order, no closing edge, no direction fault, no baseline entry, no new flat-root file and no file relocation.
+Each cut SHALL either remove the import, move the shared fact to the importing module or to an earlier module, or hand the importing module a result or an operation named for its subject. A cut SHALL add no import against the planned order, no closing edge, no proposal, no direction fault, no baseline entry, no `exceptions` entry of a module declaration, no new flat-root file and no file relocation.
 
 #### Scenario: An extracted fact lands too high
 
@@ -45,12 +64,17 @@ Each cut SHALL either remove the import, move the shared fact to the importing m
 
 ### Requirement: The planned order and ownership stay stable
 
-The order of catalogue rows SHALL stay unchanged while cycles are cut. An ownership correction SHALL concern a flat-root file only, SHALL record its evidence in both catalogue forms and SHALL add no closing edge under either mapping.
+The relative order of the catalogue rows SHALL stay as it was when the permanent assertion was first written, while cycles are cut. The storage row SHALL be identified by its layer, not by its name. An ownership correction SHALL concern a flat-root file only, SHALL record its evidence in both catalogue forms and SHALL add no closing edge under either mapping.
 
 #### Scenario: Catalogue rows are reordered
 
-- **WHEN** a change swaps two catalogue rows so that listed entries stop being proposals
-- **THEN** verification fails on the imports that the new order turns into closing edges
+- **WHEN** a change swaps two catalogue rows, whether or not an import runs between them
+- **THEN** verification fails and names the rows whose relative order changed
+
+#### Scenario: The storage row is renamed
+
+- **WHEN** the storage row takes a new working name at the same position
+- **THEN** verification still finds the storage row by its layer and checks its exceptions
 
 #### Scenario: A flat-root file is reassigned
 
@@ -65,6 +89,11 @@ When a cut removes an import of a host module from portable code, the value SHAL
 
 - **WHEN** a command or tool runs an operation that formerly read the configuration file itself
 - **THEN** the entry resolves the configuration, and the operation sees the same agent, device, directories and setting values as before, environment overrides included
+
+#### Scenario: A host resolver leaves a portable module
+
+- **WHEN** a function that reads the environment or the configuration file moves out of a portable module into host code
+- **THEN** every portable caller receives the resolved value as a required input and imports no host module
 
 ### Requirement: Missing host inputs fail safely
 
@@ -82,16 +111,35 @@ A portable operation called without a required host input SHALL fail before any 
 
 ### Requirement: Cycle exceptions are named and dated
 
-Every exception SHALL name its importing file, its target, its kind, the date it was recorded and the condition that ends it. Its kind SHALL be either the forwarding edge of a validated relocation shim whose target is a later module, or an import from the storage row to `core/machine`.
+Every exception SHALL name its importing file, its target, its kind, the date it was recorded and one condition that ends it from a closed list. Its kind SHALL be either the forwarding edge of a validated relocation shim whose target is a later module, or an import from the storage row to `core/machine`. Every import from the storage row to `core/machine` SHALL be an exception from the first pull request of the lane on.
 
 #### Scenario: A new storage import of the machine module
 
 - **WHEN** a change adds an import from a storage file to a file of `core/machine`
 - **THEN** verification fails because no exception names it
 
+#### Scenario: An end condition outside the list
+
+- **WHEN** an exception names an end condition that is not on the closed list
+- **THEN** verification fails and names the exception
+
+### Requirement: Proposals outside the cut list are recorded
+
+Every proposal of the cycle report that the cut list does not hold SHALL be an exception, a proposal recorded as held by a relocation shim exception, or a proposal recorded as unlisted when the permanent assertion was first written. Verification SHALL fail on a recorded held or unlisted proposal that is no longer one.
+
+#### Scenario: A new import is held by a shim
+
+- **WHEN** a change adds an import against the order that is a proposal only while a relocation shim exception exists
+- **THEN** verification fails because no record names that held proposal
+
+#### Scenario: A new unlisted proposal
+
+- **WHEN** a change adds an import that becomes a proposal and the cut list does not hold it
+- **THEN** verification fails and names the import
+
 ### Requirement: Cycle exceptions only shrink
 
-Verification SHALL fail on an exception that is no longer an edge or no longer a proposal. After an exception is first recorded, the list SHALL only shrink. A relocation MAY record the forwarding edge of a shim it creates.
+Verification SHALL fail on an exception that is no longer an edge or no longer a proposal. After an exception is first recorded, the list SHALL only shrink. A storage exception SHALL be an entry of the cut list unless it was recorded as unlisted when the permanent assertion was first written, so that the cut list gate, which rejects an entry its base does not hold, rejects an added one. A relocation MAY record the forwarding edge of a shim it creates.
 
 #### Scenario: A shim is removed
 
@@ -102,6 +150,11 @@ Verification SHALL fail on an exception that is no longer an edge or no longer a
 
 - **WHEN** a later change removes a storage import of `core/machine` that an exception names
 - **THEN** verification fails until that exception is removed
+
+#### Scenario: An added storage exception
+
+- **WHEN** a change adds a storage import of `core/machine` and names it as an exception without a cut list entry
+- **THEN** verification fails, and adding the cut list entry makes the cut list gate fail instead
 
 ### Requirement: Cutting cycles preserves behaviour
 
