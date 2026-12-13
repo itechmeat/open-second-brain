@@ -601,7 +601,9 @@ describe("ci.yml: the forwarder builds beside the tests", () => {
 
   test("both required checks still require the forwarder", () => {
     for (const id of ["validate", "windows"]) {
-      const verdict = flatSteps(jobs[id]!)[0]!;
+      const verdict = flatSteps(jobs[id]!).find(
+        (s) => s.run === `.github/scripts/ci-verdict.sh ${id}`,
+      )!;
       expect(verdict.env?.["FORWARDER"]).toBe("${{ needs.forwarder.result }}");
     }
   });

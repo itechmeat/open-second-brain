@@ -178,6 +178,9 @@ export interface RunResult {
   readonly order: Array<{ job: string; complete: string[] }>;
 }
 
+/** The action whose success populates the job's workspace. */
+const CHECKOUT_ACTION = "actions/checkout";
+
 const STUB_BUN = `#!/usr/bin/env bash
 printf '%s\x1f' "bun" "$@" >> "$HARNESS_LOG"; printf '\n' >> "$HARNESS_LOG"
 real="$HARNESS_REAL_BUN"
@@ -470,6 +473,11 @@ export class WorkflowRun {
     const records: StepRecord[] = [];
     const extraPath: string[] = [];
     let failed = false;
+    // A runner's workspace is empty until the job checks the repository
+    // out, so a script step before the checkout runs in an empty directory.
+    const unchecked = join(temp, "workspace-before-checkout");
+    mkdirSync(unchecked);
+    let workspace = unchecked;
     const matrixLabel = JSON.stringify(matrix);
     for (const [index, step] of flatSteps(job).entries()) {
       const name = step.name ?? step.id ?? step.uses ?? `step ${index + 1}`;
@@ -500,6 +508,8 @@ export class WorkflowRun {
         outcome = "success";
       } else if (step.uses !== undefined) {
         outcome = this.useAction(id, step, ctx, status, matrix);
+        if (outcome === "success" && step.uses.startsWith(CHECKOUT_ACTION))
+          workspace = this.scenario.workspace;
       } else if (step.run !== undefined) {
         const executed = await this.runScript(
           id,
@@ -510,6 +520,7 @@ export class WorkflowRun {
           stepEnv,
           temp,
           extraPath,
+          workspace,
         );
         outcome = executed.outcome;
         stepOutputs = executed.outputs;
@@ -548,6 +559,7 @@ export class WorkflowRun {
     stepEnv: Record<string, string>,
     temp: string,
     extraPath: string[],
+    workspace: string,
   ): Promise<{ outcome: Result; outputs: Record<string, string>; stdout: string; stderr: string }> {
     const shell = step.shell ?? "bash";
     const script = interpolate(step.run!, ctx, status);
@@ -590,8 +602,8 @@ export class WorkflowRun {
     writeFileSync(join(this.scratch, "raw.log"), "");
     const cwd =
       step["working-directory"] === undefined
-        ? this.scenario.workspace
-        : join(this.scenario.workspace, step["working-directory"]);
+        ? workspace
+        : join(workspace, step["working-directory"]);
     const run = await runShellCase(script, {
       shell: "bash",
       shellArgs: ["--noprofile", "--norc", "-eo", "pipefail"],
@@ -625,7 +637,7 @@ export class WorkflowRun {
     const inputs: Record<string, string> = {};
     for (const [k, v] of Object.entries(step.with ?? {}))
       inputs[k] = interpolate(String(v), ctx, status);
-    if (["actions/checkout", "oven-sh/setup-bun", "actions/setup-python"].includes(action))
+    if ([CHECKOUT_ACTION, "oven-sh/setup-bun", "actions/setup-python"].includes(action))
       return "success";
     if (action === "actions/upload-artifact") {
       const name = inputs["name"]!;

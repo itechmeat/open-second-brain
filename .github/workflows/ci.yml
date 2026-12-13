@@ -1502,6 +1502,12 @@ jobs:
     env:
       SELECTION: ${{ needs.changes.result == 'success' && needs.plan.result == 'success' && needs.plan.outputs.verified == 'true' && needs.plan.outputs.mode == 'affected' && 'affected' || 'full' }}
     steps:
+      - name: Check out repository
+        if: ${{ always() }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - name: Every required job ended as the plan assigned
         if: ${{ always() }}
         env:
@@ -1535,12 +1541,6 @@ jobs:
         run: |
           echo "the run was cancelled, so the suite is not proven"
           exit 1
-
-      - name: Check out repository
-        if: needs.validate-tests.result == 'success' || needs.execution.outputs.recover == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
 
       - name: Download what each Linux shard ran
         if: needs.validate-tests.result == 'success'
@@ -1609,6 +1609,12 @@ jobs:
     env:
       SELECTION: ${{ needs.changes.result == 'success' && needs.plan.result == 'success' && needs.plan.outputs.verified == 'true' && needs.plan.outputs.mode == 'affected' && 'affected' || 'full' }}
     steps:
+      - name: Check out repository
+        if: ${{ always() }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - name: Every required job ended as the plan assigned
         if: ${{ always() }}
         env:
@@ -1640,12 +1646,6 @@ jobs:
         run: |
           echo "the run was cancelled, so the Windows shards are not proven"
           exit 1
-
-      - name: Check out repository
-        if: needs.windows-tests.result == 'success' || needs.execution.outputs.recover == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
 
       - name: Download what each Windows shard ran
         if: needs.windows-tests.result == 'success'
@@ -1720,6 +1720,12 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
+      - name: Check out repository
+        if: ${{ always() }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - name: The complete suite passed
         if: ${{ always() }}
         env:

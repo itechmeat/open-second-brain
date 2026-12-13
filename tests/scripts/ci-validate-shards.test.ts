@@ -131,8 +131,18 @@ describe("ci.yml: validate is one check over its static job and its test shards"
   });
 
   test("the verdict reads the result of every job the aggregate waits for", () => {
-    for (const id of [AGGREGATE, "windows"]) {
+    for (const id of [AGGREGATE, "windows", "full-suite"]) {
       expectReadsEveryNeed(id);
+    }
+  });
+
+  test("an aggregate checks the repository out before it runs a repository script, even on cancel", () => {
+    for (const id of [AGGREGATE, "windows", "full-suite"]) {
+      const all = jobs[id]!.steps!;
+      const checkout = all.findIndex((s) => s.uses?.startsWith("actions/checkout@"));
+      const script = all.findIndex((s) => s.run?.includes(".github/scripts/"));
+      expect({ id, before: checkout < script && checkout >= 0 }).toEqual({ id, before: true });
+      expect(all[checkout]!.if?.replace(/\s+/g, "")).toBe("${{always()}}");
     }
   });
 
@@ -206,19 +216,20 @@ describe("ci.yml: validate is one check over its static job and its test shards"
 });
 
 /**
- * The verdict step (the first step) of aggregate `id` reads the result of
- * every job the aggregate waits for, so no job it waits for can go
- * unchecked, and it runs whatever came before it.
+ * The verdict step of aggregate `id` reads the result of every job the
+ * aggregate waits for, so no job it waits for can go unchecked, and it
+ * runs whatever came before it.
  */
 function expectReadsEveryNeed(id: string): void {
   const agg = jobs[id]!;
-  const first = agg.steps![0]!;
+  const verdict = `.github/scripts/ci-verdict.sh ${id}`;
+  const first = agg.steps!.find((s) => s.run === verdict)!;
+  expect(first).toBeDefined();
   const read = Object.values(first.env ?? {})
     .map((value) => /^\$\{\{\s*needs\.([\w-]+)\.result\s*\}\}$/.exec(value)?.[1])
     .filter((name): name is string => name !== undefined);
   expect({ id, read: read.toSorted() }).toEqual({ id, read: needsOf(agg).toSorted() });
   expect(first.if?.replace(/\s+/g, "")).toBe("${{always()}}");
-  expect(first.run).toBe(`.github/scripts/ci-verdict.sh ${id}`);
 }
 
 /**
