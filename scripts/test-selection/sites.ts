@@ -387,6 +387,11 @@ export function classifyLaunch(
   const program = command.items[0];
   if (program === undefined) return broad(`${detail}: program cannot be proven`);
   const args = command.items.slice(1);
+  if (program.t === "alt") {
+    // One launch per program the value can be, merged as an alternative command is.
+    const each: Value[] = program.vs.map((one) => ({ ...command, items: [one, ...args] }));
+    return classifyLaunch(form, { t: "alt", vs: each }, cwd, detail);
+  }
   if (program.t === "exec") return interpreterLaunch(args, command.rest, cwd, detail);
   if (program.t === "str") {
     const name = programName(program);

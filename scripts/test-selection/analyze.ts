@@ -44,6 +44,7 @@ import {
 } from "./syntax.ts";
 import {
   alt,
+  ANY_REPO,
   asRepoPath,
   type Bindings,
   Evaluator,
@@ -53,6 +54,11 @@ import {
   UNKNOWN,
   type Value,
 } from "./values.ts";
+
+/** The method of a glob that tests a path without reading the file system. */
+const GLOB_MATCH = "match";
+/** The prefix of the methods of a glob that walk the file system. */
+const GLOB_SCAN = "scan";
 
 /** Analyze one parsed file. */
 export function analyzeFile(path: string, sourceFile: ts.SourceFile): FileFacts {
@@ -419,15 +425,48 @@ export function analyzeFile(path: string, sourceFile: ts.SourceFile): FileFacts 
     recordCall(node, owner);
   };
 
-  /** What a glob reads: its pattern below the `cwd` of an immediate scan, or nothing when it is only matched. */
+  /**
+   * What a glob reads: its pattern below the `cwd` of each scan, nothing
+   * when it is only matched, and any repository path when it escapes. A
+   * glob held in a variable reads what every use of that name reads.
+   */
   const globTarget = (node: ts.NewExpression, pattern: Value): Value => {
-    let outer: ts.Node = node;
+    const outer = outermost(node);
+    const holder = outer.parent;
+    if (!ts.isVariableDeclaration(holder) || holder.initializer !== outer)
+      return globUseTarget(outer, pattern);
+    if (!ts.isIdentifier(holder.name)) return ANY_REPO;
+    const name = holder.name;
+    const reads: Value[] = [];
+    const visit = (child: ts.Node): void => {
+      if (
+        ts.isIdentifier(child) &&
+        child !== name &&
+        child.text === name.text &&
+        isReference(child)
+      )
+        reads.push(globUseTarget(outermost(child), pattern));
+      ts.forEachChild(child, visit);
+    };
+    visit(node.getSourceFile());
+    const known = reads.filter((read) => read !== UNKNOWN);
+    return known.length === 0 ? UNKNOWN : alt(known);
+  };
+
+  const outermost = (node: ts.Node): ts.Node => {
+    let outer = node;
     while (ts.isParenthesizedExpression(outer.parent)) outer = outer.parent;
-    const member = outer.parent;
-    if (!ts.isPropertyAccessExpression(member) || !member.name.text.startsWith("scan"))
-      return UNKNOWN;
+    return outer;
+  };
+
+  /** What one use of a glob reads: `UNKNOWN` for a match, the scanned path, or `ANY_REPO`. */
+  const globUseTarget = (glob: ts.Node, pattern: Value): Value => {
+    const member = glob.parent;
+    if (!ts.isPropertyAccessExpression(member) || member.expression !== glob) return ANY_REPO;
     const call = member.parent;
-    if (!ts.isCallExpression(call)) return UNKNOWN;
+    if (!ts.isCallExpression(call) || call.expression !== member) return ANY_REPO;
+    if (member.name.text === GLOB_MATCH) return UNKNOWN;
+    if (!member.name.text.startsWith(GLOB_SCAN)) return ANY_REPO;
     const options = call.arguments[0];
     if (options === undefined) return asRepoPath(pattern);
     if (ts.isStringLiteralLike(options))

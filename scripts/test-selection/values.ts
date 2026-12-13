@@ -9,6 +9,8 @@
 
 import ts from "typescript";
 
+import { ROOT_SEGMENTS } from "./facts.ts";
+
 /** A path below the repository root; `null` marks a segment that is not known. */
 export interface RepoPath {
   readonly t: "repo";
@@ -169,6 +171,18 @@ function splitSegmentsKeepMark(text: string): Array<string | null> {
   return splitSegments(text).map((seg) => (seg === UNKNOWN_MARK ? null : seg));
 }
 
+/**
+ * A relative path below a base nothing proves: a program name by its last
+ * segment, and, when it starts at a repository root directory, also that
+ * repository path, since the base can be the repository root.
+ */
+function belowUnknown(segs: ReadonlyArray<string>): Value {
+  const last = segs.at(-1);
+  const name: Value = last === undefined || last === ".." ? UNKNOWN : { t: "bin", name: last };
+  const first = segs[0];
+  return first !== undefined && ROOT_SEGMENTS.has(first) ? alt([name, normalize(segs)]) : name;
+}
+
 /** `join` of path segments; `resolve` resets on an absolute argument. */
 export function joinValues(parts: ReadonlyArray<Value>, resolveMode: boolean): Value {
   if (parts.some(isSymbolic)) return { t: "op", op: resolveMode ? "resolve" : "join", parts };
@@ -179,6 +193,10 @@ export function joinValues(parts: ReadonlyArray<Value>, resolveMode: boolean): V
   }
   for (const part of parts.slice(1)) {
     if (part.t === "alt") return alt(part.vs.map((one) => joinValues([acc, one], resolveMode)));
+    if (acc.t === "alt") {
+      acc = alt(acc.vs.map((one) => joinValues([one, part], resolveMode)));
+      continue;
+    }
     if (part.t === "str") {
       if (resolveMode && isAbsoluteText(part.v)) {
         acc = NONREPO;
@@ -187,10 +205,7 @@ export function joinValues(parts: ReadonlyArray<Value>, resolveMode: boolean): V
       if (acc.t === "repo") acc = normalize([...acc.segs, ...splitSegments(part.v)]);
       else if (acc.t === "str") acc = { t: "str", v: `${acc.v}/${part.v}` };
       else if (acc.t === "nonrepo") acc = NONREPO;
-      else {
-        const last = splitSegments(part.v).pop();
-        acc = last === undefined || last === ".." ? UNKNOWN : { t: "bin", name: last };
-      }
+      else acc = belowUnknown(splitSegments(part.v));
     } else if (part.t === "repo") {
       acc = resolveMode ? part : acc.t === "repo" ? normalize([...acc.segs, null]) : UNKNOWN;
     } else if (part.t === "nonrepo") {

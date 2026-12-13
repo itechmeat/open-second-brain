@@ -9,6 +9,7 @@
 import { beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 
 import { analyzeFile } from "../../scripts/test-selection/analyze.ts";
+import { prefixesOf } from "../../scripts/test-selection/sites.ts";
 import { fixtureRepo, type FixtureRepo, testFile } from "../helpers/selection-fixture.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 import ts from "typescript";
@@ -221,6 +222,24 @@ describe("a mutated proof restores the broad consumers", () => {
     expect(select("src/core/state.ts")).toContain("tests/core/never.test.ts");
   });
 
+  test("a read joined below a root an imported helper computes reaches the file it names", () => {
+    expect(select("src/core/target.ts")).not.toContain("tests/core/rooted.test.ts");
+    repo.commit({
+      "tests/helpers/root.ts":
+        "export function getRoot(): string {\n  return process.argv[2]!;\n}\n",
+      "tests/core/rooted.test.ts": [
+        'import { readFileSync } from "node:fs";',
+        'import { join } from "node:path";',
+        'import { test } from "bun:test";',
+        'import { getRoot } from "../helpers/root.ts";',
+        'test("reads", () => { readFileSync(join(getRoot(), "src/core/target.ts")); });',
+        "",
+      ].join("\n"),
+    });
+    expect(select("src/core/target.ts")).toContain("tests/core/rooted.test.ts");
+    expect(select("src/core/state.ts")).not.toContain("tests/core/rooted.test.ts");
+  });
+
   test("an escaping callback keeps its launch for every holder of the reference", () => {
     repo.commit({
       "tests/core/callback.test.ts": [
@@ -334,6 +353,39 @@ describe("loading forms, anchors and segments", () => {
     if (target?.t !== "repo")
       throw new Error(`the read is not anchored: ${JSON.stringify(target)}`);
     expect(target.segs.join("/").startsWith(prefix)).toBe(true);
+  });
+
+  test.each([
+    [
+      "a glob stored before its scan",
+      'const glob = new Bun.Glob("**/*.ts");\nexport const f = () => [...glob.scanSync("src")];',
+      ["src"],
+    ],
+    [
+      "a glob stored before its scan with a cwd",
+      'const glob = new Bun.Glob("core/*.ts");\nexport const f = () => [...glob.scanSync({ cwd: "src" })];',
+      ["src/core"],
+    ],
+    [
+      "a path joined below an unknown root",
+      'import { readFileSync } from "node:fs";\nimport { join } from "node:path";\nexport const f = () => readFileSync(join(process.argv[2]!, "src/core/target.ts"));',
+      ["src/core/target.ts"],
+    ],
+    [
+      "segments joined one by one below an unknown root",
+      'import { readFileSync } from "node:fs";\nimport { join } from "node:path";\nexport const f = () => readFileSync(join(process.argv[2]!, "src", "core", "target.ts"));',
+      ["src/core/target.ts"],
+    ],
+  ])("%s keeps its repository read", (_name, text, prefixes) => {
+    const found = facts(text).observations.flatMap((site) => prefixesOf(site.target));
+    expect(found.toSorted()).toEqual(prefixes);
+  });
+
+  test("a glob stored and only matched reads nothing", () => {
+    const found = facts(
+      'const glob = new Bun.Glob("**/*.ts");\nexport const f = (p: string) => glob.match(p);',
+    );
+    expect(found.observations.flatMap((site) => prefixesOf(site.target))).toEqual([]);
   });
 
   test("lone directory names count in literals and template fragments, import specifiers do not", () => {
