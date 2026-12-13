@@ -125,6 +125,14 @@ is not host code, which review decides for code outside declared modules.
 Existing breaches are tolerated and not rewritten merely to conform.
 Static rules are applied by hand until a program checks them.
 
+A relocation is carried out with `bun scripts/relocate.ts` on a JSON
+move plan, in three commands for the three steps of rule R3: `move`
+(the file, its shim and the references that are not imports), then
+`rewrite` (every importer), then `remove` (the shims nothing imports),
+each in its own pull request; `check` previews `move` and `--dry-run`
+previews any step. The regeneration commands each report lists are run
+afterwards.
+
 ## Hermes plugin schemas
 
 `plugins/hermes/_schemas.py` vendors the name, description and input
