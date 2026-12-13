@@ -65,11 +65,11 @@ Nothing else changes in any phase: no file under `src/`, `docs/`, `.githooks/`, 
 
 ## 3. The released vaults (design Decision 4; spec "Vaults written by released versions are kept in the repository")
 
-- [ ] 3.1 Create `tests/contract/released-stores.ts` with the list of versions and the texts of the scenario, and `scripts/released-store-fixture.ts`.
-- [ ] 3.2 Test first: create `tests/contract/released-stores-inventory.test.ts` with its five rows of cases (design Decision 5). Run and see the first two fail because no fixture exists, and the last two fail because the comparison function and the command assertions do not exist.
-- [ ] 3.3 For each of the four versions run `bun run scripts/released-store-fixture.ts <version>`. Each writes its file. If one fails, apply rule 5. Record for the summary, per version: the number of entries, the shard paths, the size of the file.
-- [ ] 3.4 Add the comparison function and the command assertions of design Decision 5 to `tests/contract/released-stores.ts`. The inventory cases pass.
-- [ ] 3.5 `git status --short --untracked-files=all tests/fixtures/released-stores` lists exactly the four files, and the builder's temporary directories are gone.
+- [x] 3.1 Create `tests/contract/released-stores.ts` with the list of versions and the texts of the scenario, and `scripts/released-store-fixture.ts`.
+- [x] 3.2 Test first: create `tests/contract/released-stores-inventory.test.ts` with its five rows of cases (design Decision 5). Run and see the first two fail because no fixture exists, and the last two fail because the comparison function and the command assertions do not exist.
+- [x] 3.3 For each of the four versions run `bun run scripts/released-store-fixture.ts <version>`. Each writes its file. If one fails, apply rule 5. Record for the summary, per version: the number of entries, the shard paths, the size of the file.
+- [x] 3.4 Add the comparison function and the command assertions of design Decision 5 to `tests/contract/released-stores.ts`. The inventory cases pass.
+- [x] 3.5 `git status --short --untracked-files=all tests/fixtures/released-stores` lists exactly the four files, and the builder's temporary directories are gone.
 
 ## 4. Opening the released vaults (design Decision 5; spec "A released vault opens and reads with the current code", "Opening a released vault changes no earlier byte")
 
