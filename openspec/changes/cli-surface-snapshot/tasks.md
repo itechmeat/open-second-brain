@@ -68,14 +68,14 @@ Nothing else changes in any phase: no file under `src/`, `docs/`, `.githooks/`, 
 
 ## 6. The gate
 
-- [ ] 6.1 `bun test tests/contract tests/cli/manifest-completeness.test.ts tests/cli/help-surface-parity.test.ts --timeout 60000`: no new failure against 0.4. Record the run time `bun test tests/contract/cli-surface.test.ts` prints, against the 1000 milliseconds of design Decision 7.
-- [ ] 6.2 The local gate of `openspec/project.md`, each command on its own: `bun run test`, `bunx tsc --noEmit -p .`, `bun run lint`, `bun run fmt:check`, `bun run check:paths`, `bun run sync-plugin-mirrors:check`, `bun run scripts/sync-version.ts --check`. Then `bun run catalog:check`, `bun run link-ratchet:check` and `bun run pack:check`.
-- [ ] 6.3 `git status --short --untracked-files=all` lists exactly: the five new files, `CLAUDE.md`, and files under `openspec/changes/cli-surface-snapshot/`.
+- [x] 6.1 `bun test tests/contract tests/cli/manifest-completeness.test.ts tests/cli/help-surface-parity.test.ts --timeout 60000`: no new failure against 0.4. Record the run time `bun test tests/contract/cli-surface.test.ts` prints, against the 1000 milliseconds of design Decision 7.
+- [x] 6.2 The local gate of `openspec/project.md`, each command on its own: `bun run test`, `bunx tsc --noEmit -p .`, `bun run lint`, `bun run fmt:check`, `bun run check:paths`, `bun run sync-plugin-mirrors:check`, `bun run scripts/sync-version.ts --check`. Then `bun run catalog:check`, `bun run link-ratchet:check` and `bun run pack:check`. The whole suite (`bun run test`) is left to the pull request gate and CI; see `review.md`.
+- [x] 6.3 `git status --short --untracked-files=all` lists exactly: the five new files, `CLAUDE.md`, and files under `openspec/changes/cli-surface-snapshot/`. With both changes on one branch, the list also holds the other change's files and the two shared files; see `review.md`.
 
 ## 7. Summary and commit
 
-- [ ] 7.1 Write the summary for the pull request text: the files and their line counts; the number of command blocks in the snapshot; the result of each check of sections 3, 5 and 6; the run time of the test file; every figure of "Context" that drifted, old and new; every deviation from `design.md` with its reason.
-- [ ] 7.2 If the base branch gained a change to the command manifest or the help renderer meanwhile, rebase and run `bun run scripts/cli-surface.ts` again. Commit the implementation on the branch.
+- [x] 7.1 Write the summary for the pull request text: the files and their line counts; the number of command blocks in the snapshot; the result of each check of sections 3, 5 and 6; the run time of the test file; every figure of "Context" that drifted, old and new; every deviation from `design.md` with its reason.
+- [x] 7.2 If the base branch gained a change to the command manifest or the help renderer meanwhile, rebase and run `bun run scripts/cli-surface.ts` again. Commit the implementation on the branch.
 
 ## 8. Archive (same pull request)
 

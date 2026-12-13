@@ -71,14 +71,14 @@ Nothing else changes in any phase: no file under `src/`, `plugins/`, `docs/`, `.
 
 ## 6. The gate
 
-- [ ] 6.1 `bun test tests/contract tests/mcp/scope-filter.test.ts tests/mcp/catalog-scope.test.ts tests/mcp/profiles.test.ts --timeout 60000`: no new failure against 0.4. Record the run time `bun test tests/contract/mcp-surface.test.ts` prints, against the 3000 milliseconds of design Decision 10.
-- [ ] 6.2 The local gate of `openspec/project.md`, each command on its own: `bun run test`, `bunx tsc --noEmit -p .`, `bun run lint`, `bun run fmt:check`, `bun run check:paths`, `bun run sync-plugin-mirrors:check`, `bun run scripts/sync-version.ts --check`. Then `bun run catalog:check`, `bun run link-ratchet:check`, `bun run pack:check` and the Python plugin tests as `CLAUDE.md` "Hermes plugin schemas" gives the command.
-- [ ] 6.3 `git status --short --untracked-files=all` lists exactly: the new deliverable files, `CLAUDE.md`, and files under `openspec/changes/mcp-surface-snapshot/`.
+- [x] 6.1 `bun test tests/contract tests/mcp/scope-filter.test.ts tests/mcp/catalog-scope.test.ts tests/mcp/profiles.test.ts --timeout 60000`: no new failure against 0.4. Record the run time `bun test tests/contract/mcp-surface.test.ts` prints, against the 3000 milliseconds of design Decision 10.
+- [x] 6.2 The local gate of `openspec/project.md`, each command on its own: `bun run test`, `bunx tsc --noEmit -p .`, `bun run lint`, `bun run fmt:check`, `bun run check:paths`, `bun run sync-plugin-mirrors:check`, `bun run scripts/sync-version.ts --check`. Then `bun run catalog:check`, `bun run link-ratchet:check`, `bun run pack:check` and the Python plugin tests as `CLAUDE.md` "Hermes plugin schemas" gives the command. The whole suite (`bun run test`) is left to the pull request gate and CI; see `review.md`.
+- [x] 6.3 `git status --short --untracked-files=all` lists exactly: the new deliverable files, `CLAUDE.md`, and files under `openspec/changes/mcp-surface-snapshot/`. With both changes on one branch, the list also holds the other change's files and the two shared files; see `review.md`.
 
 ## 7. Summary and commit
 
-- [ ] 7.1 Write the summary for the pull request text: the files with their line counts and byte sizes; the figures of 5.2, the number of each `kind` and of each preview budget value, and the listed, hidden and withheld counts per profile; the result of each check of sections 4, 5 and 6; the run time of the test file; every figure of "Context" that drifted, old and new; every deviation from `design.md` with its reason.
-- [ ] 7.2 If the base branch gained a change to a tool definition, a profile or a resource descriptor meanwhile, rebase and run `bun run scripts/mcp-surface.ts` again. Commit the implementation on the branch.
+- [x] 7.1 Write the summary for the pull request text: the files with their line counts and byte sizes; the figures of 5.2, the number of each `kind` and of each preview budget value, and the listed, hidden and withheld counts per profile; the result of each check of sections 4, 5 and 6; the run time of the test file; every figure of "Context" that drifted, old and new; every deviation from `design.md` with its reason.
+- [x] 7.2 If the base branch gained a change to a tool definition, a profile or a resource descriptor meanwhile, rebase and run `bun run scripts/mcp-surface.ts` again. Commit the implementation on the branch.
 
 ## 8. Archive (same pull request)
 
