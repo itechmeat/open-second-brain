@@ -1,0 +1,390 @@
+import { describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
+import { devNull } from "node:os";
+
+import {
+  matchSuccessors,
+  type Movable,
+  type Succession,
+} from "../../scripts/boundaries/successors.ts";
+import {
+  addEntryByHand,
+  EMPTY_CATALOGUE,
+  GATE_BASELINE,
+  GATE_TREE,
+  replaceLine,
+} from "../helpers/boundaries-gate-fixture.ts";
+import {
+  boundariesOf,
+  check,
+  findingsOf,
+  gateFixtures,
+  read,
+  remove,
+  run,
+  update,
+  write,
+} from "../helpers/boundaries-gate.ts";
+import { tempDirs } from "../helpers/temp-dir.ts";
+
+const { treeOf, copyOf } = gateFixtures(tempDirs());
+
+function recorded(files: Readonly<Record<string, string>>): string {
+  const root = treeOf(files);
+  expect(update(root).code).toBe(0);
+  expect(check(root).code).toBe(0);
+  return root;
+}
+
+/** The tree of gate case 2, used as the base of the cases below. */
+const BASE = recorded(GATE_TREE);
+
+const UP2 = {
+  "src/core/x/up2.ts": `import { tool } from "../../mcp/tool.ts";\nexport const u = tool;\n`,
+};
+const UP2_ENTRY = `{"rule":"Y2","file":"src/core/x/up2.ts","target":"src/mcp/tool.ts"}`;
+
+/** Move a file of a tree: delete the old path and write the text at the new one. */
+function move(root: string, from: string, to: string, text?: string): void {
+  const body = text ?? read(root, from);
+  remove(root, from);
+  write(root, { [to]: body });
+}
+
+describe("growth against a base", () => {
+  test("case 10: an entry added by hand is grown, and its breach is not new", () => {
+    const root = copyOf(BASE);
+    write(root, UP2);
+    addEntryByHand(root, UP2_ENTRY);
+    const result = check(root, BASE);
+    expect(result.code).toBe(1);
+    expect(result.findings).toEqual([
+      "grown Y2 src/core/x/up2.ts -> src/mcp/tool.ts: the base holds no entry it follows from",
+    ]);
+    expect(check(root).code).toBe(0);
+  });
+
+  test("case 11: a second first recording does not pass", () => {
+    const root = copyOf(BASE);
+    write(root, UP2);
+    remove(root, "boundaries/recorded.txt");
+    for (const path of Object.keys(GATE_BASELINE)) {
+      if (path.startsWith("boundaries/baseline/")) remove(root, path);
+    }
+    expect(update(root).code).toBe(0);
+    expect(check(root).code).toBe(0);
+    expect(check(root, BASE).findings).toEqual([
+      "grown Y2 src/core/x/up2.ts -> src/mcp/tool.ts: the base holds no entry it follows from",
+    ]);
+  });
+
+  test("case 12: a rule line the base holds may not leave the tree", () => {
+    const root = copyOf(BASE);
+    replaceLine(root, "boundaries/recorded.txt", "rule D2", null);
+    const result = check(root, BASE);
+    expect(findingsOf(result, "grown")).toEqual([
+      `grown D2 boundaries/recorded.txt: the base holds the line "rule D2"`,
+    ]);
+    expect(findingsOf(result, "unrecorded")).toEqual([
+      `unrecorded D2 boundaries/recorded.txt: no line "rule D2"`,
+    ]);
+  });
+
+  test("case 13: a base without boundaries/ accepts the first baseline", () => {
+    const base = treeOf(GATE_TREE);
+    const result = check(copyOf(BASE), base);
+    expect(result.code).toBe(0);
+    expect(result.stdout).toBe("boundaries: ok\n");
+  });
+
+  test("case 15: a count raised by hand above the base is grown", () => {
+    const root = copyOf(BASE);
+    write(root, {
+      "src/core/x/spawn.ts": `import { spawn } from "node:child_process";\nexport const run = [Bun.spawn(["x"]), Bun.spawn(["y"]), spawn];\n`,
+    });
+    replaceLine(
+      root,
+      "boundaries/baseline/core/x.jsonl",
+      `{"rule":"C3","file":"src/core/x/spawn.ts","count":1}`,
+      `{"rule":"C3","file":"src/core/x/spawn.ts","count":2}`,
+    );
+    expect(check(root).code).toBe(0);
+    expect(check(root, BASE).findings).toEqual([
+      "grown C3 src/core/x/spawn.ts: records 2, the base allows 1",
+    ]);
+  });
+});
+
+describe("entries follow a moved file", () => {
+  const MOVER_ENTRIES = [
+    `{"rule":"C2","file":"src/core/y/mover.ts","external":"node:process"}`,
+    `{"rule":"L1","file":"src/core/y/mover.ts","count":1}`,
+  ];
+
+  test("case 14: a moved file keeps its entries at the new path", () => {
+    const root = copyOf(BASE);
+    move(root, "src/core/x/mover.ts", "src/core/y/mover.ts");
+    const result = update(root, BASE);
+    expect(result.code).toBe(0);
+    expect(boundariesOf(root)["boundaries/baseline/core/y.jsonl"]).toBe(
+      `${MOVER_ENTRIES.join("\n")}\n`,
+    );
+    expect(boundariesOf(root)["boundaries/baseline/core/x.jsonl"]).not.toContain("mover");
+    expect(check(root, BASE).code).toBe(0);
+    expect(update(root, BASE).stdout).toBe("boundaries: updated 0 files\n");
+  });
+
+  test("case 14: beside a file that still exists, the same entries are grown", () => {
+    const root = copyOf(BASE);
+    write(root, { "src/core/y/mover.ts": read(root, "src/core/x/mover.ts") });
+    expect(update(root, BASE).code).toBe(0);
+    expect(boundariesOf(root)).toEqual(GATE_BASELINE);
+    for (const line of MOVER_ENTRIES) addEntryByHand(root, line);
+    expect(findingsOf(check(root, BASE), "grown")).toEqual([
+      "grown C2 src/core/y/mover.ts -> node:process: the base holds no entry it follows from",
+      "grown L1 src/core/y/mover.ts: the base holds no entry it follows from",
+    ]);
+  });
+
+  const TWO = {
+    "docs/module-catalogue.json": EMPTY_CATALOGUE,
+    "src/core/brain/alpha.ts": `export const a = [process.env.A];\n`,
+    "src/core/brain/beta.ts": `export const b = [process.env.A, process.env.B, process.env.C, process.env.D, process.env.E];\n`,
+  };
+
+  test("case 26: two moves that reverse the path order keep both counts", () => {
+    const base = recorded(TWO);
+    const root = copyOf(base);
+    move(root, "src/core/brain/alpha.ts", "src/core/text/alpha.ts");
+    move(root, "src/core/brain/beta.ts", "src/core/fs/beta.ts");
+    expect(update(root, base).code).toBe(0);
+    const files = boundariesOf(root);
+    expect(files["boundaries/baseline/core/text.jsonl"]).toBe(
+      `{"rule":"C2","file":"src/core/text/alpha.ts","count":1}\n`,
+    );
+    expect(files["boundaries/baseline/core/fs.jsonl"]).toBe(
+      `{"rule":"C2","file":"src/core/fs/beta.ts","count":5}\n`,
+    );
+    expect(files["boundaries/baseline/core/brain.jsonl"]).toBeUndefined();
+    expect(check(root, base).code).toBe(0);
+
+    write(root, {
+      "src/core/fs/beta.ts": `export const b = [process.env.A, process.env.B, process.env.C, process.env.D, process.env.E, process.env.F];\n`,
+    });
+    expect(update(root, base).code).toBe(0);
+    expect(check(root, base).findings).toEqual([
+      "new C2 src/core/fs/beta.ts: 6 breaches, the entry records 5",
+    ]);
+  });
+
+  test("case 26: a sixth use at the moment of the move is not inherited", () => {
+    const base = recorded(TWO);
+    const root = copyOf(base);
+    move(root, "src/core/brain/alpha.ts", "src/core/text/alpha.ts");
+    move(
+      root,
+      "src/core/brain/beta.ts",
+      "src/core/fs/beta.ts",
+      `export const b = [process.env.A, process.env.B, process.env.C, process.env.D, process.env.E, process.env.F];\n`,
+    );
+    update(root, base);
+    expect(boundariesOf(root)["boundaries/baseline/core/fs.jsonl"]).toBe(
+      `{"rule":"C2","file":"src/core/fs/beta.ts","count":5}\n`,
+    );
+    expect(check(root, base).findings).toEqual([
+      "new C2 src/core/fs/beta.ts: 6 breaches, the entry records 5",
+    ]);
+  });
+
+  test("case 29: a flat-root file moved into the other flat root keeps no L4 entry", () => {
+    const root = copyOf(BASE);
+    move(root, "src/core/flat.ts", "src/core/brain/flat.ts");
+    update(root, BASE);
+    expect(check(root, BASE).findings).toEqual(["new L4 src/core/brain/flat.ts: no entry"]);
+    addEntryByHand(root, `{"rule":"L4","file":"src/core/brain/flat.ts","count":1}`);
+    expect(findingsOf(check(root, BASE), "grown")).toEqual([
+      "grown L4 src/core/brain/flat.ts: the base holds no entry it follows from",
+    ]);
+  });
+
+  test("case 29: an external target that changes during a move does not follow", () => {
+    const root = copyOf(BASE);
+    move(
+      root,
+      "src/core/x/mover.ts",
+      "src/core/y/mover.ts",
+      `import "process";\nrequire("m");\nexport const mover = 1;\n`,
+    );
+    update(root, BASE);
+    expect(boundariesOf(root)["boundaries/baseline/core/y.jsonl"]).toBe(
+      `{"rule":"L1","file":"src/core/y/mover.ts","count":1}\n`,
+    );
+    expect(check(root, BASE).findings).toEqual(["new C2 src/core/y/mover.ts -> process: no entry"]);
+    addEntryByHand(root, `{"rule":"C2","file":"src/core/y/mover.ts","external":"process"}`);
+    expect(findingsOf(check(root, BASE), "grown")).toEqual([
+      "grown C2 src/core/y/mover.ts -> process: the base holds no entry it follows from",
+    ]);
+  });
+
+  test("case 29: a count does not pass to an unrelated file the base holds", () => {
+    const root = copyOf(BASE);
+    remove(root, "src/core/x/mover.ts");
+    write(root, {
+      "src/core/x/up.ts": `import { cli } from "../../cli/main.ts";\nrequire("m");\nexport const up = cli;\n`,
+    });
+    update(root, BASE);
+    expect(check(root, BASE).findings).toEqual(["new L1 src/core/x/up.ts: no entry"]);
+    addEntryByHand(root, `{"rule":"L1","file":"src/core/x/up.ts","count":1}`);
+    expect(findingsOf(check(root, BASE), "grown")).toEqual([
+      "grown L1 src/core/x/up.ts: the base holds no entry it follows from",
+    ]);
+  });
+});
+
+const count = (file: string, n: number): Movable => ({
+  group: "L1",
+  file,
+  target: null,
+  external: false,
+  count: n,
+});
+const edge = (group: string, file: string, target: string, external = false): Movable => ({
+  group,
+  file,
+  target,
+  external,
+  count: null,
+});
+
+/** Succession of a tree that holds `tree` and a base that holds `base`, with validated shim pairs. */
+function succession(tree: string[], base: string[], shims: Record<string, string>): Succession {
+  const inTree = new Set(tree);
+  const inBase = new Set(base);
+  return {
+    succeeds: (oldPath, newPath) => !inTree.has(oldPath) && !inBase.has(newPath),
+    exact: (oldPath, newPath, role) => role === "file" && shims[oldPath] === newPath,
+  };
+}
+
+describe("the matching itself", () => {
+  test("case 27: the exact shim pair wins for counts and edges", () => {
+    // a.ts moved to z/a.ts without a shim, b.ts moved to a/b.ts with a shim left at b.ts.
+    const rules = succession(["b.ts", "z/a.ts", "a/b.ts"], ["a.ts", "b.ts"], { "b.ts": "a/b.ts" });
+    const olds = [count("a.ts", 2), count("b.ts", 1)];
+    const news = [count("a/b.ts", 2), count("z/a.ts", 1)];
+    const pairs = matchSuccessors(olds, news, rules);
+    expect(pairs.get(news[0]!)).toBe(olds[1]!);
+    expect(pairs.get(news[1]!)).toBe(olds[0]!);
+
+    const oldEdges = [
+      edge("C2", "a.ts", "node:process", true),
+      edge("C2", "b.ts", "node:process", true),
+    ];
+    const newEdges = [
+      edge("C2", "a/b.ts", "node:process", true),
+      edge("C2", "z/a.ts", "node:process", true),
+    ];
+    const edgePairs = matchSuccessors(oldEdges, newEdges, rules);
+    expect(edgePairs.get(newEdges[0]!)).toBe(oldEdges[1]!);
+    expect(edgePairs.get(newEdges[1]!)).toBe(oldEdges[0]!);
+  });
+
+  test("case 28: a maximum matching keeps both entries whatever the input order, and a third edge gets none", () => {
+    const rules = succession(["b", "c", "d", "z", "w", "e", "v"], ["a", "b", "x", "y"], { b: "c" });
+    const olds = [edge("Y2", "a", "x"), edge("Y2", "b", "y")];
+    const news = [edge("Y2", "c", "z"), edge("Y2", "d", "w")];
+    for (const [o, n] of [
+      [olds, news],
+      [olds.toReversed(), news.toReversed()],
+    ] as const) {
+      const pairs = matchSuccessors(o, n, rules);
+      expect(pairs.get(news[0]!)).toBe(olds[1]!);
+      expect(pairs.get(news[1]!)).toBe(olds[0]!);
+    }
+    const third = edge("Y2", "e", "v");
+    const pairs = matchSuccessors(olds, [...news, third], rules);
+    expect(pairs.size).toBe(2);
+    expect(pairs.has(third)).toBe(false);
+  });
+
+  test("a split cannot spend one entry twice", () => {
+    const rules = succession(["n1", "n2"], ["o"], {});
+    const olds = [count("o", 3)];
+    const news = [count("n1", 3), count("n2", 3)];
+    expect(matchSuccessors(olds, news, rules).size).toBe(1);
+  });
+
+  test("a split through the commands transfers at most one tolerance", () => {
+    const root = copyOf(BASE);
+    const text = read(root, "src/core/x/mover.ts");
+    remove(root, "src/core/x/mover.ts");
+    write(root, { "src/core/y/one.ts": text, "src/core/y/two.ts": text });
+    update(root, BASE);
+    const lines = (boundariesOf(root)["boundaries/baseline/core/y.jsonl"] ?? "").split("\n");
+    expect(lines.filter((line) => line.includes(`"rule":"L1"`))).toHaveLength(1);
+    expect(lines.filter((line) => line.includes(`"rule":"C2"`))).toHaveLength(1);
+    const result = check(root, BASE);
+    expect(result.code).toBe(1);
+    expect(findingsOf(result, "new")).toHaveLength(2);
+  });
+});
+
+/** Run git in `root` with its own identity and no configuration of the user. */
+function git(root: string, args: string[]): void {
+  const result = spawnSync(
+    "git",
+    [
+      "-c",
+      "user.name=Fixture",
+      "-c",
+      "user.email=fixture@example.invalid",
+      "-c",
+      "core.autocrlf=false",
+      ...args,
+    ],
+    {
+      cwd: root,
+      env: { ...process.env, GIT_CONFIG_GLOBAL: devNull, GIT_CONFIG_NOSYSTEM: "1" },
+    },
+  );
+  if (result.status !== 0) throw new Error(`git ${args.join(" ")}: ${result.stderr}`);
+}
+
+describe("a base read from git", () => {
+  test("case 20: a base revision with a path beyond ASCII", () => {
+    const root = copyOf(BASE);
+    // A path with a code point beyond ASCII, built so that no formatter folds it into a literal.
+    write(root, { [`src/core/x/${String.fromCodePoint(0xe9)}lan.ts`]: `export const elan = 1;\n` });
+    git(root, ["init", "-q"]);
+    git(root, ["add", "-A"]);
+    git(root, ["commit", "-q", "-m", "base"]);
+    write(root, UP2);
+    addEntryByHand(root, UP2_ENTRY);
+    const result = run(root, ["--check", "--base", "HEAD"]);
+    expect(result.code).toBe(1);
+    expect(result.findings).toEqual([
+      "grown Y2 src/core/x/up2.ts -> src/mcp/tool.ts: the base holds no entry it follows from",
+    ]);
+  });
+
+  test("case 19: a ref that does not exist is a usage error", () => {
+    const root = copyOf(BASE);
+    git(root, ["init", "-q"]);
+    git(root, ["add", "-A"]);
+    git(root, ["commit", "-q", "-m", "base"]);
+    for (const form of ["--check", "--update"]) {
+      const result = run(root, [form, "--base", "no-such-ref"]);
+      expect(result.code).toBe(2);
+      expect(result.stdout).toBe("");
+      expect(result.findings).toHaveLength(1);
+    }
+  });
+
+  test("case 19: a directory that is no git work tree is a usage error", () => {
+    const root = copyOf(BASE);
+    const result = run(root, ["--check", "--base", "HEAD"]);
+    expect(result.code).toBe(2);
+    expect(result.stdout).toBe("");
+    expect(result.findings).toHaveLength(1);
+  });
+});

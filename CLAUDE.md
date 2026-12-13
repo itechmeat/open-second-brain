@@ -121,9 +121,26 @@ adds is bound by B1 (no breach that is not recorded in the baseline), L1
 no tests), D2 (no new `export *`), Y2 (`src/core` imports no entry unit,
 and no entry unit imports another), R1 to R5 (every relocation), and C2
 and C3 (no process state, no child process) for code under `src/core` that
-is not host code, which review decides for code outside declared modules.
-Existing breaches are tolerated and not rewritten merely to conform.
-Static rules are applied by hand until a program checks them.
+is not host code. Which code is host code follows from the layers in
+`docs/module-catalogue.json`. Existing breaches are tolerated and not
+rewritten merely to conform.
+
+The baseline of B1 is `boundaries/`: one file per unit under
+`boundaries/baseline/`, one entry per line, and `boundaries/recorded.txt`.
+It only loses entries. Never add or edit a line by hand: a new breach is
+removed from the code, not recorded. After removing a breach, or moving a
+file that has entries, run:
+
+```
+bun run boundaries:update -- --base origin/main
+bun run boundaries:check -- --base origin/main
+```
+
+A merge conflict in a file under `boundaries/` is resolved by deleting the
+marker lines, keeping the lines of both sides, and running the same two
+commands. CI gates on `bun run boundaries:check` against the first parent
+(the `validate` job), and the pre-commit hook runs it against `HEAD`.
+`bun run boundaries:report` prints the progress numbers.
 
 ## Hermes plugin schemas
 

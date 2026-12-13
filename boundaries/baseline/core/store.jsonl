@@ -1,0 +1,6 @@
+{"rule":"C2","file":"src/core/store/local-lock.ts","count":2}
+{"rule":"C2","file":"src/core/store/store-location.ts","count":2}
+{"rule":"C2","file":"src/core/store/store-paths.ts","count":2}
+{"rule":"C2","file":"src/core/store/store-relocation.ts","count":1}
+{"rule":"C2","file":"src/core/store/test-isolation.ts","count":3}
+{"rule":"L1","file":"src/core/store/seen-shards.ts","count":1}

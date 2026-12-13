@@ -1,0 +1,3 @@
+{"rule":"C2","file":"src/core/brain/doctor/dream-queue-check.ts","count":1}
+{"rule":"C2","file":"src/core/brain/doctor/rerank-health-check.ts","count":1}
+{"rule":"C3","file":"src/core/brain/doctor/git-tracked-state-check.ts","external":"node:child_process"}

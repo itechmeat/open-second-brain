@@ -62,7 +62,8 @@ function targetKey(breach: Breach): string {
   return breach.form === "edge" ? breach.target : "";
 }
 
-function compareBreaches(a: Breach, b: Breach): number {
+/** The order of every list of records: rule, file, count before edge, source before external, target. */
+export function compareBreaches(a: Breach, b: Breach): number {
   return (
     compareCodeUnits(a.rule, b.rule) ||
     compareCodeUnits(a.file, b.file) ||

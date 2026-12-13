@@ -84,6 +84,8 @@
     "link-ratchet": "bun run scripts/link-ratchet.ts",
     "link-ratchet:check": "bun run scripts/link-ratchet.ts --check",
     "boundaries:report": "bun run scripts/module-boundaries.ts --report",
+    "boundaries:check": "bun run scripts/module-boundaries.ts --check",
+    "boundaries:update": "bun run scripts/module-boundaries.ts --update",
     "check:paths": "bun run scripts/check-hardcoded-paths.ts",
     "check:paths:strict": "bun run scripts/check-hardcoded-paths.ts --strict",
     "check:hermes-scan": "bun run scripts/hermes-plugin-scan.ts",
