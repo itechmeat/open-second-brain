@@ -20,6 +20,21 @@ No source file under core SHALL import an entry unit. No entry unit SHALL import
 - **WHEN** the command line starts a server or probes a selected tool scope
 - **THEN** MCP composition supplies the same tool set, admission decisions and transport behaviour without an import between entry units
 
+#### Scenario: Launch from a wrapper
+
+- **WHEN** a published launcher selects `mcp` or `tool-call`, including a shared server start or fallback
+- **THEN** it targets MCP assembly directly without a CLI relay, and each shared connection resolves its own arguments under the serving process lock
+
+#### Scenario: Direct CLI invocation
+
+- **WHEN** the CLI entry itself receives `mcp` or `tool-call`
+- **THEN** it forwards the original arguments, streams, signals and exit status to the MCP entry, or invokes the supplied in-process runner in the harness
+
+#### Scenario: A tool is called from the shell
+
+- **WHEN** a shell invocation supplies a malformed argument or a valid tool request
+- **THEN** argument errors precede server construction and a valid request retains CLI origin, reach, output and exit behaviour
+
 #### Scenario: A type crosses the boundary
 
 - **WHEN** an entry uses only a type from another entry or a host re-exports a command
@@ -39,6 +54,16 @@ All files assigned to storage by the module catalogue SHALL be free of imports o
 - **WHEN** one record in a batch violates an applicable write requirement
 - **THEN** the same refusal is returned and no part of the batch is appended
 
+#### Scenario: A direct caller writes
+
+- **WHEN** a caller invokes append without entry assembly
+- **THEN** storage reads the device requirements and enforces the same exemptions and refusals before any write, with no optional bypass
+
+#### Scenario: The topic contribution is unavailable
+
+- **WHEN** digest construction lacks its required topic contribution
+- **THEN** construction fails before publication and no partial digest is recorded
+
 #### Scenario: A stored projection is rebuilt
 
 - **WHEN** a store is reopened with a voided repair, topic records and restricted data
@@ -46,7 +71,7 @@ All files assigned to storage by the module catalogue SHALL be free of imports o
 
 ### Requirement: Diagnostic checks are registered
 
-Production consumers SHALL have no import of the diagnostics implementation. Only entry composition MAY bind the public check providers. Lower modules SHALL receive findings or a narrowly scoped operation. Each pass SHALL use explicit registrations with the established membership, order, admission and failure policy.
+Production consumers SHALL have no import of the diagnostics implementation. Only entry composition MAY bind the public check and repair operations. Shared signal facts and operational status SHALL be usable without loading either implementation. Lower modules SHALL receive findings or a narrowly scoped operation. Each pass SHALL use explicit registrations with the established membership, order, admission and failure policy.
 
 #### Scenario: A consumer takes a shortcut
 
@@ -72,6 +97,16 @@ Production consumers SHALL have no import of the diagnostics implementation. Onl
 
 - **WHEN** a store-only invocation has no vault
 - **THEN** the store-side registrations run with the original reach and no vault-only check runs
+
+#### Scenario: An archived tree is inspected
+
+- **WHEN** the archived-tree pass is selected
+- **THEN** store record checks, archive vault checks, store-side checks and the migration check run in that order without a log scan or semantic-health pass
+
+#### Scenario: Repair is requested
+
+- **WHEN** CLI or MCP requests repair
+- **THEN** the bound operations preserve the visible findings, preview, consent, refusal and application effects, and a missing binding cannot yield success
 
 ### Requirement: The cut is observable and durable
 
