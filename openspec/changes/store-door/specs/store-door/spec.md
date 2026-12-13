@@ -2,7 +2,12 @@
 
 ### Requirement: One portable storage boundary
 
-Open Second Brain SHALL expose one tier 2 storage module at `src/core/store-engine/index.ts`. Its declaration and catalogue row SHALL agree. Its only public operations SHALL be explicit initialisation, inspection, opening, reading, appending, closing and the generic layout, clock and record operations of the engine. It SHALL have no dependency on a feature, host or entry unit, including through a shim. It SHALL keep the same protocol for existing and new callers.
+Open Second Brain SHALL expose one tier 2 storage module at `src/core/store-engine/index.ts`. Its declaration and catalogue row SHALL agree. The door SHALL expose exactly the Decision 2 surface and share one protocol with legacy callers. The engine SHALL have no feature, host or entry dependency, even through a shim. Implementation SHALL follow the Decision 8 allowlist without an R1 exception, whole-file relocation or new shim.
+
+#### Scenario: The implementation diff is checked
+
+- **WHEN** changes are compared with the integrated input
+- **THEN** the Decision 8 list permits the retirement and collection adapters, both view-writer input shapes, the six existing fault tests and affected rows of `tests/mcp/lane-private-partition-reach-census.tsv`, and excludes relocation bookkeeping
 
 #### Scenario: An outside caller reaches the engine
 
@@ -14,6 +19,16 @@ Open Second Brain SHALL expose one tier 2 storage module at `src/core/store-engi
 - **WHEN** a feature fold is exported, an operation is missing or a context parameter becomes optional
 - **THEN** the surface check fails and identifies the differing name or signature
 
+#### Scenario: Type-only drift
+
+- **WHEN** a synthetic consumer loses a result type, a required location or service becomes optional, or a legacy descriptor is passed as a live handle
+- **THEN** the TypeScript compiler checks fail at the intended assertion even if the runtime export names are unchanged
+
+#### Scenario: A failure crosses the boundary
+
+- **WHEN** a legacy caller receives an engine lock, envelope or unsafe path error
+- **THEN** the old and door constructors are identical, `instanceof` succeeds for `LockBusyError`, `EnvelopeError` or `StoreUnsafePathError` as applicable and existing recovery still runs
+
 #### Scenario: An old writer and a new reader
 
 - **WHEN** an existing product command and a door call append in turn to the same temporary store
@@ -21,7 +36,7 @@ Open Second Brain SHALL expose one tier 2 storage module at `src/core/store-engi
 
 ### Requirement: State and lifetime follow the supplied context
 
-The engine SHALL obtain every store, local state location, device, time input and host-dependent decision explicitly. It SHALL keep state in owned handles or explicitly supplied resources. Closing a handle SHALL release its resources, be idempotent and make every subsequent operation other than close fail before doing work.
+The engine SHALL obtain every store, local state location, device, time input and host-dependent decision explicitly. It SHALL use the typed contexts and explicit resources of Decisions 2 and 3, keeping private state in handles and cross-handle facts in `StoreResources` created by `createStoreResources()`. Identity binding SHALL remain at `store-write.ts`. Closing a handle SHALL release its resources, be idempotent and make every subsequent operation other than close fail before doing work.
 
 #### Scenario: Conflicting defaults
 
@@ -38,6 +53,21 @@ The engine SHALL obtain every store, local state location, device, time input an
 - **WHEN** one handle appends and closes while another on the same store remains open
 - **THEN** the other reads the append, can still write and observes the applicable clock floor
 
+#### Scenario: A read precedes a later writing open
+
+- **WHEN** a read-only handle observes an admissible peer stamp, closes and a later writer opens with the same resources and store location
+- **THEN** the read took no clock lock and made no clock write, and the next reservation orders after the peer even with a slow wall clock
+
+#### Scenario: Prefix trust ends with its scope
+
+- **WHEN** a command verifies once, a hook opts into persistent trust and another handle disables trust
+- **THEN** the command starts empty, the opted-in writable handle flushes eligible dirty prefixes on close and the independent reader verifies without trusting either scope
+
+#### Scenario: A direct write requires enforcement
+
+- **WHEN** the write check is unavailable, isolation fails, a pending freeze marker settles or a recorded requirement blocks the last input
+- **THEN** even a direct batch fails before clock advancement, blob creation or line publication and preserves the applicable refusal
+
 #### Scenario: A closed handle is reused
 
 - **WHEN** a handle is closed twice and then used for a read or even an empty append
@@ -46,6 +76,16 @@ The engine SHALL obtain every store, local state location, device, time input an
 ### Requirement: Store identity and partition membership survive the transition
 
 Only explicit initialisation SHALL create a store or add a requested partition. Inspection SHALL be read-only. Opening SHALL honour held-partition history and existing relocation and link checks. The engine SHALL refuse a batch containing an unavailable partition before writing any part of it.
+
+#### Scenario: A location depends on the working directory
+
+- **WHEN** either `root` or `storesStateDir` passed to `initStore`, `inspectStore`, `openStore` or `openStoreReadOnly` is relative, contains a raw `..` component or on Windows uses `C:foo` or `\foo`
+- **THEN** the call refuses before any I/O or working-directory lookup
+
+#### Scenario: Invalid creation inputs
+
+- **WHEN** `initStore` receives `partitions: []` or `newStoreId` returns a non-ULID candidate
+- **THEN** it refuses before disk access and the empty selection never calls the id source
 
 #### Scenario: An incomplete installation
 
@@ -67,6 +107,25 @@ Only explicit initialisation SHALL create a store or add a requested partition. 
 - **WHEN** the destination of a moved store is replaced with a different identity before a waiting write takes its shard lock
 - **THEN** the operation refuses and neither root receives the write
 
+### Requirement: Device-free reads respect held partitions
+
+The door SHALL expose `openStoreReadOnly(context)` without a device and `listShards(handle, partition, ref)` returning `ShardEntry[]`. Both handle modes SHALL enforce partition membership on listing and both read operations. Read-only handles SHALL leave synced files, local markers, clock and ledgers untouched. Seen recording SHALL be scoped explicitly by `recordSeen`.
+
+#### Scenario: Reading without a local device
+
+- **WHEN** a read-only caller opens a store with an outdated format document, lists peer and compaction shards and reads them by relative key or stream
+- **THEN** listing preserves code-unit order, existing gaps remain visible and neither open, read nor close refreshes the format, records held partitions, persists prefixes or changes seen state
+
+#### Scenario: Append through a read-only handle
+
+- **WHEN** a read-only handle reaches `appendRecord` or `appendRecords`, even with an empty batch
+- **THEN** the operation refuses before callbacks and I/O and the type contract also rejects both calls
+
+#### Scenario: An unheld partition is requested
+
+- **WHEN** either handle mode receives a partition outside `handle.partitions` in `listShards`, `readShard` or `readStreamRecords`
+- **THEN** each throws `PartitionUnavailableError` before I/O, distinct from an empty stream on a held partition
+
 ### Requirement: Appends and reads preserve the storage protocol
 
 The engine SHALL preserve the published store format, ordering, device-local durability, verified read and gap semantics. A successful append SHALL be readable after reopen. Failed batches SHALL retain the existing accounting for completed writes. Record preparation SHALL be deterministic under duplicate and reordered deliveries.
@@ -76,10 +135,20 @@ The engine SHALL preserve the published store format, ordering, device-local dur
 - **WHEN** a reader observes an admissible future stamp and the device replies with a wall clock behind it
 - **THEN** the reply orders after the observation and a subsequent send after reopen orders after the reply
 
+#### Scenario: A saved clock cannot be read
+
+- **WHEN** `appendRecord` encounters a non-`ENOENT` read error at `clock/<device>.json`
+- **THEN** the error propagates, the saved clock remains intact and neither a blob nor a shard line is written
+
+#### Scenario: Two writers contend on one device
+
+- **WHEN** two writers at fixed wall time contend for the same device clock and shard under the bounded clock-lock exclusion of Decision 6
+- **THEN** the acknowledged occurrences carry distinct stamps and a send after restart exceeds both
+
 #### Scenario: A partial write
 
-- **WHEN** a batch fails after a shard was written and before another was written
-- **THEN** the completed inputs are identifiable by original position, the untouched inputs are absent and the next writer can take the lock
+- **WHEN** a batch fails after a shard was written and before another was written and the handle closes in `finally`
+- **THEN** an outer catch can still call `appendedBeforeFailure(error)` to identify completed inputs by original position, unwritten positions are undefined and the next writer can take the lock
 
 #### Scenario: Bytes arrive late
 
@@ -98,17 +167,17 @@ The engine SHALL preserve the published store format, ordering, device-local dur
 
 ### Requirement: Exceptions are finite and attributable
 
-Every deferred domain responsibility SHALL have a named owner, exact present paths and a removal condition outside the declaration. Every remaining direct dependency on undeclared code SHALL separately satisfy M2. Whole-file moves SHALL preserve old imports through valid single-hop shims and preserve non-import references at their new targets.
+Every deferred domain responsibility SHALL have a named owner, exact present paths and a removal condition outside the declaration. Every remaining direct dependency on undeclared code SHALL separately satisfy M2. The deferred inventory SHALL use the six-column table, exact TypeScript exports and executable removal predicates in Decision 4.
 
 #### Scenario: A responsibility is added or removed
 
 - **WHEN** an unclassified file appears, an exception loses its last subject or its removal condition is met
 - **THEN** the inventory check reports the difference until the ownership record matches the remaining work
 
-#### Scenario: A shim gains a caller
+#### Scenario: A mixed file survives
 
-- **WHEN** a new import targets a shim alongside old imports
-- **THEN** comparison with the pre-change edges rejects the new caller while the old ones still resolve
+- **WHEN** an inventoried export disappears while other exports in the same file remain
+- **THEN** the inventory check reports the stale symbol even though the path still exists
 
 ### Requirement: Declaration carries protocol and compatibility evidence
 
@@ -118,6 +187,11 @@ The change SHALL meet T2 through T4 and the verification rules for a real store 
 
 - **WHEN** a control passes, a witness cannot be reached, a trace diverges, a required case has no coverage or a seeded fault escapes its check
 - **THEN** the protocol proof fails even if all ordinary tests pass
+
+#### Scenario: A trace is stale
+
+- **WHEN** the pinned Quint invocation from the trace manifest produces a different intermediate state or action
+- **THEN** structured ITF comparison fails before replay even if the final state matches, while non-semantic metadata and document line endings alone have no effect
 
 #### Scenario: Compatibility regresses
 
