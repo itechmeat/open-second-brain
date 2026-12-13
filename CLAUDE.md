@@ -155,6 +155,26 @@ CI gates on the Python plugin tests (the `validate` job and the first
 `windows` shard), and both also fail when the anti-drift test skips
 itself. Neither git hook runs them.
 
+## MCP surface snapshot
+
+`tests/contract/snapshots/mcp-tools.txt` records the `tools/list` answer
+of the default MCP server (every tool in order with its description and
+schemas), `mcp-profiles.txt` records which tools each named tool profile
+lists, hides and withholds, `mcp-registry-meta.txt` records the `kind`,
+`previewBudget` and `hidden` mark of every tool, and `mcp-resources.txt`
+records the resource lists. `tests/contract/mcp-surface.test.ts` fails on
+any difference from what the code produces. After an intended change to a
+tool definition, a profile or a resource descriptor, run:
+
+```
+bun run scripts/mcp-surface.ts
+```
+
+and commit the changed snapshot files in the same pull request. Never
+edit them by hand. A snapshot diff that was not intended is a change of the
+surface to undo, not a file to regenerate. A tool of `MEMORY_TOOLS` is
+re-vendored for Hermes as well (the section above).
+
 ## Windows test shards
 
 The Windows CI job splits the suite into ten shards by
