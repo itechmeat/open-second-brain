@@ -74,12 +74,11 @@ export function runModuleBoundaries(options: ModuleBoundariesRunOptions): number
 }
 
 if (import.meta.main) {
-  process.exit(
-    runModuleBoundaries({
-      root: ROOT,
-      argv: process.argv.slice(2),
-      stdout: (text) => process.stdout.write(text),
-      stderr: (text) => process.stderr.write(text),
-    }),
-  );
+  // Set the exit code rather than exiting, so that writes still pending on a pipe drain first.
+  process.exitCode = runModuleBoundaries({
+    root: ROOT,
+    argv: process.argv.slice(2),
+    stdout: (text) => process.stdout.write(text),
+    stderr: (text) => process.stderr.write(text),
+  });
 }
