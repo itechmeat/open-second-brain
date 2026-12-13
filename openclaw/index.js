@@ -5433,6 +5433,7 @@ var init_package = __esm(() => {
       "search-schema:check": "bun run scripts/search-schema.ts --check",
       "link-ratchet": "bun run scripts/link-ratchet.ts",
       "link-ratchet:check": "bun run scripts/link-ratchet.ts --check",
+      "outer-tests:measure": "bun run scripts/outer-test-measure.ts",
       "boundaries:report": "bun run scripts/module-boundaries.ts --report",
       "check:paths": "bun run scripts/check-hardcoded-paths.ts",
       "check:paths:strict": "bun run scripts/check-hardcoded-paths.ts --strict",
@@ -5441,18 +5442,21 @@ var init_package = __esm(() => {
       "pack:check": "bun run scripts/pack-manifest.ts --check",
       "test:mcp-modes": "bun run scripts/test-mcp-modes.ts",
       "catalog:build": "bun run scripts/feature-catalog.ts build",
-      "catalog:check": "bun run scripts/feature-catalog.ts --check"
+      "catalog:check": "bun run scripts/feature-catalog.ts --check",
+      "verify:models": "bun run scripts/verify-models.ts"
     },
     dependencies: {
       "proper-lockfile": "^4.1.2",
       "signal-exit": "^3.0.7"
     },
     devDependencies: {
+      "@informalsystems/quint": "0.35.0",
       "@types/bun": "^1.4.4",
       "@types/commonmark": "0.27.10",
       "@types/node": "^22.20.5",
       "@types/proper-lockfile": "^4.1.4",
       commonmark: "0.31.2",
+      "fast-check": "4.11.0",
       oxfmt: "0.82.0",
       oxlint: "1.97.0",
       typescript: "^5.5.0"
