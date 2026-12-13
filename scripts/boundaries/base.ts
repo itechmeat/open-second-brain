@@ -23,7 +23,7 @@ import {
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
-import { BOUNDARIES_DIR } from "./store.ts";
+import { BOUNDARIES_DIR, UNSUPPORTED_ENTRY_DEFECT } from "./store.ts";
 
 export interface BaseSnapshot {
   readonly inventory: ReadonlySet<string>;
@@ -34,7 +34,10 @@ export interface BaseSnapshot {
 const NUL = "\u0000";
 const GIT_BUFFER = 512 * 1024 * 1024;
 const SKIPPED_DIRECTORIES: ReadonlySet<string> = new Set([".git", "node_modules"]);
-/** The tree entry mode of a symbolic link, which the snapshot does not write as a file. */
+/**
+ * The tree entry mode of a symbolic link, which the snapshot does not write
+ * as a file and does not accept under `boundaries/`.
+ */
 const SYMLINK_MODE = "120000";
 
 function git(
@@ -90,15 +93,19 @@ function readBlobs(root: string, ids: ReadonlyArray<string>): string[] | null {
  * tree comes from `git write-tree` over a copy of the index at `copy`, so
  * intent-to-add paths stay out, skip-worktree paths stay in and the index
  * is never rewritten, and every file holds its raw blob bytes, so no
- * attribute of the working tree converts it. Gives false when git fails.
+ * attribute of the working tree converts it. An entry under `boundaries/`
+ * that is no regular file (a symbolic link, a submodule) is refused, not
+ * left out, and its target is never followed. Gives the usage message of
+ * the failure, or null when the files are written.
  */
-function writeIndexTree(root: string, dir: string, copy: string): boolean {
+function writeIndexTree(root: string, dir: string, copy: string): string | null {
+  const failed = `--staged: git cannot write the index of ${root}`;
   const indexPath = git(root, ["rev-parse", "--git-path", "index"]);
-  if (!indexPath.ok) return false;
+  if (!indexPath.ok) return failed;
   const index = resolve(root, indexPath.stdout.toString("utf8").trim());
   if (existsSync(index)) copyFileSync(index, copy);
   const tree = git(root, ["write-tree"], undefined, { GIT_INDEX_FILE: copy });
-  if (!tree.ok) return false;
+  if (!tree.ok) return failed;
   const listing = git(root, [
     "ls-tree",
     "-r",
@@ -106,25 +113,31 @@ function writeIndexTree(root: string, dir: string, copy: string): boolean {
     "--full-tree",
     tree.stdout.toString("utf8").trim(),
   ]);
-  if (!listing.ok) return false;
+  if (!listing.ok) return failed;
   const files: { path: string; id: string }[] = [];
+  const unsupported: string[] = [];
   for (const record of splitNul(listing.stdout)) {
     const tab = record.indexOf("\t");
     const [mode, type, id] = record.slice(0, tab).split(" ");
-    if (type === "blob" && mode !== SYMLINK_MODE && id !== undefined)
-      files.push({ path: record.slice(tab + 1), id });
+    const path = record.slice(tab + 1);
+    const regular = type === "blob" && mode !== SYMLINK_MODE && id !== undefined;
+    if (regular) files.push({ path, id });
+    else if (path.startsWith(`${BOUNDARIES_DIR}/`)) unsupported.push(path);
+  }
+  if (unsupported.length > 0) {
+    return unsupported.map((path) => `--staged: ${path} ${UNSUPPORTED_ENTRY_DEFECT}`).join("\n");
   }
   const bytes = readBlobBytes(
     root,
     files.map((file) => file.id),
   );
-  if (bytes === null) return false;
+  if (bytes === null) return failed;
   files.forEach((file, index) => {
     const target = join(dir, ...file.path.split("/"));
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, bytes[index]!);
   });
-  return true;
+  return null;
 }
 
 /**
@@ -217,9 +230,8 @@ export function withStagedTree<T>(
   const dir = mkdtempSync(join(gitDir.stdout.toString("utf8").trim(), STAGED_PREFIX));
   const indexCopy = `${dir}${INDEX_COPY_SUFFIX}`;
   try {
-    if (!writeIndexTree(root, dir, indexCopy)) {
-      return { usage: `--staged: git cannot write the index of ${root}` };
-    }
+    const failure = writeIndexTree(root, dir, indexCopy);
+    if (failure !== null) return { usage: failure };
     return { value: use(dir) };
   } finally {
     rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });

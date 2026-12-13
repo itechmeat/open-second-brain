@@ -487,6 +487,28 @@ describe("the staged snapshot (the pre-commit form)", () => {
     expect(staged.code).toBe(0);
   });
 
+  test("a staged entry under boundaries/ that is no regular file stops the staged check", () => {
+    const root = committed();
+    const blob = spawnSync("git", ["hash-object", "-w", "--stdin"], {
+      cwd: root,
+      input: "missing",
+      encoding: "utf8",
+    });
+    expect(blob.status).toBe(0);
+    git(root, [
+      "update-index",
+      "--add",
+      "--cacheinfo",
+      `120000,${blob.stdout.trim()},boundaries/unexpected`,
+    ]);
+    const staged = run(root, ["--check", "--base", "HEAD", "--staged"]);
+    expect(staged.code).toBe(2);
+    expect(staged.stdout).toBe("");
+    expect(staged.findings).toHaveLength(1);
+    expect(staged.findings[0]).toContain("boundaries/unexpected");
+    expect(leftovers(root)).toEqual([]);
+  });
+
   test("--staged is a form of --check only, and needs a git work tree", () => {
     const root = committed();
     for (const argv of [
