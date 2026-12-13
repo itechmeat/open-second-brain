@@ -1,0 +1,35 @@
+# yaml-language-server: $schema=https://storage.googleapis.com/coderabbit_public_assets/schema.v2.json
+# CodeRabbit reviews the code, the tests and the user docs.
+# Out of scope: design notes (OpenSpec artifacts and their archive, brainstorm
+# and plan notes), files generated from other tracked files and checked by CI
+# (plugin mirrors, the feature catalog index, the OpenClaw bundle, the package
+# file list), measured or recorded data (test timings, contract snapshots,
+# released store fixtures, the boundaries baseline and cut list that the
+# gate's update command writes) and lockfiles.
+language: en-US
+reviews:
+  path_filters:
+    - '!openspec/**'
+    - '!docs/brainstorm/**'
+    - '!docs/plans/**'
+    - '!plugins/codex/skills/**'
+    - '!plugins/codex/hooks/hooks.json'
+    - '!plugins/codex/LICENSE'
+    - '!plugins/codex/README.md'
+    - '!plugins/codex/SECURITY.md'
+    - '!plugins/codex/.codexignore'
+    - '!docs/catalog/INDEX.md'
+    - '!openclaw/index.js'
+    - '!package-files.txt'
+    - '!.github/*-test-timings.json'
+    - '!tests/contract/snapshots/**'
+    - '!tests/fixtures/released-stores/**'
+    - '!boundaries/baseline/**'
+    - '!boundaries/cycle-cuts.jsonl'
+    - '!bun.lock'
+    - '!uv.lock'
+  auto_review:
+    enabled: true
+    drafts: false
+chat:
+  auto_reply: true
