@@ -16,6 +16,7 @@ import {
   type EdgeSetName,
 } from "./cycles.ts";
 import { directionFaults } from "./directions.ts";
+import type { CutFigures } from "./cuts.ts";
 import type { ModuleFigures } from "./declared.ts";
 import { ENTRY_RULE_SHAPES } from "./entries.ts";
 import { ruleOfLine } from "./recording.ts";
@@ -37,7 +38,7 @@ import {
 } from "./units.ts";
 
 /** The schema number of the JSON report; it rises when a key is added. */
-export const REPORT_SCHEMA = 3;
+export const REPORT_SCHEMA = 4;
 
 /** The fixed lines that close the text report. */
 export const REPORT_NOTES: ReadonlyArray<string> = [
@@ -120,6 +121,7 @@ export interface ModuleReport {
   readonly policy: { readonly hostPaths: number };
   readonly baseline: BaselineFigures;
   readonly modules: ModuleFigures;
+  readonly cuts: CutFigures;
 }
 
 /** The progress numbers of the baseline: what the files under `boundaries/` hold. */
@@ -134,10 +136,14 @@ export interface BaselineFigures {
 export interface ReportExtras {
   readonly store: BoundariesStore;
   readonly modules: ModuleFigures;
+  readonly cuts: CutFigures;
 }
 
 /** The `modules` key of a tree without a declaration or a shim. */
 export const NO_MODULES: ModuleFigures = Object.freeze({ declared: 0, exceptions: 0, shims: 0 });
+
+/** The `cuts` key of a tree without a cut list or a proposal. */
+export const NO_CUTS: CutFigures = Object.freeze({ listed: 0, module: 0, file: 0, unlisted: 0 });
 
 /**
  * Count the lines of a store it can read: the `rule` lines, the
@@ -323,6 +329,7 @@ export function buildReport(
     policy: { hostPaths: policy.hostPaths.length },
     baseline: baselineFigures(extras.store),
     modules: extras.modules,
+    cuts: extras.cuts,
   };
 }
 

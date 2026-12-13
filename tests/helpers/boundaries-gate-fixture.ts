@@ -58,7 +58,8 @@ export const GATE_BASELINE: Readonly<Record<string, string>> = {
     `{"rule":"Y2","file":"src/core/x/up.ts","target":"src/cli/main.ts"}`,
     "",
   ].join("\n"),
-  "boundaries/recorded.txt": "rule C2\nrule C3\nrule D2\nrule L1\nrule L4\nrule L5\nrule Y2\n",
+  "boundaries/recorded.txt":
+    "cuts\nrule C2\nrule C3\nrule D2\nrule L1\nrule L4\nrule L5\nrule Y2\n",
 };
 
 /**

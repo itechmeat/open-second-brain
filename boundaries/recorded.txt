@@ -1,3 +1,4 @@
+cuts
 rule C2
 rule C3
 rule D2

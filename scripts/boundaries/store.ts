@@ -34,8 +34,11 @@ const LINE_FEED = "\n";
 const CARRIAGE_RETURN = "\r";
 const CRLF = "\r\n";
 
+/** The cut list of the cycle report. */
+export const CUTS_PATH = `${BOUNDARIES_DIR}/cycle-cuts.jsonl`;
+
 /** Files under `boundaries/` other capabilities define, besides `recorded.txt` and the baseline. */
-export const OTHER_DATA_FILES: ReadonlyArray<string> = [];
+export const OTHER_DATA_FILES: ReadonlyArray<string> = [CUTS_PATH];
 
 /** The text of a file with each CRLF read as LF, or `null` when it holds a bare carriage return. */
 export function normaliseText(raw: string): string | null {

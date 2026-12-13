@@ -42,7 +42,7 @@ describe("the starting tree", () => {
   test("case 1: F passes after the update and records both modules", () => {
     expect(check(RECORDED_F).code).toBe(0);
     expect(boundariesOf(RECORDED_F)["boundaries/recorded.txt"]).toBe(
-      "module core/fs\nmodule core/sessions\nrule C2\nrule C3\nrule D2\nrule L1\nrule L4\nrule L5\nrule Y2\n",
+      "cuts\nmodule core/fs\nmodule core/sessions\nrule C2\nrule C3\nrule D2\nrule L1\nrule L4\nrule L5\nrule Y2\n",
     );
   });
 
@@ -226,7 +226,7 @@ function reportJson(root: string): ModuleReport {
 describe("the report and Windows", () => {
   test("case 24: the report of F counts its modules, one schema above the gate", () => {
     const report = reportJson(RECORDED_F);
-    expect(report.schema).toBe(3);
+    expect(report.schema).toBe(4);
     expect(report.modules).toEqual({ declared: 2, exceptions: 0, shims: 0 });
     const excepted = variant({
       [FS_JSON]: declaration("kernel", [], {

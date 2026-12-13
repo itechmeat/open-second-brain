@@ -7,7 +7,8 @@
  * past its door were recorded (rule D1); `shim <path>` the creation of a
  * shim, at which the import edges to it were recorded (rule R4). A line
  * of the first kind never leaves the file once a base holds it; a line
- * of the other two leaves with its module or shim.
+ * of the other two leaves with its module or shim. `cuts` marks the
+ * making of the cut list, and never leaves either.
  */
 
 import { ENFORCED_RULES } from "./entries.ts";
@@ -17,6 +18,9 @@ import { SOURCE_PREFIX, unitOf } from "./units.ts";
 const RULE_PREFIX = "rule ";
 const MODULE_PREFIX = "module ";
 const SHIM_PREFIX = "shim ";
+
+/** The line of the making of the cut list. */
+export const CUTS_LINE = "cuts";
 
 /** The line of the first recording of a rule. */
 export function ruleLine(rule: string): string {
@@ -66,6 +70,7 @@ const LINE_KINDS: ReadonlyArray<(line: string) => boolean> = [
   },
   (line) => moduleOfLine(line) !== null,
   (line) => shimOfLine(line) !== null,
+  (line) => line === CUTS_LINE,
 ];
 
 /** Whether a line of `recorded.txt` is of a known kind. */
@@ -75,7 +80,7 @@ export function isKnownRecordedLine(line: string): boolean {
 
 /** Whether a line, once a base holds it, may never leave the tree. */
 export function isPermanentLine(line: string): boolean {
-  return ruleOfLine(line) !== null;
+  return ruleOfLine(line) !== null || line === CUTS_LINE;
 }
 
 /** The rule id a finding about a line names: the rule, D1 for a module, R4 for a shim. */

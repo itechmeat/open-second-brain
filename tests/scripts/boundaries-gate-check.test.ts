@@ -43,10 +43,13 @@ describe("the first recording", () => {
   test("case 1: a tree without boundaries/ gives one unrecorded finding per enforced rule", () => {
     const result = check(treeOf(GATE_TREE));
     expect(result.code).toBe(1);
-    expect(result.findings).toEqual(
-      ENFORCED.map((rule) => `unrecorded ${rule} boundaries/recorded.txt: no line "rule ${rule}"`),
-    );
-    expect(result.stdout).toBe("boundaries: 7 findings\n");
+    expect(result.findings).toEqual([
+      `unrecorded - boundaries/recorded.txt: no line "cuts"`,
+      ...ENFORCED.map(
+        (rule) => `unrecorded ${rule} boundaries/recorded.txt: no line "rule ${rule}"`,
+      ),
+    ]);
+    expect(result.stdout).toBe("boundaries: 8 findings\n");
   });
 
   test("case 2: the update records every breach in the file of its unit, byte for byte", () => {
@@ -429,7 +432,7 @@ describe("files that are not in the written form", () => {
         write(root, {
           [RECORDED_TXT]: `${ENFORCED.toReversed()
             .map((rule) => `rule ${rule}`)
-            .join("\n")}\n`,
+            .join("\n")}\ncuts\n`,
         }),
       path: RECORDED_TXT,
       repaired: true,

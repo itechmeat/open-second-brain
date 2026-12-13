@@ -15,6 +15,7 @@ import { dirname, join } from "node:path";
 import type { BaseSnapshot } from "./base.ts";
 import { collectBreaches } from "./breaches.ts";
 import { CATALOGUE_PATH, readCatalogue, type Catalogue } from "./catalogue.ts";
+import { cutsFindings, readCuts, updatedCuts, type CutsInputs } from "./cuts.ts";
 import { analyseDeclared, declaredSuccession, type DeclaredAnalysis } from "./declared.ts";
 import {
   BASELINE_DIR,
@@ -27,9 +28,17 @@ import {
   shapeOf,
 } from "./entries.ts";
 import { buildGraph } from "./graph.ts";
-import { isPermanentLine, lineOfEntry, ruleLine, ruleOfRecordedLine } from "./recording.ts";
+import { plannedModules, proposals } from "./planned.ts";
+import {
+  CUTS_LINE,
+  isPermanentLine,
+  lineOfEntry,
+  ruleLine,
+  ruleOfRecordedLine,
+} from "./recording.ts";
 import { SourceFactsCollector } from "./source-facts.ts";
 import {
+  CUTS_PATH,
   joinLines,
   parseStore,
   readStore,
@@ -94,6 +103,8 @@ export interface GateInputs {
   readonly declared: DeclaredAnalysis | null;
   /** The lines `recorded.txt` must hold. */
   readonly requiredLines: ReadonlySet<string>;
+  /** The cut list and the proposals; `null` when the catalogue cannot be read. */
+  readonly cuts: CutsInputs | null;
 }
 
 /** Build the graph, the policy and the stores once. */
@@ -116,18 +127,40 @@ export function gateInputs(root: string, base: BaseSnapshot | null): GateInputs 
           ),
           ...declared.records,
         ].toSorted(compareEntries);
-  return {
+  const store = readStore(root);
+  const baseStore = base === null ? null : parseStore(base.files);
+  const partial: GateInputs = {
     root,
     graph,
     catalogue,
     catalogueError: "error" in read ? read.error : null,
     policy,
     breaches,
-    store: readStore(root),
-    base: base === null ? null : { snapshot: base, store: parseStore(base.files) },
+    store,
+    base: base === null || baseStore === null ? null : { snapshot: base, store: baseStore },
     inventory: new Set([...graph.treeFiles, ...graph.importers]),
     declared,
-    requiredLines: new Set([...ENFORCED_RULES.map(ruleLine), ...(declared?.lines ?? [])]),
+    requiredLines: new Set([
+      ...ENFORCED_RULES.map(ruleLine),
+      CUTS_LINE,
+      ...(declared?.lines ?? []),
+    ]),
+    cuts: null,
+  };
+  if (catalogue === null) return partial;
+  const planned = plannedModules(graph, catalogue);
+  return {
+    ...partial,
+    cuts: {
+      proposals: proposals(graph, planned.moduleOf, planned.order),
+      tree: readCuts(store),
+      treeLines: new Set(store.recorded.lines),
+      base:
+        baseStore === null
+          ? null
+          : { cuts: readCuts(baseStore), lines: new Set(baseStore.recorded.lines) },
+      succession: successionOf(partial),
+    },
   };
 }
 
@@ -235,6 +268,7 @@ export function checkFindings(inputs: GateInputs): Finding[] {
     ...errorFindings(inputs),
     ...malformedFindings(inputs.store),
     ...(inputs.declared?.findings ?? []),
+    ...(inputs.cuts === null ? [] : cutsFindings(inputs.cuts)),
   ];
   const treeLines = new Set(inputs.store.recorded.lines);
 
@@ -443,6 +477,20 @@ export function writeFiles(
 /** The findings that keep the update from writing: errors and lines it cannot read. */
 export function refusalFindings(inputs: GateInputs): Finding[] {
   const errors = errorFindings(inputs);
-  if (errors.length === 0 && !storeUnreadable(inputs.store)) return [];
-  return sortFindings([...errors, ...malformedFindings(inputs.store)]);
+  const cutsUnreadable = inputs.cuts?.tree.unreadable ?? false;
+  if (errors.length === 0 && !storeUnreadable(inputs.store) && !cutsUnreadable) return [];
+  const cuts = inputs.cuts === null ? [] : cutsFindings(inputs.cuts);
+  return sortFindings([
+    ...errors,
+    ...malformedFindings(inputs.store),
+    ...cuts.filter((finding) => finding.class === "malformed"),
+  ]);
+}
+
+/** Every file the update writes under `boundaries/`, by repository-relative path. */
+export function updatedFiles(inputs: GateInputs): Map<string, string> {
+  const files = canonicalFiles(updatedBaseline(inputs));
+  const cuts = inputs.cuts === null ? null : updatedCuts(inputs.cuts);
+  if (cuts !== null) files.set(CUTS_PATH, cuts);
+  return files;
 }

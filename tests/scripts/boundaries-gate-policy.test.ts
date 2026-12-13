@@ -159,7 +159,7 @@ function reportJson(root: string): ModuleReport {
 describe("the report of the baseline", () => {
   test("a tree without a baseline reports zeros", () => {
     const figures = reportJson(treeOf(GATE_TREE));
-    expect(figures.schema).toBe(3);
+    expect(figures.schema).toBe(4);
     expect(figures.baseline).toEqual({
       recordedRules: 0,
       files: 0,
@@ -172,7 +172,7 @@ describe("the report of the baseline", () => {
     const root = treeOf(GATE_TREE);
     update(root);
     const figures = reportJson(root);
-    expect(figures.schema).toBe(3);
+    expect(figures.schema).toBe(4);
     expect(figures.policy).toEqual({ hostPaths: 0 });
     expect(figures.baseline).toEqual({
       recordedRules: 7,

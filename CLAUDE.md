@@ -149,6 +149,15 @@ or leaves a shim runs `bun run boundaries:update -- --base origin/main`
 once, which records the imports that already reach past the door or point
 at the shim; no later change can add to them.
 
+`boundaries/cycle-cuts.jsonl` lists the imports to remove so that the
+cycles end: imports against the order of `docs/module-catalogue.json`
+inside a cycle of planned modules, and dynamic imports without a value kind
+inside a run-time cycle of files. Type-only edges never qualify at file
+level. Run `bun run boundaries:update -- --base origin/main` to remove
+obsolete lines and transfer entries after moves.
+`bun run boundaries:cycles` prints the members of every cycle and the
+proposed cuts; a proposal that is not listed is reported and not gated.
+
 ## Hermes plugin schemas
 
 `plugins/hermes/_schemas.py` vendors the name, description and input

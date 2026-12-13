@@ -86,6 +86,7 @@
     "boundaries:report": "bun run scripts/module-boundaries.ts --report",
     "boundaries:check": "bun run scripts/module-boundaries.ts --check",
     "boundaries:update": "bun run scripts/module-boundaries.ts --update",
+    "boundaries:cycles": "bun run scripts/module-boundaries.ts --cycles",
     "check:paths": "bun run scripts/check-hardcoded-paths.ts",
     "check:paths:strict": "bun run scripts/check-hardcoded-paths.ts --strict",
     "check:hermes-scan": "bun run scripts/hermes-plugin-scan.ts",
