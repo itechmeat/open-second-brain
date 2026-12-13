@@ -285,7 +285,6 @@ Exercise the following runtime cases through the paths door.
 
 - With `mustExist: false`, reject a missing `NoteContext` and missing, non-string, empty, whitespace-only and relative `vaultRoot` values before filesystem access.
 - On Windows CI accept a fully qualified temporary root and reject its drive-relative and current-drive forms. Reject `C:`, `\\server` and `\\server\` as roots. With a valid root reject both `C:note.md` and `D:note.md` as `relPath` even when existence is optional.
-- If validation uses an internal platform-parameterized helper like `pathIsInsideOn`, also exercise the Windows cases on Linux with synthetic inputs. Keep the helper private.
 - On POSIX resolve an existing `C:note.md` under an absolute temporary root and check its exact canonical path.
 - For each of the four `*At` functions require a throw before delegation for omitted context, missing `nowMs`, `"0"`, `NaN`, `Infinity`, `-Infinity` and `1e20`. Exercise `relativeAgeAt` with valid and invalid timestamp text. Verify epoch zero succeeds for all four.
 
