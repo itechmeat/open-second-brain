@@ -63,13 +63,13 @@ Implementation starts only after the pull request for `chore/relocation-and-veri
 
 ## 5. Acceptance
 
-- [ ] 5.1 Repeat Decision 7 on the finished tree and compare with section 0. Confirm every named positive and negative case ran, including start-up and all released-store versions. No fixture, snapshot, smoke exclusion or cut list differs from the base.
-- [ ] 5.2 After final generation, run each local gate separately. Require success for `bun run test`, `bunx tsc --noEmit -p .`, `bun run lint`, `bun run fmt:check`, `bun run check:paths:strict`, `bun run sync-plugin-mirrors:check`, `PATH="$PWD/scripts:$PATH" python -m unittest discover -s tests/python -v`, `bun run check:hermes-scan`, `bun run boundaries:check -- --base origin/main`, `bun run scripts/sync-version.ts --check`, `bun run catalog:check`, `bun run link-ratchet:check` and `bun run pack:check`. Require the verbose test output to show `test_static_schemas_match_live_tools_list` ran and passed. A missing or skipped test fails acceptance. Keep the existing checks intact.
-- [ ] 5.3 Run `openspec validate kernel-doors --strict` while active. Check `git diff --name-only origin/main` together with `git status --short --untracked-files=all` against both implementation allowlists. Account for every extra or missing file.
+- [x] 5.1 Repeat Decision 7 on the finished tree and compare with section 0. Confirm every named positive and negative case ran, including start-up and all released-store versions. No fixture, snapshot, smoke exclusion or cut list differs from the base.
+- [x] 5.2 After final generation, run each local gate separately. Require success for `bun run test`, `bunx tsc --noEmit -p .`, `bun run lint`, `bun run fmt:check`, `bun run check:paths:strict`, `bun run sync-plugin-mirrors:check`, `PATH="$PWD/scripts:$PATH" python -m unittest discover -s tests/python -v`, `bun run check:hermes-scan`, `bun run boundaries:check -- --base origin/main`, `bun run scripts/sync-version.ts --check`, `bun run catalog:check`, `bun run link-ratchet:check` and `bun run pack:check`. Require the verbose test output to show `test_static_schemas_match_live_tools_list` ran and passed. A missing or skipped test fails acceptance. Keep the existing checks intact.
+- [x] 5.3 Run `openspec validate kernel-doors --strict` while active. Check `git diff --name-only origin/main` together with `git status --short --untracked-files=all` against both implementation allowlists. Account for every extra or missing file.
 
 ## 6. Summary
 
-- [ ] 6.1 In `openspec/changes/kernel-doors/review.md` record the R1 exception and its end condition, actual shared paths and reconciliations, observed graph and baseline deltas, drift from the original measurements, all gate results and any remaining discrepancies. Identify the legacy calls that will require explicit inputs during migration. Also state the R1 exception and its end condition in the pull request description.
+- [x] 6.1 In `openspec/changes/kernel-doors/review.md` record the R1 exception and its end condition, actual shared paths and reconciliations, observed graph and baseline deltas, drift from the original measurements, all gate results and any remaining discrepancies. Identify the legacy calls that will require explicit inputs during migration. Also state the R1 exception and its end condition in the pull request description.
 
 ## 7. Archive in the same pull request
 
