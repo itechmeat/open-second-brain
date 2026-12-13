@@ -12,6 +12,7 @@ import ts from "typescript";
 import { isRelativeSpecifier } from "../boundaries/resolve.ts";
 import {
   isMockModuleCall,
+  literalContent,
   MOCK_MEMBER,
   parseSource,
   relativeSpecifier,
@@ -232,7 +233,7 @@ export function mockEdits(
     const target = resolvedPath(path, literal.text);
     if (target === null || !moves.has(target)) return;
     const span = stringLiteralSpan(literal, sourceFile);
-    const replacement = relativeSpecifier(path, moves.get(target)!);
+    const replacement = literalContent(relativeSpecifier(path, moves.get(target)!), span.quote);
     if (edits.some((edit) => edit.start === span.start)) return;
     edits.push({ ...span, text: replacement, source: target });
   };
