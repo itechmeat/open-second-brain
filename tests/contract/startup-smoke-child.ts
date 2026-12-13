@@ -103,6 +103,7 @@ const PROBLEM_SHORT_REASON = `reason too short (fewer than ${MIN_REASON_LENGTH} 
 const PROBLEM_NOT_APPROVED = "not an approved entry path";
 const PROBLEM_NO_EVIDENCE = `no evidence that it runs a program (no "${ENTRY_EVIDENCE}")`;
 const PROBLEM_GUARDED = `guarded by "${MAIN_GUARD}", so loading it runs nothing`;
+const PROBLEM_NOT_EXCLUDED = "runs a program when loaded but is not excluded";
 const PROBLEM_NO_PACKAGE = "package not named";
 const PROBLEM_INSTALLED = "package is installed";
 const PROBLEM_NO_IMPORT = "no import of that package";
@@ -110,6 +111,11 @@ const PROBLEM_NO_IMPORT = "no import of that package";
 /** Whether `text` imports exactly `pkg` or one of its subpaths. */
 function importsPackage(text: string, pkg: string): boolean {
   return text.includes(`from "${pkg}"`) || text.includes(`from "${pkg}/`);
+}
+
+/** Whether loading the file with `text` runs a program: evidence present, no guard. */
+function runsWhenLoaded(text: string): boolean {
+  return text.includes(ENTRY_EVIDENCE) && !text.includes(MAIN_GUARD);
 }
 
 /** The problems of one exclusion whose key is a file of the tree. */
@@ -140,7 +146,10 @@ function exclusionProblems(
 /**
  * One sentence per problem of the exclusion list, empty when it is valid.
  * Keys are compared with `inventory` by exact string, so a key that differs
- * from its file by letter case is a problem on every platform.
+ * from its file by letter case is a problem on every platform. An approved
+ * entry path of the tree that would run a program when loaded and that no
+ * key names exactly is a problem too, so a missing or misspelled entry
+ * exclusion never lets the child load it.
  */
 export function validateSmokeExclusions(input: {
   readonly exclusions: Readonly<Record<string, SmokeExclusion>>;
@@ -154,6 +163,11 @@ export function validateSmokeExclusions(input: {
       ? exclusionProblems(key, exclusion, input.readText, input.dependencyNames)
       : [PROBLEM_NOT_IN_TREE];
     for (const problem of found) problems.push(`exclusion ${key}: ${problem}`);
+  }
+  for (const path of APPROVED_ENTRY_PATHS) {
+    if (!input.inventory.includes(path) || Object.hasOwn(input.exclusions, path)) continue;
+    if (runsWhenLoaded(input.readText(path)))
+      problems.push(`file ${path}: ${PROBLEM_NOT_EXCLUDED}`);
   }
   return problems;
 }

@@ -106,7 +106,8 @@ export function parseSmokeOutput(stdout: string): SmokeOutput;
    - a reason of fewer than 20 characters;
    - an `entry` exclusion whose key is not in `APPROVED_ENTRY_PATHS`; one whose source text does not hold `ENTRY_EVIDENCE`, the positive sign that the file runs the command line at top level; one whose source text holds `import.meta.main`;
    - a `host-sdk` exclusion whose `package` is empty; whose `package` is in `dependencyNames`; or whose source text holds neither `from "<package>"` nor `from "<package>/`, that is, no import of exactly that package or of one of its subpaths. A package that merely starts with the same letters does not match.
-   An empty exclusion map is valid.
+   - a path of `APPROVED_ENTRY_PATHS` that is in `inventory`, whose source text holds `ENTRY_EVIDENCE` and not `import.meta.main`, and that no key names exactly: loading it would run the program, so a missing or misspelled `entry` exclusion stops the child from starting.
+   An empty exclusion map is valid when no approved entry file would run a program.
 5. `parseSmokeOutput(stdout)` decides strictly. Standard output is acceptable only when it is exactly one line: one of the two prefixes, a JSON text that parses to the matching shape, and one line end, which is a line feed with an optional carriage return before it. Then `report` or `aborted` is set, `problems` is empty and `extra` is the empty string. In every other case `problems` names what is wrong and `extra` holds the offending output verbatim:
    - `no output` when standard output is empty;
    - `unterminated output` when the last character is not a line feed;
@@ -196,7 +197,7 @@ None of these cases starts the child on the real tree, and none edits a tracked 
 | a `host-sdk` entry whose package is among the dependency names | package is installed |
 | a `host-sdk` entry with package `openclaw` whose text holds only `from "openclaw-extra/x"` | no import of that package |
 
-Two further cases: the two real entries with texts that hold `main(process.argv.slice(2))` and `from "openclaw/plugin-sdk/plugin-entry"` give no problem; an empty map gives no problem.
+Two further cases: the two real entries with texts that hold `main(process.argv.slice(2))` and `from "openclaw/plugin-sdk/plugin-entry"` give no problem; an empty map gives no problem. Three more cover the unexcluded entry file: a map without the bootstrap key, while its text holds the evidence, gives exactly one problem that names it; a misspelled bootstrap key gives two, the key and the file it leaves unexcluded; a map without the key gives no problem when the text is guarded by `import.meta.main`.
 
 **The output parser**, with `parseSmokeOutput` on strings: a single well-formed report line gives the report and no problem, with a line feed and with a carriage return and a line feed; the empty string gives `no output`; a report line without a final line feed gives `unterminated output`; a report line followed by an empty line gives `output beside the report`; a line of text before the report gives `output beside the report` with that line in `extra`; two report lines give `more than one report line`; a prefix followed by text that is not JSON gives `malformed report`; a prefix followed by JSON without `modules` gives `malformed report`; a single abort line gives `aborted` and no problem.
 

@@ -179,6 +179,29 @@ describe("the exclusion check", () => {
     expect(checkExclusions({})).toEqual([]);
   });
 
+  test("reports an unguarded approved entry file that no exclusion names", () => {
+    const problems = checkExclusions(
+      { [OPENCLAW_ENTRY]: hostSdk("openclaw") },
+      { [BOOTSTRAP]: BOOTSTRAP_TEXT, [OPENCLAW_ENTRY]: OPENCLAW_TEXT },
+    );
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain(BOOTSTRAP);
+    expect(problems[0]).toContain("runs a program when loaded but is not excluded");
+  });
+
+  test("reports both a misspelled entry key and the entry file it leaves unexcluded", () => {
+    const misspelled = "src/cli/Deps-Bootstrap.ts";
+    const problems = checkExclusions({ [misspelled]: entry() }, { [BOOTSTRAP]: BOOTSTRAP_TEXT });
+    expect(problems).toHaveLength(2);
+    expect(problems[0]).toContain(misspelled);
+    expect(problems[1]).toContain(BOOTSTRAP);
+  });
+
+  test("accepts an approved entry file that no exclusion names when it is guarded", () => {
+    const guarded = `if (import.meta.main) {\n${BOOTSTRAP_TEXT}}\n`;
+    expect(checkExclusions({}, { [BOOTSTRAP]: guarded })).toEqual([]);
+  });
+
   test("the real list holds exactly the two kinds of the design", () => {
     expect(Object.keys(SMOKE_EXCLUSIONS).toSorted()).toEqual([BOOTSTRAP, OPENCLAW_ENTRY]);
     expect(APPROVED_ENTRY_PATHS).toEqual([BOOTSTRAP]);
