@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { STAGED_PREFIX } from "../../scripts/boundaries/base.ts";
 import {
   matchSuccessors,
   type Movable,
@@ -407,5 +408,72 @@ describe("a base read from git", () => {
     expect(result.code).toBe(2);
     expect(result.stdout).toBe("");
     expect(result.findings).toHaveLength(1);
+  });
+});
+
+/** A committed copy of the base tree. */
+function committed(): string {
+  const root = copyOf(BASE);
+  git(root, ["init", "-q"]);
+  git(root, ["add", "-A"]);
+  git(root, ["commit", "-q", "-m", "base"]);
+  return root;
+}
+
+/** The snapshot directories left under the git directory. */
+const leftovers = (root: string): string[] =>
+  readdirSync(join(root, ".git")).filter((name) => name.startsWith(STAGED_PREFIX));
+
+describe("the staged snapshot (the pre-commit form)", () => {
+  const ADDED = { "src/core/added.ts": `export const added = 1;\n` };
+
+  test("a staged breach whose working copy is gone fails the staged check", () => {
+    const root = committed();
+    write(root, ADDED);
+    git(root, ["add", "src/core/added.ts"]);
+    remove(root, "src/core/added.ts");
+    expect(run(root, ["--check", "--base", "HEAD"]).code).toBe(0);
+    const staged = run(root, ["--check", "--base", "HEAD", "--staged"]);
+    expect(staged.code).toBe(1);
+    expect(findingsOf(staged, "new", "L4").map((line) => line.split(":")[0])).toEqual([
+      "new L4 src/core/added.ts",
+    ]);
+    expect(leftovers(root)).toEqual([]);
+  });
+
+  test("the baseline is read from the index too, and an unstaged breach is not this commit's", () => {
+    const root = committed();
+    // Unstaged: the working baseline drops its entries and a new breach appears on disk.
+    writeFileSync(join(root, "boundaries", "baseline", "core.jsonl"), "");
+    write(root, ADDED);
+    const tree = run(root, ["--check", "--base", "HEAD"]);
+    expect(findingsOf(tree, "new", "L4").map((line) => line.split(":")[0])).toEqual([
+      "new L4 src/core/added.ts",
+      "new L4 src/core/flat.ts",
+    ]);
+    const staged = run(root, ["--check", "--base", "HEAD", "--staged"]);
+    expect(staged.findings).toEqual([]);
+    expect(staged.code).toBe(0);
+    expect(leftovers(root)).toEqual([]);
+  });
+
+  test("--staged is a form of --check only, and needs a git work tree", () => {
+    const root = committed();
+    for (const argv of [
+      ["--update", "--staged"],
+      ["--report", "--staged"],
+      ["--check", "--staged", "--staged"],
+    ]) {
+      expect(run(root, argv).code).toBe(2);
+    }
+    const plain = copyOf(BASE);
+    const result = run(plain, ["--check", "--staged"]);
+    expect(result.code).toBe(2);
+    expect(result.stdout).toBe("");
+  });
+
+  test("the pre-commit hook gates the staged snapshot against HEAD", () => {
+    const hook = readFileSync(join(import.meta.dir, "..", "..", ".githooks", "pre-commit"), "utf8");
+    expect(hook).toContain("bun run boundaries:check -- --base HEAD --staged");
   });
 });

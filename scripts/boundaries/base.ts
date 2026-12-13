@@ -2,14 +2,16 @@
  * The base a change is compared with: the list of every path of a git
  * revision (the base inventory) and the texts of its files under
  * `boundaries/`. The working tree and the index are never touched, and
- * the sources of the base are never read.
+ * the sources of the base are never read. Also the staged snapshot: the
+ * files of the index written out, which the pre-commit hook gates
+ * instead of the working tree.
  *
  * Git is started with an argument list, never through a shell, and its
  * listings are split on NUL so that no path is quoted or escaped.
  */
 
 import { spawnSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 import { BOUNDARIES_DIR } from "./store.ts";
@@ -128,4 +130,35 @@ export function baseFromDirectory(dir: string): BaseSnapshot {
   const files = new Map<string, string>();
   for (const [path, text] of found) if (text !== null) files.set(path, text);
   return { inventory: new Set(found.keys()), files };
+}
+
+/** The prefix of the directory a staged snapshot is written to, under the git directory. */
+export const STAGED_PREFIX = "o2b-boundaries-staged-";
+
+/**
+ * Run `use` on the files of the index of the git work tree at `root`
+ * (what the next commit would hold, sources and `boundaries/` alike),
+ * written to a new directory under the git directory and removed after,
+ * or give a usage message when `root` is no git work tree. The working
+ * tree and the index are never touched.
+ */
+export function withStagedTree<T>(
+  root: string,
+  use: (dir: string) => T,
+): { readonly value: T } | { readonly usage: string } {
+  const inside = git(root, ["rev-parse", "--is-inside-work-tree"]);
+  if (!inside.ok || inside.stdout.toString("utf8").trim() !== "true") {
+    return { usage: `--staged: ${root} is no git work tree` };
+  }
+  const gitDir = git(root, ["rev-parse", "--absolute-git-dir"]);
+  if (!gitDir.ok) return { usage: `--staged: git cannot name the git directory of ${root}` };
+  const dir = mkdtempSync(join(gitDir.stdout.toString("utf8").trim(), STAGED_PREFIX));
+  try {
+    if (!git(root, ["checkout-index", "--all", "--force", `--prefix=${dir}/`]).ok) {
+      return { usage: `--staged: git cannot write the index of ${root}` };
+    }
+    return { value: use(dir) };
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
 }
