@@ -16,3 +16,17 @@ The initial verdict required changes. The dispositions below describe the revise
 ## Verdict after rework
 
 Ready for implementation: yes
+
+## Second review round
+
+The second round required changes. It confirmed the first-round dispositions and found five points inside them. The dispositions below describe the revised contract.
+
+1. MAJOR applied. Quint 0.35.0 defaults `quint run` to its Rust backend, which downloads an evaluator binary into `QUINT_HOME` that the `verification` job's fixed cache key would never save. `design.md` Decisions 5 and 7, the new requirement "Trace rederivation needs no solver and no download" in `specs/pulse-verification-pilot/spec.md` and `tasks.md` 3.1 and 5.1 now pin `quint run --backend typescript --mbt --max-samples=1 --max-steps=<N> --out-itf=<path> --main <instance> <file>`, keep the pure JavaScript claim true and add a stand-in unit test asserting `--backend typescript` in the exporter's argument array. A probe with the installed Quint 0.35.0 confirmed that the TypeScript simulator records `mbt::actionTaken` and `mbt::nondetPicks` and leaves `QUINT_HOME` empty.
+2. MAJOR applied. `specs/pulse-verification-pilot/spec.md`, `design.md` Decision 7 and `tasks.md` 2.3 and 5.3 state the budget as half of the `verification` job's `timeout-minutes` in force (300 seconds at the current 10 minutes), so the requirement stays true on every escalation path, and the overrun scenario lists all three permitted escalations: raising the timeout, bounded runner concurrency and Apalache server reuse.
+3. MINOR applied. The final `tasks.md` section reads the durations of `Model checks`, `Self-test of the model checks` and the new `Trace rederivation` step from the pull request's verification run, requires their sum to stay within half of the job timeout, records it in the archived `review.md` and treats an overrun like a local one; the phase table admits that record and the escalation. `tasks.md` 3.2 measures `traces.ts --check` and names bounded concurrency inside `traces.ts` as the in-scope remedy, which `design.md` Decision 7 repeats.
+4. MINOR applied. `design.md` Decision 5, a new scenario for a guided choice outside the ordinary domain in `specs/pulse-verification-pilot/spec.md` and `tasks.md` 3.1 and 3.2 require every guided domain to be `<domain>.filter(c => not(guided) or c == <scheduled choice>)`, branch selection to be the added conjunct `not(guided) or <scheduled action at idx> == "<name>"` and the index update to be `idx' = if (guided) idx + 1 else idx`, with the structural test checking exactly these forms, a stand-in case and a one-time real-Quint probe for a scheduled choice outside its domain. The probe with the installed Quint showed that such a run stops early while Quint exits 0, so the exact length check fails export, and that reading past the schedule is a Quint runtime error rather than an empty domain; `design.md` Decision 5 records both.
+5. MINOR applied. `design.md` Decision 6 and `tasks.md` 4.2 rewrite each relative specifier of the staged `fold.ts` to the `file://` URL of exactly the checkout file it resolves to from `src/core/pulse/`, never to a module door, and assert that each rewritten target's real path equals the checkout resolution.
+
+## Verdict after the second round
+
+Ready for implementation: yes

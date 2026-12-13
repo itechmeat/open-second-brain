@@ -229,29 +229,71 @@ module checked by Apalache, where every `oneOf()` and branch explores its full
 nondeterministic domain and the schedule index stays constant. Its guided
 instantiation (`guided = true`, concrete named schedule) executes the exact
 same `init` and `step` bodies while narrowing only `oneOf()` and branch
-selection to the singleton choice at the current step index, yielding an empty
-choice domain if the index passes the schedule or the scheduled branch is
-disabled.
+selection to the scheduled choice.
+
+Guided narrowing is always a subset of the unguided domain, so a guided run can
+never execute a choice the ordinary model cannot reach (rule 5 of
+`docs/verification.md`). Every `.qnt` file under `verification/pulse/` uses
+exactly three forms for `guided`, and no other:
+
+- Every guided choice domain, in `init` and in `step`, is written as
+  `<domain>.filter(c => not(guided) or c == <scheduled choice>)`, where
+  `<domain>` is the unguided domain and the scheduled choice is the initial
+  variant choice in `init` and the choice at the current schedule index in
+  `step`.
+- Branch selection is an added conjunct
+  `not(guided) or <scheduled action at idx> == "<name>"` inside the branch
+  named `<name>`, leaving the branch's own guards unchanged.
+- The schedule index advances as `idx' = if (guided) idx + 1 else idx`.
+
+A scheduled choice outside its unguided domain or a scheduled branch whose own
+guards are false leaves no enabled branch, so the guided run stops early. A
+probe with the installed Quint 0.35.0 TypeScript simulator on a two-value
+domain exercised these forms. A schedule inside the domain produced the full
+trace with every scheduled action and choice. A schedule naming a value outside
+the domain stopped after one of three steps, while Quint printed
+`[ok] No violation found` and exited 0. Quint's exit code therefore never shows
+a narrowed-away choice; the exact length check below is what fails export. The
+same probe showed that reading the schedule past its end is a Quint runtime
+error (`QNT510`, exit 1), not an empty domain. Export passes `--max-steps` equal
+to the schedule length, so a well-formed export never reads past the end, and
+that error also fails export.
 
 `tests/verification/pulse/traces.ts` generates a temporary guided instantiation
-per named schedule and runs the pinned pure JavaScript simulator with
-`quint run --mbt --max-samples=1 --max-steps=<N> --out-itf=<path>`. Because
+per named schedule and runs the pinned Quint simulator with
+`quint run --backend typescript --mbt --max-samples=1 --max-steps=<N> --out-itf=<path> --main <instance> <file>`,
+passing every argument as an element of one argument array. Quint 0.35.0
+defaults `quint run` to `--backend rust`, which downloads a separate evaluator
+binary from GitHub releases into `QUINT_HOME` on first use. The `verification`
+job caches `QUINT_HOME` under a fixed Apalache key that already exists, so that
+evaluator would never be cached and every run would download it again. The
+exporter therefore always names `--backend typescript`. Its simulator is pure
+JavaScript, honours `--mbt` (the run command passes `storeMetadata` to its
+`Evaluator`) and needs no download: the probe above left an empty `QUINT_HOME`
+and recorded `mbt::actionTaken` and `mbt::nondetPicks` in every state. Because
 every domain is a singleton at every index, a single sample is deterministic
 and incurs zero Java or Apalache cost. `traces.ts` verifies that the emitted
 ITF trace has exact length `N + 1` and matches every scheduled action and
-choice in `mbt::actionTaken` and state variables before projecting to JSON.
-Disabling an action in `step` or removing a branch deadlocks or truncates the
-guided run and immediately fails export. Neither a hand-built state sequence
-nor an implementation result can seed the export. Reproducibility rests on the
-choices, independent of solver search order. Add a structural test in
-`tests/verification/pulse/` verifying across every `.qnt` file under
-`verification/pulse/` that `guided` appears only inside choice-domain narrowing
-and schedule indexing and alters no guard, fold rule or observation definition.
-Unit tests of `traces.ts` under `tests/verification/pulse/*.test.ts` exercise
-all refusals, intermediate-state mismatch detection and disabled-action
-handling through an injected stand-in exporter so ordinary test shards never
-spawn Quint or Java; real-Quint rederivation (`traces.ts --check`) and the
-temporary-model disabled-action probe run in the Linux verification environment.
+choice in `mbt::actionTaken`, `mbt::nondetPicks` and state variables before
+projecting to JSON. Disabling an action in `step` or removing a branch
+truncates the guided run and immediately fails export. Neither a hand-built
+state sequence nor an implementation result can seed the export.
+Reproducibility rests on the choices, independent of solver search order.
+
+Add a structural test in `tests/verification/pulse/` verifying across every
+`.qnt` file under `verification/pulse/` that every occurrence of `guided` is one
+of the three forms above, written exactly so, and that `guided` alters no guard,
+fold rule or observation definition. A domain narrowed in any other way (for
+example `if (guided) Set(<scheduled choice>) else <domain>`) fails that test.
+Unit tests of `traces.ts` under `tests/verification/pulse/*.test.ts` exercise all
+refusals, intermediate-state mismatch detection, disabled-action handling and a
+scheduled choice outside its unguided domain through an injected stand-in
+exporter so ordinary test shards never spawn Quint or Java. One of those unit
+tests asserts that the argument array the exporter builds for Quint contains
+`--backend` immediately followed by `typescript`. Real-Quint rederivation
+(`traces.ts --check`), the temporary-model disabled-action probe and a one-time
+probe in which a scheduled choice outside its unguided domain must fail export
+run in the Linux verification environment.
 
 Store format version, schedule and property ids, bound, reader and input
 dictionary, initial choices and observation, then every named action with
@@ -310,10 +352,16 @@ and linking no `node_modules`). Validate and apply the unified diff patch to
 that unmodified copy first (enforcing a single target, exact context and
 path, link and drive confinement inside the disposable temp root) and verify
 that the patched text differs from the clean copy. Only after patching and
-confirming text change, rewrite `fold.ts`'s direct relative import specifiers
-(`./...`, `../...`, resolved relative to `src/core/pulse/`) to absolute
-`file://` URLs pointing into the checkout's `src/` (or declared module doors)
-and load via dynamic `import(pathToFileURL(stagedFile).href)`. Because every
+confirming text change, rewrite each of `fold.ts`'s direct relative import
+specifiers (`./...`, `../...`) to the absolute `file://` URL of exactly the
+checkout file it resolves to from `src/core/pulse/`, never to a module door:
+a door need not export what `fold.ts` imports (`compareRecords`, `parseHlc`,
+`readStreamRecords`, the internals of `../store/fold.ts`), and loading through
+it would run the patched copy in a module graph production does not load.
+Assert that the resolved real path of each rewritten target equals the real
+path that specifier resolves to from the checkout's
+`src/core/pulse/fold.ts`, then load via dynamic
+`import(pathToFileURL(stagedFile).href)`. Because every
 direct import of `fold.ts` is relative, transitive imports (including
 `../store/envelope.ts` through `../config.ts` and `./fs-lock.ts` to
 `proper-lockfile`) resolve cleanly from the checkout on both Linux and
@@ -344,10 +392,13 @@ with a stand-in. Check the pulse matrix independently of its manifest.
 A missing entire triple must fail even though the runner accepts the rest.
 
 Use the Linux `verification` job for real Apalache checks and deterministic
-pure-JavaScript trace rederivation (`bun tests/verification/pulse/traces.ts --check`).
-Keep ordinary test shards under `tests/verification/pulse/*.test.ts` completely
-independent of Quint and Java by testing `traces.ts` through an injected
-stand-in exporter.
+trace rederivation on Quint's TypeScript simulator, which is pure JavaScript
+and downloads nothing (`bun tests/verification/pulse/traces.ts --check`, run as
+its own step named `Trace rederivation`). The trace step needs no new cache key:
+the TypeScript backend never fetches the Rust evaluator that the default
+backend would download into `QUINT_HOME`. Keep ordinary test shards under
+`tests/verification/pulse/*.test.ts` completely independent of Quint and Java
+by testing `traces.ts` through an injected stand-in exporter.
 
 The CI time budget of the `verification` job is part of the contract. The job
 in `.github/workflows/ci.yml` runs with `timeout-minutes: 10` (600 seconds),
@@ -355,26 +406,41 @@ covering 45 pulse checks, 3 sample checks, 3 self-test checks (51 serial
 Apalache invocations in total), `traces.ts --check`, job setup and optional
 cold-cache Apalache download. Combined warm execution on Linux of
 `bun run verify:models --json`, `bun run verify:models --self-test` and
-`bun tests/verification/pulse/traces.ts --check` must complete within
-300 seconds (5 minutes), leaving twofold headroom under the 10-minute job
-timeout for slow shared runners, setup overhead and cold-cache downloads.
-This bound holds through three mechanisms: upfront per-row Quint module
-factoring (Decision 4) keeping every SMT problem minimal, tight step bounds
-(4 steps, 5 for `sameBoard`) over 2 to 4 record alphabets, and pure-JavaScript
-guided trace rederivation (`quint run --mbt --max-samples=1`) adding zero
-Apalache invocations. Measure pulse warm duration early in task 2.3 and
-combined warm duration in task 5.3. An overrun is inconclusive and fails the
-gate. If measured warm execution after upfront factoring still exceeds
-300 seconds, do not ship with degraded headroom; record a contract change per
-rule 7 of `docs/verification.md` and apply one of two permitted escalations
-before merging: raise `timeout-minutes` on the `verification` job in
-`.github/workflows/ci.yml` to restore at least twofold headroom while keeping
-`CHECK_TIMEOUT_MS` unchanged, or lift the runner restriction in `tasks.md` to
-add bounded concurrency or Apalache server reuse in
-`scripts/verification/runner.ts` (preserving deterministic report order,
-distinct ITF paths, strict verdict rules, no retries and runner unit tests)
-so combined warm duration stays within 300 seconds under the 10-minute job
-limit.
+`bun tests/verification/pulse/traces.ts --check` must complete within half of
+the `verification` job's `timeout-minutes` in force (300 seconds at the current
+10 minutes), leaving twofold headroom for slow shared runners, setup overhead
+and cold-cache downloads. The budget is stated relative to the timeout in force
+so that it stays true on every permitted escalation path below. This bound holds
+through three mechanisms: upfront per-row Quint module factoring (Decision 4)
+keeping every SMT problem minimal, tight step bounds (4 steps, 5 for
+`sameBoard`) over 2 to 4 record alphabets, and guided trace rederivation on the
+TypeScript simulator (`quint run --backend typescript --mbt --max-samples=1`)
+adding zero Apalache invocations and no download.
+
+Measure pulse warm duration early in task 2.3, `traces.ts --check` duration in
+task 3.2 and combined warm duration in task 5.3. A local workstation can be
+faster than the CI runner the budget protects, so the same sum is also checked
+on that runner: after CI, read the durations of the steps `Model checks`,
+`Self-test of the model checks` and `Trace rederivation` from the pull
+request's verification run and require their sum to be at most half of the job
+timeout in force. An overrun, local or on the CI runner, is inconclusive and
+fails the gate. If measured warm execution after upfront factoring still
+exceeds half of the job timeout in force, do not ship with degraded headroom;
+record a contract change per rule 7 of `docs/verification.md` and apply one of
+three permitted escalations before merging:
+
+- raise `timeout-minutes` on the `verification` job in
+  `.github/workflows/ci.yml` to at least twice the measured combined time,
+  keeping `CHECK_TIMEOUT_MS` unchanged;
+- add bounded runner concurrency in `scripts/verification/runner.ts`;
+- add Apalache server reuse in `scripts/verification/runner.ts`.
+
+Each runner escalation preserves deterministic report order, distinct ITF
+paths, strict verdict rules, no retries and the runner unit tests. The runner
+escalations shorten only the model checks and cannot reduce trace rederivation
+time. Bounded concurrency inside `traces.ts` over independent schedules is the
+in-scope remedy for that time: it changes neither the runner nor the timeout,
+keeps the emitted traces and their order identical and needs no contract change.
 
 Use native paths for I/O and forward slashes for logical inventory names.
 Compare actual directory-entry spelling with exact case on every platform,

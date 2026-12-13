@@ -68,6 +68,11 @@ Each kept trace SHALL be derived from the ordinary Quint model's own `init` and 
 - **WHEN** a kept trace differs at an intermediate state but rejoins the same final state
 - **THEN** freshness fails with the trace identity and position of the difference
 
+#### Scenario: A guided choice lies outside the ordinary domain
+
+- **WHEN** a schedule names a choice that the ordinary model's domain for that step does not contain
+- **THEN** the guided run stops early and export fails on the trace length even though Quint exits 0
+
 #### Scenario: A trace disappears
 
 - **WHEN** a file is removed or an intended run is disabled in the model
@@ -122,14 +127,23 @@ The Linux verification job SHALL include pulse through the existing all-protocol
 
 ### Requirement: Verification runs stay within the CI time budget
 
-Combined warm execution of all model checks, the sample self-test and trace rederivation SHALL finish within 300 seconds on Linux, leaving twofold headroom under the 10-minute `verification` job timeout. This bound SHALL hold via small per-row Quint modules sharing pure fold rules and pure JavaScript trace rederivation without Apalache. Raising the job timeout or adding bounded runner concurrency to restore headroom SHALL be recorded as a contract change.
+Combined warm execution on Linux of all model checks, the sample self-test and trace rederivation SHALL finish within half of the `verification` job's `timeout-minutes` in force (300 seconds at the current 10 minutes), leaving twofold headroom under that timeout. Raising the job timeout, adding bounded runner concurrency or adding Apalache server reuse to restore headroom SHALL be recorded as a contract change.
 
 #### Scenario: Factored checks hold the warm budget
 
 - **WHEN** `bun run verify:models --json`, `bun run verify:models --self-test` and `bun tests/verification/pulse/traces.ts --check` run on Linux with cached Apalache
-- **THEN** all checks return their expected words and combined elapsed time stays at or below 300 seconds
+- **THEN** all checks return their expected words and combined elapsed time stays within half of the `verification` job's `timeout-minutes` in force (300 seconds at the current 10 minutes)
 
 #### Scenario: Measured warm time exceeds the headroom
 
-- **WHEN** measured warm execution after module factoring exceeds 300 seconds
-- **THEN** acceptance blocks until either the `verification` job timeout is raised or bounded runner concurrency is added as a recorded contract change restoring twofold headroom
+- **WHEN** measured warm execution after module factoring exceeds half of the `verification` job's `timeout-minutes` in force
+- **THEN** acceptance blocks until one of three permitted escalations restores twofold headroom as a recorded contract change: raising the `verification` job timeout, adding bounded runner concurrency, or adding Apalache server reuse
+
+### Requirement: Trace rederivation needs no solver and no download
+
+The budget SHALL rest on small per-row Quint modules sharing pure fold rules and on pure JavaScript trace rederivation in Quint's TypeScript simulator, run as `quint run --backend typescript --mbt --max-samples=1 --max-steps=<N> --out-itf=<path> --main <instance> <file>`, which invokes no Apalache and downloads no evaluator binary.
+
+#### Scenario: The default simulator backend is avoided
+
+- **WHEN** the exporter builds the arguments of a guided run
+- **THEN** they name `--backend typescript`, so the run neither uses Apalache nor fetches the evaluator binary of the default Rust backend
