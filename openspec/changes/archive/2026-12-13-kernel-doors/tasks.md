@@ -73,8 +73,8 @@ Implementation starts only after the pull request for `chore/relocation-and-veri
 
 ## 7. Archive in the same pull request
 
-- [ ] 7.1 Mark both archive boxes complete immediately before running `openspec archive kernel-doors --yes`. Verify the resulting directory and spec. If interrupted, inspect both locations and finish the missing step regardless of ticks.
-- [ ] 7.2 Run `openspec validate kernel-doors --type spec --strict`. Require the archived list to have no open box, the new capability to contain every requirement and the archive delta to be limited to the bookkeeping allowlist.
+- [x] 7.1 Mark both archive boxes complete immediately before running `openspec archive kernel-doors --yes`. Verify the resulting directory and spec. If interrupted, inspect both locations and finish the missing step regardless of ticks.
+- [x] 7.2 Run `openspec validate kernel-doors --type spec --strict`. Require the archived list to have no open box, the new capability to contain every requirement and the archive delta to be limited to the bookkeeping allowlist.
 
 ## After CI in the same pull request
 
