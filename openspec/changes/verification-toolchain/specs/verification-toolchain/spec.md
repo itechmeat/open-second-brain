@@ -18,11 +18,31 @@ Models, their control modules and their lists of checks SHALL live under the top
 #### Scenario: A version range
 
 - **WHEN** the entry of the model checker or of the property library in `package.json` is written with a range
-- **THEN** the change does not meet this requirement
+- **THEN** the test of the exact development dependency pins fails
 
 ### Requirement: Every check ends in exactly one result word
 
-The runner SHALL run every listed check with the pinned bounded model checker at the bound the list states and SHALL give it exactly one of `PASS`, `FAIL` and `INCONCLUSIVE`. `FAIL` SHALL be given only for a counterexample that names the checked definition and was written as a trace; an error, a timeout, a checker that did not start and output the runner does not recognise SHALL be `INCONCLUSIVE` and never `PASS` or `FAIL`.
+The runner SHALL run each listed check once at its bound with pinned Quint. Exit 0 with the success marker SHALL yield `PASS`. A nonzero exit with the violation marker, exact definition at an identifier boundary at line end and a fresh ITF object with a nonempty `states` array SHALL yield `FAIL`. All other results, including timeouts, errors and conflicting evidence, SHALL yield `INCONCLUSIVE`.
+
+#### Scenario: Checker isolation
+
+- **WHEN** the runner starts a check
+- **THEN** it clears `FORCE_COLOR`, sets `NO_COLOR=1`, combines both streams after removing ANSI CSI escapes and reserves a unique unused ITF path
+
+#### Scenario: A violation in the initial state
+
+- **WHEN** the checker exits nonzero with the violation marker, the checked name and a one-state trace
+- **THEN** the word is `FAIL`
+
+#### Scenario: The second check produces no states
+
+- **WHEN** one check writes a counterexample and the next reports a violation but writes no trace or `{"states":[]}`
+- **THEN** the second word is `INCONCLUSIVE` even with the same checked name
+
+#### Scenario: Colour and stream choice
+
+- **WHEN** the violation marker and exact definition are on different output streams with ANSI colour and the exit and trace establish a violation
+- **THEN** the result remains `FAIL`
 
 #### Scenario: The checker reports an error with the exit code of a violation
 
@@ -31,7 +51,7 @@ The runner SHALL run every listed check with the pinned bounded model checker at
 
 #### Scenario: A violation of another definition
 
-- **WHEN** the output reports a violation and names another definition than the one the check asked for
+- **WHEN** the output reports a violation and names `other_atMostOneHolder` for the check of `atMostOneHolder`
 - **THEN** the check is `INCONCLUSIVE`
 
 #### Scenario: Output with carriage returns
@@ -41,12 +61,12 @@ The runner SHALL run every listed check with the pinned bounded model checker at
 
 ### Requirement: The run succeeds only when every check has its expected word
 
-An invariant SHALL be expected to `PASS`, and a negative control and a witness SHALL be expected to `FAIL`. The runner SHALL succeed only when every check has its expected word, SHALL name every check that has another, and SHALL never repeat a check to obtain a better word.
+An invariant SHALL be expected to `PASS`, and a negative control and a witness SHALL be expected to `FAIL`. An ordinary run SHALL succeed only when every check has its expected word, SHALL name every check that has another, and SHALL never repeat a check to obtain a better word.
 
 #### Scenario: A negative control passes
 
 - **WHEN** the control module of an invariant passes the check
-- **THEN** the run fails and names that control: the model cannot be made to fail, so its pass proves nothing
+- **THEN** the run fails and names that control
 
 #### Scenario: A witness passes
 
@@ -60,7 +80,17 @@ An invariant SHALL be expected to `PASS`, and a negative control and a witness S
 
 ### Requirement: An invariant without a negative control and a witness is refused
 
-The runner SHALL refuse a list of checks, before it runs any of them, when an invariant has no negative control or no witness, when a control or a witness names no invariant of the list or has another bound than its invariant, when an entry has an unknown or a missing key, or when a protocol folder has no list.
+Before running any check, the runner SHALL validate arguments, a nonempty protocol selection and every selected list. Each list SHALL be present and nonempty with exact fields, unique IDs and existing model files within the protocol. Each invariant SHALL have both a control and a witness. Each control and witness SHALL name an invariant in its list and share its bound. Invalid input SHALL exit 2 without starting Quint.
+
+#### Scenario: Nothing to check
+
+- **WHEN** `verification/` is missing or has no protocol directories, a selected list is empty or a listed file is missing
+- **THEN** the runner exits 2 with zero checks run, including when an earlier list is valid
+
+#### Scenario: Invalid selection
+
+- **WHEN** `--only` names an unknown directory or a path outside a single safe component, or accompanies `--self-test`
+- **THEN** the runner exits 2 without invoking Quint
 
 #### Scenario: An invariant alone
 
@@ -74,12 +104,27 @@ The runner SHALL refuse a list of checks, before it runs any of them, when an in
 
 ### Requirement: The CI job is proven able to fail
 
-A CI job on Linux SHALL run the runner on every list of the repository on every pull request, and SHALL then run a self-test in which the sample's known-bad control module is declared as an invariant, in a temporary copy. The self-test SHALL succeed only when the runner reported that check as `FAIL` and failed the run.
+On every pull request the Linux job SHALL check every protocol and then run `--self-test` on a temporary sample copy with the known-bad control substituted for the invariant. The self-test SHALL exit 0 only if the ordinary verdict would be exit 1 and all three checks report `FAIL`. The job SHALL cache the temporary Quint home by platform and Apalache version, preserve the runner exit status, log the JSON report and upload it even on failure.
+
+#### Scenario: Temporary files on failure
+
+- **WHEN** a check times out during the self-test
+- **THEN** the runner removes every temporary trace and the copied sample directory before returning
+
+#### Scenario: An inconclusive companion check
+
+- **WHEN** the bad invariant is caught but either the control or the witness is inconclusive
+- **THEN** the self-test exits 1 and the tracked sample remains unchanged
+
+#### Scenario: A failed ordinary run
+
+- **WHEN** the ordinary runner emits a JSON report and exits 1
+- **THEN** the job fails and the report is available in the log and as an artifact
 
 #### Scenario: The seeded fault is caught
 
 - **WHEN** the self-test runs with the pinned tools
-- **THEN** the bad model is reported as `FAIL`, and the self-test succeeds
+- **THEN** the altered invariant, control and witness each report `FAIL` and the self-test succeeds
 
 #### Scenario: The checker cannot run
 

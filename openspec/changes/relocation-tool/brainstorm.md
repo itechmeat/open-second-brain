@@ -14,7 +14,7 @@ Carry out rules R1 to R5 of `docs/module-conventions.md` by a program: step one 
 ## Doubts
 
 1. What a "reference that is not an import" is, precisely enough for a program. Two forms can be decided: the path of the file relative to the repository root written as text, and the first argument of `mock.module` in a test, which is relative to the test file.
-2. Which files are entry files. `import.meta.main` and a mention in `package.json` or under `bin/` can be seen. A file started through a path that is built from segments at run time cannot; today there is one, `src/cli/deps-bootstrap.ts`.
+2. Which files are entry files. `import.meta.main` and a mention in `package.json` or under `bin/` can be seen. A file started through a path that is built from segments at run time cannot; `src/cli/deps-bootstrap.ts` also loads `src/cli/stdout-guard.ts` this way.
 3. Whether history is rewritten. Dated design notes and the changelog name paths that were true when written.
 4. What "overlap" means for two plans. Two plans with different files can still edit the same document, catalogue file or importer.
 5. Where an importer outside a declared module is pointed in step two: at the door or at the new inner path. Rule B1 says an import rewritten from a shim to its target is the same edge, so the inner path is always legal; the door is right only when it exports every name the import uses.
