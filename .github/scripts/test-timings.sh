@@ -11,8 +11,9 @@
 #            `validate-tests`, artifacts `linux-timings-<shard>`.
 #
 # Every shard uploads the durations of the files it ran as one artifact.
-# This downloads them from the given run (default: the latest successful CI
-# run on main; a pull request's own run works too, for the files it adds),
+# This downloads them from the given run (default: the latest successful
+# scheduled CI run on main with a green `full-suite` job; a pull request's
+# own run works too, for the files it adds),
 # folds them into the committed file, and drops entries for test files that
 # no longer exist.
 # A file missing from the committed timings still runs: Bun gives it a
@@ -33,9 +34,20 @@ esac
 timings=".github/${platform}-test-timings.json"
 run="${2:-}"
 
+# The default is the latest successful scheduled run on main whose
+# `full-suite` job passed: a complete run, so every shard measured its
+# whole share. A push or pull request run may have run an affected subset,
+# and a run that needed the recovery pass keeps its timings under
+# `recovery-*` names this never folds in.
 if [ -z "$run" ]; then
-  run=$(gh run list --workflow ci.yml --branch main --event push --status success \
-    --limit 1 --json databaseId --jq '.[0].databaseId')
+  for candidate in $(gh run list --workflow ci.yml --branch main --event schedule --status success \
+    --limit 20 --json databaseId --jq '.[].databaseId'); do
+    if [ "$(gh run view "$candidate" --json jobs \
+      --jq '[.jobs[] | select(.name == "full-suite" and .conclusion == "success")] | length')" = "1" ]; then
+      run="$candidate"
+      break
+    fi
+  done
 fi
 [ -n "$run" ] || { echo "no CI run to read timings from" >&2; exit 1; }
 

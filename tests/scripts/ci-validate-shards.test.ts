@@ -1,8 +1,9 @@
 /**
  * `.github/workflows/ci.yml`: the Linux gate `validate` is one check over a
- * static job and the shards of the TypeScript suite, and
+ * static job, the Python job and the shards of the TypeScript suite, and
  * `.github/scripts/shard-coverage.sh` proves from the shards' uploads that
- * every test file ran in exactly one shard.
+ * every assigned test file ran in exactly one shard. The verdict table of
+ * the checks for each plan is `tests/scripts/test-selection-workflow.test.ts`.
  *
  * What a sharded gate can get wrong without any test going red: a matrix
  * that lists fewer shards than `--shard=k/N` cuts (a quarter of the suite
@@ -18,6 +19,7 @@ import { dirname, join, resolve } from "node:path";
 
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { runShellCase, type ShellCaseResult } from "../helpers/shell-case.ts";
+import { evaluate } from "../helpers/workflow-expressions.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -27,17 +29,20 @@ const WORKFLOW = join(ROOT, ".github/workflows/ci.yml");
 const RELEASE = join(ROOT, ".github/workflows/release.yml");
 const COVERAGE = join(ROOT, ".github/scripts/shard-coverage.sh");
 const LINUX_TIMINGS = ".github/linux-test-timings.json";
+const WINDOWS_SUITE = ".github/scripts/windows-tests.ts";
 
 const STATIC_JOB = "validate-static";
+const PYTHON_JOB = "validate-python";
 const SHARDS_JOB = "validate-tests";
 const AGGREGATE = "validate";
-const VALIDATE_JOBS = [STATIC_JOB, SHARDS_JOB, AGGREGATE] as const;
+const VALIDATE_JOBS = [STATIC_JOB, PYTHON_JOB, SHARDS_JOB, AGGREGATE] as const;
 
 interface Step {
   readonly name?: string;
   readonly id?: string;
   readonly if?: string;
   readonly run?: string;
+  readonly shell?: string;
   readonly uses?: string;
   readonly with?: Record<string, unknown>;
   readonly env?: Record<string, string>;
@@ -46,10 +51,12 @@ interface Step {
 
 interface Job {
   readonly name?: string;
+  readonly "runs-on"?: string;
   readonly needs?: string | string[];
   readonly if?: string;
   readonly env?: Record<string, string>;
   readonly strategy?: { readonly "fail-fast"?: boolean; readonly matrix?: { shard?: unknown } };
+  readonly outputs?: Record<string, string>;
   readonly steps?: ReadonlyArray<Step>;
 }
 
@@ -62,10 +69,16 @@ const steps = (id: string): ReadonlyArray<Step> =>
 const needsOf = (job: Job): string[] => [job.needs ?? []].flat();
 
 describe("ci.yml: validate is one check over its static job and its test shards", () => {
-  const matrix = jobs[SHARDS_JOB]?.strategy?.matrix?.shard;
+  // A complete run's matrix: the default of the slice mapping, with no
+  // verified affected plan to read.
+  const matrix = evaluate(
+    String(jobs[SHARDS_JOB]?.strategy?.matrix?.shard).replace(/^\$\{\{|\}\}$/g, ""),
+    { needs: { changes: { result: "success" }, plan: { result: "success", outputs: {} } } },
+    { cancelled: false, success: true, failure: false },
+  );
   const total = Array.isArray(matrix) ? matrix.length : 0;
 
-  test("the matrix lists shards 1 to N and the suite is cut into exactly N", () => {
+  test("the complete matrix lists shards 1 to N and the suite is cut into exactly N", () => {
     expect(total).toBeGreaterThan(1);
     expect(matrix).toEqual(Array.from({ length: total }, (_, i) => i + 1));
     expect(jobs[SHARDS_JOB]!.strategy!["fail-fast"]).toBe(false);
@@ -81,9 +94,14 @@ describe("ci.yml: validate is one check over its static job and its test shards"
   });
 
   test("each shard runs the suite under the watchdog, with the registry install required", () => {
-    const suite = steps(SHARDS_JOB).find((s) => s.run?.includes("bun test"))!;
-    expect(suite.run).toContain(".github/scripts/test-watchdog.sh");
-    expect(suite.run).toContain("--parallel");
+    const suites = steps(SHARDS_JOB).filter(
+      (s) => s.run?.includes("bun test") || s.run?.includes("test-selection.ts run"),
+    );
+    expect(suites).toHaveLength(2);
+    for (const suite of suites) {
+      expect(suite.run).toContain(".github/scripts/test-watchdog.sh");
+      expect(suite.run).toContain("--parallel");
+    }
     expect(jobs[SHARDS_JOB]!.env?.["O2B_REQUIRE_REGISTRY_INSTALL"]).toBe("1");
   });
 
@@ -105,32 +123,48 @@ describe("ci.yml: validate is one check over its static job and its test shards"
     expect(Object.keys(committed.files ?? {}).length).toBeGreaterThan(0);
   });
 
-  test("the aggregate carries the name validate, waits for both jobs, and runs even on cancel", () => {
+  test("the aggregate carries the name validate, waits for its jobs, and runs even on cancel", () => {
     const agg = jobs[AGGREGATE]!;
     expect(agg.name).toBe("validate");
-    expect(needsOf(agg).toSorted()).toEqual([STATIC_JOB, SHARDS_JOB]);
+    for (const need of [STATIC_JOB, PYTHON_JOB, SHARDS_JOB]) expect(needsOf(agg)).toContain(need);
     // `!cancelled()` would skip it when the run is cancelled, and a skipped
     // check reads as passed to a ruleset.
     expect(agg.if?.replace(/\s+/g, "")).toBe("${{always()}}");
     expect(agg.strategy).toBeUndefined();
   });
 
-  test.skipIf(process.platform === "win32")(
-    "the aggregate passes only when every job it waits for succeeded",
-    async () => {
-      await expectVerdicts(AGGREGATE, (r) => [...r.values()].every((v) => v === "success"));
-    },
-  );
+  test("the verdict reads the result of every job the aggregate waits for", () => {
+    for (const id of [AGGREGATE, "windows", "full-suite"]) {
+      expectReadsEveryNeed(id);
+    }
+  });
+
+  test("an aggregate checks the repository out before it runs a repository script, even on cancel", () => {
+    for (const id of [AGGREGATE, "windows", "full-suite"]) {
+      const all = jobs[id]!.steps!;
+      const checkout = all.findIndex((s) => s.uses?.startsWith("actions/checkout@"));
+      const script = all.findIndex((s) => s.run?.includes(".github/scripts/"));
+      expect({ id, before: checkout < script && checkout >= 0 }).toEqual({ id, before: true });
+      expect(all[checkout]!.if?.replace(/\s+/g, "")).toBe("${{always()}}");
+    }
+  });
 
   test("after the results, the aggregate checks that the shards' uploads cover the suite", () => {
     const agg = jobs[AGGREGATE]!.steps!;
     const coverage = agg.findIndex((s) => s.run?.includes(".github/scripts/shard-coverage.sh"));
-    const download = agg.findIndex((s) => s.uses?.startsWith("actions/download-artifact@"));
+    const download = agg.findIndex(
+      (s) =>
+        s.uses?.startsWith("actions/download-artifact@") &&
+        s.with?.["pattern"] === "linux-timings-*",
+    );
     expect(coverage).toBeGreaterThan(download);
     expect(download).toBeGreaterThan(0);
 
-    const upload = steps(SHARDS_JOB).find((s) => s.uses?.startsWith("actions/upload-artifact@"))!;
+    const upload = steps(SHARDS_JOB).find((s) => s.name === "Upload test timings")!;
+    expect(upload.uses?.startsWith("actions/upload-artifact@")).toBe(true);
     expect(upload.with?.["name"]).toBe("linux-timings-${{ matrix.shard }}");
+    // Only a green shard uploads its timings: no `if`, so the default success().
+    expect(upload.if).toBeUndefined();
     expect(agg[download]!.with?.["pattern"]).toBe("linux-timings-*");
   });
 
@@ -145,95 +179,154 @@ describe("ci.yml: validate is one check over its static job and its test shards"
     "bun run fmt:check",
     "bun run lint",
     "bun run typecheck",
-    "python -m unittest discover -s tests/python",
-    "python -m unittest test_static_schemas",
     "python -m compileall -q plugins/hermes",
   ];
+  const PYTHON_TESTS: ReadonlyArray<string> = [
+    "python -m unittest discover -s tests/python",
+    "python -m unittest test_static_schemas",
+  ];
 
-  test("the static checks and the Python steps run once, in the static job", () => {
-    for (const needle of ONCE) {
-      const where = VALIDATE_JOBS.flatMap((id) =>
-        steps(id)
-          .filter((s) => s.run?.split("\n").some((line) => line.trim().startsWith(needle)))
-          .map(() => id),
+  test("the static checks run once, in the static job, and the Python tests once, in the Python job", () => {
+    for (const [needles, home] of [
+      [ONCE, STATIC_JOB],
+      [PYTHON_TESTS, PYTHON_JOB],
+    ] as const) {
+      for (const needle of needles) {
+        const where = VALIDATE_JOBS.flatMap((id) =>
+          steps(id)
+            .filter((s) => s.run?.split("\n").some((line) => line.trim().startsWith(needle)))
+            .map(() => id),
+        );
+        expect({ needle, where }).toEqual({ needle, where: [home] });
+      }
+    }
+  });
+
+  // The checks the Windows shards run once per run. A plan fault before them
+  // skips them in `windows-tests`, so the complete recovery pass runs them too.
+  const WINDOWS_ONCE: ReadonlyArray<string> = [
+    "bun run sync-plugin-mirrors:check",
+    "bun run typecheck",
+    "python -m unittest discover -s tests/python",
+    "python -m unittest test_static_schemas",
+    "scripts\\o2b.cmd --version",
+  ];
+
+  test("the Windows recovery pass runs every check the Windows shards run once per run", () => {
+    for (const id of ["windows-tests", "recover-windows"]) {
+      const lines = steps(id).flatMap((s) => (s.run ?? "").split("\n").map((l) => l.trim()));
+      const missing = WINDOWS_ONCE.filter((needle) => !lines.some((l) => l.startsWith(needle)));
+      expect({ id, missing }).toEqual({ id, missing: [] });
+    }
+  });
+
+  // Git Bash's runtime enables the backup and restore privileges of an
+  // administrator token at start, and every process it starts inherits
+  // them: a test that denies itself a folder reads it anyway. Its PATH also
+  // puts the MSYS GNU tar, which reads `D:` as a remote host, ahead of
+  // the Windows tar. The suite therefore starts from PowerShell.
+  test("every Windows suite step starts the suite from PowerShell", () => {
+    for (const id of ["windows-tests", "recover-windows"]) {
+      const suites = steps(id).filter(
+        (s) =>
+          s.run?.includes("bun test --shard") === true ||
+          s.run?.includes("test-selection.ts run") === true ||
+          s.run?.includes(WINDOWS_SUITE) === true,
       );
-      expect({ needle, where }).toEqual({ needle, where: [STATIC_JOB] });
+      expect({ id, count: suites.length > 0 }).toEqual({ id, count: true });
+      for (const step of suites) {
+        // One command line: its words mean the same to PowerShell and bash.
+        const run = step.run!.trim();
+        expect({ id, step: step.name, shell: step.shell, one: !run.includes("\n") }).toEqual({
+          id,
+          step: step.name,
+          shell: "pwsh",
+          one: true,
+        });
+        expect({ id, step: step.name, script: run.startsWith(`bun ${WINDOWS_SUITE} `) }).toEqual({
+          id,
+          step: step.name,
+          script: true,
+        });
+      }
+    }
+  });
+
+  test("a job that can run on Windows pins npm on its path where npm installs it there", () => {
+    const pinsOf = (id: string) =>
+      steps(id).filter((s) => s.run?.includes("npm install --global --prefix"));
+    const windowsCapable = Object.entries(jobs).filter(
+      ([id, job]) =>
+        pinsOf(id).length > 0 &&
+        JSON.stringify([job["runs-on"], job.strategy?.matrix ?? null]).includes("windows"),
+    );
+    expect(windowsCapable.length).toBeGreaterThan(1);
+    for (const [id] of windowsCapable) {
+      const pins = pinsOf(id);
+      const onWindows = pins.filter((s) => !/runner\.os\s*!=\s*'Windows'/.test(s.if ?? ""));
+      expect({ id, pins: onWindows.length }).toEqual({ id, pins: 1 });
+      expect({ id, bin: onWindows[0]!.run!.includes("/bin") }).toEqual({ id, bin: false });
+    }
+  });
+
+  test("the shard evidence reads the in-flight records the shard's tests wrote", () => {
+    const INFLIGHT = "${{ runner.temp }}/test-inflight";
+    // `test-watchdog.sh` exports the same directory below the runner's temp folder.
+    expect(readFileSync(join(ROOT, ".github/scripts/test-watchdog.sh"), "utf8")).toContain(
+      'dir="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/test-inflight"',
+    );
+    const shardJobs = Object.keys(jobs).filter((id) =>
+      steps(id).some((s) => s.run?.includes("test-selection-evidence.ts shard")),
+    );
+    expect(shardJobs.length).toBe(4);
+    for (const id of shardJobs) {
+      for (const step of steps(id)) {
+        const records = step.run?.includes("test-selection-evidence.ts shard") === true;
+        const tests =
+          step.run?.includes("bun test") === true ||
+          step.run?.includes("test-selection.ts run") === true ||
+          step.run?.includes(WINDOWS_SUITE) === true;
+        if (!records && !(tests && !step.run!.includes("test-watchdog.sh"))) continue;
+        expect({ id, step: step.name, dir: step.env?.["O2B_TEST_INFLIGHT_DIR"] }).toEqual({
+          id,
+          step: step.name,
+          dir: INFLIGHT,
+        });
+      }
     }
   });
 
   test("the TypeScript suite runs in the shards and nowhere else in validate", () => {
-    for (const id of [STATIC_JOB, AGGREGATE]) {
+    for (const id of [STATIC_JOB, PYTHON_JOB, AGGREGATE]) {
       expect(steps(id).filter((s) => s.run?.includes("bun test"))).toEqual([]);
     }
   });
 
-  test("every check release.yml waits for is the name of one job that is not a matrix", () => {
-    const loop = /for check in ([^;]+); do/.exec(readFileSync(RELEASE, "utf8"));
-    const names = loop![1]!.trim().split(/\s+/);
-    expect(names).toContain("validate");
-    for (const name of names) {
-      const carriers = Object.entries(jobs).filter(([, job]) => job.name === name);
-      expect({ name, count: carriers.length }).toEqual({ name, count: 1 });
-      expect(carriers[0]![1].strategy?.matrix).toBeUndefined();
-    }
+  test("the job release.yml looks for is the name of one job that is not a matrix", () => {
+    const release = readFileSync(RELEASE, "utf8");
+    expect(release).toContain(".github/scripts/release-eligibility.ts");
+    expect(release).not.toMatch(/for check in/);
+    const carriers = Object.entries(jobs).filter(([, job]) => job.name === "full-suite");
+    expect(carriers).toHaveLength(1);
+    expect(carriers[0]![1].strategy?.matrix).toBeUndefined();
   });
 });
 
 /**
- * Runs the verdict step (the first step) of aggregate `id` over every
- * combination of the results and scope outputs it reads, and holds its exit
- * status to `green`. A result is one of the four a job can end with; an
- * output of the scope job is each value it writes, or empty when the job
- * wrote nothing. Every job the aggregate waits for must be read, so a new
- * one cannot go unchecked.
+ * The verdict step of aggregate `id` reads the result of every job the
+ * aggregate waits for, so no job it waits for can go unchecked, and it
+ * runs whatever came before it.
  */
-async function expectVerdicts(
-  id: string,
-  green: (read: ReadonlyMap<string, string>) => boolean,
-): Promise<void> {
+function expectReadsEveryNeed(id: string): void {
   const agg = jobs[id]!;
-  const first = agg.steps![0]!;
-  const vars: Array<{ key: string; name: string; values: ReadonlyArray<string> }> = [];
-  for (const [name, value] of Object.entries(first.env ?? {})) {
-    const result = /^\$\{\{\s*needs\.([\w-]+)\.result\s*\}\}$/.exec(value);
-    const output = /^\$\{\{\s*needs\.([\w-]+)\.outputs\.(\w+)\s*\}\}$/.exec(value);
-    if (result) {
-      vars.push({
-        key: `${result[1]}.result`,
-        name,
-        values: ["success", "failure", "cancelled", "skipped"],
-      });
-    } else if (output) {
-      const values = SCOPE_OUTPUTS[output[2]!];
-      expect({ output: output[2], known: values !== undefined }).toEqual({
-        output: output[2],
-        known: true,
-      });
-      vars.push({ key: `${output[1]}.${output[2]}`, name, values: values! });
-    }
-  }
-  const results = vars.filter((v) => v.key.endsWith(".result")).map((v) => v.key.split(".")[0]);
-  expect(results.toSorted()).toEqual(needsOf(agg).toSorted());
-  // The verdict must run whatever came before it, a cancelled run included.
+  const verdict = `.github/scripts/ci-verdict.sh ${id}`;
+  const first = agg.steps!.find((s) => s.run === verdict)!;
+  expect(first).toBeDefined();
+  const read = Object.values(first.env ?? {})
+    .map((value) => /^\$\{\{\s*needs\.([\w-]+)\.result\s*\}\}$/.exec(value)?.[1])
+    .filter((name): name is string => name !== undefined);
+  expect({ id, read: read.toSorted() }).toEqual({ id, read: needsOf(agg).toSorted() });
   expect(first.if?.replace(/\s+/g, "")).toBe("${{always()}}");
-
-  const combos = vars.reduce<string[][]>(
-    (acc, v) => acc.flatMap((c) => v.values.map((x) => [...c, x])),
-    [[]],
-  );
-  for (const combo of combos) {
-    const env: Record<string, string> = { PATH: process.env["PATH"] ?? "" };
-    const read = new Map<string, string>();
-    vars.forEach((v, i) => {
-      env[v.name] = combo[i]!;
-      read.set(v.key, combo[i]!);
-    });
-    // The step's script is data from ci.yml: run in a group of its own
-    // under a deadline (tests/helpers/shell-case.ts).
-    const run = await runShellCase(first.run!, { shell: "bash", shellArgs: ["-e"], env });
-    const want = green(read) ? 0 : 1;
-    expect({ combo, status: exitOf(run) }).toEqual({ combo, status: want });
-  }
 }
 
 /**
@@ -281,43 +374,22 @@ describe("the exit of a step's script", () => {
   );
 });
 
-/** Every value `ci-scope.sh` writes to each output, and the empty value of a scope that wrote none. */
-const SCOPE_OUTPUTS: Record<string, ReadonlyArray<string>> = {
-  code: ["true", "false", ""],
-  delta: ["light", "full", ""],
-};
-
 describe("ci.yml: windows is one check over its shards that a cancelled run fails", () => {
-  test("the aggregate carries the name windows, waits for the scope and the shards, and runs even on cancel", () => {
+  test("the aggregate carries the name windows, waits for the plan and the shards, and runs even on cancel", () => {
     const agg = jobs["windows"]!;
     expect(agg.name).toBe("windows");
-    expect(needsOf(agg).toSorted()).toEqual(["changes", "windows-tests"]);
+    for (const need of ["changes", "plan", "execution", "windows-tests"])
+      expect(needsOf(agg)).toContain(need);
     expect(agg.if?.replace(/\s+/g, "")).toBe("${{always()}}");
     expect(agg.strategy).toBeUndefined();
   });
 
-  // The aggregate accepts a skip exactly where this condition skips the
-  // shards on purpose; a change here must be made there too.
-  test("the shards skip only on a cancelled run or a positive scope", () => {
+  // The shards skip only on a verified none; any doubt runs them.
+  test("the shards skip only on a cancelled run or a verified none", () => {
     expect(jobs["windows-tests"]!.if?.replace(/\s+/g, "")).toBe(
-      "${{!cancelled()&&needs.changes.outputs.code!='false'&&needs.changes.outputs.delta!='light'}}",
+      "${{cancelled()==false&&!(needs.changes.result=='success'&&needs.plan.result=='success'&&needs.plan.outputs.verified=='true'&&needs.plan.outputs.mode=='none')}}",
     );
   });
-
-  test.skipIf(process.platform === "win32")(
-    "the aggregate passes on green shards, or on shards the scope skipped on purpose",
-    async () => {
-      await expectVerdicts("windows", (r) => {
-        const shards = r.get("windows-tests.result");
-        if (shards === "success") return true;
-        if (shards !== "skipped") return false;
-        return (
-          r.get("changes.result") === "success" &&
-          (r.get("changes.code") === "false" || r.get("changes.delta") === "light")
-        );
-      });
-    },
-  );
 });
 
 describe("ci.yml: an aggregate fails a cancelled run", () => {
@@ -359,11 +431,15 @@ describe.skipIf(process.platform === "win32")("shard-coverage.sh", () => {
       writeFileSync(join(dir, "linux-timings.json"), JSON.stringify({ version: 1, files }));
     });
     if (shards.length === 0) mkdirSync(uploads, { recursive: true });
-    const run = spawnSync("bash", [COVERAGE, uploads], {
-      cwd: repo,
-      encoding: "utf8",
-      env: { PATH: process.env["PATH"] ?? "", TMPDIR: process.env["TMPDIR"] ?? "/tmp" },
-    });
+    const run = spawnSync(
+      "bash",
+      [COVERAGE, uploads, "--shards", String(Math.max(shards.length, 1))],
+      {
+        cwd: repo,
+        encoding: "utf8",
+        env: { PATH: process.env["PATH"] ?? "", TMPDIR: process.env["TMPDIR"] ?? "/tmp" },
+      },
+    );
     return { status: run.status, out: `${run.stdout}${run.stderr}` };
   }
 
@@ -375,13 +451,13 @@ describe.skipIf(process.platform === "win32")("shard-coverage.sh", () => {
     expect(r.status).toBe(0);
     expect(r.out).toContain("linux-timings-1: 1 files, 1 s of tests");
     expect(r.out).toContain("linux-timings-2: 2 files");
-    expect(r.out).toContain("3 tracked test files; the shards ran 3");
+    expect(r.out).toContain("3 assigned test files; the linux shards ran 3");
   });
 
   test("fails and names a tracked file no shard ran", () => {
     const r = check([{ "tests/a.test.ts": 1 }, { "tests/d.test.ts": 1 }]);
     expect(r.status).toBe(1);
-    expect(r.out).toContain("no shard ran 1 tracked test files");
+    expect(r.out).toContain("no shard ran 1 assigned test files");
     expect(r.out).toContain("tests/b/c.test.ts");
   });
 

@@ -3,7 +3,8 @@
  *
  * The same test files run twice from one table: once as a process of its
  * own per session (the default), once the way the shared MCP process runs
- * them (`O2B_TEST_MCP_MODE=shared`, installed by `tests/setup.ts`). In the
+ * them (`O2B_TEST_MCP_MODE=shared`, installed by the preload that row adds,
+ * `tests/helpers/shared-mode-preload.ts`). In the
  * shared mode:
  *
  * 1. `process.env` and `process.cwd()` are routed by connection, exactly as
@@ -58,7 +59,10 @@ function drainSocket(path: string): Promise<void> {
   });
 }
 
-export function installSharedTestMode(attributeTo: (roots: string[]) => void): void {
+export function installSharedTestMode(
+  attributeTo: (roots: string[]) => void,
+  parent: string = tmpdir(),
+): void {
   installConnectionScopedProcess();
   const original = MCPServer.prototype.handleRequest;
   // One connection id for the whole test process: a test of the process
@@ -78,7 +82,7 @@ export function installSharedTestMode(attributeTo: (roots: string[]) => void): v
     return runInConnection(connection, () => original.apply(this, args));
   } as typeof original;
 
-  const runtimeRoot = mkdtempSync(join(tmpdir(), "o2b-test-shared-"));
+  const runtimeRoot = mkdtempSync(join(parent, "o2b-test-shared-"));
   chmodSync(runtimeRoot, 0o700);
   attributeTo([runtimeRoot]);
   process.env["XDG_RUNTIME_DIR"] = runtimeRoot;

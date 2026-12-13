@@ -4,6 +4,7 @@
  *   bun run scripts/test-mcp-modes.ts                 every mode
  *   bun run scripts/test-mcp-modes.ts --mode shared   one mode
  *   bun run scripts/test-mcp-modes.ts -- <bun test args>
+ *   bun run scripts/test-mcp-modes.ts --mode shared -- --parallel <file>...
  *
  * `process`: each session a process of its own, as shipped (the default of
  * the whole suite). `shared`: the same files the way the shared MCP process
@@ -17,14 +18,40 @@ import { join } from "node:path";
 
 const ROOT = join(import.meta.dir, "..");
 
+/** The preload only the shared row adds, after the common one of `bunfig.toml`. */
+export const SHARED_MODE_PRELOAD = "./tests/helpers/shared-mode-preload.ts";
+
 /** The table: one row per mode, the same test files for each. */
 export const MCP_TEST_MODES = [
-  { name: "process", env: {} as Record<string, string> },
-  { name: "shared", env: { O2B_TEST_MCP_MODE: "shared" } as Record<string, string> },
+  { name: "process", env: {} as Record<string, string>, preload: [] as string[] },
+  {
+    name: "shared",
+    env: { O2B_TEST_MCP_MODE: "shared" } as Record<string, string>,
+    preload: ["--preload", SHARED_MODE_PRELOAD],
+  },
 ] as const;
 
 /** The test area both modes run. */
 export const MCP_TEST_AREA = ["tests/mcp"];
+
+/**
+ * The `bun test` arguments of one row: its preload, the flags passed
+ * through, then the test files passed through (each as `./<path>`, so a
+ * path never matches another by substring) or, when none is, the whole
+ * area. A flag that takes a value is written `--flag=value`.
+ */
+export function rowArguments(
+  row: (typeof MCP_TEST_MODES)[number],
+  passThrough: ReadonlyArray<string>,
+): string[] {
+  const flags = passThrough.filter((arg) => arg.startsWith("-"));
+  const files = passThrough.filter((arg) => !arg.startsWith("-"));
+  const targets =
+    files.length === 0
+      ? MCP_TEST_AREA
+      : files.map((path) => (path.startsWith("./") ? path : `./${path}`));
+  return ["test", ...row.preload, ...flags, ...targets];
+}
 
 function main(): number {
   const args = process.argv.slice(2);
@@ -33,6 +60,13 @@ function main(): number {
   const passThrough = split >= 0 ? args.slice(split + 1) : ["--parallel"];
   const modeAt = own.indexOf("--mode");
   const only = modeAt >= 0 ? own[modeAt + 1] : undefined;
+  const files = passThrough.filter((arg) => !arg.startsWith("-"));
+  if (
+    files.some((p) => !p.replace(/^\.\//, "").startsWith("tests/mcp/") || !p.endsWith(".test.ts"))
+  ) {
+    process.stderr.write("test files passed through must lie under tests/mcp/\n");
+    return 2;
+  }
   const rows = MCP_TEST_MODES.filter((row) => only === undefined || row.name === only);
   if (rows.length === 0) {
     process.stderr.write(
@@ -56,7 +90,7 @@ function main(): number {
   for (const row of rows) {
     process.stdout.write(`\n== MCP test area, ${row.name} mode ==\n`);
     const run = Bun.spawnSync({
-      cmd: [process.execPath, "test", ...MCP_TEST_AREA, ...passThrough],
+      cmd: [process.execPath, ...rowArguments(row, passThrough)],
       cwd: ROOT,
       env: { ...process.env, ...row.env },
       stdout: "inherit",

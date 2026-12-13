@@ -2782,7 +2782,6 @@
     "tests/openclaw/prompt-build-identity.test.ts": 82,
     "tests/plugins/opencode-plugin.test.ts": 17193,
     "tests/scripts/bun-precheck.test.ts": 182,
-    "tests/scripts/ci-scope.test.ts": 1949,
     "tests/scripts/ci-validate-shards.test.ts": 1116,
     "tests/scripts/codex-windows-hook.test.ts": 184,
     "tests/scripts/feature-catalog.test.ts": 3427,

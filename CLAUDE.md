@@ -184,7 +184,7 @@ The CI job `verification` runs every list on Linux and then
 `bun run verify:models --self-test`, which proves the job can fail. The
 checker needs Java 17 or newer and downloads Apalache into `QUINT_HOME`
 on first use; the runner's own tests use a stand-in checker and run in
-every shard.
+the test shards whenever the test selection reaches them.
 
 ## Hermes plugin schemas
 
@@ -251,6 +251,40 @@ The Linux suite runs the same way in four shards (`validate-tests`), cut
 by `.github/linux-test-timings.json`; `validate` is the one check over
 them and the static job. When the shards' summary lines in a run drift
 apart, fold that run in with `.github/scripts/linux-timings.sh <run-id>`.
+Without a run id both scripts read the latest green scheduled complete
+run on `main`; a partial run never feeds the committed files.
+
+## Test selection
+
+CI runs one verified plan per run (`scripts/test-selection.ts`): `none`
+for eligible documents alone, `affected` for the tests that reach the
+changed source, tests or helpers (imports, exact loads, proven launches
+and repository reads), and `full` whenever coverage cannot be
+established. Static checks run on every head. A pull request with the
+`full-suite` label, a schedule and a manual dispatch run everything,
+and a release builds only after a trusted `full-suite` pass on its
+commit. To see what a range selects locally, on a clean checkout of the
+head:
+
+```
+bun scripts/test-selection.ts select --base <sha> --head <sha> --out plan.json
+```
+
+The selector reads code, so code shapes decide how far a change reaches.
+A test or helper that launches a command it cannot prove, or reads a
+repository path it builds from runtime values, is selected for every
+change of its kind; prefer fixed paths and proven entry files. Fixtures,
+snapshots, child entry scripts, the common preload (`tests/setup.ts` and
+its imports) and anything outside `src/` and `tests/` run everything,
+except boundary metadata: a `module.json`, `docs/module-catalogue.json`,
+`boundaries/recorded.txt` and the unit files under `boundaries/baseline/`
+select the boundary tooling's tests and the repository readers.
+The common preload stays small: the shared MCP mode lives in
+`tests/helpers/shared-mode-preload.ts`, which only the shared row of
+`scripts/test-mcp-modes.ts` loads. A change to the selection rules bumps
+`SELECTOR_VERSION` in `scripts/test-selection/plan.ts`, and
+`tests/scripts/test-selection-real.test.ts` must keep its real-tree
+cases inside their bounds.
 
 ## Languages
 
