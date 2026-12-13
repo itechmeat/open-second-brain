@@ -54,14 +54,6 @@
       "to": "src/core/serving/drain.ts"
     },
     {
-      "from": "src/core/brain/health/iso-time.ts",
-      "to": "src/core/text/iso-time.ts"
-    },
-    {
-      "from": "src/core/install/semver.ts",
-      "to": "src/core/text/semver.ts"
-    },
-    {
       "from": "src/core/state/migrate.ts",
       "to": "src/core/store-migration/state-migrate.ts"
     },
