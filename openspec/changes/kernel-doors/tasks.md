@@ -34,10 +34,10 @@ Paths are relative to the integrated base. Check off completed work and resume a
 
 Implementation starts only after the pull request for `chore/relocation-and-verification-tools` has merged into `main` with both `scripts/plugin-surface.ts` and `docs/verification.md`.
 
-- [ ] 0.1 Verify both prerequisite files on the integrated base. Read this change, `openspec/project.md`, `docs/module-conventions.md` including T1 to T4, the module catalogue and the module and timing sections of `CLAUDE.md`. Confirm the relocation, boundary, cycle, snapshot, smoke, store and plugin commands in the integrated tree. Check `tests/helpers/temp-dir.ts` and the verification scope in `docs/verification.md`.
-- [ ] 0.2 Inspect `git status --short --untracked-files=all` and the base diff. Distinguish original files, absent new paths, consistent partial results and unrelated collisions. Preserve correct partial work. If already archived, verify section 7 from the archive and continue with the outstanding checks. Never archive twice.
-- [ ] 0.3 On the unchanged base run Decision 7, the catalogue checks, the base-aware boundary check, report and cycle commands from Decision 4. Save the original import inventory, reports, test results and path list outside the checkout. On resume recover missing evidence from the base, never from a partially moved tree.
-- [ ] 0.4 Materialise the plan in a temporary directory and set `PLAN` to its path. Run Decision 5's partition command on the base. Inspect both previews of Decision 2 on the current tree. Expect fresh moves or a consistent mix of fresh and already moved files. A destination written before interruption must match its expected bytes. A removed shim is outside this step. Verify existing destinations even if the tool reports a completed move.
+- [x] 0.1 Verify both prerequisite files on the integrated base. Read this change, `openspec/project.md`, `docs/module-conventions.md` including T1 to T4, the module catalogue and the module and timing sections of `CLAUDE.md`. Confirm the relocation, boundary, cycle, snapshot, smoke, store and plugin commands in the integrated tree. Check `tests/helpers/temp-dir.ts` and the verification scope in `docs/verification.md`.
+- [x] 0.2 Inspect `git status --short --untracked-files=all` and the base diff. Distinguish original files, absent new paths, consistent partial results and unrelated collisions. Preserve correct partial work. If already archived, verify section 7 from the archive and continue with the outstanding checks. Never archive twice.
+- [x] 0.3 On the unchanged base run Decision 7, the catalogue checks, the base-aware boundary check, report and cycle commands from Decision 4. Save the original import inventory, reports, test results and path list outside the checkout. On resume recover missing evidence from the base, never from a partially moved tree.
+- [x] 0.4 Materialise the plan in a temporary directory and set `PLAN` to its path. Run Decision 5's partition command on the base. Inspect both previews of Decision 2 on the current tree. Expect fresh moves or a consistent mix of fresh and already moved files. A destination written before interruption must match its expected bytes. A removed shim is outside this step. Verify existing destinations even if the tool reports a completed move.
 
 ## 1. Contract tests
 
@@ -46,8 +46,8 @@ Implementation starts only after the pull request for `chore/relocation-and-veri
 
 ## 2. Mechanical relocation
 
-- [ ] 2.1 For “Compatibility through relocation”, run the real move and the repeat check in Decision 2. Compare each moved body and its exact forwarding path with the original and the plan. Run the comparison also with a synthetic altered body and a swapped target. Each must fail for its own reason.
-- [ ] 2.2 Complete the R5 audit and the computed reference updates of Decision 5. Keep the graph checks and first recording pending until section 4, when all new imports resolve.
+- [x] 2.1 For “Compatibility through relocation”, run the real move and the repeat check in Decision 2. Compare each moved body and its exact forwarding path with the original and the plan. Run the comparison also with a synthetic altered body and a swapped target. Each must fail for its own reason.
+- [x] 2.2 Complete the R5 audit and the computed reference updates of Decision 5. Keep the graph checks and first recording pending until section 4, when all new imports resolve.
 
 ## 3. Doors and context
 
