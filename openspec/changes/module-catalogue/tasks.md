@@ -29,23 +29,23 @@ to test first; the checks of sections 6 and 8 stand in for tests.
 
 ## 0. Preconditions
 
-- [ ] 0.1 Read `CLAUDE.md`, `openspec/project.md`, `docs/module-conventions.md`, then this change's `proposal.md`, `brainstorm.md`, the spec delta and `design.md`.
-- [ ] 0.2 Confirm that `docs/module-conventions.md` exists; if not, stop and report. If `docs/module-catalogue.md` or `docs/module-catalogue.json` exists, it is partial work on this change: read it and continue from it.
-- [ ] 0.3 Check design "Context" item 1 against `docs/module-conventions.md`: the definition of a unit and a module, the fields of `module.json`, what `allow` and `exceptions` hold, the layer table, the context and state rules, the tier definitions, the host kinds, the authority sentence. Note any difference for the summary; where the conventions differ from the design, the conventions win.
-- [ ] 0.4 Check design "Context" items 3 to 7 against the tree (`git tag -l v2.6.4` prints the tag).
-- [ ] 0.5 Baseline: `bun test tests/docs tests/scripts/ci-scope.test.ts --timeout 30000` passes with no failure. If it does not, stop and report.
-- [ ] 0.6 `find src -name module.json` prints nothing.
+- [x] 0.1 Read `CLAUDE.md`, `openspec/project.md`, `docs/module-conventions.md`, then this change's `proposal.md`, `brainstorm.md`, the spec delta and `design.md`.
+- [x] 0.2 Confirm that `docs/module-conventions.md` exists; if not, stop and report. If `docs/module-catalogue.md` or `docs/module-catalogue.json` exists, it is partial work on this change: read it and continue from it.
+- [x] 0.3 Check design "Context" item 1 against `docs/module-conventions.md`: the definition of a unit and a module, the fields of `module.json`, what `allow` and `exceptions` hold, the layer table, the context and state rules, the tier definitions, the host kinds, the authority sentence. Note any difference for the summary; where the conventions differ from the design, the conventions win.
+- [x] 0.4 Check design "Context" items 3 to 7 against the tree (`git tag -l v2.6.4` prints the tag).
+- [x] 0.5 Baseline: `bun test tests/docs tests/scripts/ci-scope.test.ts --timeout 30000` passes with no failure. If it does not, stop and report.
+- [x] 0.6 `find src -name module.json` prints nothing.
 
 ## 1. The data file (spec: "One row per planned module", "Dependencies of declared and undeclared rows", "Intended dependencies", "Hypotheses are marked and argued", "Every unit has exactly one planned module", "Flat roots are covered by named groups only", "The dependency plan is acyclic by its form")
 
-- [ ] 1.1 If `docs/module-catalogue.json` does not exist, copy `openspec/changes/module-catalogue/starting-catalogue.json` to it. If it exists, keep it.
-- [ ] 1.2 Run `AID check C` and keep the output in `$WORK`. Resolve every `PROBLEM` line by design Decision 4, method items 2 and 4.
-- [ ] 1.3 For every row that `check` counts as a hypothesis (its first line gives their number; the starting list has 24), run the test that its item of the evidence list of Decision 4 gives, with `AID paths`, `AID edges`, `AID into` and by reading the files the item names, and apply the consequence the item states for the outcome found. Write down for each row the numbers, the outcome and what was changed. Set `hypothesis` to `false` only for a row that the evidence settles.
-- [ ] 1.4 Apply the changes of 1.3 to the data file under method item 5. When a required split would put more than 38 modules below composition, do not make it, and name the rule that stands in the way in the summary.
-- [ ] 1.5 Review the patterns by method item 7: remove or narrow a pattern that claims files of another subject; add a pattern only under the rule for additions.
-- [ ] 1.6 Review every `intended` list: for `core/pages` and `core/serving` against what items 23 and 24 of the evidence list say they receive and import; for `cli` and `mcp` against who will import those two modules.
-- [ ] 1.7 Regenerate the dependency lists: `AID fill C > "$WORK/filled.json"`, replace the data file with it, and format it with `bun x oxfmt --write docs/module-catalogue.json`.
-- [ ] 1.8 Run `AID check C` again until it prints `RESULT pass`. Keep the final output in `$WORK`.
+- [x] 1.1 If `docs/module-catalogue.json` does not exist, copy `openspec/changes/module-catalogue/starting-catalogue.json` to it. If it exists, keep it.
+- [x] 1.2 Run `AID check C` and keep the output in `$WORK`. Resolve every `PROBLEM` line by design Decision 4, method items 2 and 4.
+- [x] 1.3 For every row that `check` counts as a hypothesis (its first line gives their number; the starting list has 24), run the test that its item of the evidence list of Decision 4 gives, with `AID paths`, `AID edges`, `AID into` and by reading the files the item names, and apply the consequence the item states for the outcome found. Write down for each row the numbers, the outcome and what was changed. Set `hypothesis` to `false` only for a row that the evidence settles.
+- [x] 1.4 Apply the changes of 1.3 to the data file under method item 5. When a required split would put more than 38 modules below composition, do not make it, and name the rule that stands in the way in the summary.
+- [x] 1.5 Review the patterns by method item 7: remove or narrow a pattern that claims files of another subject; add a pattern only under the rule for additions.
+- [x] 1.6 Review every `intended` list: for `core/pages` and `core/serving` against what items 23 and 24 of the evidence list say they receive and import; for `cli` and `mcp` against who will import those two modules.
+- [x] 1.7 Regenerate the dependency lists: `AID fill C > "$WORK/filled.json"`, replace the data file with it, and format it with `bun x oxfmt --write docs/module-catalogue.json`.
+- [x] 1.8 Run `AID check C` again until it prints `RESULT pass`. Keep the final output in `$WORK`.
 
 ## 2. The measurements
 
