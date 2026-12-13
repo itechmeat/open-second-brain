@@ -158,3 +158,27 @@ The following 47 storage and 52 doctor pairs include all 14 raw signal pairs. PR
 | `mcp/brain/health-tools.ts` | `core/brain/health/reconcile.ts` | value | PR 3 |
 | `mcp/brain/ingest-source-tools.ts` | `core/brain/doctor/storage-capacity.ts` | value | PR 1 |
 | `mcp/brain/query-tools.ts` | `core/brain/health/iso-time.ts` | value | PR 2 |
+
+## Further removals after the checkpoint
+
+The direction report (`bun run boundaries:report -- --json`) holds 17 direction faults, all `cli->mcp`, which are exactly the 17 remaining pairs above with the kinds listed there. Of the measured rows assigned to PR 1, the following 15 pairs no longer exist on this branch.
+
+| Importer under `src/` | Target under `src/` | Removed by |
+| --- | --- | --- |
+| `cli/brain/verbs/attest.ts` | `core/brain/diagnostics.ts` | codes read from `core/brain/policy/signals/codes.ts` |
+| `cli/brain/verbs/protect.ts` | `core/brain/diagnostics.ts` | consent vocabulary in `core/brain/policy/signals/consent.ts` |
+| `cli/brain/verbs/repair-lane.ts` | `core/brain/diagnostics.ts` | codes read from `core/brain/policy/signals/codes.ts` |
+| `cli/install/install.ts` | `core/brain/diagnostics.ts` | consent vocabulary in `core/brain/policy/signals/consent.ts` |
+| `cli/install/render.ts` | `core/brain/diagnostics.ts` | consent vocabulary in `core/brain/policy/signals/consent.ts` |
+| `cli/search/verbs/check.ts` | `core/brain/diagnostics.ts` | codes read from `core/brain/policy/signals/codes.ts` |
+| `core/brain/next-step.ts` | `core/brain/diagnostics.ts` | registry in `core/brain/policy/signals/registry.ts` |
+| `core/brain/notes/index-refresh.ts` | `core/brain/diagnostics.ts` | codes read from `core/brain/policy/signals/codes.ts` |
+| `core/brain/notes/scaffold-stub.ts` | `core/brain/diagnostics.ts` | codes read from `core/brain/policy/signals/codes.ts` |
+| `core/brain/operator-snapshot.ts` | `core/brain/diagnostics.ts` | registry in `core/brain/policy/signals/registry.ts` |
+| `core/brain/trust/operator-summary.ts` | `core/brain/diagnostics.ts` | naming contract in `core/brain/policy/signals/naming.ts` |
+| `core/state/machine-state.ts` | `core/store-migration/device-state-layout.ts` | directory names in `core/state/layout.ts` |
+| `core/state/machine-state.ts` | `core/store-migration/journal.ts` | directory names in `core/state/layout.ts` |
+| `core/store-migration/outcome.ts` | `core/brain/doctor/permissions-check.ts` | predicate in `core/brain/permissions/legacy-conflict.ts` |
+| `mcp/brain/ingest-source-tools.ts` | `core/brain/doctor/storage-capacity.ts` | codes read from `core/brain/policy/signals/check-codes.ts` |
+
+The other eight PR 1 rows remain: `core/brain/link-graph/orphan-repair.ts` to `core/brain/doctor/orphan-session-check.ts`, `core/brain/page-lint.ts` and `core/brain/stale-dependency.ts` to `core/brain/doctor/records.ts`, `core/brain/stale-dependency.ts` to `core/brain/doctor/stale-dependency-check.ts`, `core/brain/observed-use.ts`, `core/brain/tensions.ts` and `core/brain/write-advisory.ts` to `core/brain/health/contradiction.ts`, and `mcp/brain/brief-view-tools.ts` to `core/brain/diagnostics.ts` for `doctorIssueRefs`. Each needs a destination whose permitted dependencies cover every consumer, which task 4.5b has not settled.
