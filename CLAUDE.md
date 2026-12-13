@@ -133,6 +133,26 @@ each in its own pull request; `check` previews `move` and `--dry-run`
 previews any step. The regeneration commands each report lists are run
 afterwards.
 
+## Verification
+
+[docs/verification.md](docs/verification.md) holds the rules of protocol
+verification for modules of tier 2: what a model covers, when a property
+is accepted, the result words `PASS`, `FAIL` and `INCONCLUSIVE`, and the
+changes that weaken a check and are stated as contract changes. Each
+protocol has a folder `verification/<protocol>/` whose `checks.json`
+lists its checks; every invariant has a negative control and a witness
+at its own bound. Run them with:
+
+```
+bun run verify:models
+```
+
+The CI job `verification` runs every list on Linux and then
+`bun run verify:models --self-test`, which proves the job can fail. The
+checker needs Java 17 or newer and downloads Apalache into `QUINT_HOME`
+on first use; the runner's own tests use a stand-in checker and run in
+every shard.
+
 ## Hermes plugin schemas
 
 `plugins/hermes/_schemas.py` vendors the name, description and input
