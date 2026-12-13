@@ -42,15 +42,11 @@ import { measureStorageUsage } from "../storage/usage.ts";
 import { brainDirs } from "../paths.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
 import { pushUncertain } from "./uncertain-stream.ts";
-
-/** The newest reading is past the warn band of the configured cap. */
-export const STORAGE_CAPACITY_WARN_CODE = "storage-capacity-warn";
-
-/** The newest reading is past the critical band: writes get refused. */
-export const STORAGE_CAPACITY_CRITICAL_CODE = "storage-capacity-critical";
-
-/** The census could not read every surface, so fullness is unknown. */
-export const STORAGE_CAPACITY_UNMEASURED_CODE = "storage-capacity-unmeasured";
+import {
+  STORAGE_CAPACITY_CRITICAL_CODE,
+  STORAGE_CAPACITY_UNMEASURED_CODE,
+  STORAGE_CAPACITY_WARN_CODE,
+} from "../policy/signals/check-codes.ts";
 
 /** The command both issue codes point at: the report surface. */
 const STORAGE_NEXT_COMMAND = "o2b brain storage";

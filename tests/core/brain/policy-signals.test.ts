@@ -34,7 +34,7 @@ describe("the diagnostic facts below the repair driver", () => {
     expect(escaping).toEqual([]);
   });
 
-  test("the check modules read the codes the registry names from the lower leaf", () => {
+  test("the check modules and their outside readers take the codes from the lower leaf", () => {
     const checkCodes = `${SIGNALS_DIR}check-codes.ts`;
     const readers = graph.edges
       .filter((edge) => edge.to === checkCodes)
@@ -46,8 +46,10 @@ describe("the diagnostic facts below the repair driver", () => {
       "src/core/brain/doctor/entity-checks.ts",
       "src/core/brain/doctor/git-tracked-state-check.ts",
       "src/core/brain/doctor/receipt-content-drift-check.ts",
+      "src/core/brain/doctor/storage-capacity.ts",
       "src/core/brain/doctor/store-gap-check.ts",
       "src/core/brain/entities/canonical.ts",
+      "src/mcp/brain/ingest-source-tools.ts",
     ]);
   });
 });

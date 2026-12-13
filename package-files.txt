@@ -960,6 +960,7 @@ src/core/brain/pending/staged-reach.ts
 src/core/brain/permissions/document-source.ts
 src/core/brain/permissions/document.ts
 src/core/brain/permissions/ledger.ts
+src/core/brain/permissions/legacy-conflict.ts
 src/core/brain/permissions/resolve.ts
 src/core/brain/pin.ts
 src/core/brain/pinned.ts

@@ -560,7 +560,6 @@
 {"level":"module","set":"value","from":"src/core/store-migration/move-into-vault.ts","to":"src/core/brain/dream-owner/constants.ts"}
 {"level":"module","set":"value","from":"src/core/store-migration/move-into-vault.ts","to":"src/core/config.ts"}
 {"level":"module","set":"value","from":"src/core/store-migration/move-into-vault.ts","to":"src/core/platform-dirs.ts"}
-{"level":"module","set":"value","from":"src/core/store-migration/outcome.ts","to":"src/core/brain/doctor/permissions-check.ts"}
 {"level":"module","set":"value","from":"src/core/store-migration/retire-adopted.ts","to":"src/core/brain/procedural-graph.ts"}
 {"level":"module","set":"value","from":"src/core/store-migration/surface-map.ts","to":"src/core/brain/decisions/receipts.ts"}
 {"level":"module","set":"value","from":"src/core/store/appender.ts","to":"src/core/repairs/requirement-gate.ts"}

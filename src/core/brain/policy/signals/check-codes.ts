@@ -1,9 +1,9 @@
 /**
- * The codes of the doctor checks that the diagnostic signal registry
- * (`registry.ts`) registers by constant, defined below both sides: the
- * check that spells the code on its finding and the registry entry that
- * gives it a next command read the one definition here, and the registry
- * never imports a check.
+ * The codes of the doctor checks that a reader outside the doctor names
+ * (the diagnostic signal registry, `registry.ts`, or a surface that points
+ * to a finding's next command), defined below both sides: the check that
+ * spells the code on its finding and its readers take the one definition
+ * here, and no reader imports a check.
  *
  * Every constant here is a code a doctor check emits. The exit census
  * (`tests/core/brain/doctor-exit-census.test.ts`) follows a check's import
@@ -34,3 +34,12 @@ export const STORE_SHARD_CORRUPT_LINE_CODE = "store-shard-corrupt-line";
  */
 export const ENTITY_QUOTE_VARIANT_COLLISION_CODE = "entity-quote-variant-collision";
 export const ENTITY_QUOTE_VARIANT_COLLISION_COMMAND = "o2b brain entity archive <name>";
+
+/** The newest reading is past the warn band of the configured storage cap. */
+export const STORAGE_CAPACITY_WARN_CODE = "storage-capacity-warn";
+
+/** The newest reading is past the critical band: writes get refused. */
+export const STORAGE_CAPACITY_CRITICAL_CODE = "storage-capacity-critical";
+
+/** The storage census could not read every surface, so fullness is unknown. */
+export const STORAGE_CAPACITY_UNMEASURED_CODE = "storage-capacity-unmeasured";
