@@ -93,6 +93,24 @@ stays within 22000 bytes. The catalog and its schema are repository
 documentation under `docs/`, which the npm package does not ship.
 `docs/catalog/README.md` holds the field and slug rules.
 
+## CLI surface snapshot
+
+`tests/contract/snapshots/cli-surface.txt` records the whole command
+surface (every command and subcommand in manifest order, its summary,
+its flags and their types), and `cli-help.txt` and `cli-usage.txt` beside
+it record what the help renderers return for `o2b help` and for the short
+usage. `tests/contract/cli-surface.test.ts` fails on any difference from
+what `src/cli/command-manifest.ts` and `src/cli/help-render.ts` produce.
+After an intended change to the command surface, run:
+
+```
+bun run scripts/cli-surface.ts
+```
+
+and commit the changed snapshot files in the same pull request. Never
+edit them by hand. A snapshot diff that was not intended is a change of
+the surface to undo, not a file to regenerate.
+
 ## Module conventions
 
 [docs/module-conventions.md](docs/module-conventions.md) binds every
@@ -136,6 +154,26 @@ the file already has, so the diff shows only what the server changed.
 CI gates on the Python plugin tests (the `validate` job and the first
 `windows` shard), and both also fail when the anti-drift test skips
 itself. Neither git hook runs them.
+
+## MCP surface snapshot
+
+`tests/contract/snapshots/mcp-tools.txt` records the `tools/list` answer
+of the default MCP server (every tool in order with its description and
+schemas), `mcp-profiles.txt` records which tools each named tool profile
+lists, hides and withholds, `mcp-registry-meta.txt` records the `kind`,
+`previewBudget` and `hidden` mark of every tool, and `mcp-resources.txt`
+records the resource lists. `tests/contract/mcp-surface.test.ts` fails on
+any difference from what the code produces. After an intended change to a
+tool definition, a profile or a resource descriptor, run:
+
+```
+bun run scripts/mcp-surface.ts
+```
+
+and commit the changed snapshot files in the same pull request. Never
+edit them by hand. A snapshot diff that was not intended is a change of the
+surface to undo, not a file to regenerate. A tool of `MEMORY_TOOLS` is
+re-vendored for Hermes as well (the section above).
 
 ## Windows test shards
 
