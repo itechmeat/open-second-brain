@@ -27,7 +27,7 @@ Each populated cell gives one file `src/<surface>/registrations/<owner>.ts` with
 | store | /store /state log payload state | - |
 | brain/policy | /vault freeze unfreeze permissions settings set-primary protect unprotect privacy-marker-restamp | settings |
 | brain/secrets | /secrets secret | secrets |
-| audit | agent-query agent-diff attest receipts generation-reports continuity idea-lineage token-footprint context-receipts event-trace | observed_use agent_query agent_diff attestations receipts route_metrics generation_reports idea_lineage token_impact context_receipts event_trace |
+| audit | agent-query agent-diff attest receipts generation-reports continuity idea-lineage token-footprint context-receipts event-trace | observed_use agent_query agent_diff attestations receipts generation_reports idea_lineage token_impact context_receipts event_trace |
 | decision-model | /decision-model | - |
 | claims | truth facts dead-end label attr schema entity claims tension design-note | entity claims truth dead_ends labels tension design_note derive_fact /schema_inspect /schema_apply_mutations |
 | rules | audit feedback apply-evidence intent-review retention reject merge lifecycle expire rules standing-rules extract-signals signal lessons | audit feedback apply_evidence expire intent_review retention review_candidates extract_signals lifecycle rules |
@@ -37,7 +37,7 @@ Each populated cell gives one file `src/<surface>/registrations/<owner>.ts` with
 | brain/link-graph | backlinks links bridges clusters co-occurrence hallways repair-lane orphan-repair unlinked synthesise moc-audit | backlinks unlinked_mentions bridges clusters moc_audit |
 | search | /search changes query activation file-context benchmark tune sgrep bench recall-telemetry knowledge-gaps | changes query benchmark tune recall_telemetry retrieval_plan knowledge_gaps recall_feedback recall_gate search search_expand eval file_context |
 | snapshots | snapshot rollback | - |
-| store-migration | /state/migrate /state/rollback migrate-store | - |
+| store-migration | /store/move-into-vault /state/migrate /state/rollback migrate-store | - |
 | dream | /dream dream | dream dream_owner |
 | topics | /topic | topic |
 | commitments | intention trigger ideas decision recurrence obligation agenda | intention trigger idea_discovery recurrence decision obligation agenda pledge intake_pledges |
@@ -55,37 +55,49 @@ Each populated cell gives one file `src/<surface>/registrations/<owner>.ts` with
 | project-history | /partner git architect | codegraph_report |
 | install | /init /setup /doctor /onboarding /install-cli /install /bootstrap /uninstall init | /vault_health /second_brain_wiring |
 | pages | explorer board/open pulse/open pulse/watch | - |
-| serving | /mcp/token /mcp/shared | - |
+| serving | /mcp/token /mcp/shared | route_metrics |
 | cli | /help /completions /tool-call /mcp /brain | - |
 | mcp | - | /second_brain_capabilities artifact_get /tool_hydrate |
+
+This gives 35 CLI and 27 MCP registration files. `src/cli/store-move.ts` delegates the move to `core/store-migration`. Hypothesis 4 in `docs/module-catalogue.md` assigns protocol route latency to `core/serving`.
 
 A shared namespace owns its description and flags. It contains no copy of another owner's child. Assign additions on a newer base by the exposed operation and catalogue, retire absent names and record the differences.
 
 ### Decision 2. Original positions
 
-Give each contribution its original zero-based position among siblings at its full parent path, or in the complete unfiltered tool table. Keep positions with their registrations. Merge by increasing position within each sequence, independently of import order. Preserve intact subtrees in their original order. Positions never enter returned objects. No global name sequence, directory scan or alphabetical ordering.
+Give each contribution its original zero-based position among siblings at its full parent path, or in the complete unfiltered tool table. Keep positions with their registrations. Reject negative or non-integer positions and ties within a sequence before sorting. Merge by increasing position within each sequence, independently of import order. Preserve intact subtrees in their original order. Positions never enter returned objects. No global name sequence, directory scan or alphabetical ordering.
 
 Keep manifest exports at their existing path. Preserve object key order, omitted fields, flag order, freezing, explicit versus inherited JSON and lazy dispatch. Move the literal census `TEXT` entries with the help text for `brain log` and `brain profile`.
 
 ### Decision 3. Definitions and membership
 
-Register definitions individually by stable name when an array spans owners. For example `FEEDBACK_TOOLS` supplies rules, dream, notes and audit. Preserve each definition and handler pairing. Inline definitions in `tools.ts` can receive their existing local implementations without a reverse import. Retain the pulse description checked in `brain-tools.ts`.
+Register definitions individually by stable name when an array spans owners. For example `FEEDBACK_TOOLS` supplies rules, dream, notes and audit. Preserve each definition and handler pairing. Retain the pulse description checked in `brain-tools.ts`.
 
-Derive frozen `BRAIN_TOOLS` by original membership in table order. Writer scope filters that complete order before hydration. Other scopes append a fresh hydrate tool closing over the complete table including itself. Catalog hides tools on its returned view only, advertising the writer set, diagnostic and hydrate subject to existing hidden marks.
+Keep the five inline `ToolDefinition` objects and their `name:` declarations in `src/mcp/tools.ts` for `second_brain_capabilities`, `second_brain_status`, `second_brain_query`, `vault_health` and `brain_artifact_get`. Pass a local array of these definitions to the composer at table assembly. Registrations reference definitions by `tool:`. Use no `name:` declarations under `src/mcp/registrations/`, reverse import of `tools.ts` or second inventory in composition.
+
+The visibility census scans `name:` literals and constants in files importing note-content primitives and their immediate importers. `listVaultPages` qualifies `tools.ts`. Moving those definitions loses five entries, while declaring names beside imports from mixed families can add unrelated tools. Preserve the exact census population of 89 and its registry.
+
+Derive frozen `BRAIN_TOOLS` by original membership in table order. `src/mcp/registrations/mcp.ts` owns the `tool_hydrate` factory entry at its original table position. Filter writer scope in table order before instantiation, excluding that entry. For each full or catalog `buildToolTable` call, invoke its `buildHydrateTool` once with a callback returning the completed table including itself. No separate append in `tools.ts`. Catalog hides tools on its returned view only, advertising the writer set, diagnostic and hydrate subject to existing hidden marks.
 
 Keep writer membership and its separate original `WRITER_SET` position with each tool. Recall and minimal use that prefix followed by their respective additions in original window order. Preserve profile definitions, freezing, defaults and override logic in `profiles.ts`. Effective exposure and raw window order need separate comparisons.
 
 ### Decision 4. Timing preparation
 
-The wrappers pass their platform to `.github/scripts/test-timings.sh`. Keep the optional run ID, default lookup of the latest successful push to main in `ci.yml` and download of `<platform>-timings-*`. Combine available shards before filtering by tracked paths. Reject malformed inputs before publishing a run file. A successful fold never rewrites a starting map.
+Use `scripts/test-timings.ts` for portable fold and stage operations. The wrappers pass the platform and optional run ID to `.github/scripts/test-timings.sh`. Default to the latest successful push to main in `ci.yml` and download `<platform>-timings-*`. Combine available shards into normalized raw measurements without filtering by tracked paths. Only staging filters the replayed map to tracked paths. A selected subset is valid. No artifacts or an empty combined map is an error. Never synthesize samples for unmeasured tests.
 
-The existing fold averages the prior and measured durations. This depends on order. Replay the independent files by exact integer ID using the timing requirements in the spec. Restrict output to the exact normalized keys from `git ls-files -z -- 'tests/*.test.ts'`. Reject absolute paths, traversal, empty components and keys outside the test path format.
+Validate the entire fold before publishing a single immutable run file. Preserve the decimal ID as text. Compare canonical bytes on retry and publish without overwriting a concurrent winner. Never update the starting maps.
 
-Use `scripts/test-timings.ts` for portable preparation. Both CI jobs stage from the same revision into their existing temporary filenames. Preserve `--timings`, `--update-timings`, artifact names, uploads and Linux coverage. Compare Linux output against a separate pristine staged copy. Replace the literal copy assertion and the obsolete starting-map existence check in `tests/scripts/ci-validate-shards.test.ts` with checks of staging, consumption and effective tracked entries.
+Stage from the checked-out revision. Require a valid platform base. A missing run directory means zero runs. Inspect every entry in an existing directory without following links. Accept only regular files named with a canonical positive decimal ID followed by `.json`. Reject unexpected entries, unreadable data and invalid maps before publishing anything. For both operations reject absolute paths, empty components, dot segments and keys outside `tests/` or without the `.test.ts` suffix. Allow nested tests.
+
+Replay runs by increasing `BigInt` ID. Set an unknown weight to its first sample and otherwise use integer division of `BigInt(old) + BigInt(sample) + 1n` by `2n`. Convert the result back to a number. Keep only exact normalized keys listed by `git ls-files -z -- 'tests/*.test.ts'` after replay. Fail on inventory errors. Serialize both operations as version 1 JSON with `version` before `files`, sorted paths, two-space indentation and one final LF.
+
+Use one staging implementation for the merged `affected-tests` selector and shard jobs. Before any timing-based cut, supply the selector with the staged map for each platform it plans, through its timing input or a call to the same staging function. Preserve its selection, balancing, unknown-weight fallback and shard assignments. Never read a bare base as effective weights, use a mutable cache or repartition a selected shard. Documentation-only runs need no timing input. Daily and pre-release runs use the same preparation for the full suite.
+
+Each executing shard stages the same platform and revision into its own temporary input. Preserve the merged jobs' timing flags, artifact names and uploads. Give Bun only a writable copy for `--timings` and `--update-timings`. Where Linux checks for unchanged output, compare against a pristine staged copy. Upload only actual measurements and check Linux coverage exactly once per expected test against the selected set or the full inventory as appropriate.
 
 ### Decision 5. Integration
 
-Update `CLAUDE.md` for registration locations and both timing procedures. Apply the start-up smoke precedent of more than 5000 milliseconds per new test file on Windows. Run `.github/scripts/windows-timings.sh <run-id>` once if either new file exceeds it. For diverging Linux shard summaries run `.github/scripts/linux-timings.sh <run-id>` once.
+Update `CLAUDE.md` for registration locations, selection and both timing procedures. Apply the Windows start-up smoke threshold independently on both platforms. If either new test file takes more than 5000 ms on a platform, run `.github/scripts/<platform>-timings.sh <run-id>` once for that platform and run. Exactly 5000 ms does not qualify.
 
 Add new packed source paths to `package-files.txt`, retaining existing size ceilings and optional entries. `package.json` already ships `src/`.
 

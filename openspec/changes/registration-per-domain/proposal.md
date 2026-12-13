@@ -7,8 +7,8 @@ Unrelated features of Open Second Brain share a command manifest, tool registrie
 ## What Changes
 
 1. Split CLI and MCP registrations by planned module inside their existing entry units. Compose the same ordered surfaces through the existing exports.
-2. Make Windows and Linux timing folds independent by recording each run separately and composing the timing input before sharding.
-3. Deliver both changes and their compatibility evidence in one pull request. `tasks.md` defines the file and phase boundaries.
+2. Record Windows and Linux measurements separately per run. Supply the same replayed platform weights to test selection and execution.
+3. Share one pull request with `affected-tests`. Merge that branch before implementation and adapt the timing inputs to its selector and shard jobs. `tasks.md` defines the boundaries.
 
 ## Capabilities
 
@@ -18,6 +18,6 @@ Unrelated features of Open Second Brain share a command manifest, tool registrie
 
 ## Impact
 
-No handler relocation, new module declaration, dependency, public interface change or change to the separate dream server. The source distribution gains registration files. CI gains a deterministic timing preparation step.
+No handler relocation, new module declaration, dependency, public interface change or change to the separate dream server. The source distribution gains registration files. CI gains deterministic timing preparation. Preserve the `affected-tests` policy for documentation, import graph selection, daily runs and pre-release runs.
 
 No version bump, release heading or entry under `## [Unreleased]` in `CHANGELOG.md`. The change has no user-visible effect.

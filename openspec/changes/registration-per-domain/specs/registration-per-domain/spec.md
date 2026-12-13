@@ -17,7 +17,7 @@ Each represented planned module SHALL have one registration file in each entry u
 
 #### Scenario: An ambiguous contribution
 
-- **WHEN** assembly encounters a repeated path or tool name, a missing parent, a position collision within one sequence, repeated membership in a window or a tool reference with zero or multiple matching definitions
+- **WHEN** assembly encounters a repeated path or tool name, a missing parent, a negative or non-integer position, a position collision within one sequence, repeated membership in a window or a tool reference with zero or multiple matching definitions
 - **THEN** it fails with the offending path, name or sequence and position
 
 ### Requirement: The command tree retains its public contract
@@ -55,7 +55,7 @@ MCP SHALL preserve ordered tables and Brain subset, handlers, schemas, dispatch 
 
 ### Requirement: Independent compatibility evidence
 
-Existing CLI and MCP snapshot checks SHALL pass byte for byte against unchanged records. The unchanged start-up smoke test SHALL verify the current inventory and registry assembly. Manifest, feature catalog and live Hermes schema comparisons SHALL pass.
+Existing CLI and MCP snapshot checks SHALL pass byte for byte against unchanged records. The unchanged start-up smoke test SHALL verify the current inventory and registry assembly. Manifest, feature catalog and live Hermes schema comparisons SHALL pass. The visibility census SHALL retain the same 89 MCP tools and registry rows.
 
 #### Scenario: A permutation preserves the count
 
@@ -64,12 +64,17 @@ Existing CLI and MCP snapshot checks SHALL pass byte for byte against unchanged 
 
 ### Requirement: Independent timing folds
 
-A fold SHALL write only `.github/test-timings/<platform>/<run-id>.json` with combined raw shard measurements. Only `windows` and `linux` and canonical positive decimal run IDs are valid. Identical retries SHALL leave the file untouched. A conflicting retry, failed download, empty measurement set or malformed input SHALL fail with a diagnostic and leave all previous data intact.
+A fold SHALL write only `.github/test-timings/<platform>/<run-id>.json` with combined normalized raw shard measurements independent of the checkout inventory and previous weights. Only `windows` and `linux` and run IDs matching `^[1-9][0-9]*$` are valid. Identical retries SHALL leave the file untouched. A conflicting retry, failed download, empty measurement set or malformed input SHALL fail with a diagnostic and leave all previous data intact.
 
 #### Scenario: Independent branches measure the same test
 
 - **WHEN** separate branches fold different runs for the same platform from one base
 - **THEN** their written paths are disjoint and their union retains both measurements without a shared edit
+
+#### Scenario: A partial run is folded from different checkouts
+
+- **WHEN** the same selected shards are folded before and after a measured test is deleted
+- **THEN** both folds retain that sample, produce identical bytes and add no measurements for tests outside the shards
 
 #### Scenario: A run is repeated
 
@@ -78,7 +83,7 @@ A fold SHALL write only `.github/test-timings/<platform>/<run-id>.json` with com
 
 ### Requirement: Portable timing data
 
-Base maps, shard inputs and run files SHALL use version 1 with a `files` map of relative test paths to nonnegative safe integer milliseconds. Normalize backslashes to slashes, preserve case and compare exactly. Reject duplicate normalized keys within a map or across shards of one run. Emit sorted keys in code unit order and LF endings. Invalid data SHALL fail before publishing output or starting the suite.
+Base maps, shard inputs and run files SHALL use version 1 with a `files` map of relative test paths to nonnegative safe integer milliseconds. Normalize backslashes to slashes, preserve case and compare exactly. Reject duplicate normalized keys within a map or across shards of one run. Emit `version` then `files`, sorting file keys in code unit order with two-space indentation and one trailing LF. Invalid data SHALL fail before publishing output or starting the suite.
 
 #### Scenario: Ambiguous measurement
 
@@ -90,9 +95,18 @@ Base maps, shard inputs and run files SHALL use version 1 with a `files` map of 
 - **WHEN** a committed run contains a negative duration
 - **THEN** staging names that input and publishes no partial map
 
+### Requirement: Valid staging inputs
+
+Staging SHALL fail with a diagnostic naming the offending input and publish no output if `.github/<platform>-test-timings.json` is missing or malformed, a run is invalid, or an existing `.github/test-timings/<platform>/` cannot be read as a directory of regular files named `<canonical-positive-decimal-id>.json`. Inspect all entries. Reject links and any unexpected entry.
+
+#### Scenario: Invalid staging inputs
+
+- **WHEN** the base is absent or malformed, or the run directory contains `0123.json`, a stray text file, a subdirectory or a link
+- **THEN** staging identifies the input, leaves prior output untouched and stops before shard planning or execution
+
 ### Requirement: Deterministic shard input
 
-Each shard SHALL receive byte-identical version 1 JSON for its platform and revision. Start with `.github/<platform>-test-timings.json` and replay that platform's runs in increasing numeric ID order. First measurements set values. Later ones replace them with the mean rounded half up at each step. Keep unmeasured values. Emit only tracked test paths with known weights. Bun SHALL update only temporary copies.
+The selector and shards SHALL use byte-identical version 1 JSON per platform and revision. Replay that platform's runs over its base in increasing `BigInt` ID order. First samples set weights. Later samples replace them with the mean rounded half up at each step. Preserve unmeasured weights. Only staging SHALL filter the replayed map to tracked tests with known weights. Bun SHALL update only temporary copies.
 
 #### Scenario: Run order matters
 
@@ -102,9 +116,28 @@ Each shard SHALL receive byte-identical version 1 JSON for its platform and revi
 #### Scenario: Inventory changes
 
 - **WHEN** a measured path uses backslashes, another differs from the tracked spelling only in case, a third was deleted and a new test has no sample
-- **THEN** only the first gets an entry on either platform and Bun assigns unknown tests its median weight
+- **THEN** only the first gets an entry on either platform and unknown tests retain the existing fallback weight of each consumer
 
 #### Scenario: No runs yet
 
 - **WHEN** the platform has no run directory
 - **THEN** staging yields the starting map restricted to tracked tests
+
+### Requirement: Timing integration with affected tests
+
+CI SHALL preserve `affected-tests` selection and cut shards from the staged platform weights. Each selected test SHALL run exactly once per executing platform. A missing weight SHALL never remove a test. Upload only actual measurements. Linux coverage SHALL verify the expected set for the run.
+
+#### Scenario: Documentation only
+
+- **WHEN** an ordinary change touches only documentation
+- **THEN** no tests run and no timing artifacts are required
+
+#### Scenario: Import graph selection
+
+- **WHEN** an ordinary code change reaches a subset of tests and a run file changes their relative weights
+- **THEN** the selector uses the replayed weights to partition that subset on each platform and each shard runs its assigned tests without another cut
+
+#### Scenario: Complete suite
+
+- **WHEN** CI runs daily or before a release
+- **THEN** the same timing preparation applies to the complete tracked suite regardless of the change set
