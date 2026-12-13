@@ -8,7 +8,7 @@ A caller can give Open Second Brain a store root and a device and still use anot
 
 Give the catalogue's planned store one declared door. Make the inputs to an open explicit, bind reads and writes to its lifetime and keep the existing store format. Put the protocol behind both the door and existing product calls. Record which files still belong to other subjects and what ends each exception.
 
-Declare `core/store-engine` through in-place extraction after the composition, relocation and storage cuts. Provide device-free reads, explicit shared state and tier 2 evidence. No whole-file moves or new shims. The change includes the contract page, tests, model and compatibility proof in one pull request.
+Declare `core/store-engine` through in-place extraction after the composition, relocation and storage cuts. Provide device-free reads, reads by path for stores that cannot be opened, explicit shared state and tier 2 evidence. No whole-file moves or new shims. The change ships in two pull requests with their own acceptance: the model and the read side first, then the write side, conformance and the archive. Together they carry the contract page, tests, model and compatibility proof.
 
 ## Capabilities
 

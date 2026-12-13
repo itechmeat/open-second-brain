@@ -6,8 +6,8 @@ Open Second Brain SHALL expose one tier 2 storage module at `src/core/store-engi
 
 #### Scenario: The implementation diff is checked
 
-- **WHEN** changes are compared with the integrated input
-- **THEN** the Decision 8 list permits the retirement and collection adapters, both view-writer input shapes, the six existing fault tests and affected rows of `tests/mcp/lane-private-partition-reach-census.tsv`, and excludes relocation bookkeeping
+- **WHEN** the changes of each pull request of Decision 9 are compared with its base
+- **THEN** the Decision 8 list permits the retirement and collection adapters, the format text leaf, both view-writer input shapes, the six existing fault tests, the verified-prefix pin test and affected rows of `tests/mcp/lane-private-partition-reach-census.tsv`, and excludes relocation bookkeeping
 
 #### Scenario: An outside caller reaches the engine
 
@@ -26,8 +26,8 @@ Open Second Brain SHALL expose one tier 2 storage module at `src/core/store-engi
 
 #### Scenario: A failure crosses the boundary
 
-- **WHEN** a legacy caller receives an engine lock, envelope or unsafe path error
-- **THEN** the old and door constructors are identical, `instanceof` succeeds for `LockBusyError`, `EnvelopeError` or `StoreUnsafePathError` as applicable and existing recovery still runs
+- **WHEN** a legacy caller receives any error class the door exports, from an open, an initialisation, an append, a lock, an envelope or an unsafe path
+- **THEN** the old and door constructors are identical for every such class, `instanceof` and the discriminants agree across both interfaces and existing recovery still runs
 
 #### Scenario: An old writer and a new reader
 
@@ -63,10 +63,20 @@ The engine SHALL obtain every store, local state location, device, time input an
 - **WHEN** a command verifies once, a hook opts into persistent trust and another handle disables trust
 - **THEN** the command starts empty, the opted-in writable handle flushes eligible dirty prefixes on close and the independent reader verifies without trusting either scope
 
+#### Scenario: Legacy calls share the engine state
+
+- **WHEN** a legacy read raises a clock floor, a legacy caller reads prefix statistics or asks whether this process appended a shard, and an engine handle shares the same resources
+- **THEN** both interfaces see the same floor, counters and append evidence, and a second resource object sees none of them
+
 #### Scenario: A direct write requires enforcement
 
 - **WHEN** the write check is unavailable, isolation fails, a pending freeze marker settles or a recorded requirement blocks the last input
 - **THEN** even a direct batch fails before clock advancement, blob creation or line publication and preserves the applicable refusal
+
+#### Scenario: A second write admission appears
+
+- **WHEN** a source file under `src/` defines another `assertWriteAllowed` or passes the door's `openStore` an admission that `storeWriteAdmission()` did not produce
+- **THEN** the write-site census fails and names the file
 
 #### Scenario: A closed handle is reused
 
@@ -109,7 +119,7 @@ Only explicit initialisation SHALL create a store or add a requested partition. 
 
 ### Requirement: Device-free reads respect held partitions
 
-The door SHALL expose `openStoreReadOnly(context)` without a device and `listShards(handle, partition, ref)` returning `ShardEntry[]`. Both handle modes SHALL enforce partition membership on listing and both read operations. Read-only handles SHALL leave synced files, local markers, clock and ledgers untouched. Seen recording SHALL be scoped explicitly by `recordSeen`.
+The door SHALL expose `openStoreReadOnly(context)` without a device and `listShards(handle, partition, ref)` returning `ShardEntry[]`. Both handle modes SHALL enforce partition membership on listing and on every handle read. Read-only handles SHALL leave synced files, local markers, clock and ledgers untouched. Seen recording SHALL be scoped explicitly by `recordSeen`.
 
 #### Scenario: Reading without a local device
 
@@ -123,8 +133,22 @@ The door SHALL expose `openStoreReadOnly(context)` without a device and `listSha
 
 #### Scenario: An unheld partition is requested
 
-- **WHEN** either handle mode receives a partition outside `handle.partitions` in `listShards`, `readShard` or `readStreamRecords`
+- **WHEN** either handle mode receives a partition outside `handle.partitions` in `listShards`, `readShard`, `scanShard` or `readStreamRecords`
 - **THEN** each throws `PartitionUnavailableError` before I/O, distinct from an empty stream on a held partition
+
+### Requirement: Reads by path need no open store
+
+The door SHALL expose the path reads `listShardFiles`, `readShardFile` and `scanShardFile`. They SHALL need no handle, SHALL take prefix trust and the state base only explicitly and SHALL change no store, clock, seen or append state.
+
+#### Scenario: A store cannot be opened
+
+- **WHEN** a root has mixed identities or has lost a held partition and a doctor reads its shards by path
+- **THEN** `openStoreReadOnly` refuses while `listShardFiles`, `readShardFile` and `scanShardFile` without persistent trust still return their entries and diagnostics, raise no clock floor, record nothing and leave every byte unchanged
+
+#### Scenario: A legacy reader keeps the receive rule
+
+- **WHEN** a legacy caller reads a shard by path and then writes to the same store with a wall clock behind the newest stamp it read
+- **THEN** the legacy adapter raised the floor before handing each record on, so the write orders after that stamp, while a direct path read alone raises no floor
 
 ### Requirement: Appends and reads preserve the storage protocol
 
@@ -145,9 +169,14 @@ The engine SHALL preserve the published store format, ordering, device-local dur
 - **WHEN** two writers at fixed wall time contend for the same device clock and shard under the bounded clock-lock exclusion of Decision 6
 - **THEN** the acknowledged occurrences carry distinct stamps and a send after restart exceeds both
 
+#### Scenario: A legacy lock holder meets an engine append
+
+- **WHEN** a legacy caller holds a shard or clock target while an engine append needs it, or an engine append holds it while a legacy caller waits
+- **THEN** the waiting side waits until release, or refuses with `LockBusyError` when the hold outlasts its budget, under the same stale rule, and neither writes inside the other's critical section
+
 #### Scenario: A partial write
 
-- **WHEN** a batch fails after a shard was written and before another was written and the handle closes in `finally`
+- **WHEN** a batch fails after a shard was written and before another was written, whether from the filesystem, an `onShardAppended` observer or the legacy `afterShard` option, and the handle closes in `finally`
 - **THEN** an outer catch can still call `appendedBeforeFailure(error)` to identify completed inputs by original position, unwritten positions are undefined and the next writer can take the lock
 
 #### Scenario: Bytes arrive late
