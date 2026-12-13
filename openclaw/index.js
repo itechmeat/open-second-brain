@@ -12131,6 +12131,9 @@ var init_caller_reach = __esm(() => {
 function activeStoreReadView() {
   return active;
 }
+function isInputKind(kind) {
+  return kind === SIGNAL_KIND || kind === PREFERENCE_EVIDENCE_KIND;
+}
 function isInputRecord(record) {
   if (record.kind === SIGNAL_KIND || record.kind === PREFERENCE_EVIDENCE_KIND)
     return true;
@@ -12204,6 +12207,9 @@ ${options.cacheKey}`, view.token, () => readStreamRecords(root, partition, ref, 
   }));
   const records = [...below.records];
   const unreadable = [...below.unreadable];
+  let skippedPending = below.skippedPending;
+  const pendingBlobs = [...below.pendingBlobs];
+  const pendingKinds = new Map(below.pendingKinds);
   const seen = new Set(below.records.map((record) => record.id));
   const partitionRoot = partitionDir(root, partition);
   const offsets = boundaryOf(view, partition, folder);
@@ -12220,8 +12226,17 @@ ${options.cacheKey}`, view.token, () => readStreamRecords(root, partition, ref, 
     const offset = offsets.get(shard.rel) ?? 0;
     try {
       const scan = scanShard(shard.path, { partitionRoot, ...offset > 0 ? { offset } : {} }, (r) => {
-        if (r.bodyState === "pending")
+        if (r.bodyState === "pending") {
+          if (!keep(r.record) || isInputKind(r.record.kind) || seen.has(r.record.id))
+            return;
+          seen.add(r.record.id);
+          skippedPending = true;
+          pendingKinds.set(r.record.kind, (pendingKinds.get(r.record.kind) ?? 0) + 1);
+          const sha = r.record.body[BLOB_REF_KEY];
+          if (typeof sha === "string" && !pendingBlobs.includes(sha))
+            pendingBlobs.push(sha);
           return;
+        }
         if (!keep(r.record) || isInputRecord(r.record) || seen.has(r.record.id))
           return;
         seen.add(r.record.id);
@@ -12233,13 +12248,21 @@ ${options.cacheKey}`, view.token, () => readStreamRecords(root, partition, ref, 
       unreadable.push(shard.rel);
     }
   }
-  return { ...below, records, unreadable: [...new Set(unreadable)] };
+  return {
+    ...below,
+    records,
+    unreadable: [...new Set(unreadable)],
+    skippedPending,
+    pendingBlobs,
+    pendingKinds
+  };
 }
 function monthOfShard(rel) {
   return rel.slice(rel.lastIndexOf("/") + 1).slice(0, 7);
 }
 var belowCache = null;
 var init_viewed_read = __esm(() => {
+  init_constants();
   init_read_view();
   init_reader();
   init_shard_list();
