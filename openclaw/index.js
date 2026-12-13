@@ -12343,6 +12343,7 @@ function build(store, checkpoint, until, view) {
     pinned.set(partition, foldPinned(read.records.filter((r) => r.kind === PINNED_SET_KIND || r.kind === PINNED_CLEAR_KIND)));
   }
   const degraded = unreadable.length > 0;
+  const readWhole = !degraded && !skippedPending;
   const privateIds = new Set(all.filter((e) => e.partition === "private").map((e) => e.record.id));
   const fold = foldPreferences(all.map((e) => e.record));
   const preferences = new Map;
@@ -12353,7 +12354,8 @@ function build(store, checkpoint, until, view) {
       state,
       private: degraded || inPrivate || markedPrivate,
       sharedCounters: sharedCountersOf(state.history, privateIds),
-      privateRecordIds: new Set(state.history.filter((record) => privateIds.has(record.id)).map((record) => record.id))
+      privateRecordIds: new Set(state.history.filter((record) => privateIds.has(record.id)).map((record) => record.id)),
+      readWhole
     });
   }
   const signals = new Map;
