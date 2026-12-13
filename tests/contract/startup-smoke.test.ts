@@ -337,6 +337,8 @@ function runSmoke(root: string, registries: boolean): SmokeRun {
       stdout: "pipe",
       stderr: "pipe",
       timeout: CHILD_TIMEOUT_MS,
+      // A module that handles SIGTERM and stalls would outlive the timeout.
+      killSignal: "SIGKILL",
     },
   );
   const stdout = child.stdout.toString();
