@@ -50,3 +50,10 @@ The checker needs Java 17 or newer. On its first use Quint downloads
 Apalache, about 190 MB, into `QUINT_HOME` (by default `~/.quint`); set
 `QUINT_HOME` to keep it elsewhere. The CI job `verification` runs the
 same commands on Linux with a cached `QUINT_HOME`.
+
+Quint 0.35.0 asks for tar 7, which the OSV scan of `bun.lock` refuses.
+`package.json` overrides tar to 8.1.8, and
+`patches/@informalsystems%2Fquint@0.35.0.patch` changes the one call
+that unpacks Apalache to the form tar 8 keeps: it unpacks the archive
+file instead of piping a stream into tar. Drop both once a Quint release
+asks for tar 8.
