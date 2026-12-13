@@ -1,0 +1,273 @@
+import { describe, expect, test } from "bun:test";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { disjointEdits } from "../../scripts/relocation/references.ts";
+import { FOLLOW_UP } from "../../scripts/relocation/run.ts";
+import { SHIM_PREFIX } from "../../scripts/relocation/types.ts";
+import { readTree, relocationFixtures, snapshotTree, UNTIL } from "../helpers/relocation-tree.ts";
+
+const { tree, plan, run } = relocationFixtures();
+
+const A = "src/cli/a.ts";
+const A_NEW = "src/core/moved/a.ts";
+const BODY = `export const a = 1;\n`;
+const SHIM_LINE = `${SHIM_PREFIX}${UNTIL}\n`;
+
+function moveOk(root: string, ...moves: Array<[string, string]>) {
+  const result = run(root, "move", plan(...moves));
+  expect(result.report.refusals).toEqual([]);
+  expect(result.exitCode).toBe(0);
+  return result.report;
+}
+
+describe("the moved file and the exact shim", () => {
+  test("a file without a default export leaves a two-line shim", () => {
+    const root = tree({ [A]: BODY });
+    const report = moveOk(root, [A, A_NEW]);
+    expect(readTree(root, A)).toBe(`${SHIM_LINE}export * from "../core/moved/a.ts";\n`);
+    expect(readTree(root, A_NEW)).toBe(BODY);
+    expect(report.created).toEqual([A_NEW]);
+    expect(report.edited).toEqual([{ path: A, replacements: 1 }]);
+    expect(report.moves).toEqual([{ from: A, to: A_NEW, state: "fresh" }]);
+    expect(report.followUp).toEqual([FOLLOW_UP.manifest, FOLLOW_UP.format].toSorted());
+  });
+
+  test.each([
+    ["a default declaration", `export default function run(): void {}\n`],
+    ["a default expression", `const a = 1;\nexport default a;\n`],
+    ["an export specifier named default", `const a = 1;\nexport { a as default };\n`],
+  ])("%s adds the third line", (_name, body) => {
+    const root = tree({ [A]: body });
+    moveOk(root, [A, A_NEW]);
+    expect(readTree(root, A)).toBe(
+      `${SHIM_LINE}export * from "../core/moved/a.ts";\nexport { default } from "../core/moved/a.ts";\n`,
+    );
+  });
+
+  test("downward and upward moves adjust relative specifiers and keep extensions", () => {
+    const root = tree({
+      [A]: `import { b } from "./b.ts";\nimport data from "./data.json" with { type: "json" };\nexport const a = [b, data];\n`,
+      "src/cli/b.ts": `export const b = 2;\n`,
+      "src/cli/data.json": `{}\n`,
+      "src/core/x/deep/c.ts": `export { b } from "../../../cli/b.ts";\nexport type T = import("../../../cli/b.ts").B;\n`,
+    });
+    moveOk(root, [A, "src/cli/deep/er/a.ts"], ["src/core/x/deep/c.ts", "src/core/y/c.ts"]);
+    expect(readTree(root, "src/cli/deep/er/a.ts")).toBe(
+      `import { b } from "../../b.ts";\nimport data from "../../data.json" with { type: "json" };\nexport const a = [b, data];\n`,
+    );
+    expect(readTree(root, "src/core/y/c.ts")).toBe(
+      `export { b } from "../../cli/b.ts";\nexport type T = import("../../cli/b.ts").B;\n`,
+    );
+  });
+
+  test("two files that import each other point at their new paths", () => {
+    const root = tree({
+      [A]: `import { b } from "./b.ts";\nexport const a = () => b;\n`,
+      "src/cli/b.ts": `import { a } from "./a.ts";\nexport const b = () => a;\n`,
+    });
+    moveOk(root, [A, A_NEW], ["src/cli/b.ts", "src/core/other/b.ts"]);
+    expect(readTree(root, A_NEW)).toBe(
+      `import { b } from "../other/b.ts";\nexport const a = () => b;\n`,
+    );
+    expect(readTree(root, "src/core/other/b.ts")).toBe(
+      `import { a } from "../moved/a.ts";\nexport const b = () => a;\n`,
+    );
+  });
+
+  test("carriage returns survive and importers stay as they are", () => {
+    const body = `import { b } from "./b.ts";\r\nexport const a = b;\r\n`;
+    const user = `import { a } from "./a.ts";\nexport const u = a;\n`;
+    const testFile = `import { a } from "../src/cli/a.ts";\nconst m = await import("../src/cli/a.ts");\n`;
+    const root = tree({
+      [A]: body,
+      "src/cli/b.ts": BODY,
+      "src/cli/user.ts": user,
+      "tests/a.test.ts": testFile,
+    });
+    moveOk(root, [A, A_NEW]);
+    expect(readTree(root, A_NEW)).toBe(
+      `import { b } from "../../cli/b.ts";\r\nexport const a = b;\r\n`,
+    );
+    expect(readTree(root, "src/cli/user.ts")).toBe(user);
+    expect(readTree(root, "tests/a.test.ts")).toBe(testFile);
+  });
+
+  test.each([
+    ["a missing relative target", `import { x } from "./missing.ts";\nexport { x };\n`],
+    [
+      "a missing resource",
+      `import d from "./missing.json" with { type: "json" };\nexport { d };\n`,
+    ],
+    [
+      "a target outside the repository",
+      `import d from "../../../x.json" with { type: "json" };\nexport { d };\n`,
+    ],
+  ])("%s is refused before any file is created", (_name, body) => {
+    const root = tree({ [A]: body });
+    const before = snapshotTree(root);
+    const result = run(root, "move", plan([A, A_NEW]));
+    expect(result.exitCode).toBe(1);
+    expect(result.report.refusals.map((r) => r.code)).toEqual(["unresolved"]);
+    expect(snapshotTree(root)).toEqual(before);
+  });
+});
+
+describe("references that are not imports", () => {
+  test("whole paths only, in the reference set only", () => {
+    const mention = `See ${A} and ${A}.bak, x${A}, ${A}x, ${A}/y, (${A}). Done: ${A}.\n`;
+    const changed = `See ${A_NEW} and ${A}.bak, x${A}, ${A}x, ${A}/y, (${A_NEW}). Done: ${A_NEW}.\n`;
+    const included = [
+      "README.md",
+      "docs/guide.md",
+      "skills/s/SKILL.md",
+      "hooks/hooks.json",
+      "openspec/specs/x/spec.md",
+      ".github/workflows/ci.yml",
+      "install/setup.sh",
+      "scripts/tool.ts",
+      "plugins/hermes/notes.md",
+      "src/cli/note.md",
+      "tests/notes.md",
+    ];
+    const excluded = [
+      "CHANGELOG.md",
+      "docs/brainstorm/x.md",
+      "docs/plans/x.md",
+      "docs/legacy-skills/x.md",
+      "openspec/changes/c/design.md",
+      "tests/fixtures/released-stores/x.txt",
+      "scripts/node_modules/pkg/x.md",
+      "src/core/m/module.json",
+      "package-files.txt",
+      "openclaw/index.js",
+      "docs/catalog/INDEX.md",
+      "plugins/codex/skills/s/SKILL.md",
+      "plugins/codex/.codexignore",
+      "plugins/codex/LICENSE",
+      "plugins/codex/README.md",
+      "plugins/codex/SECURITY.md",
+      "plugins/codex/hooks/hooks.json",
+      "notes/outside.md",
+      "openspec/project.md",
+    ];
+    const files: Record<string, string> = { [A]: BODY };
+    for (const path of [...included, ...excluded]) files[path] = mention;
+    files["src/core/z/old.ts"] = `${SHIM_PREFIX}${A} is gone\nexport * from "../q/r.ts";\n`;
+    files["src/core/q/r.ts"] = BODY;
+    const root = tree(files);
+    const report = moveOk(root, [A, A_NEW]);
+    for (const path of included) expect([path, readTree(root, path)]).toEqual([path, changed]);
+    for (const path of excluded) expect([path, readTree(root, path)]).toEqual([path, mention]);
+    expect(readTree(root, "src/core/z/old.ts")).toBe(files["src/core/z/old.ts"]!);
+    expect(report.edited).toContainEqual({ path: "docs/guide.md", replacements: 3 });
+    expect(report.notes).toContain(`src/core/m/module.json names ${A}`);
+    expect(report.followUp).toEqual(
+      [FOLLOW_UP.manifest, FOLLOW_UP.format, FOLLOW_UP.mirrors].toSorted(),
+    );
+  });
+
+  test("NUL data and invalid UTF-8 are left alone", () => {
+    const root = tree({ [A]: BODY });
+    const nul = Buffer.concat([Buffer.from(`${A}\n`), Buffer.from([0])]);
+    const invalid = Buffer.concat([Buffer.from(`${A}\n`), Buffer.from([0xff, 0xfe])]);
+    writeFileSync(join(root, "docs-nul.md"), nul);
+    writeFileSync(join(root, "README.md"), invalid);
+    moveOk(root, [A, A_NEW]);
+    expect(readFileSync(join(root, "docs-nul.md"))).toEqual(nul);
+    expect(readFileSync(join(root, "README.md"))).toEqual(invalid);
+  });
+
+  test("mock paths as literals and same-file constants, and computed ones as notes", () => {
+    const test1 = `import { mock } from "bun:test";\nmock.module("../src/cli/a.ts", () => ({}));\nmock.module("node:fs", () => ({}));\n`;
+    const test2 = `const TARGET = "../../src/cli/a.ts";\nmock.module(TARGET, () => ({}));\n`;
+    const test3 = `import { join } from "node:path";\nmock.module(join("..", "src"), () => ({}));\nfunction f(p: string) { mock.module(p, () => ({})); }\n`;
+    const test4 = `const TARGET = "../src/cli/a.ts";\nfunction g(TARGET: string) { mock.module(TARGET, () => ({})); }\nmock /* spaced */ .module("../src/cli/a.ts", () => ({}));\n`;
+    const root = tree({
+      [A]: BODY,
+      "tests/one.test.ts": test1,
+      "tests/deep/two.test.ts": test2,
+      "tests/three.test.ts": test3,
+      "tests/four.test.ts": test4,
+    });
+    const report = moveOk(root, [A, A_NEW]);
+    expect(readTree(root, "tests/one.test.ts")).toBe(
+      test1.replace("../src/cli/a.ts", "../src/core/moved/a.ts"),
+    );
+    expect(readTree(root, "tests/deep/two.test.ts")).toBe(
+      test2.replace("../../src/cli/a.ts", "../../src/core/moved/a.ts"),
+    );
+    expect(readTree(root, "tests/three.test.ts")).toBe(test3);
+    expect(readTree(root, "tests/four.test.ts")).toBe(
+      test4.replace('module("../src/cli/a.ts"', 'module("../src/core/moved/a.ts"'),
+    );
+    expect(report.notes).toEqual([
+      "unreadable mock argument: tests/four.test.ts:2:42",
+      "unreadable mock argument: tests/three.test.ts:2:13",
+      "unreadable mock argument: tests/three.test.ts:3:37",
+    ]);
+  });
+
+  test("a declaration naming a plan path by its path relative to src", () => {
+    const declaration = `{ "exceptions": [{ "imports": "cli/a.ts", "until": "later" }] }\n`;
+    const root = tree({ [A]: BODY, "src/core/m/module.json": declaration });
+    const report = moveOk(root, [A, A_NEW]);
+    expect(report.notes).toEqual([`src/core/m/module.json names ${A}`]);
+    expect(readTree(root, "src/core/m/module.json")).toBe(declaration);
+  });
+});
+
+describe("regeneration commands", () => {
+  test.each([
+    ["docs/catalog/area.json", FOLLOW_UP.catalog],
+    ["skills/s/SKILL.md", FOLLOW_UP.mirrors],
+    ["hooks/hooks.json", FOLLOW_UP.mirrors],
+    ["README.md", FOLLOW_UP.mirrors],
+    ["SECURITY.md", FOLLOW_UP.mirrors],
+  ])("an edit of %s", (path, command) => {
+    const named = tree({ [A]: BODY, [path]: `"${A}"\n` });
+    expect(moveOk(named, [A, A_NEW]).followUp).toContain(command);
+    const without = tree({ [A]: BODY, [path]: `nothing\n` });
+    expect(moveOk(without, [A, A_NEW]).followUp).not.toContain(command);
+  });
+
+  test("the OpenClaw bundle through every step, also through a shim", () => {
+    const files = {
+      "src/openclaw/index.ts": `import { x } from "./x.ts";\nimport { y } from "./y.ts";\nexport { x, y };\n`,
+      "src/openclaw/y.ts": `import { a } from "../cli/a.ts";\nexport const y = a;\n`,
+      "src/openclaw/x.ts": `import { a } from "../core/old/via.ts";\nexport const x = a;\n`,
+      "src/core/old/via.ts": `// relocation-shim: remove when earlier\nexport * from "../../cli/a.ts";\n`,
+      [A]: BODY,
+    };
+    const root = tree(files);
+    const move = moveOk(root, [A, A_NEW]);
+    expect(move.followUp).toContain(FOLLOW_UP.openclaw);
+    expect(readTree(root, "src/core/old/via.ts")).toBe(
+      `// relocation-shim: remove when earlier\nexport * from "../moved/a.ts";\n`,
+    );
+    const rewrite = run(root, "rewrite", plan([A, A_NEW]));
+    expect(rewrite.exitCode).toBe(0);
+    expect(rewrite.report.edited).toEqual([{ path: "src/openclaw/y.ts", replacements: 1 }]);
+    expect(rewrite.report.followUp).toEqual([FOLLOW_UP.format, FOLLOW_UP.openclaw].toSorted());
+    const remove = run(root, "remove", plan([A, A_NEW]));
+    expect(remove.exitCode).toBe(0);
+    expect(remove.report.followUp).toEqual([FOLLOW_UP.openclaw, FOLLOW_UP.manifest].toSorted());
+
+    const apart = tree({
+      ...files,
+      "src/openclaw/x.ts": `export const x = 1;\n`,
+      "src/openclaw/y.ts": `export const y = 1;\n`,
+    });
+    expect(moveOk(apart, [A, A_NEW]).followUp).not.toContain(FOLLOW_UP.openclaw);
+  });
+});
+
+describe("overlapping reference edits", () => {
+  test("at one start the longer edit is kept, in either order", () => {
+    const short = { start: 4, end: 14, text: "src/b/x.ts" };
+    const long = { start: 4, end: 21, text: "src/b/y.ts" };
+    const later = { start: 30, end: 35, text: "z" };
+    expect(disjointEdits([short, long, later])).toEqual([long, later]);
+    expect(disjointEdits([long, short, later])).toEqual([long, later]);
+  });
+});

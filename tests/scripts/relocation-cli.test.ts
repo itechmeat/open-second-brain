@@ -1,0 +1,130 @@
+import { describe, expect, test } from "bun:test";
+import { existsSync, statSync } from "node:fs";
+import { join } from "node:path";
+
+import { buildGraph } from "../../scripts/boundaries/graph.ts";
+import {
+  classify,
+  freshMoveRefusal,
+  isPlanSource,
+  TreeFacts,
+} from "../../scripts/relocation/classify.ts";
+import { listReferenceCandidates } from "../../scripts/relocation/references.ts";
+import { importersOf } from "../../scripts/relocation/steps.ts";
+import type { ImporterPair, Plan, Report } from "../../scripts/relocation/types.ts";
+import { isShimBytes, Workspace } from "../../scripts/relocation/workspace.ts";
+import { CLI_CHILD_LIMIT_MS, CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { relocationFixtures, snapshotTree, UNTIL } from "../helpers/relocation-tree.ts";
+
+const { tree, planFile, plan } = relocationFixtures();
+
+const REPO_ROOT = join(import.meta.dir, "..", "..");
+const SCRIPT = join(REPO_ROOT, "scripts", "relocate.ts");
+const DRY_RUN_UNIT = "src/core/relocation-dry-run";
+
+interface CliResult {
+  readonly code: number;
+  readonly report: Report;
+}
+
+/** Run the command line; several calls may run at once. */
+async function cli(args: ReadonlyArray<string>, cwd: string): Promise<CliResult> {
+  const proc = Bun.spawn([process.execPath, SCRIPT, ...args, "--json"], {
+    cwd,
+    stdout: "pipe",
+    stderr: "pipe",
+    timeout: CLI_CHILD_LIMIT_MS,
+  });
+  const [text, errors, code] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ]);
+  if (proc.signalCode !== null) throw new Error(`relocate did not finish: ${errors}`);
+  return { code, report: JSON.parse(text) as Report };
+}
+
+describe("the command line", () => {
+  test(
+    "exits 0, 1 and 2 with one JSON object",
+    async () => {
+      const root = tree({ "src/cli/a.ts": `export const a = 1;\n` });
+      const before = snapshotTree(root);
+      const ok = await cli(
+        ["check", "--plan", planFile(plan(["src/cli/a.ts", "src/core/m/a.ts"]))],
+        root,
+      );
+      expect(ok.code).toBe(0);
+      expect(ok.report.moves).toEqual([
+        { from: "src/cli/a.ts", to: "src/core/m/a.ts", state: "fresh" },
+      ]);
+      const refused = await cli(
+        ["move", "--plan", planFile(plan(["src/cli/a.ts", "src/a.ts"]))],
+        root,
+      );
+      expect(refused.code).toBe(1);
+      expect(refused.report.refusals.map((r) => r.code)).toEqual(["target-invalid"]);
+      const bad = await cli(["move", "--plan", planFile({ until: UNTIL })], root);
+      expect(bad.code).toBe(2);
+      expect(bad.report.refusals.map((r) => r.code)).toEqual(["plan-invalid"]);
+      expect(snapshotTree(root)).toEqual(before);
+    },
+    CLI_SPAWN_BUDGET_MS,
+  );
+});
+
+describe("a dry run on the real tree", () => {
+  test(
+    "move and check change nothing and name the projected importers",
+    async () => {
+      const graph = buildGraph(REPO_ROOT);
+      const facts = new TreeFacts(REPO_ROOT, graph);
+      const workspace = new Workspace(REPO_ROOT);
+      let chosen: { plan: Plan; importers: ImporterPair[] } | null = null;
+      for (const file of graph.files) {
+        if (!isPlanSource(file.path) || file.path.startsWith(`${DRY_RUN_UNIT}/`)) continue;
+        if (isShimBytes(workspace.original(file.path)!)) continue;
+        const importers = importersOf(graph, file.path)
+          .filter((importer) => !isShimBytes(workspace.original(importer)!))
+          .toSorted()
+          .map((importer) => ({ from: file.path, importer }));
+        if (importers.length === 0) continue;
+        const name = file.path.slice(file.path.lastIndexOf("/") + 1);
+        const candidate: Plan = {
+          until: UNTIL,
+          moves: [{ from: file.path, to: `${DRY_RUN_UNIT}/${name}` }],
+        };
+        const move = candidate.moves[0]!;
+        const classification = classify(workspace, candidate, move);
+        if (!("state" in classification) || classification.state !== "fresh") continue;
+        if (freshMoveRefusal(facts, workspace, candidate, move) !== null) continue;
+        chosen = { plan: candidate, importers };
+        break;
+      }
+      expect(chosen).not.toBeNull();
+      const { plan: chosenPlan, importers } = chosen!;
+      const destination = chosenPlan.moves[0]!.to;
+      process.stdout.write(`relocation dry run picked ${chosenPlan.moves[0]!.from}\n`);
+
+      const stamp = (): string[] =>
+        listReferenceCandidates(REPO_ROOT).map((path) => {
+          const stats = statSync(join(REPO_ROOT, ...path.split("/")));
+          return `${path} ${stats.size} ${stats.mtimeMs}`;
+        });
+      const before = stamp();
+      const file = planFile(chosenPlan);
+      const [move, check] = await Promise.all([
+        cli(["move", "--plan", file, "--root", REPO_ROOT, "--dry-run"], REPO_ROOT),
+        cli(["check", "--plan", file, "--root", REPO_ROOT, "--dry-run"], REPO_ROOT),
+      ]);
+      expect(move.report.refusals).toEqual([]);
+      expect([move.code, check.code]).toEqual([0, 0]);
+      expect(move.report.created).toEqual([destination]);
+      expect(check.report.importers).toEqual(importers);
+      expect(stamp()).toEqual(before);
+      expect(existsSync(join(REPO_ROOT, ...destination.split("/")))).toBe(false);
+      expect(existsSync(join(REPO_ROOT, ...DRY_RUN_UNIT.split("/")))).toBe(false);
+    },
+    CLI_SPAWN_BUDGET_MS,
+  );
+});

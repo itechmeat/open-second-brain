@@ -60,6 +60,7 @@ The user documentation, grouped by what you are trying to do. Agents that instal
 
 - [Agent and contributor guide](../CLAUDE.md): versioning, plugin mirrors, Hermes plugin schemas, test shards, git hooks
 - [Module conventions](module-conventions.md): how the source tree is divided into modules, what a module exposes and declares, and how a file is relocated
+- [Verification](verification.md): how a protocol module is checked against a model, the result words, and what weakens a check
 - [Module catalogue](module-catalogue.md): the planned modules of the source tree, their layers, tiers and dependencies, and where change happens
 - [Releasing](releasing.md): how a release is published
 - [Security policy](../SECURITY.md): how to report a vulnerability

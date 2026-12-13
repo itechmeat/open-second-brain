@@ -19,21 +19,21 @@ function tokensOf(text: string): ReadonlySet<string> {
 
 describe("o2b mcp --scope arg validation", () => {
   test("invalid scope value exits 2 with a clear error", async () => {
-    const res = await runCli(["mcp", "--scope", "nope"], { stdin: "" });
+    const res = await runCli(["mcp", "--scope", "nope"]);
     expect(res.returncode).toBe(2);
     expect(res.stderr).toContain("--scope");
     expect(res.stderr).toMatch(/full.*writer|writer.*full/);
   });
 
   test("missing --scope value exits 2", async () => {
-    const res = await runCli(["mcp", "--scope"], { stdin: "" });
+    const res = await runCli(["mcp", "--scope"]);
     expect(res.returncode).toBe(2);
   });
 });
 
 describe("o2b mcp --host-target arg validation", () => {
   test("an unrecognised runtime exits 2 and lists the known ones", async () => {
-    const res = await runCli(["mcp", "--host-target", "nope"], { stdin: "" });
+    const res = await runCli(["mcp", "--host-target", "nope"]);
     expect(res.returncode).toBe(2);
     expect(res.stderr).toContain("--host-target");
     // Every known runtime, not just one of them: the refusal exists to
@@ -48,7 +48,6 @@ describe("o2b mcp --host-target arg validation", () => {
     const tmp = mkdtempSync(join(tmpdir(), "o2b-mcp-host-target-"));
     try {
       const res = await runCli(["mcp", "--probe", "--json", "--host-target", "cursor"], {
-        stdin: "",
         env: { VAULT_DIR: tmp },
       });
       expect(res.returncode).toBe(0);
@@ -130,7 +129,6 @@ describe("o2b mcp unknown --tool-profile", () => {
 
   test("from the flag: exits 2 naming the known profiles, serves nothing", async () => {
     const res = await runCli(["mcp", "--tool-profile", "minimall", "--probe", "--json"], {
-      stdin: "",
       env: { VAULT_DIR: tmp },
     });
     expect(res.returncode).toBe(2);
@@ -141,7 +139,6 @@ describe("o2b mcp unknown --tool-profile", () => {
 
   test("from the environment: the same refusal", async () => {
     const res = await runCli(["mcp", "--probe", "--json"], {
-      stdin: "",
       env: { VAULT_DIR: tmp, OPEN_SECOND_BRAIN_MCP_TOOL_PROFILE: "recal" },
     });
     expect(res.returncode).toBe(2);
@@ -177,7 +174,6 @@ describe("o2b mcp unknown --tool-profile", () => {
       for (const path of paths) {
         // oxlint-disable-next-line no-await-in-loop -- one child at a time
         const res = await runCli([...path.args, "--json"], {
-          stdin: "",
           env: { VAULT_DIR: tmp, ...path.env },
         });
         expect({
@@ -192,7 +188,6 @@ describe("o2b mcp unknown --tool-profile", () => {
 
   test("a known profile still starts", async () => {
     const res = await runCli(["mcp", "--tool-profile", "minimal", "--probe", "--json"], {
-      stdin: "",
       env: { VAULT_DIR: tmp },
     });
     expect(res.returncode).toBe(0);
@@ -216,7 +211,6 @@ describe("o2b mcp OPEN_SECOND_BRAIN_MCP_API_KEY", () => {
 
   test("a non-loopback bind without any key is refused", async () => {
     const res = await runCli(ARGS, {
-      stdin: "",
       env: { VAULT_DIR: tmp, OPEN_SECOND_BRAIN_MCP_API_KEY: "" },
     });
     expect(res.returncode).toBe(2);
@@ -225,7 +219,6 @@ describe("o2b mcp OPEN_SECOND_BRAIN_MCP_API_KEY", () => {
 
   test("the key from the environment satisfies the non-loopback requirement", async () => {
     const res = await runCli(ARGS, {
-      stdin: "",
       env: { VAULT_DIR: tmp, OPEN_SECOND_BRAIN_MCP_API_KEY: ENV_SUPPLIED_KEY },
     });
     expect(res.returncode).toBe(0);

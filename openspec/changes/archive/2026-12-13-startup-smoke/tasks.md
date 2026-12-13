@@ -75,8 +75,8 @@ Nothing else changes in any phase: no file under `src/`, `docs/`, `.githooks/`, 
 
 ## 7. Archive (same pull request)
 
-- [ ] 7.1 Tick this box and 7.2 first, so that the list holds no open box, as every archived list does. Then run `openspec archive startup-smoke --yes`. It moves this directory to `openspec/changes/archive/<date>-startup-smoke/` and writes `openspec/specs/startup-smoke/spec.md`.
-- [ ] 7.2 After the command: `openspec validate startup-smoke --type spec --strict` passes, and `git status --short --untracked-files=all` lists only paths under `openspec/`. Commit the archive on the branch, then push the branch and open the pull request with the summary.
+- [x] 7.1 Tick this box and 7.2 first, so that the list holds no open box, as every archived list does. Then run `openspec archive startup-smoke --yes`. It moves this directory to `openspec/changes/archive/<date>-startup-smoke/` and writes `openspec/specs/startup-smoke/spec.md`.
+- [x] 7.2 After the command: `openspec validate startup-smoke --type spec --strict` passes, and `git status --short --untracked-files=all` lists only paths under `openspec/`. Commit the archive on the branch, then push the branch and open the pull request with the summary.
 
 ## After CI (same pull request; a procedure without boxes, because the archived list holds none that is open)
 

@@ -638,6 +638,27 @@ export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Ma
       "install tests; it writes nothing itself and names no real per-user location",
   ],
   [
+    "scripts/store-golden.ts",
+    "a repository check run by the contract tests and by maintainers: it runs the golden store " +
+      "scenario in one temp-rooted scratch directory whose home and XDG directories it points " +
+      "the run at, and removes that directory on every exit path; it never runs on a user's " +
+      "machine as part of the product",
+  ],
+  [
+    "scripts/released-store-fixture.ts",
+    "a maintainer script: it unpacks a released tag and runs its scenario in one temp-rooted " +
+      "scratch directory with a scratch home and XDG directories, writes the fixture into the " +
+      "repository's own tests folder and removes the scratch directory on every exit path; it " +
+      "never runs on a user's machine as part of the product",
+  ],
+  [
+    "scripts/verification/runner.ts",
+    "a repository check run by CI and by maintainers: each model check runs in one temp-rooted " +
+      "scratch directory that the same run removes, and the Apalache download Quint keeps in " +
+      "QUINT_HOME is a maintainer's tool cache; it never runs on a user's machine as part of " +
+      "the product",
+  ],
+  [
     "src/core/discipline/legacy-jobs.ts",
     "it resolves the old job-file location only to read and identify entries left by a removed " +
       "installer; it changes no Hermes scheduler state and writes no path outside the vault",

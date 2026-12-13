@@ -1,0 +1,421 @@
+import { describe, expect, test } from "bun:test";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, join } from "node:path";
+
+import { APALACHE_VERSION, verifyModels } from "../../scripts/verify-models.ts";
+import type { CheckerCall } from "../../scripts/verification/runner.ts";
+import type { CheckerOutcome } from "../../scripts/verification/verdict.ts";
+import { tempDirs } from "../helpers/temp-dir.ts";
+
+const mkTemp = tempDirs();
+const REPO_ROOT = join(import.meta.dir, "..", "..");
+
+const PASS_OUT = "[ok] No violation found (3000ms).\n";
+/** The cross mark Quint prints before a violated definition. */
+const CROSS = String.fromCodePoint(0x274c);
+const violationOut = (name: string) =>
+  `[violation] Found an issue (2900ms).\n  ${CROSS} ${name}\nerror: found a counterexample\n`;
+const ONE_STATE = `{"states":[{"holders":{"#set":["a"]}}]}`;
+
+type Behaviour = "PASS" | "FAIL" | "INCONCLUSIVE" | "TIMEOUT" | "THROW" | "FAIL-NO-TRACE";
+
+/** A stand-in for Quint: answers each call by its index, records every call. */
+function standIn(answer: (call: CheckerCall, index: number) => Behaviour) {
+  const calls: CheckerCall[] = [];
+  const checker = async (call: CheckerCall): Promise<CheckerOutcome> => {
+    const index = calls.length;
+    calls.push(call);
+    expect(existsSync(call.itfPath)).toBe(false);
+    switch (answer(call, index)) {
+      case "PASS":
+        return { exitCode: 0, stdout: PASS_OUT, stderr: "" };
+      case "FAIL":
+        writeFileSync(call.itfPath, ONE_STATE);
+        return { exitCode: 1, stdout: violationOut(call.name), stderr: "" };
+      case "FAIL-NO-TRACE":
+        return { exitCode: 1, stdout: violationOut(call.name), stderr: "" };
+      case "TIMEOUT":
+        writeFileSync(join(call.cwd, "partial.txt"), "x");
+        return { exitCode: null, stdout: "", stderr: "" };
+      case "THROW":
+        throw new Error("cannot start");
+      default:
+        return { exitCode: 1, stdout: "error: Argument error\n", stderr: "" };
+    }
+  };
+  return { calls, checker };
+}
+
+/** The behaviour a correct sample has. */
+const EXPECTED_WORDS = (call: CheckerCall): Behaviour =>
+  call.name === "neverHeld" || call.main === "unguardedClaim" ? "FAIL" : "PASS";
+
+interface Entry {
+  id: string;
+  kind: string;
+  file: string;
+  main: string;
+  name: string;
+  maxSteps: number;
+  guards?: string;
+}
+
+const SAMPLE: Entry[] = [
+  { id: "inv", kind: "invariant", file: "model.qnt", main: "m", name: "safe", maxSteps: 4 },
+  {
+    id: "ctl",
+    kind: "control",
+    file: "controls.qnt",
+    main: "unguardedClaim",
+    name: "safe",
+    maxSteps: 4,
+    guards: "inv",
+  },
+  {
+    id: "wit",
+    kind: "witness",
+    file: "model.qnt",
+    main: "m",
+    name: "neverHeld",
+    maxSteps: 4,
+    guards: "inv",
+  },
+];
+
+function rootWith(protocols: Record<string, unknown>): string {
+  const root = mkTemp("o2b-verify-run-");
+  mkdirSync(join(root, "verification"));
+  for (const [name, list] of Object.entries(protocols)) {
+    const dir = join(root, "verification", name);
+    mkdirSync(dir);
+    writeFileSync(join(dir, "model.qnt"), "module m {}\n");
+    writeFileSync(join(dir, "controls.qnt"), "module bad {}\n");
+    if (list !== undefined) {
+      writeFileSync(
+        join(dir, "checks.json"),
+        typeof list === "string" ? list : JSON.stringify(list),
+      );
+    }
+  }
+  return root;
+}
+
+async function run(
+  argv: string[],
+  root: string,
+  answer: (call: CheckerCall, index: number) => Behaviour = EXPECTED_WORDS,
+  env = {},
+) {
+  const { calls, checker } = standIn(answer);
+  const result = await verifyModels([...argv, "--root", root, "--json"], {
+    checker,
+    env,
+    cwd: root,
+  });
+  return { ...result, calls, json: JSON.parse(result.output) as typeof result.report };
+}
+
+describe("lists and selections refused before any check", () => {
+  const without = (field: keyof Entry) =>
+    SAMPLE.map((entry, index) => {
+      if (index !== 0) return entry;
+      const copy: Record<string, unknown> = { ...entry };
+      delete copy[field];
+      return copy;
+    });
+  const cases: Array<[string, Record<string, unknown>]> = [
+    ["no protocol", {}],
+    ["a protocol without a list", { a: undefined }],
+    ["a list that is not JSON", { a: "{" }],
+    ["an empty list", { a: { checks: [] } }],
+    ["an unknown top key", { a: { checks: SAMPLE, more: 1 } }],
+    ["a missing field", { a: { checks: without("main") } }],
+    ["an unknown field", { a: { checks: [{ ...SAMPLE[0], extra: 1 }, ...SAMPLE.slice(1)] } }],
+    [
+      "guards on an invariant",
+      { a: { checks: [{ ...SAMPLE[0], guards: "inv" }, ...SAMPLE.slice(1)] } },
+    ],
+    [
+      "an unknown kind",
+      { a: { checks: [{ ...SAMPLE[0], kind: "liveness" }, ...SAMPLE.slice(1)] } },
+    ],
+    ["a repeated id", { a: { checks: [...SAMPLE, { ...SAMPLE[1] }] } }],
+    ["a missing model", { a: { checks: SAMPLE.map((e) => ({ ...e, file: "gone.qnt" })) } }],
+    [
+      "a model path with a backslash",
+      { a: { checks: SAMPLE.map((e) => ({ ...e, file: "x\\model.qnt" })) } },
+    ],
+    [
+      "a model path outside",
+      { a: { checks: SAMPLE.map((e) => ({ ...e, file: "../model.qnt" })) } },
+    ],
+    ["a zero bound", { a: { checks: SAMPLE.map((e) => ({ ...e, maxSteps: 0 })) } }],
+    ["a fractional bound", { a: { checks: SAMPLE.map((e) => ({ ...e, maxSteps: 1.5 })) } }],
+    ["an invariant alone", { a: { checks: [SAMPLE[0]] } }],
+    ["an invariant without a witness", { a: { checks: SAMPLE.slice(0, 2) } }],
+    [
+      "a control at a smaller bound",
+      { a: { checks: [SAMPLE[0], { ...SAMPLE[1], maxSteps: 3 }, SAMPLE[2]] } },
+    ],
+    [
+      "a guard that names no invariant",
+      { a: { checks: [SAMPLE[0], { ...SAMPLE[1], guards: "wit" }, SAMPLE[2]] } },
+    ],
+    ["an invalid later list", { a: { checks: SAMPLE }, b: { checks: [SAMPLE[0]] } }],
+    ["a control alone with a null guard", { a: { checks: [{ ...SAMPLE[1], guards: null }] } }],
+    [
+      "a model path below a file",
+      { a: { checks: SAMPLE.map((e) => ({ ...e, file: "model.qnt/child.qnt" })) } },
+    ],
+  ];
+  test.each(cases)("%s", async (_name, protocols) => {
+    const result = await run([], rootWith(protocols));
+    expect(result.exitCode).toBe(2);
+    expect(result.json.error).not.toBeNull();
+    expect(result.calls).toEqual([]);
+  });
+
+  test("a model whose name starts with two dots stays inside the protocol", async () => {
+    const root = rootWith({ a: { checks: SAMPLE.map((e) => ({ ...e, file: "..model.qnt" })) } });
+    writeFileSync(join(root, "verification", "a", "..model.qnt"), "module m {}\n");
+    const result = await run([], root);
+    expect(result.json.error).toBeNull();
+    expect(result.calls).toHaveLength(SAMPLE.length);
+  });
+
+  test("a missing verification folder", async () => {
+    const result = await run([], mkTemp("o2b-verify-empty-"));
+    expect([result.exitCode, result.calls.length]).toEqual([2, 0]);
+  });
+
+  test.each([
+    [["--only", "missing"]],
+    [["--only", ".."]],
+    [["--only", "."]],
+    [["--only", "a/b"]],
+    [["--only", "C:a"]],
+    [["--only", "a", "--self-test"]],
+    [["--only"]],
+    [["--bogus"]],
+  ])("the arguments %p", async (argv) => {
+    const result = await run(argv, rootWith({ a: { checks: SAMPLE } }));
+    expect([result.exitCode, result.calls.length]).toEqual([2, 0]);
+  });
+
+  test("a protocol linked from outside verification", async () => {
+    const root = rootWith({ a: { checks: SAMPLE } });
+    const outside = rootWith({ b: { checks: SAMPLE } });
+    const type = process.platform === "win32" ? "junction" : "dir";
+    symlinkSync(join(outside, "verification", "b"), join(root, "verification", "b"), type);
+    expect((await run([], root)).exitCode).toBe(2);
+    expect((await run(["--only", "b"], root)).exitCode).toBe(2);
+    const only = await run(["--only", "a"], root);
+    expect([only.exitCode, only.calls.length]).toEqual([0, 3]);
+  });
+
+  test("a model reached through a linked folder that leaves the protocol", async () => {
+    const root = rootWith({ a: { checks: SAMPLE.map((e) => ({ ...e, file: "sub/model.qnt" })) } });
+    const outside = mkTemp("o2b-verify-outside-");
+    writeFileSync(join(outside, "model.qnt"), "module m {}\n");
+    const type = process.platform === "win32" ? "junction" : "dir";
+    symlinkSync(outside, join(root, "verification", "a", "sub"), type);
+    const result = await run([], root);
+    expect([result.exitCode, result.calls.length]).toEqual([2, 0]);
+    expect(result.json.error).not.toBeNull();
+  });
+
+  test("a dangling link under verification", async () => {
+    const root = rootWith({ a: { checks: SAMPLE } });
+    const type = process.platform === "win32" ? "junction" : "dir";
+    symlinkSync(join(root, "gone"), join(root, "verification", "z"), type);
+    for (const argv of [[], ["--only", "z"]]) {
+      const result = await run(argv, root);
+      expect([result.exitCode, result.calls.length]).toEqual([2, 0]);
+      expect(result.json.error).not.toBeNull();
+    }
+  });
+});
+
+describe("runs with a stand-in checker", () => {
+  test("each check once, in list order, isolated and cleaned up", async () => {
+    const root = rootWith({ a: { checks: SAMPLE }, b: { checks: SAMPLE } });
+    const result = await run([], root, EXPECTED_WORDS, { FORCE_COLOR: "1", KEEP: "yes" });
+    expect(result.exitCode).toBe(0);
+    expect(result.json.checks.map((c) => `${c.protocol}/${c.id}:${c.actual}`)).toEqual([
+      "a/inv:PASS",
+      "a/ctl:FAIL",
+      "a/wit:FAIL",
+      "b/inv:PASS",
+      "b/ctl:FAIL",
+      "b/wit:FAIL",
+    ]);
+    const paths = result.calls.map((call) => call.itfPath);
+    expect(new Set(paths).size).toBe(6);
+    for (const call of result.calls) {
+      expect(call.env["NO_COLOR"]).toBe("1");
+      expect(call.env["FORCE_COLOR"]).toBeUndefined();
+      expect(call.env["KEEP"]).toBe("yes");
+      expect(call.env["APALACHE_VERSION"]).toBe(APALACHE_VERSION);
+      expect(existsSync(call.itfPath)).toBe(false);
+      expect(existsSync(dirname(call.cwd))).toBe(false);
+    }
+    expect(readdirSync(join(root, "verification", "a")).toSorted()).toEqual([
+      "checks.json",
+      "controls.qnt",
+      "model.qnt",
+    ]);
+  });
+
+  test("a trace and then a violation without one", async () => {
+    const root = rootWith({ a: { checks: SAMPLE } });
+    const result = await run([], root, (_call, index) => (index === 1 ? "FAIL" : "FAIL-NO-TRACE"));
+    expect(result.json.checks.map((c) => c.actual)).toEqual([
+      "INCONCLUSIVE",
+      "FAIL",
+      "INCONCLUSIVE",
+    ]);
+    expect(result.exitCode).toBe(1);
+  });
+
+  test.each([
+    [
+      "a passing control",
+      (c: CheckerCall) => (c.main === "unguardedClaim" ? "PASS" : EXPECTED_WORDS(c)),
+      ["a/ctl"],
+    ],
+    [
+      "a passing witness",
+      (c: CheckerCall) => (c.name === "neverHeld" ? "PASS" : EXPECTED_WORDS(c)),
+      ["a/wit"],
+    ],
+    [
+      "a failing invariant",
+      (c: CheckerCall) => (c.main === "m" && c.name === "safe" ? "FAIL" : EXPECTED_WORDS(c)),
+      ["a/inv"],
+    ],
+    [
+      "a timeout",
+      (c: CheckerCall) => (c.main === "m" && c.name === "safe" ? "TIMEOUT" : EXPECTED_WORDS(c)),
+      ["a/inv"],
+    ],
+    ["a failed start everywhere", () => "THROW", ["a/inv", "a/ctl", "a/wit"]],
+    [
+      "an inconclusive witness",
+      (c: CheckerCall) => (c.name === "neverHeld" ? "INCONCLUSIVE" : EXPECTED_WORDS(c)),
+      ["a/wit"],
+    ],
+  ] as const)("%s fails the run and is named, without a retry", async (_name, answer, named) => {
+    const root = rootWith({ a: { checks: SAMPLE } });
+    const result = await run([], root, answer as (c: CheckerCall) => Behaviour);
+    expect(result.exitCode).toBe(1);
+    expect(result.calls).toHaveLength(3);
+    expect(result.json.mismatches.map((m) => m.split(":")[0])).toEqual([...named]);
+    for (const call of result.calls) expect(existsSync(dirname(call.cwd))).toBe(false);
+  });
+});
+
+describe("the real sample", () => {
+  const snapshot = () =>
+    readdirSync(join(REPO_ROOT, "verification", "sample")).map((name) => [
+      name,
+      readFileSync(join(REPO_ROOT, "verification", "sample", name), "utf8"),
+    ]);
+
+  test("all protocols and --only sample give the three expected words", async () => {
+    for (const argv of [[], ["--only", "sample"]]) {
+      const result = await run(argv, REPO_ROOT);
+      expect(result.exitCode).toBe(0);
+      expect(
+        result.json.checks.map((c) => [
+          c.protocol,
+          c.id,
+          c.kind,
+          c.name,
+          c.maxSteps,
+          c.expected,
+          c.actual,
+        ]),
+      ).toEqual([
+        ["sample", "one-holder", "invariant", "atMostOneHolder", 6, "PASS", "PASS"],
+        ["sample", "one-holder-control", "control", "atMostOneHolder", 6, "FAIL", "FAIL"],
+        ["sample", "one-holder-witness", "witness", "neverHeld", 6, "FAIL", "FAIL"],
+      ]);
+      expect(result.json.quintVersion).toBe("0.35.0");
+      expect(result.json.apalacheVersion).toBe(APALACHE_VERSION);
+    }
+  });
+
+  test("the self-test succeeds only when all three checks fail on the copy", async () => {
+    const before = snapshot();
+    const all = await run(["--self-test"], REPO_ROOT, () => "FAIL");
+    expect(all.exitCode).toBe(0);
+    expect(all.calls.map((c) => [c.main, c.name])).toEqual([
+      ["unguardedClaim", "atMostOneHolder"],
+      ["unguardedClaim", "atMostOneHolder"],
+      ["model", "neverHeld"],
+    ]);
+    expect(all.calls[0]!.file.endsWith("controls.qnt")).toBe(true);
+    for (const index of [0, 1, 2]) {
+      for (const other of ["PASS", "INCONCLUSIVE", "TIMEOUT"] as const) {
+        const result = await run(["--self-test"], REPO_ROOT, (_c, i) =>
+          i === index ? other : "FAIL",
+        );
+        expect([index, other, result.exitCode]).toEqual([index, other, 1]);
+        for (const call of result.calls) {
+          expect(existsSync(call.file)).toBe(false);
+          expect(existsSync(dirname(call.cwd))).toBe(false);
+        }
+      }
+    }
+    const broken = await run(["--self-test"], REPO_ROOT, () => "THROW");
+    expect(broken.exitCode).toBe(1);
+    expect(broken.json.checks[0]!.actual).toBe("INCONCLUSIVE");
+    expect(snapshot()).toEqual(before);
+  });
+});
+
+describe("pins of the tools", () => {
+  const EXACT = /^\d+\.\d+\.\d+$/;
+  function pinProblems(manifest: { devDependencies?: Record<string, string> }): string[] {
+    const wanted = { "@informalsystems/quint": "0.35.0", "fast-check": "4.11.0" };
+    return Object.entries(wanted).flatMap(([name, version]) => {
+      const pin = manifest.devDependencies?.[name];
+      return pin !== undefined && EXACT.test(pin) && pin === version ? [] : [name];
+    });
+  }
+
+  function cacheKeyProblems(workflow: string): string[] {
+    const job = workflow
+      .split(/\n {2}(?=[a-z-]+:\n)/)
+      .find((block) => block.startsWith("verification:"));
+    if (job === undefined) return ["no verification job"];
+    const keys = [...job.matchAll(/^\s+key: (.+)$/gm)].map((match) => match[1]!.trim());
+    const wanted = `\${{ runner.os }}-apalache-${APALACHE_VERSION}`;
+    return keys.length === 1 && keys[0] === wanted ? [] : [`cache keys ${keys.join(", ")}`];
+  }
+
+  test("the development dependencies are exact and current", () => {
+    const manifest = JSON.parse(readFileSync(join(REPO_ROOT, "package.json"), "utf8"));
+    expect(pinProblems(manifest)).toEqual([]);
+    const ranged = {
+      devDependencies: { ...manifest.devDependencies, "@informalsystems/quint": "^0.35.0" },
+    };
+    expect(pinProblems(ranged)).toEqual(["@informalsystems/quint"]);
+    const stale = { devDependencies: { ...manifest.devDependencies, "fast-check": "4.10.0" } };
+    expect(pinProblems(stale)).toEqual(["fast-check"]);
+  });
+
+  test("the cache key of the verification job names the exported Apalache version", () => {
+    const workflow = readFileSync(join(REPO_ROOT, ".github", "workflows", "ci.yml"), "utf8");
+    expect(cacheKeyProblems(workflow)).toEqual([]);
+    const stale = workflow.replace(`-apalache-${APALACHE_VERSION}`, "-apalache-0.61.0");
+    expect(cacheKeyProblems(stale)).not.toEqual([]);
+  });
+});

@@ -17,6 +17,7 @@ import { PARTNER_CODEGRAPH_DISABLED_ENV } from "../../src/core/config.ts";
 import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
 import { CLI_CHILD_LIMIT_MS, EXIT_DRAIN_GRACE_MS, KILL_REAP_MS } from "./cli-timeout.ts";
 import { DEFAULT_STORE_ROOT_ENV } from "./test-store.ts";
+import { ConcurrentInProcessRunError, runInProcess } from "./in-process-cli.ts";
 import { diskProbeLines, stallProbeDirs } from "./stall-probe.ts";
 import {
   OS_PROBE_LIMIT_MS,
@@ -24,6 +25,8 @@ import {
   windowsProcessAfterKill,
   windowsProcessState,
 } from "./windows-process-probe.ts";
+
+export { ConcurrentInProcessRunError };
 
 export interface RunResult {
   readonly stdout: string;
@@ -282,33 +285,6 @@ function resolveEnv(callerEnv: Record<string, string>): {
   return { env, cleanupDir };
 }
 
-/**
- * The current directory, or null when the process no longer has one.
- *
- * `process.cwd()` throws ENOENT once the directory it names is deleted,
- * which happens routinely in a suite that chdirs into temp vaults and
- * removes them. A run does not need to know where it started to work; only
- * the restore does, and it can honestly do nothing when there is nowhere
- * to return to.
- */
-function currentDirectoryOrNull(): string | null {
-  try {
-    return process.cwd();
-  } catch {
-    return null;
-  }
-}
-
-/** A `process.stdout.write`-shaped sink that appends decoded chunks to `sink`. */
-function captureWrite(sink: (s: string) => void) {
-  return (chunk: unknown, ...rest: unknown[]): boolean => {
-    sink(typeof chunk === "string" ? chunk : Buffer.from(chunk as Uint8Array).toString("utf8"));
-    const cb = rest[rest.length - 1];
-    if (typeof cb === "function") (cb as () => void)();
-    return true;
-  };
-}
-
 /** A stream being read into a sink, and the way to stop reading it. */
 interface Drain {
   readonly done: Promise<void>;
@@ -542,101 +518,33 @@ async function runCliSubprocess(
 }
 
 /**
- * In-process invocation: apply the resolved env + cwd, capture stdout/stderr,
- * call `main()`, then restore everything. `main()` never calls `process.exit`
- * (that lives behind its `import.meta.main` guard) and returns an exit code, so
- * a direct call is a faithful black-box of the full parse + dispatch path. An
- * uncaught throw is mapped to code 1 with the message on stderr, matching how a
+ * In-process invocation: the resolved environment and working directory
+ * applied, the output captured and everything restored by `runInProcess`
+ * (`in-process-cli.ts`), which also keeps a `process.exit` call, an exit
+ * code the command set and the listeners it left out of the test process.
+ * `main()` never calls `process.exit` itself (that lives behind its
+ * `import.meta.main` guard) and returns an exit code, so a direct call is
+ * a faithful black-box of the full parse + dispatch path. An uncaught
+ * throw is mapped to code 1 with the stack on stderr, matching how a
  * crashing child process would surface.
- */
-/**
- * In-process runs mutate process-wide state - the environment, the working
- * directory, and both output streams - and restore it in a `finally`. Two
- * overlapping runs therefore capture each other’s swapped state as their
- * "saved" state and restore the wrong thing, which leaves a test-scoped
- * config path installed for the rest of the process and misroutes captured
- * output. The corruption surfaces far away, in an unrelated later file, as
- * a vault that cannot be found.
  *
- * So overlapping is refused rather than survived. A caller that genuinely
- * needs concurrency passes `subprocess: true`, which owns none of this
- * state.
+ * Overlapping in-process runs are refused with
+ * {@link ConcurrentInProcessRunError}: they would capture each other's
+ * swapped state as their saved state and restore the wrong thing. A caller
+ * that genuinely needs concurrency passes `subprocess: true`, which owns
+ * none of this state.
  */
-let inProcessRunActive = false;
-
-/** Thrown when a second in-process CLI run starts while one is still open. */
-export class ConcurrentInProcessRunError extends Error {
-  constructor(args: ReadonlyArray<string>) {
-    super(
-      `runCli(${JSON.stringify(args)}) started while another in-process run was ` +
-        "still open. In-process runs swap process.env, the working directory and " +
-        "both output streams, so they cannot overlap: await each run, or pass " +
-        "{ subprocess: true } for the ones that must run concurrently.",
-    );
-    this.name = "ConcurrentInProcessRunError";
-  }
-}
-
 async function runCliInProcess(
   args: ReadonlyArray<string>,
   opts: RunCliOptions,
 ): Promise<RunResult> {
-  if (inProcessRunActive) throw new ConcurrentInProcessRunError(args);
-  inProcessRunActive = true;
-  // Everything from here to the outer `finally` runs under the flag,
-  // setup included. An earlier version claimed the flag only while the CLI
-  // itself ran, which left `resolveEnv` and `process.cwd()` outside it -
-  // and `process.cwd()` throws ENOENT when the directory a test removed is
-  // still the process's own, which is routine in a suite that builds and
-  // deletes temp vaults. A throw there left the flag raised for the rest of
-  // the process and every later run failed blaming a concurrency that never
-  // happened, which is the same misdirected report this guard exists to
-  // stop.
-  let savedEnv: NodeJS.ProcessEnv | null = null;
-  let savedCwd: string | null = null;
-  let realOut: typeof process.stdout.write | null = null;
-  let realErr: typeof process.stderr.write | null = null;
-  let cleanupDir: string | null = null;
-  let stdout = "";
-  let stderr = "";
+  // The environment is resolved before the run claims the process, and a
+  // refused run still removes the directory it made.
+  const { env, cleanupDir } = resolveEnv(opts.env ?? {});
   try {
-    const resolved = resolveEnv(opts.env ?? {});
-    cleanupDir = resolved.cleanupDir;
-    savedEnv = process.env;
-    // A cwd that no longer exists is not an error here: the run is about to
-    // chdir anyway, and only the restore needs somewhere to go back to.
-    savedCwd = currentDirectoryOrNull();
-    realOut = process.stdout.write.bind(process.stdout);
-    realErr = process.stderr.write.bind(process.stderr);
-    process.env = resolved.env;
-    try {
-      process.chdir(opts.cwd ?? ROOT);
-    } catch {
-      // A caller cwd that does not exist would also fail a subprocess spawn.
-    }
-    process.stdout.write = captureWrite((s) => (stdout += s)) as typeof process.stdout.write;
-    process.stderr.write = captureWrite((s) => (stderr += s)) as typeof process.stderr.write;
-    let returncode: number;
-    try {
-      returncode = await main(args);
-    } catch (err) {
-      stderr += `${(err as Error)?.stack ?? String(err)}\n`;
-      returncode = 1;
-    }
-    return { stdout, stderr, returncode };
+    return await runInProcess(main, args, { env, cwd: opts.cwd ?? ROOT });
   } finally {
-    if (realOut !== null) process.stdout.write = realOut;
-    if (realErr !== null) process.stderr.write = realErr;
-    if (savedEnv !== null) process.env = savedEnv;
-    if (savedCwd !== null) {
-      try {
-        process.chdir(savedCwd);
-      } catch {
-        /* restore best-effort */
-      }
-    }
     if (cleanupDir !== null) rmSync(cleanupDir, { recursive: true, force: true });
-    inProcessRunActive = false;
   }
 }
 
