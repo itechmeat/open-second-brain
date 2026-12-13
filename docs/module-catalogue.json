@@ -714,7 +714,8 @@
         "core/brain/today-dashboard.ts",
         "core/brain/operator-snapshot.ts",
         "core/brain/attention-flows.ts",
-        "core/brain/handoff.ts"
+        "core/brain/handoff.ts",
+        "core/brain/status.ts"
       ],
       "hypothesis": true,
       "allow": [
@@ -749,7 +750,7 @@
       "layer": "domain",
       "tier": 1,
       "units": ["core/brain/doctor", "core/brain/health"],
-      "groups": ["core/brain/doctor*.ts", "core/brain/diagnostics.ts", "core/brain/status.ts"],
+      "groups": ["core/brain/doctor*.ts", "core/brain/diagnostics.ts"],
       "hypothesis": true,
       "allow": [
         "core/audit",
