@@ -70,45 +70,45 @@ to test first; the checks of sections 6 and 8 stand in for tests.
 
 ## 4. Links (spec: "One tracked catalogue in two forms")
 
-- [ ] 4.1 `docs/README.md`: the line of design Decision 1 item 3, directly after the "Module conventions" line.
-- [ ] 4.2 `docs/module-conventions.md`: the two links of design Decision 1 item 4. No other character changes.
+- [x] 4.1 `docs/README.md`: the line of design Decision 1 item 3, directly after the "Module conventions" line.
+- [x] 4.2 `docs/module-conventions.md`: the two links of design Decision 1 item 4. No other character changes.
 
 ## 5. Docs
 
-- [ ] 5.1 No `CHANGELOG.md` entry and no change to `docs/catalog/` (no verb, tool, hook, skill or setting is added).
+- [x] 5.1 No `CHANGELOG.md` entry and no change to `docs/catalog/` (no verb, tool, hook, skill or setting is added).
 
 ## 6. Self-check (design Decision 9)
 
 Decided by a command:
 
-- [ ] 6.1 `AID check C` prints `RESULT pass`.
-- [ ] 6.2 `AID doc C docs/module-catalogue.md` prints `RESULT pass`.
-- [ ] 6.3 `grep -c '^## ' docs/module-catalogue.md` prints 11 and the headings are those of Decision 2 in order; `wc -l docs/module-catalogue.md` gives at most 500; `grep -c "$(printf '\\041')" docs/module-catalogue.md` (the octal code stands for the exclamation mark) and `grep -c 'openspec/' docs/module-catalogue.md` each print 0.
-- [ ] 6.4 `git diff --stat -- docs/module-conventions.md` shows two changed lines; `git diff -- docs/module-conventions.md docs/README.md` shows only the edits of section 4.
+- [x] 6.1 `AID check C` prints `RESULT pass`.
+- [x] 6.2 `AID doc C docs/module-catalogue.md` prints `RESULT pass`.
+- [x] 6.3 `grep -c '^## ' docs/module-catalogue.md` prints 11 and the headings are those of Decision 2 in order; `wc -l docs/module-catalogue.md` gives at most 500; `grep -c "$(printf '\\041')" docs/module-catalogue.md` (the octal code stands for the exclamation mark) and `grep -c 'openspec/' docs/module-catalogue.md` each print 0.
+- [x] 6.4 `git diff --stat -- docs/module-conventions.md` shows two changed lines; `git diff -- docs/module-conventions.md docs/README.md` shows only the edits of section 4.
 
 Decided by regeneration:
 
-- [ ] 6.5 `AID render C "$WORK/touches" > "$WORK/render-again.md"`, then `grep -v -x -F -f docs/module-catalogue.md "$WORK/render-again.md" | grep -c '^|'` prints 0.
-- [ ] 6.6 Compare by reading, one number beside one printed line: the rank of the 80 percent line and the number of touches with the last line of the `render` output; the three numbers of "Context and host effects" with task 2.4; the flat-root numbers, the two totals, the sums of one-way imports and the number of edges left out with task 2.5.
+- [x] 6.5 `AID render C "$WORK/touches" > "$WORK/render-again.md"`, then `grep -v -x -F -f docs/module-catalogue.md "$WORK/render-again.md" | grep -c '^|'` prints 0.
+- [x] 6.6 Compare by reading, one number beside one printed line: the rank of the 80 percent line and the number of touches with the last line of the `render` output; the three numbers of "Context and host effects" with task 2.4; the flat-root numbers, the two totals, the sums of one-way imports and the number of edges left out with task 2.5.
 
 Needing judgement; write into the summary how each was assessed:
 
-- [ ] 6.7 Each hypothesis item gives evidence that was measured, a test that was run and the consequence the outcome required.
-- [ ] 6.8 Each change of the starting list follows the criteria of method item 5 and has a reason.
-- [ ] 6.9 The prose states the prescription of Decision 7, the criterion of Decision 6 and the priority rule of Decision 8 without weakening them.
-- [ ] 6.10 Each scenario of the spec delta can be answered from the two files alone.
-- [ ] 6.11 The deliverables name no person, no host name, no detail of anyone's own machine, and nothing about how work is organised.
+- [x] 6.7 Each hypothesis item gives evidence that was measured, a test that was run and the consequence the outcome required.
+- [x] 6.8 Each change of the starting list follows the criteria of method item 5 and has a reason.
+- [x] 6.9 The prose states the prescription of Decision 7, the criterion of Decision 6 and the priority rule of Decision 8 without weakening them.
+- [x] 6.10 Each scenario of the spec delta can be answered from the two files alone.
+- [x] 6.11 The deliverables name no person, no host name, no detail of anyone's own machine, and nothing about how work is organised.
 
 ## 7. Clean up
 
-- [ ] 7.1 `rm -rf "$WORK"`. Nothing else is removed.
+- [x] 7.1 `rm -rf "$WORK"`. Nothing else is removed.
 
 ## 8. The gate
 
-- [ ] 8.1 `bun test tests/docs tests/scripts/ci-scope.test.ts --timeout 30000` passes with no failure, the same selection as in 0.5 (`table-columns` covers the new document). The full suite is not required: no file a test executes changes.
-- [ ] 8.2 `bun run fmt:check`, `bun run link-ratchet:check`, `bun run catalog:check`, `bun run check:paths`, `bun run sync-plugin-mirrors:check`, `bun run scripts/sync-version.ts --check`, each on its own. Do not run `bun run fmt`, which rewrites files outside this change.
-- [ ] 8.3 `git status --short` lists the four deliverables and, beside them, only paths under `openspec/changes/module-catalogue/`. `find src -name module.json` prints nothing. `git diff --stat -- package.json` is empty.
-- [ ] 8.4 Every relative link added in the three Markdown files resolves to an existing file.
+- [x] 8.1 `bun test tests/docs tests/scripts/ci-scope.test.ts --timeout 30000` passes with no failure, the same selection as in 0.5 (`table-columns` covers the new document). The full suite is not required: no file a test executes changes.
+- [x] 8.2 `bun run fmt:check`, `bun run link-ratchet:check`, `bun run catalog:check`, `bun run check:paths`, `bun run sync-plugin-mirrors:check`, `bun run scripts/sync-version.ts --check`, each on its own. Do not run `bun run fmt`, which rewrites files outside this change.
+- [x] 8.3 `git status --short` lists the four deliverables and, beside them, only paths under `openspec/changes/module-catalogue/`. `find src -name module.json` prints nothing. `git diff --stat -- package.json` is empty.
+- [x] 8.4 Every relative link added in the three Markdown files resolves to an existing file.
 
 ## 9. Report
 

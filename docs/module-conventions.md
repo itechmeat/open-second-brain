@@ -18,7 +18,7 @@ Every numbered rule carries an id and one of two kinds. A Static rule can be dec
 
 Exceptions. A Static rule has exactly two forms of exception, both recorded in the tree: an entry of the baseline (B1) and an entry of `exceptions` in a `module.json` (M1, M2). There is no other. An exception to a Review rule is stated, with the rule id and the condition under which it ends, in the pull request that introduces it.
 
-Authority. The module catalogue, a separate document, defines the planned modules with their layers, tiers and dependencies. For a declared module its valid `module.json` is what is enforced, and the catalogue entry of a declared module agrees with its declaration.
+Authority. The [module catalogue](module-catalogue.md), a separate document, defines the planned modules with their layers, tiers and dependencies. For a declared module its valid `module.json` is what is enforced, and the catalogue entry of a declared module agrees with its declaration.
 
 ## Vocabulary
 
@@ -206,7 +206,7 @@ Two consequences follow. Kernel, storage and domain modules are portable and nev
 
 Composition wires portable and host modules together: it calls doors, parses input and formats output, and feature logic belongs below it.
 
-Which module is planned for which layer is in the module catalogue, a separate document (see "Authority" under "Status and reach").
+Which module is planned for which layer is in the [module catalogue](module-catalogue.md), a separate document (see "Authority" under "Status and reach").
 
 ## Tiers
 
