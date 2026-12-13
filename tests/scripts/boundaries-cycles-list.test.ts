@@ -259,6 +259,15 @@ describe("growth and moves against a base", () => {
     ]);
   });
 
+  test("case 17: an update against a base that holds the cuts line lists no new proposal", () => {
+    const root = copyOf(LISTED);
+    replaceLine(root, RECORDED_TXT, "cuts", null);
+    write(root, A_EXTRA);
+    expect(update(root, LISTED).code).toBe(0);
+    expect(read(root, CUTS)).toBe(read(LISTED, CUTS));
+    expect(findingsOf(check(root, LISTED), "grown")).toEqual([]);
+  });
+
   test("case 18: when both cycles end the list goes and the line stays", () => {
     const root = variant({
       "src/core/c/ring.ts": `export const c = (): number => 1;\n`,

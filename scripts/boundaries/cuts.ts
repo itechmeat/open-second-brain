@@ -178,13 +178,15 @@ export function cutsFindings(inputs: CutsInputs): Finding[] {
 
 /**
  * The text of the cut list the update writes, or `null` when it holds
- * no entry. Without the `cuts` line every proposal is listed; with it,
+ * no entry. Without the `cuts` line in the tree and in the base every
+ * proposal is listed; with it in either,
  * the entries that are still proposals, relabelled, and with a base the
  * entries that follow a move.
  */
 export function updatedCuts(inputs: CutsInputs): string | null {
   let listed: Proposal[];
-  if (!inputs.treeLines.has(CUTS_LINE)) {
+  const recorded = inputs.treeLines.has(CUTS_LINE) || (inputs.base?.lines.has(CUTS_LINE) ?? false);
+  if (!recorded) {
     listed = [...inputs.proposals];
   } else {
     const kept = new Set(inputs.tree.entries.map(cutIdentity));

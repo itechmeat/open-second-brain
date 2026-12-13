@@ -99,6 +99,18 @@ describe("growth against a base", () => {
     ]);
   });
 
+  test("case 12: an update restores a rule line the base holds and records no new breach", () => {
+    const root = copyOf(BASE);
+    write(root, UP2);
+    replaceLine(root, "boundaries/recorded.txt", "rule Y2", null);
+    expect(update(root, BASE).code).toBe(0);
+    expect(read(root, "boundaries/recorded.txt")).toBe(read(BASE, "boundaries/recorded.txt"));
+    expect(boundariesOf(root)).toEqual(boundariesOf(BASE));
+    expect(check(root, BASE).findings).toEqual([
+      "new Y2 src/core/x/up2.ts -> src/mcp/tool.ts: no entry",
+    ]);
+  });
+
   test("case 13: a base without boundaries/ accepts the first baseline", () => {
     const base = treeOf(GATE_TREE);
     const result = check(copyOf(BASE), base);

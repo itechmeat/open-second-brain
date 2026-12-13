@@ -385,11 +385,13 @@ export function updatedBaseline(inputs: GateInputs): UpdatedBaseline {
   const obsolete = new Set(obsoleteLines(inputs));
   const treeLines = new Set(inputs.store.recorded.lines.filter((line) => !obsolete.has(line)));
   const lines = new Set(treeLines);
+  // A line the base holds is restored, never recorded again from the current breaches.
+  const baseLines = new Set(inputs.base?.store.recorded.lines ?? []);
   const first = new Set<string>();
   for (const line of inputs.requiredLines) {
     if (!treeLines.has(line)) {
-      first.add(line);
       lines.add(line);
+      if (!baseLines.has(line)) first.add(line);
     }
   }
   const entries = new Map(storeEntries(inputs.store).map((entry) => [identityOf(entry), entry]));
@@ -401,7 +403,7 @@ export function updatedBaseline(inputs: GateInputs): UpdatedBaseline {
       written.push(breach);
       continue;
     }
-    if (!treeLines.has(line)) continue;
+    if (!lines.has(line)) continue;
     const id = identityOf(breach);
     const entry = entries.get(id);
     const predecessor = successors.get(id);
