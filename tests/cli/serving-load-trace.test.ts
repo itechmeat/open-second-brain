@@ -7,7 +7,7 @@
  * drain register, stdio starts without HTTP, HTTP without stdio, and the
  * shared process without either single-process transport front end.
  *
- * The tracer is the one `entry-lazy.test.ts` uses: a preload whose
+ * The tracer follows the one `entry-lazy.test.ts` uses: a preload whose
  * `Bun.plugin` records every source module the runtime resolves. The
  * runtime resolves built-in modules without asking a plugin, so the
  * built-ins of a trace are read from the import graph the boundary gate
@@ -55,9 +55,14 @@ function graph(): ModuleGraph {
   return importGraph;
 }
 
-const TRACER = `import { appendFileSync } from "node:fs";
+/**
+ * Each module is written the moment it first resolves, not at exit: a
+ * Windows kill ends the child without running its exit hooks, so a trace
+ * kept until exit would be lost for the HTTP start.
+ */
+const TRACER = `import { openSync, writeSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-const out = process.env["O2B_TRACE_OUT"];
+const out = openSync(process.env["O2B_TRACE_OUT"], "a");
 const seen = new Set<string>();
 Bun.plugin({
   name: "o2b-serving-trace",
@@ -65,13 +70,14 @@ Bun.plugin({
     build.onResolve({ filter: /.*/ }, (args) => {
       const spec = args.path;
       const importer = args.importer;
-      seen.add(spec.startsWith(".") && importer ? resolve(dirname(importer), spec) : spec);
+      const path = spec.startsWith(".") && importer ? resolve(dirname(importer), spec) : spec;
+      if (!seen.has(path)) {
+        seen.add(path);
+        writeSync(out, path + "\\n");
+      }
       return undefined;
     });
   },
-});
-process.on("exit", () => {
-  appendFileSync(out, [...seen].sort().join("\\n") + "\\n");
 });
 `;
 
@@ -296,13 +302,16 @@ describe("an HTTP start", () => {
     const reader = (async () => {
       for await (const chunk of proc.stderr) stderr += new TextDecoder().decode(chunk);
     })();
-    await waitFor(
-      () => stderr.includes(LISTENING),
-      "the HTTP listener",
-      proc,
-      () => stderr,
-    );
-    proc.kill("SIGTERM");
+    try {
+      await waitFor(
+        () => stderr.includes(LISTENING),
+        "the HTTP listener",
+        proc,
+        () => stderr,
+      );
+    } finally {
+      proc.kill("SIGTERM");
+    }
     await proc.exited;
     await reader;
     const modules = readTrace(t.trace);
