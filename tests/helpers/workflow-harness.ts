@@ -4,8 +4,9 @@
  * The workflow file itself decides: each job's `needs`, its `if` with
  * the real status functions, its matrix (expressions included), its
  * `env` and `outputs`, and for the jobs a scenario executes, each step's
- * `if`, its interpolated script in a real bash, `$GITHUB_OUTPUT`,
- * `$GITHUB_PATH`, `continue-on-error`, and the artifact handoff of
+ * `if`, its interpolated script in a real bash (a step of another shell
+ * only when its body is one plain-word call of a CI script),
+ * `$GITHUB_OUTPUT`, `$GITHUB_PATH`, `continue-on-error`, and the artifact handoff of
  * `actions/upload-artifact` and `actions/download-artifact` through a
  * store of this run. Only the runner infrastructure and external services
  * are substituted:
@@ -177,6 +178,13 @@ export interface RunResult {
   /** Jobs in the order they became runnable, each with the jobs complete at that moment. */
   readonly order: Array<{ job: string; complete: string[] }>;
 }
+
+/**
+ * A step body that only runs one of the repository's CI scripts with plain
+ * words: PowerShell and bash read it as the same command, so a step of
+ * either shell runs it.
+ */
+const SHELL_NEUTRAL_CI_SCRIPT_RE = /^bun \.github\/scripts\/[\w-]+\.ts(?: [\w./=:-]+)*$/;
 
 /** What `github.token` reads in a scenario: no credential, only a mark that one was passed. */
 const JOB_TOKEN_PLACEHOLDER = "unset";
@@ -571,7 +579,7 @@ export class WorkflowRun {
     const pathFile = join(temp, `path-${this.serial}`);
     writeFileSync(output, "");
     writeFileSync(pathFile, "");
-    if (shell !== "bash" && shell !== "sh") {
+    if (shell !== "bash" && shell !== "sh" && !SHELL_NEUTRAL_CI_SCRIPT_RE.test(script.trim())) {
       // A Windows shell: the step is recorded, its body is runner infrastructure.
       appendFileSync(this.log, [job, matrixLabel, shell, script, ""].join("\x1f") + "\n");
       return { outcome: "success", outputs: {}, stdout: "", stderr: "" };

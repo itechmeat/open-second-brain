@@ -968,46 +968,31 @@ jobs:
       # used a fraction of a second of processor time and then waited on
       # the kernel with no output, while the disk queue stayed at two or
       # more with the processor idle.
+      #
+      # PowerShell, not Git Bash: `.github/scripts/windows-tests.ts` says why.
       - name: TypeScript test suite (shard ${{ matrix.shard }}/10)
         id: full
         if: env.SELECTION == 'full'
-        shell: bash
+        shell: pwsh
         env:
           O2B_TEST_INFLIGHT_DIR: ${{ runner.temp }}/test-inflight
           TEMP: ${{ runner.temp }}\tmp
           TMP: ${{ runner.temp }}\tmp
           TMPDIR: ${{ runner.temp }}\tmp
           BUN_RUNTIME_TRANSPILER_CACHE_PATH: ${{ runner.temp }}\bun-transpiler-cache
-        run: |
-          status=0
-          bun test --shard=${{ matrix.shard }}/10 \
-            --timings="$RUNNER_TEMP/timings/windows-timings.json" --update-timings \
-            --timeout 30000 --reporter=junit --reporter-outfile="$RUNNER_TEMP/junit/shard.xml" || status=$?
-          echo "exit=$status" >> "$GITHUB_OUTPUT"
-          exit "$status"
+        run: bun .github/scripts/windows-tests.ts full ${{ matrix.shard }}
 
       - name: TypeScript test suite (affected slice ${{ matrix.shard }})
         id: affected
         if: env.SELECTION == 'affected'
-        shell: bash
+        shell: pwsh
         env:
           O2B_TEST_INFLIGHT_DIR: ${{ runner.temp }}/test-inflight
           TEMP: ${{ runner.temp }}\tmp
           TMP: ${{ runner.temp }}\tmp
           TMPDIR: ${{ runner.temp }}\tmp
           BUN_RUNTIME_TRANSPILER_CACHE_PATH: ${{ runner.temp }}\bun-transpiler-cache
-        run: |
-          status=0
-          bun scripts/test-selection.ts run --plan "$RUNNER_TEMP/selection/plan.json" \
-            --platform windows --slice ${{ matrix.shard }} --junit-dir "$RUNNER_TEMP/junit" \
-            --timings-in .github/windows-test-timings.json \
-            --timings-out "$RUNNER_TEMP/timings/windows-timings.json" -- --timeout 30000 || status=$?
-          # The observed files travel with the timings, so the check proves both agree.
-          if [ -f "$RUNNER_TEMP/junit/observed.txt" ]; then
-            cp "$RUNNER_TEMP/junit/observed.txt" "$RUNNER_TEMP/timings/observed.txt"
-          fi
-          echo "exit=$status" >> "$GITHUB_OUTPUT"
-          exit "$status"
+        run: bun .github/scripts/windows-tests.ts affected ${{ matrix.shard }}
 
       - name: Wait for the typecheck and the Python plugin tests
         wait: [typecheck, python-tests]
@@ -1290,20 +1275,14 @@ jobs:
 
       - name: TypeScript test suite (recovery shard ${{ matrix.shard }}/10)
         id: full
-        shell: bash
+        shell: pwsh
         env:
           O2B_TEST_INFLIGHT_DIR: ${{ runner.temp }}/test-inflight
           TEMP: ${{ runner.temp }}\tmp
           TMP: ${{ runner.temp }}\tmp
           TMPDIR: ${{ runner.temp }}\tmp
           BUN_RUNTIME_TRANSPILER_CACHE_PATH: ${{ runner.temp }}\bun-transpiler-cache
-        run: |
-          status=0
-          bun test --shard=${{ matrix.shard }}/10 \
-            --timings="$RUNNER_TEMP/timings/windows-timings.json" --update-timings \
-            --timeout 30000 --reporter=junit --reporter-outfile="$RUNNER_TEMP/junit/shard.xml" || status=$?
-          echo "exit=$status" >> "$GITHUB_OUTPUT"
-          exit "$status"
+        run: bun .github/scripts/windows-tests.ts full ${{ matrix.shard }}
 
       - name: The anti-drift test actually ran
         if: matrix.shard == 1

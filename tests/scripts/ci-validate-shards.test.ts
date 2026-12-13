@@ -29,6 +29,7 @@ const WORKFLOW = join(ROOT, ".github/workflows/ci.yml");
 const RELEASE = join(ROOT, ".github/workflows/release.yml");
 const COVERAGE = join(ROOT, ".github/scripts/shard-coverage.sh");
 const LINUX_TIMINGS = ".github/linux-test-timings.json";
+const WINDOWS_SUITE = ".github/scripts/windows-tests.ts";
 
 const STATIC_JOB = "validate-static";
 const PYTHON_JOB = "validate-python";
@@ -41,6 +42,7 @@ interface Step {
   readonly id?: string;
   readonly if?: string;
   readonly run?: string;
+  readonly shell?: string;
   readonly uses?: string;
   readonly with?: Record<string, unknown>;
   readonly env?: Record<string, string>;
@@ -218,6 +220,38 @@ describe("ci.yml: validate is one check over its static job and its test shards"
     }
   });
 
+  // Git Bash's runtime enables the backup and restore privileges of an
+  // administrator token at start, and every process it starts inherits
+  // them: a test that denies itself a folder reads it anyway. Its PATH also
+  // puts the MSYS GNU tar, which reads `D:` as a remote host, ahead of
+  // the Windows tar. The suite therefore starts from PowerShell.
+  test("every Windows suite step starts the suite from PowerShell", () => {
+    for (const id of ["windows-tests", "recover-windows"]) {
+      const suites = steps(id).filter(
+        (s) =>
+          s.run?.includes("bun test --shard") === true ||
+          s.run?.includes("test-selection.ts run") === true ||
+          s.run?.includes(WINDOWS_SUITE) === true,
+      );
+      expect({ id, count: suites.length > 0 }).toEqual({ id, count: true });
+      for (const step of suites) {
+        // One command line: its words mean the same to PowerShell and bash.
+        const run = step.run!.trim();
+        expect({ id, step: step.name, shell: step.shell, one: !run.includes("\n") }).toEqual({
+          id,
+          step: step.name,
+          shell: "pwsh",
+          one: true,
+        });
+        expect({ id, step: step.name, script: run.startsWith(`bun ${WINDOWS_SUITE} `) }).toEqual({
+          id,
+          step: step.name,
+          script: true,
+        });
+      }
+    }
+  });
+
   test("a job that can run on Windows pins npm on its path where npm installs it there", () => {
     const pinsOf = (id: string) =>
       steps(id).filter((s) => s.run?.includes("npm install --global --prefix"));
@@ -249,7 +283,9 @@ describe("ci.yml: validate is one check over its static job and its test shards"
       for (const step of steps(id)) {
         const records = step.run?.includes("test-selection-evidence.ts shard") === true;
         const tests =
-          step.run?.includes("bun test") === true || step.run?.includes("test-selection.ts run");
+          step.run?.includes("bun test") === true ||
+          step.run?.includes("test-selection.ts run") === true ||
+          step.run?.includes(WINDOWS_SUITE) === true;
         if (!records && !(tests && !step.run!.includes("test-watchdog.sh"))) continue;
         expect({ id, step: step.name, dir: step.env?.["O2B_TEST_INFLIGHT_DIR"] }).toEqual({
           id,
