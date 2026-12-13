@@ -457,6 +457,36 @@ describe("the staged snapshot (the pre-commit form)", () => {
     expect(leftovers(root)).toEqual([]);
   });
 
+  test("an intent-to-add path is not in the snapshot, the commit leaves it out", () => {
+    const root = committed();
+    write(root, ADDED);
+    git(root, ["add", "--intent-to-add", "src/core/added.ts"]);
+    const staged = run(root, ["--check", "--base", "HEAD", "--staged"]);
+    expect(staged.findings).toEqual([]);
+    expect(staged.code).toBe(0);
+    expect(leftovers(root)).toEqual([]);
+  });
+
+  test("a skip-worktree path stays in the snapshot, the commit keeps it", () => {
+    const root = committed();
+    git(root, ["update-index", "--skip-worktree", "src/core/flat.ts"]);
+    remove(root, "src/core/flat.ts");
+    const staged = run(root, ["--check", "--base", "HEAD", "--staged"]);
+    expect(staged.findings).toEqual([]);
+    expect(staged.code).toBe(0);
+  });
+
+  test("the snapshot holds the indexed bytes, an unstaged attribute converts nothing", () => {
+    const root = committed();
+    writeFileSync(
+      join(root, ".gitattributes"),
+      "boundaries/baseline/core.jsonl working-tree-encoding=UTF-16LE\n",
+    );
+    const staged = run(root, ["--check", "--base", "HEAD", "--staged"]);
+    expect(staged.findings).toEqual([]);
+    expect(staged.code).toBe(0);
+  });
+
   test("--staged is a form of --check only, and needs a git work tree", () => {
     const root = committed();
     for (const argv of [
