@@ -33,10 +33,12 @@ export const ENTRY_RULE_SHAPES: ReadonlyMap<StaticRuleId, ReadonlySet<EntryShape
 >([
   ["C2", new Set<EntryShape>(["count", "external"])],
   ["C3", new Set<EntryShape>(["count", "external"])],
+  ["D1", new Set<EntryShape>(["target"])],
   ["D2", new Set<EntryShape>(["target", "external"])],
   ["L1", new Set<EntryShape>(["count"])],
   ["L4", new Set<EntryShape>(["count"])],
   ["L5", new Set<EntryShape>(["count"])],
+  ["R4", new Set<EntryShape>(["target"])],
   ["Y2", new Set<EntryShape>(["target"])],
 ]);
 

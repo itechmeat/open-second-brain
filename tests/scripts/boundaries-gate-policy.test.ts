@@ -1,9 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
-import { collectBreaches } from "../../scripts/boundaries/breaches.ts";
 import { parseCatalogue } from "../../scripts/boundaries/catalogue.ts";
-import { policyOf } from "../../scripts/boundaries/gate.ts";
-import { buildGraph } from "../../scripts/boundaries/graph.ts";
+import { gateInputs } from "../../scripts/boundaries/gate.ts";
 import type { ModuleReport } from "../../scripts/boundaries/report.ts";
 import { GATE_TREE } from "../helpers/boundaries-gate-fixture.ts";
 import {
@@ -48,17 +46,14 @@ const HOST_TREE = {
 describe("host code from the catalogue", () => {
   test("case 16: host paths, and the C2 and C3 records they leave", () => {
     const root = treeOf(HOST_TREE);
-    const read = parseCatalogue(HOST_CATALOGUE);
-    if (!("catalogue" in read)) throw new Error(read.error);
-    const graph = buildGraph(root);
-    const policy = policyOf(read.catalogue, graph);
-    expect(policy.hostPaths).toEqual([
+    const inputs = gateInputs(root, null);
+    expect(inputs.policy.hostPaths).toEqual([
       "src/core/brain/host-beta.ts",
       "src/core/machine/",
       "src/core/runtime/",
       "src/core/serving/",
     ]);
-    const process = collectBreaches(graph, policy).filter(
+    const process = inputs.breaches.filter(
       (breach) => breach.rule === "C2" || breach.rule === "C3",
     );
     expect(process).toEqual([
@@ -164,11 +159,11 @@ function reportJson(root: string): ModuleReport {
 describe("the report of the baseline", () => {
   test("a tree without a baseline reports zeros", () => {
     const figures = reportJson(treeOf(GATE_TREE));
-    expect(figures.schema).toBe(2);
+    expect(figures.schema).toBe(3);
     expect(figures.baseline).toEqual({
       recordedRules: 0,
       files: 0,
-      entries: { C2: 0, C3: 0, D2: 0, L1: 0, L4: 0, L5: 0, Y2: 0 },
+      entries: { C2: 0, C3: 0, D1: 0, D2: 0, L1: 0, L4: 0, L5: 0, R4: 0, Y2: 0 },
       total: 0,
     });
   });
@@ -177,12 +172,12 @@ describe("the report of the baseline", () => {
     const root = treeOf(GATE_TREE);
     update(root);
     const figures = reportJson(root);
-    expect(figures.schema).toBe(2);
+    expect(figures.schema).toBe(3);
     expect(figures.policy).toEqual({ hostPaths: 0 });
     expect(figures.baseline).toEqual({
       recordedRules: 7,
       files: 4,
-      entries: { C2: 3, C3: 2, D2: 2, L1: 2, L4: 2, L5: 2, Y2: 2 },
+      entries: { C2: 3, C3: 2, D1: 0, D2: 2, L1: 2, L4: 2, L5: 2, R4: 0, Y2: 2 },
       total: 15,
     });
     const text = run(root, ["--report"]).stdout;

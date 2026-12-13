@@ -28,20 +28,17 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { baseFromGit, type BaseSnapshot } from "./boundaries/base.ts";
-import { readCatalogue } from "./boundaries/catalogue.ts";
+import { CATALOGUE_PATH } from "./boundaries/catalogue.ts";
 import {
   canonicalFiles,
   checkFindings,
   gateInputs,
-  policyOf,
   refusalFindings,
   renderFinding,
   updatedBaseline,
   writeFiles,
 } from "./boundaries/gate.ts";
-import { buildGraph } from "./boundaries/graph.ts";
 import { buildReport, renderReportJson, renderReportText } from "./boundaries/report.ts";
-import { readStore } from "./boundaries/store.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -137,14 +134,15 @@ export function runUpdate(options: GateRunOptions): number {
 
 function runReport(options: ModuleBoundariesRunOptions, json: boolean): number {
   const started = performance.now();
-  const read = readCatalogue(options.root);
-  if ("error" in read) {
-    options.stderr(`error - docs/module-catalogue.json: ${read.error}\n`);
+  const inputs = gateInputs(options.root, null);
+  if (inputs.declared === null) {
+    options.stderr(`error - ${CATALOGUE_PATH}: ${inputs.catalogueError}\n`);
     return EXIT_FAILURE;
   }
-  const graph = buildGraph(options.root);
-  const report = buildReport(graph, policyOf(read.catalogue, graph), {
-    store: readStore(options.root),
+  const { graph } = inputs;
+  const report = buildReport(graph, inputs.policy, {
+    store: inputs.store,
+    modules: inputs.declared.figures,
   });
   options.stdout(json ? renderReportJson(report) : renderReportText(report));
   for (const error of graph.errors) {

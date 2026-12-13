@@ -2,16 +2,16 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { readdirSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 
-import { readCatalogue } from "../../scripts/boundaries/catalogue.ts";
-import { policyOf } from "../../scripts/boundaries/gate.ts";
+import { gateInputs } from "../../scripts/boundaries/gate.ts";
 import { buildGraph } from "../../scripts/boundaries/graph.ts";
 import {
   buildReport,
+  NO_MODULES,
   renderReportJson,
   renderReportText,
   type ModuleReport,
 } from "../../scripts/boundaries/report.ts";
-import { parseStore, readStore } from "../../scripts/boundaries/store.ts";
+import { parseStore } from "../../scripts/boundaries/store.ts";
 import { EMPTY_POLICY, type ModuleGraph } from "../../scripts/boundaries/types.ts";
 import { runModuleBoundaries } from "../../scripts/module-boundaries.ts";
 import { BOUNDARIES_TEMP_PREFIX, writeBoundariesTree } from "../helpers/boundaries-tree.ts";
@@ -30,10 +30,12 @@ const EMPTY_CATALOGUE = { "docs/module-catalogue.json": `{"modules":[]}` };
 
 /** The report of a tree under the policy of its catalogue, as the report form builds it. */
 function reportOf(root: string): ModuleReport {
-  const read = readCatalogue(root);
-  if (!("catalogue" in read)) throw new Error(read.error);
-  const graph = buildGraph(root);
-  return buildReport(graph, policyOf(read.catalogue, graph), { store: readStore(root) });
+  const inputs = gateInputs(root, null);
+  if (inputs.declared === null) throw new Error(inputs.catalogueError ?? "no catalogue");
+  return buildReport(inputs.graph, inputs.policy, {
+    store: inputs.store,
+    modules: inputs.declared.figures,
+  });
 }
 
 const TREE_1 = {
@@ -59,7 +61,7 @@ const TREE_2 = {
 };
 
 const REPORT_1: ModuleReport = {
-  schema: 2,
+  schema: 3,
   treeFiles: 5,
   sourceFiles: 5,
   units: { total: 4, entry: 2, flatRoot: 1, declared: 0 },
@@ -102,12 +104,13 @@ const REPORT_1: ModuleReport = {
   baseline: {
     recordedRules: 0,
     files: 0,
-    entries: { C2: 0, C3: 0, D2: 0, L1: 0, L4: 0, L5: 0, Y2: 0 },
+    entries: { C2: 0, C3: 0, D1: 0, D2: 0, L1: 0, L4: 0, L5: 0, R4: 0, Y2: 0 },
     total: 0,
   },
+  modules: { declared: 0, exceptions: 0, shims: 0 },
 };
 
-const TEXT_1 = `schema: 2
+const TEXT_1 = `schema: 3
 treeFiles: 5
 sourceFiles: 5
 units.total: 4
@@ -189,18 +192,23 @@ baseline.recordedRules: 0
 baseline.files: 0
 baseline.entries.C2: 0
 baseline.entries.C3: 0
+baseline.entries.D1: 0
 baseline.entries.D2: 0
 baseline.entries.L1: 0
 baseline.entries.L4: 0
 baseline.entries.L5: 0
+baseline.entries.R4: 0
 baseline.entries.Y2: 0
 baseline.total: 0
+modules.declared: 0
+modules.exceptions: 0
+modules.shims: 0
 note: uses are counted by syntax inside one file; in an aliased file (aliasedFiles) the count is a lower bound
 note: importers outside src/ are counted in importers only
 `;
 
 const REPORT_2: ModuleReport = {
-  schema: 2,
+  schema: 3,
   treeFiles: 8,
   sourceFiles: 7,
   units: { total: 6, entry: 2, flatRoot: 2, declared: 1 },
@@ -243,12 +251,13 @@ const REPORT_2: ModuleReport = {
   baseline: {
     recordedRules: 0,
     files: 0,
-    entries: { C2: 0, C3: 0, D2: 0, L1: 0, L4: 0, L5: 0, Y2: 0 },
+    entries: { C2: 0, C3: 0, D1: 0, D2: 0, L1: 0, L4: 0, L5: 0, R4: 0, Y2: 0 },
     total: 0,
   },
+  modules: { declared: 1, exceptions: 0, shims: 0 },
 };
 
-const TEXT_2 = `schema: 2
+const TEXT_2 = `schema: 3
 treeFiles: 8
 sourceFiles: 7
 units.total: 6
@@ -330,12 +339,17 @@ baseline.recordedRules: 0
 baseline.files: 0
 baseline.entries.C2: 0
 baseline.entries.C3: 0
+baseline.entries.D1: 0
 baseline.entries.D2: 0
 baseline.entries.L1: 0
 baseline.entries.L4: 0
 baseline.entries.L5: 0
+baseline.entries.R4: 0
 baseline.entries.Y2: 0
 baseline.total: 0
+modules.declared: 1
+modules.exceptions: 0
+modules.shims: 0
 note: uses are counted by syntax inside one file; in an aliased file (aliasedFiles) the count is a lower bound
 note: importers outside src/ are counted in importers only
 `;
@@ -442,7 +456,10 @@ describe("the real repository", () => {
 
   beforeAll(() => {
     graph = buildGraph(repositoryRoot, { importerRoots: ["hooks"] });
-    report = buildReport(graph, EMPTY_POLICY, { store: parseStore(new Map()) });
+    report = buildReport(graph, EMPTY_POLICY, {
+      store: parseStore(new Map()),
+      modules: NO_MODULES,
+    });
   }, 30000);
 
   function independentWalk(): string[] {

@@ -14,7 +14,8 @@ import { dirname, join } from "node:path";
 
 import type { BaseSnapshot } from "./base.ts";
 import { collectBreaches } from "./breaches.ts";
-import { CATALOGUE_PATH, catalogueHostPaths, readCatalogue, type Catalogue } from "./catalogue.ts";
+import { CATALOGUE_PATH, readCatalogue, type Catalogue } from "./catalogue.ts";
+import { analyseDeclared, declaredSuccession, type DeclaredAnalysis } from "./declared.ts";
 import {
   BASELINE_DIR,
   baselinePathOfUnit,
@@ -26,13 +27,13 @@ import {
   shapeOf,
 } from "./entries.ts";
 import { buildGraph } from "./graph.ts";
+import { isPermanentLine, lineOfEntry, ruleLine, ruleOfRecordedLine } from "./recording.ts";
+import { SourceFactsCollector } from "./source-facts.ts";
 import {
   joinLines,
   parseStore,
   readStore,
   RECORDED_PATH,
-  ruleLine,
-  ruleOfLine,
   storeEntries,
   storeUnreadable,
   type BoundariesStore,
@@ -52,7 +53,14 @@ import {
 } from "./types.ts";
 
 /** The classes of a finding. */
-export type FindingClass = "error" | "unrecorded" | "malformed" | "new" | "stale" | "grown";
+export type FindingClass =
+  | "error"
+  | "unrecorded"
+  | "malformed"
+  | "new"
+  | "stale"
+  | "grown"
+  | "forbidden";
 
 export interface Finding {
   readonly class: FindingClass;
@@ -82,49 +90,53 @@ export interface GateInputs {
   readonly base: { readonly snapshot: BaseSnapshot; readonly store: BoundariesStore } | null;
   /** The paths of the tree an entry can name. */
   readonly inventory: ReadonlySet<string>;
-}
-
-/** The policy of a tree: host paths from the catalogue, no shims. */
-export function policyOf(catalogue: Catalogue, graph: ModuleGraph): BoundaryPolicy {
-  return { hostPaths: catalogueHostPaths(catalogue, graph.treeFiles), shims: new Set() };
+  /** Declared modules and shims; `null` when the catalogue cannot be read. */
+  readonly declared: DeclaredAnalysis | null;
+  /** The lines `recorded.txt` must hold. */
+  readonly requiredLines: ReadonlySet<string>;
 }
 
 /** Build the graph, the policy and the stores once. */
 export function gateInputs(root: string, base: BaseSnapshot | null): GateInputs {
-  const graph = buildGraph(root);
+  const collector = new SourceFactsCollector();
+  const graph = buildGraph(root, { visit: collector.visit });
   const read = readCatalogue(root);
   const catalogue = "catalogue" in read ? read.catalogue : null;
-  const policy = catalogue === null ? EMPTY_POLICY : policyOf(catalogue, graph);
+  const declared =
+    catalogue === null
+      ? null
+      : analyseDeclared(root, graph, collector.facts, catalogue, base?.inventory ?? null);
+  const policy = declared === null ? EMPTY_POLICY : declared.policy;
+  const breaches =
+    declared === null
+      ? []
+      : [
+          ...collectBreaches(graph, policy).filter(
+            (breach) => !(breach.rule === "D2" && declared.doors.has(breach.file)),
+          ),
+          ...declared.records,
+        ].toSorted(compareEntries);
   return {
     root,
     graph,
     catalogue,
     catalogueError: "error" in read ? read.error : null,
     policy,
-    breaches: catalogue === null ? [] : collectBreaches(graph, policy),
+    breaches,
     store: readStore(root),
     base: base === null ? null : { snapshot: base, store: parseStore(base.files) },
     inventory: new Set([...graph.treeFiles, ...graph.importers]),
+    declared,
+    requiredLines: new Set([...ENFORCED_RULES.map(ruleLine), ...(declared?.lines ?? [])]),
   };
 }
 
-/** The line of `recorded.txt` whose presence records an entry. */
-export function lineOfEntry(entry: Breach): string {
-  return ruleLine(entry.rule);
-}
-
-/** The lines `recorded.txt` must hold. */
-export function requiredLines(): string[] {
-  return ENFORCED_RULES.map(ruleLine);
-}
-
-/** Lines that, once in the base, may never leave the tree. */
-function isPermanentLine(line: string): boolean {
-  return ruleOfLine(line) !== null;
-}
-
-function ruleOfRecordedLine(line: string): string | null {
-  return ruleOfLine(line);
+/** Lines of the tree whose module is no longer declared or whose path is no longer a shim. */
+function obsoleteLines(inputs: GateInputs): string[] {
+  if (inputs.declared === null) return [];
+  return inputs.store.recorded.lines.filter(
+    (line) => !isPermanentLine(line) && !inputs.requiredLines.has(line),
+  );
 }
 
 function errorFindings(inputs: GateInputs): Finding[] {
@@ -185,7 +197,8 @@ const FIXED_RULES: ReadonlySet<string> = new Set(["L4"]);
 /** The succession of a run with a base. */
 export function successionOf(inputs: GateInputs): Succession | null {
   if (inputs.base === null) return null;
-  return inventorySuccession(inputs.inventory, inputs.base.snapshot.inventory);
+  const inner = inventorySuccession(inputs.inventory, inputs.base.snapshot.inventory);
+  return inputs.declared === null ? inner : declaredSuccession(inner, inputs.declared);
 }
 
 /**
@@ -218,10 +231,22 @@ function countOf(breach: Breach): number {
 
 /** The findings of the gate, sorted. */
 export function checkFindings(inputs: GateInputs): Finding[] {
-  const findings: Finding[] = [...errorFindings(inputs), ...malformedFindings(inputs.store)];
+  const findings: Finding[] = [
+    ...errorFindings(inputs),
+    ...malformedFindings(inputs.store),
+    ...(inputs.declared?.findings ?? []),
+  ];
   const treeLines = new Set(inputs.store.recorded.lines);
 
-  for (const line of requiredLines()) {
+  for (const line of obsoleteLines(inputs)) {
+    findings.push({
+      class: "stale",
+      rule: ruleOfRecordedLine(line),
+      path: RECORDED_PATH,
+      detail: `the line "${line}" names no declared module or validated shim`,
+    });
+  }
+  for (const line of inputs.requiredLines) {
     if (!treeLines.has(line)) {
       findings.push({
         class: "unrecorded",
@@ -323,10 +348,11 @@ function capped(breach: Breach, ...limits: ReadonlyArray<Breach | undefined>): B
 
 /** What the update writes, from the inputs of a run that can be updated. */
 export function updatedBaseline(inputs: GateInputs): UpdatedBaseline {
-  const treeLines = new Set(inputs.store.recorded.lines);
+  const obsolete = new Set(obsoleteLines(inputs));
+  const treeLines = new Set(inputs.store.recorded.lines.filter((line) => !obsolete.has(line)));
   const lines = new Set(treeLines);
   const first = new Set<string>();
-  for (const line of requiredLines()) {
+  for (const line of inputs.requiredLines) {
     if (!treeLines.has(line)) {
       first.add(line);
       lines.add(line);

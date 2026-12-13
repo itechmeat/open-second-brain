@@ -142,6 +142,13 @@ commands. CI gates on `bun run boundaries:check` against the first parent
 (the `validate` job), and the pre-commit hook runs it against `HEAD`.
 `bun run boundaries:report` prints the progress numbers.
 
+A `module.json` and a relocation shim are checked by the same gate. A
+finding marked `forbidden` cannot be recorded: repair the code, the
+declaration or the catalogue row. The pull request that declares a module
+or leaves a shim runs `bun run boundaries:update -- --base origin/main`
+once, which records the imports that already reach past the door or point
+at the shim; no later change can add to them.
+
 ## Hermes plugin schemas
 
 `plugins/hermes/_schemas.py` vendors the name, description and input

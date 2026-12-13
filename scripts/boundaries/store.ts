@@ -17,12 +17,12 @@ import {
   BASELINE_DIR,
   BASELINE_SUFFIX,
   compareEntries,
-  ENFORCED_RULES,
   entryUnit,
   identityOf,
   parseEntryLine,
   unitOfBaselineComponents,
 } from "./entries.ts";
+import { isKnownRecordedLine } from "./recording.ts";
 import { compareCodeUnits, type Breach } from "./types.ts";
 
 /** The directory of the tracked data, relative to the repository root. */
@@ -33,36 +33,9 @@ export const RECORDED_PATH = `${BOUNDARIES_DIR}/recorded.txt`;
 const LINE_FEED = "\n";
 const CARRIAGE_RETURN = "\r";
 const CRLF = "\r\n";
-const RULE_LINE_PREFIX = "rule ";
-
-/** The line of `recorded.txt` that marks the first recording of a rule. */
-export function ruleLine(rule: string): string {
-  return `${RULE_LINE_PREFIX}${rule}`;
-}
-
-/** The rule a `rule` line names, or `null` for a line of another kind. */
-export function ruleOfLine(line: string): string | null {
-  return line.startsWith(RULE_LINE_PREFIX) ? line.slice(RULE_LINE_PREFIX.length) : null;
-}
-
-/**
- * The kinds of line `recorded.txt` may hold. A later capability
- * registers its kind here.
- */
-export const RECORDED_LINE_KINDS: ReadonlyArray<(line: string) => boolean> = [
-  (line) => {
-    const rule = ruleOfLine(line);
-    return rule !== null && (ENFORCED_RULES as ReadonlyArray<string>).includes(rule);
-  },
-];
 
 /** Files under `boundaries/` other capabilities define, besides `recorded.txt` and the baseline. */
 export const OTHER_DATA_FILES: ReadonlyArray<string> = [];
-
-/** Whether a line of `recorded.txt` is of a known kind. */
-export function isKnownRecordedLine(line: string): boolean {
-  return RECORDED_LINE_KINDS.some((known) => known(line));
-}
 
 /** The text of a file with each CRLF read as LF, or `null` when it holds a bare carriage return. */
 export function normaliseText(raw: string): string | null {

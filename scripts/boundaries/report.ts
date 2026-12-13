@@ -16,8 +16,10 @@ import {
   type EdgeSetName,
 } from "./cycles.ts";
 import { directionFaults } from "./directions.ts";
+import type { ModuleFigures } from "./declared.ts";
 import { ENTRY_RULE_SHAPES } from "./entries.ts";
-import { ruleOfLine, type BoundariesStore } from "./store.ts";
+import { ruleOfLine } from "./recording.ts";
+import type { BoundariesStore } from "./store.ts";
 import {
   compareCodeUnits,
   type BoundaryPolicy,
@@ -35,7 +37,7 @@ import {
 } from "./units.ts";
 
 /** The schema number of the JSON report; it rises when a key is added. */
-export const REPORT_SCHEMA = 2;
+export const REPORT_SCHEMA = 3;
 
 /** The fixed lines that close the text report. */
 export const REPORT_NOTES: ReadonlyArray<string> = [
@@ -117,6 +119,7 @@ export interface ModuleReport {
   readonly errors: number;
   readonly policy: { readonly hostPaths: number };
   readonly baseline: BaselineFigures;
+  readonly modules: ModuleFigures;
 }
 
 /** The progress numbers of the baseline: what the files under `boundaries/` hold. */
@@ -130,7 +133,11 @@ export interface BaselineFigures {
 /** What the report reads besides the graph and the policy. */
 export interface ReportExtras {
   readonly store: BoundariesStore;
+  readonly modules: ModuleFigures;
 }
+
+/** The `modules` key of a tree without a declaration or a shim. */
+export const NO_MODULES: ModuleFigures = Object.freeze({ declared: 0, exceptions: 0, shims: 0 });
 
 /**
  * Count the lines of a store it can read: the `rule` lines, the
@@ -315,6 +322,7 @@ export function buildReport(
     errors: graph.errors.length,
     policy: { hostPaths: policy.hostPaths.length },
     baseline: baselineFigures(extras.store),
+    modules: extras.modules,
   };
 }
 
