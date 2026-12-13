@@ -96,31 +96,31 @@ Read `openspec/project.md`, `docs/module-conventions.md`, `docs/module-catalogue
 
 ## 6. Acceptance (design "Acceptance")
 
-- [ ] 6.1 In a copy (rule 6), change the import of `SessionImportError` in `src/cli/brain/verbs/import-session.ts` back to `../../../core/brain/sessions/types.ts`, then run `bun run boundaries:check`. It exits 1 with a D1 finding for that edge.
-- [ ] 6.2 In a fresh copy, delete the `core/brain/progress.ts` entry from `exceptions`. `bun run boundaries:check` exits 1 with an M2 finding.
-- [ ] 6.3 In a fresh copy, set `allow` to exactly `["core/fs", "core/paths"]`, sorted, since an unsorted list gives an M1 finding that hides M2. `bun run boundaries:check` exits 1 with an M2 finding that `core/fs` is listed and not imported.
-- [ ] 6.4 In a fresh copy, point the session import of `src/mcp/brain/feedback-tool.ts` at the door, then run the load-point listing into `"$T/head/load.json"` and the load comparison inside the copy. It reports inner files of the module at `src/mcp/index.ts` and a nonzero `findings`.
-- [ ] 6.5 In a fresh copy, add `export { lineReaderRetainedBytes } from "./read-lines.ts";` to the door. `bun test tests/contract/sessions-door.test.ts` fails.
-- [ ] 6.6 Copy both catalogue files into a temporary directory. In the copy of `docs/module-catalogue.json` only, set the `core/brain/sessions` row's `allow` to `[]`, and leave the copy of `docs/module-catalogue.md` unchanged. The aid's `check` on the JSON copy and its `doc` on both copies each print `RESULT fail`.
-- [ ] 6.7 Run `bun test tests/contract --timeout 60000`, `bun run scripts/cli-surface.ts --check`, `bun run scripts/mcp-surface.ts --check`, `bun run scripts/plugin-surface.ts --check` and `bun run scripts/store-golden.ts --check`. Every command exits 0, and no snapshot or fixture changes.
-- [ ] 6.8 Run `bun test tests/scripts/boundaries-*.test.ts tests/scripts/relocation-*.test.ts`. All pass.
+- [x] 6.1 In a copy (rule 6), change the import of `SessionImportError` in `src/cli/brain/verbs/import-session.ts` back to `../../../core/brain/sessions/types.ts`, then run `bun run boundaries:check`. It exits 1 with a D1 finding for that edge.
+- [x] 6.2 In a fresh copy, delete the `core/brain/progress.ts` entry from `exceptions`. `bun run boundaries:check` exits 1 with an M2 finding.
+- [x] 6.3 In a fresh copy, set `allow` to exactly `["core/fs", "core/paths"]`, sorted, since an unsorted list gives an M1 finding that hides M2. `bun run boundaries:check` exits 1 with an M2 finding that `core/fs` is listed and not imported.
+- [x] 6.4 In a fresh copy, point the session import of `src/mcp/brain/feedback-tool.ts` at the door, then run the load-point listing into `"$T/head/load.json"` and the load comparison inside the copy. It reports inner files of the module at `src/mcp/index.ts` and a nonzero `findings`.
+- [x] 6.5 In a fresh copy, add `export { lineReaderRetainedBytes } from "./read-lines.ts";` to the door. `bun test tests/contract/sessions-door.test.ts` fails.
+- [x] 6.6 Copy both catalogue files into a temporary directory. In the copy of `docs/module-catalogue.json` only, set the `core/brain/sessions` row's `allow` to `[]`, and leave the copy of `docs/module-catalogue.md` unchanged. The aid's `check` on the JSON copy and its `doc` on both copies each print `RESULT fail`.
+- [x] 6.7 Run `bun test tests/contract --timeout 60000`, `bun run scripts/cli-surface.ts --check`, `bun run scripts/mcp-surface.ts --check`, `bun run scripts/plugin-surface.ts --check` and `bun run scripts/store-golden.ts --check`. Every command exits 0, and no snapshot or fixture changes.
+- [x] 6.8 Run `bun test tests/scripts/boundaries-*.test.ts tests/scripts/relocation-*.test.ts`. All pass.
 
 ## 7. Gate
 
 - [ ] 7.1 `bun run test`
-- [ ] 7.2 `bunx tsc --noEmit -p .`
-- [ ] 7.3 `bun run lint`
-- [ ] 7.4 `bun run fmt:check`
-- [ ] 7.5 `bun run check:paths`
-- [ ] 7.6 `bun run sync-plugin-mirrors:check`
-- [ ] 7.7 `bun run scripts/sync-version.ts --check`
-- [ ] 7.8 `bun run catalog:check`, `bun run link-ratchet:check` and `bun run check:hermes-scan`
-- [ ] 7.9 `PATH="$PWD/scripts:$PATH" python -m unittest discover -s tests/python -v`. Confirm that `test_static_schemas_match_live_tools_list` ran and passed.
-- [ ] 7.10 `openspec validate sessions-module --strict`. Compare `git diff --name-only origin/main` and the untracked files with the allowlist in rule 5.
+- [x] 7.2 `bunx tsc --noEmit -p .`
+- [x] 7.3 `bun run lint`
+- [x] 7.4 `bun run fmt:check`
+- [x] 7.5 `bun run check:paths`
+- [x] 7.6 `bun run sync-plugin-mirrors:check`
+- [x] 7.7 `bun run scripts/sync-version.ts --check`
+- [x] 7.8 `bun run catalog:check`, `bun run link-ratchet:check` and `bun run check:hermes-scan`
+- [x] 7.9 `PATH="$PWD/scripts:$PATH" python -m unittest discover -s tests/python -v`. Confirm that `test_static_schemas_match_live_tools_list` ran and passed.
+- [x] 7.10 `openspec validate sessions-module --strict`. Compare `git diff --name-only origin/main` and the untracked files with the allowlist in rule 5.
 
 ## 8. Report
 
-- [ ] 8.1 Report:
+- [x] 8.1 Report:
   - Every box, ticked or with the reason it is not.
   - Each deviation from `design.md`, with its reason.
   - The final outputs of the dependency list, the inner-edge count and the load comparison, and the baseline difference by rule and partition.
