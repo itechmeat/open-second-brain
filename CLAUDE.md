@@ -93,6 +93,27 @@ stays within 22000 bytes. The catalog and its schema are repository
 documentation under `docs/`, which the npm package does not ship.
 `docs/catalog/README.md` holds the field and slug rules.
 
+## Command and tool registrations
+
+Each planned module of `docs/module-catalogue.json` that contributes
+commands or MCP tools registers them in its own file:
+`src/cli/registrations/core/<module>.ts` and
+`src/mcp/registrations/core/<module>.ts` (`cli.ts` and `mcp.ts` for the
+entry units themselves). A command registration names its parent path
+and its zero-based position among the parent's siblings; a tool
+registration names the tool (`tool:`), the array that holds its
+definition, its position in the complete table and its membership of
+`BRAIN_TOOLS`, the writer set and the profile windows. Positions decide
+every order, never the order of files or imports. A new command or tool
+at the end of its sequence touches its owner's file only; one placed
+between two siblings also raises by one the positions after it in that
+sequence, in their owners' files. `owners.ts` lists the owner files and
+`compose.ts` builds the manifest, the table and the profiles; neither
+holds a list of items. The five inline tool definitions stay in
+`src/mcp/tools.ts`, and no file under `src/mcp/registrations/` declares
+a `name:`. `tests/contract/registration-per-domain.test.ts` covers the
+composers; the surface snapshots below hold the result.
+
 ## CLI surface snapshot
 
 `tests/contract/snapshots/cli-surface.txt` records the whole command
@@ -184,7 +205,7 @@ The CI job `verification` runs every list on Linux and then
 `bun run verify:models --self-test`, which proves the job can fail. The
 checker needs Java 17 or newer and downloads Apalache into `QUINT_HOME`
 on first use; the runner's own tests use a stand-in checker and run in
-every shard.
+the test shards whenever the test selection reaches them.
 
 ## Hermes plugin schemas
 
@@ -238,19 +259,59 @@ re-vendored for Hermes as well (the section above).
 
 ## Windows test shards
 
-The Windows CI job splits the suite into ten shards by
-`.github/windows-test-timings.json`. A test file that file does not list
-weighs the median, and shards are contiguous runs of sorted paths, so a
-pull request that adds slow test files (more than a few seconds each on
-Windows) folds its own CI run into the file with
-`.github/scripts/windows-timings.sh <run-id>` and commits the result.
-Prefer several files of one table, sharing a fixture module, over one
-file that runs for minutes.
+The Windows CI job splits the suite into ten shards and the Linux job
+(`validate-tests`, with `validate` the one check over them and the
+static job) into four. Both cut by the staged map of their platform:
+`bun scripts/test-timings.ts stage --platform <windows|linux> --out <file>`
+replays the run files under `.github/test-timings/<platform>/` in
+increasing run ID order over the starting map
+`.github/<platform>-test-timings.json` and keeps the tests git tracks.
+The selector cuts an affected plan's slices from the same bytes, and Bun
+only ever writes a temporary copy. A test file the staged map does not
+list weighs the median. Never edit the starting maps or a run file by
+hand; prefer several files of one table, sharing a fixture module, over
+one file that runs for minutes.
 
-The Linux suite runs the same way in four shards (`validate-tests`), cut
-by `.github/linux-test-timings.json`; `validate` is the one check over
-them and the static job. When the shards' summary lines in a run drift
-apart, fold that run in with `.github/scripts/linux-timings.sh <run-id>`.
+`.github/scripts/<platform>-timings.sh <run-id>` folds one CI run into
+`.github/test-timings/<platform>/<run-id>.json`, a new file of its own,
+so independent folds never touch the same lines; commit that file.
+Without a run id both scripts read the latest green scheduled complete
+run on `main`. A pull request that adds a test file taking more than
+5000 ms on a platform (exactly 5000 ms does not count) folds its own CI
+run once for that platform; each platform is judged on its own
+measurements.
+
+## Test selection
+
+CI runs one verified plan per run (`scripts/test-selection.ts`): `none`
+for eligible documents alone, `affected` for the tests that reach the
+changed source, tests or helpers (imports, exact loads, proven launches
+and repository reads), and `full` whenever coverage cannot be
+established. Static checks run on every head. A pull request with the
+`full-suite` label, a schedule and a manual dispatch run everything,
+and a release builds only after a trusted `full-suite` pass on its
+commit. To see what a range selects locally, on a clean checkout of the
+head:
+
+```
+bun scripts/test-selection.ts select --base <sha> --head <sha> --out plan.json
+```
+
+The selector reads code, so code shapes decide how far a change reaches.
+A test or helper that launches a command it cannot prove, or reads a
+repository path it builds from runtime values, is selected for every
+change of its kind; prefer fixed paths and proven entry files. Fixtures,
+snapshots, child entry scripts, the common preload (`tests/setup.ts` and
+its imports) and anything outside `src/` and `tests/` run everything,
+except boundary metadata: a `module.json`, `docs/module-catalogue.json`,
+`boundaries/recorded.txt` and the unit files under `boundaries/baseline/`
+select the boundary tooling's tests and the repository readers.
+The common preload stays small: the shared MCP mode lives in
+`tests/helpers/shared-mode-preload.ts`, which only the shared row of
+`scripts/test-mcp-modes.ts` loads. A change to the selection rules bumps
+`SELECTOR_VERSION` in `scripts/test-selection/plan.ts`, and
+`tests/scripts/test-selection-real.test.ts` must keep its real-tree
+cases inside their bounds.
 
 ## Languages
 

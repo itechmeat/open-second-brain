@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bu
 import { mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 
 import { RACY_WINDOW_MS, stampKey } from "../../src/core/fs-stamp.ts";
 
@@ -40,7 +41,7 @@ describe("stampKey", () => {
     // A persisted key (the transition watermark) is compared by a later
     // process; a per-process counter would give both the same first key.
     const script = `import { statSync } from "node:fs";
-import { stampKey } from ${JSON.stringify(join(import.meta.dir, "../../src/core/fs-stamp.ts"))};
+import { stampKey } from ${JSON.stringify(pathToFileURL(join(import.meta.dir, "../../src/core/fs/index.ts")).href)};
 const at = Date.now();
 process.stdout.write(stampKey(statSync(${JSON.stringify(path)}, { bigint: true }), at));`;
     const run = () => {

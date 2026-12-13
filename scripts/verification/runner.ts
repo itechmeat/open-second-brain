@@ -64,6 +64,19 @@ export const EXPECTED: Readonly<Record<CheckKind, Word>> = {
   witness: "FAIL",
 };
 
+/**
+ * What the checker left behind for a check without its expected word,
+ * kept before the scratch directory is removed: its exit code, both
+ * streams and the text of the counterexample trace (`null` when it wrote
+ * none), so the report alone lets a contributor read the counterexample.
+ */
+export interface CheckEvidence {
+  readonly exitCode: number | null;
+  readonly stdout: string;
+  readonly stderr: string;
+  readonly trace: string | null;
+}
+
 export interface CheckResult {
   readonly protocol: string;
   readonly id: string;
@@ -73,6 +86,8 @@ export interface CheckResult {
   readonly actual: Word;
   readonly expected: Word;
   readonly durationMs: number;
+  /** Set only when `actual` is not `expected`. */
+  readonly evidence: CheckEvidence | null;
 }
 
 export interface RunReport {
@@ -149,7 +164,9 @@ export async function runChecks(
         } catch (error) {
           outcome = { exitCode: null, stdout: "", stderr: (error as Error).message };
         }
-        results.push(resultOf(check, wordOf(outcome, check.name, itfPath), started));
+        const actual = wordOf(outcome, check.name, itfPath);
+        const evidence = actual === EXPECTED[check.kind] ? null : evidenceOf(outcome, itfPath);
+        results.push(resultOf(check, actual, started, evidence));
       }
     }
   } finally {
@@ -158,7 +175,23 @@ export async function runChecks(
   return results;
 }
 
-function resultOf(check: Check, actual: Word, started: number): CheckResult {
+/** The evidence of one check, read while its trace still exists. */
+function evidenceOf(outcome: CheckerOutcome, itfPath: string): CheckEvidence {
+  let trace: string | null = null;
+  try {
+    trace = readFileSync(itfPath, "utf8");
+  } catch {
+    trace = null;
+  }
+  return { exitCode: outcome.exitCode, stdout: outcome.stdout, stderr: outcome.stderr, trace };
+}
+
+function resultOf(
+  check: Check,
+  actual: Word,
+  started: number,
+  evidence: CheckEvidence | null,
+): CheckResult {
   return {
     protocol: check.protocol,
     id: check.id,
@@ -168,6 +201,7 @@ function resultOf(check: Check, actual: Word, started: number): CheckResult {
     actual,
     expected: EXPECTED[check.kind],
     durationMs: Math.round(performance.now() - started),
+    evidence,
   };
 }
 

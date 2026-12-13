@@ -42,13 +42,13 @@
       "units": ["core/integrity"],
       "groups": ["core/brain/content-hash.ts", "core/brain/dedup-hash.ts"],
       "hypothesis": false,
-      "allow": ["core/text"]
+      "allow": []
     },
     {
       "name": "core/paths",
       "layer": "kernel",
       "tier": 0,
-      "units": [],
+      "units": ["core/paths"],
       "groups": [
         "core/vault*.ts",
         "core/agent-identity.ts",
@@ -70,7 +70,7 @@
         "core/brain/no-vault.ts"
       ],
       "hypothesis": true,
-      "allow": ["core/fs", "core/integrity", "core/text"]
+      "allow": []
     },
     {
       "name": "core/graph",

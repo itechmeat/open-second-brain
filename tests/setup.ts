@@ -70,17 +70,25 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { clearOriginChannel } from "../src/core/origin-channel.ts";
-import { MARKDOWN_NEUTRALIZE_MODE_ENV } from "../src/core/brain/text/neutralize-markdown.ts";
 import { forgetMachineStateCache } from "../src/core/state/machine-state.ts";
 import { storeWriteStatusPath } from "../src/core/store/store-write.ts";
 import { TEST_PRELOAD_ENV } from "../src/core/store/test-isolation.ts";
 import { installInflightRecorder } from "./helpers/inflight-recorder.ts";
 import { envLeak, guardedEnv } from "./helpers/env-leak-guard.ts";
-import { DEFAULT_STORE_ROOT_ENV } from "./helpers/test-store.ts";
-import { TEST_DEVICE_ID } from "./helpers/test-vault.ts";
+import { handOff } from "./helpers/preload-handoff.ts";
 import { installRealHomeGuard } from "./helpers/real-home-guard.ts";
 import { endShellCaseLeftovers } from "./helpers/shell-case.ts";
-import { installSharedTestMode, TEST_MCP_MODE_ENV } from "./helpers/shared-mode.ts";
+
+// Names this preload needs from modules whose import graphs every test
+// file would otherwise pay for at start, spelled out as in the preload
+// pattern below (the snapshot timeout, the store migration switch). Each
+// is pinned to its defining module by `tests/helpers/setup-constants.test.ts`.
+/** `MARKDOWN_NEUTRALIZE_MODE_ENV` of `src/core/brain/text/neutralize-markdown.ts`. */
+const MARKDOWN_NEUTRALIZE_MODE_ENV = "OPEN_SECOND_BRAIN_MARKDOWN_NEUTRALIZE_MODE";
+/** `DEFAULT_STORE_ROOT_ENV` of `tests/helpers/test-store.ts`. */
+const DEFAULT_STORE_ROOT_ENV = "O2B_TEST_DEFAULT_STORE_ROOT";
+/** `TEST_DEVICE_ID` of `tests/helpers/test-vault.ts`. */
+const TEST_DEVICE_ID = "test-device";
 
 // Before any override below: the guard resolves the developer's real
 // per-user directories from the environment the process started with (a
@@ -420,14 +428,12 @@ if (
 }
 
 // The shared mode of the MCP test area (`scripts/test-mcp-modes.ts`, one
-// table of two modes over the same files): `process.env` and
-// `process.cwd()` routed by connection, every server request run inside a
-// connection, and a real `o2b mcp` a test starts joined to a shared process
-// (`tests/helpers/shared-mode.ts`). Off unless the table selects it. Before the per-run temp root below, like
-// the other roots that own their teardown.
-if (process.env[TEST_MCP_MODE_ENV] === "shared") {
-  installSharedTestMode((roots) => realHomeGuard.attributeTo(roots));
-}
+// table of two modes over the same files) is installed by a preload of its
+// own that only the shared row adds (`tests/helpers/shared-mode-preload.ts`),
+// so no other run loads the MCP server at start. It runs after this one and
+// attributes its temp roots to this guard, beside the per-run temp root
+// below, like the other roots that own their teardown.
+handOff({ attributeTo: (roots) => realHomeGuard.attributeTo(roots), outerTmpdir: tmpdir() });
 
 // Every temp entry a test mints lands under ONE per-run root, and the run
 // fails if any of them is still there after the last file (issue #194).

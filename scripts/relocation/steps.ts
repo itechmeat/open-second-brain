@@ -19,6 +19,7 @@ import {
 } from "./references.ts";
 import {
   applyEdits,
+  literalContent,
   parseSource,
   relativeSpecifier,
   resolvedPath,
@@ -97,7 +98,11 @@ export function runMove(
       const target = resolvedPath(shim, site.specifier);
       const final = target === null ? undefined : targets.get(target);
       if (final === undefined) continue;
-      edits.push({ ...site, text: relativeSpecifier(shim, final), source: target! });
+      edits.push({
+        ...site,
+        text: literalContent(relativeSpecifier(shim, final), site.quote),
+        source: target!,
+      });
     }
     writeEdited(workspace, log, shim, text, edits);
   }
@@ -248,7 +253,11 @@ export function runRewrite(
         });
       const target = viaDoor ? door.door : to;
       if (outside && !viaDoor) log.notes.add(`inner edge kept: ${importer} -> ${to}`);
-      edits.push({ ...site, text: relativeSpecifier(importer, target), source: source! });
+      edits.push({
+        ...site,
+        text: literalContent(relativeSpecifier(importer, target), site.quote),
+        source: source!,
+      });
     }
     writeEdited(workspace, log, importer, text, edits);
   }

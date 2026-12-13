@@ -1,1 +1,4 @@
 {"rule":"C2","file":"src/core/brain/policy/blocks/lessons.ts","count":1}
+{"rule":"D1","file":"src/core/brain/policy/blocks/integrity.ts","target":"src/core/integrity/stamp.ts"}
+{"rule":"D1","file":"src/core/brain/policy/settings-write.ts","target":"src/core/integrity/digest.ts"}
+{"rule":"R4","file":"src/core/brain/policy/settings-source.ts","target":"src/core/fs-stamp.ts"}

@@ -1,0 +1,2 @@
+{"rule":"D1","file":"src/core/hygiene/scan-repo.ts","target":"src/core/fs/git-discovery.ts"}
+{"rule":"D1","file":"src/core/hygiene/scan-repo.ts","target":"src/core/fs/ignore.ts"}

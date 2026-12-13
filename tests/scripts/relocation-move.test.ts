@@ -1,10 +1,23 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { disjointEdits } from "../../scripts/relocation/references.ts";
+import { BASELINE_DIR } from "../../scripts/boundaries/entries.ts";
+import {
+  disjointEdits,
+  EXCLUDED_DIRECTORIES,
+  EXCLUDED_FILES,
+  isReferenceLocation,
+} from "../../scripts/relocation/references.ts";
 import { FOLLOW_UP } from "../../scripts/relocation/run.ts";
+import {
+  literalContent,
+  parseSource,
+  shimText,
+  specifierSites,
+} from "../../scripts/relocation/syntax.ts";
 import { SHIM_PREFIX } from "../../scripts/relocation/types.ts";
+import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 import { readTree, relocationFixtures, snapshotTree, UNTIL } from "../helpers/relocation-tree.ts";
 
 const { tree, plan, run } = relocationFixtures();
@@ -270,4 +283,99 @@ describe("overlapping reference edits", () => {
     expect(disjointEdits([short, long, later])).toEqual([long, later]);
     expect(disjointEdits([long, short, later])).toEqual([long, later]);
   });
+});
+
+describe("the locations the reference set leaves out", () => {
+  const REPO_ROOT = join(import.meta.dir, "..", "..");
+
+  test("every excluded file and directory is a path of this repository", () => {
+    const gone = [...EXCLUDED_FILES, ...EXCLUDED_DIRECTORIES].filter(
+      (path) => !existsSync(join(REPO_ROOT, ...path.split("/"))),
+    );
+    expect(gone).toEqual([]);
+  });
+
+  test("the baseline of rule B1 is left out where the boundary gate keeps it", () => {
+    expect(EXCLUDED_DIRECTORIES).toContain(BASELINE_DIR);
+    expect(isReferenceLocation(`${BASELINE_DIR}/core.jsonl`)).toBe(false);
+  });
+});
+
+describe.skipIf(CHMOD_CANNOT_DENY)("a reference directory that cannot be read", () => {
+  test("refuses the run before any write instead of skipping its files", () => {
+    const root = tree({ [A]: BODY, "docs/private/guide.md": `See ${A}.\n` });
+    const locked = join(root, "docs", "private");
+    chmodSync(locked, 0o000);
+    try {
+      const before = snapshotTree(join(root, "src"));
+      const result = run(root, "move", plan([A, A_NEW]));
+      expect(result.exitCode).toBe(2);
+      expect(result.report.refusals.map((r) => r.code)).toEqual(["usage"]);
+      expect(result.report.refusals[0]!.detail).toContain("cannot read the tree");
+      expect(snapshotTree(join(root, "src"))).toEqual(before);
+    } finally {
+      chmodSync(locked, 0o755);
+    }
+    expect(readTree(root, "docs/private/guide.md")).toBe(`See ${A}.\n`);
+  });
+
+  test("a reference directory that is not there is still skipped", () => {
+    const root = tree({ [A]: BODY });
+    moveOk(root, [A, A_NEW]);
+    expect(readTree(root, A_NEW)).toBe(BODY);
+  });
+});
+
+/** The specifiers of `text` with the number of its parse diagnostics. */
+function specifiersOf(text: string): { specifiers: string[]; diagnostics: number } {
+  const source = parseSource("probe.ts", text);
+  const diagnostics = (source as unknown as { parseDiagnostics: unknown[] }).parseDiagnostics;
+  return {
+    specifiers: specifierSites(source).map((site) => site.specifier),
+    diagnostics: diagnostics.length,
+  };
+}
+
+describe("a specifier is written as a literal of its own quote", () => {
+  test("a moved file's import of a name holding a single quote stays one literal", () => {
+    const root = tree({
+      [A]: `import { b } from './it\\'s.ts';\nexport const a = b;\n`,
+      "src/cli/it's.ts": `export const b = 2;\n`,
+    });
+    moveOk(root, [A, A_NEW]);
+    const moved = readTree(root, A_NEW)!;
+    expect(moved).toBe(`import { b } from '../../cli/it\\'s.ts';\nexport const a = b;\n`);
+    expect(specifiersOf(moved)).toEqual({ specifiers: ["../../cli/it's.ts"], diagnostics: 0 });
+  });
+
+  test("a shim target holding a quote, a backslash or a line break parses back to the path", () => {
+    for (const target of [`src/core/m/a"b.ts`, `src/core/m/a\\b.ts`, "src/core/m/a\nb.ts"]) {
+      const shim = shimText("src/cli/a.ts", target, UNTIL, true);
+      const expected = `../core/m/${target.slice("src/core/m/".length)}`;
+      expect(specifiersOf(shim)).toEqual({ specifiers: [expected, expected], diagnostics: 0 });
+    }
+  });
+
+  test("an ordinary path keeps the shim format", () => {
+    expect(shimText(A, A_NEW, UNTIL, false)).toBe(
+      `${SHIM_LINE}export * from "../core/moved/a.ts";\n`,
+    );
+  });
+
+  test.each([
+    [`"`, `a"b'c`, `a\\"b'c`],
+    [`'`, `a"b'c`, `a"b\\'c`],
+    ["`", "a`b${c}", "a\\`b\\${c}"],
+  ] as const)("a literal opened by %s escapes only what would end it", (quote, value, content) => {
+    expect(literalContent(value, quote)).toBe(content);
+  });
+
+  test.each([`"`, `'`] as const)(
+    "a %s literal of every awkward value reads back the value",
+    (quote) => {
+      const value = `a"b'c\\d\ne f\u0001g`;
+      const text = `import ${quote}${literalContent(value, quote)}${quote};\n`;
+      expect(specifiersOf(text)).toEqual({ specifiers: [value], diagnostics: 0 });
+    },
+  );
 });

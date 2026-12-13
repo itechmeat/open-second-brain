@@ -12,14 +12,19 @@
  *   --cycles [--json]     the members of every cycle and the import edges
  *                         proposed for cutting; no gate. Exit codes as for
  *                         the report.
- *   --check [--base REF]  the gate. One line per finding on stderr, then
+ *   --check [--base REF] [--staged]
+ *                         the gate. One line per finding on stderr, then
  *                         `boundaries: ok` or `boundaries: <n> findings`
  *                         on stdout. Exit 0 without a finding, else 1.
+ *                         `--staged` gates the files of the index (sources
+ *                         and baseline) instead of the working tree: the
+ *                         form the pre-commit hook runs.
  *   --update [--base REF] rewrites `boundaries/` so that it only loses
  *                         entries. Exit 1, writing nothing, on an error or
  *                         a line it cannot read, else 0.
  * Exit 2 for arguments that are not understood, a REF git cannot
- * resolve, or a root that is no git work tree.
+ * resolve, or a root that is no git work tree (with `--base` or
+ * `--staged`).
  *
  * Usage:
  *   bun run boundaries:report [-- --json]
@@ -31,7 +36,7 @@
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { baseFromGit, type BaseSnapshot } from "./boundaries/base.ts";
+import { baseFromGit, withStagedTree, type BaseSnapshot } from "./boundaries/base.ts";
 import { CATALOGUE_PATH } from "./boundaries/catalogue.ts";
 import { cutFigures } from "./boundaries/cuts.ts";
 import { buildCyclesReport, renderCyclesJson, renderCyclesText } from "./boundaries/cycles-form.ts";
@@ -53,6 +58,7 @@ const UPDATE_FLAG = "--update";
 const CYCLES_FLAG = "--cycles";
 const JSON_FLAG = "--json";
 const BASE_FLAG = "--base";
+const STAGED_FLAG = "--staged";
 const FORMS: ReadonlySet<string> = new Set([REPORT_FLAG, CHECK_FLAG, UPDATE_FLAG, CYCLES_FLAG]);
 const OPTION_PREFIX = "--";
 
@@ -60,7 +66,7 @@ export const EXIT_OK = 0;
 export const EXIT_FAILURE = 1;
 export const EXIT_USAGE = 2;
 
-export const USAGE = `usage: bun run scripts/module-boundaries.ts ${REPORT_FLAG} [${JSON_FLAG}] | ${CYCLES_FLAG} [${JSON_FLAG}] | ${CHECK_FLAG} [${BASE_FLAG} <ref>] | ${UPDATE_FLAG} [${BASE_FLAG} <ref>]`;
+export const USAGE = `usage: bun run scripts/module-boundaries.ts ${REPORT_FLAG} [${JSON_FLAG}] | ${CYCLES_FLAG} [${JSON_FLAG}] | ${CHECK_FLAG} [${BASE_FLAG} <ref>] [${STAGED_FLAG}] | ${UPDATE_FLAG} [${BASE_FLAG} <ref>]`;
 
 export interface ModuleBoundariesRunOptions {
   readonly root: string;
@@ -73,6 +79,7 @@ interface Arguments {
   readonly form: string;
   readonly json: boolean;
   readonly base: string | null;
+  readonly staged: boolean;
 }
 
 /** The parsed arguments, or `null` when they are not understood. */
@@ -80,12 +87,15 @@ function parseArguments(argv: ReadonlyArray<string>): Arguments | null {
   const forms: string[] = [];
   let json = false;
   let base: string | null = null;
+  let staged = false;
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index]!;
     if (FORMS.has(argument)) {
       forms.push(argument);
     } else if (argument === JSON_FLAG && !json) {
       json = true;
+    } else if (argument === STAGED_FLAG && !staged) {
+      staged = true;
     } else if (argument === BASE_FLAG && base === null) {
       const value = argv[index + 1];
       if (value === undefined || value === "" || value.startsWith(OPTION_PREFIX)) return null;
@@ -100,7 +110,8 @@ function parseArguments(argv: ReadonlyArray<string>): Arguments | null {
   const printing = form === REPORT_FLAG || form === CYCLES_FLAG;
   if (json && !printing) return null;
   if (base !== null && printing) return null;
-  return { form, json, base };
+  if (staged && form !== CHECK_FLAG) return null;
+  return { form, json, base, staged };
 }
 
 /** The output of one run of the gate or the update. */
@@ -188,6 +199,14 @@ export function runModuleBoundaries(options: ModuleBoundariesRunOptions): number
     base = snapshot;
   }
   const run = { root: options.root, base, stdout: options.stdout, stderr: options.stderr };
+  if (args.staged) {
+    const staged = withStagedTree(options.root, (dir) => runCheck({ ...run, root: dir }));
+    if ("usage" in staged) {
+      options.stderr(`${staged.usage}\n`);
+      return EXIT_USAGE;
+    }
+    return staged.value;
+  }
   return args.form === CHECK_FLAG ? runCheck(run) : runUpdate(run);
 }
 
