@@ -57,7 +57,8 @@ import { AGENT_SCOPE_SCHEMA, coerceAgentScope, coerceStr, coerceInt } from "./co
 import type { OutputSchema } from "./output-contract.ts";
 import { MCP_PREVIEW_BUDGET } from "./preview-budget.ts";
 import { CAPABILITY_DIAGNOSTIC_TOOL } from "./capabilities.ts";
-import { unresolvedField, vaultPathField } from "./vault-path-field.ts";
+import { vaultPathField } from "../core/runtime/vault-path-field.ts";
+import { unresolvedField } from "./vault-path-field.ts";
 import {
   TOOL_SCOPE,
   TOOL_SCOPES,

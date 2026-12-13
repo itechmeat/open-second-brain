@@ -56,7 +56,7 @@ import { INVALID_PARAMS, MCPError } from "../protocol.ts";
 import { contextReach, type ServerContext } from "../tool-contract.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { eventAtReach, eventsAtReach, recordRefs, requestRefView } from "./reach-events.ts";
-import { vaultPathField } from "../vault-path-field.ts";
+import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
 import { coerceAgentScope, coerceIsoDate, coerceFormat } from "../coerce.ts";
 import {
   coerceIsoTimestampOrDate,

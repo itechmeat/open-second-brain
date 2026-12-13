@@ -28,7 +28,7 @@ import { join } from "node:path";
 
 import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { PARTNER_CODEGRAPH_DISABLED_ENV } from "../../src/core/config.ts";
-import { CONFIG_UNREADABLE_REASON } from "../../src/mcp/vault-path-field.ts";
+import { CONFIG_UNREADABLE_REASON } from "../../src/core/runtime/vault-path-field.ts";
 import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 import { pinHome } from "../helpers/temp-dir.ts";
 

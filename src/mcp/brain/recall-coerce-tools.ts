@@ -42,7 +42,7 @@ import { resolveTokenImpactLedgerEnabled } from "../../core/config.ts";
 import { buildRetrievalPlan, serializeRetrievalPlan } from "../../core/brain/retrieval-plan.ts";
 import { INVALID_PARAMS, MCPError } from "../protocol.ts";
 import type { ServerContext } from "../tool-contract.ts";
-import { vaultPathField } from "../vault-path-field.ts";
+import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
 import { coercePositiveInteger, optionalStringArg, requiredStringArg } from "./shared.ts";
 import { coerceAgentScope, unknownOperationError } from "../coerce.ts";
 

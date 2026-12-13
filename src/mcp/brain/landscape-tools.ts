@@ -8,7 +8,8 @@
 
 import { buildMcpLandscape } from "../../core/graph/mcp-config.ts";
 import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
-import { VAULT_PATH_OUTPUT_SCHEMA, vaultPathField } from "../vault-path-field.ts";
+import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
+import { VAULT_PATH_OUTPUT_SCHEMA } from "../vault-path-field.ts";
 
 async function toolMcpLandscape(ctx: ServerContext): Promise<Record<string, unknown>> {
   const landscape = buildMcpLandscape(ctx.vault);

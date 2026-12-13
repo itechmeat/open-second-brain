@@ -31,7 +31,7 @@ import { contextReach } from "../tool-contract.ts";
 import { privateWithheld } from "../../core/store/caller-reach.ts";
 import { requestRefView } from "./reach-events.ts";
 import type { ServerContext } from "../tool-contract.ts";
-import { vaultPathField } from "../vault-path-field.ts";
+import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
 import { optionalStringArg } from "./shared.ts";
 import { unknownOperationError } from "../coerce.ts";
 import { coerceNonNegativeNumber, recallTelemetryFilter } from "./recall-coerce-tools.ts";

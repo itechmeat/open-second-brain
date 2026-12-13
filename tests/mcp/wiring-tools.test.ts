@@ -38,7 +38,7 @@ import {
   hostWiringEntry,
 } from "../../src/mcp/wiring-tools.ts";
 import { INVALID_PARAMS } from "../../src/mcp/protocol.ts";
-import { foldHostHome } from "../../src/mcp/vault-path-field.ts";
+import { foldHostHome } from "../../src/core/runtime/vault-path-field.ts";
 import {
   projectsRegistryPath,
   registerLinkedProject,

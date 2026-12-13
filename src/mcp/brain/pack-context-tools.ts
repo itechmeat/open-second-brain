@@ -46,7 +46,7 @@ import type { ServerContext } from "../tool-contract.ts";
 import { contextReach } from "../tool-contract.ts";
 import { reachView } from "../../core/brain/reach-view.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
-import { vaultPathField } from "../vault-path-field.ts";
+import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
 import { exceedsMcpQueryCap, MCP_QUERY_CAP_MESSAGE } from "../search-tools.ts";
 import {
   coerceAgentScope,

@@ -15630,7 +15630,7 @@ init_connection_context();
 
 // src/core/install/launcher-check.ts
 import { lstatSync as lstatSync13, readFileSync as readFileSync31 } from "node:fs";
-import { join as join43 } from "node:path";
+import { join as join42 } from "node:path";
 
 // src/core/install/installed-version.ts
 import {
@@ -15996,11 +15996,11 @@ function machineEntry(record) {
 // src/core/install/launcher-check.ts
 init_platform_dirs();
 
-// src/cli/launcher-layout.ts
+// src/core/install/launcher-layout.ts
 init_platform_dirs();
 init_regular_file();
-import { realpathSync as realpathSync9 } from "node:fs";
-import { isAbsolute as isAbsolute6, join as join40, relative as relative11, resolve as resolve25 } from "node:path";
+import { existsSync as existsSync16, lstatSync as lstatSync11, realpathSync as realpathSync9 } from "node:fs";
+import { join as join40, relative as relative11, resolve as resolve25 } from "node:path";
 var CLI_NAMES = ["o2b", "o2b-hook", "vault-log"];
 var LAUNCHER_FORMAT = 2;
 var LAUNCHER_DIR_NAME = "launcher";
@@ -16192,26 +16192,28 @@ function readLauncherFormat(dir, platform) {
   const match = FORMAT_LINE_RE.exec(second);
   return match === null ? 0 : Number(match[1]);
 }
+function readPointer(dir, platform) {
+  const file = join40(dir, POINTER_NAME);
+  let seen;
+  try {
+    seen = lstatSync11(file);
+  } catch {
+    return null;
+  }
+  if (!seen.isFile() || seen.size > POINTER_MAX_BYTES)
+    return null;
+  const text = readSeenFile(file, seen);
+  return text === null ? null : pointerPath(text, platform);
+}
+function pointerWorks(root, platform) {
+  return root !== null && root.length > 0 && existsSync16(scriptOf(root, "o2b", platform));
+}
 
-// src/cli/launcher-entries.ts
-import {
-  existsSync as existsSync16,
-  lstatSync as lstatSync11,
-  readdirSync as readdirSync8,
-  readlinkSync as readlinkSync2,
-  realpathSync as realpathSync10,
-  renameSync as renameSync4,
-  rmSync as rmSync3,
-  symlinkSync
-} from "node:fs";
+// src/core/install/launcher-entry-state.ts
 init_regular_file();
-init_fs_atomic();
-import { dirname as dirname28, join as join41, resolve as resolve26, sep as sep8 } from "node:path";
 init_platform_dirs();
-
-// src/cli/install-cli-windows.ts
-init_regular_file();
-init_fs_atomic();
+import { existsSync as existsSync17, lstatSync as lstatSync12, readlinkSync as readlinkSync2, realpathSync as realpathSync10 } from "node:fs";
+import { dirname as dirname28, join as join41, resolve as resolve26, sep as sep8 } from "node:path";
 var LAUNCHER_MARKER = "rem open-second-brain launcher -> ";
 var LAUNCHER_CMD_MAX_BYTES = 64 * 1024;
 function launcherText(file) {
@@ -16230,8 +16232,6 @@ function launcherTarget(file) {
   }
   return null;
 }
-
-// src/cli/launcher-entries.ts
 function looksLikeScript(target, name, platform) {
   const parts = resolve26(target).split(sep8);
   return parts.at(-1)?.toLowerCase() === launcherFileName(name, platform).toLowerCase() && parts.at(-2)?.toLowerCase() === "scripts";
@@ -16241,7 +16241,7 @@ var FILE = { kind: "file", target: null, o2b: false, dangling: false };
 function posixEntryState(link, name, launcherDir) {
   let raw;
   try {
-    if (!lstatSync11(link).isSymbolicLink())
+    if (!lstatSync12(link).isSymbolicLink())
       return FILE;
     raw = readlinkSync2(link);
   } catch (error) {
@@ -16252,7 +16252,7 @@ function posixEntryState(link, name, launcherDir) {
   try {
     real = realpathSync10(link);
   } catch {}
-  const dangling = real === null || !existsSync16(real);
+  const dangling = real === null || !existsSync17(real);
   const o2b = looksLikeScript(target, name, "linux");
   const state = (kind) => ({ kind, target, o2b, dangling });
   if (samePath3(target, join41(launcherDir, name)) || within(launcherDir, target) || real !== null && within(realOrResolved(launcherDir), real)) {
@@ -16261,7 +16261,7 @@ function posixEntryState(link, name, launcherDir) {
   return state(o2b && underPluginCache(target) ? "cache-script" : "other");
 }
 function windowsEntryState(file, name, launcherDir) {
-  if (!existsSync16(file))
+  if (!existsSync17(file))
     return ABSENT;
   const target = launcherTarget(file);
   if (target === null)
@@ -16271,7 +16271,7 @@ function windowsEntryState(file, name, launcherDir) {
     kind,
     target,
     o2b,
-    dangling: !existsSync16(target)
+    dangling: !existsSync17(target)
   });
   if (name !== null && samePath3(target, join41(launcherDir, launcherFileName(name, "win32"))) || within(launcherDir, target)) {
     return state("launcher");
@@ -16280,47 +16280,6 @@ function windowsEntryState(file, name, launcherDir) {
 }
 function entryState(bindir, name, launcherDir, platform) {
   return isWindows({ platform }) ? windowsEntryState(join41(bindir, launcherFileName(name, "win32")), name, launcherDir) : posixEntryState(join41(bindir, name), name, launcherDir);
-}
-
-// src/cli/launcher.ts
-init_regular_file();
-import {
-  chmodSync as chmodSync7,
-  existsSync as existsSync17,
-  lstatSync as lstatSync12,
-  mkdirSync as mkdirSync24,
-  renameSync as renameSync5,
-  rmSync as rmSync4,
-  writeFileSync as writeFileSync9
-} from "node:fs";
-import { basename as basename15, dirname as dirname29, join as join42, resolve as resolve27 } from "node:path";
-init_platform_dirs();
-init_version();
-
-// src/cli/launcher-lock.ts
-import * as fs2 from "node:fs";
-init_regular_file();
-init_fs_atomic();
-init_fs_lock();
-var TOKEN_FLAGS = fs2.constants.O_WRONLY | fs2.constants.O_CREAT | fs2.constants.O_EXCL | (fs2.constants.O_NOFOLLOW ?? 0);
-
-// src/cli/launcher.ts
-var posix10 = process.platform !== "win32";
-function readPointer(dir, platform) {
-  const file = join42(dir, POINTER_NAME);
-  let seen;
-  try {
-    seen = lstatSync12(file);
-  } catch {
-    return null;
-  }
-  if (!seen.isFile() || seen.size > POINTER_MAX_BYTES)
-    return null;
-  const text = readSeenFile(file, seen);
-  return text === null ? null : pointerPath(text, platform);
-}
-function pointerWorks(root, platform) {
-  return root !== null && root.length > 0 && existsSync17(scriptOf(root, "o2b", platform));
 }
 
 // src/core/install/launcher-check.ts
@@ -16344,7 +16303,7 @@ function entriesElsewhere(bindir, dir, platform) {
     const state = entryState(bindir, name, dir, platform);
     if (state.kind === "launcher")
       continue;
-    const entry = join43(bindir, name);
+    const entry = join42(bindir, name);
     clauses.push(state.kind === "absent" ? `${entry} does not exist` : `${entry} leads to ${state.target ?? "a real file"}, not to the launcher ${dir}`);
   }
   return clauses;
@@ -16374,7 +16333,7 @@ function launcherFolderFaults(dir, platform) {
   const posix = !isWindows({ platform }) && process.platform !== "win32";
   const format = readLauncherFormat(dir, platform);
   for (const name of CLI_NAMES) {
-    const file = join43(dir, launcherFileName(name, platform));
+    const file = join42(dir, launcherFileName(name, platform));
     const stat = statOf(file);
     if (stat === null || !stat.isFile()) {
       found.push(`the launcher script ${file} is missing or not a regular file`);
@@ -16386,7 +16345,7 @@ function launcherFolderFaults(dir, platform) {
   }
   if (posix) {
     const folder = statOf(dir);
-    const pointer = statOf(join43(dir, POINTER_NAME));
+    const pointer = statOf(join42(dir, POINTER_NAME));
     if (folder !== null && (folder.mode & 18) !== 0 || pointer !== null && (pointer.isSymbolicLink() || (pointer.mode & 18) !== 0)) {
       found.push(`the launcher folder ${dir} or its pointer could be changed by another user, or the pointer is a symbolic link, so the launcher runs nothing`);
     }
@@ -16466,25 +16425,25 @@ init_fs_utils();
 init_path_constants();
 init_vault_unexaminable();
 import {
-  chmodSync as chmodSync8,
+  chmodSync as chmodSync7,
   existsSync as existsSync19,
   fchmodSync,
   lstatSync as lstatSync14,
-  mkdirSync as mkdirSync25,
-  openSync as openSync15,
+  mkdirSync as mkdirSync24,
+  openSync as openSync14,
   readFileSync as readFileSync32,
-  rmSync as rmSync5,
+  rmSync as rmSync3,
   statSync as statSync24,
-  writeSync as writeSync10,
-  closeSync as closeSync18
+  writeSync as writeSync9,
+  closeSync as closeSync17
 } from "node:fs";
-import { dirname as dirname31, join as join45 } from "node:path";
+import { dirname as dirname30, join as join44 } from "node:path";
 
 // src/core/partner/codegraph.ts
 init_config();
 init_fs_utils();
-import { existsSync as existsSync18, readdirSync as readdirSync9, realpathSync as realpathSync11 } from "node:fs";
-import { dirname as dirname30, join as join44, resolve as resolve28 } from "node:path";
+import { existsSync as existsSync18, readdirSync as readdirSync8, realpathSync as realpathSync11 } from "node:fs";
+import { dirname as dirname29, join as join43, resolve as resolve27 } from "node:path";
 
 // src/core/project-manifests.ts
 var MANIFEST_ECOSYSTEM = Object.freeze({
@@ -16589,9 +16548,9 @@ function isCodeProject(dir) {
   try {
     if (!existsSync18(dir))
       return false;
-    if (!isDir(join44(dir, ".git")))
+    if (!isDir(join43(dir, ".git")))
       return false;
-    return CODE_MANIFEST_FILES.some((m) => existsSync18(join44(dir, m)));
+    return CODE_MANIFEST_FILES.some((m) => existsSync18(join43(dir, m)));
   } catch {
     return false;
   }
@@ -16604,7 +16563,7 @@ function findCodeProjects(opts) {
   const consider = (raw) => {
     if (scanned >= limit)
       return;
-    const path = resolve28(raw);
+    const path = resolve27(raw);
     if (seen.has(path))
       return;
     seen.add(path);
@@ -16615,11 +16574,11 @@ function findCodeProjects(opts) {
       found.push(path);
   };
   consider(opts.cwd);
-  const vaultParent = dirname30(resolve28(opts.vault));
+  const vaultParent = dirname29(resolve27(opts.vault));
   if (isDir(vaultParent)) {
     let entries = [];
     try {
-      entries = readdirSync9(vaultParent);
+      entries = readdirSync8(vaultParent);
     } catch {
       entries = [];
     }
@@ -16627,7 +16586,7 @@ function findCodeProjects(opts) {
     for (const name of entries) {
       if (scanned >= limit)
         break;
-      consider(join44(vaultParent, name));
+      consider(join43(vaultParent, name));
     }
   }
   for (const extra of opts.scanExtraPaths ?? []) {
@@ -16769,7 +16728,7 @@ function codegraphDisabledResult() {
   };
 }
 function evaluateProjectStatus(project, deps) {
-  const indexDir = join44(project, ".codegraph");
+  const indexDir = join43(project, ".codegraph");
   let indexed;
   try {
     indexed = statOrAbsent(indexDir)?.isDirectory() === true;
@@ -16865,7 +16824,7 @@ function checkVaultWriteable(vault) {
       fix: `chmod u+rwx "${vault}"`
     };
   }
-  const brain = join45(vault, BRAIN_ROOT_REL);
+  const brain = join44(vault, BRAIN_ROOT_REL);
   const brainLook = lookAtDirectory(brain);
   if (brainLook !== "present" && brainLook !== "absent") {
     return {
@@ -16875,11 +16834,11 @@ function checkVaultWriteable(vault) {
       fix: `chmod u+rwx "${brain}"`
     };
   }
-  const probe = join45(vault, ".open-second-brain-doctor-test");
+  const probe = join44(vault, ".open-second-brain-doctor-test");
   try {
-    const fd = openSync15(probe, "w");
-    closeSync18(fd);
-    rmSync5(probe);
+    const fd = openSync14(probe, "w");
+    closeSync17(fd);
+    rmSync3(probe);
   } catch (exc) {
     return {
       name: "vault_writeable",
@@ -16893,26 +16852,26 @@ function checkVaultWriteable(vault) {
 function checkConfigWriteable(config) {
   let createdForCheck = false;
   try {
-    const dir = dirname31(config);
+    const dir = dirname30(config);
     const dirExisted = existsSync19(dir);
-    mkdirSync25(dir, { recursive: true, mode: process.platform === "win32" ? undefined : 448 });
+    mkdirSync24(dir, { recursive: true, mode: process.platform === "win32" ? undefined : 448 });
     if (!dirExisted && process.platform !== "win32")
-      chmodSync8(dir, 448);
+      chmodSync7(dir, 448);
     if (!existsSync19(config))
       createdForCheck = true;
-    const fd = openSync15(config, "a", 384);
+    const fd = openSync14(config, "a", 384);
     if (createdForCheck && process.platform !== "win32")
       fchmodSync(fd, 384);
-    writeSync10(fd, "");
-    closeSync18(fd);
+    writeSync9(fd, "");
+    closeSync17(fd);
     if (createdForCheck)
-      rmSync5(config);
+      rmSync3(config);
   } catch (exc) {
     return {
       name: "config_writeable",
       ok: false,
       message: `cannot write config ${config}: ${exc.message ?? exc}`,
-      fix: `mkdir -p "${dirname31(config)}" && chmod u+rwx "${dirname31(config)}"`
+      fix: `mkdir -p "${dirname30(config)}" && chmod u+rwx "${dirname30(config)}"`
     };
   }
   return { name: "config_writeable", ok: true, message: `config writable: ${config}` };
@@ -17163,7 +17122,7 @@ function checkOpenclawManifest(path) {
 }
 function checkOpenclawInstallability(repoRoot) {
   const results = [];
-  const pkgPath = join45(repoRoot, "package.json");
+  const pkgPath = join44(repoRoot, "package.json");
   const { result, data } = loadJsonManifest(pkgPath, "openclaw_package_json");
   results.push(result);
   if (!data)
@@ -17194,7 +17153,7 @@ function checkOpenclawInstallability(repoRoot) {
       });
       continue;
     }
-    const entryPath = join45(repoRoot, entry);
+    const entryPath = join44(repoRoot, entry);
     const problem = manifestFileProblem(entryPath);
     if (problem === null) {
       results.push({
@@ -17233,10 +17192,10 @@ function doctor(opts) {
   }
   if (opts.repoRoot) {
     const root = opts.repoRoot;
-    results.push(checkClaudeManifest(join45(root, ".claude-plugin", "plugin.json")));
-    results.push(checkCodexManifest(join45(root, ".codex-plugin", "plugin.json")));
-    results.push(checkHermesManifest(join45(root, "plugins", "hermes", "plugin.yaml")));
-    results.push(checkOpenclawManifest(join45(root, "openclaw.plugin.json")));
+    results.push(checkClaudeManifest(join44(root, ".claude-plugin", "plugin.json")));
+    results.push(checkCodexManifest(join44(root, ".codex-plugin", "plugin.json")));
+    results.push(checkHermesManifest(join44(root, "plugins", "hermes", "plugin.yaml")));
+    results.push(checkOpenclawManifest(join44(root, "openclaw.plugin.json")));
     results.push(...checkOpenclawInstallability(root));
   }
   const cg = checkCodegraph({
@@ -17257,9 +17216,9 @@ function doctor(opts) {
 
 // src/core/identity-reminder.ts
 import { readFileSync as readFileSync33 } from "node:fs";
-import { dirname as dirname32, resolve as resolve29 } from "node:path";
+import { dirname as dirname31, resolve as resolve28 } from "node:path";
 import { fileURLToPath as fileURLToPath3 } from "node:url";
-var TEMPLATE_PATH = resolve29(dirname32(fileURLToPath3(import.meta.url)), "..", "..", "templates", "identity-reminder.txt");
+var TEMPLATE_PATH = resolve28(dirname31(fileURLToPath3(import.meta.url)), "..", "..", "templates", "identity-reminder.txt");
 var RUNTIME_TARGET = Object.freeze({
   hermes: "hermes",
   openclaw: "openclaw"
@@ -17285,8 +17244,8 @@ function loadReminderTemplate() {
     });
   }
 }
-var TEMPLATES_DIR = resolve29(dirname32(fileURLToPath3(import.meta.url)), "..", "..", "templates");
-var PER_TARGET_PATHS = Object.freeze(Object.fromEntries(KNOWN_RUNTIME_TARGETS.map((t) => [t, resolve29(TEMPLATES_DIR, `identity-reminder.${t}.txt`)])));
+var TEMPLATES_DIR = resolve28(dirname31(fileURLToPath3(import.meta.url)), "..", "..", "templates");
+var PER_TARGET_PATHS = Object.freeze(Object.fromEntries(KNOWN_RUNTIME_TARGETS.map((t) => [t, resolve28(TEMPLATES_DIR, `identity-reminder.${t}.txt`)])));
 var TEMPLATE_CACHE = new Map;
 function tryReadTargetTemplate(target) {
   const cached = TEMPLATE_CACHE.get(target);
@@ -17416,11 +17375,10 @@ function deriveRuntimeAgentName(runtimeId, operatorName) {
 // src/openclaw/index.ts
 init_path_safety();
 
-// src/mcp/vault-path-field.ts
+// src/core/runtime/vault-path-field.ts
 init_config();
 init_envelope2();
 init_secret_ref();
-var VAULT_PATH_OUTPUT_SCHEMA = Object.freeze({});
 var CONFIG_UNREADABLE_REASON = "the device-local config could not be read, so this reference cannot be " + "resolved; call second_brain_status for the file and the remedy";
 var SECRET_STORE_LOCKED_REASON = "the vault's credential store is locked, so the installation secret " + "reference cannot be resolved; set OPEN_SECOND_BRAIN_SECRETS_PASSPHRASE " + "for the server process, pass --passphrase-from-env or the passphrase on " + "stdin to any key-bearing verb, or run `o2b brain secret unwrap` to " + "return the store to its raw state";
 var SECRET_STORE_KEYFILE_MISSING_REASON = "the vault's credential store is missing its keyfile, so the installation " + "secret reference cannot be resolved; restore the keyfile and retry";
