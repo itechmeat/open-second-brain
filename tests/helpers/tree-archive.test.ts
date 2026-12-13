@@ -158,6 +158,30 @@ describe("the encoder refuses", () => {
     expect(() => encodeTree(root, HEADER)).toThrow("link.txt");
   });
 
+  for (const [title, name] of [
+    ["a carriage return", "two\rparts.txt"],
+    ["a line separator", "two\u2028parts.txt"],
+    ["a paragraph separator", "two\u2029parts.txt"],
+    ["a backslash", "back\\slash.txt"],
+  ] as const) {
+    test(`a file name that holds ${title}`, () => {
+      const root = tree({});
+      try {
+        writeFileSync(join(root, name), "x\n");
+      } catch {
+        // A platform that refuses such a name has nothing to refuse.
+        return;
+      }
+      if (!readdirSync(root).includes(name)) return;
+      expect(() => encodeTree(root, HEADER)).toThrow(name);
+    });
+  }
+
+  test("a given path that holds a carriage return", () => {
+    const files = new Map<string, Uint8Array>([["two\rparts.txt", Buffer.from("x\n")]]);
+    expect(() => encodeFiles(files, HEADER)).toThrow("line break");
+  });
+
   test("a file name that holds a line feed", () => {
     const root = tree({});
     try {
@@ -249,6 +273,15 @@ describe("the decoder refuses", () => {
       expect(readdirSync(target)).toEqual([]);
     });
   }
+
+  test("a path below an earlier file", () => {
+    const entry = (path: string): string =>
+      `== bytes=2 sha256=${sha256("x\n")} lines=1 end=lf ${path}\nx\n`;
+    const text = `${TREE_ARCHIVE_FIRST_LINE}\n${entry("a")}${entry("a-b")}${entry("a/b")}`;
+    const target = mkTemp("o2b-tree-archive-refused-");
+    expect(() => decodeTree(text, target)).toThrow('ancestor "a" is a file');
+    expect(readdirSync(target)).toEqual([]);
+  });
 
   test("a same entry that names a later entry", () => {
     const text = encodeFiles(

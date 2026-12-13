@@ -42,6 +42,8 @@ const CONTENT_ENTRY = new RegExp(
 );
 const SAME_ENTRY = new RegExp(`^== bytes=${COUNT} sha256=${DIGEST} same (.+)$`);
 const KEY_VALUE = /^([^:]+): (.*)$/;
+/** A character that ends a line for the entry parser, so no path may hold it. */
+const PATH_LINE_BREAK = /[\n\r\u2028\u2029]/;
 
 const DIR_MODE = 0o700;
 const FILE_MODE = 0o600;
@@ -88,15 +90,18 @@ function textOf(path: string, bytes: Uint8Array): string {
 
 /**
  * Every file under `root`, by its relative path with forward slashes,
- * sorted in code unit order. Refuses a symbolic link and a name that holds
- * a line feed, naming the path.
+ * sorted in code unit order. Refuses a symbolic link, a name that holds
+ * a line break and a name that holds a backslash, naming the path.
  */
 export function readTreeFiles(root: string): Map<string, Buffer> {
   const out = new Map<string, Buffer>();
   const walk = (dir: string, prefix: string): void => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const rel = prefix === "" ? entry.name : `${prefix}/${entry.name}`;
-      if (rel.includes("\n")) throw new TreeArchiveError(`${rel}: the path holds a line feed`);
+      if (PATH_LINE_BREAK.test(rel))
+        throw new TreeArchiveError(`${rel}: the path holds a line break`);
+      if (entry.name.includes("\\"))
+        throw new TreeArchiveError(`${rel}: the path holds a backslash`);
       const full = join(dir, entry.name);
       if (entry.isSymbolicLink()) throw new TreeArchiveError(`${rel}: a symbolic link`);
       if (entry.isDirectory()) walk(full, rel);
@@ -124,7 +129,8 @@ export function encodeFiles(
   const holders = new Map<string, string>();
   let previous: string | null = null;
   for (const [path, bytes] of entries) {
-    if (path.includes("\n")) throw new TreeArchiveError(`${path}: the path holds a line feed`);
+    if (PATH_LINE_BREAK.test(path))
+      throw new TreeArchiveError(`${path}: the path holds a line break`);
     if (previous === path) throw new TreeArchiveError(`${path}: given twice`);
     previous = path;
     const text = textOf(path, bytes);
@@ -170,7 +176,8 @@ function checkPath(path: string): void {
  * Parse and check a whole archive. Refuses, naming the entry: a wrong
  * first line, a malformed entry line, a stray line, a text that does not
  * end with one line feed, a path that is absolute or leaves its directory,
- * entries out of order or twice, missing content lines, a byte count or a
+ * entries out of order or twice, a path below an earlier file, missing
+ * content lines, a byte count or a
  * digest that does not match, and a `same` entry that names no earlier
  * content entry or disagrees with it.
  */
@@ -218,6 +225,12 @@ export function parseArchive(text: string): ParsedArchive {
       );
     }
     previous = path;
+    for (let slash = path.indexOf("/"); slash >= 0; slash = path.indexOf("/", slash + 1)) {
+      const ancestor = path.slice(0, slash);
+      if (files.has(ancestor)) {
+        throw new TreeArchiveError(`entry ${name}: its ancestor "${ancestor}" is a file`);
+      }
+    }
     let data: Buffer;
     if (content !== null) {
       const count = Number(content[3]);
