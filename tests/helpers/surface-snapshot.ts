@@ -28,7 +28,7 @@ export interface SnapshotRun {
 }
 
 /** The bytes a snapshot file holds for a rendered text. */
-export function encode(text: string): Buffer {
+export function encode(text: string): Buffer<ArrayBuffer> {
   return Buffer.from(new TextEncoder().encode(text));
 }
 
