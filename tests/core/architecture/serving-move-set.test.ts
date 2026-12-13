@@ -26,6 +26,10 @@ const MOVED_BESIDE_SHARED: ReadonlyArray<string> = [
   "src/mcp/token-source.ts",
 ];
 const ENTRY_RE = /^src\/(cli|mcp|openclaw)\//;
+const DOOR = "src/core/serving/index.ts";
+/** What the door must never load (design, Decision 1, "In-place preparation"). */
+const HEAVY_EXTERNALS: ReadonlyArray<string> = ["node:http", "node:net", "bun:ffi"];
+const RUNTIME_KINDS: ReadonlySet<string> = new Set(["value", "dynamic"]);
 
 function moveSet(): ReadonlySet<string> {
   const shared = readdirSync(join(ROOT, SHARED_DIR))
@@ -48,5 +52,32 @@ describe("the projected move set", () => {
       .filter((edge) => ENTRY_RE.test(edge.to) && !set.has(edge.to))
       .map(({ from, to, kinds }) => ({ from, to, kinds }));
     expect(leaving).toEqual([]);
+  });
+});
+
+describe("the serving door", () => {
+  const graph = buildGraph(ROOT);
+
+  /** Every file and external module the door loads at run time. */
+  function runtimeReach(): Set<string> {
+    const seen = new Set<string>();
+    const queue = [DOOR];
+    while (queue.length > 0) {
+      const next = queue.pop()!;
+      for (const edge of graph.edges) {
+        if (edge.from !== next || seen.has(edge.to)) continue;
+        if (!edge.kinds.some((kind) => RUNTIME_KINDS.has(kind))) continue;
+        seen.add(edge.to);
+        if (!edge.external) queue.push(edge.to);
+      }
+    }
+    return seen;
+  }
+
+  test("loads lightweight facts only: no entry file, no listener, no FFI", () => {
+    const reach = runtimeReach();
+    expect(reach.size).toBeGreaterThan(0);
+    expect([...reach].filter((to) => ENTRY_RE.test(to))).toEqual([]);
+    expect(HEAVY_EXTERNALS.filter((name) => reach.has(name))).toEqual([]);
   });
 });
