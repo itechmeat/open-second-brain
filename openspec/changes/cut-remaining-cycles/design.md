@@ -6,6 +6,8 @@ Start after `decouple-store-and-diagnostics`, `relocate-serving-and-migration` a
 
 The rules in `docs/module-conventions.md` apply with the reach stated there. Planned owners and their order come from `docs/module-catalogue.json`. A valid declaration takes precedence where one exists. The cut list format and gate are those of the `cycle-report` capability. This change does not alter them.
 
+This change also holds the cuts of the import cycle inside `core/search`, first prepared on the same base as the separate change `search-cycle-cut`. That change is folded in here and is not carried out on its own. Group 5 already names the same file-level entries of the cut list, and on its own that change would be a pull request of about 15 to 20 files, far below the 70 to 90 this lane aims at. Decision 2 ("The internal search cycle") holds its three cuts with their techniques, Decision 4 its acceptance, its known violations and the re-checked size of group 5, Decision 5 its guard and Decision 7 its evidence. The numbering and the file estimate of this change apply: group 5 of the tasks carries the work, and the forecast of Decision 4 sizes it.
+
 ## What remains
 
 ### Terms
@@ -124,8 +126,8 @@ Do not reorder catalogue rows. Do not cut a plan-conforming import to empty the 
 | Domain to a later domain module | 273 | A shared fact moves to the importing module or to the lowest module both sides may import. A fact is a type, constant, pure function, validator, error class or record shape. The later file imports it downward and keeps its own exports. Behaviour is inverted: the lower module receives the result, or an operation named for its subject, from its caller. The catalogue's directions decide which side gives way. The view asks topics and the board. The pass receives the board, topic and view steps as a list from the entry units (Hypothesis 12). The pulse page service receives the view operations from the command that starts it. Its move to `core/pages` stays with that module's own change. The decision model is cut in place, as described below. |
 | Portable to host | 120 (115 domain, 5 kernel) | Split the configuration (below). Settings, agent, device and platform directories arrive as required inputs. Effects arrive as an interface named for their subject, supplied by host or entry code at the existing call point (Hypotheses 16 to 19). These are detached launches, starts of maintenance work, git reads, session facts and owner protection. |
 | `core/machine` to `core/brain/sessions` | 1 | `core/runtime/host-facts.ts` takes `SESSION_ADAPTER_ID`, `SESSION_FILE_EXTENSION` and `SessionAdapterId` from a lower owner (Hypothesis 16). |
-| File level | 17 (`cli` 13, `core/search` 4) | Replace each lazy load back to a caller with an operation the caller passes, because the caller already holds the loaded module. The forward lazy loads then leave the list. Keep every demand point. Group 1 cuts the 13 of `cli`. Group 5 cuts the 4 of `core/search` together with the module-level edges of that owner, because `core/search/indexer.ts` and `core/search/pipeline/store-open.ts` import at both levels and `store-open.ts` to `core/maintenance/ensure-current.ts` is an entry at both levels. That edge is cut once: `store-open.ts` receives the reindex start from host code. |
-| Type-only file back references | not proposals | The `all` set holds file cycles that no proposal addresses (What remains). The final form requires none. Each back reference that keeps such a cycle is cut by moving the type to the lower file, in the group of its importing owner: the import that holds `core/search/pipeline/assemble.ts` in the search cycle in group 5, and `core/brain/dream-types.ts` to `core/board/dream-step.ts`, a closing edge of `core/dream`, in group 5. Task 0.2 lists any others by name. |
+| File level | 17 (`cli` 13, `core/search` 4) | Replace each lazy load back to a caller with an operation the caller passes, because the caller already holds the loaded module. The forward lazy loads then leave the list. Keep every demand point. Group 1 cuts the 13 of `cli`. Group 5 cuts the 4 of `core/search` together with the module-level edges of that owner, because `core/search/indexer.ts` and `core/search/pipeline/store-open.ts` import at both levels and `store-open.ts` to `core/maintenance/ensure-current.ts` is an entry at both levels. That edge is cut once: `store-open.ts` receives the reindex start from host code. The other three have both ends in `core/search` and are cut by the techniques of "The internal search cycle" below. |
+| Type-only file back references | not proposals | The `all` set holds file cycles that no proposal addresses (What remains). The final form requires none. A back reference that still keeps such a cycle once the dynamic edges of that cycle are cut is cut by moving the type to the lower file, in the group of its importing owner: `core/brain/dream-types.ts` to `core/board/dream-step.ts`, a closing edge of `core/dream`, in group 5. The two type-only edges inside the search cycle, the import that holds `core/search/pipeline/assemble.ts` in it and `pipeline/outcome.ts` to `pipeline/post-rank.ts`, need no cut: measured, they lie on no cycle once the three internal dynamic edges are cut ("The internal search cycle"). Task 0.2 lists any others by name. |
 | Storage row to `core/machine` | 40 | Exception (Decision 3). |
 
 ### The decision model in place
@@ -154,6 +156,54 @@ The catalogue plans the portable part of the configuration in `core/paths`. Grou
 ### Explicit host inputs
 
 Supply each value at the nearest existing caller that is host or entry code, or that already receives the value. A required parameter or a required field of the module's own context replaces each default that read the host. For example, `source: PlatformDirsEnv = processDirsEnv()` and `resolveAgentName(configPath)` inside portable code are replaced this way. The following are not allowed: an optional supplier, a fallback that reads the host, a module-level slot (S1), ambient per-call storage read by portable code, and a general command or process interface. A missing input fails before any write or effect. An interface for owner protection is required wherever protection ran before, and nothing silently skips it. Resolved settings match the earlier resolution for every key a moved caller reads, including environment overrides.
+
+### The internal search cycle
+
+An edge is internal when both of its files have `core/search` as planned owner. Three of the four file-level entries of `core/search` are internal. The fourth, `src/core/search/pipeline/store-open.ts` to `src/core/maintenance/ensure-current.ts`, and every module-level closing edge of the owner, among them `store-open.ts` to `src/core/config.ts`, cross into other planned modules. Group 5 cuts both kinds in the same part, so `core/search` enters the finished set whole. An internal edge that task 0.2 finds already gone is recorded and not cut again.
+
+This program, run at the repository root, prints for each edge set the number of files the catalogue assigns to `core/search`, the number of strongly connected components among them over the edges between them, their sizes, and every edge inside a component that has no value kind.
+
+    bun -e '
+    import {buildGraph} from "./scripts/boundaries/graph.ts";
+    import {readCatalogue} from "./scripts/boundaries/catalogue.ts";
+    import {plannedModules} from "./scripts/boundaries/planned.ts";
+    import {EDGE_SETS, stronglyConnected} from "./scripts/boundaries/cycles.ts";
+    const g=buildGraph("."); if(g.errors.length) throw Error(JSON.stringify(g.errors));
+    const c=readCatalogue("."); if("error" in c) throw Error(c.error);
+    const {moduleOf}=plannedModules(g, c.catalogue);
+    const files=g.files.map(f=>f.path).filter(p=>moduleOf.get(p)==="core/search"), own=new Set(files);
+    for(const set of ["all","runTime","value"]){
+      const next=new Map();
+      for(const e of g.edges) if(EDGE_SETS[set](e) && own.has(e.from) && own.has(e.to)) next.set(e.from,[...(next.get(e.from)??[]),e.to]);
+      const cycles=stronglyConnected(files,n=>next.get(n)??[]);
+      console.log(set, files.length, cycles.length, cycles.map(x=>x.length).join(" "));
+      for(const x of cycles){const m=new Set(x); for(const e of g.edges) if(EDGE_SETS[set](e) && m.has(e.from) && m.has(e.to) && e.kinds.includes("value")===false) console.log("  ", e.kinds.join("+"), e.from, e.to)}
+    }'
+
+On the base of this branch on 2026-12-14 it prints `all 208 2 15 2`, `runTime 208 2 14 2` and `value 208 0`, over 736 edges among the 208 files. No cycle runs over value edges alone. The run-time cycle of 14 files is `search.ts`, `index.ts`, `feedback.ts`, `reinforce.ts`, `benchmark.ts`, `rerank-eval-gate.ts`, `activation/store.ts` and seven files of `pipeline/` (`attribution`, `cache-slot`, `candidate-signals`, `outcome`, `post-rank`, `store-open`, `weights`), all under `src/core/search/`. Three dynamic edges close the two cycles. Each is a file-level entry of `boundaries/cycle-cuts.jsonl`:
+
+1. `feedback.ts` to `search.ts`. `captureRecallFeedback` re-runs the judged query, while `search.ts` ranks with the learned weights of `feedback.ts` through `pipeline/weights.ts` and other pipeline files.
+2. `pipeline/store-open.ts` to `index.ts`. The background-build check loads `resolveSearchConfig`, and `index.ts` re-exports `search.ts`, which imports `store-open.ts`.
+3. `indexer.ts` to `self-heal.ts`, the cycle of 2 files. `indexStatus` opens an older schema through `openReadWithUpgrade`, while `self-heal.ts` imports `reindexVaultUnless` and the re-exported `countStoredEmbeddings` from `indexer.ts` by value.
+
+Over all edges the cycle also holds `pipeline/assemble.ts` through its type-only import of `pipeline/candidate-signals.ts`. `pipeline/outcome.ts` to `pipeline/post-rank.ts` is the other type-only edge inside. In the whole graph the 14 files lie in a run-time cycle of 22 files with 8 files of other owners, which `store-open.ts` to `ensure-current.ts` closes. A simulation on the same graph, with the three edges replaced by the edges the cuts below create, leaves no cycle among the planned search files in any edge set. With the edge to `ensure-current.ts` removed as well, no file cycle of the whole graph has a search member. 7 search files call `require()`. Each loads an external package or, under a `typeof import()` type edge that the `all` set already holds, a file that closes no cycle.
+
+The cuts by class of edge:
+
+1. A lower file re-runs the composition above it (edge 1). Split `captureRecallFeedback` at the search call. The part after the search stays in `feedback.ts` as one exported function that receives the search outcome: the hit lookup, the degraded codes, the contributions, the event, the record, the fold and the count narrowed to the caller's reach. `captureRecallFeedback` moves to the new file `src/core/search/feedback-capture.ts`. It loads `search.ts` lazily at the same point and calls that function. The input and outcome types stay in `feedback.ts`. `index.ts` re-exports `captureRecallFeedback` from the new file by name, so the command line and MCP callers are untouched. The writes, the ledger name and the store reads stay in `feedback.ts`, so the census rows keyed by that file do not change and the new file imports no store or kernel file. The import of `tests/core/search/feedback-spend-gate.test.ts` moves to the new file. The reason text in `src/core/search/visibility-surface-registry.ts` names it.
+2. A file mixes a lower decision with a higher operation (edge 3). Move `IndexCondition`, `IndexRepairPlan`, the chunk-state and integrity-fault reads, `inspectIndex`, `planIndexRepair`, `owesRepairBeyondUpgrade`, `rebuildRepairsUpgradeFailure`, `openReadWithUpgrade` and `upgradeIndexInPlace` from `self-heal.ts` to the new file `src/core/search/index-repair.ts`. It takes `countStoredEmbeddings` from `parked-index.ts`, its owner. `self-heal.ts` keeps `rebuildIndexForSelfHeal`, `HealOutcome` and `healIndex` and re-exports the moved names by name. Its importers (`cards.ts`, `src/core/maintenance/ensure-current.ts`, `src/cli/search/verbs/indexing.ts`, tests) are untouched. The lazy import in `indexStatus` targets `index-repair.ts`.
+3. A lower file reads the would-be door for a value of host state (edge 2). The check resolves the configuration that the started child, `o2b search reindex --vault <vault> --config <config>`, will read, and compares its index shape. That resolution reads the environment and the configuration file. Its read of `process.env` is one of the two uses the baseline records under C2 for `index.ts`, so the resolver cannot move into another search file without a new breach. Group 5 hands `store-open.ts` the reindex start from host code in place of its lazy load of `ensure-current.ts`. The same reindex-start input carries an explicit configuration field: a required member that resolves the configuration the started child reads for a vault and a configuration path, implemented in host code with `resolveSearchConfig` from `src/core/search/index.ts`. It also carries the default configuration path as a required member, implemented with `defaultConfigPath` from `src/core/config.ts`, which cuts the module-level entry of `store-open.ts` to that file. Each member is called at the point where its lazy load stands today, the resolution inside the same `try`. Neither has a default that reads process state. A search that reaches the background build without them fails before any start, as it does without the reindex start itself. The existing `catch` around the resolution stays, so a resolution that throws still means the search builds the index itself. `store-open.ts` compares the shapes as before and imports neither `index.ts`, `src/core/config.ts`, `ensure-current.ts` nor any other host file.
+4. The two type-only edges inside the cycle need no cut. Measured, they lie on no cycle once the edges of classes 1 to 3 are cut.
+
+These limits apply to the internal cuts in addition to the limits for every cut below:
+
+- New files only under `src/core/search/`. A new file imports a declared module only through its door and never imports a shim.
+- Moved declarations stay verbatim apart from import lines and the outcome parameter of class 1.
+- Every lazy demand point stays a lazy `await import` at the same call site. A lazy load that now loads fewer modules drops only modules without a top-level statement that has an effect (`self-heal.ts` and `entity-refresh.ts` for class 2).
+- `index.ts` and `self-heal.ts` keep every exported name. `feedback.ts` hands `captureRecallFeedback` to the new file and gains the function that receives the outcome. The rerun limit moves with the search call.
+- Ranking, results and recall stay byte-identical (Decision 7, "Search behaviour").
+
+No part of this lane graduates `core/search`. Its `module.json`, a pure door, the resolver and the value imports that keep `index.ts` from being one, and the relocation of `core/bench`, `core/brain/gaps` and the flat-root search files stay with a later change. None of them is in a cycle on the base.
 
 ### Limits for every cut
 
@@ -216,6 +266,8 @@ The forecast is the importing files times the ratio, plus five records and gener
 4. Owners with no closing edge, such as `core/view`, `core/snapshots`, `core/brain/doctor` and the host modules after `core/machine`, belong to no group. Their residual cycles go to group 6 (Decision 1), and the final form covers them.
 5. An owner moved to a later part never goes back to a part that has merged.
 
+Group 5 also carries the internal search cuts (Decision 2, "The internal search cycle"). They leave its entries and importing files unchanged: `feedback.ts`, `indexer.ts` and `store-open.ts` are already among its 40 importing files, and the host code that supplies the reindex start to `store-open.ts` is a caller of that file's cut in any case. They add 5 to 8 files by name at task 0.3: `feedback-capture.ts`, `index-repair.ts`, `self-heal.ts`, `visibility-surface-registry.ts`, the search guard of Decision 5 and up to three adapted tests. Measured on the base of this branch on 2026-12-14, group 5 holds the same 61 entries in 40 importing files as the projected row: `core/search` 31 entries, 4 of them at file level, in 22 files, `core/store-migration` 8 in 6 and `core/dream` 22 in 12. At 1.6 the group forecasts 74 to 77 and lands as one part. At 3.08 it forecasts 133 to 136 and splits in catalogue order: `core/search` alone forecasts 78 to 81, and `core/store-migration` with `core/dream` forecasts 60, the floor of rule 3. Either way the part that holds the search cuts stays inside 70 to 90. Task 0.3 re-cuts the group with the ratio the previous part showed.
+
 Each part of groups 1 to 6 is accepted when all of these hold on its head:
 
 1. The measurement program prints no `closing` line for an owner of the finished set. The finished set holds the storage row and the owners this and earlier parts completed. For an owner the part completes only in part, the program's closing edges whose importing file lies in a unit the part lists are none. Only recorded exceptions remain.
@@ -224,6 +276,19 @@ Each part of groups 1 to 6 is accepted when all of these hold on its head:
 4. No owner outside the finished set has more closing edges than task 0.2 of this part recorded.
 5. No baseline entry is added or grows. The gate shows this.
 6. The gates of tasks section 8 pass.
+
+The part that completes `core/search` is accepted only when these hold on its head as well:
+
+1. The search measurement program of Decision 2 prints 0 cycles for `all`, `runTime` and `value`.
+2. `bun run boundaries:cycles -- --json | jq '[.fileCycles[][][] | select(startswith("src/core/search/"))] | length'` prints 0, and `jq -c '[.proposals[] | select(.level == "file" and (.from | startswith("src/core/search/")))]'` on the same output prints `[]`.
+3. `bun run boundaries:report -- --json | jq .cuts.file` falls by the file-level entries of `core/search` that task 0.2 found, 4 when none was gone.
+4. `bun test tests/core/architecture/search-cycles.test.ts tests/core/architecture/module-cycles.test.ts tests/core/architecture/import-cycles.test.ts` passes.
+5. The tests of Decision 7, "Search behaviour", pass, and `git diff --exit-code origin/main -- tests/core/search/score-stability.test.ts tests/core/search/recall-benchmark.test.ts tests/core/search/keyword-lane-top-score.test.ts tests/fixtures/recall-benchmark tests/contract/snapshots` exits 0.
+
+Two known violations, each on a temporary worktree of that head, must fail:
+
+1. Append `export type {} from "./search.ts";` to `src/core/search/feedback.ts`. The search guard fails and names `feedback.ts` and `search.ts`, the test "src/ carries no import cycle" of `tests/core/architecture/import-cycles.test.ts` fails, and the search measurement program prints one cycle for `all` and none for `runTime`.
+2. Append `export async function loadSelfHeal() { return await import("./self-heal.ts"); }` to `src/core/search/indexer.ts`. The search guard fails, `tests/core/architecture/module-cycles.test.ts` fails on a file-level proposal of a finished owner, and `bun run boundaries:cycles -- --json | jq .unlisted` rises by one.
 
 The last part of group 6 additionally switches the assertion to its final form. The proposals of the tree are exactly the exceptions plus the proposals held by shim exceptions. The graph without the exception edges has no module cycle and no file cycle in any edge set. Every unit cycle of that graph lies inside one planned module. `bun run boundaries:cycles -- --json | jq '[.fileCycles[]] | map(length) | add'` prints 0, which sums the `all`, `runTime` and `value` sets.
 
@@ -256,6 +321,8 @@ The pre-commit hook and the static CI job run `bun run boundaries:check` and not
 A change that removes an edge named in `EXCEPTIONS`, `HELD_BY_SHIMS` or `UNLISTED` deletes that line and nothing else in the test file, in the same change. This holds for the changes that end storage exceptions as well as for the lane.
 
 `tests/core/architecture/import-cycles.test.ts` asserts that the static and deferred import graph of `src/` still has a cycle, as proof that its exclusion of deferred imports matters. The file-level cuts of groups 1 and 5 end every run-time file cycle, and that assertion then fails. The part after which `importCycles` over the deferred graph is empty on `src/` replaces it in the same part: it proves the exclusion on a synthetic graph in which a deferred import closes a loop, keeps the check that the deferred graph has more edges than the static one, and asserts that the deferred graph of `src/` has no cycle. This is the one change to an existing assertion, and the part states it as such.
+
+The search guard. The part that completes `core/search` adds `tests/core/architecture/search-cycles.test.ts`, written before the search cuts and run to its failure on the merged base. It builds the graph with `scripts/boundaries/graph.ts`, assigns owners with `plannedModules` and asserts that the files the catalogue assigns to `core/search` hold no strongly connected component over all edges between them: value, dynamic and type-only, including `import("x").T` in type position. A failure names the members and their edges without a value kind. Floors keep it from passing on a lost input: at least 150 files and 600 edges among them (208 and 736 on the base). Synthetic graphs show that a type-only back reference fails, a lazy back reference fails and a valid graph passes. The module-cycles assertion covers only proposals, and the regular-expression graph of `import-cycles.test.ts` misses `import("x").T`, so neither replaces this guard. It stays after the lane, like the module-cycles assertion. It imports `scripts/boundaries/graph.ts`, so the CI test selection runs it for every change under `src/` and to the catalogue. The graph build takes about 6 seconds.
 
 Records follow the gate. `boundaries/cycle-cuts.jsonl` only shrinks through the update, and entries follow their files. Baseline entries fall as breaches disappear. Update the affected rows of `docs/module-catalogue.json` and `docs/module-catalogue.md` for ownership corrections, new planned roots, added `allow` entries and changed measured dependencies. Set `O2B_CATALOGUE_AID=openspec/changes/archive/2026-12-13-module-catalogue/measure.py`, then run `python3 -I "$O2B_CATALOGUE_AID" check docs/module-catalogue.json` and `python3 -I "$O2B_CATALOGUE_AID" doc docs/module-catalogue.json docs/module-catalogue.md`. Keep the dated historical tables.
 
@@ -292,8 +359,19 @@ The order rule: whichever change merges second rebases on the first and regenera
 | Host inputs | CLI, MCP and hook routes pass the same agent, device, directories, settings and neutralize mode. Windows owner protection and detached launches behave as before | A missing input fails before any write. No portable path reads the process environment |
 | Lazy loading | The fresh-process traces of the first change and the start-up smoke load the same modules | An added eager import is detected by those traces |
 | Compatibility | CLI, MCP and plugin snapshots, golden store bytes, released upgrades 2.0.1, 2.2.0, 2.6.1 and 2.6.4, live plugin schemas and shared mode | Their existing synthetic difference cases still fail |
+| Search | The planned search files hold no file cycle in any edge set, and ranking, results and recall stay identical (below) | The synthetic cases of the search guard and the two known violations of Decision 4 |
 
 Use temporary roots and synthetic inputs for every adverse case. Do not edit tracked code or recorded expectations to demonstrate a failure. For shared-mode tests use the isolated environment of the archived `decouple-store-and-diagnostics` design.
+
+### Search behaviour
+
+The internal search cuts keep search behaviour identical. This evidence binds the part that completes `core/search`:
+
+- Golden output. `tests/core/search/score-stability.test.ts` pins the ordered `(path, score)` window over the committed corpus `tests/fixtures/recall-benchmark` with the deterministic local embedder. `tests/core/search/recall-benchmark.test.ts` pins hit@5, MRR and answer containment. `tests/core/search/keyword-lane-top-score.test.ts` pins the keyword floor. None of them, the corpus or `tests/contract/snapshots/` changes.
+- Class 1: `tests/core/search/feedback.test.ts`, `tests/core/search/feedback-spend-gate.test.ts` and `tests/mcp/recall-feedback-tool.test.ts` hold the re-run, the contributions, the degraded codes and the narrowed count. `tests/core/architecture/visibility-surface-census.test.ts`, `write-site-census.test.ts` and `brain-literal-census.test.ts` keep their rows.
+- Class 2: `self-heal.test.ts`, `self-heal-keeps-embeddings.test.ts`, `index-repair-plan.test.ts`, `store-open-locked-upgrade.test.ts` and `indexer.test.ts` under `tests/core/search/`.
+- Class 3: `tests/core/search/first-search-background-build.test.ts` and `tests/core/search/config.test.ts`, with a characterisation run green on the old implementation first: own overrides keep the build in the search, a throwing resolution gives no target, and an equal shape starts the child once for concurrent searches of one shape.
+- Surfaces and loading: `tests/contract`, `tests/cli/entry-lazy.test.ts`, `tests/cli/serving-load-trace.test.ts`, the fresh-process traces of the first change and the start-up smoke.
 
 ## Disagreements settled in review
 

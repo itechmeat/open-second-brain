@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The planned modules of Open Second Brain form no import cycle beyond named, dated exceptions. The cuts keep the planned order, portable code receives its host inputs explicitly, and observable behaviour is unchanged.
+The planned modules of Open Second Brain form no import cycle beyond named, dated exceptions, and the files planned for `core/search` form none among themselves. The cuts keep the planned order, portable code receives its host inputs explicitly, and observable behaviour, search ranking included, is unchanged.
 
 ## ADDED Requirements
 
@@ -169,3 +169,69 @@ The command line, MCP and plugin surfaces, start-up, lazy loading demand points,
 
 - **WHEN** the surface, start-up, golden store and released upgrade suites run after a cut
 - **THEN** they pass with the original snapshots, exclusions, golden data and upgrade expectations
+
+### Requirement: Planned search files form no import cycle among themselves
+
+Verification SHALL reject every strongly connected component of more than one file among the files the module catalogue assigns to `core/search`, over the import edges between those files of every kind: value, dynamic and type-only, including `import("x").T` in type position. Verification SHALL name the member files and the edges of the component that have no value kind. Verification SHALL fail when it finds fewer files or fewer edges among them than its floors.
+
+#### Scenario: A type-only back reference closes a loop
+
+- **WHEN** a change appends `export type {} from "./search.ts";` to `src/core/search/feedback.ts`
+- **THEN** verification fails and names `src/core/search/feedback.ts` and `src/core/search/search.ts`, although no run-time cycle exists
+
+#### Scenario: A lazy back reference returns
+
+- **WHEN** a change adds a lazy import of `src/core/search/self-heal.ts` to `src/core/search/indexer.ts`
+- **THEN** verification fails and names both files, the permanent assertion fails on a file-level proposal of a completed owner, and the cycle report shows one more unlisted proposal
+
+#### Scenario: The input is lost
+
+- **WHEN** the catalogue row or the graph yields fewer files or edges than the floors
+- **THEN** verification fails instead of reporting no cycle
+
+### Requirement: Search cuts keep search behaviour identical
+
+The cuts inside `core/search` SHALL keep byte-identical the ordered path and score results over the committed benchmark corpus, the recall benchmark figures, the recorded recall-feedback event and the learned weights folded from it, the index status and upgrade decisions, and the decision whether a search starts the background build.
+
+#### Scenario: The pinned score window
+
+- **WHEN** the search cuts are in place
+- **THEN** `tests/core/search/score-stability.test.ts` and `tests/core/search/recall-benchmark.test.ts` pass with their pinned values unchanged
+
+#### Scenario: A recall-feedback verdict
+
+- **WHEN** a verdict is captured for a judged result
+- **THEN** the event, its contributions and the folded weights equal those of the old implementation for the same vault, query, reach and clock
+
+### Requirement: Search cuts keep names, demand points and type-only edges
+
+The cuts inside `core/search` SHALL keep every exported name of `src/core/search/index.ts` and `src/core/search/self-heal.ts`, and every lazy demand point SHALL stay a lazy load at the same call site. A type-only edge inside the search cycle that lies on no cycle once the dynamic edges are cut SHALL NOT be cut.
+
+#### Scenario: An importer of the self-heal file
+
+- **WHEN** a file imports `openReadWithUpgrade` or `planIndexRepair` from `src/core/search/self-heal.ts`
+- **THEN** the import resolves and behaves as before
+
+#### Scenario: The type-only edges of the search cycle
+
+- **WHEN** the three dynamic back references inside `core/search` are cut
+- **THEN** the planned search files hold no cycle in any edge set, and the type-only imports of `src/core/search/pipeline/assemble.ts` and `src/core/search/pipeline/outcome.ts` are unchanged
+
+### Requirement: The background build receives the child configuration from host code
+
+A search file SHALL NOT read process state or load the search index file to learn the configuration that a started reindex child resolves. It SHALL receive that resolution as a required member of the reindex-start input that host code supplies. A missing member SHALL fail before any start. There SHALL be no default that reads process state and no catch that turns the absence into a skipped step.
+
+#### Scenario: The member is missing
+
+- **WHEN** a search reaches the background build with an input that lacks the child resolution
+- **THEN** it fails before any child starts
+
+#### Scenario: The child resolution throws
+
+- **WHEN** the child resolution throws
+- **THEN** the search builds the index itself, as it did before the cut
+
+#### Scenario: Own overrides change the index shape
+
+- **WHEN** the caller's own overrides give an index shape that the child would not resolve
+- **THEN** no child starts and the search builds the index itself
