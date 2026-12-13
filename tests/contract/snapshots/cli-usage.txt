@@ -1,0 +1,5 @@
+usage: o2b <command> [args...]
+
+Commands: status, init, setup, doctor, onboarding, export-config, index, mcp, version, help, completions, install-cli, install, update, bootstrap, uninstall, tool-call, secrets, aider, brain, decision-model, search, vault, state, store, view, dream, topic, discipline, partner
+
+Run `o2b help` for every command at every level with its summary and flags.

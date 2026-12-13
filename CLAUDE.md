@@ -93,6 +93,24 @@ stays within 22000 bytes. The catalog and its schema are repository
 documentation under `docs/`, which the npm package does not ship.
 `docs/catalog/README.md` holds the field and slug rules.
 
+## CLI surface snapshot
+
+`tests/contract/snapshots/cli-surface.txt` records the whole command
+surface (every command and subcommand in manifest order, its summary,
+its flags and their types), and `cli-help.txt` and `cli-usage.txt` beside
+it record what the help renderers return for `o2b help` and for the short
+usage. `tests/contract/cli-surface.test.ts` fails on any difference from
+what `src/cli/command-manifest.ts` and `src/cli/help-render.ts` produce.
+After an intended change to the command surface, run:
+
+```
+bun run scripts/cli-surface.ts
+```
+
+and commit the changed snapshot files in the same pull request. Never
+edit them by hand. A snapshot diff that was not intended is a change of
+the surface to undo, not a file to regenerate.
+
 ## Module conventions
 
 [docs/module-conventions.md](docs/module-conventions.md) binds every

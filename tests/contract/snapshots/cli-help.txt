@@ -1,0 +1,673 @@
+usage: o2b <command> [args...]
+
+Every command accepts --json; `o2b help --json` prints this same manifest
+as machine-readable JSON, which is what shell completions are built from.
+
+Commands:
+  status          Show Open Second Brain configuration status
+      flags: --config --vault
+  init            Initialize a vault profile
+      flags: --vault --name --agent-name --timezone --force --interactive
+  setup           Configure the brain, connect an agent host, and verify the connection
+      flags: --target --vault --no-vault --agent-name --timezone --config --apply --yes --json
+  doctor          Run health checks on vault, config, and plugins
+      flags: --vault --config --repo --readiness
+  onboarding      Show the guided first-run setup checklist
+      flags: --vault --config
+  export-config   Write a redacted config snapshot
+      flags: --config --output
+  index           Regenerate the vault index from discovered pages
+      flags: --vault
+  mcp             Run the optional MCP tool server
+      flags: --vault --config --repo --scope --writer-only --tool-profile --host-target --harness --probe --allow-tool --disable-tool --max-tools
+  version         Print the installed Open Second Brain version
+  help            Print command help or the command manifest
+  completions     Print shell completion script for o2b
+      flags: --shell
+  install-cli     Create symlinks for o2b and vault-log
+  install         Multi-runtime install orchestrator
+      flags: --target --apply --check --yes --json --friction --base --compare --dry-run --force --out --format --vault --config
+  update          Update Open Second Brain across detected runtimes
+      flags: --target --dry-run --force
+  bootstrap       One-command harness provisioning: idempotent MCP registration, a named per-agent MCP token shown exactly once, and a bootstrap receipt; --rotate re-mints
+      flags: --target --agent --token --rotate --check --force --vault --config
+  uninstall       Print or apply an uninstall plan
+      flags: --config --apply-local --remove-cli --target
+  tool-call       Invoke an MCP tool handler from the CLI
+      flags: --vault --tool-arg
+  secrets         Inspect $secret:NAME references without printing values
+  aider           Session-bracketing memory wrapper for Aider
+  brain           Brain memory verbs
+  decision-model  Inspect the optional decision-model feature (off unless enabled with a key)
+  search          Search the vault index
+  vault           Vault scope and profile verbs
+  state           In-vault state surface verbs
+  store           Brain store verbs
+  view            Human view verbs
+  dream           Dream owner and dream work queue verbs: who runs live dream passes, and the work that waits for a model
+  topic           Topics: list, show and change them by recording topic events
+  discipline      Daily logging discipline verbs
+  partner         Read-only reports on external code-project partners
+
+o2b doctor - Run health checks on vault, config, and plugins:
+  doctor selftest  Init, index, write, search and concurrent writes on a throwaway vault and search store
+
+o2b mcp - Run the optional MCP tool server:
+  mcp token   Mint, rotate, revoke, or list per-agent MCP tokens
+  mcp shared  Run, inspect, drain or hand over the shared MCP process of this user and config
+
+o2b mcp token - Mint, rotate, revoke, or list per-agent MCP tokens:
+  mcp token mint    Mint one named token; the material is shown exactly once
+      flags: --agent --name --vault --config
+  mcp token rotate  Re-mint one named token; the new material is shown exactly once
+      flags: --name --vault --config
+  mcp token revoke  Revoke one named token; the material stops authenticating
+      flags: --name --vault --config
+  mcp token list    List tokens: names, agents, statuses, non-secret prefixes
+      flags: --vault --config
+
+o2b mcp shared - Run, inspect, drain or hand over the shared MCP process of this user and config:
+  mcp shared serve     Serve MCP sessions on a socket (started by the forwarder)
+      flags: --socket --config --watch
+  mcp shared status    Show the shared process: pid, version, connections
+      flags: --socket --config --json
+  mcp shared drain     Let the shared process finish its calls and exit
+      flags: --socket --config
+  mcp shared handover  Make the shared process stop accepting and its watch module, serve its sessions to the end, and exit
+      flags: --socket --config
+
+o2b secrets - Inspect $secret:NAME references without printing values:
+  secrets list    List $secret:NAME references found in the config
+      flags: --config --vault --json
+  secrets status  Report whether each referenced secret resolves
+      flags: --config --vault --json
+
+o2b aider - Session-bracketing memory wrapper for Aider:
+  aider wrap  Run Aider bracketed with live memory load + write-back
+      flags: --session-id --aider-bin --chat-history --vault --config
+
+o2b brain - Brain memory verbs:
+  brain init                    Bootstrap Brain skeleton
+  brain feedback                Record a taste signal
+      flags: --vault --topic --signal --principle --scope --source --agent --raw --raw-file --force-confirmed --date --slug --expires --about --facet --project
+  brain dream                   Run deterministic consolidation; staged lifecycle via stage/validate/apply, retriage re-runs the salience gate over a staged bundle; --step runs one independently-runnable step, --gate overrides a phase gate for one run
+      flags: --step --gate
+  brain apply-evidence          Record preference evidence
+  brain note                    Append a narrative milestone
+  brain digest                  Render recent Brain transitions
+  brain intent-review           Review signal clusters before dream
+  brain retention               Review retired preference retention
+  brain monthly                 Render month-level Brain synthesis
+  brain query                   Read preferences, topics, and logs
+      flags: --vault --preference --topic --since --at --show-expired
+  brain agent-query             Read source-agent provenance
+  brain agent-diff              Compare source-agent coverage
+  brain writes                  Recorded note writes: list (default), destinations, revert, prune-images
+      flags: --vault --agent --device --path --since --until --op --apply --json
+  brain reject                  Retire a preference
+  brain merge                   Merge duplicate preferences
+  brain freeze                  Stop every content write on every device
+      flags: --vault --reason --json
+  brain unfreeze                Lift the freeze and reopen the content lane
+      flags: --vault --json
+  brain permissions             Show the trust policy document and query the decision ledger
+  brain log                     Inspect Brain/log itself: verify (per-shard hash chain)
+  brain attest                  Ed25519-signed store attestations: keygen, sign, list, verify
+      flags: --vault --json --passphrase-from-env
+  brain pin                     Pin a preference
+  brain unpin                   Unpin a preference
+  brain set-primary             Set primary Brain agent
+  brain settings                Read and change the shared brain settings
+      flags: --vault --agent --json
+  brain protect                 Emit runtime deny rules for Brain
+      flags: --target --vault --apply --yes --json
+  brain unprotect               Remove managed runtime deny rules
+      flags: --target --vault --apply --yes --json
+  brain snapshot                Inspect Brain snapshots
+  brain rollback                Restore Brain from a snapshot
+  brain upgrade                 Migrate release-owned Brain files
+  brain export                  Export active preferences or a session-transcript dataset
+      flags: --vault --format --transcripts --runtime --since --until --out --force
+  brain explorer                Open or export Brain graph explorer
+  brain doctor                  Check Brain invariants
+  brain status                  Unified operator status snapshot with next-command hints
+      flags: --vault --json
+  brain hygiene                 Hygiene pipeline: scan findings, apply remediation plan
+  brain refresh                 Targeted recompile of stale derived pages
+  brain anticipate              Inspect or refresh the anticipatory context cache
+  brain watchdog                Probe Brain recovery status
+  brain health                  Render semantic Brain health
+  brain history                 Render preference edit history
+  brain activation              Activation event store: status and sweep
+  brain truth                   Claim ledger: slots, conflicts, aggregate, collisions
+  brain facts                   Decompose text into atomic assertions
+  brain dead-end                Record or list failed approaches
+  brain foresight               Render forward-looking projection
+  brain label                   Assign, remove, show or suggest controlled-vocabulary labels
+  brain attr                    Assign, remove, or show typed-page attribute fields
+  brain tiers                   Check, restore, or accept identity-field drift
+  brain secret                  Capability-gated secret custody: set, list, rm, run, lock, unlock, unwrap, export, import
+  brain maintenance             Quiet-window, lease-guarded heavy maintenance lane
+  brain receipts                Receipt compaction surfaces: scan the continuity and metrics ledgers, fold expired records on compact
+      flags: --vault --agent --shard --older-than-days --apply --expect --strict --json
+  brain storage                 Render the vault storage report: usage per surface and the forecast tier against the cap
+      flags: --vault --json
+  brain changes                 List brain store record ids new since a watermark, grouped by stream, scope and topic
+      flags: --vault --since --limit --json
+  brain migrate-store           Move the legacy brain into the brain store on this machine (--dry-run plans it and writes nothing; --resume continues an interrupted run)
+      flags: --vault --dry-run --resume --rollback --wait --remove-legacy --force-release-gate --force --json
+  brain audit                   Render mutation audit trail
+  brain generation-reports      Record/list/summarize opt-in inbound LLM generation traces
+  brain morning-brief           Render session-start summary
+  brain codec                   Compress or expand session prose
+  brain sources                 Show signal source dashboard
+  brain schema                  Inspect Brain schema vocabulary
+      flags: --vault
+  brain graph-export            Export vault graph
+  brain graph-import            Import vault graph stubs
+  brain backlinks               List inbound Brain references
+  brain semantics-backfill      Preview Brain semantics backfill
+  brain mcp-landscape           List MCP servers configured across the vault
+  brain scan-inline             Capture inline @o2b markers
+  brain scan-citations          Promote inline [Source: ...] citations to dated events
+      flags: --vault --dry-run --strict --path --exclude --agent --json
+  brain import-session          Replay registered agent sessions
+      flags: --vault --format --since --dry-run --agent --recall --recall-session-id --recall-summary-group-size --ingest-scope --filter-role --filter-text --preserve-event-time --discover --status --all --propose-backlog --progress --json
+  brain handoff                 Write an operator-readable session handoff note
+  brain intention               Manage scoped current-intention chains
+  brain project                 Link project directories to their owning vault
+  brain source                  Manage read-only recall sources of the active vault
+  brain forget-source           Find and delete entries derived from an exact source file (dry-run by default)
+      flags: --vault --confirm --include-originals --json
+  brain batch-plan              Plan a large-folder ingest into bounded parallel batches (skips unchanged sources)
+      flags: --vault --max-bytes --max-files --reconcile --json
+  brain pre-extract             Extract deterministic code structure (classes/functions/imports/inheritance, Terraform blocks/references) from a source file as JSON seeds
+      flags: --json
+  brain extract                 Preview what ingest derives from one source file (HTML title, text and parts; CSV or TSV table note), or why it derives nothing
+      flags: --json
+  brain links                   Normalize wikilink path format across Brain notes
+  brain bridges                 Propose, accept, or dismiss embedding-near bridge links
+  brain clusters                Detect link-graph communities and materialize cluster notes
+  brain co-occurrence           Suggest edges between entities co-referenced from the same notes
+  brain hallways                Session-mined association pass over the mention ledger: mine, show, promote, dismiss
+  brain file-context            Surface prior vault work that mentions a file path
+  brain benchmark               Score recall quality against a fixed query dataset
+  brain tune                    Grid-evaluate and persist self-tuning recall parameters
+  brain profile                 Materialize the compact Brain/profile.md digest
+  brain sgrep                   Grep-shaped Brain search over the normal search pipeline (path:line: output)
+  brain continuity              Export continuity records as ATOF/ATIF trajectories
+  brain payload                 Read, list, and collect externalized session payloads
+  brain bench                   Memory quality benchmark over a disposable fixture vault
+  brain git                     Git history as project memory: ingest, status, find, mine
+  brain architect               Deterministic architecture notes for a code project
+  brain session                 Agent write sessions: open, submit, approve, abandon, status, list, sweep
+  brain panel                   Multi-persona decision panel riding the write-session kernel
+  brain trigger                 Grounded proactive trigger queue (scan/list/ack/dismiss/act/suppress/unsuppress/snooze/unsnooze/history)
+  brain deep-synthesis          Topic dossier: agreements, contradictions, stale claims, gaps
+  brain ideas                   Ranked next-direction candidates from open loops
+  brain entity                  Canonical entity registry: set, get, list, relate, archive, prune, lexicon, merge
+  brain session-hook            Capture runtime lifecycle hook payloads
+  brain import-claude-memory    Import Claude memory feedback
+  brain lifecycle               Tombstone or supersede a memory, resolve chain tips, list curator slices
+  brain expire                  Set, change or clear a signal's or preference's expiration date
+      flags: --vault --expires --agent
+  brain rules                   Whom the confirmed rules are about: list the unclassified ones, or classify rules as the owner
+      flags: --config --agent --json
+  brain repair                  Content repairs of the brain: list the rules, run them now or as a dry run, undo what they did, or withdraw a store requirement
+      flags: --config --json
+  brain note-lifecycle          Note FILES or whole FOLDERS: rename, move, archive or delete a file, move-folder or rename-folder a folder, rewriting inbound wikilinks
+      flags: --vault --config --apply --confirm --delete-linked --expect --strict
+  brain scaffold-stub           Unresolved wikilink targets: list them from the index, or materialise a stub
+      flags: --vault --config --path --source --if-exists --limit --apply
+  brain claims                  Claim-graph query: current truth, truth at an instant, replaced-by, contested-by
+  brain decision                Decision records: record, outcome, rate, show, list, compare, similar, history, recall, open, list_open, show_open, resolve, discard
+  brain tension                 Detect and triage persisted contradictions: detect, list, show, confirm, dismiss, resolve, verify
+  brain state                   Overwrite-only exact-state lane keyed by aspect: set, get, list, clear
+  brain standing-rules          The operator's standing rules, vault-wide or scoped: show, set, clear
+      flags: --vault --project --harness --host --file --stdin --json
+  brain health-baseline         Acknowledge-before watermark for health advisories: set, get, clear
+  brain vitals                  Governance scorecard: domain diversity, connectivity, orphans, gap pressure
+  brain bank-export             Serialise a whole-vault bank bundle: preferences, graph, pages, sources
+  brain bank-import             Reconstruct the page graph and preferences from a bank bundle
+  brain authored-at-backfill    Backfill authored_at on session-imported signals (dry-run by default)
+  brain privacy-marker-restamp  Restamp informal privacy markers as visibility: private (dry-run by default)
+      flags: --vault --apply
+  brain distill                 Condense a source into agent-supplied atomic claims with block provenance and checked quotes
+      flags: --vault --agent --claims --claims-file --strict-quotes --excerpt-file
+  brain session-summary         Session-scoped structured digest: write, get, list
+  brain idea-lineage            Trace how a derived artifact was reached: observation, synthesis, conclusion
+  brain note-history            Decompose a note's git history into episodic phases
+  brain diarize                 Subject profile: document set, stated-versus-evidenced gap, needs-LLM skeleton
+  brain design-note             One-shot design note grounded in tension, decision, and truth records
+      flags: --vault --agent --payload --payload-file
+  brain extract-signals         Mine taste signals from an imported session's user turns (two-phase, needs-LLM)
+      flags: --vault --agent --payload --payload-file
+  brain dead-letters            Dead extraction writes: list with each row's recovery exit, show, recover (dry-run; --apply --yes to write)
+  brain okf-export              Write a portable Open Knowledge Format bundle
+  brain okf-import              Import an Open Knowledge Format bundle (staged for review by default)
+  brain knowledge-pack          Export, preview, install, uninstall and list portable knowledge packs
+  brain page-dedup              Detect, and optionally merge, near-duplicate vault pages
+  brain token-footprint         Report per-category vault token size against a warn threshold
+  brain context-pack            Return a tier-then-recency vault slice under a token budget
+  brain context-receipts        List, show, or re-hash-verify prompt context receipt records
+  brain event-trace             Join logged events to the continuity records sharing their correlation ids
+  brain context-presets         Show, suggest, or diff read-only context budget presets
+  brain pre-compact-extract     Extract typed continuity records from bounded session text
+  brain post-compact-audit      Audit pinned-anchor survival after a compaction and re-assert drifted anchors
+  brain recall-telemetry        List, summarize, or cost opt-in recall telemetry records
+  brain knowledge-gaps          Rank recurring queries the vault answers poorly
+  brain skill-proposals         Learn, list, review, and recover skill proposals, including drafts from mature pages and benchmark-gated rewrites
+      flags: --vault --payload --payload-file
+  brain procedural-memory       Reconcile or list the procedural memory index and its usage
+  brain procedural-graph        Rebuild or show the procedural graph and hint projections
+  brain recurrence              Inspect and update recurrence and support diagnostics
+  brain attention-flows         Declarative attention recipes over open loops and learnings
+  brain board                   This machine's private task board: show, why, export, and manage its cards
+  brain obligation              Recurring obligations with cadence-driven next-due dates
+  brain pulse                   The pulse board: what the agents report to the owner and need from the owner (list, show, answer, done, withdraw, reopen, checkpoint, rename, name, order, adopt, move, trigger, watch, open)
+      flags: --json
+  brain agenda                  Synthesize agenda conflicts and focus blocks from provided events
+  brain today                   Today dashboard: due obligations, open loops, recent activity, totals
+  brain apply-markers           Apply @o2b set frontmatter write-backs (report by default)
+  brain pending                 Review the write-approval queue: list, apply, reject
+  brain signal                  Fact signal lifecycle: retire a signal with a reason
+  brain capture                 Stage one capture from the terminal: body, source, sender, guidance
+      flags: --vault --source --sender --guidance --agent --at
+  brain telegram-capture        Inbound Telegram capture bot: long-poll run or catchup
+  brain inbox-drain             Classify and route staged captures (dry-run by default)
+  brain repair-lane             Propose memory-graph edges (dry-run by default); --apply is holdout-gated
+      flags: --vault --apply --confirm --include-inferred
+  brain orphan-repair           Detach dangling session references from observations (dry-run by default)
+      flags: --vault --apply --confirm
+  brain session-grep            Search imported session recall turns and summaries; --operation coverage selects whole-thread coverage
+      flags: --operation --char-budget --entity-key
+  brain session-describe        Describe an imported session recall DAG
+      flags: --topics
+  brain session-expand          Expand a session recall node to its source turns
+  brain lint                    Self-healing structural checks; --consolidate --apply writes the fixes
+      flags: --vault --consolidate --apply --yes
+  brain validate                Standalone validation gate over --paths or git-dirty notes; errors exit 1, --strict warnings exit 2
+      flags: --paths --dirty --strict --vault --json
+  brain actions                 Ranked maintenance action list over dedup, lint, and footprint findings
+  brain summary                 Operator dashboard: trust verdict, doctor and dream counts, actions
+  brain unlinked                Raw-text mentions of an artifact's title or aliases outside wikilinks
+  brain synthesise              Concept cluster: a target plus its depth-1 linkers, optionally mentions
+  brain moc-audit               Per-MOC coverage audit: well-covered, fragile, candidate-missing
+  brain timeline                Chronological event list filtered by preference, topic, kind, or date
+  brain evolution               Per-preference or per-topic story: status transitions, evidence, retire
+  brain stale                   Stale preferences, signals, and log files against configured thresholds
+  brain daily                   Daily brief: events by kind, status transitions, vault delta
+  brain weekly                  Seven-day synthesis: transitions, retired, contradictions, vault delta
+  brain lessons                 Operator-approved lesson promotion: candidates | approve <pref-id> | deny <pref-id> | refresh-blocks
+      flags: --vault --target
+
+o2b brain writes - Recorded note writes: list (default), destinations, revert, prune-images:
+  brain writes list          Recorded note writes, newest first
+      flags: --vault --agent --device --path --since --until --op --json
+  brain writes destinations  Fold the write ledger into one row per destination
+      flags: --vault --agent --device --path --since --until --limit --json
+  brain writes revert        Plan, and with --apply run, a per-agent undo of note writes
+      flags: --vault --agent --device --path --since --until --apply --json
+  brain writes prune-images  Remove before-images past a retention window
+      flags: --vault --older-than-days --dry-run --json
+
+o2b brain permissions - Show the trust policy document and query the decision ledger:
+  brain permissions show    Render the permissions document and a dry-run decision table
+      flags: --vault --json
+  brain permissions ledger  List decision ledger rows with filters
+      flags: --vault --actor --action --verdict --since --until --limit --json
+
+o2b brain log - Inspect Brain/log itself: verify (per-shard hash chain):
+  brain log verify  Report where each log shard stops linking up
+      flags: --vault --json
+
+o2b brain attest - Ed25519-signed store attestations: keygen, sign, list, verify:
+  brain attest keygen  Generate the operator's Ed25519 attestation keypair
+  brain attest sign    Seal, sign and write one store attestation
+  brain attest list    Every attestation, newest first
+  brain attest verify  Re-measure the store against the newest attestation
+
+o2b brain settings - Read and change the shared brain settings:
+  brain settings get    Show one shared brain setting
+  brain settings set    Set one shared brain setting
+  brain settings unset  Remove one shared brain setting; its default applies
+  brain settings list   List the shared brain settings that are set
+
+o2b brain snapshot - Inspect Brain snapshots:
+  brain snapshot log   Newest-first listing of every recovery point with its reason
+      flags: --vault --reason --limit
+  brain snapshot diff  Read-only diff between two snapshots, or snapshot vs live
+      flags: --vault
+
+o2b brain maintenance - Quiet-window, lease-guarded heavy maintenance lane:
+  brain maintenance run     Run the lane tasks behind its gates, or print a cron or systemd recipe with --cron-template (writes nothing)
+      flags: --vault --force --retry --window --tz --busy-minutes --busy-threshold --agent --progress --json --force-cost --cron-template --interval --format
+  brain maintenance status  Render the lane lease holder and recent journal
+      flags: --vault --limit --json
+
+o2b brain generation-reports - Record/list/summarize opt-in inbound LLM generation traces:
+  brain generation-reports record   Record one gated inbound generation report
+  brain generation-reports list     List generation report records
+  brain generation-reports summary  Summarize generation usage with memory linkage
+  brain generation-reports show     Show one generation report record
+
+o2b brain schema - Inspect Brain schema vocabulary:
+  brain schema report   Inspect Brain schema vocabulary
+      flags: --vault
+  brain schema stats    Summarise Brain schema vocabulary
+      flags: --vault
+  brain schema lint     Lint Brain schema vocabulary
+      flags: --vault
+  brain schema graph    Render Brain schema graph
+      flags: --vault
+  brain schema explain  Explain a Brain schema token
+      flags: --vault
+  brain schema orphans  Review unused Brain schema declarations
+      flags: --vault
+  brain schema apply    Apply audited Brain schema mutations
+      flags: --vault --mutation --actor --reason
+  brain schema sync     Brain schema sync (not implemented; refuses)
+      flags: --vault --dry-run --batch-size
+
+o2b brain payload - Read, list, and collect externalized session payloads:
+  brain payload get   Page the exact content of one payload ref
+      flags: --vault --offset --limit --json
+  brain payload list  List stored and missing payloads with reference counts
+      flags: --vault --json
+  brain payload gc    Remove unreferenced payloads (dry-run by default)
+      flags: --vault --apply --json
+
+o2b brain rules - Whom the confirmed rules are about: list the unclassified ones, or classify rules as the owner:
+  brain rules unclassified  List the confirmed rules no subject classifies yet
+      flags: --limit --after
+  brain rules classify      Set whom rules are about (person, project, environment), as the owner
+      flags: --about --facet --project
+  brain rules check         Hold back from About me the person rules that name a project or hold machine text
+      flags: --dry-run
+
+o2b brain repair - Content repairs of the brain: list the rules, run them now or as a dry run, undo what they did, or withdraw a store requirement:
+  brain repair status    List the repair rules, the kill switch and the last runs
+  brain repair run       Run the repair rules now; --dry-run names what a run would do and writes nothing
+      flags: --dry-run --rule --worker
+  brain repair undo      Undo the repairs of a run or a rule, as the owner: what they wrote no longer counts
+      flags: --run --rule --target --dry-run --agent
+  brain repair withdraw  Withdraw the store requirement of a repair rule, as the owner: every version may write its kinds again
+      flags: --agent
+
+o2b brain standing-rules - The operator's standing rules, vault-wide or scoped: show, set, clear:
+  brain standing-rules show   Print the rules as stored
+  brain standing-rules set    Replace the rules with a file's text (--file or --stdin)
+  brain standing-rules clear  Remove the rules
+
+o2b brain dead-letters - Dead extraction writes: list with each row's recovery exit, show, recover (dry-run; --apply --yes to write):
+  brain dead-letters list     Every dead letter with its classification and recovery command
+      flags: --vault --json
+  brain dead-letters show     One dead letter in full detail
+      flags: --vault --json
+  brain dead-letters recover  Re-run a letter's frozen payload at current vault state
+      flags: --vault --agent --dry-run --apply --yes --json
+
+o2b brain skill-proposals - Learn, list, review, and recover skill proposals, including drafts from mature pages and benchmark-gated rewrites:
+  brain skill-proposals rewrite-plan   Print a rewrite round's frozen receipt and dev envelopes
+      flags: --vault --candidate-file --skills-root --json
+  brain skill-proposals rewrite-score  Score submitted rewrite rounds and gate the verdict
+      flags: --vault --rounds-dir --candidate-file --skills-root --json
+
+o2b brain board - This machine's private task board: show, why, export, and manage its cards:
+  brain board show     Show the board, a level or a slice (the default)
+  brain board open     Show the board where it is best read: Obsidian, the HTML page or text
+  brain board why      Why an item is on the board: its project, evidence and history
+  brain board export   Export a level and slice as text, JSON or CSV, to stdout or --out
+  brain board check    List the open cards of a session's task before saying all done
+  brain board capture  Capture one item: To do, Waiting or Inbox by its kind
+  brain board add      Add one To do card of your own, titled by its argument
+  brain board accept   Accept an Inbox card into To do
+  brain board dismiss  Dismiss a card
+  brain board move     Move an item to To do, Doing or Waiting
+  brain board close    Close an item: done, cancelled, dismissed, superseded or merged
+  brain board reopen   Reopen a closed or deferred card
+  brain board defer    Defer a card until a date or a condition
+  brain board edit     Edit a card's title, due date, topic, parent or project
+  brain board merge    Merge a card into another
+  brain board claim    Claim an item as yours
+  brain board release  Release your claim on an item
+  brain board note     Note progress and what is left on a card
+  brain board ack      Acknowledge a card's open question
+  brain board undo     Undo a card's latest change
+
+o2b brain pulse - The pulse board: what the agents report to the owner and need from the owner (list, show, answer, done, withdraw, reopen, checkpoint, rename, name, order, adopt, move, trigger, watch, open):
+  brain pulse list        Every group's work lines and items
+      flags: --json
+  brain pulse show        One item in full, archived or displaced included
+      flags: --json
+  brain pulse answer      Answer an item as the owner
+      flags: --text-file --item --json
+  brain pulse done        Close an item as done
+      flags: --note --keep-until --checkpoint --json
+  brain pulse withdraw    Close an item as withdrawn
+      flags: --note --keep-until --checkpoint --json
+  brain pulse reopen      Reopen a closed item with a reason
+      flags: --reason --json
+  brain pulse checkpoint  Declare a checkpoint label reached for a group
+      flags: --project --json
+  brain pulse rename      Give a project new letters for its tokens
+      flags: --json
+  brain pulse order       Set the order of the projects on every page of the board
+      flags: --clear --json
+  brain pulse name        Set or clear the display name a project is shown by
+      flags: --clear --json
+  brain pulse adopt       Place a group of an earlier version in a project or Outside projects
+      flags: --json
+  brain pulse move        Move one item to another project or Outside projects
+      flags: --json
+  brain pulse trigger     This machine's change command after board changes (test, run)
+  brain pulse watch       The watch service in the foreground: keeps the board and its pages current (status)
+  brain pulse open        Open the live web page, starting the watch service when none runs
+
+o2b brain pulse trigger - This machine's change command after board changes (test, run):
+  brain pulse trigger test  Run the change command once with a sample change
+      flags: --json
+  brain pulse trigger run   The change command's dispatcher, started after board changes
+
+o2b brain pulse watch - The watch service in the foreground: keeps the board and its pages current (status):
+  brain pulse watch status  Whether the watch service runs, its web page and last check
+      flags: --json
+
+o2b brain pending - Review the write-approval queue: list, apply, reject:
+  brain pending list    List the staged entries awaiting approval, all lanes
+      flags: --vault --lane --json
+  brain pending apply   Move one staged entry into its publish target unchanged
+      flags: --vault --dry-run --json
+  brain pending reject  Retire one staged entry with a recorded reason
+      flags: --vault --reason --dry-run --json
+
+o2b brain lessons - Operator-approved lesson promotion: candidates | approve <pref-id> | deny <pref-id> | refresh-blocks:
+  brain lessons candidates      List promotable lessons and blocked ones with reasons
+      flags: --vault
+  brain lessons approve         Approve a lesson and write it into the named agent rules files
+      flags: --target --apply --yes --force --vault
+  brain lessons deny            Record a denial; the lesson is suppressed from promotion
+      flags: --apply --yes --vault
+  brain lessons refresh-blocks  Re-render managed lessons blocks (dry run by default; never creates a block)
+      flags: --apply --yes --force --vault
+
+o2b decision-model - Inspect the optional decision-model feature (off unless enabled with a key):
+  decision-model check       Show the decision-model config, the key variable's name and whether it is set; --ping sends one synthetic request
+      flags: --vault --config --ping
+  decision-model report      Summarise decision_model_call records per use: outcomes, latency, tokens, cost, rerank shadow agreement
+      flags: --vault --config --since --use
+  decision-model eval        Run or list the preregistered per-use evals (real spend; a promote writes the machine-side tuning mark)
+  decision-model thresholds  The local per-model thresholds store next to config.yaml (issue #264)
+
+o2b decision-model eval - Run or list the preregistered per-use evals (real spend; a promote writes the machine-side tuning mark):
+  decision-model eval run   Grade the preregistered take for --use over the configured adapter; a promote verdict marks the profile-use pair tuned
+      flags: --use --vault --config
+  decision-model eval list  List cached decision_model_eval_grade records, oldest first; malformed records are skipped with a named note
+      flags: --use --since --vault --config
+
+o2b decision-model thresholds - The local per-model thresholds store next to config.yaml (issue #264):
+  decision-model thresholds fit   Derive a use's threshold from its labelled report data against a false-action target and write it for the answering model
+      flags: --use --target --since --vault --config
+  decision-model thresholds list  List the stored thresholds by model and use, with per-vault overrides and kept history
+      flags: --vault --config
+  decision-model thresholds set   Write one threshold by hand for a model and use; existing entries keep their history
+      flags: --model --use --value --name --vault --config
+
+o2b search - Search the vault index:
+  search query                  Search the vault index
+      flags: --vault --config --db --limit --semantic --keyword-only --match-mode --kind --source --path --keyword-weight --semantic-weight --auto-refresh --property --degree --visibility --agent-scope --query-doc --expand --disclosure --profile --evidence-pack --include-superseded --since --until --global --no-record-access --verbose --explain
+  search index                  Incrementally update the search index
+      flags: --vault --config --db --embeddings --force --force-cost --concurrency --verbose --progress --freshen --freshen-state
+  search reindex                Rebuild the search index
+      flags: --vault --config --db --embeddings --force-cost --concurrency --verbose --progress --cron-template --interval --format --self-heal
+  search watch                  Watch the vault and incrementally sync the index on .md edits
+  search status                 Print search index status
+  search check                  Run search pre-flight diagnostics; --integrity adds a full structural scan of the index file, --no-probe skips the live embedding-provider call
+      flags: --vault --config --db --integrity --no-probe
+  search provider               Manage embedding provider profiles
+  search expand                 Drill a search card into the fuller note and its raw chunk transcript
+  search focus                  Set, show, or clear the session recall focus bias
+  search feedback               Record a relevance verdict for one recall result
+  search weights                Show or reset the learned hybrid ranking weights
+  search rerank-provider        Manage reranker provider profiles
+  search rerank-fit             Diagnose whether the configured reranker fits this vault's queries
+  search rerank-eval            Benchmark rerank off against a reranker kind over a labelled dataset (hit@k and MRR deltas)
+      flags: --vault --config --db --dataset --kind --k --compare-local
+  search plan                   Preview the should-read shortlist for a query without reading the notes
+  search restamp                Record this build's sqlite-vec version as the one the stored vectors are accepted under (dry-run unless --apply; refuses a model or dimension disagreement)
+      flags: --vault --config --db --apply
+  search set-aside              Move a parked index (bak or old) with its -wal, -shm and -journal files into <index folder>/set-aside/ (dry-run unless --apply; deletes nothing)
+      flags: --vault --config --db --apply
+  search schema                 Export or check the versioned search-query JSON Schema artifact (check exits 2 on drift from the descriptor)
+      flags: --stdout
+  search vector-backfill        Compute vectors for indexed chunks that have none (dry-run unless --apply)
+      flags: --vault --config --db --apply --force-cost --path --progress
+  search event-anchor-backfill  Resolve event anchors for indexed documents that have none (dry-run unless --apply)
+
+o2b vault - Vault scope and profile verbs:
+  vault status   Show vault policy walk summary
+  vault inspect  Inspect one vault-relative path
+  vault profile  Manage named vault profiles
+  vault map      Print vault-map role tokens
+
+o2b state - In-vault state surface verbs:
+  state status    Report every state surface in the vault with its path, reachability, and the override that placed it
+      flags: --vault --config --json
+  state migrate   Plan (or, with --apply --yes, perform) a digest-bound move of the vault's state to another directory
+      flags: --to --vault --config --dry-run --apply --yes --json
+  state rollback  Restore a migration's manifest-bound files whose digests still match, refusing anything changed since
+      flags: --from --to --dry-run --apply --yes --json
+
+o2b store - Brain store verbs:
+  store init             Create the brain store (both partitions, or --partitions shared), or complete a half-created one
+      flags: --partitions --config --json
+  store path             Print the store root, partitions, device-local state directory and view target, with origin and existence
+      flags: --config --json
+  store device           List the devices the store knows, or retire one that is gone
+      flags: --config --json
+  store partition        Take a partition off this machine on purpose
+      flags: --config --json
+  store shard            Skip one bad line of a held shard on this machine, list the skipped lines, or release one
+      flags: --config --json
+  store move-into-vault  Move a store that 2.0.0 left outside the vault into the vault's hidden store folder (close the agent sessions first; --dry-run plans it, --carry only carries late writes)
+      flags: --dry-run --carry --config --json
+
+o2b store device - List the devices the store knows, or retire one that is gone:
+  store device list    List each device with its last record and state
+  store device retire  Retire a device that is gone (not this machine)
+      flags: --reason
+
+o2b store partition - Take a partition off this machine on purpose:
+  store partition leave  Stop holding a partition whose folder is gone (never shared)
+      flags: --force
+
+o2b store shard - Skip one bad line of a held shard on this machine, list the skipped lines, or release one:
+  store shard quarantine  Skip one bad line of a held shard on this machine
+      flags: --offset
+  store shard list        List the quarantined lines with their state
+  store shard release     Read a quarantined line again
+      flags: --offset
+
+o2b view - Human view verbs:
+  view writer   Show the view writer, or make this machine the view writer (--here, --force without a release)
+      flags: --here --force --config --json
+  view render   Render the human view (only the view writer writes pages)
+      flags: --config --json
+  view recover  List the replaced versions of a view page, or print one
+      flags: --print --config --json
+  view accept   Show what a refused large edit of a view page changes, and apply it as the owner (--apply)
+      flags: --apply --config --json
+
+o2b dream - Dream owner and dream work queue verbs: who runs live dream passes, and the work that waits for a model:
+  dream owner   Show the dream owner, or take (--here), force (--force) or give up (--release) the role
+      flags: --here --agent --force --release --vault --config --json
+  dream queue   List the dream work queue: counts by state, the oldest ready item, parked items
+      flags: --state --vault --config --json
+  dream agent   Show, set or check the command that starts the dream agent on this machine
+      flags: --config --json
+  dream run     Run a whole live dream pass on the dream owner's device and record the day
+      flags: --claim --vault --config --json
+  dream status  Show the state of the dream day: automatic dream, the owner, the last run, the retry time
+      flags: --vault --config --json
+
+o2b dream queue - List the dream work queue: counts by state, the oldest ready item, parked items:
+  dream queue retry    Offer a parked dream work item again (the dream owner's device)
+      flags: --vault --config --json
+  dream queue cancel   Cancel a dream work item (the dream owner's device)
+      flags: --reason --vault --config --json
+  dream queue approve  Approve a text answer held for review (the dream owner's device)
+      flags: --vault --config --json
+  dream queue reject   Reject a text answer held for review (the dream owner's device)
+      flags: --reason --vault --config --json
+
+o2b dream agent - Show, set or check the command that starts the dream agent on this machine:
+  dream agent show   Show the dream agent command, its verification and the last run
+      flags: --config --json
+  dream agent set    Set the dream agent command (a preset name or a JSON array)
+      flags: --fallback --config
+  dream agent check  Verify the dream agent command with a real short session
+      flags: --command --config --json
+
+o2b topic - Topics: list, show and change them by recording topic events:
+  topic list      List topics, newest first
+      flags: --scope --config --json
+  topic show      Show one topic: its head, items and page
+      flags: --held --config --json
+  topic review    Proposed merges and quiet topics
+      flags: --config --json
+  topic create    Create a topic
+      flags: --scope --goal --description --private --shared --config --json
+  topic rename    Rename a topic or change its description
+      flags: --title --description --config --json
+  topic status    Change a topic's status
+      flags: --resolved --config --json
+  topic goal      Set or clear a topic's goal
+      flags: --clear --config --json
+  topic assign    Assign a record to a topic
+      flags: --config --json
+  topic unassign  Take a record out of a topic
+      flags: --config --json
+  topic merge     Merge a topic into another
+      flags: --into --config --json
+  topic split     Move items or records of a topic to another
+      flags: --into --items --records --owner --config --json
+  topic link      Link two topics, or remove the link
+      flags: --to --remove --config --json
+  topic archive   Close a topic
+      flags: --config --json
+  topic undo      Undo one topic record
+      flags: --config --json
+  topic record    Record a decision, question, log entry, milestone, resolution or completion
+      flags: --text --class --reason --item --question --answer --milestone --evidence --owner --as-human --config --json
+
+o2b discipline - Daily logging discipline verbs:
+  discipline report  Render discipline report
+
+o2b partner - Read-only reports on external code-project partners:
+  partner codegraph  Codegraph partner reports
+
+o2b partner codegraph - Codegraph partner reports:
+  partner codegraph report  Report codegraph index status and workspace members
+      flags: --vault --fail-on-health
+  partner codegraph resync  Print a cron or systemd recipe that re-indexes the code project when its commit moves (requires --cron-template; writes nothing)
+      flags: --cron-template --interval --format --project --vault

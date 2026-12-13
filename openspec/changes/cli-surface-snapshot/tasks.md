@@ -32,39 +32,39 @@ Nothing else changes in any phase: no file under `src/`, `docs/`, `.githooks/`, 
 
 ## 0. Preconditions
 
-- [ ] 0.1 Read `openspec/project.md`, `CLAUDE.md`, then this change's artifacts.
-- [ ] 0.2 Run `bun install --frozen-lockfile`. For each of the five new deliverable paths and the `CLAUDE.md` section "CLI surface snapshot": it is absent, or it is partial work of this change (keep it and go on from the first open box). A file at one of those paths that is something else is a conflict: stop.
-- [ ] 0.3 Confirm the interfaces of design "Context" items 1 and 3 in `src/cli/command-manifest.ts` and `src/cli/help-render.ts`, and the anchor of item 8: `grep -n "^## " CLAUDE.md` lists "Feature catalog" directly before "Module conventions" (or before "CLI surface snapshot" when 0.2 found the section).
-- [ ] 0.4 Run `bun test tests/contract tests/cli/manifest-completeness.test.ts tests/cli/help-surface-parity.test.ts --timeout 60000` and record the counts.
+- [x] 0.1 Read `openspec/project.md`, `CLAUDE.md`, then this change's artifacts.
+- [x] 0.2 Run `bun install --frozen-lockfile`. For each of the five new deliverable paths and the `CLAUDE.md` section "CLI surface snapshot": it is absent, or it is partial work of this change (keep it and go on from the first open box). A file at one of those paths that is something else is a conflict: stop.
+- [x] 0.3 Confirm the interfaces of design "Context" items 1 and 3 in `src/cli/command-manifest.ts` and `src/cli/help-render.ts`, and the anchor of item 8: `grep -n "^## " CLAUDE.md` lists "Feature catalog" directly before "Module conventions" (or before "CLI surface snapshot" when 0.2 found the section).
+- [x] 0.4 Run `bun test tests/contract tests/cli/manifest-completeness.test.ts tests/cli/help-surface-parity.test.ts --timeout 60000` and record the counts.
 
 ## 1. The renderer (design Decision 2; spec "The command tree is recorded in a checked-in file", "The record cannot silently miss a part of the manifest")
 
-- [ ] 1.1 Test first: in `tests/contract/cli-surface.test.ts` write the cases "a small manifest renders to the documented form", "order is kept", "the root command is rendered" and the table-driven case "a manifest the format cannot hold is refused" with every row of design Decision 4. Run the file and see them fail.
-- [ ] 1.2 Create `scripts/cli-surface.ts` with `CLI_SURFACE_UPDATE_COMMAND` and `renderCliSurface`. Verified by those cases.
+- [x] 1.1 Test first: in `tests/contract/cli-surface.test.ts` write the cases "a small manifest renders to the documented form", "order is kept", "the root command is rendered" and the table-driven case "a manifest the format cannot hold is refused" with every row of design Decision 4. Run the file and see them fail.
+- [x] 1.2 Create `scripts/cli-surface.ts` with `CLI_SURFACE_UPDATE_COMMAND` and `renderCliSurface`. Verified by those cases.
 
 ## 2. The run function and the entry (design Decision 3; spec "A difference fails the test and says what to do", "One command regenerates the record")
 
-- [ ] 2.1 Test first: add the cases "the write form creates the files", "the check form passes on what the write form wrote", "a changed summary in the manifest fails the check", "a changed line fails the check", "a missing file fails the check", "a truncated file fails the check", "a missing final line feed fails the check", "bytes that are not UTF-8 fail the check" and "the check form writes nothing". Run and see them fail.
-- [ ] 2.2 Add `CLI_SURFACE_SNAPSHOTS`, `runCliSurface` with the byte comparison, the three diagnostics and the line rule, and the entry to the script. Verified by the nine cases.
-- [ ] 2.3 `bun run scripts/cli-surface.ts --frobnicate` prints a usage line to stderr and exits with code 2.
+- [x] 2.1 Test first: add the cases "the write form creates the files", "the check form passes on what the write form wrote", "a changed summary in the manifest fails the check", "a changed line fails the check", "a missing file fails the check", "a truncated file fails the check", "a missing final line feed fails the check", "bytes that are not UTF-8 fail the check" and "the check form writes nothing". Run and see them fail.
+- [x] 2.2 Add `CLI_SURFACE_SNAPSHOTS`, `runCliSurface` with the byte comparison, the three diagnostics and the line rule, and the entry to the script. Verified by the nine cases.
+- [x] 2.3 `bun run scripts/cli-surface.ts --frobnicate` prints a usage line to stderr and exits with code 2.
 
 ## 3. The snapshot and the gate case (design Decisions 1, 4 and 5; spec "The outputs of the help renderers are recorded byte for byte", "The check is cheap and the same on every platform")
 
-- [ ] 3.1 Test first: add the cases "the recorded command surface matches the code", "the snapshot is not vacuous" and "the help records are the renderer outputs". Run and see them fail with the three files reported as missing.
-- [ ] 3.2 Run `bun run scripts/cli-surface.ts`. It prints `wrote` for the three files. Run it again: it prints `unchanged` for the three files.
-- [ ] 3.3 `bun test tests/contract/cli-surface.test.ts` passes. `bun run scripts/cli-surface.ts --check` exits with code 0.
-- [ ] 3.4 Check the files by eye: `cli-surface.txt` starts with the two header lines and the root block of design Decision 2; `cli-help.txt` starts with `usage: o2b <command> [args...]`; no file holds a carriage return (`grep -c $'\r' tests/contract/snapshots/cli-*.txt` prints 0 for each).
+- [x] 3.1 Test first: add the cases "the recorded command surface matches the code", "the snapshot is not vacuous" and "the help records are the renderer outputs". Run and see them fail with the three files reported as missing.
+- [x] 3.2 Run `bun run scripts/cli-surface.ts`. It prints `wrote` for the three files. Run it again: it prints `unchanged` for the three files.
+- [x] 3.3 `bun test tests/contract/cli-surface.test.ts` passes. `bun run scripts/cli-surface.ts --check` exits with code 0.
+- [x] 3.4 Check the files by eye: `cli-surface.txt` starts with the two header lines and the root block of design Decision 2; `cli-help.txt` starts with `usage: o2b <command> [args...]`; no file holds a carriage return (`grep -c $'\r' tests/contract/snapshots/cli-*.txt` prints 0 for each).
 
 ## 4. The section in `CLAUDE.md` (design Decision 6; spec "One command regenerates the record")
 
-- [ ] 4.1 Add the section of design Decision 6 to `CLAUDE.md`, directly after "Feature catalog" and before "Module conventions", verbatim. `git diff CLAUDE.md` shows only added lines in one hunk.
+- [x] 4.1 Add the section of design Decision 6 to `CLAUDE.md`, directly after "Feature catalog" and before "Module conventions", verbatim. `git diff CLAUDE.md` shows only added lines in one hunk.
 
 ## 5. Self-check against the spec
 
-- [ ] 5.1 Neither file starts a process: `grep -n "Bun\.spawn\|spawnSync\|execPath\|child_process" tests/contract/cli-surface.test.ts scripts/cli-surface.ts` prints nothing.
-- [ ] 5.2 `grep -c "^[^ #]" tests/contract/snapshots/cli-surface.txt` prints a number above 100; record it for the summary.
-- [ ] 5.3 `wc -l scripts/cli-surface.ts tests/contract/cli-surface.test.ts`: both below 700.
-- [ ] 5.4 No `CHANGELOG.md` entry, no `package.json` change, no change under `docs/`. `bun run catalog:check` passes unchanged.
+- [x] 5.1 Neither file starts a process: `grep -n "Bun\.spawn\|spawnSync\|execPath\|child_process" tests/contract/cli-surface.test.ts scripts/cli-surface.ts` prints nothing.
+- [x] 5.2 `grep -c "^[^ #]" tests/contract/snapshots/cli-surface.txt` prints a number above 100; record it for the summary.
+- [x] 5.3 `wc -l scripts/cli-surface.ts tests/contract/cli-surface.test.ts`: both below 700.
+- [x] 5.4 No `CHANGELOG.md` entry, no `package.json` change, no change under `docs/`. `bun run catalog:check` passes unchanged.
 
 ## 6. The gate
 
