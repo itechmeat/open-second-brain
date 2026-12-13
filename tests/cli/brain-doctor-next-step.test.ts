@@ -22,7 +22,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { bootstrapBrain } from "../../src/core/brain/init.ts";
-import { DIAGNOSTIC_SIGNALS } from "../../src/core/brain/diagnostics.ts";
+import { DIAGNOSTIC_SIGNALS } from "../../src/core/brain/policy/signals/registry.ts";
 import { DOCTOR_EXIT_EXCLUSIONS } from "../../src/core/brain/doctor-exits.ts";
 import { writePreference } from "../../src/core/brain/preference.ts";
 import { runCli } from "../helpers/run-cli.ts";

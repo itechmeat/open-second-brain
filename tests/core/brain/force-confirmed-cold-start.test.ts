@@ -38,7 +38,7 @@ import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../../src/mcp/i
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";
 import { buildMorningBrief } from "../../../src/core/brain/morning-brief.ts";
 import { buildPreCompressPack } from "../../../src/core/brain/pre-compress-pack.ts";
-import { DIAGNOSTIC_SIGNALS } from "../../../src/core/brain/diagnostics.ts";
+import { DIAGNOSTIC_SIGNALS } from "../../../src/core/brain/policy/signals/registry.ts";
 import { listLogDates, readLogDay } from "../../../src/core/brain/log-jsonl.ts";
 import { parsePreference, writePreference } from "../../../src/core/brain/preference.ts";
 import { resetVaultIdentityPins } from "../../../src/core/brain/vault-identity.ts";

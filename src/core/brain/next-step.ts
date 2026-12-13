@@ -14,7 +14,8 @@
  * that record to what a next-step renderer needs and refuses to guess.
  */
 
-import { DIAGNOSTIC_SIGNALS, type DiagnosticSignal } from "./diagnostics.ts";
+import { DIAGNOSTIC_SIGNALS } from "./policy/signals/registry.ts";
+import { type DiagnosticSignal } from "./policy/signals/signal.ts";
 
 /**
  * A resolved forward pointer: the code that produced it, its human label,

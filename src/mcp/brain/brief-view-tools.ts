@@ -45,7 +45,8 @@ import {
 import { buildOperatorSummary } from "../../core/brain/trust/operator-summary.ts";
 import type { VerificationDeltaEntry } from "../../core/brain/trust/compute-verification-delta.ts";
 import { everyArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
-import { doctorIssueRefs, type DoctorIssueNaming } from "../../core/brain/diagnostics.ts";
+import { doctorIssueRefs } from "../../core/brain/diagnostics.ts";
+import { type DoctorIssueNaming } from "../../core/brain/policy/signals/naming.ts";
 import type { ActionItem } from "../../core/brain/maintenance/action-scorer.ts";
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import { reachView } from "../../core/brain/reach-view.ts";

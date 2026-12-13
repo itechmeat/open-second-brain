@@ -21,7 +21,7 @@ import {
   receiptsDir,
   ReceiptError,
 } from "../../../../src/core/brain/decisions/receipts.ts";
-import { DIAGNOSTIC_SIGNALS } from "../../../../src/core/brain/diagnostics.ts";
+import { DIAGNOSTIC_SIGNALS } from "../../../../src/core/brain/policy/signals/registry.ts";
 import { runDoctor } from "../../../../src/core/brain/doctor.ts";
 import type { DoctorCheckContext } from "../../../../src/core/brain/doctor/check.ts";
 import type { DoctorUncertainEntry } from "../../../../src/core/brain/doctor/report.ts";

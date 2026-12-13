@@ -17,11 +17,8 @@ import { mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import {
-  MalformedDoctorFindingError,
-  REPAIR_CODE,
-  planRepair,
-} from "../../../src/core/brain/diagnostics.ts";
+import { MalformedDoctorFindingError, planRepair } from "../../../src/core/brain/diagnostics.ts";
+import { REPAIR_CODE } from "../../../src/core/brain/policy/signals/codes.ts";
 import { runDoctor } from "../../../src/core/brain/doctor.ts";
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../../../src/core/brain/config-template.ts";
 import { brainConfigPath, brainDirs, dreamWorkrunPath } from "../../../src/core/brain/paths.ts";

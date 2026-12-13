@@ -20,7 +20,7 @@ import { join } from "node:path";
 
 import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { bootstrapBrain } from "../../src/core/brain/init.ts";
-import { DIAGNOSTIC_SIGNALS } from "../../src/core/brain/diagnostics.ts";
+import { DIAGNOSTIC_SIGNALS } from "../../src/core/brain/policy/signals/registry.ts";
 import { DOCTOR_EXIT_EXCLUSIONS } from "../../src/core/brain/doctor-exits.ts";
 import { writePreference } from "../../src/core/brain/preference.ts";
 import { resetVaultIdentityPins } from "../../src/core/brain/vault-identity.ts";

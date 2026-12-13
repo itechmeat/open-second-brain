@@ -1006,6 +1006,16 @@ src/core/brain/policy/settings-source.ts
 src/core/brain/policy/settings-store-commit.ts
 src/core/brain/policy/settings-write.ts
 src/core/brain/policy/settings-yaml-edit.ts
+src/core/brain/policy/signals/check-codes.ts
+src/core/brain/policy/signals/codes.ts
+src/core/brain/policy/signals/consent.ts
+src/core/brain/policy/signals/lint-kinds.ts
+src/core/brain/policy/signals/naming.ts
+src/core/brain/policy/signals/registry.ts
+src/core/brain/policy/signals/signal.ts
+src/core/brain/policy/signals/table-exits.ts
+src/core/brain/policy/signals/table-repair-and-doctor.ts
+src/core/brain/policy/signals/table-states.ts
 src/core/brain/policy/validate.ts
 src/core/brain/portability/bundle.ts
 src/core/brain/portability/codec.ts
@@ -1748,6 +1758,7 @@ src/core/shell-quote.ts
 src/core/short-name.ts
 src/core/sqlite-close.ts
 src/core/sqlite-file-set.ts
+src/core/state/layout.ts
 src/core/state/machine-state.ts
 src/core/state/migrate.ts
 src/core/state/state-moves.ts

@@ -20,7 +20,7 @@ import { existsSync } from "node:fs";
 import { dirname } from "node:path";
 
 import { requireNextStep } from "../next-step.ts";
-import { SEARCH_INDEX_MISSING_CODE } from "../diagnostics.ts";
+import { SEARCH_INDEX_MISSING_CODE } from "../policy/signals/codes.ts";
 
 // ----- How stale the derived index is ---------------------------------------
 

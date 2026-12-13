@@ -13,7 +13,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { DIAGNOSTIC_SIGNALS } from "../../../src/core/brain/diagnostics.ts";
+import { DIAGNOSTIC_SIGNALS } from "../../../src/core/brain/policy/signals/registry.ts";
 import { runDoctor } from "../../../src/core/brain/doctor.ts";
 import { LOG_CHAIN_BROKEN_CODE } from "../../../src/core/brain/doctor/log-chain-check.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";

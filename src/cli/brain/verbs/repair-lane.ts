@@ -60,7 +60,7 @@ import {
   type GraphHoldout,
   type HoldoutGateResult,
 } from "../../../core/brain/link-graph/graph-holdout.ts";
-import { REPAIR_HOLDOUT_UNRESOLVED_CODE } from "../../../core/brain/diagnostics.ts";
+import { REPAIR_HOLDOUT_UNRESOLVED_CODE } from "../../../core/brain/policy/signals/codes.ts";
 import { NEXT_COMMAND_KEY, requireNextStep } from "../../../core/brain/next-step.ts";
 import { brainVerbContext, ok, okJson, parse } from "../helpers.ts";
 import { fail } from "../../output.ts";
