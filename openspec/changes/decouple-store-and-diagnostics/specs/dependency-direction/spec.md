@@ -8,7 +8,7 @@ Keep composition, storage and diagnostic checks independently usable as Open Sec
 
 ### Requirement: Entry units are independent
 
-No source file under core SHALL import an entry unit. Entry units SHALL have zero imports of other entry units except for any still-needed subset of the three existing literal dynamic imports from `src/cli/dispatch.ts` listed below. Verification SHALL reject every other pair, any other import kind, eager use and any retained pair whose removal condition holds. Shared serving code SHALL accept the required operations without loading server assembly or registering tools.
+No source file under core SHALL import an entry unit. Entry units SHALL have zero imports of other entry units except for any still-needed subset of the three existing literal dynamic imports from `src/cli/dispatch.ts` listed below. The graph check SHALL require an exact match with the active list and reject other import kinds and eager use. Review SHALL assess each removal condition. Shared serving code SHALL accept the required operations without loading server assembly or registering tools.
 
 #### Scenario: Temporary CLI imports
 
@@ -24,8 +24,8 @@ No source file under core SHALL import an entry unit. Entry units SHALL have zer
 
 #### Scenario: A temporary import outlives its use
 
-- **WHEN** an independent in-process supplier meets a listed removal condition on every existing route at the same load point without a process or start-up change and the import remains
-- **THEN** verification fails for that pair even if its original Y2 record remains
+- **WHEN** review finds that an independent in-process supplier meets a listed removal condition on every existing route at the same load point without a process or start-up change
+- **THEN** the same change removes the import, its active list entry and its Y2 record
 
 #### Scenario: Launcher inspection
 
