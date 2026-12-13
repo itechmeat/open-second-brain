@@ -115,6 +115,8 @@ export function routePreferencePage<T>(spec: PreferencePageWrite<T>): RoutedWrit
           fieldsOf(),
           spec.authority ?? authorityFromOrigin(),
           privacy(),
+          [],
+          spec.configPath,
         ),
       context: {
         vault: spec.vault,
@@ -242,7 +244,15 @@ function storeWritePreferenceFields(
     (storePreferenceEntry(slug, configPath)?.private ?? true) || preferencePrivacy(vault, fields)();
   withOperationPrivacy(privacy, () =>
     storeWrite(
-      () => preferenceStoreRecords(`pref-${slug}`, fields, authorityFromOrigin(), privacy()),
+      () =>
+        preferenceStoreRecords(
+          `pref-${slug}`,
+          fields,
+          authorityFromOrigin(),
+          privacy(),
+          [],
+          configPath,
+        ),
       { vault, ...(configPath !== undefined ? { configPath } : {}) },
     ),
   );

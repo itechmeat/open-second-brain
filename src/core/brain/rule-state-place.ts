@@ -53,7 +53,7 @@ import { authorityRank, isAuthority } from "../store/fold.ts";
 import { activeOperationPrivate } from "../store/operation-scope.ts";
 import { isPrivateFrontmatter } from "../store/private-page.ts";
 import { valueCarriesPrivateRegion } from "../store/private-region.ts";
-import { readStoreEntities } from "../store/read/store-entities.ts";
+import { readStoreEntities, type StorePreference } from "../store/read/store-entities.ts";
 
 export { PREFERENCE_STATE_FIELDS };
 
@@ -143,13 +143,23 @@ export interface SharedRuleState {
  * Rule `id` as `shared` alone folds it (what the pages read), when the
  * store `configPath` names shows the rule as it exists now
  * ({@link shownNow}) and nothing marks it private; `null` when it does
- * not, when there is no store, or when it cannot be read: then nothing is
- * added to `shared`, as before.
+ * not, when there is no store, or when it cannot be read whole (a shard
+ * it could not read or a body not yet arrived may hold the mark that
+ * makes the rule private): then nothing is added to `shared`, as before.
+ *
+ * `checked` is the rule's entry a caller already holds from a read of
+ * that store that is current for the rule (the retirement loop's
+ * snapshot, read afresh when a record about the rule arrived since,
+ * `dream-apply.ts`): it decides in place of a new read of the whole store.
  */
-export function sharedRuleState(id: string, configPath?: string): SharedRuleState | null {
+export function sharedRuleState(
+  id: string,
+  configPath?: string,
+  checked?: StorePreference,
+): SharedRuleState | null {
   try {
-    const entry = readStoreEntities(configPath)?.preferences.get(id);
-    if (entry === undefined) return null;
+    const entry = checked ?? readStoreEntities(configPath)?.preferences.get(id);
+    if (entry === undefined || !entry.readWhole) return null;
     const whole = entry.state;
     if (isPrivateFrontmatter(whole.fields)) return null;
     if (!shownNow(whole, entry.privateRecordIds)) return null;
@@ -253,12 +263,14 @@ export function ruleStateRecords(
  * private operation running). The store is read only then. The state
  * goes first: each record of one write is stamped with a later clock
  * than the one before it (`store/appender.ts`), so the whole record
- * comes after its state and wins over it where both are read.
+ * comes after its state and wins over it where both are read. `checked`:
+ * see {@link sharedRuleState}.
  */
 export function withRuleState(
   id: string,
   records: ReadonlyArray<DualWriteRecord>,
   configPath?: string,
+  checked?: StorePreference,
 ): DualWriteRecord[] {
   const mayBePrivate =
     activeOperationPrivate() ||
@@ -271,6 +283,6 @@ export function withRuleState(
   if (records.some((r) => r.kind === PREFERENCE_SET_KIND && markedPrivate(r.body["fields"]))) {
     return [...records];
   }
-  const shared = sharedRuleState(id, configPath);
+  const shared = sharedRuleState(id, configPath, checked);
   return shared === null ? [...records] : [...ruleStateRecords(records, shared), ...records];
 }

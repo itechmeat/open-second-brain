@@ -379,3 +379,46 @@ describe("what the copy carries, field by field", () => {
     expect(pass().wrote).toBe(0);
   });
 });
+
+describe("a private region in the words of the record that decides", () => {
+  for (const [where, extra] of [
+    ["its reason", { retired_reason: "<private>Hidden Lab</private> asked for it." }],
+    ["the rule's words", { principle: "Keep <private>Hidden Lab</private> notes short." }],
+  ] as const) {
+    test(`a retirement with a private region in ${where} still reaches shared, its state alone`, () => {
+      appendRecords(store, rule("pref-brief", SHOWN[0]!));
+      appendRecords(store, [retired("pref-brief", SHOWN[0]!, extra)]);
+      expect(pass().wrote).toBe(1);
+      const copies = records(store, "shared").filter(
+        (r) => r.body["preference"] === "pref-brief" && r.body["authority"] === "product",
+      );
+      expect(copies).toHaveLength(1);
+      expect(JSON.stringify(copies[0]!.body)).not.toContain("Hidden Lab");
+      expect(JSON.stringify(copies[0]!.body)).not.toContain("<private>");
+      expect(Object.keys(copies[0]!.body["fields"] as object).toSorted()).toEqual([
+        "confirmed_at",
+        "retired_at",
+        "status",
+      ]);
+      const shared = foldPreferences(
+        records(store, "shared").filter((r) => r.body["preference"] === "pref-brief"),
+      ).preferences.get("pref-brief")!;
+      expect(shared.fields["status"]).toBe("retired");
+      expect(pass().wrote).toBe(0);
+    });
+  }
+});
+
+test("a state value that is no status word or time is listed for the owner, and the rest is copied", () => {
+  appendRecords(store, rule("pref-brief", SHOWN[0]!));
+  appendRecords(store, [retired("pref-brief", SHOWN[0]!, { retired_at: "after the review" })]);
+  const result = pass();
+  expect(result.wrote).toBe(1);
+  expect(result.work).toContainEqual(
+    expect.objectContaining({ target: "pref:pref-brief", who: "owner" }),
+  );
+  const copy = records(store, "shared").find(
+    (r) => r.body["preference"] === "pref-brief" && r.body["authority"] === "product",
+  )!;
+  expect(copy.body["fields"]).toEqual({ status: "retired", confirmed_at: null });
+});

@@ -74,7 +74,12 @@ a rule forgotten in private) or for a rule you marked private
 changes no state adds nothing, unless it is your own change of a state
 an agent set to the same value: then it is recorded as yours. A state
 record never makes a rule exist: it cannot bring back a rule another
-machine forgot meanwhile.
+machine forgot meanwhile. Nothing is added either while this machine
+cannot read the store whole (a shard it cannot read, or a record whose
+body has not arrived yet), since what it misses may be the mark that
+makes the rule private; the repair below carries the state once the read
+is whole. A write to the store an explicit configuration names decides
+this from that store, never from the default one.
 
 **What the first start does.** The repair pass of the new version runs
 the new store rule `rule-states-follow-rules`, after
@@ -86,7 +91,10 @@ record that decides each of them, ranked as that record's writer (an
 agent's), at that record's place in the store, so a change made later,
 also one that reaches this machine only after the copy, still wins. A
 copy never makes a rule exist. The original stays where it is and wins
-over the copy where both are read. A second pass writes nothing.
+over the copy where both are read. A retirement whose reason or words
+hold a `<private>` region is copied too: the copy holds only the status
+and times, so nothing of those words reaches `shared`. A second pass
+writes nothing.
 
 **What you see afterwards.** At the next render the retired rules leave
 `rules.md` and About me, rules confirmed in private appear, and the
@@ -105,6 +113,9 @@ result of `o2b brain repair run --json` (the `work` of each rule):
    rule only the private partition holds reuses its id since: a repair
    never forgets anything, so it stays on the page, and nothing of the
    private rule is copied onto it.
+3. A rule whose state in private holds a value that is no status word or
+   time: the repair copies the rest of its state and leaves that value;
+   change the rule's state again to write it where the pages read it.
 
 **How to undo.** `o2b brain repair undo --rule rule-states-follow-rules`
 takes back the copies; the pages return to what 2.6.4 showed, and the
@@ -1922,7 +1933,10 @@ What runs where:
    once anything else changed the store, and a day after it at the
    latest. A rule that
    fails backs off one hour, doubling to twenty-four; the other rules go
-   on. A rule that needs another to converge first names it.
+   on. A rule that needs another to converge first names it. A store
+   rule whose read is not whole (a shard that cannot be read, or a record
+   of a kind it reads whose body has not arrived yet) writes nothing in
+   that pass and reports `incomplete-read`; a later pass runs it.
 4. On the machine that writes the human view, the worker first looks
    without writing; when a repair is about to write, it renders the view
    first, which takes in your edits of the pages before any repair runs.

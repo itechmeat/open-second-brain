@@ -85,6 +85,12 @@ export interface StorePreference {
   readonly sharedCounters: PreferenceCounters;
   /** Ids of the records of {@link PreferenceState.history} that sit in `private`. */
   readonly privateRecordIds: ReadonlySet<string>;
+  /**
+   * Whether the read this entry comes from was whole: no shard it could
+   * not read, no record left out because its body has not arrived. A
+   * record it missed may be the one that makes the rule private.
+   */
+  readonly readWhole: boolean;
 }
 
 /**
@@ -387,6 +393,7 @@ function build(
   // private, so while any is unreadable every entity counts as private
   // (fail closed).
   const degraded = unreadable.length > 0;
+  const readWhole = !degraded && !skippedPending;
   const privateIds = new Set(all.filter((e) => e.partition === "private").map((e) => e.record.id));
   const fold = foldPreferences(all.map((e) => e.record));
   const preferences = new Map<string, StorePreference>();
@@ -410,6 +417,7 @@ function build(
       privateRecordIds: new Set(
         state.history.filter((record) => privateIds.has(record.id)).map((record) => record.id),
       ),
+      readWhole,
     });
   }
   const signals = new Map<string, StoreSignal>();

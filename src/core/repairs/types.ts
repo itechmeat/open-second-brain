@@ -116,6 +116,13 @@ export interface RepairStoreState {
   readonly exempt: (rule: string, target: string) => boolean;
   /** Whether any `events`, `log` or `settings` shard could not be read. */
   readonly incomplete: boolean;
+  /**
+   * The kinds of the records the read left out because their body has not
+   * arrived yet (a quarantined pending blob reads as no gap). A rule that
+   * reads such a kind is not run: the missing record may hold the repair,
+   * or the mark that keeps a record private.
+   */
+  readonly pending: ReadonlySet<string>;
 }
 
 /** The device-local side of what a rule's detection sees. */

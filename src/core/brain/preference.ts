@@ -1383,7 +1383,9 @@ export function preferencePrivacy(
  * partition of the write's one privacy verdict (`isPrivate`). A rule the
  * pages show also gets its state (status and times, no words) in
  * `shared` when the write lands in `private` (`rule-state-place.ts`);
- * `configPath` names the store that decides whether `shared` shows it.
+ * `configPath` names the store that decides whether `shared` shows it,
+ * the store the write goes to, and `checked` is the rule's entry a caller
+ * already holds from a current read of it (`sharedRuleState`).
  */
 export function preferenceStoreRecords(
   id: string,
@@ -1392,12 +1394,13 @@ export function preferenceStoreRecords(
   isPrivate: boolean,
   decided: ReadonlyArray<string> = [],
   configPath?: string,
+  checked?: StorePreference,
 ): DualWriteRecord[] | null {
   const whole = preferenceSetRecord({ id, frontmatter: fields, authority, private: isPrivate });
   if (whole === null) return null;
   // A rule the pages show gets its state where they read it, whatever
   // partition the write's words go to (`rule-state-place.ts`).
-  if (authority !== "human") return withRuleState(id, [whole], configPath);
+  if (authority !== "human") return withRuleState(id, [whole], configPath, checked);
   const keep = new Set(decided);
   const own: Record<string, unknown> = {};
   const derived: Record<string, unknown> = {};
@@ -1413,7 +1416,7 @@ export function preferenceStoreRecords(
   ]) {
     if (record !== null) out.push({ ...record, ...placement });
   }
-  return withRuleState(id, out, configPath);
+  return withRuleState(id, out, configPath, checked);
 }
 
 /**
@@ -2029,12 +2032,16 @@ export function moveToRetired(
     // `shared` (`rule-state-place.ts`), so it leaves the pages.
     const heldPrivate =
       storeOnly && ((opts.storeEntry ?? storePreferenceEntry(slug))?.private ?? true);
+    // The retirement loop's checked entry decides the state's place
+    // too: a batch reads the whole store once, not once per retirement.
     return preferenceStoreRecords(
       oldId,
       lifecycle,
       opts.authority ?? authorityFromOrigin(),
       heldPrivate || preferencePrivacy(vault, lifecycle)(),
       RETIRE_DECIDED_FIELDS,
+      undefined,
+      opts.storeEntry,
     );
   };
   routeWrite({

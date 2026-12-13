@@ -37,7 +37,14 @@
  *    also when a rule only `private` holds reuses its id since): a repair
  *    writes no tombstone, so it is listed as the owner's work;
  *  - anything of a rule that exists only in `private`, or of a rule whose
- *    fields reserve it as private (`visibility: private` and its kin).
+ *    fields reserve it as private (`visibility: private` and its kin);
+ *  - a value that is no status word or time (`ruleStateFields`): the rule
+ *    is listed as the owner's work.
+ *
+ * Words in the record a state comes from (a `<private>` region in its
+ * reason or in the rule's text) keep nothing back: privacy is judged on
+ * what is copied, the state alone, and on the rule (the two exclusions
+ * above).
  *
  * Nothing private reaches `shared`: the copy names the rule's id, which
  * `shared` already holds, its status word, its times, the name of the
@@ -81,6 +88,8 @@ const OWNER_RETIRED =
   "you retired this rule yourself and the retirement sits in private: delete its line from rules.md to retire it where the pages read";
 const OWNER_CHANGED =
   "you changed this rule's state yourself and the change sits in private: no product record carries your authority";
+const UNCOPIED =
+  "this rule's state in private holds a value a repair does not copy: change the rule's state again to write it where the pages read";
 const FORGOTTEN =
   "this rule was forgotten in private and the pages still show it: a repair never forgets anything";
 
@@ -176,29 +185,39 @@ export const ruleStatesFollowRulesRule: RepairRule = {
       let ownerWhy: string | null = null;
       for (const [id, names] of decided) {
         const winner = all.history.find((r) => r.id === id);
-        if (winner === undefined || valueCarriesPrivateRegion(winner.body)) continue;
-        const fields = winner.body["fields"];
-        const carried =
-          typeof fields === "object" && fields !== null
-            ? ruleStateFields(fields as Record<string, unknown>)
-            : null;
-        if (carried === null) continue;
-        const copied = Object.fromEntries(
-          names.filter((name) => name in carried).map((name) => [name, carried[name]]),
-        );
-        if (Object.keys(copied).length === 0) continue;
-        const authority = preferenceRecordAuthority(winner);
-        if (authority === null) continue;
+        const authority = winner === undefined ? null : preferenceRecordAuthority(winner);
         if (authority === "human") {
           ownerWhy ??= all.fields["status"] === "retired" ? OWNER_RETIRED : OWNER_CHANGED;
           continue;
         }
-        bodies.push({
-          authority: PRODUCT_AUTHORITY,
-          preference,
-          fields: copied,
-          moved: { authority, agent: winner.agent, at: winner.hlc, device: winner.device },
-        });
+        const fields = winner?.body["fields"];
+        const carried =
+          typeof fields === "object" && fields !== null
+            ? ruleStateFields(fields as Record<string, unknown>)
+            : null;
+        const copied: Record<string, unknown> = {};
+        for (const name of names)
+          if (carried !== null && name in carried) copied[name] = carried[name];
+        const body =
+          winner === undefined || authority === null || Object.keys(copied).length === 0
+            ? null
+            : {
+                authority: PRODUCT_AUTHORITY,
+                preference,
+                fields: copied,
+                moved: { authority, agent: winner.agent, at: winner.hlc, device: winner.device },
+              };
+        // Privacy is judged on what is copied: the state alone, never the
+        // record's words, so a `<private>` region in its reason or in the
+        // rule's text keeps nothing back. A state the copy cannot carry
+        // (a value that is no status or time, a copy that would still hold
+        // a region) is left to the owner, never dropped without a word.
+        if (body === null || valueCarriesPrivateRegion(body)) {
+          ownerWhy ??= UNCOPIED;
+          continue;
+        }
+        bodies.push(body);
+        if (Object.keys(copied).length < names.length) ownerWhy ??= UNCOPIED;
       }
       if (bodies.length > 0) {
         out.push({

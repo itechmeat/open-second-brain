@@ -165,6 +165,17 @@ function waitsForHeld([, reads]: [StoreStream, RepairRead[]]): boolean {
   return reads.some((r) => r.held === true);
 }
 
+/** Whether `rule` would detect from a read that missed something it reads. */
+function readsIncomplete(rule: RepairRule, store: RepairStoreState | null): boolean {
+  if (store === null) return false;
+  if (store.incomplete) return true;
+  return rule.reads.some((read) =>
+    read.kinds.includes("*")
+      ? store.pending.size > 0
+      : read.kinds.some((k) => store.pending.has(k)),
+  );
+}
+
 /** Read what `rules` need from every partition `store` holds, once. */
 export function readRepairState(
   store: StoreHandle,
@@ -187,6 +198,7 @@ export function readRepairState(
   const records: StoreRecord[] = [];
   const privateIds = new Set<string>();
   let incomplete = false;
+  const pending = new Set<string>();
   const held = new Set<string>();
   const keeps = (reads: ReadonlyArray<RepairRead>, r: StoreRecord): boolean =>
     reads.some(
@@ -204,6 +216,7 @@ export function readRepairState(
         { keep: (r) => keeps(reads, r) },
       );
       if (read.unreadable.length > 0) incomplete = true;
+      for (const [kind, count] of read.pendingKinds) if (count > 0) pending.add(kind);
       for (const r of read.records) {
         records.push(r);
         if (partition === "private") privateIds.add(r.id);
@@ -233,6 +246,7 @@ export function readRepairState(
     privateIds,
     exempt: (rule, target) => isExempt(undos, rule, target),
     incomplete,
+    pending,
   };
   return { store: storeState, local: { dir: store.deviceStateDir }, now };
 }
@@ -476,8 +490,9 @@ export function runRepairs(options: RunOptions): RunReport {
     }
     try {
       const current = freshState();
-      if (rule.scope !== "device-local" && current.store?.incomplete === true) {
-        // A shard that could not be read may hold the repair already.
+      if (rule.scope !== "device-local" && readsIncomplete(rule, current.store)) {
+        // A shard that could not be read, or a record of a kind the rule
+        // reads whose body has not arrived, may hold the repair already.
         settle({ rule: rule.id, status: "incomplete-read", ...empty });
         continue;
       }
