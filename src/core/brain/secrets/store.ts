@@ -41,7 +41,7 @@ import {
   unwrapKeyfileToRaw,
   wrapKeyfile as wrapKeyfileAtPath,
 } from "./envelope.ts";
-import { restrictToOwner } from "./owner-acl.ts";
+import { restrictToOwner } from "../../runtime/owner-acl.ts";
 import { machineStatePath } from "../../state/machine-state.ts";
 import { copyOwnerOnly, ensureOwnerOnlyRoot } from "../../store-migration/owner-only-copy.ts";
 import { DERIVED_STORE_DIR } from "../path-constants.ts";

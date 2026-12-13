@@ -46,7 +46,7 @@ import { dirname, resolve } from "node:path";
 
 import { atomicWriteText, renameWithRetry } from "../../fs-atomic.ts";
 import { type EncryptedValue, decryptValue, encryptValue } from "./value-cipher.ts";
-import { restrictToOwner } from "./owner-acl.ts";
+import { restrictToOwner } from "../../runtime/owner-acl.ts";
 
 /** Envelope schema version. Bumped only on an incompatible field change. */
 export const KEYFILE_ENVELOPE_SCHEMA_VERSION = 1;

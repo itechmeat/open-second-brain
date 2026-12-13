@@ -23,8 +23,13 @@ export {
   type JsonRpcRequest,
   type JsonRpcResponse,
 } from "./server.ts";
-export { serveHttp, startHttp, type ServeHttpOptions, type HttpServerHandle } from "./http.ts";
-export { serveStdio, serveStdioFromString } from "./stdio.ts";
+export {
+  serveHttp,
+  startHttp,
+  type ServeHttpOptions,
+  type HttpServerHandle,
+} from "../core/serving/http.ts";
+export { serveStdio, serveStdioFromString } from "../core/serving/stdio.ts";
 export { buildToolTable, PLACEHOLDER_AGENT_VALUES } from "./tools.ts";
 export type { ToolDefinition } from "./tool-contract.ts";
 export { evaluateToolCapabilities } from "./capabilities.ts";

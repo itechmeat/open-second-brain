@@ -20,8 +20,8 @@ import {
   socketDescriptor,
   takeOverSocket,
   type ConnectionChannel,
-} from "../../../src/mcp/shared/fd-channel.ts";
-import { loadLibc } from "../../../src/mcp/shared/libc.ts";
+} from "../../../src/core/serving/shared/fd-channel.ts";
+import { loadLibc } from "../../../src/core/serving/shared/libc.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 
 const mkTemp = tempDirs();

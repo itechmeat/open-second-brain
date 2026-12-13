@@ -38,7 +38,7 @@ import {
   isSnapshotExcludedEntry,
   sortedMembers,
 } from "../../../src/core/brain/snapshot.ts";
-import { system32Tool } from "../../../src/core/brain/secrets/owner-acl.ts";
+import { system32Tool } from "../../../src/core/runtime/owner-acl.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../../../src/core/brain/types.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../../helpers/platform.ts";

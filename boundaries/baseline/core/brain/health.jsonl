@@ -1,8 +1,2 @@
 {"rule":"R4","file":"src/core/brain/health/remediation.ts","target":"src/core/brain/content-hash.ts"}
 {"rule":"R4","file":"src/core/brain/health/thesis.ts","target":"src/core/brain/time.ts"}
-{"rule":"R4","file":"tests/cli/brain-health.test.ts","target":"src/core/brain/health/edit-history.ts"}
-{"rule":"R4","file":"tests/core/brain/health/edit-history.test.ts","target":"src/core/brain/health/edit-history.ts"}
-{"rule":"R4","file":"tests/core/brain/preference-txn-history.test.ts","target":"src/core/brain/health/edit-history.ts"}
-{"rule":"R4","file":"tests/core/brain/store-only-lifecycle-writers.test.ts","target":"src/core/brain/health/edit-history.ts"}
-{"rule":"R4","file":"tests/core/brain/store-only/edit-history-store-only.test.ts","target":"src/core/brain/health/edit-history.ts"}
-{"rule":"R4","file":"tests/core/brain/vault-identity.test.ts","target":"src/core/brain/health/edit-history.ts"}

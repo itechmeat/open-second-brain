@@ -15,7 +15,7 @@
 import { chmodSync, copyFileSync, mkdirSync } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
 
-import { restrictToOwner } from "../brain/secrets/owner-acl.ts";
+import { restrictToOwner } from "../runtime/owner-acl.ts";
 
 const DIR_MODE = 0o700;
 const FILE_MODE = 0o600;

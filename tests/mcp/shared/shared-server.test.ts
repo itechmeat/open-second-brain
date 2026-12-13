@@ -25,8 +25,8 @@ import {
   startSharedServer,
   type ServedLaunch,
   type SharedServerHandle,
-} from "../../../src/mcp/shared/server.ts";
-import type { WatchModuleState } from "../../../src/mcp/shared/watch-module.ts";
+} from "../../../src/core/serving/shared/server.ts";
+import type { WatchModuleState } from "../../../src/core/serving/shared/watch-module.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { helloFor, openShared, type SharedTestClient } from "../../helpers/shared-client.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";

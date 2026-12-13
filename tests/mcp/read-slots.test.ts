@@ -7,7 +7,11 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { ReadSlots, SHARED_READ_CONCURRENCY, STDIO_READ_CONCURRENCY } from "../../src/mcp/stdio.ts";
+import {
+  ReadSlots,
+  SHARED_READ_CONCURRENCY,
+  STDIO_READ_CONCURRENCY,
+} from "../../src/core/serving/stdio.ts";
 
 describe("read slots", () => {
   test("the shared cap is above one connection's and below two sessions' sum plus one", () => {

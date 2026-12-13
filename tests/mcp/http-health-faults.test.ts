@@ -10,7 +10,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { startHttp, type HttpServerHandle } from "../../src/mcp/http.ts";
+import { startHttp, type HttpServerHandle } from "../../src/core/serving/http.ts";
 import { MCP_ASSEMBLY } from "../../src/mcp/server.ts";
 
 const temps: string[] = [];

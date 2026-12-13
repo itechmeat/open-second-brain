@@ -64,7 +64,7 @@ import { describeErrorChain } from "./output.ts";
 import type { McpSignalDrainHandle } from "./mcp-drain.ts";
 import { installMcpFaultGuard } from "./mcp-fault-guard.ts";
 import { callerCwd } from "../core/runtime/connection-context.ts";
-import type { McpLaunch } from "../mcp/shared/launch.ts";
+import type { McpLaunch } from "../core/serving/shared/launch.ts";
 import {
   NoVaultConfiguredError,
   normalizeFlagString,
@@ -1037,7 +1037,7 @@ function quoteRefusedValue(value: string): string {
   );
 }
 
-export type { McpLaunch } from "../mcp/shared/launch.ts";
+export type { McpLaunch } from "../core/serving/shared/launch.ts";
 
 /**
  * The MCP operations the transports are given (`MCP_ASSEMBLY`,
@@ -1186,9 +1186,9 @@ export async function resolveMcpLaunch(
   // The HTTP transport's module is an HTTP server's alone: a stdio server
   // never loads it. The pre-check and the serving branch below share the
   // one load.
-  let httpModule: typeof import("../mcp/http.ts") | null = null;
-  const loadHttp = async (): Promise<typeof import("../mcp/http.ts")> => {
-    if (httpModule === null) httpModule = await import("../mcp/http.ts");
+  let httpModule: typeof import("../core/serving/http.ts") | null = null;
+  const loadHttp = async (): Promise<typeof import("../core/serving/http.ts")> => {
+    if (httpModule === null) httpModule = await import("../core/serving/http.ts");
     return httpModule;
   };
   if (transport === "http") {
@@ -1308,7 +1308,8 @@ async function cmdMcp(argv: string[]): Promise<number> {
   const vaultLabel = vault ?? "none";
   // The HTTP transport's module is an HTTP server's alone: a stdio server
   // never loads it.
-  const loadHttp = (): Promise<typeof import("../mcp/http.ts")> => import("../mcp/http.ts");
+  const loadHttp = (): Promise<typeof import("../core/serving/http.ts")> =>
+    import("../core/serving/http.ts");
 
   // A served transport outlives every other verb, so it is the one place
   // a stray rejection from core can end the process mid-session, and
@@ -1430,7 +1431,7 @@ async function cmdMcp(argv: string[]): Promise<number> {
       // refresh first.
       vaultRefreshTimer = setTimeout(startVaultRefresh, 10_000);
       vaultRefreshTimer.unref();
-      const { serveStdio } = await import("../mcp/stdio.ts");
+      const { serveStdio } = await import("../core/serving/stdio.ts");
       const code = await serveStdio(
         await loadMcpAssembly(),
         { vault, configPath: config, repoRoot },
@@ -1493,7 +1494,7 @@ async function mintedTokenKnown(context: {
   configPath: string;
 }): Promise<boolean> {
   try {
-    return (await import("../mcp/token-source.ts")).hasAnyMcpToken(context);
+    return (await import("../core/serving/token-source.ts")).hasAnyMcpToken(context);
   } catch (err) {
     if (err instanceof VaultUnexaminableError) return false;
     throw err;

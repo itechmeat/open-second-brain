@@ -31,7 +31,7 @@ import { statSync } from "node:fs";
 import { join } from "node:path";
 
 import { installRecordPathOf, installedVerdict } from "../../src/core/install/installed-version.ts";
-import { sharedOutdatedSessionNotice } from "../../src/mcp/shared/handed-over.ts";
+import { sharedOutdatedSessionNotice } from "../../src/core/serving/shared/handed-over.ts";
 import { installOrigin } from "../../src/core/install/origin.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../../src/core/version.ts";
 import {

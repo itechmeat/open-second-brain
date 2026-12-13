@@ -40,7 +40,7 @@ import { SECRET_CUSTODY_AUDIT_DIR } from "../audit-dirs.ts";
 import { brainDirsForWrite } from "../paths.ts";
 import { isoSecond } from "../time.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
-import { restrictToOwner } from "./owner-acl.ts";
+import { restrictToOwner } from "../../runtime/owner-acl.ts";
 import { withLocalLock } from "../../store/local-lock.ts";
 import { isStoreOnly } from "../../store/store-only.ts";
 import { deviceTokenStorePath } from "./device-token-path.ts";

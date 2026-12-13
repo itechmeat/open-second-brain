@@ -24,8 +24,14 @@ import { pulseWatchUnitPlace } from "../../../src/core/pulse/watch-unit.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { SERVER_VERSION } from "../../../src/mcp/protocol.ts";
 import type { MCPServer } from "../../../src/mcp/server.ts";
-import { startSharedServer, type SharedServerHandle } from "../../../src/mcp/shared/server.ts";
-import { pulseWatchModule, WatchModuleConfigError } from "../../../src/mcp/shared/watch-module.ts";
+import {
+  startSharedServer,
+  type SharedServerHandle,
+} from "../../../src/core/serving/shared/server.ts";
+import {
+  pulseWatchModule,
+  WatchModuleConfigError,
+} from "../../../src/core/serving/shared/watch-module.ts";
 import { helloFor, openShared, type SharedTestClient } from "../../helpers/shared-client.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import type { TestStore } from "../../helpers/test-store.ts";

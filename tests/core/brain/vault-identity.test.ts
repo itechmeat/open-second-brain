@@ -45,7 +45,7 @@ import {
   promoteGapsToTasks,
 } from "../../../src/core/brain/gaps/gap-loop.ts";
 import { writeHandoffNote } from "../../../src/core/brain/handoff.ts";
-import { appendEditHistory } from "../../../src/core/brain/health/edit-history.ts";
+import { appendEditHistory } from "../../../src/core/brain/lifecycle/edit-history.ts";
 import { recordThesis } from "../../../src/core/brain/health/thesis.ts";
 import { exportSecretBundle, importSecretBundle } from "../../../src/core/brain/secrets/bundle.ts";
 import { applyHygienePlan } from "../../../src/core/brain/hygiene/apply.ts";

@@ -23,7 +23,7 @@ import {
   authenticateRequest,
   resolveMcpTokensRequired,
   type RequestIdentity,
-} from "../../src/mcp/http.ts";
+} from "../../src/core/serving/http.ts";
 import type { IncomingMessage } from "node:http";
 import { JSONRPC_VERSION } from "../../src/mcp/protocol.ts";
 import { brainConfigPath } from "../../src/core/brain/paths.ts";

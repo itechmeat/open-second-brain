@@ -12,7 +12,7 @@ import {
   forgetMachineStateCache,
   machineStatePath,
 } from "../../../src/core/state/machine-state.ts";
-import { planStateMigration } from "../../../src/core/state/migrate.ts";
+import { planStateMigration } from "../../../src/core/store-migration/state-migrate.ts";
 import { inventoryStateSurfaces } from "../../../src/core/state/surfaces.ts";
 import { switchDevice } from "../brain/fixtures/memory-twins.ts";
 import { digestVaultTree } from "../../helpers/vault-digest.ts";

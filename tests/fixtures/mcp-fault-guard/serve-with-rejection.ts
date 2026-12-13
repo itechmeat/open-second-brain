@@ -11,7 +11,7 @@
  */
 
 import { installMcpFaultGuard } from "../../../src/cli/mcp-fault-guard.ts";
-import { serveStdio } from "../../../src/mcp/stdio.ts";
+import { serveStdio } from "../../../src/core/serving/stdio.ts";
 import { MCP_ASSEMBLY } from "../../../src/mcp/server.ts";
 
 const vault = process.argv[2];

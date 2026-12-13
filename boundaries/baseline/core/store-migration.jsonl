@@ -10,6 +10,4 @@
 {"rule":"D1","file":"src/core/store-migration/legacy-scan.ts","target":"src/core/integrity/degradation.ts"}
 {"rule":"D1","file":"src/core/store-migration/state-migrate.ts","target":"src/core/integrity/digest.ts"}
 {"rule":"R4","file":"src/core/store-migration/auto-worker.ts","target":"src/core/brain/time.ts"}
-{"rule":"R4","file":"src/core/store-migration/device-config.ts","target":"src/core/brain/secrets/owner-acl.ts"}
-{"rule":"R4","file":"src/core/store-migration/owner-only-copy.ts","target":"src/core/brain/secrets/owner-acl.ts"}
 {"rule":"R4","file":"src/core/store-migration/transition-watermark.ts","target":"src/core/fs-stamp.ts"}

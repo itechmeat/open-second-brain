@@ -18,7 +18,7 @@ import {
   readEditHistory,
   renderEditHistory,
   type EditHistoryEntry,
-} from "../../../../src/core/brain/health/edit-history.ts";
+} from "../../../../src/core/brain/lifecycle/edit-history.ts";
 import { preferenceHistoryPath } from "../../../../src/core/brain/paths.ts";
 import { withDeviceId } from "../../../helpers/device-id.ts";
 

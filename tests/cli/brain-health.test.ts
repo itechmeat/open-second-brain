@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { runCli } from "../helpers/run-cli.ts";
-import { appendEditHistory } from "../../src/core/brain/health/edit-history.ts";
+import { appendEditHistory } from "../../src/core/brain/lifecycle/edit-history.ts";
 import { computeContentHash } from "../../src/core/brain/content-hash.ts";
 import { parsePreference, writePreference } from "../../src/core/brain/preference.ts";
 import { brainDirs } from "../../src/core/brain/paths.ts";

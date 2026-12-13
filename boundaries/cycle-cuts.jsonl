@@ -364,7 +364,6 @@
 {"level":"module","set":"value","from":"src/core/brain/portability/vault-map-document.ts","to":"src/core/config.ts"}
 {"level":"module","set":"value","from":"src/core/brain/preference-body.ts","to":"src/core/brain/source-links.ts"}
 {"level":"module","set":"value","from":"src/core/brain/preference-store.ts","to":"src/core/platform-dirs.ts"}
-{"level":"module","set":"value","from":"src/core/brain/preference-txn.ts","to":"src/core/brain/health/edit-history.ts"}
 {"level":"module","set":"value","from":"src/core/brain/preference.ts","to":"src/core/brain/commitment.ts"}
 {"level":"module","set":"value","from":"src/core/brain/preference.ts","to":"src/core/brain/dream-plan.ts"}
 {"level":"module","set":"value","from":"src/core/brain/preference.ts","to":"src/core/brain/frontmatter-tiers.ts"}
@@ -531,7 +530,7 @@
 {"level":"module","set":"value","from":"src/core/search/provider-consent.ts","to":"src/core/config.ts"}
 {"level":"module","set":"value","from":"src/core/search/session-focus.ts","to":"src/core/brain/session-scope.ts"}
 {"level":"module","set":"value","from":"src/core/secret-resolver.ts","to":"src/core/config.ts"}
-{"level":"module","set":"value","from":"src/core/state/state-moves.ts","to":"src/core/brain/secrets/owner-acl.ts"}
+{"level":"module","set":"value","from":"src/core/state/state-moves.ts","to":"src/core/runtime/owner-acl.ts"}
 {"level":"module","set":"value","from":"src/core/state/surfaces.ts","to":"src/core/brain/maintenance/journal.ts"}
 {"level":"module","set":"value","from":"src/core/state/surfaces.ts","to":"src/core/brain/skill-rewrite-tasks.ts"}
 {"level":"module","set":"value","from":"src/core/store-migration/auto-probe.ts","to":"src/core/config.ts"}

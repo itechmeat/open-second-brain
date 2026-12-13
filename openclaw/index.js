@@ -10642,11 +10642,6 @@ var init_owner_acl = __esm(() => {
   restricted = new Set;
 });
 
-// src/core/brain/secrets/owner-acl.ts
-var init_owner_acl2 = __esm(() => {
-  init_owner_acl();
-});
-
 // src/core/state/state-moves.ts
 import { randomBytes as randomBytes4 } from "node:crypto";
 import {
@@ -10827,7 +10822,7 @@ function seedFolderOnce(from, to, marker) {
 }
 var ADOPT_CONFLICTS_DIR = "adopt-conflicts", TEMP_INFIX = ".adopt-", TEMP_NAME_RE;
 var init_state_moves = __esm(() => {
-  init_owner_acl2();
+  init_owner_acl();
   TEMP_NAME_RE = /^\..+\.adopt-[0-9a-f]{12}$/;
 });
 
@@ -14854,7 +14849,7 @@ var KEYFILE_ENVELOPE_SCHEMA_VERSION = 1, KDF_ALGO = "scrypt", WRAP_KEY_BYTES = 3
 var init_envelope2 = __esm(() => {
   init_fs_atomic();
   init_value_cipher();
-  init_owner_acl2();
+  init_owner_acl();
   SCRYPT_N = 2 ** 15;
   SCRYPT_MAXMEM = 128 * 1024 * 1024;
   SCRYPT_N_MAX = 2 ** 18;
@@ -14971,7 +14966,7 @@ var KEY_BYTES = 32, SYNC_EXCLUSION_CONTENT = `*
 `;
 var init_crypto = __esm(() => {
   init_envelope2();
-  init_owner_acl2();
+  init_owner_acl();
   init_value_cipher();
 });
 
@@ -15006,7 +15001,7 @@ function copyOwnerOnly(source, target, root) {
 }
 var DIR_MODE = 448, FILE_MODE = 384;
 var init_owner_only_copy = __esm(() => {
-  init_owner_acl2();
+  init_owner_acl();
 });
 
 // src/core/brain/secrets/store.ts
@@ -15344,7 +15339,7 @@ var init_store = __esm(() => {
   init_vault_identity();
   init_crypto();
   init_envelope2();
-  init_owner_acl2();
+  init_owner_acl();
   init_machine_state();
   init_owner_only_copy();
   init_path_constants();

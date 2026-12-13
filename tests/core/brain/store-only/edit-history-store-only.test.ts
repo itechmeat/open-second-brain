@@ -14,7 +14,7 @@ import {
   appendEditHistory,
   readEditHistory,
   type EditHistoryEntry,
-} from "../../../../src/core/brain/health/edit-history.ts";
+} from "../../../../src/core/brain/lifecycle/edit-history.ts";
 import { preferenceHistoryPath } from "../../../../src/core/brain/paths.ts";
 import { resetVaultIdentityPins } from "../../../../src/core/brain/vault-identity.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";

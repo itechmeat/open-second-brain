@@ -25,7 +25,7 @@ import {
   PROCESS_PRIVATE_ENV,
   PROCESS_WIDE_ENV,
   PROCESS_WIDE_ENV_PREFIXES,
-} from "../../../src/mcp/shared/protocol.ts";
+} from "../../../src/core/serving/shared/protocol.ts";
 import { lexCode } from "../../helpers/source-lexer.ts";
 
 /** Raw `process.env` reads per file (code only, comments and strings excluded). */

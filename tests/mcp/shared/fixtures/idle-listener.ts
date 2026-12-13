@@ -7,8 +7,8 @@
 
 import { createServer } from "node:net";
 
-import { socketChannel, takeOverSocket } from "../../../../src/mcp/shared/fd-channel.ts";
-import { loadLibc } from "../../../../src/mcp/shared/libc.ts";
+import { socketChannel, takeOverSocket } from "../../../../src/core/serving/shared/fd-channel.ts";
+import { loadLibc } from "../../../../src/core/serving/shared/libc.ts";
 
 const [path, mode] = process.argv.slice(2);
 const libc = mode === "descriptor" ? await loadLibc() : null;

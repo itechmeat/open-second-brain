@@ -20,8 +20,11 @@ import { SERVER_VERSION } from "../../../src/mcp/protocol.ts";
 import {
   handedOverProcesses,
   sharedOutdatedSessionNotice,
-} from "../../../src/mcp/shared/handed-over.ts";
-import { startSharedServer, type SharedServerHandle } from "../../../src/mcp/shared/server.ts";
+} from "../../../src/core/serving/shared/handed-over.ts";
+import {
+  startSharedServer,
+  type SharedServerHandle,
+} from "../../../src/core/serving/shared/server.ts";
 import { sessionStartSharedOutdatedLine } from "../../../hooks/lib/outdated-session.ts";
 import { helloFor, openShared, type SharedTestClient } from "../../helpers/shared-client.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";

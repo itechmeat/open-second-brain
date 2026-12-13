@@ -48,7 +48,7 @@ import {
   runningPulseWatch,
   type PulseWatchState,
 } from "../../../src/core/pulse/watch-state.ts";
-import { pulseWatchModule } from "../../../src/mcp/shared/watch-module.ts";
+import { pulseWatchModule } from "../../../src/core/serving/shared/watch-module.ts";
 import { holderLiveness } from "../../../src/core/store-migration/holder-liveness.ts";
 import { processStartIdentity } from "../../../src/core/store-migration/process-identity.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
