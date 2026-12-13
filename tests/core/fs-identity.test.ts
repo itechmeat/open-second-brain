@@ -1,5 +1,5 @@
 /**
- * File identity as `bigint` (`src/core/fs-identity.ts`). NTFS file ids are
+ * File identity as `bigint` (`src/core/fs/fs-identity.ts`). NTFS file ids are
  * 64-bit and routinely exceed 2^53, where a JavaScript number no longer
  * holds every integer: two ids that differ only in their low bits read as
  * one number. The helpers compare the exact values, so two such files are

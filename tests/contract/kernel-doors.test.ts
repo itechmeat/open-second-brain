@@ -1,0 +1,349 @@
+/**
+ * The public surface of the four kernel doors: the exact value and type
+ * names each `index.ts` exports, the whole-statement form of its type
+ * exports, and the signatures of the paths door's context API, checked
+ * by compiling synthetic consumers in a temporary directory.
+ */
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import ts from "typescript";
+
+import {
+  compactRunStampAt,
+  isoDateAt,
+  isoSecondAt,
+  relativeAgeAt,
+  resolveNotePathIn,
+} from "../../src/core/paths/index.ts";
+import type {
+  NoteContext,
+  ResolveNotePathOptions,
+  TimeContext,
+} from "../../src/core/paths/index.ts";
+import { tempDirs } from "../helpers/temp-dir.ts";
+
+// Compiling the synthetic consumers loads the runtime type libraries once.
+setDefaultTimeout(60_000);
+
+const mkTemp = tempDirs();
+
+const REPO = resolve(import.meta.dir, "..", "..");
+const TSCONFIG = join(REPO, "tsconfig.json");
+const doorPath = (module: string): string => join(REPO, "src", ...module.split("/"), "index.ts");
+
+interface Inventory {
+  readonly values: ReadonlyArray<string>;
+  readonly types: ReadonlyArray<string>;
+}
+
+/** The public inventory of the spec delta, one entry per door. */
+const INVENTORY: Readonly<Record<string, Inventory>> = {
+  "core/fs": {
+    values: [
+      "identityOfStats",
+      "pathIdentity",
+      "sameIdentity",
+      "sameDevIno",
+      "RACY_WINDOW_MS",
+      "stampOfStats",
+      "statSettled",
+      "timesSettled",
+      "stampVouches",
+      "stampKey",
+      "IgnoreScope",
+      "parseIgnorePatterns",
+      "IGNORE_WARNING_NO_LINE",
+      "formatIgnoreWarning",
+      "buildRepositoryBaseScope",
+      "extendWithDirectoryIgnore",
+      "isNestedRepositoryBoundary",
+    ],
+    types: ["FileIdentity", "FileStamp", "IgnoreLayer", "IgnoreWarning", "DiscoveredScope"],
+  },
+  "core/text": { values: ["nearestName", "normalizeForDedup"], types: [] },
+  "core/integrity": {
+    values: [
+      "DIGEST_ALGORITHM",
+      "sha256Hex",
+      "sha256HexOfFile",
+      "canonicalJson",
+      "sealWithDigest",
+      "digestVerifies",
+      "computeContentHash",
+      "verifyContentHash",
+      "GATE_MODE",
+      "GATE_MODES",
+      "isGateMode",
+      "STAMP_VERDICT",
+      "compareStamps",
+      "checkStamp",
+      "formatStampMismatch",
+      "DEGRADATION_CODE",
+      "DegradationNoticeError",
+      "degradationNotice",
+      "emitDegradationNotice",
+      "formatDegradationNotice",
+    ],
+    types: [
+      "ContentHashInput",
+      "ContentHashVerification",
+      "GateMode",
+      "StampTokens",
+      "StampMismatch",
+      "StampVerdict",
+      "StampCheck",
+      "DegradationCode",
+      "DegradationNotice",
+      "DegradationNoticeInput",
+    ],
+  },
+  "core/paths": {
+    values: [
+      "MS_PER_DAY",
+      "msToWholeDays",
+      "fileAgeMs",
+      "resolveNotePathIn",
+      "isoSecondAt",
+      "isoDateAt",
+      "compactRunStampAt",
+      "relativeAgeAt",
+    ],
+    types: ["ResolveNotePathOptions", "NoteContext", "TimeContext"],
+  },
+};
+
+const sorted = (names: ReadonlyArray<string>): string[] => names.toSorted();
+
+/** The names a door exports, split by whole-statement form; throws on any other statement. */
+function doorStatements(path: string): Inventory {
+  const source = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest);
+  const values: string[] = [];
+  const types: string[] = [];
+  for (const statement of source.statements) {
+    if (
+      !ts.isExportDeclaration(statement) ||
+      statement.exportClause === undefined ||
+      !ts.isNamedExports(statement.exportClause) ||
+      statement.moduleSpecifier === undefined
+    ) {
+      throw new Error(`${path}: a door holds only named re-exports`);
+    }
+    for (const element of statement.exportClause.elements) {
+      if (element.isTypeOnly)
+        throw new Error(`${path}: inline type modifier on ${element.name.text}`);
+      (statement.isTypeOnly ? types : values).push(element.name.text);
+    }
+  }
+  return { values, types };
+}
+
+function compilerOptions(): ts.CompilerOptions {
+  const config = ts.readConfigFile(TSCONFIG, ts.sys.readFile);
+  return ts.parseJsonConfigFileContent(config.config, ts.sys, REPO, undefined, TSCONFIG).options;
+}
+
+interface CompileCase {
+  readonly name: string;
+  readonly source: string;
+  /** The single diagnostic code the case must produce, or none for a passing neighbour. */
+  readonly codes: ReadonlyArray<number>;
+}
+
+const MISSING_EXPORT = [2305, 2724];
+const ARGUMENT_TYPE = [2345];
+const ARGUMENT_COUNT = [2554];
+const READ_ONLY = [2540];
+
+const fsDoor = JSON.stringify(doorPath("core/fs"));
+const textDoor = JSON.stringify(doorPath("core/text"));
+const integrityDoor = JSON.stringify(doorPath("core/integrity"));
+const pathsDoor = JSON.stringify(doorPath("core/paths"));
+
+const COMPILE_CASES: ReadonlyArray<CompileCase> = [
+  {
+    name: "storage-consumer",
+    source: `import { stampVouches } from ${fsDoor};
+import type { FileStamp } from ${fsDoor};
+import { sealWithDigest } from ${integrityDoor};
+export const use = (stamp: FileStamp) => [stampVouches, sealWithDigest({ stamp: stamp.size.toString() })];`,
+    codes: [],
+  },
+  {
+    name: "context-neighbour",
+    source: `import { isoSecondAt, relativeAgeAt, resolveNotePathIn } from ${pathsDoor};
+import type { NoteContext, TimeContext } from ${pathsDoor};
+const wide = { nowMs: 0, vaultRoot: "/vault", extra: true };
+export const out = [isoSecondAt(wide), relativeAgeAt(wide, "2026-01-01"), resolveNotePathIn(wide, "n.md")];
+export const read = (note: NoteContext, time: TimeContext) => [note.vaultRoot, time.nowMs];`,
+    codes: [],
+  },
+  {
+    name: "private-edit-distance",
+    source: `import { editDistance } from ${textDoor};\nexport { editDistance };`,
+    codes: MISSING_EXPORT,
+  },
+  {
+    name: "private-default-clock",
+    source: `import { isoSecond } from ${pathsDoor};\nexport { isoSecond };`,
+    codes: MISSING_EXPORT,
+  },
+  {
+    name: "instant-omitted",
+    source: `import { isoSecondAt } from ${pathsDoor};\nexport const s = isoSecondAt();`,
+    codes: ARGUMENT_COUNT,
+  },
+  {
+    name: "instant-optional",
+    source: `import { isoDateAt } from ${pathsDoor};\nexport const s = isoDateAt({});`,
+    codes: ARGUMENT_TYPE,
+  },
+  {
+    name: "instant-writable",
+    source: `import type { TimeContext } from ${pathsDoor};\nexport const f = (c: TimeContext) => { c.nowMs = 1; };`,
+    codes: READ_ONLY,
+  },
+  {
+    name: "root-writable",
+    source: `import type { NoteContext } from ${pathsDoor};\nexport const f = (c: NoteContext) => { c.vaultRoot = "/x"; };`,
+    codes: READ_ONLY,
+  },
+  {
+    name: "root-omitted",
+    source: `import { resolveNotePathIn } from ${pathsDoor};\nexport const p = resolveNotePathIn({}, "n.md");`,
+    codes: ARGUMENT_TYPE,
+  },
+];
+
+/** Compile every case in one program; the diagnostic codes of each case file. */
+function compileCases(): Map<string, number[]> {
+  const dir = mkTemp("o2b-kernel-doors-compile-");
+  const files = COMPILE_CASES.map((c) => {
+    const file = join(dir, `${c.name}.ts`);
+    writeFileSync(file, `${c.source}\n`);
+    return file;
+  });
+  const program = ts.createProgram(files, compilerOptions());
+  const codes = new Map<string, number[]>();
+  for (const [index, file] of files.entries()) {
+    const sourceFile = program.getSourceFile(file);
+    if (sourceFile === undefined) throw new Error(`not compiled: ${file}`);
+    const diagnostics = [
+      ...program.getSyntacticDiagnostics(sourceFile),
+      ...program.getSemanticDiagnostics(sourceFile),
+    ];
+    codes.set(
+      COMPILE_CASES[index]!.name,
+      diagnostics.map((d) => d.code),
+    );
+  }
+  return codes;
+}
+
+describe("named kernel doors", () => {
+  for (const [module, expected] of Object.entries(INVENTORY)) {
+    test(`${module} exports exactly its values and whole-statement types`, async () => {
+      const statements = doorStatements(doorPath(module));
+      expect(sorted(statements.values)).toEqual(sorted(expected.values));
+      expect(sorted(statements.types)).toEqual(sorted(expected.types));
+      const loaded = await import(doorPath(module));
+      expect(sorted(Object.keys(loaded))).toEqual(sorted(expected.values));
+    });
+  }
+
+  test("the surface check rejects an extra export, an inline type modifier and a local statement", () => {
+    const dir = mkTemp("o2b-kernel-doors-synthetic-");
+    const door = (name: string, text: string): string => {
+      const path = join(dir, `${name}.ts`);
+      writeFileSync(path, text);
+      return path;
+    };
+    const extra = doorStatements(
+      door("extra", 'export { nearestName, editDistance } from "./nearest-name.ts";\n'),
+    );
+    expect(sorted(extra.values)).not.toEqual(sorted(INVENTORY["core/text"]!.values));
+    expect(() =>
+      doorStatements(door("inline", 'export { type FileStamp } from "./fs-stamp.ts";\n')),
+    ).toThrow(/inline type modifier/);
+    expect(() => doorStatements(door("local", "export const local = 1;\n"))).toThrow(
+      /only named re-exports/,
+    );
+  });
+
+  test("every type name is a type only, and every value statement carries a value", () => {
+    const program = ts.createProgram(Object.keys(INVENTORY).map(doorPath), compilerOptions());
+    const checker = program.getTypeChecker();
+    for (const [module, expected] of Object.entries(INVENTORY)) {
+      const symbol = checker.getSymbolAtLocation(program.getSourceFile(doorPath(module))!)!;
+      const meanings = new Map<string, ts.SymbolFlags>();
+      for (const exported of checker.getExportsOfModule(symbol)) {
+        const target =
+          exported.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exported) : exported;
+        meanings.set(exported.name, target.flags);
+      }
+      for (const name of expected.values) {
+        expect([module, name, (meanings.get(name) ?? 0) & ts.SymbolFlags.Value]).not.toEqual([
+          module,
+          name,
+          0,
+        ]);
+      }
+      for (const name of expected.types) {
+        const flags = meanings.get(name) ?? 0;
+        expect([
+          module,
+          name,
+          flags & ts.SymbolFlags.Value,
+          (flags & ts.SymbolFlags.Type) !== 0,
+        ]).toEqual([module, name, 0, true]);
+      }
+    }
+  });
+
+  test("a class listed as a value also supplies its type", () => {
+    const program = ts.createProgram(
+      [doorPath("core/fs"), doorPath("core/integrity")],
+      compilerOptions(),
+    );
+    const checker = program.getTypeChecker();
+    for (const [module, name] of [
+      ["core/fs", "IgnoreScope"],
+      ["core/integrity", "DegradationNoticeError"],
+    ] as const) {
+      const symbol = checker.getSymbolAtLocation(program.getSourceFile(doorPath(module))!)!;
+      const exported = checker.getExportsOfModule(symbol).find((s) => s.name === name)!;
+      const flags = checker.getAliasedSymbol(exported).flags;
+      expect([name, (flags & ts.SymbolFlags.Class) !== 0]).toEqual([name, true]);
+    }
+  });
+});
+
+describe("explicit context signatures", () => {
+  test("typed assignments accept the delta's signatures", () => {
+    const resolveIn: (
+      context: NoteContext,
+      relPath: string,
+      options?: ResolveNotePathOptions,
+    ) => string = resolveNotePathIn;
+    const formats: ReadonlyArray<(context: TimeContext) => string> = [
+      isoSecondAt,
+      isoDateAt,
+      compactRunStampAt,
+    ];
+    const age: (context: TimeContext, isoTimestamp: string) => string = relativeAgeAt;
+    expect([resolveIn, ...formats, age].every((fn) => typeof fn === "function")).toBe(true);
+  });
+
+  test("each synthetic consumer gets exactly its intended diagnostic, the neighbours none", () => {
+    const codes = compileCases();
+    for (const c of COMPILE_CASES) {
+      const got = codes.get(c.name) ?? [];
+      if (c.codes.length === 0) {
+        expect([c.name, got]).toEqual([c.name, []]);
+      } else {
+        expect([c.name, got.length]).toEqual([c.name, 1]);
+        expect([c.name, c.codes.includes(got[0]!)]).toEqual([c.name, true]);
+      }
+    }
+  });
+});

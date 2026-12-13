@@ -74,6 +74,6 @@ describe("isoSecond", () => {
    * asserted; the population is read off `src/`, not remembered.
    */
   test("is the tree's only definition", () => {
-    expect(declarationSites("isoSecond")).toEqual([join("core", "brain", "time.ts")]);
+    expect(declarationSites("isoSecond")).toEqual([join("core", "paths", "time.ts")]);
   });
 });

@@ -5682,7 +5682,7 @@ var init_clock_floor = __esm(() => {
   floors = new Map;
 });
 
-// src/core/fs-identity.ts
+// src/core/fs/fs-identity.ts
 function identityOfStats(stat) {
   return stat.ino === 0n ? null : { dev: stat.dev, ino: stat.ino };
 }
@@ -5690,6 +5690,11 @@ function sameDevIno(a, b) {
   return a.dev === b.dev && a.ino === b.ino;
 }
 var init_fs_identity = () => {};
+
+// src/core/fs-identity.ts
+var init_fs_identity2 = __esm(() => {
+  init_fs_identity();
+});
 
 // src/core/lock-wait-allowance.ts
 function lockWaitAllowanceLeft() {
@@ -5769,7 +5774,7 @@ var heldLocks, LOCK_WAIT_BUDGET_MS = 5000, LOCK_WAIT_BUDGET_ENV = "OPEN_SECOND_B
 var init_sync_lockfile = __esm(() => {
   init_fs_atomic();
   init_fs_lock();
-  init_fs_identity();
+  init_fs_identity2();
   init_lock_wait_allowance();
   init_path_constants();
   heldLocks = new Map;
@@ -6542,7 +6547,7 @@ function openShardForAppend(path) {
 }
 var STORE_DIR_MODE = 448, STORE_FILE_MODE = 384, StoreUnsafePathError, ALIAS_HOPS_MAX = 40, VAULT_STORE_LINK_WHY, VAULT_STORE_LINK_REMEDY = "replace the link with a real folder holding the files it leads to, then start again", NO_FOLLOW, NON_BLOCK;
 var init_safe_fs = __esm(() => {
-  init_fs_identity();
+  init_fs_identity2();
   init_constants();
   StoreUnsafePathError = class StoreUnsafePathError extends Error {
     path;
@@ -8801,7 +8806,7 @@ var init_fold2 = __esm(() => {
   init_undo_fold();
 });
 
-// src/core/fs-stamp.ts
+// src/core/fs/fs-stamp.ts
 import { randomUUID } from "node:crypto";
 function stampOfStats(stat, readAtMs) {
   return {
@@ -8829,6 +8834,11 @@ function stampKey(stat, readAtMs) {
 var RACY_WINDOW_MS = 2000;
 var init_fs_stamp = __esm(() => {
   init_fs_identity();
+});
+
+// src/core/fs-stamp.ts
+var init_fs_stamp2 = __esm(() => {
+  init_fs_stamp();
 });
 
 // src/core/store/shard-quarantine.ts
@@ -8938,7 +8948,7 @@ var init_shard_quarantine = __esm(() => {
   init_hlc();
   init_safe_fs();
   init_store_paths();
-  init_fs_stamp();
+  init_fs_stamp2();
   DAY_MS2 = 24 * 60 * 60 * 1000;
   PENDING_BLOB_QUARANTINE_AGE_MS = 7 * DAY_MS2;
   PENDING_BLOB_QUARANTINE_AGE_TEXT = `${PENDING_BLOB_QUARANTINE_AGE_MS / DAY_MS2} days`;
@@ -9408,8 +9418,8 @@ function prefixTrustFor(fd, path, partitionRoot) {
 var MEMORY_FILE = "verified-prefixes", VERIFIED_PREFIXES_LAYOUT = 2, VERIFIED_PREFIXES_BLOCK_BYTES, VERIFIED_PREFIXES_VERIFIER, VERIFIED_PREFIXES_EAGER_LINES = 4096, trusting = false, memories, scopeEntries = null, memoryFileOf, stats, checkedSinceWrite = 0;
 var init_verified_prefixes = __esm(() => {
   init_fs_atomic();
-  init_fs_identity();
-  init_fs_stamp();
+  init_fs_identity2();
+  init_fs_stamp2();
   init_platform_dirs();
   init_constants();
   init_envelope();
@@ -9946,7 +9956,7 @@ function trackSeenShards(partitionRoot, scope, listed, replaced = new Set) {
 var loaded2, TRACK_LOCK_BUDGET_MS = 500, TRACK_BACKOFF_MS = 1e4, busyUntil, pending, PENDING_MAX = 1000, readOnlyDepth = 0, SEEN_SHARD_MISSING_REASON;
 var init_seen_shards = __esm(() => {
   init_fs_atomic();
-  init_fs_stamp();
+  init_fs_stamp2();
   init_platform_dirs();
   init_constants();
   init_device_retirement();
@@ -10265,8 +10275,8 @@ function readStreamRecords(root, partition, ref, options = {}) {
 }
 var PREFIX_CHUNK_BYTES;
 var init_stream_read = __esm(() => {
-  init_fs_identity();
-  init_fs_stamp();
+  init_fs_identity2();
+  init_fs_stamp2();
   init_constants();
   init_reader();
   init_own_appends();
@@ -11083,7 +11093,7 @@ function assertVaultNotFrozen(vault) {
 }
 var FREEZE_MARKER_SCHEMA_VERSION = 1, FROZEN_MARKER_FILE = "frozen.json", SITE = "brain.freeze", FREEZE_NEXT_COMMAND = "o2b brain unfreeze", FREEZE_MARKER_UNREADABLE_REASON = "marker-unreadable", WRITE_LANE, VaultFrozenError, UNREADABLE_MARKER, MARKER_STAMPS, MARKER_PATHS, reloadCount = 0;
 var init_freeze_marker = __esm(() => {
-  init_fs_stamp();
+  init_fs_stamp2();
   init_machine_state();
   init_degradation();
   init_path_constants();
@@ -11487,7 +11497,7 @@ function assertVaultIdentityForWrite(vault, sink, lane = WRITE_LANE.content) {
 var VAULT_IDENTITY_SCHEMA_VERSION = 1, VAULT_IDENTITY_FILE = "vault-id.json", SITE2 = "vault-identity", VAULT_ID_FIELD2 = "vault_id", VaultIdentityMismatchError, PINNED_IDENTITIES, MARKER_STAMPS2, MARKER_PATHS2;
 var init_vault_identity = __esm(() => {
   init_fs_atomic();
-  init_fs_stamp();
+  init_fs_stamp2();
   init_path_safety();
   init_degradation();
   init_stamp();
@@ -12485,7 +12495,7 @@ function readStoreEntities(configPath, options = {}) {
 }
 var cache, tailsByRoot, EVENTS, RULE_SUBJECT_RECORD_KINDS, ENTITY_KINDS, viewedCache;
 var init_store_entities = __esm(() => {
-  init_fs_identity();
+  init_fs_identity2();
   init_constants();
   init_private_page();
   init_fold_pinned();
@@ -13323,8 +13333,13 @@ var init_artifact_ref_resolve = __esm(() => {
   BRAIN_PREFIX = `${BRAIN_ROOT_REL}/`;
 });
 
-// src/core/brain/note-path.ts
+// src/core/paths/note-path.ts
 var init_note_path = () => {};
+
+// src/core/brain/note-path.ts
+var init_note_path2 = __esm(() => {
+  init_note_path();
+});
 
 // src/core/brain/temporal/period-common.ts
 function extractId(linkOrId) {
@@ -13456,7 +13471,7 @@ function refsNamePrivatePage(vault, refs, guessed, fromStore, scope, configPath)
 var PAGE_EXTENSION = ".md", PREFERENCE_DIRS, batch = null, judgingOff = false;
 var init_reference_privacy = __esm(() => {
   init_artifact_ref_resolve();
-  init_note_path();
+  init_note_path2();
   init_path_constants();
   init_paths();
   init_period_common();
@@ -14532,11 +14547,16 @@ var init_audit_dirs = __esm(() => {
   ]);
 });
 
-// src/core/brain/time.ts
+// src/core/paths/time.ts
 function isoSecond(d = new Date) {
   return d.toISOString().replace(/\.\d{3}Z$/, "Z");
 }
 var init_time = () => {};
+
+// src/core/brain/time.ts
+var init_time2 = __esm(() => {
+  init_time();
+});
 
 // src/core/brain/secrets/value-cipher.ts
 import { createCipheriv, createDecipheriv, randomBytes as randomBytes5 } from "node:crypto";
@@ -15320,7 +15340,7 @@ var init_store = __esm(() => {
   init_audit();
   init_audit_dirs();
   init_paths();
-  init_time();
+  init_time2();
   init_vault_identity();
   init_crypto();
   init_envelope2();
