@@ -228,6 +228,23 @@ neutral means no language at all.
   of scope. `tests/core/english-only.test.ts` keeps every literal letter
   beyond ASCII out of the shipped source.
 
+## Stored data baseline
+
+Three kinds of recorded file pin what the product writes and declares:
+the golden store `tests/contract/snapshots/store-golden.txt` (every file
+of a store and its view folder, as a fixed scenario writes them), the
+plugin surface `tests/contract/snapshots/plugin-surface.txt` (hooks, skill
+headers, manifests, the curated Hermes tool list), and the vaults four
+released versions wrote, `tests/fixtures/released-stores/<version>.txt`.
+Their update commands are `bun run scripts/store-golden.ts`,
+`bun run scripts/plugin-surface.ts` and
+`bun run scripts/released-store-fixture.ts <version>`. A change that
+alters what the product writes, a recorded manifest field, a hook
+definition or a skill header runs the matching command and commits the
+changed file. A released fixture is never rebuilt to make a test pass.
+The tests under `tests/contract/` are the gate, with no CI step and no
+hook of their own.
+
 ## Git hooks
 
 Run `bun run hooks:install` once in a new checkout to enable the local pre-commit hook.

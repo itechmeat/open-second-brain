@@ -85,29 +85,29 @@ Nothing else changes in any phase: no file under `src/`, `docs/`, `.githooks/`, 
 
 ## 6. The section in `CLAUDE.md` (design Decision 7)
 
-- [ ] 6.1 Insert the section `## Stored data baseline` immediately before `## Git hooks`, with the content design Decision 7 lists. No other line of `CLAUDE.md` changes.
+- [x] 6.1 Insert the section `## Stored data baseline` immediately before `## Git hooks`, with the content design Decision 7 lists. No other line of `CLAUDE.md` changes.
 
 ## 7. Self-check against the spec
 
-- [ ] 7.1 `wc -l` of every new `.ts` file: each below 700.
-- [ ] 7.2 `git diff --stat "$(git merge-base HEAD main)" -- src docs hooks plugins skills .githooks package.json package-files.txt CHANGELOG.md .github` prints nothing (with `origin/main` in place of `main` where no local `main` exists). Known violation: an edit of any file under those paths is printed.
-- [ ] 7.3 No test of this change starts a script of this change as a child process, and none reaches the network. Two commands, each printing nothing:
+- [x] 7.1 `wc -l` of every new `.ts` file: each below 700.
+- [x] 7.2 `git diff --stat "$(git merge-base HEAD main)" -- src docs hooks plugins skills .githooks package.json package-files.txt CHANGELOG.md .github` prints nothing (with `origin/main` in place of `main` where no local `main` exists). Known violation: an edit of any file under those paths is printed.
+- [x] 7.3 No test of this change starts a script of this change as a child process, and none reaches the network. Two commands, each printing nothing:
   - `grep -nE 'spawn|runCli|child_process|Bun\.\$' tests/contract/store-golden.test.ts tests/contract/plugin-surface.test.ts tests/contract/released-stores-inventory.test.ts tests/helpers/tree-archive.test.ts`: these four files start no process at all. Known violation: a case that starts `bun run scripts/store-golden.ts --check` is printed.
   - `grep -nE '(store-golden|plugin-surface|released-store-fixture)\.ts' tests/contract/released-store-*.test.ts tests/contract/released-stores.ts`: the files that start the command line name none of the three scripts, in code or in a comment. Known violation: a shared step that runs the builder is printed.
 
   The pattern is not run over every file of `tests/contract/`: the start-up smoke test there starts a child of its own and is not part of this change.
-- [ ] 7.4 Run `bun test tests/contract tests/helpers/tree-archive.test.ts --timeout 60000` three times and record the largest run time and the result of `wc -c tests/contract/snapshots/store-golden.txt tests/contract/snapshots/plugin-surface.txt tests/fixtures/released-stores/*.txt`.
+- [x] 7.4 Run `bun test tests/contract tests/helpers/tree-archive.test.ts --timeout 60000` three times and record the largest run time and the result of `wc -c tests/contract/snapshots/store-golden.txt tests/contract/snapshots/plugin-surface.txt tests/fixtures/released-stores/*.txt`.
 
 ## 8. The gate
 
 - [ ] 8.1 `bun test tests/contract --timeout 60000`: no new failure against 0.5.
 - [ ] 8.2 The local gate of `openspec/project.md`, each command on its own: `bun run test`, `bunx tsc --noEmit -p .`, `bun run lint`, `bun run fmt:check`, `bun run check:paths`, `bun run sync-plugin-mirrors:check`, `bun run scripts/sync-version.ts --check`. Then `bun run catalog:check`, `bun run link-ratchet:check` and `bun run pack:check`.
-- [ ] 8.3 `git status --short --untracked-files=all` lists exactly: the new files of design Decision 1, `CLAUDE.md` as modified, and files under `openspec/changes/store-compat-baseline/`.
+- [x] 8.3 `git status --short --untracked-files=all` lists exactly: the new files of design Decision 1, `CLAUDE.md` as modified, and files under `openspec/changes/store-compat-baseline/`.
 
 ## 9. Summary and commit
 
-- [ ] 9.1 Write the summary for the pull request text: the new files; the figures recorded in 2.4, 3.3, 4.3 and 7.4; the result of each check of sections 7 and 8; every figure of design "Context" that drifted, old and new; every deviation from `design.md` with its reason; every finding of rules 5 and 6.
-- [ ] 9.2 Commit the implementation on the branch.
+- [x] 9.1 Write the summary for the pull request text: the new files; the figures recorded in 2.4, 3.3, 4.3 and 7.4; the result of each check of sections 7 and 8; every figure of design "Context" that drifted, old and new; every deviation from `design.md` with its reason; every finding of rules 5 and 6.
+- [x] 9.2 Commit the implementation on the branch.
 
 ## 10. Archive (same pull request)
 
