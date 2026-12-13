@@ -86,8 +86,8 @@ For sections 1 to 4 run `bun test tests/scripts/relocation-*.test.ts` after each
 
 ## 8. Archive (same pull request)
 
-- [ ] 8.1 Tick this box and 8.2 first, so that the list holds no open box, as every archived list does. Then run `openspec archive relocation-tool --yes`. It moves this directory to `openspec/changes/archive/<date>-relocation-tool/` and writes `openspec/specs/relocation-tool/spec.md`.
-- [ ] 8.2 Require `openspec validate relocation-tool --type spec --strict` to pass. In `git status --short --untracked-files=all` allow only this archive and spec plus paths of `verification-toolchain` and `store-compat-baseline`, including their archives and pending deliverables. Reject unrelated edits. Commit this archive separately and apply rule 2.
+- [x] 8.1 Tick this box and 8.2 first, so that the list holds no open box, as every archived list does. Then run `openspec archive relocation-tool --yes`. It moves this directory to `openspec/changes/archive/<date>-relocation-tool/` and writes `openspec/specs/relocation-tool/spec.md`.
+- [x] 8.2 Require `openspec validate relocation-tool --type spec --strict` to pass. In `git status --short --untracked-files=all` allow only this archive and spec plus paths of `verification-toolchain` and `store-compat-baseline`, including their archives and pending deliverables. Reject unrelated edits. Commit this archive separately and apply rule 2.
 
 ## After CI (same pull request; a procedure without boxes, because the archived list holds none that is open)
 

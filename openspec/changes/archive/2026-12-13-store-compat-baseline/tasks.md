@@ -111,8 +111,8 @@ Nothing else changes in any phase: no file under `src/`, `docs/`, `.githooks/`, 
 
 ## 10. Archive (same pull request)
 
-- [ ] 10.1 Tick this box and 10.2 first, so that the list holds no open box, as every archived list does. Then run `openspec archive store-compat-baseline --yes`. It moves this directory to `openspec/changes/archive/<date>-store-compat-baseline/` and writes `openspec/specs/store-compat-baseline/spec.md`.
-- [ ] 10.2 After the command: `openspec validate store-compat-baseline --type spec --strict` passes, and `git status --short --untracked-files=all` lists only paths under `openspec/`. Commit the archive on the branch, then push the branch and open the pull request with the summary.
+- [x] 10.1 Tick this box and 10.2 first, so that the list holds no open box, as every archived list does. Then run `openspec archive store-compat-baseline --yes`. It moves this directory to `openspec/changes/archive/<date>-store-compat-baseline/` and writes `openspec/specs/store-compat-baseline/spec.md`.
+- [x] 10.2 After the command: `openspec validate store-compat-baseline --type spec --strict` passes, and `git status --short --untracked-files=all` lists only paths under `openspec/`. Commit the archive on the branch, then push the branch and open the pull request with the summary.
 
 ## After CI (same pull request; a procedure without boxes, because the archived list holds none that is open)
 
