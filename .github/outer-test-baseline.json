@@ -2,14 +2,14 @@
   "version": 1,
   "measured": "2026-12-13",
   "files": {
-    "tests": 2926,
-    "starting": 352,
-    "share": 0.12,
+    "tests": 2942,
+    "starting": 358,
+    "share": 0.122,
     "by_rule": {
-      "direct": 245,
+      "direct": 246,
       "subprocess": 26,
       "stdin": 30,
-      "helper": 80
+      "helper": 85
     },
     "stdin_only": 19,
     "by_area": {
@@ -30,22 +30,22 @@
         "starting": 166
       },
       "other": {
-        "tests": 99,
-        "starting": 37
+        "tests": 115,
+        "starting": 43
       }
     }
   },
   "time": {
     "linux": {
       "listed": 2798,
-      "unlisted": 128,
+      "unlisted": 144,
       "total_ms": 4145101,
       "starting_ms": 1960965,
       "share": 0.473
     },
     "windows": {
       "listed": 2751,
-      "unlisted": 175,
+      "unlisted": 191,
       "total_ms": 4041418,
       "starting_ms": 1902024,
       "share": 0.471
