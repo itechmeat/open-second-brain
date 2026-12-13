@@ -2,17 +2,28 @@
  * The base a change is compared with: the list of every path of a git
  * revision (the base inventory) and the texts of its files under
  * `boundaries/`. The working tree and the index are never touched, and
- * the sources of the base are never read.
+ * the sources of the base are never read. Also the staged snapshot: the
+ * files of the index written out, which the pre-commit hook gates
+ * instead of the working tree.
  *
  * Git is started with an argument list, never through a shell, and its
  * listings are split on NUL so that no path is quoted or escaped.
  */
 
 import { spawnSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, join, resolve } from "node:path";
 
-import { BOUNDARIES_DIR } from "./store.ts";
+import { BOUNDARIES_DIR, UNSUPPORTED_ENTRY_DEFECT } from "./store.ts";
 
 export interface BaseSnapshot {
   readonly inventory: ReadonlySet<string>;
@@ -23,15 +34,22 @@ export interface BaseSnapshot {
 const NUL = "\u0000";
 const GIT_BUFFER = 512 * 1024 * 1024;
 const SKIPPED_DIRECTORIES: ReadonlySet<string> = new Set([".git", "node_modules"]);
+/**
+ * The tree entry mode of a symbolic link, which the snapshot does not write
+ * as a file and does not accept under `boundaries/`.
+ */
+const SYMLINK_MODE = "120000";
 
 function git(
   root: string,
   args: ReadonlyArray<string>,
   input?: string,
+  env?: Readonly<Record<string, string>>,
 ): { ok: boolean; stdout: Buffer } {
   const result = spawnSync("git", args as string[], {
     cwd: root,
     input,
+    env: env === undefined ? process.env : { ...process.env, ...env },
     maxBuffer: GIT_BUFFER,
     stdio: ["pipe", "pipe", "pipe"],
   });
@@ -45,13 +63,13 @@ function splitNul(output: Buffer): string[] {
     .filter((part) => part !== "");
 }
 
-/** Read the blobs of `ids` in one `git cat-file --batch` run, in order. */
-function readBlobs(root: string, ids: ReadonlyArray<string>): string[] | null {
+/** Read the raw bytes of the blobs of `ids` in one `git cat-file --batch` run, in order. */
+function readBlobBytes(root: string, ids: ReadonlyArray<string>): Buffer[] | null {
   if (ids.length === 0) return [];
   const result = git(root, ["cat-file", "--batch"], ids.map((id) => `${id}\n`).join(""));
   if (!result.ok) return null;
   const out = result.stdout;
-  const texts: string[] = [];
+  const blobs: Buffer[] = [];
   let offset = 0;
   for (let index = 0; index < ids.length; index += 1) {
     const headerEnd = out.indexOf(0x0a, offset);
@@ -59,10 +77,67 @@ function readBlobs(root: string, ids: ReadonlyArray<string>): string[] | null {
     const header = out.subarray(offset, headerEnd).toString("utf8").split(" ");
     const size = Number(header[2]);
     if (header[1] !== "blob" || !Number.isSafeInteger(size)) return null;
-    texts.push(out.subarray(headerEnd + 1, headerEnd + 1 + size).toString("utf8"));
+    blobs.push(out.subarray(headerEnd + 1, headerEnd + 1 + size));
     offset = headerEnd + 1 + size + 1;
   }
-  return texts;
+  return blobs;
+}
+
+/** Read the blobs of `ids` as UTF-8 text, in order. */
+function readBlobs(root: string, ids: ReadonlyArray<string>): string[] | null {
+  return readBlobBytes(root, ids)?.map((blob) => blob.toString("utf8")) ?? null;
+}
+
+/**
+ * Write the files of the tree the index of `root` commits to `dir`: the
+ * tree comes from `git write-tree` over a copy of the index at `copy`, so
+ * intent-to-add paths stay out, skip-worktree paths stay in and the index
+ * is never rewritten, and every file holds its raw blob bytes, so no
+ * attribute of the working tree converts it. An entry under `boundaries/`
+ * that is no regular file (a symbolic link, a submodule) is refused, not
+ * left out, and its target is never followed. Gives the usage message of
+ * the failure, or null when the files are written.
+ */
+function writeIndexTree(root: string, dir: string, copy: string): string | null {
+  const failed = `--staged: git cannot write the index of ${root}`;
+  const indexPath = git(root, ["rev-parse", "--git-path", "index"]);
+  if (!indexPath.ok) return failed;
+  const index = resolve(root, indexPath.stdout.toString("utf8").trim());
+  if (existsSync(index)) copyFileSync(index, copy);
+  const tree = git(root, ["write-tree"], undefined, { GIT_INDEX_FILE: copy });
+  if (!tree.ok) return failed;
+  const listing = git(root, [
+    "ls-tree",
+    "-r",
+    "-z",
+    "--full-tree",
+    tree.stdout.toString("utf8").trim(),
+  ]);
+  if (!listing.ok) return failed;
+  const files: { path: string; id: string }[] = [];
+  const unsupported: string[] = [];
+  for (const record of splitNul(listing.stdout)) {
+    const tab = record.indexOf("\t");
+    const [mode, type, id] = record.slice(0, tab).split(" ");
+    const path = record.slice(tab + 1);
+    const regular = type === "blob" && mode !== SYMLINK_MODE && id !== undefined;
+    if (regular) files.push({ path, id });
+    else if (path.startsWith(`${BOUNDARIES_DIR}/`)) unsupported.push(path);
+  }
+  if (unsupported.length > 0) {
+    return unsupported.map((path) => `--staged: ${path} ${UNSUPPORTED_ENTRY_DEFECT}`).join("\n");
+  }
+  const bytes = readBlobBytes(
+    root,
+    files.map((file) => file.id),
+  );
+  if (bytes === null) return failed;
+  files.forEach((file, index) => {
+    const target = join(dir, ...file.path.split("/"));
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, bytes[index]!);
+  });
+  return null;
 }
 
 /**
@@ -128,4 +203,38 @@ export function baseFromDirectory(dir: string): BaseSnapshot {
   const files = new Map<string, string>();
   for (const [path, text] of found) if (text !== null) files.set(path, text);
   return { inventory: new Set(found.keys()), files };
+}
+
+/** The prefix of the directory a staged snapshot is written to, under the git directory. */
+export const STAGED_PREFIX = "o2b-boundaries-staged-";
+/** The suffix of the copy of the index, beside the snapshot directory. */
+const INDEX_COPY_SUFFIX = ".index";
+
+/**
+ * Run `use` on the files of the index of the git work tree at `root`
+ * (what the next commit would hold, sources and `boundaries/` alike),
+ * written to a new directory under the git directory and removed after,
+ * or give a usage message when `root` is no git work tree. The working
+ * tree and the index are never touched.
+ */
+export function withStagedTree<T>(
+  root: string,
+  use: (dir: string) => T,
+): { readonly value: T } | { readonly usage: string } {
+  const inside = git(root, ["rev-parse", "--is-inside-work-tree"]);
+  if (!inside.ok || inside.stdout.toString("utf8").trim() !== "true") {
+    return { usage: `--staged: ${root} is no git work tree` };
+  }
+  const gitDir = git(root, ["rev-parse", "--absolute-git-dir"]);
+  if (!gitDir.ok) return { usage: `--staged: git cannot name the git directory of ${root}` };
+  const dir = mkdtempSync(join(gitDir.stdout.toString("utf8").trim(), STAGED_PREFIX));
+  const indexCopy = `${dir}${INDEX_COPY_SUFFIX}`;
+  try {
+    const failure = writeIndexTree(root, dir, indexCopy);
+    if (failure !== null) return { usage: failure };
+    return { value: use(dir) };
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmSync(indexCopy, { force: true, maxRetries: 5, retryDelay: 100 });
+  }
 }

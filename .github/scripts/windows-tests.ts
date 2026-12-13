@@ -6,9 +6,12 @@
  *
  * `full` runs shard `<shard>` of the whole suite and `affected` runs slice
  * `<slice>` of the verified plan in `$RUNNER_TEMP/selection/plan.json`.
- * Both write a JUnit report under `$RUNNER_TEMP/junit` and the shard's
- * timings under `$RUNNER_TEMP/timings`; `affected` also copies the files it
- * observed beside the timings, so the `windows` check proves both agree.
+ * Both read the staged Windows timings the step before copied to
+ * `$RUNNER_TEMP/timings` (`scripts/test-timings.ts stage`, the map the
+ * plan's slices were cut by), write a JUnit report under
+ * `$RUNNER_TEMP/junit` and write the shard's timings over that copy;
+ * `affected` also copies the files it observed beside the timings, so the
+ * `windows` check proves both agree.
  * The suite's exit code is appended to `$GITHUB_OUTPUT` as `exit=<code>`
  * (the signal's name when a signal ended it) and is this script's own.
  *
@@ -30,9 +33,6 @@ const WINDOWS_SHARDS = 10;
 /** The per-test timeout: Bun's 5 s default times out tests on these runners. */
 const WINDOWS_TEST_TIMEOUT_MS = 30_000;
 
-/** The committed timings the affected slices are cut by. */
-const WINDOWS_TIMINGS_IN = ".github/windows-test-timings.json";
-
 const MODES = ["full", "affected"] as const;
 type Mode = (typeof MODES)[number];
 
@@ -49,7 +49,7 @@ function stepPaths(temp: string) {
 }
 
 /** The `bun` arguments of `mode` for shard or slice `index`. */
-function suiteArgs(mode: Mode, index: number, temp: string): string[] {
+export function suiteArgs(mode: Mode, index: number, temp: string): string[] {
   const paths = stepPaths(temp);
   const timeout = String(WINDOWS_TEST_TIMEOUT_MS);
   if (mode === "full") {
@@ -76,7 +76,7 @@ function suiteArgs(mode: Mode, index: number, temp: string): string[] {
     "--junit-dir",
     paths.junit,
     "--timings-in",
-    WINDOWS_TIMINGS_IN,
+    paths.timings,
     "--timings-out",
     paths.timings,
     "--",
@@ -92,7 +92,10 @@ function requiredEnv(name: string): string {
 }
 
 /** The mode and the shard or slice number of `argv`, or an error naming the fault. */
-export function parseArgs(argv: ReadonlyArray<string>): { mode: Mode; index: number } {
+export function parseArgs(argv: ReadonlyArray<string>): {
+  mode: Mode;
+  index: number;
+} {
   const [mode, index] = argv;
   if (argv.length !== 2 || !MODES.includes(mode as Mode))
     throw new Error(`usage: windows-tests.ts <${MODES.join("|")}> <shard>`);

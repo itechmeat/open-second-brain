@@ -1,7 +1,8 @@
 /**
  * Deterministic slices of an affected selection for each platform.
  *
- * Weights come from the platform's committed timings file and only
+ * Weights come from the platform's staged timings (the starting map with
+ * its run files replayed, `scripts/test-timings.ts stage`) and only
  * balance the slices: they never decide whether a file runs. The result
  * does not depend on the order the files or the timings are listed in.
  */

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { ENTRY_FILES, relocate } from "../../scripts/relocate.ts";
 import { shimText } from "../../scripts/relocation/syntax.ts";
 import { relocationFixtures, snapshotTree, UNTIL } from "../helpers/relocation-tree.ts";
+import { astralLetters } from "../helpers/unicode-samples.ts";
 
 const { tree, planFile, plan, run } = relocationFixtures();
 
@@ -31,6 +32,18 @@ describe("invalid plans exit 2 and change nothing", () => {
     ["empty moves", { until: UNTIL, moves: [] }],
     ["a NUL character", { until: UNTIL, moves: [{ from: A, to: "src/core/m/b\u0000.ts" }] }],
     ["a quote", { until: UNTIL, moves: [{ from: A, to: 'src/core/m/a"b.ts' }] }],
+    [
+      "a lone high surrogate in a destination",
+      { until: UNTIL, moves: [{ from: A, to: "src/core/m/a\uD800.ts" }] },
+    ],
+    [
+      "a lone low surrogate in a source",
+      { until: UNTIL, moves: [{ from: "src/cli/a\uDC00.ts", to: A_NEW }] },
+    ],
+    [
+      "a reversed surrogate pair",
+      { until: UNTIL, moves: [{ from: A, to: "src/core/m/a\uDC00\uD800.ts" }] },
+    ],
     [
       "destinations that differ only in case",
       {
@@ -71,6 +84,25 @@ describe("invalid plans exit 2 and change nothing", () => {
     expect(result.report.refusals.map((r) => [r.from, r.code])).toEqual([["", "plan-invalid"]]);
     expect(result.report.moves).toEqual([]);
     expectNoWrites(root, before);
+  });
+
+  test("a lone surrogate never reaches the destination another name holds", () => {
+    const taken = "src/core/m/a\uFFFD.ts";
+    const root = tree({ [A]: BODY, [taken]: "export const taken = 1;\n" });
+    const before = snapshotTree(root);
+    const result = run(root, "move", plan([A, "src/core/m/a\uD800.ts"]));
+    expect(result.exitCode).toBe(2);
+    expectNoWrites(root, before);
+  });
+
+  test("a letter of two UTF-16 units, a valid surrogate pair, is a valid path", () => {
+    const [letter] = astralLetters(1);
+    const to = `src/core/m/${letter}.ts`;
+    const root = tree({ [A]: BODY });
+    const result = run(root, "move", plan([A, to]));
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
+    expect(existsSync(join(root, ...to.split("/")))).toBe(true);
   });
 
   test("text that is not JSON and a plan that cannot be read", () => {

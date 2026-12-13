@@ -13,6 +13,7 @@ import { DECLARATION_FILE, unitKind, unitOf } from "../boundaries/units.ts";
 import { listReferenceCandidates, namesWholePath } from "./references.ts";
 import {
   applyEdits,
+  literalContent,
   codeFacts,
   hasDefaultExport,
   parseSource,
@@ -177,7 +178,7 @@ export function movedBytes(
     }
     const specifier = relativeSpecifier(move.to, final);
     if (specifier !== site.specifier)
-      edits.push({ start: site.start, end: site.end, text: specifier });
+      edits.push({ start: site.start, end: site.end, text: literalContent(specifier, site.quote) });
   }
   return { bytes: edits.length === 0 ? source : bytesOf(applyEdits(text, edits)) };
 }

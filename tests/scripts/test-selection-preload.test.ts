@@ -13,7 +13,12 @@ import { join } from "node:path";
 import { MCP_TEST_MODES, rowArguments } from "../../scripts/test-mcp-modes.ts";
 import { readPreloads } from "../../scripts/test-selection/preload.ts";
 import { InputError } from "../../scripts/test-selection/inputs.ts";
-import { fixtureRepo, type FixtureRepo, testFile } from "../helpers/selection-fixture.ts";
+import {
+  BASE_FILES,
+  fixtureRepo,
+  type FixtureRepo,
+  testFile,
+} from "../helpers/selection-fixture.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 
 setDefaultTimeout(120_000);
@@ -282,6 +287,8 @@ describe("selection over preloads", () => {
       mint("o2b-preload-bare-"),
       {
         "package.json": '{"name":"bare","private":true}\n',
+        ".github/linux-test-timings.json": BASE_FILES[".github/linux-test-timings.json"]!,
+        ".github/windows-test-timings.json": BASE_FILES[".github/windows-test-timings.json"]!,
         "src/core/a.ts": "export const a = 1;\n",
         "tests/core/a.test.ts": testFile("../../src/core/a.ts"),
         "tests/core/b.test.ts": testFile(),

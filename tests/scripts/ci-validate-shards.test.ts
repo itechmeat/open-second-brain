@@ -14,9 +14,11 @@
 
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
+import { suiteArgs } from "../../.github/scripts/windows-tests.ts";
+import { stageTimings } from "../../scripts/test-timings.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { runShellCase, type ShellCaseResult } from "../helpers/shell-case.ts";
 import { evaluate } from "../helpers/workflow-expressions.ts";
@@ -28,8 +30,11 @@ const ROOT = resolve(import.meta.dir, "../..");
 const WORKFLOW = join(ROOT, ".github/workflows/ci.yml");
 const RELEASE = join(ROOT, ".github/workflows/release.yml");
 const COVERAGE = join(ROOT, ".github/scripts/shard-coverage.sh");
-const LINUX_TIMINGS = ".github/linux-test-timings.json";
 const WINDOWS_SUITE = ".github/scripts/windows-tests.ts";
+/** Where a job stages a platform's map untouched, and the copy Bun may write. */
+const PRISTINE = (platform: string): string => `$RUNNER_TEMP/staged/${platform}-timings.json`;
+const WRITABLE = (platform: string): string => `$RUNNER_TEMP/timings/${platform}-timings.json`;
+const OTHER = { linux: "windows", windows: "linux" } as const;
 
 const STATIC_JOB = "validate-static";
 const PYTHON_JOB = "validate-python";
@@ -55,12 +60,19 @@ interface Job {
   readonly needs?: string | string[];
   readonly if?: string;
   readonly env?: Record<string, string>;
-  readonly strategy?: { readonly "fail-fast"?: boolean; readonly matrix?: { shard?: unknown } };
+  readonly strategy?: {
+    readonly "fail-fast"?: boolean;
+    readonly matrix?: { shard?: unknown };
+  };
   readonly outputs?: Record<string, string>;
   readonly steps?: ReadonlyArray<Step>;
 }
 
-const jobs = (Bun.YAML.parse(readFileSync(WORKFLOW, "utf8")) as { jobs: Record<string, Job> }).jobs;
+const jobs = (
+  Bun.YAML.parse(readFileSync(WORKFLOW, "utf8")) as {
+    jobs: Record<string, Job>;
+  }
+).jobs;
 
 /** A job's steps with the members of a `parallel` group in place of the group. */
 const steps = (id: string): ReadonlyArray<Step> =>
@@ -73,7 +85,12 @@ describe("ci.yml: validate is one check over its static job and its test shards"
   // verified affected plan to read.
   const matrix = evaluate(
     String(jobs[SHARDS_JOB]?.strategy?.matrix?.shard).replace(/^\$\{\{|\}\}$/g, ""),
-    { needs: { changes: { result: "success" }, plan: { result: "success", outputs: {} } } },
+    {
+      needs: {
+        changes: { result: "success" },
+        plan: { result: "success", outputs: {} },
+      },
+    },
     { cancelled: false, success: true, failure: false },
   );
   const total = Array.isArray(matrix) ? matrix.length : 0;
@@ -107,20 +124,12 @@ describe("ci.yml: validate is one check over its static job and its test shards"
 
   // A cache restored per shard can differ between the shards of one run,
   // and two cuts of two different timings can leave a file out of both.
-  test("every shard cuts by the committed timings file, never a cache", () => {
+  test("every shard cuts by its staged timings, never a cache", () => {
     const all = steps(SHARDS_JOB);
     expect(all.filter((s) => s.uses?.startsWith("actions/cache"))).toEqual([]);
-    const stage = all.filter((s) => s.run?.includes(`cp ${LINUX_TIMINGS} `));
-    expect(stage).toHaveLength(1);
-    const staged = /cp \S+ "([^"]+)"/.exec(stage[0]!.run!)![1]!;
     const suite = all.find((s) => s.run?.includes("bun test"))!.run!;
-    expect(suite).toContain(`timings="${staged}"`);
+    expect(suite).toContain(`timings="${WRITABLE("linux")}"`);
     expect(suite).toContain('--timings="$timings" --update-timings');
-
-    const committed = JSON.parse(readFileSync(join(ROOT, LINUX_TIMINGS), "utf8")) as {
-      files?: Record<string, number>;
-    };
-    expect(Object.keys(committed.files ?? {}).length).toBeGreaterThan(0);
   });
 
   test("the aggregate carries the name validate, waits for its jobs, and runs even on cancel", () => {
@@ -144,7 +153,10 @@ describe("ci.yml: validate is one check over its static job and its test shards"
       const all = jobs[id]!.steps!;
       const checkout = all.findIndex((s) => s.uses?.startsWith("actions/checkout@"));
       const script = all.findIndex((s) => s.run?.includes(".github/scripts/"));
-      expect({ id, before: checkout < script && checkout >= 0 }).toEqual({ id, before: true });
+      expect({ id, before: checkout < script && checkout >= 0 }).toEqual({
+        id,
+        before: true,
+      });
       expect(all[checkout]!.if?.replace(/\s+/g, "")).toBe("${{always()}}");
     }
   });
@@ -237,13 +249,22 @@ describe("ci.yml: validate is one check over its static job and its test shards"
       for (const step of suites) {
         // One command line: its words mean the same to PowerShell and bash.
         const run = step.run!.trim();
-        expect({ id, step: step.name, shell: step.shell, one: !run.includes("\n") }).toEqual({
+        expect({
+          id,
+          step: step.name,
+          shell: step.shell,
+          one: !run.includes("\n"),
+        }).toEqual({
           id,
           step: step.name,
           shell: "pwsh",
           one: true,
         });
-        expect({ id, step: step.name, script: run.startsWith(`bun ${WINDOWS_SUITE} `) }).toEqual({
+        expect({
+          id,
+          step: step.name,
+          script: run.startsWith(`bun ${WINDOWS_SUITE} `),
+        }).toEqual({
           id,
           step: step.name,
           script: true,
@@ -265,7 +286,10 @@ describe("ci.yml: validate is one check over its static job and its test shards"
       const pins = pinsOf(id);
       const onWindows = pins.filter((s) => !/runner\.os\s*!=\s*'Windows'/.test(s.if ?? ""));
       expect({ id, pins: onWindows.length }).toEqual({ id, pins: 1 });
-      expect({ id, bin: onWindows[0]!.run!.includes("/bin") }).toEqual({ id, bin: false });
+      expect({ id, bin: onWindows[0]!.run!.includes("/bin") }).toEqual({
+        id,
+        bin: false,
+      });
     }
   });
 
@@ -287,7 +311,11 @@ describe("ci.yml: validate is one check over its static job and its test shards"
           step.run?.includes("test-selection.ts run") === true ||
           step.run?.includes(WINDOWS_SUITE) === true;
         if (!records && !(tests && !step.run!.includes("test-watchdog.sh"))) continue;
-        expect({ id, step: step.name, dir: step.env?.["O2B_TEST_INFLIGHT_DIR"] }).toEqual({
+        expect({
+          id,
+          step: step.name,
+          dir: step.env?.["O2B_TEST_INFLIGHT_DIR"],
+        }).toEqual({
           id,
           step: step.name,
           dir: INFLIGHT,
@@ -325,7 +353,10 @@ function expectReadsEveryNeed(id: string): void {
   const read = Object.values(first.env ?? {})
     .map((value) => /^\$\{\{\s*needs\.([\w-]+)\.result\s*\}\}$/.exec(value)?.[1])
     .filter((name): name is string => name !== undefined);
-  expect({ id, read: read.toSorted() }).toEqual({ id, read: needsOf(agg).toSorted() });
+  expect({ id, read: read.toSorted() }).toEqual({
+    id,
+    read: needsOf(agg).toSorted(),
+  });
   expect(first.if?.replace(/\s+/g, "")).toBe("${{always()}}");
 }
 
@@ -367,7 +398,10 @@ describe("the exit of a step's script", () => {
   test.skipIf(process.platform === "win32")(
     "a script that outlives its deadline is no exit at all",
     async () => {
-      const run = await runShellCase("sleep 5; exit 0", { shell: "bash", timeoutMs: 200 });
+      const run = await runShellCase("sleep 5; exit 0", {
+        shell: "bash",
+        timeoutMs: 200,
+      });
       expect(run.timedOut).toBe(true);
       expect(() => exitOf(run)).toThrow();
     },
@@ -400,7 +434,10 @@ describe("ci.yml: an aggregate fails a cancelled run", () => {
       );
       expect(cancel).toHaveLength(1);
       if (process.platform === "win32") return;
-      const run = await runShellCase(cancel[0]!.run!, { shell: "bash", shellArgs: ["-e"] });
+      const run = await runShellCase(cancel[0]!.run!, {
+        shell: "bash",
+        shellArgs: ["-e"],
+      });
       expect(exitOf(run)).toBe(1);
     });
   }
@@ -417,7 +454,11 @@ describe.skipIf(process.platform === "win32")("shard-coverage.sh", () => {
   } {
     const repo = mkTemp("o2b-shard-coverage-");
     const git = (...args: string[]) =>
-      spawnSync("git", args, { cwd: repo, encoding: "utf8", env: { ...process.env } });
+      spawnSync("git", args, {
+        cwd: repo,
+        encoding: "utf8",
+        env: { ...process.env },
+      });
     git("init", "-q");
     for (const file of [...TRACKED, "tests/helpers/util.ts"]) {
       mkdirSync(dirname(join(repo, file)), { recursive: true });
@@ -437,7 +478,10 @@ describe.skipIf(process.platform === "win32")("shard-coverage.sh", () => {
       {
         cwd: repo,
         encoding: "utf8",
-        env: { PATH: process.env["PATH"] ?? "", TMPDIR: process.env["TMPDIR"] ?? "/tmp" },
+        env: {
+          PATH: process.env["PATH"] ?? "",
+          TMPDIR: process.env["TMPDIR"] ?? "/tmp",
+        },
       },
     );
     return { status: run.status, out: `${run.stdout}${run.stderr}` };
@@ -481,10 +525,191 @@ describe.skipIf(process.platform === "win32")("shard-coverage.sh", () => {
   });
 });
 
-test("the committed Linux timings name only test files that exist", () => {
-  const committed = JSON.parse(readFileSync(join(ROOT, LINUX_TIMINGS), "utf8")) as {
-    files: Record<string, number>;
-  };
-  const gone = Object.keys(committed.files).filter((f) => !existsSync(join(ROOT, f)));
-  expect(gone).toEqual([]);
+const isSuite = (s: Step): boolean =>
+  s.run?.includes("bun test") === true ||
+  s.run?.includes("test-selection.ts run") === true ||
+  s.run?.includes(WINDOWS_SUITE) === true;
+
+/**
+ * The command a suite step starts, one argument a line: its own text, or
+ * for a Windows suite step the `bun` arguments
+ * `.github/scripts/windows-tests.ts` passes, with the runner's temp folder
+ * written as `$RUNNER_TEMP` and every path quoted the way a shell step
+ * quotes it.
+ */
+function suiteCommand(run: string): string {
+  const mode = /^bun \S+windows-tests\.ts (full|affected) /.exec(run.trim())?.[1];
+  if (mode === undefined) return run;
+  const args = suiteArgs(mode as "full" | "affected", 1, "$RUNNER_TEMP").map((arg) =>
+    arg.replaceAll("\\", "/"),
+  );
+  const lines = [`bun ${args[0]}`];
+  for (let i = 1; i < args.length; i++) {
+    const arg = args[i]!;
+    if (arg === "--timings-in" || arg === "--timings-out") lines.push(`${arg} "${args[++i]}"`);
+    else if (arg.startsWith("--timings="))
+      lines.push(`--timings="${arg.slice(10)}" --update-timings`);
+    else if (arg !== "--update-timings") lines.push(arg);
+  }
+  return lines.join("\n");
+}
+
+const stageLine = (platform: string): string =>
+  `bun scripts/test-timings.ts stage --platform ${platform} --out "${PRISTINE(platform)}"`;
+
+describe("ci.yml: every timing consumer reads the staged map of its own platform", () => {
+  const SHARD_JOBS = [
+    ["validate-tests", "linux"],
+    ["windows-tests", "windows"],
+    ["recover-linux", "linux"],
+    ["recover-windows", "windows"],
+  ] as const;
+
+  test.each(SHARD_JOBS)(
+    "%s stages %s once, before any suite, for every selection",
+    (id, platform) => {
+      const all = steps(id);
+      const stages = all.filter((s) => s.run?.includes("scripts/test-timings.ts stage"));
+      expect(stages).toHaveLength(1);
+      const stage = stages[0]!;
+      expect(stage.if).toBeUndefined();
+      expect(stage.run).toContain(stageLine(platform));
+      expect(stage.run).toContain(`cp "${PRISTINE(platform)}" "${WRITABLE(platform)}"`);
+      const at = all.indexOf(stage);
+      const suites = all.filter(isSuite);
+      expect(suites.length).toBeGreaterThan(0);
+      for (const suite of suites) expect(all.indexOf(suite)).toBeGreaterThan(at);
+    },
+  );
+
+  test.each(SHARD_JOBS)(
+    "%s never reads a starting map, a run file or the %s map of the other platform",
+    (id, platform) => {
+      for (const step of steps(id)) {
+        const run = step.run ?? "";
+        expect({
+          id,
+          step: step.name,
+          base: run.includes("-test-timings.json"),
+        }).toEqual({
+          id,
+          step: step.name,
+          base: false,
+        });
+        expect(run.includes(".github/test-timings")).toBe(false);
+        expect(run.includes(`${OTHER[platform]}-timings.json`)).toBe(false);
+      }
+    },
+  );
+
+  test.each(SHARD_JOBS)(
+    "%s hands Bun only the writable copy and uploads what Bun wrote",
+    (id, platform) => {
+      const all = steps(id);
+      for (const suite of all.filter(isSuite)) {
+        const run = suiteCommand(suite.run!);
+        const inputs = run
+          .split("\n")
+          .filter((line) => /timings(?:-in|-out)?=|--timings-(?:in|out) /.test(line));
+        expect(inputs.length).toBeGreaterThan(0);
+        for (const line of inputs) expect(line).not.toContain(PRISTINE(platform));
+        if (run.includes("bun test")) {
+          expect([...run.matchAll(/--shard=/g)]).toHaveLength(1);
+          expect(run).toMatch(/--timings="[^"]+" --update-timings/);
+          expect(run).toContain(WRITABLE(platform));
+        } else {
+          // An affected slice runs its assigned files: no second cut.
+          expect(run).not.toContain("--shard=");
+          expect(run).toContain(`--timings-in "${WRITABLE(platform)}"`);
+          expect(run).toContain(`--timings-out "${WRITABLE(platform)}"`);
+        }
+      }
+      const uploads = all.filter(
+        (s) =>
+          s.uses?.startsWith("actions/upload-artifact@") &&
+          String(s.with?.["name"]).includes("-timings-"),
+      );
+      expect(uploads).toHaveLength(1);
+      // The timings Bun wrote, and beside them what an affected slice observed.
+      const paths = String(uploads[0]!.with?.["path"]).trim().split("\n");
+      expect(paths[0]).toBe(`\${{ runner.temp }}/timings/${platform}-timings.json`);
+      expect(paths.slice(1).every((p) => p === "${{ runner.temp }}/timings/observed.txt")).toBe(
+        true,
+      );
+    },
+  );
+
+  test("the Linux shard reads an untouched copy against the pristine staged map", () => {
+    const suite = steps(SHARDS_JOB).find((s) => s.run?.includes("bun test"))!.run!;
+    expect(suite).toContain(`cmp -s "${PRISTINE("linux")}" "$timings"`);
+  });
+
+  test.each([AGGREGATE, "windows"])(
+    "%s checks every upload against the staged map of the platform it names",
+    (id) => {
+      const all = steps(id);
+      const stage = all.filter((s) => s.run?.includes("scripts/test-timings.ts stage"));
+      expect(stage).toHaveLength(1);
+      for (const platform of ["linux", "windows"])
+        expect(stage[0]!.run).toContain(stageLine(platform));
+      const at = all.indexOf(stage[0]!);
+      const setup = all.findIndex((s) => s.uses?.startsWith("oven-sh/setup-bun@"));
+      expect(setup).toBeGreaterThan(-1);
+      expect(setup).toBeLessThan(at);
+      const checks = all.filter((s) => s.run?.includes("shard-coverage.sh"));
+      expect(checks.length).toBeGreaterThan(0);
+      for (const check of checks) {
+        expect(all.indexOf(check)).toBeGreaterThan(at);
+        const platform = /--platform (linux|windows)/.exec(check.run!)![1]!;
+        expect(check.run).toContain(`--committed "${PRISTINE(platform)}"`);
+      }
+    },
+  );
+});
+
+/** A version 1 map's files with slash keys. */
+function parseMap(path: string): Record<string, number> {
+  const files = (JSON.parse(readFileSync(path, "utf8")) as { files: Record<string, number> }).files;
+  return Object.fromEntries(Object.entries(files).map(([k, v]) => [k.replaceAll("\\", "/"), v]));
+}
+
+/** An independent replay: the starting map, then each run file in numeric order. */
+function expected(platform: string, tracked: ReadonlySet<string>): Record<string, number> {
+  const weights = parseMap(join(ROOT, ".github", `${platform}-test-timings.json`));
+  const dir = join(ROOT, ".github", "test-timings", platform);
+  const ids = existsSync(dir)
+    ? readdirSync(dir)
+        .map((name) => BigInt(name.replace(/\.json$/, "")))
+        .toSorted((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+    : [];
+  for (const id of ids) {
+    for (const [key, sample] of Object.entries(parseMap(join(dir, `${id}.json`)))) {
+      const old = weights[key];
+      weights[key] = old === undefined ? sample : Number((BigInt(old) + BigInt(sample) + 1n) / 2n);
+    }
+  }
+  return Object.fromEntries(
+    Object.entries(weights)
+      .filter(([key]) => tracked.has(key))
+      .toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+  );
+}
+
+describe("the staged maps of this checkout", () => {
+  test.each(["linux", "windows"])(
+    "the %s map stages to the replayed tracked weights",
+    (platform) => {
+      const listed = spawnSync("git", ["ls-files", "-z", "--", "tests/*.test.ts"], {
+        cwd: ROOT,
+        encoding: "utf8",
+      });
+      expect(listed.status).toBe(0);
+      const tracked = new Set(listed.stdout.split("\0").filter(Boolean));
+      const staged = JSON.parse(stageTimings(ROOT, platform)) as {
+        files: Record<string, number>;
+      };
+      expect(Object.entries(staged.files)).toEqual(Object.entries(expected(platform, tracked)));
+      expect(Object.keys(staged.files).length).toBeGreaterThan(0);
+    },
+  );
 });

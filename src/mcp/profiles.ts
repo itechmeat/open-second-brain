@@ -18,6 +18,8 @@
  */
 
 import type { RuntimeCapabilityWindow } from "./capabilities.ts";
+import { windowTools, writerSet } from "./registrations/compose.ts";
+import { TOOL_OWNERS } from "./registrations/owners.ts";
 import type { ToolScope } from "./tool-contract.ts";
 
 export interface ToolSurfaceProfile {
@@ -27,15 +29,15 @@ export interface ToolSurfaceProfile {
   readonly window?: RuntimeCapabilityWindow;
 }
 
-/** The always-loaded Brain writer/reader set (writer scope parity). */
-const WRITER_SET = [
-  "brain_apply_evidence",
-  "brain_pulse",
-  "brain_context",
-  "brain_feedback",
-  "brain_note",
-  "brain_pinned_context",
-] as const;
+const TOOL_REGISTRATIONS = TOOL_OWNERS.flat();
+
+/**
+ * The always-loaded Brain writer/reader set (writer scope parity), in the
+ * order each tool's registration gives it (`writer`). The hard windows
+ * below start with it and go on with the tools each window adds, in the
+ * order their registrations give (`windows`).
+ */
+const WRITER_SET = writerSet(TOOL_REGISTRATIONS);
 
 export const TOOL_SURFACE_PROFILES: Readonly<Record<string, ToolSurfaceProfile>> = Object.freeze({
   full: Object.freeze({
@@ -58,14 +60,7 @@ export const TOOL_SURFACE_PROFILES: Readonly<Record<string, ToolSurfaceProfile>>
     description: "Memory read/write surface for recall-heavy hosts; no admin tools.",
     scope: "full",
     window: Object.freeze({
-      allowedTools: Object.freeze([
-        ...WRITER_SET,
-        "brain_search",
-        "brain_recall_gate",
-        "brain_recall_feedback",
-        "brain_context_pack",
-        "brain_artifact_get",
-      ]),
+      allowedTools: Object.freeze([...WRITER_SET, ...windowTools(TOOL_REGISTRATIONS, "recall")]),
     }),
   }),
   minimal: Object.freeze({
@@ -73,7 +68,7 @@ export const TOOL_SURFACE_PROFILES: Readonly<Record<string, ToolSurfaceProfile>>
     description: "Floor surface for constrained hosts: writers, context, search.",
     scope: "full",
     window: Object.freeze({
-      allowedTools: Object.freeze([...WRITER_SET, "brain_search"]),
+      allowedTools: Object.freeze([...WRITER_SET, ...windowTools(TOOL_REGISTRATIONS, "minimal")]),
     }),
   }),
 });
