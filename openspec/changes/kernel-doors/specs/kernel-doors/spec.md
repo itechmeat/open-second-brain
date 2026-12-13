@@ -46,25 +46,34 @@ The paths door SHALL provide the following new synchronous API. Composition supp
 - **WHEN** the caller passes a resolved vault root to the note operation or an observation time to a time operation
 - **THEN** the following signatures suffice without any unrelated fields
 
-```ts
-type NoteContext = { readonly vaultRoot: string }
-type TimeContext = { readonly nowMs: number }
+    type NoteContext = { readonly vaultRoot: string }
+    type TimeContext = { readonly nowMs: number }
 
-function resolveNotePathIn(context: NoteContext, relPath: string, options?: ResolveNotePathOptions): string
-function isoSecondAt(context: TimeContext): string
-function isoDateAt(context: TimeContext): string
-function compactRunStampAt(context: TimeContext): string
-function relativeAgeAt(context: TimeContext, isoTimestamp: string): string
-```
+    function resolveNotePathIn(context: NoteContext, relPath: string, options?: ResolveNotePathOptions): string
+    function isoSecondAt(context: TimeContext): string
+    function isoDateAt(context: TimeContext): string
+    function compactRunStampAt(context: TimeContext): string
+    function relativeAgeAt(context: TimeContext, isoTimestamp: string): string
 
 ### Requirement: Explicit vault root
 
-The root SHALL be a fully qualified native path. Reject a missing, relative or drive-dependent root before filesystem access. For a vault-relative input, the result, refusal, readable predicate and missing-file policy SHALL match `resolveNotePath` with that explicit root and options. No input may cause a fallback to the working directory.
+The root SHALL be a fully qualified native path. Before filesystem access, `resolveNotePathIn` SHALL reject a missing context or a missing, non-string, empty, blank, relative or drive-dependent root. For a vault-relative input, the result, refusal, readable predicate and missing-file policy SHALL match `resolveNotePath` with that explicit root and options. No input may cause a fallback to the working directory.
 
 #### Scenario: Interleaved roots
 
 - **WHEN** the same relative name exists under two roots and calls alternate between them
 - **THEN** each result is the canonical path under the supplied root and denying access in one call changes no later result
+
+#### Scenario: Native path rules
+
+- **WHEN** the host is Windows
+- **THEN** a fully qualified drive path or complete UNC share qualifies as a root, and a lone drive, drive-relative root, current-drive root or incomplete UNC share is refused
+- **AND** a drive-relative `relPath` is refused before delegation even with `mustExist: false`
+
+#### Scenario: A colon in a POSIX filename
+
+- **WHEN** the host uses POSIX paths and `C:note.md` exists under an absolute root
+- **THEN** the name is resolved as a filename under that root with the same result as `resolveNotePath`
 
 #### Scenario: Refusal and absence
 
@@ -74,7 +83,12 @@ The root SHALL be a fully qualified native path. Reject a missing, relative or d
 
 ### Requirement: Explicit observation time
 
-The instant SHALL be supplied in Unix milliseconds. Each time operation SHALL give the corresponding existing operation's result with that instant passed explicitly, including UTC truncation and the relative-age thresholds. A missing instant SHALL fail without consulting ambient defaults.
+Before delegation, `isoSecondAt`, `isoDateAt`, `compactRunStampAt` and `relativeAgeAt` SHALL throw if the context or `nowMs` is missing, `nowMs` is not a finite number or `Number.isNaN(new Date(context.nowMs).getTime())` is true. For valid Unix milliseconds, including zero, each SHALL match its legacy operation at that instant, including UTC truncation and relative-age thresholds. None SHALL consult the ambient clock.
+
+#### Scenario: Invalid observation time
+
+- **WHEN** any of the four operations receives no context, a context without `nowMs` or a value of `"0"`, `NaN`, `Infinity`, `-Infinity` or `1e20` for `nowMs`
+- **THEN** it throws before calling the corresponding legacy operation, even for invalid timestamp text passed to `relativeAgeAt`
 
 #### Scenario: The instant crosses midnight
 

@@ -32,7 +32,9 @@ Paths are relative to the integrated base. Check off completed work and resume a
 
 ## 0. Preconditions
 
-- [ ] 0.1 Read this change, the project rules, the module conventions and catalogue, and the module and timing sections of `CLAUDE.md`. Confirm the relocation, boundary, cycle, snapshot, smoke, store and plugin commands and the pinned property library in the integrated tree. Check `tests/helpers/temp-dir.ts` and the verification scope in `docs/verification.md`.
+Implementation starts only after the pull request for `chore/relocation-and-verification-tools` has merged into `main` with both `scripts/plugin-surface.ts` and `docs/verification.md`.
+
+- [ ] 0.1 Verify both prerequisite files on the integrated base. Read this change, `openspec/project.md`, `docs/module-conventions.md` including T1 to T4, the module catalogue and the module and timing sections of `CLAUDE.md`. Confirm the relocation, boundary, cycle, snapshot, smoke, store and plugin commands in the integrated tree. Check `tests/helpers/temp-dir.ts` and the verification scope in `docs/verification.md`.
 - [ ] 0.2 Inspect `git status --short --untracked-files=all` and the base diff. Distinguish original files, absent new paths, consistent partial results and unrelated collisions. Preserve correct partial work. If already archived, verify section 7 from the archive and continue with the outstanding checks. Never archive twice.
 - [ ] 0.3 On the unchanged base run Decision 7, the catalogue checks, the base-aware boundary check, report and cycle commands from Decision 4. Save the original import inventory, reports, test results and path list outside the checkout. On resume recover missing evidence from the base, never from a partially moved tree.
 - [ ] 0.4 Materialise the plan in a temporary directory and set `PLAN` to its path. Run Decision 5's partition command on the base. Inspect both previews of Decision 2 on the current tree. Expect fresh moves or a consistent mix of fresh and already moved files. A destination written before interruption must match its expected bytes. A removed shim is outside this step. Verify existing destinations even if the tool reports a completed move.
@@ -40,7 +42,7 @@ Paths are relative to the integrated base. Check off completed work and resume a
 ## 1. Contract tests
 
 - [ ] 1.1 For “Named kernel doors”, “Explicit context”, “Explicit vault root” and “Explicit observation time”, establish the surface and interleaving tests of Decision 6. Run `bun test tests/contract/kernel-*.test.ts` and `bunx tsc --noEmit -p .`. On a fresh start the doors are absent. As they appear, demonstrate each behavioural assertion independently of import failures.
-- [ ] 1.2 For “File observations and discovery”, prepare the page and its numbered cases including the generated law, reachability evidence and defective comparator. Include the text and integrity cases. Use the existing evidence for the compatibility requirement.
+- [ ] 1.2 For “File observations and discovery”, prepare the page and its numbered cases including the seeded generator in `tests/contract/kernel-fs.test.ts`, both population checks and the defective comparator from Decision 6. Add no dependencies. Include the text and integrity cases. Use the existing evidence for the compatibility requirement.
 
 ## 2. Mechanical relocation
 
@@ -62,12 +64,12 @@ Paths are relative to the integrated base. Check off completed work and resume a
 ## 5. Acceptance
 
 - [ ] 5.1 Repeat Decision 7 on the finished tree and compare with section 0. Confirm every named positive and negative case ran, including start-up and all released-store versions. No fixture, snapshot, smoke exclusion or cut list differs from the base.
-- [ ] 5.2 Run the local gate, each command separately. Require success for `bun run test`, `bunx tsc --noEmit -p .`, `bun run lint`, `bun run fmt:check`, `bun run check:paths`, `bun run sync-plugin-mirrors:check`, `bun run scripts/sync-version.ts --check`, `bun run catalog:check`, `bun run link-ratchet:check` and `bun run pack:check`. Inspect path findings because the path report alone does not fail on a finding. Keep the existing checks intact.
+- [ ] 5.2 After final generation, run each local gate separately. Require success for `bun run test`, `bunx tsc --noEmit -p .`, `bun run lint`, `bun run fmt:check`, `bun run check:paths:strict`, `bun run sync-plugin-mirrors:check`, `PATH="$PWD/scripts:$PATH" python -m unittest discover -s tests/python -v`, `bun run check:hermes-scan`, `bun run boundaries:check -- --base origin/main`, `bun run scripts/sync-version.ts --check`, `bun run catalog:check`, `bun run link-ratchet:check` and `bun run pack:check`. Require the verbose test output to show `test_static_schemas_match_live_tools_list` ran and passed. A missing or skipped test fails acceptance. Keep the existing checks intact.
 - [ ] 5.3 Run `openspec validate kernel-doors --strict` while active. Check `git diff --name-only origin/main` together with `git status --short --untracked-files=all` against both implementation allowlists. Account for every extra or missing file.
 
 ## 6. Summary
 
-- [ ] 6.1 Record the R1 exception and its end condition, actual shared paths and reconciliations, observed graph and baseline deltas, drift from the original measurements, all gate results and any remaining discrepancies. Identify the legacy calls that will require explicit inputs during migration.
+- [ ] 6.1 In `openspec/changes/kernel-doors/review.md` record the R1 exception and its end condition, actual shared paths and reconciliations, observed graph and baseline deltas, drift from the original measurements, all gate results and any remaining discrepancies. Identify the legacy calls that will require explicit inputs during migration. Also state the R1 exception and its end condition in the pull request description.
 
 ## 7. Archive in the same pull request
 
@@ -78,7 +80,7 @@ Paths are relative to the integrated base. Check off completed work and resume a
 
 Confirm the Linux and Windows results include the new tests. A missing shard result is no timing measurement. Resolve platform failures without weakening the evidence.
 
-New paths initially weigh the median. Apply the repository's timing procedure in force on the integrated base. If refreshes are centralised, leave both files unchanged here and report slow paths for the scheduled fold. Otherwise:
+New paths initially weigh the median. Apply the repository's timing procedure in force on the integrated base. If refreshes are centralised, leave both files unchanged here and report slow paths for the scheduled fold. Otherwise apply the following thresholds.
 
 - When any new file exceeds 5000 milliseconds on Windows, fold that run once with `.github/scripts/windows-timings.sh <run-id>` into `.github/windows-test-timings.json`. At or below the threshold throughout, leave it alone.
 - Leave `.github/linux-test-timings.json` alone unless the Linux shard summaries show imbalance. In that case fold that run once with `.github/scripts/linux-timings.sh <run-id>`. A slow Windows file alone causes no Linux edit.

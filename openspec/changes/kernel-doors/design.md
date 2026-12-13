@@ -43,19 +43,17 @@ Their relative import keeps its spelling and resolves to the relocated sibling.
 The other moved files have no source dependencies. None has a default export.
 The unchanged basenames also keep bare filename references meaningful.
 
-```json
-{
-  "until": "all imports of this path have been migrated and no open change uses it",
-  "moves": [
-    { "from": "src/core/fs-identity.ts", "to": "src/core/fs/fs-identity.ts" },
-    { "from": "src/core/fs-stamp.ts", "to": "src/core/fs/fs-stamp.ts" },
-    { "from": "src/core/brain/text/normalize.ts", "to": "src/core/text/normalize.ts" },
-    { "from": "src/core/brain/content-hash.ts", "to": "src/core/integrity/content-hash.ts" },
-    { "from": "src/core/brain/note-path.ts", "to": "src/core/paths/note-path.ts" },
-    { "from": "src/core/brain/time.ts", "to": "src/core/paths/time.ts" }
-  ]
-}
-```
+    {
+      "until": "all imports of this path have been migrated and no open change uses it",
+      "moves": [
+        { "from": "src/core/fs-identity.ts", "to": "src/core/fs/fs-identity.ts" },
+        { "from": "src/core/fs-stamp.ts", "to": "src/core/fs/fs-stamp.ts" },
+        { "from": "src/core/brain/text/normalize.ts", "to": "src/core/text/normalize.ts" },
+        { "from": "src/core/brain/content-hash.ts", "to": "src/core/integrity/content-hash.ts" },
+        { "from": "src/core/brain/note-path.ts", "to": "src/core/paths/note-path.ts" },
+        { "from": "src/core/brain/time.ts", "to": "src/core/paths/time.ts" }
+      ]
+    }
 
 Use `bun scripts/relocate.ts check --plan "$PLAN" --json` and
 `bun scripts/relocate.ts move --plan "$PLAN" --dry-run --json` before the write.
@@ -99,16 +97,21 @@ Delegate to the existing note and time functions with explicit arguments.
 Keep a single implementation of each format, refusal and threshold.
 In order, the time counterparts are `isoSecond`, `isoDate`, `compactRunStamp` and `relativeAge`.
 The last receives the timestamp first and the supplied instant second.
-Use the original millisecond value even when it is zero. Neither an omitted context nor a missing field can invoke a legacy default.
+Before delegating, all four `*At` functions must throw for a missing context or a missing, non-number, non-finite or out-of-range `nowMs`.
+Read `nowMs` once. Require `typeof nowMs === "number"` and `Number.isFinite(nowMs)` before constructing a date.
+Construct `const date = new Date(nowMs)` and throw if `Number.isNaN(date.getTime())`. Pass that same validated date to the legacy operation.
+Pass epoch zero through unchanged. Never fall back to the clock.
 The old default parameters remain accessible through the shims and inside the module.
 The new names prevent a mechanical rewrite from silently accepting a different calling convention.
 
 Use the existing note options, including the POSIX relative name seen by `readable`.
 Preserve the existing missing-path branch with `mustExist: false`, including its lexical return before any realpath check.
 Do not create a note, resolve a profile, change the active directory or infer a root.
-Windows drive-qualified absolute and complete network share roots are explicit.
-A lone drive, a drive-relative path or a root relative to the current drive is not.
-Reject a drive-relative note argument that could invoke a per-drive current directory.
+Before filesystem access reject a missing context or a missing, non-string, empty, blank or relative `vaultRoot`, even with `mustExist: false`.
+Apply drive-letter and UNC checks only on Windows (`process.platform === "win32"`).
+Accept drive-qualified absolute roots and complete UNC shares. Reject lone drives, drive-relative roots, current-drive roots and incomplete UNC shares.
+Only on Windows, reject a drive-relative `relPath` before delegation to avoid a per-drive current directory.
+On POSIX accept absolute roots beginning with `/`, including `/` itself, and preserve colons in filenames.
 Keep the resolver's own comparison and native result spelling for actual vault data.
 
 For generic file observations, hashing and discovery, callers supply already resolved absolute native paths wherever a filesystem path is needed.
@@ -134,10 +137,8 @@ No new feature catalogue entry is due.
 Use the archived catalogue aid, with `AID` set to the unique `openspec/changes/archive/*-module-catalogue/measure.py`.
 Run both commands and require `RESULT pass`.
 
-```sh
-python3 -I "$AID" check docs/module-catalogue.json
-python3 -I "$AID" doc docs/module-catalogue.json docs/module-catalogue.md
-```
+    python3 -I "$AID" check docs/module-catalogue.json
+    python3 -I "$AID" doc docs/module-catalogue.json docs/module-catalogue.md
 
 A missing feeding unit or a different declared tier fails the first. A stale dependency cell fails the second.
 Use temporary copies of the inputs for these controls.
@@ -196,27 +197,25 @@ The relocation tool excludes `openspec/changes/`. Do not edit historical notes.
 The two catalogue files follow Decision 4. For the boundary files, this read-only command names the shared partitions from the pre-move graph.
 Use the plan in Decision 2. On resume use the saved base graph or run on a temporary copy of the integrated base with its dependencies available.
 
-```sh
-bun -e '
-import { buildGraph } from "./scripts/boundaries/graph.ts"
-import { unitOf } from "./scripts/boundaries/units.ts"
-const { moves } = await Bun.file(process.argv[1]).json()
-const moved = new Set(moves.map(m => m.from))
-const roots = new Set(moves.map(m => unitOf(m.to)))
-const g = buildGraph(".")
-if (g.errors.length) throw Error(JSON.stringify(g.errors))
-const files = new Set()
-for (const { from, to, external } of [...g.edges, ...g.importerEdges]) {
-  if (external || moved.has(from)) continue
-  const target = unitOf(to)
-  const source = from.startsWith("src/") ? unitOf(from) : null
-  if (source === target && roots.has(target)) continue
-  if (moved.has(to) || roots.has(target))
-    files.add("boundaries/baseline/" + (source ?? target) + ".jsonl")
-}
-console.log(files.size, [...files].sort().join("\n"))
-' "$PLAN"
-```
+    bun -e '
+    import { buildGraph } from "./scripts/boundaries/graph.ts"
+    import { unitOf } from "./scripts/boundaries/units.ts"
+    const { moves } = await Bun.file(process.argv[1]).json()
+    const moved = new Set(moves.map(m => m.from))
+    const roots = new Set(moves.map(m => unitOf(m.to)))
+    const g = buildGraph(".")
+    if (g.errors.length) throw Error(JSON.stringify(g.errors))
+    const files = new Set()
+    for (const { from, to, external } of [...g.edges, ...g.importerEdges]) {
+      if (external || moved.has(from)) continue
+      const target = unitOf(to)
+      const source = from.startsWith("src/") ? unitOf(from) : null
+      if (source === target && roots.has(target)) continue
+      if (moved.has(to) || roots.has(target))
+        files.add("boundaries/baseline/" + (source ?? target) + ".jsonl")
+    }
+    console.log(files.size, [...files].sort().join("\n"))
+    ' "$PLAN"
 
 Today it prints 48 paths. These are `boundaries/baseline/<unit>.jsonl` for the following units, grouped by common prefix.
 The command determines the list on a newer base. A shifted count alone is harmless.
@@ -266,19 +265,29 @@ Give each a numbered door test. Omit dependencies from the page.
 | 4. Discovery observes repository order and boundaries | Root ignore overrides the local exclude file. Nested ignore can override the root. Compare an ordinary directory with one containing a repository marker file and one containing a marker directory. |
 | 5. Broken patterns and unreadable layers remain visible | A malformed bracket on the second line reports the source and line while a good rule still works. A directory in place of an ignore file gives the no-line warning. An absent file is silent. |
 
-Exercise a real law with the pinned `fast-check` library.
-For generated known positive inode and device pairs, identity equality agrees with exact pair equality and is symmetric.
-Use a reproducible seed, include equal pairs and high adjacent inodes deliberately, and assert both populations are reached.
-The same oracle must reject a synthetic comparator that rounds to numbers on the high pair.
-This is ordinary tier 1 evidence. No tier 2 model, job or dependency change is due.
+Implement a deterministic generator with a fixed seed directly in `tests/contract/kernel-fs.test.ts`. Add no dependencies.
+Generate pairs of identities with positive `bigint` values for both `dev` and `ino`. Vary each field independently.
+Include equal identities and same-device identities with adjacent inodes above `2^53` that round to the same number, such as `2n ** 53n + 4n` and `2n ** 53n + 5n`.
+Count both populations in the generated cases and assert each count is positive.
+For every case check that `sameIdentity` and `sameDevIno` are symmetric and agree with `a.dev === b.dev && a.ino === b.ino`.
+Assert that the same oracle rejects a synthetic comparator that converts both fields to `Number` before comparison on the adjacent pair.
+This is tier 1 evidence. No tier 2 model or job is due.
 
 | Other door | Independent cases |
 | --- | --- |
 | Text | Normalisation folds case and compatibility forms without trimming. A transposition is near, a distant name has no suggestion, and reversing tied candidates leaves the lexically first result. |
 | Integrity | Check a known SHA-256 vector in memory and from a temporary file. Reordered object keys verify against the same seal, reordered arrays fail. Trimmed principle and scope hash with a line feed between them. A changed scope mismatches, missing legacy hash passes without invented evidence. |
 | Integrity | The same mismatch under off, warn and fail gives the corresponding verdict and evidence. A blank diagnostic throws the exported error before appending. A valid multiline detail formats on one line. |
-| Paths | Alternate A, B, A using two temporary vaults with identically named notes. Compare exact canonical results and predicate arguments. Exercise the delta's refusals, an optional absent file and an escaping directory link, using a junction on Windows. A relative root is refused even with optional existence. On Windows contrast a fully qualified temporary root with its drive-relative and current-drive forms. |
-| Paths | Use the midnight sequence in the delta, epoch zero and distinct observation times for one timestamp. Check literal output including a run stamp and a minute boundary. Missing context must fail. File age distinguishes a missing file from a future mtime and negative fractional days round down. |
+| Paths | Alternate A, B, A using two temporary vaults with identically named notes. Compare exact canonical results and predicate arguments. Exercise the delta's refusals, an optional absent file and an escaping directory link, using a junction on Windows. |
+| Paths | Use the midnight sequence in the delta, epoch zero and distinct observation times for one timestamp. Check literal output including a run stamp and a minute boundary. File age distinguishes a missing file from a future mtime and negative fractional days round down. |
+
+Exercise the following runtime cases through the paths door.
+
+- With `mustExist: false`, reject a missing `NoteContext` and missing, non-string, empty, whitespace-only and relative `vaultRoot` values before filesystem access.
+- On Windows CI accept a fully qualified temporary root and reject its drive-relative and current-drive forms. Reject `C:`, `\\server` and `\\server\` as roots. With a valid root reject both `C:note.md` and `D:note.md` as `relPath` even when existence is optional.
+- If validation uses an internal platform-parameterized helper like `pathIsInsideOn`, also exercise the Windows cases on Linux with synthetic inputs. Keep the helper private.
+- On POSIX resolve an existing `C:note.md` under an absolute temporary root and check its exact canonical path.
+- For each of the four `*At` functions require a throw before delegation for omitted context, missing `nowMs`, `"0"`, `NaN`, `Infinity`, `-Infinity` and `1e20`. Exercise `relativeAgeAt` with valid and invalid timestamp text. Verify epoch zero succeeds for all four.
 
 For compatibility rely on the unchanged old-path tests as well as the byte comparison.
 The generated child script and the time census retain their original role.
@@ -300,6 +309,9 @@ Use the existing negative controls in these suites. Never change a tracked sourc
 | `bun run scripts/mcp-surface.ts --check` | Tools, profiles, registry metadata and resources match. Wrong profile text fails reconstruction in the contract tests. |
 | `bun run scripts/store-golden.ts --check` | The store and view archive matches with the existing substitutions only. A changed line fails at its line number. |
 | `bun run scripts/plugin-surface.ts --check` | The plugin record matches. A changed hook matcher changes the synthetic record. |
+| `bun run sync-plugin-mirrors:check` | Plugin mirrors match their sources. |
+| `PATH="$PWD/scripts:$PATH" python -m unittest discover -s tests/python -v` | The plugin suite passes and verbose output confirms `test_static_schemas_match_live_tools_list` ran and passed. A skip or omission fails acceptance. |
+| `bun run check:hermes-scan` | The tracked tree passes the Hermes scan. |
 | `bun test tests/contract --timeout 60000` | Include every surface test, start-up smoke, golden, released-store inventory and every released-store test. A missing fixture, shortened shard or a second pass that writes different bytes fails. |
 | `bun test tests/scripts/boundaries-*.test.ts tests/scripts/relocation-*.test.ts` | Existing synthetic cases reject a star door, a new inner or shim edge after recording, chained forwarding, case collisions and overlap. |
 
