@@ -273,20 +273,26 @@ describe("forbidden external targets", () => {
       "forbidden M3 src/core/sessions/module.json -> ./tools/: reachable through src/core/fs/read.ts",
     ]);
 
+    const mid = { imports: "core/loose/mid.ts", until: "mid moves into a module" };
     const hop = recorded(
       withF({
-        "src/core/sessions/open.ts": `import { read } from "../fs/index.ts";\nimport type { Mid } from "./mid.ts";\nexport const open = (mid?: Mid): number => read() + (mid === undefined ? 0 : 1);\n`,
-        "src/core/sessions/mid.ts": `import { pkg } from "@scope/pkg";\nexport type Mid = typeof pkg;\n`,
+        "src/core/sessions/open.ts": `import { read } from "../fs/index.ts";\nimport type { Mid } from "../loose/mid.ts";\nexport const open = (mid?: Mid): number => read() + (mid === undefined ? 0 : 1);\n`,
+        "src/core/loose/mid.ts": `import { pkg } from "@scope/pkg";\nexport type Mid = typeof pkg;\nexport const mid = pkg;\n`,
+        [SESSIONS_JSON]: declaration("domain", ["core/fs"], {
+          exceptions: [mid],
+          forbidExternal: ["@scope/pkg"],
+        }),
       }),
     );
+    expect(check(hop).code).toBe(0);
     write(hop, {
-      [SESSIONS_JSON]: declaration("domain", ["core/fs"], { forbidExternal: ["@scope/pkg"] }),
+      "src/core/sessions/open.ts": `import { read } from "../fs/index.ts";\nimport { mid } from "../loose/mid.ts";\nexport const open = (): unknown => [read(), mid];\n`,
     });
     expect(check(hop).findings).toEqual([
-      "forbidden M3 src/core/sessions/module.json -> @scope/pkg: reachable through src/core/sessions/mid.ts",
+      "forbidden M3 src/core/sessions/module.json -> @scope/pkg: reachable through src/core/loose/mid.ts",
     ]);
     write(hop, {
-      "src/core/sessions/mid.ts": `import type { pkg } from "@scope/pkg";\nexport type Mid = typeof pkg;\n`,
+      "src/core/loose/mid.ts": `import type { pkg } from "@scope/pkg";\nexport type Mid = typeof pkg;\nexport const mid = 1;\n`,
     });
     expect(check(hop).code).toBe(0);
   });
