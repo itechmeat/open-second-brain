@@ -39,7 +39,7 @@ IMPORT = re.compile(
 )
 STARTS = re.compile(r"""node:child_process|['"]child_process['"]|Bun\.spawn|Bun\.\$""")
 STATE = re.compile(
-    r"process\.env|Bun\.env|process\.cwd\(\)|process\.chdir\(|homedir\(|process\.exit\(|process\.argv"
+    r"process\.cwd\(\)|process\.chdir\(|homedir\(|process\.exit\(|process\.argv|(?:process|Bun)\.env"
 )
 LAYERS = ["kernel", "storage", "domain", "host", "composition"]
 MAY = {
