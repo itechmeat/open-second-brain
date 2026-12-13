@@ -19,26 +19,26 @@ Read `openspec/project.md`, `docs/module-conventions.md`, `docs/module-catalogue
 
 ## 0. Preconditions
 
-- [ ] 0.1 Run `bun install --frozen-lockfile`. Confirm that `src/core/brain/sessions/` holds exactly the 16 files the design lists, and no `index.ts` or `module.json`. Confirm that `src/core/paths/index.ts` exports `isoSecondAt` and `isoDateAt`. Inspect `git status --short --untracked-files=all` and preserve unrelated work.
-- [ ] 0.2 On the unchanged tree, run the dependency list and the inner-edge count of design Decision 7 and save their output under `$T/base/`. The dependency list must print 35 `exception` lines, including `exception core/brain/time.ts`. The inner-edge count must print `source 12 35` and `importers 52 89`. Run the load-point listing and redirect it to `"$T/base/load.json"`; it must hold 316 load points. If any figure differs, stop and report.
-- [ ] 0.3 Save `bun run boundaries:report -- --json` and `bun run boundaries:cycles -- --json` under `$T/base/`. Run `bun run boundaries:check -- --base origin/main` and confirm it prints `boundaries: ok`.
-- [ ] 0.4 As a baseline, run `bun test tests/core/brain.sessions.import.test.ts tests/core/brain/sessions tests/cli/import-session-roles.test.ts tests/cli/session-discovery.test.ts tests/core/brain/handoff.test.ts tests/core/architecture/import-cycles.test.ts`. Record the pass counts.
+- [x] 0.1 Run `bun install --frozen-lockfile`. Confirm that `src/core/brain/sessions/` holds exactly the 16 files the design lists, and no `index.ts` or `module.json`. Confirm that `src/core/paths/index.ts` exports `isoSecondAt` and `isoDateAt`. Inspect `git status --short --untracked-files=all` and preserve unrelated work.
+- [x] 0.2 On the unchanged tree, run the dependency list and the inner-edge count of design Decision 7 and save their output under `$T/base/`. The dependency list must print 35 `exception` lines, including `exception core/brain/time.ts`. The inner-edge count must print `source 12 35` and `importers 52 89`. Run the load-point listing and redirect it to `"$T/base/load.json"`; it must hold 316 load points. If any figure differs, stop and report.
+- [x] 0.3 Save `bun run boundaries:report -- --json` and `bun run boundaries:cycles -- --json` under `$T/base/`. Run `bun run boundaries:check -- --base origin/main` and confirm it prints `boundaries: ok`.
+- [x] 0.4 As a baseline, run `bun test tests/core/brain.sessions.import.test.ts tests/core/brain/sessions tests/cli/import-session-roles.test.ts tests/cli/session-discovery.test.ts tests/core/brain/handoff.test.ts tests/core/architecture/import-cycles.test.ts`. Record the pass counts.
 
 ## 1. Tests first (design Decision 6; spec: door, promises)
 
-- [ ] 1.1 Write `tests/contract/sessions-door.test.ts`, modelled on `tests/contract/kernel-doors.test.ts`.
+- [x] 1.1 Write `tests/contract/sessions-door.test.ts`, modelled on `tests/contract/kernel-doors.test.ts`.
   - The value names and the type names of `src/core/brain/sessions/index.ts` equal the Decision 3 table: 17 values and 7 types, nothing more.
   - Each type is exported by a whole `export type` statement.
   - A synthetic consumer that requests `lineReaderRetainedBytes` from the door fails to type-check, while a neighbour consumer passes.
   - Run the test and see it fail, because the door does not exist yet.
-- [ ] 1.2 Write `tests/contract/sessions-promises.test.ts`, with one `describe` per promise, numbered 1 to 5 as on the contract page. It imports the module only through the door and passes the vault, `host` and `now` explicitly. Expected values come from the fixtures and from the inputs the test builds, never from a name the door keeps private.
+- [x] 1.2 Write `tests/contract/sessions-promises.test.ts`, with one `describe` per promise, numbered 1 to 5 as on the contract page. It imports the module only through the door and passes the vault, `host` and `now` explicitly. Expected values come from the fixtures and from the inputs the test builds, never from a name the door keeps private.
   - **1. Detection by content.** The registered formats are the five of `tests/fixtures/sessions/`: `claude-minimal.jsonl`, `codex-minimal.jsonl`, `grok-minimal.jsonl`, `hermes-minimal.jsonl` and `opencode-minimal.jsonl`. For each log, `detectAdapterFromHead(readSessionDetectHead(path))` chooses that format. `sessionAdapterFormatChoices()` equals `auto` followed by exactly those five ids. A head of unrelated JSON gives no adapter. `getAdapter` with an unknown id throws and names each of the five ids. Importing an unrecognised log throws `SessionImportError` and leaves the vault unchanged.
   - **2. The detection head.** A directory and a missing path give an empty head. A final line without a newline is in the head.
   - **3. Idempotent import and dry run.** Use a log that yields at least one signal, built as in `tests/core/brain.sessions.import.test.ts`, and a vault set up as that test does. The second applied run reports `signals_created` 0 and as many deduplicated signals as the first run created. A dry run into a fresh vault leaves every file byte-identical: compare paths and SHA-256 before and after.
   - **4. Discovery.** Set the `host` home to a temporary directory that holds a log under a runtime root. The log is in `discoveryGap(discoverSessions(vault, { host }))` until `recordSessionImports(vault, [record], now, host)` runs. After that it stays out of the gap when its modification time changes, and it is back in the gap when its bytes change. To prove that `discoverSessions` writes nothing, compare paths and SHA-256 of every file under two roots before and after it runs: the vault folder, and the isolated state root of the test run, which the preload `tests/setup.ts` sets as `process.env.XDG_STATE_HOME` on Linux and macOS and as `process.env.LOCALAPPDATA` on Windows. The import ledger lies under that state root; its path is not on the door.
   - **5. Two vaults.** Alternate imports and records between two temporary vaults with the same logs, in the order A, B, A. Each vault's signal count and discovery gap reflect only its own operations.
   - Run the test and see every group fail, because the door does not exist yet.
-- [ ] 1.3 Write `tests/cli/import-session-door.test.ts`.
+- [x] 1.3 Write `tests/cli/import-session-door.test.ts`.
   - Use `runCli` from `tests/helpers/run-cli.ts`, in process. `brain import-session <log> --vault <vault> --dry-run --json` reports the same counters as `importSessionPath(vault, log, { agent, dryRun: true, now })` called through the door on a second fresh vault with the same log.
   - The first vault is byte-identical before and after.
   - Before the door exists, the test fails on its door import. It is a characterization of the command: it must pass once the door exists while the handler still uses inner imports (task 2.4), and again after the handler moves to the door (task 3.4).
@@ -46,7 +46,7 @@ Read `openspec/project.md`, `docs/module-conventions.md`, `docs/module-catalogue
 ## 2. Declaration and door (design Decisions 1 to 3; spec: declared host module, door, explicit instant)
 
 - [ ] 2.1 In `src/core/brain/sessions/checkpoint.ts`, `discover.ts` and `import.ts`, replace the import of `../time.ts` with an import of `isoSecondAt` and `isoDateAt` from `../../paths/index.ts`. Rewrite each call `isoSecond(d)` as `isoSecondAt({ nowMs: d.getTime() })`, and each `isoDate(d)` as `isoDateAt({ nowMs: d.getTime() })`, keeping the same `Date`. No other line changes. Run `bun test tests/core/brain.sessions.import.test.ts tests/core/brain/sessions tests/core/brain/sessions-import-offline.test.ts tests/core/state/surfaces.test.ts`, and compare with the counts from 0.4.
-- [ ] 2.2 Create `src/core/brain/sessions/index.ts`.
+- [x] 2.2 Create `src/core/brain/sessions/index.ts`.
   - It contains only `export { ... } from "./<file>.ts";` and `export type { ... } from "./<file>.ts";` statements, grouped by the eight files of the Decision 3 table.
   - `isSessionAdapterId` is forwarded from `./types.ts`.
   - The file has no other statement and no default export.
