@@ -1,0 +1,30 @@
+{
+  "checks": [
+    {
+      "id": "one-holder",
+      "kind": "invariant",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "atMostOneHolder",
+      "maxSteps": 6
+    },
+    {
+      "id": "one-holder-control",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "unguardedClaim",
+      "name": "atMostOneHolder",
+      "maxSteps": 6,
+      "guards": "one-holder"
+    },
+    {
+      "id": "one-holder-witness",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "neverHeld",
+      "maxSteps": 6,
+      "guards": "one-holder"
+    }
+  ]
+}
