@@ -19,7 +19,7 @@ import { STATE_SIGNALS } from "../../../src/core/brain/policy/signals/table-stat
 const ROOT = resolve(import.meta.dir, "..", "..", "..");
 const SIGNALS_DIR = "src/core/brain/policy/signals/";
 /** The one file outside the directory the facts read: a policy leaf of its own. */
-const POLICY_LEAVES: ReadonlyArray<string> = ["src/core/brain/write-refusal-exit.ts"];
+const POLICY_LEAVES: ReadonlySet<string> = new Set(["src/core/brain/write-refusal-exit.ts"]);
 const FRAGMENTS = ["table-repair-and-doctor.ts", "table-states.ts", "table-exits.ts"] as const;
 
 describe("the diagnostic facts below the repair driver", () => {
@@ -29,7 +29,7 @@ describe("the diagnostic facts below the repair driver", () => {
     const escaping = graph.edges
       .filter((edge) => edge.from.startsWith(SIGNALS_DIR))
       .filter((edge) => edge.external || !edge.to.startsWith(SIGNALS_DIR))
-      .filter((edge) => !POLICY_LEAVES.includes(edge.to))
+      .filter((edge) => !POLICY_LEAVES.has(edge.to))
       .map(({ from, to }) => ({ from, to }));
     expect(escaping).toEqual([]);
   });

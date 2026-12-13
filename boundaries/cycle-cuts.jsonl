@@ -423,7 +423,6 @@
 {"level":"module","set":"value","from":"src/core/brain/source-cleanup.ts","to":"src/core/brain/governance/store-unreachable.ts"}
 {"level":"module","set":"value","from":"src/core/brain/source-cleanup.ts","to":"src/core/brain/snapshot-gate.ts"}
 {"level":"module","set":"value","from":"src/core/brain/stale-dependency.ts","to":"src/core/brain/doctor/records.ts"}
-{"level":"module","set":"value","from":"src/core/brain/stale-dependency.ts","to":"src/core/brain/doctor/stale-dependency-check.ts"}
 {"level":"module","set":"value","from":"src/core/brain/standing-rules.ts","to":"src/core/store-migration/legacy-kept.ts"}
 {"level":"module","set":"value","from":"src/core/brain/store-record-visibility.ts","to":"src/core/brain/memory-pages.ts"}
 {"level":"module","set":"value","from":"src/core/brain/tag-syntax.ts","to":"src/core/vault.ts"}

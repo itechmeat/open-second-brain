@@ -27,14 +27,16 @@ import type { DoctorCheckContext } from "../../../../src/core/brain/doctor/check
 import type { DoctorUncertainEntry } from "../../../../src/core/brain/doctor/report.ts";
 import type { DoctorIssue } from "../../../../src/core/brain/types.ts";
 import {
-  joinStaleDependencies,
   makeStaleDependencyCheck,
   STALE_DEPENDENCY_CODE,
+} from "../../../../src/core/brain/doctor/stale-dependency-check.ts";
+import {
+  joinStaleDependencies,
   STALE_DEPENDENCY_CONSUMER,
   STALE_DEPENDENCY_STATE,
   type StaleDependencyCitation,
   type StaleDependencyState,
-} from "../../../../src/core/brain/doctor/stale-dependency-check.ts";
+} from "../../../../src/core/brain/hygiene/stale-dependency-join.ts";
 import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
 import { appendLogEvent } from "../../../../src/core/brain/log.ts";
 import { brainDirs, preferencePath, retiredPath } from "../../../../src/core/brain/paths.ts";

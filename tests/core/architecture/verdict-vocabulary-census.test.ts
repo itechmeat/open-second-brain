@@ -160,7 +160,7 @@ import {
   STALE_DEPENDENCY_CONSUMERS,
   STALE_DEPENDENCY_STATE,
   STALE_DEPENDENCY_STATES,
-} from "../../../src/core/brain/doctor/stale-dependency-check.ts";
+} from "../../../src/core/brain/hygiene/stale-dependency-join.ts";
 import {
   isSnapshotStoreExclusionReason,
   SNAPSHOT_STORE_EXCLUSION,
