@@ -2000,9 +2000,10 @@ jobs:
   verification:
     name: verification
     runs-on: ubuntu-26.04
-    # Twice the combined warm time of the model checks and the self-test
-    # with room for a slower runner (decision 7 of the change
-    # pulse-verification-pilot, recorded as a contract change).
+    # More than twice the combined warm time of the model checks, their
+    # self-test and the trace rederivation, with room for a slower runner
+    # (decision 7 of the change pulse-verification-pilot, recorded as a
+    # contract change).
     timeout-minutes: 30
     steps:
       - name: Check out repository
