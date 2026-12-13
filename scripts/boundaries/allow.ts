@@ -47,7 +47,9 @@ export function matchesForbidden(target: string, entry: string): boolean {
   if (entry.startsWith(RELATIVE_PREFIX)) {
     let path = entry;
     while (path.length > RELATIVE_PREFIX.length && path.endsWith("/")) path = path.slice(0, -1);
-    return target.startsWith(RELATIVE_PREFIX) && underOrEqual(target, path);
+    if (!target.startsWith(RELATIVE_PREFIX)) return false;
+    // The repository root itself: every path outside src/ lies under it.
+    return path === RELATIVE_PREFIX || underOrEqual(target, path);
   }
   return underOrEqual(target, entry);
 }

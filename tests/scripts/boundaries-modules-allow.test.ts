@@ -242,6 +242,8 @@ describe("forbidden external targets", () => {
       ["./tools/run.ts", "./tools/"],
       ["./tools/run.ts", "./tools"],
       ["./tools/run.ts", "./tools/run.ts"],
+      ["./tools/run.ts", "./"],
+      ["./package.json", ".//"],
       ["node:fs/promises", "node:fs"],
       ["fs/promises", "node:fs"],
       ["fs", "node:fs"],
@@ -255,6 +257,7 @@ describe("forbidden external targets", () => {
       ["foobar", "foo"],
       ["node:fs", "fs"],
       ["node:child_process", "node:child"],
+      ["@scope/pkg", "./"],
     ];
     for (const [target, entry] of misses) expect(matchesForbidden(target, entry)).toBe(false);
   });
