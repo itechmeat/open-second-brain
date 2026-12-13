@@ -1,1 +1,6 @@
 {"rule":"D2","file":"src/core/brain/lifecycle/temporal-replace.ts","target":"src/core/brain/lifecycle/validity.ts"}
+{"rule":"R4","file":"src/core/brain/lifecycle/correction.ts","target":"src/core/brain/time.ts"}
+{"rule":"R4","file":"src/core/brain/lifecycle/memory-target.ts","target":"src/core/brain/note-path.ts"}
+{"rule":"R4","file":"src/core/brain/lifecycle/temporal-replace.ts","target":"src/core/brain/time.ts"}
+{"rule":"R4","file":"src/core/brain/lifecycle/tombstone.ts","target":"src/core/brain/time.ts"}
+{"rule":"R4","file":"src/core/brain/lifecycle/validity.ts","target":"src/core/brain/time.ts"}

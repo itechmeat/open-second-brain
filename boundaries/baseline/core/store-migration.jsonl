@@ -2,3 +2,10 @@
 {"rule":"C2","file":"src/core/store-migration/auto-state.ts","count":3}
 {"rule":"C2","file":"src/core/store-migration/process-identity.ts","count":2}
 {"rule":"C3","file":"src/core/store-migration/process-identity.ts","external":"node:child_process"}
+{"rule":"D1","file":"src/core/store-migration/brain-settings.ts","target":"src/core/integrity/digest.ts"}
+{"rule":"D1","file":"src/core/store-migration/convert.ts","target":"src/core/integrity/digest.ts"}
+{"rule":"D1","file":"src/core/store-migration/exporters.ts","target":"src/core/integrity/digest.ts"}
+{"rule":"D1","file":"src/core/store-migration/journal-scope.ts","target":"src/core/integrity/digest.ts"}
+{"rule":"D1","file":"src/core/store-migration/legacy-scan.ts","target":"src/core/integrity/degradation.ts"}
+{"rule":"R4","file":"src/core/store-migration/auto-worker.ts","target":"src/core/brain/time.ts"}
+{"rule":"R4","file":"src/core/store-migration/transition-watermark.ts","target":"src/core/fs-stamp.ts"}

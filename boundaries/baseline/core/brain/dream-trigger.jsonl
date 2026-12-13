@@ -4,3 +4,8 @@
 {"rule":"C2","file":"src/core/brain/dream-trigger/status.ts","count":1}
 {"rule":"L1","file":"src/core/brain/dream-trigger/check.ts","count":1}
 {"rule":"L1","file":"src/core/brain/dream-trigger/record.ts","count":2}
+{"rule":"R4","file":"src/core/brain/dream-trigger/check.ts","target":"src/core/brain/time.ts"}
+{"rule":"R4","file":"src/core/brain/dream-trigger/due.ts","target":"src/core/brain/time.ts"}
+{"rule":"R4","file":"src/core/brain/dream-trigger/outcome.ts","target":"src/core/brain/time.ts"}
+{"rule":"R4","file":"src/core/brain/dream-trigger/record.ts","target":"src/core/brain/time.ts"}
+{"rule":"R4","file":"src/core/brain/dream-trigger/status.ts","target":"src/core/brain/time.ts"}

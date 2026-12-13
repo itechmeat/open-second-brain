@@ -2,7 +2,7 @@
  * Wall-clock age measurement in the Brain time leaf (evidence-at-the-boundary,
  * unit B3).
  *
- * The formatter half of `src/core/brain/time.ts` (`isoSecond`, `isoDate`,
+ * The formatter half of `src/core/paths/time.ts` (`isoSecond`, `isoDate`,
  * `compactRunStamp`, `relativeAge`) is covered by the legacy flat-named
  * `tests/core/brain.time.test.ts`. This file is the current directory-form
  * suite and owns the age surface added by B3: it is separate rather than
