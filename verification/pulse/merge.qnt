@@ -133,11 +133,13 @@ module merge {
   type Arc = { seq: int, closes: str }
 
   /**
-   * One item as far as the fold has come: its registers, its current
+   * One item as far as the fold has come: the number its raise claimed
+   * (no other claim of the project exists in an item row), its registers, its current
    * round and the entries earlier rounds left. `winner` is the symbol of
    * the current round's winning close; a close is named by its symbol.
    */
   type Acc = {
+    claim: int,
     regs: Regs,
     round: int,
     reason: str,
@@ -161,6 +163,7 @@ module merge {
 
   /** The item a raise starts: every field seeded at the raise's authority, round one open. */
   pure def raised(x: Input): Acc = {
+    claim: x.claim,
     regs: {
       kind: regOf(x.offers.kind, x.auth),
       summary: regOf(x.offers.summary, x.auth),
@@ -407,6 +410,7 @@ module merge {
       view: {
         ...NO_VIEW,
         present: true,
+        number: a.claim,
         round: a.round,
         state: if (closed) a.winState else status,
         reopenReason: a.reason,
