@@ -166,8 +166,18 @@ function readTrace(trace: string): Set<string> {
   return out;
 }
 
+/** A finished traced run: its exit code and the modules it loaded. */
+interface Finished {
+  readonly exitCode: number;
+  readonly modules: Set<string>;
+}
+
 /** Run `o2b <args>` to its end, with `input` on stdin (then EOF). */
 function runToEnd(args: ReadonlyArray<string>, input = ""): Set<string> {
+  return finish(args, input).modules;
+}
+
+function finish(args: ReadonlyArray<string>, input = ""): Finished {
   const t = traced(args);
   const result = Bun.spawnSync(t.cmd, {
     cwd: ROOT,
@@ -179,7 +189,7 @@ function runToEnd(args: ReadonlyArray<string>, input = ""): Set<string> {
   if (!existsSync(t.trace)) {
     throw new Error(`o2b ${args.join(" ")} left no trace\n${result.stderr.toString()}`);
   }
-  return readTrace(t.trace);
+  return { exitCode: result.exitCode, modules: readTrace(t.trace) };
 }
 
 /** Wait until `check` holds, failing at once with the process's stderr when it ends first. */
@@ -232,6 +242,31 @@ describe("the probe", () => {
       [MODULE.drain]: false,
       [MODULE.shared]: false,
       [BUILTIN.http]: false,
+    });
+  });
+});
+
+describe("a tool called from the shell", () => {
+  /** The usage error of a malformed argument, as the bridge exits with it. */
+  const USAGE_EXIT = 2;
+
+  test("a malformed argument is refused before the server is loaded", () => {
+    const run = finish(["tool-call", "second_brain_status", "--tool-arg", "no-equals-sign"]);
+    expect(run.exitCode).toBe(USAGE_EXIT);
+    expect(has(run.modules, MODULE.main, BUILTIN.fs)).toEqual({
+      [MODULE.main]: true,
+      [BUILTIN.fs]: true,
+    });
+    expect(has(run.modules, MODULE.server)).toEqual({ [MODULE.server]: false });
+  });
+
+  test("a valid call loads the server and answers", () => {
+    const run = finish(["tool-call", "second_brain_status"]);
+    expect(run.exitCode).toBe(0);
+    expect(has(run.modules, MODULE.server)).toEqual({ [MODULE.server]: true });
+    expect(has(run.modules, MODULE.http, MODULE.stdio)).toEqual({
+      [MODULE.http]: false,
+      [MODULE.stdio]: false,
     });
   });
 });
