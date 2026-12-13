@@ -174,6 +174,20 @@ describe("command composition", () => {
     ).toThrow('commands "one" and "two" share position 0 under the root');
   });
 
+  test("an empty command name fails under the root and inside a subtree", () => {
+    expect(() =>
+      composeCommands([
+        { parent: "", position: 0, node: command("", "Unnamed") },
+        { parent: "", position: 1, node: command("one", "One") },
+      ]),
+    ).toThrow("a command under the root has an empty name");
+    expect(() =>
+      composeCommands([
+        { parent: "", position: 0, node: command("one", "One", [], [command("", "Unnamed")]) },
+      ]),
+    ).toThrow('a command under "one" has an empty name');
+  });
+
   for (const position of [-1, 1.5, Number.NaN]) {
     test(`position ${String(position)} is rejected before sorting`, () => {
       expect(() =>

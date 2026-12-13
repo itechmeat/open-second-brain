@@ -92,6 +92,8 @@ function describeParent(parent: string): string {
 
 /** The paths of `node` and of every child it holds itself. */
 function collectPaths(parent: string, node: CliCommandManifest, into: string[]): void {
+  if (node.name === "")
+    throw new Error(`a command under ${describeParent(parent)} has an empty name`);
   const path = childPath(parent, node.name);
   into.push(path);
   for (const child of node.commands ?? []) collectPaths(path, child, into);
@@ -114,7 +116,8 @@ function withChildren(
 /**
  * The root's children, composed from every registration.
  *
- * Throws, naming the path or the parent and the position, on a position
+ * Throws, naming the path or the parent and the position, on an empty
+ * command name, a position
  * that is not a nonnegative integer, two registrations at one position of
  * one parent, a full path registered twice, a parent no registration
  * provides, or a node that holds children and also receives some.
