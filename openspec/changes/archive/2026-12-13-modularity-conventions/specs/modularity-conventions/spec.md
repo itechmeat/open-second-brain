@@ -31,7 +31,7 @@ The document SHALL open with its status: which rules bind a declared module, whi
 
 ### Requirement: Existing breaches are recorded and only shrink
 
-The document SHALL define, in one place, a baseline: a list kept in the repository of tolerated breaches of statically checked rules, each identified by rule and file and, for an import, by importing file and resolved target. It SHALL state the only moments at which entries are recorded, that an entry is otherwise only ever removed, and that a breach without an entry is forbidden. The rules about doors, declarations, shims and new code SHALL refer to it.
+The document SHALL define, in one place, a baseline: a list kept in the repository of tolerated breaches of statically checked rules, each identified by rule and file and, for an import, by importing file and resolved target, and for any other rule by the number of breaches the file holds. It SHALL state the only moments at which entries are recorded, that an entry is otherwise only ever removed and that its recorded number only ever shrinks, and that a breach without an entry, or beyond the number a non-import entry records, is forbidden. The rules about doors, declarations, shims and new code SHALL refer to it.
 
 #### Scenario: Declaring a module that others reach into
 
