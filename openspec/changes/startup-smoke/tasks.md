@@ -34,44 +34,44 @@ Nothing else changes in any phase: no file under `src/`, `docs/`, `.githooks/`, 
 
 ## 0. Preconditions
 
-- [ ] 0.1 Read `openspec/project.md`, `CLAUDE.md` (the section "Windows test shards" in full), `tests/helpers/fresh-process.ts`, `tests/helpers/temp-dir.ts`, `tests/helpers/cli-timeout.ts`, then this change's artifacts.
-- [ ] 0.2 Run `bun install --frozen-lockfile`. Each of the two deliverable paths is absent, or it is partial work of this change (keep it and go on from the first open box). A file at one of those paths that is something else is a conflict: stop.
-- [ ] 0.3 Confirm the safety facts of design "Context" items 2 to 4: `grep -n "import.meta.main" src/cli/main.ts` prints a line; `grep -c "import.meta.main" src/cli/deps-bootstrap.ts` prints 0; `grep -c "main(process.argv" src/cli/deps-bootstrap.ts` prints 1 or more; `grep -n 'from "openclaw' src/openclaw/index.ts` prints a line; `openclaw` is no key of `dependencies`, `devDependencies` or `optionalDependencies` in `package.json`. Other files with an `import.meta.main` guard are harmless and are no mismatch.
-- [ ] 0.4 Run `bun test tests/contract --timeout 60000` and record the counts.
+- [x] 0.1 Read `openspec/project.md`, `CLAUDE.md` (the section "Windows test shards" in full), `tests/helpers/fresh-process.ts`, `tests/helpers/temp-dir.ts`, `tests/helpers/cli-timeout.ts`, then this change's artifacts.
+- [x] 0.2 Run `bun install --frozen-lockfile`. Each of the two deliverable paths is absent, or it is partial work of this change (keep it and go on from the first open box). A file at one of those paths that is something else is a conflict: stop.
+- [x] 0.3 Confirm the safety facts of design "Context" items 2 to 4: `grep -n "import.meta.main" src/cli/main.ts` prints a line; `grep -c "import.meta.main" src/cli/deps-bootstrap.ts` prints 0; `grep -c "main(process.argv" src/cli/deps-bootstrap.ts` prints 1 or more; `grep -n 'from "openclaw' src/openclaw/index.ts` prints a line; `openclaw` is no key of `dependencies`, `devDependencies` or `optionalDependencies` in `package.json`. Other files with an `import.meta.main` guard are harmless and are no mismatch.
+- [x] 0.4 Run `bun test tests/contract --timeout 60000` and record the counts.
 
 ## 1. The shared functions (design Decision 2; spec "Exclusions are few, typed and verified", "A module that ends the process or prints while loading is detected", "Command modules and tool modules are covered by enumeration")
 
-- [ ] 1.1 Test first: create `tests/contract/startup-smoke.test.ts` with `setDefaultTimeout(CLI_SPAWN_BUDGET_MS)` and the cases of design Decision 6 for the exclusion check (the nine rows and the two further cases), the output parser, and the order and the digest. Run the file and see the cases fail because the child module does not exist.
-- [ ] 1.2 Create `tests/contract/startup-smoke-child.ts` with the exports of design Decision 2: the types, `SMOKE_EXCLUSIONS` with its two entries, `APPROVED_ENTRY_PATHS`, `ENTRY_EVIDENCE`, `scanSmokeTree`, `orderSmokeModules`, `digestSmokeModules`, `validateSmokeExclusions`, the prefixes and `parseSmokeOutput`. No program part yet. Verified by the cases of 1.1.
+- [x] 1.1 Test first: create `tests/contract/startup-smoke.test.ts` with `setDefaultTimeout(CLI_SPAWN_BUDGET_MS)` and the cases of design Decision 6 for the exclusion check (the nine rows and the two further cases), the output parser, and the order and the digest. Run the file and see the cases fail because the child module does not exist.
+- [x] 1.2 Create `tests/contract/startup-smoke-child.ts` with the exports of design Decision 2: the types, `SMOKE_EXCLUSIONS` with its two entries, `APPROVED_ENTRY_PATHS`, `ENTRY_EVIDENCE`, `scanSmokeTree`, `orderSmokeModules`, `digestSmokeModules`, `validateSmokeExclusions`, the prefixes and `parseSmokeOutput`. No program part yet. Verified by the cases of 1.1.
 
 ## 2. The child on fixture trees (design Decisions 3, 4 and 6; spec "Every source module is loaded in a fresh process", "The registries assemble in the same process", "The test proves that it can fail")
 
-- [ ] 2.1 Test first: add the helpers `runSmoke` and `describeSmokeFailure` of design Decision 4 and the nine cases of the last table of Decision 6 on trees A, B and C. Run and see them fail because the child has no program part.
-- [ ] 2.2 Add the program part of design Decision 3 to the child, under `if (import.meta.main)`: the exit listener, the one loading loop that the entry goes through as well, the registry steps each in a `try` of its own, the report with `modules` counted from the attempts and the digest of the attempts, both lines written with `writeSync(1, text)`. Verified by the nine cases.
-- [ ] 2.3 Confirm that the child imports nothing from `src/` statically: `grep -n 'from "\.\./\.\./src' tests/contract/startup-smoke-child.ts` prints nothing.
+- [x] 2.1 Test first: add the helpers `runSmoke` and `describeSmokeFailure` of design Decision 4 and the nine cases of the last table of Decision 6 on trees A, B and C. Run and see them fail because the child has no program part.
+- [x] 2.2 Add the program part of design Decision 3 to the child, under `if (import.meta.main)`: the exit listener, the one loading loop that the entry goes through as well, the registry steps each in a `try` of its own, the report with `modules` counted from the attempts and the digest of the attempts, both lines written with `writeSync(1, text)`. Verified by the nine cases.
+- [x] 2.3 Confirm that the child imports nothing from `src/` statically: `grep -n 'from "\.\./\.\./src' tests/contract/startup-smoke-child.ts` prints nothing.
 
 ## 3. The real tree (design Decisions 4 and 5; spec "The child never runs on the real tree with an unproven exclusion list", "Every source module is loaded in a fresh process", "Command modules and tool modules are covered by enumeration")
 
-- [ ] 3.1 Add the `beforeAll` of design Decision 4 with its three steps in order, and the six cases of Decision 5. In the code, the call `runSmoke(repositoryRoot, true)` stands inside the branch that is taken only when `exclusionProblems` is empty. Run the file. All cases pass; if "every source module loads in a fresh process" fails, apply rule 6.
-- [ ] 3.2 Run the child directly once, `bun tests/contract/startup-smoke-child.ts "$PWD" --registries`, with `OPEN_SECOND_BRAIN_CONFIG` pointing at an empty file in a temporary directory outside the working tree and `XDG_STATE_HOME`, `XDG_DATA_HOME` and `XDG_CONFIG_HOME` pointing into that directory. Standard output is exactly one line that starts with `startup-smoke `, the exit code is 0, and no file appeared in that directory apart from the empty configuration file. Record `modules`, the three tool counts and `commands` for the summary.
+- [x] 3.1 Add the `beforeAll` of design Decision 4 with its three steps in order, and the six cases of Decision 5. In the code, the call `runSmoke(repositoryRoot, true)` stands inside the branch that is taken only when `exclusionProblems` is empty. Run the file. All cases pass; if "every source module loads in a fresh process" fails, apply rule 6.
+- [x] 3.2 Run the child directly once, `bun tests/contract/startup-smoke-child.ts "$PWD" --registries`, with `OPEN_SECOND_BRAIN_CONFIG` pointing at an empty file in a temporary directory outside the working tree and `XDG_STATE_HOME`, `XDG_DATA_HOME` and `XDG_CONFIG_HOME` pointing into that directory. Standard output is exactly one line that starts with `startup-smoke `, the exit code is 0, and no file appeared in that directory apart from the empty configuration file. Record `modules`, the three tool counts and `commands` for the summary.
 
 ## 4. Self-check against the spec
 
-- [ ] 4.1 `grep -c "spawnSync" tests/contract/startup-smoke.test.ts` prints 1 (the call inside `runSmoke`), and `runSmoke(` is called exactly four times in the file: once in `beforeAll` and once per fixture tree.
-- [ ] 4.2 `wc -l tests/contract/startup-smoke-child.ts tests/contract/startup-smoke.test.ts`: both below 700.
-- [ ] 4.3 Run `bun test tests/contract/startup-smoke.test.ts` three times and record the largest run time it prints, against the 3000 milliseconds of design Decision 8.
-- [ ] 4.4 No `CHANGELOG.md` entry, no `CLAUDE.md` change, no `package.json` change, no change under `docs/` or `src/`. `bun run catalog:check` passes unchanged.
+- [x] 4.1 `grep -c "spawnSync" tests/contract/startup-smoke.test.ts` prints 1 (the call inside `runSmoke`), and `runSmoke(` is called exactly four times in the file: once in `beforeAll` and once per fixture tree.
+- [x] 4.2 `wc -l tests/contract/startup-smoke-child.ts tests/contract/startup-smoke.test.ts`: both below 700.
+- [x] 4.3 Run `bun test tests/contract/startup-smoke.test.ts` three times and record the largest run time it prints, against the 3000 milliseconds of design Decision 8.
+- [x] 4.4 No `CHANGELOG.md` entry, no `CLAUDE.md` change, no `package.json` change, no change under `docs/` or `src/`. `bun run catalog:check` passes unchanged.
 
 ## 5. The gate
 
-- [ ] 5.1 `bun test tests/contract --timeout 60000`: no new failure against 0.4.
+- [x] 5.1 `bun test tests/contract --timeout 60000`: no new failure against 0.4.
 - [ ] 5.2 The local gate of `openspec/project.md`, each command on its own: `bun run test`, `bunx tsc --noEmit -p .`, `bun run lint`, `bun run fmt:check`, `bun run check:paths`, `bun run sync-plugin-mirrors:check`, `bun run scripts/sync-version.ts --check`. Then `bun run catalog:check`, `bun run link-ratchet:check` and `bun run pack:check`.
-- [ ] 5.3 `git status --short --untracked-files=all` lists exactly: the two new files, and files under `openspec/changes/startup-smoke/`.
+- [x] 5.3 `git status --short --untracked-files=all` lists exactly: the two new files, and files under `openspec/changes/startup-smoke/`.
 
 ## 6. Summary and commit
 
-- [ ] 6.1 Write the summary for the pull request text: the two files and their line counts; the numbers of 3.2; the largest run time of 4.3; the result of each check of sections 3, 4 and 5; every figure of "Context" that drifted, old and new; every deviation from `design.md` with its reason; every module that failed to load, if any.
-- [ ] 6.2 Commit the implementation on the branch.
+- [x] 6.1 Write the summary for the pull request text: the two files and their line counts; the numbers of 3.2; the largest run time of 4.3; the result of each check of sections 3, 4 and 5; every figure of "Context" that drifted, old and new; every deviation from `design.md` with its reason; every module that failed to load, if any.
+- [x] 6.2 Commit the implementation on the branch.
 
 ## 7. Archive (same pull request)
 
