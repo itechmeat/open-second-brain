@@ -59,11 +59,16 @@ const FORM_OS_HOMEDIR = `os.${HOMEDIR}`;
 
 type Global = typeof PROCESS_GLOBAL | typeof BUN_GLOBAL;
 
-/** Local names a file binds to a module, by the module they stand for. */
+/**
+ * Local names a file binds to a module, by the module they stand for.
+ * `process` and `bun` names are bound at the top level; `os` names map
+ * each name to the scope nodes that bind it, since a dynamic import may
+ * bind one inside a function.
+ */
 interface ModuleNames {
   readonly process: ReadonlySet<string>;
   readonly bun: ReadonlySet<string>;
-  readonly os: ReadonlySet<string>;
+  readonly os: ReadonlyMap<string, ReadonlySet<ts.Node>>;
 }
 
 /** Node kinds whose `name` is a declared name, never a reference. */
@@ -150,23 +155,41 @@ function isOsModuleExpression(node: ts.Expression): boolean {
   return loads && first !== undefined && ts.isStringLiteral(first) && OS_SPECIFIERS.has(first.text);
 }
 
-function collectModuleNames(sourceFile: ts.SourceFile): ModuleNames {
-  const names = { process: new Set<string>(), bun: new Set<string>(), os: new Set<string>() };
-  for (const statement of sourceFile.statements) {
-    if (ts.isImportDeclaration(statement)) {
-      const specifier = declarationSpecifier(statement);
-      if (specifier === null) continue;
-      if (PROCESS_SPECIFIERS.has(specifier)) addDefaultNames(statement, names.process);
-      else if (BUN_SPECIFIERS.has(specifier)) addDefaultNames(statement, names.bun);
-      else if (OS_SPECIFIERS.has(specifier)) addDefaultNames(statement, names.os);
-    } else if (ts.isVariableStatement(statement)) {
-      for (const declaration of statement.declarationList.declarations) {
-        const initializer = declaration.initializer;
-        if (!ts.isIdentifier(declaration.name) || initializer === undefined) continue;
-        if (isOsModuleExpression(initializer)) names.os.add(declaration.name.text);
-      }
+function addScopedName(name: string, scope: ts.Node, into: Map<string, Set<ts.Node>>): void {
+  const scopes = into.get(name) ?? new Set<ts.Node>();
+  scopes.add(scope);
+  into.set(name, scopes);
+}
+
+/** Every variable of the file, in any scope, named by an identifier and initialised with the os module. */
+function addOsVariables(node: ts.Node, into: Map<string, Set<ts.Node>>): void {
+  if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)) {
+    const initializer = node.initializer;
+    const scope = declaringScope(node.name);
+    if (initializer !== undefined && scope !== null && isOsModuleExpression(initializer)) {
+      addScopedName(node.name.text, scope, into);
     }
   }
+  ts.forEachChild(node, (child) => addOsVariables(child, into));
+}
+
+function collectModuleNames(sourceFile: ts.SourceFile): ModuleNames {
+  const names = {
+    process: new Set<string>(),
+    bun: new Set<string>(),
+    os: new Map<string, Set<ts.Node>>(),
+  };
+  const osImports = new Set<string>();
+  for (const statement of sourceFile.statements) {
+    if (!ts.isImportDeclaration(statement)) continue;
+    const specifier = declarationSpecifier(statement);
+    if (specifier === null) continue;
+    if (PROCESS_SPECIFIERS.has(specifier)) addDefaultNames(statement, names.process);
+    else if (BUN_SPECIFIERS.has(specifier)) addDefaultNames(statement, names.bun);
+    else if (OS_SPECIFIERS.has(specifier)) addDefaultNames(statement, osImports);
+  }
+  for (const name of osImports) addScopedName(name, sourceFile, names.os);
+  addOsVariables(sourceFile, names.os);
   return names;
 }
 
@@ -204,10 +227,10 @@ function standsFor(identifier: ts.Identifier, names: ModuleNames): Global | "os"
     if (text === PROCESS_GLOBAL) return PROCESS_GLOBAL;
     return text === BUN_GLOBAL ? BUN_GLOBAL : null;
   }
+  if (names.os.get(text)?.has(scope) === true) return "os";
   if (!ts.isSourceFile(scope)) return null;
   if (names.process.has(text)) return PROCESS_GLOBAL;
-  if (names.bun.has(text)) return BUN_GLOBAL;
-  return names.os.has(text) ? "os" : null;
+  return names.bun.has(text) ? BUN_GLOBAL : null;
 }
 
 /** The property or element access whose object is `node`, with parentheses around `node` looked through. */
@@ -221,10 +244,55 @@ function enclosingAccess(node: ts.Expression): ts.Node | null {
   return isObject ? parent : null;
 }
 
+/** The member name read through `access`, or `null` when it is no member access by name or string literal. */
+function memberNameOf(access: ts.Node | null): string | null {
+  return access === null ? null : (memberAccess(access)?.name ?? null);
+}
+
 /** The member name read from `node`, or `null` when `node` is no object of a member access by name or string literal. */
 function memberNameOn(node: ts.Expression): string | null {
-  const access = enclosingAccess(node);
-  return access === null ? null : (memberAccess(access)?.name ?? null);
+  return memberNameOf(enclosingAccess(node));
+}
+
+/** Expressions that pass on the value they wrap unchanged. */
+function isValueWrapper(node: ts.Node): boolean {
+  return (
+    ts.isParenthesizedExpression(node) ||
+    ts.isAsExpression(node) ||
+    ts.isSatisfiesExpression(node) ||
+    ts.isNonNullExpression(node) ||
+    ts.isTypeAssertionExpression(node)
+  );
+}
+
+/** Whether the value of `node` is bound to another name: by a variable or a parameter named by an identifier, or by an assignment. */
+function isHandedToName(node: ts.Node): boolean {
+  let outer = node;
+  while (isValueWrapper(outer.parent)) outer = outer.parent;
+  const parent = outer.parent;
+  if (ts.isVariableDeclaration(parent) || ts.isParameter(parent)) {
+    return parent.initializer === outer && ts.isIdentifier(parent.name);
+  }
+  return (
+    ts.isBinaryExpression(parent) &&
+    parent.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+    parent.right === outer
+  );
+}
+
+/** Count a member access of a global named `name` when the rules list it; whether it was counted. */
+function countMember(global: Global, name: string, counter: UseCounter): boolean {
+  if (global === PROCESS_GLOBAL) {
+    if (!PROCESS_MEMBERS.has(name)) return false;
+    counter.add("C2", `${PROCESS_GLOBAL}.${name}`);
+  } else if (BUN_STATE_MEMBERS.has(name)) {
+    counter.add("C2", `${BUN_GLOBAL}.${name}`);
+  } else if (BUN_SPAWN_MEMBERS.has(name)) {
+    counter.add("C3", `${BUN_GLOBAL}.${name}`);
+  } else {
+    return false;
+  }
+  return true;
 }
 
 function countGlobalReference(
@@ -232,15 +300,10 @@ function countGlobalReference(
   global: Global,
   counter: UseCounter,
 ): void {
-  const name = memberNameOn(identifier);
-  if (name !== null) {
-    if (global === PROCESS_GLOBAL) {
-      if (PROCESS_MEMBERS.has(name)) counter.add("C2", `${PROCESS_GLOBAL}.${name}`);
-    } else if (BUN_STATE_MEMBERS.has(name)) {
-      counter.add("C2", `${BUN_GLOBAL}.${name}`);
-    } else if (BUN_SPAWN_MEMBERS.has(name)) {
-      counter.add("C3", `${BUN_GLOBAL}.${name}`);
-    }
+  const access = enclosingAccess(identifier);
+  const name = memberNameOf(access);
+  if (access !== null && name !== null) {
+    if (countMember(global, name, counter) && isHandedToName(access)) counter.aliased = true;
     return;
   }
   counter.add("C2", `${global}${OTHER_SUFFIX}`);

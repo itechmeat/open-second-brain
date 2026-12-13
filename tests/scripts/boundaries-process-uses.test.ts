@@ -20,6 +20,10 @@ function facts(uses: ReadonlyArray<ProcessUse>, aliased = false): ProcessFacts {
 
 const NOTHING = facts([]);
 
+function handed(uses: ReadonlyArray<ProcessUse>): ProcessFacts {
+  return facts(uses, true);
+}
+
 function check(source: string, expected: ProcessFacts): void {
   expect(collectProcessUses(parse(source))).toEqual(expected);
 }
@@ -28,7 +32,7 @@ describe("collectProcessUses: one case per form", () => {
   const rows: ReadonlyArray<readonly [string, string, ProcessFacts]> = [
     [
       "listed member accesses of the global process",
-      `const a = process.env; const b = process.env.X; const c = process?.env; const d = process["env"];
+      `process.env; const b = process.env.X; process?.env; process["env"];
        (process).exit(1); process.argv; process.cwd(); process.chdir("/");`,
       facts([
         use("C2", "process.argv"),
@@ -207,6 +211,47 @@ describe("collectProcessUses: counts and bindings", () => {
        switch (1) { case 1: const process = { exit() {} }; process.exit(); }`,
       NOTHING,
     );
+  });
+
+  test("a listed member handed to another name is counted and marks the file", () => {
+    check(`const env = process.env; env.X;`, handed([use("C2", "process.env")]));
+    check(`const spawn = Bun.spawn; spawn(c);`, handed([use("C3", "Bun.spawn")]));
+    check(`let e; e = (process.env as Env);`, handed([use("C2", "process.env")]));
+    check(`function f(e = process.env) { return e; }`, handed([use("C2", "process.env")]));
+  });
+
+  test("a value read through a listed member marks nothing", () => {
+    check(
+      `const home = process.env.HOME; const { PATH } = process.env; f(process.env);`,
+      facts([use("C2", "process.env", 3)]),
+    );
+  });
+
+  test("a function-local name bound to a dynamic import of the os module counts", () => {
+    check(
+      `async function f() { const os = await import("node:os"); return os.homedir(); }`,
+      facts([use("C2", "os.homedir")]),
+    );
+  });
+
+  test("a function-local os binding does not reach another function", () => {
+    check(
+      `async function f() { const o = await import("node:os"); }
+       function g(o: { homedir(): string }) { return o.homedir(); }`,
+      NOTHING,
+    );
+  });
+
+  test("a parameter default does not see a var of the function body", () => {
+    check(
+      `function f(x = process.env.HOME) { var process = { env: 1 }; return process.env; }`,
+      facts([use("C2", "process.env")]),
+    );
+  });
+
+  test("an enum member shadows the global inside the enum", () => {
+    check(`enum E { process = 1, other = process }`, NOTHING);
+    check(`enum E { size = process.argv.length }`, facts([use("C2", "process.argv")]));
   });
 
   test("a parameter shadows a name bound to the os module", () => {

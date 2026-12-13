@@ -13,6 +13,9 @@ import ts from "typescript";
 /** The names each scope node declares, computed once per node. */
 const DECLARED = new WeakMap<ts.Node, ReadonlySet<string>>();
 
+/** The names each function's parameter list sees of the function, computed once per function. */
+const PARAMETER_SCOPE = new WeakMap<ts.Node, ReadonlySet<string>>();
+
 function addBindingNames(name: ts.BindingName, into: Set<string>): void {
   if (ts.isIdentifier(name)) {
     into.add(name.text);
@@ -82,6 +85,20 @@ function addStatementNames(statements: ReadonlyArray<ts.Statement>, into: Set<st
   }
 }
 
+/** The names a parameter list sees of its own function: the parameters and the function's own name. */
+function addParameterScopeNames(node: ts.SignatureDeclaration, into: Set<string>): void {
+  for (const parameter of node.parameters) addBindingNames(parameter.name, into);
+  if (ts.isFunctionExpression(node) && node.name !== undefined) into.add(node.name.text);
+  if (ts.isFunctionDeclaration(node) && node.name !== undefined) into.add(node.name.text);
+}
+
+/** The names of the members of an enum, which its member initialisers see. */
+function addEnumMemberNames(node: ts.EnumDeclaration, into: Set<string>): void {
+  for (const member of node.members) {
+    if (ts.isIdentifier(member.name) || ts.isStringLiteral(member.name)) into.add(member.name.text);
+  }
+}
+
 function computeDeclared(node: ts.Node): ReadonlySet<string> | null {
   const names = new Set<string>();
   if (ts.isSourceFile(node) || ts.isModuleBlock(node)) {
@@ -92,9 +109,7 @@ function computeDeclared(node: ts.Node): ReadonlySet<string> | null {
   } else if (ts.isCaseBlock(node)) {
     for (const clause of node.clauses) addStatementNames(clause.statements, names);
   } else if (ts.isFunctionLike(node)) {
-    for (const parameter of node.parameters) addBindingNames(parameter.name, names);
-    if (ts.isFunctionExpression(node) && node.name !== undefined) names.add(node.name.text);
-    if (ts.isFunctionDeclaration(node) && node.name !== undefined) names.add(node.name.text);
+    addParameterScopeNames(node, names);
     addVarNames(node, names);
   } else if (ts.isClassStaticBlockDeclaration(node)) {
     addVarNames(node, names);
@@ -108,6 +123,8 @@ function computeDeclared(node: ts.Node): ReadonlySet<string> | null {
     if (variable !== undefined) addBindingNames(variable.name, names);
   } else if (ts.isClassDeclaration(node) || ts.isClassExpression(node)) {
     if (node.name !== undefined) names.add(node.name.text);
+  } else if (ts.isEnumDeclaration(node)) {
+    addEnumMemberNames(node, names);
   } else {
     return null;
   }
@@ -122,11 +139,29 @@ function declaredNames(node: ts.Node): ReadonlySet<string> | null {
   return computed;
 }
 
+/** The names a parameter of `node` sees of it: no `var` of the body, which lives in a scope of its own. */
+function parameterScopeNames(node: ts.SignatureDeclaration): ReadonlySet<string> {
+  const cached = PARAMETER_SCOPE.get(node);
+  if (cached !== undefined) return cached;
+  const names = new Set<string>();
+  addParameterScopeNames(node, names);
+  PARAMETER_SCOPE.set(node, names);
+  return names;
+}
+
+/** The names `node` declares as seen from its child `child`. */
+function namesSeenFrom(node: ts.Node, child: ts.Node): ReadonlySet<string> | null {
+  if (ts.isParameter(child) && ts.isFunctionLike(node)) return parameterScopeNames(node);
+  return declaredNames(node);
+}
+
 /** The nearest scope node that declares the name of `identifier`, or `null` when none does. */
 export function declaringScope(identifier: ts.Identifier): ts.Node | null {
   const name = identifier.text;
+  let child: ts.Node = identifier;
   for (let node: ts.Node | undefined = identifier.parent; node !== undefined; node = node.parent) {
-    if (declaredNames(node)?.has(name) === true) return node;
+    if (namesSeenFrom(node, child)?.has(name) === true) return node;
+    child = node;
   }
   return null;
 }
