@@ -1,8 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import { chmodSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { disjointEdits } from "../../scripts/relocation/references.ts";
+import { BASELINE_DIR } from "../../scripts/boundaries/entries.ts";
+import {
+  disjointEdits,
+  EXCLUDED_DIRECTORIES,
+  EXCLUDED_FILES,
+  isReferenceLocation,
+} from "../../scripts/relocation/references.ts";
 import { FOLLOW_UP } from "../../scripts/relocation/run.ts";
 import {
   literalContent,
@@ -276,6 +282,22 @@ describe("overlapping reference edits", () => {
     const later = { start: 30, end: 35, text: "z" };
     expect(disjointEdits([short, long, later])).toEqual([long, later]);
     expect(disjointEdits([long, short, later])).toEqual([long, later]);
+  });
+});
+
+describe("the locations the reference set leaves out", () => {
+  const REPO_ROOT = join(import.meta.dir, "..", "..");
+
+  test("every excluded file and directory is a path of this repository", () => {
+    const gone = [...EXCLUDED_FILES, ...EXCLUDED_DIRECTORIES].filter(
+      (path) => !existsSync(join(REPO_ROOT, ...path.split("/"))),
+    );
+    expect(gone).toEqual([]);
+  });
+
+  test("the baseline of rule B1 is left out where the boundary gate keeps it", () => {
+    expect(EXCLUDED_DIRECTORIES).toContain(BASELINE_DIR);
+    expect(isReferenceLocation(`${BASELINE_DIR}/core.jsonl`)).toBe(false);
   });
 });
 
