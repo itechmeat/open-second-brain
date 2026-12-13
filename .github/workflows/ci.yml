@@ -426,6 +426,10 @@ jobs:
             --platform linux --slice ${{ matrix.shard }} --junit-dir "$RUNNER_TEMP/junit" \
             --timings-in .github/linux-test-timings.json \
             --timings-out "$RUNNER_TEMP/timings/linux-timings.json" -- --parallel || status=$?
+          # The observed files travel with the timings, so the check proves both agree.
+          if [ -f "$RUNNER_TEMP/junit/observed.txt" ]; then
+            cp "$RUNNER_TEMP/junit/observed.txt" "$RUNNER_TEMP/timings/observed.txt"
+          fi
           echo "exit=$status" >> "$GITHUB_OUTPUT"
           echo "::notice title=validate (${{ matrix.shard }}/4)::affected slice in $((SECONDS - start)) s, exit $status"
           exit "$status"
@@ -458,7 +462,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: linux-timings-${{ matrix.shard }}
-          path: ${{ runner.temp }}/timings/linux-timings.json
+          path: |
+            ${{ runner.temp }}/timings/linux-timings.json
+            ${{ runner.temp }}/timings/observed.txt
           retention-days: 30
           if-no-files-found: error
 
@@ -989,6 +995,10 @@ jobs:
             --platform windows --slice ${{ matrix.shard }} --junit-dir "$RUNNER_TEMP/junit" \
             --timings-in .github/windows-test-timings.json \
             --timings-out "$RUNNER_TEMP/timings/windows-timings.json" -- --timeout 30000 || status=$?
+          # The observed files travel with the timings, so the check proves both agree.
+          if [ -f "$RUNNER_TEMP/junit/observed.txt" ]; then
+            cp "$RUNNER_TEMP/junit/observed.txt" "$RUNNER_TEMP/timings/observed.txt"
+          fi
           echo "exit=$status" >> "$GITHUB_OUTPUT"
           exit "$status"
 
@@ -1063,7 +1073,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-timings-${{ matrix.shard }}
-          path: ${{ runner.temp }}/timings/windows-timings.json
+          path: |
+            ${{ runner.temp }}/timings/windows-timings.json
+            ${{ runner.temp }}/timings/observed.txt
           retention-days: 30
           if-no-files-found: error
 

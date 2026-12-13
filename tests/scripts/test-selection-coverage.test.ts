@@ -282,6 +282,15 @@ describe.skipIf(process.platform === "win32")(
         "observed a file twice",
       ],
       [
+        "an affected slice upload without its observed files",
+        () => {
+          const u = subsetUploads("linux");
+          u["linux-timings-1"] = upload(SLICES.linux[0]!);
+          return coverage(u, subsetPlan());
+        },
+        "linux-timings-1 holds no observed.txt",
+      ],
+      [
         "timings that disagree with the observed files",
         () => {
           const u = subsetUploads("linux");
@@ -351,13 +360,14 @@ describe.skipIf(process.platform === "win32")("validate and windows accept exact
           "windows-timings.json": timingsUpload(nativeShard(WORKSPACE_TESTS, k, 10)),
         };
     } else {
-      slices.linux.forEach(
-        (s, i) => (uploads[`linux-timings-${i + 1}`] = { "linux-timings.json": timingsUpload(s) }),
-      );
-      slices.windows.forEach(
-        (s, i) =>
-          (uploads[`windows-timings-${i + 1}`] = { "windows-timings.json": timingsUpload(s) }),
-      );
+      for (const platform of ["linux", "windows"] as const)
+        slices[platform].forEach(
+          (s, i) =>
+            (uploads[`${platform}-timings-${i + 1}`] = {
+              [`${platform}-timings.json`]: timingsUpload(s),
+              "observed.txt": `${s.join("\n")}\n`,
+            }),
+        );
     }
     tamper?.(uploads);
     const planOutputs = {

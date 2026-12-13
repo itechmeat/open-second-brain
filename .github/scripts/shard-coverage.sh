@@ -10,8 +10,8 @@
 # `<prefix><shard>` (default prefix `<platform>-timings-`, so
 # `linux-timings-3`; a recovery pass uploads `recovery-linux-timings-3`),
 # each with one JSON file `{ "files": { "<path>": <ms>, ... } }` and,
-# from a run of an affected slice, `observed.txt`, one observed file per
-# line. Bun's `--update-timings` writes only the files a shard ran, so the
+# from a run of an affected slice (required with --plan), `observed.txt`,
+# one observed file per line. Bun's `--update-timings` writes only the files a shard ran, so the
 # keys of the uploads are the files the run ran.
 #
 # Without --plan the run was complete: shards 1..4 on Linux and 1..10 on
@@ -23,10 +23,11 @@
 # Fails, naming what it found, on a missing or unexpected shard, a shard
 # number outside the expected set, an upload with no JSON or more than
 # one, an empty upload, an upload whose content is the committed timings
-# file (an input that was staged and never written, so no execution), a
-# file missing from every shard, a file no shard was assigned, a file two
-# shards ran or one observed twice in a shard's batches, and a file run
-# in a shard other than the one it was assigned to.
+# file (an input that was staged and never written, so no execution), an
+# affected upload without `observed.txt`, a file missing from every shard,
+# a file no shard was assigned, a file two shards ran or one observed twice
+# in a shard's batches, and a file run in a shard other than the one it
+# was assigned to.
 set -euo pipefail
 
 dir=""
@@ -111,6 +112,9 @@ while IFS= read -r upload; do
     continue
   fi
   jq -r '.files | keys[]' "$json" | norm | LC_ALL=C sort > "$tmp/keys-$id"
+  if [ -n "$plan" ] && [ ! -f "$upload/observed.txt" ]; then
+    fail "$name holds no observed.txt: the affected slice's batches are unproven"
+  fi
   if [ -f "$upload/observed.txt" ]; then
     norm < "$upload/observed.txt" | sed '/^$/d' | LC_ALL=C sort > "$tmp/observed-$id"
     if [ -n "$(uniq -d "$tmp/observed-$id")" ]; then
