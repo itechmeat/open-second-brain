@@ -558,7 +558,8 @@ describe("the form of a shim", () => {
   });
 
   test("case 25: a marker line that ends in a carriage return", () => {
-    const root = moved16(shim("../kept/a.ts").replace("\n", "\r\n"));
+    const [markerLine, ...rest] = shim("../kept/a.ts").split("\n");
+    const root = moved16([`${markerLine}\r`, ...rest].join("\n"));
     update(root, BASE_16);
     expect(check(root, BASE_16).findings).toEqual([]);
   });

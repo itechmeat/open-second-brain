@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { devNull } from "node:os";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 
 import {
   matchSuccessors,
@@ -27,7 +28,15 @@ import {
 } from "../helpers/boundaries-gate.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 
-const { treeOf, copyOf } = gateFixtures(tempDirs());
+const mkTemp = tempDirs();
+const { treeOf, copyOf } = gateFixtures(mkTemp);
+
+/**
+ * An empty global git configuration outside every fixture tree. The null device does not
+ * serve here: git for Windows cannot open the path Node names it by.
+ */
+const EMPTY_GIT_CONFIG = join(mkTemp("boundaries-gitconfig-"), "empty.gitconfig");
+writeFileSync(EMPTY_GIT_CONFIG, "");
 
 function recorded(files: Readonly<Record<string, string>>): string {
   const root = treeOf(files);
@@ -344,7 +353,7 @@ function git(root: string, args: string[]): void {
     ],
     {
       cwd: root,
-      env: { ...process.env, GIT_CONFIG_GLOBAL: devNull, GIT_CONFIG_NOSYSTEM: "1" },
+      env: { ...process.env, GIT_CONFIG_GLOBAL: EMPTY_GIT_CONFIG, GIT_CONFIG_NOSYSTEM: "1" },
     },
   );
   if (result.status !== 0) throw new Error(`git ${args.join(" ")}: ${result.stderr}`);
