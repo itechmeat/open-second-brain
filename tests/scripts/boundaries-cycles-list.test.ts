@@ -203,7 +203,9 @@ describe("a list that is not in the written form", () => {
       const updated = update(root);
       if (repaired) {
         expect(updated.code).toBe(0);
-        expect(name === "an empty file" ? T_CUTS : read(root, CUTS)).toBe(T_CUTS);
+        if (name === "an empty file") expect(boundariesOf(root)[CUTS]).toBeUndefined();
+        else expect(read(root, CUTS)).toBe(T_CUTS);
+        expect(check(root).code).toBe(0);
       } else {
         expect(updated.code).toBe(1);
         expect(boundariesOf(root)).toEqual(before);
