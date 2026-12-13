@@ -44,24 +44,24 @@ Nothing else changes in any phase: no file under `src/`, `docs/`, `.githooks/`, 
 
 ## 0. Preconditions
 
-- [ ] 0.1 Read `openspec/project.md`, `CLAUDE.md` (the sections "Windows test shards" and "Languages" in full), `src/core/store/FORMAT.md`, `tests/setup.ts`, `tests/helpers/temp-dir.ts`, `tests/helpers/cli-timeout.ts`, `tests/helpers/run-cli.ts`, `tests/e2e/fixtures/update-machine.ts`, `tests/core/store/dual-write-legacy-bytes.test.ts`, then this change's artifacts.
-- [ ] 0.2 Run `bun install --frozen-lockfile`. Each deliverable path of design Decision 1 is absent, or it is partial work of this change (keep it and go on from the first open box). A file at one of those paths that is something else is a conflict: stop. The directory `tests/contract/snapshots/` may exist with files of other snapshots; they are not touched.
-- [ ] 0.3 `git tag --list v2.0.1 v2.2.0 v2.6.1 v2.6.4` prints four lines. If a tag is missing, fetch the tags of the remote once; if it is still missing, stop.
-- [ ] 0.4 In a temporary directory outside the working tree, run a three-line script with plain `bun` that imports `setSystemTime` from `bun:test`, sets `2026-11-06T10:00:00.000Z` and prints `new Date().toISOString()`. It prints that instant. Otherwise stop (rule 5).
-- [ ] 0.5 Run `bun test tests/contract --timeout 60000` and record the counts.
+- [x] 0.1 Read `openspec/project.md`, `CLAUDE.md` (the sections "Windows test shards" and "Languages" in full), `src/core/store/FORMAT.md`, `tests/setup.ts`, `tests/helpers/temp-dir.ts`, `tests/helpers/cli-timeout.ts`, `tests/helpers/run-cli.ts`, `tests/e2e/fixtures/update-machine.ts`, `tests/core/store/dual-write-legacy-bytes.test.ts`, then this change's artifacts.
+- [x] 0.2 Run `bun install --frozen-lockfile`. Each deliverable path of design Decision 1 is absent, or it is partial work of this change (keep it and go on from the first open box). A file at one of those paths that is something else is a conflict: stop. The directory `tests/contract/snapshots/` may exist with files of other snapshots; they are not touched.
+- [x] 0.3 `git tag --list v2.0.1 v2.2.0 v2.6.1 v2.6.4` prints four lines. If a tag is missing, fetch the tags of the remote once; if it is still missing, stop.
+- [x] 0.4 In a temporary directory outside the working tree, run a three-line script with plain `bun` that imports `setSystemTime` from `bun:test`, sets `2026-11-06T10:00:00.000Z` and prints `new Date().toISOString()`. It prints that instant. Otherwise stop (rule 5).
+- [x] 0.5 Run `bun test tests/contract --timeout 60000` and record the counts.
 
 ## 1. The tree archive (design Decision 2; spec "A file tree is recorded as one text file")
 
-- [ ] 1.1 Test first: create `tests/helpers/tree-archive.test.ts` with the four rows of cases of design Decision 2, every refusal of the two last rows a case of its own. Run it and see the cases fail because the module does not exist.
-- [ ] 1.2 Create `tests/helpers/tree-archive.ts`. Verified by the cases of 1.1.
+- [x] 1.1 Test first: create `tests/helpers/tree-archive.test.ts` with the four rows of cases of design Decision 2, every refusal of the two last rows a case of its own. Run it and see the cases fail because the module does not exist.
+- [x] 1.2 Create `tests/helpers/tree-archive.ts`. Verified by the cases of 1.1.
 
 ## 2. The golden store (design Decision 3; spec "The files of a store are compared with a recorded state", "Only generated ids are replaced before the comparison", "The scenario covers every stream of the store", "Each record has one update command and a check form")
 
-- [ ] 2.1 Test first: create `tests/contract/store-golden.test.ts` with the cases on synthetic inputs (the four replacement cases: ids by rank, a sum beside an id, a digest that follows its content, a digest of a digest; and the check form). Run and see them fail.
-- [ ] 2.2 Create `scripts/store-golden.ts` with the replacements and the check form. Verified by the cases of 2.1.
-- [ ] 2.3 Add the scenario and the cases "two runs give the same text", "every stream is recorded", "the view pass rendered", "no project is recorded", "the sums are true before replacement" and "no machine path is recorded". If two runs differ or the view pass does not render, apply rule 5.
-- [ ] 2.4 Run `bun run scripts/store-golden.ts`; it writes `tests/contract/snapshots/store-golden.txt`. Add the case "the recorded golden is current". Run `bun run scripts/store-golden.ts --check`: exit code 0. Record for the summary: the number of entries of the archive, the streams step 2 of the scenario had to fill, and the size of the file.
-- [ ] 2.5 Confirm that the script left nothing behind. With two empty directories `<fake>` and `<tmp>` under the parent of rule 10, run `HOME=<fake> XDG_STATE_HOME=<fake>/s XDG_DATA_HOME=<fake>/d XDG_CONFIG_HOME=<fake>/c XDG_CACHE_HOME=<fake>/k TMPDIR=<tmp> VAULT_DIR=<fake>/vault OPEN_SECOND_BRAIN_VIEW_TARGET=<fake>/view bun run scripts/store-golden.ts --check`. Success: exit code 0, and `find <fake> <tmp> -mindepth 1 -not -path '<fake>/.bun' -not -path '<fake>/.bun/*'` prints nothing (the runtime keeps its own transpiler cache under `<fake>/.bun`, design Context item 20). Known violation: a script that leaves its temporary directory, or that follows `VAULT_DIR` or the view target, leaves a path the `find` prints.
+- [x] 2.1 Test first: create `tests/contract/store-golden.test.ts` with the cases on synthetic inputs (the four replacement cases: ids by rank, a sum beside an id, a digest that follows its content, a digest of a digest; and the check form). Run and see them fail.
+- [x] 2.2 Create `scripts/store-golden.ts` with the replacements and the check form. Verified by the cases of 2.1.
+- [x] 2.3 Add the scenario and the cases "two runs give the same text", "every stream is recorded", "the view pass rendered", "no project is recorded", "the sums are true before replacement" and "no machine path is recorded". If two runs differ or the view pass does not render, apply rule 5.
+- [x] 2.4 Run `bun run scripts/store-golden.ts`; it writes `tests/contract/snapshots/store-golden.txt`. Add the case "the recorded golden is current". Run `bun run scripts/store-golden.ts --check`: exit code 0. Record for the summary: the number of entries of the archive, the streams step 2 of the scenario had to fill, and the size of the file.
+- [x] 2.5 Confirm that the script left nothing behind. With two empty directories `<fake>` and `<tmp>` under the parent of rule 10, run `HOME=<fake> XDG_STATE_HOME=<fake>/s XDG_DATA_HOME=<fake>/d XDG_CONFIG_HOME=<fake>/c XDG_CACHE_HOME=<fake>/k TMPDIR=<tmp> VAULT_DIR=<fake>/vault OPEN_SECOND_BRAIN_VIEW_TARGET=<fake>/view bun run scripts/store-golden.ts --check`. Success: exit code 0, and `find <fake> <tmp> -mindepth 1 -not -path '<fake>/.bun' -not -path '<fake>/.bun/*'` prints nothing (the runtime keeps its own transpiler cache under `<fake>/.bun`, design Context item 20). Known violation: a script that leaves its temporary directory, or that follows `VAULT_DIR` or the view target, leaves a path the `find` prints.
 
 ## 3. The released vaults (design Decision 4; spec "Vaults written by released versions are kept in the repository")
 
