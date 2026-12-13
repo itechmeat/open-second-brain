@@ -1,0 +1,11 @@
+--- a/src/core/pulse/fold.ts
++++ b/src/core/pulse/fold.ts
+@@ -2463,7 +2463,7 @@
+         ) ?? null;
+     }
+   }
+-  const byTime = timeEnd !== null && now >= timeEnd;
++  const byTime = timeEnd !== null && now > timeEnd;
+   // An archive record counts only while its round is closed at the end of
+   // the fold, it was recorded after the round's last close, and it names
+   // that close or none: an owner's answer, or a close after one, ordered

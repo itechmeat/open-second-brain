@@ -1,0 +1,11 @@
+--- a/src/core/pulse/fold.ts
++++ b/src/core/pulse/fold.ts
+@@ -1830,7 +1830,7 @@
+         continue;
+       }
+       // An item that holds its number, or a number an earlier claim holds: ignored.
+-      if (!current.displaced || numbers.has(claim.n)) continue;
++      continue;
+       numbers.add(claim.n);
+       shown.set(claim.item, {
+         project: current.project,

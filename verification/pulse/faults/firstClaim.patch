@@ -1,0 +1,11 @@
+--- a/src/core/pulse/fold.ts
++++ b/src/core/pulse/fold.ts
+@@ -1811,7 +1811,7 @@
+         continue;
+       }
+       if (claim.kind === "raise") {
+-        const displaced = numbers.has(claim.n);
++        const displaced = false;
+         if (!displaced) numbers.add(claim.n);
+         shown.set(claim.item, { project: claim.project, n: claim.n, displaced, renumbered: null });
+         continue;

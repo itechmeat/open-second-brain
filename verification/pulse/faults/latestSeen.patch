@@ -1,0 +1,11 @@
+--- a/src/core/pulse/fold.ts
++++ b/src/core/pulse/fold.ts
+@@ -2292,7 +2292,7 @@
+       // its device saw it: an agent close is rejected whenever the round
+       // holds an owner answer at its place and its `sees` does not name
+       // the latest one, whatever the status of the round.
+-      if (authority === "agent" && round.lastAnswerId !== null && sees !== round.lastAnswerId) {
++      if (authority === "agent" && round.lastAnswerId !== null && sees === null) {
+         return {
+           reason: "an agent close written before its device saw the owner's answer",
+           changesItem: true,

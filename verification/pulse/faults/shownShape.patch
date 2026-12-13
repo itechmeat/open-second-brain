@@ -1,0 +1,11 @@
+--- a/src/core/pulse/fold.ts
++++ b/src/core/pulse/fold.ts
+@@ -2611,7 +2611,7 @@
+   meanwhile: string | null,
+ ): { readonly waiting: PulseWaiting | null; readonly meanwhile: string | null } {
+   if (itemRuleProblem(kind, waiting, meanwhile) === null) return { waiting, meanwhile };
+-  if (kind === "notice") return { waiting: null, meanwhile: null };
++  if (kind === "notice") return { waiting: null, meanwhile };
+   return { waiting: "blocked", meanwhile };
+ }
+ 

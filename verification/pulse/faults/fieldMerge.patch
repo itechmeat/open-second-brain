@@ -1,0 +1,12 @@
+--- a/src/core/pulse/fold.ts
++++ b/src/core/pulse/fold.ts
+@@ -2274,7 +2274,8 @@
+     case PULSE_EDIT_KIND: {
+       const fields = body["fields"] as Record<string, unknown>;
+       for (const field of PULSE_EDIT_FIELDS) {
+-        if (field in fields) acc.fields.offer(field, { record, authority, value: fields[field] });
++        if (field in fields && fields[field] !== null)
++          acc.fields.offer(field, { record, authority, value: fields[field] });
+       }
+       return applied(true);
+     }

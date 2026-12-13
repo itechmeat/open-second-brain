@@ -107,6 +107,13 @@ bun tests/verification/pulse/traces.ts --check
 bun tests/verification/pulse/traces.ts --out <empty dir>
 ```
 
+Prove every seeded fault against its own row (an isolated copy of
+`src/core/pulse/fold.ts` per patch, no file of the checkout changed):
+
+```sh
+bun tests/verification/pulse/faults.ts
+```
+
 One check by hand, from an empty directory:
 
 ```sh

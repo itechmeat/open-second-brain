@@ -6,7 +6,7 @@
  * never edited.
  */
 import { afterAll, describe, expect, test } from "bun:test";
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { tempDirs } from "../../helpers/temp-dir.ts";
@@ -125,26 +125,18 @@ describe("the evidence inventory of the pulse protocol", () => {
     ],
     [
       "its patch missing while the row claims conformance",
-      (dir) =>
-        rewrite(dir, INVARIANTS_FILE, (t) =>
-          t.replace(
-            tableLine(t, `\`${ROW}\``),
-            tableLine(t, `\`${ROW}\``).replace("| modelled |", "| conformant |"),
-          ),
-        ),
+      (dir) => rmSync(join(dir, FAULTS_DIR, `${ROW}.patch`)),
       `${ROW}: conformant without its seeded fault ${FAULTS_DIR}/${ROW}.patch`,
     ],
     [
-      "its trace missing while the row claims conformance",
+      "its trace missing while the row claims to be gated",
       (dir) => {
         rewrite(dir, INVARIANTS_FILE, (t) =>
           t.replace(
             tableLine(t, `\`${ROW}\``),
-            tableLine(t, `\`${ROW}\``).replace("| modelled |", "| gated |"),
+            tableLine(t, `\`${ROW}\``).replace("| conformant |", "| gated |"),
           ),
         );
-        mkdirSync(join(dir, FAULTS_DIR), { recursive: true });
-        writeFileSync(join(dir, FAULTS_DIR, `${ROW}.patch`), "");
         rmSync(join(dir, TRACES_DIR, `${ROW}-${TRACE_SIDES[0]}.json`));
       },
       `${ROW}: gated without its trace ${TRACES_DIR}/${ROW}-${TRACE_SIDES[0]}.json`,

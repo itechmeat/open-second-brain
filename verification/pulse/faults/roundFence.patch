@@ -1,0 +1,11 @@
+--- a/src/core/pulse/fold.ts
++++ b/src/core/pulse/fold.ts
+@@ -2280,7 +2280,7 @@
+     }
+     case PULSE_STATE_KIND: {
+       const written = body["round"] as number;
+-      if (authority === "agent" && written < round.round) {
++      if (authority === "agent" && written < 1) {
+         return {
+           reason: `an agent close written for round ${written} after the item reached round ${round.round}`,
+           changesItem: true,

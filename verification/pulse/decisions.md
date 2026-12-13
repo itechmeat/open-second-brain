@@ -112,6 +112,27 @@ ordinary model, whose invariant requires the reason First and round two
 whenever L is accepted, and not by a control of its own; once the row is
 conformant its kept traces, replay and generated property cover it too.
 
+## Generated properties and seeded faults
+
+Each row's property draws histories of its own domain: a variant, each
+reader's arrival order with repeats and omissions, fresh ids for every
+envelope, item, project and close, clock gaps that keep the row's order,
+ties and date classes, and the reading time. The relation is checked at
+every prefix from the facts the reader holds, and a violation names the
+row's wrong result first. The counted situations are both sides of the
+pair, the witness situation and the additional cases; each must be
+reached by at least ten of the 1000 histories of the fixed seed.
+
+Each patch under `faults/` changes one rule of `src/core/pulse/fold.ts`,
+the same rule the row's control weakens; the `sameBoard` and `oncePerId`
+patches change the fold's input, folding in arrival order and folding
+every delivery of an id. A proof copies only that file into a disposable
+directory, applies the patch with exact context, rewrites each relative
+import specifier to the `file://` URL of the checkout file it resolves to
+and loads the copy in a child process with a deadline. The child reports
+which file it loaded and whether its `foldPulse` differs from the
+checkout's, so no seam is added to the product.
+
 ## Bounds and assumptions
 
 The table is read by `tests/verification/pulse/completeness.test.ts`, which

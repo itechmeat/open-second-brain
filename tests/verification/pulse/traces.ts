@@ -34,6 +34,7 @@ import { checkerEnv } from "../../../scripts/verification/runner.ts";
 import { inputsOf, type InputSpec } from "./dictionary.ts";
 import { stepsOf, type PulseRow } from "./matrix.ts";
 import { DELIVER, SCHEDULES, type Schedule } from "./schedules.ts";
+import { runWithin } from "./spawn.ts";
 
 /** The format of a kept trace. */
 export const TRACE_VERSION = 1;
@@ -127,24 +128,16 @@ export function quintRunArguments(steps: number, itfPath: string, file: string):
 
 /** The real exporter: `quint run` under the running Bun, without a shell. */
 export const quintExporter: Exporter = async (run) => {
-  let proc;
   try {
-    proc = Bun.spawn([process.execPath, QUINT_CLI, ...run.args], {
-      cwd: run.cwd,
-      env: run.env,
-      stdout: "pipe",
-      stderr: "pipe",
-      timeout: EXPORT_TIMEOUT_MS,
-    });
+    const done = await runWithin(
+      [process.execPath, QUINT_CLI, ...run.args],
+      { cwd: run.cwd, env: run.env },
+      EXPORT_TIMEOUT_MS,
+    );
+    return { exitCode: done.exitCode, stdout: done.stdout, stderr: done.stderr };
   } catch (error) {
     return { exitCode: null, stdout: "", stderr: (error as Error).message };
   }
-  const [stdout, stderr, code] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-    proc.exited,
-  ]);
-  return { exitCode: proc.signalCode === null ? code : null, stdout, stderr };
 };
 
 const quoted = (value: string): string => JSON.stringify(value);

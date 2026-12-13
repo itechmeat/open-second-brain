@@ -1,0 +1,11 @@
+--- a/src/core/pulse/fold.ts
++++ b/src/core/pulse/fold.ts
+@@ -872,7 +872,7 @@
+ ): PulseFold {
+   const prepared = prepareRecords(input);
+   const folder = new PulseFolder();
+-  for (const record of prepared.records) folder.add(record);
++  for (const record of new Map([...input].map((r) => [r.id, r])).values()) folder.add(record);
+   for (const record of prepared.pending) folder.observe(record);
+   return folder.finish(options.now);
+ }

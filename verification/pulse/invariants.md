@@ -16,32 +16,36 @@ changes the result.
 
 ## Statuses
 
-Every row is **modelled**: its invariant passes on the ordinary model, its
-control and its witness fail at the same bound. A row becomes
-**conformant** with its kept traces replayed against `foldPulse` and its
-generated property and seeded fault in `tests/verification/pulse/`, and
-**gated** when the CI job runs all of them. A row that lacks any of these
-stays where it is; no reason for deferral turns it green.
+Every row is **conformant**: its invariant passes on the ordinary model,
+its control and its witness fail at the same bound, its kept traces
+(`traces/<row>-*.json`) replay against `foldPulse` at every state, its
+generated property holds on the fold and reaches every counted situation
+of the row (`tests/verification/pulse/properties.ts`), and its seeded fault
+makes that property fail with the row's named wrong result and a kept
+trace of the row fail (`tests/verification/pulse/faults.ts`). A row is
+**gated** once the CI job `verification` and the test shards have run all
+of it on a pull request. A row that lacks any of these stays where it is;
+no reason for deferral turns it green.
 
 ## The rows
 
 | Definition | Sentence | Sources | Status | Control rule | Witness | Fault |
 | --- | --- | --- | --- | --- | --- | --- |
-| `sameBoard` | Readers with the same record set at the same time agree on the projection. | S1, S3 | modelled | `ARRIVAL_ORDER` | `sameBoardUnreached` | `faults/sameBoard.patch` |
-| `oncePerId` | Each distinct owner answer appears once even when the text is identical. | S1, S5, S7 | modelled | `REPEAT_IDS` | `oncePerIdUnreached` | `faults/oncePerId.patch` |
-| `fieldMerge` | The latest offer at equal authority wins per field, including explicit clears. | S1, S3 | modelled | `SKIP_CLEAR` | `fieldMergeUnreached` | `faults/fieldMerge.patch` |
-| `shownShape` | A notice hides waiting and meanwhile while preserving the merged registers. | S3 | modelled | `SHOW_MEANWHILE` | `shownShapeUnreached` | `faults/shownShape.patch` |
-| `closeRank` | Without an intervening answer, authority then fold order decides between closes. | S1, S4, S7 | modelled | `LATER_WINS` | `closeRankUnreached` | `faults/closeRank.patch` |
-| `latestSeen` | A W close missing the latest answer of its round at its place is rejected even if the round is closed. | S4, S7 | modelled | `ANY_SEES` | `latestSeenUnreached` | `faults/latestSeen.patch` |
-| `afterAnswer` | An informed W close after an answer supersedes an H winner from before that answer. | S4, S5, S7 | modelled | `KEEP_RANK` | `afterAnswerUnreached` | `faults/afterAnswer.patch` |
-| `reopenOnce` | Only the first valid reopen naming the current winning close starts the next round. | S4, S7 | modelled | `ANY_REOPEN` | `reopenOnceUnreached` | `faults/reopenOnce.patch` |
-| `roundFence` | A W close written for an earlier round is rejected while an H close takes the round at its place. | S4, S7 | modelled | `OLD_ROUND` | `roundFenceUnreached` | `faults/roundFence.patch` |
-| `answerRound` | An owner answer belongs to the round at its place and earlier winning notes keep their original rounds. | S4, S5, S7 | modelled | `FIRST_ROUND` | `answerRoundUnreached` | `faults/answerRound.patch` |
-| `retentionDue` | A date alone archives a closed item at the end of its UTC day and leaves an archive due until recorded. | S6 | modelled | `STRICT_TIME` | `retentionDueUnreached` | `faults/retentionDue.patch` |
-| `archiveWinner` | An archive naming a superseded close at its place is rejected on admission. | S2, S6 | modelled | `ANY_ARCHIVE_REF` | `archiveWinnerUnreached` | `faults/archiveWinner.patch` |
-| `archiveSuperseded` | An earlier archive admitted for a close cannot hide a later superseding close. | S6 | modelled | `ANY_ARCHIVE` | `archiveSupersededUnreached` | `faults/archiveSuperseded.patch` |
-| `firstClaim` | The first claim keeps a token and the later colliding raise shows that token displaced. | S1, S8 | modelled | `GRANT_ALL` | `firstClaimUnreached` | `faults/firstClaim.patch` |
-| `repairClaim` | A renumber to a free number settles a displaced item and leaves the holder untouched. | S2, S8 | modelled | `IGNORE_RENUMBER` | `repairClaimUnreached` | `faults/repairClaim.patch` |
+| `sameBoard` | Readers with the same record set at the same time agree on the projection. | S1, S3 | conformant | `ARRIVAL_ORDER` | `sameBoardUnreached` | `faults/sameBoard.patch` |
+| `oncePerId` | Each distinct owner answer appears once even when the text is identical. | S1, S5, S7 | conformant | `REPEAT_IDS` | `oncePerIdUnreached` | `faults/oncePerId.patch` |
+| `fieldMerge` | The latest offer at equal authority wins per field, including explicit clears. | S1, S3 | conformant | `SKIP_CLEAR` | `fieldMergeUnreached` | `faults/fieldMerge.patch` |
+| `shownShape` | A notice hides waiting and meanwhile while preserving the merged registers. | S3 | conformant | `SHOW_MEANWHILE` | `shownShapeUnreached` | `faults/shownShape.patch` |
+| `closeRank` | Without an intervening answer, authority then fold order decides between closes. | S1, S4, S7 | conformant | `LATER_WINS` | `closeRankUnreached` | `faults/closeRank.patch` |
+| `latestSeen` | A W close missing the latest answer of its round at its place is rejected even if the round is closed. | S4, S7 | conformant | `ANY_SEES` | `latestSeenUnreached` | `faults/latestSeen.patch` |
+| `afterAnswer` | An informed W close after an answer supersedes an H winner from before that answer. | S4, S5, S7 | conformant | `KEEP_RANK` | `afterAnswerUnreached` | `faults/afterAnswer.patch` |
+| `reopenOnce` | Only the first valid reopen naming the current winning close starts the next round. | S4, S7 | conformant | `ANY_REOPEN` | `reopenOnceUnreached` | `faults/reopenOnce.patch` |
+| `roundFence` | A W close written for an earlier round is rejected while an H close takes the round at its place. | S4, S7 | conformant | `OLD_ROUND` | `roundFenceUnreached` | `faults/roundFence.patch` |
+| `answerRound` | An owner answer belongs to the round at its place and earlier winning notes keep their original rounds. | S4, S5, S7 | conformant | `FIRST_ROUND` | `answerRoundUnreached` | `faults/answerRound.patch` |
+| `retentionDue` | A date alone archives a closed item at the end of its UTC day and leaves an archive due until recorded. | S6 | conformant | `STRICT_TIME` | `retentionDueUnreached` | `faults/retentionDue.patch` |
+| `archiveWinner` | An archive naming a superseded close at its place is rejected on admission. | S2, S6 | conformant | `ANY_ARCHIVE_REF` | `archiveWinnerUnreached` | `faults/archiveWinner.patch` |
+| `archiveSuperseded` | An earlier archive admitted for a close cannot hide a later superseding close. | S6 | conformant | `ANY_ARCHIVE` | `archiveSupersededUnreached` | `faults/archiveSuperseded.patch` |
+| `firstClaim` | The first claim keeps a token and the later colliding raise shows that token displaced. | S1, S8 | conformant | `GRANT_ALL` | `firstClaimUnreached` | `faults/firstClaim.patch` |
+| `repairClaim` | A renumber to a free number settles a displaced item and leaves the holder untouched. | S2, S8 | conformant | `IGNORE_RENUMBER` | `repairClaimUnreached` | `faults/repairClaim.patch` |
 
 ## Pairs worked by hand
 
