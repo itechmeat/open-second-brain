@@ -18,7 +18,7 @@ Use `bun test tests/helpers/in-process-cli.test.ts tests/helpers/in-process-mcp.
 
 - [x] 0.1 Confirm the change name, branch and active or archived location. Read the current verdict. If implementation has started, inspect the diff and existing evidence before continuing. A completed archive resumes at archive verification or after CI. Do not recreate the active change.
 - [x] 0.2 Run `bun install --frozen-lockfile`. Confirm every existing deliverable at an intended new path is partial work of this change or a compatible addition from the base. Resolve conflicting responsibilities before writing there. Preserve unrelated edits.
-- [ ] 0.4 Reconcile the checkpoint with the original base, both owner mappings, changed paths and existing evidence. Repeat the design measurements on the final combined tree. Keep temporary results outside the checkout.
+- [x] 0.4 Reconcile the checkpoint with the original base, both owner mappings, changed paths and existing evidence. Repeat the design measurements on the final combined tree. Keep temporary results outside the checkout.
 - [x] 0.5 Run both design measurement commands and the installed cycle report. Save resolved pairs, original owner mapping, relevant unclaimed endpoints, breach records and cut list outside the checkout.
 
 ## 1. Protect the completed cuts
@@ -46,37 +46,37 @@ Use `bun test tests/helpers/in-process-cli.test.ts tests/helpers/in-process-mcp.
 
 ## 5. Reconcile records
 
-- [ ] 5.1 Compare the branch against the original base by importer, target and kind. Verify the three, one and sixteen Y2 removals, any further actual retirements and the 36 retired cycle cuts at the checkpoint. No increased count, new allowance or forbidden cycle.
-- [ ] 5.2 Run the boundary commands above. Inspect the exact difference by rule, importer and target, and by file for counted rules. Retain existing records only for pairs still present. Confirm a second shrink is clean.
-- [ ] 5.3 Run the installed cycle report. Retire only cuts now satisfied. Verify every retained cut describes the combined graph and that no new forbidden cycle appears. Run `bun test tests/core/architecture/import-cycles.test.ts`.
-- [ ] 5.4 Reconcile the affected catalogue rows, unit membership, flat-root groups, measured `allow`, remaining `intended`, hypotheses and both catalogue forms. Use `O2B_CATALOGUE_AID` above. Run `python3 -I "$O2B_CATALOGUE_AID" check docs/module-catalogue.json` and `python3 -I "$O2B_CATALOGUE_AID" doc docs/module-catalogue.json docs/module-catalogue.md`. Both pass. Check that an incorrect dependency list and a mismatched document row fail on temporary copies.
-- [ ] 5.5 Check feature references, mock paths, source censuses and package references to extracted responsibilities. If feature references changed, run `bun run catalog:build`. Preserve the coverage of every existing census.
-- [ ] 5.6 Rebuild with `bunx bun@1.4.4 run build:openclaw` using the pin of the merged CI configuration if it has changed. Check the rebuilt output against a second build in a temporary directory.
-- [ ] 5.7 Reconcile the published path list in `package-files.txt` with the actual package, including new serving files and the unchanged CLI entry. Preserve optional paths and size ceilings. Run `bun run pack:check`. Use existing pack tests to confirm that a missing or extra path fails.
+- [x] 5.1 Compare the branch against the original base by importer, target and kind. Verify the three, one and sixteen Y2 removals, any further actual retirements and the 36 retired cycle cuts at the checkpoint. No increased count, new allowance or forbidden cycle.
+- [x] 5.2 Run the boundary commands above. Inspect the exact difference by rule, importer and target, and by file for counted rules. Retain existing records only for pairs still present. Confirm a second shrink is clean.
+- [x] 5.3 Run the installed cycle report. Retire only cuts now satisfied. Verify every retained cut describes the combined graph and that no new forbidden cycle appears. Run `bun test tests/core/architecture/import-cycles.test.ts`.
+- [x] 5.4 Reconcile the affected catalogue rows, unit membership, flat-root groups, measured `allow`, remaining `intended`, hypotheses and both catalogue forms. Use `O2B_CATALOGUE_AID` above. Run `python3 -I "$O2B_CATALOGUE_AID" check docs/module-catalogue.json` and `python3 -I "$O2B_CATALOGUE_AID" doc docs/module-catalogue.json docs/module-catalogue.md`. Both pass. Check that an incorrect dependency list and a mismatched document row fail on temporary copies.
+- [x] 5.5 Check feature references, mock paths, source censuses and package references to extracted responsibilities. If feature references changed, run `bun run catalog:build`. Preserve the coverage of every existing census.
+- [x] 5.6 Rebuild with `bunx bun@1.4.4 run build:openclaw` using the pin of the merged CI configuration if it has changed. Check the rebuilt output against a second build in a temporary directory.
+- [x] 5.7 Reconcile the published path list in `package-files.txt` with the actual package, including new serving files and the unchanged CLI entry. Preserve optional paths and size ceilings. Run `bun run pack:check`. Use existing pack tests to confirm that a missing or extra path fails.
 
 ## 6. Acceptance
 
-- [ ] 6.1 Run the harness and contract commands above with unchanged snapshots and exclusions. Confirm the negative controls for changed surfaces, failed loads, stored fields and incompatible upgrades.
+- [x] 6.1 Run the harness and contract commands above with unchanged snapshots and exclusions. Confirm the negative controls for changed surfaces, failed loads, stored fields and incompatible upgrades.
 - [ ] 6.2 Run both shared-mode commands in `design.md`, first the three socket tests and then `TMPDIR="$short" bun test tests/mcp/shared tests/cli/shared-doctor.test.ts tests/cli/shared-update.test.ts` inside the same isolated environment.
-- [ ] 6.3 Run launcher, feature parity, context census, graph, catalogue and packaging tests on the combined tree. Check `bun test tests/core/architecture/import-cycles.test.ts`.
+- [x] 6.3 Run launcher, feature parity, context census, graph, catalogue and packaging tests on the combined tree. Check `bun test tests/core/architecture/import-cycles.test.ts`.
 - [ ] 6.4 Run `TMPDIR="$short" bun run test` inside the isolated environment in `design.md`.
-- [ ] 6.5 Run `bunx tsc --noEmit -p .`.
-- [ ] 6.6 Run `bun run lint`.
-- [ ] 6.7 Run `bun run fmt:check`.
-- [ ] 6.8 Run `bun run check:paths`.
-- [ ] 6.9 Run `bun run sync-plugin-mirrors:check`.
-- [ ] 6.10 Run `bun run scripts/sync-version.ts --check`.
-- [ ] 6.11 Run `bun run catalog:check`, `bun run link-ratchet:check`, any additional required checks installed by the merged verification toolchain.
+- [x] 6.5 Run `bunx tsc --noEmit -p .`.
+- [x] 6.6 Run `bun run lint`.
+- [x] 6.7 Run `bun run fmt:check`.
+- [x] 6.8 Run `bun run check:paths`.
+- [x] 6.9 Run `bun run sync-plugin-mirrors:check`.
+- [x] 6.10 Run `bun run scripts/sync-version.ts --check`.
+- [x] 6.11 Run `bun run catalog:check`, `bun run link-ratchet:check`, any additional required checks installed by the merged verification toolchain.
 - [ ] 6.12 Run `PATH="$PWD/scripts:$PATH" python -m unittest discover -s tests/python -v` in the CI environments on Linux and Windows. From `tests/python` with the same scripts directory on PATH, run `python -m unittest test_static_schemas -v`. Confirm `test_static_schemas_match_live_tools_list` ran against the live server on each platform. A missing or skipped case fails the gate.
 - [ ] 6.13 Run `bun run scripts/test-mcp-modes.ts --mode shared` with the CI forwarder setup. Verify shared server start, forwarding, lock ownership and handover.
-- [ ] 6.14 Run `bun run check:hermes-scan`.
-- [ ] 6.15 Run `bun test tests/scripts/registry-install.test.ts --timeout 30000` against the reconciled package.
-- [ ] 6.16 Run `openspec validate decouple-store-and-diagnostics --strict`. Compare the full diff and untracked files against scope.
+- [x] 6.14 Run `bun run check:hermes-scan`.
+- [x] 6.15 Run `bun test tests/scripts/registry-install.test.ts --timeout 30000` against the reconciled package.
+- [x] 6.16 Run `openspec validate decouple-store-and-diagnostics --strict`. Compare the full diff and untracked files against scope.
 
 ## 7. Summary
 
-- [ ] 7.1 Record final versus base pairs, status reclassifications, baseline and cycle reductions, pending pair destinations and actual changed-file count.
-- [ ] 7.2 Record gate results, platform coverage, bundle and manifest comparisons and deviations. The checkpoint reported 2,052 passes, 20 skips and zero failures across 119 files including 199 contract passes. It did not establish the whole suite, Windows live schema run, shared mode, Hermes scan or registry install. Keep outstanding checks open until verified.
+- [x] 7.1 Record final versus base pairs, status reclassifications, baseline and cycle reductions, pending pair destinations and actual changed-file count.
+- [x] 7.2 Record gate results, platform coverage, bundle and manifest comparisons and deviations. The checkpoint reported 2,052 passes, 20 skips and zero failures across 119 files including 199 contract passes. It did not establish the whole suite, Windows live schema run, shared mode, Hermes scan or registry install. Keep outstanding checks open until verified.
 
 ## Workflow follow-up
 

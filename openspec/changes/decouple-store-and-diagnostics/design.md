@@ -141,3 +141,23 @@ env -i PATH="$PATH" CI=true sh -ec '
 ```
 
 Run other test commands in place of the two test lines in this block. For the full suite use `TMPDIR="$short" bun run test`. Discard the temporary directory after the run. Keep socket naming, the limit, assertions and skips unchanged. Investigate any failure that persists with the short path.
+
+## Results on the combined tree
+
+Measured against the merged base `e5525911e` with the measurement program above and `bun run boundaries:report -- --json`.
+
+| Set | Checkpoint pairs | Final pairs | Final importing files |
+| --- | ---: | ---: | ---: |
+| `cli->mcp` | 17 | 17 | 5 |
+| `unit` | 28 | 28 | 18 |
+| `rest` | 19 | 17 | 11 |
+| `doctor-core` | 27 | 21 | 18 |
+| `doctor-cli` | 17 | 11 | 6 |
+| `doctor-mcp` | 8 | 7 | 3 |
+| `signals` | 14 | 3 | 3 |
+
+The direction report holds 17 faults, all `cli->mcp`, which are the 17 remaining pairs of the [pair inventory](pairs.md) with the kinds it lists. The Y2 records fell from 37 to 17: three core to CLI, one OpenClaw to MCP and sixteen CLI to MCP records left, none was added. Cycle cuts fell from 706 to 656. The files under `boundaries/` only lose lines against the base. The 15 further PR 1 removals and the eight PR 1 rows still open are listed in the pair inventory. Operational status keeps its delivery owner and imports no diagnostic implementation directly. The branch differs from the base in 243 files, 125 under `src/` and 98 under `tests/`.
+
+The OpenClaw bundle rebuilt with `bunx bun@1.4.4` is byte-identical across two builds, and the same toolchain reproduces the committed bundle of the base commit. Its run-time reach and the bundle hold no `core/serving` file and no `bun:ffi`, and `node:child_process` is imported only through `core/brain/secrets/owner-acl.ts` and `core/store-migration/process-identity.ts` in the bundle and through `owner-acl.ts` and `core/reliability/command-bridge.ts` in the source reach, as at the base.
+
+Gates run on Linux: the type check, lint, format, hardcoded paths, plugin mirrors, version sync, feature catalogue, link ratchet, boundaries, pack manifest, both catalogue aid commands with their two negative controls, the Hermes scan, the registry install test, the harness and contract suites (259 passes, one Windows-only skip), the launcher, parity, census, graph, catalogue and packaging tests (940 passes, 22 platform skips) and the Python plugin tests, whose live schema case ran against this checkout. The shared-mode commands fail six cases (forwarder socket path, handed-over doctor, update and session start) identically on the base commit in this environment, so they are not counted as passing. The whole suite, the Windows live schema run and the shared MCP mode run are left to CI.
