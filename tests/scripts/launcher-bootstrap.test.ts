@@ -79,14 +79,19 @@ afterEach(() => {
  * The tree a cold marketplace clone holds: the launcher-relevant sources and
  * the manifests, and deliberately no node_modules. The full src and hooks
  * trees are needed because `--version` imports the whole CLI graph, which
- * reaches hooks/lib from src.
+ * reaches hooks/lib from src. The patches directory holds the files
+ * `patchedDependencies` in package.json names, without which the frozen
+ * install refuses to run.
  */
+const COLD_TREE_DIRECTORIES = ["src", "hooks", "scripts", "patches"] as const;
+const COLD_TREE_MANIFESTS = ["package.json", "bun.lock", "bunfig.toml"] as const;
+
 function coldTree(): string {
   const tree = tempDir("o2b-boot-tree-");
-  cpSync(join(REPO, "src"), join(tree, "src"), { recursive: true });
-  cpSync(join(REPO, "hooks"), join(tree, "hooks"), { recursive: true });
-  cpSync(join(REPO, "scripts"), join(tree, "scripts"), { recursive: true });
-  for (const name of ["package.json", "bun.lock", "bunfig.toml"]) {
+  for (const name of COLD_TREE_DIRECTORIES) {
+    cpSync(join(REPO, name), join(tree, name), { recursive: true });
+  }
+  for (const name of COLD_TREE_MANIFESTS) {
     cpSync(join(REPO, name), join(tree, name));
   }
   rmSync(join(tree, "node_modules"), { recursive: true, force: true });
