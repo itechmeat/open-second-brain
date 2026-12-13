@@ -51,7 +51,7 @@ describe("o2b mcp --writer-only alias", () => {
   });
 
   test("--writer-only with --scope full is rejected (exit 2)", async () => {
-    const res = await runCli(["mcp", "--writer-only", "--scope", "full"], { stdin: "" });
+    const res = await runCli(["mcp", "--writer-only", "--scope", "full"]);
     expect(res.returncode).toBe(2);
     expect(res.stderr).toContain("--writer-only");
   });
@@ -87,7 +87,7 @@ describe("o2b mcp --probe", () => {
   });
 
   test("--probe with valid vault exits 0 with tool count", async () => {
-    const res = await runCli(["mcp", "--probe"], { stdin: "", env: { VAULT_DIR: tmp } });
+    const res = await runCli(["mcp", "--probe"], { env: { VAULT_DIR: tmp } });
     expect(res.returncode).toBe(0);
     expect(res.stdout).toContain("mcp probe ok");
     expect(res.stdout).toMatch(/\d+ tools/);
@@ -95,7 +95,6 @@ describe("o2b mcp --probe", () => {
 
   test("--probe --writer-only reports the writer-scope tool count", async () => {
     const res = await runCli(["mcp", "--probe", "--writer-only"], {
-      stdin: "",
       env: { VAULT_DIR: tmp },
     });
     expect(res.returncode).toBe(0);
@@ -104,14 +103,14 @@ describe("o2b mcp --probe", () => {
   });
 
   test("--probe without a vault starts the server with no vault (design D14)", async () => {
-    const res = await runCli(["mcp", "--probe"], { stdin: "" });
+    const res = await runCli(["mcp", "--probe"]);
     expect(res.returncode).toBe(0);
     expect(res.stdout).toContain("mcp probe ok");
     expect(res.stdout).toContain("vault=none");
   });
 
   test("--probe with an explicitly empty --vault is still a FAIL", async () => {
-    const res = await runCli(["mcp", "--probe", "--vault", ""], { stdin: "" });
+    const res = await runCli(["mcp", "--probe", "--vault", ""]);
     expect(res.returncode).toBeGreaterThan(0);
     expect(res.stdout).toContain("mcp probe FAIL");
   });
