@@ -64,23 +64,23 @@ Nothing else changes in any phase: no file under `src/`, `docs/`, `.githooks/`, 
 
 ## 5. Report and entry (design Decisions 9, 10 and 11; spec "The report states the progress numbers", "The report is deterministic", "The report is not a gate", "The run fits a time budget")
 
-- [ ] 5.1 Test first: `tests/scripts/boundaries-report.test.ts` with the three groups of Decision 11: the two literal reports (JSON and text, complete) and the determinism case; the four entry cases; and the real-repository group with its single `beforeAll` and nine assertions. Run it and see it fail.
-- [ ] 5.2 Create `scripts/boundaries/report.ts` and `scripts/module-boundaries.ts`. Verified by `bun test tests/scripts/boundaries-report.test.ts`. If a number of tree 1 or tree 2 differs from the hand count of Decision 11, follow the procedure stated there.
-- [ ] 5.3 In the test file, `buildGraph(` is called with the repository root in exactly one place, inside the `beforeAll` of the real-repository group, and every assertion of that group reads the values that `beforeAll` stored.
-- [ ] 5.4 Add the line of Decision 12 to `package.json`. Verified by `bun run boundaries:report` (text report) and `bun run boundaries:report -- --json` (stdout parses as JSON, key `schema` is 1).
+- [x] 5.1 Test first: `tests/scripts/boundaries-report.test.ts` with the three groups of Decision 11: the two literal reports (JSON and text, complete) and the determinism case; the four entry cases; and the real-repository group with its single `beforeAll` and nine assertions. Run it and see it fail.
+- [x] 5.2 Create `scripts/boundaries/report.ts` and `scripts/module-boundaries.ts`. Verified by `bun test tests/scripts/boundaries-report.test.ts`. If a number of tree 1 or tree 2 differs from the hand count of Decision 11, follow the procedure stated there.
+- [x] 5.3 In the test file, `buildGraph(` is called with the repository root in exactly one place, inside the `beforeAll` of the real-repository group, and every assertion of that group reads the values that `beforeAll` stored.
+- [x] 5.4 Add the line of Decision 12 to `package.json`. Verified by `bun run boundaries:report` (text report) and `bun run boundaries:report -- --json` (stdout parses as JSON, key `schema` is 1).
 
 ## 6. Self-check on the real tree (not part of the suite)
 
-- [ ] 6.1 `bun run boundaries:report -- --json` twice into two files in a temporary directory outside the working tree; `cmp` reports no difference.
-- [ ] 6.2 That run exits with code 0 and its `errors` is 0. If it is not, the tree holds an extraction error: record each error line in the summary and go on; the suite does not depend on it.
-- [ ] 6.3 Compare the report with the figures of design "Context" that have a report key: item 2 (`sourceFiles`, `treeFiles`, `units.total`, `flatRootFiles`), item 4 (`edges.source`, `edges.external`, `edges.unresolvedDynamic`, `exportStar.uses`, `loadingForms.uses`), item 5 (`fileCycles`, `unitCyclesWithFlatRoots`), item 6 (`directionFaults`), item 7 (`reachIn`), item 9 (`importers`). Record every figure that differs, old and new. The figures of "Context" without a report key (item 8, the statement counts) are not compared. Record the three `unitCycles` entries, which "Context" item 5 leaves unmeasured.
-- [ ] 6.4 Run `bun run boundaries:report` three times and record the largest `elapsed` figure. It is below 8000 on Linux; if it is not, record the figure and the machine and go on.
-- [ ] 6.5 `wc -l` over the twenty new files: none has 700 lines or more.
-- [ ] 6.6 No comment of the new files and no document of this change holds an exclamation mark; the operators that contain one are written only in code.
+- [x] 6.1 `bun run boundaries:report -- --json` twice into two files in a temporary directory outside the working tree; `cmp` reports no difference.
+- [x] 6.2 That run exits with code 0 and its `errors` is 0. If it is not, the tree holds an extraction error: record each error line in the summary and go on; the suite does not depend on it.
+- [x] 6.3 Compare the report with the figures of design "Context" that have a report key: item 2 (`sourceFiles`, `treeFiles`, `units.total`, `flatRootFiles`), item 4 (`edges.source`, `edges.external`, `edges.unresolvedDynamic`, `exportStar.uses`, `loadingForms.uses`), item 5 (`fileCycles`, `unitCyclesWithFlatRoots`), item 6 (`directionFaults`), item 7 (`reachIn`), item 9 (`importers`). Record every figure that differs, old and new. The figures of "Context" without a report key (item 8, the statement counts) are not compared. Record the three `unitCycles` entries, which "Context" item 5 leaves unmeasured.
+- [x] 6.4 Run `bun run boundaries:report` three times and record the largest `elapsed` figure. It is below 8000 on Linux; if it is not, record the figure and the machine and go on.
+- [x] 6.5 `wc -l` over the twenty new files: none has 700 lines or more.
+- [x] 6.6 No comment of the new files and no document of this change holds an exclamation mark; the operators that contain one are written only in code.
 
 ## 7. Docs
 
-- [ ] 7.1 No `CHANGELOG.md` entry, no `CLAUDE.md` change, no change under `docs/` (design Decision 13 and Non-Goals). `bun run catalog:check` passes unchanged.
+- [x] 7.1 No `CHANGELOG.md` entry, no `CLAUDE.md` change, no change under `docs/` (design Decision 13 and Non-Goals). `bun run catalog:check` passes unchanged.
 
 ## 8. The gate
 
