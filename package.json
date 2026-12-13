@@ -83,6 +83,7 @@
     "search-schema:check": "bun run scripts/search-schema.ts --check",
     "link-ratchet": "bun run scripts/link-ratchet.ts",
     "link-ratchet:check": "bun run scripts/link-ratchet.ts --check",
+    "outer-tests:measure": "bun run scripts/outer-test-measure.ts",
     "boundaries:report": "bun run scripts/module-boundaries.ts --report",
     "check:paths": "bun run scripts/check-hardcoded-paths.ts",
     "check:paths:strict": "bun run scripts/check-hardcoded-paths.ts --strict",
