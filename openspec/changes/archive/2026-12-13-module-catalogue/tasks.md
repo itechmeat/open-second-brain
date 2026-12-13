@@ -112,8 +112,8 @@ Needing judgement; write into the summary how each was assessed:
 
 ## 9. Report
 
-- [ ] 9.1 Write a summary: the four deliverables and their line counts; the final module count; every change of the starting list or order with its reason and the total of imports against the plan before and after; any required change that the ceiling of 38 prevented; the outcome of each hypothesis; the tier 2 list; the rank of the 80 percent line; the three numbers of task 2.4; every number that differs from `design.md`; every fact of "Context" that did not match the tree; any defect found in `measure.py`; the result of each item of sections 6 and 8, with the assessment of 6.7 to 6.11.
+- [x] 9.1 Write a summary: the four deliverables and their line counts; the final module count; every change of the starting list or order with its reason and the total of imports against the plan before and after; any required change that the ceiling of 38 prevented; the outcome of each hypothesis; the tier 2 list; the rank of the 80 percent line; the three numbers of task 2.4; every number that differs from `design.md`; every fact of "Context" that did not match the tree; any defect found in `measure.py`; the result of each item of sections 6 and 8, with the assessment of 6.7 to 6.11.
 
 ## 10. Archive
 
-- [ ] 10.1 After sections 6 and 8 pass, archive the change as `openspec/project.md` describes, inside the same pull request. From then on `git status --short` lists, beside the four deliverables, only paths under `openspec/changes/archive/` and `openspec/specs/module-catalogue/`. The aid then lies in the archive; the document does not name its path, so nothing in the deliverables changes.
+- [x] 10.1 After sections 6 and 8 pass, archive the change as `openspec/project.md` describes, inside the same pull request. From then on `git status --short` lists, beside the four deliverables, only paths under `openspec/changes/archive/` and `openspec/specs/module-catalogue/`. The aid then lies in the archive; the document does not name its path, so nothing in the deliverables changes.
