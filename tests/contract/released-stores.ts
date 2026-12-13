@@ -12,8 +12,25 @@
  * longer reads.
  */
 
-import { existsSync, readFileSync } from "node:fs";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
+
+import { REPO_ROOT } from "../../scripts/surface-snapshot.ts";
+import { REMOVE_SCRATCH_TIMEOUT_MS, removeScratch } from "../e2e/fixtures/update-machine.ts";
+import { CLI_CHILD_LIMIT_MS, CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { homeEnv } from "../helpers/platform.ts";
+import { markedProcessesEnded, PROCESS_MARK_ENV } from "../helpers/process-mark.ts";
+import { runCli } from "../helpers/run-cli.ts";
+import { decodeTree } from "../helpers/tree-archive.ts";
 
 /** The released versions whose vaults are kept, oldest first. */
 export const RELEASED_VERSIONS = ["2.0.1", "2.2.0", "2.6.1", "2.6.4"] as const;
@@ -212,4 +229,160 @@ export function earlierBytesBroken(
     }
   }
   return broken;
+}
+
+/** Every file below `dir`, by its relative path with forward slashes, as bytes. */
+export function treeBytes(dir: string): Map<string, Buffer> {
+  const out = new Map<string, Buffer>();
+  const walk = (at: string, prefix: string): void => {
+    for (const entry of readdirSync(at, { withFileTypes: true })) {
+      const rel = prefix === "" ? entry.name : `${prefix}/${entry.name}`;
+      const full = join(at, entry.name);
+      if (entry.isDirectory()) walk(full, rel);
+      else if (entry.isFile()) out.set(rel, readFileSync(full));
+    }
+  };
+  walk(dir, "");
+  return new Map([...out].toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+}
+
+/** The paths whose bytes differ between two snapshots of one tree, files added or gone included. */
+function changedPaths(
+  before: ReadonlyMap<string, Buffer>,
+  after: ReadonlyMap<string, Buffer>,
+): string[] {
+  const paths = new Set([...before.keys(), ...after.keys()]);
+  return [...paths].filter((path) => {
+    const a = before.get(path);
+    const b = after.get(path);
+    return a === undefined || b === undefined || Buffer.compare(a, b) !== 0;
+  });
+}
+
+/** One machine that opens a copy of a released vault with the current code. */
+interface ReleasedMachine {
+  readonly scratch: string;
+  readonly vault: string;
+  readonly env: Record<string, string>;
+  readonly entries: ReadonlyMap<string, Buffer>;
+}
+
+/**
+ * Decode the fixture of `version` into `<scratch>/vault` and build the
+ * environment of one machine: per-user directories under the scratch
+ * directory, the device `dev-a`, the automatic dream off, and the three
+ * switches of the test sandbox set back (content repairs on, the
+ * automatic store migration at its default, no store root, so the store
+ * is found in the vault). Every process it starts carries the scratch
+ * directory as its mark.
+ */
+function releasedMachine(version: string): ReleasedMachine {
+  const scratch = mkdtempSync(join(tmpdir(), `o2b-released-${version}-`));
+  const vault = join(scratch, "vault");
+  mkdirSync(vault);
+  const parsed = decodeTree(readFileSync(releasedStoreFile(REPO_ROOT, version), "utf8"), vault);
+  const config = join(scratch, "config", "open-second-brain", "config.yaml");
+  mkdirSync(join(config, ".."), { recursive: true });
+  const s = RELEASED_SCENARIO;
+  writeFileSync(
+    config,
+    `vault: ${JSON.stringify(vault)}\nagent_name: "${s.agent}"\ndevice_id: "${s.device}"\n`,
+  );
+  const env: Record<string, string> = {
+    ...homeEnv(join(scratch, "home")),
+    XDG_CONFIG_HOME: join(scratch, "config"),
+    XDG_STATE_HOME: join(scratch, "state"),
+    XDG_DATA_HOME: join(scratch, "data"),
+    XDG_CACHE_HOME: join(scratch, "cache"),
+    LOCALAPPDATA: join(scratch, "localappdata"),
+    APPDATA: join(scratch, "appdata"),
+    OPEN_SECOND_BRAIN_CONFIG: config,
+    OPEN_SECOND_BRAIN_DEDUP_CACHE_DIR: join(scratch, "dedup-cache"),
+    O2B_DEVICE_ID: s.device,
+    OPEN_SECOND_BRAIN_DREAM_AUTO: "false",
+    O2B_REPAIRS_OFF: "none",
+    OPEN_SECOND_BRAIN_AUTO_STORE_MIGRATION: "",
+    OPEN_SECOND_BRAIN_STORE_ROOT: "",
+    [PROCESS_MARK_ENV]: scratch,
+  };
+  return { scratch, vault, env, entries: parsed.files };
+}
+
+/**
+ * One pass: every command of {@link RELEASED_COMMANDS} in a child process
+ * with the vault as its working directory (in no git repository, so no
+ * command stamps a project), then a wait until every process of the
+ * machine, detached ones included, has ended. Returns the breaches.
+ */
+async function releasedPass(machine: ReleasedMachine): Promise<string[]> {
+  const breaches: string[] = [];
+  for (const command of RELEASED_COMMANDS) {
+    // oxlint-disable-next-line no-await-in-loop -- the commands run in their order, one at a time
+    const result = await runCli(command.args, {
+      env: machine.env,
+      cwd: machine.vault,
+      subprocess: true,
+      limitMs: CLI_CHILD_LIMIT_MS,
+    });
+    const breach = commandBreach(command, result.returncode, result.stdout);
+    if (breach !== null) breaches.push(`${breach}\nstderr:\n${result.stderr}`);
+  }
+  await markedProcessesEnded(machine.scratch, CLI_SPAWN_BUDGET_MS);
+  return breaches;
+}
+
+/** The timeout of a block that starts the six children of one pass. */
+const PASS_TIMEOUT_MS = 3 * CLI_SPAWN_BUDGET_MS;
+
+/**
+ * The cases of one released version (design Decision 5): the release's
+ * content is read, no earlier byte is changed, and a second pass changes
+ * nothing. Called once by the test file of that version.
+ */
+export function releasedVaultCases(version: ReleasedVersion): void {
+  describe(`the vault ${version} wrote, opened with the current code`, () => {
+    let machine: ReleasedMachine | null = null;
+    let afterFirst: Map<string, Buffer> | null = null;
+
+    beforeAll(() => {
+      machine = releasedMachine(version);
+    }, CLI_SPAWN_BUDGET_MS);
+
+    afterAll(async () => {
+      // A repair run may render the read-only pulse page into the vault.
+      await removeScratch(machine?.scratch ?? null);
+    }, REMOVE_SCRATCH_TIMEOUT_MS);
+
+    test(
+      "the release's content is read",
+      async () => {
+        const breaches = await releasedPass(machine!);
+        afterFirst = treeBytes(machine!.vault);
+        expect(breaches).toEqual([]);
+      },
+      PASS_TIMEOUT_MS,
+    );
+
+    test(
+      "no earlier byte is changed",
+      () => {
+        expect(afterFirst).not.toBeNull();
+        const shipped = readFileSync(join(REPO_ROOT, "src", "core", "store", FORMAT_PAGE));
+        expect(earlierBytesBroken(machine!.entries, machine!.vault, shipped)).toEqual([]);
+      },
+      CLI_SPAWN_BUDGET_MS,
+    );
+
+    test(
+      "a second pass changes nothing",
+      async () => {
+        expect(afterFirst).not.toBeNull();
+        const breaches = await releasedPass(machine!);
+        const afterSecond = treeBytes(machine!.vault);
+        expect(breaches).toEqual([]);
+        expect(changedPaths(afterFirst!, afterSecond)).toEqual([]);
+      },
+      PASS_TIMEOUT_MS,
+    );
+  });
 }

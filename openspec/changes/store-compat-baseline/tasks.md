@@ -73,9 +73,9 @@ Nothing else changes in any phase: no file under `src/`, `docs/`, `.githooks/`, 
 
 ## 4. Opening the released vaults (design Decision 5; spec "A released vault opens and reads with the current code", "Opening a released vault changes no earlier byte")
 
-- [ ] 4.1 Add the shared steps to `tests/contract/released-stores.ts` and create the four test files, each with its version, the three cases and the timeouts of design Decision 5. Run each file on its own.
-- [ ] 4.2 If a case fails for a version, apply rule 5: the fixture stays as built and the assertion stays as specified.
-- [ ] 4.3 Record for the summary, per version: the status each repair rule reported in pass one, and the run time of the test file.
+- [x] 4.1 Add the shared steps to `tests/contract/released-stores.ts` and create the four test files, each with its version, the three cases and the timeouts of design Decision 5. Run each file on its own.
+- [x] 4.2 If a case fails for a version, apply rule 5: the fixture stays as built and the assertion stays as specified.
+- [x] 4.3 Record for the summary, per version: the status each repair rule reported in pass one, and the run time of the test file.
 
 ## 5. The plugin surface (design Decision 6; spec "The plugin surface is compared with a recorded state", "Each record has one update command and a check form")
 
