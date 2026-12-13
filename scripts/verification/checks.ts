@@ -46,7 +46,13 @@ const DRIVE_PREFIX = /^[A-Za-z]:/;
 
 function isInside(parent: string, child: string): boolean {
   const path = relative(parent, child);
-  return path !== "" && !path.startsWith("..") && !path.startsWith(sep) && !DRIVE_PREFIX.test(path);
+  return (
+    path !== "" &&
+    path !== ".." &&
+    !path.startsWith(`..${sep}`) &&
+    !path.startsWith(sep) &&
+    !DRIVE_PREFIX.test(path)
+  );
 }
 
 /** Whether a name is one safe path component. */
@@ -155,13 +161,18 @@ export function validateChecks(protocol: string, dir: string, value: unknown): C
       return fail(`${at}: maxSteps is not a positive integer`);
     }
     const guards = kind === "invariant" ? null : entry["guards"];
-    if (guards !== null && (typeof guards !== "string" || guards === "")) {
+    if (kind !== "invariant" && (typeof guards !== "string" || guards === "")) {
       return fail(`${at}: guards is not a nonempty string`);
     }
     const file = entry["file"] as string;
     if (!isSafeRelativePath(file)) return fail(`${at}: ${file} is not a safe relative path`);
     const modelPath = join(dir, ...file.split("/"));
-    const model = lstatSync(modelPath, { throwIfNoEntry: false });
+    let model: ReturnType<typeof lstatSync>;
+    try {
+      model = lstatSync(modelPath, { throwIfNoEntry: false });
+    } catch (error) {
+      return fail(`${at}: ${file} cannot be inspected: ${(error as Error).message}`);
+    }
     if (model === undefined || !model.isFile()) return fail(`${at}: ${file} is not a file`);
     if (!isInside(realPathOf(dir, protocol), realPathOf(modelPath, `${protocol}/${file}`))) {
       return fail(`${at}: ${file} leaves the protocol directory`);

@@ -169,12 +169,25 @@ describe("lists and selections refused before any check", () => {
       { a: { checks: [SAMPLE[0], { ...SAMPLE[1], guards: "wit" }, SAMPLE[2]] } },
     ],
     ["an invalid later list", { a: { checks: SAMPLE }, b: { checks: [SAMPLE[0]] } }],
+    ["a control alone with a null guard", { a: { checks: [{ ...SAMPLE[1], guards: null }] } }],
+    [
+      "a model path below a file",
+      { a: { checks: SAMPLE.map((e) => ({ ...e, file: "model.qnt/child.qnt" })) } },
+    ],
   ];
   test.each(cases)("%s", async (_name, protocols) => {
     const result = await run([], rootWith(protocols));
     expect(result.exitCode).toBe(2);
     expect(result.json.error).not.toBeNull();
     expect(result.calls).toEqual([]);
+  });
+
+  test("a model whose name starts with two dots stays inside the protocol", async () => {
+    const root = rootWith({ a: { checks: SAMPLE.map((e) => ({ ...e, file: "..model.qnt" })) } });
+    writeFileSync(join(root, "verification", "a", "..model.qnt"), "module m {}\n");
+    const result = await run([], root);
+    expect(result.json.error).toBeNull();
+    expect(result.calls).toHaveLength(SAMPLE.length);
   });
 
   test("a missing verification folder", async () => {
