@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 
 import { collectBreaches } from "../../scripts/boundaries/breaches.ts";
@@ -17,6 +17,9 @@ import { BOUNDARIES_TEMP_PREFIX, writeBoundariesTree } from "../helpers/boundari
 import { tempDirs } from "../helpers/temp-dir.ts";
 
 const mkTemp = tempDirs();
+
+/** A junction on Windows needs no privilege; a symbolic link elsewhere. */
+const DIRECTORY_LINK_TYPE = process.platform === "win32" ? "junction" : "dir";
 
 function treeOf(files: Record<string, string>): string {
   const root = mkTemp(BOUNDARIES_TEMP_PREFIX);
@@ -169,6 +172,17 @@ describe("resolution and the graph", () => {
     const none = buildGraph(root, { importerRoots: [] });
     expect(none.importers).toEqual([]);
     expect(none.importerEdges).toEqual([]);
+  });
+
+  test("a symbolic link at an inventory root is not followed", () => {
+    const outside = treeOf({ "hooks/x.ts": `import "../src/core/fs/a.ts";` });
+    const root = treeOf({ "src/core/fs/a.ts": `export const a = 1;` });
+    symlinkSync(join(outside, "hooks"), join(root, "hooks"), DIRECTORY_LINK_TYPE);
+    expect(buildGraph(root).importers).toEqual([]);
+
+    const linkedSource = mkTemp(BOUNDARIES_TEMP_PREFIX);
+    symlinkSync(join(root, "src"), join(linkedSource, "src"), DIRECTORY_LINK_TYPE);
+    expect(() => buildGraph(linkedSource)).toThrow("src is a symbolic link");
   });
 
   test("visit is called once per parsed file with its parsed tree", () => {

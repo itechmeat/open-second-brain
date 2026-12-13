@@ -7,7 +7,7 @@
  * symbolic link is followed.
  */
 
-import { readdirSync, statSync } from "node:fs";
+import { lstatSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { SOURCE_DIR, SOURCE_SUFFIX } from "./units.ts";
@@ -26,18 +26,21 @@ function walk(root: string, dir: string, skipped: ReadonlySet<string>, into: str
   }
 }
 
-/** Every file under `<root>/src`, of any extension, hidden directories included. */
+/** Every file under `<root>/src`, of any extension, hidden directories included; a linked `src` is an error. */
 export function listTreeFiles(root: string): string[] {
+  if (lstatSync(join(root, SOURCE_DIR)).isSymbolicLink()) {
+    throw new Error(`listTreeFiles: ${SOURCE_DIR} is a symbolic link, which is never followed`);
+  }
   const files: string[] = [];
   walk(root, SOURCE_DIR, new Set(), files);
   return files.toSorted();
 }
 
-/** Every `.ts` file below each given top directory of `root` that exists, `node_modules` skipped. */
+/** Every `.ts` file below each given top directory of `root` that is a directory and no symbolic link, `node_modules` skipped. */
 export function listImporterFiles(root: string, roots: ReadonlyArray<string>): string[] {
   const files: string[] = [];
   for (const top of roots) {
-    const stats = statSync(join(root, top), { throwIfNoEntry: false });
+    const stats = lstatSync(join(root, top), { throwIfNoEntry: false });
     if (stats?.isDirectory() !== true) continue;
     walk(root, top, SKIPPED_IMPORTER_DIRECTORIES, files);
   }

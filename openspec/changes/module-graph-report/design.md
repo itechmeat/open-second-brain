@@ -186,7 +186,7 @@ export const EMPTY_POLICY: BoundaryPolicy;
 
 ### Decision 3. Tree files, units and declarations
 
-`listTreeFiles(root)` returns every file under `<root>/src`, of any extension, as paths relative to the root with forward slashes, sorted. It follows no symbolic link and skips no directory: a directory whose name starts with a dot is walked like any other. `listImporterFiles(root, roots)` returns, for each given top directory that exists, every file below it whose name ends in `.ts`, the same way, skipping directories named `node_modules`.
+`listTreeFiles(root)` returns every file under `<root>/src`, of any extension, as paths relative to the root with forward slashes, sorted. It follows no symbolic link and skips no directory: a directory whose name starts with a dot is walked like any other; a `src` that is itself a symbolic link is an error. `listImporterFiles(root, roots)` returns, for each given top directory that exists as a directory and is no symbolic link, every file below it whose name ends in `.ts`, the same way, skipping directories named `node_modules`.
 
 `unitOf(path)` takes a path that starts with `src/` and returns the unit name, the path of the unit root relative to `src/` with forward slashes, for a file of any extension:
 
