@@ -123,6 +123,7 @@ describe("a catalogue that cannot be read", () => {
     ["an empty unit", JSON.stringify({ modules: [{ ...valid, units: [""] }] })],
     ["a group that is no string", JSON.stringify({ modules: [{ ...valid, groups: [1] }] })],
     ["an allow entry that is null", JSON.stringify({ modules: [{ ...valid, allow: [null] }] })],
+    ["a module name given twice", JSON.stringify({ modules: [valid, { ...valid, tier: 2 }] })],
   ];
 
   for (const [name, text] of catalogues) {

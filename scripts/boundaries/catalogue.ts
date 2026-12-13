@@ -83,10 +83,14 @@ export function parseCatalogue(text: string): CatalogueResult {
     return { error: "the catalogue is no object with a modules array" };
   }
   const modules: CatalogueModule[] = [];
+  const names = new Set<string>();
   for (const [index, row] of value["modules"].entries()) {
     const defect = rowDefect(row);
     if (defect !== null) return { error: `row ${index} ${defect}` };
     const record = row as Record<string, unknown>;
+    // The order of the modules and the assignment of files both key on the name.
+    if (names.has(record["name"] as string)) return { error: `row ${index} repeats a module name` };
+    names.add(record["name"] as string);
     modules.push({
       name: record["name"] as string,
       layer: record["layer"] as Layer,
