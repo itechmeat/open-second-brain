@@ -36,7 +36,12 @@ import type {
   ImportForm,
   ModuleGraph,
 } from "../../../scripts/boundaries/types.ts";
-import { isCorePath, sourceUnitLookup, unitKind } from "../../../scripts/boundaries/units.ts";
+import {
+  isCorePath,
+  SOURCE_PREFIX,
+  sourceUnitLookup,
+  unitKind,
+} from "../../../scripts/boundaries/units.ts";
 import { BOUNDARIES_TEMP_PREFIX, writeBoundariesTree } from "../../helpers/boundaries-tree.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 
@@ -76,6 +81,58 @@ const DECISION_ONE_PAIRS: ReadonlyArray<Pair & { readonly removeWhen: string }> 
       "the server factory and call operations are supplied at the same points, including held watch and bootstrap starts",
   },
 ];
+
+/**
+ * The twenty entry pairs the change retired (`pairs.md`, "Retired Y2 pairs
+ * in PR 1"). Both paths are written relative to `src/` so that a later
+ * relocation, whose reference scan rewrites whole repository paths in
+ * tests, leaves the frozen history as it was; {@link underSource} adds the
+ * prefix when the pairs are compared with the graph.
+ */
+const RETIRED_PAIRS: ReadonlyArray<Pair> = [
+  { from: "cli/brain/verbs/batch-plan.ts", to: "mcp/brain/ingest-tools.ts" },
+  { from: "cli/brain/verbs/changes.ts", to: "mcp/brain/changes-tools.ts" },
+  { from: "cli/brain/verbs/pulse-watch.ts", to: "mcp/shared/protocol.ts" },
+  { from: "cli/brain/verbs/storage.ts", to: "mcp/brain/storage-tools.ts" },
+  { from: "cli/brain/verbs/truth.ts", to: "mcp/brain/knowledge-tools.ts" },
+  { from: "cli/brain/verbs/truth.ts", to: "mcp/brain/time-bounds.ts" },
+  { from: "cli/dispatch.ts", to: "mcp/capabilities.ts" },
+  { from: "cli/dispatch.ts", to: "mcp/protocol.ts" },
+  { from: "cli/dispatch.ts", to: "mcp/tool-contract.ts" },
+  { from: "cli/mcp-drain.ts", to: "mcp/drain.ts" },
+  { from: "cli/mcp-fault-guard.ts", to: "mcp/http.ts" },
+  { from: "cli/mcp-shared.ts", to: "mcp/protocol.ts" },
+  { from: "cli/mcp-shared.ts", to: "mcp/shared/protocol.ts" },
+  { from: "cli/shared-doctor.ts", to: "mcp/protocol.ts" },
+  { from: "cli/shared-doctor.ts", to: "mcp/shared/protocol.ts" },
+  { from: "cli/shared-update.ts", to: "mcp/shared/protocol.ts" },
+  { from: "core/install/launcher-check.ts", to: "cli/launcher-entries.ts" },
+  { from: "core/install/launcher-check.ts", to: "cli/launcher-layout.ts" },
+  { from: "core/install/launcher-check.ts", to: "cli/launcher.ts" },
+  { from: "openclaw/index.ts", to: "mcp/vault-path-field.ts" },
+];
+
+/** `pair` with both paths taken from below `src/` to the repository root. */
+function underSource(pair: Pair): Pair {
+  return { from: `${SOURCE_PREFIX}${pair.from}`, to: `${SOURCE_PREFIX}${pair.to}` };
+}
+
+/** A retired pair some edge of the graph carries again, with that edge's kinds. */
+interface Returned extends Pair {
+  readonly kinds: ReadonlyArray<EdgeKind>;
+}
+
+/**
+ * Every pair of `retired` (written relative to `src/`) that an edge of
+ * `graph` carries, in any import form and of any kind, regardless of the
+ * baseline and of every other edge.
+ */
+function retiredPairsPresent(graph: ModuleGraph, retired: ReadonlyArray<Pair>): Returned[] {
+  const wanted = retired.map(underSource);
+  return graph.edges
+    .filter((edge) => !edge.external && wanted.some((pair) => samePair(pair, edge)))
+    .map((edge) => ({ from: edge.from, to: edge.to, kinds: edge.kinds }));
+}
 
 /** A rejected pair, in the form a failure is read in. */
 interface Rejected {
@@ -341,6 +398,71 @@ describe("the direction rule on synthetic trees", () => {
   });
 });
 
+describe("the retired pairs on synthetic trees", () => {
+  const RETIRED: ReadonlyArray<Pair> = [{ from: "cli/x.ts", to: "mcp/plain.ts" }];
+
+  test.each([
+    ["a value import", `import { plain } from "../mcp/plain.ts";`, ["value"]],
+    ["a whole type import", `import type { Plain } from "../mcp/plain.ts";`, ["type"]],
+    ["a type-position import", `import { type Plain } from "../mcp/plain.ts";`, ["value"]],
+    ["a re-export", `export { plain } from "../mcp/plain.ts";`, ["value"]],
+    [
+      "a literal dynamic import",
+      `export const load = () => import("../mcp/plain.ts");`,
+      ["dynamic"],
+    ],
+  ])("a retired pair returning through %s is found with its kinds", (_form, text, kinds) => {
+    const graph = graphOf({ ...MCP_TARGETS, "src/cli/x.ts": text });
+    expect(retiredPairsPresent(graph, RETIRED)).toEqual([
+      { from: "src/cli/x.ts", to: "src/mcp/plain.ts", kinds },
+    ]);
+  });
+
+  test("a retired pair returning while another edge leaves is still found", () => {
+    const before = graphOf({
+      ...MCP_TARGETS,
+      "src/cli/y.ts": `import { plain } from "../mcp/plain.ts";`,
+      "src/cli/z.ts": `import { plain } from "../mcp/plain.ts";`,
+    });
+    const after = graphOf({
+      ...MCP_TARGETS,
+      "src/cli/x.ts": `import { plain } from "../mcp/plain.ts";`,
+    });
+    expect(entryDirections(after, []).rejected.length).toBeLessThan(
+      entryDirections(before, []).rejected.length,
+    );
+    expect(retiredPairsPresent(after, RETIRED).map(({ from, to }) => ({ from, to }))).toEqual([
+      { from: "src/cli/x.ts", to: "src/mcp/plain.ts" },
+    ]);
+  });
+
+  test("a retired importer reaching its target through a forwarding file is rejected at the forwarder", () => {
+    const graph = graphOf({
+      ...MCP_TARGETS,
+      "src/cli/forward.ts": `export { plain } from "../mcp/plain.ts";`,
+      "src/cli/x.ts": `import { plain } from "./forward.ts";`,
+    });
+    expect(retiredPairsPresent(graph, RETIRED)).toEqual([]);
+    const report = entryDirections(graph, []);
+    expect(report.rejected.map(({ from, to }) => ({ from, to }))).toEqual([
+      { from: "src/cli/forward.ts", to: "src/mcp/plain.ts" },
+    ]);
+  });
+
+  test("a retired pair is matched by exact case only", () => {
+    expect(underSource({ from: "cli/x.ts", to: "mcp/plain.ts" })).toEqual({
+      from: "src/cli/x.ts",
+      to: "src/mcp/plain.ts",
+    });
+    const graph = graphOf({
+      ...MCP_TARGETS,
+      "src/cli/x.ts": `import { plain } from "../mcp/plain.ts";`,
+    });
+    expect(retiredPairsPresent(graph, [{ from: "cli/X.ts", to: "mcp/plain.ts" }])).toEqual([]);
+    expect(retiredPairsPresent(graph, RETIRED)).toHaveLength(1);
+  });
+});
+
 /** The Y2 records of the command line's imports of MCP before the change. */
 function recordedCliMcpPairs(): ReadonlyArray<Pair> {
   const text = readFileSync(join(ROOT, "boundaries", "baseline", "cli.jsonl"), "utf8");
@@ -382,5 +504,17 @@ describe("the direction rule on the source tree", () => {
 
   test("each listed dynamic import is still used", () => {
     expect(report.unused).toEqual([]);
+  });
+
+  test("none of the twenty pairs the change retired is back, in any import form", () => {
+    expect(RETIRED_PAIRS).toHaveLength(20);
+    expect(retiredPairsPresent(graph, RETIRED_PAIRS)).toEqual([]);
+  });
+
+  test("every remaining command line import of MCP carries its actual kinds and none is retired", () => {
+    const remaining = report.rejected.filter(isCliToMcp);
+    expect(remaining.filter((pair) => pair.kinds.length === 0)).toEqual([]);
+    const retired = RETIRED_PAIRS.map(underSource);
+    expect(remaining.filter((pair) => retired.some((r) => samePair(r, pair)))).toEqual([]);
   });
 });

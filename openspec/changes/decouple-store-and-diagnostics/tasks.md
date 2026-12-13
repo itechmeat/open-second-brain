@@ -23,8 +23,8 @@ Use `bun test tests/helpers/in-process-cli.test.ts tests/helpers/in-process-mcp.
 
 ## 1. Protect the completed cuts
 
-- [ ] 1.1 Run `bun test tests/core/architecture/dependency-direction.test.ts`. Retain zero core-to-entry, MCP-to-other-entry and OpenClaw-to-other-entry assertions. Freeze the 20 retired pairs from `pairs.md` in that test independently of the shrinking baseline. Store both paths relative to `src/` and add the prefix with a helper so R5 leaves them intact. Use synthetic MCP paths outside `moves.json`, such as `src/mcp/plain.ts`, for negative cases. Verify no replacement, wrong-case target, hidden forwarding, type-position import or backslash relative can evade the check.
-- [ ] 1.2 Keep the three dynamic pairs, smaller subset, empty set, unused row, different importer, mixed kinds and falling-total cases on synthetic trees. A still-recorded pending pair from the inventory may remain on this branch. No final exact-list assertion on the real tree.
+- [x] 1.1 Run `bun test tests/core/architecture/dependency-direction.test.ts`. Retain zero core-to-entry, MCP-to-other-entry and OpenClaw-to-other-entry assertions. Freeze the 20 retired pairs from `pairs.md` in that test independently of the shrinking baseline. Store both paths relative to `src/` and add the prefix with a helper so R5 leaves them intact. Use synthetic MCP paths outside `moves.json`, such as `src/mcp/plain.ts`, for negative cases. Verify no replacement, wrong-case target, hidden forwarding, type-position import or backslash relative can evade the check.
+- [x] 1.2 Keep the three dynamic pairs, smaller subset, empty set, unused row, different importer, mixed kinds and falling-total cases on synthetic trees. A still-recorded pending pair from the inventory may remain on this branch. No final exact-list assertion on the real tree.
 
 ## 2. Separate composition in place
 
