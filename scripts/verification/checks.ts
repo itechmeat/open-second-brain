@@ -67,14 +67,24 @@ function isSafeRelativePath(path: string): boolean {
   return path.split("/").every(isSafeComponent);
 }
 
+/** The resolved path of `path`, or an input error naming `subject` when it does not resolve. */
+function realPathOf(path: string, subject: string): string {
+  try {
+    return realpathSync(path);
+  } catch (error) {
+    throw new InputError(`${subject} does not resolve: ${(error as Error).message}`);
+  }
+}
+
 /** The directory of `name` under `verification/`, refused when it is no directory or a link out of it. */
 function protocolDir(base: string, name: string): string {
   const dir = join(base, name);
   const stats = lstatSync(dir, { throwIfNoEntry: false });
   if (stats === undefined) throw new InputError(`no protocol ${name} under ${VERIFICATION_DIR}/`);
   if (stats.isSymbolicLink()) {
-    const real = realpathSync(dir);
-    if (!isInside(realpathSync(base), real) || !lstatSync(real).isDirectory()) {
+    const real = realPathOf(dir, name);
+    const target = lstatSync(real, { throwIfNoEntry: false });
+    if (!isInside(realPathOf(base, VERIFICATION_DIR), real) || target?.isDirectory() !== true) {
       throw new InputError(`${name} is a link that leaves ${VERIFICATION_DIR}/`);
     }
     return dir;

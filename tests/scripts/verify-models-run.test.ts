@@ -206,6 +206,17 @@ describe("lists and selections refused before any check", () => {
     const only = await run(["--only", "a"], root);
     expect([only.exitCode, only.calls.length]).toEqual([0, 3]);
   });
+
+  test("a dangling link under verification", async () => {
+    const root = rootWith({ a: { checks: SAMPLE } });
+    const type = process.platform === "win32" ? "junction" : "dir";
+    symlinkSync(join(root, "gone"), join(root, "verification", "z"), type);
+    for (const argv of [[], ["--only", "z"]]) {
+      const result = await run(argv, root);
+      expect([result.exitCode, result.calls.length]).toEqual([2, 0]);
+      expect(result.json.error).not.toBeNull();
+    }
+  });
 });
 
 describe("runs with a stand-in checker", () => {
