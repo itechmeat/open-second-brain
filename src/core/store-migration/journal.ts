@@ -62,9 +62,8 @@ import {
 } from "./journal-scope.ts";
 import { migratedMark, writtenWhileSwitched } from "./migration-records.ts";
 import { SpillMap, type MigrationScratch, type ReadonlySpillMap } from "./spill-map.ts";
+import { MIGRATION_STATE_DIR } from "../state/layout.ts";
 
-/** The device-local folder of the migration, inside the store's device state. */
-export const MIGRATION_STATE_DIR = "migration";
 const JOURNAL_FILE = "journal.jsonl";
 /** The run state file in the migration folder. */
 export const MIGRATION_STATE_FILE = "state.json";

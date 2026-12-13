@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { deviceLocalStateRoot, vaultKey } from "../state/machine-state.ts";
+import { deviceLocalStateRoot, vaultKey } from "../state/layout.ts";
 import { acquireProcessLock } from "../store/process-lock.ts";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { neutralizeSingleLine } from "./untrusted-source.ts";

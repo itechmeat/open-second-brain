@@ -63,3 +63,21 @@ describe("the state migration plan of a switched machine", () => {
     expect(plan.external.filter((e) => e.reason.includes("an override placed it"))).toEqual([]);
   });
 });
+
+describe("the state inventory of a switched machine", () => {
+  test("records no switch marker and no seen shard", () => {
+    env = makeStoreEnv("o2b-inventory-ro-switched-");
+    switchDevice(env);
+    forgetMachineStateCache();
+    const state = join(env.parent, "state");
+    mkdirSync(state, { recursive: true });
+    const before = digestVaultTree(state);
+    inventoryStateSurfaces({
+      vault: env.vault,
+      env: process.env,
+      config: {},
+      configPath: env.configPath,
+    });
+    expect(digestVaultTree(state)).toBe(before);
+  });
+});

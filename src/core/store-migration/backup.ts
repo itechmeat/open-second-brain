@@ -44,12 +44,11 @@ import { readVaultIdentity } from "../brain/vault-identity.ts";
 import type { CatalogueEntry } from "./catalogue.ts";
 import { journalScope, sameVault, type JournalScope } from "./journal-scope.ts";
 import { DESTINATION_KIND } from "./destinations.ts";
+import { MIGRATION_SYNC_COPIES_DIR, MIGRATION_SYNC_COPIES_LIST } from "./device-state-layout.ts";
 import {
   MIGRATION_BACKUP_DIR as BACKUP_DIR,
   MIGRATION_BACKUP_FILES_DIR as FILES_DIR,
-  MIGRATION_SYNC_COPIES_DIR,
-  MIGRATION_SYNC_COPIES_LIST,
-} from "./device-state-layout.ts";
+} from "../state/layout.ts";
 import { rawLines } from "./legacy-scan.ts";
 import type { SyncCopyKept } from "./sync-leftovers.ts";
 import { copyOwnerOnly, ensureOwnerOnlyRoot } from "./owner-only-copy.ts";

@@ -401,7 +401,7 @@ describe("the direction rule on synthetic trees", () => {
 describe("the retired pairs on synthetic trees", () => {
   const RETIRED: ReadonlyArray<Pair> = [{ from: "cli/x.ts", to: "mcp/plain.ts" }];
 
-  test.each([
+  test.each<[string, string, ReadonlyArray<EdgeKind>]>([
     ["a value import", `import { plain } from "../mcp/plain.ts";`, ["value"]],
     ["a whole type import", `import type { Plain } from "../mcp/plain.ts";`, ["type"]],
     ["a type-position import", `import { type Plain } from "../mcp/plain.ts";`, ["value"]],

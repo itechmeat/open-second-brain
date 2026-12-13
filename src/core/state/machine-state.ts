@@ -50,113 +50,32 @@
  */
 
 import { pathPresent } from "../vault-unexaminable.ts";
-import { createHash } from "node:crypto";
 import { cpSync, existsSync, readdirSync, writeFileSync } from "node:fs";
-import { dirname, join, relative, resolve, sep } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 
 import { BRAIN_ROOT_REL, DERIVED_STORE_DIR } from "../brain/path-constants.ts";
 
 import { ensureInsideVault } from "../path-safety.ts";
-import { noVaultRoot, processDirsEnv } from "../platform-dirs.ts";
 import {
+  configuredStoreId,
+  deviceStateDir,
+  forgetStateLayoutCache,
+  FRESH_STATE_DIR,
+  freshVaultRel,
+  locationOf,
   MIGRATION_BACKUP_DIR,
   MIGRATION_BACKUP_FILES_DIR,
   MIGRATION_LOCAL_DIR,
-} from "../store-migration/device-state-layout.ts";
-import { MIGRATION_STATE_DIR } from "../store-migration/journal.ts";
-import { heldPartitions } from "../store/store-open.ts";
-import { storeOnlyMode } from "../store/store-only.ts";
-import {
-  deviceStateDirFor,
-  resolveConfiguredStoreRoot,
-  storesStateDir,
-} from "../store/store-paths.ts";
+  MIGRATION_STATE_DIR,
+  migrationLocalRoot,
+  stateLayout,
+  vaultKey,
+  type MachineStateLocation,
+} from "./layout.ts";
 import { ADOPT_CONFLICTS_DIR, adoptFolder, filesBelow, seedFolderOnce } from "./state-moves.ts";
-
-/** Folder of the device state holding one folder per fresh (bare) vault. */
-const FRESH_STATE_DIR = "fresh";
-
-/** Hex characters of the vault key that names a fresh vault's folder. */
-const VAULT_KEY_CHARS = 16;
 
 /** Marker in the migration folder: the backup-class files were restored into `local/`. */
 const BACKUP_RESTORED_MARKER = "local-restored.json";
-
-/** Where one machine's state lives. */
-export interface MachineStateLocation {
-  /** True when the state lives in the device-local state, not in the vault. */
-  readonly relocated: boolean;
-  /**
-   * The directory vault-relative state paths are joined to: the vault, or
-   * the device-local `migration/local` folder.
-   */
-  readonly root: string;
-}
-
-/** Store ids by store root; an id never changes for a root once read. */
-const STORE_IDS = new Map<string, string>();
-
-function storeIdAt(root: string): string | null {
-  const known = STORE_IDS.get(root);
-  if (known !== undefined) return known;
-  let id: string | null;
-  try {
-    id = heldPartitions(root).storeId;
-  } catch {
-    id = null;
-  }
-  if (id !== null) STORE_IDS.set(root, id);
-  return id;
-}
-
-/** The id of the configured store, or `null` while none exists. */
-function configuredStoreId(configPath?: string): string | null {
-  try {
-    return storeIdAt(resolveConfiguredStoreRoot(configPath).root);
-  } catch {
-    return null;
-  }
-}
-
-/** `<device state>`: the store's own state directory, or that of all stores. */
-function deviceStateDir(storeId: string | null): string {
-  const source = processDirsEnv();
-  return storeId === null ? storesStateDir(source) : deviceStateDirFor(storeId, source);
-}
-
-/**
- * The device-local folder that holds this machine's state once it is
- * switched: `<device state>/migration/local`.
- */
-export function deviceLocalStateRoot(configPath?: string): string {
-  return join(
-    deviceStateDir(configuredStoreId(configPath)),
-    MIGRATION_STATE_DIR,
-    MIGRATION_LOCAL_DIR,
-  );
-}
-
-/**
- * The key that names a vault's device-local folders (a fresh vault's
- * state, the automatic store migration's state): a digest of its resolved
- * path.
- */
-export function vaultKey(vault: string): string {
-  return createHash("sha256").update(resolve(vault)).digest("hex").slice(0, VAULT_KEY_CHARS);
-}
-
-/** `fresh/<vault key>` of `vault`, below a device state directory. */
-function freshVaultRel(vault: string): string {
-  return join(FRESH_STATE_DIR, vaultKey(vault));
-}
-
-/**
- * The device-local folder that holds the state of a vault with no `Brain/`
- * tree on a machine that is not switched: `<device state>/fresh/<key>`.
- */
-export function freshVaultStateRoot(vault: string, configPath?: string): string {
-  return join(deviceStateDir(configuredStoreId(configPath)), freshVaultRel(vault));
-}
 
 /** Source folders whose move this process has already settled. */
 const ADOPTED = new Set<string>();
@@ -224,66 +143,39 @@ function restoreBackupOnce(local: string): void {
 }
 
 /**
- * Where the machine state of `vault` lives on this machine. `vault` is
- * the vault the caller works on, or `null` for none.
+ * Where the machine state of `vault` lives on this machine, settled: the
+ * folders that held it before are adopted, an older release's state is
+ * seeded and the backup-class files are restored (see the module
+ * docblock). `vault` is the vault the caller works on, or `null` for
+ * none. A reader that must write nothing asks `layout.ts`
+ * `peekMachineStateLocation` instead.
  */
 export function machineStateLocation(
   vault: string | null,
   configPath?: string,
 ): MachineStateLocation {
-  return locate(vault, configPath, true);
-}
-
-/**
- * {@link machineStateLocation} without its side effects: no folder is
- * adopted, seeded or restored. For read-only callers (the state
- * inventory, `o2b state status`, the migration plan) that must write
- * nothing.
- */
-export function peekMachineStateLocation(
-  vault: string | null,
-  configPath?: string,
-): MachineStateLocation {
-  return locate(vault, configPath, false);
-}
-
-function locate(
-  vault: string | null,
-  configPath: string | undefined,
-  settle: boolean,
-): MachineStateLocation {
-  // The no-vault stand-in path (`noVaultRoot`) is no vault.
-  const hasVault = vault !== null && vault.trim() !== "" && vault !== noVaultRoot();
-  if (hasVault) {
-    // One rule with the writers (`isStoreOnly`): a store-only machine
-    // keeps no state in the vault, a vault with no `Brain/` included.
-    const mode = storeOnlyMode({ vault, ...(configPath !== undefined ? { configPath } : {}) });
-    if (!mode.storeOnly) return { relocated: false, root: vault };
-    if (mode.reason === "no-legacy-tree") {
-      const storeId = configuredStoreId(configPath);
-      const root = join(deviceStateDir(storeId), freshVaultRel(vault));
-      if (!settle) return { relocated: true, root };
-      if (storeId !== null) adoptOnce(join(deviceStateDir(null), freshVaultRel(vault)), root);
-      seedFromVaultOnce(vault, root);
-      return { relocated: true, root };
+  const layout = stateLayout(vault, configPath);
+  if (layout.kind === "fresh") {
+    const { root, storeId, vault: bare } = layout;
+    if (storeId !== null) adoptOnce(join(deviceStateDir(null), freshVaultRel(bare)), root);
+    seedFromVaultOnce(bare, root);
+  } else if (layout.kind === "local") {
+    const { root, storeId } = layout;
+    // State kept in the folder of all stores before this store existed.
+    if (storeId !== null) adoptOnce(migrationLocalRoot(null), root);
+    if (layout.vault !== null) {
+      const switched = layout.vault;
+      // A vault that was fresh before this machine was switched.
+      adoptOnce(join(deviceStateDir(null), freshVaultRel(switched)), root);
+      if (storeId !== null) adoptOnce(join(deviceStateDir(storeId), freshVaultRel(switched)), root);
+      // A switched vault with no legacy tree: the migration copied nothing.
+      if (!pathPresent(switched, join(switched, BRAIN_ROOT_REL))) {
+        seedFromVaultOnce(switched, root);
+      }
     }
+    restoreBackupOnce(root);
   }
-  const storeId = configuredStoreId(configPath);
-  const root = join(deviceStateDir(storeId), MIGRATION_STATE_DIR, MIGRATION_LOCAL_DIR);
-  if (!settle) return { relocated: true, root };
-  // State kept in the folder of all stores before this store existed.
-  if (storeId !== null) {
-    adoptOnce(join(deviceStateDir(null), MIGRATION_STATE_DIR, MIGRATION_LOCAL_DIR), root);
-  }
-  if (hasVault) {
-    // A vault that was fresh before this machine was switched.
-    adoptOnce(join(deviceStateDir(null), freshVaultRel(vault)), root);
-    if (storeId !== null) adoptOnce(join(deviceStateDir(storeId), freshVaultRel(vault)), root);
-    // A switched vault with no legacy tree: the migration copied nothing.
-    if (!pathPresent(vault, join(vault, BRAIN_ROOT_REL))) seedFromVaultOnce(vault, root);
-  }
-  restoreBackupOnce(root);
-  return { relocated: true, root };
+  return locationOf(layout);
 }
 
 /** Whether the machine state of `vault` lives in the device-local state. */
@@ -379,7 +271,7 @@ function subfolders(dir: string): string[] {
 
 /** Forget what this process cached. For tests that recreate stores and state dirs. */
 export function forgetMachineStateCache(): void {
-  STORE_IDS.clear();
+  forgetStateLayoutCache();
   RESTORED.clear();
   ADOPTED.clear();
 }
