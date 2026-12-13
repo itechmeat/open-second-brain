@@ -1,2 +1,4 @@
 {"rule":"C2","file":"src/core/brain/maintenance/custom-tasks.ts","count":2}
 {"rule":"C3","file":"src/core/brain/maintenance/custom-tasks.ts","external":"node:child_process"}
+{"rule":"R4","file":"src/core/brain/maintenance/lane-tasks.ts","target":"src/core/brain/time.ts"}
+{"rule":"R4","file":"src/core/brain/maintenance/reindex-task.ts","target":"src/core/brain/time.ts"}

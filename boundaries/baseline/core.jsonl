@@ -1,6 +1,8 @@
 {"rule":"C2","file":"src/core/identity-reminder.ts","count":1}
 {"rule":"C2","file":"src/core/secret-ref.ts","count":3}
 {"rule":"C2","file":"src/core/secret-resolver.ts","count":4}
+{"rule":"D1","file":"src/core/doctor-selftest.ts","target":"src/core/integrity/digest.ts"}
+{"rule":"D1","file":"src/core/vault.ts","target":"src/core/integrity/degradation.ts"}
 {"rule":"L1","file":"src/core/secret-resolver.ts","count":2}
 {"rule":"L4","file":"src/core/agent-identity.ts","count":1}
 {"rule":"L4","file":"src/core/config.ts","count":1}
@@ -46,3 +48,17 @@
 {"rule":"L4","file":"src/core/vault-unexaminable.ts","count":1}
 {"rule":"L4","file":"src/core/vault.ts","count":1}
 {"rule":"L4","file":"src/core/version.ts","count":1}
+{"rule":"R4","file":"src/core/trust.ts","target":"src/core/brain/time.ts"}
+{"rule":"R4","file":"tests/core/brain/entities.registry.test.ts","target":"src/core/fs-stamp.ts"}
+{"rule":"R4","file":"tests/core/brain/entities/registry-derived-lookup.test.ts","target":"src/core/fs-stamp.ts"}
+{"rule":"R4","file":"tests/core/brain/freeze-marker.test.ts","target":"src/core/fs-stamp.ts"}
+{"rule":"R4","file":"tests/core/fs-identity.test.ts","target":"src/core/fs-identity.ts"}
+{"rule":"R4","file":"tests/core/fs-stamp.test.ts","target":"src/core/fs-stamp.ts"}
+{"rule":"R4","file":"tests/core/store-migration/auto-transition.test.ts","target":"src/core/fs-stamp.ts"}
+{"rule":"R4","file":"tests/core/store/shard-quarantine.test.ts","target":"src/core/fs-stamp.ts"}
+{"rule":"R4","file":"tests/core/store/stream-read-tails.test.ts","target":"src/core/fs-stamp.ts"}
+{"rule":"R4","file":"tests/core/store/verified-prefixes-mid-read.test.ts","target":"src/core/fs-stamp.ts"}
+{"rule":"R4","file":"tests/core/store/verified-prefixes.test.ts","target":"src/core/fs-stamp.ts"}
+{"rule":"R4","file":"tests/core/view/auto-render.test.ts","target":"src/core/fs-stamp.ts"}
+{"rule":"R4","file":"tests/core/view/pulse-page.test.ts","target":"src/core/fs-stamp.ts"}
+{"rule":"R4","file":"tests/core/view/view-render.test.ts","target":"src/core/fs-stamp.ts"}

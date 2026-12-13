@@ -1,1 +1,2 @@
 {"rule":"C2","file":"src/core/brain/text/neutralize-markdown.ts","count":1}
+{"rule":"R4","file":"tests/core/brain/text/normalize.test.ts","target":"src/core/brain/text/normalize.ts"}

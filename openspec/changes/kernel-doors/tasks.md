@@ -57,9 +57,9 @@ Implementation starts only after the pull request for `chore/relocation-and-veri
 
 ## 4. Records and published files
 
-- [ ] 4.1 Align the catalogue and run both checks with their controls in Decision 4. Confirm the pending groups still have real files and every declared row matches its directory.
-- [ ] 4.2 Perform the base-aware update and all graph and record comparisons of Decision 4. Exercise the edge comparison with equal synthetic inventories, a missing edge and a same-count substitution. Only the equal pair passes. On resume keep valid recording lines and finish any pending comparison.
-- [ ] 4.3 Regenerate and verify the outputs of Decision 5. Check package membership against the planned source additions and retained paths. Confirm a synthetic package list omitting a shim fails.
+- [x] 4.1 Align the catalogue and run both checks with their controls in Decision 4. Confirm the pending groups still have real files and every declared row matches its directory.
+- [x] 4.2 Perform the base-aware update and all graph and record comparisons of Decision 4. Exercise the edge comparison with equal synthetic inventories, a missing edge and a same-count substitution. Only the equal pair passes. On resume keep valid recording lines and finish any pending comparison.
+- [x] 4.3 Regenerate and verify the outputs of Decision 5. Check package membership against the planned source additions and retained paths. Confirm a synthetic package list omitting a shim fails.
 
 ## 5. Acceptance
 

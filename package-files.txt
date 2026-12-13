@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 8580083 bytes
-# Maximum unpacked size: 29137544 bytes
+# Maximum packed size: 8600271 bytes
+# Maximum unpacked size: 29203591 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -1354,8 +1354,12 @@ src/core/fs-identity.ts
 src/core/fs-lock.ts
 src/core/fs-stamp.ts
 src/core/fs-utils.ts
+src/core/fs/fs-identity.ts
+src/core/fs/fs-stamp.ts
 src/core/fs/git-discovery.ts
 src/core/fs/ignore.ts
+src/core/fs/index.ts
+src/core/fs/module.json
 src/core/graph/agent-scope.ts
 src/core/graph/frontmatter-relations.ts
 src/core/graph/mcp-config.ts
@@ -1410,8 +1414,11 @@ src/core/install/session-paths.ts
 src/core/install/settings.ts
 src/core/install/types.ts
 src/core/install/update.ts
+src/core/integrity/content-hash.ts
 src/core/integrity/degradation.ts
 src/core/integrity/digest.ts
+src/core/integrity/index.ts
+src/core/integrity/module.json
 src/core/integrity/stamp.ts
 src/core/lock-wait-allowance.ts
 src/core/maintenance/dependency-tree.ts
@@ -1428,6 +1435,11 @@ src/core/partner/codegraph-health.ts
 src/core/partner/codegraph-report.ts
 src/core/partner/codegraph.ts
 src/core/path-safety.ts
+src/core/paths/context.ts
+src/core/paths/index.ts
+src/core/paths/module.json
+src/core/paths/note-path.ts
+src/core/paths/time.ts
 src/core/platform-dirs.ts
 src/core/process/run-program.ts
 src/core/project-manifests.ts
@@ -1883,7 +1895,10 @@ src/core/surface/skill-offer.ts
 src/core/surface/skills-dir.ts
 src/core/surface/skills.ts
 src/core/tags.ts
+src/core/text/index.ts
+src/core/text/module.json
 src/core/text/nearest-name.ts
+src/core/text/normalize.ts
 src/core/topics/actions.ts
 src/core/topics/candidates.ts
 src/core/topics/constants.ts
