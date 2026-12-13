@@ -58,8 +58,8 @@ Read `openspec/project.md`, `docs/module-conventions.md`, `docs/module-catalogue
 
 ## 3. Consumers (design Decisions 4 and 5; spec: door or recorded edge, nothing loaded beyond doors and the declared dependency)
 
-- [ ] 3.1 In `src/cli/brain/verbs/import-session.ts`, replace the six imports of `../../../core/brain/sessions/*.ts` with one value import and one whole `import type` statement from `../../../core/brain/sessions/index.ts`. Keep the same names. `isSessionAdapterId`, which the file took from `registry.ts`, now comes through the door from `types.ts`, the same binding.
-- [ ] 3.2 Leave `src/core/brain/handoff.ts` and every other importer named in the Decision 4 table, and every test, unchanged. `handoff.ts` fails condition 3: its edge is a listed cut, and moving it would rewrite `boundaries/cycle-cuts.jsonl`.
+- [x] 3.1 In `src/cli/brain/verbs/import-session.ts`, replace the six imports of `../../../core/brain/sessions/*.ts` with one value import and one whole `import type` statement from `../../../core/brain/sessions/index.ts`. Keep the same names. `isSessionAdapterId`, which the file took from `registry.ts`, now comes through the door from `types.ts`, the same binding.
+- [x] 3.2 Leave `src/core/brain/handoff.ts` and every other importer named in the Decision 4 table, and every test, unchanged. `handoff.ts` fails condition 3: its edge is a listed cut, and moving it would rewrite `boundaries/cycle-cuts.jsonl`.
 - [ ] 3.3 Check the load and the edges.
   - Run the load-point listing and redirect it to `"$T/head/load.json"`. Run the load comparison. It prints `load points 316 added 19 findings 0`.
   - Rerun the inner-edge count. It prints `source 11 29` and `importers 52 89`.
