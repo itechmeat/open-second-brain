@@ -130,7 +130,9 @@ export function isImportMeta(node: ts.Expression): boolean {
   );
 }
 
-const RUNNER_TEXT = /^\s*(?:bun|bunx|node|npx)(?:\.exe)?\s+(?:--?\S+\s+)*test\b/;
+// `-\S+` covers `--flag` too; a second optional dash made the repetition
+// ambiguous, and a run of dashes backtracked exponentially.
+const RUNNER_TEXT = /^\s*(?:bun|bunx|node|npx)(?:\.exe)?\s+(?:-\S+\s+)*test\b/;
 const RUNNER_SIBLING =
   /^(?:["'`](?:bun|bunx|node|npx)(?:\.exe)?["'`]|.*\b(?:execPath|argv0|bunPath|bunBin|BUN|bun|node)\b.*)$/;
 
