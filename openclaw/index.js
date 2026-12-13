@@ -5466,6 +5466,9 @@ var init_package = __esm(() => {
       "sqlite-vec": "^0.1.9",
       "tiny-segmenter": "^0.2.0"
     },
+    overrides: {
+      tar: "8.1.8"
+    },
     engines: {
       bun: ">=1.1.0"
     },
@@ -5473,6 +5476,9 @@ var init_package = __esm(() => {
       extensions: [
         "./openclaw/index.js"
       ]
+    },
+    patchedDependencies: {
+      "@informalsystems/quint@0.35.0": "patches/@informalsystems%2Fquint@0.35.0.patch"
     }
   };
 });
