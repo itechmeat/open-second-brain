@@ -37,7 +37,6 @@
 import { randomBytes } from "node:crypto";
 import {
   chmodSync,
-  existsSync,
   lstatSync,
   mkdirSync,
   renameSync,
@@ -55,7 +54,6 @@ import {
   machineEntry,
   parseVersion,
   readInstallRecord,
-  readSeenFile,
   type InstallRecord,
 } from "../core/install/installed-version.ts";
 import {
@@ -84,10 +82,8 @@ import {
   launcherFileName,
   launcherLineEnd,
   launcherScriptBody,
-  pointerPath,
   pointerProblem,
   pointerWorks,
-  POINTER_MAX_BYTES,
   POINTER_NAME,
   readLauncherFormat,
   readPointer,
