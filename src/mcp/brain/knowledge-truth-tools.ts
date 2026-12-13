@@ -39,7 +39,10 @@ import { unknownOperationError } from "../coerce.ts";
 import { vaultRelativeSafe } from "./shared.ts";
 import { resolveTimeBounds } from "./time-bounds.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
-import { claimEventsReport, statedClaimEntities } from "./knowledge-claim-tools.ts";
+import {
+  claimEventsReport,
+  statedClaimEntities,
+} from "../../core/brain/truth/claim-events-report.ts";
 
 // ----- brain_context_pack (v0.10.15) ---------------------------------------
 

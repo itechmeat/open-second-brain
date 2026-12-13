@@ -539,6 +539,7 @@ src/core/brain/context-transforms.ts
 src/core/brain/continuity/emit.ts
 src/core/brain/continuity/export-atif.ts
 src/core/brain/continuity/export-atof.ts
+src/core/brain/continuity/operator-rule-receipts.ts
 src/core/brain/continuity/promote-host-memory.ts
 src/core/brain/continuity/read-model.ts
 src/core/brain/continuity/redaction.ts
@@ -804,6 +805,7 @@ src/core/brain/idempotency-reach.ts
 src/core/brain/import-census.ts
 src/core/brain/import-claude-memory.ts
 src/core/brain/index.ts
+src/core/brain/ingest/batch-plan-wire.ts
 src/core/brain/ingest/batch-plan.ts
 src/core/brain/ingest/checkpoint.ts
 src/core/brain/ingest/content-manifest.ts
@@ -1183,6 +1185,7 @@ src/core/brain/storage/capacity-error.ts
 src/core/brain/storage/forecast.ts
 src/core/brain/storage/gate-config.ts
 src/core/brain/storage/gate.ts
+src/core/brain/storage/report.ts
 src/core/brain/storage/usage.ts
 src/core/brain/store-record-visibility.ts
 src/core/brain/surprisal.ts
@@ -1243,6 +1246,7 @@ src/core/brain/trust/role.ts
 src/core/brain/trust/self-approval-guardrail.ts
 src/core/brain/trust/untrusted-provenance.ts
 src/core/brain/truth/aggregate.ts
+src/core/brain/truth/claim-events-report.ts
 src/core/brain/truth/claim-provenance.ts
 src/core/brain/truth/collision.ts
 src/core/brain/truth/conflicts.ts
@@ -1544,6 +1548,7 @@ src/core/search/activation/types.ts
 src/core/search/authored-at.ts
 src/core/search/benchmark.ts
 src/core/search/brain-store/catch-up.ts
+src/core/search/brain-store/changes-probe.ts
 src/core/search/brain-store/changes.ts
 src/core/search/brain-store/constants.ts
 src/core/search/brain-store/entity-filter.ts

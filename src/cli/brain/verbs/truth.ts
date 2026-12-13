@@ -32,8 +32,11 @@ import { isoSecond } from "../../../core/brain/time.ts";
 import { SearchError } from "../../../core/search/types.ts";
 import { TRANSPORT_REACH } from "../../../core/graph/transport-reach.ts";
 import { resolveAgentName } from "../../../core/config.ts";
-import { claimEventsReport, statedClaimEntities } from "../../../mcp/brain/knowledge-tools.ts";
-import { parseTimeBounds } from "../../../mcp/brain/time-bounds.ts";
+import {
+  claimEventsReport,
+  statedClaimEntities,
+} from "../../../core/brain/truth/claim-events-report.ts";
+import { parseTimeBounds } from "../../../core/search/time-range.ts";
 import { brainVerbContext, fail, ok, okJson, parse, resolveBrainAgent } from "../helpers.ts";
 
 const OPS = [

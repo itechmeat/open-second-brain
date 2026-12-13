@@ -40,8 +40,6 @@ export {
   RECEIPT_VERIFY_OPERATION,
   RECEIPT_VERIFY_REACH_REASON,
   RECEIPT_VERIFY_WITHHELD_REASON,
-  isOperatorRuleItem,
-  isRuleOnlyInjection,
 } from "./pack-receipt-tools.ts";
 
 export const PACK_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([

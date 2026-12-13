@@ -2,7 +2,7 @@
  * `o2b brain storage` - the vault's storage report.
  *
  * The report answers three questions in one pass, from one builder shared
- * with the `brain_storage` MCP tool (`../../../mcp/brain/storage-tools.ts`,
+ * with the `brain_storage` MCP tool (`../../../core/brain/storage/report.ts`,
  * which owns the rationale): what the vault's storage holds, per surface,
  * measured or refused by name; where it is heading against the configured
  * cap, as a tier with the numbers it rests on; and which usage sample this
@@ -30,7 +30,7 @@ import {
   buildStorageReport,
   type StorageReport,
   type StorageReportRefusal,
-} from "../../../mcp/brain/storage-tools.ts";
+} from "../../../core/brain/storage/report.ts";
 import { brainVerbContext, failWith, parse, writeJson } from "../helpers.ts";
 
 /** Column widths of the per-surface listing; padded for scanability. */

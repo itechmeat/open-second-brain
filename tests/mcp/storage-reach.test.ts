@@ -42,7 +42,8 @@ import { brainConfigPath } from "../../src/core/brain/paths.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { HEALTH_TOOLS } from "../../src/mcp/brain/health-tools.ts";
-import { STORAGE_REACH_REASON, STORAGE_TOOLS } from "../../src/mcp/brain/storage-tools.ts";
+import { STORAGE_REACH_REASON } from "../../src/core/brain/storage/report.ts";
+import { STORAGE_TOOLS } from "../../src/mcp/brain/storage-tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 
 const storage = STORAGE_TOOLS.find((tool) => tool.name === "brain_storage")!.handler;

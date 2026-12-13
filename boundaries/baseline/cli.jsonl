@@ -1,10 +1,5 @@
-{"rule":"Y2","file":"src/cli/brain/verbs/batch-plan.ts","target":"src/mcp/brain/ingest-tools.ts"}
-{"rule":"Y2","file":"src/cli/brain/verbs/changes.ts","target":"src/mcp/brain/changes-tools.ts"}
 {"rule":"Y2","file":"src/cli/brain/verbs/pulse-watch.ts","target":"src/mcp/shared/libc.ts"}
 {"rule":"Y2","file":"src/cli/brain/verbs/pulse-watch.ts","target":"src/mcp/shared/protocol.ts"}
-{"rule":"Y2","file":"src/cli/brain/verbs/storage.ts","target":"src/mcp/brain/storage-tools.ts"}
-{"rule":"Y2","file":"src/cli/brain/verbs/truth.ts","target":"src/mcp/brain/knowledge-tools.ts"}
-{"rule":"Y2","file":"src/cli/brain/verbs/truth.ts","target":"src/mcp/brain/time-bounds.ts"}
 {"rule":"Y2","file":"src/cli/dispatch.ts","target":"src/mcp/capabilities.ts"}
 {"rule":"Y2","file":"src/cli/dispatch.ts","target":"src/mcp/dream-executor.ts"}
 {"rule":"Y2","file":"src/cli/dispatch.ts","target":"src/mcp/http.ts"}

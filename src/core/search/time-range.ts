@@ -145,3 +145,31 @@ export function mtimeInRange(mtimeSeconds: number, range: ResolvedTimeRange): bo
   if (range.untilMs !== null && ms > range.untilMs) return false;
   return true;
 }
+
+/** Resolved conversation/assertion-chronology bounds; null is open. */
+export interface TimeBounds {
+  readonly sinceMs: number | null;
+  readonly untilMs: number | null;
+}
+
+/**
+ * Resolve `since` / `until` through the shared time-range grammar.
+ * Absent bounds stay open. A grammar refusal surfaces as a
+ * `SearchError` - the core type - so the per-transport mappings live
+ * with the transports: `resolveTimeBounds` of the MCP recall surfaces maps
+ * it to `MCPError(INVALID_PARAMS)`, and the CLI truth verb maps the same
+ * failure to its exit-2 usage error, both surfaces refusing through
+ * this one parser instead of forking the grammar.
+ */
+export function parseTimeBounds(since: string | undefined, until: string | undefined): TimeBounds {
+  if (since === undefined && until === undefined) {
+    return { sinceMs: null, untilMs: null };
+  }
+  return resolveTimeRange(
+    {
+      ...(since !== undefined ? { since } : {}),
+      ...(until !== undefined ? { until } : {}),
+    },
+    Date.now(),
+  );
+}
