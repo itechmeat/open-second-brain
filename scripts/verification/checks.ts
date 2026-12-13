@@ -160,8 +160,12 @@ export function validateChecks(protocol: string, dir: string, value: unknown): C
     }
     const file = entry["file"] as string;
     if (!isSafeRelativePath(file)) return fail(`${at}: ${file} is not a safe relative path`);
-    const model = lstatSync(join(dir, ...file.split("/")), { throwIfNoEntry: false });
+    const modelPath = join(dir, ...file.split("/"));
+    const model = lstatSync(modelPath, { throwIfNoEntry: false });
     if (model === undefined || !model.isFile()) return fail(`${at}: ${file} is not a file`);
+    if (!isInside(realPathOf(dir, protocol), realPathOf(modelPath, `${protocol}/${file}`))) {
+      return fail(`${at}: ${file} leaves the protocol directory`);
+    }
     checks.push({
       protocol,
       id: entry["id"] as string,

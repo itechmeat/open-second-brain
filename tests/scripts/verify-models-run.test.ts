@@ -207,6 +207,17 @@ describe("lists and selections refused before any check", () => {
     expect([only.exitCode, only.calls.length]).toEqual([0, 3]);
   });
 
+  test("a model reached through a linked folder that leaves the protocol", async () => {
+    const root = rootWith({ a: { checks: SAMPLE.map((e) => ({ ...e, file: "sub/model.qnt" })) } });
+    const outside = mkTemp("o2b-verify-outside-");
+    writeFileSync(join(outside, "model.qnt"), "module m {}\n");
+    const type = process.platform === "win32" ? "junction" : "dir";
+    symlinkSync(outside, join(root, "verification", "a", "sub"), type);
+    const result = await run([], root);
+    expect([result.exitCode, result.calls.length]).toEqual([2, 0]);
+    expect(result.json.error).not.toBeNull();
+  });
+
   test("a dangling link under verification", async () => {
     const root = rootWith({ a: { checks: SAMPLE } });
     const type = process.platform === "win32" ? "junction" : "dir";
