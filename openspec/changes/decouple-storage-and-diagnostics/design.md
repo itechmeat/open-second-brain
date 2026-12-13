@@ -2,13 +2,13 @@
 
 ## Context
 
-This is PR 3. Start only after `relocate-serving-and-migration` merges on top of `decouple-store-and-diagnostics`. Decisions 1 to 6 retain their original numbering. The first two changes already establish launcher and feature ownership, serving facts, transport inversion, disclosure, lower issue vocabulary, operational status ownership, mechanical relocation and machine-state settlement. Treat them as regression constraints. Do no mechanical relocation here.
+This is PR 3. Start only after `relocate-serving-and-migration` merges on top of `decouple-store-and-diagnostics`. It is delivered as three pull requests in a fixed order, Parts 1 to 3 under Decision 7. Each part starts after the previous one merges. The change stays active until Part 3, which archives it. Decisions 1 to 6 retain their original numbering. The first two changes already establish launcher and feature ownership, serving facts, transport inversion, disclosure, lower issue vocabulary, operational status ownership, mechanical relocation and machine-state settlement. Treat them as regression constraints. Do no mechanical relocation here.
 
-Use the original figures for reconciliation across the sequence and the actual merged tree for the before and after comparison of this change. At the first branch checkpoint the entry counts were zero except for 17 CLI-to-MCP pairs. Fourteen follow serving files in PR 2. The remaining three have the individual removal conditions below. The correction for status alone changes the raw doctor rows to 27, 17 and 8. Account separately for subsequent extractions, moves and retained bindings.
+Use the original figures for reconciliation across the sequence and the actual merged tree for the before and after comparison of each part. At the first branch checkpoint the entry counts were zero except for 17 CLI-to-MCP pairs. Fourteen belong to PR 2: thirteen follow the serving files it relocates, and the pair from `src/cli/dispatch.ts` to `src/mcp/profiles.ts` goes with its profile cut. The remaining three have the individual removal conditions below. The correction for status alone changes the raw doctor rows to 27, 17 and 8. Account separately for subsequent extractions, moves and retained bindings.
 
 ### What the first change left
 
-The first change ends with 17 direction faults, all `cli->mcp`. PR 2 rewrites 14 of them into `src/core/serving/`. The other three are the conditional rows of Decision 1. On the combined tree of the first change on 2026-12-13 the design measurement gave `unit` 28, `rest` 17, `doctor-core` 20, `doctor-cli` 11, `doctor-mcp` 7 and `signals` 3. Besides its 20 retired direction pairs, the first change removed 16 of the 23 measured pairs assigned to it. The other seven remain. This change takes them over in Decision 3 under "Rows the first change handed over". Its share becomes 75 original pairs across 95 distinct endpoints: the 68 pairs assigned at the checkpoint and these seven.
+The first change ends with 17 direction faults, all `cli->mcp`. PR 2 removes 14 of them. Thirteen go when its rewrite points their importers at the serving files it relocates into `src/core/serving/`. The fourteenth, `src/cli/dispatch.ts` to `src/mcp/profiles.ts`, goes with the profile cut of PR 2 Decision 5: the profile choice moves into the new `src/core/serving/tool-profiles.ts` below the entries, and `src/mcp/profiles.ts` stays in `src/mcp/` because its windows are built from the MCP tool registrations. The other three are the conditional rows of Decision 1. On `main` with the first change merged the design measurement gives `unit` 28, `rest` 17, `doctor-core` 20, `doctor-cli` 11, `doctor-mcp` 7 and `signals` 3. Besides its 20 retired direction pairs, the first change removed 16 of the 23 measured pairs assigned to it. The other seven remain. This change takes them over in Decision 3 under "Rows the first change handed over". Its share becomes 75 original pairs across 95 distinct endpoints: the 68 pairs assigned at the checkpoint and these seven.
 
 The first change already supplies the transport contract in `src/core/serving/transport-contract.ts`, the JSON-RPC facts in `src/core/serving/json-rpc.ts`, `loadMcpAssembly` in `src/cli/dispatch.ts`, `evaluateToolSurface` in `src/mcp/tools.ts` and `TransportAssemblyMissingError` for a transport started without its operations. It also supplies the signal facts under `src/core/brain/policy/signals/`, the stale-dependency join in `src/core/brain/hygiene/stale-dependency-join.ts`, the legacy permission conflict predicate in `src/core/brain/permissions/legacy-conflict.ts`, the read-only layout in `src/core/state/layout.ts` and the pass recording in `tests/fixtures/doctor-passes/recording.json` with `tests/core/brain/doctor-pass-recording.test.ts`. Verify and reuse them. Do not rebuild them.
 
@@ -18,7 +18,7 @@ The planned owners and their order come from `docs/module-catalogue.json`. A val
 ### The measurement
 
 Run `bun run boundaries:report -- --json` at the repository root.
-On 2026-12-13 its `directionFaults` held 37 pairs, comprising `core->cli` 3, `cli->mcp` 33 and `openclaw->mcp` 1.
+At the checkpoint, before the first change, its `directionFaults` held 37 pairs, comprising `core->cli` 3, `cli->mcp` 33 and `openclaw->mcp` 1. On `main` with the first change merged it holds 17, all `cli->mcp`. PR 2 leaves 3.
 The report counts a pair once even when it carries both a type and a dynamic import.
 
 For the original pairs and their planned owners, run the following command at the same revision.
@@ -48,20 +48,20 @@ The program uses the graph behind the report. It prints a label, the number of p
     for(const [k,e] of sets) console.log(k,e.length,new Set(e.map(r=>r[0])).size,JSON.stringify(e));
     console.log("distinct importers",files.size);'
 
-On 2026-12-13 the result, beside the directions above, was:
+Beside the directions above, the result was:
 
-| Set | Pairs | Importing files |
-| --- | ---: | ---: |
-| `unit` | 28 | 18 |
-| `rest` | 19 | 12 |
-| `doctor-core` | 28 | 23 |
-| `doctor-cli` | 18 | 13 |
-| `doctor-mcp` | 11 | 7 |
-| `signals` | 14 | 14 |
+| Set | Checkpoint pairs | Checkpoint importing files | Pairs on `main` | Importing files on `main` |
+| --- | ---: | ---: | ---: | ---: |
+| `unit` | 28 | 18 | 28 | 18 |
+| `rest` | 19 | 12 | 17 | 11 |
+| `doctor-core` | 28 | 23 | 20 | 18 |
+| `doctor-cli` | 18 | 13 | 11 | 6 |
+| `doctor-mcp` | 11 | 7 | 7 | 3 |
+| `signals` | 14 | 14 | 3 | 3 |
 
-`unit` and `rest` together give 47 storage-to-domain pairs. `signals` overlaps the doctor rows.
+`unit` and `rest` together give 47 storage-to-domain pairs at the checkpoint and 45 on `main`. `signals` overlaps the doctor rows.
 These are raw measurements before the ownership corrections and binding classification in Decision 4.
-The union of all the importing files was 86. The original 70 to 90 target is a planning estimate. Report actual changed files for this pull request separately.
+The union of all the importing files was 86 at the checkpoint and 61 on `main`, the `cli->mcp` importers included. The original 70 to 90 target is a planning estimate. Report actual changed files for each part separately.
 The measurement excludes tests, hooks, scripts and plugins. Their compatibility imports matter separately under D1, R3 and R4.
 An unclaimed flat-root file has no planned owner. Report such endpoints separately when deciding where extracted code belongs.
 
@@ -120,14 +120,14 @@ Keep `paths`, `configPath`, `watch: "held"`, `takeOver: true`, logging and disab
 
 Keep the existing host unit `src/core/serving/` registered in the host policy and the planned row's `units` in `docs/module-catalogue.json`. Reconcile affected importers and Hypothesis 21 in both catalogue forms. Its only external door `src/core/serving/index.ts` contains explicit local re-exports under D1 and D3. Export types with whole type declarations. Only lightweight facts and functions may be statically reachable. Keep heavy implementations internal, reached by literal dynamic imports in local functions at the existing demand points. For synchronous operations needed after an asynchronous load, return the operations from that load. Preserve synchronous contracts.
 
-The mechanical rewrite targeted files in the undeclared serving unit. Finish the boundary now. Turn self-door imports inside serving into direct local imports. Replace external deep imports with local named door exports and lightweight lazy operations for HTTP, stdio, profiles, token lookup, drain, shared control, lock, libc, handover, listener and watch. Keep shared implementation files under `core/serving/shared/`. Keep real server bindings inside MCP and pass them from dispatch at the established demand points. A direct export of a heavy implementation would make loading the door eager.
+The mechanical rewrite targeted files in the undeclared serving unit. Finish the boundary now. Turn self-door imports inside serving into direct local imports. Replace external deep imports with local named door exports and lightweight lazy operations for HTTP, stdio, token lookup, drain, shared control, lock, libc, handover, listener and watch. The profile choice needs no new operation: PR 2 Decision 5 already supplies `src/core/serving/tool-profiles.ts` through the door, and dispatch resolves through it at the existing point. Keep `src/mcp/profiles.ts` and the windows built from the tool registrations in MCP. Keep shared implementation files under `core/serving/shared/`. Keep real server bindings inside MCP and pass them from dispatch at the established demand points. A direct export of a heavy implementation would make loading the door eager.
 
 | Cut or preserved extraction | Dependency limit |
 | --- | --- |
 | `core/install/launcher-check.ts` to CLI layout, entries and launcher | Retain layout names and script rendering as data and string operations. Path comparison, entry inspection and pointer reads use path, filesystem and existing installation readers only. Exclude publication, command dispatch and installers. |
 | CLI `batch-plan`, `changes` and `storage` to MCP tools | Keep `serializeBatchPlan` in ingestion with plan data and census serialization only. Keep `buildBrainChanges` in search and `buildStorageReport` in storage measurement with their existing query, policy and reach inputs. Keep these reads on their verb or tool paths. Neither needs tool registration, transport or a command parser. |
 | CLI `truth` to MCP tools | `statedClaimEntities` uses entity selection and projection. `claimEventsReport` uses claim reads, reach filters, paging and provenance. `parseTimeBounds` uses the existing search time grammar and clock. Keep these in the respective domain operations without tool tables, protocol errors or CLI rendering. |
-| Version, scope, profile and launch values | Read the existing core version. Keep scope literals and membership, profile data and selection in serving leaves using data and type-only inputs. Load profile data and selection together at the existing dynamic import. Launch, capability window, fault count, status and handover types carry no runtime imports. Keep tool registration and capability evaluation in MCP. |
+| Version, scope, profile and launch values | Read the existing core version. Keep scope literals and membership in serving leaves using data and type-only inputs. Keep the profile choice in `src/core/serving/tool-profiles.ts` as PR 2 left it, importing only files of its own unit and not its door. The windows of named profiles stay in `src/mcp/profiles.ts`, expanded by `evaluateToolSurface`. Launch, capability window, fault count, status and handover types carry no runtime imports. Keep tool registration and capability evaluation in MCP. |
 | Shared protocol, control, drain and watch | Protocol names, socket keys and paths need only constants, session names, path and filesystem facts. Drain state and descriptions use counts and results. Load control and handed-over process inspection only on demand so socket and session dependencies stay local. Defer lock, libc, shared listener and watch module separately to their current calls. Keep pulse implementation imports lazy inside the watch module. |
 | HTTP, stdio and shared serving | Use the relocated transport mechanics in serving with supplied server construction, request and response operations. Keep wire constants independent of assembly. Token lookup uses the existing token map reader behind the HTTP load. Load HTTP and token lookup only on their current branches, stdio only for its consumers and shared serving only after lock acquisition. No static path from the door to transport, drain installation, `node:http`, `node:net`, `bun:ffi`, config, install environment, token store or pulse watch. |
 | `openclaw/index.ts` to `mcp/vault-path-field.ts` | Keep `vaultPathField`, `hostPathReference` and `foldHostHome` in the `core/machine` leaf `src/core/runtime/vault-path-field.ts`. Field selection uses existing config and error facts, disclosure uses host policy and the opaque reference, and folding uses string escaping. No tool, serving or launcher imports. OpenClaw and MCP consume the leaf directly. Keep `VAULT_PATH_OUTPUT_SCHEMA` in MCP and preserve permitted, opaque, unresolved and absent fields. |
@@ -144,7 +144,7 @@ Production starts inside the CLI. The harness can supply operations per invocati
 | `src/mcp/tools.ts` | Dynamic only. Loads `evaluateToolSurface`, which the first change built from `buildToolTable` and `evaluateToolCapabilities`. Keep the separate CLI capability import absent. Retire the tools edge when the selected surface can be probed in process after vault resolution without loading a server or transport. |
 | `src/mcp/server.ts` | Dynamic only, at two load points. `loadMcpAssembly` loads `MCP_ASSEMBLY`, which the first change passes to the HTTP, stdio and shared transports through `src/core/serving/transport-contract.ts`, including the shared start after its lock. A validated tool call loads `MCPServer`. Remove when the same assembly and call operations are supplied at those points, including held watch and bootstrap starts. |
 
-These three rows are exactly the rows of the first change's inventory that name this change. Its other 14 remaining rows belong to PR 2. Verify the transport contract, `loadMcpAssembly` and `evaluateToolSurface` from the first change instead of building them again.
+These three rows are exactly the rows of the first change's inventory that name this change. Its other 14 remaining rows belong to PR 2: 13 to its relocation and rewrite and the `src/mcp/profiles.ts` row to its profile cut. Verify the transport contract, `loadMcpAssembly` and `evaluateToolSurface` from the first change instead of building them again.
 
 Pass operations explicitly per invocation. Keep independent harness assembly and disposal. A missing supplier cannot yield a successful probe, empty tool table or successful call. No global registration, computed import, alternate loader, outside-tree bridge or type-only substitute.
 
@@ -172,7 +172,7 @@ The catalogue assigns a complete non-flat unit to exactly one module. Its `measu
 
 Verify the R1 to R5 moves are merged, including importer rewrite and retirement of all incoming shim edges. The distinct pre-existing `core/store-migration/migrate.ts` remains. No caller can use a shim to supply a higher operation. Dormant R2 shims remain subject to R3 removal outside this change.
 
-Storage's `core/state/machine-state.ts` settles ordinary lookups, including direct calls. Inventory peeks use layout without settling. Recheck adoption, seeding, backup restoration, retry, marker idempotence, conflict handling, writer exclusion and owner-only access before section 3. Verify that `state-moves.ts` still calls `restrictToOwner` at the protected publication boundary. Preserve Windows protection and warning behaviour without threading temporary ACL callbacks through portable path callers.
+Storage's `core/state/machine-state.ts` settles ordinary lookups, including direct calls. Inventory peeks use layout without settling. Recheck adoption, seeding, backup restoration, retry, marker idempotence, conflict handling, writer exclusion and owner-only access before task 3.4 in Part 2 and again before the storage tasks of Part 3. Verify that `state-moves.ts` still calls `restrictToOwner` at the protected publication boundary. Preserve Windows protection and warning behaviour without threading temporary ACL callbacks through portable path callers.
 Block the storage cut if the merged base lacks this contract.
 
 #### Storage operations
@@ -256,7 +256,7 @@ Keep `DIAGNOSTIC_SIGNALS`, `resolveSignal`, pure signal descriptions, issue code
 Verify the shared `*_CODE` definitions remain in lower leaf files. Check the collision code and command from `entities/canonical.ts` and the ordering of the split registry fragments. Both sides consume the definitions. The registry never imports a check.
 Preserve the literal rule documented in `diagnostics.ts`. `tests/core/brain/doctor-exit-census.test.ts` follows imports of code constants and scans their source for literal findings. Keep code declarations separate from the registry table. Preserve the literal entries for `recall-channel-silent`, `recovery-point-stale` and `vault-frozen` and the existing census coverage.
 
-Retain `core/brain/diagnostics.ts` as the live repair driver. Its public `planRepair` and `applyRepair` operations are composition-only bindings. Bind them alongside the doctor provider in explicitly identified CLI and MCP assembly files. Pass narrow operations to command and tool handlers. No other product consumer imports the driver, including for types or constants.
+Retain `core/brain/diagnostics.ts` as the live repair driver. Its public `planRepair` and `applyRepair` operations are composition-only bindings. Bind them alongside the doctor provider in explicitly identified CLI and MCP assembly files. Pass narrow operations to command and tool handlers. No other product consumer imports the driver, including for types or constants. A binding file may also take the types of the bound operations' options and results by name. Today `src/cli/brain/verbs/doctor.ts` imports `applyRepair` and the type `RepairOutcome`, and `src/mcp/brain/health-tools.ts` imports `applyRepair` and `doctorIssueRefs`. The permanent assertion names each permitted name per file.
 The doctor door never forwards `../diagnostics.ts`. The driver remains reachable without a D3 violation or a dead source file.
 
 Preserve supplied findings, bounded reads, preview, unsupported findings, consent, identity checks, refusal, application and verification. A supplied findings list avoids another scan. A missing repair binding is an error.
@@ -285,7 +285,7 @@ Use `core/brain/doctor/index.ts` for explicitly named provider implementations b
 
 #### Rows the first change handed over
 
-The first change left seven measured pairs, each held by a dependency its inventory names. Cut all seven here. None needs an exception. Every destination below is an existing or planned unit, comes before each of its importers in the catalogue order and takes only dependencies its module already measures or a kernel module above it. No new file lies in a flat root.
+The first change left seven measured pairs, each held by a dependency its inventory names. Cut all seven here, first in Part 1. None needs an exception. Every destination below is an existing or planned unit, comes before each of its importers in the catalogue order and takes only dependencies its module already measures or a kernel module above it. No new file lies in a flat root.
 
 | Pair, both paths under `src/` | Cut | Removed with it |
 | --- | --- | --- |
@@ -301,10 +301,12 @@ The sweep helpers split as follows.
 
 | Code today | Destination |
 | --- | --- |
-| In `doctor/unreadable-path.ts`: `SweptPath`, `SWEEP_ORIGIN`, `SweepOrigin`, `readSweptDir`, `readSweptFile`, `reportSweptFailure`, `reportSweptSkip`, `forwardSweepNotices`, `sweptFailureReason` and `sweptFailurePath`. All of `doctor/uncertain-stream.ts`: `pushUncertain`, `UNCERTAIN_MAX_PER_CODE` and `CLAUSE_SEP`. The entry shape of `DoctorUncertainEntry`. | The new file `src/core/integrity/swept-read.ts` in the declared kernel module `core/integrity`, beside the degradation vocabulary these reads report in. It imports only `node:fs` and `./degradation.ts`, so `allow` stays empty. Export the names explicitly through `src/core/integrity/index.ts`. Consumers outside the module import the door. `doctor/report.ts` keeps `DoctorUncertainEntry` as a type alias of the moved shape. `doctor/unreadable-path.ts` keeps `sweptPathWarning` and its spelled code. Delete the emptied `doctor/uncertain-stream.ts` without a shim after both graph lists show no importer. The CLI doctor verb then takes the sweep reads from `core/integrity`, which removes its pair to `doctor/unreadable-path.ts`. |
+| In `doctor/unreadable-path.ts`: `SweptPath`, `SWEEP_ORIGIN`, `SweepOrigin`, `readSweptDir`, `readSweptFile`, `reportSweptFailure`, `reportSweptSkip`, `forwardSweepNotices`, `sweptFailureReason` and `sweptFailurePath`. All of `doctor/uncertain-stream.ts`: `pushUncertain`, `uncertainStream`, `UncertainAdmission`, `UNCERTAIN_MAX_PER_CODE`, `CLAUSE_SEP` and the private `AdmittingUncertainStream` and `countFor`. The entry shape of `DoctorUncertainEntry`. | The new file `src/core/integrity/swept-read.ts` in the declared kernel module `core/integrity`, beside the degradation vocabulary these reads report in. It imports only `node:fs` and `./degradation.ts`, so `allow` stays empty. The admitting stream depends only on the entry shape. Export the public names explicitly through `src/core/integrity/index.ts`. Consumers outside the module import the door, among them `core/brain/doctor.ts` for `uncertainStream` and `UncertainAdmission` and the thirteen other doctor files that import `pushUncertain` today. `doctor/report.ts` keeps `DoctorUncertainEntry` as a type alias of the moved shape. `doctor/unreadable-path.ts` keeps `sweptPathWarning` and its spelled code, declared with the type `DegradationCode` imported type-only from the `core/integrity` door, so a spelling the vocabulary does not hold still fails the build after `reportSweptSkip` leaves. `swept-read.ts` spells its own copy, pinned by `degradationNotice`. Delete the emptied `doctor/uncertain-stream.ts` without a shim after both graph lists show no importer. The CLI doctor verb then takes the sweep reads from `core/integrity`, which removes its pair to `doctor/unreadable-path.ts`. |
 | In `doctor/records.ts`: `readAllRetiredRecords`, `readLogSnapshot`, `collectAllBasenames`, `RetiredRecord`, `LogRecord`, `LogSnapshot`, `UnreadableLogDay` and the listing helper, context helper and record constants they share. | The new file `src/core/brain/notes/record-reads.ts` in `core/brain/notes`, the lowest planned module that holds their inputs: memory pages in notes, preference and retired parsing in rules, log days in storage and the sweep reads in `core/integrity`. `doctor/records.ts` keeps the pass-only readers `readAllPreferenceRecords` and `readAllLogRecords` with `PreferenceRecord` and imports the shared helpers downward. Remove the re-export of `collectAllBasenames` from `core/brain/doctor.ts`. Every importer takes the moved names from the new file directly, and no doctor file forwards them. |
 
-Neither helper file can move whole. A mechanical move of `doctor/records.ts` before the sweep reads leave the doctor would give `core/brain/notes` an import of the doctor. Each file keeps a genuine doctor responsibility, and the stream joins the sweep reads because those reads write into it and a lower module cannot import the doctor. The one-to-one plan and single-target R2 shim of the relocation tool cannot express this split, as with the liveness split in Decision 2. Preserve throwing reads without a sweep sink, uncertainty with a sink, the absent-root rule, discovered-path races, name order, the per-code cap and clause merging. Keep the census coverage of `vault-walk-entry-skipped` in `tests/core/brain/doctor-exit-census.test.ts` unchanged.
+Neither helper file can move whole. A mechanical move of `doctor/records.ts` before the sweep reads leave the doctor would give `core/brain/notes` an import of the doctor. Each file keeps a genuine doctor responsibility, and the stream joins the sweep reads because those reads write into it and a lower module cannot import the doctor. The one-to-one plan and single-target R2 shim of the relocation tool cannot express this split, as with the liveness split in Decision 2. Preserve throwing reads without a sweep sink, uncertainty with a sink, admission through `uncertainStream(admit)`, the absent-root rule, discovered-path races, name order, the per-code cap and clause merging. Keep the census coverage of `vault-walk-entry-skipped` in `tests/core/brain/doctor-exit-census.test.ts` unchanged.
+
+Two censuses key on the split files. `tests/core/architecture/log-reader-census.test.ts` lists `core/brain/doctor/orphan-session-check.ts` and `core/brain/doctor/records.ts` as log readers, and `tests/core/brain/continuity/reader-census.test.ts` keys a reason on `src/core/brain/doctor/orphan-session-check.ts`. Move each row to the file that now performs the read, with its classification and reason unchanged. `doctor/records.ts` keeps its log-reader row for `readAllLogRecords`.
 
 #### Stance table
 
@@ -326,7 +328,7 @@ Then move `adviseOnIncoming` with `IncomingConflictEvidence`, `IncomingConflictA
 
 `doctorIssueRefs` in `core/brain/diagnostics.ts` lists the artifacts one finding names. Its inputs are the naming contract in `core/brain/policy/signals/naming.ts`, `recordRefs` of `core/brain/log-events-at-reach.ts` in storage, `extractId` of `core/brain/temporal/period-common.ts`, the rich wikilink parser of `core/brain/link-graph/parse-wikilink.ts`, path containment from `core/path-safety.ts` and the type `ArtifactRef` of the unclaimed `core/brain/artifact-ref-view.ts`. The first change's inventory records that no unit below the entry holds all of them. `core/delivery` does. It owns `extractId` and already measures `core/brain/link-graph`, `core/store`, `core/brain/policy`, `core/fs` and `core/search`, which the unclaimed type file imports.
 
-Move `doctorIssueRefs` and its private `vaultRelativeOrSelf` unchanged into the new file `src/core/brain/render/finding-refs.ts`. If section 3 lowers `extractId` under Decision 2, import it from its new place. `diagnostics.ts` imports the projection downward for `applyRepair`. `brief-view-tools.ts` and `health-tools.ts` import it from the new file. Update the path in the header of `core/brain/policy/signals/naming.ts`. Report the unclaimed `artifact-ref-view.ts` endpoint separately under Decision 4.
+Move `doctorIssueRefs` and its private `vaultRelativeOrSelf` unchanged into the new file `src/core/brain/render/finding-refs.ts`. Import `extractId` from `core/brain/temporal/period-common.ts`, a file of the same module `core/delivery`, so the cut holds before or after the storage work. If Part 3 lowers `extractId` under Decision 2, Part 3 rewrites this importer with the others. `diagnostics.ts` imports the projection downward for `applyRepair`. `brief-view-tools.ts` and `health-tools.ts` import it from the new file. Update the path in the header of `core/brain/policy/signals/naming.ts`. Report the unclaimed `artifact-ref-view.ts` endpoint separately under Decision 4.
 
 #### Three registered passes
 
@@ -357,29 +359,31 @@ The raw command also prints a forwarding edge from a dormant storage shim to its
 Save both the original ownership mapping and the corrected mapping. Apply only the explicit corrections in Decisions 2 and 3, including the `core/brain/near-duplicate.ts` correction under "Write advice", and the completed prerequisite relocations to the comparison base. Report each affected pair under both mappings. Freeze all other existing owners for the comparison.
 Classify new destinations before accepting a cut. Check the combined graph again against the final catalogue.
 
-| Set | Required final result |
-| --- | --- |
-| Entry directions | Zero `core->entry` and `openclaw->mcp` pairs. Entry-to-entry pairs must match the active Decision 1 list exactly. Check every import kind and use for each pair. Reject any unlisted pair even if its Y2 record remains. |
-| `unit`, `rest` | No effective storage-to-domain pair under corrected ownership. Account separately for every validated dormant shim. |
-| Storage host observations | Only existing residue and the documented lock and ACL transfers. Reject an additional observation, caller or unrelated replacement. |
-| `doctor-core` | No incoming pair from a different core owner. |
-| `doctor-cli`, `doctor-mcp` and any other entry-to-doctor pairs | Only explicit composition bindings to public check providers and the selected repair operations. |
-| `signals` | Report all raw pairs targeting `core/brain/diagnostics.ts`. The forbidden subset excludes only the named composition bindings to `planRepair` and `applyRepair` and must be empty. |
+| Set | Required final result | Part that closes it |
+| --- | --- | --- |
+| Entry directions | Zero `core->entry` and `openclaw->mcp` pairs. Entry-to-entry pairs must match the active Decision 1 list exactly. Check every import kind and use for each pair. Reject any unlisted pair even if its Y2 record remains. | 2 |
+| `unit`, `rest` | No effective storage-to-domain pair under corrected ownership. Account separately for every validated dormant shim. | 3, after the liveness pairs leave in Part 2 |
+| Storage host observations | Only existing residue and the documented lock and ACL transfers. Reject an additional observation, caller or unrelated replacement. | 2 |
+| `doctor-core` | No incoming pair from a different core owner. | 1 |
+| `doctor-cli`, `doctor-mcp` and any other entry-to-doctor pairs | Only explicit composition bindings to public check providers and the selected repair operations. | 1 |
+| `signals` | Report all raw pairs targeting `core/brain/diagnostics.ts`. The forbidden subset excludes only the named composition bindings to `planRepair` and `applyRepair` and must be empty. | 1 |
 
-Record the permitted binding files and imported names explicitly in the permanent assertion. Inspect import forms and names as well as resolved pairs. A new import of a private symbol from an already permitted target fails.
+Each part adds the permanent assertions of the sets it closes and keeps those of earlier parts. Part 3 runs all of them on the final tree.
+
+Record the permitted binding files and imported names explicitly in the permanent assertion. Inspect import forms and names as well as resolved pairs. The graph records pairs, kinds and forms but no imported names, so the assertion reads the import declarations of each binding file, including type-only names. A new import of a private symbol from an already permitted target fails.
 Neither a wildcard exemption for an entry directory nor a blanket exemption for `diagnostics.ts` is allowed.
 
-Accept each of the seven handed-over rows by four exact observations. The pair is absent from the output of the design measurement program. `bun run boundaries:cycles -- --json` lists no cut for it. Where `boundaries/cycle-cuts.jsonl` holds a module cut for the pair, the shrink removes that line. `tests/core/architecture/dependency-direction.test.ts` freezes the pair as absent, with both endpoints stored relative to `src/` as for the 20 pairs the first change froze. Six rows have such a cut line today. The brief view row has none, being an entry-to-core pair. The companion pairs from `orphan-repair.ts` to `doctor/report.ts` and `doctor/unreadable-path.ts` and the pair from `core/brain/retire-siblings.ts` to `core/brain/near-duplicate.ts` lose their cut lines too. `bun run boundaries:report -- --json` cannot show any of these pairs. It prints counts, and its direction faults are top-directory pairs. Use it only to confirm that `directionFaults` is unchanged by these cuts and that `cuts.listed` falls by the number of retired cut lines.
+Accept each of the seven handed-over rows by four exact observations. The pair is absent from the output of the design measurement program. `bun run boundaries:cycles -- --json` lists no cut for it. Where `boundaries/cycle-cuts.jsonl` holds a module cut for the pair, the shrink removes that line. `tests/core/architecture/dependency-direction.test.ts` holds the pair in a second list `HANDED_OVER_PAIRS`, written relative to `src/` like `RETIRED_PAIRS`, and asserts that `retiredPairsPresent(graph, HANDED_OVER_PAIRS)` is empty. That list holds nine pairs: the seven rows and the two type-only pairs from `core/brain/link-graph/orphan-repair.ts` to `core/brain/doctor/report.ts` and `core/brain/doctor/unreadable-path.ts`. Assert its length is 9. `RETIRED_PAIRS`, its documentation as the twenty entry pairs the first change retired and its length assertion of 20 stay unchanged. The pair from `core/brain/retire-siblings.ts` to `core/brain/near-duplicate.ts` is not frozen: the import stays and only its owner changes. Six rows have a cut line today. The brief view row has none, being an entry-to-core pair. The companion pairs from `orphan-repair.ts` to `doctor/report.ts` and `doctor/unreadable-path.ts` and the pair from `core/brain/retire-siblings.ts` to `core/brain/near-duplicate.ts` lose their cut lines too. `bun run boundaries:report -- --json` cannot show any of these pairs. It prints counts, and its direction faults are top-directory pairs. Use it only to confirm that `directionFaults` is unchanged by these cuts and that `cuts.listed` falls by the number of retired cut lines.
 
 Verify cumulative removal of the Y2 records for all 3 `core->cli` pairs, the `openclaw->mcp` pair and the 30 `cli->mcp` pairs outside the Decision 1 list. Of the three listed pairs, retain only the existing Y2 records for pairs still present and permitted. Remove any D1, R4 or counted records that cease to apply.
-The first change removed 20 and the mechanical rewrite accounts for the other 14 outside the list. Compare this change with the merged base separately. For Decisions 2 and 3 remove corresponding records where they exist and retire the corresponding cuts from the cycle list.
+The first change removed 20. PR 2 accounts for the other 14 outside the list: 13 at its rewrite and the `src/mcp/profiles.ts` pair with its profile cut. Compare this change with the merged base separately. For Decisions 2 and 3 remove corresponding records where they exist and retire the corresponding cuts from the cycle list.
 An undeclared storage-to-domain or core-to-doctor edge need not have a B1 record. Never manufacture one to record its removal.
 Compare records by rule and resolved pair or file count. No addition, increased count, replacement allowance or new forbidden cycle is permitted.
 Use permanent graph assertions for cuts the general gate cannot yet enforce. A smaller total alone proves none of them.
 
 ### Decision 5. Change boundaries
 
-Retain any genuine responsibility left after extraction. Decision 2 exhausts both liveness files through a two-way split and removes them in this change. Decision 3 splits `doctor/unreadable-path.ts`, `doctor/records.ts`, `doctor/orphan-session-check.ts` and `health/contradiction.ts`, each of which keeps a doctor responsibility, and merges the emptied `doctor/uncertain-stream.ts` into the sweep reads. A whole-file relocation is subject to R1 to R5.
+Retain any genuine responsibility left after extraction. Decision 2 exhausts both liveness files through a two-way split and removes them in Part 2. Decision 3 splits `doctor/unreadable-path.ts`, `doctor/records.ts`, `doctor/orphan-session-check.ts` and `health/contradiction.ts`, each of which keeps a doctor responsibility, and merges the emptied `doctor/uncertain-stream.ts` into the sweep reads. A whole-file relocation is subject to R1 to R5.
 The mechanical relocation, its shim and the later importer rewrite are distinct steps. Do not combine a whole-file relocation with this non-mechanical change.
 The indispensable relocations were performed with the relocation tool in the prerequisite change. Never simulate one with a copied file or an unrecognised shim.
 The migration prerequisite precedes the storage cut. The six installation and machine checks retain their current physical locations throughout this change.
@@ -400,13 +404,45 @@ For new units and ownership corrections, update measured `allow` and remaining `
 Use temporary roots and synthetic inputs for every adverse case. Reuse an existing negative test where it proves the exact failure.
 Do not edit tracked code or recorded expectations to demonstrate a failure.
 
+### Decision 7. Three pull requests
+
+The earlier estimate of 170 to 215 changed files does not survive a recount on `main`. Two parts of the work can be counted from the import graph and the test imports today. The seven handed-over rows reach 77 paths: 49 source files including the five new files and the deleted stream file, 25 tests, both catalogue forms and the cut list. The liveness split reaches 52 paths: the 18 callers, the two files it deletes and the three it creates, and 29 tests. The rest is estimated from the rows of Decisions 1 to 3 and their callers, and each part measures it again at its start. Deliver the change as three parts of one change, in this order.
+
+| Part | Content | Sets it closes | Changed files |
+| --- | --- | --- | --- |
+| 1. Shared doctor helpers and registered diagnostics | Decision 3 whole. The seven handed-over rows come first, with the `core/brain/near-duplicate.ts` correction and the carried guard entry, then the three registered passes, readiness, the remaining doctor consumers and the repair bindings. | `doctor-core`, `doctor-cli`, `doctor-mcp`, `signals`, `HANDED_OVER_PAIRS` and the nine cut lines | 77 measured for the rows, the published path list, two bookkeeping files and up to two feature catalogue files, and about 30 to 45 for the passes and bindings: about 110 to 125 |
+| 2. Entry and host | Decision 1 whole. From Decision 2 the liveness split with the bounded lock and ACL transfers and the OpenClaw reach. | Entry directions, storage host observations, the three liveness pairs and the OpenClaw reach | 52 measured for the liveness split and about 35 to 55 for the serving door, the entry assertions, the bundle and the package list: about 90 to 110 |
+| 3. Storage operations | Decision 2 without the share of Part 2: ownership corrections, storage operations, the mandatory write gate and digest and status assembly. The final combined assertions and the archive. | `unit` and `rest`, then every set on the final tree | About 75 to 110 |
+
+At this recount three parts average about 100 files each, so none of the orders below keeps every part under 90. This split keeps the largest part as small as the dependencies allow and keeps each part to one concern.
+
+Each part is one pull request. It starts on `main` after PR 2 and every earlier part have merged, has its own tasks and acceptance in `tasks.md`, ticks its own boxes, runs the full gate and records its actual changed files. The change stays active through Parts 1 and 2, and Part 3 archives it. No part changes the version or the changelog.
+
+#### Order
+
+Two orders were proposed: composition and storage first with diagnostics whole second, so that `render/finding-refs.ts` meets `extractId` at its final home on the first try, or the handed-over rows first with everything else second. The code decides between them as follows.
+
+1. The handed-over rows go first, inside the diagnostics part. Three original pairs fall out of the sweep-helper move: `cli/brain/verbs/doctor.ts` to `doctor/unreadable-path.ts`, whose only names are moved sweep names, and the two type-only pairs from `link-graph/orphan-repair.ts`. The diagnostic sets cannot close while any of the seven rows exists, so the rows and the rest of Decision 3 belong to one part, rows first.
+2. The rows need no storage work first. `extractId` lives in `core/brain/temporal/period-common.ts`, which `core/delivery` owns as it owns `core/brain/render/`. If Part 3 lowers it for the storage reads of `core/store/reference-privacy.ts` and `core/brain/log-events-at-reach.ts`, Part 3 rewrites one import line in `finding-refs.ts`. That is an importer rewrite, not a relocation.
+3. Composition and storage together are neither one part's size nor free of the doctor. The liveness split alone holds 52 files. Storage contract changes can reach doctor files: `doctor/store-check.ts` imports `core/store/state-digest.ts`, `doctor/device-state-check.ts` imports `core/store/store-location.ts`, `doctor/migration-check.ts` imports `core/store-migration/migration-records.ts` and `doctor/repairs-check.ts` imports `core/repairs/requirement-gate.ts`. These are ordinary edits. With Part 1 first they run against the diagnostic assertions already in place.
+4. The work after the handed-over rows is still above target, so it splits again between storage and the rest. The liveness split goes with the entry work. The OpenClaw reach check of task 2.5 closes with the liveness split, and both concern host operations. Part 3 can then demand an empty `unit` and `rest` with no list of tolerated pairs, because the three liveness pairs, `core/store/process-lock.ts` to both migration files and `core/migration-gate.ts` to `core/store-migration/holder-liveness.ts`, leave in Part 2.
+
+#### No part needs a relocation of a later part
+
+- Part 1 creates `src/core/integrity/swept-read.ts`, `src/core/brain/notes/record-reads.ts`, `src/core/brain/link-graph/session-refs.ts`, `src/core/brain/policy/stance.ts`, `src/core/brain/render/finding-refs.ts` and, where task 0.7 names it, `src/core/brain/doctor/index.ts`, and deletes `src/core/brain/doctor/uncertain-stream.ts`. Parts 2 and 3 move none of them. Part 1 reads nothing Parts 2 and 3 produce.
+- Part 2 splits the two liveness files into `core/store` and `core/runtime` and deletes them. Part 3 moves none of the new files. Part 2 reads only the results of PR 2.
+- Part 3 is last.
+- The parts share ordinary edits only: `tests/core/architecture/dependency-direction.test.ts`, both catalogue forms, the baseline partitions and the cut list in every part, `src/cli/dispatch.ts` and `src/mcp/tools.ts` in Parts 2 and 3, and in Parts 1 and 3 the doctor files storage contracts reach and the importers of `extractId`. A later part starts from the merged earlier part and treats these files through "Shared files" in `tasks.md`.
+
+Each part reconciles the original pairs it removes. Part 1 takes the seven rows and the original doctor and `signals` pairs, Part 2 the entry rows and the three liveness pairs, Part 3 the remaining storage pairs and then all 75 on the final tree.
+
 ### Shared-mode test environment
 
-Run from the repository root with dependencies present. Start with a fresh temporary home and private XDG directories, `CI=true` and all Open Second Brain variables unset. The clean environment drops any inherited long `TMPDIR`. Use the short absolute directory returned by `mktemp` inside that environment. The forwarder ignores relative temporary paths. A nested root can push Unix socket paths past `SOCKET_PATH_MAX_BYTES` (103 bytes) and cause `connect EINVAL`.
+Run from the repository root with dependencies present. Start with a fresh temporary home and private XDG directories, `CI=true` and all Open Second Brain variables unset. The clean environment drops any inherited long `TMPDIR`. Use the shortest absolute directory `mktemp` returns inside that environment, `mktemp -d -t XXX`: the test preload and the shared tests each nest a folder below `TMPDIR`, and with the default template the socket a process that handed over moves to passes the limit, so the hand-over closes its listener and the handed-over cases fail. The forwarder ignores relative temporary paths. A nested root can push Unix socket paths past `SOCKET_PATH_MAX_BYTES` (103 bytes) and cause `connect EINVAL`.
 
 ```sh
 env -i PATH="$PATH" CI=true sh -ec '
-  short=$(mktemp -d)
+  short=$(mktemp -d -t XXX)
   export TMPDIR="$short"
   export HOME="$short/h" XDG_CONFIG_HOME="$short/c" XDG_DATA_HOME="$short/d"
   export XDG_STATE_HOME="$short/s" XDG_CACHE_HOME="$short/k" XDG_RUNTIME_DIR="$short/r"
@@ -424,4 +460,5 @@ A source import can disappear while the operation it supplied disappears with it
 A registration introduced too high can lose a direct storage caller. Exercise the lowest public write boundary independently.
 An extra eager import can change start-up without changing a snapshot. Retain the lazy-entry and fresh-process tests.
 A catalogue correction can conceal a real dependency. Retain both ownership mappings and account for every original pair. The `core/brain/near-duplicate.ts` correction holds only while that file imports nothing outside `core/text`.
-The full catalogue cut can exceed the file estimate. Report actual scope and the reason for the difference.
+The full catalogue cut can exceed the file estimate. Report actual scope and the reason for the difference for each part.
+A part can leave the tree between two parts with a set closed by a later part still open. Each part asserts only the sets it closes and keeps earlier assertions, so no intermediate state needs a tolerated list.
