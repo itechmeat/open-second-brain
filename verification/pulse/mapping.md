@@ -2,8 +2,10 @@
 
 How the symbols of the pulse model of Open Second Brain translate into
 store envelopes and how the observation of the model maps to the result
-of `foldPulse`. The dictionary is complete for the fifteen rows; the
-replay that applies it is the conformance step of `invariants.md`.
+of `foldPulse`. The dictionary is complete for the fifteen rows.
+`tests/verification/pulse/dictionary.ts` holds it as code, every kept
+trace under `traces/` carries the envelope facts of its row and variant,
+and `tests/verification/pulse/replay.ts` applies the translation below.
 
 ## Translation contract
 
@@ -39,9 +41,10 @@ replay that applies it is the conformance step of `invariants.md`.
 
 ## Records
 
-Every record carries `authority` (W unless stated), a `text` sentence
-`Verification record <symbol>.` and the fields below; `item` names X unless
-stated. A slot j is the offset -1000 + j.
+Every record carries `authority` (W unless stated) and the fields below;
+every record but the project and the renumber also carries the `text`
+sentence `Verification record <symbol>.`; `item` names X unless stated. A
+slot j is the offset -1000 + j.
 
 | Symbol | Envelope id | Kind | Device | Offset | Body |
 | --- | --- | --- | --- | --- | --- |
@@ -94,6 +97,14 @@ newer and an isolated `QUINT_HOME`, as `verification/README.md` describes:
 
 ```sh
 bun run verify:models --only pulse --json
+```
+
+Rederive every kept trace on Quint's TypeScript simulator and compare it
+with the committed one, or write the traces into a fresh directory:
+
+```sh
+bun tests/verification/pulse/traces.ts --check
+bun tests/verification/pulse/traces.ts --out <empty dir>
 ```
 
 One check by hand, from an empty directory:

@@ -6,7 +6,7 @@
  * never edited.
  */
 import { afterAll, describe, expect, test } from "bun:test";
-import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { tempDirs } from "../../helpers/temp-dir.ts";
@@ -145,9 +145,7 @@ describe("the evidence inventory of the pulse protocol", () => {
         );
         mkdirSync(join(dir, FAULTS_DIR), { recursive: true });
         writeFileSync(join(dir, FAULTS_DIR, `${ROW}.patch`), "");
-        mkdirSync(join(dir, TRACES_DIR), { recursive: true });
-        for (const side of TRACE_SIDES.slice(1))
-          writeFileSync(join(dir, TRACES_DIR, `${ROW}-${side}.json`), "{}");
+        rmSync(join(dir, TRACES_DIR, `${ROW}-${TRACE_SIDES[0]}.json`));
       },
       `${ROW}: gated without its trace ${TRACES_DIR}/${ROW}-${TRACE_SIDES[0]}.json`,
     ],
