@@ -76,3 +76,27 @@ export function pulseMatrixChecks(): MatrixCheck[] {
     ] satisfies MatrixCheck[];
   });
 }
+
+/**
+ * The wrong result each row's seeded fault must produce, as the spec
+ * delta's matrix names it. A generated property reports a violation of
+ * its row with this sentence first, and a fault counts only when its own
+ * row's property reports it.
+ */
+export const WRONG_RESULTS: Readonly<Record<PulseRow, string>> = {
+  sameBoard: "The two stored summaries differ",
+  oncePerId: "One answer id occurs twice",
+  fieldMerge: "Stored details survive the clear",
+  shownShape: "Shown meanwhile is non-null",
+  closeRank: "The W withdrawal replaces the H decision",
+  latestSeen: "The stale close escapes rejection and withdraws an answered item",
+  afterAnswer: "The H close remains the winner",
+  reopenOnce: "The losing reference starts round two",
+  roundFence: "The reopened item is withdrawn instead of open",
+  answerRound: "The new answer carries round one",
+  retentionDue: "The item is still visible and the due entry is missing",
+  archiveWinner: "The obsolete archive id is missing from rejections",
+  archiveSuperseded: "The live later winner is archived with archive recorded",
+  firstClaim: "Both items show the same token without displacement",
+  repairClaim: "The loser remains displaced at its original token",
+};
