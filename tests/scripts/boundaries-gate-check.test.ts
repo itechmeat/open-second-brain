@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { rmSync } from "node:fs";
+import { join } from "node:path";
 
 import {
   addEntryByHand,
@@ -487,6 +489,23 @@ describe("files that are not in the written form", () => {
       }
     });
   }
+
+  test("case 8: a directory named in another letter case is malformed and repaired", () => {
+    const BRAIN = "boundaries/baseline/core/brain.jsonl";
+    const WRONG = "boundaries/baseline/Core/";
+    const root = copyOf(RECORDED);
+    rmSync(join(root, "boundaries", "baseline", "core"), { recursive: true });
+    write(root, {
+      [`${WRONG}brain.jsonl`]: GATE_BASELINE[BRAIN]!,
+      [`${WRONG}x.jsonl`]: GATE_BASELINE[X]!,
+    });
+    const malformed = findingsOf(check(root), "malformed");
+    expect(malformed.length).toBeGreaterThan(0);
+    expect(malformed.every((line) => line.startsWith(`malformed - ${WRONG}`))).toBe(true);
+    expect(update(root).code).toBe(0);
+    expect(boundariesOf(root)).toEqual(GATE_BASELINE);
+    expect(check(root).code).toBe(0);
+  });
 
   for (const [name, apply] of [
     [

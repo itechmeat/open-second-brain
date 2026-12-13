@@ -443,9 +443,10 @@ function removeEmptyDirectories(root: string, components: string[]): boolean {
 
 /**
  * Bring the files under `boundaries/` that the program owns to `files`:
- * delete every other one first, so that a name that differs only in
- * letter case is replaced on every file system, then write each file
- * whose bytes differ. Returns the number of files written or deleted.
+ * delete every other one and the directories that leaves empty first, so
+ * that a file or directory name that differs only in letter case is
+ * replaced on every file system, then write each file whose bytes differ.
+ * Returns the number of files written or deleted.
  */
 export function writeFiles(
   root: string,
@@ -459,17 +460,17 @@ export function writeFiles(
       changed += 1;
     }
   }
+  try {
+    removeEmptyDirectories(root, BASELINE_DIR.split("/"));
+  } catch {
+    // No baseline directory: nothing to remove.
+  }
   for (const [path, text] of files) {
     if (current.get(path) === text) continue;
     const target = nativePath(root, path);
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, text, "utf8");
     changed += 1;
-  }
-  try {
-    removeEmptyDirectories(root, BASELINE_DIR.split("/"));
-  } catch {
-    // No baseline directory: nothing to remove.
   }
   return changed;
 }
