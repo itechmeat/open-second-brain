@@ -235,6 +235,31 @@ describe("ci.yml: validate is one check over its static job and its test shards"
     }
   });
 
+  test("the shard evidence reads the in-flight records the shard's tests wrote", () => {
+    const INFLIGHT = "${{ runner.temp }}/test-inflight";
+    // `test-watchdog.sh` exports the same directory below the runner's temp folder.
+    expect(readFileSync(join(ROOT, ".github/scripts/test-watchdog.sh"), "utf8")).toContain(
+      'dir="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/test-inflight"',
+    );
+    const shardJobs = Object.keys(jobs).filter((id) =>
+      steps(id).some((s) => s.run?.includes("test-selection-evidence.ts shard")),
+    );
+    expect(shardJobs.length).toBe(4);
+    for (const id of shardJobs) {
+      for (const step of steps(id)) {
+        const records = step.run?.includes("test-selection-evidence.ts shard") === true;
+        const tests =
+          step.run?.includes("bun test") === true || step.run?.includes("test-selection.ts run");
+        if (!records && !(tests && !step.run!.includes("test-watchdog.sh"))) continue;
+        expect({ id, step: step.name, dir: step.env?.["O2B_TEST_INFLIGHT_DIR"] }).toEqual({
+          id,
+          step: step.name,
+          dir: INFLIGHT,
+        });
+      }
+    }
+  });
+
   test("the TypeScript suite runs in the shards and nowhere else in validate", () => {
     for (const id of [STATIC_JOB, PYTHON_JOB, AGGREGATE]) {
       expect(steps(id).filter((s) => s.run?.includes("bun test"))).toEqual([]);

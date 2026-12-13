@@ -438,6 +438,7 @@ jobs:
         if: always()
         continue-on-error: true
         env:
+          O2B_TEST_INFLIGHT_DIR: ${{ runner.temp }}/test-inflight
           EXIT_CODE: ${{ steps.affected.outputs.exit || steps.full.outputs.exit || 'unknown' }}
         run: |
           observed=()
@@ -1040,6 +1041,7 @@ jobs:
         continue-on-error: true
         shell: bash
         env:
+          O2B_TEST_INFLIGHT_DIR: ${{ runner.temp }}/test-inflight
           EXIT_CODE: ${{ steps.affected.outputs.exit || steps.full.outputs.exit || 'unknown' }}
         run: |
           observed=()
@@ -1188,6 +1190,7 @@ jobs:
         if: always()
         continue-on-error: true
         env:
+          O2B_TEST_INFLIGHT_DIR: ${{ runner.temp }}/test-inflight
           EXIT_CODE: ${{ steps.full.outputs.exit || 'unknown' }}
         run: |
           bun scripts/test-selection-evidence.ts shard --platform linux --shard ${{ matrix.shard }} \
@@ -1283,6 +1286,7 @@ jobs:
         id: full
         shell: bash
         env:
+          O2B_TEST_INFLIGHT_DIR: ${{ runner.temp }}/test-inflight
           TEMP: ${{ runner.temp }}\tmp
           TMP: ${{ runner.temp }}\tmp
           TMPDIR: ${{ runner.temp }}\tmp
@@ -1321,6 +1325,7 @@ jobs:
         continue-on-error: true
         shell: bash
         env:
+          O2B_TEST_INFLIGHT_DIR: ${{ runner.temp }}/test-inflight
           EXIT_CODE: ${{ steps.full.outputs.exit || 'unknown' }}
         run: |
           bun scripts/test-selection-evidence.ts shard --platform windows --shard ${{ matrix.shard }} \
