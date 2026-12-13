@@ -13,6 +13,13 @@ import { APALACHE_VERSION, verifyModels } from "../../scripts/verify-models.ts";
 import type { CheckerCall } from "../../scripts/verification/runner.ts";
 import type { CheckerOutcome } from "../../scripts/verification/verdict.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
+import {
+  CONTROL_MODULE_SUFFIX,
+  PULSE_PROTOCOL,
+  PULSE_ROWS,
+  WITNESS_NAME_SUFFIX,
+  pulseMatrixChecks,
+} from "../verification/pulse/matrix.ts";
 
 const mkTemp = tempDirs();
 const REPO_ROOT = join(import.meta.dir, "..", "..");
@@ -53,9 +60,14 @@ function standIn(answer: (call: CheckerCall, index: number) => Behaviour) {
   return { calls, checker };
 }
 
-/** The behaviour a correct sample has. */
+/** The behaviour a correct sample and a correct pulse protocol have. */
 const EXPECTED_WORDS = (call: CheckerCall): Behaviour =>
-  call.name === "neverHeld" || call.main === "unguardedClaim" ? "FAIL" : "PASS";
+  call.name === "neverHeld" ||
+  call.main === "unguardedClaim" ||
+  call.main.endsWith(CONTROL_MODULE_SUFFIX) ||
+  call.name.endsWith(WITNESS_NAME_SUFFIX)
+    ? "FAIL"
+    : "PASS";
 
 interface Entry {
   id: string;
@@ -356,6 +368,50 @@ describe("runs with a stand-in checker", () => {
   });
 });
 
+/** The protocol of the toolchain proof. */
+const SAMPLE_PROTOCOL = "sample";
+
+/** The sample's three checks as the runner reports them. */
+const SAMPLE_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
+  ["sample", "one-holder", "invariant", "atMostOneHolder", 6, "PASS", "PASS"],
+  ["sample", "one-holder-control", "control", "atMostOneHolder", 6, "FAIL", "FAIL"],
+  ["sample", "one-holder-witness", "witness", "neverHeld", 6, "FAIL", "FAIL"],
+];
+
+/** The pulse matrix (`tests/verification/pulse/matrix.ts`) as the runner reports it when every word is expected. */
+const PULSE_MATRIX_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = pulseMatrixChecks().map(
+  (c) => [c.protocol, c.id, c.kind, c.name, c.maxSteps, c.expected, c.expected],
+);
+
+const rowsOf = (
+  checks: ReadonlyArray<{
+    protocol: string;
+    id: string;
+    kind: string;
+    name: string;
+    maxSteps: number;
+    expected: string;
+    actual: string;
+  }>,
+): Array<Array<string | number>> =>
+  checks.map((c) => [c.protocol, c.id, c.kind, c.name, c.maxSteps, c.expected, c.actual]);
+
+/**
+ * `null` when a run's checks are exactly the discovery expected for its
+ * selection (every protocol in name order, or the sample alone), else a
+ * line naming what differs.
+ */
+function discoveryMismatch(
+  only: string | null,
+  rows: ReadonlyArray<ReadonlyArray<string | number>>,
+): string | null {
+  const expected = only === SAMPLE_PROTOCOL ? SAMPLE_ROWS : [...PULSE_MATRIX_ROWS, ...SAMPLE_ROWS];
+  const actual = JSON.stringify(rows);
+  return actual === JSON.stringify(expected)
+    ? null
+    : `expected ${expected.length} checks of ${only ?? "every protocol"}, got ${rows.length}: ${actual}`;
+}
+
 describe("the real sample", () => {
   const snapshot = () =>
     readdirSync(join(REPO_ROOT, "verification", "sample")).map((name) => [
@@ -363,28 +419,30 @@ describe("the real sample", () => {
       readFileSync(join(REPO_ROOT, "verification", "sample", name), "utf8"),
     ]);
 
-  test("all protocols and --only sample give the three expected words", async () => {
-    for (const argv of [[], ["--only", "sample"]]) {
-      const result = await run(argv, REPO_ROOT);
+  test("all protocols give every pulse triple then the sample, --only sample the sample alone", async () => {
+    for (const only of [null, SAMPLE_PROTOCOL] as const) {
+      const result = await run(only === null ? [] : ["--only", only], REPO_ROOT);
       expect(result.exitCode).toBe(0);
-      expect(
-        result.json.checks.map((c) => [
-          c.protocol,
-          c.id,
-          c.kind,
-          c.name,
-          c.maxSteps,
-          c.expected,
-          c.actual,
-        ]),
-      ).toEqual([
-        ["sample", "one-holder", "invariant", "atMostOneHolder", 6, "PASS", "PASS"],
-        ["sample", "one-holder-control", "control", "atMostOneHolder", 6, "FAIL", "FAIL"],
-        ["sample", "one-holder-witness", "witness", "neverHeld", 6, "FAIL", "FAIL"],
-      ]);
+      expect(discoveryMismatch(only, rowsOf(result.json.checks))).toBeNull();
       expect(result.json.quintVersion).toBe("0.35.0");
       expect(result.json.apalacheVersion).toBe(APALACHE_VERSION);
     }
+  });
+
+  test("the discovery check rejects an omitted protocol, an unexpected word, a non-sample result and a missing triple", async () => {
+    const all = rowsOf((await run([], REPO_ROOT)).json.checks);
+    expect(discoveryMismatch(null, all)).toBeNull();
+    const withoutPulse = all.filter((row) => row[0] !== PULSE_PROTOCOL);
+    expect(discoveryMismatch(null, withoutPulse)).toContain("expected");
+    const unexpectedWord = all.map((row, index) =>
+      index === 0 ? [...row.slice(0, 6), "FAIL"] : row,
+    );
+    expect(discoveryMismatch(null, unexpectedWord)).toContain("expected");
+    expect(discoveryMismatch(SAMPLE_PROTOCOL, all)).toContain("expected");
+    const lastRow = PULSE_ROWS.at(-1)!;
+    const withoutTriple = all.filter((row) => !String(row[1]).startsWith(lastRow));
+    expect(withoutTriple).toHaveLength(all.length - 3);
+    expect(discoveryMismatch(null, withoutTriple)).toContain("expected");
   });
 
   test("the self-test succeeds only when all three checks fail on the copy", async () => {
