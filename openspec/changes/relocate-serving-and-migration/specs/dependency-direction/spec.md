@@ -27,6 +27,16 @@ A former source path SHALL forward the original exports directly to the single r
 - **WHEN** a date-only watermark, invalid timestamp, prerelease, incomparable version or preference edit is read
 - **THEN** UTC interpretation, validity, version ordering and edit history match the original result
 
+### Requirement: The command line chooses a tool profile without MCP
+
+The command line SHALL resolve the tool profile choice through the serving door without importing an MCP file. The profile windows SHALL remain built from the MCP tool registrations and SHALL be applied where the tool surface is evaluated.
+
+#### Scenario: A profile is named
+
+- **WHEN** `o2b mcp` names a profile, an unknown or inherited name, or explicit scope and window flags beside a profile, in its own process or on a shared connection
+- **THEN** the scope, the tools served, the capability report, the refusal text and the exit code match the previous layout
+- **AND** the command line has no import of `src/mcp/profiles.ts`
+
 ### Requirement: Machine-state lookup preserves automatic settlement
 
 Storage SHALL retain layout, automatic adoption, one-time seeding and backup restoration for every settling lookup, including direct callers. Neither layout nor settlement SHALL depend on migration orchestration through any import, forwarding path or shim. The state migration command SHALL remain separate from the storage publication primitives.

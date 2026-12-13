@@ -5,6 +5,7 @@
 - The old migration command name is occupied. The state command gets a distinct destination.
 - The R3 exception ends when this pull request merges. Verify move and rewrite separately. Keep the old paths until all removal conditions hold separately.
 - Retain the time, version and edit-history semantics. Preserve existing startup, package and platform evidence.
+- The profiles cannot move: their windows come from the tool registrations. Resolve the choice below the entries and expand the windows where the surface is evaluated. Supplying the resolved surface through the server assembly would load the server at selection and extend a conditional pair.
 
 ## Verdict
 

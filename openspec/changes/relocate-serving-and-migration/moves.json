@@ -42,10 +42,6 @@
       "to": "src/core/serving/token-source.ts"
     },
     {
-      "from": "src/mcp/profiles.ts",
-      "to": "src/core/serving/profiles.ts"
-    },
-    {
       "from": "src/mcp/stdio.ts",
       "to": "src/core/serving/stdio.ts"
     },

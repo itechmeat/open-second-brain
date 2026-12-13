@@ -2,9 +2,11 @@
 
 ## Order and scope
 
-This is PR 2. Start after `decouple-store-and-diagnostics` merges. The end state is the input to `decouple-storage-and-diagnostics`. Open Second Brain changes no logic here. R1 to R5 in `docs/module-conventions.md` apply.
+This is PR 2. Start after `decouple-store-and-diagnostics` merges. The end state is the input to `decouple-storage-and-diagnostics`. Apart from the profile cut of Decision 5, Open Second Brain changes no logic here. R1 to R5 in `docs/module-conventions.md` apply.
 
 **R3 Review rule exception.** Record this exception in PR 2. Only this mechanical pull request groups R3 steps 1 and 2. Run `move` and `rewrite` separately, verify each step and retain both diffs and results. Keep every R2 shim for a separate R3 step 3 removal pull request once no source file, test or open pull request imports its old path. The exception ends when PR 2 merges. Subsequent relocations use one pull request per R3 step as specified in `CLAUDE.md`.
+
+**R1 Review rule exception.** Record this exception in PR 2 as well. The profile cut of Decision 5 is the only edit here that is not mechanical. It preserves behaviour, lands in its own commit before `move`, carries its own evidence, and the move and rewrite diffs are compared against the tree after it. The exception ends when PR 2 merges.
 
 ## Decision 1. One plan with closed dependencies
 
@@ -22,7 +24,6 @@ This is PR 2. Start after `decouple-store-and-diagnostics` merges. The end state
 | `src/mcp/shared/fd-channel.ts` | `src/core/serving/shared/fd-channel.ts` |
 | `src/mcp/shared/protocol.ts` | `src/core/serving/shared/protocol.ts` |
 | `src/mcp/token-source.ts` | `src/core/serving/token-source.ts` |
-| `src/mcp/profiles.ts` | `src/core/serving/profiles.ts` |
 | `src/mcp/stdio.ts` | `src/core/serving/stdio.ts` |
 | `src/mcp/http.ts` | `src/core/serving/http.ts` |
 | `src/mcp/drain.ts` | `src/core/serving/drain.ts` |
@@ -32,7 +33,7 @@ This is PR 2. Start after `decouple-store-and-diagnostics` merges. The end state
 | `src/core/brain/secrets/owner-acl.ts` | `src/core/runtime/owner-acl.ts` |
 | `src/core/brain/health/edit-history.ts` | `src/core/brain/lifecycle/edit-history.ts` |
 
-The eleven serving targets identified by CLI imports require three additional files. The shared listener needs `fd-channel.ts` and shared protocol. HTTP and stdio need the drain implementation. They move together. The distinct MCP protocol file retains MCP errors and identity. PR 1 must have separated the wire facts and provided the server, request and response operations before any move. Recheck outgoing edges from the proposed set to the rest of MCP including types, dynamic imports and exports. The incoming CLI edges move at rewrite. Never introduce a core-to-entry edge for a single intermediate step.
+The ten serving targets identified by CLI imports require three additional files. The shared listener needs `fd-channel.ts` and shared protocol. HTTP and stdio need the drain implementation. These thirteen are the set `tests/core/architecture/serving-move-set.test.ts` holds, and they move together. `src/mcp/profiles.ts` is not in the plan: its windows are built from the MCP tool registrations, and Decision 5 cuts its CLI pair instead. The distinct MCP protocol file retains MCP errors and identity. PR 1 must have separated the wire facts and provided the server, request and response operations before any move. Recheck outgoing edges from the proposed set to the rest of MCP including types, dynamic imports and exports. The incoming CLI edges move at rewrite. Never introduce a core-to-entry edge for a single intermediate step.
 
 The ISO parser removes the policy path into health checks. Edit history belongs with preference lifecycle under `core/rules`. Preserve its current lock behaviour for the later context cut. Version parsing and comparison move as one pure file to kernel `core/text`. Other mixed files including record interpretation, lock observations, check predicates and repair retain distinct responsibilities. Extract their operations in place outside this move. The six host checks stay physically under doctor.
 
@@ -65,14 +66,14 @@ Compare the whole resolved pair set by original and final owner. Neither storage
 
 ## Decision 4. Gate at both steps
 
-Record each path and kind before, after move and after rewrite. During move the original CLI paths still target shims. After rewrite the fourteen nonconditional pairs below point into serving. Keep only existing Y2 records in use. Verify all previous absences. Re-key surviving records and cycle cuts one-to-one. Retire the old portable C2 and C3 records for owner protection once their breaches disappear. Check OpenClaw reach and its rebuilt bundle against PR 1 Decision 4, following the ACL shim and mapping only the ACL source to its new path. Accept no new breach, increased count, swapped allowance or forbidden cycle. Inspect the raw import graph and effective owner through shims separately.
+Record each path and kind before, after the profile cut, after move and after rewrite. The cut removes the `mcp/profiles.ts` row (Decision 5). During move the original CLI paths still target shims. After rewrite the other thirteen nonconditional pairs below point into serving, and `directionFaults` in `bun run boundaries:report -- --json` holds only the three conditional rows: 17 at the base, 16 after the cut and after move, 3 after rewrite. Keep only existing Y2 records in use. Verify all previous absences. Re-key surviving records and cycle cuts one-to-one. Retire the old portable C2 and C3 records for owner protection once their breaches disappear. Check OpenClaw reach and its rebuilt bundle against PR 1 Decision 4, following the ACL shim and mapping only the ACL source to its new path. Accept no new breach, increased count, swapped allowance or forbidden cycle. Inspect the raw import graph and effective owner through shims separately.
 
 | Importer under `src/` | Target under `src/` | Kinds | Disposition |
 | --- | --- | --- | --- |
 | `cli/brain/verbs/pulse-watch.ts` | `mcp/shared/libc.ts` | dynamic | PR 2 |
 | `cli/dispatch.ts` | `mcp/dream-executor.ts` | dynamic | PR 3, conditional |
 | `cli/dispatch.ts` | `mcp/http.ts` | type+dynamic | PR 2 |
-| `cli/dispatch.ts` | `mcp/profiles.ts` | dynamic | PR 2 |
+| `cli/dispatch.ts` | `mcp/profiles.ts` | dynamic | PR 2, profile cut |
 | `cli/dispatch.ts` | `mcp/server.ts` | dynamic | PR 3, conditional |
 | `cli/dispatch.ts` | `mcp/shared/launch.ts` | type | PR 2 |
 | `cli/dispatch.ts` | `mcp/stdio.ts` | dynamic | PR 2 |
@@ -91,11 +92,11 @@ Here PR 3 means `decouple-storage-and-diagnostics`. Its remaining conditional im
 
 ### Shared-mode test environment
 
-Run from the repository root with dependencies present. Start with a fresh temporary home and private XDG directories, `CI=true` and all Open Second Brain variables unset. The clean environment drops any inherited long `TMPDIR`. Use the short absolute directory returned by `mktemp` inside that environment. The forwarder ignores relative temporary paths. A nested root can push Unix socket paths past `SOCKET_PATH_MAX_BYTES` (103 bytes) and cause `connect EINVAL`.
+Run from the repository root with dependencies present. Start with a fresh temporary home and private XDG directories, `CI=true` and all Open Second Brain variables unset. The clean environment drops any inherited long `TMPDIR`. Use the shortest absolute directory `mktemp` returns inside that environment, `mktemp -d -t XXX`: the test preload and the shared tests each nest a folder below `TMPDIR`, and with the default template the socket a process that handed over moves to passes the limit, so the hand-over closes its listener and the handed-over cases fail. The forwarder ignores relative temporary paths. A nested root can push Unix socket paths past `SOCKET_PATH_MAX_BYTES` (103 bytes) and cause `connect EINVAL`.
 
 ```sh
 env -i PATH="$PATH" CI=true sh -ec '
-  short=$(mktemp -d)
+  short=$(mktemp -d -t XXX)
   export TMPDIR="$short"
   export HOME="$short/h" XDG_CONFIG_HOME="$short/c" XDG_DATA_HOME="$short/d"
   export XDG_STATE_HOME="$short/s" XDG_CACHE_HOME="$short/k" XDG_RUNTIME_DIR="$short/r"
@@ -106,3 +107,34 @@ env -i PATH="$PATH" CI=true sh -ec '
 ```
 
 Run other test commands in place of the two test lines in this block. For the full suite use `TMPDIR="$short" bun run test`. Discard the temporary directory after the run. Keep socket naming, the limit, assertions and skips unchanged. Investigate any failure that persists with the short path.
+
+## Decision 5. The command line chooses the tool profile below the entries
+
+`src/mcp/profiles.ts` builds the `recall` and `minimal` windows from `TOOL_OWNERS` in `src/mcp/registrations/owners.ts`, which loads every MCP tool module, so the file cannot sit below the entry units. `resolveMcpLaunch` in `src/cli/dispatch.ts` needs only the choice from it: whether the name is a profile, the known names for the refusal, the scope and the window it passes on. Every launch window reaches the tools only through `evaluateToolSurface` in `src/mcp/tools.ts`, which the probe and every server already call and which already loads the registrations.
+
+The cut splits the pure resolver below the entry units and leaves the windows in `src/mcp/`.
+
+| File | Edit |
+| --- | --- |
+| `src/core/serving/tool-profiles.ts` (new) | The five profiles in their present order with names, descriptions and scopes. `recall` and `minimal` name their registered window instead of listing tools. Own names only, an unknown name fails closed, the explicit scope and each explicit window field win. Imports only files of its own unit. |
+| `src/core/serving/serving-types.ts` | `RuntimeCapabilityWindow` gains an optional name of a registered window, read only when `allowedTools` is absent. |
+| `src/core/serving/index.ts` | Exports the resolver and its types by name. |
+| `src/mcp/tools.ts` | `evaluateToolSurface` replaces that name with the writer set followed by the window's additions (`writerSet` and `windowTools` over the registrations) before `evaluateToolCapabilities`. |
+| `src/mcp/profiles.ts` | Keeps `TOOL_SURFACE_PROFILES`, `resolveToolSurface` and `toolSurfaceProfileNames` with the same keys, order and frozen values, built on the core resolver and the same expansion. Its scripts and tests keep importing it. |
+| `src/cli/dispatch.ts` | Resolves through the serving door at the same point. The dynamic import of `../mcp/profiles.ts` goes. |
+
+Handing dispatch the resolved surface through the serving door is the larger cut. It needs an MCP supplier at selection, and the only one is `MCP_ASSEMBLY` from `src/mcp/server.ts`, loaded after transport selection. Supplying the surface there loads the server for the probe and for a refused profile, and adds an operation to the `cli/dispatch.ts` to `mcp/server.ts` pair whose removal condition PR 1 fixed. Routing it through `mcp/tools.ts` changes the condition of the `cli/dispatch.ts` to `mcp/tools.ts` pair the same way. Any other supplier is a new import or an in-process registration, which PR 1 forbids. The chosen cut adds no pair and leaves the three conditional rows as they are. The profile choice and its refusal stay at selection, which now loads no MCP file. The probe and every server load the registrations at their existing points.
+
+The cut is this change's R1 exception. Acceptance:
+
+1. After the cut, `bun run boundaries:report -- --json` gives `directionFaults` 16, all `cli->mcp`.
+2. This program prints nothing and exits 0:
+
+        bun -e '
+        import {buildGraph} from "./scripts/boundaries/graph.ts";
+        const g=buildGraph(".");
+        const hit=g.edges.filter(e=>e.from==="src/cli/dispatch.ts" && e.to==="src/mcp/profiles.ts");
+        if(hit.length) throw Error(JSON.stringify(hit));'
+
+3. `bun run boundaries:update -- --base origin/main` removes exactly the record `{"rule":"Y2","file":"src/cli/dispatch.ts","target":"src/mcp/profiles.ts"}` from `boundaries/baseline/cli.jsonl` and adds none, and `bun run boundaries:check -- --base origin/main` passes.
+4. In the isolated environment, `o2b mcp --probe --json` gives the same bytes and exit code before and after the cut for each profile, an unknown name, `constructor`, and `--scope`, `--allow-tool`, `--disable-tool` and `--max-tools` beside a profile. The refusal text is unchanged for stdio, HTTP and a shared connection. One new test holds that `evaluateToolSurface` over the window `resolveMcpLaunch` returns equals `evaluateToolCapabilities` over the window `resolveToolSurface` returns for the same arguments. `tests/mcp/profiles.test.ts`, `tests/contract/mcp-surface.test.ts`, `tests/mcp/dream-executor-profile.test.ts`, `tests/core/install/tool-ceiling.test.ts`, `tests/cli/serving-load-trace.test.ts`, `tests/cli/entry-lazy.test.ts` and `tests/core/architecture/serving-move-set.test.ts` pass unchanged.
