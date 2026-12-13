@@ -8,7 +8,24 @@ Keep composition, storage and diagnostic checks independently usable as Open Sec
 
 ### Requirement: Entry units are independent
 
-No source file under core SHALL import an entry unit. No entry unit SHALL import another entry unit. This applies to all import kinds, including types, re-exports and literal dynamic imports. Shared serving code SHALL accept the required operations without loading server assembly or registering tools.
+No source file under core SHALL import an entry unit. Entry units SHALL have zero imports of other entry units except for any still-needed subset of the three existing literal dynamic imports from `src/cli/dispatch.ts` listed below. Verification SHALL reject every other pair, any other import kind, eager use and any retained pair whose removal condition holds. Shared serving code SHALL accept the required operations without loading server assembly or registering tools.
+
+#### Scenario: Temporary CLI imports
+
+- **WHEN** verification checks entry imports of every kind
+- **THEN** core-to-entry and OpenClaw-to-MCP pairs are absent and only the following CLI-to-MCP pairs with their original Y2 records may remain
+- **AND** a different importer or target, a replacement, a static import, a type import or a re-export fails even alongside a permitted import
+
+| Target | Permitted use and removal condition |
+| --- | --- |
+| `src/mcp/dream-executor.ts` | Check the explicit profile and run the isolated executor. Remove when the profile and live-run executor are supplied at the same flag check. |
+| `src/mcp/tools.ts` | Probe the selected surface. Remove when the probe can run in process after vault resolution without loading a server or transport. |
+| `src/mcp/server.ts` | Bind the server factory and response operations for validated tool calls and selected transports. Remove when those operations are supplied at the same points, including held watch and bootstrap starts. |
+
+#### Scenario: A temporary import outlives its use
+
+- **WHEN** an independent in-process supplier meets a listed removal condition on every existing route at the same load point without a process or start-up change and the import remains
+- **THEN** verification fails for that pair even if its original Y2 record remains
 
 #### Scenario: Launcher inspection
 
@@ -18,17 +35,29 @@ No source file under core SHALL import an entry unit. No entry unit SHALL import
 #### Scenario: Two ways to serve
 
 - **WHEN** the command line starts a server or probes a selected tool scope
-- **THEN** MCP composition supplies the same tool set, admission decisions and transport behaviour without an import between entry units
+- **THEN** MCP composition supplies the same tool set, admission decisions and transport behaviour using only the permitted entry imports
 
 #### Scenario: Launch from a wrapper
 
 - **WHEN** a published launcher selects `mcp` or `tool-call`, including a shared server start or fallback
-- **THEN** it targets MCP assembly directly without a CLI relay, and each shared connection resolves its own arguments under the serving process lock
+- **THEN** the published launchers and native forwarder preserve their existing routes to `src/cli/main.ts`, process counts, pre-start environments, arguments, streams, signals and exit status without a new entry or relay
+- **AND** each shared connection resolves its own arguments under the serving process lock
 
 #### Scenario: Direct CLI invocation
 
-- **WHEN** the CLI entry itself receives `mcp` or `tool-call`
-- **THEN** it forwards the original arguments, streams, signals and exit status to the MCP entry, or invokes the supplied in-process runner in the harness
+- **WHEN** `mcp` or `tool-call` runs directly through `src/cli/main.ts` or through dependency bootstrap
+- **THEN** the CLI dispatches in process without a relay, preserving the caller's environment, arguments, streams, signals and exit status, and bootstrap installs missing dependencies before loading the CLI
+
+#### Scenario: Watch process identity
+
+- **WHEN** a watch starts through a package launcher, installed shell service or detached spawn
+- **THEN** the existing CLI entry, process count and route-specific environment before Bun starts are unchanged, with no relay
+- **AND** the package child owns its watch PID, the installed shell service manager and state file identify the same resident Bun process, and a single successful new detached spawn returns the live watch PID recorded in state, socket status and the start event where applicable
+
+#### Scenario: Harness invocation
+
+- **WHEN** the harness supplies CLI or MCP entry runners
+- **THEN** it invokes them independently in process and disposes of each invocation's state
 
 #### Scenario: A tool is called from the shell
 

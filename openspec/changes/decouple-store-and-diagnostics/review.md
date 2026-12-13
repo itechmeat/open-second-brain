@@ -4,7 +4,7 @@
 
 | Finding | Resolution | Changed files |
 | --- | --- | --- |
-| 1. MCP entry handoff | Fixed. Standalone MCP entry, direct launcher and forwarder routing, CLI spawn fallback, injected runner, tool-call and shared lifecycle specified. Existing shared control verbs retained. | `design.md`, `tasks.md`, `specs/dependency-direction/spec.md` |
+| 1. MCP entry handoff | Fixed. Existing launchers, forwarder and CLI entry preserved without a relay. In-process runners, tool-call and shared lifecycle specified. Only the three listed dynamic imports may remain while their removal conditions are unmet. Existing shared control verbs retained. | `design.md`, `tasks.md`, `specs/dependency-direction/spec.md` |
 | 2. Repair reachability | Fixed. Lower signal facts and separate code declarations preserve census coverage. Named composition bindings retain the live repair driver. | `design.md`, `tasks.md`, `specs/dependency-direction/spec.md` |
 | 3. Archived-tree pass | Fixed. Three ordered registrations and explicit archive exclusions specified. | `design.md`, `tasks.md`, `specs/dependency-direction/spec.md` |
 | 4. Storage ownership and host effects | Fixed. Migration relocation and settlement are prerequisites. Four flat-root orchestrators receive domain owners. Existing lock observations have a bounded host transfer subject to phase 1 policy. | `design.md`, `tasks.md` |

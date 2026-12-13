@@ -134,7 +134,7 @@ Production starts inside the CLI. The harness can supply operations per invocati
 
 Pass operations explicitly per invocation. Keep independent harness assembly and disposal. A missing supplier cannot yield a successful probe, empty tool table or successful call. No global registration, computed import, alternate loader, outside-tree bridge or type-only substitute.
 
-These are existing Y2 debts, with no new baseline permission. Report each remaining pair and keep its existing record only while present. Reject any replacement, additional importer or eager use. The independent-entry requirement and Decision 4 still require zero pairs and direct assembly. While any exception remains, report the unmet requirement and leave the final gate and archive open.
+These are existing Y2 debts, with no new baseline permission. Keep each original record only while its pair remains. Reject any replacement, additional importer, different import kind, eager use or pair whose removal condition holds. Record each remaining pair and its removal condition in section 7. A permitted pair does not block task 2.6, the final gate or archive.
 
 ### Decision 2. Storage
 
@@ -274,7 +274,7 @@ Classify new destinations before accepting a cut. Check the combined graph again
 
 | Set | Required final result |
 | --- | --- |
-| Entry directions | No core-to-entry or entry-to-entry pair. |
+| Entry directions | Zero `core->entry` and `openclaw->mcp` pairs. Zero entry-to-entry pairs except a subset of the three existing literal dynamic `cli->mcp` pairs in Decision 1. Check every import kind and use for each pair. Fail if any removal condition holds for a retained pair. |
 | `unit`, `rest` | No storage-to-domain pair under corrected ownership. |
 | Storage host observations | Only existing residue and the documented liveness transfer. Reject an additional observation, caller or unrelated replacement. |
 | `doctor-core` | No incoming pair from a different core owner. |
@@ -284,7 +284,7 @@ Classify new destinations before accepting a cut. Check the combined graph again
 Record the permitted binding files and imported names explicitly in the permanent assertion. Inspect import forms and names as well as resolved pairs. A new import of a private symbol from an already permitted target fails.
 Neither a wildcard exemption for an entry directory nor a blanket exemption for `diagnostics.ts` is allowed.
 
-The gate removes the Y2 records of Decision 1. Remove any D1, R4 or counted records that cease to apply.
+Remove the Y2 records for all 3 `core->cli` pairs, the `openclaw->mcp` pair and the 30 `cli->mcp` pairs outside the Decision 1 list. Of the three listed pairs, retain only the existing Y2 records for pairs still present and permitted. Remove any D1, R4 or counted records that cease to apply.
 For Decisions 2 and 3 remove corresponding records where they exist and retire the corresponding cuts from the cycle list.
 An undeclared storage-to-domain or core-to-doctor edge need not have a B1 record. Never manufacture one to record its removal.
 Compare records by rule and resolved pair or file count. No addition, increased count, replacement allowance or new forbidden cycle is permitted.
@@ -304,7 +304,7 @@ For new units and ownership corrections, update measured `allow` and remaining `
 
 | Contract | Positive case | Case that must expose a fault |
 | --- | --- | --- |
-| Graph | Allowed downward import, internal check import and named composition binding | Each forbidden direction, private binding, type-only and dynamic pair, re-export, shim, wrong case and a replacement pair with a falling total |
+| Graph | Allowed downward import, internal check import, named composition binding and permitted Decision 1 imports | Each forbidden direction, private binding, type-only and unlisted dynamic pair, eager use, expired exception, re-export, shim, wrong case and a replacement pair with a falling total |
 | Serving | Direct and installed routes, tool-call, ordinary and restricted scope, stdio and HTTP, shared handover and drain | Missing registration, invalid scope, refused authentication, occupied lock, failed probe and malformed tool arguments |
 | Storage | Reopen, ordinary append, topic digest, independent stores, automatic settlement and compatible upgrade | Mixed blocked batch, freeze, voided repair, incomplete cut, missing contributor, withheld reference, live lock and interrupted cleanup |
 | Diagnostics | All three ordered passes, repeated assembly, independent stores, operational status and repair preview | Missing, duplicated or reordered check, unwanted archive scan, soft and structural failures, unreadable root and private finding |
