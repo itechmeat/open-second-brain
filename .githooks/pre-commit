@@ -45,8 +45,9 @@ if ! bun run catalog:check; then
   exit 1
 fi
 
-echo "pre-commit: bun run boundaries:check" >&2
-if bun run boundaries:check -- --base HEAD; then
+echo "pre-commit: bun run boundaries:check (staged)" >&2
+# The staged snapshot, sources and baseline alike: what this commit holds, not the working tree.
+if bun run boundaries:check -- --base HEAD --staged; then
   :
 else
   echo "pre-commit: a module boundary is crossed or boundaries/ is out of date - remove the new breach, or run 'bun run boundaries:update -- --base HEAD' after removing an old one, and re-stage." >&2

@@ -319,6 +319,41 @@ describe("runs with a stand-in checker", () => {
     expect(result.json.mismatches.map((m) => m.split(":")[0])).toEqual([...named]);
     for (const call of result.calls) expect(existsSync(dirname(call.cwd))).toBe(false);
   });
+
+  test("a failing invariant keeps its streams and its trace after the scratch is gone", async () => {
+    const root = rootWith({ a: { checks: SAMPLE } });
+    const failing = (c: CheckerCall): Behaviour =>
+      c.main === "m" && c.name === "safe" ? "FAIL" : EXPECTED_WORDS(c);
+    const result = await run([], root, failing);
+    expect(result.exitCode).toBe(1);
+    for (const call of result.calls) expect(existsSync(dirname(call.cwd))).toBe(false);
+    expect(result.json.checks.map((c) => [c.id, c.actual, c.evidence])).toEqual([
+      ["inv", "FAIL", { exitCode: 1, stdout: violationOut("safe"), stderr: "", trace: ONE_STATE }],
+      ["ctl", "FAIL", null],
+      ["wit", "FAIL", null],
+    ]);
+    const text = await verifyModels(["--root", root], {
+      checker: standIn(failing).checker,
+      env: {},
+      cwd: root,
+    });
+    expect(text.output).toContain(
+      `evidence of a/inv: exit 1\n  stdout:\n    [violation] Found an issue (2900ms).\n`,
+    );
+    expect(text.output).toContain(`  stderr: none\n  trace:\n    ${ONE_STATE}\n`);
+  });
+
+  test("an inconclusive control keeps what the checker printed, with no trace", async () => {
+    const root = rootWith({ a: { checks: SAMPLE } });
+    const result = await run([], root, (c) =>
+      c.main === "unguardedClaim" ? "INCONCLUSIVE" : EXPECTED_WORDS(c),
+    );
+    expect(result.json.checks.map((c) => c.evidence)).toEqual([
+      null,
+      { exitCode: 1, stdout: "error: Argument error\n", stderr: "", trace: null },
+      null,
+    ]);
+  });
 });
 
 describe("the real sample", () => {

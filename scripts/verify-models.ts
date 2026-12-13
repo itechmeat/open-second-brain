@@ -110,6 +110,26 @@ export function formatReport(report: RunReport, exitCode: number): string {
     );
   }
   for (const mismatch of report.mismatches) lines.push(`mismatch: ${mismatch}`);
+  for (const check of report.checks) {
+    if (check.evidence === null) continue;
+    const { exitCode: code, stdout, stderr, trace } = check.evidence;
+    lines.push(`evidence of ${check.protocol}/${check.id}: exit ${code ?? "none"}`);
+    for (const [label, text] of [
+      ["stdout", stdout],
+      ["stderr", stderr],
+      ["trace", trace],
+    ] as const) {
+      if (text === null || text === "") lines.push(`  ${label}: none`);
+      else
+        lines.push(
+          `  ${label}:`,
+          ...text
+            .replace(/\r?\n$/, "")
+            .split(/\r?\n/)
+            .map((l) => `    ${l}`),
+        );
+    }
+  }
   const verdict = report.selfTest
     ? exitCode === 0
       ? "self-test: the bad model is caught"

@@ -314,9 +314,10 @@ jobs:
         working-directory: tests/python
 
   # The TypeScript suite on Linux. A complete run cuts it into four shards
-  # natively: `--shard` balances by the committed
-  # `.github/linux-test-timings.json` and `--parallel` starts the slowest
-  # files first. A verified affected run runs only its slices of the plan,
+  # natively: `--shard` balances by the staged Linux timings (the starting
+  # map `.github/linux-test-timings.json` with the run files under
+  # `.github/test-timings/linux/` replayed, the bytes the selector cut its
+  # slices by) and `--parallel` starts the slowest files first. A verified affected run runs only its slices of the plan,
   # as exact paths in bounded batches. Each shard records what it ran
   # (`linux-failed-<shard>`, always) and, when green, what it measured
   # (`linux-timings-<shard>`), from which `validate` proves the coverage.
@@ -363,12 +364,14 @@ jobs:
       - name: Install JS dependencies
         run: bun install --frozen-lockfile
 
-      # A copy, so `--update-timings` can write this shard's measurements
+      # The staged map of this revision, kept untouched, and a copy of it
+      # that `--update-timings` can write this shard's measurements into
       # without touching the checkout.
       - name: Stage the Linux test timings
         run: |
-          mkdir -p "$RUNNER_TEMP/timings" "$RUNNER_TEMP/junit"
-          cp .github/linux-test-timings.json "$RUNNER_TEMP/timings/linux-timings.json"
+          mkdir -p "$RUNNER_TEMP/timings" "$RUNNER_TEMP/staged" "$RUNNER_TEMP/junit"
+          bun scripts/test-timings.ts stage --platform linux --out "$RUNNER_TEMP/staged/linux-timings.json"
+          cp "$RUNNER_TEMP/staged/linux-timings.json" "$RUNNER_TEMP/timings/linux-timings.json"
 
       # The suite ran with `o2b` on PATH in the single job this replaces;
       # the shards keep that environment.
@@ -412,7 +415,7 @@ jobs:
             --timings="$timings" --update-timings \
             --reporter=junit --reporter-outfile="$RUNNER_TEMP/junit/shard.xml" || status=$?
           echo "exit=$status" >> "$GITHUB_OUTPUT"
-          if cmp -s .github/linux-test-timings.json "$timings"; then
+          if cmp -s "$RUNNER_TEMP/staged/linux-timings.json" "$timings"; then
             files="unknown (no timings written)"
           else
             files="$(jq '.files | length' "$timings") test files"
@@ -430,7 +433,7 @@ jobs:
           .github/scripts/test-watchdog.sh 900 \
             bun scripts/test-selection.ts run --plan "$RUNNER_TEMP/selection/plan.json" \
             --platform linux --slice ${{ matrix.shard }} --junit-dir "$RUNNER_TEMP/junit" \
-            --timings-in .github/linux-test-timings.json \
+            --timings-in "$RUNNER_TEMP/timings/linux-timings.json" \
             --timings-out "$RUNNER_TEMP/timings/linux-timings.json" -- --parallel || status=$?
           # The observed files travel with the timings, so the check proves both agree.
           if [ -f "$RUNNER_TEMP/junit/observed.txt" ]; then
@@ -464,7 +467,7 @@ jobs:
 
       # What this shard ran and measured: `validate` checks from these that
       # every assigned test file ran, and `linux-timings.sh` folds them into
-      # the committed file. Only a green shard uploads.
+      # a run file of their own. Only a green shard uploads.
       - name: Upload test timings
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -758,13 +761,14 @@ jobs:
   #
   # The suite is bound by the disk and Defender here, not by the CPU, so a
   # complete run is split across ten runners, each with its own disk, cut by
-  # `.github/windows-test-timings.json` (measured on Windows; the Linux
-  # timings are the wrong scale for the hook and CLI tests that spawn
-  # `bun`). A verified affected run runs the plan's Windows slices instead.
-  # Each shard uploads what it ran (`windows-failed-<shard>`, always) and,
-  # when green, what it measured (`windows-timings-<shard>`), which the
-  # `windows` check reads and `.github/scripts/windows-timings.sh` folds
-  # into the committed file.
+  # the staged Windows timings (`.github/windows-test-timings.json` with the
+  # run files under `.github/test-timings/windows/` replayed; measured on
+  # Windows, as the Linux timings are the wrong scale for the hook and CLI
+  # tests that spawn `bun`). A verified affected run runs the plan's Windows
+  # slices instead. Each shard uploads what it ran (`windows-failed-<shard>`,
+  # always) and, when green, what it measured (`windows-timings-<shard>`),
+  # which the `windows` check reads and `.github/scripts/windows-timings.sh`
+  # folds into a run file of its own.
   windows-tests:
     name: windows (${{ matrix.shard }}/10)
     needs: [changes, plan]
@@ -823,7 +827,8 @@ jobs:
       - name: Install JS dependencies
         run: bun install --frozen-lockfile
 
-      # A copy, so `--update-timings` can write this shard's measurements
+      # The staged map of this revision, kept untouched, and a copy of it
+      # that `--update-timings` can write this shard's measurements into
       # without touching the checkout. The file system of C: and D: goes to
       # the log: what a volume reports as a file id and how fast its clock
       # moves decide what the store's readers can see of a rewrite.
@@ -831,8 +836,9 @@ jobs:
         shell: bash
         run: |
           pwsh -NoProfile -Command "Get-Volume -DriveLetter C,D | Format-Table DriveLetter,FileSystemType,FileSystemLabel,DriveType -AutoSize | Out-String -Width 200" || true
-          mkdir -p "$RUNNER_TEMP/timings" "$RUNNER_TEMP/tmp" "$RUNNER_TEMP/bun-transpiler-cache" "$RUNNER_TEMP/junit"
-          cp .github/windows-test-timings.json "$RUNNER_TEMP/timings/windows-timings.json"
+          mkdir -p "$RUNNER_TEMP/timings" "$RUNNER_TEMP/staged" "$RUNNER_TEMP/tmp" "$RUNNER_TEMP/bun-transpiler-cache" "$RUNNER_TEMP/junit"
+          bun scripts/test-timings.ts stage --platform windows --out "$RUNNER_TEMP/staged/windows-timings.json"
+          cp "$RUNNER_TEMP/staged/windows-timings.json" "$RUNNER_TEMP/timings/windows-timings.json"
 
       - name: Publish o2b on PATH (the anti-drift test needs the live server)
         shell: bash
@@ -1159,8 +1165,9 @@ jobs:
 
       - name: Stage the Linux test timings
         run: |
-          mkdir -p "$RUNNER_TEMP/timings" "$RUNNER_TEMP/junit"
-          cp .github/linux-test-timings.json "$RUNNER_TEMP/timings/linux-timings.json"
+          mkdir -p "$RUNNER_TEMP/timings" "$RUNNER_TEMP/staged" "$RUNNER_TEMP/junit"
+          bun scripts/test-timings.ts stage --platform linux --out "$RUNNER_TEMP/staged/linux-timings.json"
+          cp "$RUNNER_TEMP/staged/linux-timings.json" "$RUNNER_TEMP/timings/linux-timings.json"
 
       - name: Publish o2b on PATH
         run: echo "$GITHUB_WORKSPACE/scripts" >> "$GITHUB_PATH"
@@ -1251,8 +1258,9 @@ jobs:
       - name: Stage the Windows test timings
         shell: bash
         run: |
-          mkdir -p "$RUNNER_TEMP/timings" "$RUNNER_TEMP/tmp" "$RUNNER_TEMP/bun-transpiler-cache" "$RUNNER_TEMP/junit"
-          cp .github/windows-test-timings.json "$RUNNER_TEMP/timings/windows-timings.json"
+          mkdir -p "$RUNNER_TEMP/timings" "$RUNNER_TEMP/staged" "$RUNNER_TEMP/tmp" "$RUNNER_TEMP/bun-transpiler-cache" "$RUNNER_TEMP/junit"
+          bun scripts/test-timings.ts stage --platform windows --out "$RUNNER_TEMP/staged/windows-timings.json"
+          cp "$RUNNER_TEMP/staged/windows-timings.json" "$RUNNER_TEMP/timings/windows-timings.json"
 
       - name: Publish o2b on PATH
         shell: bash
@@ -1589,6 +1597,21 @@ jobs:
           echo "the run was cancelled, so the suite is not proven"
           exit 1
 
+      - name: Set up Bun
+        if: needs.validate-tests.result == 'success' || needs.execution.outputs.recover == 'true'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+
+      # The maps the shards staged on this revision: an upload equal to its
+      # platform's map is an input no execution wrote.
+      - name: Stage the test timings
+        if: needs.validate-tests.result == 'success' || needs.execution.outputs.recover == 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/staged"
+          bun scripts/test-timings.ts stage --platform linux --out "$RUNNER_TEMP/staged/linux-timings.json"
+          bun scripts/test-timings.ts stage --platform windows --out "$RUNNER_TEMP/staged/windows-timings.json"
+
       - name: Download what each Linux shard ran
         if: needs.validate-tests.result == 'success' && needs.execution.outputs.recover != 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -1608,7 +1631,8 @@ jobs:
         run: |
           plan=()
           [ "$SELECTION" = "affected" ] && plan=(--plan "$RUNNER_TEMP/selection/plan.json")
-          .github/scripts/shard-coverage.sh "$RUNNER_TEMP/shard-timings" --platform linux "${plan[@]}"
+          .github/scripts/shard-coverage.sh "$RUNNER_TEMP/shard-timings" --platform linux \
+            --committed "$RUNNER_TEMP/staged/linux-timings.json" "${plan[@]}"
 
       - name: Download what each Linux recovery shard ran
         if: needs.execution.outputs.recover == 'true'
@@ -1626,11 +1650,15 @@ jobs:
 
       - name: The Linux recovery pass ran every test file once
         if: needs.execution.outputs.recover == 'true'
-        run: .github/scripts/shard-coverage.sh "$RUNNER_TEMP/recovery-linux" --platform linux --prefix recovery-linux-timings-
+        run: |
+          .github/scripts/shard-coverage.sh "$RUNNER_TEMP/recovery-linux" --platform linux \
+            --prefix recovery-linux-timings- --committed "$RUNNER_TEMP/staged/linux-timings.json"
 
       - name: The Windows recovery pass ran every test file once
         if: needs.execution.outputs.recover == 'true'
-        run: .github/scripts/shard-coverage.sh "$RUNNER_TEMP/recovery-windows" --platform windows --prefix recovery-windows-timings-
+        run: |
+          .github/scripts/shard-coverage.sh "$RUNNER_TEMP/recovery-windows" --platform windows \
+            --prefix recovery-windows-timings- --committed "$RUNNER_TEMP/staged/windows-timings.json"
 
   # The same for Windows: one check name over the ten shards, which fails
   # a cancelled run, passes planned empty work and proves coverage from
@@ -1694,6 +1722,21 @@ jobs:
           echo "the run was cancelled, so the Windows shards are not proven"
           exit 1
 
+      - name: Set up Bun
+        if: needs.windows-tests.result == 'success' || needs.execution.outputs.recover == 'true'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+
+      # The maps the shards staged on this revision: an upload equal to its
+      # platform's map is an input no execution wrote.
+      - name: Stage the test timings
+        if: needs.windows-tests.result == 'success' || needs.execution.outputs.recover == 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/staged"
+          bun scripts/test-timings.ts stage --platform linux --out "$RUNNER_TEMP/staged/linux-timings.json"
+          bun scripts/test-timings.ts stage --platform windows --out "$RUNNER_TEMP/staged/windows-timings.json"
+
       - name: Download what each Windows shard ran
         if: needs.windows-tests.result == 'success' && needs.execution.outputs.recover != 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -1713,7 +1756,8 @@ jobs:
         run: |
           plan=()
           [ "$SELECTION" = "affected" ] && plan=(--plan "$RUNNER_TEMP/selection/plan.json")
-          .github/scripts/shard-coverage.sh "$RUNNER_TEMP/shard-timings" --platform windows "${plan[@]}"
+          .github/scripts/shard-coverage.sh "$RUNNER_TEMP/shard-timings" --platform windows \
+            --committed "$RUNNER_TEMP/staged/windows-timings.json" "${plan[@]}"
 
       - name: Download what each Linux recovery shard ran
         if: needs.execution.outputs.recover == 'true'
@@ -1731,11 +1775,15 @@ jobs:
 
       - name: The Linux recovery pass ran every test file once
         if: needs.execution.outputs.recover == 'true'
-        run: .github/scripts/shard-coverage.sh "$RUNNER_TEMP/recovery-linux" --platform linux --prefix recovery-linux-timings-
+        run: |
+          .github/scripts/shard-coverage.sh "$RUNNER_TEMP/recovery-linux" --platform linux \
+            --prefix recovery-linux-timings- --committed "$RUNNER_TEMP/staged/linux-timings.json"
 
       - name: The Windows recovery pass ran every test file once
         if: needs.execution.outputs.recover == 'true'
-        run: .github/scripts/shard-coverage.sh "$RUNNER_TEMP/recovery-windows" --platform windows --prefix recovery-windows-timings-
+        run: |
+          .github/scripts/shard-coverage.sh "$RUNNER_TEMP/recovery-windows" --platform windows \
+            --prefix recovery-windows-timings- --committed "$RUNNER_TEMP/staged/windows-timings.json"
 
   # The complete gate: the one job whose success proves that every test,
   # every platform and every auxiliary job passed on this commit, and the

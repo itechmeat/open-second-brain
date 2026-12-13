@@ -2,10 +2,12 @@
  * The files the next change moves below the entry units (OpenSpec change
  * `decouple-store-and-diagnostics`, Decision 1, "In-place preparation"):
  * the nine files of `src/mcp/shared/` with the HTTP and stdio transports,
- * the profiles, the drain register and the token source. Their transports
- * receive the server operations from their caller, so the set carries no
- * dependency on an entry file outside itself, type imports and re-exports
- * included; imports within the set are allowed.
+ * the drain register and the token source. Their transports receive the
+ * server operations from their caller, so the set carries no dependency on
+ * an entry file outside itself, type imports and re-exports included;
+ * imports within the set are allowed. The profiles are not in the set:
+ * their windows come from the MCP tool registrations, so they stay with
+ * them.
  */
 import { describe, expect, test } from "bun:test";
 import { readdirSync } from "node:fs";
@@ -21,7 +23,6 @@ const SHARED_FILES = 9;
 const MOVED_BESIDE_SHARED: ReadonlyArray<string> = [
   "src/mcp/http.ts",
   "src/mcp/stdio.ts",
-  "src/mcp/profiles.ts",
   "src/mcp/drain.ts",
   "src/mcp/token-source.ts",
 ];
@@ -42,7 +43,7 @@ describe("the projected move set", () => {
   const set = moveSet();
   const graph = buildGraph(ROOT);
 
-  test("holds the nine shared files and the five named beside them", () => {
+  test("holds the nine shared files and the four named beside them", () => {
     expect(set.size).toBe(SHARED_FILES + MOVED_BESIDE_SHARED.length);
   });
 

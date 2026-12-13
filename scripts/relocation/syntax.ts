@@ -18,12 +18,16 @@ import {
 import { isRelativeSpecifier } from "../boundaries/resolve.ts";
 import { SHIM_PREFIX } from "./types.ts";
 
-/** One literal specifier of a file: its text and the span of its contents inside the quotes. */
+/** The character that opens and closes a string literal. */
+export type Quote = '"' | "'" | "`";
+
+/** One literal specifier of a file: its text, the span of its contents inside the quotes and its quote. */
 export interface SpecifierSite {
   readonly node: ts.Node;
   readonly specifier: string;
   readonly start: number;
   readonly end: number;
+  readonly quote: Quote;
 }
 
 /** Parse TypeScript text into a syntax tree with parent links. */
@@ -32,7 +36,28 @@ export function parseSource(path: string, text: string): ts.SourceFile {
 }
 
 function literalSpan(literal: ts.StringLiteralLike, sourceFile: ts.SourceFile) {
-  return { start: literal.getStart(sourceFile) + 1, end: literal.getEnd() - 1 };
+  const open = literal.getStart(sourceFile);
+  return { start: open + 1, end: literal.getEnd() - 1, quote: sourceFile.text[open] as Quote };
+}
+
+/**
+ * The text between the quotes of a literal opened by `quote` whose value
+ * is `value`: a backslash, the quote itself (and `${` in a template), a
+ * line terminator and every other control character are escaped, so
+ * any path stays one literal. An ordinary path is written as it is.
+ */
+export function literalContent(value: string, quote: Quote): string {
+  let text = "";
+  for (const char of value) {
+    const code = char.codePointAt(0)!;
+    if (char === "\\" || char === quote) text += `\\${char}`;
+    else if (char === "\n") text += "\\n";
+    else if (char === "\r") text += "\\r";
+    else if (/\p{Cc}/u.test(char) || code === 0x2028 || code === 0x2029)
+      text += `\\u${code.toString(16).padStart(4, "0")}`;
+    else text += char;
+  }
+  return quote === "`" ? text.replaceAll("${", "\\${") : text;
 }
 
 /** The literal node holding the specifier of a node that `rawImportOf` recognises. */
@@ -121,8 +146,9 @@ export function hasDefaultExport(sourceFile: ts.SourceFile): boolean {
 /** The exact shim of rule R2 at `from` forwarding to `to`. */
 export function shimText(from: string, to: string, until: string, withDefault: boolean): string {
   const target = relativeSpecifier(from, to);
-  const lines = [`${SHIM_PREFIX}${until}`, `export * from "${target}";`];
-  if (withDefault) lines.push(`export { default } from "${target}";`);
+  const literal = `"${literalContent(target, '"')}"`;
+  const lines = [`${SHIM_PREFIX}${until}`, `export * from ${literal};`];
+  if (withDefault) lines.push(`export { default } from ${literal};`);
   return `${lines.map((line) => `${line}\n`).join("")}`;
 }
 
@@ -231,10 +257,10 @@ export function isMockModuleCall(node: ts.Node): node is ts.CallExpression {
   );
 }
 
-/** The span of the contents of a string literal. */
+/** The span of the contents of a string literal and its quote. */
 export function stringLiteralSpan(
   literal: ts.StringLiteralLike,
   sourceFile: ts.SourceFile,
-): { start: number; end: number } {
+): { start: number; end: number; quote: Quote } {
   return literalSpan(literal, sourceFile);
 }

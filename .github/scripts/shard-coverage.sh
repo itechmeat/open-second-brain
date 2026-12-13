@@ -22,8 +22,10 @@
 #
 # Fails, naming what it found, on a missing or unexpected shard, a shard
 # number outside the expected set, an upload with no JSON or more than
-# one, an empty upload, an upload whose content is the committed timings
-# file (an input that was staged and never written, so no execution), an
+# one, an empty upload, an upload whose content is the staged timings the
+# shards started from (`--committed`; CI passes the map
+# `scripts/test-timings.ts stage` gives this revision, the default is the
+# starting map), which is an input never written, so no execution, an
 # affected upload without `observed.txt`, a file missing from every shard,
 # a file no shard was assigned, a file two shards ran or one observed twice
 # in a shard's batches, and a file run in a shard other than the one it

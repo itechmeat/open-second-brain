@@ -16,7 +16,7 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { FULL_SUITE_LABEL, pullPath, readLabels } from "../../.github/scripts/pr-labels.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
@@ -327,33 +327,36 @@ describe("ci.yml: concurrency groups", () => {
   });
 });
 
-describe.skipIf(!POSIX)(
-  "test-timings.sh refreshes from the latest green scheduled complete run",
-  () => {
-    test("a newer partial push and a scheduled run without a green full-suite are passed over", () => {
-      const repo = mkTemp("o2b-timings-");
-      const bin = join(repo, "bin");
-      mkdirSync(bin);
-      mkdirSync(join(repo, ".github/scripts"), { recursive: true });
-      for (const f of ["test-timings.sh"])
-        writeFileSync(
-          join(repo, ".github/scripts", f),
-          readFileSync(join(ROOT, ".github/scripts", f)),
-        );
-      mkdirSync(join(repo, "tests"));
-      for (const f of ["a", "b"]) writeFileSync(join(repo, `tests/${f}.test.ts`), "");
+describe.skipIf(!POSIX)("test-timings.sh folds the latest green scheduled complete run", () => {
+  test("a newer partial push and a scheduled run without a green full-suite are passed over", () => {
+    const repo = mkTemp("o2b-timings-");
+    const bin = join(repo, "bin");
+    mkdirSync(bin);
+    mkdirSync(join(repo, ".github/scripts"), { recursive: true });
+    for (const f of ["test-timings.sh"])
       writeFileSync(
-        join(repo, ".github/linux-test-timings.json"),
-        JSON.stringify({ version: 1, files: { "tests/a.test.ts": 10 } }),
+        join(repo, ".github/scripts", f),
+        readFileSync(join(ROOT, ".github/scripts", f)),
       );
-      spawnSync("git", ["init", "-q"], { cwd: repo });
-      spawnSync("git", ["add", "."], { cwd: repo });
-      // The stub answers by the filters it is given: a push run 900 is newer
-      // than every scheduled run, run 850 is scheduled but its gate failed,
-      // run 800 is the latest scheduled run with a green full-suite.
-      writeFileSync(
-        join(bin, "gh"),
-        `#!/usr/bin/env bash
+    mkdirSync(join(repo, "scripts"));
+    writeFileSync(
+      join(repo, "scripts/test-timings.ts"),
+      readFileSync(join(ROOT, "scripts/test-timings.ts")),
+    );
+    mkdirSync(join(repo, "tests"));
+    for (const f of ["a", "b"]) writeFileSync(join(repo, `tests/${f}.test.ts`), "");
+    writeFileSync(
+      join(repo, ".github/linux-test-timings.json"),
+      JSON.stringify({ version: 1, files: { "tests/a.test.ts": 10 } }),
+    );
+    spawnSync("git", ["init", "-q"], { cwd: repo });
+    spawnSync("git", ["add", "."], { cwd: repo });
+    // The stub answers by the filters it is given: a push run 900 is newer
+    // than every scheduled run, run 850 is scheduled but its gate failed,
+    // run 800 is the latest scheduled run with a green full-suite.
+    writeFileSync(
+      join(bin, "gh"),
+      `#!/usr/bin/env bash
 echo "$*" >> "${repo}/gh.log"
 case "$1 $2" in
   "run list")
@@ -366,24 +369,26 @@ case "$1 $2" in
     echo '{"version":1,"files":{"tests/b.test.ts":40}}' > "$dir/linux-timings-1/t.json" ;;
 esac
 `,
-      );
-      chmodSync(join(bin, "gh"), 0o755);
-      const run = spawnSync("bash", [".github/scripts/test-timings.sh", "linux"], {
-        cwd: repo,
-        encoding: "utf8",
-        env: { PATH: `${bin}:${process.env["PATH"] ?? ""}`, TMPDIR: repo },
-      });
-      expect(run.stdout).toContain("from run 800");
-      const log = readFileSync(join(repo, "gh.log"), "utf8");
-      expect(log).toContain("--event schedule");
-      expect(log).not.toContain("--event push");
-      expect(log).toContain("run download 800");
-      expect(
-        JSON.parse(readFileSync(join(repo, ".github/linux-test-timings.json"), "utf8")).files,
-      ).toEqual({
-        "tests/a.test.ts": 10,
-        "tests/b.test.ts": 40,
-      });
+    );
+    chmodSync(join(bin, "gh"), 0o755);
+    const run = spawnSync("bash", [".github/scripts/test-timings.sh", "linux"], {
+      cwd: repo,
+      encoding: "utf8",
+      env: {
+        PATH: `${bin}:${dirname(process.execPath)}:${process.env["PATH"] ?? ""}`,
+        TMPDIR: repo,
+      },
     });
-  },
-);
+    expect(run.stdout).toContain(".github/test-timings/linux/800.json");
+    const log = readFileSync(join(repo, "gh.log"), "utf8");
+    expect(log).toContain("--event schedule");
+    expect(log).not.toContain("--event push");
+    expect(log).toContain("run download 800");
+    expect(
+      JSON.parse(readFileSync(join(repo, ".github/test-timings/linux/800.json"), "utf8")).files,
+    ).toEqual({ "tests/b.test.ts": 40 });
+    expect(
+      JSON.parse(readFileSync(join(repo, ".github/linux-test-timings.json"), "utf8")).files,
+    ).toEqual({ "tests/a.test.ts": 10 });
+  });
+});

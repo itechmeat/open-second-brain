@@ -1,24 +1,17 @@
 /**
- * MCP tool registry. As of v0.10.8 the advertised surface is composed
- * from four sibling slices:
- *
- *   - Core read/health tools (`second_brain_status`,
- *     `second_brain_query`, `vault_health`) — defined inline in this
- *     file because they only need `ServerContext` and the shared
- *     coercion helpers.
- *   - Brain tools (`brain_feedback`, `brain_apply_evidence`,
- *     `brain_note`, `brain_dream`, `brain_digest`, `brain_query`,
- *     `brain_doctor`, `brain_backlinks`) — `./brain-tools.ts`
- *     (`BRAIN_TOOLS`).
- *   - Brain Search (`brain_search`) — `./search-tools.ts`
- *     (`SEARCH_TOOLS`).
- *   - Brain schema administration (`schema_*`) — `./schema-tools.ts`
- *     (`SCHEMA_TOOLS`).
- *   - Brain watchdog recovery probes (`brain_watchdog`) —
- *     `./watchdog-tools.ts` (`WATCHDOG_TOOLS`).
- *
- * Each slice owns its own handlers and tool definitions; this file
- * only assembles them in a stable order and applies scope filtering.
+ * MCP tool registry. Each planned module registers the tools it owns in
+ * its own file under `./registrations/`, by name, with the original
+ * position of each tool in the complete table and its membership of the
+ * Brain subset, the writer set and the profile windows. The definitions
+ * stay with their handlers in the sibling slices (`./brain/`,
+ * `./search-tools.ts`, `./schema-tools.ts`, `./watchdog-tools.ts`,
+ * `./skill-tools.ts`, `./wiring-tools.ts`), apart from five core tools
+ * (`second_brain_capabilities`, `second_brain_status`,
+ * `second_brain_query`, `vault_health`, `brain_artifact_get`) defined
+ * inline in this file because they only need `ServerContext` and the
+ * shared coercion helpers; their registrations name them and this file
+ * passes them in at assembly. This file composes the table and applies
+ * scope filtering.
  */
 
 import { TOOL_SCOPE, TOOL_SCOPES, type ToolScope } from "../core/serving/index.ts";
@@ -35,17 +28,14 @@ import { nextCommandField } from "../core/brain/next-step.ts";
 import { collectRuntimeNotices } from "../core/brain/runtime-notices.ts";
 import { probeVaultDirectory, type UnresolvedField } from "../core/vault-presence.ts";
 import { resolveVaultScope, walkVaultScope } from "../core/vault-scope/index.ts";
-import { BRAIN_TOOLS } from "./brain-tools.ts";
 import { cursorOffsetArg, CURSOR_SCHEMA } from "./brain/pagination.ts";
 import { pageSlice } from "../core/brain/offset-cursor.ts";
-import { WIRING_TOOLS } from "./wiring-tools.ts";
-import { SEARCH_TOOLS, buildSearchStatusBlock } from "./search-tools.ts";
+import { buildSearchStatusBlock } from "./search-tools.ts";
 import { buildStoreStatusBlock } from "../core/store/store-status.ts";
 import { storeStatusForCaller } from "./brain/device-path.ts";
-import { SCHEMA_TOOLS } from "./schema-tools.ts";
-import { WATCHDOG_TOOLS } from "./watchdog-tools.ts";
-import { SKILL_TOOLS } from "./skill-tools.ts";
-import { buildHydrateTool, TOOL_HYDRATE_NAME } from "./hydrate-tool.ts";
+import { TOOL_HYDRATE_NAME } from "./hydrate-tool.ts";
+import { composeTools, instantiateTable, writerSet, writerTools } from "./registrations/compose.ts";
+import { TOOL_OWNERS } from "./registrations/owners.ts";
 import { normalizeAgentArgument, PLACEHOLDER_AGENT_VALUES } from "../core/agent-identity.ts";
 import { vaultRelative } from "../core/path-safety.ts";
 import { isOwnerVisible, normalizeAgentScope, pageOwner } from "../core/graph/agent-scope.ts";
@@ -494,15 +484,10 @@ export { REMOVED_TOOLS };
 // `Brain/active.md`, so under the write-mode-dominant concurrency kind
 // (`tool-contract.ts`) it is a writer too and the set name now
 // describes it exactly. Renaming the MCP server itself is deferred —
-// see `docs/plans/2026-05-20-v0.10.10-design.md` §12.
-const WRITER_TOOL_NAMES: ReadonlySet<string> = new Set([
-  "brain_apply_evidence",
-  "brain_pulse",
-  "brain_context",
-  "brain_feedback",
-  "brain_note",
-  "brain_pinned_context",
-]);
+// see `docs/plans/2026-05-20-v0.10.10-design.md` §12. Membership is
+// registered with each tool (`writer`).
+const TOOL_REGISTRATIONS = TOOL_OWNERS.flat();
+const WRITER_TOOL_NAMES: ReadonlySet<string> = new Set(writerSet(TOOL_REGISTRATIONS));
 
 // First-pass surface of the two-pass catalog scope (Agent Surface
 // Suite): the always-available diagnostic, the writer set, and the
@@ -514,7 +499,9 @@ const CATALOG_ADVERTISED_NAMES: ReadonlySet<string> = new Set([
 ]);
 
 export function buildToolTable(scope: ToolScope = TOOL_SCOPE.full): ToolDefinition[] {
-  const all: ToolDefinition[] = [
+  // The definitions held in this file; their registrations name them and
+  // place them in the table.
+  const inline: ToolDefinition[] = [
     {
       name: CAPABILITY_DIAGNOSTIC_TOOL,
       kind: "read",
@@ -574,8 +561,6 @@ export function buildToolTable(scope: ToolScope = TOOL_SCOPE.full): ToolDefiniti
     // `second_brain_capture` and `event_log_append` were retired from
     // the MCP surface in §32 (v0.10.8); Brain tools replace agent-side
     // writes.
-    ...BRAIN_TOOLS,
-    ...SEARCH_TOOLS,
     {
       name: "vault_health",
       kind: "read",
@@ -612,16 +597,15 @@ export function buildToolTable(scope: ToolScope = TOOL_SCOPE.full): ToolDefiniti
       outputSchema: ARTIFACT_GET_OUTPUT_SCHEMA,
       handler: toolArtifactGet,
     },
-    ...SCHEMA_TOOLS,
-    ...WATCHDOG_TOOLS,
-    ...SKILL_TOOLS,
-    ...WIRING_TOOLS,
   ];
-  if (scope === TOOL_SCOPE.writer) return all.filter((t) => WRITER_TOOL_NAMES.has(t.name));
-  // The hydrate tool closes over the finished table (itself included)
-  // so its catalog and schema lookups always reflect this process's
-  // real surface.
-  all.push(buildHydrateTool(() => all));
+  const entries = composeTools(TOOL_REGISTRATIONS, inline);
+  // The writer scope is filtered in table order before any factory runs,
+  // so it holds no hydrate tool.
+  if (scope === TOOL_SCOPE.writer) return writerTools(entries);
+  // The hydrate tool, registered at its place in the table, closes over
+  // the finished table (itself included) so its catalog and schema
+  // lookups always reflect this process's real surface.
+  const all = instantiateTable(entries);
   if (scope === TOOL_SCOPE.full) return all;
   // Catalog scope: the compact first-pass set stays advertised; every
   // other tool keeps `hidden` semantics - callable, not listed.

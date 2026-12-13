@@ -13,8 +13,15 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { buildPlan } from "../../scripts/test-selection/build.ts";
-import { canonicalPlan, parsePlan } from "../../scripts/test-selection/plan.ts";
-import { BASE_FILES, testFile } from "../helpers/selection-fixture.ts";
+import { canonicalPlan, parsePlan, type Plan } from "../../scripts/test-selection/plan.ts";
+import { assignSlices, weights } from "../../scripts/test-selection/slices.ts";
+import { stageTimings } from "../../scripts/test-timings.ts";
+import {
+  BASE_FILES,
+  type FixtureRepo,
+  fixtureRepo,
+  testFile,
+} from "../helpers/selection-fixture.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 
 setDefaultTimeout(60_000);
@@ -39,7 +46,7 @@ const TREE: Record<string, string> = {
   "tests/core/c.test.ts": testFile(),
   "tests/core/d.test.ts": testFile(),
   "tests/une étude/e.test.ts": testFile("../../src/core/a.ts"),
-  ".github/linux-test-timings.json": `${JSON.stringify({ version: 1, files: { "tests/core/a.test.ts": 900, "tests\\\\core\\\\b.test.ts": 15 } })}\n`,
+  ".github/linux-test-timings.json": `${JSON.stringify({ version: 1, files: { "tests/core/a.test.ts": 900, "tests\\core\\b.test.ts": 15 } })}\n`,
   ".github/windows-test-timings.json": `${JSON.stringify({ version: 1, files: { "tests/core/a.test.ts": 30, "tests/une étude/e.test.ts": 4000 } })}\n`,
   "docs/guide.md": "# Guide\n",
 };
@@ -131,5 +138,117 @@ describe("canonical plans of fixed inputs", () => {
     if (dir === undefined || dir === "") return;
     for (const [mode, bytes] of plans)
       expect(readFileSync(join(dir, `${mode}.json`), "utf8")).toBe(bytes);
+  });
+});
+
+const map = (files: Record<string, number>): string =>
+  `${JSON.stringify({ version: 1, files }, null, 2)}\n`;
+
+describe("an affected plan is cut by the staged weights of each platform", () => {
+  const AFFECTED = ["t1", "t2", "t3", "t4", "t5", "t6"].map((n) => `tests/cut/${n}.test.ts`);
+  const FRESH = "tests/cut/fresh.test.ts";
+  const OTHER = "tests/cut/untouched.test.ts";
+  const linuxBase = {
+    [AFFECTED[0]!]: 100,
+    [AFFECTED[1]!]: 90,
+    [AFFECTED[2]!]: 80,
+    [AFFECTED[3]!]: 70,
+    [AFFECTED[4]!]: 60,
+    [AFFECTED[5]!]: 50,
+    [OTHER]: 450,
+  };
+  const windowsBase = Object.fromEntries([...AFFECTED.map((p) => [p, 10]), [OTHER, 60]]);
+  let repo: FixtureRepo;
+  let plan: Plan;
+  let inventory: string[];
+
+  beforeAll(() => {
+    const files: Record<string, string> = {
+      "src/core/cut.ts": "export const cut = 1;\n",
+      [OTHER]: testFile(),
+      [FRESH]: testFile("../../src/core/cut.ts"),
+      ".github/linux-test-timings.json": map(linuxBase),
+      ".github/windows-test-timings.json": map(windowsBase),
+      // Run 5 makes the lightest Linux file the heaviest; run 12 then the heaviest light.
+      ".github/test-timings/linux/12.json": map({ [AFFECTED[0]!]: 1 }),
+      ".github/test-timings/linux/5.json": map({ [AFFECTED[5]!]: 1000 }),
+      ".github/test-timings/windows/3.json": map({ [AFFECTED[1]!]: 500, [AFFECTED[2]!]: 300 }),
+    };
+    for (const path of AFFECTED) files[path] = testFile("../../src/core/cut.ts");
+    repo = fixtureRepo(mint("o2b-staged-cut-"), files);
+    repo.commit({ "src/core/cut.ts": "export const cut = 2;\n" });
+    plan = repo.plan().plan;
+    inventory = [...AFFECTED, FRESH, OTHER, "tests/setup.ts"]
+      .filter((path) => path.endsWith(".test.ts"))
+      .toSorted();
+  });
+
+  test("the import graph selects the subset and every selected file lands in one slice", () => {
+    expect(plan.mode).toBe("affected");
+    expect(plan.selected).toEqual([...AFFECTED, FRESH].toSorted());
+    for (const platform of ["linux", "windows"] as const)
+      expect(plan.slices![platform].flat().toSorted()).toEqual([...plan.selected]);
+  });
+
+  test("the selector consumes the same bytes a shard stages before its run", () => {
+    const out = join(mint("o2b-staged-shard-"), "staged.json");
+    for (const platform of ["linux", "windows"] as const) {
+      const shard = Bun.spawnSync(
+        [
+          process.execPath,
+          join(import.meta.dir, "../../scripts/test-timings.ts"),
+          "stage",
+          "--root",
+          repo.root,
+          "--platform",
+          platform,
+          "--out",
+          out,
+        ],
+        { stdout: "pipe", stderr: "pipe" },
+      );
+      expect(shard.exitCode).toBe(0);
+      const bytes = readFileSync(out, "utf8");
+      expect(bytes).toBe(stageTimings(repo.root, platform));
+      expect(plan.slices![platform]).toEqual(
+        assignSlices(platform, plan.selected, weights(inventory, bytes)),
+      );
+    }
+  });
+
+  test("a cut by the starting map alone or by the other platform's map differs", () => {
+    const linux = stageTimings(repo.root, "linux");
+    const windows = stageTimings(repo.root, "windows");
+    const cut = (platform: "linux" | "windows", text: string) =>
+      assignSlices(platform, plan.selected, weights(inventory, text));
+    expect(plan.slices!.linux).not.toEqual(cut("linux", map(linuxBase)));
+    expect(plan.slices!.windows).not.toEqual(cut("windows", map(windowsBase)));
+    expect(plan.slices!.linux).not.toEqual(cut("linux", windows));
+    expect(plan.slices!.windows).not.toEqual(cut("windows", linux));
+  });
+
+  test("a test with no weight keeps the fallback and still runs", () => {
+    expect(JSON.parse(stageTimings(repo.root, "linux")).files[FRESH]).toBeUndefined();
+    expect(plan.slices!.linux.flat()).toContain(FRESH);
+    expect(plan.slices!.windows.flat()).toContain(FRESH);
+  });
+});
+
+describe("staging is needed only to cut slices", () => {
+  const BROKEN = `${JSON.stringify({ version: 1, files: { "src/core/a.ts": 1 } })}\n`;
+
+  test("a document range needs no timing input, an affected one stops on an invalid map", () => {
+    const repo = fixtureRepo(mint("o2b-staged-broken-"), {
+      "src/core/a.ts": "export const a = 1;\n",
+      "tests/core/a.test.ts": testFile("../../src/core/a.ts"),
+      "tests/core/b.test.ts": testFile(),
+      ".github/windows-test-timings.json": BROKEN,
+      "docs/guide.md": "# Guide\n",
+    });
+    const docs = repo.commit({ "docs/guide.md": "# Guide, revised\n" });
+    expect(repo.plan({ base: repo.base }).plan.mode).toBe("none");
+    expect(repo.plan({ base: repo.base, forced: ["label"] }).plan.mode).toBe("full");
+    repo.commit({ "src/core/a.ts": "export const a = 2;\n" });
+    expect(() => repo.plan({ base: docs })).toThrow(".github/windows-test-timings.json");
   });
 });

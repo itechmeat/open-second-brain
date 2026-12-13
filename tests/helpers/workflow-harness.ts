@@ -16,7 +16,8 @@
  *    whatever it is asked, so a polling loop does not hold a test. A stub `bun` passes the
  *    repository's own CI scripts (`.github/scripts/*.ts`), the selector
  *    commands that only read a plan (`verify`, `files`, `mcp-files`,
- *    `envelope`) and the evidence recorder through to the real Bun, and
+ *    `envelope`), the timing stage and the evidence recorder through to
+ *    the real Bun, and
  *    stands in for test runs: a run writes the timings and observed files
  *    of what it was asked to run and exits with the scenario's code.
  *  - the actions that set up tools or check out the tree do nothing; the
@@ -198,6 +199,7 @@ real="$HARNESS_REAL_BUN"
 arg() { local want="$1"; shift; while [ "$#" -gt 0 ]; do [ "$1" = "$want" ] && { echo "$2"; return; }; shift; done; }
 case "$1" in
   .github/scripts/*.ts) exec "$real" "$@" ;;
+  scripts/test-timings.ts) exec "$real" "$@" ;;
   scripts/test-selection-evidence.ts|scripts/test-selection-audit.ts)
     [ -f "$1" ] && exec "$real" "$@"; exit 0 ;;
   scripts/test-selection.ts)

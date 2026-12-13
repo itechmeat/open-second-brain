@@ -16,8 +16,13 @@ export type PlanResult = { readonly plan: Plan } | { readonly error: string };
 const PLAN_KEYS: ReadonlyArray<string> = ["moves", "until"];
 const MOVE_KEYS: ReadonlyArray<string> = ["from", "to"];
 const DRIVE_PREFIX = /^[A-Za-z]:/;
-/** A control character or a quote, which a path written into a string literal cannot hold. */
-const UNSAFE_PATH_CHARACTER = /[\p{Cc}"'`]/u;
+/**
+ * A control character or a quote, which a path written into a string
+ * literal cannot hold, or a lone surrogate, which the file system stores
+ * as the replacement character and so aliases another name. A surrogate
+ * pair is one code point under the `u` flag and never matches.
+ */
+const UNSAFE_PATH_CHARACTER = /[\p{Cc}\p{Cs}"'`]/u;
 /** A character that ends a line comment, which the `until` text of a shim header cannot hold. */
 const LINE_TERMINATOR = /[\r\n\u2028\u2029]/;
 
@@ -35,7 +40,7 @@ export function planPathError(path: unknown): string | null {
   if (typeof path !== "string" || path.length === 0) return "a path is not a nonempty string";
   if (path.includes("\\")) return `${path} holds a backslash`;
   if (UNSAFE_PATH_CHARACTER.test(path)) {
-    return `${JSON.stringify(path)} holds a control character or a quote`;
+    return `${JSON.stringify(path)} holds a control character, a quote or a lone surrogate`;
   }
   if (DRIVE_PREFIX.test(path)) return `${path} has a drive prefix`;
   for (const part of path.split("/")) {
