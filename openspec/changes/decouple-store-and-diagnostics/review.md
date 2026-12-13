@@ -1,20 +1,16 @@
-# Independent review
+# Findings and disposition
 
-## Findings
-
-| Finding | Resolution | Changed files |
-| --- | --- | --- |
-| 1. MCP entry handoff | Fixed. Existing launchers, forwarder and CLI entry preserved without a relay. In-process runners, tool-call and shared lifecycle specified. Only the three listed dynamic imports may remain while their removal conditions are unmet. Existing shared control verbs retained. | `design.md`, `tasks.md`, `specs/dependency-direction/spec.md` |
-| 2. Repair reachability | Fixed. Lower signal facts and separate code declarations preserve census coverage. Named composition bindings retain the live repair driver. | `design.md`, `tasks.md`, `specs/dependency-direction/spec.md` |
-| 3. Archived-tree pass | Fixed. Three ordered registrations and explicit archive exclusions specified. | `design.md`, `tasks.md`, `specs/dependency-direction/spec.md` |
-| 4. Storage ownership and host effects | Fixed. Migration relocation and settlement are prerequisites. Four flat-root orchestrators receive domain owners. Existing lock observations have a bounded host transfer subject to phase 1 policy. | `design.md`, `tasks.md` |
-| 5. Operational status | Fixed. `core/delivery` owns the existing status implementation. Both ownership mappings remain observable. | `design.md`, `tasks.md`, `specs/dependency-direction/spec.md` |
-| 6. Storage mechanisms | Fixed. Mandatory storage-owned requirement enforcement, kernel version comparison, delivery-owned status and explicit topic contributions specified. | `design.md`, `tasks.md`, `specs/dependency-direction/spec.md` |
-| 7. Serving ownership | Fixed. Planned serving unit, host classification, catalogue reconciliation and explicit same-owner doors specified. | `design.md`, `tasks.md` |
-| 8. Compatibility gates | Fixed. Added live plugin schema checks, shared MCP mode, Hermes scan, registry installation and the OpenClaw import census update. | `tasks.md` |
-| 9. Host checks and readiness | Fixed. Composition registration precedes physical relocation. The readiness operation and its behaviour are included. | `design.md`, `tasks.md` |
-| 10. Catalogue aid and archive | Fixed. The archived measurement path is explicit. Archive and timing procedures are untracked workflow bullets. | `tasks.md` |
+| Original finding | Resolution in this sequence |
+| --- | --- |
+| 1. MCP handoff | Preserve the existing process topology and prepare in-process operations here. PR 3 tests every route and enforces expiry. |
+| 2 and 3. Repair and archives | Separate lower facts and preserve pass evidence here. PR 3 verifies the live driver and all three ordered registrations. |
+| 4 and 6. Storage and host effects | Separate the inventory peek and directory names here. PR 2 preserves storage settlement and moves owner protection to host code. PR 3 owns write enforcement, domain cuts and the limits on ACL and process access. |
+| 5. Status | Retain delivery ownership and both measurements. PR 2 moves time parsing. PR 3 verifies transitive isolation. |
+| 7. Serving | Keep the host catalogue, same-owner exports and lazy operations. PR 2 moves only prepared files. |
+| 8. Compatibility | Retain surface, live schema, shared mode, Hermes, registry and OpenClaw checks. Use the short socket root. |
+| 9. Host checks and readiness | The registrations and readiness operation belong to PR 3. Physical moves of the six checks are separate. |
+| 10. Catalogue and archive | Keep the archived measurement aid and untracked archive and timing workflow. |
 
 ## Verdict
 
-Ready for implementation: no. Verification of the revised specification and the phase 1 prerequisites in section 0 remains pending.
+Ready for implementation: no. The revised scope awaits verification. Existing ticks record completed work only.

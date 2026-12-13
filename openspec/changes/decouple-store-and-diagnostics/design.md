@@ -1,9 +1,8 @@
 # Design
 
-## Context
+## Scope and evidence
 
-Open Second Brain has one source package. The rules in `docs/module-conventions.md` apply with the reach stated there.
-The planned owners and their order come from `docs/module-catalogue.json`. A valid declaration takes precedence where one exists.
+PR 1 preserves the existing Open Second Brain process model. Use the original merged base for the comparison, then the branch checkpoint and the final combined tree. The [pair inventory](pairs.md) distinguishes retired edges, ownership changes and pending work.
 
 ### The measurement
 
@@ -50,273 +49,95 @@ On 2026-12-13 the result, beside the directions above, was:
 | `signals` | 14 | 14 |
 
 `unit` and `rest` together give 47 storage-to-domain pairs. `signals` overlaps the doctor rows.
-These are raw measurements before the ownership corrections and binding classification in Decision 4.
-The union of all the importing files was 86. The target of 70 to 90 changed files is a planning estimate, never a reason to leave a pair or add a file.
+These are raw measurements before ownership corrections and final binding classification.
+The union of all the importing files was 86. The 70 to 90 target was already exceeded at the checkpoint.
 The measurement excludes tests, hooks, scripts and plugins. Their compatibility imports matter separately under D1, R3 and R4.
 An unclaimed flat-root file has no planned owner. Report such endpoints separately when deciding where extracted code belongs.
 
-### Required phase 1 contracts
+At the checkpoint the number of direction faults fell from 37 to 17. The 20 retired Y2 records comprise three core to CLI, one OpenClaw to MCP and sixteen CLI to MCP pairs. Cycle cuts fell from 706 to 670. The storage sets remain 28 and 19. Under corrected status ownership the doctor rows are 27, 17 and 8, with 14 overlapping signal pairs. Preserve both mappings.
 
-Implementation depends on the following contracts on the merged base.
+## Decision 1. Separate facts and prepare transport construction
 
-1. The graph exposes resolved source pairs, their import kinds, extraction errors, exact path spelling, declaration ownership and recognised shims. The boundary check reads a tracked baseline, checks host classification and can remove obsolete records without adding allowances.
-2. The cycle report identifies the tracked cuts and rejects new forbidden cycles. The relocation tool implements the separate steps of R3.
-3. The host policy can classify a new host directory and distinguish a transfer of existing liveness observations from a new portable process use. The declaration and baseline rules must permit the transfer described in Decision 2 without a new exception.
-4. The state migration prerequisite in Decision 2 leaves storage with no effective dependency on migration orchestration, including through a shim. Its contract preserves automatic settlement, read-only location queries and owner-only access.
-5. The in-process harness can supply an entry runner explicitly, invoke CLI and MCP assembly independently and dispose of each invocation's state. Production entry selection remains independent of the harness.
-6. The verification toolchain supplies surface snapshots, start-up smoke tests, stored-data fixtures and upgrade cases for supported releases.
-
-Resolve the actual commands, paths, policy format and harness interfaces in task 0.3. The present `boundaries:report` command alone does not establish these contracts.
-A missing contract blocks its dependent tasks. Do not invent a gate format, assume a declaration exception or weaken a behavioural check to proceed.
-
-## Goals / Non-Goals
-
-Remove the composition faults outside the three bounded temporary `cli->mcp` dynamic imports in Decision 1, planned storage imports of domain code and dependencies of lower code on diagnostic implementations.
-Preserve public entry paths, lazy loading, command and tool behaviour, stored bytes and the order of irreversible effects.
-Leave unrelated cycles, declaration of planned modules, general flat-root reorganisation, final host lock injection and physical relocation of installation checks to their own changes.
-
-## Decisions
-
-### Decision 1. Composition
-
-#### Preserve the running process
-
-Cut imports at the existing call sites. Keep the executable, entry path, argument vector, environment, working directory, streams, signals, exit status and process count of each route. There is no new executable entry, relay, process replacement or preload.
-
-| Route | Invariant |
-| --- | --- |
-| `bin/o2b.js`, `bin/o2b-mcp.js` and `bin/_launch.js` | The Bun launcher keeps its existing `Bun.spawn` child running `src/cli/main.ts`, waits and forwards signals. Preserve `macosEnvironment`, the hook path and the single implicit `mcp` for `o2b-mcp`. Add no timer or session edits here. The child owns any watch PID. |
-| `scripts/o2b` and `scripts/o2b-mcp` | Keep the prechecks, environment preparation, `_shared-forward.sh` and existing exec into Bun on `src/cli/main.ts` when forwarding returns. With sharing on, the shell sets `BUN_GC_TIMER_DISABLE=1` and removes `SHARED_SESSION_ONLY_ENV` before Bun starts for exactly `brain pulse watch` or the `mcp shared serve` prefix. Keep both Windows command scripts unchanged. |
-| `native/forward/o2b-forward.c` | Preserve eligibility, own-server fallback, detached `mcp shared serve`, existing pre-start environment and both CLI targets. Keep the forwarder's start lock distinct from the serving process lock. |
-| Installed shell service | On Linux and macOS the exec path leaves one resident Bun process. Its PID is systemd's `MainPID` or launchd's `pid` and the PID in `watch-state.json`. Do not extend this assertion to the package launcher. |
-| Direct CLI and bootstrap | Preserve absolute CLI invocations including `core/install/grok-asset.ts`. `src/cli/deps-bootstrap.ts` installs missing dependencies before loading the CLI and stdout guard and calls `main` in the same process. Keep the caller's environment. |
-| Detached watch | Keep `src/core/pulse/watch.ts` calling `spawnSelfDetached([...o2bCommand(), "brain", "pulse", "watch"], ...)` once. Preserve `src/core/maintenance/o2b-command.ts` runtime selection, CLI, bootstrap and fallback forms, log bounds and append mode. No second command prefix. |
-
-Keep `pulseWatchSpawnEnv` before the detached spawn. Preserve inheritance, the config override and shared selection by switch or explicit request. A shared start removes session-only values and sets `OPEN_SECOND_BRAIN_SHARED_SERVER=on`, `BUN_GC_TIMER_DISABLE=1` and `O2B_PULSE_WATCH_STAND_IN=1` before Bun starts. On a successful new start the returned PID, the serving process PID, the state PID and the PID reported by `shared_mcp.watch_started` where emitted agree. Preserve the existing already-running and failure paths.
-
-#### In-process dispatch
-
-Keep `src/cli/main.ts` and its current static imports. Leave `parseFlags`, `CliError`, stdout flushing and EPIPE guards, signal exit codes, `wantsJsonFlag`, `ownsInternalJson`, `withJsonFallback` and error mapping in the CLI. Keep help before the dynamic dispatch import, origin selection and the single JSON decision. Non-probe `mcp` JSON requests including shared and token errors get one fallback envelope. Probes and `tool-call` keep internal JSON.
-
-Keep both cases in `src/cli/dispatch.ts` and its `src/core/secret-resolver.ts` side effect before configuration use or launch resolution. Keep `handleMcpTokenCommand`, `MCP_TOKEN_VERBS`, `TOKEN_EXIT`, `SHOWN_ONCE_NOTICE` and `HTTP_BOUNDARY_NOTICE` in CLI bootstrap. Dispatch token and shared management before ordinary flag parsing. Preserve `serve`, `status`, `drain` and `handover` and their stop behaviour. Keep `resolveMcpLaunch` and `runSharedProcess` at their existing CLI call sites.
-
-Keep MCP tool origin for `mcp` and CLI origin for `tool-call` and watch dispatch. Validate tool name and arguments before loading `MCPServer`. Preserve prototype-key refusals, value decoding, CLI reach, working-folder guard, `brain_pulse` workspace handling, output and usage and execution exits.
-
-Keep `runAsSharedProcess` in `src/cli/brain/verbs/pulse-watch.ts`. Only the exact watch start with sharing on under Linux or macOS takes the shared branch. Open the configured pulse store first. Check `ensurePrivateFolder` on `watchServicePaths(configPath).dir`. For a running watch require matching socket and state PIDs and either automatic mode or a held stand-in being replaced by a non-stand-in. Otherwise report the running PID and return `0`. Check `loadLibc` after that decision. If the folder or libc is unavailable, clear timer and stand-in variables and run the existing standalone `startPulseWatch` in this process.
-
-Keep `paths`, `configPath`, `watch: "held"`, `takeOver: true`, logging and disabled idle exit for a held start. Preserve `flock` before listening, contention, takeover, socket ownership, per-connection `resolveMcpLaunch` in the connection context, admission, authentication, isolation, refusal of unsupported launches, automatic idle exit, signals, handover, drain and cleanup. Preserve exits `0` for normal stop, `75` after handover and `78` for watch configuration failure.
-
-#### Imports and start-up cost
-
-Create host unit `src/core/serving/` and register it in the host policy and the planned row's `units` in `docs/module-catalogue.json`. Reconcile affected importers and Hypothesis 21 in both catalogue forms. Its only external door `src/core/serving/index.ts` contains explicit local re-exports under D1 and D3. Export types with whole type declarations. Only lightweight facts and functions may be statically reachable. Keep heavy implementations internal, reached by literal dynamic imports in local functions at the existing demand points. For synchronous operations needed after an asynchronous load, return the operations from that load. Preserve synchronous contracts.
+Keep host unit `src/core/serving/` and retain it in the host policy and the planned row's `units` in `docs/module-catalogue.json`. Reconcile affected importers and Hypothesis 21 in both catalogue forms. Its only external door `src/core/serving/index.ts` contains explicit local re-exports under D1 and D3. Export types with whole type declarations. Only lightweight facts and functions may be statically reachable. Keep heavy implementations internal, reached by literal dynamic imports in local functions at the existing demand points. For synchronous operations needed after an asynchronous load, return the operations from that load. Preserve synchronous contracts.
 
 | Cut | Dependency limit |
 | --- | --- |
 | `core/install/launcher-check.ts` to CLI layout, entries and launcher | Extract layout names and script rendering as data and string operations. Path comparison, entry inspection and pointer reads use path, filesystem and existing installation readers only. Exclude publication, command dispatch and installers. |
 | CLI `batch-plan`, `changes` and `storage` to MCP tools | Give `serializeBatchPlan` to ingestion with plan data and census serialization only. Give `buildBrainChanges` to search and `buildStorageReport` to storage measurement with their existing query, policy and reach inputs. Keep these reads on their verb or tool paths. Neither needs tool registration, transport or a command parser. |
 | CLI `truth` to MCP tools | `statedClaimEntities` uses entity selection and projection. `claimEventsReport` uses claim reads, reach filters, paging and provenance. `parseTimeBounds` uses the existing search time grammar and clock. Extract into the respective domain operations without tool tables, protocol errors or CLI rendering. |
-| Version, scope, profile and launch values | Read the existing core version. Extract scope literals and membership, profile data and selection into serving leaves using data and type-only inputs. Load profile data and selection together at the existing dynamic import. Launch, capability window, fault count, status and handover types carry no runtime imports. Keep tool registration and capability evaluation in MCP. |
-| Shared protocol, control, drain and watch | Protocol names, socket keys and paths need only constants, session names, path and filesystem facts. Drain state and descriptions use counts and results. Load control and handed-over process inspection only on demand so socket and session dependencies stay local. Defer lock, libc, shared listener and watch module separately to their current calls. Keep pulse implementation imports lazy inside the watch module. |
-| HTTP, stdio and shared serving | Extract transport mechanics into serving with supplied server construction, request and response operations. Keep wire constants independent of assembly. Token lookup uses the existing token map reader behind the HTTP load. Load HTTP and token lookup only on their current branches, stdio only for its consumers and shared serving only after lock acquisition. No static path from the door to transport, drain installation, `node:http`, `node:net`, `bun:ffi`, config, install environment, token store or pulse watch. |
+| Serving facts | Keep scopes, drain states and descriptions, shared socket names, key and paths, capability window and fault counts behind the host door. Read the version from core. The probe and server use `evaluateToolSurface` in MCP. No forwarding of `RuntimeCapabilityWindow` or `slugify` through MCP. |
 | `openclaw/index.ts` to `mcp/vault-path-field.ts` | Extract `vaultPathField`, `hostPathReference` and `foldHostHome` into the `core/machine` leaf `src/core/runtime/vault-path-field.ts`. Field selection uses existing config and error facts, disclosure uses host policy and the opaque reference, and folding uses string escaping. No tool, serving or launcher imports. OpenClaw and MCP consume the leaf directly. Keep `VAULT_PATH_OUTPUT_SCHEMA` in MCP and preserve permitted, opaque, unresolved and absent fields. |
 
-Keep `src/mcp/index.ts` limited to named MCP-owned implementations and genuine wrappers binding MCP operations. Remove cross-owner forwarding including the `slugify` re-export from `core/vault.ts`. Neither door may disguise forwarding with aliases. Check transitive resolution, including re-exports, against the original route. A default-transport probe still resolves configuration, profiles, tools and capabilities. It skips served transports and signal drain. Stdio still loads its server and stdio transport without HTTP. Preserve existing refresh timing.
+Keep `src/cli/main.ts`, bootstrap, package, shell, native and detached launch paths, argv, environment, process count, PID ownership, signal handling and exits unchanged. No relay. Keep CLI token handling, shared management, JSON ownership, origin selection and secret resolution in place. The forwarder comments about `configForKey` and `SHARED_GC_TIMER_ENV` still point to shared protocol. Correct these path references in PR 2 under R5 without editing launch logic.
+
+### In-place preparation
+
+In `src/mcp/http.ts`, `stdio.ts` and `shared/server.ts`, replace all server imports including types with a narrow structural transport contract and explicitly supplied construction, request and response operations. Preserve optional test-controlled instances, required production suppliers and synchronous calls. Keep real MCP wrappers in MCP, with local named exports from `src/mcp/index.ts`. Bind the factory via the existing dynamic `dispatch.ts` server import after validation or transport selection. For shared starts supply it through the existing dispatch load after locking. No new entry pair or type-only workaround.
+
+Extract only shared JSON-RPC constants and notification shapes needed from `src/mcp/protocol.ts`. Keep its MCP error class and server identity there. Keep tool construction, registration and capabilities in MCP. Separate the shared status shape from listener implementation where needed. Verify the destination set of PR 2 can move together with zero outgoing edges to any entry, including type imports and re-exports. The set includes the nine `src/mcp/shared/` files plus HTTP, stdio, profiles, drain and token source. Imports within the set are allowed. Do not relocate any of them here.
+
+Only lightweight facts may load via the serving door. Keep HTTP and token lookup on their current branches, profiles at selection, stdio independent of HTTP, control and handover on demand and shared serving after locking. Preserve watch, libc, socket and pulse load points, the probe's selected scope and refresh timing. No eager transport, drain installation, `node:http`, `node:net`, `bun:ffi`, config, installation environment, token store or pulse watch through the door.
 
 #### Temporary entry dependencies
 
-Production starts inside the CLI. The harness can supply operations per invocation, but no earlier production caller in the current launch path can register MCP assembly in that process. Retain only these existing literal dynamic pairs from `src/cli/dispatch.ts` while their concrete operations lack an independent in-process supplier. Each row ends when that supplier is available on every existing route at the stated load point without a process or start-up change.
+Production starts inside the CLI. The harness can supply operations per invocation, but no earlier production caller in the current launch path can register MCP assembly in that process. The final cut in PR 3 may retain only these existing literal dynamic pairs from `src/cli/dispatch.ts` while their concrete operations lack an independent in-process supplier. Each row ends when that supplier is available on every existing route at the stated load point without a process or start-up change.
 
 | Target | Operation and removal condition |
 | --- | --- |
 | `src/mcp/dream-executor.ts` | Keep the existing explicit profile check and isolated executor. Remove when the profile and live-run executor are supplied at the same flag check. |
-| `src/mcp/tools.ts` | Bind a probe operation here combining `buildToolTable` and `evaluateToolCapabilities` from the already imported capabilities module. Remove the separate CLI capability import. Retire the tools edge when the selected surface can be probed in process after vault resolution without loading a server or transport. |
+| `src/mcp/tools.ts` | Keep the probe operation here combining `buildToolTable` and `evaluateToolCapabilities` from the already imported capabilities module. Keep the separate CLI capability import absent. Retire the tools edge when the selected surface can be probed in process after vault resolution without loading a server or transport. |
 | `src/mcp/server.ts` | Bind `MCPServer` and response operations lazily for validated tool calls and selected transports. Supply the factory through the dispatch module already loaded by `cli/mcp-shared.ts` after locking. Remove when the same factory and call operations are supplied at those points, including held watch and bootstrap starts. |
 
-Pass operations explicitly per invocation. Keep independent harness assembly and disposal. A missing supplier cannot yield a successful probe, empty tool table or successful call. No global registration, computed import, alternate loader, outside-tree bridge or type-only substitute.
+The other fourteen current CLI-to-MCP pairs are listed individually in `pairs.md`. Keep all existing Y2 records only while used. No new import, permission, computed loader or global registration. PR 3 evaluates expiry on every production route.
 
-These are existing Y2 debts, with no new baseline permission. Keep each original record only while its pair remains. List the active subset explicitly in the graph assertion. Reject any unlisted pair, different import kind or eager use. At tasks 2.6 and 6.3 and in future changes, review each removal condition across all production routes. When it holds, remove the import, list entry and Y2 record in the same change. Record each remaining pair and its removal condition in section 7. A permitted pair does not block task 2.6, the final gate or archive.
+## Decision 2. Keep read-only state inventory independent
 
-### Decision 2. Storage
+The inventory used by diagnostics needs the destination without the settling effects. Factor the read-only location decision out of `src/core/state/machine-state.ts` into `src/core/state/layout.ts`. Use the lower path for `surfaces.ts` and other read-only inventory lookups. Keep directory names and path joining below migration. Define `MIGRATION_STATE_DIR`, `MIGRATION_LOCAL_DIR`, `MIGRATION_BACKUP_DIR` and `MIGRATION_BACKUP_FILES_DIR` once in `src/core/state/layout.ts`. Update `machine-state.ts` and migration consumers in `journal.ts`, `local-state.ts` and `backup.ts` to use the lower definitions. Leave the sync conflict names in `device-state-layout.ts`. This removes both imports of `core/store-migration` from `machine-state.ts`. Use one layout decision for both modes, preserving store selection, configuration, no-vault sentinel, fresh-vault key, store-only detection and containment. Supply resolved inputs where required. Inspect imports through path helpers for forwarding back to settling operations.
 
-#### Ownership corrections and prerequisites
+Keep `machine-state.ts` and `state-moves.ts` in storage. The former settles ordinary direct lookups with the existing adoption, seeding, conflict handling, restore and cache lifetime. Only settlement calls the move primitives. The read-only layout never invokes either file. PR 2 relocates `migrate.ts` to migration and the existing owner ACL implementation to host code. PR 3 uses settling lookups to enforce pending freeze markers before writes. Preserve the algorithms and ACL calls throughout.
 
-Apply the cut to genuine storage in `core/store`, `core/vault-adapter`, `core/reliability`, the layout part of `core/state` and the claimed storage flat-root files.
-Keep `core/migration-gate.ts`, `core/state/machine-state.ts`, `core/state/surfaces.ts` and `core/brain/log*.ts` in scope.
+## Decision 3. Independent diagnostic work
 
-Correct the following ownership in `docs/module-catalogue.json` and `docs/module-catalogue.md`. Record the reasons, measured dependencies and effect on the original pairs.
-
-| Source relative to `src/core/` | Planned owner and evidence |
-| --- | --- |
-| `state/migrate.ts`, `state/state-moves.ts` | `core/store-migration`. These implement migration, adoption, seeding and protected file publication. Hypothesis 3 already separates them from layout. |
-| `brain/init-store.ts` | `core/upkeep`. Store creation coordinates identity, view-writer and dream-owner claims. |
-| `brain/shared-namespace.ts` | `core/rules`. Mirroring publishes signals under namespace policy. |
-| `brain/payload-inventory.ts` | `core/upkeep`. Inventory and collection coordinate continuity references and the destructive snapshot gate. Narrow the earlier `payload-*.ts` group so the other payload files retain their owners. |
-| `brain/store-record-visibility.ts` | `core/brain/notes`. The reach projection uses the memory-page representation already owned there. |
-
-The catalogue assigns a complete non-flat unit to exactly one module. Its `measure.py` resolves `core/state` by unit before considering flat-root groups. A pair of file patterns cannot split that unit.
-
-Require a separate R1 to R5 relocation of the two migration files into `core/store-migration`, using distinct destination names where necessary. `core/store-migration/migrate.ts` already exists. Complete the importer rewrite and shim retirement needed for the cut before measuring the implementation base.
-
-Relocation alone leaves `machine-state.ts` importing adoption and seeding from the new domain owner. Its `locate` function currently settles state on ordinary path resolution and skips settlement for `peekMachineStateLocation`.
-The prerequisite must establish the phase 1 settlement contract. Storage computes layout and reads settled state without importing migration. The higher operation ensures the same adoption, seeding and backup restoration before a settling lookup is used, including direct callers. A peek remains side-effect free. Preserve retry, conflict handling, writer exclusion and owner-only access.
-`state-moves.ts` calls `restrictToOwner`, whose Windows implementation starts `whoami.exe` and `icacls.exe`. Keep that responsibility at the host-capable migration boundary. Do not thread a temporary ACL callback through portable path callers.
-Block the storage cut if the merged base lacks this contract.
-
-#### Storage operations
-
-| Importing files relative to `src/core/` | Mechanism |
-| --- | --- |
-| `store/appender.ts`, `store/content-write-gates.ts`, `brain/log.ts` | Storage reads device-local `repairs/requirements.json` directly and owns the mandatory batch gate, recorded restrictions and freeze enforcement. Repairs owns producing requirements. |
-| `store/fold-preferences.ts`, `store/lane-fold-cache.ts` | Extract record-level interpretation of repair links and voids. Cached and full folds use the same interpretation. Repair selection stays with repairs. |
-| `store/fold-setting-lists.ts`, `store/fold-settings.ts` | Separate persisted key grammar and value validation from schema and pulse features. A shared lower decoder owns the grammar storage enforces. |
-| `store/operation-privacy.ts`, `store/read/preferences.ts`, `store/reference-privacy.ts` | Give record representation, expiry, prose extraction and reference identity a lower owner. Supply feature-specific lookup through a narrow operation. Preserve withholding on unresolved references. |
-| `store/device-roster.ts`, `store/fresh-switch.ts`, `store/migration-availability.ts`, `store/store-only.ts` | Storage owns reading recorded switch and device facts. Migration consumes the same interpretation. |
-| `store/process-lock.ts`, `migration-gate.ts` | Storage owns the recorded liveness decision. The existing process observations transfer to `core/machine` under the limited rule below. |
-| `store/partition-leave.ts` | Supply board cleanup and digest-cache invalidation at their existing points. Preserve locks, refusal, recovery markers and removal order. |
-| `store/state-digest.ts` | Require a topic contributor on `foldHashes`, `buildDigestBody` and `publishStateDigest`, including the streaming input selection below. |
-| `store/store-location.ts`, `store/store-status.ts` | Return storage facts. `core/delivery` owns the assembled status and location report for both entries. |
-| `state/machine-state.ts`, `state/surfaces.ts` | Storage owns layout names. Migration, maintenance and rewrite operations consume the same paths. |
-| `brain/log-events-at-reach.ts`, `brain/log-jsonl.ts`, `brain/log.ts` | Extract persisted identifiers, event shapes and single-line sanitisation into lower code. Keep feature rendering and planning above storage. |
-
-#### Mandatory write gate
-
-Extract the pure `compareVersions` operation and its required parsing into kernel `core/text`. Use one implementation for installation and requirement comparisons. Apply Decision 5 if this requires a whole-file move.
-Storage owns the requirements path, decoding, applicable-kind selection and refusal needed by append. It imports neither `core/install` nor `core/repairs`. Introduce no module-level mutable cache.
-
-Every nonempty `appendRecords` call checks the complete batch before target writes or clock advancement. A missing supplier cannot bypass enforcement because there is no optional supplier. Refuse the entire batch for an applicable blocked kind and preserve `StoreRequirementError`, its message, version ordering, stream and kind exemptions.
-
-The existing `requirement-gate.ts` treats absence as no recorded requirement. `readJsonObject` returns null for unreadable or invalid data, `readKeptRequirements` skips malformed entries and `blockedFor` ignores incomparable versions. Preserve those established file semantics. Fail closed for applicable requirements and unavailable mandatory enforcement. Do not introduce a new refusal class for malformed historical data as part of this structural change.
-
-#### Liveness
-
-`process-lock.ts` reads process start identity and holder liveness. `migration-gate.ts` uses the cheap and exact holder judgements. Both are reached from portable operations, including vault identity, dream ownership and discipline checks.
-
-Transfer the existing process identity and signal observations to host `core/machine` as described in Hypothesis 11. Keep the pure recorded-identity comparison and liveness decision in storage. The transfer may replace the existing migration dependencies of these two consumers with a narrowly scoped machine observation dependency. Record its exact resolved pairs and former observation sources.
-
-This is the sole permitted transfer of host residue in the storage cut. It adds no observation, process launch in storage, general host interface, new caller or baseline allowance. Require the phase 1 host policy and declaration state to permit it. If they forbid the transfer, complete host lock injection separately before this change.
-Retire this residue when host lock injection lands and before declaring storage with a forbidden layer edge.
-
-Preserve process-start identity, signal probing, time bounds, PID reuse detection, cheap and exact judgements and the distinction between dead and indeterminate holders.
-
-#### Digest and status assembly
-
-The required topic contributor supplies topic record membership and the fingerprint of the topic fold over the covered records. The topic owner constructs it. Pass it explicitly through all three digest operations and through `readDigestInputs` and its record predicate. `isDigestFoldInput` currently calls `isTopicRecordKind`, so extracting only the final hash would leave a domain edge.
-
-Storage retains cut calculation, shard selection, canonical hashing, older digest decoding, duplicate suppression and publication. Reject an absent contribution before publication. No global registry, optional default or silently empty hash is allowed.
-
-`core/delivery` combines storage facts with view location, search summary, topic outcome, migration availability, migration report, cohort and relocation information. Both entries use this implementation. Supply machine observations and configuration from host assembly where required. Keep withheld private partitions and unavailable search distinguishable. If the planned `core/delivery/` root is created, register the unit in both catalogue forms.
-
-The physical storage unit and its other contributors are measured separately. Apart from the specified liveness transfer, new storage dependencies may target storage or kernel code only.
-Resolve every required higher operation before its first irreversible effect, including direct callers outside CLI and MCP.
-No new process state, process launch, mutable registration table or general command interface goes into storage.
-
-### Decision 3. Diagnostics
-
-#### Shared facts and repair
+`core/brain/status.ts` belongs to `core/delivery` in both catalogue forms. Preserve the body and exports via `core/brain/index.ts`. At this stage it has no direct diagnostic import. Its policy path through `blocks/embeddings.ts` still reaches `health/iso-time.ts`. PR 2 moves that leaf and PR 3 checks transitive isolation.
 
 Separate `DIAGNOSTIC_SIGNALS`, `resolveSignal`, pure signal descriptions, issue codes, naming contracts and consent types from the repair driver in `core/brain/diagnostics.ts`. Give these portable facts to `core/brain/policy` in narrowly scoped files. Keep their dependencies below the consumers and free of doctor, health, repair execution and host imports.
 
 Extract shared `*_CODE` definitions used by the registry and checks into lower leaf files. Both sides consume the definitions. The registry never imports a check.
 Preserve the literal rule documented in `diagnostics.ts`. `tests/core/brain/doctor-exit-census.test.ts` follows imports of code constants and scans their source for literal findings. Keep code declarations separate from the registry table. Preserve the literal entries for `recall-channel-silent`, `recovery-point-stale` and `vault-frozen` and the existing census coverage.
 
-Retain `core/brain/diagnostics.ts` as the live repair driver. Its public `planRepair` and `applyRepair` operations are composition-only bindings. Bind them alongside the doctor provider in explicitly identified CLI and MCP assembly files. Pass narrow operations to command and tool handlers. No other product consumer imports the driver, including for types or constants.
-The doctor door never forwards `../diagnostics.ts`. The driver remains reachable without a D3 violation or a dead source file.
+Split the roughly 1,230-line table into ordered, bounded fragments with one lookup. Lower shared literals from `entities/canonical.ts` including the collision command, as well as check codes and other referenced constants. No policy import back into claims or checks. Keep projection logic that needs references and reach with its domain operations, taking the lower naming contract. Keep `planRepair` and `applyRepair` live in the original driver. Explicit assembly and registration belong to PR 3.
 
-Preserve supplied findings, bounded reads, preview, unsupported findings, consent, identity checks, refusal, application and verification. A supplied findings list avoids another scan. A missing repair binding is an error.
+Extract shared orphan, stale-dependency and permission conflict predicates, storage capacity codes, the record reads used by page lint and stale dependencies and the shared stance, contradiction and write-advice primitives. Leave real checks, sweep handling, pass assembly and health-specific decisions in their original files. Preserve throwing reads without a sweep sink, uncertainty with a sink and withheld results. Capture pass membership, order and failure policy now. PR 3 completes the consumers, ordered providers, readiness and repair bindings against the relocated dependencies. The six installation and machine checks stay in place.
 
-#### Doctor ownership and consumers
+## Decision 4. Regression boundary
 
-The diagnostic implementation includes the concrete doctor and health checks and the repair driver. The planned doctor owner includes `core/brain/doctor*.ts`, `core/brain/doctor/`, `core/brain/health/` and `core/brain/diagnostics.ts`.
+Require absence of the 20 retired exact pairs independent of B1. In `tests/core/architecture/dependency-direction.test.ts` store both endpoints relative to `src/` as in `pairs.md`. Prefix them with `src/` in a helper at comparison time. The R5 scan in `scripts/relocation/references.ts` matches whole repository paths in tests and would rewrite the targets of six historical pairs. Use synthetic MCP targets outside the relocation plan, such as `src/mcp/plain.ts`, for negative cases. Preserve the real-tree zero directions for core, OpenClaw and MCP. Check outstanding CLI pairs against original records and report their actual kinds. Run exact three-pair and subset tests on synthetic trees only. Do not require the final subset, zero storage or doctor counts, a zero signal count or a load-free status path here. Check individual additional extractions only as they land. Verify all forms, exact case, recognised shims and re-exports. Reject relative backslash specifiers explicitly because the graph can report them as external packages.
 
-Reclassify `core/brain/status.ts` from `core/brain/doctor` to `core/delivery` in both catalogue forms. It imports none of `doctor.ts`, `doctor/`, `health/` or `diagnostics.ts`. It already implements operational status for `brain_context`, `second_brain_status` and `o2b://status`.
-Keep its implementation in place and preserve the existing exports through `core/brain/index.ts`. Do not duplicate its body to satisfy a stale ownership assignment.
+Require zero `core/serving` and zero `bun:ffi` in both OpenClaw M3 run-time reach and the rebuilt `openclaw/index.js`. Compare `node:child_process` separately in each. Record exact sources, paths and callers from the base. Map the existing vault-path operation to its extracted leaf and reject additions. The two inventories differ on the preparation branch.
 
-The separate installation doctor in `core/doctor.ts` belongs to `core/install`. Apply Decision 1 to its launcher check.
+- M3 follows value and dynamic edges through re-exports. From `src/openclaw/index.ts`, `core/runtime/vault-path-field.ts` reaches `core/brain/secrets/owner-acl.ts` through `envelope.ts`. Also, `core/config.ts` imports `resolveSkillRewriteMode` from `core/brain/skill-rewrite.ts`, which imports `core/reliability/command-bridge.ts`. The bridge imports `node:child_process` even though the bundle drops that use.
+- The bundle retains only the imports in `core/brain/secrets/owner-acl.ts` and `core/store-migration/process-identity.ts`. The custody store loaded by the recorded `require` in `core/secret-resolver.ts` is bundled. Its type query and that L1 loading form supply no M3 run-time edge. Never substitute the bundled list for the source graph.
 
-No other core owner imports the planned doctor owner. Entry assembly alone may bind the public check providers and repair operations.
-Use `core/brain/doctor/index.ts` for explicitly named provider implementations belonging to that unit. Before declaration apply the same ownership and naming rules. Internal imports of one owner and tests of its contract are distinct from incoming product dependencies.
+PR 2 maps the ACL implementation to its host destination. PR 3 maps the process identity operation and checks both inventories again. A path absent in either inventory cannot be added there.
 
-| Present consumers or shared operation | Cut |
-| --- | --- |
-| Digest, operator snapshot, trigger scan and trust summary | Receive the report or a narrow operation that runs the requested pass with the original options. Preserve on-demand execution. |
-| Vitals, observed use, tensions, write advice, health baseline, policy, search and preference transactions | Give semantic detection, timestamp handling, contradiction facts and edit history to their lower owners. Supply the local lock location from the host. |
-| Orphan repair, page lint, stale dependency and migration outcome | Extract shared record readers, orphan and stale-dependency predicates, unreadable-path data and the permission conflict test. Checks and features use one definition. |
-| Next steps, notes, CLI, MCP and installation | Consume the lower issue codes, signal descriptions, naming and consent types. Receive repair operations explicitly where requested. |
-| `lessonsBlockStates` in `doctor/lessons-block-check.ts` | Expose readiness through a narrow composition-supplied operation. Share the state vocabulary below the check where needed. Preserve managed-file order, approval filtering and empty rows for a damaged ledger. |
-| `core/brain/index.ts` and status consumers | Retain the single operational status implementation assigned to `core/delivery`. |
+## Decision 5. Boundaries and evidence
 
-#### Three registered passes
+No whole-file moves, copies, shims, declarations or new exceptions. Keep new sources under 700 lines. Keep host membership, measured dependencies, intended dependencies and hypotheses 15 and 21 consistent in both catalogue forms. Preserve the package manifest and ceilings, reproducible bundle, original snapshots, censuses, smoke inventory and golden data.
 
-Assemble three distinct ordered check sets. Capture their membership and order from the merged base before extraction.
+### Shared-mode test environment
 
-| Pass | Reference and behaviour |
-| --- | --- |
-| Full vault | `DOCTOR_CHECKS` in `core/brain/doctor.ts`, with the existing discovery, log and separate semantic-health stages. |
-| Store-only | `STORE_SIDE_CHECKS` in `core/brain/doctor/store-side-pass.ts`, with the existing store context and no vault-only checks. |
-| Archived tree | `runArchivedTreePass` in `core/brain/doctor.ts`, in the exact sequence `[...STORE_RECORD_CHECKS, ...ARCHIVE_VAULT_CHECKS, ...STORE_SIDE_CHECKS, migrationCheck]`. No log scan or semantic-health pass. |
+Run from the repository root with dependencies present. Start with a fresh temporary home and private XDG directories, `CI=true` and all Open Second Brain variables unset. The clean environment drops any inherited long `TMPDIR`. Use the short absolute directory returned by `mktemp` inside that environment. The forwarder ignores relative temporary paths. A nested root can push Unix socket paths past `SOCKET_PATH_MAX_BYTES` (103 bytes) and cause `connect EINVAL`.
 
-Preserve collection before duplicate detection, `failSoft`, structural error propagation, the uncertain stream, trust computation, instruction warnings, verification counts, reach and suppression of seen-recording.
-An unreadable root, absent root, archived tree, missing vault and store-only installation keep their distinct paths.
+```sh
+env -i PATH="$PATH" CI=true sh -ec '
+  short=$(mktemp -d)
+  export TMPDIR="$short"
+  export HOME="$short/h" XDG_CONFIG_HOME="$short/c" XDG_DATA_HOME="$short/d"
+  export XDG_STATE_HOME="$short/s" XDG_CACHE_HOME="$short/k" XDG_RUNTIME_DIR="$short/r"
+  mkdir -m 700 "$HOME" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_STATE_HOME" "$XDG_CACHE_HOME" "$XDG_RUNTIME_DIR"
+  TMPDIR="$short" bun test tests/mcp/shared/forwarder.test.ts tests/cli/shared-doctor.test.ts tests/cli/shared-update.test.ts
+  TMPDIR="$short" bun test tests/mcp/shared tests/cli/shared-doctor.test.ts tests/cli/shared-update.test.ts
+'
+```
 
-Establish a composition-time registration split for the six installation and machine checks identified by Hypothesis 15. Preserve their positions in each eligible pass and allow host assembly to supply them independently. Their implementations and existing host dependencies remain in `src/core/brain/doctor/` until the dedicated R1 relocation to `core/install`. Do not introduce new host imports into portable checks.
-Vault checks receive resolved settings, git observations and local paths as needed.
-
-Registration belongs to the assembled operation. Repeated assembly cannot accumulate checks. Loading a module must not register a check by side effect.
-
-### Decision 4. The graph and the baseline
-
-Check every resolved source pair in every kind defined by the conventions. Use exact repository-relative paths with forward slashes on every platform.
-Compare letter case exactly. A wrong-case relative import is an extraction error even on a case-insensitive file system.
-Follow recognised shims and forwarding exports when checking the effective owner. A new intermediate file cannot disguise a forbidden dependency.
-
-Save both the original ownership mapping and the corrected mapping. Apply only the explicit corrections in Decisions 2 and 3 and the completed prerequisite relocations to the comparison base. Report each affected pair under both mappings. Freeze all other existing owners for the comparison.
-Classify new destinations before accepting a cut. Check the combined graph again against the final catalogue.
-
-| Set | Required final result |
-| --- | --- |
-| Entry directions | Zero `core->entry` and `openclaw->mcp` pairs. Entry-to-entry pairs must match the active Decision 1 list exactly. Check every import kind and use for each pair. Reject any unlisted pair even if its Y2 record remains. |
-| `unit`, `rest` | No storage-to-domain pair under corrected ownership. |
-| Storage host observations | Only existing residue and the documented liveness transfer. Reject an additional observation, caller or unrelated replacement. |
-| `doctor-core` | No incoming pair from a different core owner. |
-| `doctor-cli`, `doctor-mcp` and any other entry-to-doctor pairs | Only explicit composition bindings to public check providers and the selected repair operations. |
-| `signals` | Report all raw pairs targeting `core/brain/diagnostics.ts`. The forbidden subset excludes only the named composition bindings to `planRepair` and `applyRepair` and must be empty. |
-
-Record the permitted binding files and imported names explicitly in the permanent assertion. Inspect import forms and names as well as resolved pairs. A new import of a private symbol from an already permitted target fails.
-Neither a wildcard exemption for an entry directory nor a blanket exemption for `diagnostics.ts` is allowed.
-
-Remove the Y2 records for all 3 `core->cli` pairs, the `openclaw->mcp` pair and the 30 `cli->mcp` pairs outside the Decision 1 list. Of the three listed pairs, retain only the existing Y2 records for pairs still present and permitted. Remove any D1, R4 or counted records that cease to apply.
-For Decisions 2 and 3 remove corresponding records where they exist and retire the corresponding cuts from the cycle list.
-An undeclared storage-to-domain or core-to-doctor edge need not have a B1 record. Never manufacture one to record its removal.
-Compare records by rule and resolved pair or file count. No addition, increased count, replacement allowance or new forbidden cycle is permitted.
-Use permanent graph assertions for cuts the general gate cannot yet enforce. A smaller total alone proves none of them.
-
-### Decision 5. Change boundaries
-
-Prefer extracting a function and retaining the original file's remaining responsibility. A whole-file relocation is subject to R1 to R5.
-The mechanical relocation, its shim and the later importer rewrite are distinct steps. Do not combine a whole-file relocation with this non-mechanical change.
-Complete indispensable relocations separately using the relocation tool. Never simulate one with a copied file or an unrecognised shim.
-The migration prerequisite precedes the storage cut. The six installation and machine checks retain their current physical locations throughout this change.
-
-Use existing doors. Add no declaration merely to obtain a baseline allowance. Update an existing declaration and its catalogue row together where its actual dependencies change.
-For new units and ownership corrections, update measured `allow` and remaining `intended` dependencies for every affected row. Remove a dependency from `intended` when it becomes measured. Never encode a forbidden layer direction as an allowed dependency.
-
-### Decision 6. Evidence
-
-| Contract | Positive case | Case that must expose a fault |
-| --- | --- | --- |
-| Graph | Allowed downward import, internal check import, named composition binding and permitted Decision 1 imports | Each forbidden direction, private binding, type-only and unlisted dynamic pair, eager use, listed pair with no import, re-export, shim, wrong case and a replacement pair with a falling total |
-| Serving | Direct and installed routes, tool-call, ordinary and restricted scope, stdio and HTTP, shared handover and drain | Missing registration, invalid scope, refused authentication, occupied lock, failed probe and malformed tool arguments |
-| Storage | Reopen, ordinary append, topic digest, independent stores, automatic settlement and compatible upgrade | Mixed blocked batch, freeze, voided repair, incomplete cut, missing contributor, withheld reference, live lock and interrupted cleanup |
-| Diagnostics | All three ordered passes, repeated assembly, independent stores, operational status and repair preview | Missing, duplicated or reordered check, unwanted archive scan, soft and structural failures, unreadable root and private finding |
-| Existing guards | Original snapshots, smoke inventory, golden fixtures, upgrade results, live plugin schemas and installable package | Synthetic changed surface, broken load, changed stored field, incompatible upgrade, skipped live schema test and missing package path |
-
-Use temporary roots and synthetic inputs for every adverse case. Reuse an existing negative test where it proves the exact failure.
-Do not edit tracked code or recorded expectations to demonstrate a failure.
-
-## Risks / Trade-offs
-
-A source import can disappear while the operation it supplied disappears with it. Exercise every production route as well as the injected operation.
-A registration introduced too high can lose a direct storage caller. Exercise the lowest public write boundary independently.
-An extra eager import can change start-up without changing a snapshot. Retain the lazy-entry and fresh-process tests.
-A catalogue correction can conceal a real dependency. Retain both ownership mappings and account for every original pair.
-The full catalogue cut can exceed the file estimate. Report actual scope and the reason for the difference.
+Run other test commands in place of the two test lines in this block. For the full suite use `TMPDIR="$short" bun run test`. Discard the temporary directory after the run. Keep socket naming, the limit, assertions and skips unchanged. Investigate any failure that persists with the short path.
