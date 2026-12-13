@@ -79,7 +79,7 @@ async function observedRun(): Promise<NonNullable<typeof observed>> {
             }
             for (const d of read.diagnostics) shardProblems.push(`${rel}: ${JSON.stringify(d)}`);
             for (const r of read.records) {
-              if (r.bodyState === "pending") shardProblems.push(`${rel}: ${r.id} pending`);
+              if (r.bodyState === "pending") shardProblems.push(`${rel}: ${r.record.id} pending`);
             }
           }
         }
