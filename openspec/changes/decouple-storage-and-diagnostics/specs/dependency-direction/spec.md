@@ -14,9 +14,9 @@ Core SHALL import no entry. Cross-entry imports SHALL match exactly the active s
 
 | Target | Permitted use and removal condition |
 | --- | --- |
-| `src/mcp/dream-executor.ts` | Check the explicit profile and run the isolated executor. Remove when the profile and live-run executor are supplied at the same flag check. |
-| `src/mcp/tools.ts` | Probe the selected surface. Remove when the probe can run in process after vault resolution without loading a server or transport. |
-| `src/mcp/server.ts` | Bind the server factory and response operations for validated tool calls and selected transports. Remove when those operations are supplied at the same points, including held watch and bootstrap starts. |
+| `src/mcp/dream-executor.ts` | A dynamic import of `DREAM_EXECUTOR_PROFILE` and `serveDreamExecutor` to check the explicit profile and run the isolated executor. Remove when the profile and live-run executor are supplied at the same flag check. |
+| `src/mcp/tools.ts` | A dynamic import of `evaluateToolSurface` to probe the selected surface. Remove when the probe can run in process after vault resolution without loading a server or transport. |
+| `src/mcp/server.ts` | Dynamic imports of `MCP_ASSEMBLY` through `loadMcpAssembly` for the selected transports and the shared start after its lock, and of `MCPServer` for validated tool calls. Remove when those operations are supplied at the same points, including held watch and bootstrap starts. |
 
 #### Scenario: A temporary import outlives its use
 
@@ -112,6 +112,16 @@ Production consumers SHALL have no import of the diagnostics implementation. Onl
 
 - **WHEN** a feature takes a report type from the doctor implementation or reaches a check through a re-export
 - **THEN** verification fails even if the dependency has no run-time effect
+
+#### Scenario: A feature shares a helper with a check
+
+- **WHEN** orphan repair, page lint, stale dependency, observed use, tensions, write advice or the brief view needs a sweep read, record reader, session predicate, stance primitive, write-time advisory or finding reference projection
+- **THEN** it takes that operation from a module that comes before it in the catalogue order, with the same results, and verification reports no import of the doctor implementation from it
+
+#### Scenario: The stance table moves
+
+- **WHEN** the stance table and its primitives leave the contradiction checks
+- **THEN** the allowed list of the naming guard names their new file with the same rule, count and reason, and a naming hit in any other file still fails the guard
 
 #### Scenario: The pass runs twice
 
