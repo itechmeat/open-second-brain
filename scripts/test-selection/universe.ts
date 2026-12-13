@@ -13,6 +13,9 @@ import { Bits } from "./bits.ts";
 import { Engine, type ObservationSite, type SiteRef } from "./engine.ts";
 import { InputError } from "./inputs.ts";
 
+/** The extension of a Markdown file, the document form a repository read can name. */
+const MARKDOWN_SUFFIX = ".md";
+
 /** Entries whose reach decides the Python suites: the CLI and the MCP server. */
 export const SERVER_ENTRIES: ReadonlyArray<string> = ["src/cli/main.ts", "src/mcp/server.ts"];
 
@@ -142,6 +145,13 @@ export class Reach {
   rootObservers(root: string): Bits {
     return this.engine.reachUnion(
       this.engine.observations.filter((site) => site.prefix === "" || covers(root, site.prefix)),
+    );
+  }
+
+  /** Roots reaching a read anchored to one Markdown file of the repository. */
+  markdownObservers(): Bits {
+    return this.engine.reachUnion(
+      this.engine.observations.filter((site) => site.prefix.endsWith(MARKDOWN_SUFFIX)),
     );
   }
 

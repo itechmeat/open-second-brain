@@ -29,6 +29,8 @@ export const AUDITED_COMMON_OPERATIONS: ReadonlyArray<{
 }> = [];
 
 /** The boundary tooling whose consumers read boundary metadata. */
+/** The documentation root whose readers every change of a document reaches. */
+const DOCS_ROOT = "docs";
 const BOUNDARY_TOOLING = /^scripts\/(?:boundaries\/[^/]+\.ts|module-boundaries\.ts)$/;
 
 export interface SelectionInput {
@@ -297,9 +299,17 @@ function indirectConsumers(reach: Reach, path: string, isSource: boolean): Bits 
   return out;
 }
 
-/** Readers of changed documents: open loaders, readers of each changed root and of the repository. */
+/**
+ * Readers of changed documents: open loaders, the readers of `docs/` and
+ * of any repository Markdown file, and the readers of each changed root.
+ */
 function documentConsumers(reach: Reach, documents: ReadonlyArray<string>): Bits {
-  const out = reach.engine.empty().or(reach.loaderOpen);
+  const out = reach.engine
+    .empty()
+    .or(reach.loaderOpen)
+    .or(reach.rootObservers(DOCS_ROOT))
+    .or(reach.segmentReaders(DOCS_ROOT))
+    .or(reach.markdownObservers());
   const roots = new Set<string>();
   for (const doc of documents) {
     out.or(reach.observers(doc));
@@ -327,7 +337,7 @@ function metadataConsumers(reach: Reach, path: string, universe: Universe): Bits
     .or(reach.observers(path));
   for (const file of universe.facts.keys())
     if (BOUNDARY_TOOLING.test(file)) out.or(reach.closure(file));
-  out.or(reach.rootObservers("src")).or(reach.rootObservers("docs"));
+  out.or(reach.rootObservers("src")).or(reach.rootObservers(DOCS_ROOT));
   return out;
 }
 

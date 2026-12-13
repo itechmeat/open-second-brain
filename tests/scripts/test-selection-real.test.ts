@@ -40,6 +40,11 @@ const IDENTITY = [
 const MOVED_FROM = "src/mcp/brain";
 const MOVED_TO = "src/brain-tools";
 const BASELINE = "docs/boundaries/baseline.json";
+/** Readers of `docs/` that a document change beside code reaches, whichever document it is. */
+const DOCS_READERS = [
+  "tests/docs/behaviour-break-disclosure.test.ts",
+  "tests/docs/updating-restart.test.ts",
+];
 
 let root: string;
 let head: string;
@@ -311,9 +316,20 @@ CASES.push(
     "M src/core/identity-reminder.ts and M README.md",
     () => selectRecords(["src/core/identity-reminder.ts", "README.md"]),
     affected(
-      () => ["tests/core/identity-reminder.test.ts", "tests/core/board/capture-health.test.ts"],
+      () => [
+        "tests/core/identity-reminder.test.ts",
+        "tests/core/board/capture-health.test.ts",
+        ...DOCS_READERS,
+      ],
       { superset: () => [...selectRecords(["src/core/identity-reminder.ts"]).selected] },
     ),
+  ],
+  [
+    "M src/core/identity-reminder.ts and M OpenSpec Markdown",
+    () => selectRecords(["src/core/identity-reminder.ts", "openspec/project.md"]),
+    affected(() => ["tests/core/identity-reminder.test.ts", ...DOCS_READERS], {
+      superset: () => [...selectRecords(["src/core/identity-reminder.ts"]).selected],
+    }),
   ],
   [
     "M tests/helpers/cli-timeout.ts",
