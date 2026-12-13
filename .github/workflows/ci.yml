@@ -1264,6 +1264,21 @@ jobs:
         shell: bash
         run: echo "$GITHUB_WORKSPACE/scripts" >> "$GITHUB_PATH"
 
+      # The checks `windows-tests` runs once per run, which a plan fault
+      # before them skipped there: the recovery pass is the complete one.
+      - name: Codex plugin mirrors are in sync
+        run: bun run sync-plugin-mirrors:check
+
+      - name: Typecheck (shard 1)
+        if: matrix.shard == 1
+        shell: bash
+        run: bun run typecheck
+
+      - name: Python plugin tests (shard 1)
+        if: matrix.shard == 1
+        shell: bash
+        run: python -m unittest discover -s tests/python -v
+
       - name: TypeScript test suite (recovery shard ${{ matrix.shard }}/10)
         id: full
         shell: bash
@@ -1279,6 +1294,27 @@ jobs:
             --timeout 30000 --reporter=junit --reporter-outfile="$RUNNER_TEMP/junit/shard.xml" || status=$?
           echo "exit=$status" >> "$GITHUB_OUTPUT"
           exit "$status"
+
+      - name: The anti-drift test actually ran
+        if: matrix.shard == 1
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m unittest test_static_schemas -v 2>&1 \
+            | tee "$RUNNER_TEMP/anti-drift.log"
+          grep -q "test_static_schemas_match_live_tools_list" "$RUNNER_TEMP/anti-drift.log"
+          if grep -qE 'test_static_schemas_match_live_tools_list.* \.\.\. skipped' \
+            "$RUNNER_TEMP/anti-drift.log"; then
+            grep -E ' \.\.\. skipped' "$RUNNER_TEMP/anti-drift.log" >&2
+            echo "anti-drift skipped itself; the live server was not reachable" >&2
+            exit 1
+          fi
+        working-directory: tests/python
+
+      - name: The .cmd launcher runs the CLI
+        if: matrix.shard == 1
+        shell: cmd
+        run: scripts\o2b.cmd --version
 
       - name: Record what this shard ran
         if: always()

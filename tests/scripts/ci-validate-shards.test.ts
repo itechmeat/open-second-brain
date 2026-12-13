@@ -199,6 +199,24 @@ describe("ci.yml: validate is one check over its static job and its test shards"
     }
   });
 
+  // The checks the Windows shards run once per run. A plan fault before them
+  // skips them in `windows-tests`, so the complete recovery pass runs them too.
+  const WINDOWS_ONCE: ReadonlyArray<string> = [
+    "bun run sync-plugin-mirrors:check",
+    "bun run typecheck",
+    "python -m unittest discover -s tests/python",
+    "python -m unittest test_static_schemas",
+    "scripts\\o2b.cmd --version",
+  ];
+
+  test("the Windows recovery pass runs every check the Windows shards run once per run", () => {
+    for (const id of ["windows-tests", "recover-windows"]) {
+      const lines = steps(id).flatMap((s) => (s.run ?? "").split("\n").map((l) => l.trim()));
+      const missing = WINDOWS_ONCE.filter((needle) => !lines.some((l) => l.startsWith(needle)));
+      expect({ id, missing }).toEqual({ id, missing: [] });
+    }
+  });
+
   test("the TypeScript suite runs in the shards and nowhere else in validate", () => {
     for (const id of [STATIC_JOB, PYTHON_JOB, AGGREGATE]) {
       expect(steps(id).filter((s) => s.run?.includes("bun test"))).toEqual([]);
