@@ -98,7 +98,13 @@ const MODULE = Object.freeze({
   stdio: "src/mcp/stdio.ts",
   drain: "src/mcp/drain.ts",
   shared: "src/mcp/shared/server.ts",
+  toolProfiles: "src/core/serving/tool-profiles.ts",
+  profiles: "src/mcp/profiles.ts",
 });
+
+/** The folder of every MCP file, and the one of the tool registrations. */
+const MCP_DIR = "src/mcp/";
+const REGISTRATIONS_DIR = "src/mcp/registrations/";
 
 /** The built-in modules a trace is read for. */
 const BUILTIN = Object.freeze({
@@ -121,8 +127,11 @@ interface Traced {
   readonly trace: string;
 }
 
-/** A command line for `o2b <args>` under the tracer, in an environment built from nothing. */
-function traced(args: ReadonlyArray<string>): Traced {
+/**
+ * A command line for `o2b <args>` under the tracer, in an environment built
+ * from nothing apart from `extraEnv`.
+ */
+function traced(args: ReadonlyArray<string>, extraEnv: Record<string, string> = {}): Traced {
   scratch = mkdtempSync(join(tmpdir(), "o2b-serving-trace-"));
   const preload = join(scratch, "trace-preload.ts");
   const trace = join(scratch, "resolved.txt");
@@ -146,6 +155,7 @@ function traced(args: ReadonlyArray<string>): Traced {
       OPEN_SECOND_BRAIN_CONFIG: join(scratch, "no-such-config.yaml"),
       [STORE_ROOT_ENV]: join(scratch, "store"),
       VAULT_DIR: "",
+      ...extraEnv,
     },
   };
 }
@@ -183,8 +193,12 @@ function runToEnd(args: ReadonlyArray<string>, input = ""): Set<string> {
   return finish(args, input).modules;
 }
 
-function finish(args: ReadonlyArray<string>, input = ""): Finished {
-  const t = traced(args);
+function finish(
+  args: ReadonlyArray<string>,
+  input = "",
+  extraEnv: Record<string, string> = {},
+): Finished {
+  const t = traced(args, extraEnv);
   const result = Bun.spawnSync(t.cmd, {
     cwd: ROOT,
     env: t.env,
@@ -248,6 +262,66 @@ describe("the probe", () => {
       [MODULE.drain]: false,
       [MODULE.shared]: false,
       [BUILTIN.http]: false,
+    });
+  });
+});
+
+/** Whether any loaded module lies under `dir`. */
+function under(modules: ReadonlySet<string>, dir: string): boolean {
+  return [...modules].some((module) => module.startsWith(dir));
+}
+
+describe("a tool profile", () => {
+  /** The usage error of a refused profile. */
+  const USAGE_EXIT = 2;
+  const UNKNOWN = "no-such-profile";
+  const PROFILE_ENV = "OPEN_SECOND_BRAIN_MCP_TOOL_PROFILE";
+
+  test.each([
+    [["mcp", "--tool-profile", UNKNOWN]],
+    [["mcp", "--probe", "--tool-profile", UNKNOWN]],
+  ])(
+    "o2b %p is refused by the choice, without the profiles, the tool table, the server or a registration",
+    (args) => {
+      const run = finish(args);
+      expect(run.exitCode).toBe(USAGE_EXIT);
+      expect(has(run.modules, MODULE.toolProfiles, BUILTIN.fs)).toEqual({
+        [MODULE.toolProfiles]: true,
+        [BUILTIN.fs]: true,
+      });
+      const loaded: Record<string, boolean> = {
+        ...has(run.modules, MODULE.profiles, MODULE.tools, MODULE.server),
+        [REGISTRATIONS_DIR]: under(run.modules, REGISTRATIONS_DIR),
+      };
+      expect(loaded).toEqual({
+        [MODULE.profiles]: false,
+        [MODULE.tools]: false,
+        [MODULE.server]: false,
+        [REGISTRATIONS_DIR]: false,
+      });
+    },
+  );
+
+  test("a profile named by the configuration is refused without any MCP file", () => {
+    const run = finish(["mcp", "--probe"], "", { [PROFILE_ENV]: UNKNOWN });
+    expect(run.exitCode).toBe(USAGE_EXIT);
+    expect(has(run.modules, MODULE.toolProfiles, BUILTIN.fs)).toEqual({
+      [MODULE.toolProfiles]: true,
+      [BUILTIN.fs]: true,
+    });
+    expect(under(run.modules, MCP_DIR)).toBe(false);
+  });
+
+  test("a probe of a windowed profile expands it in the tool table, without the server", () => {
+    const run = finish(["mcp", "--probe", "--json", "--tool-profile", "recall"]);
+    expect(run.exitCode).toBe(0);
+    expect(has(run.modules, MODULE.toolProfiles, MODULE.tools)).toEqual({
+      [MODULE.toolProfiles]: true,
+      [MODULE.tools]: true,
+    });
+    expect(has(run.modules, MODULE.server, MODULE.profiles)).toEqual({
+      [MODULE.server]: false,
+      [MODULE.profiles]: false,
     });
   });
 });

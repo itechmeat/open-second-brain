@@ -8,6 +8,15 @@
 /** The tool window of one launch: allowed, disabled and the most tools. */
 export interface RuntimeCapabilityWindow {
   readonly allowedTools?: ReadonlyArray<string>;
+  /**
+   * The name of a window the MCP tool registrations define, which a named
+   * profile narrows to (`./tool-profiles.ts`). Read only when
+   * `allowedTools` is absent: the tool surface replaces it with the
+   * always-loaded writer set followed by the window's additions before the
+   * window is evaluated, and capability evaluation refuses a window that
+   * still carries it unexpanded.
+   */
+  readonly registeredWindow?: string;
   readonly disabledTools?: ReadonlyArray<string>;
   readonly maxTools?: number;
 }

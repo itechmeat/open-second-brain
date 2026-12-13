@@ -4,9 +4,9 @@
  * importing the other. Only light facts and string operations are reachable
  * from here: tool scopes, the drain states and their description, the
  * shared process's socket names, key and paths, the types of a
- * launch's tool window and of the fault counts, the JSON-RPC facts a
- * transport frames with, and the contract through which a transport is
- * given its server operations.
+ * launch's tool window and of the fault counts, the choice of a named tool
+ * profile, the JSON-RPC facts a transport frames with, and the contract
+ * through which a transport is given its server operations.
  */
 
 export { DRAIN_DEADLINE_ENV, DRAIN_STATE, describeAbandonedRequests } from "./drain-state.ts";
@@ -14,6 +14,12 @@ export type { DrainOutcome, DrainState, InFlightRequest } from "./drain-state.ts
 export { isToolScope, TOOL_SCOPE, TOOL_SCOPES } from "./scopes.ts";
 export type { ToolScope } from "./scopes.ts";
 export type { McpFaultCounts, RuntimeCapabilityWindow } from "./serving-types.ts";
+export { resolveToolProfile, TOOL_PROFILES, toolProfileNames } from "./tool-profiles.ts";
+export type {
+  ResolvedToolProfile,
+  ResolveToolProfileOptions,
+  ToolProfile,
+} from "./tool-profiles.ts";
 export {
   configArgOf,
   configForKey,

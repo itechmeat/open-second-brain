@@ -31,7 +31,6 @@
 {"rule":"Y2","file":"src/cli/brain/verbs/pulse-watch.ts","target":"src/mcp/shared/libc.ts"}
 {"rule":"Y2","file":"src/cli/dispatch.ts","target":"src/mcp/dream-executor.ts"}
 {"rule":"Y2","file":"src/cli/dispatch.ts","target":"src/mcp/http.ts"}
-{"rule":"Y2","file":"src/cli/dispatch.ts","target":"src/mcp/profiles.ts"}
 {"rule":"Y2","file":"src/cli/dispatch.ts","target":"src/mcp/server.ts"}
 {"rule":"Y2","file":"src/cli/dispatch.ts","target":"src/mcp/shared/launch.ts"}
 {"rule":"Y2","file":"src/cli/dispatch.ts","target":"src/mcp/stdio.ts"}

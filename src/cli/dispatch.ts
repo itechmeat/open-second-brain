@@ -22,9 +22,11 @@
 
 import {
   isToolScope,
+  resolveToolProfile,
   type RuntimeCapabilityWindow,
   TOOL_SCOPE,
   TOOL_SCOPES,
+  toolProfileNames,
   type ToolScope,
 } from "../core/serving/index.ts";
 import { mkdirSync, statSync, writeFileSync } from "node:fs";
@@ -1207,12 +1209,14 @@ export async function resolveMcpLaunch(
   // Named tool-surface profile: flag wins over the config key. An unknown
   // name FAILS CLOSED (audit L5): a profile is how an operator narrows
   // what an agent may call, and a typo that silently widened it to the
-  // full surface would grant exactly the tools the profile withheld.
+  // full surface would grant exactly the tools the profile withheld. The
+  // choice is made below the entry units and loads no tool registration;
+  // a windowed profile's window stays named until the tool surface
+  // expands it (`evaluateToolSurface`).
   const profileName =
     (flags["tool-profile"] as string | undefined) ?? resolveMcpToolProfile(config);
   const explicitWindow = parseCapabilityWindow(flags);
-  const { resolveToolSurface, toolSurfaceProfileNames } = await import("../mcp/profiles.ts");
-  const surface = resolveToolSurface({
+  const surface = resolveToolProfile({
     profileName,
     ...(explicitScope !== undefined ? { explicitScope } : {}),
     ...(explicitWindow !== undefined ? { explicitWindow } : {}),
@@ -1222,7 +1226,7 @@ export async function resolveMcpLaunch(
       `o2b mcp: unknown tool profile "${surface.unknownProfile}" ` +
         `(from ${flags["tool-profile"] !== undefined ? "--tool-profile" : "mcp_tool_profile / OPEN_SECOND_BRAIN_MCP_TOOL_PROFILE"}); ` +
         `refusing to start rather than serve the full surface ` +
-        `(known: ${toolSurfaceProfileNames().join(", ")})\n`,
+        `(known: ${toolProfileNames().join(", ")})\n`,
     );
     return 2;
   }

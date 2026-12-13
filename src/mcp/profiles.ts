@@ -1,11 +1,13 @@
-import type { RuntimeCapabilityWindow, ToolScope } from "../core/serving/index.ts";
 /**
- * Adaptive tool-surface profiles (Agent Surface Suite, t_20dcb192).
+ * Adaptive tool-surface profiles (Agent Surface Suite, t_20dcb192), with
+ * their windows expanded from the MCP tool registrations.
  *
- * A profile names a curated MCP surface: a ToolScope plus an optional
- * RuntimeCapabilityWindow. Hosts pick one via the `mcp_tool_profile`
- * config key or `o2b mcp --tool-profile <name>` instead of hand-rolling
- * allow/deny flag lists per platform.
+ * The choice of a profile lies below the entry units
+ * (`core/serving/tool-profiles.ts`), where the command line resolves it
+ * without loading the registrations; a hard-window profile there names its
+ * registered window. This module gives each profile and each resolved
+ * surface the window the tool surface serves (`expandToolWindow`): the
+ * always-loaded writer set followed by the window's additions.
  *
  * Contract: an unknown profile name FAILS CLOSED. `resolveToolSurface`
  * reports it in `unknownProfile`, and `o2b mcp` refuses to start on it
@@ -18,8 +20,14 @@ import type { RuntimeCapabilityWindow, ToolScope } from "../core/serving/index.t
  * actually callable.
  */
 
-import { windowTools, writerSet } from "./registrations/compose.ts";
-import { TOOL_OWNERS } from "./registrations/owners.ts";
+import {
+  resolveToolProfile,
+  type RuntimeCapabilityWindow,
+  TOOL_PROFILES,
+  toolProfileNames,
+  type ToolScope,
+} from "../core/serving/index.ts";
+import { expandToolWindow } from "./tools.ts";
 
 export interface ToolSurfaceProfile {
   readonly name: string;
@@ -28,52 +36,39 @@ export interface ToolSurfaceProfile {
   readonly window?: RuntimeCapabilityWindow;
 }
 
-const TOOL_REGISTRATIONS = TOOL_OWNERS.flat();
+/** A window as the tool surface serves it, frozen with its lists. */
+function frozenWindow(
+  window: RuntimeCapabilityWindow | undefined,
+): RuntimeCapabilityWindow | undefined {
+  const expanded = expandToolWindow(window);
+  if (expanded === undefined) return undefined;
+  return Object.freeze({
+    ...expanded,
+    ...(expanded.allowedTools !== undefined
+      ? { allowedTools: Object.freeze([...expanded.allowedTools]) }
+      : {}),
+  });
+}
 
-/**
- * The always-loaded Brain writer/reader set (writer scope parity), in the
- * order each tool's registration gives it (`writer`). The hard windows
- * below start with it and go on with the tools each window adds, in the
- * order their registrations give (`windows`).
- */
-const WRITER_SET = writerSet(TOOL_REGISTRATIONS);
-
-export const TOOL_SURFACE_PROFILES: Readonly<Record<string, ToolSurfaceProfile>> = Object.freeze({
-  full: Object.freeze({
-    name: "full",
-    description: "Every tool advertised (default).",
-    scope: "full",
-  }),
-  writer: Object.freeze({
-    name: "writer",
-    description: "Always-loaded Brain writers plus the context reader.",
-    scope: "writer",
-  }),
-  catalog: Object.freeze({
-    name: "catalog",
-    description: "Two-pass surface: compact first pass, schemas via tool_hydrate.",
-    scope: "catalog",
-  }),
-  recall: Object.freeze({
-    name: "recall",
-    description: "Memory read/write surface for recall-heavy hosts; no admin tools.",
-    scope: "full",
-    window: Object.freeze({
-      allowedTools: Object.freeze([...WRITER_SET, ...windowTools(TOOL_REGISTRATIONS, "recall")]),
+export const TOOL_SURFACE_PROFILES: Readonly<Record<string, ToolSurfaceProfile>> = Object.freeze(
+  Object.fromEntries(
+    Object.entries(TOOL_PROFILES).map(([key, profile]) => {
+      const window = frozenWindow(profile.window);
+      return [
+        key,
+        Object.freeze({
+          name: profile.name,
+          description: profile.description,
+          scope: profile.scope,
+          ...(window !== undefined ? { window } : {}),
+        }),
+      ];
     }),
-  }),
-  minimal: Object.freeze({
-    name: "minimal",
-    description: "Floor surface for constrained hosts: writers, context, search.",
-    scope: "full",
-    window: Object.freeze({
-      allowedTools: Object.freeze([...WRITER_SET, ...windowTools(TOOL_REGISTRATIONS, "minimal")]),
-    }),
-  }),
-});
+  ),
+);
 
 export function toolSurfaceProfileNames(): string[] {
-  return Object.keys(TOOL_SURFACE_PROFILES);
+  return toolProfileNames();
 }
 
 export interface ResolveToolSurfaceOptions {
@@ -98,56 +93,18 @@ export interface ResolvedToolSurface {
   readonly unknownProfile?: string;
 }
 
-function mergeWindows(
-  profile: RuntimeCapabilityWindow | undefined,
-  explicit: RuntimeCapabilityWindow | undefined,
-): RuntimeCapabilityWindow | undefined {
-  if (profile === undefined) return explicit;
-  if (explicit === undefined) return profile;
-  return {
-    ...((explicit.allowedTools ?? profile.allowedTools)
-      ? { allowedTools: explicit.allowedTools ?? profile.allowedTools! }
-      : {}),
-    ...((explicit.disabledTools ?? profile.disabledTools)
-      ? { disabledTools: explicit.disabledTools ?? profile.disabledTools! }
-      : {}),
-    ...((explicit.maxTools ?? profile.maxTools) !== undefined
-      ? { maxTools: (explicit.maxTools ?? profile.maxTools)! }
-      : {}),
-  };
-}
-
 /**
  * Resolve the effective surface. An unknown profile is reported through
  * `unknownProfile`, and the caller must refuse it rather than serve the
  * defaults returned beside it.
  */
 export function resolveToolSurface(opts: ResolveToolSurfaceOptions): ResolvedToolSurface {
-  const requested = opts.profileName?.trim() || null;
-  if (requested === null) {
-    return {
-      scope: opts.explicitScope ?? "full",
-      ...(opts.explicitWindow ? { window: opts.explicitWindow } : {}),
-      profile: opts.explicitScope ?? "full",
-    };
-  }
-  // Own names only: an inherited one (`constructor`, `toString`,
-  // `__proto__`) is no profile and is refused like any unknown name.
-  const profile = Object.hasOwn(TOOL_SURFACE_PROFILES, requested)
-    ? TOOL_SURFACE_PROFILES[requested]
-    : undefined;
-  if (profile === undefined) {
-    return {
-      scope: opts.explicitScope ?? "full",
-      ...(opts.explicitWindow ? { window: opts.explicitWindow } : {}),
-      profile: "full",
-      unknownProfile: requested,
-    };
-  }
-  const window = mergeWindows(profile.window, opts.explicitWindow);
+  const resolved = resolveToolProfile(opts);
+  const window = expandToolWindow(resolved.window);
   return {
-    scope: opts.explicitScope ?? profile.scope,
-    ...(window ? { window } : {}),
-    profile: profile.name,
+    scope: resolved.scope,
+    ...(window !== undefined ? { window } : {}),
+    profile: resolved.profile,
+    ...(resolved.unknownProfile !== undefined ? { unknownProfile: resolved.unknownProfile } : {}),
   };
 }

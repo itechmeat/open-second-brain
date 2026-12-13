@@ -1794,6 +1794,7 @@ src/core/serving/json-rpc.ts
 src/core/serving/scopes.ts
 src/core/serving/serving-types.ts
 src/core/serving/shared-socket.ts
+src/core/serving/tool-profiles.ts
 src/core/serving/transport-contract.ts
 src/core/shell-quote.ts
 src/core/short-name.ts

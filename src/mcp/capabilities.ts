@@ -32,10 +32,30 @@ export interface ToolCapabilityEvaluation {
 
 export const CAPABILITY_DIAGNOSTIC_TOOL = "second_brain_capabilities";
 
+/**
+ * A window that names a registered window and lists no allowed tools
+ * reached capability evaluation without the expansion of
+ * `evaluateToolSurface`. Evaluated as it stands it would allow every tool,
+ * the full surface its profile withholds.
+ */
+export class UnexpandedToolWindowError extends Error {
+  constructor(registeredWindow: string) {
+    super(
+      `the tool window "${registeredWindow}" reached capability evaluation unexpanded; ` +
+        "evaluate it through evaluateToolSurface, which expands it from the tool registrations",
+    );
+    this.name = "UnexpandedToolWindowError";
+  }
+}
+
 export function evaluateToolCapabilities(
   candidates: ReadonlyArray<ToolDefinition>,
   context: RuntimeCapabilityContext,
 ): ToolCapabilityEvaluation {
+  const registeredWindow = context.window?.registeredWindow;
+  if (registeredWindow !== undefined && context.window?.allowedTools === undefined) {
+    throw new UnexpandedToolWindowError(registeredWindow);
+  }
   const allowed = nonEmptySet(context.window?.allowedTools);
   const disabled = new Set(context.window?.disabledTools ?? []);
   const maxTools = context.window?.maxTools;
