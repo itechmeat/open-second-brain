@@ -2,7 +2,10 @@
  * Streamable HTTP transport for the MCP server.
  *
  * This stays transport-only: every accepted JSON-RPC request is dispatched
- * through MCPServer.handleRequest, the same core used by stdio.
+ * through the server's `handleRequest`, the same core used by stdio. The
+ * server and the error answers come from the {@link McpAssembly} the
+ * caller supplies (`core/serving/transport-contract.ts`), so this module
+ * imports no MCP assembly.
  *
  * ## Shutdown
  *
@@ -18,17 +21,28 @@
  * supervisor nothing about which state it is in.
  */
 
-import { DRAIN_STATE, type DrainOutcome, type McpFaultCounts } from "../core/serving/index.ts";
+import {
+  DRAIN_STATE,
+  INVALID_REQUEST,
+  PARSE_ERROR,
+  requireAssembly,
+  TRANSPORT_NAME,
+  type DrainOutcome,
+  type JsonRpcResponse,
+  type McpAssembly,
+  type McpEndpoint,
+  type McpFaultCounts,
+  type RequestIdentity,
+  type TransportResponses,
+  type TransportRuntime,
+  type TransportServerContext,
+} from "../core/serving/index.ts";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { once } from "node:events";
 import type { Socket } from "node:net";
 import type { Writable } from "node:stream";
 
-import { MCPServer, type MCPServerOptions, type MCPServerRuntimeOptions } from "./server.ts";
-import { errorResponse, internalErrorResponse, type JsonRpcResponse } from "./server.ts";
-import type { RequestIdentity } from "./server.ts";
-import { INVALID_REQUEST, PARSE_ERROR } from "./protocol.ts";
 import { RequestDrain, resolveDrainDeadlineMs } from "./drain.ts";
 import { ORIGIN_CHANNEL, setOriginChannel } from "../core/origin-channel.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../core/graph/transport-reach.ts";
@@ -104,11 +118,13 @@ export interface HttpServerHandle {
 
 const MAX_BODY_BYTES = 1024 * 1024;
 
-export async function startHttp(
-  ctx: MCPServerOptions,
+export async function startHttp<R extends TransportRuntime>(
+  assembly: McpAssembly<R>,
+  ctx: TransportServerContext,
   opts: ServeHttpOptions = {},
-  runtimeOpts: MCPServerRuntimeOptions = {},
+  runtimeOpts?: R,
 ): Promise<HttpServerHandle> {
+  const ops = requireAssembly(assembly, TRANSPORT_NAME.http);
   // See the same claim in `serveStdio`: the transport is what knows this
   // process serves MCP tool calls (Unit C).
   setOriginChannel(ORIGIN_CHANNEL.mcpTool);
@@ -136,7 +152,7 @@ export async function startHttp(
   // reason `sendNotification` is on stdio: a runtime option must not be
   // able to claim a reach this bind did not establish.
   const reach = httpBindReach(host);
-  const mcp = new MCPServer(ctx, { ...runtimeOpts, reach });
+  const mcp = ops.createServer(ctx, runtimeOpts, { reach });
   const drain = new RequestDrain();
   const deadlineMs = opts.drainDeadlineMs ?? resolveDrainDeadlineMs(process.env);
   const server = createServer(async (req, res) => {
@@ -166,6 +182,7 @@ export async function startHttp(
     try {
       await handleHttpRequest(
         mcp,
+        ops,
         apiKey,
         tokensRequired,
         host,
@@ -185,7 +202,7 @@ export async function startHttp(
       // the code comes from the classifier, which names the class on
       // stderr when it does not know it.
       if (!res.headersSent) {
-        writeJson(res, internalErrorResponse(null, exc, mcp.vault, mcp.reach));
+        writeJson(res, ops.internalErrorResponse(null, exc, mcp.vault, mcp.reach));
       } else {
         res.end();
       }
@@ -267,18 +284,20 @@ async function closeHttp(
   return outcome;
 }
 
-export async function serveHttp(
-  ctx: MCPServerOptions,
+export async function serveHttp<R extends TransportRuntime>(
+  assembly: McpAssembly<R>,
+  ctx: TransportServerContext,
   opts: ServeHttpOptions = {},
-  runtimeOpts: MCPServerRuntimeOptions = {},
+  runtimeOpts?: R,
 ): Promise<number> {
-  const handle = await startHttp(ctx, opts, runtimeOpts);
+  const handle = await startHttp(assembly, ctx, opts, runtimeOpts);
   await once(handle.server, "close");
   return 0;
 }
 
 async function handleHttpRequest(
-  mcp: MCPServer,
+  mcp: McpEndpoint,
+  responses: TransportResponses,
   apiKey: string | null,
   configTokensRequired: boolean,
   boundHost: string,
@@ -363,7 +382,7 @@ async function handleHttpRequest(
   try {
     raw = await readBody(req);
   } catch (exc) {
-    writeJson(res, errorResponse(null, INVALID_REQUEST, (exc as Error).message));
+    writeJson(res, responses.errorResponse(null, INVALID_REQUEST, (exc as Error).message));
     return;
   }
 
@@ -371,13 +390,16 @@ async function handleHttpRequest(
   try {
     request = JSON.parse(raw);
   } catch (exc) {
-    writeJson(res, errorResponse(null, PARSE_ERROR, `invalid JSON: ${(exc as Error).message}`));
+    writeJson(
+      res,
+      responses.errorResponse(null, PARSE_ERROR, `invalid JSON: ${(exc as Error).message}`),
+    );
     return;
   }
   if (Array.isArray(request)) {
     writeJson(
       res,
-      errorResponse(
+      responses.errorResponse(
         null,
         INVALID_REQUEST,
         "batch requests are not supported by the 2025-06-18 spec",
@@ -386,7 +408,7 @@ async function handleHttpRequest(
     return;
   }
   if (typeof request !== "object" || request === null) {
-    writeJson(res, errorResponse(null, INVALID_REQUEST, "request must be an object"));
+    writeJson(res, responses.errorResponse(null, INVALID_REQUEST, "request must be an object"));
     return;
   }
 
@@ -401,7 +423,7 @@ async function handleHttpRequest(
     return;
   }
   // No `mcp-session-id`. The header is a promise of per-session state, and
-  // this transport has none: one MCPServer instance serves every request
+  // this transport has none: one server instance serves every request
   // (see `startHttp`) and nothing is keyed by a session. What a request
   // carries instead is the credential-minted identity, threaded through
   // dispatch as a parameter - so the id that used to be minted here would
@@ -470,7 +492,7 @@ interface HttpAuth {
  * with no requirement and no presented credential reads nothing.
  */
 function authenticateHttpRequest(
-  mcp: MCPServer,
+  mcp: McpEndpoint,
   apiKey: string | null,
   configTokensRequired: boolean,
   boundHost: string,

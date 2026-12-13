@@ -12,6 +12,7 @@
 
 import { installMcpFaultGuard } from "../../../src/cli/mcp-fault-guard.ts";
 import { serveStdio } from "../../../src/mcp/stdio.ts";
+import { MCP_ASSEMBLY } from "../../../src/mcp/server.ts";
 
 const vault = process.argv[2];
 if (vault === undefined) throw new Error("usage: serve-with-rejection.ts <vault>");
@@ -19,6 +20,7 @@ if (vault === undefined) throw new Error("usage: serve-with-rejection.ts <vault>
 const guard = installMcpFaultGuard();
 try {
   process.exitCode = await serveStdio(
+    MCP_ASSEMBLY,
     { vault },
     {
       onStart: () => {

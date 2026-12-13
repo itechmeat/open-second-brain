@@ -30,6 +30,7 @@ import type { WatchModuleState } from "../../../src/mcp/shared/watch-module.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { helloFor, openShared, type SharedTestClient } from "../../helpers/shared-client.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
+import { MCP_ASSEMBLY } from "../../../src/mcp/server.ts";
 
 const mkTemp = tempDirs();
 const SESSION = "OPEN_SECOND_BRAIN_SESSION_ID";
@@ -162,6 +163,7 @@ async function startFixture(
   const log: string[] = [];
   const events = options.events ?? [];
   const handle = await startSharedServer({
+    assembly: MCP_ASSEMBLY,
     socketPath: socket,
     configPath: process.env["OPEN_SECOND_BRAIN_CONFIG"] ?? "",
     root: SHARED_CODE_ROOT,
@@ -612,6 +614,7 @@ describe("shared server: hand-over order", () => {
     const order: string[] = [];
     let state: WatchModuleState = { state: "on", mode: "held", address: null, since: "x" };
     const handle = await startSharedServer({
+      assembly: MCP_ASSEMBLY,
       socketPath: join(dir, "s.sock"),
       configPath: process.env["OPEN_SECOND_BRAIN_CONFIG"] ?? "",
       root: SHARED_CODE_ROOT,
@@ -653,6 +656,7 @@ describe("shared server: no session is welcomed by a process on its way out", ()
     const socket = join(dir, "s.sock");
     let state: WatchModuleState = { state: "on", mode: "auto", address: null, since: "x" };
     const handle = await startSharedServer({
+      assembly: MCP_ASSEMBLY,
       socketPath: socket,
       configPath: process.env["OPEN_SECOND_BRAIN_CONFIG"] ?? "",
       root: SHARED_CODE_ROOT,

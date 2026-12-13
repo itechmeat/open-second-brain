@@ -14,7 +14,7 @@
  *    connection's scope, tool window, harness and folder are exactly what
  *    a process of its own would have had, and refuses what a process of
  *    its own would refuse;
- * 2. builds one `MCPServer` per connection, with its own tool table, at
+ * 2. builds one MCP server per connection, with its own tool table, at
  *    local reach (the socket's folder admits only this OS user, the same
  *    fact that makes stdio local), and serves it with the stdio loop;
  * 3. runs every request of the connection inside `runInConnection`, and
@@ -39,6 +39,11 @@ import {
   type DrainOutcome,
   handedOverSocketPath,
   SOCKET_PATH_MAX_BYTES,
+  requireAssembly,
+  TRANSPORT_NAME,
+  type McpAssembly,
+  type McpEndpoint,
+  type TransportRuntime,
 } from "../../core/serving/index.ts";
 import { lstatSync, renameSync, unlinkSync } from "node:fs";
 import { createServer, type Server, type Socket } from "node:net";
@@ -51,7 +56,6 @@ import {
   runInConnection,
   type ConnectionContext,
 } from "../../core/runtime/connection-context.ts";
-import { MCPServer } from "../server.ts";
 import {
   ReadSlots,
   SHARED_READ_CONCURRENCY,
@@ -87,7 +91,27 @@ export const SHARED_QUIET_COLLECT_MS = 10_000;
 /** The launch of one connection this process serves. */
 export type ServedLaunch = Extract<McpLaunch, { kind: "serve" }>;
 
+/**
+ * The runtime options the shared process gives every connection's server:
+ * the facts of that connection's launch.
+ */
+export interface SharedServerRuntime extends TransportRuntime {
+  readonly scope: ServedLaunch["scope"];
+  readonly serverName: ServedLaunch["serverName"];
+  readonly capabilityWindow: ServedLaunch["capabilityWindow"];
+  readonly hostTarget: ServedLaunch["hostTarget"];
+  readonly harness: ServedLaunch["harness"];
+  readonly workspaceDir: ServedLaunch["workspaceDir"];
+  readonly keepsOutdatedMark: boolean;
+}
+
 export interface SharedServerOptions {
+  /**
+   * The MCP operations every connection's server is built and answered
+   * with (`core/serving/transport-contract.ts`). Required: the command
+   * line supplies the real ones after it took the lock.
+   */
+  readonly assembly: McpAssembly<SharedServerRuntime>;
   readonly socketPath: string;
   /** The machine config this process serves (absolute). */
   readonly configPath: string;
@@ -104,10 +128,10 @@ export interface SharedServerOptions {
     err: (text: string) => void,
   ) => Promise<McpLaunch | number>;
   /**
-   * Builds the server of one connection. Defaults to the product's
-   * `MCPServer`; tests pass one whose handlers they control.
+   * Builds the server of one connection. Defaults to the server
+   * {@link assembly} builds; tests pass one whose handlers they control.
    */
-  readonly makeServer?: (launch: ServedLaunch, send: (frame: object) => void) => MCPServer;
+  readonly makeServer?: (launch: ServedLaunch, send: (frame: object) => void) => McpEndpoint;
   /**
    * The start-up maintenance of a session (the vault refresh, with the
    * content repairs' start check): called in a full-scope connection's own
@@ -336,6 +360,7 @@ export function absolutePathFlags(argv: readonly string[], cwd: string): string[
  * single-instance lock and has removed a stale socket file.
  */
 export async function startSharedServer(opts: SharedServerOptions): Promise<SharedServerHandle> {
+  const assembly = requireAssembly(opts.assembly, TRANSPORT_NAME.shared);
   installConnectionScopedProcess();
   const libc = opts.takeOver === false ? null : await loadLibc();
   const startedAt = new Date().toISOString();
@@ -576,12 +601,12 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
         writeFrame(channel.output, frame as Parameters<typeof writeFrame>[1]);
       }
     };
-    let mcp: MCPServer;
+    let mcp: McpEndpoint;
     try {
       mcp = runInConnection(context, () =>
         opts.makeServer !== undefined
           ? opts.makeServer(served, send)
-          : new MCPServer(
+          : assembly.createServer(
               { vault: served.vault, configPath: served.config, repoRoot: served.repoRoot },
               {
                 scope: served.scope,
@@ -591,9 +616,8 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
                 harness: served.harness,
                 workspaceDir: served.workspaceDir,
                 keepsOutdatedMark: true,
-                sendNotification: send,
-                reach: STDIO_TRANSPORT_REACH,
               },
+              { sendNotification: send, reach: STDIO_TRANSPORT_REACH },
             ),
       );
     } catch (exc) {
@@ -627,6 +651,7 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
 
     try {
       await serveStdio(
+        assembly,
         { vault: served.vault, configPath: served.config, repoRoot: served.repoRoot },
         {
           stdin: channel.input,

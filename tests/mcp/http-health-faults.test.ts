@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { startHttp, type HttpServerHandle } from "../../src/mcp/http.ts";
+import { MCP_ASSEMBLY } from "../../src/mcp/server.ts";
 
 const temps: string[] = [];
 const handles: HttpServerHandle[] = [];
@@ -24,6 +25,7 @@ async function serve(faultCounts?: () => McpFaultCounts): Promise<HttpServerHand
   const vault = mkdtempSync(join(tmpdir(), "o2b-mcp-health-faults-"));
   temps.push(vault);
   const handle = await startHttp(
+    MCP_ASSEMBLY,
     { vault },
     { port: 0, ...(faultCounts !== undefined ? { faultCounts } : {}) },
   );

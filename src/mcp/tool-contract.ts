@@ -13,7 +13,7 @@
  */
 
 import { resolvedTransportReach, type TransportReach } from "../core/graph/transport-reach.ts";
-import type { ToolScope } from "../core/serving/index.ts";
+import type { RequestIdentity, ToolScope } from "../core/serving/index.ts";
 import type { OutputSchema } from "./output-contract.ts";
 import type { ArtifactStore } from "./artifact-store.ts";
 import type { ProgressSink } from "../core/brain/progress.ts";
@@ -98,16 +98,12 @@ export interface RuleScopeSources {
  * The per-request identity a transport resolved from a credential
  * (write-side-trust, Task 7). The HTTP transport mints it from the
  * presented bearer token or shared key; stdio and the CLI bridge pass
- * none and keep the config-derived identity.
- *
- * It lives on this leaf module because the context carries it and every
- * writer tool reads it off the context; `./server.ts` re-exports the
- * type so the transport-facing spelling does not move.
+ * none and keep the config-derived identity. Declared with the transport
+ * contract below both entry units (`core/serving/transport-contract.ts`);
+ * the context carries it and every writer tool reads it off the context
+ * under this name.
  */
-export interface RequestIdentity {
-  readonly agent: string;
-  readonly via: "token" | "shared-key";
-}
+export type { RequestIdentity };
 
 /**
  * Why the vault a context serves cannot be reached, when it cannot: a

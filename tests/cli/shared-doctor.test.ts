@@ -19,6 +19,7 @@ import { takeSharedLock, type SharedLock } from "../../src/mcp/shared/lock.ts";
 import { startSharedServer, type SharedServerHandle } from "../../src/mcp/shared/server.ts";
 import { helloFor, openShared } from "../helpers/shared-client.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
+import { MCP_ASSEMBLY } from "../../src/mcp/server.ts";
 
 const mkTemp = tempDirs();
 const servers: SharedServerHandle[] = [];
@@ -85,6 +86,7 @@ describe.skipIf(!posix)("o2b doctor: the shared MCP process", () => {
     if (lock === "held" || lock === "unavailable") throw new Error(`lock ${lock}`);
     locks.push(lock);
     const handle = await startSharedServer({
+      assembly: MCP_ASSEMBLY,
       socketPath: paths.socket,
       configPath: s.config,
       root: SHARED_CODE_ROOT,
@@ -122,6 +124,7 @@ describe.skipIf(!posix)("o2b doctor: the shared MCP process", () => {
     if (lock === "held" || lock === "unavailable") throw new Error(`lock ${lock}`);
     locks.push(lock);
     const handle = await startSharedServer({
+      assembly: MCP_ASSEMBLY,
       socketPath: paths.socket,
       configPath: s.config,
       root: SHARED_CODE_ROOT,
@@ -184,6 +187,7 @@ describe.skipIf(!posix)("o2b doctor: the shared MCP process", () => {
     const lock = await takeSharedLock(paths.lock);
     if (lock === "held" || lock === "unavailable") throw new Error(`lock ${lock}`);
     const handle = await startSharedServer({
+      assembly: MCP_ASSEMBLY,
       socketPath: paths.socket,
       configPath: s.config,
       root: SHARED_CODE_ROOT,

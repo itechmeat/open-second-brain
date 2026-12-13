@@ -15,15 +15,28 @@
  * write still parked behind them - and only then closes the reader.
  * Nothing here handles a signal - that
  * belongs to the CLI, which owns the process (`src/cli/mcp-drain.ts`).
+ *
+ * The server and the error answers come from the `McpAssembly` the caller
+ * supplies (`core/serving/transport-contract.ts`), so this module imports
+ * no MCP assembly.
  */
 
-import type { DrainOutcome } from "../core/serving/index.ts";
+import {
+  INVALID_REQUEST,
+  PARSE_ERROR,
+  requireAssembly,
+  TRANSPORT_NAME,
+  type DrainOutcome,
+  type JsonRpcNotification,
+  type JsonRpcResponse,
+  type McpAssembly,
+  type McpEndpoint,
+  type TransportRuntime,
+  type TransportServerContext,
+} from "../core/serving/index.ts";
 import { createInterface } from "node:readline";
 import type { Readable, Writable } from "node:stream";
 
-import { MCPServer, type MCPServerOptions, type MCPServerRuntimeOptions } from "./server.ts";
-import { errorResponse, internalErrorResponse, type JsonRpcResponse } from "./server.ts";
-import { INVALID_REQUEST, PARSE_ERROR, type JsonRpcNotification } from "./protocol.ts";
 import { RequestDrain, resolveDrainDeadlineMs } from "./drain.ts";
 import { ORIGIN_CHANNEL, setOriginChannel } from "../core/origin-channel.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../core/graph/transport-reach.ts";
@@ -100,7 +113,7 @@ export interface ServeStdioOptions {
    * process of its own leaves this unset: the built server is how the
    * transport facts get set after the caller's options.
    */
-  readonly server?: MCPServer;
+  readonly server?: McpEndpoint;
   /**
    * The write gate this loop's writes pass through; a gate of its own when
    * absent. The shared MCP process hands every connection's loop the ONE
@@ -232,7 +245,7 @@ export class ReadSlots {
  * batch requests (an array at the top level) yield a `-32600` invalid-request
  * response, matching the 2025-06-18 spec which removed batch support.
  *
- * Reads (everything `MCPServer.classifiesWrite` declines) are dispatched
+ * Reads (everything the server's `classifiesWrite` declines) are dispatched
  * without being awaited, up to {@link STDIO_READ_CONCURRENCY} in flight;
  * the loop backpressures on a free slot before reading further lines.
  * Writes run one at a time through {@link WriteGate}. Every response is
@@ -241,11 +254,13 @@ export class ReadSlots {
  * gate - so a drain that starts while the write is parked waits for it,
  * and no request is marked finished before its answer frame is queued.
  */
-export async function serveStdio(
-  ctx: MCPServerOptions,
+export async function serveStdio<R extends TransportRuntime>(
+  assembly: McpAssembly<R>,
+  ctx: TransportServerContext,
   ioOpts: ServeStdioOptions = {},
-  runtimeOpts: MCPServerRuntimeOptions = {},
+  runtimeOpts?: R,
 ): Promise<number> {
+  const ops = requireAssembly(assembly, TRANSPORT_NAME.stdio);
   // This process serves MCP tool calls, so it claims the `mcp-tool`
   // origin channel for every record written under it (Unit C). Claimed at
   // the TRANSPORT and not in the `MCPServer` constructor: `o2b tool-call`
@@ -264,8 +279,7 @@ export async function serveStdio(
   // this constructor on purpose; see its docblock.
   const server =
     ioOpts.server ??
-    new MCPServer(ctx, {
-      ...runtimeOpts,
+    ops.createServer(ctx, runtimeOpts, {
       sendNotification: (notification) => writeFrame(stdout, notification),
       // A transport fact, so it is set after the caller's options for the
       // same reason `sendNotification` is: a runtime option must not be
@@ -338,7 +352,10 @@ export async function serveStdio(
       // than an `id: null` error, and this catch-all mirrors that instead
       // of writing a response to a frame that was never a request.
       if ("id" in request) {
-        writeFrame(stdout, internalErrorResponse(request["id"], exc, server.vault, server.reach));
+        writeFrame(
+          stdout,
+          ops.internalErrorResponse(request["id"], exc, server.vault, server.reach),
+        );
         wrote = true;
       }
     } finally {
@@ -452,14 +469,14 @@ export async function serveStdio(
       } catch (exc) {
         writeFrame(
           stdout,
-          errorResponse(null, PARSE_ERROR, `invalid JSON: ${(exc as Error).message}`),
+          ops.errorResponse(null, PARSE_ERROR, `invalid JSON: ${(exc as Error).message}`),
         );
         continue;
       }
       if (Array.isArray(request)) {
         writeFrame(
           stdout,
-          errorResponse(
+          ops.errorResponse(
             null,
             INVALID_REQUEST,
             "batch requests are not supported by the 2025-06-18 spec",
@@ -468,7 +485,7 @@ export async function serveStdio(
         continue;
       }
       if (typeof request !== "object" || request === null) {
-        writeFrame(stdout, errorResponse(null, INVALID_REQUEST, "request must be an object"));
+        writeFrame(stdout, ops.errorResponse(null, INVALID_REQUEST, "request must be an object"));
         continue;
       }
       const record = request as Record<string, unknown>;
@@ -544,14 +561,15 @@ export function writeFrame(out: Writable, frame: OutboundFrame): void {
  * the unsolicited frames would report the progress feature as absent
  * wherever it is used, which is the failure mode this release is about.
  */
-export async function serveStdioFromString(
-  ctx: MCPServerOptions,
+export async function serveStdioFromString<R extends TransportRuntime>(
+  assembly: McpAssembly<R>,
+  ctx: TransportServerContext,
   input: string,
-  opts: MCPServerRuntimeOptions = {},
+  opts?: R,
 ): Promise<string> {
+  const ops = requireAssembly(assembly, TRANSPORT_NAME.stdio);
   const out: string[] = [];
-  const server = new MCPServer(ctx, {
-    ...opts,
+  const server = ops.createServer(ctx, opts, {
     sendNotification: (notification) => out.push(frameLine(notification)),
     reach: STDIO_TRANSPORT_REACH,
   });
@@ -563,14 +581,14 @@ export async function serveStdioFromString(
       request = JSON.parse(line);
     } catch (exc) {
       out.push(
-        frameLine(errorResponse(null, PARSE_ERROR, `invalid JSON: ${(exc as Error).message}`)),
+        frameLine(ops.errorResponse(null, PARSE_ERROR, `invalid JSON: ${(exc as Error).message}`)),
       );
       continue;
     }
     if (Array.isArray(request)) {
       out.push(
         frameLine(
-          errorResponse(
+          ops.errorResponse(
             null,
             INVALID_REQUEST,
             "batch requests are not supported by the 2025-06-18 spec",
@@ -580,7 +598,7 @@ export async function serveStdioFromString(
       continue;
     }
     if (typeof request !== "object" || request === null) {
-      out.push(frameLine(errorResponse(null, INVALID_REQUEST, "request must be an object")));
+      out.push(frameLine(ops.errorResponse(null, INVALID_REQUEST, "request must be an object")));
       continue;
     }
     // Sequential on purpose, and not because the transport serializes -

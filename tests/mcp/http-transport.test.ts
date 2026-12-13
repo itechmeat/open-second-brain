@@ -8,6 +8,7 @@ import { JSONRPC_VERSION, PROTOCOL_VERSION, startHttp } from "../../src/mcp/inde
 import { MCPServer } from "../../src/mcp/server.ts";
 import { mintAgentToken } from "../../src/core/brain/secrets/token-store.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
+import { MCP_ASSEMBLY } from "../../src/mcp/server.ts";
 
 interface RawResponse {
   readonly status: number;
@@ -87,11 +88,13 @@ async function post(
 
 describe("Streamable HTTP MCP transport", () => {
   test("refuses to bind a non-loopback host without an API key", async () => {
-    await expect(startHttp({ vault }, { host: "0.0.0.0", port: 0 })).rejects.toThrow(/api-key/i);
+    await expect(startHttp(MCP_ASSEMBLY, { vault }, { host: "0.0.0.0", port: 0 })).rejects.toThrow(
+      /api-key/i,
+    );
   });
 
   test("starts on loopback without an API key (guards are the baseline)", async () => {
-    const handle = await startHttp({ vault }, { host: "127.0.0.1", port: 0 });
+    const handle = await startHttp(MCP_ASSEMBLY, { vault }, { host: "127.0.0.1", port: 0 });
     try {
       const res = await post(
         handle.url,
@@ -106,7 +109,11 @@ describe("Streamable HTTP MCP transport", () => {
   });
 
   test("GET /health returns 200 without a bearer", async () => {
-    const handle = await startHttp({ vault }, { apiKey: "secret", host: "127.0.0.1", port: 0 });
+    const handle = await startHttp(
+      MCP_ASSEMBLY,
+      { vault },
+      { apiKey: "secret", host: "127.0.0.1", port: 0 },
+    );
     try {
       const res = await rawRequest(`${handle.url}/health`, { method: "GET" });
       expect(res.status).toBe(200);
@@ -117,7 +124,11 @@ describe("Streamable HTTP MCP transport", () => {
   });
 
   test("rejects a mismatched Host header (DNS-rebinding guard)", async () => {
-    const handle = await startHttp({ vault }, { apiKey: "secret", host: "127.0.0.1", port: 0 });
+    const handle = await startHttp(
+      MCP_ASSEMBLY,
+      { vault },
+      { apiKey: "secret", host: "127.0.0.1", port: 0 },
+    );
     try {
       const res = await rawRequest(handle.url, {
         method: "POST",
@@ -132,7 +143,11 @@ describe("Streamable HTTP MCP transport", () => {
   });
 
   test("rejects a cross-origin Origin header", async () => {
-    const handle = await startHttp({ vault }, { apiKey: "secret", host: "127.0.0.1", port: 0 });
+    const handle = await startHttp(
+      MCP_ASSEMBLY,
+      { vault },
+      { apiKey: "secret", host: "127.0.0.1", port: 0 },
+    );
     try {
       const res = await rawRequest(handle.url, {
         method: "POST",
@@ -156,7 +171,11 @@ describe("Streamable HTTP MCP transport", () => {
     // bearer; the DNS-rebinding Host/Origin guard (a loopback-only concern)
     // must not reject the machine's real IP / DNS Host, which would make
     // 0.0.0.0 unusable. We connect over loopback but present a foreign Host.
-    const handle = await startHttp({ vault }, { apiKey: "secret", host: "0.0.0.0", port: 0 });
+    const handle = await startHttp(
+      MCP_ASSEMBLY,
+      { vault },
+      { apiKey: "secret", host: "0.0.0.0", port: 0 },
+    );
     try {
       const res = await rawRequest(`http://127.0.0.1:${handle.port}`, {
         method: "POST",
@@ -175,7 +194,11 @@ describe("Streamable HTTP MCP transport", () => {
   });
 
   test("a non-loopback bind still enforces the bearer", async () => {
-    const handle = await startHttp({ vault }, { apiKey: "secret", host: "0.0.0.0", port: 0 });
+    const handle = await startHttp(
+      MCP_ASSEMBLY,
+      { vault },
+      { apiKey: "secret", host: "0.0.0.0", port: 0 },
+    );
     try {
       const res = await rawRequest(`http://127.0.0.1:${handle.port}`, {
         method: "POST",
@@ -189,7 +212,11 @@ describe("Streamable HTTP MCP transport", () => {
   });
 
   test("accepts a loopback Origin", async () => {
-    const handle = await startHttp({ vault }, { apiKey: "secret", host: "127.0.0.1", port: 0 });
+    const handle = await startHttp(
+      MCP_ASSEMBLY,
+      { vault },
+      { apiKey: "secret", host: "127.0.0.1", port: 0 },
+    );
     try {
       const res = await rawRequest(handle.url, {
         method: "POST",
@@ -208,7 +235,11 @@ describe("Streamable HTTP MCP transport", () => {
   });
 
   test("uses generic 401 for missing and wrong API keys", async () => {
-    const handle = await startHttp({ vault }, { apiKey: "secret", host: "127.0.0.1", port: 0 });
+    const handle = await startHttp(
+      MCP_ASSEMBLY,
+      { vault },
+      { apiKey: "secret", host: "127.0.0.1", port: 0 },
+    );
     try {
       const req = rpc("ping", 1);
       const missing = await post(handle.url, req);
@@ -223,7 +254,11 @@ describe("Streamable HTTP MCP transport", () => {
   });
 
   test("the bearer accepts any run of whitespace before the key and nothing after it", async () => {
-    const handle = await startHttp({ vault }, { apiKey: "secret", host: "127.0.0.1", port: 0 });
+    const handle = await startHttp(
+      MCP_ASSEMBLY,
+      { vault },
+      { apiKey: "secret", host: "127.0.0.1", port: 0 },
+    );
     try {
       const send = (authorization: string) =>
         fetch(handle.url, {
@@ -243,7 +278,11 @@ describe("Streamable HTTP MCP transport", () => {
   });
 
   test("authenticated initialize and tools/list round-trip through JSON responses", async () => {
-    const handle = await startHttp({ vault }, { apiKey: "secret", host: "127.0.0.1", port: 0 });
+    const handle = await startHttp(
+      MCP_ASSEMBLY,
+      { vault },
+      { apiKey: "secret", host: "127.0.0.1", port: 0 },
+    );
     try {
       const initRes = await post(
         handle.url,
@@ -270,7 +309,11 @@ describe("Streamable HTTP MCP transport", () => {
   });
 
   test("returns one SSE event when the client accepts event-stream", async () => {
-    const handle = await startHttp({ vault }, { apiKey: "secret", host: "127.0.0.1", port: 0 });
+    const handle = await startHttp(
+      MCP_ASSEMBLY,
+      { vault },
+      { apiKey: "secret", host: "127.0.0.1", port: 0 },
+    );
     try {
       const res = await post(handle.url, rpc("ping", 3), {
         key: "secret",
@@ -287,7 +330,11 @@ describe("Streamable HTTP MCP transport", () => {
   });
 
   test("rejects JSON-RPC batch bodies like stdio", async () => {
-    const handle = await startHttp({ vault }, { apiKey: "secret", host: "127.0.0.1", port: 0 });
+    const handle = await startHttp(
+      MCP_ASSEMBLY,
+      { vault },
+      { apiKey: "secret", host: "127.0.0.1", port: 0 },
+    );
     try {
       const res = await post(handle.url, [rpc("ping", 1)], { key: "secret" });
       const body = await responseJson(res);
@@ -309,7 +356,11 @@ describe("Streamable HTTP MCP transport", () => {
       lines.push(String(chunk));
       return true;
     });
-    const handle = await startHttp({ vault }, { apiKey: "secret", host: "127.0.0.1", port: 0 });
+    const handle = await startHttp(
+      MCP_ASSEMBLY,
+      { vault },
+      { apiKey: "secret", host: "127.0.0.1", port: 0 },
+    );
     try {
       const res = await post(handle.url, rpc("ping", 4), { key: "secret" });
       const body = await responseJson(res);
@@ -333,7 +384,7 @@ describe("Streamable HTTP MCP transport", () => {
 describe("HTTP transport with a minted agent token", () => {
   test("a minted token round-trips initialize and tools/list like the shared key", async () => {
     const { tokenMaterial } = mintAgentToken(vault, "mcp_token_transport", "transport-agent");
-    const handle = await startHttp({ vault }, { host: "127.0.0.1", port: 0 });
+    const handle = await startHttp(MCP_ASSEMBLY, { vault }, { host: "127.0.0.1", port: 0 });
     try {
       const initRes = await post(
         handle.url,
@@ -354,6 +405,7 @@ describe("HTTP transport with a minted agent token", () => {
   test("a token through x-api-key authenticates; an unknown credential does not", async () => {
     const { tokenMaterial } = mintAgentToken(vault, "mcp_token_transport", "transport-agent");
     const handle = await startHttp(
+      MCP_ASSEMBLY,
       { vault },
       { apiKey: fakeCredential("hdr", "-key-", "44b2"), host: "127.0.0.1", port: 0 },
     );

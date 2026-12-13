@@ -31,6 +31,7 @@ import { RequestDrain } from "../../src/mcp/drain.ts";
 import { MCPServer, type JsonRpcRequest, type JsonRpcResponse } from "../../src/mcp/server.ts";
 import { INTERNAL_ERROR, JSONRPC_VERSION, PROTOCOL_VERSION } from "../../src/mcp/protocol.ts";
 import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { MCP_ASSEMBLY } from "../../src/mcp/server.ts";
 
 const temps: string[] = [];
 
@@ -140,6 +141,7 @@ function startScripted(opts: { drainDeadlineMs?: number } = {}): {
   const server = new ScriptedServer({ vault: tempVault() });
   let drain: RequestDrain | undefined;
   const loop = serveStdio(
+    MCP_ASSEMBLY,
     { vault: server.vault },
     {
       stdin,
@@ -325,7 +327,7 @@ describe("stdio frame integrity under concurrency", () => {
     const stdout = new PassThrough();
     const collected: string[] = [];
     stdout.on("data", (c: Buffer) => collected.push(c.toString("utf8")));
-    const loop = serveStdio({ vault }, { stdin, stdout });
+    const loop = serveStdio(MCP_ASSEMBLY, { vault }, { stdin, stdout });
     return {
       loop,
       stdin,
@@ -598,7 +600,7 @@ describe("dispatch failures answer their id", () => {
     const chunks: string[] = [];
     stdout.on("data", (c: Buffer) => chunks.push(c.toString("utf8")));
     const server = new ExplodingServer({ vault: tempVault() });
-    const loop = serveStdio({ vault: server.vault }, { stdin, stdout, server });
+    const loop = serveStdio(MCP_ASSEMBLY, { vault: server.vault }, { stdin, stdout, server });
     stdin.write(call(7, READ_TOOL) + "\n" + call(8, READ_TOOL) + "\n");
     stdin.end();
     // The loop resolves cleanly instead of dying on the rejection.
@@ -622,7 +624,7 @@ describe("dispatch failures answer their id", () => {
     const chunks: string[] = [];
     stdout.on("data", (c: Buffer) => chunks.push(c.toString("utf8")));
     const server = new ExplodingServer({ vault: tempVault() });
-    const loop = serveStdio({ vault: server.vault }, { stdin, stdout, server });
+    const loop = serveStdio(MCP_ASSEMBLY, { vault: server.vault }, { stdin, stdout, server });
     const notification = JSON.stringify({
       jsonrpc: JSONRPC_VERSION,
       method: "tools/call",

@@ -54,6 +54,7 @@ import { JSONRPC_VERSION } from "../../src/mcp/protocol.ts";
 // forward would recurse) that fails only while a flag is set.
 import * as payloadModule from "../../src/core/install/payload.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { MCP_ASSEMBLY } from "../../src/mcp/server.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -290,7 +291,7 @@ describe("o2b bootstrap --target codex (adapter model)", () => {
     // rotation must land on its next request, not on a restart.
     let handle: HttpServerHandle | null = null;
     try {
-      handle = await startHttp({ vault }, { host: "127.0.0.1", port: 0 });
+      handle = await startHttp(MCP_ASSEMBLY, { vault }, { host: "127.0.0.1", port: 0 });
       const rpc = (id: number) =>
         JSON.stringify({
           jsonrpc: JSONRPC_VERSION,

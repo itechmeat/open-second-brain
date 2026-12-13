@@ -131,7 +131,7 @@ export async function runSharedProcess(opts: RunSharedOptions): Promise<number> 
     const { installMcpFaultGuard } = await import("./mcp-fault-guard.ts");
     const faults = installMcpFaultGuard();
     try {
-      const { resolveMcpLaunch } = await import("./dispatch.ts");
+      const { loadMcpAssembly, resolveMcpLaunch } = await import("./dispatch.ts");
       const { startSharedServer } = await import("../mcp/shared/server.ts");
       const { installMcpSignalDrain } = await import("./mcp-drain.ts");
       const { setOriginChannel, ORIGIN_CHANNEL } = await import("../core/origin-channel.ts");
@@ -149,6 +149,7 @@ export async function runSharedProcess(opts: RunSharedOptions): Promise<number> 
       let handle: Awaited<ReturnType<typeof startSharedServer>>;
       try {
         handle = await startSharedServer({
+          assembly: await loadMcpAssembly(),
           socketPath: paths.socket,
           configPath,
           root: SHARED_CODE_ROOT,

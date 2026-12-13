@@ -26,6 +26,7 @@ import { startSharedServer, type SharedServerHandle } from "../../src/mcp/shared
 import type { SharedWatchModule, WatchModuleState } from "../../src/mcp/shared/watch-module.ts";
 import { helloFor, openShared, type SharedTestClient } from "../helpers/shared-client.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
+import { MCP_ASSEMBLY } from "../../src/mcp/server.ts";
 
 const mkTemp = tempDirs();
 const servers: SharedServerHandle[] = [];
@@ -89,6 +90,7 @@ async function startAt(
   if (lock === "held" || lock === "unavailable") throw new Error(`lock ${lock}`);
   locks.push(lock);
   const handle = await startSharedServer({
+    assembly: MCP_ASSEMBLY,
     socketPath: socket,
     configPath: options.config ?? process.env["OPEN_SECOND_BRAIN_CONFIG"] ?? "",
     root: options.root ?? SHARED_CODE_ROOT,

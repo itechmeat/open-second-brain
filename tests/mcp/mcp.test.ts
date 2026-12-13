@@ -11,8 +11,8 @@ import {
   SERVER_NAME,
   SERVER_VERSION,
   serveStdioFromString,
-  slugify,
 } from "../../src/mcp/index.ts";
+import { slugify } from "../../src/core/vault.ts";
 import { createPluginRepo, createSandboxVault } from "../helpers/fixtures.ts";
 import { readToolErrorCode } from "../helpers/tool-error-envelope.ts";
 import { REDACTION_PLACEHOLDER } from "../../src/core/redactor.ts";
@@ -759,7 +759,7 @@ describe("stdio loop", () => {
           method: "tools/list",
         }),
       ].join("\n") + "\n";
-    const out = await serveStdioFromString({ vault: tmp }, payload);
+    const out = await serveStdioFromString(MCP_ASSEMBLY, { vault: tmp }, payload);
     const lines = out.trim().split("\n");
     expect(lines.length).toBe(2);
     const init = JSON.parse(lines[0]!);
@@ -778,7 +778,7 @@ describe("stdio loop", () => {
   });
 
   test("returns parse error for invalid JSON", async () => {
-    const out = await serveStdioFromString({ vault: tmp }, "{not json}\n");
+    const out = await serveStdioFromString(MCP_ASSEMBLY, { vault: tmp }, "{not json}\n");
     const r = JSON.parse(out.trim());
     expect(r.error.code).toBe(-32700);
   });
@@ -788,7 +788,7 @@ describe("stdio loop", () => {
       { jsonrpc: JSONRPC_VERSION, id: 1, method: "ping" },
       { jsonrpc: JSONRPC_VERSION, id: 2, method: "ping" },
     ]);
-    const out = await serveStdioFromString({ vault: tmp }, batch + "\n");
+    const out = await serveStdioFromString(MCP_ASSEMBLY, { vault: tmp }, batch + "\n");
     const r = JSON.parse(out.trim());
     expect(r.error.code).toBe(-32600);
     expect(r.error.message.toLowerCase()).toContain("batch");
@@ -875,7 +875,7 @@ describe("serveStdioFromString respects scope+name", () => {
       method: "tools/list",
       params: {},
     });
-    const out = await serveStdioFromString(ctx, `${initReq}\n${listReq}\n`, {
+    const out = await serveStdioFromString(MCP_ASSEMBLY, ctx, `${initReq}\n${listReq}\n`, {
       scope: "writer",
       serverName: "open-second-brain-writer",
     });
@@ -909,7 +909,7 @@ describe("serveStdioFromString respects scope+name", () => {
       method: "initialize",
       params: { protocolVersion: "2025-06-18", capabilities: {} },
     });
-    const out = await serveStdioFromString(ctx, `${initReq}\n`, {
+    const out = await serveStdioFromString(MCP_ASSEMBLY, ctx, `${initReq}\n`, {
       scope: "writer",
       serverName: "open-second-brain-writer",
     });
@@ -922,6 +922,7 @@ describe("serveStdioFromString respects scope+name", () => {
 import { buildInstructions } from "../../src/mcp/instructions.ts";
 import { evaluateToolCapabilities } from "../../src/mcp/capabilities.ts";
 import { buildToolTable } from "../../src/mcp/tools.ts";
+import { MCP_ASSEMBLY } from "../../src/mcp/server.ts";
 
 /**
  * The capability report of a runtime that withholds nothing. The

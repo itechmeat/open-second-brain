@@ -1037,6 +1037,18 @@ function quoteRefusedValue(value: string): string {
 
 export type { McpLaunch } from "../mcp/shared/launch.ts";
 
+/**
+ * The MCP operations the transports are given (`MCP_ASSEMBLY`,
+ * `core/serving/transport-contract.ts`), loaded once a transport is
+ * selected: through the server module this command already loads on
+ * demand, so no transport imports the MCP assembly and no new import of
+ * MCP is added. The shared process takes it from here after its lock.
+ */
+export async function loadMcpAssembly() {
+  const { MCP_ASSEMBLY } = await import("../mcp/server.ts");
+  return MCP_ASSEMBLY;
+}
+
 export async function resolveMcpLaunch(
   argv: string[],
   err: (text: string) => void = (text) => {
@@ -1360,6 +1372,7 @@ async function cmdMcp(argv: string[]): Promise<number> {
         );
       }
       const handle = await http.startHttp(
+        await loadMcpAssembly(),
         { vault, configPath: config, repoRoot },
         { host, port, apiKey, faultCounts: () => faults.counts() },
         {
@@ -1415,6 +1428,7 @@ async function cmdMcp(argv: string[]): Promise<number> {
       vaultRefreshTimer.unref();
       const { serveStdio } = await import("../mcp/stdio.ts");
       const code = await serveStdio(
+        await loadMcpAssembly(),
         { vault, configPath: config, repoRoot },
         {
           onStart: (live) => {

@@ -3,8 +3,10 @@
  * transports share about serving a tool surface, without either entry unit
  * importing the other. Only light facts and string operations are reachable
  * from here: tool scopes, the drain states and their description, the
- * shared process's socket names, key and paths, and the types of a
- * launch's tool window and of the fault counts.
+ * shared process's socket names, key and paths, the types of a
+ * launch's tool window and of the fault counts, the JSON-RPC facts a
+ * transport frames with, and the contract through which a transport is
+ * given its server operations.
  */
 
 export { DRAIN_DEADLINE_ENV, DRAIN_STATE, describeAbandonedRequests } from "./drain-state.ts";
@@ -29,3 +31,33 @@ export {
   SOCKET_PATH_MAX_BYTES,
 } from "./shared-socket.ts";
 export type { SharedPaths } from "./shared-socket.ts";
+export {
+  INTERNAL_ERROR,
+  INVALID_PARAMS,
+  INVALID_REQUEST,
+  JSONRPC_VERSION,
+  METHOD_NOT_FOUND,
+  PARSE_ERROR,
+} from "./json-rpc.ts";
+export type {
+  JsonRpcErrorBody,
+  JsonRpcErrorCode,
+  JsonRpcErrorData,
+  JsonRpcNotification,
+  JsonRpcRequest,
+  JsonRpcResponse,
+} from "./json-rpc.ts";
+export {
+  requireAssembly,
+  TRANSPORT_NAME,
+  TransportAssemblyMissingError,
+} from "./transport-contract.ts";
+export type {
+  McpAssembly,
+  McpEndpoint,
+  RequestIdentity,
+  TransportName,
+  TransportResponses,
+  TransportRuntime,
+  TransportServerContext,
+} from "./transport-contract.ts";

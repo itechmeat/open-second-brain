@@ -22,6 +22,7 @@ import { serveStdio } from "../../src/mcp/stdio.ts";
 import { MCPServer, type JsonRpcRequest, type JsonRpcResponse } from "../../src/mcp/server.ts";
 import { JSONRPC_VERSION, PROTOCOL_VERSION } from "../../src/mcp/protocol.ts";
 import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { MCP_ASSEMBLY } from "../../src/mcp/server.ts";
 
 const temps: string[] = [];
 
@@ -98,6 +99,7 @@ function start(
   const calls: string[][] = [];
   const vault = opts.server?.vault ?? tempVault();
   const done = serveStdio(
+    MCP_ASSEMBLY,
     { vault },
     {
       stdin,

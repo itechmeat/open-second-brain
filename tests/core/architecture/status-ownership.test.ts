@@ -35,6 +35,8 @@ function ownerOf(path: string): string | undefined {
 }
 
 describe("operational status under delivery", () => {
+  const graph = buildGraph(ROOT);
+
   test("the catalogue assigns it to delivery", () => {
     expect(ownerOf(STATUS)).toBe(DELIVERY);
   });
@@ -44,7 +46,6 @@ describe("operational status under delivery", () => {
   });
 
   test("it imports no diagnostic implementation directly", () => {
-    const graph = buildGraph(ROOT);
     const direct = graph.edges
       .filter((edge) => edge.from === STATUS && !edge.external)
       .map((edge) => edge.to);

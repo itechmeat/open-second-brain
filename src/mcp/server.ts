@@ -4,7 +4,16 @@
  * class, including handshake instructions and error semantics.
  */
 
-import type { RuntimeCapabilityWindow, ToolScope } from "../core/serving/index.ts";
+import type {
+  JsonRpcErrorBody,
+  JsonRpcErrorData,
+  JsonRpcRequest,
+  JsonRpcResponse,
+  McpAssembly,
+  RuntimeCapabilityWindow,
+  ToolScope,
+  TransportRuntime,
+} from "../core/serving/index.ts";
 import {
   ConfigReadError,
   discoverConfig,
@@ -186,42 +195,19 @@ export interface MCPServerRuntimeOptions {
   readonly reach?: TransportReach;
 }
 
-export interface JsonRpcRequest {
-  readonly jsonrpc?: string;
-  readonly id?: unknown;
-  readonly method?: unknown;
-  readonly params?: unknown;
-}
-
-export interface JsonRpcResponse {
-  readonly jsonrpc: string;
-  readonly id: unknown;
-  readonly result?: unknown;
-  readonly error?: JsonRpcErrorBody;
-}
-
 /**
- * The per-request identity a transport resolved from a credential
- * (write-side-trust, Task 7). Declared on the tool-contract leaf beside
- * {@link ServerContext.requestIdentity} - the context carries it and
- * every writer tool reads it there - and re-exported here so the
- * transport-facing spelling does not move.
+ * The JSON-RPC frame shapes and the per-request identity are declared
+ * below both entry units (`core/serving/json-rpc.ts`,
+ * `core/serving/transport-contract.ts`), where the transports read them;
+ * MCP code keeps reading them here under the same names.
  */
-export type { RequestIdentity };
-
-/**
- * The `error` member of a JSON-RPC answer. `data` is always present and
- * always carries the string code, because {@link errorResponse} is the
- * one builder and adds it when the thrower did not.
- */
-export interface JsonRpcErrorBody {
-  readonly code: JsonRpcErrorCode;
-  readonly message: string;
-  readonly data: JsonRpcErrorData;
-}
-
-/** `error.data`: the thrower's record plus the stable string code. */
-export type JsonRpcErrorData = MCPErrorData & { readonly code: string };
+export type {
+  JsonRpcErrorBody,
+  JsonRpcErrorData,
+  JsonRpcRequest,
+  JsonRpcResponse,
+  RequestIdentity,
+};
 
 /** The refusal a vault-adapter tool gives on a server with no vault. */
 function vaultRequired(tool: string | undefined): MCPError {
@@ -1146,3 +1132,20 @@ function redactedErrorMessage(raw: string, vault: string | null, reach: Transpor
 // Re-exports so callers that previously imported these names from
 // `open_second_brain.mcp` keep working.
 export { PROTOCOL_VERSION, SERVER_NAME, SERVER_VERSION, JSONRPC_VERSION };
+
+/**
+ * The MCP operations a transport is given (`core/serving/transport-contract.ts`):
+ * build an {@link MCPServer}, and answer an error through the one builder.
+ * The command line supplies it where it already loads this module, so the
+ * transports import no MCP assembly.
+ */
+export const MCP_ASSEMBLY: McpAssembly<MCPServerRuntimeOptions> = Object.freeze({
+  createServer: (
+    context: MCPServerOptions,
+    runtime: MCPServerRuntimeOptions | undefined,
+    facts: TransportRuntime,
+  ) => new MCPServer(context, { ...runtime, ...facts }),
+  errorResponse: (requestId: unknown, code: JsonRpcErrorCode, message: string) =>
+    errorResponse(requestId, code, message),
+  internalErrorResponse,
+});
