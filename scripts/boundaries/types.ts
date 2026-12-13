@@ -157,3 +157,9 @@ export const EMPTY_POLICY: BoundaryPolicy = Object.freeze({
   hostPaths: Object.freeze([]),
   shims: new Set<string>(),
 });
+
+/** Code unit order of two strings, the order of every sorted list of the program. */
+export function compareCodeUnits(a: string, b: string): number {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+}

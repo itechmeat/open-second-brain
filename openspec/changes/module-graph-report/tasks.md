@@ -58,9 +58,9 @@ Nothing else changes in any phase: no file under `src/`, `docs/`, `.githooks/`, 
 
 ## 4. Resolution, graph, cycles, directions, breaches (design Decisions 5, 6 and 8; spec "Relative specifiers resolve exactly as written", "Targets are named as the conventions name them", "Importers outside the source tree are part of the graph", "Cycles are maximal components at file level and at unit level", "Unit cycles are computed without the flat roots and again with them", "Direction faults are found", "Breaches are produced in the two shapes of a baseline entry")
 
-- [ ] 4.1 Test first: `tests/scripts/boundaries-graph.test.ts` with every case of the table of Decision 5, the six cases of Decision 6 and the six cases of Decision 8. Run it and see it fail.
-- [ ] 4.2 Create `scripts/boundaries/resolve.ts` (the seven items of Decision 5 in their order), `graph.ts` (with `exactFileExists`, `IMPORTER_ROOTS` and the `visit` option), `cycles.ts`, `directions.ts` and `breaches.ts`. `stronglyConnected` uses an explicit stack. Verified by `bun test tests/scripts/boundaries-graph.test.ts`.
-- [ ] 4.3 `grep -ln 'from "node:path"' scripts/boundaries/*.ts` prints at most `graph.ts` and `tree-files.ts` (rule 6).
+- [x] 4.1 Test first: `tests/scripts/boundaries-graph.test.ts` with every case of the table of Decision 5, the six cases of Decision 6 and the six cases of Decision 8. Run it and see it fail.
+- [x] 4.2 Create `scripts/boundaries/resolve.ts` (the seven items of Decision 5 in their order), `graph.ts` (with `exactFileExists`, `IMPORTER_ROOTS` and the `visit` option), `cycles.ts`, `directions.ts` and `breaches.ts`. `stronglyConnected` uses an explicit stack. Verified by `bun test tests/scripts/boundaries-graph.test.ts`.
+- [x] 4.3 `grep -ln 'from "node:path"' scripts/boundaries/*.ts` prints at most `graph.ts` and `tree-files.ts` (rule 6).
 
 ## 5. Report and entry (design Decisions 9, 10 and 11; spec "The report states the progress numbers", "The report is deterministic", "The report is not a gate", "The run fits a time budget")
 

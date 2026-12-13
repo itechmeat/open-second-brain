@@ -121,3 +121,17 @@ export function partitionUnit(breach: Breach, graph: ModuleGraph): string {
     `partitionUnit: the ${breach.rule} record of ${breach.file} names no file with a unit`,
   );
 }
+
+/**
+ * A lookup of the unit of each source file of `graph`. A path that is
+ * no source file of the graph is refused by name: every end of an edge
+ * between source files is one.
+ */
+export function sourceUnitLookup(graph: ModuleGraph): (path: string) => string {
+  const units = new Map(graph.files.map((facts) => [facts.path, facts.unit]));
+  return (path) => {
+    const unit = units.get(path);
+    if (unit === undefined) throw new Error(`${path} is no source file of the graph`);
+    return unit;
+  };
+}

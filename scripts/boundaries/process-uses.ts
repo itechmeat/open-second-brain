@@ -21,7 +21,7 @@ import {
   specifierImportedName,
 } from "./imports.ts";
 import { declaringScope } from "./scopes.ts";
-import type { ProcessUse } from "./types.ts";
+import { compareCodeUnits, type ProcessUse } from "./types.ts";
 
 /** What `collectProcessUses` reads from one file. */
 export interface ProcessFacts {
@@ -36,10 +36,10 @@ const REQUIRE = "require";
 const DEFAULT_EXPORT = "default";
 const HOMEDIR = "homedir";
 
-const PROCESS_SPECIFIERS: ReadonlySet<string> = new Set(["node:process", "process"]);
+export const PROCESS_SPECIFIERS: ReadonlySet<string> = new Set(["node:process", "process"]);
 const BUN_SPECIFIERS: ReadonlySet<string> = new Set(["bun"]);
 const OS_SPECIFIERS: ReadonlySet<string> = new Set(["node:os", "os"]);
-const CHILD_PROCESS_SPECIFIERS: ReadonlySet<string> = new Set([
+export const CHILD_PROCESS_SPECIFIERS: ReadonlySet<string> = new Set([
   "node:child_process",
   "child_process",
 ]);
@@ -185,13 +185,8 @@ class UseCounter {
   uses(): ProcessUse[] {
     return [...this.counts.entries()]
       .map(([key, { rule, count }]) => ({ rule, form: key.slice(rule.length + 1), count }))
-      .toSorted((a, b) => compare(a.rule, b.rule) || compare(a.form, b.form));
+      .toSorted((a, b) => compareCodeUnits(a.rule, b.rule) || compareCodeUnits(a.form, b.form));
   }
-}
-
-function compare(a: string, b: string): number {
-  if (a === b) return 0;
-  return a < b ? -1 : 1;
 }
 
 /** The global or module an identifier stands for, or `null`. */
