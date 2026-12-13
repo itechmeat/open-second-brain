@@ -1494,10 +1494,14 @@ jobs:
         with:
           bun-version: 1.4.4
 
+      # A push names the base of its range even when no verified plan does,
+      # so the daily audit can chain this run to the push before it.
       - name: Record the run's evidence
         continue-on-error: true
         env:
           NEEDS: ${{ toJSON(needs) }}
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
         run: |
           set -euo pipefail
           printf '%s' "$NEEDS" > "$RUNNER_TEMP/needs.json"
@@ -1505,9 +1509,14 @@ jobs:
           envelope=absent
           [ -f "$RUNNER_TEMP/selection/plan.json" ] && plan="$RUNNER_TEMP/selection/plan.json"
           [ -f "$RUNNER_TEMP/selection/envelope.json" ] && envelope="$RUNNER_TEMP/selection/envelope.json"
+          base=()
+          if [ "$EVENT" = "push" ] && [[ "${BEFORE:-}" =~ ^[0-9a-f]{40}$ ]] \
+            && [[ ! "$BEFORE" =~ ^0+$ ]]; then
+            base=(--base "$BEFORE")
+          fi
           mkdir -p "$RUNNER_TEMP/evidence"
           bun scripts/test-selection-evidence.ts record --plan "$plan" --envelope "$envelope" \
-            --shards-dir "$RUNNER_TEMP/evidence" --results "$RUNNER_TEMP/needs.json" \
+            --shards-dir "$RUNNER_TEMP/evidence" --results "$RUNNER_TEMP/needs.json" "${base[@]}" \
             --out "$RUNNER_TEMP/test-selection-evidence.json"
 
       - name: Keep the run's evidence

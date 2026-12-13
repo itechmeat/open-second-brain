@@ -10,7 +10,7 @@
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { hostPlatform, runAudit } from "../../scripts/test-selection/audit/audit.ts";
 import { buildRecord, shardEvidence } from "../../scripts/test-selection/audit/evidence.ts";
@@ -280,6 +280,48 @@ describe("the evidence commands as the workflow calls them", () => {
     expect(record.auxiliary).toEqual({ changes: "failure" });
     expect(record.platforms.linux.runnerComplete).toBe(false);
     expect(record.platforms.linux.observed).toEqual([]);
+  });
+});
+
+describe.skipIf(process.platform === "win32")("the evidence job names a push's base", () => {
+  const job = (
+    Bun.YAML.parse(readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8")) as {
+      jobs: Record<string, { steps: Array<{ name?: string; run?: string }> }>;
+    }
+  ).jobs["evidence"]!;
+  const script = job.steps.find((step) => step.name === "Record the run's evidence")!.run!;
+
+  async function recordedBase(event: string, before: string): Promise<string | null> {
+    const temp = mkTemp("o2b-daily-evidence-job-");
+    const run = await runShellCase(script, {
+      shell: "bash",
+      cwd: ROOT,
+      env: {
+        PATH: `${dirname(process.execPath)}:${process.env["PATH"] ?? ""}`,
+        HOME: temp,
+        RUNNER_TEMP: temp,
+        NEEDS: JSON.stringify({ changes: { result: "failure", outputs: {} } }),
+        EVENT: event,
+        BEFORE: before,
+        GITHUB_SHA: HEAD,
+        GITHUB_EVENT_NAME: event,
+      },
+      timeoutMs: CLI_SPAWN_BUDGET_MS,
+    });
+    expect({ status: run.status, stderr: run.stderr }).toEqual({ status: 0, stderr: "" });
+    const record = JSON.parse(readFileSync(join(temp, "test-selection-evidence.json"), "utf8")) as {
+      base: string | null;
+    };
+    return record.base;
+  }
+
+  test("a push without a verified plan still records its before commit as the base", async () => {
+    expect(await recordedBase("push", "b".repeat(40))).toBe("b".repeat(40));
+  });
+
+  test("a new branch's zero before and any other event record no base", async () => {
+    expect(await recordedBase("push", "0".repeat(40))).toBeNull();
+    expect(await recordedBase("schedule", "")).toBeNull();
   });
 });
 
