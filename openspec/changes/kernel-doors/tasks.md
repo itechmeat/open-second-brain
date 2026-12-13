@@ -41,8 +41,8 @@ Implementation starts only after the pull request for `chore/relocation-and-veri
 
 ## 1. Contract tests
 
-- [ ] 1.1 For “Named kernel doors”, “Explicit context”, “Explicit vault root” and “Explicit observation time”, establish the surface and interleaving tests of Decision 6. Run `bun test tests/contract/kernel-*.test.ts` and `bunx tsc --noEmit -p .`. On a fresh start the doors are absent. As they appear, demonstrate each behavioural assertion independently of import failures.
-- [ ] 1.2 For “File observations and discovery”, prepare the page and its numbered cases including the seeded generator in `tests/contract/kernel-fs.test.ts`, both population checks and the defective comparator from Decision 6. Add no dependencies. Include the text and integrity cases. Use the existing evidence for the compatibility requirement.
+- [x] 1.1 For “Named kernel doors”, “Explicit context”, “Explicit vault root” and “Explicit observation time”, establish the surface and interleaving tests of Decision 6. Run `bun test tests/contract/kernel-*.test.ts` and `bunx tsc --noEmit -p .`. On a fresh start the doors are absent. As they appear, demonstrate each behavioural assertion independently of import failures.
+- [x] 1.2 For “File observations and discovery”, prepare the page and its numbered cases including the seeded generator in `tests/contract/kernel-fs.test.ts`, both population checks and the defective comparator from Decision 6. Add no dependencies. Include the text and integrity cases. Use the existing evidence for the compatibility requirement.
 
 ## 2. Mechanical relocation
 
@@ -51,9 +51,9 @@ Implementation starts only after the pull request for `chore/relocation-and-veri
 
 ## 3. Doors and context
 
-- [ ] 3.1 Apply Decisions 1 and 3 with the exact bindings of the delta. Check the new files for hidden inputs, mutable state, accidental public helpers and imports of their own door. Confirm the legacy default clock is unreachable through a call without an instant at the new door.
-- [ ] 3.2 Run the section 1 commands again. Require all door cases to pass and no type errors. Run `bun test tests/core/fs-identity.test.ts tests/core/fs-stamp.test.ts tests/core/brain.time.test.ts tests/core/brain/time.test.ts tests/core/brain/content-hash.test.ts tests/core/store/verified-prefixes-mid-read.test.ts`. Require the old static and dynamic calls, child comparison and sole-definition check to pass.
-- [ ] 3.3 Check the tier 1 page against the five promises and the T2 line limit. Check the source and test line limits. A missing promise test or an over-limit file fails this step.
+- [x] 3.1 Apply Decisions 1 and 3 with the exact bindings of the delta. Check the new files for hidden inputs, mutable state, accidental public helpers and imports of their own door. Confirm the legacy default clock is unreachable through a call without an instant at the new door.
+- [x] 3.2 Run the section 1 commands again. Require all door cases to pass and no type errors. Run `bun test tests/core/fs-identity.test.ts tests/core/fs-stamp.test.ts tests/core/brain.time.test.ts tests/core/brain/time.test.ts tests/core/brain/content-hash.test.ts tests/core/store/verified-prefixes-mid-read.test.ts`. Require the old static and dynamic calls, child comparison and sole-definition check to pass.
+- [x] 3.3 Check the tier 1 page against the five promises and the T2 line limit. Check the source and test line limits. A missing promise test or an over-limit file fails this step.
 
 ## 4. Records and published files
 
