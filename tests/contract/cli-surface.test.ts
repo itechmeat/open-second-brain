@@ -8,8 +8,8 @@
  */
 
 import { describe, expect, test } from "bun:test";
-import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
@@ -23,16 +23,11 @@ import {
   CLI_SURFACE_UPDATE_COMMAND,
   renderCliSurface,
   runCliSurface,
-  type CliSurfaceSnapshot,
 } from "../../scripts/cli-surface.ts";
+import { captureRun, encode, snapshotFile, snapshotRunCases } from "../helpers/surface-snapshot.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 
 const mkTemp = tempDirs();
-
-/** The bytes a snapshot file holds for a rendered text. */
-function encode(text: string): Buffer {
-  return Buffer.from(new TextEncoder().encode(text));
-}
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -99,7 +94,7 @@ function withStatusFlag(flagSpec: Record<string, unknown>): CliRootManifest {
 
 describe("the recorded command surface", () => {
   test("the recorded command surface matches the code", () => {
-    const result = run(REPO_ROOT, true);
+    const result = captureRun(runCliSurface, REPO_ROOT, true);
     expect(result.code, result.stderr).toBe(0);
   });
 
@@ -112,7 +107,7 @@ describe("the recorded command surface", () => {
       }
     };
     walk(manifestForJson().commands);
-    const blockLines = readFileSync(fileOf(REPO_ROOT, SURFACE_PATH), "utf8")
+    const blockLines = readFileSync(snapshotFile(REPO_ROOT, SURFACE_PATH), "utf8")
       .split("\n")
       .filter((line) => line.length > 0 && !line.startsWith(" ") && !line.startsWith("#"));
     expect(commands).toBeGreaterThan(100);
@@ -120,8 +115,8 @@ describe("the recorded command surface", () => {
   });
 
   test("the help records are the renderer outputs", () => {
-    expect(readFileSync(fileOf(REPO_ROOT, HELP_PATH))).toEqual(encode(renderHelp()));
-    expect(readFileSync(fileOf(REPO_ROOT, USAGE_PATH))).toEqual(encode(renderUsage()));
+    expect(readFileSync(snapshotFile(REPO_ROOT, HELP_PATH))).toEqual(encode(renderHelp()));
+    expect(readFileSync(snapshotFile(REPO_ROOT, USAGE_PATH))).toEqual(encode(renderUsage()));
     expect(renderHelp().endsWith("\n")).toBe(true);
     expect(renderUsage().endsWith("\n")).toBe(true);
   });
@@ -218,66 +213,27 @@ describe("the renderer", () => {
   }
 });
 
-interface Run {
-  readonly code: number;
-  readonly stdout: string;
-  readonly stderr: string;
-}
-
-function run(root: string, check: boolean, snapshots?: ReadonlyArray<CliSurfaceSnapshot>): Run {
-  let stdout = "";
-  let stderr = "";
-  const code = runCliSurface({
-    root,
-    check,
-    stdout: (text) => (stdout += text),
-    stderr: (text) => (stderr += text),
-    ...(snapshots === undefined ? {} : { snapshots }),
-  });
-  return { code, stdout, stderr };
-}
-
-/** The platform path of a snapshot below a root. */
-function fileOf(root: string, path: string): string {
-  return join(root, ...path.split("/"));
-}
-
-/** A temporary root that the write form filled. */
-function filledRoot(): string {
-  const root = mkTemp("o2b-cli-surface-");
-  expect(run(root, false).code).toBe(0);
-  return root;
-}
-
-function rendered(path: string): string {
-  const snapshot = CLI_SURFACE_SNAPSHOTS.find((entry) => entry.path === path);
-  if (snapshot === undefined) throw new Error(`no snapshot ${path}`);
-  return snapshot.render();
-}
-
 describe("the run function", () => {
-  test("the write form creates the files", () => {
-    const root = mkTemp("o2b-cli-surface-");
-    const result = run(root, false);
-    expect(result.code).toBe(0);
+  const { filledRoot, rendered } = snapshotRunCases({
+    runner: runCliSurface,
+    snapshots: CLI_SURFACE_SNAPSHOTS,
+    mkTemp,
+    tempPrefix: "o2b-cli-surface-",
+    files: {
+      changedLine: { path: SURFACE_PATH, line: 7 },
+      missing: HELP_PATH,
+      truncated: USAGE_PATH,
+      finalLineFeed: HELP_PATH,
+      notUtf8: USAGE_PATH,
+    },
+  });
+
+  test("the snapshots are the three records in order", () => {
     expect(CLI_SURFACE_SNAPSHOTS.map((entry) => entry.path)).toEqual([
       SURFACE_PATH,
       HELP_PATH,
       USAGE_PATH,
     ]);
-    for (const entry of CLI_SURFACE_SNAPSHOTS) {
-      expect(result.stdout).toContain(`wrote ${entry.path}\n`);
-      expect(readFileSync(fileOf(root, entry.path))).toEqual(encode(entry.render()));
-    }
-    const again = run(root, false);
-    for (const entry of CLI_SURFACE_SNAPSHOTS)
-      expect(again.stdout).toContain(`unchanged ${entry.path}\n`);
-  });
-
-  test("the check form passes on what the write form wrote", () => {
-    const result = run(filledRoot(), true);
-    expect(result.code).toBe(0);
-    expect(result.stderr).toBe("");
   });
 
   test("a changed summary in the manifest fails the check", () => {
@@ -289,7 +245,7 @@ describe("the run function", () => {
     const recordedLine = `  summary ${target.summary}`;
     target.summary = `${target.summary} and more`;
     const changedRoot = changed as unknown as CliRootManifest;
-    const result = run(root, true, [
+    const result = captureRun(runCliSurface, root, true, [
       { path: SURFACE_PATH, render: () => renderCliSurface(changedRoot) },
     ]);
     const lineNumber = rendered(SURFACE_PATH).split("\n").indexOf(recordedLine) + 1;
@@ -299,70 +255,5 @@ describe("the run function", () => {
     expect(result.stderr).toContain(`  recorded: ${recordedLine}\n`);
     expect(result.stderr).toContain(`  rendered: ${recordedLine} and more\n`);
     expect(result.stderr).toContain(CLI_SURFACE_UPDATE_COMMAND);
-  });
-
-  test("a changed line fails the check", () => {
-    const root = filledRoot();
-    const file = fileOf(root, SURFACE_PATH);
-    const lines = readFileSync(file, "utf8").split("\n");
-    lines[6] = "changed";
-    writeFileSync(file, lines.join("\n"));
-    const result = run(root, true);
-    expect(result.code).toBe(1);
-    expect(result.stderr).toContain(`${SURFACE_PATH}: differs at line 7\n`);
-    expect(result.stderr).toContain("  recorded: changed\n");
-  });
-
-  test("a missing file fails the check", () => {
-    const root = filledRoot();
-    rmSync(fileOf(root, HELP_PATH));
-    const result = run(root, true);
-    expect(result.code).toBe(1);
-    expect(result.stderr).toContain(`${HELP_PATH}: missing\n`);
-    expect(result.stderr).not.toContain(`${HELP_PATH}: differs at line`);
-  });
-
-  test("a truncated file fails the check", () => {
-    const root = filledRoot();
-    const text = rendered(USAGE_PATH);
-    const lines = text.slice(0, -1).split("\n");
-    writeFileSync(fileOf(root, USAGE_PATH), `${lines.slice(0, -1).join("\n")}\n`);
-    const result = run(root, true);
-    expect(result.code).toBe(1);
-    expect(result.stderr).toContain(`${USAGE_PATH}: differs at line ${lines.length}\n`);
-    expect(result.stderr).toContain("  recorded: <end of file>\n");
-  });
-
-  test("a missing final line feed fails the check", () => {
-    const root = filledRoot();
-    const text = rendered(HELP_PATH);
-    writeFileSync(fileOf(root, HELP_PATH), text.slice(0, -1));
-    const result = run(root, true);
-    const lineCount = text.slice(0, -1).split("\n").length;
-    expect(result.code).toBe(1);
-    expect(result.stderr).toContain(`${HELP_PATH}: differs at line ${lineCount + 1}\n`);
-    expect(result.stderr).toContain("  recorded: <end of file>\n");
-    expect(result.stderr).toContain("  rendered: <final line feed>\n");
-  });
-
-  test("bytes that are not UTF-8 fail the check", () => {
-    const root = filledRoot();
-    appendFileSync(fileOf(root, USAGE_PATH), Buffer.from([0xff]));
-    const result = run(root, true);
-    expect(result.code).toBe(1);
-    expect(result.stderr).toContain(`${USAGE_PATH}: not valid UTF-8\n`);
-  });
-
-  test("the check form writes nothing", () => {
-    const root = filledRoot();
-    writeFileSync(fileOf(root, SURFACE_PATH), "changed\n");
-    rmSync(fileOf(root, HELP_PATH));
-    appendFileSync(fileOf(root, USAGE_PATH), Buffer.from([0xff]));
-    const before = [SURFACE_PATH, USAGE_PATH].map((path) => readFileSync(fileOf(root, path)));
-    expect(run(root, true).code).toBe(1);
-    expect([SURFACE_PATH, USAGE_PATH].map((path) => readFileSync(fileOf(root, path)))).toEqual(
-      before,
-    );
-    expect(existsSync(fileOf(root, HELP_PATH))).toBe(false);
   });
 });
