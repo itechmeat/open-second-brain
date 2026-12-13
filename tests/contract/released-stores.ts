@@ -343,25 +343,23 @@ export function releasedVaultCases(version: ReleasedVersion): void {
   describe(`the vault ${version} wrote, opened with the current code`, () => {
     let machine: ReleasedMachine | null = null;
     let afterFirst: Map<string, Buffer> | null = null;
+    let firstBreaches: string[] | null = null;
 
-    beforeAll(() => {
+    // The first pass runs in setup, so a test selected alone still finds its result.
+    beforeAll(async () => {
       machine = releasedMachine(version);
-    }, CLI_SPAWN_BUDGET_MS);
+      firstBreaches = await releasedPass(machine);
+      afterFirst = treeBytes(machine.vault);
+    }, CLI_SPAWN_BUDGET_MS + PASS_TIMEOUT_MS);
 
     afterAll(async () => {
       // A repair run may render the read-only pulse page into the vault.
       await removeScratch(machine?.scratch ?? null);
     }, REMOVE_SCRATCH_TIMEOUT_MS);
 
-    test(
-      "the release's content is read",
-      async () => {
-        const breaches = await releasedPass(machine!);
-        afterFirst = treeBytes(machine!.vault);
-        expect(breaches).toEqual([]);
-      },
-      PASS_TIMEOUT_MS,
-    );
+    test("the release's content is read", () => {
+      expect(firstBreaches).toEqual([]);
+    });
 
     test(
       "no earlier byte is changed",
