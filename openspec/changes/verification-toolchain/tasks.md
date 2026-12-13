@@ -33,49 +33,49 @@ For this change exclude files under `src/`, `.githooks/`, `hooks/`, `plugins/` o
 
 ## 0. Preconditions
 
-- [ ] 0.1 Read `openspec/project.md`, `CLAUDE.md` (the section "Windows test shards" in full), the jobs `validate-static` and `mcp-shared-mode` of `.github/workflows/ci.yml`, `tests/helpers/temp-dir.ts`, then this change's artifacts.
-- [ ] 0.2 Run `bun install --frozen-lockfile`. Each new, unshared deliverable path of design Decisions 1 to 8 is absent, or it is partial work of this change (keep it and go on from the first open box). A file at one of those paths that is something else is a conflict: stop.
-- [ ] 0.3 Run `java -version` and record it; the local model check needs 17 or newer. Without it, sections 2 and 5.1 cannot be done locally: stop and say so.
+- [x] 0.1 Read `openspec/project.md`, `CLAUDE.md` (the section "Windows test shards" in full), the jobs `validate-static` and `mcp-shared-mode` of `.github/workflows/ci.yml`, `tests/helpers/temp-dir.ts`, then this change's artifacts.
+- [x] 0.2 Run `bun install --frozen-lockfile`. Each new, unshared deliverable path of design Decisions 1 to 8 is absent, or it is partial work of this change (keep it and go on from the first open box). A file at one of those paths that is something else is a conflict: stop.
+- [x] 0.3 Run `java -version` and record it; the local model check needs 17 or newer. Without it, sections 2 and 5.1 cannot be done locally: stop and say so.
 
 ## 1. Pinned tools (design Decision 9 item 1; spec "Verification material lives outside the published package")
 
-- [ ] 1.1 First add the pin assertions in 1.2. Add the Decision 9 dependencies and script and run `bun install`. Check both files with `git diff --stat -- package.json bun.lock` independently of other edits.
+- [x] 1.1 First add the pin assertions in 1.2. Add the Decision 9 dependencies and script and run `bun install`. Check both files with `git diff --stat -- package.json bun.lock` independently of other edits.
 - [ ] 1.2 Run `bun test tests/scripts/verify-models*.test.ts` against the actual `package.json`. Require both development pins to match `/^\d+\.\d+\.\d+$/` and the specified versions. Reject a range such as `^0.35.0` in a fixture. `bun node_modules/.bin/quint --version` must agree. Require `bun run pack:check` to pass and `git status --short package-files.txt` to print nothing.
 
 ## 2. The sample model (design Decision 2; spec "The sample model has an invariant, a negative control and a witness")
 
-- [ ] 2.1 Create the three Decision 2 files. With temporary `QUINT_HOME`, run `bun node_modules/.bin/quint typecheck <file>` for each model and the Decision 4 verify command under Bun for each check with separate temporary ITF paths. Record status and diagnostics. Expect 0, 1, 1 with two named counterexamples. An unknown definition must never count as one.
-- [ ] 2.2 Create `verification/README.md` (design Decision 1).
+- [x] 2.1 Create the three Decision 2 files. With temporary `QUINT_HOME`, run `bun node_modules/.bin/quint typecheck <file>` for each model and the Decision 4 verify command under Bun for each check with separate temporary ITF paths. Record status and diagnostics. Expect 0, 1, 1 with two named counterexamples. An unknown definition must never count as one.
+- [x] 2.2 Create `verification/README.md` (design Decision 1).
 
 ## 3. The runner (design Decisions 3 to 6; spec "Every check ends in exactly one result word", "The run succeeds only when every check has its expected word", "An invariant without a negative control and a witness is refused", "The CI job is proven able to fail", "The same tests on every platform")
 
-- [ ] 3.1 Run `bun test tests/scripts/verify-models*.test.ts` for all Decision 6 recorded output cases. Require one-state violations to fail the checked property, empty traces and suffix collisions to be inconclusive, and ANSI escapes, split streams and CRLF to preserve the word.
-- [ ] 3.2 With lists in `tempDirs()` and a stand-in checker, test every input rejection before any calls, isolated ITF paths and cleanup even on timeout. Assert every verdict and self-test combination of Decision 6. A failed invariant with an inconclusive witness or control must fail the self-test.
-- [ ] 3.3 Write `scripts/verify-models.ts` and its helpers. Verified by 3.1 and 3.2.
-- [ ] 3.4 `grep -nE 'spawn|execFile|child_process|Bun\.\$' tests/scripts/verify-models*.test.ts tests/verification/sample/*.ts` must print nothing (status 1). A process call or a missing test file fails this check. Run once both test groups exist.
+- [x] 3.1 Run `bun test tests/scripts/verify-models*.test.ts` for all Decision 6 recorded output cases. Require one-state violations to fail the checked property, empty traces and suffix collisions to be inconclusive, and ANSI escapes, split streams and CRLF to preserve the word.
+- [x] 3.2 With lists in `tempDirs()` and a stand-in checker, test every input rejection before any calls, isolated ITF paths and cleanup even on timeout. Assert every verdict and self-test combination of Decision 6. A failed invariant with an inconclusive witness or control must fail the self-test.
+- [x] 3.3 Write `scripts/verify-models.ts` and its helpers. Verified by 3.1 and 3.2.
+- [x] 3.4 `grep -nE 'spawn|execFile|child_process|Bun\.\$' tests/scripts/verify-models*.test.ts tests/verification/sample/*.ts` must print nothing (status 1). A process call or a missing test file fails this check. Run once both test groups exist.
 
 ## 4. The property sample and the documents (design Decisions 7 and 8; spec "The property library is proven with a seeded fault", "The rules of protocol verification are a tracked page")
 
-- [ ] 4.1 Run `bun test tests/verification/sample/claim-properties.test.ts` for Decision 7 before and after adding `claim.ts`. The guarded property holds, the faulty one shrinks to two acquisitions by different workers, and a one-worker generator must miss the coverage threshold.
-- [ ] 4.2 Check all twelve Decision 8 rules and the local instructions. `wc -l docs/verification.md` must show at most 120. Require `grep -Fq '(verification.md)' docs/README.md && test -f docs/verification.md` to exit 0. A missing link or target fails.
-- [ ] 4.3 `git diff CLAUDE.md` must show the added “Verification” section. Allow the `relocation-tool` paragraph under “Module conventions” and the `store-compat-baseline` section “Stored data baseline”. Reject unrelated edits.
+- [x] 4.1 Run `bun test tests/verification/sample/claim-properties.test.ts` for Decision 7 before and after adding `claim.ts`. The guarded property holds, the faulty one shrinks to two acquisitions by different workers, and a one-worker generator must miss the coverage threshold.
+- [x] 4.2 Check all twelve Decision 8 rules and the local instructions. `wc -l docs/verification.md` must show at most 120. Require `grep -Fq '(verification.md)' docs/README.md && test -f docs/verification.md` to exit 0. A missing link or target fails.
+- [x] 4.3 `git diff CLAUDE.md` must show the added “Verification” section. Allow the `relocation-tool` paragraph under “Module conventions” and the `store-compat-baseline` section “Stored data baseline”. Reject unrelated edits.
 
 ## 5. The real run and the CI job (design Decisions 4, 5 and 9; spec "The CI job is proven able to fail")
 
-- [ ] 5.1 With `QUINT_HOME` pointing into a temporary directory: `bun run verify:models` exits with 0 and prints `PASS`, `FAIL`, `FAIL` for the three checks; `bun run verify:models --self-test` exits with 0. Then, as the proof that the real run can fail, copy `verification/` to `<copy>/verification/` under a temporary root, change `guarded = true` to `guarded = false` in the copied `sample/model.qnt`, run `bun run verify:models --root <copy>` and record that it exits with 1 and reports `one-holder` as `FAIL`. The tracked files are not touched.
-- [ ] 5.2 First add the cache key assertion below. Add only the Decision 9 job. Check `git diff .github/workflows/ci.yml` for the single block, action pins, shared temporary cache, pipeline failure propagation and unconditional upload. Run `bun test tests/scripts/ci-scope.test.ts tests/scripts/ci-validate-shards.test.ts tests/scripts/verify-models*.test.ts`. The verification job cache key in `.github/workflows/ci.yml` must match exported `APALACHE_VERSION` in a `tests/scripts/verify-models*.test.ts` assertion. A fixture with a stale key must fail the same assertion.
-- [ ] 5.3 Record the three run times of `bun test tests/scripts/verify-models*.test.ts tests/verification` against the 5 seconds of design Decision 9.
-- [ ] 5.4 Run `wc -l scripts/verify-models.ts scripts/verification/*.ts tests/scripts/verify-models*.test.ts tests/verification/sample/*.ts`. Require every individual file below 700 lines. A file of exactly 700 fails.
+- [x] 5.1 With `QUINT_HOME` pointing into a temporary directory: `bun run verify:models` exits with 0 and prints `PASS`, `FAIL`, `FAIL` for the three checks; `bun run verify:models --self-test` exits with 0. Then, as the proof that the real run can fail, copy `verification/` to `<copy>/verification/` under a temporary root, change `guarded = true` to `guarded = false` in the copied `sample/model.qnt`, run `bun run verify:models --root <copy>` and record that it exits with 1 and reports `one-holder` as `FAIL`. The tracked files are not touched.
+- [x] 5.2 First add the cache key assertion below. Add only the Decision 9 job. Check `git diff .github/workflows/ci.yml` for the single block, action pins, shared temporary cache, pipeline failure propagation and unconditional upload. Run `bun test tests/scripts/ci-scope.test.ts tests/scripts/ci-validate-shards.test.ts tests/scripts/verify-models*.test.ts`. The verification job cache key in `.github/workflows/ci.yml` must match exported `APALACHE_VERSION` in a `tests/scripts/verify-models*.test.ts` assertion. A fixture with a stale key must fail the same assertion.
+- [x] 5.3 Record the three run times of `bun test tests/scripts/verify-models*.test.ts tests/verification` against the 5 seconds of design Decision 9.
+- [x] 5.4 Run `wc -l scripts/verify-models.ts scripts/verification/*.ts tests/scripts/verify-models*.test.ts tests/verification/sample/*.ts`. Require every individual file below 700 lines. A file of exactly 700 fails.
 
 ## 6. The gate
 
 - [ ] 6.1 The local gate of `openspec/project.md`, each command on its own: `bun run test`, `bunx tsc --noEmit -p .`, `bun run lint`, `bun run fmt:check`, `bun run check:paths`, `bun run sync-plugin-mirrors:check`, `bun run scripts/sync-version.ts --check`. Then `bun run catalog:check`, `bun run link-ratchet:check` and `bun run pack:check`.
-- [ ] 6.2 Compare `git diff --name-only "$(git merge-base HEAD main)"` and `git status --short --untracked-files=all` with the combined deliverables, bookkeeping and archives of `relocation-tool`, `verification-toolchain` and `store-compat-baseline`. Allow their separate scripts, tests, documentation and shared edits. Fail for any unlisted path, including downloads under `.quint/`.
+- [x] 6.2 Compare `git diff --name-only "$(git merge-base HEAD main)"` and `git status --short --untracked-files=all` with the combined deliverables, bookkeeping and archives of `relocation-tool`, `verification-toolchain` and `store-compat-baseline`. Allow their separate scripts, tests, documentation and shared edits. Fail for any unlisted path, including downloads under `.quint/`.
 
 ## 7. Summary and commit
 
-- [ ] 7.1 Write the summary for the pull request text: the files and their line counts; the versions of Quint, Apalache, fast-check and Java used; the records of 2.1 and 5.1; the run times of 5.3; the result of each check of section 6; every figure or output line of "Context" that drifted, old and new; every deviation from `design.md` with its reason.
-- [ ] 7.2 Commit the implementation on the branch.
+- [x] 7.1 Write the summary for the pull request text: the files and their line counts; the versions of Quint, Apalache, fast-check and Java used; the records of 2.1 and 5.1; the run times of 5.3; the result of each check of section 6; every figure or output line of "Context" that drifted, old and new; every deviation from `design.md` with its reason.
+- [x] 7.2 Commit the implementation on the branch.
 
 ## 8. Archive (same pull request)
 
