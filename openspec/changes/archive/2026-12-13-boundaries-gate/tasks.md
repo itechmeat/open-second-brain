@@ -79,8 +79,8 @@ Nothing else changes in any phase: no file under `src/`, `docs/`, `hooks/`, `plu
 
 ## 8. Archive (same pull request)
 
-- [ ] 8.1 Tick this box and 8.2 first, so that the list holds no open box, as every archived list does. Then run `openspec archive boundaries-gate --yes`. It moves this directory to `openspec/changes/archive/<date>-boundaries-gate/` and writes `openspec/specs/boundaries-gate/spec.md`.
-- [ ] 8.2 After the command: `openspec validate boundaries-gate --type spec --strict` and `openspec validate module-boundaries --type spec --strict` both pass, and `git status --short --untracked-files=all` lists only paths under `openspec/`. Commit the archive on the branch. Do not push: go on with the change `declared-modules`.
+- [x] 8.1 Tick this box and 8.2 first, so that the list holds no open box, as every archived list does. Then run `openspec archive boundaries-gate --yes`. It moves this directory to `openspec/changes/archive/<date>-boundaries-gate/` and writes `openspec/specs/boundaries-gate/spec.md`.
+- [x] 8.2 After the command: `openspec validate boundaries-gate --type spec --strict` and `openspec validate module-boundaries --type spec --strict` both pass, and `git status --short --untracked-files=all` lists only paths under `openspec/`. Commit the archive on the branch. Do not push: go on with the change `declared-modules`.
 
 ## After CI
 

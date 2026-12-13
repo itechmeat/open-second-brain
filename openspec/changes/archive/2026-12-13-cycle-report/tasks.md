@@ -74,8 +74,8 @@ Nothing else changes in any phase: no file under `src/`, `docs/`, `hooks/`, `plu
 
 ## 7. Archive (same pull request)
 
-- [ ] 7.1 Tick this box and 7.2 first, so that the list holds no open box, as every archived list does. Then run `openspec archive cycle-report --yes`. It moves this directory to `openspec/changes/archive/<date>-cycle-report/` and writes `openspec/specs/cycle-report/spec.md`.
-- [ ] 7.2 After the command: `openspec validate cycle-report --type spec --strict` passes, and `git status --short --untracked-files=all` lists only paths under `openspec/`. Commit the archive on the branch. Then bring the branch onto the current `main` as section "After CI" item 1 says, push it and open the pull request with the summary.
+- [x] 7.1 Tick this box and 7.2 first, so that the list holds no open box, as every archived list does. Then run `openspec archive cycle-report --yes`. It moves this directory to `openspec/changes/archive/<date>-cycle-report/` and writes `openspec/specs/cycle-report/spec.md`.
+- [x] 7.2 After the command: `openspec validate cycle-report --type spec --strict` passes, and `git status --short --untracked-files=all` lists only paths under `openspec/`. Commit the archive on the branch. Then bring the branch onto the current `main` as section "After CI" item 1 says, push it and open the pull request with the summary.
 
 ## After CI (same pull request, for the three changes; a procedure without boxes, because the archived list holds none that is open)
 

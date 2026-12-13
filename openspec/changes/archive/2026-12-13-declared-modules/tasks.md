@@ -82,8 +82,8 @@ Nothing else changes in any phase: no file under `src/`, `docs/`, `boundaries/`,
 
 ## 9. Archive (same pull request)
 
-- [ ] 9.1 Tick this box and 9.2 first, so that the list holds no open box, as every archived list does. Then run `openspec archive declared-modules --yes`. It moves this directory to `openspec/changes/archive/<date>-declared-modules/` and writes `openspec/specs/declared-modules/spec.md`.
-- [ ] 9.2 After the command: `openspec validate declared-modules --type spec --strict` and `openspec validate module-boundaries --type spec --strict` both pass, and `git status --short --untracked-files=all` lists only paths under `openspec/`. Commit the archive on the branch. Do not push: go on with the change `cycle-report`.
+- [x] 9.1 Tick this box and 9.2 first, so that the list holds no open box, as every archived list does. Then run `openspec archive declared-modules --yes`. It moves this directory to `openspec/changes/archive/<date>-declared-modules/` and writes `openspec/specs/declared-modules/spec.md`.
+- [x] 9.2 After the command: `openspec validate declared-modules --type spec --strict` and `openspec validate module-boundaries --type spec --strict` both pass, and `git status --short --untracked-files=all` lists only paths under `openspec/`. Commit the archive on the branch. Do not push: go on with the change `cycle-report`.
 
 ## After CI
 

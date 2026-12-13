@@ -93,7 +93,7 @@ The program SHALL map every file under `src/`, of any extension, to its unit by 
 
 ### Requirement: Declarations are discovered from the inventory of all files
 
-Units, declarations and layout facts SHALL be derived from an inventory of every file under `src/`, not from the TypeScript files alone. A unit that is not a flat root and whose root holds a `module.json` SHALL be counted as declared, also when it holds no other file. A `module.json` anywhere else SHALL be counted as misplaced. The content of a `module.json` SHALL not be read by this version.
+Units, declarations and layout facts SHALL be derived from an inventory of every file under `src/`, not from the TypeScript files alone. A unit that is not a flat root and whose root holds a `module.json` SHALL be counted as declared, also when it holds no other file. A `module.json` anywhere else SHALL be counted as misplaced. The gate SHALL read the contents of placed declarations to enforce the module rules. A malformed declaration SHALL still count as placed when its path qualifies.
 
 #### Scenario: A unit root with only a declaration
 
@@ -228,8 +228,8 @@ The program SHALL offer a report form, `bun run boundaries:report`, as text and,
 
 #### Scenario: The JSON form
 
-- **WHEN** `bun run boundaries:report -- --json` runs
-- **THEN** stdout holds one JSON object and nothing else, with the key `schema` equal to 1
+- **WHEN** `bun run boundaries:report -- --json` runs with a valid catalogue
+- **THEN** stdout holds one JSON object and nothing else, with the key `schema` set to the numeric version of the report format
 
 #### Scenario: Reach into the core
 
@@ -252,7 +252,12 @@ Two runs over the same tree SHALL give identical bytes in the JSON form, with fo
 
 ### Requirement: The report is not a gate
 
-The report form SHALL exit with code 0 whatever findings the tree holds, with code 1 only when an extraction error kept the graph from being read faithfully, and with code 2 for arguments it does not know. No CI step, hook or test SHALL fail because of a finding or a number of the real tree, nor because the real tree holds an extraction error; the tests SHALL hold the program only to consistency with itself.
+The report form SHALL exit with code 0 regardless of findings, with code 1 for extraction errors or a missing or invalid module catalogue, and with code 2 for invalid arguments. These exit rules apply only to the report. CI and the pre-commit hook SHALL run the separate check, which fails on gate findings including extraction errors.
+
+#### Scenario: The catalogue cannot be read
+
+- **WHEN** the report runs with a missing or invalid catalogue
+- **THEN** it names the error on stderr, prints no report and exits with code 1
 
 #### Scenario: A tree with direction faults and cycles
 
@@ -267,7 +272,7 @@ The report form SHALL exit with code 0 whatever findings the tree holds, with co
 #### Scenario: The real tree gains an unresolved import
 
 - **WHEN** a later change leaves an unresolved relative import in `src/`
-- **THEN** the report command exits with code 1 and names it, and the tests of this program still pass
+- **THEN** the report command exits with code 1 and names it, the report tests still pass and the gate fails
 
 ### Requirement: Breaches are produced in the two shapes of a baseline entry
 
