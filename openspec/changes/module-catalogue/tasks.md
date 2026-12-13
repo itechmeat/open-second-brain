@@ -49,24 +49,24 @@ to test first; the checks of sections 6 and 8 stand in for tests.
 
 ## 2. The measurements
 
-- [ ] 2.1 Touches: run the `git log` command of design Decision 8 item 1 exactly as written, into `"$WORK/touches"`.
-- [ ] 2.2 Tables: `AID render C "$WORK/touches" > "$WORK/render.md"`. Its blocks are the module table, the mutual pairs, the pairs against the plan in both directions (or a note that there is none), the process use and the ranking; its last line gives the rank of the 80 percent line and the number of touches.
-- [ ] 2.3 The four named pairs: `AID edges C core/pulse core/view`, `AID edges C core/board core/view`, `AID edges C core/topics core/view`, `AID edges C core/decision-model core/search`. Keep the counts by kind and the files on the side that goes against the plan. For the entry units: `AID edges C cli mcp`, `AID edges C openclaw mcp` and `AID into C mcp`.
-- [ ] 2.4 Context: the three `AID uses` commands of design Decision 7 item 7.
-- [ ] 2.5 From the final `check` output: the flat-root line, the line of one-way imports by target, the two totals, and the number of edges left out because an end is in no module.
+- [x] 2.1 Touches: run the `git log` command of design Decision 8 item 1 exactly as written, into `"$WORK/touches"`.
+- [x] 2.2 Tables: `AID render C "$WORK/touches" > "$WORK/render.md"`. Its blocks are the module table, the mutual pairs, the pairs against the plan in both directions (or a note that there is none), the process use and the ranking; its last line gives the rank of the 80 percent line and the number of touches.
+- [x] 2.3 The four named pairs: `AID edges C core/pulse core/view`, `AID edges C core/board core/view`, `AID edges C core/topics core/view`, `AID edges C core/decision-model core/search`. Keep the counts by kind and the files on the side that goes against the plan. For the entry units: `AID edges C cli mcp`, `AID edges C openclaw mcp` and `AID into C mcp`.
+- [x] 2.4 Context: the three `AID uses` commands of design Decision 7 item 7.
+- [x] 2.5 From the final `check` output: the flat-root line, the line of one-way imports by target, the two totals, and the number of edges left out because an end is in no module.
 
 ## 3. The document (spec: every requirement)
 
-- [ ] 3.1 Create `docs/module-catalogue.md` with the eleven sections of design Decision 2, in that order, each a second-level heading with exactly the name given there.
-- [ ] 3.2 "Status" and "How to read a row", with the sentences on estimates, on the aid and its variable (design Decision 1 item 6), and on the data file as the only record of the patterns, with a link to it.
-- [ ] 3.3 "Modules": the first block of `render.md`, unchanged, and no other table in this section.
-- [ ] 3.4 "Hypotheses": one numbered item per row marked in the data file, in the order of the table, each with its four parts: what is joined, split or placed; the evidence; the test; the consequence, with the outcome of task 1.3. For `core/pages` and `core/serving`: what each receives, what stays where it is, and which modules will import it.
-- [ ] 3.5 "Directions": the four pairs with the counts of task 2.3 by kind, the direction, the reason and what becomes of the imports against it (design Decision 5), including where the shared HTTP helpers go and under which condition; the entry units with the count of each importer; the mutual pairs block of `render.md`, unchanged; the block of pairs against the plan in both directions, or one sentence that there is none; the paragraph on one-way imports; what the totals leave out, with the number of task 2.5; the closing sentence on acyclicity.
-- [ ] 3.6 "Context and host effects": the prescription of design Decision 7 items 2 to 6, without weakening it, and the three numbers of task 2.4.
-- [ ] 3.7 "Tiers": the criterion; as the first table of the section, the tier 2 modules with the test each meets; the candidates assessed and not made tier 2, each with its reason, the open one with its test and consequence; tier 0 (design Decision 6).
-- [ ] 3.8 "Host and portable": the rule, the host modules, the process use block of `render.md`, unchanged, the sentence that these are named indicators found as text, and the number of portable modules with none.
-- [ ] 3.9 "Where change happens": the two commands, the two snapshots, the ranking block of `render.md`, unchanged, one sentence that states the rank under which the 80 percent line falls, and the priority rule of design Decision 8 item 7 in its terms.
-- [ ] 3.10 "Flat roots" and "Changing the catalogue".
+- [x] 3.1 Create `docs/module-catalogue.md` with the eleven sections of design Decision 2, in that order, each a second-level heading with exactly the name given there.
+- [x] 3.2 "Status" and "How to read a row", with the sentences on estimates, on the aid and its variable (design Decision 1 item 6), and on the data file as the only record of the patterns, with a link to it.
+- [x] 3.3 "Modules": the first block of `render.md`, unchanged, and no other table in this section.
+- [x] 3.4 "Hypotheses": one numbered item per row marked in the data file, in the order of the table, each with its four parts: what is joined, split or placed; the evidence; the test; the consequence, with the outcome of task 1.3. For `core/pages` and `core/serving`: what each receives, what stays where it is, and which modules will import it.
+- [x] 3.5 "Directions": the four pairs with the counts of task 2.3 by kind, the direction, the reason and what becomes of the imports against it (design Decision 5), including where the shared HTTP helpers go and under which condition; the entry units with the count of each importer; the mutual pairs block of `render.md`, unchanged; the block of pairs against the plan in both directions, or one sentence that there is none; the paragraph on one-way imports; what the totals leave out, with the number of task 2.5; the closing sentence on acyclicity.
+- [x] 3.6 "Context and host effects": the prescription of design Decision 7 items 2 to 6, without weakening it, and the three numbers of task 2.4.
+- [x] 3.7 "Tiers": the criterion; as the first table of the section, the tier 2 modules with the test each meets; the candidates assessed and not made tier 2, each with its reason, the open one with its test and consequence; tier 0 (design Decision 6).
+- [x] 3.8 "Host and portable": the rule, the host modules, the process use block of `render.md`, unchanged, the sentence that these are named indicators found as text, and the number of portable modules with none.
+- [x] 3.9 "Where change happens": the two commands, the two snapshots, the ranking block of `render.md`, unchanged, one sentence that states the rank under which the 80 percent line falls, and the priority rule of design Decision 8 item 7 in its terms.
+- [x] 3.10 "Flat roots" and "Changing the catalogue".
 
 ## 4. Links (spec: "One tracked catalogue in two forms")
 

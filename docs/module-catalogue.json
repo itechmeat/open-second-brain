@@ -187,7 +187,7 @@
       "tier": 1,
       "units": ["core/decision-model"],
       "groups": [],
-      "hypothesis": false,
+      "hypothesis": true,
       "allow": [
         "core/audit",
         "core/brain/policy",
