@@ -458,6 +458,7 @@
 {"rule":"R4","file":"src/core/brain/pledges.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/core/brain/pref-audit.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/core/brain/preference-txn.ts","target":"src/core/brain/content-hash.ts"}
+{"rule":"R4","file":"src/core/brain/preference-txn.ts","target":"src/core/brain/health/edit-history.ts"}
 {"rule":"R4","file":"src/core/brain/preference.ts","target":"src/core/brain/content-hash.ts"}
 {"rule":"R4","file":"src/core/brain/profile-doc.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/core/brain/recompile.ts","target":"src/core/brain/time.ts"}

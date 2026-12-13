@@ -1,5 +1,5 @@
 /**
- * The shared MCP process's core (`src/mcp/shared/server.ts`), in this test
+ * The shared MCP process's core (`src/core/serving/shared/server.ts`), in this test
  * process, over a real Unix socket in a folder the test owns: per-connection
  * context under interleaved concurrent calls, the tool table of each
  * connection's own scope, one write gate for all connections, a crashing
@@ -455,7 +455,7 @@ describe("shared server: a crashing call ends nothing else", () => {
     expect(((again["result"] as { seen: string[] }).seen[0] ?? "").startsWith("a|")).toBe(true);
     expect(fixture.handle.status().connections.length).toBe(2);
     // Each accepted connection is carried as a plain descriptor, off the
-    // runtime's socket housekeeping (src/mcp/shared/fd-channel.ts).
+    // runtime's socket housekeeping (src/core/serving/shared/fd-channel.ts).
     if (process.platform !== "win32") {
       expect(fixture.handle.status().connections.map((c) => c.transport)).toEqual([
         "descriptor",

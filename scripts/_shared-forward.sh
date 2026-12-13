@@ -16,13 +16,13 @@ o2b_shared_forward() {
   [[ "${OPEN_SECOND_BRAIN_SHARED_SERVER:-}" == "on" ]] || return 0
   # The shared process itself (the watch service's start, or a start by
   # hand) runs with the runtime's repeating heap timer off
-  # (SHARED_GC_TIMER_ENV in src/mcp/shared/protocol.ts), then returns to
+  # (SHARED_GC_TIMER_ENV in src/core/serving/shared-socket.ts), then returns to
   # the usual path.
   if [[ "$#" -eq 3 && "$1" == "brain" && "$2" == "pulse" && "$3" == "watch" ]] ||
     [[ "${1:-}" == "mcp" && "${2:-}" == "shared" && "${3:-}" == "serve" ]]; then
     export BUN_GC_TIMER_DISABLE=1
     # Never the identity or secret of the session whose shell started it
-    # (SHARED_SESSION_ONLY_ENV in src/mcp/shared/protocol.ts).
+    # (SHARED_SESSION_ONLY_ENV in src/core/runtime/session-only-env.ts).
     unset OPEN_SECOND_BRAIN_SECRETS_PASSPHRASE OPEN_SECOND_BRAIN_SESSION_ID CLAUDE_CODE_SESSION_ID \
       OPEN_SECOND_BRAIN_SESSION_ROLE OPEN_SECOND_BRAIN_LANE_ID OPEN_SECOND_BRAIN_WORK_ID \
       VAULT_AGENT_NAME

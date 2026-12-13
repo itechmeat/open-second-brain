@@ -4,7 +4,7 @@
  * requests on a socket of its own name (never for a new session), its
  * status names each connection's session stamp, and the session start
  * tells that session once that a restart runs the installed version
- * (`src/mcp/shared/handed-over.ts`). Another session, a process that did
+ * (`src/core/serving/shared/handed-over.ts`). Another session, a process that did
  * not hand over and a process of the installed version say nothing.
  */
 

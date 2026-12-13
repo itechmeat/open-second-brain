@@ -7,7 +7,7 @@
  * {@link STDIO_READ_CONCURRENCY} in flight, and runs every write alone:
  * a write waits for the reads already in flight to settle, and no new
  * line is read while a write is running (writes kept exclusive on the
- * stdio transport; see `src/mcp/stdio.ts`).
+ * stdio transport; see `src/core/serving/stdio.ts`).
  *
  * The fixture is the real `serveStdio` over a real PassThrough pair
  * (the pattern from `progress-token.test.ts`), dispatching against a

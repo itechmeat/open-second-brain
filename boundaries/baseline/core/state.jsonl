@@ -1,2 +1,4 @@
-{"rule":"C2","file":"src/core/state/migrate.ts","count":1}
-{"rule":"D1","file":"src/core/state/migrate.ts","target":"src/core/integrity/digest.ts"}
+{"rule":"R4","file":"src/core/state/state-moves.ts","target":"src/core/brain/secrets/owner-acl.ts"}
+{"rule":"R4","file":"tests/cli/state-migrate.test.ts","target":"src/core/state/migrate.ts"}
+{"rule":"R4","file":"tests/core/state/inventory-read-only.test.ts","target":"src/core/state/migrate.ts"}
+{"rule":"R4","file":"tests/core/state/migrate.test.ts","target":"src/core/state/migrate.ts"}

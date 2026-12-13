@@ -21,10 +21,10 @@ const SOURCE_SUFFIX = ".ts";
 const SHARED_FILES = 9;
 /** The files the next change moves besides `src/mcp/shared/`. */
 const MOVED_BESIDE_SHARED: ReadonlyArray<string> = [
-  "src/mcp/http.ts",
-  "src/mcp/stdio.ts",
-  "src/mcp/drain.ts",
-  "src/mcp/token-source.ts",
+  "src/core/serving/http.ts",
+  "src/core/serving/stdio.ts",
+  "src/core/serving/drain.ts",
+  "src/core/serving/token-source.ts",
 ];
 const ENTRY_RE = /^src\/(cli|mcp|openclaw)\//;
 const DOOR = "src/core/serving/index.ts";

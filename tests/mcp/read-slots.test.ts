@@ -1,6 +1,6 @@
 /**
  * The process-wide read slots of the shared MCP process (`ReadSlots`,
- * `src/mcp/stdio.ts`): at most the limit taken at once, a waiting read
+ * `src/core/serving/stdio.ts`): at most the limit taken at once, a waiting read
  * gets a released slot in arrival order, and a release given twice frees
  * one slot only.
  */

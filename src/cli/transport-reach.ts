@@ -2,7 +2,7 @@
  * The reach every command in this CLI runs at.
  *
  * `local`, for the same reason the stdio transport mints it
- * (`src/mcp/stdio.ts`): the operator is running this binary in their own
+ * (`src/core/serving/stdio.ts`): the operator is running this binary in their own
  * shell, against a vault they can already open in an editor. A CLI that
  * withheld the operator's own reserved pages from the operator would be
  * hiding data from the only person entitled to it, while proving nothing

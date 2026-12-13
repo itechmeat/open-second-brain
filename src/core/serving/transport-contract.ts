@@ -2,8 +2,8 @@
  * What a transport needs of the MCP server it carries (OpenSpec change
  * `decouple-store-and-diagnostics`, Decision 1): a structural view of one
  * server and the operations that build one and answer an error. The
- * transports (`src/mcp/http.ts`, `src/mcp/stdio.ts`,
- * `src/mcp/shared/server.ts`) receive these operations from their caller
+ * transports (`src/core/serving/http.ts`, `src/core/serving/stdio.ts`,
+ * `src/core/serving/shared/server.ts`) receive these operations from their caller
  * and import no MCP assembly, so they can sit below the entry units; the
  * real operations stay in MCP (`src/mcp/server.ts` `MCP_ASSEMBLY`) and the
  * command line supplies them where it already loads the server.

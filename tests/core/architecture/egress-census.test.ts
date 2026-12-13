@@ -629,13 +629,13 @@ describe("the census cannot pass by finding nothing", () => {
 
   test("a POST that reaches no network is not this census's subject", () => {
     // A route table, or a server reading an inbound method, without a call
-    // out. The pair of conditions is what keeps `src/mcp/http.ts` and the
+    // out. The pair of conditions is what keeps `src/core/serving/http.ts` and the
     // explorer's own loopback server out of population.
     expect(declaresNetworkDestination('if (req.method === "POST") return handle(req);\n')).toBe(
       false,
     );
     expect(declaresNetworkDestination('const route = { method: "POST" };\n')).toBe(false);
-    for (const path of ["src/mcp/http.ts", "src/core/brain/explorer.ts"]) {
+    for (const path of ["src/core/serving/http.ts", "src/core/brain/explorer.ts"]) {
       const text = moduleText(path);
       expect(`${path}: ${declaresNetworkDestination(text)}`).toBe(`${path}: false`);
     }

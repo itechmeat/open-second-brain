@@ -25,7 +25,7 @@ export interface RuntimeCapabilityWindow {
  * The process-level fault counts a served transport reports on `/health`.
  *
  * Filled by a getter the CLI injects (`ServeHttpOptions.faultCounts` of
- * `src/mcp/http.ts`): the guard that counts them is process-global and
+ * `src/core/serving/http.ts`): the guard that counts them is process-global and
  * lives in `src/cli/mcp-fault-guard.ts`.
  */
 export interface McpFaultCounts {

@@ -354,7 +354,7 @@ describe("the census can fail", () => {
     // only as honest as the narrowest claim it accepts.
     const sweeping = [{ sources: ["src/core/"] }];
     expect(attributed("src/core/doctor.ts", sweeping)).toBe(true);
-    expect(attributed("src/core/state/migrate.ts", sweeping)).toBe(false);
+    expect(attributed("src/core/store-migration/state-migrate.ts", sweeping)).toBe(false);
     expect(attributed("src/core/brain/anticipatory-cache.ts", sweeping)).toBe(false);
   });
 

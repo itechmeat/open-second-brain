@@ -99,6 +99,10 @@ const VAULT_WRITE_ROOTS: ReadonlyArray<string> = Object.freeze([
   "src/core/search/",
   "src/cli/brain/",
   "src/mcp/",
+  // The MCP transports and the shared process, relocated out of `src/mcp/`
+  // by the change `relocate-serving-and-migration`: the population follows
+  // them, so their direct writes stay recorded.
+  "src/core/serving/",
 ]);
 
 /** Vault writers that live outside those trees, named individually. */
@@ -478,7 +482,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "import arrives on the module's SECOND `node:fs` statement, and a non-global " +
       "regex read only the first.",
   },
-  "src/core/brain/health/edit-history.ts": {
+  "src/core/brain/lifecycle/edit-history.ts": {
     categories: [C.appendOnlyLedger],
     calls: ["appendFileSync"],
     reason:
@@ -726,7 +730,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "inside `withDestructiveSnapshot`, which the destructive-site census holds, and the " +
       "plan is re-measured inside that recovery point so a newly referenced payload survives.",
   },
-  "src/mcp/shared/server.ts": {
+  "src/core/serving/shared/server.ts": {
     categories: [C.machineArtifact],
     calls: ["renameSync", "unlinkSync"],
     reason:
@@ -1136,7 +1140,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "never written. Neither is a note, so the shared note writer has nothing to stamp.",
   },
 
-  "src/core/state/migrate.ts": {
+  "src/core/store-migration/state-migrate.ts": {
     categories: [C.archiveTransfer, C.lifecycleMove, C.retentionDelete],
     calls: ["copyFileSync", "rmSync", "rmdirSync"],
     reason:
@@ -1433,7 +1437,7 @@ const DIRECT_ROWS = ROWS.filter((row) => row.directCalls.length > 0);
  *
  * 65 -> 68, and every one of the three is a module the old population
  * rule could not see rather than a write site that appeared: the widened
- * rule enrolled `src/core/state/migrate.ts` (the state-tree move),
+ * rule enrolled `src/core/store-migration/state-migrate.ts` (the state-tree move),
  * `src/core/doctor.ts` (the vault and config write probes) and
  * `src/core/bench/fixture.ts` (fixture materialisation into a
  * vault-shaped disposable directory). Each is now carrying a written
@@ -1548,7 +1552,7 @@ const DIRECT_ROWS = ROWS.filter((row) => row.directCalls.length > 0);
  * 91 -> 92: `src/core/brain/dream-trigger/record.ts` removes the day record 2.0.5 wrote under the old key once carried over, machine state.
  * 92 -> 93: machine-config directory mode metadata in `src/core/config.ts` is the only newly counted direct call.
  * 93 -> 94: the anticipatory refresh queue (`src/core/brain/anticipatory-queue.ts`), the session capture hook's hand-off to its refresh worker: request files written to a `.tmp` and renamed, taken by an `unlinkSync`, all device-local state under the store state directory, never in a vault.
- * 94 -> 95: the shared MCP process (`src/mcp/shared/server.ts`) removes its own socket in the user's runtime folder when it stops.
+ * 94 -> 95: the shared MCP process (`src/core/serving/shared/server.ts`) removes its own socket in the user's runtime folder when it stops.
  */
 const DIRECT_WRITE_ROWS = 95;
 
@@ -1558,7 +1562,7 @@ const DIRECT_WRITE_ROWS = 95;
  * 95 -> 97, from the same widening and nothing else:
  * `src/core/install/manifest.ts` writes `<vault>/.open-second-brain/
  * install.lock.json` through `atomicWriteFileSync` and was out of
- * population entirely, and `src/core/state/migrate.ts` writes the
+ * population entirely, and `src/core/store-migration/state-migrate.ts` writes the
  * migration manifest through the same helper. The shared class is the
  * half of this census that needs no exclusion, so a module arriving here
  * is the outcome the record wants.
@@ -1975,7 +1979,7 @@ const STAMPED_PATHS: ReadonlySet<string> = new Set(
  * 90 -> 91: the dream day record 2.0.5 left under the old key, removed once carried over (machine state, no note).
  * 91 -> 92: machine-config directory mode metadata in `src/core/config.ts` is the only newly counted direct call.
  * 92 -> 93: the anticipatory refresh queue's request files and worker lock (`src/core/brain/anticipatory-queue.ts`), device-local machine state, no note.
- * 93 -> 94: the shared MCP process's socket in the user's runtime folder (`src/mcp/shared/server.ts`), machine state, no note.
+ * 93 -> 94: the shared MCP process's socket in the user's runtime folder (`src/core/serving/shared/server.ts`), machine state, no note.
  */
 const UNSTAMPED_DIRECT_ROWS = 94;
 

@@ -98,7 +98,7 @@
       "code": [
         "src/core/store-migration/",
         "src/core/brain/upgrade.ts",
-        "src/core/state/migrate.ts"
+        "src/core/store-migration/state-migrate.ts"
       ],
       "keywords": [
         "data migration",

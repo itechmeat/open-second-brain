@@ -343,7 +343,7 @@ export function hasAnyAgentToken(vault: string, configPath?: string): boolean {
 /**
  * {@link hasAnyAgentToken} for the token file at `path`: the per-vault
  * file, or the device-config copy a server with no vault reads (design
- * D14 item 15, `src/mcp/token-source.ts`).
+ * D14 item 15, `src/core/serving/token-source.ts`).
  */
 export function hasAnyAgentTokenAt(path: string): boolean {
   return activeHashIndex(path).size > 0;

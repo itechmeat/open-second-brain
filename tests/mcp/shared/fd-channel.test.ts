@@ -1,5 +1,5 @@
 /**
- * The descriptor channel (`src/mcp/shared/fd-channel.ts`): a connection the
+ * The descriptor channel (`src/core/serving/shared/fd-channel.ts`): a connection the
  * shared MCP process accepted is served as a plain descriptor, so an idle
  * open session does not wake the process, and it carries bytes exactly as a
  * socket does: large frames under backpressure, a half-close each way, a

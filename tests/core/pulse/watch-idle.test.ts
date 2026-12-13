@@ -96,7 +96,7 @@ function writerMachine(keys: Readonly<Record<string, string>> = {}): Watched {
 /**
  * How the service under test is started: as the service of its own
  * (`o2b brain pulse watch` with the shared switch off), or as the module of
- * the shared MCP process (`src/mcp/shared/watch-module.ts`, held). The
+ * the shared MCP process (`src/core/serving/shared/watch-module.ts`, held). The
  * idle guarantees hold for both.
  */
 type Starter = "own process" | "shared process module";

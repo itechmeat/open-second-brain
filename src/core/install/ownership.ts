@@ -564,7 +564,7 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
  */
 export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Map([
   [
-    "src/mcp/shared/protocol.ts",
+    "src/core/serving/shared/protocol.ts",
     "it names the XDG variables only in the lists of environment a shared session carries or " +
       "keeps private, and builds no path; the shared process's socket folder is built in " +
       "src/core/serving/shared-socket.ts, the source of the shared socket row",
@@ -823,7 +823,7 @@ export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Ma
       "the command returns. Nothing durable is left outside the vault",
   ],
   [
-    "src/core/state/migrate.ts",
+    "src/core/store-migration/state-migrate.ts",
     "it reads the home directory once, as a REFUSAL: a destination equal to $HOME itself is " +
       "rejected, because state scattered across a home directory stops being one tree an " +
       "operator can move, back up or delete as a unit. It never builds a path under the home " +

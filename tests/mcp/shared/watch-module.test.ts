@@ -1,6 +1,6 @@
 /**
  * The pulse watch as a module of the shared MCP process
- * (`src/mcp/shared/watch-module.ts`, `src/mcp/shared/server.ts`): one watch
+ * (`src/core/serving/shared/watch-module.ts`, `src/core/serving/shared/server.ts`): one watch
  * per store whichever way it was started, the module held by the watch
  * service's start keeps the process from its idle exit while an auto one
  * does not, and a hand-over moves the module to the newer process with one

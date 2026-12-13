@@ -240,7 +240,7 @@ export interface ServerContext {
  * context receipts, route-latency records) do NOT make a tool `write`:
  * the stdio transport runs reads concurrently and accepts losing a
  * fail-open telemetry append under `ELOCKED` rather than serializing the
- * read path (see `src/mcp/stdio.ts`).
+ * read path (see `src/core/serving/stdio.ts`).
  *
  * The field never reaches the wire: the `tools/list` projection
  * (`MCPServer.handleToolsList`) picks its advertised fields explicitly,

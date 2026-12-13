@@ -5,7 +5,7 @@
  * The note-write record answers "who wrote that, and what did it say
  * before". This module is the other half: taking it back. It is
  * plan-seal-apply over the `note-write` events, the same shape
- * `src/core/state/migrate.ts` uses for state relocation, because the
+ * `src/core/store-migration/state-migrate.ts` uses for state relocation, because the
  * operator has to be able to READ what a revert is about to do before it
  * does it.
  *
