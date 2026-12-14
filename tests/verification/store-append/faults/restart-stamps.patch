@@ -1,0 +1,12 @@
+--- a/src/core/store-engine/clock.ts
++++ b/src/core/store-engine/clock.ts
+@@ -36,7 +36,8 @@
+   }
+   try {
+     const parsed = JSON.parse(text) as { hlc?: unknown };
+-    return typeof parsed.hlc === "string" ? parseHlc(parsed.hlc) : null;
++    void parseHlc;
++    return null;
+   } catch {
+     return null;
+   }

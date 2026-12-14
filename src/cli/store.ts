@@ -26,13 +26,27 @@ import {
 } from "../core/config.ts";
 import { STORE_PARTITIONS, type StorePartition } from "../core/store/constants.ts";
 import { recordFreshInstallSwitch, type FreshSwitchOutcome } from "../core/store/fresh-switch.ts";
-import { PartitionUnavailableError } from "../core/store/appender.ts";
-import { initStore, StoreInitRefusal, type InitStoreResult } from "../core/store/store-init.ts";
-import { openStore, StoreOpenError } from "../core/store/store-open.ts";
+import { dirname } from "node:path";
+
 import {
+  createStoreResources,
+  initStore as initStoreEngine,
+  openStore as openStoreEngine,
+  StoreInitRefusal,
+  type InitStoreResult,
+} from "../core/store-engine/index.ts";
+import { PartitionUnavailableError, storeWriteAdmission } from "../core/store/appender.ts";
+import { withLocalLock } from "../core/store/local-lock.ts";
+import { processLockHeld } from "../core/store/process-lock.ts";
+import { waitForRelocation } from "../core/store/relocation-marker.ts";
+import { StoreOpenError } from "../core/store/store-open.ts";
+import {
+  nativeStorePath,
   resolveConfiguredStoreRoot,
+  storesStateDir,
   StoreRootInsideVaultError,
 } from "../core/store/store-paths.ts";
+import { newUlid } from "../core/store/ulid.ts";
 import { claimViewWriter } from "../core/view/writer.ts";
 import { isStoreOnly } from "../core/store/store-only.ts";
 import { claimDreamOwnerOnCreate } from "../core/brain/dream-owner/create.ts";
@@ -129,7 +143,10 @@ function cmdStoreInit(argv: ReadonlyArray<string>): number {
 
   try {
     const { root } = resolveConfiguredStoreRoot(configPath);
-    const result = initStore({ root, partitions });
+    const result = initStoreEngine(
+      { root: nativeStorePath(root), storesStateDir: nativeStorePath(storesStateDir()) },
+      { partitions, newStoreId: () => newUlid() },
+    );
     // The role is taken by the run that brings the shared partition here:
     // the first run, or a re-run that completes a half-made store. The
     // claim is a no-op once a writer is known.
@@ -240,13 +257,31 @@ function claimOnCreate(
     };
   }
   let device: string | null = null;
+  const resources = createStoreResources();
   try {
     device = resolveDeviceId(configPath);
-    const store = openStore({ root, device });
-    const claim = claimViewWriter(store, { agent: resolveAgentName(configPath) });
-    return claim.claimed
-      ? { claimed: true, device, message: `This machine (${device}) renders the human view.` }
-      : { claimed: false, device, message: `The human view is rendered by ${claim.writer}.` };
+    const store = openStoreEngine({
+      root: nativeStorePath(root),
+      storesStateDir: nativeStorePath(storesStateDir()),
+      resources,
+      now: () => Date.now(),
+      prefixTrust: "off",
+      device,
+      withLock: (target, fn, budgetMs) => withLocalLock(target, fn, budgetMs),
+      processLockHeld: (target) => processLockHeld(target),
+      awaitProcessLock: (target) => waitForRelocation(dirname(target)),
+      processId: process.pid,
+      ...storeWriteAdmission(),
+      nextRecordId: (physicalMs) => newUlid(physicalMs),
+    });
+    try {
+      const claim = claimViewWriter(store, { agent: resolveAgentName(configPath) });
+      return claim.claimed
+        ? { claimed: true, device, message: `This machine (${device}) renders the human view.` }
+        : { claimed: false, device, message: `The human view is rendered by ${claim.writer}.` };
+    } finally {
+      store.close();
+    }
   } catch (err) {
     if (err instanceof StoreOpenError) {
       return {
@@ -269,6 +304,8 @@ function claimOnCreate(
       device,
       message: `The view writer role was not taken (${err.message}); run \`o2b view writer --here\`.`,
     };
+  } finally {
+    resources.close();
   }
 }
 

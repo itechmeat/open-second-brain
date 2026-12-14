@@ -22,7 +22,7 @@ import { maxHlc, type Hlc } from "./hlc.ts";
 import { isUlid } from "./ids.ts";
 import { assertPaths } from "./location.ts";
 import { parseEntries, serialise, type PrefixEntry } from "./prefix-format.ts";
-import type { StoreLocation, StoreResources, VerifiedPrefixStats } from "./types.ts";
+import type { AppendStamp, StoreLocation, StoreResources, VerifiedPrefixStats } from "./types.ts";
 
 /** One loaded persistent memory file and the keys this object changed since its last flush. */
 export interface PrefixMemory {
@@ -39,6 +39,19 @@ export interface MutableStats {
   remembered: number;
 }
 
+/** One append under a shard lock: the file before it and after it. */
+export interface OwnAppend {
+  readonly before: AppendStamp;
+  readonly after: AppendStamp;
+}
+
+/** One seen-shard tracking change not yet written to its ledger. */
+export interface SeenChange {
+  readonly partition: string;
+  readonly fresh: ReadonlyArray<string>;
+  readonly expected: ReadonlyArray<string>;
+}
+
 /** What a resource object holds while it is open. */
 export interface ResourceState {
   readonly floors: Map<string, Hlc>;
@@ -49,6 +62,16 @@ export interface ResourceState {
   readonly stats: MutableStats;
   /** Lines checked by persistent reads since this object last flushed. */
   checkedSinceWrite: number;
+  /** Appends this resource object recorded, by resolved shard path. */
+  readonly ownAppends: Map<string, OwnAppend[]>;
+  /** Appends recorded so far, to whatever file. */
+  ownCount: number;
+  /** Clock entries whose directory entry this object made durable, by clock file. */
+  readonly durableClocks: Map<string, Hlc>;
+  /** Seen-shard changes not yet written, by ledger file. */
+  readonly seenPending: Map<string, SeenChange[]>;
+  /** Ledger files whose lock was found busy, with the time the back-off ends. */
+  readonly seenBusyUntil: Map<string, number>;
 }
 
 /** A store a floor belongs to: its location and its actual id. */
@@ -61,6 +84,11 @@ class Resources {
     once: new Map(),
     stats: { trustedLines: 0, verifiedLines: 0, prefixHashes: 0, remembered: 0 },
     checkedSinceWrite: 0,
+    ownAppends: new Map(),
+    ownCount: 0,
+    durableClocks: new Map(),
+    seenPending: new Map(),
+    seenBusyUntil: new Map(),
   };
 
   close(): void {
@@ -194,6 +222,58 @@ export function flushState(state: ResourceState): void {
       // Best effort: a memory that cannot be written is rebuilt by a later read.
     }
   }
+}
+
+/** Appends kept per shard; a chain through an older one is not found, so a reader then hashes. */
+const OWN_APPENDS_MAX = 64;
+
+function sameStamp(a: AppendStamp, b: AppendStamp): boolean {
+  return a.size === b.size && a.mtimeNs === b.mtimeNs && a.ctimeNs === b.ctimeNs;
+}
+
+/** Note one engine append in `state`: the file's stamp before it and after it. */
+export function noteOwnAppend(
+  state: ResourceState,
+  path: string,
+  before: AppendStamp,
+  after: AppendStamp,
+): void {
+  state.ownCount += 1;
+  const key = resolve(path);
+  const list = state.ownAppends.get(key) ?? [];
+  list.push({ before, after });
+  if (list.length > OWN_APPENDS_MAX) list.shift();
+  state.ownAppends.set(key, list);
+}
+
+/**
+ * Whether appends `resources` recorded alone took `path` from stamp
+ * `from` to stamp `to`; `from` null: from an empty file (a shard this
+ * resource object created). No operation records evidence from outside.
+ */
+export function appendedByThisProcess(
+  resources: StoreResources,
+  path: string,
+  from: AppendStamp | null,
+  to: AppendStamp,
+): boolean {
+  const state = resourceState(resources);
+  const list = state.ownAppends.get(resolve(path));
+  if (list === undefined) return false;
+  let at = list.findIndex((a) => (from === null ? a.before.size === 0 : sameStamp(a.before, from)));
+  if (at === -1) return false;
+  for (; at < list.length; at++) {
+    const append = list[at]!;
+    if (sameStamp(append.after, to)) return true;
+    const next = list[at + 1];
+    if (next === undefined || !sameStamp(next.before, append.after)) return false;
+  }
+  return false;
+}
+
+/** How many appends `resources` has recorded so far, to whatever file. */
+export function ownAppendCount(resources: StoreResources): number {
+  return resourceState(resources).ownCount;
 }
 
 /** Write the eligible dirty persistent entries of `resources` now. */

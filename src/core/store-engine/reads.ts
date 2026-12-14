@@ -43,7 +43,12 @@ import {
   type ShardRead,
   type ShardScan,
 } from "./scan.ts";
-import type { ReadOnlyStoreHandle, ReadShardOptions, ShardFileOptions } from "./types.ts";
+import type {
+  ReadOnlyStoreHandle,
+  ReadShardOptions,
+  ShardFileOptions,
+  StoreHandle,
+} from "./types.ts";
 
 /** One shard of a stream: its device, partition-relative key and absolute path. */
 export interface ShardEntry {
@@ -75,7 +80,7 @@ function entries(dir: string): Dirent[] {
  * by name; a device folder that is a link is skipped; a conflict copy, a
  * temporary file or a stray folder is no shard.
  */
-function listIn(partitionRoot: string, ref: StreamRef): ShardEntry[] {
+export function listIn(partitionRoot: string, ref: StreamRef): ShardEntry[] {
   const segments = ref.ledger === undefined ? [ref.stream] : [ref.stream, ref.ledger];
   if (ref.ledger !== undefined && !LEDGER_NAME_RE.test(ref.ledger)) return [];
   const streamDir = join(partitionRoot, ...segments);
@@ -192,7 +197,7 @@ function heldPartition(handle: HandleState, partition: StorePartition): string {
 
 /** Every shard of `ref` in a partition the handle holds. */
 export function listShards(
-  handle: ReadOnlyStoreHandle,
+  handle: ReadOnlyStoreHandle | StoreHandle,
   partition: StorePartition,
   ref: StreamRef,
 ): ShardEntry[] {
@@ -203,7 +208,7 @@ export function listShards(
 }
 
 function handleScan(
-  handle: ReadOnlyStoreHandle,
+  handle: ReadOnlyStoreHandle | StoreHandle,
   partition: StorePartition,
   rel: string,
   options: ReadShardOptions | undefined,
@@ -250,7 +255,7 @@ function handleScan(
 
 /** Stream the verified records of shard `rel` of a partition the handle holds. */
 export function scanShard(
-  handle: ReadOnlyStoreHandle,
+  handle: ReadOnlyStoreHandle | StoreHandle,
   partition: StorePartition,
   rel: string,
   options: ReadShardOptions,
@@ -266,7 +271,7 @@ export function scanShard(
 
 /** Read and verify shard `rel` of a partition the handle holds. */
 export function readShard(
-  handle: ReadOnlyStoreHandle,
+  handle: ReadOnlyStoreHandle | StoreHandle,
   partition: StorePartition,
   rel: string,
   options?: ReadShardOptions,

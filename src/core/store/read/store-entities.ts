@@ -60,7 +60,8 @@ import {
 } from "../fold-preferences.ts";
 import { privateWithheld } from "../caller-reach.ts";
 import { listShards } from "../shard-list.ts";
-import { inspectStore, type StoreInspection } from "../store-open.ts";
+import { inspectStore } from "../store-inspect.ts";
+import type { StoreInspection } from "../../store-engine/index.ts";
 import { partitionDir, pendingBlobStampLines, resolveConfiguredStoreRoot } from "../store-paths.ts";
 import { readStreamRecords, type ShardTails } from "./stream-read.ts";
 import {

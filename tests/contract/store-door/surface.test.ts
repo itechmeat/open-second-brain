@@ -1,9 +1,9 @@
 /**
- * The door of the store engine exposes exactly the Part 1 subset of design
- * Decision 2 (Decision 9): the same names at run time and to the type
- * checker, the same kinds, the same signatures, and a type contract that
- * rejects a location or a service left out, a legacy descriptor passed as
- * a live handle and an append, which this part does not have.
+ * The door of the store engine exposes exactly the complete surface of
+ * design Decision 2: the same names at run time and to the type checker,
+ * the same kinds, the same signatures, and a type contract that rejects a
+ * location or a service left out, a legacy descriptor passed as a live
+ * handle and an append through a read-only handle.
  */
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -20,7 +20,7 @@ import {
   programWith,
 } from "./surface-program.ts";
 
-/** The values of the Part 1 door, from the design's table. */
+/** The values of the complete door, from the design's table. */
 const VALUES = [
   "ENVELOPE_RULES_VERSION",
   "EnvelopeError",
@@ -42,11 +42,16 @@ const VALUES = [
   "VERIFIED_PREFIXES_EAGER_LINES",
   "VERIFIED_PREFIXES_LAYOUT",
   "VERIFIED_PREFIXES_VERIFIER",
+  "appendRecord",
+  "appendRecords",
+  "appendedBeforeFailure",
+  "appendedByThisProcess",
   "compareHlc",
   "compareRecords",
   "createStoreResources",
   "flushVerifiedPrefixes",
   "formatHlc",
+  "initStore",
   "inspectStore",
   "isTornObjectPrefix",
   "isUlid",
@@ -55,12 +60,15 @@ const VALUES = [
   "listShards",
   "maxHlc",
   "noteObservedClock",
-  "observedClockFloor",
+  "openStore",
   "openStoreReadOnly",
+  "ownAppendCount",
+  "observedClockFloor",
   "parseHlc",
   "prepareRecords",
   "readShard",
   "readShardFile",
+  "readStreamRecords",
   "receiveHlc",
   "receiveRaises",
   "scanShard",
@@ -71,13 +79,18 @@ const VALUES = [
   "verifyEnvelope",
 ];
 
-/** The types of the Part 1 door, from the design's table. */
+/** The types of the complete door, from the design's table. */
 const TYPES = [
+  "AppendInput",
+  "AppendResult",
+  "AppendStamp",
   "BodyState",
   "Compaction",
   "EnvelopeCheck",
   "Hlc",
   "IdConflict",
+  "InitStoreOptions",
+  "InitStoreResult",
   "PrefixTrustMode",
   "PreparedRecords",
   "ReadOnlyStoreContext",
@@ -93,47 +106,63 @@ const TYPES = [
   "ShardFileTrust",
   "ShardRead",
   "ShardScan",
+  "StoreContext",
+  "StoreHandle",
   "StoreInitRefusalReason",
   "StoreInspection",
   "StoreLocation",
+  "StoreLockServices",
   "StorePartition",
   "StoreReadServices",
   "StoreRecord",
   "StoreResources",
   "StoreStream",
+  "StreamRead",
+  "StreamReadOptions",
   "StreamRef",
   "VerifiedPrefixStats",
+  "WriteAdmission",
 ];
 
 /** The signature of every function of the door, as the type checker prints it. */
 const SIGNATURES: Record<string, string> = {
+  appendRecord: "(handle: StoreHandle, input: AppendInput) => AppendResult",
+  appendRecords: "(handle: StoreHandle, inputs: readonly AppendInput[]) => AppendResult[]",
+  appendedBeforeFailure: "(error: unknown) => readonly (AppendResult | undefined)[] | null",
+  appendedByThisProcess:
+    "(resources: StoreResources, path: string, from: AppendStamp | null, to: AppendStamp) => boolean",
   compareHlc: "(a: Hlc, b: Hlc) => number",
   compareRecords: "(a: StoreRecord, b: StoreRecord) => number",
   createStoreResources: "() => StoreResources",
   flushVerifiedPrefixes: "(resources: StoreResources) => void",
   formatHlc: "(clock: Hlc) => string",
+  initStore: "(location: StoreLocation, options: InitStoreOptions) => InitStoreResult",
   inspectStore: "(location: StoreLocation) => StoreInspection | null",
   isTornObjectPrefix: "(text: string) => boolean",
   isUlid: "(value: unknown) => value is string",
   latestRetirements: "(records: readonly StoreRecord[]) => Map<string, StoreRecord>",
   listShardFiles: "(partitionRoot: string, ref: StreamRef) => ShardEntry[]",
   listShards:
-    '(handle: ReadOnlyStoreHandle, partition: "shared" | "private", ref: StreamRef) => ShardEntry[]',
+    '(handle: StoreHandle | ReadOnlyStoreHandle, partition: "shared" | "private", ref: StreamRef) => ShardEntry[]',
   maxHlc: "(a: Hlc, b: Hlc) => Hlc",
   noteObservedClock:
     "(resources: StoreResources, store: StoreLocation & { readonly storeId: string; }, clock: Hlc) => void",
   observedClockFloor:
     "(resources: StoreResources, store: StoreLocation & { readonly storeId: string; }) => Hlc | null",
+  openStore: "(context: StoreContext) => StoreHandle",
   openStoreReadOnly: "(context: ReadOnlyStoreContext) => ReadOnlyStoreHandle",
+  ownAppendCount: "(resources: StoreResources) => number",
   parseHlc: "(text: string) => Hlc | null",
   prepareRecords: "(input: Iterable<StoreRecord>) => PreparedRecords",
   readShard:
-    '(handle: ReadOnlyStoreHandle, partition: "shared" | "private", rel: string, options?: ReadShardOptions | undefined) => ShardRead',
+    '(handle: StoreHandle | ReadOnlyStoreHandle, partition: "shared" | "private", rel: string, options?: ReadShardOptions | undefined) => ShardRead',
   readShardFile: "(path: string, options?: ShardFileOptions | undefined) => ShardRead",
+  readStreamRecords:
+    '(handle: StoreHandle | ReadOnlyStoreHandle, partition: "shared" | "private", ref: StreamRef, options?: StreamReadOptions) => StreamRead',
   receiveHlc: "(local: Hlc, remote: Hlc, wallMs: number) => Hlc",
   receiveRaises: "(local: Hlc, remote: Hlc, wallMs: number) => boolean",
   scanShard:
-    '(handle: ReadOnlyStoreHandle, partition: "shared" | "private", rel: string, options: ReadShardOptions, onRecord: (record: ReadRecord) => void) => ShardScan',
+    '(handle: StoreHandle | ReadOnlyStoreHandle, partition: "shared" | "private", rel: string, options: ReadShardOptions, onRecord: (record: ReadRecord) => void) => ShardScan',
   scanShardFile:
     "(path: string, options: ShardFileOptions, onRecord: (record: ReadRecord) => void) => ShardScan",
   sendHlc: "(local: Hlc, wallMs: number) => Hlc",
@@ -146,29 +175,47 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 /** The synthetic consumer: served from memory, never written. */
 const CONSUMER = resolve(HERE, "door-consumer.virtual.ts");
 
+const ULID = "01HZX5K6V3N1A2B3C4D5E6F7G8";
 const consumer = `import {
+  appendRecord,
+  appendRecords,
+  appendedBeforeFailure,
+  appendedByThisProcess,
   createStoreResources,
   flushVerifiedPrefixes,
+  initStore,
   inspectStore,
   listShardFiles,
   listShards,
   noteObservedClock,
   observedClockFloor,
+  openStore,
   openStoreReadOnly,
+  ownAppendCount,
   readShard,
   readShardFile,
+  readStreamRecords,
   scanShard,
   scanShardFile,
   verifiedPrefixStats,
+  type AppendInput,
+  type AppendResult,
+  type AppendStamp,
   type Hlc,
+  type InitStoreOptions,
+  type InitStoreResult,
   type ReadOnlyStoreContext,
   type ReadOnlyStoreHandle,
   type ShardEntry,
   type ShardRead,
   type ShardScan,
+  type StoreContext,
+  type StoreHandle,
   type StoreInspection,
   type StoreLocation,
   type StoreResources,
+  type StreamRead,
+  type StreamReadOptions,
   type VerifiedPrefixStats,
 } from "../../../src/core/store-engine/index.ts";
 import type { StoreHandle as LegacyStoreHandle } from "../../../src/core/store/store-open.ts";
@@ -176,43 +223,76 @@ import type { StoreHandle as LegacyStoreHandle } from "../../../src/core/store/s
 declare const legacy: LegacyStoreHandle;
 const resources: StoreResources = createStoreResources();
 const location: StoreLocation = { root: "/s", storesStateDir: "/t" };
-const context: ReadOnlyStoreContext = { ...location, resources, now: () => 0, prefixTrust: "off" };
-const handle: ReadOnlyStoreHandle = openStoreReadOnly(context);
+const readOnly: ReadOnlyStoreContext = { ...location, resources, now: () => 0, prefixTrust: "off" };
+const handle: ReadOnlyStoreHandle = openStoreReadOnly(readOnly);
+const writable: StoreContext = {
+  ...location,
+  resources,
+  now: () => 0,
+  prefixTrust: "off",
+  device: "dev-a",
+  withLock: (_target, fn) => fn(),
+  processLockHeld: () => false,
+  awaitProcessLock: () => {},
+  processId: 1,
+  assertWriteAllowed: () => true as const,
+  nextRecordId: () => "${ULID}",
+};
+const wHandle: StoreHandle = openStore(writable);
+const input: AppendInput = { partition: "shared", stream: "events", kind: "note", agent: "a", body: {} };
+const result: AppendResult = appendRecord(wHandle, input);
+const results: AppendResult[] = appendRecords(wHandle, [input]);
+const failed: ReadonlyArray<AppendResult | undefined> | null = appendedBeforeFailure(new Error("x"));
+const stamp: AppendStamp = { size: 1, mtimeNs: 2n, ctimeNs: 3n };
+const own: boolean = appendedByThisProcess(resources, "/s/x.jsonl", null, stamp);
+const ownCount: number = ownAppendCount(resources);
+const streamOptions: StreamReadOptions = { device: "dev-a" };
+const stream: StreamRead = readStreamRecords(wHandle, "shared", { stream: "events" }, streamOptions);
+const streamRo: StreamRead = readStreamRecords(handle, "private", { stream: "settings" });
+const initOptions: InitStoreOptions = { newStoreId: () => "${ULID}" };
+const created: InitStoreResult = initStore(location, initOptions);
 const found: StoreInspection | null = inspectStore(location);
-const listed: ShardEntry[] = listShards(handle, "shared", { stream: "events" });
-const read: ShardRead = readShard(handle, "shared", "events/dev/2026-01.jsonl");
-const scanned: ShardScan = scanShard(handle, "private", "events/dev/2026-01.jsonl", {}, () => {});
+const listed: ShardEntry[] = listShards(wHandle, "shared", { stream: "events" });
+const read: ShardRead = readShard(wHandle, "shared", "events/dev-a/2026-01.jsonl");
+const scanned: ShardScan = scanShard(handle, "private", "events/dev-a/2026-01.jsonl", {}, () => {});
 const files: ShardEntry[] = listShardFiles("/s/shared", { stream: "events" });
 const file: ShardRead = readShardFile("/s/x.jsonl", { trust: { resources, prefixTrust: "once" } });
 const fileScan: ShardScan = scanShardFile("/s/x.jsonl", {}, () => {});
-const store = { ...location, storeId: "01HZX5K6V3N1A2B3C4D5E6F7G8" };
+const store = { ...location, storeId: "${ULID}" };
 noteObservedClock(resources, store, { physical: 1, counter: 0 });
 const floor: Hlc | null = observedClockFloor(resources, store);
 const stats: VerifiedPrefixStats = verifiedPrefixStats(resources);
 flushVerifiedPrefixes(resources);
 handle.close();
+wHandle.close();
 resources.close();
-void [found, listed, read, scanned, files, file, fileScan, floor, stats];
+void [result, results, failed, own, ownCount, stream, streamRo, created, found, listed, read, scanned, files, file, fileScan, floor, stats];
 
 // @ts-expect-error a location needs its root (case: missing-root)
 inspectStore({ storesStateDir: "/t" });
 // @ts-expect-error a read-only context needs its resources (case: missing-service)
 openStoreReadOnly({ ...location, now: () => 0, prefixTrust: "off" });
 // @ts-expect-error a read-only context takes no device (case: device)
-openStoreReadOnly({ ...context, device: "dev" });
+openStoreReadOnly({ ...readOnly, device: "dev" });
 // @ts-expect-error a legacy descriptor is no live handle (case: legacy)
-readShard(legacy, "shared", "events/dev/2026-01.jsonl");
-// @ts-expect-error this part of the door has no append (case: append)
-import { appendRecord } from "../../../src/core/store-engine/index.ts";
-void appendRecord;
+readShard(legacy, "shared", "events/dev-a/2026-01.jsonl");
+// @ts-expect-error a read-only handle takes no append (case: read-only-append)
+appendRecord(handle, input);
+// @ts-expect-error a legacy descriptor is no writable handle (case: legacy-append)
+appendRecord(legacy, input);
+const { withLock: _omitLock, ...noLock } = writable;
+// @ts-expect-error a writable context needs its lock service (case: missing-lock)
+openStore(noLock);
+// @ts-expect-error init needs its id source (case: missing-id-source)
+initStore(location, {});
 `;
 
 describe("the door of the store engine", () => {
-  test("exports exactly the Part 1 values at run time", () => {
+  test("exports exactly the complete values at run time", () => {
     expect(Object.keys(door).toSorted()).toEqual(VALUES.toSorted());
   });
 
-  test("exports exactly the Part 1 values and types to the type checker, with their signatures", () => {
+  test("exports exactly the complete values and types to the type checker, with their signatures", () => {
     const program = programWith(CONSUMER, consumer);
     const found = doorExports(program);
     expect(found.values).toEqual(VALUES.toSorted());
@@ -280,6 +360,63 @@ describe("a door that drifts fails the type check at the intended line", () => {
     );
     expect(diagnosticsOf(program, CONSUMER)).toContainEqual({
       line: lineOf(consumer, "(case: legacy)"),
+      code: unusedDirective,
+    });
+  });
+
+  test("a writable handle a legacy descriptor can stand for", () => {
+    const program = programWith(
+      CONSUMER,
+      consumer,
+      mutated(
+        'export interface StoreHandle extends StoreInspection {\n  readonly [handleBrand]: true;\n  readonly mode: "read-write";\n  readonly device: string;\n  readonly deviceStateDir: string;\n  close(): void;\n}',
+        "export interface StoreHandle extends StoreInspection {\n  readonly device: string;\n  readonly deviceStateDir: string;\n}",
+      ),
+    );
+    expect(diagnosticsOf(program, CONSUMER)).toContainEqual({
+      line: lineOf(consumer, "(case: legacy-append)"),
+      code: unusedDirective,
+    });
+  });
+
+  test("a read-only handle that takes an append", () => {
+    const program = programWith(
+      CONSUMER,
+      consumer,
+      mutated(
+        'export interface ReadOnlyStoreHandle extends StoreInspection {\n  readonly [handleBrand]: true;\n  readonly mode: "read-only";\n  readonly deviceStateDir: string;\n  close(): void;\n}',
+        'export interface ReadOnlyStoreHandle extends StoreInspection {\n  readonly [handleBrand]: true;\n  readonly mode: "read-write";\n  readonly device: string;\n  readonly deviceStateDir: string;\n  close(): void;\n}',
+      ),
+    );
+    expect(diagnosticsOf(program, CONSUMER)).toContainEqual({
+      line: lineOf(consumer, "(case: read-only-append)"),
+      code: unusedDirective,
+    });
+  });
+
+  test("a lock service that became optional", () => {
+    const program = programWith(
+      CONSUMER,
+      consumer,
+      mutated(
+        "  readonly withLock: <T>(target: string, fn: () => T, budgetMs?: number) => T;",
+        "  readonly withLock?: <T>(target: string, fn: () => T, budgetMs?: number) => T;",
+      ),
+    );
+    expect(diagnosticsOf(program, CONSUMER)).toContainEqual({
+      line: lineOf(consumer, "(case: missing-lock)"),
+      code: unusedDirective,
+    });
+  });
+
+  test("an id source that became optional", () => {
+    const program = programWith(
+      CONSUMER,
+      consumer,
+      mutated("  readonly newStoreId: () => string;", "  readonly newStoreId?: () => string;"),
+    );
+    expect(diagnosticsOf(program, CONSUMER)).toContainEqual({
+      line: lineOf(consumer, "(case: missing-id-source)"),
       code: unusedDirective,
     });
   });

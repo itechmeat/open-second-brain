@@ -297,6 +297,35 @@ describe("a legacy reader keeps the receive rule", () => {
     expect(appended(true)).toBeGreaterThan(0);
     expect(appended(false)).toBeLessThan(0);
   });
+
+  test("a write orders after a legacy read made while the store identity could not be read", () => {
+    const wall = JAN + 86_400_000;
+    const peer = wall + 3_600_000;
+    const root = join(mkTemp("o2b-door-receive-"), "store");
+    initStore({ root });
+    const peerShard = appendShard(
+      root,
+      "shared",
+      "events/dev-p/2026-01.jsonl",
+      line({ device: "dev-p", physical: peer, id: 1 }),
+    );
+    const identity = join(root, "shared", "store.json");
+    const text = readFileSync(identity, "utf8");
+    writeFileSync(identity, "{ not json");
+    legacyReadShard(peerShard, { partitionRoot: join(root, "shared") });
+    expect(legacyFloorStore(root)).toBeNull();
+    // The identity is readable again by the time the store is opened for writing.
+    writeFileSync(identity, text);
+    const handle = openStore({ root, device: "dev-z" });
+    const result = appendRecord(
+      handle,
+      { partition: "shared", stream: "events", kind: "note-set", agent: "tester", body: { n: 1 } },
+      { now: () => wall },
+    );
+    expect(
+      compareHlc(parseHlc(result.record.hlc)!, { physical: peer, counter: 0 }),
+    ).toBeGreaterThan(0);
+  });
 });
 
 describe("a floor is the resource object's own", () => {

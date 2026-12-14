@@ -12,7 +12,6 @@ import { join, resolve } from "node:path";
 
 import { appendRecord, PartitionUnavailableError } from "../../../src/core/store/appender.ts";
 import { noteObservedClock } from "../../../src/core/store/clock-floor.ts";
-import * as clockStore from "../../../src/core/store/clock-store.ts";
 import {
   STORE_LINE_CAP_BYTES,
   STORE_LOCKS_DIR,
@@ -21,7 +20,6 @@ import {
 } from "../../../src/core/store/constants.ts";
 import { compareHlc, parseHlc } from "../../../src/core/store/hlc.ts";
 import * as localLock from "../../../src/core/store/local-lock.ts";
-import * as relocationTarget from "../../../src/core/store/relocation-target.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
 import { describeConfiguredStoreLocation } from "../../../src/core/delivery/store-location.ts";
 import {
@@ -153,24 +151,15 @@ describe("an open of the old root", () => {
       const { a } = machine;
       staleHandle(a);
       expect(relocateStore().kind).toBe("relocated");
-      const real = relocationTarget.relocationOf;
-      let replaced = false;
-      const spy = spyOn(relocationTarget, "relocationOf").mockImplementation((root, storeId) => {
-        const state = real(root, storeId);
-        if (!replaced && state.kind === "moved" && resolve(state.to) === resolve(a.vaultStore)) {
-          replaced = true;
-          replaceDestination(a.vaultStore);
-        }
-        return state;
-      });
+      const replacing = replaceAfterCheck(a.vaultStore);
       try {
         expect(() => openStore({ root: a.externalStore, device: "dev-a" })).toThrow(
           RelocatedStoreUnavailableError,
         );
       } finally {
-        spy.mockRestore();
+        replacing.restore();
       }
-      expect(replaced).toBe(true);
+      expect(replacing.fired()).toBe(true);
     });
   }
 });
@@ -187,16 +176,20 @@ describe("a large record whose root was settled just before the move committed",
     const { a } = machine;
     const stale = staleHandle(a);
     const before = blobsUnder(a.externalStore);
-    const real = clockStore.tickClockMany;
+    const realWrite = fs.writeFileSync;
     let moved = false;
-    // The move commits after this append settled the old root as its target.
-    const spy = spyOn(clockStore, "tickClockMany").mockImplementation(((...args) => {
-      if (!moved) {
+    // The move commits after this append settled the old root as its target:
+    // at the engine's persisted-clock write, which follows the settlement.
+    const spy = spyOn(fs, "writeFileSync").mockImplementation(((
+      path: fs.PathOrFileDescriptor,
+      ...rest: unknown[]
+    ) => {
+      if (!moved && typeof path === "number") {
         moved = true;
         expect(relocateStore().kind).toBe("relocated");
       }
-      return real(...args);
-    }) as typeof real);
+      return (realWrite as (...args: unknown[]) => unknown)(path, ...rest);
+    }) as typeof fs.writeFileSync);
     let written;
     try {
       written = appendRecord(stale, {

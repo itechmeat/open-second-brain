@@ -5,6 +5,7 @@
  * store, a partial one, and partitions of two stores.
  */
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
+import * as fs from "node:fs";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -290,12 +291,21 @@ describe("o2b store init", () => {
 describe("an init that loses the race to one that stopped half way", () => {
   test("an identity file that never gets its id is refused as corrupt, with the way out", () => {
     // The winner created the name with an exclusive create (no hard links
-    // on its filesystem) and stopped before writing the id into it.
-    const lost = spyOn(blobs, "createFileOnce").mockImplementation((path: string) => {
-      mkdirSync(join(path, ".."), { recursive: true });
-      writeFileSync(path, "");
-      return false;
-    });
+    // on its filesystem) and stopped before writing the id into it. The
+    // race is staged at the link that publishes the identity file: an
+    // empty file appears at the name as our create tries to link onto it.
+    const realLink = fs.linkSync;
+    const lost = spyOn(fs, "linkSync").mockImplementation(((
+      src: fs.PathLike,
+      dst: fs.PathLike,
+      ...rest: unknown[]
+    ) => {
+      if (typeof dst === "string" && dst.endsWith(STORE_IDENTITY_FILE)) {
+        mkdirSync(join(dst, ".."), { recursive: true });
+        writeFileSync(dst, "");
+      }
+      return (realLink as (...args: unknown[]) => unknown)(src, dst, ...rest);
+    }) as typeof fs.linkSync);
     try {
       const err = refusal(() => initStore({ root }));
       expect(err.reason).toBe("corrupt");

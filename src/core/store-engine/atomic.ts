@@ -20,8 +20,47 @@ import {
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
+/** Block the thread for about `ms` (a bounded wait between retries, never a busy spin). */
+export function sleepSyncMs(ms: number): void {
+  try {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+    return;
+  } catch {
+    // SharedArrayBuffer unavailable: fall through to the timed spin.
+  }
+  const until = Date.now() + ms;
+  while (Date.now() < until) {
+    // Bounded by the deadline above.
+  }
+}
+
+/** Error codes of a rename refused because a reader still holds the target (Windows). */
+const RENAME_RETRY_CODES = new Set(["EPERM", "EBUSY", "EACCES"]);
+
+/** Rename `from` over `to`, retrying a sharing refusal for up to two seconds. */
+export function renameOver(from: string, to: string): void {
+  const deadline = Date.now() + 2_000;
+  for (;;) {
+    try {
+      renameSync(from, to);
+      return;
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      if (code === undefined || !RENAME_RETRY_CODES.has(code) || Date.now() >= deadline) {
+        throw err;
+      }
+      sleepSyncMs(10);
+    }
+  }
+}
+
 /** Publish `text` at `target` by an atomic rename; throws when it cannot. */
 export function publishText(target: string, text: string): void {
+  publishTextMode(target, text, 0o600);
+}
+
+/** {@link publishText} with the mode of the published file. */
+export function publishTextMode(target: string, text: string, mode: number): void {
   const dir = dirname(target);
   mkdirSync(dir, { recursive: true });
   const temp = join(
@@ -31,7 +70,7 @@ export function publishText(target: string, text: string): void {
   let fd: number | null = null;
   let renamed = false;
   try {
-    fd = openSync(temp, "wx", 0o600);
+    fd = openSync(temp, "wx", mode);
     const bytes = Buffer.from(text, "utf8");
     let written = 0;
     while (written < bytes.byteLength) {
@@ -40,7 +79,7 @@ export function publishText(target: string, text: string): void {
     fsyncSync(fd);
     closeSync(fd);
     fd = null;
-    renameSync(temp, target);
+    renameOver(temp, target);
     renamed = true;
   } finally {
     if (fd !== null) closeSync(fd);

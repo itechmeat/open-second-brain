@@ -143,7 +143,7 @@ function isRealDirBelowPartition(partitionRoot: string, dir: string): boolean {
 }
 
 /** The name's `bigint` lstat, or null when it is gone. */
-function lstatBigOrNull(path: string): BigIntStats | null {
+export function lstatBigOrNull(path: string): BigIntStats | null {
   try {
     return lstatSync(path, { bigint: true });
   } catch (err) {

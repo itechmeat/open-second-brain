@@ -19,7 +19,7 @@ import { join, resolve } from "node:path";
 import { noVaultRoot, processDirsEnv } from "../platform-dirs.ts";
 import { withoutSeenRecording } from "../store/seen-shards.ts";
 import { storeOnlyMode, type StoreOnlyMode, type StoreOnlyOptions } from "../store/store-only.ts";
-import { heldPartitions } from "../store/store-open.ts";
+import { heldPartitions } from "../store/store-inspect.ts";
 import {
   deviceStateDirFor,
   resolveConfiguredStoreRoot,

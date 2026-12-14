@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 8688795 bytes
-# Maximum unpacked size: 29484150 bytes
+# Maximum packed size: 8703625 bytes
+# Maximum unpacked size: 29556875 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -1840,14 +1840,19 @@ src/core/state/machine-state.ts
 src/core/state/migrate.ts
 src/core/state/state-moves.ts
 src/core/state/surfaces.ts
+src/core/store-engine/append.ts
 src/core/store-engine/atomic.ts
 src/core/store-engine/blob-read.ts
+src/core/store-engine/blob-write.ts
+src/core/store-engine/clock.ts
 src/core/store-engine/envelope.ts
 src/core/store-engine/errors.ts
+src/core/store-engine/format.ts
 src/core/store-engine/hlc.ts
 src/core/store-engine/identity.ts
 src/core/store-engine/ids.ts
 src/core/store-engine/index.ts
+src/core/store-engine/init.ts
 src/core/store-engine/layout.ts
 src/core/store-engine/location.ts
 src/core/store-engine/module.json
@@ -1862,8 +1867,11 @@ src/core/store-engine/resources.ts
 src/core/store-engine/retirement.ts
 src/core/store-engine/safe-fs.ts
 src/core/store-engine/scan.ts
+src/core/store-engine/seen.ts
+src/core/store-engine/stream.ts
 src/core/store-engine/torn-line.ts
 src/core/store-engine/types.ts
+src/core/store-engine/write-fs.ts
 src/core/store-migration/auto-claimed-writes.ts
 src/core/store-migration/auto-probe.ts
 src/core/store-migration/auto-removal.ts
@@ -1932,6 +1940,7 @@ src/core/store/content-write-gates.ts
 src/core/store/device-retirement.ts
 src/core/store/device-roster.ts
 src/core/store/device-state-scan.ts
+src/core/store/digest-streams.ts
 src/core/store/dual-write-records.ts
 src/core/store/dual-write.ts
 src/core/store/envelope.ts
@@ -2001,8 +2010,10 @@ src/core/store/shard-quarantine.ts
 src/core/store/state-digest-check.ts
 src/core/store/state-digest-compare.ts
 src/core/store/state-digest.ts
+src/core/store/store-handle.ts
 src/core/store/store-identity.ts
 src/core/store/store-init.ts
+src/core/store/store-inspect.ts
 src/core/store/store-location.ts
 src/core/store/store-only.ts
 src/core/store/store-open.ts

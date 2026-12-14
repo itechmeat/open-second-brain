@@ -53,8 +53,8 @@ import { replacedShards, scanShard, shardScanGap, type Compaction } from "./read
 import { openRegularFileForRead } from "./safe-fs.ts";
 import { trackSeenShards } from "./seen-shards.ts";
 import { isReadableDeviceDir, isShardFileName, listShards, type ShardEntry } from "./shard-list.ts";
-import { streamRefs } from "./state-digest.ts";
-import type { StoreHandle } from "./store-open.ts";
+import { streamRefs } from "./digest-streams.ts";
+import type { StoreHandle } from "./store-handle.ts";
 import { partitionDir, type StreamRef } from "./store-paths.ts";
 
 /** Each device's newest record, and the devices whose answer may be short. */

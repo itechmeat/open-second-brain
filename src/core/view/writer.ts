@@ -28,6 +28,10 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { appendRecord, type AppendResult } from "../store/appender.ts";
+import {
+  appendRecord as appendRecordEngine,
+  type StoreHandle as EngineStoreHandle,
+} from "../store-engine/index.ts";
 import { AUTHORITY_FIELD } from "../store/constants.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { withLocalLock } from "../store/local-lock.ts";
@@ -64,7 +68,7 @@ export interface ViewWriterWriteOptions {
  * other), and every record still raises the local clock (the receive
  * rule), so the store a migration just filled is never held whole.
  */
-export function readViewWriter(store: StoreHandle, now?: () => number): ViewWriterState {
+export function readViewWriter(store: AnyStoreHandle, now?: () => number): ViewWriterState {
   const kept: StoreRecord[] = [];
   let newest: StoreRecord | undefined;
   for (const partition of store.partitions) {
@@ -87,17 +91,31 @@ export function readViewWriter(store: StoreHandle, now?: () => number): ViewWrit
   return foldViewWriter(kept);
 }
 
+/** Either handle shape a view-writer call accepts: the legacy descriptor or a live engine handle. */
+export type AnyStoreHandle = StoreHandle | EngineStoreHandle;
+
+/** Whether `store` is a live engine handle (it carries a mode and a close). */
+function isEngineHandle(store: AnyStoreHandle): store is EngineStoreHandle {
+  return typeof (store as { readonly close?: unknown }).close === "function" && "mode" in store;
+}
+
 function appendSetting(
-  store: StoreHandle,
+  store: AnyStoreHandle,
   kind: string,
   body: Record<string, unknown>,
   options: ViewWriterWriteOptions,
 ): AppendResult {
-  return appendRecord(
-    store,
-    { partition: "shared", stream: "settings", kind, agent: options.agent, body },
-    options.now !== undefined ? { now: options.now } : {},
-  );
+  const input = {
+    partition: "shared" as const,
+    stream: "settings" as const,
+    kind,
+    agent: options.agent,
+    body,
+  };
+  // A live engine handle takes its clock from its open context; a legacy
+  // descriptor takes the per-call clock here, as before.
+  if (isEngineHandle(store)) return appendRecordEngine(store, input);
+  return appendRecord(store, input, options.now !== undefined ? { now: options.now } : {});
 }
 
 export type ClaimResult =
@@ -109,7 +127,10 @@ export type ClaimResult =
  * (a valid claim folds into one; a malformed claim stops nothing). Called
  * by store creation and by the migration.
  */
-export function claimViewWriter(store: StoreHandle, options: ViewWriterWriteOptions): ClaimResult {
+export function claimViewWriter(
+  store: AnyStoreHandle,
+  options: ViewWriterWriteOptions,
+): ClaimResult {
   const state = readViewWriter(store, options.now);
   // A valid claim always gives the role to someone, so only a known
   // writer stops the claim: a malformed claim (`rejected`) must not keep
@@ -141,7 +162,7 @@ export type RequestResult =
  * once more before it learns of the move.
  */
 export function requestViewWriter(
-  store: StoreHandle,
+  store: AnyStoreHandle,
   options: ViewWriterWriteOptions & { readonly force: boolean },
 ): RequestResult {
   const state = readViewWriter(store, options.now);
@@ -172,7 +193,7 @@ export function requestViewWriter(
 }
 
 /** Device-local lock path held for a render pass and for a release. */
-export function renderLockTarget(store: StoreHandle): string {
+export function renderLockTarget(store: AnyStoreHandle): string {
   return join(store.deviceStateDir, VIEW_STATE_DIR, VIEW_RENDER_LOCK);
 }
 
@@ -182,7 +203,7 @@ export function renderLockTarget(store: StoreHandle): string {
  * lock, after any render in progress. Returns the device the role went to.
  */
 export function releaseIfRequested(
-  store: StoreHandle,
+  store: AnyStoreHandle,
   state: ViewWriterState,
   options: ViewWriterWriteOptions,
 ): string | null {
@@ -201,7 +222,7 @@ export function releaseIfRequested(
   return to;
 }
 
-function claimSeenPath(store: StoreHandle): string {
+function claimSeenPath(store: AnyStoreHandle): string {
   return join(store.deviceStateDir, VIEW_STATE_DIR, VIEW_CLAIM_SEEN_FILE);
 }
 
@@ -211,7 +232,7 @@ function claimSeenPath(store: StoreHandle): string {
  * wait for the writer's settled claim but must not spend the render's own
  * wait (topic planning runs before the render in a dream pass).
  */
-export function claimSeen(store: StoreHandle, state: ViewWriterState): boolean {
+export function claimSeen(store: AnyStoreHandle, state: ViewWriterState): boolean {
   if (state.via !== "claim" || state.since === null) return true;
   try {
     const seen = JSON.parse(readFileSync(claimSeenPath(store), "utf8")) as { claim?: unknown };
@@ -227,7 +248,7 @@ export function claimSeen(store: StoreHandle, state: ViewWriterState): boolean {
  * claim notes it in device-local state and answers `false`, every later
  * call answers `true`. Roles taken any other way are settled at once.
  */
-export function claimSettled(store: StoreHandle, state: ViewWriterState): boolean {
+export function claimSettled(store: AnyStoreHandle, state: ViewWriterState): boolean {
   if (state.via !== "claim" || state.since === null) return true;
   const path = claimSeenPath(store);
   if (existsSync(path)) {

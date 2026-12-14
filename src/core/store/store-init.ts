@@ -1,6 +1,6 @@
 /**
- * Create a brain store (`o2b store init`): the only code path that mints a
- * store id or writes an identity file.
+ * Create a brain store (`o2b store init`): the only code path that mints
+ * a store id or writes an identity file.
  *
  * Writers never create a store. A store is created once, on one machine,
  * by an explicit command; every other machine receives its partitions
@@ -8,47 +8,30 @@
  * sync has not delivered `shared/store.json` yet would mint a store id of
  * its own.
  *
- * Rules:
- *
- *  - **Requested partitions.** Both partitions by default; a machine that
- *    must not hold `private` (a server) asks for `shared` only.
- *  - **One id.** The first requested partition's identity file is created
- *    with an exclusive create, so two processes running init at once agree
- *    on one id; every other partition adopts it.
- *  - **Completion, never a second id.** When some requested partitions are
- *    already held (an init that stopped half way, or a machine adding a
- *    partition later), the missing ones are created with the held store id.
- *    The identity file's content is fixed by the id, so a copy created here
- *    and one delivered by sync are byte-identical.
- *  - **Refusals.** Init refuses when every requested partition is already
- *    held (the store exists), when the partitions belong to different
- *    stores, and when a partition folder holds store files without its
- *    identity file (a partial store: the identity has not been synced, or
- *    was lost); it names what is missing rather than guessing an id.
- *  - **Durable before success.** Every requested identity file is written
- *    and flushed, and the result is read back, before init reports
- *    success. The format document goes into the root and every requested
- *    partition.
+ * The creation itself lives in the store engine (`src/core/store-engine/`)
+ * and is reached through this file's old signature. The refusals keep
+ * their legacy order here: an existing store, a partial partition and a
+ * malformed supplied id are judged before the engine draws its
+ * candidate, so a caller that sees `exists` for a bad id sees the same
+ * answer it always did.
  */
 
-import { closeSync, fsyncSync, openSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { readdirSync } from "node:fs";
 
-import { sleepSync } from "../fs-atomic.ts";
-import { createFileOnce } from "./blobs.ts";
+import {
+  initStore as initStoreEngine,
+  StoreInitRefusal,
+  type StoreInitRefusalReason,
+} from "../store-engine/index.ts";
 import {
   STORE_FORMAT_FILE,
-  STORE_FORMAT_VERSION,
   STORE_IDENTITY_FILE,
   STORE_PARTITIONS,
   type StorePartition,
 } from "./constants.ts";
-import { writeFormatDoc } from "./format-doc.ts";
-import { recordHeldPartitions } from "./held-ledger.ts";
-import { heldPartitions, readStoreId, StoreIdentityError, StoreOpenError } from "./store-open.ts";
-import { partitionDir } from "./store-paths.ts";
+import { nativeStorePath, partitionDir, storesStateDir } from "./store-paths.ts";
+import { heldPartitions, StoreIdentityError, StoreOpenError } from "./store-open.ts";
 import { isUlid, newUlid } from "./ulid.ts";
-import { StoreInitRefusal, type StoreInitRefusalReason } from "../store-engine/index.ts";
 
 /** The store engine's error class, re-exported by name so both interfaces share one constructor. */
 export { StoreInitRefusal };
@@ -98,84 +81,6 @@ function storeEntries(dir: string): string[] {
   return names.filter((name) => name !== STORE_FORMAT_FILE && !name.startsWith("."));
 }
 
-/** Flush a file and, best effort, its folder entry. */
-function flush(path: string, dir: string): void {
-  // Opened read-write: Windows refuses fsync (FlushFileBuffers) on a read-only handle.
-  const fd = openSync(path, "r+");
-  try {
-    fsyncSync(fd);
-  } finally {
-    closeSync(fd);
-  }
-  try {
-    const dirFd = openSync(dir, "r");
-    try {
-      fsyncSync(dirFd);
-    } finally {
-      closeSync(dirFd);
-    }
-  } catch {
-    // Windows cannot open a directory for fsync; NTFS journals the entry.
-  }
-}
-
-/** How long the id of an identity file another init is still writing is waited for. */
-const IDENTITY_READ_ATTEMPTS = 10;
-const IDENTITY_READ_SLEEP_MS = 20;
-
-/**
- * The id in an identity file another process created. Where the
- * filesystem has no hard links, that process creates the final name first
- * and writes into it, so the file may still be empty or half written: it
- * is read again for a short while before it counts as corrupt.
- */
-function readWinnerId(dir: string): string {
-  const path = join(dir, STORE_IDENTITY_FILE);
-  for (let attempt = 1; ; attempt += 1) {
-    try {
-      const id = readStoreId(dir);
-      if (id !== null) return id;
-      if (attempt >= IDENTITY_READ_ATTEMPTS) {
-        throw new StoreOpenError(`${path} vanished while init ran`);
-      }
-    } catch (err) {
-      if (!(err instanceof StoreIdentityError)) throw err;
-      if (attempt >= IDENTITY_READ_ATTEMPTS) {
-        // The other init created the file and never wrote its id (it
-        // stopped in between, on a filesystem without hard links). A
-        // re-run alone would refuse the same file as corrupt.
-        throw new StoreInitRefusal(
-          "corrupt",
-          `${path} was created by another store init but still holds no store id ` +
-            `(${err.message}); that init may have stopped before writing it. If no init is ` +
-            "running, remove the file and run `o2b store init` again",
-        );
-      }
-    }
-    sleepSync(IDENTITY_READ_SLEEP_MS);
-  }
-}
-
-/**
- * Create `dir`'s identity file for `storeId`. Returns the id the file
- * holds afterwards and whether this call wrote it. The temp file goes into
- * the store root, which is never synced (FORMAT.md), so a crash cannot
- * leave it in a partition folder that sync copies to other machines.
- */
-function createIdentity(
-  root: string,
-  dir: string,
-  storeId: string,
-): { readonly id: string; readonly won: boolean } {
-  const path = join(dir, STORE_IDENTITY_FILE);
-  const text = `${JSON.stringify({ store_id: storeId, format: STORE_FORMAT_VERSION })}\n`;
-  // Another process that created it first wins: its id is the store's id.
-  const won = createFileOnce(path, Buffer.from(text, "utf8"), { tempDir: root });
-  if (!won) return { id: readWinnerId(dir), won };
-  flush(path, dir);
-  return { id: storeId, won };
-}
-
 function ordered(partitions: ReadonlyArray<StorePartition>): StorePartition[] {
   return STORE_PARTITIONS.filter((p) => partitions.includes(p));
 }
@@ -223,50 +128,14 @@ export function initStore(options: InitStoreOptions): InitStoreResult {
   if (options.storeId !== undefined && !isUlid(options.storeId)) {
     throw new TypeError(`store id "${options.storeId}" is not a ULID`);
   }
-  let storeId = heldId ?? options.storeId ?? newUlid();
-  const created: StorePartition[] = [];
-  for (const partition of missing) {
-    let identity: { readonly id: string; readonly won: boolean };
-    try {
-      identity = createIdentity(root, partitionDir(root, partition), storeId);
-    } catch (err) {
-      // The winner's file still corrupt after the grace: the same refusal
-      // the read of the held partitions above gives it.
-      if (err instanceof StoreIdentityError) throw new StoreInitRefusal("corrupt", err.message);
-      throw err;
-    }
-    const { id: winner, won } = identity;
-    if (won) created.push(partition);
-    if (heldId === null && partition === missing[0]) storeId = winner;
-    else if (winner !== storeId) {
-      throw new StoreInitRefusal(
-        "mixed",
-        `${partitionDir(root, partition)} was given store id ${winner} while init ran, ` +
-          `but the store id is ${storeId}; keep one store per root`,
-      );
-    }
-  }
 
-  writeFormatDoc(root);
-  for (const partition of requested) writeFormatDoc(partitionDir(root, partition));
-
-  // Read back what is on disk before reporting success.
-  const after = heldPartitions(root);
-  const absent = requested.filter((p) => !after.held.has(p));
-  if (after.storeId !== storeId || absent.length > 0) {
-    throw new StoreOpenError(
-      `store init at ${root} did not leave the expected store (id ${storeId}, missing: ` +
-        `${absent.join(", ") || "none"}); run it again`,
-    );
-  }
-  recordHeldPartitions(root, after.held);
-  return {
-    // `created` only when this run minted the id: an init that lost the
-    // race for the first identity file completed the winner's store.
-    status: heldId === null && created.includes(missing[0]!) ? "created" : "completed",
-    root,
-    storeId,
-    created,
-    partitions: ordered([...after.held]),
-  };
+  const result = initStoreEngine(
+    { root: nativeStorePath(root), storesStateDir: nativeStorePath(storesStateDir()) },
+    {
+      ...(options.partitions !== undefined ? { partitions: options.partitions } : {}),
+      ...(options.storeId !== undefined ? { storeId: options.storeId } : {}),
+      newStoreId: () => newUlid(),
+    },
+  );
+  return { ...result, root };
 }

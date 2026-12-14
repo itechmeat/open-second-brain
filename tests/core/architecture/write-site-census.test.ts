@@ -2418,3 +2418,141 @@ describe("the census can fail", () => {
     expect(ROWS.filter((row) => row.sharedCalls > 0).length).toBe(SHARED_HELPER_ROWS);
   });
 });
+
+describe("the store engine admission census", () => {
+  /**
+   * One admission is defined for the whole tree, in the storage-owned
+   * factory, and every source call of the door's writable open passes
+   * that factory's verdict. A definition is a method or arrow body; the
+   * interface declaration in the engine and call sites are not
+   * definitions. The checks run over any file list, so a second
+   * definition or an unadmitted open fails here before it can ship.
+   */
+  function admissionCensus(files: ReadonlyArray<CensusFile>): {
+    definitions: string[];
+    unadmitted: string[];
+  } {
+    const definitions: string[] = [];
+    const unadmitted: string[] = [];
+    for (const file of files) {
+      const defines =
+        /assertWriteAllowed\s*\([^)]*\)\s*\{/.test(file.text) ||
+        /assertWriteAllowed\s*:\s*\([^)]*\)\s*=>\s*\{/.test(file.text);
+      if (defines) definitions.push(file.path);
+      const alias = doorOpenAlias(file.text);
+      if (alias === null) continue;
+      for (const args of callArguments(file.text, alias)) {
+        // A context built into a named const carries its admission there.
+        const named = /^\s*([A-Za-z_$][\w$]*)\s*$/.exec(args);
+        const haystack =
+          named !== null
+            ? (new RegExp("\\b" + named[1] + "\\s*(?::[^=]+)?=\\s*\\{").exec(file.text)?.[0] ??
+                "") + objectBody(file.text, named[1]!)
+            : args;
+        if (!/storeWriteAdmission\s*\(\s*\)/.test(haystack)) unadmitted.push(file.path);
+      }
+    }
+    return { definitions, unadmitted };
+  }
+
+  /** The local name a file binds the door's `openStore` to, if it imports it from the door. */
+  function doorOpenAlias(text: string): string | null {
+    const match = /import\s*\{([^}]*)\}\s*from\s*["'][^"']*store-engine\/index\.ts["']/.exec(text);
+    if (match === null) return null;
+    for (const part of match[1]!.split(",")) {
+      const name = part.trim().replace(/^type\s+/, "");
+      if (name === "openStore") return "openStore";
+      const aliased = /^openStore\s+as\s+([A-Za-z_$][\w$]*)$/.exec(name);
+      if (aliased !== null) return aliased[1]!;
+    }
+    return null;
+  }
+
+  /** The balanced `{...}` body assigned to `name` in `text`, or empty. */
+  function objectBody(text: string, name: string): string {
+    const start = new RegExp(`\\b${name}\\s*(?::[^=]+)?=\\s*\\{`).exec(text);
+    if (start === null) return "";
+    const open = start.index + start[0].length - 1;
+    let depth = 0;
+    let quote: string | null = null;
+    for (let i = open; i < text.length; i++) {
+      const ch = text[i]!;
+      if (quote !== null) {
+        if (ch === "\\") i++;
+        else if (ch === quote) quote = null;
+        continue;
+      }
+      if (ch === '"' || ch === "'" || ch === "`") quote = ch;
+      else if (ch === "{") depth++;
+      else if (ch === "}") {
+        depth--;
+        if (depth === 0) return text.slice(open, i + 1);
+      }
+    }
+    return "";
+  }
+  /** The argument text of every `alias(...)` call, with nested calls and strings balanced. */
+  function callArguments(text: string, alias: string): string[] {
+    const out: string[] = [];
+    const re = new RegExp(`\\b${alias}\\s*\\(`, "g");
+    let match: RegExpExecArray | null;
+    while ((match = re.exec(text)) !== null) {
+      const open = match.index + match[0].length - 1;
+      let depth = 0;
+      let quote: string | null = null;
+      for (let i = open; i < text.length; i++) {
+        const ch = text[i]!;
+        if (quote !== null) {
+          if (ch === "\\") i++;
+          else if (ch === quote) quote = null;
+          continue;
+        }
+        if (ch === '"' || ch === "'" || ch === "`") quote = ch;
+        else if (ch === "(") depth++;
+        else if (ch === ")") {
+          depth--;
+          if (depth === 0) {
+            out.push(text.slice(open + 1, i));
+            re.lastIndex = i + 1;
+            break;
+          }
+        }
+      }
+    }
+    return out;
+  }
+
+  test("exactly one admission is defined, in the storage-owned factory", () => {
+    expect(admissionCensus(SOURCE_TREE).definitions).toEqual(["src/core/store/appender.ts"]);
+  });
+
+  test("every door open under src passes the factory admission", () => {
+    expect(admissionCensus(SOURCE_TREE).unadmitted).toEqual([]);
+  });
+
+  test("a second definition anywhere is reported", () => {
+    const intruder: CensusFile = {
+      path: "src/core/brain/synthetic-admission.ts",
+      text: "export const mine = { assertWriteAllowed() { return true; } };\n",
+    };
+    expect(admissionCensus([...SOURCE_TREE, intruder]).definitions).toContain(intruder.path);
+  });
+
+  test("a door open without the factory admission is reported wherever it stands", () => {
+    const intruder: CensusFile = {
+      path: "src/core/brain/synthetic-open.ts",
+      text:
+        'import { openStore } from "../../core/store-engine/index.ts";\n' +
+        "openStore({ root: '/s', assertWriteAllowed: () => true });\n",
+    };
+    expect(admissionCensus([intruder]).unadmitted).toEqual([intruder.path]);
+    const admitted: CensusFile = {
+      path: "src/core/brain/synthetic-open-ok.ts",
+      text:
+        'import { openStore } from "../../core/store-engine/index.ts";\n' +
+        "import { storeWriteAdmission } from '../store/appender.ts';\n" +
+        "openStore({ root: '/s', ...storeWriteAdmission() });\n",
+    };
+    expect(admissionCensus([admitted]).unadmitted).toEqual([]);
+  });
+});

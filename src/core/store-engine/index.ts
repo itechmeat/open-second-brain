@@ -1,3 +1,4 @@
+export { appendRecord, appendRecords, appendedBeforeFailure } from "./append.ts";
 export {
   compareRecords,
   ENVELOPE_RULES_VERSION,
@@ -30,8 +31,9 @@ export {
   sendHlc,
 } from "./hlc.ts";
 export { isUlid } from "./ids.ts";
+export { initStore } from "./init.ts";
 export { shardRelPath } from "./layout.ts";
-export { inspectStore, openStoreReadOnly } from "./open.ts";
+export { inspectStore, openStore, openStoreReadOnly } from "./open.ts";
 export {
   VERIFIED_PREFIXES_BLOCK_BYTES,
   VERIFIED_PREFIXES_EAGER_LINES,
@@ -48,14 +50,18 @@ export {
   scanShardFile,
 } from "./reads.ts";
 export {
+  appendedByThisProcess,
   createStoreResources,
   flushVerifiedPrefixes,
   noteObservedClock,
   observedClockFloor,
+  ownAppendCount,
   verifiedPrefixStats,
 } from "./resources.ts";
 export { latestRetirements } from "./retirement.ts";
+export { readStreamRecords } from "./stream.ts";
 export { isTornObjectPrefix } from "./torn-line.ts";
+export type { AppendInput, AppendResult, AppendStamp } from "./append.ts";
 export type { EnvelopeCheck, RecordBody, StoreRecord } from "./envelope.ts";
 export type { StoreInitRefusalReason } from "./errors.ts";
 export type { Hlc } from "./hlc.ts";
@@ -73,15 +79,23 @@ export type {
   ShardScan,
 } from "./scan.ts";
 export type {
+  InitStoreOptions,
+  InitStoreResult,
   PrefixTrustMode,
   ReadOnlyStoreContext,
   ReadOnlyStoreHandle,
   ReadShardOptions,
   ShardFileOptions,
   ShardFileTrust,
+  StoreContext,
+  StoreHandle,
   StoreInspection,
   StoreLocation,
+  StoreLockServices,
   StoreReadServices,
   StoreResources,
+  StreamRead,
+  StreamReadOptions,
   VerifiedPrefixStats,
+  WriteAdmission,
 } from "./types.ts";
