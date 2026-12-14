@@ -31,7 +31,11 @@ import {
   openStore,
   readStoreId,
 } from "../../../src/core/store/store-open.ts";
-import { leavePartition, PartitionLeaveRefusal } from "../../../src/core/store/partition-leave.ts";
+import {
+  leavePartition,
+  PartitionDepartureMissingError,
+  PartitionLeaveRefusal,
+} from "../../../src/core/store/partition-leave.ts";
 import { PARTITION_DEPARTURE } from "../../helpers/partition-departure.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
 import { readStreamRecords } from "../../../src/core/store/read/stream-read.ts";
@@ -308,6 +312,32 @@ describe("leaving a partition, the core", () => {
     expect(result.cleared.seenShards).toBeGreaterThanOrEqual(1);
     expect(result.cleared.digestCaches).toBe(true);
     expect(existsSync(cacheFile)).toBe(false);
+  });
+
+  test.each<[string, Record<string, unknown>]>([
+    ["the digest cache folder", { digestCacheRoot: undefined }],
+    ["the board's cleanup", { board: undefined }],
+    [
+      "the board's index removal",
+      { board: { ...PARTITION_DEPARTURE.board, clearSessionPaths: undefined } },
+    ],
+    [
+      "the board's day state removal",
+      { board: { ...PARTITION_DEPARTURE.board, clearQuietNoticeDay: undefined } },
+    ],
+  ])("a leave without %s is refused by name before anything is cleared", (_what, missing) => {
+    const root = storeUnder();
+    const storeId = readStoreId(join(root, "shared")) as string;
+    const cacheFile = join(digestCacheRoot(storeId), "k", "active.md");
+    mkdirSync(dirname(cacheFile), { recursive: true });
+    writeFileSync(cacheFile, "cache text\n");
+    rmSync(join(root, "private"), { recursive: true, force: true });
+    const options = { ...PARTITION_DEPARTURE, root, partition: "private", ...missing };
+    expect(() =>
+      leavePartition(options as unknown as Parameters<typeof leavePartition>[0]),
+    ).toThrow(PartitionDepartureMissingError);
+    expect(existsSync(cacheFile)).toBe(true);
+    expect(isHeldPartitionMarked(root, "private")).toBe(true);
   });
 
   test("a store.json that returns is held again", () => {

@@ -213,6 +213,33 @@ export interface BoardDeparture {
   readonly clearQuietNoticeDay: (storeId: string) => boolean;
 }
 
+/** A leave called without one of the operations its departure takes. */
+export class PartitionDepartureMissingError extends Error {
+  constructor(readonly operation: string) {
+    super(
+      `leaving a partition takes ${operation} from its owner, and none was supplied; ` +
+        "nothing was cleared",
+    );
+    this.name = "PartitionDepartureMissingError";
+  }
+}
+
+/** Refuse a missing departure operation before the leave clears anything. */
+function assertDepartureOperations(options: {
+  readonly board: BoardDeparture | undefined;
+  readonly digestCacheRoot: ((storeId: string) => string) | undefined;
+}): void {
+  if (typeof options.digestCacheRoot !== "function") {
+    throw new PartitionDepartureMissingError("digestCacheRoot");
+  }
+  if (typeof options.board?.clearSessionPaths !== "function") {
+    throw new PartitionDepartureMissingError("board.clearSessionPaths");
+  }
+  if (typeof options.board.clearQuietNoticeDay !== "function") {
+    throw new PartitionDepartureMissingError("board.clearQuietNoticeDay");
+  }
+}
+
 /** What a leave reported: whether it left, and what it cleared. */
 export interface LeavePartitionResult {
   readonly left: boolean;
@@ -248,6 +275,7 @@ export function leavePartition(options: {
    */
   readonly digestCacheRoot: (storeId: string) => string;
 }): LeavePartitionResult {
+  assertDepartureOperations(options);
   const { root, partition } = options;
   const purged = purgeLostBoardHtml(root, options.vault ?? null);
   if (partition === "shared") {
