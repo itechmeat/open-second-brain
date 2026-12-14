@@ -160,7 +160,8 @@ function receiving(
     const clock = parseHlc(record.record.hlc);
     if (clock !== null && (newest === null || compareHlc(clock, newest) > 0)) {
       newest = clock;
-      store ??= legacyFloorStore(dirname(nativeStorePath(partitionRoot)));
+      // Looked up once per scan: `null` (no single store id) is a result too.
+      if (store === undefined) store = legacyFloorStore(dirname(nativeStorePath(partitionRoot)));
       if (store !== null) noteEngineFloor(legacyStoreResources(), store, clock);
     }
     onRecord(record);
