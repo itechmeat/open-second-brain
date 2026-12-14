@@ -41,6 +41,17 @@ function bytesOf(path: string): Buffer {
   return readFileSync(path);
 }
 
+const ICONS_DIR = "icons";
+const ICON_EXTENSION = ".png";
+
+/** The icon files of a directory, sorted; none when it does not exist. */
+function pngNames(dir: string): string[] {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((name) => name.endsWith(ICON_EXTENSION))
+    .toSorted();
+}
+
 test(
   "packaged resources resolve from the unpacked copy",
   async () => {
@@ -97,19 +108,17 @@ test(
     };
     expect(shellModule.loadPulseWebShell().html.length).toBeGreaterThan(0);
     const unpackedShell = shellModule.PULSE_WEB_SHELL_PATH;
-    expect(bytesOf(unpackedShell)).toEqual(bytesOf(trackedByBasename(basename(unpackedShell))));
+    const trackedShell = trackedByBasename(basename(unpackedShell));
+    expect(bytesOf(unpackedShell)).toEqual(bytesOf(trackedShell));
 
-    const iconNames = [
-      ...new Set(
-        walkFiles(REPO, [])
-          .map((path) => basename(path))
-          .filter((name) => name.startsWith("icon") && name.endsWith(".png")),
-      ),
-    ].toSorted();
+    // Every icon tracked beside the shell is in the package, with its bytes.
+    const trackedIcons = join(dirname(trackedShell), ICONS_DIR);
+    const unpackedIcons = join(dirname(unpackedShell), ICONS_DIR);
+    const iconNames = pngNames(trackedIcons);
     expect(iconNames.length).toBeGreaterThan(0);
+    expect(pngNames(unpackedIcons)).toEqual(iconNames);
     for (const name of iconNames) {
-      const unpackedIcon = join(dirname(unpackedShell), "icons", name);
-      expect(bytesOf(unpackedIcon)).toEqual(bytesOf(trackedByBasename(name)));
+      expect(bytesOf(join(unpackedIcons, name))).toEqual(bytesOf(join(trackedIcons, name)));
     }
   },
   PACK_BUDGET_MS,
