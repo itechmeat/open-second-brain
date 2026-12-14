@@ -1,6 +1,7 @@
 /**
- * The literal dynamic imports of a source file, read from its source, and
- * whether each runs when the file loads. A dynamic import inside a
+ * What loading a module evaluates, read from its source: its static value
+ * imports and every literal dynamic import that runs when a file loads,
+ * followed through each source file reached. A dynamic import inside a
  * function runs only when that function is called, unless the function
  * runs where it is written: an immediately invoked function expression,
  * called directly or through `call` or `apply`, defers nothing.
@@ -8,6 +9,8 @@
 import { posix } from "node:path";
 
 import ts from "typescript";
+
+import type { ModuleGraph } from "../../scripts/boundaries/types.ts";
 
 /** One literal dynamic import of a file. */
 export interface DynamicImportSite {
@@ -81,4 +84,40 @@ export function dynamicImportSites(source: ts.SourceFile): DynamicImportSite[] {
   };
   visit(source, false);
   return out;
+}
+
+/**
+ * Every file and external target that loading `start` evaluates: the
+ * static value imports and the eager literal dynamic imports of each
+ * source file reached, through any source file. A source file whose
+ * source `sourceOf` cannot give is an error, never a silent stop.
+ */
+export function loadReach(
+  graph: ModuleGraph,
+  start: string,
+  sourceOf: (path: string) => ts.SourceFile | null,
+): Set<string> {
+  const files = new Set(graph.files.map((file) => file.path));
+  const reached = new Set([start]);
+  const queue = [start];
+  const reach = (to: string, external: boolean): void => {
+    if (reached.has(to)) return;
+    reached.add(to);
+    if (!external) queue.push(to);
+  };
+  while (queue.length > 0) {
+    const path = queue.shift()!;
+    for (const edge of graph.edges) {
+      if (edge.from === path && edge.kinds.includes("value")) reach(edge.to, edge.external);
+    }
+    const source = sourceOf(path);
+    if (source === null) throw new Error(`load reach: no parsed source for ${path}`);
+    for (const site of dynamicImportSites(source)) {
+      if (!site.eager) continue;
+      const target = specifierTarget(path, site.specifier);
+      if (target === null) reach(site.specifier, true);
+      else reach(target, !files.has(target));
+    }
+  }
+  return reached;
 }

@@ -72,7 +72,7 @@ import {
 } from "../../../scripts/boundaries/units.ts";
 import { catalogue, shim } from "../../helpers/boundaries-modules-fixture.ts";
 import { BOUNDARIES_TEMP_PREFIX, writeBoundariesTree } from "../../helpers/boundaries-tree.ts";
-import { dynamicImportSites, specifierTarget } from "../../helpers/load-reach.ts";
+import { dynamicImportSites, loadReach, specifierTarget } from "../../helpers/load-reach.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 
 const ROOT = resolve(import.meta.dir, "..", "..", "..");
@@ -1823,19 +1823,16 @@ const SERVING_HEAVY: ReadonlyArray<string> = [
   "bun:ffi",
 ];
 
-/** Every file and external target `start` reaches by static value imports, through any source file. */
-function staticReach(graph: ModuleGraph, start: string): Set<string> {
-  const reached = new Set([start]);
-  const queue = [start];
-  while (queue.length > 0) {
-    const path = queue.shift()!;
-    for (const edge of graph.edges) {
-      if (edge.from !== path || !edge.kinds.includes("value") || reached.has(edge.to)) continue;
-      reached.add(edge.to);
-      if (!edge.external) queue.push(edge.to);
-    }
-  }
-  return reached;
+/** A synthetic tree's graph with the parsed source of each of its files. */
+function sourcedGraphOf(files: Record<string, string>): {
+  readonly graph: ModuleGraph;
+  readonly sourceOf: (path: string) => ts.SourceFile | null;
+} {
+  const root = mkTemp(BOUNDARIES_TEMP_PREFIX);
+  writeBoundariesTree(root, files);
+  const sources = new Map<string, ts.SourceFile>();
+  const graph = buildGraph(root, { visit: (path, source) => sources.set(path, source) });
+  return { graph, sourceOf: (path) => sources.get(path) ?? null };
 }
 
 /** The statements of a door that are not a named re-export of a file of its own unit. */
@@ -1890,8 +1887,8 @@ describe("the serving door on the source tree", () => {
     expect(deep.map(({ from, to }) => ({ from, to }))).toEqual([]);
   });
 
-  test("the door reaches no transport and none of their heavy dependencies by a static import", () => {
-    const reached = staticReach(graph, SERVING_DOOR);
+  test("loading the door reaches no transport and none of their heavy dependencies", () => {
+    const reached = loadReach(graph, SERVING_DOOR, tree.sourceOf);
     // The walk saw the door's own targets: a blind walk fails here.
     expect(reached.has("src/core/serving/shared-socket.ts")).toBe(true);
     expect(SERVING_HEAVY.filter((heavy) => reached.has(heavy))).toEqual([]);
@@ -1933,25 +1930,48 @@ describe("the door rules on synthetic trees", () => {
     ]);
   });
 
-  test("a static path to a heavy file through a light one is found; a dynamic or type import is not followed", () => {
-    const lazy = graphOf({
+  test("a static path to a heavy file through a light one is found; a deferred dynamic or type import is not followed", () => {
+    const lazy = sourcedGraphOf({
       "src/core/serving/index.ts": `export { light } from "./light.ts";\n`,
       "src/core/serving/light.ts":
         `import type { H } from "./http.ts";\n` +
         `export const light = async () => (await import("./http.ts")).h;\nexport type L = H;\n`,
       "src/core/serving/http.ts": `import "node:http";\nexport const h = 1;\nexport type H = 1;\n`,
     });
-    expect(staticReach(lazy, SERVING_DOOR).has("src/core/serving/http.ts")).toBe(false);
-    const eager = graphOf({
+    expect(loadReach(lazy.graph, SERVING_DOOR, lazy.sourceOf).has("src/core/serving/http.ts")).toBe(
+      false,
+    );
+    const eager = sourcedGraphOf({
       "src/core/serving/index.ts": `export { light } from "./light.ts";\n`,
       "src/core/serving/light.ts": `import { h } from "./http.ts";\nexport const light = h;\n`,
       "src/core/serving/http.ts": `import "node:http";\nexport const h = 1;\n`,
     });
-    const reached = staticReach(eager, SERVING_DOOR);
+    const reached = loadReach(eager.graph, SERVING_DOOR, eager.sourceOf);
     expect([reached.has("src/core/serving/http.ts"), reached.has("node:http")]).toEqual([
       true,
       true,
     ]);
+  });
+
+  test.each([
+    [
+      "a top-level dynamic import of a built-in",
+      `void import("node:net");\nexport const light = 1;\n`,
+    ],
+    [
+      "an immediately invoked function",
+      `export const light = (async () => (await import("node:net")).connect)();\n`,
+    ],
+    [
+      "a function invoked through call",
+      `(function () {\n  void import("node:net");\n}).call(undefined);\nexport const light = 1;\n`,
+    ],
+  ])("a dynamic import that runs when a reached file loads is found: %s", (_form, light) => {
+    const tree = sourcedGraphOf({
+      "src/core/serving/index.ts": `export { light } from "./light.ts";\n`,
+      "src/core/serving/light.ts": light,
+    });
+    expect(loadReach(tree.graph, SERVING_DOOR, tree.sourceOf).has("node:net")).toBe(true);
   });
 });
 

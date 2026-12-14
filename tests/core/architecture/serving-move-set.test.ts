@@ -13,7 +13,10 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 
+import type ts from "typescript";
+
 import { buildGraph } from "../../../scripts/boundaries/graph.ts";
+import { loadReach } from "../../helpers/load-reach.ts";
 
 const ROOT = resolve(import.meta.dir, "..", "..", "..");
 const SHARED_DIR = "src/mcp/shared";
@@ -30,8 +33,6 @@ const ENTRY_RE = /^src\/(cli|mcp|openclaw)\//;
 const DOOR = "src/core/serving/index.ts";
 /** What the door must never load (design, Decision 1, "In-place preparation"). */
 const HEAVY_EXTERNALS: ReadonlyArray<string> = ["node:http", "node:net", "bun:ffi"];
-/** The edges a module evaluates when it is loaded. */
-const LOAD_KINDS: ReadonlySet<string> = new Set(["value"]);
 /** The edges a module may evaluate at run time, lazy operations included. */
 const RUNTIME_KINDS: ReadonlySet<string> = new Set(["value", "dynamic"]);
 
@@ -60,7 +61,8 @@ describe("the projected move set", () => {
 });
 
 describe("the serving door", () => {
-  const graph = buildGraph(ROOT);
+  const sources = new Map<string, ts.SourceFile>();
+  const graph = buildGraph(ROOT, { visit: (path, source) => sources.set(path, source) });
 
   /**
    * Every file and external module the door reaches through edges of the
@@ -82,13 +84,14 @@ describe("the serving door", () => {
   }
 
   /*
-   * Loading the door evaluates its static imports alone. The heavy parts of
-   * the unit sit behind the literal dynamic imports of its lazy operations,
-   * which run only when an operation is called, so the weight is held over
-   * the static reach.
+   * Loading the door evaluates its static imports and the dynamic imports
+   * that run when a reached file loads. The heavy parts of the unit sit
+   * behind the literal dynamic imports of its lazy operations, which run
+   * only when an operation is called, so the weight is held over that
+   * load reach.
    */
   test("loads lightweight facts only: no entry file, no listener, no FFI", () => {
-    const reach = reachThrough(LOAD_KINDS);
+    const reach = loadReach(graph, DOOR, (path) => sources.get(path) ?? null);
     expect(reach.size).toBeGreaterThan(0);
     expect([...reach].filter((to) => ENTRY_RE.test(to))).toEqual([]);
     expect(HEAVY_EXTERNALS.filter((name) => reach.has(name))).toEqual([]);
