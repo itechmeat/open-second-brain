@@ -1492,7 +1492,7 @@ describe("the doctor rule on the source tree", () => {
 
 /** One literal dynamic import: its pair, whether it runs at load, and what it takes. */
 interface DynamicUse extends Pair {
-  /** No deferring function encloses it, so it runs when its file loads. */
+  /** It runs when its file loads, as {@link dynamicImportSites} reads it. */
   readonly eager: boolean;
   /** The names it takes, or `null` when its result is used in a way no name can be read from. */
   readonly names: ReadonlyArray<string> | null;
@@ -1689,11 +1689,40 @@ describe("the entry verdict on synthetic trees", () => {
       `const server = (async () => (await import("../mcp/server.ts")).MCPServer)();\n` +
         `export async function call() {\n  return await server;\n}\n`,
     ],
+    [
+      "a function declaration called by name",
+      `async function loadMcpServer() {\n` +
+        `  const { MCPServer } = await import("../mcp/server.ts");\n  return MCPServer;\n}\n` +
+        `const server = loadMcpServer();\n` +
+        `export async function call() {\n  return await server;\n}\n`,
+    ],
+    [
+      "a const arrow called by name through apply",
+      `const loadMcpServer = async () => (await import("../mcp/server.ts")).MCPServer;\n` +
+        `const server = loadMcpServer.apply(undefined, []);\n` +
+        `export async function call() {\n  return await server;\n}\n`,
+    ],
+    [
+      "a function called by a function that runs at load",
+      `async function loadMcpServer() {\n  return (await import("../mcp/server.ts")).MCPServer;\n}\n` +
+        `function warm() {\n  return loadMcpServer();\n}\n` +
+        `const server = warm();\n` +
+        `export async function call() {\n  return await server;\n}\n`,
+    ],
   ])("a listed import inside %s invoked when dispatch loads is an eager load", (_form, text) => {
     expect(entryVerdictOf({ [DISPATCH]: text }, SERVER_ONLY)).toEqual({
       ...CLEAN_ENTRIES,
       eager: [{ from: DISPATCH, to: "src/mcp/server.ts" }],
     });
+  });
+
+  test("a named function called only from a deferred function, or a shadowing parameter of the same name, stays lazy", () => {
+    const lazy =
+      `async function loadMcpServer() {\n  return (await import("../mcp/server.ts")).MCPServer;\n}\n` +
+      `export async function call() {\n  return await loadMcpServer();\n}\n` +
+      `function run(loadMcpServer: () => unknown) {\n  return loadMcpServer();\n}\n` +
+      `export const ran = run(() => 1);\n`;
+    expect(entryVerdictOf({ [DISPATCH]: lazy }, SERVER_ONLY)).toEqual(CLEAN_ENTRIES);
   });
 
   test("a listed import taking another operation, or the whole module, is rejected", () => {
@@ -2135,6 +2164,18 @@ describe("the door rules on synthetic trees", () => {
     [
       "a function invoked through call",
       `(function () {\n  void import("node:net");\n}).call(undefined);\nexport const light = 1;\n`,
+    ],
+    [
+      "a function declaration called by name",
+      `function warmNet(): void {\n  void import("node:net");\n}\nwarmNet();\nexport const light = 1;\n`,
+    ],
+    [
+      "a const arrow called by name",
+      `const warmNet = () => import("node:net");\nexport const light = warmNet();\n`,
+    ],
+    [
+      "a class constructed by name",
+      `class Warm {\n  constructor() {\n    void import("node:net");\n  }\n}\nexport const light = new Warm();\n`,
     ],
   ])("a dynamic import that runs when a reached file loads is found: %s", (_form, light) => {
     const tree = sourcedGraphOf({
