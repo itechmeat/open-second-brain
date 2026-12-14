@@ -175,6 +175,17 @@ describe("moved files", () => {
     expect(lines(planned.stdout).at(-1)).toBe("load points 7 added 0 removed 0 findings 0");
   });
 
+  test("a move plan that takes a source file out of src is a usage error", () => {
+    const plan = join(mkTemp("o2b-measure-plan-"), "moves.json");
+    writeFileSync(
+      plan,
+      JSON.stringify({ until: "the move is done", moves: [{ from: K, to: "hooks/k.ts" }] }),
+    );
+    const result = run(copyOf(BASE), ["--measure", "--compare", saved(BASE), "--plan", plan]);
+    expect(result.code).toBe(2);
+    expect(result.stdout).toBe("");
+  });
+
   test("a load point moved with a shim its importer stays on is compared at the shim", () => {
     const B = "src/core/b/b.ts";
     const B2 = "src/core/b2/b.ts";

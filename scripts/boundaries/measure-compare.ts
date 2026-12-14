@@ -171,7 +171,12 @@ function successorMap(
   if (plan !== null) {
     const read = readPlan(plan);
     if ("error" in read) return { usage: `--plan: ${plan}: ${read.error}` };
-    for (const move of read.plan.moves) map.set(move.from, move.to);
+    for (const move of read.plan.moves) {
+      if (move.from.startsWith(SOURCE_PREFIX) && !move.to.startsWith(SOURCE_PREFIX)) {
+        return { usage: `--plan: ${plan}: ${move.from} moves out of ${SOURCE_PREFIX}` };
+      }
+      map.set(move.from, move.to);
+    }
   }
   return map;
 }
