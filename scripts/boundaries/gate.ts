@@ -27,7 +27,7 @@ import {
   serializeEntry,
   shapeOf,
 } from "./entries.ts";
-import { buildGraph } from "./graph.ts";
+import { buildGraph, type BuildGraphOptions } from "./graph.ts";
 import { plannedModules, proposals } from "./planned.ts";
 import {
   CUTS_LINE,
@@ -110,10 +110,22 @@ export interface GateInputs {
   readonly cuts: CutsInputs | null;
 }
 
-/** Build the graph, the policy and the stores once. */
-export function gateInputs(root: string, base: BaseSnapshot | null): GateInputs {
+/** What a caller also reads of every parsed file, through the same pass that builds the graph. */
+export type FileVisitor = NonNullable<BuildGraphOptions["visit"]>;
+
+/** Build the graph, the policy and the stores once; `visit` also sees every parsed file. */
+export function gateInputs(
+  root: string,
+  base: BaseSnapshot | null,
+  visit?: FileVisitor,
+): GateInputs {
   const collector = new SourceFactsCollector();
-  const graph = buildGraph(root, { visit: collector.visit });
+  const graph = buildGraph(root, {
+    visit: (path, sourceFile, text) => {
+      collector.visit(path, sourceFile, text);
+      visit?.(path, sourceFile, text);
+    },
+  });
   const read = readCatalogue(root);
   const catalogue = "catalogue" in read ? read.catalogue : null;
   const baseStore = base === null ? null : parseStore(base.files);

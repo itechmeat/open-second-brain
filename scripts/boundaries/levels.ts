@@ -42,10 +42,14 @@ export type LevelsResult =
   | { readonly levels: ReadonlyMap<string, ModuleLevel> }
   | { readonly error: LevelsError };
 
-const UNREADABLE = "the file cannot be read";
+/** The error of a package file list that cannot be read. */
+export const PACKAGE_FILES_UNREADABLE: LevelsError = {
+  path: PACKAGE_FILES_PATH,
+  detail: "the file cannot be read",
+};
 
 /** The paths `package-files.txt` lists, or `null` when it cannot be read. */
-function shippedPaths(root: string): ReadonlySet<string> | null {
+export function shippedPaths(root: string): ReadonlySet<string> | null {
   try {
     return new Set(parseManifest(readFileSync(join(root, PACKAGE_FILES_PATH), "utf8")).paths);
   } catch {
@@ -93,7 +97,7 @@ export function moduleLevels(inputs: GateInputs): LevelsResult {
     for (const entry of entries) {
       const verdict = counted(entry);
       if (verdict === null) {
-        return { error: { path: PACKAGE_FILES_PATH, detail: UNREADABLE } };
+        return { error: PACKAGE_FILES_UNREADABLE };
       }
       if (verdict) breaches += 1;
     }

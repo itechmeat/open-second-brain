@@ -42,7 +42,11 @@ export interface UntilInputs {
  * file `path`, or `null` when the catalogue has no row of `module`, which
  * the agreement with the catalogue already refuses.
  */
-export function untilForm(module: string, path: string, inputs: UntilInputs): string | null {
+export function untilForm(
+  module: string,
+  path: string,
+  inputs: Pick<UntilInputs, "catalogue" | "moduleOf" | "shims">,
+): string | null {
   const rows = inputs.catalogue.modules;
   const own = rows.findIndex((row) => row.name === module);
   if (own < 0) return null;

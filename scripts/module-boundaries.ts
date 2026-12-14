@@ -22,6 +22,9 @@
  *   --update [--base REF] rewrites `boundaries/` so that it only loses
  *                         entries. Exit 1, writing nothing, on an error or
  *                         a line it cannot read, else 0.
+ *   --measure ...         the listing of one module, or the load points of
+ *                         a tree saved and compared (rule D6); its forms
+ *                         and exit codes are those of `boundaries/measure-cli.ts`.
  * Exit 2 for arguments that are not understood, a REF git cannot
  * resolve, or a root that is no git work tree (with `--base` or
  * `--staged`).
@@ -31,6 +34,7 @@
  *   bun run boundaries:cycles [-- --json]
  *   bun run boundaries:check -- --base origin/main
  *   bun run boundaries:update -- --base origin/main
+ *   bun run boundaries:measure -- --module core/brain/sessions
  */
 
 import { dirname, resolve } from "node:path";
@@ -49,6 +53,7 @@ import {
   writeFiles,
 } from "./boundaries/gate.ts";
 import { reportModules } from "./boundaries/levels.ts";
+import { MEASURE_FLAG, runMeasure } from "./boundaries/measure-cli.ts";
 import { buildReport, renderReportJson, renderReportText } from "./boundaries/report.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -188,6 +193,7 @@ function runCycles(options: ModuleBoundariesRunOptions, json: boolean): number {
 }
 
 export function runModuleBoundaries(options: ModuleBoundariesRunOptions): number {
+  if (options.argv.includes(MEASURE_FLAG)) return runMeasure(options);
   const args = parseArguments(options.argv);
   if (args === null) {
     options.stderr(`${USAGE}\n`);
