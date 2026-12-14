@@ -22,7 +22,7 @@ Verification SHALL reject every closing edge and every file-level cycle proposal
 
 ### Requirement: Residual cycles of completed owners are cut
 
-Verification SHALL remove every closing edge and every exception edge from the graph and SHALL reject each module cycle that remains whose lowest module is a completed owner. On the graph without every closing edge, verification SHALL reject a proposal of a completed owner that the exception edges alone hold, unless it is recorded as held by a relocation shim exception.
+Verification SHALL remove every closing edge and every exception edge from the graph and SHALL reject each module cycle that remains whose lowest module is a completed owner. On the graph without every closing edge that is not an exception, verification SHALL reject a proposal of a completed owner that stops being one once the exception edges are removed as well, unless it is recorded as held by a relocation shim exception.
 
 #### Scenario: Two upward edges close a cycle together
 
@@ -125,12 +125,17 @@ Every exception SHALL name its importing file, its target, its kind, the date it
 
 ### Requirement: Proposals outside the cut list are recorded
 
-Every proposal of the cycle report that the cut list does not hold SHALL be an exception, a proposal recorded as held by a relocation shim exception, or a proposal recorded as unlisted when the permanent assertion was first written. Verification SHALL fail on a recorded held or unlisted proposal that is no longer one.
+Every proposal of the cycle report that the cut list does not hold SHALL be an exception, a proposal recorded as held by a relocation shim exception, or a proposal recorded as unlisted when the permanent assertion was first written. Held and unlisted proposals SHALL be recorded by level, importing file and target, the identity the cut list gives a proposal. Verification SHALL fail on a recorded held or unlisted proposal that is no longer one.
 
 #### Scenario: A new import is held by a shim
 
 - **WHEN** a change adds an import against the order that is a proposal only while a relocation shim exception exists
 - **THEN** verification fails because no record names that held proposal
+
+#### Scenario: A recorded pair becomes a proposal at its second level
+
+- **WHEN** a change makes a pair recorded as held or unlisted at one level a proposal at the other level as well
+- **THEN** verification fails because no record names that level
 
 #### Scenario: A new unlisted proposal
 
@@ -139,7 +144,7 @@ Every proposal of the cycle report that the cut list does not hold SHALL be an e
 
 ### Requirement: Cycle exceptions only shrink
 
-Verification SHALL fail on an exception that is no longer an edge or no longer a proposal. After an exception is first recorded, the list SHALL only shrink. A storage exception SHALL be an entry of the cut list unless it was recorded as unlisted when the permanent assertion was first written, so that the cut list gate, which rejects an entry its base does not hold, rejects an added one. A relocation MAY record the forwarding edge of a shim it creates.
+Verification SHALL fail on an exception that is no longer an edge or no longer a proposal. After an exception is first recorded, the list SHALL only shrink. A relocation MAY record the forwarding edge of a shim it creates.
 
 #### Scenario: A shim is removed
 
@@ -150,6 +155,10 @@ Verification SHALL fail on an exception that is no longer an edge or no longer a
 
 - **WHEN** a later change removes a storage import of `core/machine` that an exception names
 - **THEN** verification fails until that exception is removed
+
+### Requirement: The cut list holds the storage exceptions it lists
+
+A storage exception SHALL be an entry of the cut list unless it was recorded as unlisted when the permanent assertion was first written, so that the cut list gate, which rejects an entry its base does not hold, rejects an added one. For storage exceptions recorded as unlisted and for shim exceptions, shrinking is a review rule: verification does not compare the list with its base.
 
 #### Scenario: An added storage exception
 
@@ -203,9 +212,9 @@ The cuts inside `core/search` SHALL keep byte-identical the ordered path and sco
 - **WHEN** a verdict is captured for a judged result
 - **THEN** the event, its contributions and the folded weights equal those of the old implementation for the same vault, query, reach and clock
 
-### Requirement: Search cuts keep names, demand points and type-only edges
+### Requirement: Search cuts keep names and type-only edges
 
-The cuts inside `core/search` SHALL keep every exported name of `src/core/search/index.ts` and `src/core/search/self-heal.ts`, and every lazy demand point SHALL stay a lazy load at the same call site. A type-only edge inside the search cycle that lies on no cycle once the dynamic edges are cut SHALL NOT be cut.
+The cuts inside `core/search` SHALL keep every exported name of `src/core/search/index.ts` and `src/core/search/self-heal.ts`. A type-only edge inside the search cycle that lies on no cycle once the dynamic edges are cut SHALL NOT be cut.
 
 #### Scenario: An importer of the self-heal file
 
@@ -216,6 +225,24 @@ The cuts inside `core/search` SHALL keep every exported name of `src/core/search
 
 - **WHEN** the three dynamic back references inside `core/search` are cut
 - **THEN** the planned search files hold no cycle in any edge set, and the type-only imports of `src/core/search/pipeline/assemble.ts` and `src/core/search/pipeline/outcome.ts` are unchanged
+
+### Requirement: Search cuts keep lazy demand points
+
+Every lazy demand point of the search cuts SHALL stay at the same call site, as a lazy load or as a call of a host-supplied operation that loads its module lazily when first called, and SHALL load no module earlier than before. Fresh-process traces SHALL show the same modules at the same demand points, apart from the new search files that load through a re-export and the modules a lazy load no longer needs.
+
+#### Scenario: A lazy load becomes a host-supplied operation
+
+- **WHEN** a search file calls a host-supplied operation where it loaded a module lazily before
+- **THEN** the operation loads that module only when first called, and fresh-process traces show it loaded at the same demand point as before
+
+### Requirement: Searches receive the reindex-start input from entry code
+
+Every search that may start the background build SHALL receive the reindex-start input as a required search option. Each portable caller of such a search SHALL forward the input from its own caller, up to the host or entry code that builds it.
+
+#### Scenario: A portable caller runs a search
+
+- **WHEN** a portable operation runs a search that may start the background build
+- **THEN** it passes the input it received from its caller and imports no host module to build one
 
 ### Requirement: The background build receives the child configuration from host code
 

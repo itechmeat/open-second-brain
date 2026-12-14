@@ -1,8 +1,12 @@
 # Review
 
-Two review reports were checked against the code of this tree and the designs of the changes this one builds on. Report 1 has twelve findings, report 2 fifteen. Where the two reports proposed different fixes, design section "Disagreements settled in review" states which one the code supports and why.
+Two rounds of two review reports each were checked against the code of this tree and the designs of the changes this one builds on. Where the two reports of a round proposed different fixes, or one found open what the other judged settled, design section "Disagreements settled in review" states which one the code supports and why.
 
-## Report 1
+## First round
+
+Report 1 has twelve findings, report 2 fifteen.
+
+### Report 1
 
 | Finding | Disposition | Changed artifacts |
 | --- | --- | --- |
@@ -19,7 +23,7 @@ Two review reports were checked against the code of this tree and the designs of
 | 11. Minor, `remove` has no path filter | Applied. Group 7 writes a derived plan outside the checkout, with the `until` text copied unchanged and only the qualifying moves. `remove --dry-run` must name exactly those shims. The other 16 stay with the relocation change, whose later full `remove` classifies the removed two as removed. | `design.md` Decision 4, `tasks.md` 7.2 |
 | 12. Minor, accounting of the figures | Applied. The figures now show 10 unlisted (8 closing, 2 dropping) and 112 dropping (110 listed, 2 unlisted), with 96 in the recount that also removes the claimed edges. Importing files are 277 distinct, 243 without storage, and 279 per owner and level. The program now refuses a catalogue error and prints the distinct closing files and the `all`-set file cycles. Run on this tree, it shows the two type-only file cycles. | `proposal.md`, `design.md` What remains |
 
-## Report 2
+### Report 2
 
 | Finding | Disposition | Changed artifacts |
 | --- | --- | --- |
@@ -39,6 +43,32 @@ Two review reports were checked against the code of this tree and the designs of
 | 14. Minor, end conditions without owners | Applied in part. Decision 3 has a closed list of end conditions, each naming where its end is decided, and the assertion accepts only these. Counts and importing files per condition are measured at task 0.2 of the first part, not fixed in the design. The store door makes the split between compatibility files and other feeds on its merged tree. Known members and the 41 edges by target are named. | `design.md` Figures and Decision 3 |
 | 15. Minor, the projection is not reproducible | Applied. The projected row is marked indicative, no acceptance refers to it, and the proposal says so. | `proposal.md`, `design.md` Figures |
 
+## Second round
+
+Report 1 has six findings, report 2 six. Report 1 also checked every blocker and major finding of the first round against the text and found none open; the two residuals it names are its findings 5 and 6. Report 2 checked the recorded first-round dispositions and raised its findings against them.
+
+### Report 1
+
+| Finding | Disposition | Changed artifacts |
+| --- | --- | --- |
+| 1. Major, the reindex-start input has no carrier | Applied, with one fact the report did not count. The carrier is the required member `backgroundBuild` of `SearchOptions` whenever `selfHeal` is not `false`, which `search.ts` hands to `openReadOrSelfHeal` with `serveBuilding`. The 11 calls in 10 files that reach the background build are named, and the two calls with `selfHeal: false` need no input. Each portable caller forwards the input up to entry code. "As it does without the reindex start itself" is deleted, the class 1 callers of `captureRecallFeedback` pass the input, and the verbatim limit names the forwarded parameter. The size claims in the design and the proposal are replaced by a forecast with these callers by name. On this base 105 test files call `search()` without `selfHeal: false`, and the type check covers `tests/`, so the required member reaches each of them. No single part of 70 to 90 files holds that, so the carrier lands first in two or three parts of its own with a transitional optional member that keeps the old lazy loads, and the part that completes `core/search` makes it required. | `design.md` Decision 2 (class 1, class 3, limits), Decision 4 (rule 3, group 5), Decision 7, Risks, Disagreements, `proposal.md`, `tasks.md` allowlist 1 and 4, 0.3, 5.1, 5.1e, `spec.md` |
+| 2. Minor, lazy demand points against class 3 | Applied together with report 2 finding 5. A demand point stays at its call site as a lazy load or as a host-supplied member that loads its module lazily when first called, and no module loads earlier. The host members are defined in code the route already loads. | `design.md` Decision 2 (class 3, limits), Decision 7, `spec.md` with a new scenario |
+| 3. Minor, an edge held only by exception edges | Applied as proposed. Decision 1 item 4 falls back to the current part when the owner's group has merged, and allowlist item 1 includes those importing files. | `design.md` Decision 1, `tasks.md` allowlist 1 |
+| 4. Minor, the control of a part that completes no owner | Applied together with report 2 finding 4. The program counted closing edges per owner, so it now prints one line per closing edge with its unit, and acceptance item 1 reads those lines for the units the part lists. | `design.md` What remains, Decision 4 |
+| 5. Minor, stale pairs and the line-deletion rule | Applied as proposed, in Decision 5 and in the shared-files list of Decision 6. | `design.md` Decisions 5 and 6 |
+| 6. Minor, the shrink rule in the spec | Applied as proposed. | `spec.md` |
+
+### Report 2
+
+| Finding | Disposition | Changed artifacts |
+| --- | --- | --- |
+| 1. Blocker, the storage row in the finished set | Applied. The program prints edges from a file of the storage row, found by its layer, to a file of `core/machine` as `exception` lines, apart from the closing edges, and assertion item 4 validates them. Run on the base of this branch, the program in the design prints 500 closing edges in 277 importing files and 41 `exception` edges in 35 files. Acceptance item 1 names the exception and shim lines, and the figures say which form of the program counted them. | `design.md` What remains, Figures, Decision 4 |
+| 2. Major, the held check removes the exceptions | Applied as proposed. The storage-to-machine edges are closing, so the graph without every closing edge dropped them. The reduced graph keeps the exception edges and drops every other closing edge. Assertion item 3 compares its proposals with and without the exception edges, then checks the residual cycles with all of them removed. `HELD_BY_SHIMS` is measured on the same graph, and a synthetic case covers an edge that a storage exception holds while later closing edges still exist. | `design.md` Terms, Decisions 1, 3 and 5, `tasks.md` 0.2, `spec.md` |
+| 3. Major, records keyed by pair alone | Applied as proposed. `HELD_BY_SHIMS` and `UNLISTED` are keyed by level, importing file and target, as `cutIdentity` in `scripts/boundaries/cuts.ts` keys a proposal, and a synthetic case and a spec scenario cover a recorded pair at its second level. | `design.md` Decisions 3 and 5, `tasks.md` 1.1, `spec.md` |
+| 4. Major, the control of partial parts | Applied together with report 1 finding 4. A part that completes no owner shows the control on a unit it lists. An owner with no later module that may import it, such as `cli`, gets a lazy back reference that creates a file-level proposal, because only the entry units `mcp` and `openclaw` follow it and Y2 forbids them to import it. | `design.md` Decision 4 |
+| 5. Major, lazy demand points against task 5.1e | Applied together with report 1 finding 2. The host members are invoked at the original demand points, the traces show unchanged loading, and the documented changes are named: `feedback-capture.ts` loads with `index.ts` through its static re-export, `index-repair.ts` loads with `self-heal.ts` and in its place at the lazy load of `indexStatus`, and that load drops `self-heal.ts` and `entity-refresh.ts`. | `design.md` Decision 2 (limits), Decision 7, `spec.md` |
+| 6. Minor, an empty removal plan | Applied as proposed. `scripts/relocation/plan.ts` refuses a plan without moves, so when no shim qualifies group 7 writes no plan, keeps both exceptions, records the blocking importers at task 7.3 and holds only the archive. | `design.md` Decision 4, `tasks.md` 7.2, 7.3 |
+
 ## Verdict
 
-Changes incorporated. `openspec validate cut-remaining-cycles --strict` passes.
+Changes incorporated in both rounds. `openspec validate cut-remaining-cycles --strict` passes.
