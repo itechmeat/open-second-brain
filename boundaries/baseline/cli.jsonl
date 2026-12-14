@@ -1,4 +1,7 @@
 {"rule":"D1","file":"src/cli/brain/verbs/batch-plan.ts","target":"src/core/fs/git-discovery.ts"}
+{"rule":"D1","file":"src/cli/brain/verbs/handoff.ts","target":"src/core/brain/sessions/head.ts"}
+{"rule":"D1","file":"src/cli/brain/verbs/handoff.ts","target":"src/core/brain/sessions/registry.ts"}
+{"rule":"D1","file":"src/cli/brain/verbs/handoff.ts","target":"src/core/brain/sessions/types.ts"}
 {"rule":"D1","file":"src/cli/brain/verbs/schema.ts","target":"src/core/integrity/stamp.ts"}
 {"rule":"D1","file":"src/cli/brain/verbs/skill-proposals.ts","target":"src/core/integrity/digest.ts"}
 {"rule":"D1","file":"src/cli/search/verbs/check.ts","target":"src/core/integrity/stamp.ts"}

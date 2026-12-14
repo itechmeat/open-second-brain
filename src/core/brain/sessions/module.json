@@ -1,0 +1,143 @@
+{
+  "layer": "host",
+  "tier": 1,
+  "allow": ["core/paths"],
+  "exceptions": [
+    {
+      "imports": "core/agent-identity.ts",
+      "until": "this file is claimed into core/paths and the import is rewritten to its door"
+    },
+    {
+      "imports": "core/board/machine-settings.ts",
+      "until": "core/board is declared with this file"
+    },
+    {
+      "imports": "core/board/regular-file.ts",
+      "until": "core/board is declared with this file"
+    },
+    {
+      "imports": "core/brain/capture-boundary.ts",
+      "until": "core/sources is declared with this file"
+    },
+    {
+      "imports": "core/brain/checkpoint-store.ts",
+      "until": "a module claims this file"
+    },
+    {
+      "imports": "core/brain/continuity/store.ts",
+      "until": "core/audit is declared with this file"
+    },
+    {
+      "imports": "core/brain/dedup-hash.ts",
+      "until": "this file is claimed into core/integrity and the import is rewritten to its door"
+    },
+    {
+      "imports": "core/brain/dedup-telemetry.ts",
+      "until": "core/audit is declared with this file"
+    },
+    {
+      "imports": "core/brain/dream-queue/dream-session.ts",
+      "until": "core/dream is declared with this file"
+    },
+    {
+      "imports": "core/brain/extract-signals.ts",
+      "until": "core/rules is declared with this file"
+    },
+    {
+      "imports": "core/brain/fact-extract.ts",
+      "until": "core/claims is declared with this file"
+    },
+    {
+      "imports": "core/brain/import-census.ts",
+      "until": "the import is rewritten to the file's claimed path in core/brain/sessions"
+    },
+    {
+      "imports": "core/brain/ingest/content-manifest.ts",
+      "until": "core/sources is declared with this file"
+    },
+    {
+      "imports": "core/brain/inline.ts",
+      "until": "core/brain/notes is declared with this file"
+    },
+    {
+      "imports": "core/brain/lineage/ledger.ts",
+      "until": "core/audit is declared with this file"
+    },
+    {
+      "imports": "core/brain/lineage/resolve.ts",
+      "until": "core/audit is declared with this file"
+    },
+    {
+      "imports": "core/brain/lineage/types.ts",
+      "until": "core/audit is declared with this file"
+    },
+    {
+      "imports": "core/brain/link-graph/session-mining.ts",
+      "until": "core/brain/link-graph is declared with this file"
+    },
+    {
+      "imports": "core/brain/path-constants.ts",
+      "until": "this file is claimed into core/paths and the import is rewritten to its door"
+    },
+    {
+      "imports": "core/brain/progress.ts",
+      "until": "a module claims this file"
+    },
+    {
+      "imports": "core/brain/provenance/content-class.ts",
+      "until": "core/sources is declared with this file"
+    },
+    {
+      "imports": "core/brain/safeguard.ts",
+      "until": "core/brain/policy is declared with this file"
+    },
+    {
+      "imports": "core/brain/session-mining-ledger.ts",
+      "until": "the import is rewritten to the file's claimed path in core/brain/sessions"
+    },
+    {
+      "imports": "core/brain/session-recall.ts",
+      "until": "the import is rewritten to the file's claimed path in core/brain/sessions"
+    },
+    {
+      "imports": "core/brain/signal.ts",
+      "until": "core/rules is declared with this file"
+    },
+    {
+      "imports": "core/brain/sync-lockfile.ts",
+      "until": "core/store is declared with this file"
+    },
+    {
+      "imports": "core/brain/trust/assess-rule-quality.ts",
+      "until": "core/rules is declared with this file"
+    },
+    {
+      "imports": "core/brain/types.ts",
+      "until": "this file is claimed into core/paths and the import is rewritten to its door"
+    },
+    {
+      "imports": "core/brain/vault-identity.ts",
+      "until": "this file is claimed into core/paths and the import is rewritten to its door"
+    },
+    {
+      "imports": "core/fs-atomic.ts",
+      "until": "this file is claimed into core/fs and the import is rewritten to its door"
+    },
+    {
+      "imports": "core/path-safety.ts",
+      "until": "this file is claimed into core/fs and the import is rewritten to its door"
+    },
+    {
+      "imports": "core/runtime/host-facts.ts",
+      "until": "core/machine is declared with this file"
+    },
+    {
+      "imports": "core/state/machine-state.ts",
+      "until": "core/store is declared with this file"
+    },
+    {
+      "imports": "core/surface/skill-offer.ts",
+      "until": "core/surface is declared with this file"
+    }
+  ]
+}

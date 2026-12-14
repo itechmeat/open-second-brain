@@ -71,7 +71,7 @@ import { DERIVED_STORE_DIR } from "../path-constants.ts";
 import { progressCounter, type ProgressSink } from "../progress.ts";
 import { OPERATION, type Safeguard } from "../safeguard.ts";
 import { acquireLockSyncWithRetry, ingestLockRemedy } from "../sync-lockfile.ts";
-import { isoSecond } from "../time.ts";
+import { isoSecondAt } from "../../paths/index.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import { machineStatePath } from "../../state/machine-state.ts";
 import { claudeSessionRootsSettingOfProcess } from "../../board/machine-settings.ts";
@@ -314,7 +314,7 @@ export function recordSessionImports(
   const handle = acquireLockSyncWithRetry(path, undefined, { remedy: ingestLockRemedy });
   try {
     const entries: Record<string, SessionLedgerEntry> = { ...readSessionLedger(vault).entries };
-    const stamp = isoSecond(now);
+    const stamp = isoSecondAt({ nowMs: now.getTime() });
     const ctx = host ?? currentHost().host;
     // The keys the ledger holds, by real path: taken once, when a record
     // is first written, each key resolved once.

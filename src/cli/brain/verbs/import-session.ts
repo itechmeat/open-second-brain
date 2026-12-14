@@ -31,24 +31,28 @@ import {
 } from "../../../core/brain/distill/backlog-proposals.ts";
 import { discoverMarkers, isFeedbackMarker } from "../../../core/brain/inline.ts";
 import {
-  importSession,
-  importSessionPath,
-  IMPORT_WRITE_MODE,
-} from "../../../core/brain/sessions/import.ts";
-import {
+  buildMiningCensus,
   discoverSessions,
   discoveryGap,
+  IMPORT_WRITE_MODE,
+  importSession,
+  importSessionPath,
+  isSessionAdapterId,
+  minedTurnMaterial,
   recordSessionImports,
   runtimeForPath,
-  type RuntimeCoverage,
-  type SessionDiscovery,
-  type SessionImportRecord,
-} from "../../../core/brain/sessions/discover.ts";
-import {
-  buildMiningCensus,
-  minedTurnMaterial,
-  type SessionMiningCensus,
-} from "../../../core/brain/sessions/mining-census.ts";
+  SESSION_RESUME_DISCARD,
+  SessionImportError,
+  sessionAdapterFormatChoices,
+} from "../../../core/brain/sessions/index.ts";
+import type {
+  RuntimeCoverage,
+  SessionAdapterId,
+  SessionDiscovery,
+  SessionImportRecord,
+  SessionMiningCensus,
+  SessionResumeDiscard,
+} from "../../../core/brain/sessions/index.ts";
 import { buildMiningStep } from "../../../core/brain/extract-signals.ts";
 import { recordMiningSurvey } from "../../../core/brain/session-mining-surveys.ts";
 import type { NeedsLlmStep } from "../../../core/brain/llm-step.ts";
@@ -57,11 +61,6 @@ import {
   buildSessionTurnIndex,
   type SessionTurnIndex,
 } from "../../../core/brain/session-recall.ts";
-import {
-  SESSION_RESUME_DISCARD,
-  type SessionResumeDiscard,
-} from "../../../core/brain/sessions/checkpoint.ts";
-import { SessionImportError, type SessionAdapterId } from "../../../core/brain/sessions/types.ts";
 import { serializeImportCensus, type ImportCensus } from "../../../core/brain/import-census.ts";
 import {
   createSafeguard,
@@ -69,10 +68,6 @@ import {
   resolveSafeguardTimeoutMs,
 } from "../../../core/brain/safeguard.ts";
 import { attachProgress, reportProgressRefusal } from "../../progress-rail.ts";
-import {
-  isSessionAdapterId,
-  sessionAdapterFormatChoices,
-} from "../../../core/brain/sessions/registry.ts";
 import { appendLogEvent } from "../../../core/brain/log.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../../core/brain/types.ts";
 import { isoSecond } from "../../../core/brain/time.ts";

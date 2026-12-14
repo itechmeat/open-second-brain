@@ -54,7 +54,7 @@ import {
   withCheckpointLock,
   writeCheckpointObject,
 } from "../checkpoint-store.ts";
-import { isoSecond } from "../time.ts";
+import { isoSecondAt } from "../../paths/index.ts";
 
 /** Only schema version currently understood. Unknown versions are refused. */
 const SCHEMA_VERSION = 1 as const;
@@ -308,7 +308,7 @@ export function recordSessionProgress(
         head_hash: input.headHash,
         bytes: input.bytes,
         turns_completed: input.turnsCompleted,
-        updated_at: isoSecond(now),
+        updated_at: isoSecondAt({ nowMs: now.getTime() }),
       }),
     ),
   );

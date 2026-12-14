@@ -814,7 +814,8 @@
         "core/brain/host-memory-*.ts"
       ],
       "hypothesis": true,
-      "allow": [
+      "allow": ["core/paths"],
+      "intended": [
         "core/audit",
         "core/board",
         "core/brain/link-graph",
@@ -827,7 +828,6 @@
         "core/fs",
         "core/integrity",
         "core/machine",
-        "core/paths",
         "core/rules",
         "core/search",
         "core/snapshots",

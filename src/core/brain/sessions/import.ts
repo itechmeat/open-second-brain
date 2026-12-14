@@ -70,7 +70,7 @@ import { discoverMarkersDetailed, isFeedbackMarker } from "../inline.ts";
 import { writeSignal } from "../signal.ts";
 import { stampPromptDerivedLine } from "../provenance/content-class.ts";
 import { importSessionRecall } from "../session-recall.ts";
-import { isoDate, isoSecond } from "../time.ts";
+import { isoDateAt, isoSecondAt } from "../../paths/index.ts";
 import { BRAIN_SIGNAL_SOURCE_TYPE } from "../types.ts";
 import {
   clearSessionCheckpoint,
@@ -484,17 +484,17 @@ export async function importSession(
         signal: input.signal,
         agent: input.agent,
         principle: input.principle,
-        created_at: isoSecond(instant),
-        date: isoDate(instant),
+        created_at: isoSecondAt({ nowMs: instant.getTime() }),
+        date: isoDateAt({ nowMs: instant.getTime() }),
         slug: input.topic,
         ...(fromTurn
           ? {
-              recorded_at: isoSecond(instant),
-              valid_from: isoSecond(instant),
+              recorded_at: isoSecondAt({ nowMs: instant.getTime() }),
+              valid_from: isoSecondAt({ nowMs: instant.getTime() }),
               // Conversation chronology (S1): carry the turn instant as
               // the authoring time so the search layer can expose it and
               // break exact hybrid-score ties toward more recent turns.
-              authored_at: isoSecond(instant),
+              authored_at: isoSecondAt({ nowMs: instant.getTime() }),
             }
           : {}),
         ...(input.scope ? { scope: input.scope } : {}),
@@ -833,7 +833,7 @@ export async function importSession(
       const recalled = importSessionRecall(vault, {
         sessionId: recallSessionId,
         turns: recallTurns,
-        createdAt: isoSecond(now),
+        createdAt: isoSecondAt({ nowMs: now.getTime() }),
         ...(opts.recallSummaryGroupSize !== undefined
           ? { summaryGroupSize: opts.recallSummaryGroupSize }
           : {}),
@@ -955,9 +955,10 @@ function resolveInvokedSkill(call: SessionToolCall): string | null {
 function invocationTimestamp(turnTimestamp: string | undefined, now: Date): string {
   if (turnTimestamp) {
     const ms = Date.parse(turnTimestamp);
-    if (Number.isFinite(ms) && ms > 0 && ms <= now.getTime()) return isoSecond(new Date(ms));
+    if (Number.isFinite(ms) && ms > 0 && ms <= now.getTime())
+      return isoSecondAt({ nowMs: new Date(ms).getTime() });
   }
-  return isoSecond(now);
+  return isoSecondAt({ nowMs: now.getTime() });
 }
 
 export async function importSessionPath(
