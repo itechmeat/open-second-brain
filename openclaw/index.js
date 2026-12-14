@@ -6262,7 +6262,8 @@ function assertClock(clock) {
 }
 function raiseFloor(state, key, clock) {
   const known = state.floors.get(key);
-  state.floors.set(key, known === undefined ? clock : maxHlc(known, clock));
+  const copy = Object.freeze({ physical: clock.physical, counter: clock.counter });
+  state.floors.set(key, known === undefined ? copy : maxHlc(known, copy));
 }
 function noteObservedClock(resources, store, clock) {
   const state = resourceState(resources);
@@ -6755,7 +6756,10 @@ var init_quarantine_read = __esm(() => {
 
 // src/core/store-engine/torn-line.ts
 function isTornObjectPrefix(text) {
-  const trimmed = text.trimStart();
+  let start = 0;
+  while (start < text.length && WHITESPACE.has(text[start]))
+    start += 1;
+  const trimmed = text.slice(start);
   if (!trimmed.startsWith("{"))
     return false;
   const stack = [];
@@ -6866,8 +6870,9 @@ function isTornObjectPrefix(text) {
       while (j < trimmed.length && NUMBER_CHARS.test(trimmed[j]))
         j += 1;
       const run = trimmed.slice(i, j);
-      if (j === trimmed.length)
-        return /^-?(\d+(\.\d*)?([eE][+-]?\d*)?)?$/.test(run);
+      if (j === trimmed.length) {
+        return /^-?((0|[1-9]\d*)(\.\d*|(\.\d+)?[eE][+-]?\d*)?)?$/.test(run);
+      }
       if (!/^-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?$/.test(run))
         return false;
       i = j;
@@ -8181,16 +8186,26 @@ function legacyFloorStore(storeRoot) {
     storeId: ids[0]
   };
 }
-function observedClockFloor2(storeRoot) {
-  const store = legacyFloorStore(storeRoot);
-  return store === null ? null : observedClockFloor(legacyResources, store);
+function noteRootClock(root, clock) {
+  const known = rootFloors.get(root);
+  const copy = Object.freeze({ physical: clock.physical, counter: clock.counter });
+  rootFloors.set(root, known === undefined ? copy : maxHlc(known, copy));
 }
-var legacyResources;
+function observedClockFloor2(storeRoot) {
+  const byRoot = rootFloors.get(nativeStorePath(storeRoot)) ?? null;
+  const store = legacyFloorStore(storeRoot);
+  const byStore = store === null ? null : observedClockFloor(legacyResources, store);
+  if (byRoot === null)
+    return byStore;
+  return byStore === null ? byRoot : maxHlc(byRoot, byStore);
+}
+var legacyResources, rootFloors;
 var init_clock_floor = __esm(() => {
   init_store_engine();
   init_relocation_target();
   init_store_paths();
   legacyResources = createStoreResources();
+  rootFloors = new Map;
 });
 
 // src/core/store/verified-prefixes.ts
@@ -8223,17 +8238,22 @@ function fileOptions(options) {
 function receiving(partitionRoot, onRecord) {
   if (partitionRoot === undefined)
     return onRecord;
-  let store;
+  const root = dirname14(nativeStorePath(partitionRoot));
+  let store = null;
   let newest = null;
   return (record) => {
     const clock = parseHlc(record.record.hlc);
-    if (clock !== null && (newest === null || compareHlc(clock, newest) > 0)) {
+    const newer = clock !== null && (newest === null || compareHlc(clock, newest) > 0);
+    if (newer) {
       newest = clock;
-      if (store === undefined)
-        store = legacyFloorStore(dirname14(nativeStorePath(partitionRoot)));
-      if (store !== null)
-        noteObservedClock(legacyStoreResources(), store, clock);
+      noteRootClock(root, clock);
     }
+    if (store === null && newest !== null) {
+      store = legacyFloorStore(root);
+      if (store !== null)
+        noteObservedClock(legacyStoreResources(), store, newest);
+    } else if (newer && store !== null)
+      noteObservedClock(legacyStoreResources(), store, clock);
     onRecord(record);
   };
 }
