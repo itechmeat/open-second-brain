@@ -9,7 +9,7 @@
  */
 
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import ts from "typescript";
 
 import { readCatalogue, CATALOGUE_PATH } from "../boundaries/catalogue.ts";
@@ -543,6 +543,18 @@ function compareTrees(
   return { report, exitCode: sortedFindings.length === 0 ? EXIT_OK : EXIT_REFUSED };
 }
 
+/**
+ * The repository path of `file` under `root` with forward slashes, or
+ * null when it lies outside the tree. Both come from path.resolve, so
+ * on Windows they carry backslashes and a drive letter.
+ */
+function treePath(root: string, file: string): string | null {
+  const fromRoot = relative(root, file);
+  const outside =
+    fromRoot === "" || isAbsolute(fromRoot) || fromRoot === ".." || fromRoot.startsWith(`..${sep}`);
+  return outside ? null : fromRoot.split(sep).join("/");
+}
+
 /** Run the equivalence proof. Never throws for anything a plan or a tree holds. */
 export function runVerify(options: VerifyOptions): RunResult {
   const read = readDirectPlan(options.planFile);
@@ -558,14 +570,7 @@ export function runVerify(options: VerifyOptions): RunResult {
     };
   }
   const plan = read.plan;
-  const selfInRoot =
-    options.reportFile !== null && options.reportFile.startsWith(`${options.root}/`);
-  const selfPath = selfInRoot
-    ? options.reportFile
-        .slice(options.root.length + 1)
-        .split("\\")
-        .join("/")
-    : null;
+  const selfPath = options.reportFile === null ? null : treePath(options.root, options.reportFile);
   const compared = withRevisionTree(options.root, options.base, (baseDir) => {
     try {
       return compareTrees(baseDir, options.root, plan, selfPath);
