@@ -28,3 +28,18 @@ export {
 } from "./unexaminable.ts";
 export type { DirectoryLook } from "./unexaminable.ts";
 export { BRAIN_ROOT_REL } from "./vault-layout.ts";
+export {
+  hashRegularFile,
+  hashRegularPrefix,
+  isOwnDirectory,
+  isOwnRegularFile,
+  isRegularFile,
+  readOwnRegularBytes,
+  readOwnRegularFile,
+  readRegularHead,
+  readRegularHeadBytes,
+  readRegularText,
+} from "./regular-file.ts";
+export type { BoundedHash, RegularHeadRead } from "./regular-file.ts";
+export { repositoryRoot, repositoryRootName, repositoryRootNameBefore } from "./repository-root.ts";
+export type { RepositoryRoot } from "./repository-root.ts";

@@ -140,10 +140,14 @@ describe("switched machine", () => {
     switchDevice(env);
     const before = vaultOutsideLog(env.vault);
 
-    const frozen = freezeVault(env.vault, { reason: "maintenance" });
+    const frozen = freezeVault(env.vault, {
+      agent: "agent",
+      deviceId: "test-device",
+      reason: "maintenance",
+    });
     expect(frozen.path.startsWith(localRoot(env))).toBe(true);
     expect(() => writeExactState(env!.vault, "deploy", "x")).toThrow(VaultFrozenError);
-    unfreezeVault(env.vault);
+    unfreezeVault(env.vault, { agent: "agent" });
     expect(writeExactState(env.vault, "deploy", "x").value).toBe("x");
 
     expect(vaultOutsideLog(env.vault)).toEqual(before);

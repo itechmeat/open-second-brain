@@ -5,6 +5,7 @@
  * trust input is threaded through.
  */
 
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -48,6 +49,8 @@ afterEach(() => {
 describe("digest trust integration", () => {
   test("JSON: trust_verdict + counts populate when inputs supplied", () => {
     const doctor = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     const dream = emptyDream({
@@ -75,6 +78,8 @@ describe("digest trust integration", () => {
 
   test("markdown shows the Trust section when input supplied", () => {
     const doctor = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     const dream = emptyDream();

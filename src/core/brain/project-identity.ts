@@ -44,11 +44,11 @@ import { realpathSync, statSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 
-import { readOwnRegularFile } from "../board/regular-file.ts";
+import { readOwnRegularFile } from "../fs/index.ts";
 import { isPathInside } from "../store/store-paths.ts";
-import { repositoryRoot } from "./git/repo-root.ts";
-import { findVaultPointer } from "./portability/pointer.ts";
-import { scopedRuleKey } from "./scoped-rule-key.ts";
+import { repositoryRoot } from "../fs/index.ts";
+import { findVaultPointer } from "../paths/index.ts";
+import { scopedRuleKey } from "../text/index.ts";
 
 /** How a project was found. */
 export type ProjectVia = "named" | "linked" | "remote" | "repository";

@@ -8,6 +8,7 @@
  * anything (a spy shows `captureHealth` was not called). Each test opens one
  * store environment of its own.
  */
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 import {
   afterEach,
   describe,
@@ -111,6 +112,7 @@ describe("board-capture-silent (WP10 10.4)", () => {
     const e = (env = makeStoreEnv("o2b-doctor-board-silent-"));
     const last = silent(e.vault, e);
     const result = runDoctor(e.vault, {
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       configPath: e.configPath,
     });
@@ -130,6 +132,7 @@ describe("board-capture-silent (WP10 10.4)", () => {
     expect(
       findings(
         runDoctor(e.vault, {
+          env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           configPath: e.configPath,
         }),
@@ -141,6 +144,7 @@ describe("board-capture-silent (WP10 10.4)", () => {
     expect(
       findings(
         runDoctor(e.vault, {
+          env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           configPath: e.configPath,
         }),
@@ -155,6 +159,7 @@ describe("board-capture-silent (WP10 10.4)", () => {
     expect(
       findings(
         runDoctor(e.vault, {
+          env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           configPath: e.configPath,
         }),
@@ -171,6 +176,7 @@ describe("board-capture-silent (WP10 10.4)", () => {
     expect(
       findings(
         runDoctor(null, {
+          env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           configPath: e.configPath,
         }),
@@ -186,7 +192,11 @@ describe("board-capture-silent (WP10 10.4)", () => {
     silent(a.vault, { vault: a.vault }, false);
     expect(
       findings(
-        runDoctor(a.vault, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess }),
+        runDoctor(a.vault, {
+          configPath: defaultConfigPath(),
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        }),
       ).length,
     ).toBe(1);
   });
@@ -204,6 +214,7 @@ describe("board-capture-silent (WP10 10.4)", () => {
       expect(
         findings(
           runDoctor(e.vault, {
+            env: process.env,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
             configPath: e.configPath,
           }),
@@ -219,11 +230,13 @@ describe("board-capture-silent (WP10 10.4)", () => {
     try {
       const results = [
         runDoctor(e.vault, {
+          env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           configPath: e.configPath,
           reach: TRANSPORT_REACH.remote,
         }),
         runDoctor(e.vault, {
+          env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           configPath: e.configPath,
           withholdsPrivate: true,

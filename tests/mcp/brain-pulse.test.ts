@@ -1305,6 +1305,7 @@ describe("the relayed display name (change pulse-project-names, D8)", () => {
         vault: env.vault,
         configPath: env.configPath,
         agent: "owner",
+        forgetDreamOwnerCheck: () => {},
       }),
     ).toMatchObject({ kind: "saved" });
     const answer = await relayed(turns, [nameChange("My App")]);
@@ -1363,6 +1364,7 @@ describe("the relayed display name (change pulse-project-names, D8)", () => {
             vault: env.vault,
             configPath: env.configPath,
             agent: "owner",
+            forgetDreamOwnerCheck: () => {},
           });
           if (arrived.kind !== "saved") throw new Error(JSON.stringify(arrived));
           return original(store, key, names, ctx);

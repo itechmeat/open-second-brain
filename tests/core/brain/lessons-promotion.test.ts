@@ -13,6 +13,7 @@
  *     through the shared rules-block writer, never through `node:fs`.
  */
 
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   existsSync,
@@ -635,7 +636,7 @@ describe("resolveLessonsPromotionScopes", () => {
   });
 
   test("absent-or-empty resolves to a named count of zero (promotion disabled)", () => {
-    const resolution = resolveLessonsPromotionScopes();
+    const resolution = resolveLessonsPromotionScopes(defaultConfigPath(), process.env);
     expect(resolution.scopes).toEqual([]);
     expect(resolution.count).toBe(0);
     expect(resolution.origin).toBe("absent");
@@ -643,15 +644,30 @@ describe("resolveLessonsPromotionScopes", () => {
 
   test("the env twin wins and parses a comma-separated list", () => {
     process.env[ENV_KEY] = "backend, testing ,, frontend";
-    const resolution = resolveLessonsPromotionScopes();
+    const resolution = resolveLessonsPromotionScopes(defaultConfigPath(), process.env);
     expect(resolution.scopes).toEqual(["backend", "testing", "frontend"]);
     expect(resolution.count).toBe(3);
     expect(resolution.origin).toBe("env");
   });
 
+  test("the env record and config path are the inputs, not process state", () => {
+    process.env[ENV_KEY] = "backend, testing";
+    // The process twin is set, but the explicit record is empty and the
+    // explicit config path holds no scopes key: promotion reads disabled.
+    const missing = join(tmp, "missing-config.yaml");
+    const resolution = resolveLessonsPromotionScopes(missing, {});
+    expect(resolution.scopes).toEqual([]);
+    expect(resolution.origin).toBe("absent");
+    // The same values handed over explicitly resolve the scopes.
+    const handed = resolveLessonsPromotionScopes(missing, { [ENV_KEY]: "backend, testing" });
+    expect(handed.scopes).toEqual(["backend", "testing"]);
+    expect(handed.origin).toBe("env");
+    expect(() => resolveLessonsPromotionScopes("", process.env)).toThrow(TypeError);
+  });
+
   test("a bracket-shaped value is malformed and resolves disabled", () => {
     process.env[ENV_KEY] = "[backend, testing]";
-    const resolution = resolveLessonsPromotionScopes();
+    const resolution = resolveLessonsPromotionScopes(defaultConfigPath(), process.env);
     expect(resolution.count).toBe(0);
     expect(resolution.origin).toBe("absent");
   });
@@ -664,7 +680,7 @@ describe("resolveLessonsPromotionScopes", () => {
     process.env[ENV_KEY] = "[backend, testing]";
     let thrown: unknown = null;
     try {
-      resolvePromotionScopesStrict();
+      resolvePromotionScopesStrict(defaultConfigPath(), process.env);
     } catch (err) {
       thrown = err;
     }
@@ -679,7 +695,7 @@ describe("resolveLessonsPromotionScopes", () => {
     delete process.env[ENV_KEY];
     let configThrown: unknown = null;
     try {
-      resolvePromotionScopesStrict(join(tmp, "missing-config.yaml"));
+      resolvePromotionScopesStrict(join(tmp, "missing-config.yaml"), process.env);
     } catch (configError) {
       configThrown = configError;
     }

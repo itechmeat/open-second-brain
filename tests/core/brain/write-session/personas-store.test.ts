@@ -165,12 +165,12 @@ describe("the persona verbs refuse", () => {
     setPersona(vault, LEGAL);
     const path = join(vault, "Brain", "personas", "legal.md");
     const before = readFileSync(path, "utf8");
-    freezeVault(vault, { agent: "@operator", reason: "moving machines" });
+    freezeVault(vault, { agent: "@operator", deviceId: "test-device", reason: "moving machines" });
     expect(() => setPersona(vault, { ...LEGAL, prompt: "changed" })).toThrow(VaultFrozenError);
     expect(() => setPersona(vault, { ...LEGAL, slug: "new" })).toThrow(VaultFrozenError);
     expect(() => removePersona(vault, "legal")).toThrow(VaultFrozenError);
     expect(readFileSync(path, "utf8")).toBe(before);
-    unfreezeVault(vault);
+    unfreezeVault(vault, { agent: "agent" });
     holdMigrationGate(vault, "run-personas");
     try {
       expect(() => removePersona(vault, "legal")).toThrow(MigrationInProgressError);
@@ -186,12 +186,12 @@ describe("the persona verbs refuse", () => {
     const vault = env.vault;
     setPersona(vault, LEGAL);
     expect(personaRecords(env.storeRoot)).toHaveLength(1);
-    freezeVault(vault, { agent: "@operator", reason: "moving machines" });
+    freezeVault(vault, { agent: "@operator", deviceId: "test-device", reason: "moving machines" });
     try {
       expect(() => setPersona(vault, { ...LEGAL, prompt: "changed" })).toThrow(VaultFrozenError);
       expect(() => removePersona(vault, "legal")).toThrow(VaultFrozenError);
     } finally {
-      unfreezeVault(vault);
+      unfreezeVault(vault, { agent: "agent" });
     }
     expect(personaRecords(env.storeRoot)).toHaveLength(1);
     expect(loadPersonas(vault)).toEqual([LEGAL]);

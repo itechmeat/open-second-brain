@@ -37,7 +37,7 @@ import {
   SESSION_ADAPTER_ID,
   SESSION_FILE_EXTENSION,
   type SessionAdapterId,
-} from "../brain/sessions/types.ts";
+} from "../paths/index.ts";
 import {
   APP_DIR_NAME,
   dataBaseDir,

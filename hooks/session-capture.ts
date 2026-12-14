@@ -52,7 +52,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { resolveAgentName } from "../src/core/config.ts";
+import { defaultConfigPath, resolveAgentName } from "../src/core/config.ts";
 import { selfCommand, spawnSelfDetached } from "../src/core/maintenance/o2b-command.ts";
 import {
   captureSessionLifecycleEvent,
@@ -237,6 +237,8 @@ async function capture(
   try {
     await captureSessionLifecycleEvent(vault, normalizeHookPayload(payload), {
       agent: resolveAgentName(),
+      configPath: defaultConfigPath(),
+      env: process.env,
       safeguard,
       ...(deferRefresh === undefined ? {} : { deferAnticipatoryRefresh: deferRefresh }),
       // A signal whose write is refused (the hook's lock budget spent, a

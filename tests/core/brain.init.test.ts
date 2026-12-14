@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import {
   existsSync,
@@ -576,6 +577,8 @@ describe("bootstrapBrain — gitignore guard degradation (warn-and-continue)", (
     writeFileSync(join(vault, ".open-second-brain", "brain.sqlite"), "bytes", "utf8");
 
     const report = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     const rows = report.warnings.filter((i) => i.code === GIT_TRACKED_DERIVED_STATE_CODE);

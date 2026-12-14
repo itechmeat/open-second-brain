@@ -88,6 +88,9 @@
  */
 
 import { isValidIsoInstant, parseIsoUtc } from "../../brain/health/iso-time.ts";
+import type { EmbeddingSunsetDeclaration } from "../../brain/policy/embedding-sunset.ts";
+
+export type { EmbeddingSunsetDeclaration };
 import { EMBEDDING_MODEL_PRESETS } from "./presets.ts";
 import { LOCAL_EMBEDDING_MODEL } from "./signature.ts";
 
@@ -357,20 +360,6 @@ export const EMBEDDING_SUNSET_SURVEY: EmbeddingSunsetSurvey = Object.freeze({
 });
 
 // ----- The classifier -------------------------------------------------------
-
-/**
- * An operator's own record of an announcement they have read.
- *
- * It names its MODEL explicitly rather than meaning "whatever is
- * configured". A declaration that meant the latter would silently
- * re-target itself the next time `embedding_model` changed, asserting one
- * vendor's shutdown date about a different vendor's model - which is the
- * confidently-wrong output this whole unit exists to prevent.
- */
-export interface EmbeddingSunsetDeclaration {
-  readonly model: string;
-  readonly sunsetAt: string;
-}
 
 export interface EmbeddingSunsetVerdict {
   readonly state: EmbeddingSunsetState;

@@ -77,9 +77,17 @@ describe("the topic settings", () => {
     const human = { vault: env.vault, authority: "human" as const, agent: "o" };
     const agent = { vault: env.vault, authority: "agent" as const, agent: "a" };
     for (const [key] of DEFAULTS) {
-      expect(codeOf(() => setBrainSetting(agent, key, 4))).toBe("operator_only_setting");
-      expect(codeOf(() => setBrainSetting(human, key, 0))).toBe("invalid_setting_value");
-      expect(setBrainSetting(human, key, 4)).toMatchObject({ key, value: 4, changed: true });
+      expect(
+        codeOf(() => setBrainSetting({ ...agent, forgetDreamOwnerCheck: () => {} }, key, 4)),
+      ).toBe("operator_only_setting");
+      expect(
+        codeOf(() => setBrainSetting({ ...human, forgetDreamOwnerCheck: () => {} }, key, 0)),
+      ).toBe("invalid_setting_value");
+      expect(setBrainSetting({ ...human, forgetDreamOwnerCheck: () => {} }, key, 4)).toMatchObject({
+        key,
+        value: 4,
+        changed: true,
+      });
       expect(getBrainSetting({ vault: env.vault }, key)).toMatchObject({ set: true, value: 4 });
     }
     const fold = foldSettings(partitionRecords(env.storeRoot, "shared"));

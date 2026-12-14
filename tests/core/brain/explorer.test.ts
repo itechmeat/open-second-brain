@@ -13,6 +13,7 @@
  * The render side (template + JSON inlining) gets its own task.
  */
 
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -393,6 +394,8 @@ describe("buildLiveServer JSON routes", () => {
     const server = buildLiveServer(vault, 0, {
       doctorPass: (target, options) =>
         runDoctor(target, {
+          configPath: defaultConfigPath(),
+          env: process.env,
           ...options,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),
@@ -441,6 +444,8 @@ describe("buildLiveServer JSON routes", () => {
     const server = buildLiveServer(vault, 0, {
       doctorPass: (target, options) =>
         runDoctor(target, {
+          configPath: defaultConfigPath(),
+          env: process.env,
           ...options,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),
@@ -465,6 +470,8 @@ describe("buildLiveServer JSON routes", () => {
     const bare = buildLiveServer(vault, 0, {
       doctorPass: (target, options) =>
         runDoctor(target, {
+          configPath: defaultConfigPath(),
+          env: process.env,
           ...options,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),
@@ -482,6 +489,8 @@ describe("buildLiveServer JSON routes", () => {
     const server = buildLiveServer(vault, 0, {
       doctorPass: (target, options) =>
         runDoctor(target, {
+          configPath: defaultConfigPath(),
+          env: process.env,
           ...options,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),
@@ -504,6 +513,8 @@ describe("buildLiveServer JSON routes", () => {
     const server = buildLiveServer(vault, 0, {
       doctorPass: (target, options) =>
         runDoctor(target, {
+          configPath: defaultConfigPath(),
+          env: process.env,
           ...options,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),
@@ -527,6 +538,8 @@ describe("buildLiveServer JSON routes", () => {
     const server = buildLiveServer(vault, 0, {
       doctorPass: (target, options) =>
         runDoctor(target, {
+          configPath: defaultConfigPath(),
+          env: process.env,
           ...options,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),
@@ -563,6 +576,8 @@ describe("buildLiveServer JSON routes", () => {
     const server = buildLiveServer(vault, 0, {
       doctorPass: (target, options) =>
         runDoctor(target, {
+          configPath: defaultConfigPath(),
+          env: process.env,
           ...options,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),
@@ -592,6 +607,8 @@ describe("buildLiveServer JSON routes", () => {
     const server = buildLiveServer(vault, 0, {
       doctorPass: (target, options) =>
         runDoctor(target, {
+          configPath: defaultConfigPath(),
+          env: process.env,
           ...options,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),

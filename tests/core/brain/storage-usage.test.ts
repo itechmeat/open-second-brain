@@ -20,6 +20,7 @@
  *      never follows symlinks out of the vault.
  */
 
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -363,7 +364,8 @@ describe("the configured store location", () => {
         now: NOW,
         config: { schema_version: 1, storage: { cap_bytes: 10_000 } } as BrainConfig,
         dbPath: overridePath,
-        configPath: undefined,
+        configPath: defaultConfigPath(),
+        env: process.env,
         knownBasenames: new Set(),
         idIndex: new Map(),
         preferences: [],

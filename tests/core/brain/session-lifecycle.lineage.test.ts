@@ -9,6 +9,7 @@
  * pre-lineage behavior: no lineage key anywhere.
  */
 
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -45,7 +46,12 @@ describe("captureSessionLifecycleEvent — native lineage payload", () => {
         cwd: "/work",
         prompt: "hello",
       },
-      { agent: "tester", now: new Date("2026-06-10T09:00:00Z") },
+      {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "tester",
+        now: new Date("2026-06-10T09:00:00Z"),
+      },
     );
     expect(result.lineage).toEqual({
       rootId: "seg-1",
@@ -66,7 +72,12 @@ describe("captureSessionLifecycleEvent — native lineage payload", () => {
         cwd: "/work",
         prompt: "hello",
       },
-      { agent: "tester", now: new Date("2026-06-10T09:00:00Z") },
+      {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "tester",
+        now: new Date("2026-06-10T09:00:00Z"),
+      },
     );
     expect("lineage" in result).toBe(false);
     const entry = readLineageLedger(vault).get("solo-1");
@@ -80,17 +91,32 @@ describe("captureSessionLifecycleEvent — crutch flow (CRUTCH(t_1459706f))", ()
     await captureSessionLifecycleEvent(
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "old-1", cwd: "/work", prompt: "hi" },
-      { agent: "tester", now: new Date("2026-06-10T09:00:00Z") },
+      {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "tester",
+        now: new Date("2026-06-10T09:00:00Z"),
+      },
     );
     await captureSessionLifecycleEvent(
       vault,
       { hook_event_name: "PostCompact", session_id: "old-1", cwd: "/work" },
-      { agent: "tester", now: new Date("2026-06-10T09:10:00Z") },
+      {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "tester",
+        now: new Date("2026-06-10T09:10:00Z"),
+      },
     );
     const result = await captureSessionLifecycleEvent(
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "new-1", cwd: "/work", prompt: "go" },
-      { agent: "tester", now: new Date("2026-06-10T09:11:00Z") },
+      {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "tester",
+        now: new Date("2026-06-10T09:11:00Z"),
+      },
     );
     expect(result.lineage).toEqual({
       rootId: "old-1",
@@ -104,7 +130,12 @@ describe("captureSessionLifecycleEvent — crutch flow (CRUTCH(t_1459706f))", ()
     await captureSessionLifecycleEvent(
       vault,
       { hook_event_name: "SessionStart", session_id: "old-2", cwd: "/work", source: "compact" },
-      { agent: "tester", now: new Date("2026-06-10T09:00:00Z") },
+      {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "tester",
+        now: new Date("2026-06-10T09:00:00Z"),
+      },
     );
     const entry = readLineageLedger(vault).get("old-2");
     expect(entry?.compressionEvidence).toBe(true);
@@ -114,12 +145,22 @@ describe("captureSessionLifecycleEvent — crutch flow (CRUTCH(t_1459706f))", ()
     await captureSessionLifecycleEvent(
       vault,
       { hook_event_name: "PostCompact", session_id: "old-3", cwd: "/a" },
-      { agent: "tester", now: new Date("2026-06-10T09:00:00Z") },
+      {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "tester",
+        now: new Date("2026-06-10T09:00:00Z"),
+      },
     );
     const result = await captureSessionLifecycleEvent(
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "new-3", cwd: "/b", prompt: "go" },
-      { agent: "tester", now: new Date("2026-06-10T09:01:00Z") },
+      {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "tester",
+        now: new Date("2026-06-10T09:01:00Z"),
+      },
     );
     expect("lineage" in result).toBe(false);
   });
@@ -130,7 +171,13 @@ describe("captureSessionLifecycleEvent — ledger write gating", () => {
     await captureSessionLifecycleEvent(
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "dry-1", cwd: "/work", prompt: "x" },
-      { agent: "tester", now: new Date("2026-06-10T09:00:00Z"), dryRun: true },
+      {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "tester",
+        now: new Date("2026-06-10T09:00:00Z"),
+        dryRun: true,
+      },
     );
     expect(existsSync(sessionLineageLedgerPath(vault))).toBe(false);
   });

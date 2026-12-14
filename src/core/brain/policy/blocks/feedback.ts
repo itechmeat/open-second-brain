@@ -12,7 +12,7 @@ import type { BrainFeedbackConfig } from "../../types.ts";
 import { BrainConfigError } from "../errors.ts";
 import { describe } from "../field-checks.ts";
 import { openBlock, warnUnknownKeys, type BlockParseContext } from "../key-index.ts";
-import { SCOPE_MAX_LEN } from "../../signal.ts";
+import { SCOPE_MAX_LEN } from "../../../text/index.ts";
 
 const BLOCK = "feedback";
 const FIELD = "feedback.default_scope";

@@ -30,7 +30,7 @@
  */
 
 import { readFileSync } from "node:fs";
-import { loadDedupIndex } from "../../../core/brain/dedup-hash.ts";
+import { loadDedupIndex } from "../../../core/brain/dedup-telemetry.ts";
 
 import {
   commitExtractedSignals,
@@ -42,7 +42,7 @@ import {
   recordExtractPrefilterCommit,
   resolveExtractPrefilterConfig,
 } from "../../../core/brain/extract-signals-prefilter.ts";
-import { resolveTokenImpactLedgerEnabled } from "../../../core/config.ts";
+import { resolveTokenImpactLedgerEnabled, defaultConfigPath } from "../../../core/config.ts";
 import { ResponseCheckError } from "../../../core/brain/response-checks.ts";
 import { ResponseShapeError } from "../../../core/brain/response-shape.ts";
 import {
@@ -226,6 +226,8 @@ export async function cmdBrainExtractSignals(argv: string[]): Promise<number> {
     const now = new Date();
     const res = commitExtractedSignals(vault, sessionRef, payload, {
       agent: resolveBrainAgent(flags, config),
+      configPath: config ?? defaultConfigPath(),
+      env: process.env,
       now,
       // Loaded with parallel I/O here, where the caller can await it; the
       // commit's own fallback is the synchronous walk.

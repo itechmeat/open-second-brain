@@ -39,7 +39,12 @@ async function apply(
   await applySchemaAdminMutations(e.vault, mutations, { actor: authority, authority });
 }
 
-const agentCtx = (e: StoreEnv) => ({ vault: e.vault, authority: "agent" as const, agent: "bot" });
+const agentCtx = (e: StoreEnv) => ({
+  vault: e.vault,
+  authority: "agent" as const,
+  agent: "bot",
+  forgetDreamOwnerCheck: () => {},
+});
 
 function storeOnly(prefix: string): StoreEnv {
   const e = makeStoreEnv(prefix);

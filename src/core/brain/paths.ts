@@ -31,7 +31,7 @@ import { isFileAlreadyExists } from "../fs-atomic.ts";
 import { ensureInsideVault, vaultRelative } from "../path-safety.ts";
 import { machineStatePath } from "../state/machine-state.ts";
 import type { DegradationNotice } from "../integrity/degradation.ts";
-import { JSONL_LEDGER_EXT, resolveAppendShardId, shardedFileName } from "./ledger-shards.ts";
+import { resolveAppendShardId, shardedFileName } from "./ledger-shards.ts";
 import {
   BRAIN_ARTIFACTS_REL,
   BRAIN_ACTIVE_FILE,
@@ -77,6 +77,7 @@ import {
   BRAIN_THESES_REL,
   BRAIN_WRITE_IMAGES_REL,
   DERIVED_STORE_DIR,
+  JSONL_LEDGER_EXT,
   HOOK_AUDIT_DIR,
 } from "./path-constants.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
@@ -84,21 +85,13 @@ import {
   SKILL_BENCHMARK_SPEC_FILE,
   SKILL_BENCHMARK_TASKS_FILE,
   SKILL_BENCH_SKILL_NAME_RE,
+  SKILL_REWRITE_ROUNDS_DIR,
   skillBenchmarkRelPath,
-} from "./skill-rewrite-tasks.ts";
-import { SKILL_REWRITE_ROUNDS_DIR } from "./skill-rewrite.ts";
-import type { ScopedRuleAxis } from "./scoped-rule-axis.ts";
-import type { WriteLane } from "./freeze-marker.ts";
+} from "../paths/index.ts";
+import type { ScopedRuleAxis, WriteLane } from "../paths/index.ts";
 
 export { ensureInsideVault, vaultRelative } from "../path-safety.ts";
 
-/**
- * The freeze marker's location, re-exported so callers reach every Brain
- * path through this module. It is DEFINED in `freeze-marker.ts` because
- * the guard that reads it sits below this module in the import graph -
- * see that module's docblock for the cycle the split avoids.
- */
-export { frozenMarkerPath } from "./freeze-marker.ts";
 /** Shape of a sha256 digest as {@link writeImagePath} spells its file names. */
 export const SHA256_HEX_RE = /^[0-9a-f]{64}$/;
 

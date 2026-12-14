@@ -10,6 +10,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -67,6 +68,8 @@ const URL_FACT: ExtractedFact = { family: "url", text: "https://techmeat.dev", l
 describe("routeExtractedFacts staging decision", () => {
   test("write_approval disabled writes to inbox (no pending dir touched)", () => {
     const res = routeExtractedFacts(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       facts: [URL_FACT],
       agent: "claude-dev-agent",
       now: NOW,
@@ -81,6 +84,8 @@ describe("routeExtractedFacts staging decision", () => {
 
   test("write_approval enabled stages to pending, inbox stays empty", () => {
     const res = routeExtractedFacts(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       facts: [URL_FACT],
       agent: "claude-dev-agent",
       now: NOW,
@@ -98,6 +103,8 @@ describe("routeExtractedFacts staging decision", () => {
     // pending (enabled). The documents must be identical byte-for-byte.
     const inboxVault = makeVault();
     routeExtractedFacts(inboxVault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       facts: [URL_FACT],
       agent: "claude-dev-agent",
       now: NOW,
@@ -106,6 +113,8 @@ describe("routeExtractedFacts staging decision", () => {
       writeApprovalEnabled: false,
     });
     routeExtractedFacts(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       facts: [URL_FACT],
       agent: "claude-dev-agent",
       now: NOW,

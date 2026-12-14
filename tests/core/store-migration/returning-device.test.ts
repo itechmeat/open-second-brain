@@ -14,6 +14,7 @@
  * (c, pending again at once while the tree is in the vault, is in
  * cohort-status.test.ts, cohort-doctor.test.ts and removal-silence.test.ts.)
  */
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import {
   afterEach,
   beforeEach,
@@ -87,6 +88,8 @@ describe("a device retired by silence comes back on an old release", () => {
     // dev-c, still on an old release, writes the legacy layout and sync delivers it.
     a.write(OFFLINE_LOG, `${OFFLINE_ROW}\n`);
     const back = runDoctor(a.vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       now: NOW,
     }).warnings.find((w) => w.code === LEGACY_TREE_REAPPEARED_CODE);

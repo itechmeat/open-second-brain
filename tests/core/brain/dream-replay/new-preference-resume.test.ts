@@ -80,7 +80,7 @@ describe.skipIf(CHMOD_CANNOT_DENY)("dream replay: a new preference across a resu
   test("the resume keeps the owner the create stamped, whoever runs it", () => {
     const f = promotingBrain();
     setBrainSetting(
-      { vault: f.vault, authority: "human", agent: "test" },
+      { forgetDreamOwnerCheck: () => {}, vault: f.vault, authority: "human", agent: "test" },
       "integrity.owner_scope_delivery",
       "warn",
     );

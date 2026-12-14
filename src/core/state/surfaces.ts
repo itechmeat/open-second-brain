@@ -1438,6 +1438,7 @@ export const STATE_SURFACES: ReadonlyArray<StateSurface> = Object.freeze([
       "src/core/brain/skill-rewrite.ts",
       "src/core/brain/skill-proposals.ts",
       "src/core/brain/paths.ts",
+      "src/core/paths/skill-benchmark-path.ts",
     ],
   },
 ]);

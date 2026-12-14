@@ -361,40 +361,11 @@ export const BOARD_ROUTE_TOPICS_PER_CARD = 3;
 /** The most `board-route` items open after a pass's production, the oldest cards first (design D8 item 3). */
 export const BOARD_ROUTE_ITEMS_PER_PASS = 20;
 
-/** One shared setting of the board (design D14). */
-export interface BoardSetting {
-  readonly key: string;
-  readonly default: string | number;
-  /** The allowed values of a switch. */
-  readonly values?: ReadonlyArray<string>;
-  /** The inclusive range of an integer. */
-  readonly min?: number;
-  readonly max?: number;
-}
-
-const SWITCH = Object.freeze(["on", "off"]);
-
-/**
- * The eleven shared settings of design D14 with their defaults and
- * ranges. Where D14 names no range, an integer setting is a positive
- * integer, as the topic day settings are (`src/core/store/fold-settings.ts`).
- */
-export const BOARD_SETTINGS: ReadonlyArray<BoardSetting> = Object.freeze([
-  { key: "board.capture", default: "on", values: SWITCH },
-  { key: "board.session_cards", default: 3, min: 0, max: 3 },
-  { key: "board.vault_board", default: "off", values: SWITCH },
-  { key: "board.vault_notes", default: "on", values: SWITCH },
-  { key: "board.vault_cap", default: 300, min: 50, max: 1000 },
-  { key: "board.obligation_lead_days", default: 7, min: 1 },
-  { key: "board.due_soon_days", default: 3, min: 1 },
-  { key: "board.inbox_expiry_days", default: 30, min: 1 },
-  { key: "board.quiet_days", default: 30, min: 1 },
-  { key: "board.done_window_days", default: 14, min: 1 },
-  { key: "board.trigger_daily_cap", default: 3, min: 1 },
-]);
-
-/** The default of `board.inbox_expiry_days`, the fold's expiry threshold when none is given. */
-export const BOARD_INBOX_EXPIRY_DAYS_DEFAULT = 30;
+// The board's shared settings are facts of the policy module
+// (`brain/policy/board-settings.ts`), re-exported here by name so every
+// importer keeps its path.
+export { BOARD_INBOX_EXPIRY_DAYS_DEFAULT, BOARD_SETTINGS } from "../brain/policy/board-settings.ts";
+export type { BoardSetting } from "../brain/policy/board-settings.ts";
 
 const ENGLISH_COLUMN_LABELS: Readonly<Record<BoardColumn, string>> = Object.freeze({
   inbox: "Inbox",

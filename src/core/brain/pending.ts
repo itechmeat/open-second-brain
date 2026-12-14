@@ -68,8 +68,11 @@ export { WRITE_APPROVAL_ENABLED_CONFIG_KEY, WRITE_APPROVAL_ENABLED_ENV_KEY };
  * the way every existing caller imports it. Default OFF: absent / any
  * non-`true` value keeps the direct-to-inbox behaviour byte-for-byte.
  */
-export function resolveWriteApprovalEnabled(configPath?: string): boolean {
-  return resolveWriteApprovalLane("signals", configPath);
+export function resolveWriteApprovalEnabled(
+  configPath: string,
+  env: Readonly<Record<string, string | undefined>>,
+): boolean {
+  return resolveWriteApprovalLane("signals", configPath, env);
 }
 
 /** One staged signal: its id, absolute path, and parsed frontmatter. */

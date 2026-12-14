@@ -8,6 +8,7 @@
  * inside the vault is legitimate and must NOT flag.
  */
 
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -46,6 +47,8 @@ describe("symlink-escape lint", () => {
     symlinkSync(outside, link);
 
     const result = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     const escape = [...result.errors, ...result.warnings].find((i) => i.code === "symlink-escape");
@@ -61,6 +64,8 @@ describe("symlink-escape lint", () => {
     symlinkSync(targetInside, link);
 
     const result = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     const escape = [...result.errors, ...result.warnings].find((i) => i.code === "symlink-escape");
@@ -69,6 +74,8 @@ describe("symlink-escape lint", () => {
 
   test("a clean vault with no symlinks reports no symlink-escape", () => {
     const result = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     const escape = [...result.errors, ...result.warnings].find((i) => i.code === "symlink-escape");

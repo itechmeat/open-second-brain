@@ -15,8 +15,8 @@
  * from `BOARD_SETTINGS` and the settings fold's rules.
  */
 
-import { BOARD_SETTINGS } from "../../board/constants.ts";
-import { pulseNamesValueProblem } from "../../pulse/name-rule.ts";
+import { BOARD_SETTINGS } from "./board-settings.ts";
+import { pulseNamesValueProblem } from "../../store/setting-grammar.ts";
 import { SETTING_RULES } from "../../store/fold-settings.ts";
 import {
   SETTING_PULSE_TURN_REMINDER,
@@ -40,7 +40,7 @@ import {
   parsePermissionsDocumentText,
   PERMISSIONS_DOCUMENT_SETTING,
 } from "../permissions/document.ts";
-import { invalidVaultMapValue, VAULT_MAP_SETTING } from "../portability/vault-map-document.ts";
+import { invalidVaultMapValue, VAULT_MAP_SETTING } from "./vault-map-document.ts";
 import { DEFAULT_BRAIN_CONFIG } from "./defaults.ts";
 import { brainConfigKey, brainKeyHome, brainSettingKey } from "./settings-keys.ts";
 import type { YamlSettingValue } from "./settings-yaml-edit.ts";

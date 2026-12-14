@@ -8,7 +8,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -110,6 +110,15 @@ describe("readDeviceId", () => {
     expect(existsSync(configPath)).toBe(false);
     atomicWriteFileSync(configPath, 'device_id: "vps-main"\n');
     expect(readDeviceId(configPath)).toBe("vps-main");
+  });
+
+  test("env override wins without opening an unreadable config file", () => {
+    const dirPath = join(configHome, "config-dir");
+    mkdirSync(dirPath, { recursive: true });
+    process.env["O2B_DEVICE_ID"] = "env-dev-1";
+    expect(readDeviceId(dirPath)).toBe("env-dev-1");
+    process.env["O2B_DEVICE_ID"] = "";
+    expect(readDeviceId(dirPath)).toBeNull();
   });
 
   test("agrees with resolveDeviceId on the env override, opt-out included", () => {

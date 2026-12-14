@@ -90,37 +90,56 @@ describe("resolveSafeguardTimeoutMs", () => {
 
   test("defaults to the built-in budget with no config", () => {
     const p = writeConfig(`vault: ${tmp}\n`);
-    expect(resolveSafeguardTimeoutMs("dream", p)).toBe(SAFEGUARD_DEFAULT_TIMEOUT_SECONDS * 1000);
+    expect(resolveSafeguardTimeoutMs("dream", p, process.env)).toBe(
+      SAFEGUARD_DEFAULT_TIMEOUT_SECONDS * 1000,
+    );
   });
 
   test("global key overrides the default", () => {
     const p = writeConfig(`vault: ${tmp}\nsafeguard_timeout_seconds: 120\n`);
-    expect(resolveSafeguardTimeoutMs("dream", p)).toBe(120_000);
-    expect(resolveSafeguardTimeoutMs("bridges", p)).toBe(120_000);
+    expect(resolveSafeguardTimeoutMs("dream", p, process.env)).toBe(120_000);
+    expect(resolveSafeguardTimeoutMs("bridges", p, process.env)).toBe(120_000);
   });
 
   test("per-operation key beats the global key", () => {
     const p = writeConfig(
       `vault: ${tmp}\nsafeguard_timeout_seconds: 120\nsafeguard_timeout_dream_seconds: 30\n`,
     );
-    expect(resolveSafeguardTimeoutMs("dream", p)).toBe(30_000);
-    expect(resolveSafeguardTimeoutMs("reindex", p)).toBe(120_000);
+    expect(resolveSafeguardTimeoutMs("dream", p, process.env)).toBe(30_000);
+    expect(resolveSafeguardTimeoutMs("reindex", p, process.env)).toBe(120_000);
   });
 
   test("environment mirror beats the config global", () => {
     const p = writeConfig(`vault: ${tmp}\nsafeguard_timeout_seconds: 120\n`);
     process.env["OPEN_SECOND_BRAIN_SAFEGUARD_TIMEOUT"] = "45";
-    expect(resolveSafeguardTimeoutMs("clusters", p)).toBe(45_000);
+    expect(resolveSafeguardTimeoutMs("clusters", p, process.env)).toBe(45_000);
   });
 
   test("0 disables and resolves to null", () => {
     const p = writeConfig(`vault: ${tmp}\nsafeguard_timeout_seconds: 0\n`);
-    expect(resolveSafeguardTimeoutMs("dream", p)).toBeNull();
+    expect(resolveSafeguardTimeoutMs("dream", p, process.env)).toBeNull();
+  });
+
+  test("the env record is the input, not the process environment", () => {
+    const p = writeConfig(`vault: ${tmp}\nsafeguard_timeout_seconds: 120\n`);
+    process.env["OPEN_SECOND_BRAIN_SAFEGUARD_TIMEOUT"] = "45";
+    // The process twin is set, but the explicit record is empty: the
+    // config global decides, exactly as an absent twin would.
+    expect(resolveSafeguardTimeoutMs("dream", p, {})).toBe(120_000);
+    expect(
+      resolveSafeguardTimeoutMs("dream", p, { OPEN_SECOND_BRAIN_SAFEGUARD_TIMEOUT: "45" }),
+    ).toBe(45_000);
+  });
+
+  test("a missing config path is refused by name", () => {
+    expect(() => resolveSafeguardTimeoutMs("dream", "", process.env)).toThrow(TypeError);
   });
 
   test("invalid values fail soft to the default", () => {
     const p = writeConfig(`vault: ${tmp}\nsafeguard_timeout_seconds: soon\n`);
-    expect(resolveSafeguardTimeoutMs("dream", p)).toBe(SAFEGUARD_DEFAULT_TIMEOUT_SECONDS * 1000);
+    expect(resolveSafeguardTimeoutMs("dream", p, process.env)).toBe(
+      SAFEGUARD_DEFAULT_TIMEOUT_SECONDS * 1000,
+    );
   });
 });
 

@@ -11,6 +11,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { defaultConfigPath } from "../../src/core/config.ts";
 import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -82,6 +83,8 @@ describe("the lifecycle capture under the cooperative ceiling", () => {
     const before = inboxCount();
     await expect(
       captureSessionLifecycleEvent(vault, markerEvent(), {
+        configPath: defaultConfigPath(),
+        env: process.env,
         agent: "claude",
         now: NOW,
         safeguard: ceilingSafeguard(8_000, slowClock()),
@@ -93,6 +96,8 @@ describe("the lifecycle capture under the cooperative ceiling", () => {
   test("under budget the capture is unchanged", async () => {
     const before = inboxCount();
     const result = await captureSessionLifecycleEvent(vault, markerEvent(), {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "claude",
       now: NOW,
       safeguard: ceilingSafeguard(60_000),

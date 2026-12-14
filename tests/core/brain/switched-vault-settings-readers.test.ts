@@ -10,6 +10,7 @@
  * reported a missing config, and the watchdog reported a critical problem
  * and, remediating, recreated a legacy `Brain/` tree in the vault.
  */
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { appendFileSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -129,6 +130,8 @@ describe("settings readers on a switched vault", () => {
     const snap = await buildOperatorSnapshot(env.vault, {
       doctorPass: (target, options) =>
         runDoctor(target, {
+          configPath: defaultConfigPath(),
+          env: process.env,
           ...options,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),

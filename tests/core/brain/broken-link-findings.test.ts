@@ -12,6 +12,7 @@
  * rewording.
  */
 
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -69,6 +70,8 @@ describe("broken-wikilink carries its field and target", () => {
     seedPreference("dead-evidence", { evidenced_by: ["[[sig-does-not-exist]]"] });
 
     const report = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     const hits = findAll(report.warnings, "broken-wikilink");
@@ -89,8 +92,11 @@ describe("broken-wikilink carries its field and target", () => {
     seedPreference("dead-supersedes", { supersedes: "[[pref-never-existed]]" });
 
     const hits = findAll(
-      runDoctor(vault, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess })
-        .warnings,
+      runDoctor(vault, {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      }).warnings,
       "broken-wikilink",
     );
     expect(hits.length).toBe(1);
@@ -103,6 +109,8 @@ describe("broken-wikilink carries its field and target", () => {
   test("an issue of another code carries none of the new keys", () => {
     seedPreference("clean", {});
     const report = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     for (const issue of [...report.errors, ...report.warnings]) {
@@ -127,8 +135,11 @@ describe("broken-backlinks carries its target and its sources", () => {
     seedBodyReference("src-b", "pref-vanished");
 
     const hits = findAll(
-      runDoctor(vault, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess })
-        .warnings,
+      runDoctor(vault, {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      }).warnings,
       "broken-backlinks",
     );
     expect(hits.length).toBe(1);
@@ -147,8 +158,11 @@ describe("broken-backlinks carries its target and its sources", () => {
     seedBodyReference("src-a", "pref-vanished");
 
     const hit = findAll(
-      runDoctor(vault, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess })
-        .warnings,
+      runDoctor(vault, {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      }).warnings,
       "broken-backlinks",
     )[0]!;
     // A repair driver's whole input, derived from fields only.

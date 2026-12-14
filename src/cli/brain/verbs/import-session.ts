@@ -22,9 +22,14 @@
  */
 
 import { statSync } from "node:fs";
-import { resolveAgentName, resolveSessionCaptureRoles } from "../../../core/config.ts";
+import {
+  resolveAgentName,
+  resolveSessionCaptureRoles,
+  defaultConfigPath,
+} from "../../../core/config.ts";
 import { buildCaptureBoundary } from "../../../core/brain/capture-boundary.ts";
-import { loadDedupIndex, type DedupIndexEntry } from "../../../core/brain/dedup-hash.ts";
+import { type DedupIndexEntry } from "../../../core/brain/dedup-hash.ts";
+import { loadDedupIndex } from "../../../core/brain/dedup-telemetry.ts";
 import {
   buildBacklogProposals,
   type BacklogCandidate,
@@ -158,6 +163,8 @@ export async function cmdBrainImportSession(argv: string[]): Promise<number> {
   // filter, what they stamp, or what they withhold.
   const importOptions = {
     agent,
+    configPath: config ?? defaultConfigPath(),
+    env: process.env,
     ...(format ? { format } : {}),
     ...(since ? { since } : {}),
     dryRun,
@@ -338,7 +345,11 @@ async function sweep(req: SweepRequest): Promise<number> {
     discovery = discoverSessions(req.vault, {
       safeguard: createSafeguard({
         operation: OPERATION.sessions,
-        timeoutMs: resolveSafeguardTimeoutMs(OPERATION.sessions, req.config ?? undefined),
+        timeoutMs: resolveSafeguardTimeoutMs(
+          OPERATION.sessions,
+          req.config ?? defaultConfigPath(),
+          process.env,
+        ),
       }),
       ...(observation?.sink !== undefined ? { onProgress: observation.sink } : {}),
     });
@@ -359,7 +370,11 @@ async function sweep(req: SweepRequest): Promise<number> {
       mining = buildMiningCensus(req.vault, {
         safeguard: createSafeguard({
           operation: OPERATION.sessions,
-          timeoutMs: resolveSafeguardTimeoutMs(OPERATION.sessions, req.config ?? undefined),
+          timeoutMs: resolveSafeguardTimeoutMs(
+            OPERATION.sessions,
+            req.config ?? defaultConfigPath(),
+            process.env,
+          ),
         }),
       });
     } catch (exc) {
@@ -460,7 +475,11 @@ async function proposeBacklogEnvelope(req: ProposeBacklogRequest): Promise<numbe
     census = buildMiningCensus(req.vault, {
       safeguard: createSafeguard({
         operation: OPERATION.sessions,
-        timeoutMs: resolveSafeguardTimeoutMs(OPERATION.sessions, req.config ?? undefined),
+        timeoutMs: resolveSafeguardTimeoutMs(
+          OPERATION.sessions,
+          req.config ?? defaultConfigPath(),
+          process.env,
+        ),
       }),
       turns: turnIndex,
     });

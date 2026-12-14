@@ -6,6 +6,7 @@
  * in the store; on an unswitched machine it edits `_brain.yaml`.
  */
 
+import { forgetDreamOwnerCheck } from "../../../core/brain/dream-trigger/forget.ts";
 import {
   BrainSettingError,
   getBrainSetting,
@@ -104,6 +105,7 @@ export async function cmdBrainSettings(argv: string[]): Promise<number> {
       ...read,
       authority: "human" as const,
       agent: resolveBrainAgent(flags, context.config),
+      forgetDreamOwnerCheck: () => forgetDreamOwnerCheck(context.config),
     };
     const result =
       sub === "set"

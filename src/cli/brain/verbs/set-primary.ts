@@ -1,3 +1,4 @@
+import { forgetDreamOwnerCheck } from "../../../core/brain/dream-trigger/forget.ts";
 import { brainSettingsFromStore } from "../../../core/brain/policy/load.ts";
 import { setBrainSetting, unsetBrainSetting } from "../../../core/brain/policy/settings-write.ts";
 import { setPrimaryAgent, type SetPrimaryAgentResult } from "../../../core/brain/set-primary.ts";
@@ -51,7 +52,13 @@ function setPrimaryInStore(
   agent: string,
   name: string | null,
 ): SetPrimaryAgentResult {
-  const ctx = { vault, configPath: config, authority: "human" as const, agent };
+  const ctx = {
+    vault,
+    configPath: config,
+    authority: "human" as const,
+    agent,
+    forgetDreamOwnerCheck: () => forgetDreamOwnerCheck(config),
+  };
   const result =
     name === null
       ? unsetBrainSetting(ctx, "primary_agent")

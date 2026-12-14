@@ -21,8 +21,8 @@
  *  - `src/core/store/hlc.ts`: `HLC_RE` and `parseHlc` (a valid `hlc`);
  *  - `src/core/store/ulid.ts`: `ULID_RE` and `isUlid` (a valid `id` and
  *    `topic`);
- *  - `src/core/config.ts`: `DEVICE_ID_RE` and `isValidDeviceId` (a valid
- *    `device`).
+ *  - `src/core/paths/config-values.ts`: `DEVICE_ID_RE` and
+ *    `isValidDeviceId` (a valid `device`), re-exported by `core/config.ts`.
  *
  * Whole files are pinned for the two modules that are the check; for the
  * shared modules only the declarations the check uses, so an unrelated
@@ -70,7 +70,7 @@ const RULES_PARTS: ReadonlyArray<Part> = [
   },
   { file: "src/core/store/hlc.ts", names: ["HLC_RE", "parseHlc"] },
   { file: "src/core/store/ulid.ts", names: ["ULID_RE", "isUlid"] },
-  { file: "src/core/config.ts", names: ["DEVICE_ID_RE", "isValidDeviceId"] },
+  { file: "src/core/paths/config-values.ts", names: ["DEVICE_ID_RE", "isValidDeviceId"] },
 ];
 
 /** What a remembered entry holds and means, and the key the memory is kept under. */
@@ -113,9 +113,9 @@ const PINNED_RULES: { readonly version: number; readonly parts: Record<string, s
       "5c67b6e052359bebc93c9eae14b298c21a629dfb1942fdd2b9d22532576585d5",
     "src/core/store/ulid.ts#isUlid":
       "368cb840dfe3684053a58977b74cc80d05cab0ed47175a6e3ed1f7d56ba0b4e9",
-    "src/core/config.ts#DEVICE_ID_RE":
+    "src/core/paths/config-values.ts#DEVICE_ID_RE":
       "c5616d309ca4b11d16cb7d882c1c099b57027afe00dbdd8dd8a376db13519aea",
-    "src/core/config.ts#isValidDeviceId":
+    "src/core/paths/config-values.ts#isValidDeviceId":
       "b6c07a054a632ce9a0f0c2139d3ab60a347d4e488f556549dc86371a0462d7ea",
   },
 };

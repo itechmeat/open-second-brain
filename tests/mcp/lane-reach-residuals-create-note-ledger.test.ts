@@ -40,7 +40,7 @@ async function staged(name: string): Promise<LaneEnv> {
   const e = makeLaneEnv("store", `o2b-lane-create-note-ledger-${name}-`);
   lanes.push(e);
   setBrainSetting(
-    { vault: e.vault, authority: "human", agent: "operator" },
+    { forgetDreamOwnerCheck: () => {}, vault: e.vault, authority: "human", agent: "operator" },
     PERMISSIONS_DOCUMENT_SETTING,
     "version: 1\ndefault_action: ask\n",
   );

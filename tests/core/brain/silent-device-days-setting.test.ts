@@ -61,7 +61,7 @@ describe("the setting through the settings writer", () => {
     env = makeStoreEnv("o2b-silent-days-");
     switchDevice(env.storeRoot);
     const result = setBrainSetting(
-      { vault: env.vault, authority: "human", agent: "t" },
+      { forgetDreamOwnerCheck: () => {}, vault: env.vault, authority: "human", agent: "t" },
       SETTING_SILENT_DEVICE_DAYS,
       0,
     );
@@ -84,7 +84,7 @@ describe("the setting through the settings writer", () => {
     let error: unknown = null;
     try {
       setBrainSetting(
-        { vault: env.vault, authority: "agent", agent: "t" },
+        { forgetDreamOwnerCheck: () => {}, vault: env.vault, authority: "agent", agent: "t" },
         SETTING_SILENT_DEVICE_DAYS,
         1,
       );
@@ -101,7 +101,7 @@ describe("the setting through the settings writer", () => {
     let error: unknown = null;
     try {
       setBrainSetting(
-        { vault: env.vault, authority: "human", agent: "t" },
+        { forgetDreamOwnerCheck: () => {}, vault: env.vault, authority: "human", agent: "t" },
         SETTING_SILENT_DEVICE_DAYS,
         -5,
       );

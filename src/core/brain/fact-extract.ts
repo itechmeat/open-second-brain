@@ -223,6 +223,13 @@ export interface RouteFactsInput {
    */
   readonly writeApprovalEnabled?: boolean;
   /**
+   * Config file and environment the write-approval toggle resolves
+   * against when `writeApprovalEnabled` is not injected. Required: this
+   * module resolves no config location and reads no process state.
+   */
+  readonly configPath: string;
+  readonly env: Readonly<Record<string, string | undefined>>;
+  /**
    * Ambient extraction consent (Task 11). When omitted the router
    * resolves `guardrails.ambient_writeback` from the vault guardrails
    * config on the capture; tests inject the boolean directly. An explicit
@@ -513,7 +520,7 @@ export function routeExtractedFacts(vault: string, input: RouteFactsInput): Rout
   let writeApprovalEnabled = input.writeApprovalEnabled ?? false;
   if (input.writeApprovalEnabled === undefined && !input.dryRun) {
     try {
-      writeApprovalEnabled = resolveWriteApprovalEnabled();
+      writeApprovalEnabled = resolveWriteApprovalEnabled(input.configPath, input.env);
     } catch {
       writeApprovalEnabled = false;
     }

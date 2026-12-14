@@ -19,7 +19,9 @@ import {
   sharedControlRequest,
   type SharedPaths,
   sharedPaths,
+  type McpLaunch,
 } from "../core/serving/index.ts";
+import type { McpAssembly, TransportRuntime } from "../core/serving/index.ts";
 import { mkdirSync, unlinkSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -86,7 +88,46 @@ export interface RunSharedOptions {
  * configuration; {@link SHARED_HANDED_OVER_EXIT} a held process that
  * handed over and served its last session (its unit starts it again).
  */
-export async function runSharedProcess(opts: RunSharedOptions): Promise<number> {
+/**
+ * The assembly loader and launch resolver, handed over by the caller.
+ *
+ * Loading the MCP assembly is the dispatcher's own lazy work (it pulls
+ * in the server registry, which no shared-process verb may pay for
+ * until it serves), so the dispatcher passes its two operations in and
+ * this module calls them at the same points it lazy-loaded them
+ * before. The shapes are the serving contracts those operations
+ * already return.
+ */
+export interface McpAssemblyOps {
+  readonly loadMcpAssembly: () => Promise<McpAssembly<TransportRuntime>>;
+  readonly resolveMcpLaunch: (
+    argv: string[],
+    onError?: (text: string) => void,
+  ) => Promise<McpLaunch | number>;
+}
+
+/**
+ * The bound shared-process operations the pulse watch start uses: the
+ * loader is the dispatcher's, which lazy-loads this module and binds
+ * {@link runSharedProcess} to {@link McpAssemblyOps} at the same demand
+ * point.
+ */
+export interface McpSharedOps {
+  readonly control: (
+    socketPath: string,
+    request: object,
+  ) => Promise<Record<string, unknown> | null>;
+  readonly ensurePrivateFolder: (dir: string) => boolean;
+  readonly privateFolder: (dir: string) => boolean;
+  readonly SHARED_CODE_ROOT: string;
+  readonly watchServicePaths: (configPath: string) => SharedPaths;
+  readonly runSharedProcess: (opts: RunSharedOptions) => Promise<number>;
+}
+
+export async function runSharedProcess(
+  opts: RunSharedOptions,
+  ops: McpAssemblyOps,
+): Promise<number> {
   const { paths, configPath, log } = opts;
   // Read by the runtime at its start; its children run with the default.
   delete process.env[SHARED_GC_TIMER_ENV];
@@ -134,7 +175,7 @@ export async function runSharedProcess(opts: RunSharedOptions): Promise<number> 
     const { installMcpFaultGuard } = await import("./mcp-fault-guard.ts");
     const faults = installMcpFaultGuard();
     try {
-      const { loadMcpAssembly, resolveMcpLaunch } = await import("./dispatch.ts");
+      const { loadMcpAssembly, resolveMcpLaunch } = ops;
       const { startSharedServer } = await loadSharedListener();
       const { installMcpSignalDrain } = await import("./mcp-drain.ts");
       const { setOriginChannel, ORIGIN_CHANNEL } = await import("../core/origin-channel.ts");
@@ -228,7 +269,7 @@ function logLine(line: string): void {
   process.stderr.write(stamp(line));
 }
 
-async function serve(flags: Record<string, unknown>): Promise<number> {
+async function serve(flags: Record<string, unknown>, ops: McpAssemblyOps): Promise<number> {
   const log = logLine;
   const socketFlag = flags["socket"] as string | undefined;
   if (socketFlag === undefined) {
@@ -240,13 +281,16 @@ async function serve(flags: Record<string, unknown>): Promise<number> {
     log(`server: --watch ${JSON.stringify(watchFlag)} is not held, auto or off`);
     return 2;
   }
-  return await runSharedProcess({
-    paths: pathsBeside(resolve(socketFlag)),
-    configPath: resolve((flags["config"] as string | undefined) ?? defaultConfigPath()),
-    watch: watchFlag,
-    takeOver: watchFlag === "held",
-    log,
-  });
+  return await runSharedProcess(
+    {
+      paths: pathsBeside(resolve(socketFlag)),
+      configPath: resolve((flags["config"] as string | undefined) ?? defaultConfigPath()),
+      watch: watchFlag,
+      takeOver: watchFlag === "held",
+      log,
+    },
+    ops,
+  );
 }
 
 /** `yes` for `true`, `no` for anything else. */
@@ -255,7 +299,7 @@ function yes(value: unknown): string {
 }
 
 /** `o2b mcp shared <serve|status|drain|handover>`. */
-export async function cmdMcpShared(argv: string[]): Promise<number> {
+export async function cmdMcpShared(argv: string[], ops: McpAssemblyOps): Promise<number> {
   const sub = argv[0];
   const { flags } = parseFlags(argv.slice(1), {
     socket: { type: "string" },
@@ -263,7 +307,7 @@ export async function cmdMcpShared(argv: string[]): Promise<number> {
     watch: { type: "string" },
     json: { type: "boolean" },
   });
-  if (sub === "serve") return await serve(flags);
+  if (sub === "serve") return await serve(flags, ops);
   if (sub === "status" || sub === "drain" || sub === "handover") {
     const paths = pathsFor(flags, []);
     const answer = await control(paths.socket, { o2b_control: sub });

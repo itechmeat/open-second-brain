@@ -340,13 +340,21 @@ export async function cmdUpdate(argv: string[]): Promise<number> {
   // serves its sessions until they end; the watch service starts again for
   // this version when one of them ran it (`./shared-update.ts`).
   const configPath = env.env["OPEN_SECOND_BRAIN_CONFIG"]!;
-  const sharedMcp = await sharedUpdateStep({
-    configPath,
-    env: process.env,
-    running: OPEN_SECOND_BRAIN_VERSION,
-    dryRun: args.dryRun,
-    startWatch: () => startWatchAgain(configPath),
-  });
+  const sharedModule = await import("./mcp-shared.ts");
+  const sharedMcp = await sharedUpdateStep(
+    {
+      configPath,
+      env: process.env,
+      running: OPEN_SECOND_BRAIN_VERSION,
+      dryRun: args.dryRun,
+      startWatch: () => startWatchAgain(configPath),
+    },
+    {
+      control: sharedModule.control,
+      privateFolder: sharedModule.privateFolder,
+      SHARED_CODE_ROOT: sharedModule.SHARED_CODE_ROOT,
+    },
+  );
 
   // The pulse board watch service's unit and its older service (designs
   // D10.1 and D7.6): the ownership and version checks before any change to

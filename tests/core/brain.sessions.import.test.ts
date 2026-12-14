@@ -7,6 +7,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { defaultConfigPath } from "../../src/core/config.ts";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
@@ -48,13 +49,21 @@ afterEach(() => {
 
 describe("importSession", () => {
   test("creates signals from @o2b markers in claude user messages", async () => {
-    const res = await importSession(tmp, CLAUDE, { agent: "test" });
+    const res = await importSession(tmp, CLAUDE, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "test",
+    });
     expect(res.format).toBe("claude");
     expect(res.signals_created).toBeGreaterThan(0);
   });
 
   test("creates signals from tool_use brain_feedback replays", async () => {
-    const res = await importSession(tmp, CLAUDE, { agent: "test" });
+    const res = await importSession(tmp, CLAUDE, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "test",
+    });
     // The fixture has 1 marker AND 1 tool_use with the same NORMALISED
     // payload-but-different `principle` text. They are distinct
     // dedup_hashes, so we expect 2 signals.
@@ -74,7 +83,11 @@ describe("importSession", () => {
         "",
       ].join("\n"),
     );
-    const res = await importSession(tmp, fixturePath, { agent: "test" });
+    const res = await importSession(tmp, fixturePath, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "test",
+    });
     expect(res.signals_created).toBe(1);
     expect(res.signals_deduped).toBe(1);
   });
@@ -94,7 +107,11 @@ describe("importSession", () => {
         "",
       ].join("\n"),
     );
-    const res = await importSession(tmp, fixturePath, { agent: "test" });
+    const res = await importSession(tmp, fixturePath, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "test",
+    });
     // Only the feedback marker becomes a signal.
     expect(res.signals_created).toBe(1);
     const inbox = readdirSync(brainDirs(tmp).inbox).filter((n) => n.startsWith("sig-"));
@@ -103,9 +120,17 @@ describe("importSession", () => {
   });
 
   test("is idempotent on re-run (zero new signals)", async () => {
-    const first = await importSession(tmp, CLAUDE, { agent: "test" });
+    const first = await importSession(tmp, CLAUDE, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "test",
+    });
     expect(first.signals_created).toBeGreaterThan(0);
-    const second = await importSession(tmp, CLAUDE, { agent: "test" });
+    const second = await importSession(tmp, CLAUDE, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "test",
+    });
     expect(second.signals_created).toBe(0);
     expect(second.signals_deduped).toBe(first.signals_created);
   });
@@ -115,7 +140,11 @@ describe("importSession", () => {
     // A synced signal must not carry that machine-local path in its
     // provenance (Syncthing peers on Mac/Android cannot resolve it):
     // the ref keys the session by basename, matching the recall DAG id.
-    const res = await importSession(tmp, CLAUDE, { agent: "test" });
+    const res = await importSession(tmp, CLAUDE, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "test",
+    });
     expect(res.signals_created).toBeGreaterThan(0);
 
     const inbox = brainDirs(tmp).inbox;
@@ -137,6 +166,8 @@ describe("importSession", () => {
 
   test("dry-run does not write signals", async () => {
     const res = await importSession(tmp, CLAUDE, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "test",
       dryRun: true,
     });
@@ -147,6 +178,8 @@ describe("importSession", () => {
 
   test("can also store imported turns in the session recall DAG", async () => {
     const res = await importSession(tmp, CLAUDE, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "test",
       recall: true,
       recallSessionId: "session-import-test",
@@ -162,6 +195,8 @@ describe("importSession", () => {
 
   test("recall import stamps explicit lineage and stitches with the parent segment", async () => {
     const res = await importSession(tmp, CLAUDE, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "test",
       recall: true,
       recallSessionId: "import-child",
@@ -188,6 +223,8 @@ describe("importSession", () => {
       lineage: { rootId: "ledger-root", parentId: "ledger-root", depth: 1, source: "crutch" },
     });
     const res = await importSession(tmp, CLAUDE, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "test",
       recall: true,
       recallSessionId: "ledger-child",
@@ -199,6 +236,8 @@ describe("importSession", () => {
 
   test("supports filtered write mode by role", async () => {
     const res = await importSession(tmp, CLAUDE, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "test",
       filterRoles: ["user"],
     });
@@ -210,6 +249,8 @@ describe("importSession", () => {
 
   test("supports filtered write mode by text substring", async () => {
     const res = await importSession(tmp, CLAUDE, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "test",
       filterTextIncludes: "no-match-substring",
     });
@@ -219,19 +260,31 @@ describe("importSession", () => {
   });
 
   test("handles the codex fixture", async () => {
-    const res = await importSession(tmp, CODEX, { agent: "test" });
+    const res = await importSession(tmp, CODEX, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "test",
+    });
     expect(res.format).toBe("codex");
     expect(res.signals_created).toBeGreaterThan(0);
   });
 
   test("handles the hermes fixture and stamps agent from session profile", async () => {
-    const res = await importSession(tmp, HERMES, { agent: "test" });
+    const res = await importSession(tmp, HERMES, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "test",
+    });
     expect(res.format).toBe("hermes");
     expect(res.signals_created).toBeGreaterThan(0);
   });
 
   test("handles the opencode spool fixture", async () => {
-    const res = await importSession(tmp, OPENCODE, { agent: "test" });
+    const res = await importSession(tmp, OPENCODE, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "test",
+    });
     expect(res.format).toBe("opencode");
     expect(res.signals_created).toBeGreaterThan(0);
   });
@@ -241,7 +294,11 @@ describe("importSession", () => {
     writeFileSync(junk, '{"foo":"bar"}\n');
     let caught: unknown;
     try {
-      await importSession(tmp, junk, { agent: "test" });
+      await importSession(tmp, junk, {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "test",
+      });
     } catch (e) {
       caught = e;
     }
@@ -258,7 +315,11 @@ describe("importSession", () => {
         "",
       ].join("\n"),
     );
-    const res = await importSession(tmp, fixturePath, { agent: "test" });
+    const res = await importSession(tmp, fixturePath, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "test",
+    });
     expect(res.signals_created).toBe(0);
     expect(res.malformed).toBe(1);
   });
@@ -269,6 +330,8 @@ describe("importSession", () => {
     // Should not throw — adapter chosen explicitly, iteration just
     // yields nothing.
     const res = await importSession(tmp, junk, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "test",
       format: "claude",
     });
@@ -297,7 +360,11 @@ describe("importSessionPath (directory walk)", () => {
         "",
       ].join("\n"),
     );
-    const result = await importSessionPath(tmp, dir, { agent: "test" });
+    const result = await importSessionPath(tmp, dir, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "test",
+    });
     expect(result.files.length).toBe(2);
     const created = result.files.reduce((s, r) => s + r.signals_created, 0);
     expect(created).toBe(2);
@@ -314,7 +381,11 @@ describe("importSessionPath (directory walk)", () => {
         "",
       ].join("\n"),
     );
-    const result = await importSessionPath(tmp, dir, { agent: "test" });
+    const result = await importSessionPath(tmp, dir, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "test",
+    });
     expect(result.files.length).toBe(1);
     expect(result.warnings.length).toBe(1);
   });
@@ -339,7 +410,11 @@ describe("per-skill invocation telemetry", () => {
     const fixture = join(tmp, "skills.jsonl");
     writeSkillSession(fixture);
 
-    const res = await importSession(tmp, fixture, { agent: "test" });
+    const res = await importSession(tmp, fixture, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "test",
+    });
     expect(res.skill_invocations).toBe(3);
 
     const usage = deriveSkillUsage(tmp);
@@ -354,13 +429,26 @@ describe("per-skill invocation telemetry", () => {
     const fixture = join(tmp, "skills.jsonl");
     writeSkillSession(fixture);
 
-    const dry = await importSession(tmp, fixture, { agent: "test", dryRun: true });
+    const dry = await importSession(tmp, fixture, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "test",
+      dryRun: true,
+    });
     expect(dry.skill_invocations).toBe(0);
     expect(deriveSkillUsage(tmp)).toEqual([]);
 
-    await importSession(tmp, fixture, { agent: "test" });
+    await importSession(tmp, fixture, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "test",
+    });
     // Re-importing the same session dedupes rather than double-counting.
-    await importSession(tmp, fixture, { agent: "test" });
+    await importSession(tmp, fixture, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "test",
+    });
     const usage = deriveSkillUsage(tmp);
     expect(usage.find((u) => u.skill === "release")!.invocationCount).toBe(2);
   });
@@ -384,7 +472,11 @@ describe("import-session is untouched by the model-mining lane", () => {
   }
 
   test("every imported signal is stamped `session`, never `auto_extract`", async () => {
-    await importSession(tmp, CLAUDE, { agent: "test" });
+    await importSession(tmp, CLAUDE, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "test",
+    });
     const files = inboxBytes();
     expect(files.length).toBeGreaterThan(0);
     for (const [name, body] of files) {
@@ -397,9 +489,19 @@ describe("import-session is untouched by the model-mining lane", () => {
 
   test("a second import over the same log leaves the inbox bytes unchanged", async () => {
     const now = new Date("2026-08-22T10:00:00Z");
-    await importSession(tmp, CLAUDE, { agent: "test", now });
+    await importSession(tmp, CLAUDE, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "test",
+      now,
+    });
     const before = inboxBytes();
-    await importSession(tmp, CLAUDE, { agent: "test", now });
+    await importSession(tmp, CLAUDE, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "test",
+      now,
+    });
     expect(inboxBytes()).toEqual(before);
   });
 });

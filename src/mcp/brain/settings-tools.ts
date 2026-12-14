@@ -15,6 +15,7 @@
  * board's local-reach line answers before anything is written.
  */
 
+import { forgetDreamOwnerCheck } from "../../core/brain/dream-trigger/forget.ts";
 import {
   BrainSettingError,
   getBrainSetting,
@@ -103,6 +104,7 @@ async function toolBrainSettings(
           // token), so the audit trail tells callers apart; the config's
           // agent on stdio.
           agent: ctx.requestIdentity?.agent ?? resolveAgentName(ctx.configPath ?? undefined),
+          forgetDreamOwnerCheck: () => forgetDreamOwnerCheck(ctx.configPath ?? undefined),
         };
         const result =
           action === "set"

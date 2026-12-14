@@ -47,6 +47,7 @@ import { enforceCountGuard, readCountGuardArgs, toolSafeguard } from "./shared.t
 import { toolPath } from "./device-path.ts";
 import { OPERATION } from "../../core/brain/safeguard.ts";
 import { readableAtContextReach, readableAtContextReachOrUndefined } from "./reach-readable.ts";
+import { callerEnv } from "../../core/runtime/connection-context.ts";
 
 // ----- brain_dream ---------------------------------------------------------
 
@@ -420,7 +421,9 @@ export async function toolBrainDream(
   // outcome), so a session's day check does not start a second one. A
   // claim another run holds throws lock contention here, before the
   // front door, as the pass lock refuses a second pass.
-  const releaseRunClaim = dryRun ? () => {} : holdDreamRunClaim(ctx.configPath ?? undefined);
+  const releaseRunClaim = dryRun
+    ? () => {}
+    : holdDreamRunClaim(ctx.configPath ?? undefined, callerEnv());
   let summary: ReturnType<typeof dream>;
   try {
     const closedQuestions =

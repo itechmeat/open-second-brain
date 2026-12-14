@@ -4,6 +4,7 @@
  * `x.json`, the id of the file beside it. The repair moves it to the id its
  * legacy path maps to and gives the old key back the file's own record.
  */
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, renameSync } from "node:fs";
 import { join } from "node:path";
@@ -175,6 +176,8 @@ describe("a pass that could not read every shard", () => {
 
 function misfiled(vault: string) {
   return runDoctor(vault, {
+    configPath: defaultConfigPath(),
+    env: process.env,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
   }).warnings.filter((w) => w.code === LANE_ID_MISFILED_CODE);
 }
@@ -228,6 +231,8 @@ describe("the doctor before a migration", () => {
       mkdirSync(join(lane.vault, "Brain", folder), { recursive: true });
     }
     const finding = runDoctor(lane.vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     }).warnings.find((w) => w.code === LANE_FOLDER_UNIMPORTABLE_CODE);
     expect(finding?.message).toContain("My Notes (lane my-notes, also my-notes)");
@@ -317,6 +322,8 @@ describe("the doctor below local reach", () => {
     mkdirSync(join(lane.vault, "Brain", "My Notes"), { recursive: true });
     mkdirSync(join(lane.vault, "Brain", "my-notes"), { recursive: true });
     const result = runDoctor(lane.vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       reach: TRANSPORT_REACH.remote,
     });
@@ -331,6 +338,8 @@ describe("the doctor below local reach", () => {
     // Locally both are named.
     const local = JSON.stringify(
       runDoctor(lane.vault, {
+        configPath: defaultConfigPath(),
+        env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       }),
     );
@@ -414,6 +423,8 @@ describe("the doctor for a caller who may not read a page", () => {
     imported(lane, "a.json", "Brain/entities/a.json.md", { kind: "note" }, "Open.\n");
     imported(lane, "b.json", "Brain/entities/b.json.md", { kind: "note" }, "Hidden.\n");
     const result = runDoctor(lane.vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       readable: (rel) => !rel.startsWith("Brain/entities/b.json"),
     });

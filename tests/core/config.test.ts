@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { chmodSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 
@@ -16,6 +16,7 @@ import {
   resolveDecisionRecallMaxPerSession,
   resolveDecisionRecallMinSpacingTurns,
   resolveRecallAdequacyThresholds,
+  resolveSkillRewriteModeConfig,
   resolveSkillsAttachTriggers,
   resolveSkillsDir,
   resolveTimezone,
@@ -53,6 +54,7 @@ beforeEach(() => {
     "OPEN_SECOND_BRAIN_LOG_CATCHUP_ENABLED",
     "OPEN_SECOND_BRAIN_DECISION_RECALL_MAX_PER_SESSION",
     "OPEN_SECOND_BRAIN_DECISION_RECALL_MIN_SPACING_TURNS",
+    "OPEN_SECOND_BRAIN_SKILL_REWRITE_MODE",
   ]) {
     savedEnv[k] = process.env[k];
     delete process.env[k];
@@ -281,6 +283,13 @@ describe("resolveAgentName", () => {
     expect(resolveAgentName(cfg)).toBe("from-env");
   });
 
+  test("env wins without opening an unreadable config file", () => {
+    process.env["VAULT_AGENT_NAME"] = "env-agent";
+    const dirPath = join(tmp, "config-dir");
+    mkdirSync(dirPath, { recursive: true });
+    expect(resolveAgentName(dirPath)).toBe("env-agent");
+  });
+
   test("config provides fallback", () => {
     const cfg = join(tmp, "config.yaml");
     writeFileSync(cfg, "agent_name: from-cfg\n");
@@ -295,6 +304,15 @@ describe("resolveAgentName", () => {
 
   test("returns 'agent' literal when nothing configured", () => {
     expect(resolveAgentName(join(tmp, "missing.yaml"))).toBe("agent");
+  });
+});
+
+describe("resolveSkillRewriteModeConfig", () => {
+  test("env twin wins without opening an unreadable config file", () => {
+    process.env["OPEN_SECOND_BRAIN_SKILL_REWRITE_MODE"] = "gated";
+    const dirPath = join(tmp, "config-dir");
+    mkdirSync(dirPath, { recursive: true });
+    expect(resolveSkillRewriteModeConfig(dirPath)).toBe("gated");
   });
 });
 

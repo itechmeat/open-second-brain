@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../core/config.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../core/runtime/markdown-neutralize-mode.ts";
 import { join } from "node:path";
 
@@ -236,9 +237,10 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
           );
         } else {
           const preview = applyRepair(requireBrainVaultFor(verbContext, "doctor --repair"), {
+            env: process.env,
             dryRun: true,
             agent: resolveBrainAgent(flags, config),
-            configPath: config,
+            configPath: config ?? defaultConfigPath(),
             dbPath: resolveSearchConfig({ vault, configPath: config ?? undefined }).dbPath,
           });
           // M6: nothing to fix, nothing to approve - a prompt over an
@@ -261,9 +263,10 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
         }
       }
       const outcome = applyRepair(requireBrainVaultFor(verbContext, "doctor --repair"), {
+        env: process.env,
         dryRun,
         agent: resolveBrainAgent(flags, config),
-        configPath: config,
+        configPath: config ?? defaultConfigPath(),
         dbPath: resolveSearchConfig({ vault, configPath: config ?? undefined }).dbPath,
         ...(consent === undefined ? {} : { consent }),
         ...(approvedTargets === undefined ? {} : { approvedTargets }),
@@ -277,6 +280,7 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
   let result;
   try {
     result = runDoctor(vault, {
+      env: process.env,
       strict: Boolean(flags["strict"]),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       dbPath: doctorDbPath(vault, config),
@@ -285,7 +289,7 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
       // config this invocation was pointed at. Letting them fall through to
       // default discovery would make `--config other.yaml` diagnose one file
       // and report on another.
-      ...(config !== null ? { configPath: config } : {}),
+      configPath: config ?? defaultConfigPath(),
     });
   } catch (exc) {
     return fail(`doctor failed: ${(exc as Error).message ?? exc}`);

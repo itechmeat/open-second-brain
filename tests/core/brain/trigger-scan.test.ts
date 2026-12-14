@@ -2,6 +2,7 @@
  * Trigger scan + report adapters (Workspace Insight Suite, t_cd1fee79).
  */
 
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -127,6 +128,8 @@ test("scanTriggers is fail-soft on a bare vault and persists extra candidates", 
   const result = scanTriggers(vault, {
     doctorPass: (target, options) =>
       runDoctor(target, {
+        configPath: defaultConfigPath(),
+        env: process.env,
         ...options,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       }),
@@ -140,6 +143,8 @@ test("scanTriggers is fail-soft on a bare vault and persists extra candidates", 
   const again = scanTriggers(vault, {
     doctorPass: (target, options) =>
       runDoctor(target, {
+        configPath: defaultConfigPath(),
+        env: process.env,
         ...options,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       }),
@@ -190,6 +195,8 @@ test("two scans at different reach resolve one batch to one cooldown entry", () 
   const full = scanTriggers(vault, {
     doctorPass: (target, options) =>
       runDoctor(target, {
+        configPath: defaultConfigPath(),
+        env: process.env,
         ...options,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       }),
@@ -207,6 +214,8 @@ test("two scans at different reach resolve one batch to one cooldown entry", () 
   const narrowed = scanTriggers(vault, {
     doctorPass: (target, options) =>
       runDoctor(target, {
+        configPath: defaultConfigPath(),
+        env: process.env,
         ...options,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       }),
@@ -228,6 +237,8 @@ test("a narrowed first scan still writes the narrowed batch when no twin exists"
   const narrowed = scanTriggers(vault, {
     doctorPass: (target, options) =>
       runDoctor(target, {
+        configPath: defaultConfigPath(),
+        env: process.env,
         ...options,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       }),

@@ -22,7 +22,7 @@
  * or the queue.
  */
 
-import { discoverConfig, resolveAgentName } from "../config.ts";
+import { defaultConfigPath, discoverConfig, resolveAgentName } from "../config.ts";
 import { loadPermissionsDocumentFor } from "./permissions/document-source.ts";
 import type { PermissionAction } from "./permissions/document.ts";
 import { appendDecisionLedger } from "./permissions/ledger.ts";
@@ -208,7 +208,11 @@ export const WRITE_APPROVAL_SOURCES = Object.freeze({
  * master, then off), re-read here so the source names the SAME link in
  * the chain the verdict came from.
  */
-function decidingSource(lane: ReviewLane): string {
+function decidingSource(
+  lane: ReviewLane,
+  env: Readonly<Record<string, string | undefined>>,
+  configData: Readonly<Record<string, string>>,
+): string {
   const laneEnv =
     lane === REVIEW_LANE.notes
       ? WRITE_APPROVAL_NOTES_ENV_KEY
@@ -221,14 +225,14 @@ function decidingSource(lane: ReviewLane): string {
       : lane === REVIEW_LANE.ingest
         ? WRITE_APPROVAL_INGEST_CONFIG_KEY
         : undefined;
-  if (laneEnv !== undefined && process.env[laneEnv] !== undefined && process.env[laneEnv] !== "") {
+  if (laneEnv !== undefined && env[laneEnv] !== undefined && env[laneEnv] !== "") {
     return laneEnv;
   }
   if (laneKey !== undefined) {
-    const raw = discoverConfig().data[laneKey];
+    const raw = configData[laneKey];
     if (typeof raw === "string" && raw.trim() !== "") return laneKey;
   }
-  const masterEnv = process.env[WRITE_APPROVAL_ENABLED_ENV_KEY];
+  const masterEnv = env[WRITE_APPROVAL_ENABLED_ENV_KEY];
   if (masterEnv !== undefined && masterEnv !== "") return WRITE_APPROVAL_ENABLED_ENV_KEY;
   return WRITE_APPROVAL_ENABLED_CONFIG_KEY;
 }
@@ -309,10 +313,11 @@ export function decideWriteDisposition(
   // decides. A machine with no vault still reads the setting.
   const { document } = loadPermissionsDocumentFor(vault, opts.configPath);
   if (document === null) {
-    const on = resolveWriteApprovalLane(lane);
+    const env = process.env;
+    const on = resolveWriteApprovalLane(lane, defaultConfigPath(), env);
     const disposition: WriteDisposition = Object.freeze({
       verdict: on ? "stage" : "publish",
-      source: decidingSource(lane),
+      source: decidingSource(lane, env, discoverConfig().data),
     });
     return { verdict: disposition.verdict, record: () => disposition };
   }

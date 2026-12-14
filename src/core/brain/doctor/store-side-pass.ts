@@ -72,7 +72,7 @@ export function storeSideChecks(
  */
 export function runStoreSideDoctor(
   // No store-side check words a finding by the neutralization gate.
-  opts: Omit<RunDoctorOptions, "readMarkdownNeutralizeMode"> = {},
+  opts: Omit<RunDoctorOptions, "readMarkdownNeutralizeMode">,
   vault: string | null = null,
 ): RunDoctorResult {
   const findings: DoctorFindings = { issues: [], uncertain: [] };
@@ -81,6 +81,7 @@ export function runStoreSideDoctor(
     now: opts.now ?? new Date(),
     dbPath: opts.dbPath,
     configPath: opts.configPath,
+    env: opts.env,
     ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
     ...(opts.reach !== undefined ? { reach: opts.reach } : {}),
     ...(opts.withholdsPrivate === true ? { withholdsPrivate: true } : {}),

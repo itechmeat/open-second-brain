@@ -5,6 +5,7 @@
  * asks no model; every preview still answers there; and a device that
  * holds the role through an unsettled claim is refused once, then passes.
  */
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { createHash } from "node:crypto";
 import {
@@ -231,6 +232,7 @@ describe("a device that is not the owner", () => {
     let otherRan = false;
     const calls = await countingDecides(async () => {
       const set = buildLaneTasks({
+        env: process.env,
         vault,
         configPath,
         searchConfig: resolveSearchConfig({ vault, configPath }),
@@ -284,6 +286,7 @@ describe("the owner's lane task when the role moves during the verdicts", () => 
     );
     try {
       const set = buildLaneTasks({
+        env: process.env,
         vault,
         configPath,
         searchConfig: resolveSearchConfig({ vault, configPath }),

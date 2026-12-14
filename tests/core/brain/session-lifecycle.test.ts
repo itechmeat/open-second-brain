@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -31,10 +32,14 @@ describe("captureSessionLifecycleEvent", () => {
     };
 
     const first = await captureSessionLifecycleEvent(vault, payload, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "tester",
       now: new Date("2026-05-30T10:00:00Z"),
     });
     const second = await captureSessionLifecycleEvent(vault, payload, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "tester",
       now: new Date("2026-05-30T10:00:01Z"),
     });
@@ -69,7 +74,12 @@ describe("captureSessionLifecycleEvent", () => {
           "@o2b set note=Roadmap field=completion value=65",
         ].join("\n"),
       },
-      { agent: "tester", now: new Date("2026-05-30T10:20:00Z") },
+      {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "tester",
+        now: new Date("2026-05-30T10:20:00Z"),
+      },
     );
     expect(result.signals_created).toBe(1);
     const signalFiles = readdirSync(join(vault, "Brain", "inbox")).filter((name) =>
@@ -94,7 +104,12 @@ describe("captureSessionLifecycleEvent", () => {
           raw: "from hook payload",
         },
       },
-      { agent: "tester", now: new Date("2026-05-30T10:05:00Z") },
+      {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "tester",
+        now: new Date("2026-05-30T10:05:00Z"),
+      },
     );
 
     expect(result.signals_created).toBe(1);
@@ -103,6 +118,8 @@ describe("captureSessionLifecycleEvent", () => {
 
   test("records malformed payloads without throwing", async () => {
     const result = await captureSessionLifecycleEvent(vault, null, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "tester",
       now: new Date("2026-05-30T10:10:00Z"),
     });
@@ -119,7 +136,12 @@ describe("captureSessionLifecycleEvent", () => {
       const result = await captureSessionLifecycleEvent(
         vault,
         { hook_event_name: event, session_id: "session-lifecycle-only" },
-        { agent: "tester", now: new Date("2026-05-30T10:15:00Z") },
+        {
+          configPath: defaultConfigPath(),
+          env: process.env,
+          agent: "tester",
+          now: new Date("2026-05-30T10:15:00Z"),
+        },
       );
 
       expect(result.event).toBe(event);

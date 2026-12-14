@@ -3,6 +3,7 @@
  * node detection, and the snapshot-gated prune leaving no orphaned edges.
  */
 
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -239,6 +240,8 @@ describe("findMalformedEntityLabels - lexicon-aware re-admission (recall-quality
     expect(existsSync(notes)).toBe(true);
 
     const doctor = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     const advisoryLints = doctor.warnings.filter((i) => i.code === "entity-label-malformed");
@@ -258,6 +261,8 @@ describe("findMalformedEntityLabels - lexicon-aware re-admission (recall-quality
     expect(existsSync(notes)).toBe(false);
 
     const clean = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     const codes = [...clean.warnings, ...clean.errors].map((i) => i.code);
@@ -315,6 +320,8 @@ describe("pruneEntityLabels", () => {
     // No orphaned references remain: the inbound edge was stripped, so the
     // doctor reports neither a broken relation nor a malformed-label lint.
     const doctor = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     const codes = [...doctor.warnings, ...doctor.errors].map((i) => i.code);
@@ -335,6 +342,8 @@ describe("doctor entity-label-malformed lint", () => {
   test("surfaces a malformed node as a warning prune candidate", () => {
     writeEntityNode("people", "ent-people-junk", "***");
     const doctor = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     const lint = doctor.warnings.find((i) => i.code === "entity-label-malformed");

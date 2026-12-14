@@ -471,7 +471,10 @@ describe("the module stays a leaf that reads nothing", () => {
     // specifiers only - that is the edge set that ratchet builds its
     // graph from.
     expect([...source.matchAll(/from\s+"(\.[^"]+)"/g)].map((m) => m[1]!)).toEqual([
-      "../brain/sessions/types.ts",
+      // The session-adapter vocabulary, a leaf fact of the paths door
+      // since group 1 of `cut-remaining-cycles` moved it below both this
+      // module and the adapters that re-export it.
+      "../paths/index.ts",
       "../platform-dirs.ts",
       // A leaf of its own: the table of released spellings imports nothing.
       "../short-name.ts",

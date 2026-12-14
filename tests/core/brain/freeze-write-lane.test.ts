@@ -48,7 +48,11 @@ afterEach(() => {
 });
 
 function freeze(): void {
-  freezeVault(vault, { agent: "@operator", reason: "migrating the fleet" });
+  freezeVault(vault, {
+    agent: "@operator",
+    deviceId: "test-device",
+    reason: "migrating the fleet",
+  });
 }
 
 describe("the content lane while frozen", () => {

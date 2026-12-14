@@ -79,7 +79,13 @@ const REQUEST = "Please remind me to renew the passport before the trip";
 async function produced(prefix: string, allowed: boolean): Promise<{ e: OpsEnv; path: string }> {
   const e = (env = opsEnv(prefix));
   setBrainSetting(
-    { vault: e.d.e.vault, configPath: e.d.e.configPath, authority: "human", agent: "cli" },
+    {
+      forgetDreamOwnerCheck: () => {},
+      vault: e.d.e.vault,
+      configPath: e.d.e.configPath,
+      authority: "human",
+      agent: "cli",
+    },
     "board.capture",
     "on",
   );

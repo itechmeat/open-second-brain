@@ -12,6 +12,7 @@
  *  - late writes of an older process are carried by a later run, and a
  *    carry that fails is recorded and named until a run succeeds.
  */
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import { appendFileSync, existsSync, mkdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -96,6 +97,8 @@ describe("a machine whose store 2.0.0 left outside the vault", () => {
     expect(relocation["pending"]).toBe(true);
     expect(relocation["command"]).toBe("o2b store move-into-vault");
     const report = runDoctor(a.vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     const issue = report.warnings.find((i) => i.code === "store-outside-vault");

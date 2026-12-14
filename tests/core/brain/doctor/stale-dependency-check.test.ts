@@ -9,6 +9,7 @@
  * as a store with nothing wrong with it.
  */
 
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -407,6 +408,8 @@ describe("staleDependencyCheck inside the doctor pass", () => {
     setWriteInstant(preferencePath(vault, "beta"), "2026-01-05T00:00:00Z");
 
     const result = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       now: NOW,
     });
@@ -423,6 +426,8 @@ describe("staleDependencyCheck inside the doctor pass", () => {
     seedPreference("beta", "2026-01-01T00:00:00Z", ["pref-alpha"]);
 
     const result = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       now: NOW,
     });
@@ -436,6 +441,8 @@ describe("staleDependencyCheck inside the doctor pass", () => {
     retire("alpha", NOW.toISOString());
 
     const found = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       now: NOW,
     }).warnings.filter((w) => w.code === STALE_DEPENDENCY_CODE);
@@ -455,6 +462,8 @@ describe("staleDependencyCheck inside the doctor pass", () => {
     writeFileSync(join(brainDirs(vault).log, "continuity"), "not a directory\n", "utf8");
 
     const result = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       now: NOW,
     });

@@ -9,6 +9,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -150,6 +151,8 @@ describe("adviseIncomingFeedback", () => {
     // to the operator-facing feedback path only.
     confirmPref("url", "https://techmeat.dev", "coding");
     routeExtractedFacts(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       facts: [{ family: "url", text: "https://techmeat.dev", line: 1 }],
       agent: "claude-dev-agent",
       now: NOW,

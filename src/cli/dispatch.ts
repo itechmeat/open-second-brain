@@ -309,12 +309,18 @@ async function recordFreshSwitchQuietly(vault: string | null, configPath: string
   }
 }
 
-export async function cmdInit(argv: string[]): Promise<number> {
+export async function cmdInit(
+  argv: string[],
+  runMain: (command: string[]) => Promise<number>,
+): Promise<number> {
   // `--interactive` is its own mode — composed of `init` + `brain init` +
   // per-target `install`. The non-interactive path below requires --vault.
   if (argv.includes("--interactive")) {
     const { cmdInitInteractive } = await import("./install/init-interactive.ts");
-    return await cmdInitInteractive(argv.filter((a) => a !== "--interactive"));
+    return await cmdInitInteractive(
+      argv.filter((a) => a !== "--interactive"),
+      runMain,
+    );
   }
   const { flags } = parseFlags(argv, {
     vault: { type: "string" },
@@ -607,7 +613,17 @@ async function cmdDoctor(argv: string[]): Promise<number> {
     // The shared MCP process: the mode a session takes, the process, the
     // leftovers (`./shared-doctor.ts`); outside `doctor()` for the same reason.
     const { checkSharedMcp } = await import("./shared-doctor.ts");
-    results.push(await checkSharedMcp({ configPath: config, env: process.env }));
+    const sharedModule = await import("./mcp-shared.ts");
+    results.push(
+      await checkSharedMcp(
+        { configPath: config, env: process.env },
+        {
+          control: sharedModule.control,
+          privateFolder: sharedModule.privateFolder,
+          SHARED_CODE_ROOT: sharedModule.SHARED_CODE_ROOT,
+        },
+      ),
+    );
   } catch (exc) {
     process.stderr.write(`error: doctor failed: ${(exc as Error).message ?? exc}\n`);
     return DOCTOR_EXIT.failed;
@@ -1042,6 +1058,26 @@ function quoteRefusedValue(value: string): string {
 }
 
 export type { McpLaunch } from "../core/serving/index.ts";
+import type { McpSharedOps } from "./mcp-shared.ts";
+
+/**
+ * The bound shared-process operations for the pulse watch start: this
+ * module lazy-loads the shared module at the same demand point the
+ * watch start did, and binds its process runner to the assembly
+ * loader above, which is this module's own.
+ */
+export async function loadMcpSharedOps(): Promise<McpSharedOps> {
+  const shared = await import("./mcp-shared.ts");
+  return {
+    control: shared.control,
+    ensurePrivateFolder: shared.ensurePrivateFolder,
+    privateFolder: shared.privateFolder,
+    SHARED_CODE_ROOT: shared.SHARED_CODE_ROOT,
+    watchServicePaths: shared.watchServicePaths,
+    runSharedProcess: (opts) =>
+      shared.runSharedProcess(opts, { loadMcpAssembly, resolveMcpLaunch }),
+  };
+}
 
 /**
  * The MCP operations the transports are given (`MCP_ASSEMBLY`,
@@ -1289,7 +1325,7 @@ async function cmdMcp(argv: string[]): Promise<number> {
   // routed before flag parsing for the reason `token` is.
   if (argv[0] === "shared") {
     const { cmdMcpShared } = await import("./mcp-shared.ts");
-    return await cmdMcpShared(argv.slice(1));
+    return await cmdMcpShared(argv.slice(1), { loadMcpAssembly, resolveMcpLaunch });
   }
   const launch = await resolveMcpLaunch(argv);
   if (typeof launch === "number") return launch;
@@ -1605,16 +1641,25 @@ async function cmdUninstall(argv: string[]): Promise<number> {
   // locks and logs (`./shared-update.ts`): drained, their watch module with
   // them, so the watch step below finds no service of theirs.
   const shared = flags["apply-local"]
-    ? await (
-        await import("./shared-update.ts")
-      ).sharedUpdateStep({
-        configPath: config,
-        env: process.env,
-        running: OPEN_SECOND_BRAIN_VERSION,
-        dryRun: false,
-        uninstall: true,
-        startWatch: async () => null,
-      })
+    ? await (async () => {
+        const { sharedUpdateStep } = await import("./shared-update.ts");
+        const sharedModule = await import("./mcp-shared.ts");
+        return await sharedUpdateStep(
+          {
+            configPath: config,
+            env: process.env,
+            running: OPEN_SECOND_BRAIN_VERSION,
+            dryRun: false,
+            uninstall: true,
+            startWatch: async () => null,
+          },
+          {
+            control: sharedModule.control,
+            privateFolder: sharedModule.privateFolder,
+            SHARED_CODE_ROOT: sharedModule.SHARED_CODE_ROOT,
+          },
+        );
+      })()
     : null;
   // The pulse board's watch service and its unit go with the machine-local
   // state (design D10.1): stopped and removed before the config that
@@ -1761,15 +1806,25 @@ function cmdCompletions(argv: ReadonlyArray<string>): number {
  * A handler that lives in another file is imported in its own `case`, so
  * the command loads that file's graph and none of its siblings'.
  */
-export async function dispatchCommand(command: string, rest: string[]): Promise<number> {
+export async function dispatchCommand(
+  command: string,
+  rest: string[],
+  runMain: (command: string[]) => Promise<number>,
+): Promise<number> {
   try {
     switch (command) {
       case "status":
         return await cmdStatus(rest);
       case "init":
-        return await cmdInit(rest);
+        return await cmdInit(rest, runMain);
       case "setup":
-        return await (await import("./setup.ts")).cmdSetup(rest);
+        return await (
+          await import("./setup.ts")
+        ).cmdSetup(rest, {
+          cmdInit: (argv) => cmdInit(argv, runMain),
+          runMcpProbe,
+          runMain,
+        });
       case "doctor":
         return await cmdDoctor(rest);
       case "onboarding":
@@ -1808,7 +1863,7 @@ export async function dispatchCommand(command: string, rest: string[]): Promise<
       case "aider":
         return await (await import("./aider.ts")).handleAiderSubcommand(rest);
       case "brain":
-        return await (await import("./brain.ts")).handleBrainSubcommand(rest);
+        return await (await import("./brain.ts")).handleBrainSubcommand(rest, loadMcpSharedOps);
       case "discipline":
         return await (await import("./discipline.ts")).handleDisciplineSubcommand(rest);
       case "search":

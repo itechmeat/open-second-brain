@@ -10,6 +10,7 @@
  *   5. A long operation aborts cleanly under a tripped safeguard.
  */
 
+import { defaultConfigPath } from "../../src/core/config.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -114,6 +115,8 @@ test("the 1.0.0 composition holds end to end", async () => {
     "# Playbook\n\nEvery morning call brain_digest first.\n",
   );
   const doctorWarnings = runDoctor(vault, {
+    configPath: defaultConfigPath(),
+    env: process.env,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
   }).warnings.filter((w) => w.code === "removed-tool-reference");
   expect(doctorWarnings).toHaveLength(1);

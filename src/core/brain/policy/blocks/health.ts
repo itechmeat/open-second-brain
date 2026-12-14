@@ -14,7 +14,7 @@
 import type { BrainConfig, BrainHealthConfig, ResolvedBrainHealthConfig } from "../../types.ts";
 import { BrainConfigError } from "../errors.ts";
 import { openBlock, warnUnknownKeys, type BlockParseContext } from "../key-index.ts";
-import { isValidIsoInstant } from "../../health/iso-time.ts";
+import { isValidIsoInstant } from "../../../text/index.ts";
 
 const BLOCK = "health";
 

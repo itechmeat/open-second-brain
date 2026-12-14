@@ -23,8 +23,18 @@ afterEach(() => {
   env = null;
 });
 
-const human = (vault: string | null) => ({ vault, authority: "human" as const, agent: "t" });
-const agent = (vault: string | null) => ({ vault, authority: "agent" as const, agent: "t" });
+const human = (vault: string | null) => ({
+  vault,
+  authority: "human" as const,
+  agent: "t",
+  forgetDreamOwnerCheck: () => {},
+});
+const agent = (vault: string | null) => ({
+  vault,
+  authority: "agent" as const,
+  agent: "t",
+  forgetDreamOwnerCheck: () => {},
+});
 
 describe("the settings writer on an unswitched machine", () => {
   test("unsetting a top-level scalar removes the key from _brain.yaml", () => {

@@ -12,6 +12,7 @@
  * nothing behind them. This is their consumer.
  */
 
+import { defaultConfigPath } from "../../../core/config.ts";
 import { generateArchDocs } from "../../../core/brain/architect/generate.ts";
 import { MANIFEST_STATUS, oneLine } from "../../../core/brain/architect/manifests.ts";
 import type { ManifestReading } from "../../../core/brain/architect/manifests.ts";
@@ -77,7 +78,11 @@ export async function cmdBrainArchitect(argv: string[]): Promise<number> {
     const res = generateArchDocs(vault, target, {
       safeguard: createSafeguard({
         operation: OPERATION.architect,
-        timeoutMs: resolveSafeguardTimeoutMs(OPERATION.architect, config ?? undefined),
+        timeoutMs: resolveSafeguardTimeoutMs(
+          OPERATION.architect,
+          config ?? defaultConfigPath(),
+          process.env,
+        ),
       }),
       ...(observation?.sink !== undefined ? { onProgress: observation.sink } : {}),
     });

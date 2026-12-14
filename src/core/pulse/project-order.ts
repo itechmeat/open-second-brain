@@ -42,6 +42,8 @@ export interface PulseOrderContext {
   readonly configPath?: string;
   /** The name stamped on the settings record. */
   readonly agent: string;
+  /** Forget the dream day check's cached look; forwarded to the settings write. Required. */
+  readonly forgetDreamOwnerCheck: () => void;
 }
 
 /** What a write of the order did. */
@@ -100,6 +102,7 @@ export const pulseOwnerSettingsContext = (
   ...(ctx.configPath !== undefined ? { configPath: ctx.configPath } : {}),
   authority: "human",
   agent: ctx.agent,
+  forgetDreamOwnerCheck: ctx.forgetDreamOwnerCheck,
   store,
 });
 

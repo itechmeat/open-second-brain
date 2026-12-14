@@ -17,6 +17,7 @@
  * `check.ts` keeps valid for tests.
  */
 
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -57,7 +58,8 @@ function context(): DoctorCheckContext {
     now: new Date("2026-06-05T12:00:00Z"),
     config: undefined,
     dbPath: undefined,
-    configPath: undefined,
+    configPath: defaultConfigPath(),
+    env: process.env,
     knownBasenames: new Set(),
     idIndex: new Map(),
     preferences: [],

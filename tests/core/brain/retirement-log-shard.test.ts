@@ -17,6 +17,7 @@
  * bytes they always did.
  */
 
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -103,6 +104,8 @@ function assertProvenanceResolves(retiredBy: string): void {
   expect(existsSync(join(brainDirs(vault).log, `${target}.md`))).toBe(true);
 
   const doc = runDoctor(vault, {
+    configPath: defaultConfigPath(),
+    env: process.env,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     now: new Date("2026-10-22T12:00:00Z"),
   });

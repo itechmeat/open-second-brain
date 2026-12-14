@@ -60,16 +60,19 @@ export const STORAGE_USAGE_METRIC_SURFACE = "storage_usage";
 /**
  * The warn boundary, as percent of cap. Inclusive: exactly 80 warns.
  */
-export const STORAGE_WARN_PERCENT_DEFAULT = 80;
+import {
+  STORAGE_CRITICAL_DAYS_DEFAULT,
+  STORAGE_CRITICAL_PERCENT_DEFAULT,
+  STORAGE_WARN_DAYS_DEFAULT,
+  STORAGE_WARN_PERCENT_DEFAULT,
+} from "../policy/blocks/storage.ts";
 
-/** The critical boundary, as percent of cap. Inclusive: exactly 95 is critical. */
-export const STORAGE_CRITICAL_PERCENT_DEFAULT = 95;
-
-/** The warn boundary in days to the cap, at the measured trend. Inclusive. */
-export const STORAGE_WARN_DAYS_DEFAULT = 30;
-
-/** The critical boundary in days to the cap, at the measured trend. Inclusive. */
-export const STORAGE_CRITICAL_DAYS_DEFAULT = 7;
+export {
+  STORAGE_CRITICAL_DAYS_DEFAULT,
+  STORAGE_CRITICAL_PERCENT_DEFAULT,
+  STORAGE_WARN_DAYS_DEFAULT,
+  STORAGE_WARN_PERCENT_DEFAULT,
+};
 
 /** Stored samples needed before the newest stored point may stand in for a census. */
 const MIN_TREND_SAMPLES = 2;

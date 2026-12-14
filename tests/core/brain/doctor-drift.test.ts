@@ -7,6 +7,7 @@
  * skipped entirely.
  */
 
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -93,6 +94,8 @@ describe("runDoctor content-hash drift detection", () => {
     const hash = computeContentHash(principle, undefined);
     writeConfirmedPref("clean", { principle, content_hash: hash });
     const result = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     const drift = result.warnings.filter((i) => i.code === "content-hash-drift");
@@ -108,6 +111,8 @@ describe("runDoctor content-hash drift detection", () => {
       content_hash: staleHash,
     });
     const result = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     const drift = result.warnings.filter((i) => i.code === "content-hash-drift");
@@ -122,6 +127,8 @@ describe("runDoctor content-hash drift detection", () => {
       // content_hash intentionally omitted
     });
     const result = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     const drift = result.warnings.filter((i) => i.code === "content-hash-drift");
@@ -138,6 +145,8 @@ describe("runDoctor content-hash drift detection", () => {
       content_hash: staleHash,
     });
     const result = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     const drift = result.warnings.filter((i) => i.code === "content-hash-drift");

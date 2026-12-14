@@ -5,6 +5,7 @@
  * and verification-delta integration.
  */
 
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -60,6 +61,8 @@ afterEach(() => {
 describe("runDoctor - trust integration", () => {
   test("clean vault: trust_verdict = clean", () => {
     const result = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     expect(result.trust_verdict).toBe("clean");
@@ -69,6 +72,8 @@ describe("runDoctor - trust integration", () => {
   test("long CLAUDE.md surfaces instruction-file warning", () => {
     writeFileSync(join(vault, "CLAUDE.md"), "x\n".repeat(300));
     const result = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     expect(result.instruction_file_warnings ?? []).toHaveLength(1);
@@ -78,6 +83,8 @@ describe("runDoctor - trust integration", () => {
 
   test("dream summary citing missing pref triggers investigate verdict", () => {
     const result = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       dreamSummary: emptyDream({ confirmed: ["pref-ghost"] }),
     });
@@ -88,6 +95,8 @@ describe("runDoctor - trust integration", () => {
   test("ceiling can be overridden via guardrails option", () => {
     writeFileSync(join(vault, "AGENTS.md"), "y\n".repeat(50));
     const result = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       guardrails: {
         promotion_min_signals: 2,

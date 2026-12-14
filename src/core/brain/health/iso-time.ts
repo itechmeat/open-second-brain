@@ -1,32 +1,22 @@
-/**
- * Shared ISO-8601 parsing for the semantic-health detectors.
- *
- * `stale-claim.ts` and `batch-inflation.ts` each grew an identical
- * `parseIsoUtc` helper because both compare stored `YYYY-MM-DD` or full
- * timestamps against a clock. The acknowledge-before watermark is a
- * third consumer (config validation plus the reconcile filter), so the
- * logic moves here as one source of truth rather than a fourth copy.
- */
+// The ISO time parser lives in the kernel text module
+// (`core/text/iso-time.ts`), exported by name through its door. This file
+// keeps the health path as a plain by-name delegate for its existing
+// importers.
+import {
+  ISO_DATE_ONLY_RE as TEXT_ISO_DATE_ONLY_RE,
+  isValidIsoInstant as textIsValidIsoInstant,
+  parseIsoUtc as textParseIsoUtc,
+} from "../../text/index.ts";
 
 /** Date-only ISO form (`YYYY-MM-DD`), which the doctor's checkIso allows. */
-export const ISO_DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
+export const ISO_DATE_ONLY_RE = TEXT_ISO_DATE_ONLY_RE;
 
-/**
- * Parse an ISO timestamp deterministically. A date-only value is
- * expanded to UTC midnight before parsing so the millisecond result is
- * identical on every engine and peer, never drifting to a local-midnight
- * interpretation. Returns `NaN` for an unparseable value.
- */
+/** Parse an ISO timestamp deterministically; see the kernel parser. */
 export function parseIsoUtc(value: string): number {
-  const iso = ISO_DATE_ONLY_RE.test(value) ? `${value}T00:00:00Z` : value;
-  return Date.parse(iso);
+  return textParseIsoUtc(value);
 }
 
-/**
- * True when `value` is a parseable date-only (`YYYY-MM-DD`) or full ISO
- * timestamp. Used to reject an invalid watermark loudly instead of
- * silently treating it as absent.
- */
+/** True when `value` is a parseable date-only or full ISO timestamp. */
 export function isValidIsoInstant(value: string): boolean {
-  return Number.isFinite(parseIsoUtc(value));
+  return textIsValidIsoInstant(value);
 }

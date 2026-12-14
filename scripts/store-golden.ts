@@ -22,6 +22,7 @@
  *   bun run scripts/store-golden.ts --check  # compare only, exit 1 on a difference
  */
 
+import { forgetDreamOwnerCheck } from "../src/core/brain/dream-trigger/forget.ts";
 import { setSystemTime } from "bun:test";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -294,7 +295,13 @@ async function scenario(
   });
   writePinnedContext(vault, "Current task: the compatibility baseline.");
   setBrainSetting(
-    { vault, configPath, authority: "human", agent: GOLDEN_AGENT },
+    {
+      vault,
+      configPath,
+      authority: "human",
+      agent: GOLDEN_AGENT,
+      forgetDreamOwnerCheck: () => forgetDreamOwnerCheck(configPath),
+    },
     "topics.quiet_days",
     30,
   );

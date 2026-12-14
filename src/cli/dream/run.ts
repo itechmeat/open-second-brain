@@ -26,7 +26,7 @@
  * vault the machine config resolves to.
  */
 
-import { discoverConfig, resolveVault } from "../../core/config.ts";
+import { discoverConfig, resolveVault, defaultConfigPath } from "../../core/config.ts";
 import { dream } from "../../core/brain/dream.ts";
 import { assertDreamOwner, DreamNotOwnerError } from "../../core/brain/dream-owner/gate.ts";
 import { adoptClaim, releaseClaim } from "../../core/brain/dream-trigger/claim.ts";
@@ -145,7 +145,7 @@ export async function cmdRun(argv: ReadonlyArray<string>): Promise<number> {
   let releaseRunClaim = NO_RELEASE;
   if (token === undefined) {
     try {
-      releaseRunClaim = holdDreamRunClaim(configPath);
+      releaseRunClaim = holdDreamRunClaim(configPath, process.env);
     } catch (err) {
       if (!isLockContention(err)) throw err;
       return refuse(json, `dream failed: ${describeErrorChain(err)}`, { reason: "pass-running" });
@@ -407,7 +407,11 @@ async function runOnePass(
   // budget, and the pass gets what is left. A catch-up pass gives the
   // model work what is left of the catch-up budget instead, and the pass
   // its own safeguard after it.
-  const timeoutMs = resolveSafeguardTimeoutMs(OPERATION.dream, configOpt.configPath);
+  const timeoutMs = resolveSafeguardTimeoutMs(
+    OPERATION.dream,
+    configOpt.configPath ?? defaultConfigPath(),
+    process.env,
+  );
   const runSafeguard =
     catchUpLeftMs === undefined ? createSafeguard({ operation: OPERATION.dream, timeoutMs }) : null;
   const deadlineMs = catchUpLeftMs !== undefined ? catchUpLeftMs : decideBudgetWithin(timeoutMs, 0);

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -45,6 +46,8 @@ describe("buildOperatorSummary - structural envelope", () => {
     const r = buildOperatorSummary(vault, {
       doctorPass: (target, options) =>
         runDoctor(target, {
+          configPath: defaultConfigPath(),
+          env: process.env,
           ...options,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),
@@ -75,6 +78,8 @@ describe("buildOperatorSummary - structural envelope", () => {
     const r = buildOperatorSummary(vault, {
       doctorPass: (target, options) =>
         runDoctor(target, {
+          configPath: defaultConfigPath(),
+          env: process.env,
           ...options,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),
@@ -105,6 +110,8 @@ describe("buildOperatorSummary - structural envelope", () => {
     const r = buildOperatorSummary(vault, {
       doctorPass: (target, options) =>
         runDoctor(target, {
+          configPath: defaultConfigPath(),
+          env: process.env,
           ...options,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),
@@ -118,6 +125,8 @@ describe("buildOperatorSummary - structural envelope", () => {
     const r = buildOperatorSummary(vault, {
       doctorPass: (target, options) =>
         runDoctor(target, {
+          configPath: defaultConfigPath(),
+          env: process.env,
           ...options,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),
@@ -137,6 +146,8 @@ describe("buildOperatorSummary - collect_errors (review M10)", () => {
     const r = buildOperatorSummary(vault, {
       doctorPass: (target, options) =>
         runDoctor(target, {
+          configPath: defaultConfigPath(),
+          env: process.env,
           ...options,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),
@@ -159,6 +170,8 @@ describe("buildOperatorSummary - collect_errors (review M10)", () => {
     const r = buildOperatorSummary(vault, {
       doctorPass: (target, options) =>
         runDoctor(target, {
+          configPath: defaultConfigPath(),
+          env: process.env,
           ...options,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),
@@ -176,6 +189,8 @@ describe("buildOperatorSummary - collect_errors (review M10)", () => {
     const r = buildOperatorSummary(vault, {
       doctorPass: (target, options) =>
         runDoctor(target, {
+          configPath: defaultConfigPath(),
+          env: process.env,
           ...options,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),
@@ -191,6 +206,8 @@ describe("buildOperatorSummary - collect_errors (review M10)", () => {
       buildOperatorSummary(vault, {
         doctorPass: (target, options) =>
           runDoctor(target, {
+            configPath: defaultConfigPath(),
+            env: process.env,
             ...options,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           }),
@@ -206,6 +223,8 @@ describe("renderOperatorSummaryMarkdown", () => {
     const r = buildOperatorSummary(vault, {
       doctorPass: (target, options) =>
         runDoctor(target, {
+          configPath: defaultConfigPath(),
+          env: process.env,
           ...options,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),
@@ -223,6 +242,8 @@ describe("renderOperatorSummaryMarkdown", () => {
     const r = buildOperatorSummary(vault, {
       doctorPass: (target, options) =>
         runDoctor(target, {
+          configPath: defaultConfigPath(),
+          env: process.env,
           ...options,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),

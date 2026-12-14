@@ -17,7 +17,7 @@ import {
   ANSWER_QUOTE_CHECK_PHASES,
   isAnswerQuoteCheckMode,
   type AnswerQuoteCheckMode,
-} from "../../../config.ts";
+} from "../../../paths/index.ts";
 import type { BrainQuoteCheckConfig } from "../../types.ts";
 import { BrainConfigError } from "../errors.ts";
 import { openBlock, warnUnknownKeys, type BlockParseContext } from "../key-index.ts";

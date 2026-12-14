@@ -26,6 +26,7 @@ export {
   isGateMode,
 } from "./stamp.ts";
 export type { GateMode, StampCheck, StampMismatch, StampTokens, StampVerdict } from "./stamp.ts";
+export type { Safeguard } from "./safeguard.ts";
 export {
   CLAUSE_SEP,
   SWEEP_ORIGIN,

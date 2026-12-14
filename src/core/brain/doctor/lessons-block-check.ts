@@ -148,7 +148,8 @@ function gradeFile(
   file: string,
   ledger: ReadonlyArray<LessonApprovalRow>,
   now: Date,
-  configPath?: string,
+  configPath: string,
+  env: Readonly<Record<string, string | undefined>>,
 ): Grade | null {
   // Defense in depth beside candidateFiles: any caller handing this
   // grader a ledger-supplied string gets the same fixed-list guard
@@ -185,7 +186,8 @@ function gradeFile(
   // renders current. No path given, the planner keeps its own default.
   const plan: LessonsBlockPlan = planLessonsBlock(vault, file, {
     now,
-    ...(configPath !== undefined ? { configPath } : {}),
+    configPath,
+    env,
   });
   const staleIds = lessonIdsInBlockBody(extracted).filter((id) => plan.staleIds.includes(id));
   if (staleIds.length > 0) {
@@ -220,7 +222,11 @@ function gradeFile(
  */
 export function lessonsBlockStates(
   vault: string,
-  opts: { readonly now?: Date; readonly configPath?: string } = {},
+  opts: {
+    readonly now?: Date;
+    readonly configPath: string;
+    readonly env: Readonly<Record<string, string | undefined>>;
+  },
 ): ReadonlyArray<LessonsBlockStateRow> {
   let ledger: ReadonlyArray<LessonApprovalRow>;
   try {
@@ -248,7 +254,7 @@ export function lessonsBlockStates(
   }
   for (const file of candidates) {
     try {
-      const grade = gradeFile(vault, file, ledger, now, opts.configPath);
+      const grade = gradeFile(vault, file, ledger, now, opts.configPath, opts.env);
       if (grade !== null) {
         rows.push({
           file,
@@ -288,7 +294,7 @@ export const lessonsBlockCheck: DoctorCheck = {
     for (const file of candidateFiles(ledger)) {
       let grade: Grade | null;
       try {
-        grade = gradeFile(ctx.vault, file, ledger, ctx.now, ctx.configPath);
+        grade = gradeFile(ctx.vault, file, ledger, ctx.now, ctx.configPath, ctx.env);
       } catch (err) {
         out.issues.push({
           severity: "warning",

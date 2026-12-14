@@ -5,6 +5,7 @@
  * loopback fake server.
  */
 
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -295,6 +296,8 @@ describe("entity alias candidates in the doctor output", () => {
     entity("Globex Inc");
     await withEntityDedup(async () => {
       const warnings = runDoctor(vault, {
+        configPath: defaultConfigPath(),
+        env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       }).warnings;
       const candidates = warnings.filter((w) => w.code === "entity-alias-candidate");
@@ -332,6 +335,8 @@ describe("entity alias candidates in the doctor output", () => {
     makePrivate(entity("Acme Inc"));
     await withEntityDedup(async () => {
       const warnings = runDoctor(vault, {
+        configPath: defaultConfigPath(),
+        env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       }).warnings;
       expect(warnings.some((w) => w.code === "entity-alias-candidate")).toBe(true);

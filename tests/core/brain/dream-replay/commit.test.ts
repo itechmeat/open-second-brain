@@ -49,7 +49,7 @@ function busyBrain(): DreamReplayFixture {
   const f = makeDreamReplayFixture();
   opened.push(f);
   const human = { vault: f.vault, authority: "human" as const, agent: "test" };
-  setBrainSetting(human, "cross_topic.enabled", true);
+  setBrainSetting({ ...human, forgetDreamOwnerCheck: () => {} }, "cross_topic.enabled", true);
   const pref = (slug: string, topic: string, principle: string, status = "confirmed") =>
     writePreference(f.vault, {
       slug,
@@ -117,7 +117,7 @@ function frozenClock(): { readonly spend: (ms: number) => void } {
 /** Set the replay budget of `f`'s brain. */
 function budget(f: DreamReplayFixture, ms: number): void {
   setBrainSetting(
-    { vault: f.vault, authority: "human", agent: "test" },
+    { forgetDreamOwnerCheck: () => {}, vault: f.vault, authority: "human", agent: "test" },
     "dream.replay_budget_ms",
     ms,
   );

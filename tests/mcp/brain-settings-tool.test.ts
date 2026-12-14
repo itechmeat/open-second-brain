@@ -121,7 +121,7 @@ describe("brain_settings on a store-only machine", () => {
     env = makeStoreEnv("o2b-settool-human-");
     switchDevice(env.storeRoot);
     setBrainSetting(
-      { vault: env.vault, authority: "human", agent: "operator" },
+      { forgetDreamOwnerCheck: () => {}, vault: env.vault, authority: "human", agent: "operator" },
       "dream.heal_enrich_enabled",
       true,
     );
@@ -240,7 +240,7 @@ describe("brain_settings on a switched machine whose store cannot be opened", ()
     env = makeStoreEnv("o2b-settool-remote-redact-");
     switchDevice(env.storeRoot);
     setBrainSetting(
-      { vault: env.vault, authority: "human", agent: "u" },
+      { forgetDreamOwnerCheck: () => {}, vault: env.vault, authority: "human", agent: "u" },
       "dream.heal_enrich_enabled",
       true,
     );
@@ -275,7 +275,7 @@ describe("brain_settings on a switched machine whose store cannot be opened", ()
     env = makeStoreEnv("o2b-settool-remote-permissions-");
     switchDevice(env.storeRoot);
     setBrainSetting(
-      { vault: env.vault, authority: "human", agent: "u" },
+      { forgetDreamOwnerCheck: () => {}, vault: env.vault, authority: "human", agent: "u" },
       "dream.heal_enrich_enabled",
       true,
     );

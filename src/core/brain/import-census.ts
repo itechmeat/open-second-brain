@@ -45,7 +45,7 @@
  */
 
 import { canonicalNotePath } from "../path-safety.ts";
-import { buildDedupIndex } from "./dedup-hash.ts";
+import { buildDedupIndex } from "./dedup-telemetry.ts";
 import { classifyPaths, readManifest } from "./ingest/content-manifest.ts";
 import {
   buildReconciliationReport,

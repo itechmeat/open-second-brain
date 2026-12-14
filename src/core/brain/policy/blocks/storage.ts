@@ -22,12 +22,10 @@
  */
 
 import type { BrainConfig, BrainStorageConfig, ResolvedBrainStorageConfig } from "../../types.ts";
-import {
-  STORAGE_CRITICAL_DAYS_DEFAULT,
-  STORAGE_CRITICAL_PERCENT_DEFAULT,
-  STORAGE_WARN_DAYS_DEFAULT,
-  STORAGE_WARN_PERCENT_DEFAULT,
-} from "../../storage/forecast.ts";
+export const STORAGE_WARN_PERCENT_DEFAULT = 80;
+export const STORAGE_CRITICAL_PERCENT_DEFAULT = 95;
+export const STORAGE_WARN_DAYS_DEFAULT = 30;
+export const STORAGE_CRITICAL_DAYS_DEFAULT = 7;
 import { readBoundedInt } from "../field-checks.ts";
 import { BrainConfigError } from "../errors.ts";
 import { openBlock, warnUnknownKeys, type BlockParseContext } from "../key-index.ts";

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../core/config.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../core/runtime/markdown-neutralize-mode.ts";
 import {
   buildOperatorSnapshot,
@@ -24,9 +25,11 @@ export async function cmdBrainStatus(argv: string[]): Promise<number> {
   let snapshot;
   try {
     snapshot = await buildOperatorSnapshot(vault, {
-      configPath: config,
+      ...(config ? { configPath: config } : {}),
       doctorPass: (target, options) =>
         runDoctor(target, {
+          configPath: defaultConfigPath(),
+          env: process.env,
           ...options,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),

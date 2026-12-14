@@ -11,6 +11,7 @@
  * failure, 2 on usage errors.
  */
 
+import { defaultConfigPath } from "../../../core/config.ts";
 import { join } from "node:path";
 
 import {
@@ -170,7 +171,11 @@ export async function cmdBrainBridges(argv: string[]): Promise<number> {
         dismissed,
         safeguard: createSafeguard({
           operation: OPERATION.bridges,
-          timeoutMs: resolveSafeguardTimeoutMs(OPERATION.bridges, config ?? undefined),
+          timeoutMs: resolveSafeguardTimeoutMs(
+            OPERATION.bridges,
+            config ?? defaultConfigPath(),
+            process.env,
+          ),
         }),
         ...(observation?.sink !== undefined ? { onProgress: observation.sink } : {}),
       });

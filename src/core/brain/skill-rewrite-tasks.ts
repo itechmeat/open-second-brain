@@ -34,26 +34,19 @@
 import { posix } from "node:path";
 
 import { canonicalJson, sha256Hex } from "../integrity/digest.ts";
-import { SKILL_BENCHMARKS_DIR } from "../state/layout-names.ts";
-import { BRAIN_ROOT_REL } from "./path-constants.ts";
 
-/** The vault-relative benchmark root: `Brain/skill-benchmarks`. */
-export const SKILL_BENCHMARKS_ROOT_REL = posix.join(BRAIN_ROOT_REL, SKILL_BENCHMARKS_DIR);
-
-/**
- * Compose the vault-relative path of one benchmark artifact for `skill`
- * (the tasks document, the spec receipt, a round's transcript drop site).
- * The name was validated at parse time; composing here keeps the one
- * spelling of the layout in the module that owns it.
- */
-export function skillBenchmarkRelPath(skillName: string, ...segments: string[]): string {
-  return posix.join(SKILL_BENCHMARKS_ROOT_REL, skillName, ...segments);
-}
-
-/** The tasks document inside a skill's benchmark folder. */
-export const SKILL_BENCHMARK_TASKS_FILE = "tasks.json";
-/** The frozen rewrite spec beside the tasks document. */
-export const SKILL_BENCHMARK_SPEC_FILE = "spec.json";
+// The benchmark layout names are facts of the kernel paths module
+// (`core/paths/skill-benchmark-path.ts`), re-exported here by name so
+// every importer keeps its path.
+export {
+  SKILL_BENCHMARKS_DIR,
+  SKILL_BENCHMARKS_ROOT_REL,
+  SKILL_BENCHMARK_SPEC_FILE,
+  SKILL_BENCHMARK_TASKS_FILE,
+  SKILL_BENCH_SKILL_NAME_RE,
+  skillBenchmarkRelPath,
+} from "../paths/index.ts";
+import { SKILL_BENCH_SKILL_NAME_RE, skillBenchmarkRelPath } from "../paths/index.ts";
 
 /** The closed task-kind vocabulary. One kind today; the union keeps a
  * second kind from arriving as a string scattered across scorers. */
@@ -160,17 +153,6 @@ export interface SkillBenchmarkTaskSet {
   /** sha256 over the canonical task list - the spec receipt's anchor. */
   readonly hash: string;
 }
-
-/**
- * A skill's benchmark name becomes a DIRECTORY under the benchmark root,
- * so it follows the skill-directory rule: lowercase letters, digits and
- * single hyphens. Spelled here rather than imported from the proposal
- * module because this kernel is a true leaf and must not reach into the
- * layer above; the materialize path re-checks the same rule (and has its
- * own named constant), so a name that passes one but not the other is
- * refused at whichever door it reaches first.
- */
-export const SKILL_BENCH_SKILL_NAME_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /**
  * Task ids name transcript drop files inside a round directory, so they

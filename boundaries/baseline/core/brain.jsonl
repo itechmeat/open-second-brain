@@ -1,16 +1,13 @@
 {"rule":"C2","file":"src/core/brain/checkpoint-store.ts","count":1}
 {"rule":"C2","file":"src/core/brain/dedup-index-cache.ts","count":1}
 {"rule":"C2","file":"src/core/brain/extract-signals-prefilter.ts","count":2}
-{"rule":"C2","file":"src/core/brain/lessons-promotion.ts","count":1}
 {"rule":"C2","file":"src/core/brain/project-identity.ts","count":1}
 {"rule":"C2","file":"src/core/brain/protect.ts","count":1}
 {"rule":"C2","file":"src/core/brain/report-snapshot.ts","count":1}
 {"rule":"C2","file":"src/core/brain/runtime-notices.ts","count":1}
-{"rule":"C2","file":"src/core/brain/safeguard.ts","count":1}
 {"rule":"C2","file":"src/core/brain/snapshot.ts","count":5}
 {"rule":"C2","file":"src/core/brain/sync-lockfile.ts","count":1}
-{"rule":"C2","file":"src/core/brain/write-disposition.ts","count":3}
-{"rule":"C2","file":"src/core/brain/write-gate.ts","count":1}
+{"rule":"C2","file":"src/core/brain/write-disposition.ts","count":1}
 {"rule":"C3","file":"src/core/brain/snapshot.ts","external":"node:child_process"}
 {"rule":"C3","file":"src/core/brain/vault-dirty.ts","external":"node:child_process"}
 {"rule":"D1","file":"src/core/brain/anticipatory-cache.ts","target":"src/core/integrity/stamp.ts"}
@@ -429,7 +426,6 @@
 {"rule":"R4","file":"src/core/brain/context-pack.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/core/brain/dead-ends.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/core/brain/dead-letter.ts","target":"src/core/brain/time.ts"}
-{"rule":"R4","file":"src/core/brain/dedup-hash.ts","target":"src/core/brain/text/normalize.ts"}
 {"rule":"R4","file":"src/core/brain/dedup-index-cache.ts","target":"src/core/fs-stamp.ts"}
 {"rule":"R4","file":"src/core/brain/deep-synthesis.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/core/brain/derived-fact.ts","target":"src/core/brain/time.ts"}

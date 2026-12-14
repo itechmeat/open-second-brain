@@ -44,7 +44,9 @@ export interface DoctorCheckContext {
    * the resolver falls back to its own default discovery - the same
    * answer the runtime itself would get.
    */
-  readonly configPath: string | undefined;
+  readonly configPath: string;
+  /** Environment record the runtime-gate twins resolve against. Required, as on `configPath`. */
+  readonly env: Readonly<Record<string, string | undefined>>;
   /**
    * Whether the caller may read a vault-relative path, for the checks
    * that count before any finding is filtered: a page it rejects spends

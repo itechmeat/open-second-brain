@@ -62,7 +62,7 @@ import {
 } from "../../../core/brain/safeguard.ts";
 import { isoSecond } from "../../../core/brain/time.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../../core/brain/types.ts";
-import { resolveAgentName } from "../../../core/config.ts";
+import { resolveAgentName, defaultConfigPath } from "../../../core/config.ts";
 import {
   semanticCapabilityIsBlocked,
   semanticCapabilityLabel,
@@ -289,7 +289,11 @@ export async function cmdSearchVectorBackfill(argv: ReadonlyArray<string>): Prom
       // its own - a second key for one phase would let the two disagree.
       safeguard: createSafeguard({
         operation: OPERATION.reindex,
-        timeoutMs: resolveSafeguardTimeoutMs(OPERATION.reindex, flagString(flags, "config")),
+        timeoutMs: resolveSafeguardTimeoutMs(
+          OPERATION.reindex,
+          flagString(flags, "config") ?? defaultConfigPath(),
+          process.env,
+        ),
       }),
       signal: interrupt.signal,
       ...(observation?.sink !== undefined ? { onProgress: observation.sink } : {}),

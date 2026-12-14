@@ -1,0 +1,141 @@
+/**
+ * Per-user base directories for the files this tool owns, per platform,
+ * computed from an explicit environment record.
+ *
+ * One place answers "where does Open Second Brain keep its config, data,
+ * state and cache", so the config resolver, the session spools and the
+ * install surfaces cannot disagree about a path. Every function here
+ * takes its {@link PlatformDirsEnv} as a required argument and reads no
+ * process state: the running process as an environment record is the
+ * host reader's job (`core/platform-dirs.ts`), which delegates here.
+ *
+ * POSIX (Linux, macOS, the BSDs): the XDG Base Directory layout, with the
+ * `XDG_*_HOME` variables honoured and `$HOME/.config`, `$HOME/.local/share`,
+ * `$HOME/.local/state`, `$HOME/.cache` as the defaults. Windows: the
+ * `XDG_*_HOME` variables still win when set (an operator who sets one
+ * has said where the files go), otherwise every root is
+ * `%LOCALAPPDATA%` - the per-machine, non-roaming application-data root.
+ * Local rather than Roaming because what lives here is machine-bound:
+ * the vault path, the agent name (which carries the host), the search
+ * index cursor, the session spools. A roaming profile carrying a vault
+ * path or an agent name with a host in it to another machine would be
+ * wrong there. Launchers go to `%USERPROFILE%\.local\bin`, the directory
+ * the native installers already put on the user's PATH.
+ */
+
+import { join, posix, win32 } from "node:path";
+
+/** Injected view of the environment the resolvers read. */
+export interface PlatformDirsEnv {
+  /** `process.platform` value. */
+  readonly platform: string;
+  /** `homedir()` value. */
+  readonly home: string;
+  readonly env: Readonly<Record<string, string | undefined>>;
+}
+
+/** The directory name this tool uses under every base directory. */
+export const APP_DIR_NAME = "open-second-brain";
+
+/** True on native Windows (not WSL, which reports `linux`). */
+export function isWindows(source: Pick<PlatformDirsEnv, "platform">): boolean {
+  return source.platform === "win32";
+}
+
+function nonEmpty(value: string | undefined): string | null {
+  return value !== undefined && value.length > 0 ? value : null;
+}
+
+/**
+ * `%LOCALAPPDATA%`, or `%USERPROFILE%\AppData\Local` when a stripped
+ * environment lacks it.
+ */
+export function windowsLocalAppData(source: PlatformDirsEnv): string {
+  return nonEmpty(source.env["LOCALAPPDATA"]) ?? win32.join(source.home, "AppData", "Local");
+}
+
+/**
+ * `%APPDATA%` (Roaming), or `%USERPROFILE%\AppData\Roaming` when unset.
+ */
+export function windowsRoamingAppData(source: PlatformDirsEnv): string {
+  return nonEmpty(source.env["APPDATA"]) ?? win32.join(source.home, "AppData", "Roaming");
+}
+
+export type BaseKind = "config" | "data" | "state" | "cache";
+
+const XDG_VARIABLE: Readonly<Record<BaseKind, string>> = Object.freeze({
+  config: "XDG_CONFIG_HOME",
+  data: "XDG_DATA_HOME",
+  state: "XDG_STATE_HOME",
+  cache: "XDG_CACHE_HOME",
+});
+
+const POSIX_DEFAULT: Readonly<Record<BaseKind, ReadonlyArray<string>>> = Object.freeze({
+  config: [".config"],
+  data: [".local", "share"],
+  state: [".local", "state"],
+  cache: [".cache"],
+});
+
+function baseDir(kind: BaseKind, source: PlatformDirsEnv): string {
+  const xdg = nonEmpty(source.env[XDG_VARIABLE[kind]]);
+  if (xdg) return xdg;
+  if (isWindows(source)) return windowsLocalAppData(source);
+  // A POSIX layout keeps POSIX separators even when resolved on a Windows
+  // host (an injected source), so callers joining onto it stay consistent.
+  return posix.join(source.home, ...POSIX_DEFAULT[kind]);
+}
+
+/** Base directory for user configuration, from `source`. */
+export function configBaseDir(source: PlatformDirsEnv): string {
+  return baseDir("config", source);
+}
+
+/** Base directory for user data, from `source`. */
+export function dataBaseDir(source: PlatformDirsEnv): string {
+  return baseDir("data", source);
+}
+
+/** Base directory for user state, from `source`. */
+export function stateBaseDir(source: PlatformDirsEnv): string {
+  return baseDir("state", source);
+}
+
+/** Base directory for user cache, from `source`. */
+export function cacheBaseDir(source: PlatformDirsEnv): string {
+  return baseDir("cache", source);
+}
+
+/** This tool's own root under the state base directory, from `source`. */
+export function stateRootDir(source: PlatformDirsEnv): string {
+  return join(baseDir("state", source), APP_DIR_NAME);
+}
+
+/** Machine-side state directory for the decision-model feature, from `source`. */
+export function decisionModelStateDir(source: PlatformDirsEnv): string {
+  return join(stateRootDir(source), "decision-model");
+}
+
+/** Directory `o2b install-cli` publishes launchers into, from `source`. */
+export function userBinDir(source: PlatformDirsEnv): string {
+  return join(source.home, ".local", "bin");
+}
+
+/**
+ * The same directories written for humans, with the variables unexpanded:
+ * what documentation and ownership listings print so the text is right on
+ * the platform named by `platform`.
+ */
+export function describeBaseDir(kind: BaseKind, platform: string): string {
+  const xdg = XDG_VARIABLE[kind];
+  if (platform === "win32") return `%${xdg}% if set, else %LOCALAPPDATA%`;
+  return `\${${xdg}:-~/${POSIX_DEFAULT[kind].join("/")}}`;
+}
+
+/**
+ * The stand-in vault path of a machine with no vault, computed from
+ * `source`: a path below the state root that is never created.
+ */
+export function noVaultRootFrom(source: PlatformDirsEnv): string {
+  return join(stateRootDir(source), "no-vault");
+}

@@ -14,6 +14,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -656,7 +657,7 @@ describe("captureSessionLifecycleEvent — fail-closed, fail-soft, credential-fr
     await captureSessionLifecycleEvent(
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "g-1", cwd: repo, prompt: "hi" },
-      { agent: "tester", now: new Date(T0) },
+      { configPath: defaultConfigPath(), env: process.env, agent: "tester", now: new Date(T0) },
     );
     const entry = readLineageLedger(vault).get("g-1");
     expect(entry?.workspace?.repo).toBe(SECRET_REMOTE_IDENTITY);
@@ -667,7 +668,7 @@ describe("captureSessionLifecycleEvent — fail-closed, fail-soft, credential-fr
     await captureSessionLifecycleEvent(
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "g-2", cwd: repo, prompt: "hi" },
-      { agent: "tester", now: new Date(T0) },
+      { configPath: defaultConfigPath(), env: process.env, agent: "tester", now: new Date(T0) },
     );
     const raw = readFileSync(sessionLineageLedgerPath(vault), "utf8");
     expect(raw.includes("s3cr3t-token")).toBe(false);
@@ -678,25 +679,40 @@ describe("captureSessionLifecycleEvent — fail-closed, fail-soft, credential-fr
     await captureSessionLifecycleEvent(
       vault,
       { hook_event_name: "PostCompact", session_id: "g-old", cwd: repo },
-      { agent: "tester", now: new Date(T0) },
+      { configPath: defaultConfigPath(), env: process.env, agent: "tester", now: new Date(T0) },
     );
     const linked = await captureSessionLifecycleEvent(
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "g-mid", cwd: repo, prompt: "go" },
-      { agent: "tester", now: new Date(T0 + 60_000) },
+      {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "tester",
+        now: new Date(T0 + 60_000),
+      },
     );
     expect(linked.lineage?.source).toBe("crutch");
 
     await captureSessionLifecycleEvent(
       vault,
       { hook_event_name: "PostCompact", session_id: "g-mid", cwd: repo },
-      { agent: "tester", now: new Date(T0 + 70_000) },
+      {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "tester",
+        now: new Date(T0 + 70_000),
+      },
     );
     commitAgain(repo, "moved on\n");
     const refused = await captureSessionLifecycleEvent(
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "g-next", cwd: repo, prompt: "go" },
-      { agent: "tester", now: new Date(T0 + 80_000) },
+      {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "tester",
+        now: new Date(T0 + 80_000),
+      },
     );
     expect("lineage" in refused).toBe(false);
   });
@@ -710,6 +726,8 @@ describe("captureSessionLifecycleEvent — fail-closed, fail-soft, credential-fr
     // collapsed into a parallel await.
     const capture = (payload: Record<string, unknown>, atMs: number): Promise<unknown> =>
       captureSessionLifecycleEvent(vault, payload, {
+        configPath: defaultConfigPath(),
+        env: process.env,
         agent: "tester",
         now: new Date(atMs),
       });
@@ -726,7 +744,12 @@ describe("captureSessionLifecycleEvent — fail-closed, fail-soft, credential-fr
     const result = await captureSessionLifecycleEvent(
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "c-new", cwd: repo, prompt: "go" },
-      { agent: "tester", now: new Date(T0 + 60_000) },
+      {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "tester",
+        now: new Date(T0 + 60_000),
+      },
     );
     expect("lineage" in result).toBe(false);
     // The refusal is not merely silent-and-flat: it is on the record.
@@ -745,7 +768,7 @@ describe("captureSessionLifecycleEvent — fail-closed, fail-soft, credential-fr
       result = await captureSessionLifecycleEvent(
         vault,
         { hook_event_name: "UserPromptSubmit", session_id: "d-1", cwd: repo, prompt: "hi" },
-        { agent: "tester", now: new Date(T0) },
+        { configPath: defaultConfigPath(), env: process.env, agent: "tester", now: new Date(T0) },
       );
     } finally {
       handle.release();
@@ -763,7 +786,7 @@ describe("captureSessionLifecycleEvent — fail-closed, fail-soft, credential-fr
     const result = await captureSessionLifecycleEvent(
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "d-2", cwd: repo, prompt: "hi" },
-      { agent: "tester", now: new Date(T0) },
+      { configPath: defaultConfigPath(), env: process.env, agent: "tester", now: new Date(T0) },
     );
     expect(readFileSync(result.audit_path!, "utf8")).not.toContain("lineage_dropped");
   });

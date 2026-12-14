@@ -16,12 +16,12 @@ import {
   STANDING_RULES_MAX_CHARS_DEFAULT,
   STANDING_RULES_MAX_CHARS_MAX,
   STANDING_RULES_MAX_CHARS_MIN,
-} from "../../standing-rules.ts";
+} from "../rule-caps.ts";
 import {
   SCOPED_RULES_MAX_CHARS_DEFAULT,
   SCOPED_RULES_MAX_CHARS_MAX,
   SCOPED_RULES_MAX_CHARS_MIN,
-} from "../../scoped-rules.ts";
+} from "../rule-caps.ts";
 import { requireIntegerInRange } from "../field-checks.ts";
 import { openBlock, warnUnknownKeys, type BlockParseContext } from "../key-index.ts";
 

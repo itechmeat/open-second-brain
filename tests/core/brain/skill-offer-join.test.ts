@@ -13,6 +13,7 @@
  */
 
 import { afterEach, beforeEach, expect, test } from "bun:test";
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -109,7 +110,11 @@ test("an invocation citing an offer joins back to it across a real import", asyn
 
   const fixture = join(vault, "session.jsonl");
   writeSessionFixture(fixture, [{ id: "c1", skill: "release", offerId }]);
-  const res = await importSession(vault, fixture, { agent: "test" });
+  const res = await importSession(vault, fixture, {
+    configPath: defaultConfigPath(),
+    env: process.env,
+    agent: "test",
+  });
   expect(res.skill_invocations).toBe(1);
 
   // The importer put the cited offer on the record, not next to it.
@@ -131,7 +136,11 @@ test("an invocation citing no offer is reported unattributed, never guessed into
     { id: "c1", skill: "release", offerId },
     { id: "c2", skill: "triage" },
   ]);
-  await importSession(vault, fixture, { agent: "test" });
+  await importSession(vault, fixture, {
+    configPath: defaultConfigPath(),
+    env: process.env,
+    agent: "test",
+  });
 
   const report = joinSkillInvocationsToOffers(vault);
   expect(report.offers.map((o) => o.offerId)).toEqual([offerId]);
@@ -147,7 +156,11 @@ test("two invocations of the same offer group under one offer id", async () => {
     { id: "c1", skill: "release", offerId },
     { id: "c2", skill: "triage", offerId },
   ]);
-  await importSession(vault, fixture, { agent: "test" });
+  await importSession(vault, fixture, {
+    configPath: defaultConfigPath(),
+    env: process.env,
+    agent: "test",
+  });
 
   const report = joinSkillInvocationsToOffers(vault);
   expect(report.offers).toHaveLength(1);
@@ -160,7 +173,11 @@ test("two invocations of the same offer group under one offer id", async () => {
 test("a malformed offer id on the call is not an offer, and is not stamped", async () => {
   const fixture = join(vault, "session.jsonl");
   writeSessionFixture(fixture, [{ id: "c1", skill: "release", offerId: "not-an-offer-id" }]);
-  await importSession(vault, fixture, { agent: "test" });
+  await importSession(vault, fixture, {
+    configPath: defaultConfigPath(),
+    env: process.env,
+    agent: "test",
+  });
 
   const records = loadNormalizedContinuityRecords(vault, { kind: "skill_invoked" });
   expect(records).toHaveLength(1);
@@ -176,7 +193,11 @@ test("per-skill usage reports how much of it came from a recorded offer", async 
     { id: "c2", skill: "release" },
     { id: "c3", skill: "triage" },
   ]);
-  await importSession(vault, fixture, { agent: "test" });
+  await importSession(vault, fixture, {
+    configPath: defaultConfigPath(),
+    env: process.env,
+    agent: "test",
+  });
 
   const usage = deriveSkillUsage(vault, { nowMs: Date.parse("2026-06-02T00:00:00Z") });
   const release = usage.find((u) => u.skill === "release")!;

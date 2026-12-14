@@ -22,6 +22,7 @@
  * Nothing here writes either.
  */
 
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -92,7 +93,13 @@ function writeSession(
 
 /** Import one log (with recall, so turns reach continuity) and record it. */
 async function importOne(path: string): Promise<string> {
-  await importSession(vault, path, { agent: "tester", now: NOW, recall: true });
+  await importSession(vault, path, {
+    configPath: defaultConfigPath(),
+    env: process.env,
+    agent: "tester",
+    now: NOW,
+    recall: true,
+  });
   recordSessionImports(vault, [{ path, runtime: SESSION_RUNTIME_ID.claudeCode }]);
   return path;
 }
@@ -127,7 +134,13 @@ function mineBarren(sessionId: string): void {
     vault,
     sessionId,
     { items: [] },
-    { agent: "tester", now: NOW, surveyedTurnsHash: plan.surveyedTurnsHash },
+    {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "tester",
+      now: NOW,
+      surveyedTurnsHash: plan.surveyedTurnsHash,
+    },
   );
 }
 
@@ -151,7 +164,13 @@ function mineYield(sessionId: string): void {
         },
       ],
     },
-    { agent: "tester", now: NOW, surveyedTurnsHash: plan.surveyedTurnsHash },
+    {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "tester",
+      now: NOW,
+      surveyedTurnsHash: plan.surveyedTurnsHash,
+    },
   );
 }
 
@@ -318,6 +337,8 @@ describe("buildMiningCensus", () => {
     // basename as a session the plan would refuse.
     const path = writeSession("pinned.jsonl", [{ role: "user", text: "ship the parser" }]);
     await importSession(vault, path, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "tester",
       now: NOW,
       recall: true,

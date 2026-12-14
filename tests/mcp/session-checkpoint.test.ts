@@ -304,7 +304,13 @@ describe("the checkpoint's board step (WP9 9.2)", () => {
     }
     const e = setup("o2b-checkpoint-board-off-");
     setBrainSetting(
-      { vault: e.vault, configPath: e.configPath, authority: "human", agent: "cli" },
+      {
+        forgetDreamOwnerCheck: () => {},
+        vault: e.vault,
+        configPath: e.configPath,
+        authority: "human",
+        agent: "cli",
+      },
       "board.capture",
       "off",
     );

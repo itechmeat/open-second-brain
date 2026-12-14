@@ -54,7 +54,7 @@ afterEach(async () => {
   store.cleanup();
 });
 
-const ctx = { vault: null, agent: "owner-agent" } as const;
+const ctx = { vault: null, agent: "owner-agent", forgetDreamOwnerCheck: () => {} } as const;
 const asDevice = <T>(fn: () => T): T => withDeviceId(DEVICE, fn);
 
 function raise(project: string, summary: string): void {
@@ -185,6 +185,7 @@ describe("a name is one entry record of the owner", () => {
       writePulseProjectName(handle, "my-app", "See [[Notes/secret]]", {
         vault,
         agent: "owner-agent",
+        forgetDreamOwnerCheck: () => {},
       }),
     );
     expect(written.kind).toBe("private");

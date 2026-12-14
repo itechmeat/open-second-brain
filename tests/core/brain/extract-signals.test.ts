@@ -30,6 +30,7 @@
  *     as an empty ledger.
  */
 
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import {
   existsSync,
@@ -198,7 +199,12 @@ test("an over-cap payload is refused naming the cap and the count", () => {
   const items = Array.from({ length: overCap }, (_v, i) => item({ topic: `topic-${i}` }));
   let caught: unknown;
   try {
-    commitExtractedSignals(vault, SESSION, { items }, { agent: "tester", now: NOW });
+    commitExtractedSignals(
+      vault,
+      SESSION,
+      { items },
+      { configPath: defaultConfigPath(), env: process.env, agent: "tester", now: NOW },
+    );
   } catch (err) {
     caught = err;
   }
@@ -216,7 +222,7 @@ test("an under-floor item is refused naming the floor and the value", () => {
       vault,
       SESSION,
       { items: [item({ confidence: low })] },
-      { agent: "tester", now: NOW },
+      { configPath: defaultConfigPath(), env: process.env, agent: "tester", now: NOW },
     );
   } catch (err) {
     caught = err;
@@ -233,7 +239,7 @@ test("a structurally malformed payload is refused by the shape layer", () => {
       vault,
       SESSION,
       { items: [{ topic: "t", signal: "sideways", principle: "p", confidence: 0.9 }] },
-      { agent: "tester", now: NOW },
+      { configPath: defaultConfigPath(), env: process.env, agent: "tester", now: NOW },
     ),
   ).toThrow(ResponseShapeError);
   expect(inboxFiles()).toEqual([]);
@@ -246,7 +252,7 @@ test("a conforming payload writes auto_extract signals into the inbox", () => {
     {
       items: [item(), item({ topic: "module-names", principle: "Never abbreviate module names." })],
     },
-    { agent: "tester", now: NOW },
+    { configPath: defaultConfigPath(), env: process.env, agent: "tester", now: NOW },
   );
   expect(res.written.length).toBe(2);
   expect(res.staged).toBe(0);
@@ -263,6 +269,8 @@ test("the durability denylist rejects an item by name rather than dropping it", 
     SESSION,
     { items: [item(), item({ topic: "noise", principle: "temporary scratch note" })] },
     {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "tester",
       now: NOW,
       durabilityDenylist: [/scratch/],
@@ -278,7 +286,13 @@ test("write approval on stages every item into pending and writes no inbox file"
     vault,
     SESSION,
     { items: [item()] },
-    { agent: "tester", now: NOW, writeApprovalEnabled: true },
+    {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "tester",
+      now: NOW,
+      writeApprovalEnabled: true,
+    },
   );
   expect(res.staged).toBe(1);
   expect(pendingFiles().length).toBe(1);
@@ -287,8 +301,18 @@ test("write approval on stages every item into pending and writes no inbox file"
 
 test("a repeated payload dedups against the signals already on disk", () => {
   const payload = { items: [item()] };
-  commitExtractedSignals(vault, SESSION, payload, { agent: "tester", now: NOW });
-  const second = commitExtractedSignals(vault, SESSION, payload, { agent: "tester", now: NOW });
+  commitExtractedSignals(vault, SESSION, payload, {
+    configPath: defaultConfigPath(),
+    env: process.env,
+    agent: "tester",
+    now: NOW,
+  });
+  const second = commitExtractedSignals(vault, SESSION, payload, {
+    configPath: defaultConfigPath(),
+    env: process.env,
+    agent: "tester",
+    now: NOW,
+  });
   expect(second.written.length).toBe(0);
   expect(second.deduped).toBe(1);
   expect(inboxFiles().length).toBe(1);
@@ -301,7 +325,12 @@ test("a mid-loop write failure names what is already on disk and what failed", (
   const items = [item(), item({ topic: "module:names", principle: "Never abbreviate a module." })];
   let caught: unknown;
   try {
-    commitExtractedSignals(vault, SESSION, { items }, { agent: "tester", now: NOW });
+    commitExtractedSignals(
+      vault,
+      SESSION,
+      { items },
+      { configPath: defaultConfigPath(), env: process.env, agent: "tester", now: NOW },
+    );
   } catch (err) {
     caught = err;
   }
@@ -322,7 +351,7 @@ test("the new source_type round-trips and an unknown member is still refused", (
     vault,
     SESSION,
     { items: [item()] },
-    { agent: "tester", now: NOW },
+    { configPath: defaultConfigPath(), env: process.env, agent: "tester", now: NOW },
   );
   const parsed = parseSignal(res.written[0]!.path);
   expect(parsed.source_type).toBe(BRAIN_SIGNAL_SOURCE_TYPE.autoExtract);
@@ -354,7 +383,7 @@ test("a completed commit reports its accounting in the shared vocabulary", () =>
     vault,
     SESSION,
     { items: [item(), item({ topic: "no-abbrev", principle: "Never abbreviate a module name." })] },
-    { agent: "tester", now: NOW },
+    { configPath: defaultConfigPath(), env: process.env, agent: "tester", now: NOW },
   );
   expect(res.reconciliation).toEqual({ attempted: 2, found: 2, missing: [] });
   expect(listDeadLetters(vault)).toEqual([]);
@@ -367,7 +396,13 @@ test("a deduped or gate-rejected item is not counted as an attempted write", () 
     vault,
     SESSION,
     { items: [item(), item({ topic: "noise", principle: "temporary scratch note" })] },
-    { agent: "tester", now: NOW, durabilityDenylist: [/scratch/] },
+    {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "tester",
+      now: NOW,
+      durabilityDenylist: [/scratch/],
+    },
   );
   expect(res.reconciliation).toEqual({ attempted: 1, found: 1, missing: [] });
   expect(res.durabilityRejected).toBe(1);
@@ -377,7 +412,12 @@ test("a mid-loop write failure reports attempted, written and missing plus the f
   const items = [item(), item({ topic: "module:names", principle: "Never abbreviate a module." })];
   let caught: unknown;
   try {
-    commitExtractedSignals(vault, SESSION, { items }, { agent: "tester", now: NOW });
+    commitExtractedSignals(
+      vault,
+      SESSION,
+      { items },
+      { configPath: defaultConfigPath(), env: process.env, agent: "tester", now: NOW },
+    );
   } catch (err) {
     caught = err;
   }
@@ -394,7 +434,12 @@ test("a commit that lands nothing never reads as a success", () => {
   const items = [item({ topic: "module:names" }), item({ topic: "no-abbrev" })];
   let caught: unknown;
   try {
-    commitExtractedSignals(vault, SESSION, { items }, { agent: "tester", now: NOW });
+    commitExtractedSignals(
+      vault,
+      SESSION,
+      { items },
+      { configPath: defaultConfigPath(), env: process.env, agent: "tester", now: NOW },
+    );
   } catch (err) {
     caught = err;
   }
@@ -410,7 +455,12 @@ test("a partial write leaves a durable dead letter naming the unwritten items", 
   const items = [item(), item({ topic: "module:names", principle: "Never abbreviate a module." })];
   let caught: unknown;
   try {
-    commitExtractedSignals(vault, SESSION, { items }, { agent: "tester", now: NOW });
+    commitExtractedSignals(
+      vault,
+      SESSION,
+      { items },
+      { configPath: defaultConfigPath(), env: process.env, agent: "tester", now: NOW },
+    );
   } catch (err) {
     caught = err;
   }
@@ -531,7 +581,12 @@ test("a payload that repeats a topic is refused whole, naming both indices", () 
   ];
   let caught: unknown;
   try {
-    commitExtractedSignals(vault, SESSION, { items }, { agent: "tester", now: NOW, dedup });
+    commitExtractedSignals(
+      vault,
+      SESSION,
+      { items },
+      { configPath: defaultConfigPath(), env: process.env, agent: "tester", now: NOW, dedup },
+    );
   } catch (err) {
     caught = err;
   }
@@ -549,7 +604,7 @@ test("distinct topics pass the duplicate-topic rule", () => {
     vault,
     SESSION,
     { items: [item(), item({ topic: "module-names", principle: "Never abbreviate modules." })] },
-    { agent: "tester", now: NOW },
+    { configPath: defaultConfigPath(), env: process.env, agent: "tester", now: NOW },
   );
   expect(res.written.map((w) => w.topic)).toEqual(["release-notes-style", "module-names"]);
 });
@@ -666,6 +721,8 @@ function commitAnsweringPlan(
     SESSION,
     { items },
     {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "tester",
       now: NOW,
       surveyedTurnsHash: plan.surveyedTurnsHash,
@@ -743,7 +800,7 @@ test("a partial-write failure records nothing - a failed run is not a barren one
       vault,
       SESSION,
       { items: [item({ topic: "module:names" })] },
-      { agent: "tester", now: NOW },
+      { configPath: defaultConfigPath(), env: process.env, agent: "tester", now: NOW },
     ),
   ).toThrow(ExtractSignalsWriteError);
   expect(inboxFiles()).toEqual([]);
@@ -758,6 +815,8 @@ test("a relayed plan hash the session outgrew records nothing and names why", ()
     SESSION,
     { items: [] },
     {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "tester",
       now: NOW,
       surveyedTurnsHash: plan.surveyedTurnsHash,
@@ -777,6 +836,8 @@ test("a turn imported between plan and commit is not suppressed unseen", async (
     SESSION,
     { items: [] },
     {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "tester",
       now: NOW,
       surveyedTurnsHash: plan.surveyedTurnsHash,
@@ -801,7 +862,12 @@ function surfacePlan(): ReturnType<typeof planExtractSignalsPrefiltered> {
 function commitWithoutRelay(
   items: ReadonlyArray<Record<string, unknown>>,
 ): ReturnType<typeof commitExtractedSignals> {
-  return commitExtractedSignals(vault, SESSION, { items }, { agent: "tester", now: NOW });
+  return commitExtractedSignals(
+    vault,
+    SESSION,
+    { items },
+    { configPath: defaultConfigPath(), env: process.env, agent: "tester", now: NOW },
+  );
 }
 
 test("the documented flow - plan, then a barren commit without a relay - tombstones", async () => {
@@ -884,7 +950,13 @@ test("a survey the plan cannot record is named on the plan, and the relay still 
     vault,
     SESSION,
     { items: [] },
-    { agent: "tester", now: NOW, surveyedTurnsHash: plan.surveyedTurnsHash },
+    {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "tester",
+      now: NOW,
+      surveyedTurnsHash: plan.surveyedTurnsHash,
+    },
   );
   expect(relayed.miningLedgerFailure).toBeUndefined();
   expect(ledgerEntry()).toBeDefined();
@@ -929,6 +1001,8 @@ test("a ledger write failure on a successful commit is named, never thrown", () 
     SESSION,
     { items: [] },
     {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "tester",
       now: NOW,
       surveyedTurnsHash: plan.surveyedTurnsHash,
@@ -948,6 +1022,8 @@ test("a yield-bearing commit names a ledger failure too - it records like any ot
     SESSION,
     { items: [item()] },
     {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "tester",
       now: NOW,
       surveyedTurnsHash: plan.surveyedTurnsHash,
@@ -990,7 +1066,13 @@ test("below local reach a survey store failure names no host path", async () => 
     vault,
     SESSION,
     { items: [] },
-    { agent: "tester", now: NOW, closeHostErrors: true },
+    {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "tester",
+      now: NOW,
+      closeHostErrors: true,
+    },
   );
   expect(res.miningLedgerFailure).toContain("session mining surveys store failed (error)");
   expect(res.miningLedgerFailure).not.toContain(vault);

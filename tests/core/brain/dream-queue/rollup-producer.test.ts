@@ -131,7 +131,7 @@ beforeEach(() => {
     }
   });
   setBrainSetting(
-    { vault, authority: "human", agent: "t", configPath },
+    { forgetDreamOwnerCheck: () => {}, vault, authority: "human", agent: "t", configPath },
     "rollup.fact_threshold",
     3,
   );

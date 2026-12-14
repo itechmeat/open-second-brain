@@ -8,6 +8,7 @@
  * no file to open is a dead end.
  */
 
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -63,6 +64,8 @@ describe("the log-chain check", () => {
   test("says nothing about a log nobody edited", async () => {
     appendMany(3);
     const report = await runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     expect(report.warnings.filter((i) => i.code === LOG_CHAIN_BROKEN_CODE)).toHaveLength(0);
@@ -76,6 +79,8 @@ describe("the log-chain check", () => {
       "utf8",
     );
     const report = await runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     expect(report.warnings.filter((i) => i.code === LOG_CHAIN_BROKEN_CODE)).toHaveLength(0);
@@ -86,6 +91,8 @@ describe("the log-chain check", () => {
     dropLine(logJsonlPath(vault, DATE), 2);
 
     const report = await runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     const found = report.warnings.filter((i) => i.code === LOG_CHAIN_BROKEN_CODE);
@@ -103,6 +110,8 @@ describe("the log-chain check", () => {
     dropLine(logShardJsonlPath(vault, DATE, "devbeta"), 2);
 
     const report = await runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     const found = report.warnings.filter((i) => i.code === LOG_CHAIN_BROKEN_CODE);
@@ -121,6 +130,8 @@ describe("the log-chain check", () => {
     dropLine(logShardJsonlPath(vault, DATE, "devalpha"), 2);
 
     const report = await runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     const found = report.warnings.filter((i) => i.code === LOG_CHAIN_BROKEN_CODE);

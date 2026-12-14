@@ -10,6 +10,7 @@
  * nothing is mutated.
  */
 
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -362,6 +363,8 @@ describe("runDoctor active-budget-pressure check", () => {
       writeBrainConfig(vault, 100_000);
       writeActive(vault, body());
       const result = runDoctor(vault, {
+        configPath: defaultConfigPath(),
+        env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       });
       expect(result.warnings.some((w) => w.code === "active-budget-pressure")).toBe(false);
@@ -380,6 +383,8 @@ describe("runDoctor active-budget-pressure check", () => {
       const before = readFileSync(brainActivePath(vault), "utf8");
 
       const result = runDoctor(vault, {
+        configPath: defaultConfigPath(),
+        env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       });
       const hits = result.warnings.filter((w) => w.code === "active-budget-pressure");
@@ -426,6 +431,8 @@ describe("runDoctor active-budget-pressure check", () => {
       writeActive(vault, bodyText);
 
       const result = runDoctor(vault, {
+        configPath: defaultConfigPath(),
+        env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       });
       const hits = result.warnings.filter((w) => w.code === "active-budget-pressure");
@@ -458,6 +465,8 @@ describe("runDoctor active-budget-pressure check", () => {
       writeActive(vault, bodyText);
 
       const result = runDoctor(vault, {
+        configPath: defaultConfigPath(),
+        env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       });
       const hits = result.warnings.filter((w) => w.code === "active-budget-pressure");
@@ -475,6 +484,8 @@ describe("runDoctor active-budget-pressure check", () => {
     try {
       writeBrainConfig(vault, 500);
       const result = runDoctor(vault, {
+        configPath: defaultConfigPath(),
+        env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       });
       expect(result.warnings.some((w) => w.code === "active-budget-pressure")).toBe(false);

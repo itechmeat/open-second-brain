@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../core/config.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../core/runtime/markdown-neutralize-mode.ts";
 import { existsSync } from "node:fs";
 import { atomicWriteFileSync } from "../../../core/fs-atomic.ts";
@@ -124,9 +125,11 @@ export async function cmdBrainExplorer(argv: string[]): Promise<number> {
   let server: LiveServerHandle;
   try {
     server = buildLiveServer(vault, port, {
-      configPath: config,
+      ...(config ? { configPath: config } : {}),
       doctorPass: (target, options) =>
         runDoctor(target, {
+          configPath: defaultConfigPath(),
+          env: process.env,
           ...options,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),

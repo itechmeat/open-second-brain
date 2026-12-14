@@ -33,7 +33,14 @@ import { existsSync, readdirSync, unlinkSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { compareVersions } from "../core/install/semver.ts";
-import { control, privateFolder, SHARED_CODE_ROOT } from "./mcp-shared.ts";
+export interface SharedMcpOps {
+  readonly control: (
+    socketPath: string,
+    request: object,
+  ) => Promise<Record<string, unknown> | null>;
+  readonly privateFolder: (dir: string) => boolean;
+  readonly SHARED_CODE_ROOT: string;
+}
 
 /** One shared process the step found, and what it did. */
 export interface SharedProcessOutcome {
@@ -110,7 +117,11 @@ function remove(path: string, removed: string[]): void {
 }
 
 /** Hand over (or, uninstalling, drain) the older shared processes of this install. */
-export async function sharedUpdateStep(input: SharedUpdateInput): Promise<SharedUpdateReport> {
+export async function sharedUpdateStep(
+  input: SharedUpdateInput,
+  ops: SharedMcpOps,
+): Promise<SharedUpdateReport> {
+  const { control, privateFolder, SHARED_CODE_ROOT } = ops;
   const root = input.root ?? SHARED_CODE_ROOT;
   const dir = sharedSocketDir(input.env);
   const processes: SharedProcessOutcome[] = [];

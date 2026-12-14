@@ -11,6 +11,7 @@
  * nothing that is still inside the window at the real time.
  */
 
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -75,6 +76,8 @@ function seedLeftovers(): { tombstonedPath: string; corruptPath: string; collidi
 
 function finding(now: Date = NOW) {
   return runDoctor(vault, {
+    configPath: defaultConfigPath(),
+    env: process.env,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     now,
   }).warnings.find((w) => w.code === CODE);

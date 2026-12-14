@@ -12,6 +12,7 @@
  * test run, which the preload (`tests/setup.ts`) sets.
  */
 import { describe, expect, test } from "bun:test";
+import { defaultConfigPath } from "../../src/core/config.ts";
 import { createHash } from "node:crypto";
 import {
   appendFileSync,
@@ -209,7 +210,12 @@ describe("1. A log's format is decided by its content", () => {
     const before = sortedEntries(snapshot(vault));
     let caught: unknown;
     try {
-      await importSession(vault, path, { agent: AGENT, now: NOW });
+      await importSession(vault, path, {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: AGENT,
+        now: NOW,
+      });
     } catch (err) {
       caught = err;
     }
@@ -237,20 +243,41 @@ describe("3. An import is idempotent and a dry run writes nothing", () => {
   test("a second applied run creates nothing and reports the first run's signals as deduplicated", async () => {
     const vault = freshVault();
     const log = markerLog(mkTemp("o2b-sessions-promises-logs-"), "idempotent-import");
-    const first = await importSession(vault, log, { agent: AGENT, now: NOW });
+    const first = await importSession(vault, log, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: AGENT,
+      now: NOW,
+    });
     expect(first.signals_created).toBeGreaterThan(0);
     expect(signalNames(vault).length).toBe(first.signals_created);
-    const second = await importSession(vault, log, { agent: AGENT, now: NOW });
+    const second = await importSession(vault, log, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: AGENT,
+      now: NOW,
+    });
     expect([second.signals_created, second.signals_deduped]).toEqual([0, first.signals_created]);
     expect(signalNames(vault).length).toBe(first.signals_created);
   });
 
   test("a dry run into a fresh vault reports its counters and leaves every file byte-identical", async () => {
     const log = markerLog(mkTemp("o2b-sessions-promises-logs-"), "dry-run-import");
-    const applied = await importSession(freshVault(), log, { agent: AGENT, now: NOW });
+    const applied = await importSession(freshVault(), log, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: AGENT,
+      now: NOW,
+    });
     const vault = freshVault();
     const before = sortedEntries(snapshot(vault));
-    const dry = await importSession(vault, log, { agent: AGENT, dryRun: true, now: NOW });
+    const dry = await importSession(vault, log, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: AGENT,
+      dryRun: true,
+      now: NOW,
+    });
     expect(sortedEntries(snapshot(vault))).toEqual(before);
     expect([dry.write_mode, dry.signals_created, dry.signals_withheld]).toEqual([
       IMPORT_WRITE_MODE.dryRun,
@@ -290,7 +317,12 @@ describe("5. Vaults do not affect each other", () => {
     const both = [first, second].toSorted();
 
     const importAndRecord = async (vault: string, log: string): Promise<number> => {
-      const result = await importSession(vault, log, { agent: AGENT, now: NOW });
+      const result = await importSession(vault, log, {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: AGENT,
+        now: NOW,
+      });
       const record = discoverReadOnly(vault, home).filter((r) => r.path === log);
       expect(record.length).toBe(1);
       recordSessionImports(vault, record, NOW, hostAt(home));
@@ -333,7 +365,12 @@ describe("the pinned instant", () => {
   test("an applied import stamps its signals at the whole second and calendar day of `now`", async () => {
     const vault = freshVault();
     const log = markerLog(mkTemp("o2b-sessions-promises-logs-"), "pinned-instant");
-    const result = await importSession(vault, log, { agent: AGENT, now: NOW });
+    const result = await importSession(vault, log, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: AGENT,
+      now: NOW,
+    });
     const names = signalNames(vault);
     expect(names.length).toBe(result.signals_created);
     for (const name of names) {

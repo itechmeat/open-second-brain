@@ -20,7 +20,14 @@ import { BRAIN_ROOT_REL, BRAIN_SCOPED_RULES_DIR } from "./path-constants.ts";
 import { scopedRuleKey } from "./scoped-rule-key.ts";
 import { SCOPED_RULE_AXES, SCOPED_RULE_AXIS, type ScopedRuleAxis } from "./scoped-rule-axis.ts";
 import { brainScopedRulePath, brainScopedRulesDir } from "./paths.ts";
-import { readOperatorRuleFile, STANDING_RULES_MAX_CHARS_MAX } from "./standing-rules.ts";
+import { readOperatorRuleFile } from "./standing-rules.ts";
+import {
+  SCOPED_RULES_MAX_CHARS_DEFAULT,
+  SCOPED_RULES_MAX_CHARS_MAX,
+  SCOPED_RULES_MAX_CHARS_MIN,
+} from "./policy/rule-caps.ts";
+
+export { SCOPED_RULES_MAX_CHARS_DEFAULT, SCOPED_RULES_MAX_CHARS_MAX, SCOPED_RULES_MAX_CHARS_MIN };
 import {
   applySectionBudget,
   type BudgetSection,
@@ -48,62 +55,20 @@ export const SCOPED_RULE_AXIS_LABEL: Readonly<Record<ScopedRuleAxis, string>> = 
 
 // ---------- Harnesses ----------
 
-/**
- * Every runtime that can launch `o2b mcp`: each install target
- * (`INSTALL_TARGET_ID`, which must equal the install adapter registry and
- * so cannot grow) plus Claude Code, Hermes and OpenClaw, which have no
- * install adapter. Spelled as literals rather than a spread so the
- * vocabulary census reads the values; `scoped-rules.test.ts` asserts every
- * install target is a member.
- */
-export const HARNESS_ID = Object.freeze({
-  aider: "aider",
-  claudeCode: "claude-code",
-  codex: "codex",
-  copilotCli: "copilot-cli",
-  cursor: "cursor",
-  geminiCli: "gemini-cli",
-  generic: "generic",
-  grok: "grok",
-  hermes: "hermes",
-  kiro: "kiro",
-  openclaw: "openclaw",
-  opencode: "opencode",
-  pi: "pi",
-} as const);
-
-export type HarnessId = (typeof HARNESS_ID)[keyof typeof HARNESS_ID];
-
-/** The harness ids, alphabetical (the order the CLI error lists them in). */
-export const HARNESS_IDS: ReadonlyArray<HarnessId> = Object.freeze([
-  HARNESS_ID.aider,
-  HARNESS_ID.claudeCode,
-  HARNESS_ID.codex,
-  HARNESS_ID.copilotCli,
-  HARNESS_ID.cursor,
-  HARNESS_ID.geminiCli,
-  HARNESS_ID.generic,
-  HARNESS_ID.grok,
-  HARNESS_ID.hermes,
-  HARNESS_ID.kiro,
-  HARNESS_ID.openclaw,
-  HARNESS_ID.opencode,
-  HARNESS_ID.pi,
-]);
-
-export function isHarnessId(value: unknown): value is HarnessId {
-  return typeof value === "string" && (HARNESS_IDS as ReadonlyArray<string>).includes(value);
-}
+// The harness vocabulary is a fact of the kernel paths module
+// (`core/paths/harness.ts`), re-exported here by name so every importer
+// keeps its path. The literals stay spelled there so the vocabulary
+// census reads the values.
+export { HARNESS_ID, HARNESS_IDS, isHarnessId } from "../paths/index.ts";
+export type { HarnessId } from "../paths/index.ts";
+import { HARNESS_IDS } from "../paths/index.ts";
+import type { HarnessId } from "../paths/index.ts";
 
 // ---------- Keys ----------
 
 export { SCOPED_RULE_KEY_MAX_CHARS, scopedRuleKey } from "./scoped-rule-key.ts";
 
 // ---------- Cap ----------
-
-export const SCOPED_RULES_MAX_CHARS_DEFAULT = 2000;
-export const SCOPED_RULES_MAX_CHARS_MIN = 200;
-export const SCOPED_RULES_MAX_CHARS_MAX = STANDING_RULES_MAX_CHARS_MAX;
 
 // ---------- Rendering vocabulary ----------
 

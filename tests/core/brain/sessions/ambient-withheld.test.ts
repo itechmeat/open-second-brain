@@ -10,6 +10,7 @@
  * the operator sees the lane was closed rather than quiet.
  */
 
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -79,7 +80,12 @@ describe("importSession - the ambient withheld count", () => {
       "pin the staging URL https://o2b.example/run",
     ]);
 
-    const result = await importSession(vault, path, { agent: "claude", now: NOW });
+    const result = await importSession(vault, path, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "claude",
+      now: NOW,
+    });
 
     expect(result.facts_extracted).toBe(0);
     expect(result.facts_ambient_withheld).toBe(1);
@@ -94,7 +100,12 @@ describe("importSession - the ambient withheld count", () => {
       "mail the report to qa@example.com or ops@example.com",
     ]);
 
-    const result = await importSession(vault, path, { agent: "claude", now: NOW });
+    const result = await importSession(vault, path, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "claude",
+      now: NOW,
+    });
 
     // One capture per USER turn: 1 fact + 2 facts, each withheld whole.
     expect(result.facts_ambient_withheld).toBe(3);
@@ -107,7 +118,13 @@ describe("importSession - the ambient withheld count", () => {
       "pin the staging URL https://o2b.example/run",
     ]);
 
-    const result = await importSession(vault, path, { agent: "claude", now: NOW, dryRun: true });
+    const result = await importSession(vault, path, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "claude",
+      now: NOW,
+      dryRun: true,
+    });
 
     expect(result.facts_ambient_withheld).toBe(1);
     expect(result.facts_withheld).toBe(0);
@@ -118,7 +135,12 @@ describe("importSession - the ambient withheld count", () => {
       "pin the staging URL https://o2b.example/run",
     ]);
 
-    const result = await importSession(vault, path, { agent: "claude", now: NOW });
+    const result = await importSession(vault, path, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "claude",
+      now: NOW,
+    });
 
     expect(result.facts_extracted).toBe(1);
     expect(result.facts_ambient_withheld).toBe(0);

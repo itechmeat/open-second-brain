@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -53,6 +54,8 @@ describe("doctor entity lints", () => {
   test("clean registry produces no entity issues", () => {
     upsertEntity(vault, { category: "people", name: "Ada", agent: "a", now: NOW });
     const out = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     const all = [...out.warnings, ...out.errors];
@@ -75,6 +78,8 @@ describe("doctor entity lints", () => {
       "# dup",
     ]);
     const out = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     const dup = out.warnings.filter((i) => i.code === "duplicate-entity");
@@ -87,6 +92,8 @@ describe("doctor entity lints", () => {
     upsertEntity(vault, { category: "org", name: "Google LLC", agent: "a", now: NOW });
     upsertEntity(vault, { category: "org", name: "Google Inc", agent: "a", now: NOW });
     const out = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     expect(
@@ -103,6 +110,8 @@ describe("doctor entity lints", () => {
     process.env["OPEN_SECOND_BRAIN_ENTITY_SEMANTIC_DEDUP_LEXICAL_THRESHOLD"] = "0.3";
     try {
       const cand = runDoctor(vault, {
+        configPath: defaultConfigPath(),
+        env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       }).warnings.filter((i) => i.code === "entity-alias-candidate");
       expect(cand).toHaveLength(1);
@@ -130,6 +139,8 @@ describe("doctor entity lints", () => {
     // Healthy relation: no issue.
     expect(
       runDoctor(vault, {
+        configPath: defaultConfigPath(),
+        env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       }).warnings.filter((i) => i.code === "broken-entity-relation"),
     ).toEqual([]);
@@ -150,6 +161,8 @@ describe("doctor entity lints", () => {
       "# orphan",
     ]);
     const broken = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     }).warnings.filter((i) => i.code === "broken-entity-relation");
     expect(broken).toHaveLength(1);
@@ -160,6 +173,8 @@ describe("doctor entity lints", () => {
 describe("doctor derived-variant collisions (write-honesty-egress-consent F3/C5)", () => {
   function aliasCandidateWarnings() {
     return runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     }).warnings.filter((i) => i.code === "entity-alias-candidate");
   }
@@ -231,6 +246,8 @@ describe("doctor derived-variant collisions (write-honesty-egress-consent F3/C5)
     atomicWriteFileSync(join(vault, PERSON_NICKNAMES_ARTIFACT_REL), "{ not json");
 
     const out = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     expect(out.warnings.filter((i) => i.code === "entity-alias-candidate")).toEqual([]);
@@ -249,6 +266,8 @@ describe("doctor derived-variant collisions (write-honesty-egress-consent F3/C5)
     atomicWriteFileSync(join(vault, PERSON_NICKNAMES_ARTIFACT_REL), '{ "quoted-bytes" broken');
 
     const warnings = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     }).warnings.filter((i) => i.code === "person-nicknames-unreadable");
     expect(warnings).toHaveLength(1);
@@ -270,6 +289,8 @@ describe("doctor derived-variant collisions (write-honesty-egress-consent F3/C5)
     );
     expect(
       runDoctor(vault, {
+        configPath: defaultConfigPath(),
+        env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       }).warnings.filter((i) => i.code === "person-nicknames-unreadable"),
     ).toEqual([]);
@@ -283,6 +304,8 @@ describe("doctor derived-variant collisions (write-honesty-egress-consent F3/C5)
     );
     expect(
       runDoctor(vault, {
+        configPath: defaultConfigPath(),
+        env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       }).warnings.filter((i) => i.code === "person-nicknames-entry-skipped"),
     ).toEqual([]);
@@ -301,6 +324,8 @@ describe("doctor derived-variant collisions (write-honesty-egress-consent F3/C5)
     );
 
     const warnings = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     }).warnings.filter((i) => i.code === "person-nicknames-entry-skipped");
     // Entries #1 (empty nickname), #2 (no usable value) and #4 (the
@@ -320,6 +345,8 @@ describe("doctor derived-variant collisions (write-honesty-egress-consent F3/C5)
     person("Ada Lovelace");
     expect(
       runDoctor(vault, {
+        configPath: defaultConfigPath(),
+        env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       }).warnings.filter((i) => i.code === "person-nicknames-entry-skipped"),
     ).toEqual([]);

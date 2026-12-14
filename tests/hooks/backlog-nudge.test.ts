@@ -14,6 +14,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { defaultConfigPath } from "../../src/core/config.ts";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -113,7 +114,13 @@ async function seedBacklog(n: number): Promise<void> {
     // Sequential on purpose: each importSession builds and consults its
     // own dedup index, and two concurrent imports would race the vault.
     // oxlint-disable-next-line no-await-in-loop
-    await importSession(vault, path, { agent: "tester", now: NOW, recall: true });
+    await importSession(vault, path, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "tester",
+      now: NOW,
+      recall: true,
+    });
     recordSessionImports(vault, [{ path, runtime: SESSION_RUNTIME_ID.claudeCode }]);
   }
 }

@@ -66,7 +66,7 @@
  */
 
 import { MAX_REDACTOR_INPUT, redactStructured, type RedactRawOutputOptions } from "../redactor.ts";
-import { sortedDistinctLiterals } from "../secret-ref.ts";
+import { sortedDistinctLiterals } from "./literals.ts";
 import { EGRESS_SITES, type EgressSiteId } from "./registry.ts";
 
 /** How a payload offered to the boundary came back. */

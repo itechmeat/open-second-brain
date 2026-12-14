@@ -12,6 +12,7 @@
  * (`doctor/store-side-pass.ts`) and reports no preference finding to
  * repair.
  */
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, expect, test } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -64,7 +65,11 @@ test("a dead evidenced_by of a stored preference is pruned in the store", () => 
   expect(existsSync(legacyPage)).toBe(false);
   expect(loadPreference(vault, "gamma")?.evidenced_by).toEqual(["[[sig-never-existed]]"]);
 
-  const preview = applyRepair(vault, { dryRun: true, now: new Date("2026-07-18T12:00:00Z") });
+  const preview = applyRepair(vault, {
+    env: process.env,
+    dryRun: true,
+    now: new Date("2026-07-18T12:00:00Z"),
+  });
   const planned = preview.applied.filter((f) => f.code === REPAIR_CODE.orphanedReference);
   expect(planned.map((f) => f.target)).toEqual([
     "Brain/preferences/pref-gamma.md::_evidenced_by::sig-never-existed",
@@ -72,11 +77,19 @@ test("a dead evidenced_by of a stored preference is pruned in the store", () => 
   expect(planned[0]!.diff).toContain('- _evidenced_by: ["[[sig-never-existed]]"]');
   expect(planned[0]!.diff).toContain("+ _evidenced_by: []");
 
-  const out = applyRepair(vault, { dryRun: false, now: new Date("2026-07-18T12:00:00Z") });
+  const out = applyRepair(vault, {
+    env: process.env,
+    dryRun: false,
+    now: new Date("2026-07-18T12:00:00Z"),
+  });
   expect(out.applied.map((f) => f.target)).toContain(planned[0]!.target);
   expect(loadPreference(vault, "gamma")?.evidenced_by).toEqual([]);
   expect(existsSync(legacyPage)).toBe(false);
-  const again = applyRepair(vault, { dryRun: false, now: new Date("2026-07-18T12:05:00Z") });
+  const again = applyRepair(vault, {
+    env: process.env,
+    dryRun: false,
+    now: new Date("2026-07-18T12:05:00Z"),
+  });
   expect(again.applied.filter((f) => f.code === REPAIR_CODE.orphanedReference)).toEqual([]);
 });
 
@@ -104,7 +117,11 @@ test("a held private preference stays private when its evidence is pruned", () =
   expect(ofDelta().every((r) => r.partition === "private")).toBe(true);
 
   const before = ofDelta().length;
-  const out = applyRepair(vault, { dryRun: false, now: new Date("2026-07-18T12:00:00Z") });
+  const out = applyRepair(vault, {
+    env: process.env,
+    dryRun: false,
+    now: new Date("2026-07-18T12:00:00Z"),
+  });
   expect(out.applied.map((f) => f.target)).toContain(
     "Brain/preferences/pref-delta.md::_evidenced_by::sig-never-existed",
   );
@@ -140,7 +157,11 @@ test("the prune writes nothing while the fold it reads may miss a record", () =>
   readStoreEntities();
   rmSync(peerShard);
 
-  const out = applyRepair(vault, { dryRun: false, now: new Date("2026-07-18T12:00:00Z") });
+  const out = applyRepair(vault, {
+    env: process.env,
+    dryRun: false,
+    now: new Date("2026-07-18T12:00:00Z"),
+  });
   expect(out.applied.filter((f) => f.code === REPAIR_CODE.orphanedReference)).toEqual([]);
   expect(loadPreference(vault, "gamma")?.evidenced_by).toEqual(["[[sig-never-existed]]"]);
 });
@@ -165,7 +186,11 @@ test("a pruned evidence link leaves the stored prose of the preference too", () 
   writePreference(vault, { ...PROSE_RULE, evidenced_by: ["[[sig-never-existed]]"] });
   expect(storeMemoryPageAt(vault, PROSE_PAGE)?.body).toContain("[[sig-never-existed]]");
 
-  const out = applyRepair(vault, { dryRun: false, now: new Date("2026-07-18T12:00:00Z") });
+  const out = applyRepair(vault, {
+    env: process.env,
+    dryRun: false,
+    now: new Date("2026-07-18T12:00:00Z"),
+  });
   expect(out.applied.map((f) => f.target)).toContain(
     `${PROSE_PAGE}::_evidenced_by::sig-never-existed`,
   );
@@ -216,7 +241,7 @@ test("the pruned evidence list stays the agent's, so a later dream refresh super
   // A person runs the repair: the CLI is the human channel.
   setOriginChannel(ORIGIN_CHANNEL.cli);
   try {
-    applyRepair(vault, { dryRun: false, now: new Date("2026-07-18T12:00:00Z") });
+    applyRepair(vault, { env: process.env, dryRun: false, now: new Date("2026-07-18T12:00:00Z") });
   } finally {
     clearOriginChannel();
   }
@@ -320,7 +345,11 @@ test("a retired rule whose prose an earlier release stored with its list shows t
 
   setOriginChannel(ORIGIN_CHANNEL.cli);
   try {
-    const out = applyRepair(vault, { dryRun: false, now: new Date("2026-07-18T12:00:00Z") });
+    const out = applyRepair(vault, {
+      env: process.env,
+      dryRun: false,
+      now: new Date("2026-07-18T12:00:00Z"),
+    });
     expect(out.applied.map((f) => f.target)).toContain(`${page}::_evidenced_by::sig-never-existed`);
   } finally {
     clearOriginChannel();

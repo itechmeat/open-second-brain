@@ -114,7 +114,14 @@ function vaultMapText(vault: string): string | null {
   // that unset: the carry-over judges both on the read it writes from, and
   // while either holds it writes nothing and the built-in names apply.
   const carried = carryOverBrainSetting(
-    { vault, authority: "human", agent: carryAgent() },
+    {
+      vault,
+      authority: "human" as const,
+      agent: carryAgent(),
+      forgetDreamOwnerCheck: () => {
+        /* this write carries only the vault map, never dream.auto, so the dream forget cannot fire here */
+      },
+    },
     VAULT_MAP_SETTING,
     archived,
   );

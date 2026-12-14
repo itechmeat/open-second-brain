@@ -1,4 +1,5 @@
 import { test, expect, beforeEach, afterEach } from "bun:test";
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -88,14 +89,22 @@ test("SessionEnd lifecycle writes a handoff only when session_handoff is on", as
 
   // Default off: no handoff note.
   delete process.env["OPEN_SECOND_BRAIN_SESSION_HANDOFF"];
-  const off = await captureSessionLifecycleEvent(vault, payload, { agent: "a" });
+  const off = await captureSessionLifecycleEvent(vault, payload, {
+    configPath: defaultConfigPath(),
+    env: process.env,
+    agent: "a",
+  });
   expect(off.handoff_path).toBeUndefined();
   expect(existsSync(join(vault, "Brain", "handoffs"))).toBe(false);
 
   // Gated on: one note per session end.
   process.env["OPEN_SECOND_BRAIN_SESSION_HANDOFF"] = "true";
   try {
-    const on = await captureSessionLifecycleEvent(vault, payload, { agent: "a" });
+    const on = await captureSessionLifecycleEvent(vault, payload, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "a",
+    });
     expect(on.handoff_path).toBeDefined();
     expect(existsSync(on.handoff_path!)).toBe(true);
     expect(readFileSync(on.handoff_path!, "utf8")).toContain("## Request");

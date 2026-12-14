@@ -6,6 +6,7 @@
  * and after the handler moves to the door.
  */
 import { expect, setDefaultTimeout, test } from "bun:test";
+import { defaultConfigPath } from "../../src/core/config.ts";
 import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
@@ -78,6 +79,8 @@ test("a dry run through the command reports the door's counters and writes nothi
 
   const reported = JSON.parse(run.stdout) as { files: ReadonlyArray<Record<string, unknown>> };
   const direct = await importSessionPath(freshVault(), LOG, {
+    configPath: defaultConfigPath(),
+    env: process.env,
     agent: AGENT,
     dryRun: true,
     now: NOW,

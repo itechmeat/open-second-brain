@@ -14,6 +14,7 @@
  * verdict is reachable from a test without building a real index.
  */
 
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -290,6 +291,7 @@ describe("no embedding model to compare against is uncertain, never healthy", ()
 describe("the check runs from runDoctor itself", () => {
   test("a semantic-enabled vault with no index reports its unrecorded census", () => {
     const result = runDoctor(vault, {
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       now: NOW,
       configPath,

@@ -5,10 +5,10 @@
  * `core/brain/index.ts`, and imports no diagnostic implementation
  * directly. Its run-time reach (change `decouple-storage-and-diagnostics`,
  * task 4.5a) loads none of `core/brain/doctor.ts`, `core/brain/doctor/`,
- * the health checks or `core/brain/diagnostics.ts`; the one doctor-owned
- * file it still loads is the pure ISO time parser of
- * `core/brain/health/iso-time.ts`, through the embedding policy, whose
- * relocation to `core/text` the prerequisite change withheld.
+ * the health checks or `core/brain/diagnostics.ts`. The pure ISO time
+ * parser it loads through the embedding policy relocated to
+ * `core/text` with group 1 of `cut-remaining-cycles`, so no doctor-owned
+ * file remains in its reach.
  */
 import { describe, expect, test } from "bun:test";
 import { resolve } from "node:path";
@@ -63,9 +63,7 @@ describe("operational status under delivery", () => {
       }
     }
     expect(seen.size).toBeGreaterThan(1);
-    expect([...seen].filter((path) => ownerOf(path) === DOCTOR)).toEqual([
-      "src/core/brain/health/iso-time.ts",
-    ]);
+    expect([...seen].filter((path) => ownerOf(path) === DOCTOR)).toEqual([]);
   });
 
   test("it imports no diagnostic implementation directly", () => {

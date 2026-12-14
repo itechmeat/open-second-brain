@@ -71,7 +71,7 @@
         "core/brain/no-vault.ts"
       ],
       "hypothesis": true,
-      "allow": []
+      "allow": ["core/fs", "core/text"]
     },
     {
       "name": "core/graph",
@@ -583,6 +583,7 @@
         "core/brain/policy",
         "core/brain/portability",
         "core/decision-model",
+        "core/dream",
         "core/egress",
         "core/fs",
         "core/integrity",
@@ -802,7 +803,6 @@
         "core/fs",
         "core/paths",
         "core/store",
-        "core/surface",
         "core/text"
       ]
     },

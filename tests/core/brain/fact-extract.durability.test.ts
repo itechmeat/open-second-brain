@@ -9,6 +9,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -58,6 +59,8 @@ describe("routeExtractedFacts durability gate", () => {
     ];
     const dedup = new Map<string, DedupIndexEntry>();
     const result = routeExtractedFacts(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       facts,
       agent: "claude-dev-agent",
       now: NOW,
@@ -91,6 +94,8 @@ describe("routeExtractedFacts durability gate", () => {
       [factDedupHash(transient), { id: "sig-existing", path: "Brain/inbox/sig-existing.md" }],
     ]);
     const result = routeExtractedFacts(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       facts: [transient],
       agent: "claude-dev-agent",
       now: NOW,
@@ -107,6 +112,8 @@ describe("routeExtractedFacts durability gate", () => {
   test("an operator-supplied denylist regex extends the gate", () => {
     const denylist = compileDurabilityDenylist("^scratch:");
     const result = routeExtractedFacts(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       facts: [{ family: "url", text: "scratch: https://throwaway.dev", line: 1 }],
       agent: "claude-dev-agent",
       now: NOW,
@@ -140,6 +147,8 @@ describe("routeExtractedFacts durability gate", () => {
 
   test("all-durable facts leave durabilityRejected at zero", () => {
     const result = routeExtractedFacts(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       facts: [
         { family: "email", text: "ada@example.com", line: 1 },
         { family: "url", text: "https://techmeat.dev/blog", line: 2 },
@@ -159,6 +168,8 @@ describe("routeExtractedFacts durability gate", () => {
     // so even a transient fact is never durability-counted or skip-logged -
     // the whole capture is withheld under one `ambient-withheld` event.
     const result = routeExtractedFacts(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       facts: [
         { family: "quantity", text: "load 500ms render 200ms", line: 1 }, // transient
         { family: "url", text: "https://techmeat.dev", line: 2 }, // durable

@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
 
 import type { EmbeddingSunsetSurvey } from "../../../src/core/search/embeddings/sunset.ts";
-import { parseIsoUtc } from "../../../src/core/brain/health/iso-time.ts";
+import { parseIsoUtc } from "../../../src/core/text/index.ts";
 import { applyCrossEncoderRerank } from "../../../src/core/search/rerank/index.ts";
 import {
   RERANK_SUNSET_SURVEY,

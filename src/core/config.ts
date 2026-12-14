@@ -16,13 +16,34 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 
 import { atomicWriteText, sleepSync } from "./fs-atomic.ts";
 import { isSecretReferenceValue, SecretReferenceError } from "./secret-ref.ts";
-import { APP_DIR_NAME, configBaseDir } from "./platform-dirs.ts";
+import {
+  agentNameFrom,
+  DEVICE_ID_ENV,
+  deviceIdFrom,
+  discoverConfigAt,
+  expandTilde,
+  isUsableLocalDeviceId as usableLocalDeviceIdFromInputs,
+  LESSONS_PROMOTION_SCOPES_ENV_KEY,
+  resolveDefaultConfigPath,
+  resolveSkillRewriteMode,
+  SKILL_REWRITE_MODE_ENV_KEY,
+  skillRewriteModeFrom,
+} from "./paths/index.ts";
+import type { ConfigPathEnv, SkillRewriteMode } from "./paths/index.ts";
+
+export {
+  UnsupportedPlatformError,
+  parseSimpleYaml,
+  resolveDefaultConfigPath,
+} from "./paths/index.ts";
+export { ConfigReadError } from "./paths/index.ts";
+import { ConfigReadError } from "./paths/index.ts";
+export type { ConfigPathEnv };
 import { resolveActiveProfileVault } from "./brain/portability/profiles.ts";
 import { resolvePointerVault } from "./brain/portability/pointer.ts";
 import { parseBrainYaml } from "./brain/yaml-parse.ts";
 import { BrainConfigError } from "./brain/policy/errors.ts";
 import { BRAIN_CONFIG_FILE, BRAIN_ROOT_REL } from "./brain/path-constants.ts";
-import { resolveSkillRewriteMode, type SkillRewriteMode } from "./brain/skill-rewrite.ts";
 import {
   isWikiLinkFormat,
   WIKI_LINK_FORMATS,
@@ -82,112 +103,12 @@ function resolveThroughNamedSecretResolver(vault: string, reference: string): st
 const CONFIG_VALUE_REJECTED_CHARS = ['"', "\\", "\n", "\r"] as const;
 
 /**
- * Platforms whose per-user configuration root this build cannot derive.
- * Empty since native Windows gained its own layout (`%LOCALAPPDATA%`, see
- * `platform-dirs.ts`); kept as a named list so adding a platform without
- * a layout is a visible decision rather than a silent POSIX fallback.
- */
-const UNSUPPORTED_CONFIG_PLATFORMS: ReadonlyArray<string> = Object.freeze([]);
-
-/**
- * Raised when the config path cannot be derived on the running
- * platform. Named and specific because the alternative - a POSIX path on
- * a platform that does not use one - is a plausible-looking answer to a
- * question this build cannot answer. No platform reaches it today; the
- * class stays exported for callers that still distinguish it.
- */
-export class UnsupportedPlatformError extends Error {
-  readonly platform: string;
-
-  constructor(platform: string) {
-    super(
-      `open-second-brain has no configuration layout for platform '${platform}': ` +
-        "this build does not know where per-user configuration lives there. Set " +
-        "OPEN_SECOND_BRAIN_CONFIG to an explicit config file, or XDG_CONFIG_HOME " +
-        "to a configuration root, to choose the location yourself.",
-    );
-    this.name = "UnsupportedPlatformError";
-    this.platform = platform;
-  }
-}
-
-/**
- * Raised when the plugin config file is PRESENT but its contents cannot be
- * obtained: a directory (or any non-regular file) where the file should be,
- * a path that cannot be stat'ed at all (an untraversable parent, a symlink
- * loop), a file that cannot be opened, or bytes that are not UTF-8.
- *
- * Named and specific for the same reason {@link UnsupportedPlatformError}
- * is: the alternative - reporting the file as absent - is a
- * plausible-looking answer to a question this module cannot answer. Absent
- * means "no operator settings, defaults apply"; every gate resolved from
- * this file is default-OFF, so absorbing an unreadable file turns the
- * operator's flags off and leaves the install indistinguishable from one
- * that never set them.
- */
-export class ConfigReadError extends Error {
-  /** The config file that could not be read. */
-  readonly path: string;
-
-  constructor(path: string, reason: string) {
-    // The remedy rides in the message rather than in each reporting
-    // surface. This error escapes through four channels with nothing in
-    // common - the CLI dispatch, an MCP error envelope, a hook's stderr,
-    // and a subcommand that wraps it in its own prose - and a remedy
-    // rendered per surface would drift between them or be dropped by the
-    // wrappers. Long and instructive matches
-    // {@link UnsupportedPlatformError}, for the same reason: the whole
-    // value of a refusal is telling the operator what to do next.
-    super(
-      `failed to read plugin config ${path}: ${reason}. The file is present, so its ` +
-        "settings are NOT in force and are not read as absent; make it readable " +
-        `(chmod u+r "${path}") or set OPEN_SECOND_BRAIN_CONFIG to a readable config file.`,
-    );
-    this.name = "ConfigReadError";
-    this.path = path;
-  }
-}
-
-/** Injected view of the environment {@link resolveDefaultConfigPath} reads. */
-export interface ConfigPathEnv {
-  /** `process.platform` value. */
-  readonly platform: string;
-  /** `homedir()` value. */
-  readonly home: string;
-  readonly env: Readonly<Record<string, string | undefined>>;
-}
-
-/**
- * Resolve the location of the plugin config file from an injected
- * environment.
- *
- * Order: `OPEN_SECOND_BRAIN_CONFIG`, `XDG_CONFIG_HOME`, then the
- * platform default: `%LOCALAPPDATA%\open-second-brain\config.yaml` on
- * Windows, `$HOME/.config/open-second-brain/config.yaml` everywhere else.
- * Only the last step is platform-bound, so an operator on an unsupported
- * platform still has two ways to say where the file lives.
- *
- * @throws {@link UnsupportedPlatformError} on a platform listed in
- *   `UNSUPPORTED_CONFIG_PLATFORMS` (none today).
- */
-export function resolveDefaultConfigPath(source: ConfigPathEnv): string {
-  const override = source.env["OPEN_SECOND_BRAIN_CONFIG"];
-  if (override) return expandTilde(override, source.platform, source.home);
-
-  const xdg = source.env["XDG_CONFIG_HOME"];
-  if (xdg) return join(expandTilde(xdg, source.platform, source.home), APP_DIR_NAME, "config.yaml");
-
-  if (UNSUPPORTED_CONFIG_PLATFORMS.includes(source.platform)) {
-    throw new UnsupportedPlatformError(source.platform);
-  }
-  return join(configBaseDir(source), APP_DIR_NAME, "config.yaml");
-}
-
-/**
  * Resolve the location of the plugin config file for this process.
  *
  * Order: `OPEN_SECOND_BRAIN_CONFIG` env, `XDG_CONFIG_HOME`, then the
- * platform default (see {@link resolveDefaultConfigPath}).
+ * platform default. The computation over an explicit environment record
+ * is a fact of the kernel paths module (`core/paths/config-file.ts`),
+ * re-exported above; this form reads the running process.
  */
 export function defaultConfigPath(): string {
   return resolveDefaultConfigPath({
@@ -198,127 +119,14 @@ export function defaultConfigPath(): string {
 }
 
 /**
- * Parse the simple `key: value` YAML subset used for the plugin config.
- *
- * Intentionally not a real YAML parser — keeping this dependency-free and
- * matching the Python `parse_simple_yaml` exactly so round-trips are stable.
- * Lines that aren't `key: value` (comments, blanks, complex YAML) are skipped.
- */
-export function parseSimpleYaml(text: string): Record<string, string> {
-  const data: Record<string, string> = {};
-  for (const rawLine of text.split(/\r?\n/)) {
-    const line = rawLine.trim();
-    if (!line || line.startsWith("#")) continue;
-    const idx = line.indexOf(":");
-    if (idx === -1) continue;
-    const key = line.slice(0, idx).trim();
-    if (!key) continue;
-    let value = line.slice(idx + 1).trim();
-    // Strip surrounding quotes (single OR double).
-    if (
-      value.length >= 2 &&
-      ((value.startsWith('"') && value.endsWith('"')) ||
-        (value.startsWith("'") && value.endsWith("'")))
-    ) {
-      value = value.slice(1, -1);
-    }
-    data[key] = value;
-  }
-  return data;
-}
-
-/**
- * Read and parse the config file, or report it as missing.
- *
- * TWO conditions, not one, and they are kept apart on purpose - the same
- * split `Brain/_brain.yaml` makes in `brain/policy/load.ts`:
- *
- *   - ABSENT - nothing at this path. There are no operator settings to
- *     contradict, so `exists: false` with no data is the correct answer and
- *     every resolver above falls back to its documented default. This is
- *     the common case on any install that has not run `o2b init`.
- *   - PRESENT BUT UNREADABLE - a non-regular file (a directory in the
- *     file's place), a path that cannot be stat'ed, a file that cannot be
- *     opened, or bytes that are not UTF-8. The operator's settings exist
- *     and are NOT the ones in force. Reporting that as absent turned every
- *     default-OFF gate resolved from this file back to `false` and left the
- *     install looking exactly like one that never set a flag;
- *     {@link ConfigReadError} names the file instead.
- *
- * The parse itself has no third condition: {@link parseSimpleYaml} skips
- * whatever it cannot represent (comments, blank lines, nested blocks), and
- * that tolerance is deliberate parity with the legacy Python reader. That
- * tolerance is about SHAPE, not encoding - see {@link readConfigText}.
+ * Read and parse the config file at `path` (the default location when
+ * absent), or report it as missing. The read itself, with its absent
+ * and present-but-unreadable split, is a fact of the kernel paths
+ * module (`discoverConfigAt` there); this form only resolves the
+ * default location against the running process.
  */
 export function discoverConfig(path?: string): ConfigDiscovery {
-  const resolved = path ?? defaultConfigPath();
-  const stat = statConfigPath(resolved);
-  if (stat === undefined) {
-    return { path: resolved, exists: false, data: {} };
-  }
-  // Ahead of the read rather than letting `readFileSync` raise `EISDIR`,
-  // because it also covers the paths a read cannot survive: a FIFO at the
-  // config path would block the process forever.
-  if (!stat.isFile()) {
-    throw new ConfigReadError(resolved, "path exists but is not a regular file");
-  }
-  return { path: resolved, exists: true, data: parseSimpleYaml(readConfigText(resolved)) };
-}
-
-/**
- * Stat of the config path: `undefined` for a genuine absence, {@link Stats}
- * otherwise, {@link ConfigReadError} when the answer is unknowable.
- *
- * This replaces an `existsSync` check, which is not the absent/broken split
- * it looks like: it answers `false` for EVERY stat failure, so a perfectly
- * readable config behind a directory lacking the execute bit (or under a
- * symlink loop, or past a name-too-long component) reported as absent and
- * silently reverted the operator's `vault` and every gate in the file to
- * its default. Only ENOENT on this path is an absence; every other errno is
- * a failure to read it.
- *
- * `throwIfNoEntry: false` is what makes that split free rather than a
- * downgrade: it suppresses ENOENT alone and still raises every other errno,
- * so the common absent case pays one syscall and constructs no error - the
- * same cost `existsSync` had, since it is the same `stat`.
- */
-function statConfigPath(resolved: string): Stats | undefined {
-  try {
-    return statSync(resolved, { throwIfNoEntry: false });
-  } catch (err) {
-    throw new ConfigReadError(resolved, (err as Error).message ?? String(err));
-  }
-}
-
-/**
- * Decoded contents of a config file that is known to be a regular file, or
- * a {@link ConfigReadError}.
- *
- * The decode is FATAL, so bytes that are not UTF-8 are the present-but-
- * unreadable condition rather than a lossy parse. `parseSimpleYaml` is
- * tolerant about the SHAPE of a line - that is deliberate parity with the
- * legacy Python reader - but nothing about it licenses accepting bytes we
- * cannot represent: a lossy decode drops whichever keys the undecodable
- * run straddles, which is the same silent revert-to-default as reading the
- * file as absent. It is also destructive, because {@link setConfigValue}
- * merges onto what this returns and would persist the operator's file with
- * every undecodable byte replaced.
- */
-function readConfigText(resolved: string): string {
-  let bytes: Buffer;
-  try {
-    bytes = readFileSync(resolved);
-  } catch (err) {
-    throw new ConfigReadError(resolved, (err as Error).message ?? String(err));
-  }
-  try {
-    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-  } catch (err) {
-    throw new ConfigReadError(
-      resolved,
-      `not valid UTF-8: ${(err as Error).message ?? String(err)}`,
-    );
-  }
+  return discoverConfigAt(path ?? defaultConfigPath());
 }
 
 /**
@@ -375,6 +183,14 @@ export function setConfigJsonValue(key: string, value: unknown, path?: string): 
   ensureConfigDirectory(resolved);
   atomicWriteText(resolved, body, { mode: configWriteMode(resolved, discovery.exists) });
   return resolved;
+}
+
+function statConfigPath(resolved: string): Stats | undefined {
+  try {
+    return statSync(resolved, { throwIfNoEntry: false });
+  } catch (err) {
+    throw new ConfigReadError(resolved, (err as Error).message ?? String(err));
+  }
 }
 
 /**
@@ -459,7 +275,7 @@ export function resolveVault(
   opts: { cwd?: string; discovery?: ConfigDiscovery } = {},
 ): string | null {
   const env = process.env["VAULT_DIR"];
-  if (env) return expandTilde(env);
+  if (env) return expandTilde(env, process.platform, homedir());
   // Project pointer (Workspace Insight Suite, t_1375e69f): a pointer file
   // in (or above) the working directory is the most specific durable
   // artifact, so it beats the profile pointer. Pointers only exist when
@@ -468,7 +284,7 @@ export function resolveVault(
   // reads at most one small JSON per level; malformed pointers and
   // dangling targets fail soft to the next resolution step.
   const pointerVault = resolvePointerVault(opts.cwd ?? callerCwd());
-  if (pointerVault !== null) return expandTilde(pointerVault);
+  if (pointerVault !== null) return expandTilde(pointerVault, process.platform, homedir());
   // Multi-vault profiles (v0.22.0): an active named profile overrides the
   // bare `vault` key. With no profiles registry the result is unchanged.
   // A caller that already read the config passes it, so it is not read twice.
@@ -483,9 +299,9 @@ export function resolveVault(
  */
 export function machineConfiguredVault(discovery: ConfigDiscovery): string | null {
   const profileVault = resolveActiveProfileVault(discovery.path);
-  if (profileVault) return expandTilde(profileVault);
+  if (profileVault) return expandTilde(profileVault, process.platform, homedir());
   const cfg = discovery.data["vault"];
-  if (cfg) return expandTilde(cfg);
+  if (cfg) return expandTilde(cfg, process.platform, homedir());
   return null;
 }
 
@@ -497,45 +313,27 @@ export function machineConfiguredVault(discovery: ConfigDiscovery): string | nul
  */
 export function configuredVaultKey(configPath?: string): string | null {
   const value = discoverConfig(configPath).data["vault"];
-  return value ? expandTilde(value) : null;
+  return value ? expandTilde(value, process.platform, homedir()) : null;
 }
 
-/**
- * The identity every install writes under until one is configured.
- *
- * It is a placeholder, not a name: two unconfigured installs write under
- * the same token, so any surface that folds contributions per agent merges
- * every one of them into a single row that reads as one very busy agent
- * (a-label-is-not-a-boundary, U5). It is exported so the roster can say
- * "unconfigured" instead of repeating the literal in a second place and
- * calling it a name.
- */
-export const UNCONFIGURED_AGENT_NAME = "agent";
-
-/**
- * Whether an agent identity was actually chosen by an operator, as opposed
- * to being the placeholder {@link resolveAgentName} falls back to.
- */
-export function isConfiguredAgentName(name: string): boolean {
-  const trimmed = name.trim();
-  return trimmed.length > 0 && trimmed !== UNCONFIGURED_AGENT_NAME;
-}
+// The unconfigured identity and its guard are facts of the kernel paths
+// module (`core/paths/config-values.ts`), re-exported here by name so
+// every importer keeps its path.
+export { UNCONFIGURED_AGENT_NAME, isConfiguredAgentName } from "./paths/index.ts";
+import { UNCONFIGURED_AGENT_NAME } from "./paths/index.ts";
 
 /**
  * Resolve the agent identity used when no explicit `agent` is supplied.
  *
- * Order: `VAULT_AGENT_NAME` env → `agent_name`/`agentName` in plugin config →
- * {@link UNCONFIGURED_AGENT_NAME}. Used by every Brain writer that needs
- * an `agent:` field (signals, evidence rows, log entries) and by the
- * Hermes pre_llm_call hook.
+ * Order: `VAULT_AGENT_NAME` env, then `agent_name`/`agentName` in plugin
+ * config, then the unconfigured placeholder. The resolution over
+ * explicit inputs is a fact of the kernel paths module; this form reads
+ * the config file and the process environment.
  */
 export function resolveAgentName(configPath?: string): string {
   const env = process.env["VAULT_AGENT_NAME"];
   if (env) return env;
-  const data = discoverConfig(configPath).data;
-  const value = data["agent_name"] ?? data["agentName"];
-  if (value) return value;
-  return UNCONFIGURED_AGENT_NAME;
+  return agentNameFrom(discoverConfig(configPath).data, undefined);
 }
 
 /**
@@ -589,49 +387,16 @@ const SHARED_NAMESPACE_KEY = "shared_namespace";
  * {@link INSTALLATION_SECRET_ENV_KEY}) are honoured before the file is
  * opened at all.
  */
-export const DEVICE_ID_RE = /^[a-z0-9][a-z0-9-]{0,31}$/;
+// The device-id shape and its guards are facts of the kernel paths
+// module (`core/paths/config-values.ts`), re-exported here by name so
+// every importer keeps its path.
+export { DEVICE_ID_RE, isValidDeviceId, isWindowsReservedDeviceId } from "./paths/index.ts";
+export { DEVICE_ID_ENV };
 
-/**
- * Names Windows reserves for devices in every path component (`nul`,
- * `con`, `com1`, ...): there a directory under such a name makes writes
- * vanish or reads block. Device ids carry no dot, so the reserved forms
- * with an extension cannot occur.
- */
-const WINDOWS_RESERVED_DEVICE_NAME_RE = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/;
-
-/**
- * Whether `value` has the shape of a device id. Platform-independent: it
- * judges data that comes from peers (record envelopes, shard listings,
- * folds, digests, log shards), and every machine must accept the same
- * records or their folds and digests stop matching across platforms. A
- * Windows reserved name is a valid id here; choosing this machine's own
- * id is {@link isUsableLocalDeviceId}.
- */
-export function isValidDeviceId(value: string): boolean {
-  return DEVICE_ID_RE.test(value) && !value.startsWith("sync-conflict");
+/** Whether `value` may be this machine's device id on `platform` (the running process by default). */
+export function isUsableLocalDeviceId(value: string, platform: string = process.platform): boolean {
+  return usableLocalDeviceIdFromInputs(value, platform);
 }
-
-/** Whether `value` is one of the names Windows reserves for devices (`nul`, `con`, ...). */
-export function isWindowsReservedDeviceId(value: string): boolean {
-  return WINDOWS_RESERVED_DEVICE_NAME_RE.test(value);
-}
-
-/**
- * Whether `value` may be THIS machine's device id on `platform`. A new id
- * is never a Windows reserved name on any platform (the generated form
- * cannot be one). An existing configured reserved id is refused only on
- * Windows: a POSIX machine whose id is one of them keeps it, so its log
- * shards and store directories stay under that name.
- */
-export function isUsableLocalDeviceId(
-  value: string,
-  platform: NodeJS.Platform = process.platform,
-): boolean {
-  return isValidDeviceId(value) && !(platform === "win32" && isWindowsReservedDeviceId(value));
-}
-
-/** Environment variable that overrides the machine config's `device_id`. */
-export const DEVICE_ID_ENV = "O2B_DEVICE_ID";
 
 /**
  * The device id {@link resolveDeviceId} would answer, read without
@@ -642,9 +407,9 @@ export const DEVICE_ID_ENV = "O2B_DEVICE_ID";
 export function readDeviceId(configPath?: string | null): string | null {
   const env = process.env[DEVICE_ID_ENV];
   if (env === "") return null;
-  if (env !== undefined && isUsableLocalDeviceId(env)) return env;
-  const value = discoverConfig(configPath ?? defaultConfigPath()).data["device_id"];
-  return value !== undefined && isUsableLocalDeviceId(value) ? value : null;
+  if (env !== undefined && isUsableLocalDeviceId(env, process.platform)) return env;
+  const data = discoverConfig(configPath ?? defaultConfigPath()).data;
+  return deviceIdFrom(data, undefined, process.platform);
 }
 
 export function resolveDeviceId(configPath?: string): string {
@@ -653,12 +418,12 @@ export function resolveDeviceId(configPath?: string): string {
   // this to "" so the suite stays deterministic; an invalid value
   // falls through to config resolution.
   const env = process.env[DEVICE_ID_ENV];
-  if (env !== undefined && (env === "" || isUsableLocalDeviceId(env))) return env;
+  if (env !== undefined && (env === "" || isUsableLocalDeviceId(env, process.platform))) return env;
   const resolved = configPath ?? defaultConfigPath();
 
   const read = (): string | null => {
     const value = discoverConfig(resolved).data["device_id"];
-    return value && isUsableLocalDeviceId(value) ? value : null;
+    return value && isUsableLocalDeviceId(value, process.platform) ? value : null;
   };
 
   const existing = read();
@@ -878,7 +643,7 @@ export function resolveSkillsDir(configPath?: string): string | null {
   const env = process.env["OPEN_SECOND_BRAIN_SKILLS_DIR"]?.trim();
   const raw = env || discovery.data["skills_dir"]?.trim();
   if (!raw || raw.length === 0) return null;
-  const expanded = expandTilde(raw);
+  const expanded = expandTilde(raw, process.platform, homedir());
   return isAbsolute(expanded) ? expanded : resolve(dirname(discovery.path), expanded);
 }
 
@@ -1357,7 +1122,7 @@ export const DECISION_RECALL_MIN_SPACING_TURNS_ENV_KEY =
  * trimmed, empty entries dropped, bracket-shaped values malformed). Absent
  * or empty disables promotion entirely.
  */
-export const LESSONS_PROMOTION_SCOPES_ENV_KEY = "OPEN_SECOND_BRAIN_LESSONS_PROMOTION_SCOPES";
+export { LESSONS_PROMOTION_SCOPES_ENV_KEY };
 
 /**
  * Shared body for a non-negative-integer config value: env var (trimmed)
@@ -1677,29 +1442,27 @@ export function resolveRecallInjectEnabled(configPath?: string): boolean {
  * Claude Code session (or the `enforce` Brain-log trail, where a
  * transcript is read at all) delivers.
  */
-export const ANSWER_QUOTE_CHECK_MODES = Object.freeze(["off", "shadow", "enforce"] as const);
-
-/** Closed union over {@link ANSWER_QUOTE_CHECK_MODES}. */
-export type AnswerQuoteCheckMode = (typeof ANSWER_QUOTE_CHECK_MODES)[number];
-
-/** Narrow a mode read back off a payload or a fixture. */
-export function isAnswerQuoteCheckMode(value: unknown): value is AnswerQuoteCheckMode {
-  return (
-    typeof value === "string" && (ANSWER_QUOTE_CHECK_MODES as ReadonlyArray<string>).includes(value)
-  );
-}
+// The answer-quote check vocabulary is a fact of the kernel paths
+// module (`core/paths/config-values.ts`), re-exported here by name so
+// every importer keeps its path.
+export {
+  ANSWER_QUOTE_CHECK_DEFAULT,
+  ANSWER_QUOTE_CHECK_MODES,
+  ANSWER_QUOTE_CHECK_PHASES,
+  isAnswerQuoteCheckMode,
+} from "./paths/index.ts";
+export type { AnswerQuoteCheckMode, AnswerQuoteCheckPhase } from "./paths/index.ts";
+import {
+  ANSWER_QUOTE_CHECK_DEFAULT,
+  ANSWER_QUOTE_CHECK_MODES,
+  ANSWER_QUOTE_CHECK_PHASES,
+  isAnswerQuoteCheckMode,
+} from "./paths/index.ts";
+import type { AnswerQuoteCheckMode, AnswerQuoteCheckPhase } from "./paths/index.ts";
 
 /** The `_brain.yaml` block the three keys live in, and its phase keys. */
 const QUOTE_CHECK_BLOCK = "quote_check";
 
-/** The phases the quote check runs on, in their pinned listing order. */
-export const ANSWER_QUOTE_CHECK_PHASES = Object.freeze(["recall", "active", "subagent"] as const);
-
-/** Closed union over {@link ANSWER_QUOTE_CHECK_PHASES}. */
-export type AnswerQuoteCheckPhase = (typeof ANSWER_QUOTE_CHECK_PHASES)[number];
-
-/** The mode every phase resolves to when nothing is configured. */
-export const ANSWER_QUOTE_CHECK_DEFAULT: AnswerQuoteCheckMode = "shadow";
 const QUOTE_CHECK_DEFAULT = ANSWER_QUOTE_CHECK_DEFAULT;
 
 /** Paths and keys whose unknown-field warning already fired in this process. */
@@ -2616,14 +2379,14 @@ export function resolveTelegramCaptureAllowlist(configPath?: string): string[] {
  * error from the kernel's own resolver, never a silent fallback to the
  * default.
  */
-export const SKILL_REWRITE_MODE_CONFIG_KEY = "skill_rewrite.mode";
-export const SKILL_REWRITE_MODE_ENV_KEY = "OPEN_SECOND_BRAIN_SKILL_REWRITE_MODE";
+export { SKILL_REWRITE_MODE_CONFIG_KEY } from "./paths/index.ts";
+export { SKILL_REWRITE_MODE_ENV_KEY };
 
 /** Resolve the rewrite mode: env twin first, then the config file's flat key. */
 export function resolveSkillRewriteModeConfig(configPath?: string): SkillRewriteMode {
   const env = process.env[SKILL_REWRITE_MODE_ENV_KEY]?.trim();
-  const raw = env || discoverConfig(configPath).data[SKILL_REWRITE_MODE_CONFIG_KEY]?.trim();
-  return resolveSkillRewriteMode(raw);
+  if (env) return resolveSkillRewriteMode(env);
+  return skillRewriteModeFrom(discoverConfig(configPath).data, undefined);
 }
 
 /**
@@ -2641,21 +2404,4 @@ export function resolveSkillRewriteJudgeCmd(configPath?: string): string | undef
   const env = process.env[SKILL_REWRITE_JUDGE_CMD_ENV_KEY]?.trim();
   const raw = env || discoverConfig(configPath).data[SKILL_REWRITE_JUDGE_CMD_CONFIG_KEY]?.trim();
   return raw !== undefined && raw !== "" ? raw : undefined;
-}
-
-/**
- * `~` and `~/x` (and `~\x` on Windows) against `home`. The platform and
- * home default to the running process; the injected-environment resolvers
- * pass their own so a test for one platform does not read another's.
- */
-function expandTilde(
-  p: string,
-  platform: string = process.platform,
-  home: string = homedir(),
-): string {
-  if (p === "~") return home;
-  if (p.startsWith("~/")) return join(home, p.slice(2));
-  // Windows users write `~\vault` as naturally as `~/vault`.
-  if (platform === "win32" && p.startsWith("~\\")) return join(home, p.slice(2));
-  return p;
 }

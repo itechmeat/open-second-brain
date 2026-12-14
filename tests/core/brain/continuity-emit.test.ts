@@ -9,6 +9,7 @@
  * helper instead of re-implementing the shape by convention.
  */
 
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -96,7 +97,7 @@ describe("no-consumer regression: gated surfaces stay silent with gates off", ()
     const result = await captureSessionLifecycleEvent(
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "s-1", prompt: "hello world" },
-      { agent: "test-agent" },
+      { configPath: defaultConfigPath(), env: process.env, agent: "test-agent" },
     );
     expect(result.event).toBe("UserPromptSubmit");
     expect(existsSync(continuityDir())).toBe(false);

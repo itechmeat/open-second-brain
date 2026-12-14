@@ -56,7 +56,7 @@ import {
 import { isCustomLaneTask } from "../../../core/brain/maintenance/custom-task-id.ts";
 import { buildLaneTasks } from "../../../core/brain/maintenance/lane-tasks.ts";
 import type { RelinkAnchorsReport } from "../../../core/brain/maintenance/relink-anchors-task.ts";
-import { resolveAgentName } from "../../../core/config.ts";
+import { resolveAgentName, defaultConfigPath } from "../../../core/config.ts";
 import { CronTemplateError, parseRecipeFormat } from "../../cron-recipe.ts";
 import {
   DEFAULT_MAINTENANCE_INTERVAL,
@@ -352,7 +352,7 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
     const laneSafeguard = (operation: LaneTask) =>
       createSafeguard({
         operation,
-        timeoutMs: resolveSafeguardTimeoutMs(operation, config ?? undefined),
+        timeoutMs: resolveSafeguardTimeoutMs(operation, config ?? defaultConfigPath(), process.env),
         signal: interrupt.signal,
       });
     let result: Awaited<ReturnType<typeof runMaintenance>>;
@@ -374,6 +374,7 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
       // bypasses a positive gate for this run and is recorded on the
       // receipt when it did override one.
       const lane = buildLaneTasks({
+        env: process.env,
         vault,
         ...(config ? { configPath: config } : {}),
         searchConfig,

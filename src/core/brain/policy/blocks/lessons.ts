@@ -15,7 +15,7 @@
  * consent-bearing operator decision, not a digest tuning knob.
  */
 
-import { discoverConfig, LESSONS_PROMOTION_SCOPES_ENV_KEY } from "../../../config.ts";
+import { discoverConfigAt, LESSONS_PROMOTION_SCOPES_ENV_KEY } from "../../../paths/index.ts";
 import type { BrainLessonsConfig } from "../../types.ts";
 import { readBoundedInt } from "../field-checks.ts";
 import { openBlock, warnUnknownKeys, type BlockParseContext } from "../key-index.ts";
@@ -82,14 +82,18 @@ function isBracketShapedList(raw: string): boolean {
 }
 
 export function resolveLessonsPromotionScopes(
-  configPath?: string,
+  configPath: string,
+  envRecord: Readonly<Record<string, string | undefined>>,
 ): LessonsPromotionScopesResolution {
-  const env = process.env[LESSONS_PROMOTION_SCOPES_ENV_KEY]?.trim();
+  if (typeof configPath !== "string" || configPath === "") {
+    throw new TypeError("resolveLessonsPromotionScopes requires a config path from the caller");
+  }
+  const env = envRecord[LESSONS_PROMOTION_SCOPES_ENV_KEY]?.trim();
   if (env !== undefined && env !== "" && !isBracketShapedList(env)) {
     const scopes = parsePromotionScopes(env);
     return { scopes, count: scopes.length, origin: LESSONS_PROMOTION_SCOPES_ORIGIN.env };
   }
-  const raw = discoverConfig(configPath).data[LESSONS_PROMOTION_SCOPES_CONFIG_KEY]?.trim();
+  const raw = discoverConfigAt(configPath).data[LESSONS_PROMOTION_SCOPES_CONFIG_KEY]?.trim();
   if (raw !== undefined && raw !== "" && !isBracketShapedList(raw)) {
     const scopes = parsePromotionScopes(raw);
     return { scopes, count: scopes.length, origin: LESSONS_PROMOTION_SCOPES_ORIGIN.config };

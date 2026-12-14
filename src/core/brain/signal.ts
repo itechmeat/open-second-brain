@@ -54,6 +54,9 @@ import { join, posix, relative, resolve } from "node:path";
 import type { WriteSubject } from "./write-disposition.ts";
 import type { FrontmatterMap } from "../types.ts";
 import { sanitiseTextField } from "../redactor.ts";
+import { SCOPE_MAX_LEN } from "../text/index.ts";
+
+export { SCOPE_MAX_LEN };
 import {
   computePayloadHash,
   IdempotencyPayloadMismatchError,
@@ -882,7 +885,7 @@ function validateSignalInput(sanitised: WriteSignalInput): WriteSignalInput {
 const PRINCIPLE_MAX_LEN = 512;
 /** Hard cap on a signal `scope` slug; shared with config validation so a
  * configured `feedback.default_scope` cannot diverge from the write rule. */
-export const SCOPE_MAX_LEN = 128;
+/* SCOPE_MAX_LEN is a fact of the kernel text module, imported above and re-exported by name. */
 const RAW_MAX_LEN = 4096;
 const SOURCE_ITEM_MAX_LEN = 512;
 

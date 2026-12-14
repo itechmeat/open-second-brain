@@ -1,5 +1,5 @@
 import { freezeVault, unfreezeVault } from "../../../core/brain/freeze.ts";
-import { resolveAgentName } from "../../../core/config.ts";
+import { resolveAgentName, resolveDeviceId } from "../../../core/config.ts";
 import { brainVerbContext, fail, normalizeFlagString, ok, okJson, parse } from "../helpers.ts";
 import { emitNextStep, type AdvisoryStream } from "../../advisory-rail.ts";
 
@@ -29,10 +29,20 @@ export async function cmdBrainFreeze(argv: string[]): Promise<number> {
   const { config, vault } = brainVerbContext(flags);
   const reason = normalizeFlagString(flags["reason"]);
   const agent = resolveAgentName(config);
+  // The freeze records the device that set it, or the empty string when
+  // none resolves: a device id that cannot be read must not turn an
+  // operator's stop into a failed command.
+  let deviceId = "";
+  try {
+    deviceId = resolveDeviceId(config);
+  } catch {
+    deviceId = "";
+  }
 
   try {
     const out = freezeVault(vault, {
       agent,
+      deviceId,
       ...(reason !== null ? { reason } : {}),
     });
     if (flags["json"]) {

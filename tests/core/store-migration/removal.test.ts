@@ -5,6 +5,7 @@
  * closed, the dated device-local archive, the doctor naming devices still
  * on the legacy layout, and a legacy directory that comes back.
  */
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawn } from "node:child_process";
 import {
@@ -95,6 +96,8 @@ function retire(machine: Machine, device: string): void {
 
 function doctorWarningCodes(vault: string): string[] {
   return runDoctor(vault, {
+    configPath: defaultConfigPath(),
+    env: process.env,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
   }).warnings.map((w) => w.code);
 }
@@ -118,6 +121,8 @@ describe("removing the legacy tree", () => {
     expect(existsSync(join(a.vault, "Brain"))).toBe(true);
 
     const result = runDoctor(a.vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     const pending = (result.uncertain ?? []).find((u) => u.code === LEGACY_DEVICES_PENDING_CODE);
@@ -139,8 +144,11 @@ describe("removing the legacy tree", () => {
       `${JSON.stringify({ ts: "2026-11-03T10:00:00Z", event_type: "note", text: "late" })}\n`,
     );
     const pending = (
-      runDoctor(a.vault, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess })
-        .uncertain ?? []
+      runDoctor(a.vault, {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      }).uncertain ?? []
     ).find((u) => u.code === LEGACY_DEVICES_PENDING_CODE);
     expect(pending?.message).toContain("dev-d");
   });
@@ -238,6 +246,8 @@ describe("removing the legacy tree", () => {
       '---\nid: pref-stale\nagent: "@stale-agent"\n---\n',
     );
     const result = runDoctor(a.vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     const back = result.warnings.find((w) => w.code === LEGACY_TREE_REAPPEARED_CODE);
@@ -610,6 +620,8 @@ describe("two first machines", () => {
     fleet.syncStore("dev-b", "dev-a");
     a.use();
     const warning = runDoctor(a.vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     }).warnings.find((w) => w.code === MIGRATION_DONE_TWICE_CODE);
     expect(warning?.message).toContain("dev-a and dev-b");
@@ -617,6 +629,8 @@ describe("two first machines", () => {
     b.use();
     expect(
       runDoctor(b.vault, {
+        configPath: defaultConfigPath(),
+        env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       }).warnings.map((w) => w.code),
     ).toContain(MIGRATION_DONE_TWICE_CODE);
@@ -633,6 +647,8 @@ describe("two first machines", () => {
     expect(runMigration(b.vault, FAST).ok).toBe(true);
     expect(
       runDoctor(b.vault, {
+        configPath: defaultConfigPath(),
+        env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       }).warnings.map((w) => w.code),
     ).not.toContain(MIGRATION_DONE_TWICE_CODE);

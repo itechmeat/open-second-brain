@@ -6,6 +6,7 @@
  * say why (`safe-fs.ts`, `store-open.ts`). An explicit store root outside
  * the vault keeps accepting a linked partition folder.
  */
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import {
   mkdtempSync,
@@ -135,6 +136,8 @@ describe("the vault's store folder", () => {
     expect(status["error"]).toBe(new LinkedVaultStoreFolderError(shared).message);
     const doctor = JSON.stringify(
       await runDoctor(a.vault, {
+        configPath: defaultConfigPath(),
+        env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       }),
     );

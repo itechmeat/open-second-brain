@@ -64,9 +64,9 @@ import {
   emitDegradationNotice,
 } from "./integrity/degradation.ts";
 import { vaultRelative } from "./path-safety.ts";
-import { type TransportReach } from "./graph/transport-reach.ts";
-import { remoteDenyVisibilityTokens } from "./graph/privacy-markers.ts";
-import { REMOTE_DENY_VISIBILITY_TOKEN, isRemotelyReadable } from "./graph/visibility.ts";
+import { type TransportReach } from "./paths/index.ts";
+import { remoteDenyVisibilityTokens } from "./paths/index.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN, isRemotelyReadable } from "./paths/index.ts";
 import type { FrontmatterMap, FrontmatterValue, VaultPage } from "./types.ts";
 import {
   SLUG_FALLBACK_HASH_LEN,

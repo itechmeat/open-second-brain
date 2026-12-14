@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 8656876 bytes
-# Maximum unpacked size: 29361722 bytes
+# Maximum packed size: 9075423 bytes
+# Maximum unpacked size: 30298725 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -1036,12 +1036,17 @@ src/core/brain/policy/blocks/storage.ts
 src/core/brain/policy/blocks/temporal.ts
 src/core/brain/policy/blocks/vault-scope.ts
 src/core/brain/policy/blocks/write-binding.ts
+src/core/brain/policy/board-settings.ts
 src/core/brain/policy/defaults.ts
+src/core/brain/policy/embedding-sunset.ts
 src/core/brain/policy/errors.ts
 src/core/brain/policy/field-checks.ts
 src/core/brain/policy/key-index.ts
 src/core/brain/policy/load.ts
 src/core/brain/policy/primary-agent.ts
+src/core/brain/policy/recoverability.ts
+src/core/brain/policy/rule-caps.ts
+src/core/brain/policy/schema-vocab.ts
 src/core/brain/policy/settings-entry-authority.ts
 src/core/brain/policy/settings-keys.ts
 src/core/brain/policy/settings-names.ts
@@ -1061,6 +1066,7 @@ src/core/brain/policy/signals/table-repair-and-doctor.ts
 src/core/brain/policy/signals/table-states.ts
 src/core/brain/policy/stance.ts
 src/core/brain/policy/validate.ts
+src/core/brain/policy/vault-map-document.ts
 src/core/brain/portability/bundle.ts
 src/core/brain/portability/codec.ts
 src/core/brain/portability/graph.ts
@@ -1413,6 +1419,7 @@ src/core/doctor-selftest.ts
 src/core/doctor.ts
 src/core/egress/consent-stamp.ts
 src/core/egress/guard.ts
+src/core/egress/literals.ts
 src/core/egress/registry.ts
 src/core/fs-atomic.ts
 src/core/fs-identity.ts
@@ -1425,6 +1432,8 @@ src/core/fs/git-discovery.ts
 src/core/fs/ignore.ts
 src/core/fs/index.ts
 src/core/fs/module.json
+src/core/fs/regular-file.ts
+src/core/fs/repository-root.ts
 src/core/fs/unexaminable.ts
 src/core/fs/vault-layout.ts
 src/core/graph/agent-scope.ts
@@ -1488,6 +1497,7 @@ src/core/integrity/degradation.ts
 src/core/integrity/digest.ts
 src/core/integrity/index.ts
 src/core/integrity/module.json
+src/core/integrity/safeguard.ts
 src/core/integrity/stamp.ts
 src/core/integrity/swept-read.ts
 src/core/lock-wait-allowance.ts
@@ -1505,11 +1515,25 @@ src/core/partner/codegraph-health.ts
 src/core/partner/codegraph-report.ts
 src/core/partner/codegraph.ts
 src/core/path-safety.ts
+src/core/paths/agent-identity.ts
+src/core/paths/agent-scope.ts
+src/core/paths/config-file.ts
+src/core/paths/config-values.ts
 src/core/paths/context.ts
+src/core/paths/freeze-lane.ts
+src/core/paths/harness.ts
 src/core/paths/index.ts
 src/core/paths/module.json
 src/core/paths/note-path.ts
+src/core/paths/platform-dirs.ts
+src/core/paths/privacy-markers.ts
+src/core/paths/scoped-rule-axis.ts
+src/core/paths/session-adapter.ts
+src/core/paths/skill-benchmark-path.ts
 src/core/paths/time.ts
+src/core/paths/transport-reach.ts
+src/core/paths/vault-pointer.ts
+src/core/paths/visibility.ts
 src/core/platform-dirs.ts
 src/core/process/run-program.ts
 src/core/project-manifests.ts
@@ -2004,6 +2028,7 @@ src/core/tags.ts
 src/core/text/fenced-lines.ts
 src/core/text/frontmatter.ts
 src/core/text/index.ts
+src/core/text/iso-time.ts
 src/core/text/module.json
 src/core/text/nearest-name.ts
 src/core/text/normalize.ts

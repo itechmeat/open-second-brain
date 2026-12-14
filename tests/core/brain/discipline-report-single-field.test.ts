@@ -53,7 +53,12 @@ describe("the block parser", () => {
   });
 });
 
-const human = (vault: string | null) => ({ vault, authority: "human" as const, agent: "t" });
+const human = (vault: string | null) => ({
+  vault,
+  authority: "human" as const,
+  agent: "t",
+  forgetDreamOwnerCheck: () => {},
+});
 
 describe("the settings writer", () => {
   test("a switched machine sets the shared fields one at a time", () => {

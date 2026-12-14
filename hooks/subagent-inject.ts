@@ -116,9 +116,9 @@ import {
 } from "../src/core/brain/path-constants.ts";
 import { readScopedRules } from "../src/core/brain/scoped-rules.ts";
 import { projectKeyOf } from "../src/core/brain/project-identity.ts";
-import { resolveHostScope } from "../src/core/brain/scope-identity.ts";
+import { resolveHostScope, type HostDeviceInput } from "../src/core/brain/scope-identity.ts";
 import { readStandingRules } from "../src/core/brain/standing-rules.ts";
-import { readDeviceId } from "../src/core/config.ts";
+import { ConfigReadError, readDeviceId, resolveDeviceId } from "../src/core/config.ts";
 import { configuredStore } from "../src/core/store/read/store-entities.ts";
 import { resolveHookTarget } from "./lib/hook-vault.ts";
 import { detectHookRuntime } from "./lib/detect.ts";
@@ -251,7 +251,15 @@ function scopedEvidencePaths(
   try {
     let host: { readonly host: string | null; readonly unreadable: boolean };
     try {
-      host = resolveHostScope(undefined);
+      const device: HostDeviceInput = (() => {
+        try {
+          return { kind: "resolved", deviceId: resolveDeviceId(undefined) };
+        } catch (err) {
+          if (err instanceof ConfigReadError) return { kind: "unreadable" };
+          throw err;
+        }
+      })();
+      host = resolveHostScope(device);
     } catch {
       host = { host: null, unreadable: true };
     }

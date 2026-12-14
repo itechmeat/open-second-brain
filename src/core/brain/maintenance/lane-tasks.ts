@@ -51,6 +51,8 @@ import { runRelinkAnchors, type RelinkAnchorsReport } from "./relink-anchors-tas
 export interface LaneTaskBuildOptions {
   readonly vault: string;
   readonly configPath?: string;
+  /** Environment record the dream claim grace resolves against. Required. */
+  readonly env: Readonly<Record<string, string | undefined>>;
   readonly searchConfig: ResolvedSearchConfig;
   readonly now: Date;
   /** Bypass a positive embedding cost gate for this run (`--force-cost`). */
@@ -139,7 +141,7 @@ export function buildLaneTasks(opts: LaneTaskBuildOptions): LaneTaskSet {
         // outcome), so a session's day check does not start a second one. A
         // claim another run holds throws lock contention here, before the
         // front door, as the pass lock refuses a second pass.
-        const releaseRunClaim = holdDreamRunClaim(opts.configPath);
+        const releaseRunClaim = holdDreamRunClaim(opts.configPath, opts.env);
         try {
           // The closed questions are produced and asked before the pass
           // (change `dream-closed-questions`, design D1); the lane runs live

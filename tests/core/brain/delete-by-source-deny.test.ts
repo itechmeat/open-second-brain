@@ -19,6 +19,7 @@
  * refusal.
  */
 
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   existsSync,
@@ -278,7 +279,8 @@ describe("the schema-mutation lane owes the same consult", () => {
         now: NOW,
         config: undefined,
         dbPath: undefined,
-        configPath: undefined,
+        configPath: defaultConfigPath(),
+        env: process.env,
         knownBasenames: new Set(),
         idIndex: new Map(),
         preferences: [],
@@ -301,7 +303,8 @@ describe("the doctor reports the covered lanes", () => {
       now: NOW,
       config: undefined,
       dbPath: undefined,
-      configPath: undefined,
+      configPath: defaultConfigPath(),
+      env: process.env,
       knownBasenames: new Set(),
       idIndex: new Map(),
       preferences: [],
