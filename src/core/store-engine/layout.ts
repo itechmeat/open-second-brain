@@ -69,6 +69,28 @@ export function partitionDir(root: string, partition: StorePartition): string {
   return join(root, partition);
 }
 
+/**
+ * Why `ref` is no reference to a stream of the store, or `null` when it is
+ * one: a known stream, with a ledger name exactly when it is the ledgers
+ * stream. The form of the ledger name is not judged here: a reader lists
+ * no shard under a name of the wrong form.
+ */
+export function streamRefProblem(ref: unknown): string | null {
+  if (typeof ref !== "object" || ref === null) return "is not an object";
+  const { stream, ledger } = ref as Record<string, unknown>;
+  if (typeof stream !== "string") return "needs a stream";
+  if (!(STORE_STREAMS as ReadonlyArray<string>).includes(stream)) {
+    return `names ${JSON.stringify(stream)}, which is not a stream of the store`;
+  }
+  if (stream === LEDGER_STREAM && typeof ledger !== "string") {
+    return `needs a ledger name with the ${LEDGER_STREAM} stream`;
+  }
+  if (stream !== LEDGER_STREAM && ledger !== undefined) {
+    return `takes no ledger name with the ${stream} stream`;
+  }
+  return null;
+}
+
 function streamSegments(ref: StreamRef): string[] {
   if (ref.stream === LEDGER_STREAM) {
     if (ref.ledger === undefined || !LEDGER_NAME_RE.test(ref.ledger)) {

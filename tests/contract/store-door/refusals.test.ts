@@ -169,6 +169,27 @@ describe("a handle refuses a partition it does not hold before any disk access",
     }
   });
 
+  test("a stream reference outside the store's streams is refused before any disk access", () => {
+    const handle = openStoreReadOnly(readContext(where));
+    try {
+      const seen = instrument();
+      for (const bad of [
+        { stream: "../private/events" },
+        { stream: "events", ledger: "pending" },
+        { stream: "ledgers" },
+      ]) {
+        expect(() => listShards(handle, "shared", bad as never)).toThrow(TypeError);
+        expect(() => listShardFiles(join(where.root, "shared"), bad as never)).toThrow(TypeError);
+      }
+      expect(seen.calls()).toBe(0);
+      expect(listShards(handle, "shared", { stream: "ledgers", ledger: "Not A Ledger" })).toEqual(
+        [],
+      );
+    } finally {
+      handle.close();
+    }
+  });
+
   test("an absolute or parent-relative selector is refused", () => {
     const handle = openStoreReadOnly(readContext(where));
     try {

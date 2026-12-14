@@ -28,6 +28,7 @@ import {
   isShardFileName,
   LEDGER_NAME_RE,
   partitionDir,
+  streamRefProblem,
   type StorePartition,
   type StreamRef,
 } from "./layout.ts";
@@ -93,9 +94,8 @@ function listIn(partitionRoot: string, ref: StreamRef): ShardEntry[] {
 }
 
 function assertRef(ref: StreamRef): void {
-  if (typeof ref !== "object" || ref === null || typeof ref.stream !== "string") {
-    throw new TypeError("a stream reference needs a stream");
-  }
+  const problem = streamRefProblem(ref);
+  if (problem !== null) throw new TypeError(`a stream reference ${problem}`);
 }
 
 function assertRange(options: ReadShardOptions | undefined): void {
