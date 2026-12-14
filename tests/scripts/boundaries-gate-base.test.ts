@@ -373,6 +373,23 @@ function git(root: string, args: string[]): void {
   if (result.status !== 0) throw new Error(`git ${args.join(" ")}: ${result.stderr}`);
 }
 
+/** `GATE_TREE` with its first recording, committed as the base `HEAD`. */
+function committedGateTree(): string {
+  const root = treeOf(GATE_TREE);
+  expect(update(root).code).toBe(0);
+  git(root, ["init", "-q"]);
+  git(root, ["add", "-A"]);
+  git(root, ["commit", "-q", "-m", "base"]);
+  return root;
+}
+
+/** Write a move plan to a fresh temporary file and return its path. */
+function writePlan(plan: Readonly<Record<string, unknown>>): string {
+  const path = join(mkTemp("o2b-move-plan-"), "plan.json");
+  writeFileSync(path, JSON.stringify(plan), "utf8");
+  return path;
+}
+
 describe("a base read from git", () => {
   test("case 20: a base revision with a path beyond ASCII", () => {
     const root = copyOf(BASE);
@@ -605,16 +622,51 @@ describe("succession by a move plan", () => {
     expect(run(root, ["--update", "--base", "HEAD"]).code).toBe(0);
     expect(run(root, ["--check", "--base", "HEAD"]).code).toBe(0);
   });
+
+  test("the L4 entry of a flat-root file the plan moves into a module ends", () => {
+    const root = committedGateTree();
+    move(root, "src/core/flat.ts", "src/core/z/flat.ts", `export const moved = 1;\n`);
+    const planPath = writePlan({
+      moves: [{ from: "src/core/flat.ts", to: "src/core/z/flat.ts" }],
+      resources: [],
+      located: [],
+      manual: [],
+    });
+    expect(run(root, ["--update", "--base", "HEAD", "--plan", planPath]).code).toBe(0);
+    expect(boundariesOf(root)["boundaries/baseline/core.jsonl"]).toBeUndefined();
+    expect(boundariesOf(root)["boundaries/baseline/core/z.jsonl"]).toBeUndefined();
+    const withPlan = run(root, ["--check", "--base", "HEAD", "--plan", planPath]);
+    expect(withPlan.code).toBe(0);
+    expect(withPlan.findings).toEqual([]);
+  });
+
+  test("a shim plan maps the entry to its destination for the update and the check", () => {
+    const root = committedGateTree();
+    const body = read(root, "src/core/x/up.ts");
+    write(root, { "src/core/x/up.ts": shim("../y/up.ts"), "src/core/y/up.ts": body });
+    const planPath = writePlan({
+      until: "every importer imports the new path",
+      moves: [{ from: "src/core/x/up.ts", to: "src/core/y/up.ts" }],
+    });
+    expect(run(root, ["--update", "--base", "HEAD", "--plan", planPath]).code).toBe(0);
+    expect(boundariesOf(root)["boundaries/baseline/core/y.jsonl"]).toBe(
+      `{"rule":"Y2","file":"src/core/y/up.ts","target":"src/cli/main.ts"}\n`,
+    );
+    const withPlan = run(root, ["--check", "--base", "HEAD", "--plan", planPath]);
+    expect(withPlan.code).toBe(0);
+    expect(withPlan.findings).toEqual([]);
+  });
 });
 
-describe("the measure comparison under a direct plan", () => {
+describe("the measure comparison under a move plan", () => {
   const MAIN = "src/cli/main.ts";
   const A = "src/core/a/a.ts";
   const K = "src/core/k/k.ts";
   const K3 = "src/core/k3/k.ts";
   const X = "src/core/x/x.ts";
 
-  test("a direct plan makes the mapping alone the succession, with no shim map", () => {
+  /** The saved base of the comparison and a head that moves K and leaves a shim at A. */
+  function shimmedHead(): { readonly dir: string; readonly head: string } {
     const base = treeOf({
       "docs/module-catalogue.json": catalogue(),
       [MAIN]: `import { a } from "../core/a/a.ts";\nexport const main = a;\n`,
@@ -632,6 +684,11 @@ describe("the measure comparison under a direct plan", () => {
       [A]: shim("../x/x.ts"),
       [X]: `import { k } from "../k3/k.ts";\nexport const a = k;\n`,
     });
+    return { dir, head };
+  }
+
+  test("a direct plan makes the mapping alone the succession, with no shim map", () => {
+    const { dir, head } = shimmedHead();
     const plan = join(mkTemp("o2b-measure-plan-"), "direct.json");
     writeFileSync(
       plan,
@@ -647,5 +704,16 @@ describe("the measure comparison under a direct plan", () => {
     expect(result.code).toBe(1);
     const added = result.stdout.split("\n").filter((line) => line.startsWith("added "));
     expect(added).toEqual([`added ${MAIN} ${X}`]);
+  });
+
+  test("a shim plan keeps the shim map beside its own mapping", () => {
+    const { dir, head } = shimmedHead();
+    const plan = writePlan({
+      until: "every importer imports the new path",
+      moves: [{ from: K, to: K3 }],
+    });
+    const result = run(head, ["--measure", "--compare", dir, "--plan", plan]);
+    expect(result.stdout.split("\n").filter((line) => line.startsWith("added "))).toEqual([]);
+    expect(result.code).toBe(0);
   });
 });
