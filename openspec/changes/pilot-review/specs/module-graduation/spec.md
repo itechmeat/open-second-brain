@@ -37,12 +37,17 @@ A page `docs/module-graduation.md` SHALL hold the admission conditions of a grad
 
 ### Requirement: The report states the level of every declared module
 
-The boundaries report SHALL state, under a higher schema number, the level of each declared module and the number of graduated modules. A declared module SHALL be graduated exactly when the five conditions of rule G2 of the module conventions hold, and declared otherwise; a declaration whose fields cannot be used SHALL have the level `invalid` and be counted apart.
+The boundaries report SHALL state, under a higher schema number, the level of each placed declaration and the numbers of graduated modules and of invalid declarations; its number of declared modules SHALL count every placed declaration. A module SHALL be graduated exactly when the five conditions of rule G2 of the module conventions hold, declared otherwise, and `invalid` when the fields of its declaration cannot be used.
 
 #### Scenario: The tree after this change
 
 - **WHEN** the report runs on the tree this change leaves
-- **THEN** it states five declared modules, each at the level declared, and no graduated module
+- **THEN** it states five declared modules, each at the level declared, no graduated module and no invalid declaration
+
+#### Scenario: A declaration with a defect of form
+
+- **WHEN** the only declaration of a tree is an empty object
+- **THEN** the report gives it the level invalid, counts one invalid declaration, and still counts one declared module
 
 #### Scenario: A test still imports an inner file
 
@@ -136,6 +141,11 @@ A committed command SHALL print, for one module, its files, the files its row pl
 - **WHEN** an outside importer is both reachable from the module and planned for a module that may not import it
 - **THEN** the command gives it the class reachable, the first class in the stated order
 
+#### Scenario: A name only tests use
+
+- **WHEN** a name of the module is imported only by files under `tests/`, or by development scripts the package does not ship
+- **THEN** the command gives those importers the class development, which is never eligible, and prints no door line for the name
+
 #### Scenario: A row without its root
 
 - **WHEN** the command runs for a catalogue row whose root does not exist yet
@@ -143,17 +153,22 @@ A committed command SHALL print, for one module, its files, the files its row pl
 
 ### Requirement: Load points are saved for a tree or a revision
 
-The command SHALL save the set of files each load point loads, for the working tree or for a named git revision.
+The command SHALL save the set of files each load point loads, with the import graph and the cut list the comparison needs, for the working tree or for a named git revision. A load set SHALL follow relative imports among the files under `hooks/` as well as into `src/`.
 
 #### Scenario: What a load point is
 
 - **WHEN** the listing is saved
 - **THEN** it holds `src/cli/main.ts`, `src/mcp/index.ts`, `src/openclaw/index.ts`, every top-level file of `hooks/` and the literal target of every dynamic import in a file under `src/` or `hooks/`, each with its sorted set of files
 
+#### Scenario: A hook that reaches the source through a helper
+
+- **WHEN** a top-level hook imports a helper under `hooks/lib/` that imports a source file, and another hook imports a helper by a literal dynamic import
+- **THEN** the first hook's saved set holds the helper and the source file, and the dynamically imported helper is a load point of its own
+
 #### Scenario: The base of a change
 
 - **WHEN** the listing is saved with a named git revision
-- **THEN** it measures the tracked files of that revision with the current code, and leaves the working tree untouched
+- **THEN** it measures the tracked files of that revision with the current code, saves that revision's cut list, and leaves the working tree untouched
 
 ### Requirement: Load points are compared as sets
 
@@ -185,7 +200,12 @@ An accept file SHALL map load points to sorted lists of unique files, and the co
 
 ### Requirement: The comparison covers new load points and the cycle figures
 
-The comparison SHALL list every load point that is new or gains a dynamic importer, with its count and its files, and SHALL report a finding when the number of declared modules changed by other than the stated number, when unlisted proposals or proposals grew, or when a planned module became a member of a module cycle in an edge set where it was none. Both trees SHALL be measured with the catalogue of the later tree.
+The comparison SHALL list every load point that is new or gains a dynamic importer, with its count and its files, and SHALL report a finding when the number of declared modules changed by other than the stated number, when unlisted proposals or proposals grew, or when a planned module joined a module cycle of an edge set. Both trees SHALL use the later tree's catalogue, each saved file read at the path that succeeds it.
+
+#### Scenario: A hook that takes the door at its dynamic import
+
+- **WHEN** a hook's literal dynamic import of an inner file of a module is pointed at the module's door
+- **THEN** the comparison lists the door with its count as a load point that is new or gains a dynamic importer, and reports no added file at the hook
 
 #### Scenario: A new demand point
 
@@ -194,13 +214,18 @@ The comparison SHALL list every load point that is new or gains a dynamic import
 
 #### Scenario: An import that closes a module cycle
 
-- **WHEN** a change adds an import from a lower planned module to a higher one that already reaches it
+- **WHEN** a change adds an import from a lower planned module that is a member of no module cycle in that edge set to a higher one that already reaches it
 - **THEN** the comparison names the new proposal and the new cycle member and exits 1, although the report and the cycles form both exit 0
 
 #### Scenario: An unlisted proposal
 
 - **WHEN** a change adds an import that the cycles form proposes to cut and the cut list does not list it
-- **THEN** the comparison reports the grown unlisted figure and exits 1
+- **THEN** the comparison reports that the number of unlisted proposals grew and exits 1
+
+#### Scenario: A relocation that drops a feeder unit
+
+- **WHEN** a relocation moves the files of a feeder unit of a row in a module cycle into the root, leaves a validated shim at each old path, and the later catalogue no longer names that unit
+- **THEN** the comparison reads the saved files at their new paths, with the same owner, and reports no new cycle member and no new proposal
 
 ### Requirement: A contract page has a checked shape
 

@@ -33,7 +33,12 @@ The document SHALL define a load point and the set of files it loads, and SHALL 
 #### Scenario: What a load point loads
 
 - **WHEN** a reader asks which files a load point loads
-- **THEN** the document says: the point itself and every file reached from it by static value edges, with type-only edges ignored and each literal dynamic import target counted as a load point of its own
+- **THEN** the document says: the point itself and every file reached from it by static value edges, following relative specifiers to files under `src/` and `hooks/`, with type-only edges ignored and each literal dynamic import target counted as a load point of its own
+
+#### Scenario: A hook that reaches the source through a helper
+
+- **WHEN** a top-level hook imports a helper under `hooks/lib/` that imports source files
+- **THEN** the document counts the helper and those source files in the hook's load set
 
 ### Requirement: Exceptions to Review rules are kept with the module
 
@@ -116,6 +121,11 @@ The document SHALL state that a relocation and a behaviour change never share a 
 
 - **WHEN** a contributor wants the move and the rewrite of the importers in one pull request
 - **THEN** the document permits it, lets the rewrite change only the import specifiers of the importers, keeps the shims until a later pull request removes them, and forbids removing a shim in the pull request that creates it
+
+#### Scenario: A claim into a declared module
+
+- **WHEN** a relocation moves a file into a module that is already declared
+- **THEN** the document keeps every importer outside that module on the shim, with the edge recorded when the shim was created, until a later pull request moves it to the door under the load rule, and never rewrites it to the inner path
 
 #### Scenario: A moved file that another declaration excepts
 
