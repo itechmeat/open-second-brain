@@ -1,0 +1,152 @@
+{
+  "checks": [
+    {
+      "id": "unheldBatch",
+      "kind": "invariant",
+      "file": "model.qnt",
+      "main": "unheldBatchModel",
+      "name": "unheldBatch",
+      "maxSteps": 7
+    },
+    {
+      "id": "unheldBatch-control",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "unheldBatchControl",
+      "name": "unheldBatch",
+      "maxSteps": 7,
+      "guards": "unheldBatch"
+    },
+    {
+      "id": "unheldBatch-witness",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "unheldBatchModel",
+      "name": "unheldBatchUnreached",
+      "maxSteps": 7,
+      "guards": "unheldBatch"
+    },
+    {
+      "id": "restartStamps",
+      "kind": "invariant",
+      "file": "model.qnt",
+      "main": "restartStampsModel",
+      "name": "restartStamps",
+      "maxSteps": 9
+    },
+    {
+      "id": "restartStamps-control",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "restartStampsControl",
+      "name": "restartStamps",
+      "maxSteps": 9,
+      "guards": "restartStamps"
+    },
+    {
+      "id": "restartStamps-witness",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "restartStampsModel",
+      "name": "restartStampsUnreached",
+      "maxSteps": 9,
+      "guards": "restartStamps"
+    },
+    {
+      "id": "concurrentStamps",
+      "kind": "invariant",
+      "file": "model.qnt",
+      "main": "concurrentStampsModel",
+      "name": "concurrentStamps",
+      "maxSteps": 10
+    },
+    {
+      "id": "concurrentStamps-control",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "concurrentStampsControl",
+      "name": "concurrentStamps",
+      "maxSteps": 10,
+      "guards": "concurrentStamps"
+    },
+    {
+      "id": "concurrentStamps-assumption",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "concurrentStampsStale",
+      "name": "concurrentStamps",
+      "maxSteps": 10,
+      "guards": "concurrentStamps"
+    },
+    {
+      "id": "concurrentStamps-witness",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "concurrentStampsModel",
+      "name": "concurrentStampsUnreached",
+      "maxSteps": 10,
+      "guards": "concurrentStamps"
+    },
+    {
+      "id": "concurrentStamps-takeover",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "concurrentStampsModel",
+      "name": "shardTakeoverUnreached",
+      "maxSteps": 10,
+      "guards": "concurrentStamps"
+    },
+    {
+      "id": "replyOrder",
+      "kind": "invariant",
+      "file": "model.qnt",
+      "main": "replyOrderModel",
+      "name": "replyOrder",
+      "maxSteps": 7
+    },
+    {
+      "id": "replyOrder-control",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "replyOrderControl",
+      "name": "replyOrder",
+      "maxSteps": 7,
+      "guards": "replyOrder"
+    },
+    {
+      "id": "replyOrder-witness",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "replyOrderModel",
+      "name": "replyOrderUnreached",
+      "maxSteps": 7,
+      "guards": "replyOrder"
+    },
+    {
+      "id": "pendingBody",
+      "kind": "invariant",
+      "file": "model.qnt",
+      "main": "pendingBodyModel",
+      "name": "pendingBody",
+      "maxSteps": 5
+    },
+    {
+      "id": "pendingBody-control",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "pendingBodyControl",
+      "name": "pendingBody",
+      "maxSteps": 5,
+      "guards": "pendingBody"
+    },
+    {
+      "id": "pendingBody-witness",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "pendingBodyModel",
+      "name": "pendingBodyUnreached",
+      "maxSteps": 5,
+      "guards": "pendingBody"
+    }
+  ]
+}

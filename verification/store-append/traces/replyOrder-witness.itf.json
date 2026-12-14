@@ -1,0 +1,2133 @@
+{
+  "#meta": {
+    "format": "ITF",
+    "status": "violation"
+  },
+  "vars": [
+    "replyOrderModel::appendMachine::disk",
+    "replyOrderModel::appendMachine::ws",
+    "replyOrderModel::appendMachine::env",
+    "replyOrderModel::appendMachine::hist",
+    "replyOrderModel::appendMachine::last",
+    "mbt::actionTaken",
+    "mbt::nondetPicks"
+  ],
+  "states": [
+    {
+      "#meta": {
+        "index": 0
+      },
+      "mbt::actionTaken": "init",
+      "mbt::nondetPicks": {
+        "h": {
+          "tag": "Some",
+          "value": {
+            "#set": ["private", "shared"]
+          }
+        },
+        "l": {
+          "tag": "None",
+          "value": {
+            "#tup": []
+          }
+        },
+        "r": {
+          "tag": "None",
+          "value": {
+            "#tup": []
+          }
+        },
+        "t": {
+          "tag": "Some",
+          "value": {
+            "#bigint": "6"
+          }
+        },
+        "w": {
+          "tag": "None",
+          "value": {
+            "#tup": []
+          }
+        }
+      },
+      "replyOrderModel::appendMachine::disk": {
+        "blobs": {
+          "#set": []
+        },
+        "clockHolder": {
+          "#bigint": "-1"
+        },
+        "durable": {
+          "c": {
+            "#bigint": "0"
+          },
+          "p": {
+            "#bigint": "0"
+          }
+        },
+        "gotBlobs": {
+          "#set": []
+        },
+        "gotLines": {
+          "#set": []
+        },
+        "held": {
+          "#set": ["private", "shared"]
+        },
+        "lines": {
+          "#set": []
+        },
+        "peerBlobs": {
+          "#set": []
+        },
+        "peerLines": {
+          "#set": []
+        },
+        "shardHolder": {
+          "#map": [
+            [
+              "private",
+              {
+                "#bigint": "-1"
+              }
+            ],
+            [
+              "shared",
+              {
+                "#bigint": "-1"
+              }
+            ]
+          ]
+        },
+        "visible": {
+          "c": {
+            "#bigint": "0"
+          },
+          "p": {
+            "#bigint": "0"
+          }
+        }
+      },
+      "replyOrderModel::appendMachine::env": {
+        "epoch": {
+          "#bigint": "0"
+        },
+        "wall": {
+          "#bigint": "6"
+        }
+      },
+      "replyOrderModel::appendMachine::hist": {
+        "acks": {
+          "#set": []
+        },
+        "blobWrites": {
+          "#set": []
+        },
+        "rejected": {
+          "#set": []
+        },
+        "resumed": {
+          "#set": []
+        },
+        "views": {
+          "#set": []
+        }
+      },
+      "replyOrderModel::appendMachine::last": {
+        "act": "init",
+        "who": {
+          "#bigint": "-1"
+        }
+      },
+      "replyOrderModel::appendMachine::ws": {
+        "#map": [
+          [
+            {
+              "#bigint": "-1"
+            },
+            {
+              "floor": {
+                "c": {
+                  "#bigint": "0"
+                },
+                "p": {
+                  "#bigint": "0"
+                }
+              },
+              "local": {
+                "c": {
+                  "#bigint": "0"
+                },
+                "p": {
+                  "#bigint": "0"
+                }
+              },
+              "lostShard": false,
+              "next": {
+                "#bigint": "0"
+              },
+              "peeked": false,
+              "phase": "absent",
+              "readAt": {
+                "#set": []
+              },
+              "readBy": {
+                "#set": []
+              },
+              "stamps": [],
+              "waited": false,
+              "wallAt": {
+                "#bigint": "0"
+              }
+            }
+          ],
+          [
+            {
+              "#bigint": "1"
+            },
+            {
+              "floor": {
+                "c": {
+                  "#bigint": "0"
+                },
+                "p": {
+                  "#bigint": "0"
+                }
+              },
+              "local": {
+                "c": {
+                  "#bigint": "0"
+                },
+                "p": {
+                  "#bigint": "0"
+                }
+              },
+              "lostShard": false,
+              "next": {
+                "#bigint": "0"
+              },
+              "peeked": false,
+              "phase": "new",
+              "readAt": {
+                "#set": []
+              },
+              "readBy": {
+                "#set": []
+              },
+              "stamps": [],
+              "waited": false,
+              "wallAt": {
+                "#bigint": "0"
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "#meta": {
+        "index": 1
+      },
+      "mbt::actionTaken": "peerWrite",
+      "mbt::nondetPicks": {
+        "h": {
+          "tag": "None",
+          "value": {
+            "#tup": []
+          }
+        },
+        "l": {
+          "tag": "None",
+          "value": {
+            "#tup": []
+          }
+        },
+        "r": {
+          "tag": "Some",
+          "value": {
+            "occ": {
+              "#bigint": "100"
+            },
+            "payload": "z",
+            "spill": false,
+            "stamp": {
+              "c": {
+                "#bigint": "0"
+              },
+              "p": {
+                "#bigint": "8"
+              }
+            }
+          }
+        },
+        "t": {
+          "tag": "None",
+          "value": {
+            "#tup": []
+          }
+        },
+        "w": {
+          "tag": "None",
+          "value": {
+            "#tup": []
+          }
+        }
+      },
+      "replyOrderModel::appendMachine::disk": {
+        "blobs": {
+          "#set": []
+        },
+        "clockHolder": {
+          "#bigint": "-1"
+        },
+        "durable": {
+          "c": {
+            "#bigint": "0"
+          },
+          "p": {
+            "#bigint": "0"
+          }
+        },
+        "gotBlobs": {
+          "#set": []
+        },
+        "gotLines": {
+          "#set": []
+        },
+        "held": {
+          "#set": ["private", "shared"]
+        },
+        "lines": {
+          "#set": []
+        },
+        "peerBlobs": {
+          "#set": []
+        },
+        "peerLines": {
+          "#set": [
+            {
+              "blob": false,
+              "dev": "peer",
+              "occ": {
+                "#bigint": "100"
+              },
+              "part": "shared",
+              "payload": "z",
+              "stamp": {
+                "c": {
+                  "#bigint": "0"
+                },
+                "p": {
+                  "#bigint": "8"
+                }
+              }
+            }
+          ]
+        },
+        "shardHolder": {
+          "#map": [
+            [
+              "private",
+              {
+                "#bigint": "-1"
+              }
+            ],
+            [
+              "shared",
+              {
+                "#bigint": "-1"
+              }
+            ]
+          ]
+        },
+        "visible": {
+          "c": {
+            "#bigint": "0"
+          },
+          "p": {
+            "#bigint": "0"
+          }
+        }
+      },
+      "replyOrderModel::appendMachine::env": {
+        "epoch": {
+          "#bigint": "0"
+        },
+        "wall": {
+          "#bigint": "6"
+        }
+      },
+      "replyOrderModel::appendMachine::hist": {
+        "acks": {
+          "#set": []
+        },
+        "blobWrites": {
+          "#set": []
+        },
+        "rejected": {
+          "#set": []
+        },
+        "resumed": {
+          "#set": []
+        },
+        "views": {
+          "#set": []
+        }
+      },
+      "replyOrderModel::appendMachine::last": {
+        "act": "peerWrite",
+        "who": {
+          "#bigint": "-1"
+        }
+      },
+      "replyOrderModel::appendMachine::ws": {
+        "#map": [
+          [
+            {
+              "#bigint": "-1"
+            },
+            {
+              "floor": {
+                "c": {
+                  "#bigint": "0"
+                },
+                "p": {
+                  "#bigint": "0"
+                }
+              },
+              "local": {
+                "c": {
+                  "#bigint": "0"
+                },
+                "p": {
+                  "#bigint": "0"
+                }
+              },
+              "lostShard": false,
+              "next": {
+                "#bigint": "0"
+              },
+              "peeked": false,
+              "phase": "absent",
+              "readAt": {
+                "#set": []
+              },
+              "readBy": {
+                "#set": []
+              },
+              "stamps": [],
+              "waited": false,
+              "wallAt": {
+                "#bigint": "0"
+              }
+            }
+          ],
+          [
+            {
+              "#bigint": "1"
+            },
+            {
+              "floor": {
+                "c": {
+                  "#bigint": "0"
+                },
+                "p": {
+                  "#bigint": "0"
+                }
+              },
+              "local": {
+                "c": {
+                  "#bigint": "0"
+                },
+                "p": {
+                  "#bigint": "0"
+                }
+              },
+              "lostShard": false,
+              "next": {
+                "#bigint": "0"
+              },
+              "peeked": false,
+              "phase": "new",
+              "readAt": {
+                "#set": []
+              },
+              "readBy": {
+                "#set": []
+              },
+              "stamps": [],
+              "waited": false,
+              "wallAt": {
+                "#bigint": "0"
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "#meta": {
+        "index": 2
+      },
+      "mbt::actionTaken": "deliverLine",
+      "mbt::nondetPicks": {
+        "h": {
+          "tag": "None",
+          "value": {
+            "#tup": []
+          }
+        },
+        "l": {
+          "tag": "Some",
+          "value": {
+            "blob": false,
+            "dev": "peer",
+            "occ": {
+              "#bigint": "100"
+            },
+            "part": "shared",
+            "payload": "z",
+            "stamp": {
+              "c": {
+                "#bigint": "0"
+              },
+              "p": {
+                "#bigint": "8"
+              }
+            }
+          }
+        },
+        "r": {
+          "tag": "None",
+          "value": {
+            "#tup": []
+          }
+        },
+        "t": {
+          "tag": "None",
+          "value": {
+            "#tup": []
+          }
+        },
+        "w": {
+          "tag": "None",
+          "value": {
+            "#tup": []
+          }
+        }
+      },
+      "replyOrderModel::appendMachine::disk": {
+        "blobs": {
+          "#set": []
+        },
+        "clockHolder": {
+          "#bigint": "-1"
+        },
+        "durable": {
+          "c": {
+            "#bigint": "0"
+          },
+          "p": {
+            "#bigint": "0"
+          }
+        },
+        "gotBlobs": {
+          "#set": []
+        },
+        "gotLines": {
+          "#set": [
+            {
+              "blob": false,
+              "dev": "peer",
+              "occ": {
+                "#bigint": "100"
+              },
+              "part": "shared",
+              "payload": "z",
+              "stamp": {
+                "c": {
+                  "#bigint": "0"
+                },
+                "p": {
+                  "#bigint": "8"
+                }
+              }
+            }
+          ]
+        },
+        "held": {
+          "#set": ["private", "shared"]
+        },
+        "lines": {
+          "#set": []
+        },
+        "peerBlobs": {
+          "#set": []
+        },
+        "peerLines": {
+          "#set": [
+            {
+              "blob": false,
+              "dev": "peer",
+              "occ": {
+                "#bigint": "100"
+              },
+              "part": "shared",
+              "payload": "z",
+              "stamp": {
+                "c": {
+                  "#bigint": "0"
+                },
+                "p": {
+                  "#bigint": "8"
+                }
+              }
+            }
+          ]
+        },
+        "shardHolder": {
+          "#map": [
+            [
+              "private",
+              {
+                "#bigint": "-1"
+              }
+            ],
+            [
+              "shared",
+              {
+                "#bigint": "-1"
+              }
+            ]
+          ]
+        },
+        "visible": {
+          "c": {
+            "#bigint": "0"
+          },
+          "p": {
+            "#bigint": "0"
+          }
+        }
+      },
+      "replyOrderModel::appendMachine::env": {
+        "epoch": {
+          "#bigint": "0"
+        },
+        "wall": {
+          "#bigint": "6"
+        }
+      },
+      "replyOrderModel::appendMachine::hist": {
+        "acks": {
+          "#set": []
+        },
+        "blobWrites": {
+          "#set": []
+        },
+        "rejected": {
+          "#set": []
+        },
+        "resumed": {
+          "#set": []
+        },
+        "views": {
+          "#set": []
+        }
+      },
+      "replyOrderModel::appendMachine::last": {
+        "act": "deliverLine",
+        "who": {
+          "#bigint": "-1"
+        }
+      },
+      "replyOrderModel::appendMachine::ws": {
+        "#map": [
+          [
+            {
+              "#bigint": "-1"
+            },
+            {
+              "floor": {
+                "c": {
+                  "#bigint": "0"
+                },
+                "p": {
+                  "#bigint": "0"
+                }
+              },
+              "local": {
+                "c": {
+                  "#bigint": "0"
+                },
+                "p": {
+                  "#bigint": "0"
+                }
+              },
+              "lostShard": false,
+              "next": {
+                "#bigint": "0"
+              },
+              "peeked": false,
+              "phase": "absent",
+              "readAt": {
+                "#set": []
+              },
+              "readBy": {
+                "#set": []
+              },
+              "stamps": [],
+              "waited": false,
+              "wallAt": {
+                "#bigint": "0"
+              }
+            }
+          ],
+          [
+            {
+              "#bigint": "1"
+            },
+            {
+              "floor": {
+                "c": {
+                  "#bigint": "0"
+                },
+                "p": {
+                  "#bigint": "0"
+                }
+              },
+              "local": {
+                "c": {
+                  "#bigint": "0"
+                },
+                "p": {
+                  "#bigint": "0"
+                }
+              },
+              "lostShard": false,
+              "next": {
+                "#bigint": "0"
+              },
+              "peeked": false,
+              "phase": "new",
+              "readAt": {
+                "#set": []
+              },
+              "readBy": {
+                "#set": []
+              },
+              "stamps": [],
+              "waited": false,
+              "wallAt": {
+                "#bigint": "0"
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "#meta": {
+        "index": 3
+      },
+      "mbt::actionTaken": "observe",
+      "mbt::nondetPicks": {
+        "h": {
+          "tag": "None",
+          "value": {
+            "#tup": []
+          }
+        },
+        "l": {
+          "tag": "Some",
+          "value": {
+            "blob": false,
+            "dev": "peer",
+            "occ": {
+              "#bigint": "100"
+            },
+            "part": "shared",
+            "payload": "z",
+            "stamp": {
+              "c": {
+                "#bigint": "0"
+              },
+              "p": {
+                "#bigint": "8"
+              }
+            }
+          }
+        },
+        "r": {
+          "tag": "None",
+          "value": {
+            "#tup": []
+          }
+        },
+        "t": {
+          "tag": "None",
+          "value": {
+            "#tup": []
+          }
+        },
+        "w": {
+          "tag": "Some",
+          "value": {
+            "#bigint": "1"
+          }
+        }
+      },
+      "replyOrderModel::appendMachine::disk": {
+        "blobs": {
+          "#set": []
+        },
+        "clockHolder": {
+          "#bigint": "-1"
+        },
+        "durable": {
+          "c": {
+            "#bigint": "0"
+          },
+          "p": {
+            "#bigint": "0"
+          }
+        },
+        "gotBlobs": {
+          "#set": []
+        },
+        "gotLines": {
+          "#set": [
+            {
+              "blob": false,
+              "dev": "peer",
+              "occ": {
+                "#bigint": "100"
+              },
+              "part": "shared",
+              "payload": "z",
+              "stamp": {
+                "c": {
+                  "#bigint": "0"
+                },
+                "p": {
+                  "#bigint": "8"
+                }
+              }
+            }
+          ]
+        },
+        "held": {
+          "#set": ["private", "shared"]
+        },
+        "lines": {
+          "#set": []
+        },
+        "peerBlobs": {
+          "#set": []
+        },
+        "peerLines": {
+          "#set": [
+            {
+              "blob": false,
+              "dev": "peer",
+              "occ": {
+                "#bigint": "100"
+              },
+              "part": "shared",
+              "payload": "z",
+              "stamp": {
+                "c": {
+                  "#bigint": "0"
+                },
+                "p": {
+                  "#bigint": "8"
+                }
+              }
+            }
+          ]
+        },
+        "shardHolder": {
+          "#map": [
+            [
+              "private",
+              {
+                "#bigint": "-1"
+              }
+            ],
+            [
+              "shared",
+              {
+                "#bigint": "-1"
+              }
+            ]
+          ]
+        },
+        "visible": {
+          "c": {
+            "#bigint": "0"
+          },
+          "p": {
+            "#bigint": "0"
+          }
+        }
+      },
+      "replyOrderModel::appendMachine::env": {
+        "epoch": {
+          "#bigint": "0"
+        },
+        "wall": {
+          "#bigint": "6"
+        }
+      },
+      "replyOrderModel::appendMachine::hist": {
+        "acks": {
+          "#set": []
+        },
+        "blobWrites": {
+          "#set": []
+        },
+        "rejected": {
+          "#set": []
+        },
+        "resumed": {
+          "#set": []
+        },
+        "views": {
+          "#set": []
+        }
+      },
+      "replyOrderModel::appendMachine::last": {
+        "act": "observe",
+        "who": {
+          "#bigint": "1"
+        }
+      },
+      "replyOrderModel::appendMachine::ws": {
+        "#map": [
+          [
+            {
+              "#bigint": "-1"
+            },
+            {
+              "floor": {
+                "c": {
+                  "#bigint": "0"
+                },
+                "p": {
+                  "#bigint": "0"
+                }
+              },
+              "local": {
+                "c": {
+                  "#bigint": "0"
+                },
+                "p": {
+                  "#bigint": "0"
+                }
+              },
+              "lostShard": false,
+              "next": {
+                "#bigint": "0"
+              },
+              "peeked": false,
+              "phase": "absent",
+              "readAt": {
+                "#set": []
+              },
+              "readBy": {
+                "#set": []
+              },
+              "stamps": [],
+              "waited": false,
+              "wallAt": {
+                "#bigint": "0"
+              }
+            }
+          ],
+          [
+            {
+              "#bigint": "1"
+            },
+            {
+              "floor": {
+                "c": {
+                  "#bigint": "0"
+                },
+                "p": {
+                  "#bigint": "8"
+                }
+              },
+              "local": {
+                "c": {
+                  "#bigint": "0"
+                },
+                "p": {
+                  "#bigint": "0"
+                }
+              },
+              "lostShard": false,
+              "next": {
+                "#bigint": "0"
+              },
+              "peeked": false,
+              "phase": "new",
+              "readAt": {
+                "#set": []
+              },
+              "readBy": {
+                "#set": [
+                  {
+                    "c": {
+                      "#bigint": "0"
+                    },
+                    "p": {
+                      "#bigint": "8"
+                    }
+                  }
+                ]
+              },
+              "stamps": [],
+              "waited": false,
+              "wallAt": {
+                "#bigint": "0"
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "#meta": {
+        "index": 4
+      },
+      "mbt::actionTaken": "acquire",
+      "mbt::nondetPicks": {
+        "h": {
+          "tag": "None",
+          "value": {
+            "#tup": []
+          }
+        },
+        "l": {
+          "tag": "None",
+          "value": {
+            "#tup": []
+          }
+        },
+        "r": {
+          "tag": "None",
+          "value": {
+            "#tup": []
+          }
+        },
+        "t": {
+          "tag": "None",
+          "value": {
+            "#tup": []
+          }
+        },
+        "w": {
+          "tag": "Some",
+          "value": {
+            "#bigint": "1"
+          }
+        }
+      },
+      "replyOrderModel::appendMachine::disk": {
+        "blobs": {
+          "#set": []
+        },
+        "clockHolder": {
+          "#bigint": "1"
+        },
+        "durable": {
+          "c": {
+            "#bigint": "0"
+          },
+          "p": {
+            "#bigint": "0"
+          }
+        },
+        "gotBlobs": {
+          "#set": []
+        },
+        "gotLines": {
+          "#set": [
+            {
+              "blob": false,
+              "dev": "peer",
+              "occ": {
+                "#bigint": "100"
+              },
+              "part": "shared",
+              "payload": "z",
+              "stamp": {
+                "c": {
+                  "#bigint": "0"
+                },
+                "p": {
+                  "#bigint": "8"
+                }
+              }
+            }
+          ]
+        },
+        "held": {
+          "#set": ["private", "shared"]
+        },
+        "lines": {
+          "#set": []
+        },
+        "peerBlobs": {
+          "#set": []
+        },
+        "peerLines": {
+          "#set": [
+            {
+              "blob": false,
+              "dev": "peer",
+              "occ": {
+                "#bigint": "100"
+              },
+              "part": "shared",
+              "payload": "z",
+              "stamp": {
+                "c": {
+                  "#bigint": "0"
+                },
+                "p": {
+                  "#bigint": "8"
+                }
+              }
+            }
+          ]
+        },
+        "shardHolder": {
+          "#map": [
+            [
+              "private",
+              {
+                "#bigint": "-1"
+              }
+            ],
+            [
+              "shared",
+              {
+                "#bigint": "-1"
+              }
+            ]
+          ]
+        },
+        "visible": {
+          "c": {
+            "#bigint": "0"
+          },
+          "p": {
+            "#bigint": "0"
+          }
+        }
+      },
+      "replyOrderModel::appendMachine::env": {
+        "epoch": {
+          "#bigint": "0"
+        },
+        "wall": {
+          "#bigint": "6"
+        }
+      },
+      "replyOrderModel::appendMachine::hist": {
+        "acks": {
+          "#set": []
+        },
+        "blobWrites": {
+          "#set": []
+        },
+        "rejected": {
+          "#set": []
+        },
+        "resumed": {
+          "#set": []
+        },
+        "views": {
+          "#set": []
+        }
+      },
+      "replyOrderModel::appendMachine::last": {
+        "act": "acquire",
+        "who": {
+          "#bigint": "1"
+        }
+      },
+      "replyOrderModel::appendMachine::ws": {
+        "#map": [
+          [
+            {
+              "#bigint": "-1"
+            },
+            {
+              "floor": {
+                "c": {
+                  "#bigint": "0"
+                },
+                "p": {
+                  "#bigint": "0"
+                }
+              },
+              "local": {
+                "c": {
+                  "#bigint": "0"
+                },
+                "p": {
+                  "#bigint": "0"
+                }
+              },
+              "lostShard": false,
+              "next": {
+                "#bigint": "0"
+              },
+              "peeked": false,
+              "phase": "absent",
+              "readAt": {
+                "#set": []
+              },
+              "readBy": {
+                "#set": []
+              },
+              "stamps": [],
+              "waited": false,
+              "wallAt": {
+                "#bigint": "0"
+              }
+            }
+          ],
+          [
+            {
+              "#bigint": "1"
+            },
+            {
+              "floor": {
+                "c": {
+                  "#bigint": "0"
+                },
+                "p": {
+                  "#bigint": "8"
+                }
+              },
+              "local": {
+                "c": {
+                  "#bigint": "0"
+                },
+                "p": {
+                  "#bigint": "0"
+                }
+              },
+              "lostShard": false,
+              "next": {
+                "#bigint": "0"
+              },
+              "peeked": false,
+              "phase": "holding",
+              "readAt": {
+                "#set": []
+              },
+              "readBy": {
+                "#set": [
+                  {
+                    "c": {
+                      "#bigint": "0"
+                    },
+                    "p": {
+                      "#bigint": "8"
+                    }
+                  }
+                ]
+              },
+              "stamps": [],
+              "waited": false,
+              "wallAt": {
+                "#bigint": "0"
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "#meta": {
+        "index": 5
+      },
+      "mbt::actionTaken": "replace",
+      "mbt::nondetPicks": {
+        "h": {
+          "tag": "None",
+          "value": {
+            "#tup": []
+          }
+        },
+        "l": {
+          "tag": "None",
+          "value": {
+            "#tup": []
+          }
+        },
+        "r": {
+          "tag": "None",
+          "value": {
+            "#tup": []
+          }
+        },
+        "t": {
+          "tag": "None",
+          "value": {
+            "#tup": []
+          }
+        },
+        "w": {
+          "tag": "Some",
+          "value": {
+            "#bigint": "1"
+          }
+        }
+      },
+      "replyOrderModel::appendMachine::disk": {
+        "blobs": {
+          "#set": []
+        },
+        "clockHolder": {
+          "#bigint": "-1"
+        },
+        "durable": {
+          "c": {
+            "#bigint": "0"
+          },
+          "p": {
+            "#bigint": "0"
+          }
+        },
+        "gotBlobs": {
+          "#set": []
+        },
+        "gotLines": {
+          "#set": [
+            {
+              "blob": false,
+              "dev": "peer",
+              "occ": {
+                "#bigint": "100"
+              },
+              "part": "shared",
+              "payload": "z",
+              "stamp": {
+                "c": {
+                  "#bigint": "0"
+                },
+                "p": {
+                  "#bigint": "8"
+                }
+              }
+            }
+          ]
+        },
+        "held": {
+          "#set": ["private", "shared"]
+        },
+        "lines": {
+          "#set": []
+        },
+        "peerBlobs": {
+          "#set": []
+        },
+        "peerLines": {
+          "#set": [
+            {
+              "blob": false,
+              "dev": "peer",
+              "occ": {
+                "#bigint": "100"
+              },
+              "part": "shared",
+              "payload": "z",
+              "stamp": {
+                "c": {
+                  "#bigint": "0"
+                },
+                "p": {
+                  "#bigint": "8"
+                }
+              }
+            }
+          ]
+        },
+        "shardHolder": {
+          "#map": [
+            [
+              "private",
+              {
+                "#bigint": "-1"
+              }
+            ],
+            [
+              "shared",
+              {
+                "#bigint": "-1"
+              }
+            ]
+          ]
+        },
+        "visible": {
+          "c": {
+            "#bigint": "1"
+          },
+          "p": {
+            "#bigint": "8"
+          }
+        }
+      },
+      "replyOrderModel::appendMachine::env": {
+        "epoch": {
+          "#bigint": "0"
+        },
+        "wall": {
+          "#bigint": "6"
+        }
+      },
+      "replyOrderModel::appendMachine::hist": {
+        "acks": {
+          "#set": []
+        },
+        "blobWrites": {
+          "#set": []
+        },
+        "rejected": {
+          "#set": []
+        },
+        "resumed": {
+          "#set": []
+        },
+        "views": {
+          "#set": []
+        }
+      },
+      "replyOrderModel::appendMachine::last": {
+        "act": "replace",
+        "who": {
+          "#bigint": "1"
+        }
+      },
+      "replyOrderModel::appendMachine::ws": {
+        "#map": [
+          [
+            {
+              "#bigint": "-1"
+            },
+            {
+              "floor": {
+                "c": {
+                  "#bigint": "0"
+                },
+                "p": {
+                  "#bigint": "0"
+                }
+              },
+              "local": {
+                "c": {
+                  "#bigint": "0"
+                },
+                "p": {
+                  "#bigint": "0"
+                }
+              },
+              "lostShard": false,
+              "next": {
+                "#bigint": "0"
+              },
+              "peeked": false,
+              "phase": "absent",
+              "readAt": {
+                "#set": []
+              },
+              "readBy": {
+                "#set": []
+              },
+              "stamps": [],
+              "waited": false,
+              "wallAt": {
+                "#bigint": "0"
+              }
+            }
+          ],
+          [
+            {
+              "#bigint": "1"
+            },
+            {
+              "floor": {
+                "c": {
+                  "#bigint": "0"
+                },
+                "p": {
+                  "#bigint": "8"
+                }
+              },
+              "local": {
+                "c": {
+                  "#bigint": "0"
+                },
+                "p": {
+                  "#bigint": "0"
+                }
+              },
+              "lostShard": false,
+              "next": {
+                "#bigint": "0"
+              },
+              "peeked": false,
+              "phase": "reserved",
+              "readAt": {
+                "#set": [
+                  {
+                    "c": {
+                      "#bigint": "0"
+                    },
+                    "p": {
+                      "#bigint": "8"
+                    }
+                  }
+                ]
+              },
+              "readBy": {
+                "#set": [
+                  {
+                    "c": {
+                      "#bigint": "0"
+                    },
+                    "p": {
+                      "#bigint": "8"
+                    }
+                  }
+                ]
+              },
+              "stamps": [
+                {
+                  "c": {
+                    "#bigint": "1"
+                  },
+                  "p": {
+                    "#bigint": "8"
+                  }
+                }
+              ],
+              "waited": false,
+              "wallAt": {
+                "#bigint": "6"
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "#meta": {
+        "index": 6
+      },
+      "mbt::actionTaken": "enter",
+      "mbt::nondetPicks": {
+        "h": {
+          "tag": "None",
+          "value": {
+            "#tup": []
+          }
+        },
+        "l": {
+          "tag": "None",
+          "value": {
+            "#tup": []
+          }
+        },
+        "r": {
+          "tag": "None",
+          "value": {
+            "#tup": []
+          }
+        },
+        "t": {
+          "tag": "None",
+          "value": {
+            "#tup": []
+          }
+        },
+        "w": {
+          "tag": "Some",
+          "value": {
+            "#bigint": "1"
+          }
+        }
+      },
+      "replyOrderModel::appendMachine::disk": {
+        "blobs": {
+          "#set": []
+        },
+        "clockHolder": {
+          "#bigint": "-1"
+        },
+        "durable": {
+          "c": {
+            "#bigint": "1"
+          },
+          "p": {
+            "#bigint": "8"
+          }
+        },
+        "gotBlobs": {
+          "#set": []
+        },
+        "gotLines": {
+          "#set": [
+            {
+              "blob": false,
+              "dev": "peer",
+              "occ": {
+                "#bigint": "100"
+              },
+              "part": "shared",
+              "payload": "z",
+              "stamp": {
+                "c": {
+                  "#bigint": "0"
+                },
+                "p": {
+                  "#bigint": "8"
+                }
+              }
+            }
+          ]
+        },
+        "held": {
+          "#set": ["private", "shared"]
+        },
+        "lines": {
+          "#set": []
+        },
+        "peerBlobs": {
+          "#set": []
+        },
+        "peerLines": {
+          "#set": [
+            {
+              "blob": false,
+              "dev": "peer",
+              "occ": {
+                "#bigint": "100"
+              },
+              "part": "shared",
+              "payload": "z",
+              "stamp": {
+                "c": {
+                  "#bigint": "0"
+                },
+                "p": {
+                  "#bigint": "8"
+                }
+              }
+            }
+          ]
+        },
+        "shardHolder": {
+          "#map": [
+            [
+              "private",
+              {
+                "#bigint": "-1"
+              }
+            ],
+            [
+              "shared",
+              {
+                "#bigint": "1"
+              }
+            ]
+          ]
+        },
+        "visible": {
+          "c": {
+            "#bigint": "1"
+          },
+          "p": {
+            "#bigint": "8"
+          }
+        }
+      },
+      "replyOrderModel::appendMachine::env": {
+        "epoch": {
+          "#bigint": "0"
+        },
+        "wall": {
+          "#bigint": "6"
+        }
+      },
+      "replyOrderModel::appendMachine::hist": {
+        "acks": {
+          "#set": []
+        },
+        "blobWrites": {
+          "#set": []
+        },
+        "rejected": {
+          "#set": []
+        },
+        "resumed": {
+          "#set": []
+        },
+        "views": {
+          "#set": []
+        }
+      },
+      "replyOrderModel::appendMachine::last": {
+        "act": "enter",
+        "who": {
+          "#bigint": "1"
+        }
+      },
+      "replyOrderModel::appendMachine::ws": {
+        "#map": [
+          [
+            {
+              "#bigint": "-1"
+            },
+            {
+              "floor": {
+                "c": {
+                  "#bigint": "0"
+                },
+                "p": {
+                  "#bigint": "0"
+                }
+              },
+              "local": {
+                "c": {
+                  "#bigint": "0"
+                },
+                "p": {
+                  "#bigint": "0"
+                }
+              },
+              "lostShard": false,
+              "next": {
+                "#bigint": "0"
+              },
+              "peeked": false,
+              "phase": "absent",
+              "readAt": {
+                "#set": []
+              },
+              "readBy": {
+                "#set": []
+              },
+              "stamps": [],
+              "waited": false,
+              "wallAt": {
+                "#bigint": "0"
+              }
+            }
+          ],
+          [
+            {
+              "#bigint": "1"
+            },
+            {
+              "floor": {
+                "c": {
+                  "#bigint": "0"
+                },
+                "p": {
+                  "#bigint": "8"
+                }
+              },
+              "local": {
+                "c": {
+                  "#bigint": "0"
+                },
+                "p": {
+                  "#bigint": "0"
+                }
+              },
+              "lostShard": false,
+              "next": {
+                "#bigint": "0"
+              },
+              "peeked": false,
+              "phase": "append",
+              "readAt": {
+                "#set": [
+                  {
+                    "c": {
+                      "#bigint": "0"
+                    },
+                    "p": {
+                      "#bigint": "8"
+                    }
+                  }
+                ]
+              },
+              "readBy": {
+                "#set": [
+                  {
+                    "c": {
+                      "#bigint": "0"
+                    },
+                    "p": {
+                      "#bigint": "8"
+                    }
+                  }
+                ]
+              },
+              "stamps": [
+                {
+                  "c": {
+                    "#bigint": "1"
+                  },
+                  "p": {
+                    "#bigint": "8"
+                  }
+                }
+              ],
+              "waited": false,
+              "wallAt": {
+                "#bigint": "6"
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "#meta": {
+        "index": 7
+      },
+      "mbt::actionTaken": "appendLine",
+      "mbt::nondetPicks": {
+        "h": {
+          "tag": "None",
+          "value": {
+            "#tup": []
+          }
+        },
+        "l": {
+          "tag": "None",
+          "value": {
+            "#tup": []
+          }
+        },
+        "r": {
+          "tag": "None",
+          "value": {
+            "#tup": []
+          }
+        },
+        "t": {
+          "tag": "None",
+          "value": {
+            "#tup": []
+          }
+        },
+        "w": {
+          "tag": "Some",
+          "value": {
+            "#bigint": "1"
+          }
+        }
+      },
+      "replyOrderModel::appendMachine::disk": {
+        "blobs": {
+          "#set": []
+        },
+        "clockHolder": {
+          "#bigint": "-1"
+        },
+        "durable": {
+          "c": {
+            "#bigint": "1"
+          },
+          "p": {
+            "#bigint": "8"
+          }
+        },
+        "gotBlobs": {
+          "#set": []
+        },
+        "gotLines": {
+          "#set": [
+            {
+              "blob": false,
+              "dev": "peer",
+              "occ": {
+                "#bigint": "100"
+              },
+              "part": "shared",
+              "payload": "z",
+              "stamp": {
+                "c": {
+                  "#bigint": "0"
+                },
+                "p": {
+                  "#bigint": "8"
+                }
+              }
+            }
+          ]
+        },
+        "held": {
+          "#set": ["private", "shared"]
+        },
+        "lines": {
+          "#set": [
+            {
+              "blob": false,
+              "dev": "local",
+              "occ": {
+                "#bigint": "10"
+              },
+              "part": "shared",
+              "payload": "y",
+              "stamp": {
+                "c": {
+                  "#bigint": "1"
+                },
+                "p": {
+                  "#bigint": "8"
+                }
+              }
+            }
+          ]
+        },
+        "peerBlobs": {
+          "#set": []
+        },
+        "peerLines": {
+          "#set": [
+            {
+              "blob": false,
+              "dev": "peer",
+              "occ": {
+                "#bigint": "100"
+              },
+              "part": "shared",
+              "payload": "z",
+              "stamp": {
+                "c": {
+                  "#bigint": "0"
+                },
+                "p": {
+                  "#bigint": "8"
+                }
+              }
+            }
+          ]
+        },
+        "shardHolder": {
+          "#map": [
+            [
+              "private",
+              {
+                "#bigint": "-1"
+              }
+            ],
+            [
+              "shared",
+              {
+                "#bigint": "-1"
+              }
+            ]
+          ]
+        },
+        "visible": {
+          "c": {
+            "#bigint": "1"
+          },
+          "p": {
+            "#bigint": "8"
+          }
+        }
+      },
+      "replyOrderModel::appendMachine::env": {
+        "epoch": {
+          "#bigint": "0"
+        },
+        "wall": {
+          "#bigint": "6"
+        }
+      },
+      "replyOrderModel::appendMachine::hist": {
+        "acks": {
+          "#set": [
+            {
+              "epoch": {
+                "#bigint": "0"
+              },
+              "occ": {
+                "#bigint": "10"
+              },
+              "part": "shared",
+              "read": {
+                "#set": [
+                  {
+                    "c": {
+                      "#bigint": "0"
+                    },
+                    "p": {
+                      "#bigint": "8"
+                    }
+                  }
+                ]
+              },
+              "stamp": {
+                "c": {
+                  "#bigint": "1"
+                },
+                "p": {
+                  "#bigint": "8"
+                }
+              },
+              "waited": false,
+              "wallAt": {
+                "#bigint": "6"
+              },
+              "writer": {
+                "#bigint": "1"
+              }
+            }
+          ]
+        },
+        "blobWrites": {
+          "#set": []
+        },
+        "rejected": {
+          "#set": []
+        },
+        "resumed": {
+          "#set": []
+        },
+        "views": {
+          "#set": []
+        }
+      },
+      "replyOrderModel::appendMachine::last": {
+        "act": "appendLine",
+        "who": {
+          "#bigint": "1"
+        }
+      },
+      "replyOrderModel::appendMachine::ws": {
+        "#map": [
+          [
+            {
+              "#bigint": "-1"
+            },
+            {
+              "floor": {
+                "c": {
+                  "#bigint": "0"
+                },
+                "p": {
+                  "#bigint": "0"
+                }
+              },
+              "local": {
+                "c": {
+                  "#bigint": "0"
+                },
+                "p": {
+                  "#bigint": "0"
+                }
+              },
+              "lostShard": false,
+              "next": {
+                "#bigint": "0"
+              },
+              "peeked": false,
+              "phase": "absent",
+              "readAt": {
+                "#set": []
+              },
+              "readBy": {
+                "#set": []
+              },
+              "stamps": [],
+              "waited": false,
+              "wallAt": {
+                "#bigint": "0"
+              }
+            }
+          ],
+          [
+            {
+              "#bigint": "1"
+            },
+            {
+              "floor": {
+                "c": {
+                  "#bigint": "0"
+                },
+                "p": {
+                  "#bigint": "8"
+                }
+              },
+              "local": {
+                "c": {
+                  "#bigint": "0"
+                },
+                "p": {
+                  "#bigint": "0"
+                }
+              },
+              "lostShard": false,
+              "next": {
+                "#bigint": "1"
+              },
+              "peeked": false,
+              "phase": "done",
+              "readAt": {
+                "#set": [
+                  {
+                    "c": {
+                      "#bigint": "0"
+                    },
+                    "p": {
+                      "#bigint": "8"
+                    }
+                  }
+                ]
+              },
+              "readBy": {
+                "#set": [
+                  {
+                    "c": {
+                      "#bigint": "0"
+                    },
+                    "p": {
+                      "#bigint": "8"
+                    }
+                  }
+                ]
+              },
+              "stamps": [
+                {
+                  "c": {
+                    "#bigint": "1"
+                  },
+                  "p": {
+                    "#bigint": "8"
+                  }
+                }
+              ],
+              "waited": false,
+              "wallAt": {
+                "#bigint": "6"
+              }
+            }
+          ]
+        ]
+      }
+    }
+  ]
+}
