@@ -43,6 +43,7 @@ import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
 import { contextReach } from "../tool-contract.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { toolBrainLabels, toolBrainSecrets, toolBrainTiers } from "./admin-policy-tools.ts";
+import { callerEnv } from "../../core/runtime/connection-context.ts";
 
 // ----- brain_maintenance (t_166d1226) ------------------------------------------
 
@@ -199,6 +200,7 @@ async function toolBrainMaintenance(
   // no banner, `force_cost` recorded on the receipt - cannot drift between
   // the two surfaces. Declared custom tasks ride after the built-ins.
   const lane = buildLaneTasks({
+    env: callerEnv(),
     vault: ctx.vault,
     ...(ctx.configPath ? { configPath: ctx.configPath } : {}),
     searchConfig,

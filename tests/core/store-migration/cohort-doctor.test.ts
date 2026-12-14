@@ -5,6 +5,7 @@
  * the threshold; once nothing is pending, advice that the legacy tree can
  * leave the vault with the command. Advice, never a warning.
  */
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import {
   afterEach,
   beforeEach,
@@ -58,6 +59,8 @@ describe("doctor on the migration cohort", () => {
   test("lists each device: switched, pending with its date, retired by silence with the threshold", () => {
     const a = migrated();
     const result = runDoctor(a.vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       now: NOW,
     });
@@ -77,6 +80,8 @@ describe("doctor on the migration cohort", () => {
     const a = migrated();
     setSilenceDays(a, 10);
     const result = runDoctor(a.vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       now: NOW,
     });
@@ -96,6 +101,8 @@ describe("doctor on the migration cohort", () => {
     setSilenceDays(a, 10);
     const before =
       runDoctor(a.vault, {
+        configPath: defaultConfigPath(),
+        env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         now: NOW,
       }).uncertain ?? [];
@@ -109,6 +116,8 @@ describe("doctor on the migration cohort", () => {
     );
     const uncertain =
       runDoctor(a.vault, {
+        configPath: defaultConfigPath(),
+        env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         now: NOW,
       }).uncertain ?? [];

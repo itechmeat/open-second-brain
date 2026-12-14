@@ -69,9 +69,12 @@ import { applySectionBudget } from "./text/text-budget.ts";
  * from swallowing the context window, not to ration the operator.
  * Override via `active.standing_rules_max_chars`.
  */
-export const STANDING_RULES_MAX_CHARS_DEFAULT = 4000;
-export const STANDING_RULES_MAX_CHARS_MIN = 200;
-export const STANDING_RULES_MAX_CHARS_MAX = 100_000;
+export {
+  STANDING_RULES_MAX_CHARS_DEFAULT,
+  STANDING_RULES_MAX_CHARS_MAX,
+  STANDING_RULES_MAX_CHARS_MIN,
+} from "./policy/rule-caps.ts";
+import { STANDING_RULES_MAX_CHARS_DEFAULT } from "./policy/rule-caps.ts";
 
 /**
  * Budget-section key for the single section the cap operates on. The

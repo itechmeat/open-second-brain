@@ -371,7 +371,12 @@ function runHistory(options: HistoryRunOptions): DreamHistoryResult {
     writeFileSync(brainConfigPath(env.vault), "schema_version: 1\ncross_topic:\n  enabled: true\n");
     for (const [name, value] of Object.entries(options.settings ?? {})) {
       setBrainSetting(
-        { vault: env.vault, authority: "human", agent: "dream-history" },
+        {
+          forgetDreamOwnerCheck: () => {},
+          vault: env.vault,
+          authority: "human",
+          agent: "dream-history",
+        },
         name,
         value,
       );

@@ -14,6 +14,7 @@
  * Every step boundary under a throw and a real kill is the failure table's
  * (`auto-failure-table-*.test.ts`).
  */
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import * as fs from "node:fs";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import {
@@ -709,6 +710,8 @@ describe("a machine the operator rolled back", () => {
     for (const setting of ["true", "false"]) {
       process.env[AUTO_ENV] = setting;
       const result = runDoctor(bench.vault, {
+        configPath: defaultConfigPath(),
+        env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         now: new Date(),
       });
@@ -832,6 +835,8 @@ describe("a rollback that failed after it cleared the switch", () => {
     expect(report.manualCommand).toBe(ROLLBACK_COMMAND);
     expect(report.message).toContain("a rollback of this vault began and did not finish");
     const result = runDoctor(bench.vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       now: new Date(),
     });
@@ -938,6 +943,8 @@ describe("a rollback that failed before it cleared the switch", () => {
     forgetMachineStateCache();
     expect(autoMigrationReport({ vault: bench.vault }).message).toContain(STAY_ON_STORE);
     const doctorBefore = runDoctor(bench.vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       now: new Date(),
     });
@@ -963,6 +970,8 @@ describe("a rollback that failed before it cleared the switch", () => {
     expect(report.state).toBe(AUTO_MIGRATION_STATE.done);
     expect(JSON.stringify(report)).not.toContain("rollback");
     const doctor = runDoctor(bench.vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       now: new Date(),
     });

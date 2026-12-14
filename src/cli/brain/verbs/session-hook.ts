@@ -23,6 +23,8 @@ export async function cmdBrainSessionHook(argv: string[]): Promise<number> {
     const agent = typeof flags["agent"] === "string" ? flags["agent"] : resolveAgentName(config);
     const result = await captureSessionLifecycleEvent(vault, payload, {
       agent,
+      configPath: config,
+      env: process.env,
       dryRun: Boolean(flags["dry-run"]),
     });
     if (flags["json"]) okJson({ ...result });

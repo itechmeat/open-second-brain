@@ -156,7 +156,8 @@ function bindExisting(
 /** Bind the store to this machine's device, when it has a usable one. */
 function bindThisDevice(root: string, storeId: string, configPath: string | undefined): void {
   const device = readDeviceId(configPath ?? null);
-  if (device !== null && isUsableLocalDeviceId(device)) bindStoreIdentity(root, storeId, device);
+  if (device !== null && isUsableLocalDeviceId(device, process.platform))
+    bindStoreIdentity(root, storeId, device);
 }
 
 /** A brain with no legacy `Brain/` tree: there is nothing before this store to adopt. */

@@ -15,6 +15,7 @@
  * Each test has one store environment, switched, whose home folder holds
  * the host roots (`fixtures/dream.ts`).
  */
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import {
   afterEach,
   describe,
@@ -165,6 +166,7 @@ const CALLERS: ReadonlyArray<readonly [string, (d: DreamEnv) => Promise<unknown>
     "the maintenance lane's dream task",
     async (d) => {
       const tasks = buildLaneTasks({
+        env: process.env,
         vault: d.e.vault,
         configPath: d.e.configPath,
         searchConfig: resolveSearchConfig({ vault: d.e.vault, configPath: d.e.configPath }),

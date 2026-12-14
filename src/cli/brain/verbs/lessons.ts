@@ -157,7 +157,7 @@ function qualify(
   configPath: string,
   approvals: ReadonlyArray<LessonApprovalRow>,
 ): Qualification {
-  const inputs = gatherLessonsPromotionInputs(vault, { configPath });
+  const inputs = gatherLessonsPromotionInputs(vault, { configPath, env: process.env });
   const { promotable, blocked } = lessonPromotionCandidates(
     inputs.preferences,
     inputs.lessons,
@@ -500,7 +500,7 @@ async function lessonsApprove(argv: string[]): Promise<number> {
   // any simulation, write or ledger row (see resolvePromotionScopesStrict).
   let inputs: ReturnType<typeof gatherLessonsPromotionInputs>;
   try {
-    inputs = gatherLessonsPromotionInputs(vault, { configPath: config });
+    inputs = gatherLessonsPromotionInputs(vault, { configPath: config, env: process.env });
   } catch (err) {
     return fail(rulesBlockErrorLine(err));
   }
@@ -718,7 +718,7 @@ async function lessonsDeny(argv: string[]): Promise<number> {
   // anything is recorded (see resolvePromotionScopesStrict).
   let inputs: ReturnType<typeof gatherLessonsPromotionInputs>;
   try {
-    inputs = gatherLessonsPromotionInputs(vault, { configPath: config });
+    inputs = gatherLessonsPromotionInputs(vault, { configPath: config, env: process.env });
   } catch (err) {
     return fail(rulesBlockErrorLine(err));
   }

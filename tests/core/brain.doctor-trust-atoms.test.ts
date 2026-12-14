@@ -5,6 +5,7 @@
  * trust helpers into the doctor pass.
  */
 
+import { defaultConfigPath } from "../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -47,6 +48,8 @@ afterEach(() => {
 describe("RunDoctorResult trust-layer atoms", () => {
   test("clean vault: legacy fields empty, trust verdict computed by C4", () => {
     const result = runDoctor(tmp, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     // Old surface unchanged.
@@ -63,6 +66,8 @@ describe("RunDoctorResult trust-layer atoms", () => {
 
   test("frozen result", () => {
     const result = runDoctor(tmp, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     expect(Object.isFrozen(result)).toBe(true);

@@ -18,13 +18,16 @@
  * interactive feedback. Absent falls through to the master; an empty
  * env value counts as unset.
  *
- * This module imports only the config reader. `signal.ts` consumes it
- * BELOW the pending module (pending imports signal, so signal cannot
- * import pending), and the disposition layer in `pending-lanes.ts`
- * builds on the same resolver.
+ * The resolver reads the config file at an explicit path and takes the
+ * environment record as a required input: the caller (host or entry
+ * code) resolves the default location and hands over the record it
+ * already holds, so this leaf reads no process state. `signal.ts`
+ * consumes it BELOW the pending module (pending imports signal, so
+ * signal cannot import pending), and the disposition layer in
+ * `pending-lanes.ts` builds on the same resolver.
  */
 
-import { discoverConfig } from "../config.ts";
+import { discoverConfigAt } from "../paths/index.ts";
 
 /** Config key / env twin for the master write-approval toggle (default off). */
 export const WRITE_APPROVAL_ENABLED_CONFIG_KEY = "write_approval.enabled";
@@ -89,10 +92,11 @@ const LANE_KEYS: Readonly<Record<ReviewLane, { readonly config: string; readonly
  */
 function rawToggleValue(
   keys: { readonly config: string; readonly env: string },
-  data: Readonly<Record<string, unknown>>,
+  data: Readonly<Record<string, string>>,
+  env: Readonly<Record<string, string | undefined>>,
 ): string | undefined {
-  const env = process.env[keys.env];
-  if (env !== undefined && env !== "") return env;
+  const envValue = env[keys.env];
+  if (envValue !== undefined && envValue !== "") return envValue;
   const raw = data[keys.config];
   if (typeof raw !== "string") return undefined;
   const trimmed = raw.trim();
@@ -110,13 +114,25 @@ function isTrue(raw: string): boolean {
  * Lane key, then master `write_approval.enabled`, then off - with the
  * env twin winning per key. Default OFF everywhere: absent keys and an
  * absent config file keep every direct-to-lane write path byte-identical.
+ *
+ * `configPath` is the config file to read and `env` the environment
+ * record the twins resolve against; both are required inputs from the
+ * caller, so no default location is derived and no process state is
+ * read here.
  */
-export function resolveWriteApprovalLane(lane: ReviewLane, configPath?: string): boolean {
-  const data = discoverConfig(configPath).data;
+export function resolveWriteApprovalLane(
+  lane: ReviewLane,
+  configPath: string,
+  env: Readonly<Record<string, string | undefined>>,
+): boolean {
+  if (typeof configPath !== "string" || configPath === "") {
+    throw new TypeError("resolveWriteApprovalLane requires a config path from the caller");
+  }
+  const data = discoverConfigAt(configPath).data;
   if (lane !== REVIEW_LANE.signals) {
-    const laneRaw = rawToggleValue(LANE_KEYS[lane], data);
+    const laneRaw = rawToggleValue(LANE_KEYS[lane], data, env);
     if (laneRaw !== undefined) return isTrue(laneRaw);
   }
-  const masterRaw = rawToggleValue(LANE_KEYS[REVIEW_LANE.signals], data);
+  const masterRaw = rawToggleValue(LANE_KEYS[REVIEW_LANE.signals], data, env);
   return masterRaw !== undefined && isTrue(masterRaw);
 }

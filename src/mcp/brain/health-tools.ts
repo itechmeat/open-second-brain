@@ -6,6 +6,7 @@
  * BRAIN_TOOLS surface.
  */
 
+import { defaultConfigPath } from "../../core/config.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../core/runtime/markdown-neutralize-mode.ts";
 import { resolveSearchConfig } from "../../core/search/index.ts";
 import {
@@ -36,6 +37,7 @@ import { everyArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
 import { reachView } from "../../core/brain/reach-view.ts";
 import { contextReach, contextVault } from "../tool-contract.ts";
 import { computeTrustVerdict } from "../../core/brain/trust/compute-trust-verdict.ts";
+import { callerEnv } from "../../core/runtime/connection-context.ts";
 
 /**
  * One reported issue, as an MCP caller sees it.
@@ -102,6 +104,7 @@ async function toolBrainDoctor(
       throw new Error("brain_doctor: cannot combine strict (read-only) with repair + apply");
     }
     const outcome = applyRepair(ctx.vault, {
+      env: callerEnv(),
       dryRun: !apply,
       // t_b6bcd984: `apply: true` IS the machine consent - the explicit
       // argument the caller sent for this write. It is recorded as
@@ -114,7 +117,7 @@ async function toolBrainDoctor(
       // out, every event recorded the resolver default and the log could
       // not tell two agents' applies apart.
       ...(ctx.agentName !== undefined ? { agent: ctx.agentName } : {}),
-      ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),
+      configPath: ctx.configPath ?? defaultConfigPath(),
       // The index-backed findings (`tier-drift`, `freshen-failing`) join
       // the plan as they join the report below. `tier-drift` is counted
       // over `readable`, so a withheld drifted page adds nothing to it.
@@ -135,13 +138,14 @@ async function toolBrainDoctor(
   }
 
   const result = runDoctor(vault, {
+    env: callerEnv(),
     strict,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     dbPath: resolveSearchConfig({ vault: vault, configPath: ctx.configPath ?? undefined }).dbPath,
     // Same reason as the CLI verb: a check that reads a config gate must read
     // the config this server was started against, not whatever default
     // discovery would find.
-    ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),
+    configPath: ctx.configPath ?? defaultConfigPath(),
     ...(readable !== undefined ? { readable } : {}),
     // The checks whose findings carry whole-vault figures answer below
     // local reach in the uncertain stream, by name (`doctor/check.ts`).
@@ -319,6 +323,8 @@ async function toolBrainHealth(
   // owner gate off, so the operator's report is unchanged.
   const readable = readableAtContextReachOrUndefined(ctx);
   const result = runDoctor(ctx.vault, {
+    configPath: defaultConfigPath(),
+    env: callerEnv(),
     ...(readable !== undefined ? { readable } : {}),
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
   });
@@ -411,10 +417,12 @@ async function toolBrainStatus(
   const snapshot = await buildOperatorSnapshot(ctx.vault, {
     doctorPass: (target, options) =>
       runDoctor(target, {
+        configPath: defaultConfigPath(),
+        env: callerEnv(),
         ...options,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       }),
-    ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),
+    configPath: ctx.configPath ?? defaultConfigPath(),
     // A cited page the caller may not read at its reach answers as an absent one.
     readable: readableAtContextReach(ctx),
     withholdsPrivate: findingView.withholdsPrivate === true,

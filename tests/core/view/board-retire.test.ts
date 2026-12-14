@@ -4,6 +4,7 @@
  * D19.5, D19.6, L4.6; spec board-vault-view "The family retires only its
  * own files", "The board files are owned names of the view").
  */
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -206,6 +207,7 @@ describe("a name already taken", () => {
     writeFileSync(join(view, "o2b-board.md"), "also mine\n");
     expect(DIAGNOSTIC_SIGNALS.get(BOARD_NAME_TAKEN_CODE)?.nextCommand).toBe("o2b view render");
     const local = runDoctor(e.vault, {
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       configPath: e.configPath,
     });

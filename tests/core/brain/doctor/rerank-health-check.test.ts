@@ -10,6 +10,7 @@
  * so a run with `fetch` replaced by a thrower must still complete.
  */
 
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -355,6 +356,7 @@ describe("the check is config-only and registered", () => {
   test("the doctor pass runs it", () => {
     configure({ baseUrl: null });
     const result = runDoctor(vault, {
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       now: NOW,
       configPath,

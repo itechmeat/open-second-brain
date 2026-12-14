@@ -28,6 +28,7 @@
  */
 
 import { describe, expect, test } from "bun:test";
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
@@ -563,7 +564,12 @@ describe("the extractor freezes its payload into the letter", () => {
       ],
     };
     expect(() =>
-      commitExtractedSignals(v, ENVELOPE.reference, payload, { agent: "tester", now: NOW }),
+      commitExtractedSignals(v, ENVELOPE.reference, payload, {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "tester",
+        now: NOW,
+      }),
     ).toThrow(/failed to write extracted signal/);
     const letters = listDeadLetters(v);
     expect(letters).toHaveLength(1);

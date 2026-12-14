@@ -11,6 +11,7 @@
  * inputs match what the real Brain operations produce.
  */
 
+import { defaultConfigPath } from "../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -64,6 +65,8 @@ afterEach(() => {
 describe("clean vault", () => {
   test("brain layer with only the bootstrap config reports zero issues", () => {
     const res = runDoctor(tmp, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     expect(res.errors).toEqual([]);
@@ -81,6 +84,8 @@ describe("clean vault", () => {
     const fresh = mkdtempSync(join(tmpdir(), "o2b-doctor-no-brain-"));
     try {
       const res = runDoctor(fresh, {
+        configPath: defaultConfigPath(),
+        env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       });
       expect(res.errors).toEqual([]);
@@ -123,6 +128,8 @@ describe("status-vs-folder mismatch", () => {
       "utf8",
     );
     const res = runDoctor(tmp, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     expect(res.errors).toEqual([]);
@@ -142,6 +149,8 @@ describe("broken wikilinks", () => {
       evidenced_by: ["[[sig-never-existed]]"],
     });
     const res = runDoctor(tmp, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     expect(res.errors).toEqual([]);
@@ -173,6 +182,8 @@ describe("broken wikilinks", () => {
       evidenced_by: ["[[sig-2026-05-13-alpha]]"],
     });
     const res = runDoctor(tmp, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     expect(res.warnings.filter((w) => w.code === "broken-wikilink")).toEqual([]);
@@ -219,6 +230,8 @@ describe("duplicate id", () => {
       "utf8",
     );
     const res = runDoctor(tmp, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     expect(res.errors.some((e) => e.code === "duplicate-id")).toBe(true);
@@ -253,6 +266,8 @@ describe("invalid ISO", () => {
       "utf8",
     );
     const res = runDoctor(tmp, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     expect(res.errors.some((e) => e.code === "iso-invalid")).toBe(true);
@@ -285,6 +300,8 @@ describe("malformed log header", () => {
       "utf8",
     );
     const res = runDoctor(tmp, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     expect(res.warnings.some((w) => w.code === "log-malformed")).toBe(true);
@@ -317,6 +334,8 @@ describe("schema_version", () => {
       ].join("\n"),
     );
     const res = runDoctor(tmp, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     expect(
@@ -352,6 +371,8 @@ describe("required fields per kind", () => {
       "utf8",
     );
     const res = runDoctor(tmp, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     expect(res.errors.some((e) => e.code === "signal-invalid" && /topic/.test(e.message))).toBe(
@@ -412,6 +433,8 @@ describe("retired entries", () => {
       "utf8",
     );
     const res = runDoctor(tmp, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     expect(res.errors).toEqual([]);
@@ -424,6 +447,8 @@ describe("missing config", () => {
     // Remove the config that beforeEach() wrote.
     rmSync(brainConfigPath(tmp));
     const res = runDoctor(tmp, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     expect(res.errors.some((e) => e.code === "config-missing")).toBe(true);
@@ -457,6 +482,8 @@ describe("duplicate-preferences lint", () => {
       scope: "writing",
     });
     const res = runDoctor(tmp, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     const dup = res.warnings.find((w) => w.code === "duplicate-preferences");
@@ -489,6 +516,8 @@ describe("duplicate-preferences lint", () => {
       applied_count: 3,
     });
     const res = runDoctor(tmp, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     expect(res.warnings.find((w) => w.code === "duplicate-preferences")).toBeUndefined();
@@ -511,6 +540,8 @@ describe("low-evidence-confirmed lint", () => {
     });
     const now = new Date("2026-05-15T00:00:00Z"); // 40 days past confirmed_at
     const res = runDoctor(tmp, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       now,
     });
@@ -533,6 +564,8 @@ describe("low-evidence-confirmed lint", () => {
     });
     const now = new Date("2026-05-12T00:00:00Z"); // 2 days past confirmed
     const res = runDoctor(tmp, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       now,
     });
@@ -556,6 +589,8 @@ describe("pinned-without-recent-evidence lint", () => {
       pinned: true,
     });
     const res = runDoctor(tmp, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     const w = res.warnings.find((x) => x.code === "pinned-without-recent-evidence");
@@ -580,6 +615,8 @@ describe("pinned-without-recent-evidence lint", () => {
     });
     const now = new Date("2026-05-15T00:00:00Z"); // 125 days past last evidence
     const res = runDoctor(tmp, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       now,
     });
@@ -602,6 +639,8 @@ describe("pinned-without-recent-evidence lint", () => {
     });
     const now = new Date("2026-05-15T00:00:00Z");
     const res = runDoctor(tmp, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       now,
     });
@@ -633,6 +672,8 @@ tags: [brain, brain/log]
       "utf8",
     );
     const res = runDoctor(tmp, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     const w = res.warnings.find((x) => x.code === "malformed-evidence-range");
@@ -668,6 +709,8 @@ tags: [brain, brain/log]
       "utf8",
     );
     const res = runDoctor(tmp, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     expect(res.warnings.find((w) => w.code === "malformed-evidence-range")).toBeUndefined();
@@ -696,6 +739,8 @@ tags: [brain, brain/log]
       "utf8",
     );
     const res = runDoctor(tmp, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     const w = res.warnings.find((x) => x.code === "orphan-evidence");
@@ -718,6 +763,8 @@ describe("broken backlinks", () => {
     });
 
     const res = runDoctor(tmp, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     const broken = res.warnings.filter((w) => w.code === "broken-backlinks");
@@ -747,6 +794,8 @@ describe("broken backlinks", () => {
       evidenced_by: ["[[sig-2026-05-01-present]]"],
     });
     const res = runDoctor(tmp, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     expect(res.warnings.filter((w) => w.code === "broken-backlinks")).toHaveLength(0);
@@ -767,6 +816,8 @@ describe("broken backlinks", () => {
       evidenced_by: [],
     });
     const res = runDoctor(tmp, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     expect(res.warnings.filter((w) => w.code === "broken-backlinks")).toHaveLength(0);
@@ -785,6 +836,8 @@ vault:
 `,
     );
     const res = runDoctor(tmp, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     const missing = res.warnings.find((w) => w.code === "vault-ignore-missing-path");
@@ -811,6 +864,8 @@ vault:
 `,
     );
     const res = runDoctor(tmp, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     expect(res.warnings.find((w) => w.code === "vault-ignore-missing-path")).toBeUndefined();
@@ -819,6 +874,8 @@ vault:
   test("does NOT warn when the vault block is absent (defaults source)", () => {
     atomicWriteFileSync(brainConfigPath(tmp), `schema_version: 1\n`);
     const res = runDoctor(tmp, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     expect(res.warnings.find((w) => w.code === "vault-ignore-missing-path")).toBeUndefined();
@@ -838,6 +895,8 @@ vault:
 `,
     );
     const res = runDoctor(tmp, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     const dead = res.errors.find((e) => e.code === "vault-include-missing-path");
@@ -865,6 +924,8 @@ vault:
 `,
     );
     const res = runDoctor(tmp, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     expect(res.errors.find((e) => e.code === "vault-include-missing-path")).toBeUndefined();
@@ -885,6 +946,8 @@ vault:
 `,
     );
     const res = runDoctor(tmp, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     const empty = res.errors.find((e) => e.code === "vault-include-admits-nothing");
@@ -904,6 +967,8 @@ vault:
 `,
     );
     const res = runDoctor(tmp, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     expect(res.warnings.find((w) => w.code === "vault-ignore-missing-path")).toBeUndefined();
@@ -919,6 +984,8 @@ vault:
 `,
     );
     const res = runDoctor(tmp, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     expect(res.errors.find((e) => e.code === "vault-include-missing-path")).toBeUndefined();
@@ -956,6 +1023,8 @@ describe("corrupted principle frontmatter", () => {
       "utf8",
     );
     const res = runDoctor(tmp, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     expect(res.errors).toEqual([]);
@@ -975,6 +1044,8 @@ describe("corrupted principle frontmatter", () => {
       evidenced_by: [],
     });
     const res = runDoctor(tmp, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     expect(res.warnings.filter((w) => w.code === "principle-corrupted")).toEqual([]);
@@ -1002,6 +1073,8 @@ describe("doctor registry order: planted-structure-rows after privacy-marker-uns
       provenance: { source: "telegram", sender: "1", capturedAt: "2026-09-01T08:00:00Z" },
     });
     const res = runDoctor(tmp, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     const privacyIndex = res.warnings.findIndex((w) => w.code === "privacy-marker-unstamped");
@@ -1021,6 +1094,8 @@ describe("doctor registry order: planted-structure-rows after privacy-marker-uns
       evidenced_by: [],
     });
     const res = runDoctor(tmp, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     expect(res.warnings.filter((w) => w.code === "planted-structure-rows")).toEqual([]);

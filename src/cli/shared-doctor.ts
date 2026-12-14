@@ -28,7 +28,14 @@ import { join, resolve } from "node:path";
 import type { CheckResult } from "../core/types.ts";
 import { compareVersions } from "../core/install/semver.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../core/version.ts";
-import { control, privateFolder, SHARED_CODE_ROOT } from "./mcp-shared.ts";
+export interface SharedMcpOps {
+  readonly control: (
+    socketPath: string,
+    request: object,
+  ) => Promise<Record<string, unknown> | null>;
+  readonly privateFolder: (dir: string) => boolean;
+  readonly SHARED_CODE_ROOT: string;
+}
 
 /** The forwarder binary of this platform in `root`, or `null` for a platform with none. */
 export function forwarderBinaryOf(
@@ -81,7 +88,11 @@ function modeWords(input: SharedDoctorInput, root: string): { shared: boolean; w
 }
 
 /** The `shared_mcp` check. */
-export async function checkSharedMcp(input: SharedDoctorInput): Promise<CheckResult> {
+export async function checkSharedMcp(
+  input: SharedDoctorInput,
+  ops: SharedMcpOps,
+): Promise<CheckResult> {
+  const { control, privateFolder, SHARED_CODE_ROOT } = ops;
   const root = input.root ?? SHARED_CODE_ROOT;
   const mode = modeWords(input, root);
   const parts = [`mode: ${mode.words}`];

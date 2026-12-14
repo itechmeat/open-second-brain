@@ -7,6 +7,7 @@
  * doctor stays non-mutating.
  */
 
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -84,6 +85,8 @@ describe("runDoctor semantic health", () => {
     ]);
 
     const result = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       now: NOW,
     });
@@ -100,6 +103,8 @@ describe("runDoctor semantic health", () => {
     ]);
 
     const result = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       now: NOW,
     });
@@ -113,12 +118,16 @@ describe("runDoctor semantic health", () => {
   test("does not throw on a vault and always returns a semantic_health report", () => {
     expect(() =>
       runDoctor(vault, {
+        configPath: defaultConfigPath(),
+        env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         now: NOW,
       }),
     ).not.toThrow();
     expect(
       runDoctor(vault, {
+        configPath: defaultConfigPath(),
+        env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         now: NOW,
       }).semantic_health,
@@ -141,6 +150,8 @@ describe("runDoctor semantic health", () => {
 
     const standalone = computeSemanticHealth(vault, { now: NOW });
     const viaDoctor = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       now: NOW,
     }).semantic_health;

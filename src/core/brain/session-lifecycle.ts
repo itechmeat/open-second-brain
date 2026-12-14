@@ -31,12 +31,8 @@ import { brainDirsForWrite } from "./paths.ts";
 import { buildCaptureBoundary, type SessionCaptureDecision } from "./capture-boundary.ts";
 import { extractFacts, routeExtractedFacts } from "./fact-extract.ts";
 import { emitIngestDedupReport } from "./dedup-telemetry.ts";
-import {
-  buildDedupIndex,
-  computeDedupHash,
-  loadDedupIndex,
-  type DedupIndexEntry,
-} from "./dedup-hash.ts";
+import { computeDedupHash, type DedupIndexEntry } from "./dedup-hash.ts";
+import { buildDedupIndex, loadDedupIndex } from "./dedup-telemetry.ts";
 import type { Safeguard } from "./safeguard.ts";
 import { discoverMarkersDetailed, isFeedbackMarker } from "./inline.ts";
 import { writeSignal } from "./signal.ts";
@@ -69,6 +65,13 @@ import { refreshAnticipatoryCache } from "./anticipatory-cache.ts";
 
 export interface CaptureSessionLifecycleOptions {
   readonly agent: string;
+  /**
+   * Config file and environment the write-approval toggle resolves
+   * against on a fact write. Required: this module resolves no config
+   * location and reads no process state for them.
+   */
+  readonly configPath: string;
+  readonly env: Readonly<Record<string, string | undefined>>;
   readonly now?: Date;
   readonly dryRun?: boolean;
   /**
@@ -454,6 +457,8 @@ export async function captureSessionLifecycleEvent(
         now,
         sessionRef: sessionReference(normalized),
         dedup: ensureDedup(),
+        configPath: opts.configPath,
+        env: opts.env,
         ...(opts.dryRun ? { dryRun: true } : {}),
         ...(onRefused === undefined ? {} : { onWriteRefused: onRefused }),
       });
@@ -534,6 +539,8 @@ export async function captureSessionLifecycleEvent(
             now,
             sessionRef: sessionReference(normalized),
             dedup: ensureDedup(),
+            configPath: opts.configPath,
+            env: opts.env,
             ...(onRefused === undefined ? {} : { onWriteRefused: onRefused }),
           });
           counters.facts_extracted += routed.created;

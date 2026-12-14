@@ -574,7 +574,7 @@ describe("the claim", () => {
   });
 
   test("a whole run's claim whose release failed does not stand for the rest of the process", () => {
-    const release = holdDreamRunClaim(f.configPath, clock);
+    const release = holdDreamRunClaim(f.configPath, process.env, clock);
     const path = dreamTriggerClaimPath(f.recordPath);
     expect(JSON.parse(readFileSync(path, "utf8")).worker_pid).toBe(process.pid);
     const lock = spyOn(localLock, "withLocalLock").mockImplementation(() => {
@@ -588,7 +588,7 @@ describe("the claim", () => {
     // Left behind, carrying this live process's pid.
     expect(existsSync(path)).toBe(true);
     // The next run of this process takes the claim, and the day check after it starts a worker.
-    const next = holdDreamRunClaim(f.configPath, clock);
+    const next = holdDreamRunClaim(f.configPath, process.env, clock);
     next();
     expect(existsSync(path)).toBe(false);
     expect(run().started).toBe(true);

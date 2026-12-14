@@ -836,7 +836,7 @@ describe("disposition ledger rows that cannot land", () => {
 
   test("a failed stage row is named on stderr, and the verdict still answers", () => {
     writeFileSync(DOC_PATH(), "version: 1\ndefault_action: ask\n", "utf8");
-    freezeVault(vault, { agent: "@operator", reason: "audit drill" });
+    freezeVault(vault, { agent: "@operator", deviceId: "test-device", reason: "audit drill" });
     const written: string[] = [];
     const original = process.stderr.write.bind(process.stderr);
     process.stderr.write = ((chunk: string | Uint8Array): boolean => {

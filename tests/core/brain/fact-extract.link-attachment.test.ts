@@ -10,6 +10,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import {
   existsSync,
   mkdirSync,
@@ -103,6 +104,8 @@ function capture(
 ) {
   const dedup = new Map<string, DedupIndexEntry>();
   return routeExtractedFacts(vault, {
+    configPath: defaultConfigPath(),
+    env: process.env,
     facts,
     agent: "claude-dev-agent",
     now: NOW,
@@ -204,6 +207,8 @@ describe("routeExtractedFacts link-derived attachment (F4/C2)", () => {
     writeEntityNode("people", "ent-people-ada-lovelace", "Ada Lovelace");
     const dedup = new Map<string, DedupIndexEntry>();
     const result = routeExtractedFacts(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       facts: [{ family: "quantity", text: "the review concluded with five follow-ups", line: 1 }],
       agent: "claude-dev-agent",
       now: NOW,

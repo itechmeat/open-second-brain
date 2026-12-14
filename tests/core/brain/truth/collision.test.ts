@@ -7,6 +7,7 @@
  * dedup, not through an operator-invoked diff.
  */
 
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -180,6 +181,8 @@ describe("scanTriggers push-mode wiring", () => {
     const first = scanTriggers(vault, {
       doctorPass: (target, options) =>
         runDoctor(target, {
+          configPath: defaultConfigPath(),
+          env: process.env,
           ...options,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),
@@ -194,6 +197,8 @@ describe("scanTriggers push-mode wiring", () => {
     const second = scanTriggers(vault, {
       doctorPass: (target, options) =>
         runDoctor(target, {
+          configPath: defaultConfigPath(),
+          env: process.env,
           ...options,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),
@@ -212,6 +217,8 @@ describe("scanTriggers push-mode wiring", () => {
     scanTriggers(vault, {
       doctorPass: (target, options) =>
         runDoctor(target, {
+          configPath: defaultConfigPath(),
+          env: process.env,
           ...options,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),

@@ -10,6 +10,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -67,6 +68,8 @@ const URL_FACT: ExtractedFact = { family: "url", text: "https://techmeat.dev", l
 describe("routeExtractedFacts staging decision", () => {
   test("write_approval disabled writes to inbox (no pending dir touched)", () => {
     const res = routeExtractedFacts(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       facts: [URL_FACT],
       agent: "claude-dev-agent",
       now: NOW,
@@ -81,6 +84,8 @@ describe("routeExtractedFacts staging decision", () => {
 
   test("write_approval enabled stages to pending, inbox stays empty", () => {
     const res = routeExtractedFacts(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       facts: [URL_FACT],
       agent: "claude-dev-agent",
       now: NOW,
@@ -98,6 +103,8 @@ describe("routeExtractedFacts staging decision", () => {
     // pending (enabled). The documents must be identical byte-for-byte.
     const inboxVault = makeVault();
     routeExtractedFacts(inboxVault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       facts: [URL_FACT],
       agent: "claude-dev-agent",
       now: NOW,
@@ -106,6 +113,8 @@ describe("routeExtractedFacts staging decision", () => {
       writeApprovalEnabled: false,
     });
     routeExtractedFacts(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       facts: [URL_FACT],
       agent: "claude-dev-agent",
       now: NOW,
@@ -119,6 +128,28 @@ describe("routeExtractedFacts staging decision", () => {
     const inboxDoc = readFileSync(join(brainDirs(inboxVault).inbox, inboxName), "utf8");
     const pendingDoc = readFileSync(join(brainDirs(vault).pending, pendingName), "utf8");
     expect(pendingDoc).toBe(inboxDoc);
+  });
+
+  test("a missing config path or environment refuses before any write", () => {
+    const base = {
+      facts: [URL_FACT],
+      agent: "claude-dev-agent",
+      now: NOW,
+      sessionRef: "s#1",
+      dedup: new Map<string, DedupIndexEntry>(),
+    };
+    expect(() => routeExtractedFacts(vault, { ...base, configPath: "", env: process.env })).toThrow(
+      TypeError,
+    );
+    expect(() =>
+      routeExtractedFacts(vault, {
+        ...base,
+        configPath: defaultConfigPath(),
+        env: undefined as unknown as Readonly<Record<string, string | undefined>>,
+      }),
+    ).toThrow(TypeError);
+    expect(names(brainDirs(vault).inbox)).toEqual([]);
+    expect(names(brainDirs(vault).pending)).toEqual([]);
   });
 });
 

@@ -12,7 +12,9 @@ import { chmodSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { resolveMcpLaunch } from "../../src/cli/dispatch.ts";
-import { SHARED_CODE_ROOT } from "../../src/cli/mcp-shared.ts";
+import { control, privateFolder, SHARED_CODE_ROOT } from "../../src/cli/mcp-shared.ts";
+
+const SHARED_OPS = { control, privateFolder, SHARED_CODE_ROOT };
 import { checkSharedMcp, forwarderBinaryOf } from "../../src/cli/shared-doctor.ts";
 import { SERVER_VERSION } from "../../src/mcp/protocol.ts";
 import { takeSharedLock, type SharedLock } from "../../src/core/serving/shared/lock.ts";
@@ -50,26 +52,35 @@ function setup(): { run: string; root: string; config: string; env: Record<strin
 describe.skipIf(!posix)("o2b doctor: the shared MCP process", () => {
   test("names the mode a session takes", async () => {
     const s = setup();
-    const off = await checkSharedMcp({ configPath: s.config, env: s.env, root: s.root });
+    const off = await checkSharedMcp(
+      { configPath: s.config, env: s.env, root: s.root },
+      SHARED_OPS,
+    );
     expect(off.ok).toBe(true);
     expect(off.message).toContain("mode: a process per session");
     expect(off.message).toContain("is not on");
-    const noBinary = await checkSharedMcp({
-      configPath: s.config,
-      env: { ...s.env, OPEN_SECOND_BRAIN_SHARED_SERVER: "on" },
-      root: s.root,
-    });
+    const noBinary = await checkSharedMcp(
+      {
+        configPath: s.config,
+        env: { ...s.env, OPEN_SECOND_BRAIN_SHARED_SERVER: "on" },
+        root: s.root,
+      },
+      SHARED_OPS,
+    );
     expect(noBinary.message).toContain("is not there");
     const binary = forwarderBinaryOf(s.root);
     if (binary !== null) {
       mkdirSync(join(binary, ".."), { recursive: true });
       writeFileSync(binary, "#!/bin/sh\n");
       chmodSync(binary, 0o755);
-      const on = await checkSharedMcp({
-        configPath: s.config,
-        env: { ...s.env, OPEN_SECOND_BRAIN_SHARED_SERVER: "on" },
-        root: s.root,
-      });
+      const on = await checkSharedMcp(
+        {
+          configPath: s.config,
+          env: { ...s.env, OPEN_SECOND_BRAIN_SHARED_SERVER: "on" },
+          root: s.root,
+        },
+        SHARED_OPS,
+      );
       expect(on.ok).toBe(true);
       expect(on.message).toContain("mode: shared");
       expect(on.message).toContain("no shared process runs now");
@@ -107,7 +118,7 @@ describe.skipIf(!posix)("o2b doctor: the shared MCP process", () => {
       },
     });
     servers.push(handle);
-    const check = await checkSharedMcp({ configPath: s.config, env: s.env });
+    const check = await checkSharedMcp({ configPath: s.config, env: s.env }, SHARED_OPS);
     expect(check.ok).toBe(true);
     expect(check.message).toContain(`shared process pid ${process.pid}, version ${SERVER_VERSION}`);
     expect(check.message).toContain("0 session(s), held by the watch service, watch module on");
@@ -152,7 +163,7 @@ describe.skipIf(!posix)("o2b doctor: the shared MCP process", () => {
     try {
       expect(session.reply["o2b_welcome"]).toBe(1);
       await handle.handOver();
-      const check = await checkSharedMcp({ configPath: s.config, env: s.env });
+      const check = await checkSharedMcp({ configPath: s.config, env: s.env }, SHARED_OPS);
       expect(check.ok).toBe(true);
       expect(check.message).toContain(
         `pid ${process.pid} (${old}) handed over and still serves 1 session(s): ` +
@@ -170,7 +181,10 @@ describe.skipIf(!posix)("o2b doctor: the shared MCP process", () => {
     writeFileSync(join(dir, "s-0123456789abcdef.sock"), "");
     writeFileSync(join(dir, "s-0123456789abcdef.lock"), "");
     writeFileSync(join(dir, "s-fedcba9876543210.lock"), "");
-    const check = await checkSharedMcp({ configPath: s.config, env: s.env, root: s.root });
+    const check = await checkSharedMcp(
+      { configPath: s.config, env: s.env, root: s.root },
+      SHARED_OPS,
+    );
     expect(check.ok).toBe(false);
     expect(check.fix).toBe("o2b update");
     expect(check.message).toContain("left behind with no process: s-0123456789abcdef.sock");
@@ -202,11 +216,11 @@ describe.skipIf(!posix)("o2b doctor: the shared MCP process", () => {
     });
     expect(await handle.done).toBe("idle");
     lock.release();
-    const check = await checkSharedMcp({ configPath: s.config, env: s.env });
+    const check = await checkSharedMcp({ configPath: s.config, env: s.env }, SHARED_OPS);
     expect(check.ok).toBe(true);
     // A socket with no lock beside it: the look takes no lock file into being.
     writeFileSync(join(dir, "s-1111111111111111.sock"), "");
-    await checkSharedMcp({ configPath: s.config, env: s.env });
+    await checkSharedMcp({ configPath: s.config, env: s.env }, SHARED_OPS);
     expect(existsSync(join(dir, "s-1111111111111111.lock"))).toBe(false);
   });
 });

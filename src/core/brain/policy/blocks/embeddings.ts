@@ -42,10 +42,10 @@
  */
 
 import type { BrainConfig, BrainEmbeddingsConfig } from "../../types.ts";
-import { isValidIsoInstant } from "../../health/iso-time.ts";
+import { isValidIsoInstant } from "../../../text/index.ts";
 import { BrainConfigError } from "../errors.ts";
 import { openBlock, warnUnknownKeys, type BlockParseContext } from "../key-index.ts";
-import type { EmbeddingSunsetDeclaration } from "../../../search/embeddings/sunset.ts";
+import type { EmbeddingSunsetDeclaration } from "../embedding-sunset.ts";
 
 const BLOCK = "embeddings";
 

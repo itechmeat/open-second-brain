@@ -11,6 +11,7 @@
  * counters on the import result.
  */
 
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -92,7 +93,12 @@ describe("importSession - session entity mining", () => {
       "wire `SessionStore` to https://o2b.example/run today",
     ]);
 
-    const result = await importSession(vault, path, { agent: "tester", now: NOW });
+    const result = await importSession(vault, path, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "tester",
+      now: NOW,
+    });
 
     expect(result.mined_extracted).toBe(2);
     expect(result.mined_deduped).toBe(0);
@@ -113,7 +119,12 @@ describe("importSession - session entity mining", () => {
       { role: "assistant", text: "edited SessionStore via `SessionStore` just now" },
     ]);
 
-    const result = await importSession(vault, path, { agent: "tester", now: NOW });
+    const result = await importSession(vault, path, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "tester",
+      now: NOW,
+    });
 
     // Turn 1 mints symbol:SessionStore; turn 2 repeats it - the prose
     // "SessionStore" is not code and mines nothing, the code span dedupes.
@@ -125,7 +136,13 @@ describe("importSession - session entity mining", () => {
   test("a dry run forecasts the mined count and writes nothing", async () => {
     const path = writeUserSession("mining-dry.jsonl", ["pin `SessionStore` here"]);
 
-    const result = await importSession(vault, path, { agent: "tester", now: NOW, dryRun: true });
+    const result = await importSession(vault, path, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "tester",
+      now: NOW,
+      dryRun: true,
+    });
 
     expect(result.mined_extracted).toBe(0);
     expect(result.mined_withheld).toBe(1);
@@ -138,7 +155,12 @@ describe("importSession - session entity mining", () => {
       `key \`${FAKE_VENDOR_KEY}\` and https://o2b.example/pull?token=${tok}`,
     ]);
 
-    const result = await importSession(vault, path, { agent: "tester", now: NOW });
+    const result = await importSession(vault, path, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "tester",
+      now: NOW,
+    });
 
     expect(result.mined_extracted).toBe(0);
     expect(result.mined_secret_refused).toBe(2);
@@ -151,7 +173,12 @@ describe("importSession - session entity mining", () => {
       "private notes: <private>token `SecretStore` inside</private>",
     ]);
 
-    const result = await importSession(vault, path, { agent: "tester", now: NOW });
+    const result = await importSession(vault, path, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "tester",
+      now: NOW,
+    });
 
     expect(result.mined_private_withheld).toBe(1);
     expect(result.mined_extracted).toBe(1);
@@ -164,7 +191,12 @@ describe("importSession - session entity mining", () => {
     setSessionsPolicy(["sessions:", "  ignore_patterns:", '    - "*cron-export*"']);
     const path = writeUserSession("cron-export-1.jsonl", ["wire `SessionStore` here"]);
 
-    const result = await importSession(vault, path, { agent: "tester", now: NOW });
+    const result = await importSession(vault, path, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "tester",
+      now: NOW,
+    });
 
     expect(result.boundary_decision).toBe("ignore");
     expect(result.mined_extracted).toBe(0);
@@ -181,7 +213,12 @@ describe("importSession - session entity mining", () => {
     setSessionsPolicy(["sessions:", "  stateless_patterns:", '    - "*scratch*"']);
     const path = writeUserSession("scratch-notes.jsonl", ["wire `SessionStore` here"]);
 
-    const result = await importSession(vault, path, { agent: "tester", now: NOW });
+    const result = await importSession(vault, path, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "tester",
+      now: NOW,
+    });
 
     expect(result.boundary_decision).toBe("stateless");
     expect(result.mined_extracted).toBe(0);
@@ -190,18 +227,33 @@ describe("importSession - session entity mining", () => {
 
   test("re-importing the session appends no duplicate mention rows", async () => {
     const path = writeUserSession("mining-reimport.jsonl", ["pin `SessionStore` here"]);
-    await importSession(vault, path, { agent: "tester", now: NOW });
+    await importSession(vault, path, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "tester",
+      now: NOW,
+    });
     // A run's dedupe set is seeded from the ledger rows already on disk,
     // so a re-import folds every mention to its (family, key, sessionRef)
     // row instead of appending a duplicate: the ledger stays one row per
     // mention no matter how often the directory import repeats.
-    const second = await importSession(vault, path, { agent: "tester", now: NOW });
+    const second = await importSession(vault, path, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "tester",
+      now: NOW,
+    });
 
     expect(second.mined_extracted).toBe(0);
     expect(second.mined_deduped).toBe(1);
     expect(ledgerMentions().length).toBe(1);
 
-    const third = await importSession(vault, path, { agent: "tester", now: NOW });
+    const third = await importSession(vault, path, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "tester",
+      now: NOW,
+    });
     expect(third.mined_extracted).toBe(0);
     expect(third.mined_deduped).toBe(1);
     expect(ledgerMentions().length).toBe(1);
@@ -216,7 +268,12 @@ describe("importSession - session entity mining", () => {
     writeFileSync(continuityLogDir(vault), "not a directory\n");
     const path = writeUserSession("mining-ledger-fail.jsonl", ["pin `SessionStore` here"]);
 
-    const result = await importSession(vault, path, { agent: "tester", now: NOW });
+    const result = await importSession(vault, path, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "tester",
+      now: NOW,
+    });
 
     expect(result.mined_extracted).toBe(0);
     expect(result.mined_ledger_failed).toBe(1);
@@ -231,7 +288,12 @@ describe("importSession - session entity mining", () => {
     const text = Array.from({ length: overCap }, (_, i) => `\`Import_cap_key_${i}\``).join("\n");
     const path = writeUserSession("mining-cap.jsonl", [text]);
 
-    const result = await importSession(vault, path, { agent: "tester", now: NOW });
+    const result = await importSession(vault, path, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "tester",
+      now: NOW,
+    });
 
     expect(result.mined_extracted).toBe(MAX_MINED_KEYS_PER_SESSION);
     expect(result.mined_cap_overflow).toBe(3);

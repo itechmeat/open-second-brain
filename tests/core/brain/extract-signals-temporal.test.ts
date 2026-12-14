@@ -19,6 +19,7 @@
  *     active, and nothing downstream would say why.
  */
 
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -93,7 +94,13 @@ function commit(session: { id: string; principle: string }) {
     {
       items: [{ topic: TOPIC, signal: "negative", principle: session.principle, confidence: 0.9 }],
     },
-    { agent: "tester", now: NOW, writeApprovalEnabled: false },
+    {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "tester",
+      now: NOW,
+      writeApprovalEnabled: false,
+    },
   );
 }
 

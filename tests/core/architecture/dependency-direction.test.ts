@@ -702,20 +702,17 @@ const DOCTOR_BINDINGS: ReadonlyArray<Binding> = [
 
 /**
  * The pairs to the ISO time parser of `core/brain/health/iso-time.ts`.
- * The design reads them from the kernel parser `core/text/iso-time.ts`,
- * which the prerequisite change was to relocate; it withheld that move,
- * because the `core/text` door exposes only `nearestName` and
- * `normalizeForDedup`, and a whole-file relocation is no part of this
- * change. Until the relocation lands each of these pairs must remain
- * exactly as listed: a new one fails, and so does a listed one that left
- * without its entry being removed here.
+ * The parser body is the kernel `core/text/iso-time.ts` fact; the health
+ * path forwards it by name. The two policy pairs left when their blocks
+ * took the kernel parser through the text door. Until the relocation
+ * lands each remaining pair must stay exactly as listed: a new one
+ * fails, and so does a listed one that left without its entry being
+ * removed here.
  */
 const PENDING_ISO_TIME_PAIRS: ReadonlyArray<Pair> = [
   { from: "src/cli/brain/verbs/health-baseline.ts", to: "src/core/brain/health/iso-time.ts" },
   { from: "src/cli/brain/verbs/query.ts", to: "src/core/brain/health/iso-time.ts" },
   { from: "src/core/brain/health-baseline.ts", to: "src/core/brain/health/iso-time.ts" },
-  { from: "src/core/brain/policy/blocks/embeddings.ts", to: "src/core/brain/health/iso-time.ts" },
-  { from: "src/core/brain/policy/blocks/health.ts", to: "src/core/brain/health/iso-time.ts" },
   { from: "src/core/search/embeddings/sunset.ts", to: "src/core/brain/health/iso-time.ts" },
   { from: "src/mcp/brain/query-tools.ts", to: "src/core/brain/health/iso-time.ts" },
 ];
@@ -2040,7 +2037,7 @@ const JSON_RPC_FACTS = "src/core/serving/json-rpc.ts";
  * forwarded them before the change (finding 39 of the change's review,
  * task 2.3): the JSON-RPC facts of the serving unit, which reach the door
  * through `src/mcp/protocol.ts` and `src/mcp/server.ts`, and the agent
- * placeholder values of `core/agent-identity.ts`, which reach it through
+ * placeholder values of `core/paths/agent-identity.ts`, which reach it through
  * `src/mcp/tools.ts`. The list may shrink and never grow.
  */
 const MCP_DOOR_PENDING_FORWARDS: ReadonlyArray<Forward> = [
@@ -2053,7 +2050,7 @@ const MCP_DOOR_PENDING_FORWARDS: ReadonlyArray<Forward> = [
   { name: "JsonRpcResponse", declaredIn: JSON_RPC_FACTS },
   { name: "METHOD_NOT_FOUND", declaredIn: JSON_RPC_FACTS },
   { name: "PARSE_ERROR", declaredIn: JSON_RPC_FACTS },
-  { name: "PLACEHOLDER_AGENT_VALUES", declaredIn: "src/core/agent-identity.ts" },
+  { name: "PLACEHOLDER_AGENT_VALUES", declaredIn: "src/core/paths/agent-identity.ts" },
 ];
 
 /** The parsed source of `text`, as the file at `path`. */
@@ -3014,7 +3011,6 @@ const CHILD_PROCESS = "node:child_process";
 
 /** The child-process sources OpenClaw reaches at run time, each with its callers in that reach. */
 const OPENCLAW_M3_CHILD_PROCESS: Readonly<Record<string, ReadonlyArray<string>>> = {
-  "src/core/reliability/command-bridge.ts": ["src/core/brain/skill-rewrite.ts"],
   "src/core/runtime/owner-acl.ts": ["src/core/brain/secrets/envelope.ts"],
 };
 

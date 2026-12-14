@@ -120,6 +120,7 @@ import { boardForBrowser } from "./web-board.ts";
 import type { PulseWebBoardBody } from "./web-page.ts";
 import { startPulseWeb, type PulseWebStart } from "./web-port.ts";
 import { writePulseProjectOrder } from "./project-order.ts";
+import { forgetDreamOwnerCheck } from "../brain/dream-trigger/forget.ts";
 import { pulseMarkSeen } from "./seen.ts";
 import {
   PulseWebRevision,
@@ -1000,6 +1001,7 @@ export async function startPulseWatch(
         vault: resolveVault(configPath),
         ...(configPath !== undefined ? { configPath } : {}),
         agent: resolveAgentName(configPath),
+        forgetDreamOwnerCheck: () => forgetDreamOwnerCheck(configPath),
       });
       woken = true;
       waiting?.abort();

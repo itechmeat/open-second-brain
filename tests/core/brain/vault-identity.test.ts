@@ -8,6 +8,7 @@
  * live process is unambiguous and refuses.
  */
 
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
@@ -1029,7 +1030,11 @@ describe("the guard stays off read paths", () => {
     {
       name: "runDoctor",
       read: (v) =>
-        void runDoctor(v, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess }),
+        void runDoctor(v, {
+          configPath: defaultConfigPath(),
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        }),
     },
     { name: "computeBrainStatus", read: (v) => void computeBrainStatus(v) },
     { name: "collectExportRows", read: (v) => void collectExportRows(v) },

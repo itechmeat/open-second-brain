@@ -17,7 +17,9 @@ import { chmodSync, existsSync, mkdirSync, readdirSync, writeFileSync } from "no
 import { join } from "node:path";
 
 import { resolveMcpLaunch } from "../../src/cli/dispatch.ts";
-import { SHARED_CODE_ROOT } from "../../src/cli/mcp-shared.ts";
+import { control, privateFolder, SHARED_CODE_ROOT } from "../../src/cli/mcp-shared.ts";
+
+const SHARED_OPS = { control, privateFolder, SHARED_CODE_ROOT };
 import { sharedUpdateStep } from "../../src/cli/shared-update.ts";
 import { SERVER_VERSION } from "../../src/mcp/protocol.ts";
 import type { MCPServer } from "../../src/mcp/server.ts";
@@ -132,16 +134,19 @@ describe.skipIf(!posix)("o2b update and the shared MCP process", () => {
     clients.push(session);
     const current = await startAt(run, "2222222222222222", SERVER_VERSION);
     let started = 0;
-    const report = await sharedUpdateStep({
-      configPath: config(),
-      env: { XDG_RUNTIME_DIR: run },
-      running: SERVER_VERSION,
-      dryRun: false,
-      startWatch: async () => {
-        started += 1;
-        return 4242;
+    const report = await sharedUpdateStep(
+      {
+        configPath: config(),
+        env: { XDG_RUNTIME_DIR: run },
+        running: SERVER_VERSION,
+        dryRun: false,
+        startWatch: async () => {
+          started += 1;
+          return 4242;
+        },
       },
-    });
+      SHARED_OPS,
+    );
     const byKey = (key: string) => report.processes.find((p) => p.socket.includes(key));
     expect(byKey("1111111111111111")?.action).toBe("handed-over");
     expect(byKey("1111111111111111")?.connections).toBe(1);
@@ -166,13 +171,16 @@ describe.skipIf(!posix)("o2b update and the shared MCP process", () => {
     const run = runtimeDir();
     const old = await startAt(run, "3333333333333333", "0.0.1");
     const other = await startAt(run, "4444444444444444", "0.0.1", { root: "/another/install" });
-    const report = await sharedUpdateStep({
-      configPath: config(),
-      env: { XDG_RUNTIME_DIR: run },
-      running: SERVER_VERSION,
-      dryRun: true,
-      startWatch: async () => null,
-    });
+    const report = await sharedUpdateStep(
+      {
+        configPath: config(),
+        env: { XDG_RUNTIME_DIR: run },
+        running: SERVER_VERSION,
+        dryRun: true,
+        startWatch: async () => null,
+      },
+      SHARED_OPS,
+    );
     expect(report.processes.map((p) => p.action).toSorted()).toEqual([
       "other-install",
       "would-hand-over",
@@ -188,13 +196,16 @@ describe.skipIf(!posix)("o2b update and the shared MCP process", () => {
       writeFileSync(join(dir, `s-5555555555555555.${ext}`), "");
     }
     const live = await startAt(run, "6666666666666666", SERVER_VERSION);
-    const report = await sharedUpdateStep({
-      configPath: config(),
-      env: { XDG_RUNTIME_DIR: run },
-      running: SERVER_VERSION,
-      dryRun: false,
-      startWatch: async () => null,
-    });
+    const report = await sharedUpdateStep(
+      {
+        configPath: config(),
+        env: { XDG_RUNTIME_DIR: run },
+        running: SERVER_VERSION,
+        dryRun: false,
+        startWatch: async () => null,
+      },
+      SHARED_OPS,
+    );
     expect(report.removed.length).toBe(4);
     expect(readdirSync(dir).filter((n) => n.startsWith("s-5555"))).toEqual([]);
     expect(existsSync(live.socket)).toBe(true);
@@ -220,25 +231,31 @@ describe.skipIf(!posix)("o2b update and the shared MCP process", () => {
     locks.splice(0);
     // A handed-over socket nothing answers on: its process is gone.
     writeFileSync(join(dir, "s-aaaaaaaaaaaaaaaa.h1.sock"), "");
-    const update = await sharedUpdateStep({
-      configPath: config(),
-      env: { XDG_RUNTIME_DIR: run },
-      running: SERVER_VERSION,
-      dryRun: false,
-      startWatch: async () => null,
-    });
+    const update = await sharedUpdateStep(
+      {
+        configPath: config(),
+        env: { XDG_RUNTIME_DIR: run },
+        running: SERVER_VERSION,
+        dryRun: false,
+        startWatch: async () => null,
+      },
+      SHARED_OPS,
+    );
     expect(update.removed).toEqual([join(dir, "s-aaaaaaaaaaaaaaaa.h1.sock")]);
     expect(existsSync(join(dir, "s-9999999999999999.lock"))).toBe(true);
     expect(existsSync(join(dir, "s-9999999999999999.log"))).toBe(true);
     expect((await session.request("still/here"))["result"]).toEqual({ method: "still/here" });
-    const uninstall = await sharedUpdateStep({
-      configPath: config(),
-      env: { XDG_RUNTIME_DIR: run },
-      running: SERVER_VERSION,
-      dryRun: false,
-      uninstall: true,
-      startWatch: async () => null,
-    });
+    const uninstall = await sharedUpdateStep(
+      {
+        configPath: config(),
+        env: { XDG_RUNTIME_DIR: run },
+        running: SERVER_VERSION,
+        dryRun: false,
+        uninstall: true,
+        startWatch: async () => null,
+      },
+      SHARED_OPS,
+    );
     expect(uninstall.processes.map((p) => p.action)).toEqual(["drained"]);
     expect(await old.handle.done).toBe("drained");
     servers.splice(0);
@@ -252,13 +269,16 @@ describe.skipIf(!posix)("o2b update and the shared MCP process", () => {
     const start = await takeSharedLock(join(dir, "s-bbbbbbbbbbbbbbbb.start"));
     if (start === "held" || start === "unavailable") throw new Error(`lock ${start}`);
     locks.push(start);
-    const report = await sharedUpdateStep({
-      configPath: config(),
-      env: { XDG_RUNTIME_DIR: run },
-      running: SERVER_VERSION,
-      dryRun: false,
-      startWatch: async () => null,
-    });
+    const report = await sharedUpdateStep(
+      {
+        configPath: config(),
+        env: { XDG_RUNTIME_DIR: run },
+        running: SERVER_VERSION,
+        dryRun: false,
+        startWatch: async () => null,
+      },
+      SHARED_OPS,
+    );
     expect(report.removed).toEqual([]);
     expect(existsSync(join(dir, "s-bbbbbbbbbbbbbbbb.start"))).toBe(true);
     expect(existsSync(join(dir, "s-bbbbbbbbbbbbbbbb.log"))).toBe(true);
@@ -272,14 +292,17 @@ describe.skipIf(!posix)("o2b update and the shared MCP process", () => {
     const ours = await startAt(run, "dddddddddddddddd", SERVER_VERSION);
     void ours.handle.done.then(() => locks.pop()?.release());
     const began = Date.now();
-    const report = await sharedUpdateStep({
-      configPath: config(),
-      env: { XDG_RUNTIME_DIR: run },
-      running: SERVER_VERSION,
-      dryRun: false,
-      uninstall: true,
-      startWatch: async () => null,
-    });
+    const report = await sharedUpdateStep(
+      {
+        configPath: config(),
+        env: { XDG_RUNTIME_DIR: run },
+        running: SERVER_VERSION,
+        dryRun: false,
+        uninstall: true,
+        startWatch: async () => null,
+      },
+      SHARED_OPS,
+    );
     expect(Date.now() - began).toBeLessThan(2000);
     expect(report.processes.map((p) => p.action).toSorted()).toEqual(["drained", "other-install"]);
     expect(await ours.handle.done).toBe("drained");
@@ -303,14 +326,17 @@ describe.skipIf(!posix)("o2b update and the shared MCP process", () => {
     // the test holds them, so release them as the drain completes.
     void a.handle.done.then(() => locks.shift()?.release());
     void b.handle.done.then(() => locks.shift()?.release());
-    const report = await sharedUpdateStep({
-      configPath: config(),
-      env: { XDG_RUNTIME_DIR: run },
-      running: SERVER_VERSION,
-      dryRun: false,
-      uninstall: true,
-      startWatch: async () => null,
-    });
+    const report = await sharedUpdateStep(
+      {
+        configPath: config(),
+        env: { XDG_RUNTIME_DIR: run },
+        running: SERVER_VERSION,
+        dryRun: false,
+        uninstall: true,
+        startWatch: async () => null,
+      },
+      SHARED_OPS,
+    );
     expect(report.processes.map((p) => p.action)).toEqual(["drained", "drained"]);
     expect(await a.handle.done).toBe("drained");
     expect(await b.handle.done).toBe("drained");

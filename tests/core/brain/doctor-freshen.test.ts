@@ -3,6 +3,7 @@
  * failing: three in a row is a broken index, not a transient hiccup, and
  * until it is fixed every search answers from an ageing index.
  */
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -55,6 +56,8 @@ function failures(n: number): void {
 
 function freshenWarnings() {
   return runDoctor(vault, {
+    configPath: defaultConfigPath(),
+    env: process.env,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     dbPath: join(derived, "brain.sqlite"),
   }).warnings.filter((w) => w.code === "freshen-failing");
@@ -79,7 +82,11 @@ test("no state file is no warning", () => {
 
 test("the repair plan lists a failing freshen as not auto-repairable", () => {
   failures(3);
-  const outcome = applyRepair(vault, { dryRun: true, dbPath: join(derived, "brain.sqlite") });
+  const outcome = applyRepair(vault, {
+    env: process.env,
+    dryRun: true,
+    dbPath: join(derived, "brain.sqlite"),
+  });
   expect(outcome.unfixable.map((u) => u.code)).toContain("freshen-failing");
 });
 

@@ -446,7 +446,12 @@ describe("applyNoteRevert", () => {
   test("a frozen vault refuses the revert by name, before the snapshot", () => {
     seedTwoUpdatesByA();
     const plan = planNoteRevert(vault, { agent: A });
-    freezeVault(vault, { agent: "operator", reason: "audit", now: new Date(at(8)) });
+    freezeVault(vault, {
+      agent: "operator",
+      deviceId: "test-device",
+      reason: "audit",
+      now: new Date(at(8)),
+    });
     resetFreezeMarkerCache();
 
     expect(() =>

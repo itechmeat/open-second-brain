@@ -42,6 +42,7 @@
  * `--apply`.
  */
 
+import { defaultConfigPath } from "../../../core/config.ts";
 import { existsSync } from "node:fs";
 
 import {
@@ -324,7 +325,10 @@ function deadLettersRecover(argv: string[]): number {
 
   try {
     if (!apply) {
-      const plan = planRecovery(vault, record);
+      const plan = planRecovery(vault, record, {
+        configPath: config ?? defaultConfigPath(),
+        env: process.env,
+      });
       if (asJson) {
         okJson({
           ok: true,
@@ -358,6 +362,8 @@ function deadLettersRecover(argv: string[]): number {
     assertVaultIdentityForWrite(vault);
     const res = applyRecovery(vault, record, {
       agent: resolveBrainAgent(flags, config),
+      configPath: config ?? defaultConfigPath(),
+      env: process.env,
       now: new Date(),
     });
     const letterPath = deadLetterPath(vault, record.id);

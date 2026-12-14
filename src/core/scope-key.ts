@@ -22,8 +22,8 @@
  * exactly as the older session-scope slug rule keyed them.
  */
 
-import { normalizeAgentScope, pageOwner } from "./graph/agent-scope.ts";
-import { scopedRuleKey } from "./brain/scoped-rule-key.ts";
+import { normalizeAgentScope, pageOwner } from "./paths/index.ts";
+import { scopedRuleKey } from "./text/index.ts";
 import type { FrontmatterMap } from "./types.ts";
 
 /** The ordered scope axes. Owner is the pre-existing v1.6 isolation axis. */

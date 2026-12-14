@@ -24,5 +24,9 @@ if (opened.store === null) {
   process.stderr.write(`${opened.cause}\n`);
   process.exit(3);
 }
-const written = writePulseProjectName(opened.store, key, name, { vault: null, agent: "owner" });
+const written = writePulseProjectName(opened.store, key, name, {
+  vault: null,
+  agent: "owner",
+  forgetDreamOwnerCheck: () => {},
+});
 process.stdout.write(`${JSON.stringify(written)}\n`);

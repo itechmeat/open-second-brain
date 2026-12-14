@@ -32,7 +32,7 @@ import {
   isEmbeddingSunsetUndeterminedReason,
   type EmbeddingSunsetSurvey,
 } from "../../../src/core/search/embeddings/sunset.ts";
-import { isValidIsoInstant, parseIsoUtc } from "../../../src/core/brain/health/iso-time.ts";
+import { isValidIsoInstant, parseIsoUtc } from "../../../src/core/text/index.ts";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.parse("2026-06-01T00:00:00.000Z");

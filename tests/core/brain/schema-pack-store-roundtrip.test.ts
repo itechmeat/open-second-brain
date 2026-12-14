@@ -22,7 +22,7 @@ afterEach(() => {
 test("an entry holding a comment marker is stored as rendered", () => {
   env = makeStoreEnv("o2b-schema-roundtrip-", { legacyTree: false, configureVault: false });
   writeSchemaPackToStore(
-    { vault: null, authority: "human", agent: "@t" },
+    { forgetDreamOwnerCheck: () => {}, vault: null, authority: "human", agent: "@t" },
     "schema:\n  expert_routing:\n    - review=docs #style\n  link_types:\n    - cites\n",
     "schema:\n  {}\n",
     { fields: {}, decidedBy: {} },

@@ -7,6 +7,7 @@
  * learns the migration without reading the upgrade guide first.
  */
 
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -32,6 +33,8 @@ afterEach(() => {
 
 function removedToolWarnings(): ReadonlyArray<{ code: string; message: string }> {
   return runDoctor(vault, {
+    configPath: defaultConfigPath(),
+    env: process.env,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
   }).warnings.filter((w) => w.code === "removed-tool-reference");
 }

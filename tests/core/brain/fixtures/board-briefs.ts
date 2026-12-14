@@ -120,7 +120,13 @@ export function datedBoard(e: StoreEnv, today: string, soon: number) {
 /** `board.due_soon_days` set to `days` by a person. */
 export function dueSoonDays(e: StoreEnv, days: number): void {
   setBrainSetting(
-    { vault: e.vault, configPath: e.configPath, authority: "human", agent: "cli" },
+    {
+      forgetDreamOwnerCheck: () => {},
+      vault: e.vault,
+      configPath: e.configPath,
+      authority: "human",
+      agent: "cli",
+    },
     "board.due_soon_days",
     days,
   );

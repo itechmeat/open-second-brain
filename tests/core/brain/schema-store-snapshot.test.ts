@@ -192,14 +192,20 @@ describe("a record under a schema list key that holds no list", () => {
   test("is refused by the settings writer, on a store-only and on an unswitched machine", () => {
     env = importedStore("o2b-schema-scalar-write-");
     const ctx = { vault: env.vault, authority: "human" as const, agent: "ann" };
-    expect(() => setBrainSetting(ctx, "schema.page_types", "oops")).toThrow(BrainSettingError);
+    expect(() =>
+      setBrainSetting({ ...ctx, forgetDreamOwnerCheck: () => {} }, "schema.page_types", "oops"),
+    ).toThrow(BrainSettingError);
     expect(loadSchemaPack(env.vault).declarations.page_types).toEqual(["paper", "memo"]);
     env.cleanup();
     env = makeStoreEnv("o2b-schema-scalar-write-legacy-", { dualWrite: false });
     const config = "schema_version: 1\nschema:\n  page_types:\n    - paper\n";
     writeFileSync(brainConfigPath(env.vault), config);
     expect(() =>
-      setBrainSetting({ ...ctx, vault: env!.vault }, "schema.page_types", "oops"),
+      setBrainSetting(
+        { forgetDreamOwnerCheck: () => {}, ...ctx, vault: env!.vault },
+        "schema.page_types",
+        "oops",
+      ),
     ).toThrow(BrainSettingError);
     expect(readFileSync(brainConfigPath(env.vault), "utf8")).toBe(config);
   });

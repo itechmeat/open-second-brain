@@ -8,6 +8,7 @@
  * runs every test with the un-sharded legacy device id.
  */
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -65,6 +66,8 @@ describe("the transcript path a hook was handed (session-log-profiles D5)", () =
   test("an event with a session id and an absolute transcript path writes the entry, stamped at the event", async () => {
     const { e, home } = switchedEnv("o2b-lifecycle-paths-");
     const result = await captureSessionLifecycleEvent(e.vault, handed("s", S), {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "tester",
       now: NOW,
     });
@@ -77,16 +80,25 @@ describe("the transcript path a hook was handed (session-log-profiles D5)", () =
 
   test("the same path an hour later writes nothing; a second absolute path replaces it", async () => {
     const { e, storeId, home } = switchedEnv("o2b-lifecycle-paths-hour-");
-    await captureSessionLifecycleEvent(e.vault, handed("s", S), { agent: "tester", now: NOW });
+    await captureSessionLifecycleEvent(e.vault, handed("s", S), {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "tester",
+      now: NOW,
+    });
     const file = sessionPathsPath(storeId);
     const before = readFileSync(file);
     await captureSessionLifecycleEvent(e.vault, handed("s", S), {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "tester",
       now: new Date(NOW.getTime() + 60 * 60_000),
     });
     expect(readFileSync(file)).toEqual(before);
     const other = "/srv/claude/projects/p/s-2.jsonl";
     await captureSessionLifecycleEvent(e.vault, handed("s", other), {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "tester",
       now: new Date(NOW.getTime() + 2 * 60 * 60_000),
     });
@@ -99,8 +111,15 @@ describe("the transcript path a hook was handed (session-log-profiles D5)", () =
   test("a relative path, a dry run and a shared-only store write nothing", async () => {
     const { e, storeId } = switchedEnv("o2b-lifecycle-paths-none-");
     const plain = { ...handed("rel", "projects/p/rel.jsonl") };
-    await captureSessionLifecycleEvent(e.vault, plain, { agent: "tester", now: NOW });
+    await captureSessionLifecycleEvent(e.vault, plain, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "tester",
+      now: NOW,
+    });
     await captureSessionLifecycleEvent(e.vault, handed("dry", S), {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "tester",
       now: NOW,
       dryRun: true,
@@ -109,6 +128,8 @@ describe("the transcript path a hook was handed (session-log-profiles D5)", () =
     env!.cleanup();
     const shared = (env = makeStoreEnv("o2b-lifecycle-paths-shared-", { partitions: ["shared"] }));
     const result = await captureSessionLifecycleEvent(shared.vault, handed("shared", S), {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "tester",
       now: NOW,
     });
@@ -144,7 +165,12 @@ describe("the transcript path a hook was handed (session-log-profiles D5)", () =
       },
     );
     try {
-      await captureSessionLifecycleEvent(e.vault, handed("s", S), { agent: "tester", now: NOW });
+      await captureSessionLifecycleEvent(e.vault, handed("s", S), {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "tester",
+        now: NOW,
+      });
     } finally {
       write.mockRestore();
     }
@@ -159,6 +185,8 @@ describe("the transcript path a hook was handed (session-log-profiles D5)", () =
     process.env["OPEN_SECOND_BRAIN_DREAM_RUN"] = "1";
     try {
       const result = await captureSessionLifecycleEvent(e.vault, handed("dream", S), {
+        configPath: defaultConfigPath(),
+        env: process.env,
         agent: "tester",
         now: NOW,
       });
@@ -174,6 +202,8 @@ describe("the transcript path a hook was handed (session-log-profiles D5)", () =
     const { e, storeId } = switchedEnv("o2b-lifecycle-paths-lost-");
     dropPrivateIdentity(e.storeRoot);
     const result = await captureSessionLifecycleEvent(e.vault, handed("lost", S), {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "tester",
       now: NOW,
     });
@@ -200,6 +230,8 @@ describe("the transcript path index under its lock (review round 1, findings 3 a
     });
     try {
       const result = await captureSessionLifecycleEvent(e.vault, handed("s", S), {
+        configPath: defaultConfigPath(),
+        env: process.env,
         agent: "tester",
         now: NOW,
       });
@@ -224,6 +256,8 @@ describe("the transcript path index under its lock (review round 1, findings 3 a
     try {
       started = Date.now();
       const result = await captureSessionLifecycleEvent(e.vault, handed("s", S), {
+        configPath: defaultConfigPath(),
+        env: process.env,
         agent: "tester",
         now: NOW,
       });
@@ -235,6 +269,8 @@ describe("the transcript path index under its lock (review round 1, findings 3 a
     // Skipped, not waited for: well under the hook's host timeout.
     expect(Date.now() - started).toBeLessThan(2_000);
     await captureSessionLifecycleEvent(e.vault, handed("s", S), {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "tester",
       now: new Date(NOW.getTime() + 60 * 60_000),
     });

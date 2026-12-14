@@ -38,7 +38,13 @@ export interface RunDoctorOptions {
    * gate resolvers fall back to their own default discovery, which is the
    * answer the runtime being diagnosed would get.
    */
-  readonly configPath?: string;
+  readonly configPath: string;
+  /**
+   * Environment record the runtime-gate twins resolve against (the
+   * lessons promotion scopes). Required: the pass derives no record
+   * itself, so the caller hands over the record it already holds.
+   */
+  readonly env: Readonly<Record<string, string | undefined>>;
   /**
    * Whether the caller may read a vault-relative path. Passed through to
    * {@link DoctorCheckContext.readable}, so the counts a check computes

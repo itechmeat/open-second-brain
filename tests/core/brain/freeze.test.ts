@@ -49,7 +49,12 @@ function events(kind: string): ReadonlyArray<Record<string, unknown>> {
 
 describe("freezing", () => {
   test("writes the marker and records exactly one freeze event", () => {
-    const out = freezeVault(vault, { agent: "@operator", reason: "migrating", now: AT });
+    const out = freezeVault(vault, {
+      agent: "@operator",
+      deviceId: "test-device",
+      reason: "migrating",
+      now: AT,
+    });
     expect(out.changed).toBe(true);
     expect(out.marker.frozen_at).toBe("2026-09-10T08:00:00Z");
     expect(out.marker.by).toBe("@operator");
@@ -69,14 +74,19 @@ describe("freezing", () => {
   });
 
   test("a reason is optional and its absence is recorded as such, never invented", () => {
-    const out = freezeVault(vault, { agent: "@operator", now: AT });
+    const out = freezeVault(vault, { agent: "@operator", deviceId: "test-device", now: AT });
     expect(out.marker.reason).toBe("");
     expect(events("freeze")[0]!["reason"]).toBe("");
   });
 
   test("freezing an already frozen vault changes nothing and logs nothing", () => {
-    freezeVault(vault, { agent: "@operator", reason: "first", now: AT });
-    const again = freezeVault(vault, { agent: "@other", reason: "second", now: AT });
+    freezeVault(vault, { agent: "@operator", deviceId: "test-device", reason: "first", now: AT });
+    const again = freezeVault(vault, {
+      agent: "@other",
+      deviceId: "test-device",
+      reason: "second",
+      now: AT,
+    });
     expect(again.changed).toBe(false);
     // The first freeze stands: a second call must not overwrite who
     // stopped the vault or why.
@@ -87,9 +97,47 @@ describe("freezing", () => {
   });
 });
 
+describe("the caller-supplied identity", () => {
+  test("a missing agent is refused before any marker is written", () => {
+    expect(() =>
+      freezeVault(vault, {
+        agent: undefined as unknown as string,
+        deviceId: "test-device",
+        now: AT,
+      }),
+    ).toThrow(TypeError);
+    expect(existsSync(frozenMarkerPath(vault))).toBe(false);
+    expect(events("freeze")).toEqual([]);
+  });
+
+  test("a missing device id is refused before any marker is written", () => {
+    expect(() =>
+      freezeVault(vault, {
+        agent: "agent",
+        deviceId: undefined as unknown as string,
+        now: AT,
+      }),
+    ).toThrow(TypeError);
+    expect(existsSync(frozenMarkerPath(vault))).toBe(false);
+  });
+
+  test("a missing agent on unfreeze leaves the marker in place", () => {
+    freezeVault(vault, { agent: "agent", deviceId: "test-device", now: AT });
+    expect(() => unfreezeVault(vault, { agent: undefined as unknown as string, now: AT })).toThrow(
+      TypeError,
+    );
+    expect(existsSync(frozenMarkerPath(vault))).toBe(true);
+  });
+});
+
 describe("unfreezing", () => {
   test("removes the marker and records what it said before it went", () => {
-    freezeVault(vault, { agent: "@operator", reason: "migrating", now: AT });
+    freezeVault(vault, {
+      agent: "@operator",
+      deviceId: "test-device",
+      reason: "migrating",
+      now: AT,
+    });
     const out = unfreezeVault(vault, { agent: "@operator", now: AT });
     expect(out.changed).toBe(true);
     expect(existsSync(frozenMarkerPath(vault))).toBe(false);

@@ -3,6 +3,7 @@
  * machine whose brain is the store gets no false failure; a machine with
  * neither a legacy tree nor a store is still told so.
  */
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -52,6 +53,8 @@ describe("doctor without a legacy tree", () => {
   test("no vault and a store: clean", () => {
     env = makeStoreEnv("o2b-doctor-novault-store-", { legacyTree: false, configureVault: false });
     const result = runDoctor(null, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     expect(codes(result)).toEqual([]);
@@ -78,7 +81,11 @@ describe("doctor without a legacy tree", () => {
     // The store check (store-check.ts) ran: its removal backlog finding is here.
     expect(
       codes(
-        runDoctor(null, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess }),
+        runDoctor(null, {
+          configPath: defaultConfigPath(),
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        }),
       ),
     ).toEqual(["store-removed-awaiting-compaction"]);
   });
@@ -90,6 +97,8 @@ describe("doctor without a legacy tree", () => {
       partitions: [],
     });
     const result = runDoctor(null, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     expect(codes(result)).toEqual(["brain-root-absent"]);
@@ -103,6 +112,8 @@ describe("doctor without a legacy tree", () => {
     expect(
       codes(
         runDoctor(env.vault, {
+          configPath: defaultConfigPath(),
+          env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),
       ),
@@ -114,6 +125,8 @@ describe("doctor without a legacy tree", () => {
     // with a store that phase 1 dual write created.
     env = makeStoreEnv("o2b-doctor-misresolved-", { legacyTree: false });
     const result = runDoctor(env.vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     expect(codes(result)).toEqual(["brain-root-absent"]);
@@ -132,6 +145,8 @@ describe("doctor without a legacy tree", () => {
     expect(
       codes(
         runDoctor(env.vault, {
+          configPath: defaultConfigPath(),
+          env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),
       ),
@@ -152,6 +167,8 @@ describe("doctor without a legacy tree", () => {
     expect(
       codes(
         runDoctor(env.vault, {
+          configPath: defaultConfigPath(),
+          env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),
       ),
@@ -173,7 +190,11 @@ describe("doctor without a legacy tree", () => {
       seedRemovedSignal({ ...env, storeRoot: root });
       expect(
         codes(
-          runDoctor(null, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess }),
+          runDoctor(null, {
+            configPath: defaultConfigPath(),
+            env: process.env,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          }),
         ),
       ).toEqual(["store-removed-awaiting-compaction"]);
     } finally {
@@ -186,6 +207,8 @@ describe("doctor without a legacy tree", () => {
     expect(
       codes(
         runDoctor(env.vault, {
+          configPath: defaultConfigPath(),
+          env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),
       ),
@@ -203,6 +226,8 @@ describe("doctor without a legacy tree", () => {
     });
     rmSync(brainConfigPath(env.vault));
     const result = runDoctor(env.vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     expect(codes(result)).not.toContain("config-missing");
@@ -226,6 +251,8 @@ describe("doctor without a legacy tree", () => {
     expect(
       codes(
         runDoctor(env.vault, {
+          configPath: defaultConfigPath(),
+          env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),
       ),
@@ -233,6 +260,7 @@ describe("doctor without a legacy tree", () => {
     expect(
       codes(
         runDoctor(env.vault, {
+          env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           configPath: explicit,
         }),
@@ -246,6 +274,8 @@ describe("doctor without a legacy tree", () => {
     expect(
       codes(
         runDoctor(env.vault, {
+          configPath: defaultConfigPath(),
+          env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),
       ),

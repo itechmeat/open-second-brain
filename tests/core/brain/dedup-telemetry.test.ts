@@ -12,6 +12,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -329,6 +330,8 @@ describe("captureSessionLifecycleEvent dedup telemetry", () => {
 
   test("a repeated prompt records the session that is being re-ingested", async () => {
     const first = await captureSessionLifecycleEvent(vault, payload, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "tester",
       now: new Date("2026-07-01T10:00:00Z"),
     });
@@ -336,6 +339,8 @@ describe("captureSessionLifecycleEvent dedup telemetry", () => {
     expect(storedRecords()).toHaveLength(0);
 
     const second = await captureSessionLifecycleEvent(vault, payload, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "tester",
       now: new Date("2026-07-01T10:00:01Z"),
     });
@@ -350,10 +355,14 @@ describe("captureSessionLifecycleEvent dedup telemetry", () => {
 
   test("the lifecycle result keeps its existing counter fields unchanged", async () => {
     await captureSessionLifecycleEvent(vault, payload, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "tester",
       now: new Date("2026-07-01T10:00:00Z"),
     });
     const second = await captureSessionLifecycleEvent(vault, payload, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "tester",
       now: new Date("2026-07-01T10:00:01Z"),
     });
@@ -365,10 +374,14 @@ describe("captureSessionLifecycleEvent dedup telemetry", () => {
 
   test("a dry run never writes a record", async () => {
     await captureSessionLifecycleEvent(vault, payload, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "tester",
       now: new Date("2026-07-01T10:00:00Z"),
     });
     const dry = await captureSessionLifecycleEvent(vault, payload, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "tester",
       dryRun: true,
       now: new Date("2026-07-01T10:00:01Z"),

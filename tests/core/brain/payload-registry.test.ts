@@ -7,6 +7,7 @@
  * holds the store, and the doctor reports all three conditions.
  */
 
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   existsSync,
@@ -122,6 +123,8 @@ describe("session import externalizes before the row is written", () => {
     );
 
     const result = await importSession(vault, transcript, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "test",
       recall: true,
       recallSessionId: "payload-session",
@@ -367,6 +370,8 @@ describe("inventory, gc and doctor", () => {
     });
 
     const issues = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     }).warnings;
     const byCode = (code: string) => issues.filter((issue) => issue.code === code);

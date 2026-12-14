@@ -223,6 +223,13 @@ export interface RouteFactsInput {
    */
   readonly writeApprovalEnabled?: boolean;
   /**
+   * Config file and environment the write-approval toggle resolves
+   * against when `writeApprovalEnabled` is not injected. Required: this
+   * module resolves no config location and reads no process state.
+   */
+  readonly configPath: string;
+  readonly env: Readonly<Record<string, string | undefined>>;
+  /**
    * Ambient extraction consent (Task 11). When omitted the router
    * resolves `guardrails.ambient_writeback` from the vault guardrails
    * config on the capture; tests inject the boolean directly. An explicit
@@ -426,6 +433,18 @@ export function routeExtractedFacts(vault: string, input: RouteFactsInput): Rout
   if (input.facts.length === 0) {
     return { created: 0, withheld: 0, deduped: 0, durabilityRejected: 0, ambientWithheld: 0 };
   }
+  // The write-approval toggle below is resolved from the caller's config
+  // path and environment and its resolution failure is tolerated, so a
+  // missing host input is refused here, before any write, instead of
+  // being read as "approval off".
+  if (input.writeApprovalEnabled === undefined && !input.dryRun) {
+    if (typeof input.configPath !== "string" || input.configPath === "") {
+      throw new TypeError("routeExtractedFacts requires a config path from the caller");
+    }
+    if (typeof input.env !== "object" || input.env === null) {
+      throw new TypeError("routeExtractedFacts requires an environment from the caller");
+    }
+  }
   let created = 0;
   let withheld = 0;
   let deduped = 0;
@@ -513,7 +532,7 @@ export function routeExtractedFacts(vault: string, input: RouteFactsInput): Rout
   let writeApprovalEnabled = input.writeApprovalEnabled ?? false;
   if (input.writeApprovalEnabled === undefined && !input.dryRun) {
     try {
-      writeApprovalEnabled = resolveWriteApprovalEnabled();
+      writeApprovalEnabled = resolveWriteApprovalEnabled(input.configPath, input.env);
     } catch {
       writeApprovalEnabled = false;
     }

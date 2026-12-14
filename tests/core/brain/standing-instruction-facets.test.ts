@@ -19,6 +19,7 @@
  * stand-in.
  */
 
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -101,7 +102,12 @@ function writeStandingFlow(scopes: string[]): void {
  * `${sessionKey}#${turnId}` with the portable basename key.
  */
 async function importFixtureSignal(): Promise<{ id: string; session_ref: string }> {
-  const res = await importSession(vault, CLAUDE, { agent: "test", now: NOW });
+  const res = await importSession(vault, CLAUDE, {
+    configPath: defaultConfigPath(),
+    env: process.env,
+    agent: "test",
+    now: NOW,
+  });
   expect(res.signals_created).toBeGreaterThan(0);
   const inbox = brainDirs(vault).inbox;
   const found: { id: string; session_ref: string }[] = [];

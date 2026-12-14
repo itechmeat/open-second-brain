@@ -61,27 +61,27 @@ describe("resolveWriteApprovalLane", () => {
   test("every lane resolves off when no key and no env is set", () => {
     const configPath = configWith(["vault: /tmp/somewhere"]);
     for (const lane of REVIEW_LANES) {
-      expect(resolveWriteApprovalLane(lane, configPath)).toBe(false);
+      expect(resolveWriteApprovalLane(lane, configPath, process.env)).toBe(false);
     }
   });
 
   test("the signals lane is decided by the master key", () => {
     const on = configWith(["vault: /tmp/somewhere", "write_approval.enabled: true"]);
-    expect(resolveWriteApprovalLane("signals", on)).toBe(true);
+    expect(resolveWriteApprovalLane("signals", on, process.env)).toBe(true);
     const off = configWith(["vault: /tmp/somewhere", "write_approval.enabled: false"]);
-    expect(resolveWriteApprovalLane("signals", off)).toBe(false);
+    expect(resolveWriteApprovalLane("signals", off, process.env)).toBe(false);
   });
 
   test("a non-true master value is off, not an error", () => {
     const configPath = configWith(["vault: /tmp/somewhere", "write_approval.enabled: yes"]);
-    expect(resolveWriteApprovalLane("signals", configPath)).toBe(false);
+    expect(resolveWriteApprovalLane("signals", configPath, process.env)).toBe(false);
   });
 
   test("the notes lane falls back to the master key when its own key is absent", () => {
     const masterOn = configWith(["vault: /tmp/somewhere", "write_approval.enabled: true"]);
-    expect(resolveWriteApprovalLane("notes", masterOn)).toBe(true);
+    expect(resolveWriteApprovalLane("notes", masterOn, process.env)).toBe(true);
     const masterOff = configWith(["vault: /tmp/somewhere"]);
-    expect(resolveWriteApprovalLane("notes", masterOff)).toBe(false);
+    expect(resolveWriteApprovalLane("notes", masterOff, process.env)).toBe(false);
   });
 
   test("an explicit notes key wins over the master in both directions", () => {
@@ -90,13 +90,13 @@ describe("resolveWriteApprovalLane", () => {
       "write_approval.enabled: false",
       `${WRITE_APPROVAL_NOTES_CONFIG_KEY}: true`,
     ]);
-    expect(resolveWriteApprovalLane("notes", laneOnMasterOff)).toBe(true);
+    expect(resolveWriteApprovalLane("notes", laneOnMasterOff, process.env)).toBe(true);
     const laneOffMasterOn = configWith([
       "vault: /tmp/somewhere",
       "write_approval.enabled: true",
       `${WRITE_APPROVAL_NOTES_CONFIG_KEY}: false`,
     ]);
-    expect(resolveWriteApprovalLane("notes", laneOffMasterOn)).toBe(false);
+    expect(resolveWriteApprovalLane("notes", laneOffMasterOn, process.env)).toBe(false);
   });
 
   test("the ingest lane resolves under the same table", () => {
@@ -105,10 +105,10 @@ describe("resolveWriteApprovalLane", () => {
       "write_approval.enabled: true",
       `${WRITE_APPROVAL_INGEST_CONFIG_KEY}: true`,
     ]);
-    expect(resolveWriteApprovalLane("ingest", both)).toBe(true);
+    expect(resolveWriteApprovalLane("ingest", both, process.env)).toBe(true);
     const only = configWith(["vault: /tmp/somewhere", `${WRITE_APPROVAL_INGEST_CONFIG_KEY}: true`]);
-    expect(resolveWriteApprovalLane("ingest", only)).toBe(true);
-    expect(resolveWriteApprovalLane("notes", only)).toBe(false);
+    expect(resolveWriteApprovalLane("ingest", only, process.env)).toBe(true);
+    expect(resolveWriteApprovalLane("notes", only, process.env)).toBe(false);
   });
 
   test("the env twin wins per key over the config value", () => {
@@ -119,19 +119,37 @@ describe("resolveWriteApprovalLane", () => {
     ]);
     setEnv(WRITE_APPROVAL_NOTES_ENV_KEY, "true");
     setEnv(WRITE_APPROVAL_INGEST_ENV_KEY, "true");
-    expect(resolveWriteApprovalLane("notes", configPath)).toBe(true);
-    expect(resolveWriteApprovalLane("ingest", configPath)).toBe(true);
+    expect(resolveWriteApprovalLane("notes", configPath, process.env)).toBe(true);
+    expect(resolveWriteApprovalLane("ingest", configPath, process.env)).toBe(true);
   });
 
   test("an empty env value counts as unset and falls through to config", () => {
     const configPath = configWith(["vault: /tmp/somewhere", "write_approval.enabled: true"]);
     setEnv("OPEN_SECOND_BRAIN_WRITE_APPROVAL_ENABLED", "");
-    expect(resolveWriteApprovalLane("signals", configPath)).toBe(true);
+    expect(resolveWriteApprovalLane("signals", configPath, process.env)).toBe(true);
   });
 
   test("an absent config file resolves every lane off", () => {
-    expect(resolveWriteApprovalLane("signals", "/nonexistent/o2b-gate/config.yaml")).toBe(false);
-    expect(resolveWriteApprovalLane("notes", "/nonexistent/o2b-gate/config.yaml")).toBe(false);
+    expect(
+      resolveWriteApprovalLane("signals", "/nonexistent/o2b-gate/config.yaml", process.env),
+    ).toBe(false);
+    expect(
+      resolveWriteApprovalLane("notes", "/nonexistent/o2b-gate/config.yaml", process.env),
+    ).toBe(false);
+  });
+
+  test("the env record is the input, not the process environment", () => {
+    const configPath = configWith(["vault: /tmp/somewhere"]);
+    setEnv(WRITE_APPROVAL_NOTES_ENV_KEY, "true");
+    // The process twin is set, but the explicit record does not carry it.
+    expect(resolveWriteApprovalLane("notes", configPath, {})).toBe(false);
+    expect(
+      resolveWriteApprovalLane("notes", configPath, { [WRITE_APPROVAL_NOTES_ENV_KEY]: "true" }),
+    ).toBe(true);
+  });
+
+  test("a missing config path is refused by name", () => {
+    expect(() => resolveWriteApprovalLane("notes", "", process.env)).toThrow(TypeError);
   });
 
   test("the lane vocabulary is a closed trio with a guard", () => {

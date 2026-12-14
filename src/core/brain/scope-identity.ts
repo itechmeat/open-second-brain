@@ -18,10 +18,8 @@
 import { realpathSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 
-import { ConfigReadError, resolveDeviceId } from "../config.ts";
-import type { InstallTargetId } from "../runtime/host-facts.ts";
-import { findVaultPointer } from "./portability/pointer.ts";
-import { type HarnessId, scopedRuleKey } from "./scoped-rules.ts";
+import { findVaultPointer, type HarnessId } from "../paths/index.ts";
+import { scopedRuleKey } from "../text/index.ts";
 
 /**
  * Project key of a workspace directory: the basename of the directory
@@ -67,27 +65,37 @@ export interface HostScope {
 }
 
 /**
- * Host key from the device id. The empty id is the operator's explicit
- * opt-out and is silent; an unreadable config is reported through
- * `unreadable` so the reader can say host-scoped rules were not applied.
- * Any other failure propagates.
+ * What the host caller resolved for the device id: the id itself, or
+ * the fact that the config could not be read. The resolution (which may
+ * mint and persist an id) is the host reader's; this module only keys
+ * the answer it hands over.
  */
-export function resolveHostScope(configPath: string | undefined): HostScope {
-  let id: string;
-  try {
-    id = resolveDeviceId(configPath);
-  } catch (err) {
-    if (err instanceof ConfigReadError) return Object.freeze({ host: null, unreadable: true });
-    throw err;
+export type HostDeviceInput =
+  | { readonly kind: "resolved"; readonly deviceId: string }
+  | { readonly kind: "unreadable" };
+
+/**
+ * Host key from the handed-over device resolution. The empty id is the
+ * operator's explicit opt-out and is silent; an unreadable config is
+ * reported through `unreadable` so the reader can say host-scoped rules
+ * were not applied.
+ */
+export function resolveHostScope(input: HostDeviceInput): HostScope {
+  if (input === null || typeof input !== "object" || !("kind" in input)) {
+    throw new TypeError("resolveHostScope requires a HostDeviceInput from the caller");
   }
-  if (id === "") return Object.freeze({ host: null, unreadable: false });
-  return Object.freeze({ host: scopedRuleKey(id), unreadable: false });
+  if (input.kind === "unreadable") return Object.freeze({ host: null, unreadable: true });
+  if (input.kind !== "resolved" || typeof input.deviceId !== "string") {
+    throw new TypeError("resolveHostScope requires a HostDeviceInput from the caller");
+  }
+  if (input.deviceId === "") return Object.freeze({ host: null, unreadable: false });
+  return Object.freeze({ host: scopedRuleKey(input.deviceId), unreadable: false });
 }
 
 /** The `--harness` value, else the install target, else `null`. */
 export function resolveHarnessScope(
   harness: HarnessId | undefined,
-  hostTarget: InstallTargetId | undefined,
+  hostTarget: HarnessId | undefined,
 ): HarnessId | null {
   return harness ?? hostTarget ?? null;
 }

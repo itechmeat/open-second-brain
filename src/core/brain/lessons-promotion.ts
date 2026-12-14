@@ -47,7 +47,8 @@
 
 import { existsSync, readFileSync } from "node:fs";
 
-import { discoverConfig, LESSONS_PROMOTION_SCOPES_ENV_KEY } from "../config.ts";
+import { discoverConfigAt } from "../paths/index.ts";
+import { LESSONS_PROMOTION_SCOPES_ENV_KEY } from "../paths/index.ts";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { RULES_BLOCK_ID, RULES_BLOCK_MARKERS, type RulesBlockId } from "../install/rules-block.ts";
 import { computeContentHash } from "./content-hash.ts";
@@ -119,12 +120,13 @@ function isBracketShapedListValue(raw: string): boolean {
  * malformed value must not hide behind a valid config value either).
  */
 export function resolvePromotionScopesStrict(
-  configPath?: string,
+  configPath: string,
+  envRecord: Readonly<Record<string, string | undefined>>,
 ): LessonsPromotionScopesResolution {
   const remedy =
     'set a comma-separated list (for example "backend, testing") or remove the key; ' +
     "promotion stays disabled until then";
-  const env = process.env[LESSONS_PROMOTION_SCOPES_ENV_KEY]?.trim();
+  const env = envRecord[LESSONS_PROMOTION_SCOPES_ENV_KEY]?.trim();
   if (env !== undefined && env !== "" && isBracketShapedListValue(env)) {
     throw new LessonsPromotionScopesMalformedError(
       `lessons.promotion.scopes is malformed: ${LESSONS_PROMOTION_SCOPES_ENV_KEY} is set to ` +
@@ -133,7 +135,7 @@ export function resolvePromotionScopesStrict(
       env,
     );
   }
-  const raw = discoverConfig(configPath).data[LESSONS_PROMOTION_SCOPES_CONFIG_KEY]?.trim();
+  const raw = discoverConfigAt(configPath).data[LESSONS_PROMOTION_SCOPES_CONFIG_KEY]?.trim();
   if (raw !== undefined && raw !== "" && isBracketShapedListValue(raw)) {
     throw new LessonsPromotionScopesMalformedError(
       `lessons.promotion.scopes is malformed: the config value is "${raw}", a bracket-shaped ` +
@@ -142,7 +144,7 @@ export function resolvePromotionScopesStrict(
       raw,
     );
   }
-  return resolveLessonsPromotionScopes(configPath);
+  return resolveLessonsPromotionScopes(configPath, envRecord);
 }
 
 // ----- Promotion qualification ----------------------------------------------
@@ -770,8 +772,13 @@ export interface LessonsPromotionInputs {
 export interface GatherLessonsPromotionInputsOptions {
   /** Wall clock for the recency decay. Defaults to `new Date()`. */
   readonly now?: Date;
-  /** The `o2b` config file the scopes resolve against; null for default discovery. */
-  readonly configPath?: string | null;
+  /**
+   * The `o2b` config file the scopes resolve against, and the
+   * environment record their twin resolves against. Both required: this
+   * module derives no default location and reads no process state.
+   */
+  readonly configPath: string;
+  readonly env: Readonly<Record<string, string | undefined>>;
 }
 
 /**
@@ -786,7 +793,7 @@ export interface GatherLessonsPromotionInputsOptions {
  */
 export function gatherLessonsPromotionInputs(
   vault: string,
-  opts: GatherLessonsPromotionInputsOptions = {},
+  opts: GatherLessonsPromotionInputsOptions,
 ): LessonsPromotionInputs {
   const preferences = readActivePreferencesForPromotion(vault);
   const deadEnds = listDeadEnds(vault).entries;
@@ -815,7 +822,7 @@ export function gatherLessonsPromotionInputs(
   // by name here (see resolvePromotionScopesStrict) rather than reading
   // as an unset key. Callers surface the refusal; the doctor's per-file
   // catches fold it into their named warnings.
-  const scopes = resolvePromotionScopesStrict(opts.configPath ?? undefined);
+  const scopes = resolvePromotionScopesStrict(opts.configPath, opts.env);
   return { preferences, lessons, scopes };
 }
 
@@ -861,8 +868,9 @@ export interface LessonsBlockPlan {
 }
 
 export interface PlanLessonsBlockOptions {
-  /** The o2b config file scopes resolve against; null for discovery. */
-  readonly configPath?: string | null;
+  /** The o2b config file scopes resolve against, and its environment record. Required. */
+  readonly configPath: string;
+  readonly env: Readonly<Record<string, string | undefined>>;
   /** Wall clock for the recency decay; defaults to now. */
   readonly now?: Date;
 }
@@ -876,12 +884,13 @@ export interface PlanLessonsBlockOptions {
 export function planLessonsBlock(
   vault: string,
   file: string,
-  opts: PlanLessonsBlockOptions = {},
+  opts: PlanLessonsBlockOptions,
 ): LessonsBlockPlan {
   const ledger = readLessonApprovals(vault);
   const inputs = gatherLessonsPromotionInputs(vault, {
     ...(opts.now !== undefined ? { now: opts.now } : {}),
-    ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
+    configPath: opts.configPath,
+    env: opts.env,
   });
   const { promotable, blocked } = lessonPromotionCandidates(
     inputs.preferences,

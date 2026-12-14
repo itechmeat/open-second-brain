@@ -7,7 +7,7 @@
 import { recordOriginOf, type RecordOrigin } from "../../core/brain/record-origin.ts";
 import { isAbsolute, relative, resolve } from "node:path";
 import { toPosix } from "../../core/path-safety.ts";
-import { resolveTimezone } from "../../core/config.ts";
+import { resolveTimezone, defaultConfigPath } from "../../core/config.ts";
 import { RECALL_CHANNEL, type RecallTelemetryOptions } from "../../core/brain/recall-telemetry.ts";
 import { isoSecond } from "../../core/brain/time.ts";
 import { formatLocalTimestamp } from "../../core/brain/present-time.ts";
@@ -27,6 +27,7 @@ import {
   type Operation,
   type Safeguard,
 } from "../../core/brain/safeguard.ts";
+import { callerEnv } from "../../core/runtime/connection-context.ts";
 
 /**
  * Read the shared `--expect` / `--strict` count-guard arguments from an MCP
@@ -78,7 +79,11 @@ export function enforceCountGuard(opts: CountGuardOptions): void {
 export function toolSafeguard(ctx: ServerContext, operation: Operation): Safeguard {
   return createSafeguard({
     operation,
-    timeoutMs: resolveSafeguardTimeoutMs(operation, ctx.configPath ?? undefined),
+    timeoutMs: resolveSafeguardTimeoutMs(
+      operation,
+      ctx.configPath ?? defaultConfigPath(),
+      callerEnv(),
+    ),
   });
 }
 

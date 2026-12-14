@@ -7,7 +7,11 @@
  */
 
 import { resolveMarkdownNeutralizeModeForProcess } from "../../core/runtime/markdown-neutralize-mode.ts";
-import { resolveAgentName, resolveTriggerCooldownDays } from "../../core/config.ts";
+import {
+  resolveAgentName,
+  resolveTriggerCooldownDays,
+  defaultConfigPath,
+} from "../../core/config.ts";
 import { scanTriggers } from "../../core/brain/triggers/scan.ts";
 import {
   readTriggers,
@@ -47,6 +51,7 @@ import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { coerceStr, unknownOperationError } from "../coerce.ts";
 import { lanePath, laneVault } from "./lane-vault.ts";
 import { runDoctor } from "../../core/brain/doctor.ts";
+import { callerEnv } from "../../core/runtime/connection-context.ts";
 
 function toolBrainIntention(
   ctx: ServerContext,
@@ -226,6 +231,8 @@ function toolBrainTrigger(
       cooldownDays,
       doctorPass: (target, options) =>
         runDoctor(target, {
+          configPath: defaultConfigPath(),
+          env: callerEnv(),
           ...options,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),

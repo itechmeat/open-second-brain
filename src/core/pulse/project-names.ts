@@ -54,6 +54,8 @@ export interface PulseNameContext {
   readonly configPath?: string;
   /** The name stamped on the settings record. */
   readonly agent: string;
+  /** Forget the dream day check's cached look; forwarded to the settings write. Required. */
+  readonly forgetDreamOwnerCheck: () => void;
 }
 
 /** What a write of a display name did; nothing is written unless `saved` or `cleared`. */

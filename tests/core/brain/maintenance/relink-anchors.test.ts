@@ -8,6 +8,7 @@
  * calling a model.
  */
 
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   existsSync,
@@ -1139,6 +1140,7 @@ describe("the relink lane task registration", () => {
     });
     const before = inboxFiles().map((f) => readFileSync(join(brainDirs(vault).inbox, f), "utf8"));
     const set = buildLaneTasks({
+      env: process.env,
       vault,
       configPath,
       searchConfig: resolveSearchConfig({ vault, configPath }),
@@ -1181,6 +1183,7 @@ describe("the relink lane task registration", () => {
     });
     const file = inboxFiles()[0]!;
     const set = buildLaneTasks({
+      env: process.env,
       vault,
       configPath,
       searchConfig: resolveSearchConfig({ vault, configPath }),
@@ -1204,6 +1207,7 @@ describe("the relink lane task registration", () => {
 
   test("the surfaced report is undefined before the relink task has run", () => {
     const set = buildLaneTasks({
+      env: process.env,
       vault,
       configPath,
       searchConfig: resolveSearchConfig({ vault, configPath }),

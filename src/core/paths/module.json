@@ -1,5 +1,5 @@
 {
   "layer": "kernel",
   "tier": 0,
-  "allow": []
+  "allow": ["core/fs", "core/text"]
 }

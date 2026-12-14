@@ -197,7 +197,11 @@ test("brain_tiers cannot write into a frozen vault (t_sec_tiers_freeze)", async 
   // Both write operations answer to the freeze: `restore` rewrites a
   // note's frontmatter, `accept` rewrites the tier snapshot. A repair
   // surface is still a write surface.
-  freezeVault(vault, { agent: "tester", now: new Date("2026-06-05T10:00:00Z") });
+  freezeVault(vault, {
+    agent: "tester",
+    deviceId: "test-device",
+    now: new Date("2026-06-05T10:00:00Z"),
+  });
   resetFreezeMarkerCache();
   try {
     const server = new MCPServer({ vault, configPath });

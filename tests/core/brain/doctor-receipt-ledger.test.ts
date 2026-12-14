@@ -10,6 +10,7 @@
  * own code, like every other measurement the doctor could not take.
  */
 
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -51,6 +52,8 @@ function continuityLine(kind: string, createdAt: string): string {
 
 function receiptIssues(): Array<{ code: string; message: string; path?: string }> {
   const doctor = runDoctor(vault, {
+    configPath: defaultConfigPath(),
+    env: process.env,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     now: NOW,
   });
@@ -134,6 +137,8 @@ describe("receiptLedgerCheck", () => {
     rmSync(continuityLogDir(vault), { recursive: true, force: true });
     writeFileSync(continuityLogDir(vault), "not a directory\n", "utf8");
     const doctor = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       now: NOW,
     });
@@ -170,6 +175,8 @@ describe("receiptLedgerCheck", () => {
       chmodSync(metrics, 0o000);
       try {
         const doctor = runDoctor(vault, {
+          configPath: defaultConfigPath(),
+          env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           now: NOW,
         });

@@ -20,6 +20,7 @@
  * per-file surprise folds into that file's warning.
  */
 
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
@@ -129,7 +130,10 @@ function approveFor(prefId: string, file: string, principle: string = PRINCIPLE)
 function approveAndWrite(prefId: string, principle: string = PRINCIPLE): void {
   writeFileSync(join(vault, "AGENTS.md"), "# house rules\n");
   approveFor(prefId, "AGENTS.md", principle);
-  const plan = planLessonsBlock(vault, "AGENTS.md");
+  const plan = planLessonsBlock(vault, "AGENTS.md", {
+    configPath: defaultConfigPath(),
+    env: process.env,
+  });
   if (plan.body === null) throw new Error(`fixture: nothing qualified for ${prefId}`);
   writeRulesBlock(join(vault, "AGENTS.md"), RULES_BLOCK_ID.lessons, plan.body, {});
 }
@@ -143,7 +147,8 @@ function fixtureContext(): DoctorCheckContext {
     now: NOW,
     config: undefined,
     dbPath: undefined,
-    configPath: undefined,
+    configPath: defaultConfigPath(),
+    env: process.env,
     knownBasenames: new Set(),
     idIndex: new Map(),
     preferences: [],
@@ -253,8 +258,12 @@ describe("lessons-block doctor check", () => {
     const prefId = seedLesson("doctor-config-path");
     approveAndWrite(prefId);
     delete process.env[SCOPE_ENV];
-    const selected = lessonsBlockStates(vault, { now: NOW, configPath });
-    const discovery = lessonsBlockStates(vault, { now: NOW });
+    const selected = lessonsBlockStates(vault, { env: process.env, now: NOW, configPath });
+    const discovery = lessonsBlockStates(vault, {
+      env: process.env,
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     expect(selected.map((row) => row.state)).toEqual([LESSONS_BLOCK_STATE.current]);
     expect(discovery.map((row) => row.state)).toEqual([LESSONS_BLOCK_STATE.drifted]);
 
@@ -271,7 +280,11 @@ describe("lessons-block doctor check", () => {
     approveFor("pref-states-claude", "CLAUDE.md");
     expect(existsSync(join(vault, "CLAUDE.md"))).toBe(false);
 
-    const states = lessonsBlockStates(vault, { now: NOW });
+    const states = lessonsBlockStates(vault, {
+      env: process.env,
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     const byFile = new Map(states.map((row) => [row.file, row.state]));
     expect(byFile.get("AGENTS.md")).toBe(LESSONS_BLOCK_STATE.current);
     // CLAUDE.md is named by an approval but carries no block.
@@ -279,7 +292,11 @@ describe("lessons-block doctor check", () => {
 
     const prefPath = join(vault, "Brain", "preferences", `${prefId}.md`);
     writeFileSync(prefPath, readFileSync(prefPath, "utf8").replace(PRINCIPLE, `${PRINCIPLE} v3`));
-    const stale = lessonsBlockStates(vault, { now: NOW });
+    const stale = lessonsBlockStates(vault, {
+      env: process.env,
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     expect(stale.find((row) => row.file === "AGENTS.md")?.state).toBe(
       LESSONS_BLOCK_STATE.staleLessons,
     );
@@ -304,7 +321,9 @@ describe("lessons-block doctor check", () => {
     const out = runCheck();
     expect(out.issues).toEqual([]);
     expect(out.uncertain).toEqual([]);
-    expect(lessonsBlockStates(vault, { now: NOW })).toEqual([]);
+    expect(
+      lessonsBlockStates(vault, { env: process.env, now: NOW, configPath: defaultConfigPath() }),
+    ).toEqual([]);
     // Nothing outside the vault was touched: the escape target resolves
     // above tmp, where no AGENTS.md-like surface exists to grade.
     expect(existsSync(join(tmp, "escape.md"))).toBe(false);
@@ -313,7 +332,10 @@ describe("lessons-block doctor check", () => {
   test("the block plan carries the named-drop surface the verbs report", () => {
     const prefId = seedLesson("doctor-drops");
     approveAndWrite(prefId);
-    const plan = planLessonsBlock(vault, "AGENTS.md");
+    const plan = planLessonsBlock(vault, "AGENTS.md", {
+      configPath: defaultConfigPath(),
+      env: process.env,
+    });
     expect(plan.droppedIds).toEqual([]);
   });
 

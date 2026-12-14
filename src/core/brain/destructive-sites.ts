@@ -41,7 +41,7 @@ import {
   classifyRecoverability,
   type RecoverabilityFacts,
   type RecoverabilityVerdict,
-} from "./gates/recoverability.ts";
+} from "./policy/recoverability.ts";
 
 /**
  * The calls that put existing bytes beyond reach: removal and

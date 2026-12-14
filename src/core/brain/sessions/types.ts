@@ -23,30 +23,6 @@
  */
 
 /**
- * The extension a session transcript is written with, stated once for
- * every consumer that has to decide whether a file is one.
- *
- * There were three answers to that question and they disagreed.
- * `session-files.ts` - the primitive extracted precisely so the two
- * walkers could not drift - accepted `.jsonl`; the Codex rows in
- * `src/core/runtime/host-facts.ts` declared `**` + `/*.json*`, so the
- * machine-wide sweep enrolled `.json` files that `import-session <dir>`
- * and `export --transcripts <dir>` then skipped without a word; and every
- * shipped adapter parses line-delimited JSON and can read neither a
- * pretty-printed `.json` nor anything else. This constant is the one
- * answer, and it sits in the vocabulary module because that is the only
- * thing `host-facts.ts` is allowed to import from here.
- *
- * Narrow rather than wide on purpose. Enrolling `.json` into discovery
- * does not make a `.json` importable - no adapter in this build can read
- * one - it only turns every such file into a `DETECT_FAIL` that drives
- * `--discover --all` to exit 1. Finding a file this build cannot parse is
- * worse than not finding it, because a failure an operator cannot fix is
- * indistinguishable from one they can.
- */
-export const SESSION_FILE_EXTENSION = ".jsonl";
-
-/**
  * What every adapter puts in {@link SessionTurn.timestamp} when the line
  * it read carried no usable one: the Unix epoch, as an ISO instant.
  *
@@ -67,42 +43,16 @@ export const SESSION_FILE_EXTENSION = ".jsonl";
  */
 export const SESSION_TIMESTAMP_UNKNOWN = new Date(0).toISOString();
 
-/**
- * The runtimes whose adapters ship in this tree.
- *
- * Closed, because it is what `--format` is validated against: a value that
- * arrives as a raw CLI string is either one of these or a typo, and
- * {@link isSessionAdapterId} is the boundary between the two. The registry
- * itself is keyed by `string` and open to a caller's own adapter
- * (`createSessionAdapterRegistry`), so this vocabulary answers "which
- * runtimes ship here", not "which adapters can exist" - and
- * `tests/core/brain/sessions/adapter-registry.test.ts` locks the two
- * together for the built-in registry.
- */
-export const SESSION_ADAPTER_ID = Object.freeze({
-  claude: "claude",
-  codex: "codex",
-  hermes: "hermes",
-  opencode: "opencode",
-  grok: "grok",
-} as const);
-
-export type SessionAdapterId = (typeof SESSION_ADAPTER_ID)[keyof typeof SESSION_ADAPTER_ID];
-
-/** The shipped adapter ids, in registry order. */
-export const SESSION_ADAPTER_IDS: ReadonlyArray<SessionAdapterId> = Object.freeze([
-  SESSION_ADAPTER_ID.claude,
-  SESSION_ADAPTER_ID.codex,
-  SESSION_ADAPTER_ID.hermes,
-  SESSION_ADAPTER_ID.opencode,
-  SESSION_ADAPTER_ID.grok,
-]);
-
-export function isSessionAdapterId(value: unknown): value is SessionAdapterId {
-  return (
-    typeof value === "string" && (SESSION_ADAPTER_IDS as ReadonlyArray<string>).includes(value)
-  );
-}
+// The extension and the adapter-id vocabulary are facts of the kernel
+// paths module, re-exported here by name so every importer keeps its
+// path. Their docblocks live with the bodies there.
+export {
+  isSessionAdapterId,
+  SESSION_ADAPTER_ID,
+  SESSION_ADAPTER_IDS,
+  SESSION_FILE_EXTENSION,
+} from "../../paths/index.ts";
+export type { SessionAdapterId } from "../../paths/index.ts";
 
 export interface SessionToolCall {
   /** Tool name as emitted by the runtime, e.g. `brain_feedback`. */

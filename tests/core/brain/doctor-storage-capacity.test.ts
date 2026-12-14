@@ -19,6 +19,7 @@
  *      caller's report is unchanged.
  */
 
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -68,6 +69,8 @@ describe("storageCapacityCheck", () => {
   test("an unbounded vault is silent - no cap, nothing to report", () => {
     writePage(50_000);
     const result = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     expect(result.warnings.filter((i) => i.code === STORAGE_CAPACITY_WARN_CODE)).toEqual([]);
@@ -78,6 +81,8 @@ describe("storageCapacityCheck", () => {
     configureCap(1_000_000);
     writePage(10_000);
     const result = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     expect(result.warnings.filter((i) => i.code === STORAGE_CAPACITY_WARN_CODE)).toEqual([]);
@@ -88,6 +93,8 @@ describe("storageCapacityCheck", () => {
     configureCap(10_000);
     writePage(9_000);
     const result = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     const warns = result.warnings.filter((i) => i.code === STORAGE_CAPACITY_WARN_CODE);
@@ -99,6 +106,8 @@ describe("storageCapacityCheck", () => {
     configureCap(10_000);
     writePage(20_000);
     const result = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     const errors = result.errors.filter((i) => i.code === STORAGE_CAPACITY_CRITICAL_CODE);
@@ -111,6 +120,8 @@ describe("storageCapacityCheck", () => {
     configureCap(10_000);
     writePage(20_000);
     const result = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       reach: TRANSPORT_REACH.remote,
     });
@@ -131,6 +142,8 @@ describe("storageCapacityCheck", () => {
     writePage(20_000);
     for (const reach of [TRANSPORT_REACH.local, undefined]) {
       const result = runDoctor(vault, {
+        configPath: defaultConfigPath(),
+        env: process.env,
         ...(reach === undefined ? {} : { reach }),
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       });
@@ -154,6 +167,8 @@ describe("storageCapacityCheck", () => {
     const dbPath = join(vault, "elsewhere.sqlite");
     writeFileSync(dbPath, Buffer.alloc(20_000, 0x78), "utf8");
     const result = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       dbPath,
     });
@@ -172,6 +187,8 @@ describe("storageCapacityCheck", () => {
       chmodSync(join(vault, "Brain", ".artifacts"), 0o000);
       try {
         const result = runDoctor(vault, {
+          configPath: defaultConfigPath(),
+          env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         });
         expect(result.warnings.filter((i) => i.code === STORAGE_CAPACITY_WARN_CODE)).toEqual([]);

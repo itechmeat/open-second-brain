@@ -82,7 +82,11 @@ function ownedBrain(): DreamReplayFixture {
   for (const key of ["O2B_DEVICE_ID", "XDG_STATE_HOME", "LOCALAPPDATA"]) {
     saved.set(key, process.env[key]);
   }
-  setBrainSetting({ vault: f.vault, authority: "human", agent: "t" }, "cross_topic.enabled", true);
+  setBrainSetting(
+    { forgetDreamOwnerCheck: () => {}, vault: f.vault, authority: "human", agent: "t" },
+    "cross_topic.enabled",
+    true,
+  );
   for (const [slug, topic] of [
     ["alpha-one", "deps"],
     ["alpha-two", "packaging"],

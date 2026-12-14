@@ -8,6 +8,7 @@
  * patterns (comma-separated union) but never remove vault policy.
  */
 
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -161,6 +162,8 @@ describe("doctor invalid-capture-pattern lint", () => {
     appendBrainConfig(["sessions:", "  ignore_message_patterns:", '    - "([unclosed"'].join("\n"));
     const { runDoctor } = await import("../../../src/core/brain/doctor.ts");
     const hits = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     }).warnings.filter((i) => i.code === "invalid-capture-pattern");
     expect(hits).toHaveLength(1);

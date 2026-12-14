@@ -77,6 +77,13 @@
  * misleading quiet this release removes.
  */
 
+// Loading the lockfile registers its signal-exit listener, which absorbs
+// the release re-raise below and lets the run end by exit code. The
+// safeguard graph used to load it transitively through the config reader;
+// this module loads it directly so the listener is present on every route
+// that opens a handle here.
+import "proper-lockfile";
+
 import { OPERATION, type Operation } from "../core/brain/safeguard.ts";
 
 import { okJson } from "./output.ts";

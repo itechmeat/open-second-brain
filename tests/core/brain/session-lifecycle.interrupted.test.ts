@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -76,7 +77,12 @@ describe("captureSessionLifecycleEvent interrupted close", () => {
         transcript_path: transcriptPath,
         interrupted: true,
       },
-      { agent: "tester", now: new Date("2026-06-20T10:05:00Z") },
+      {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "tester",
+        now: new Date("2026-06-20T10:05:00Z"),
+      },
     );
 
     expect(result.event).toBe("SessionEnd");
@@ -112,7 +118,12 @@ describe("captureSessionLifecycleEvent interrupted close", () => {
         transcript_path: transcriptPath,
         interrupted: true,
       },
-      { agent: "tester", now: new Date("2026-06-20T10:05:00Z") },
+      {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "tester",
+        now: new Date("2026-06-20T10:05:00Z"),
+      },
     );
     expect(first.signals_created).toBe(1);
 
@@ -126,7 +137,12 @@ describe("captureSessionLifecycleEvent interrupted close", () => {
         transcript_path: transcriptPath,
         interrupted: true,
       },
-      { agent: "tester", now: new Date("2026-06-20T10:10:00Z") },
+      {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "tester",
+        now: new Date("2026-06-20T10:10:00Z"),
+      },
     );
     expect(second.signals_created).toBe(0);
     expect(second.signals_deduped).toBe(1);
@@ -145,7 +161,12 @@ describe("captureSessionLifecycleEvent interrupted close", () => {
         transcript_path: join(vault, "does-not-exist.jsonl"),
         interrupted: true,
       },
-      { agent: "tester", now: new Date("2026-06-20T10:15:00Z") },
+      {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "tester",
+        now: new Date("2026-06-20T10:15:00Z"),
+      },
     );
 
     expect(result.interrupted).toBe(true);
@@ -161,7 +182,12 @@ describe("captureSessionLifecycleEvent interrupted close", () => {
     const result = await captureSessionLifecycleEvent(
       vault,
       { hook_event_name: "SessionEnd", session_id: "session-clean" },
-      { agent: "tester", now: new Date("2026-06-20T10:20:00Z") },
+      {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "tester",
+        now: new Date("2026-06-20T10:20:00Z"),
+      },
     );
 
     expect(result.event).toBe("SessionEnd");

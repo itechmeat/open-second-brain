@@ -18,6 +18,7 @@
  * The crash at every relocation boundary is `store-relocation.test.ts`;
  * the command's refusals are `move-into-vault.test.ts`.
  */
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
@@ -328,6 +329,8 @@ describe("a transport that drops hidden folders", () => {
     const status = JSON.stringify(buildStoreStatusBlock({ vault: b.vault, configPath: null }));
     expect(status).toContain("hidden folders");
     const report = await runDoctor(b.vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     expect(JSON.stringify(report)).toContain("hidden folders");

@@ -39,10 +39,7 @@ export function isWindowsReservedDeviceId(value: string): boolean {
  * Whether `value` may be THIS machine's device id on `platform`. An
  * existing reserved id is refused only on Windows.
  */
-export function isUsableLocalDeviceId(
-  value: string,
-  platform: NodeJS.Platform = process.platform,
-): boolean {
+export function isUsableLocalDeviceId(value: string, platform: string): boolean {
   return isValidDeviceId(value) && !(platform === "win32" && isWindowsReservedDeviceId(value));
 }
 

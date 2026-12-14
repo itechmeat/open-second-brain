@@ -148,7 +148,13 @@ describe("the ready titles at session start (11.1)", () => {
     expect(boardBlockOf((await runBoardHook(e, app, { spawns })).context)).toBe("");
     readyCards(e, "app", 2);
     setBrainSetting(
-      { vault: e.vault, configPath: e.configPath, authority: "human", agent: "cli" },
+      {
+        forgetDreamOwnerCheck: () => {},
+        vault: e.vault,
+        configPath: e.configPath,
+        authority: "human",
+        agent: "cli",
+      },
       "board.session_cards",
       0,
     );

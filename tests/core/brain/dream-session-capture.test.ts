@@ -7,6 +7,7 @@
  * the line later is captured as before.
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -71,7 +72,7 @@ describe("the live seam", () => {
       const result = await captureSessionLifecycleEvent(
         vault,
         { hook_event_name: "UserPromptSubmit", session_id: "s-dream", prompt: MARKER_PROMPT },
-        { agent: "tester", now: NOW },
+        { configPath: defaultConfigPath(), env: process.env, agent: "tester", now: NOW },
       );
       expect(result.boundary_decision).toBe("ignore");
       expect(result.signals_created).toBe(0);
@@ -92,7 +93,7 @@ describe("the live seam", () => {
         session_id: "s-dream",
         prompt: `${LINE}\n${MARKER_PROMPT}`,
       },
-      { agent: "tester", now: NOW },
+      { configPath: defaultConfigPath(), env: process.env, agent: "tester", now: NOW },
     );
     expect(result.boundary_decision).toBe("ignore");
     expect(inboxSignals()).toEqual([]);
@@ -108,7 +109,7 @@ describe("the live seam", () => {
         transcript_path: path,
         prompt: MARKER_PROMPT,
       },
-      { agent: "tester", now: NOW },
+      { configPath: defaultConfigPath(), env: process.env, agent: "tester", now: NOW },
     );
     expect(result.boundary_decision).toBe("ignore");
     expect(inboxSignals()).toEqual([]);
@@ -124,7 +125,7 @@ describe("the live seam", () => {
         transcript_path: path,
         prompt: MARKER_PROMPT,
       },
-      { agent: "tester", now: NOW },
+      { configPath: defaultConfigPath(), env: process.env, agent: "tester", now: NOW },
     );
     expect(result.boundary_decision).toBe("capture");
     expect(result.signals_created).toBe(1);
@@ -138,6 +139,8 @@ describe("the batch import", () => {
       "the project site is https://techmeat.dev",
     ]);
     const result = await importSession(vault, path, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "tester",
       now: NOW,
       format: "claude",
@@ -153,6 +156,8 @@ describe("the batch import", () => {
       `see ${LINE}`,
     ]);
     const result = await importSession(vault, path, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "tester",
       now: NOW,
       format: "claude",

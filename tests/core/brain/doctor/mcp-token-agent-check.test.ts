@@ -9,6 +9,7 @@
  * is the operator's decision.
  */
 
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -40,6 +41,8 @@ afterEach(() => {
 
 function findings(): ReadonlyArray<DoctorIssue> {
   const report = runDoctor(vault, {
+    configPath: defaultConfigPath(),
+    env: process.env,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
   });
   return [...report.warnings, ...report.errors].filter(
@@ -83,7 +86,7 @@ describe("the row on a machine whose brain is the store", () => {
     // The device copy of the token map, the one a switched machine serves.
     plantAgentToken(vault, "mcp_token_codex", "codex");
     copyFileSync(tokenStorePath(vault), deviceTokenStorePath(configPath));
-    const report = runStoreSideDoctor({ configPath }, null);
+    const report = runStoreSideDoctor({ configPath, env: process.env }, null);
     const found = [...report.warnings, ...report.errors].filter(
       (issue) => issue.code === MCP_TOKEN_PLACEHOLDER_AGENT_CODE,
     );

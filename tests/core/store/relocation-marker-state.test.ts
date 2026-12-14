@@ -5,6 +5,7 @@
  * handle, nor `store init` uses either root while it stays unreadable.
  * And a relocation lock whose holder cannot be examined counts as held.
  */
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -104,6 +105,8 @@ describe("a moved root whose relocation marker cannot be read", () => {
     expect(
       JSON.stringify(
         await runDoctor(a.vault, {
+          configPath: defaultConfigPath(),
+          env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),
       ),

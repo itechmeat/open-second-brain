@@ -8,6 +8,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -67,6 +68,8 @@ describe("session-level boundary at import", () => {
     setSessionsPolicy(["sessions:", "  ignore_patterns:", '    - "*cron-export*"']);
     const path = writeClaudeSession("cron-export-1.jsonl", ["ping ada@example.com"]);
     const result = await importSession(vault, path, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "tester",
       now: NOW,
       format: "claude",
@@ -82,6 +85,8 @@ describe("session-level boundary at import", () => {
     setSessionsPolicy(["sessions:", "  stateless_patterns:", '    - "*probe*"']);
     const path = writeClaudeSession("probe-2.jsonl", ["ping ada@example.com"]);
     const result = await importSession(vault, path, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "tester",
       now: NOW,
       format: "claude",
@@ -101,6 +106,8 @@ describe("message-level boundary at import", () => {
       "the project site is https://techmeat.dev",
     ]);
     const result = await importSession(vault, path, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "tester",
       now: NOW,
       format: "claude",
@@ -118,9 +125,17 @@ describe("message-level boundary at import", () => {
 describe("fact extraction at import", () => {
   test("user-turn facts import with dedup across re-imports", async () => {
     const path = writeClaudeSession("facts.jsonl", ["contact s@example.dev"]);
-    const first = await importSession(vault, path, { agent: "tester", now: NOW, format: "claude" });
+    const first = await importSession(vault, path, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "tester",
+      now: NOW,
+      format: "claude",
+    });
     expect(first.facts_extracted).toBe(1);
     const second = await importSession(vault, path, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "tester",
       now: NOW,
       format: "claude",
@@ -132,6 +147,8 @@ describe("fact extraction at import", () => {
   test("unconfigured vault imports exactly as before plus facts", async () => {
     const path = writeClaudeSession("plain.jsonl", ["just a question about the codebase"]);
     const result = await importSession(vault, path, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "tester",
       now: NOW,
       format: "claude",

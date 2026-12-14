@@ -12,6 +12,7 @@
  * preview-first verb can never disagree about the population.
  */
 
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -49,6 +50,8 @@ afterEach(() => {
 
 async function findings() {
   const report = await runDoctor(vault, {
+    configPath: defaultConfigPath(),
+    env: process.env,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
   });
   return report.warnings.filter((i) => i.code === PRIVACY_MARKER_UNSTAMPED_CODE);

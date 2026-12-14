@@ -22,6 +22,7 @@
  * file's suite twice.
  */
 
+import { defaultConfigPath } from "../../src/core/config.ts";
 import { runHygieneScan } from "../../src/core/brain/hygiene/scan.ts";
 import { scanTriggers } from "../../src/core/brain/triggers/scan.ts";
 import { transitionTrigger } from "../../src/core/brain/triggers/store.ts";
@@ -348,6 +349,8 @@ export function triggerQueueArgs(
     const scan = scanTriggers(vault, {
       doctorPass: (target, options) =>
         runDoctor(target, {
+          configPath: defaultConfigPath(),
+          env: process.env,
           ...options,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),

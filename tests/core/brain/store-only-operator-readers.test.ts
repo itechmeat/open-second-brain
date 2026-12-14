@@ -6,6 +6,7 @@
  * legacy pages. A guard below fails when a reader answers "nothing" on a
  * switched machine that has data, the inventory's top reader risk.
  */
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -103,6 +104,8 @@ const READERS: ReadonlyArray<readonly [string, Reader]> = [
     "doctor issues",
     (vault) => {
       const result = runDoctor(vault, {
+        configPath: defaultConfigPath(),
+        env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         now: FIXTURE_NOW,
       });
@@ -335,6 +338,8 @@ async function snapshotCounts(mode: MemoryMode, seed = true): Promise<unknown> {
         await buildOperatorSnapshot(env.vault, {
           doctorPass: (target, options) =>
             runDoctor(target, {
+              configPath: defaultConfigPath(),
+              env: process.env,
               ...options,
               readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
             }),

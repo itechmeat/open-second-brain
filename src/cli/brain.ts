@@ -15,6 +15,7 @@
 
 import { CliError } from "./argparse.ts";
 import { BRAIN_HELP, noticeMissingVault, VERB_HELP } from "./brain/helpers.ts";
+import type { McpSharedOps } from "./mcp-shared.ts";
 
 /**
  * Brain verbs whose whole purpose is replaying records authored
@@ -53,7 +54,10 @@ export function isBrainImportVerb(argv: ReadonlyArray<string>): boolean {
   return BRAIN_IMPORT_VERB_PATHS.includes(one) || BRAIN_IMPORT_VERB_PATHS.includes(two);
 }
 
-export async function handleBrainSubcommand(argv: ReadonlyArray<string>): Promise<number> {
+export async function handleBrainSubcommand(
+  argv: ReadonlyArray<string>,
+  loadMcpShared: () => Promise<McpSharedOps>,
+): Promise<number> {
   if (argv.length === 0 || argv[0] === "-h" || argv[0] === "--help") {
     process.stdout.write(BRAIN_HELP);
     return argv.length === 0 ? 2 : 0;
@@ -408,7 +412,7 @@ export async function handleBrainSubcommand(argv: ReadonlyArray<string>): Promis
       case "obligation":
         return await (await import("./brain/verbs/obligation.ts")).cmdBrainObligation(rest);
       case "pulse":
-        return await (await import("./brain/verbs/pulse.ts")).cmdBrainPulse(rest);
+        return await (await import("./brain/verbs/pulse.ts")).cmdBrainPulse(rest, loadMcpShared);
       case "agenda":
         return await (await import("./brain/verbs/agenda.ts")).cmdBrainAgenda(rest);
       case "today":

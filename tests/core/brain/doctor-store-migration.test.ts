@@ -21,7 +21,7 @@ import {
 } from "../../../src/core/brain/doctor/migration-check.ts";
 import { resetVaultIdentityPins } from "../../../src/core/brain/vault-identity.ts";
 import { bindVaultToStore } from "../../../src/core/vault-adapter/vault-binding.ts";
-import { DEVICE_ID_ENV } from "../../../src/core/config.ts";
+import { DEVICE_ID_ENV, defaultConfigPath } from "../../../src/core/config.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { STORE_DUAL_WRITE_ENV, STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
 import { DEVICE_SWITCHED_KIND } from "../../../src/core/store/migration-availability.ts";
@@ -78,6 +78,8 @@ afterEach(() => {
 
 function doctor(): ReturnType<typeof runDoctor> {
   return runDoctor(vault, {
+    configPath: defaultConfigPath(),
+    env: process.env,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     now: new Date(NOW),
   });
@@ -245,7 +247,8 @@ describe("both checks are read-only", () => {
       now: new Date(NOW),
       config: undefined,
       dbPath: undefined,
-      configPath: undefined,
+      configPath: defaultConfigPath(),
+      env: process.env,
       knownBasenames: new Set(),
       idIndex: new Map(),
       preferences: [],

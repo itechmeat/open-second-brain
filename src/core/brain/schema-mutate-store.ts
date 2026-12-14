@@ -134,7 +134,14 @@ export async function applySchemaMutationsToStore(
       adoptionOnly
         ? []
         : writeSchemaPackToStore(
-            { vault, authority, agent: resolveAgentName() },
+            {
+              vault,
+              authority,
+              agent: resolveAgentName(),
+              forgetDreamOwnerCheck: () => {
+                /* this write carries only schema entries, never dream.auto, so the dream forget cannot fire here */
+              },
+            },
             renderSchemaBlock(nextPack),
             renderSchemaBlock(currentPack),
             snapshot,

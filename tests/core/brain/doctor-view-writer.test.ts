@@ -4,6 +4,7 @@
  * command that moves the role; a writer that renders or sends its idle
  * heartbeat is not, and nothing is said while the store is not in use.
  */
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -73,6 +74,8 @@ function machine(device: string): StoreHandle {
 
 function silent(at: number) {
   const report = runDoctor(vault, {
+    configPath: defaultConfigPath(),
+    env: process.env,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     now: new Date(at),
   });

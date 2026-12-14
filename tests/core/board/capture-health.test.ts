@@ -172,7 +172,13 @@ describe("capture health (WP10 10.4)", () => {
     captureAgo(20 * DAY);
     seedSessions(e, [{ id: "s-1", hooks: true, ago: DAY }]);
     setBrainSetting(
-      { vault: e.vault, configPath: e.configPath, authority: "human", agent: "cli" },
+      {
+        forgetDreamOwnerCheck: () => {},
+        vault: e.vault,
+        configPath: e.configPath,
+        authority: "human",
+        agent: "cli",
+      },
       "board.capture",
       "off",
     );

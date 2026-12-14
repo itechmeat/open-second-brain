@@ -50,7 +50,8 @@
 import { readFileSync } from "node:fs";
 
 import { buildCaptureBoundary } from "./capture-boundary.ts";
-import { buildDedupIndex, computeDedupHash } from "./dedup-hash.ts";
+import { computeDedupHash } from "./dedup-hash.ts";
+import { buildDedupIndex } from "./dedup-telemetry.ts";
 import { type DeadLetterPayload, type DeadLetterRecord, isDeadLetterLane } from "./dead-letter.ts";
 import {
   commitExtractedSignals,
@@ -602,6 +603,12 @@ export interface PlanRecoveryOptions {
   readonly durabilityDenylist?: ReadonlyArray<RegExp>;
   /** Write-approval toggle; resolved from config when omitted. */
   readonly writeApprovalEnabled?: boolean;
+  /**
+   * Config file and environment the toggle resolves against when not
+   * injected. Required, as on the extraction commit this mirrors.
+   */
+  readonly configPath: string;
+  readonly env: Readonly<Record<string, string | undefined>>;
 }
 
 /**
@@ -614,7 +621,7 @@ export interface PlanRecoveryOptions {
 export function planRecovery(
   vault: string,
   record: DeadLetterRecord,
-  opts: PlanRecoveryOptions = {},
+  opts: PlanRecoveryOptions,
 ): DeadLetterRecoveryPlan {
   const classification = classifyDeadLetter(vault, record);
   if (classification.category !== DEAD_LETTER_RECOVERY_CATEGORY.recover) {
@@ -637,7 +644,8 @@ export function planRecovery(
   }
   const dedup = buildDedupIndex(vault);
   const denylist = opts.durabilityDenylist ?? resolveDurabilityDenylist();
-  const staged = opts.writeApprovalEnabled ?? resolveWriteApprovalEnabled();
+  const staged =
+    opts.writeApprovalEnabled ?? resolveWriteApprovalEnabled(opts.configPath, opts.env);
   // The plan previews exactly what the apply would re-run: the MISSING
   // items the commit would not recognise as already delivered. The items
   // that landed before the failure are not recovery's input - replaying
@@ -679,6 +687,9 @@ export interface ApplyRecoveryOptions {
   readonly now: Date;
   /** Write-approval toggle; resolved from config when omitted. */
   readonly writeApprovalEnabled?: boolean;
+  /** Config file and environment the toggle resolves against; forwarded to the commit. */
+  readonly configPath: string;
+  readonly env: Readonly<Record<string, string | undefined>>;
 }
 
 /**
@@ -734,6 +745,8 @@ export function applyRecovery(
       ...(opts.writeApprovalEnabled !== undefined
         ? { writeApprovalEnabled: opts.writeApprovalEnabled }
         : {}),
+      configPath: opts.configPath,
+      env: opts.env,
     },
   );
 }

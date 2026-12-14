@@ -10,6 +10,7 @@
  * only unverifiable.
  */
 
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -58,6 +59,8 @@ describe("runDoctor frontmatter notices", () => {
       "---\ntitle: Fine\ntopic: ok\ntags:\n  - brain\n  - brain/note\n---\n\nBody.\n",
     );
     const result = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     expect(uncertainCodes(result.uncertain)).toEqual([MIGRATION_AVAILABLE_CODE]);
@@ -69,6 +72,8 @@ describe("runDoctor frontmatter notices", () => {
       "---\ntitle: Odd\ntopic: odd\n-foo\n---\n\nBody.\n",
     );
     const result = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     const entries = result.uncertain ?? [];
@@ -85,6 +90,8 @@ describe("runDoctor frontmatter notices", () => {
       "---\ntitle: Odd\ntopic: odd\n-foo\n---\n\nBody.\n",
     );
     const result = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     for (const issue of [...result.warnings, ...result.errors]) {
@@ -98,6 +105,8 @@ describe("runDoctor frontmatter notices", () => {
       "---\ntitle: Block\ntopic: block\ntags:\n  - brain\n  - brain/signal\n---\n\nBody.\n",
     );
     const result = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     expect(uncertainCodes(result.uncertain)).toEqual([MIGRATION_AVAILABLE_CODE]);
@@ -108,7 +117,11 @@ describe("runDoctor frontmatter notices", () => {
     // parse it, and the doctor must still return a result.
     mkdirSync(join(vault, "Brain", "notes", "dir.md"));
     expect(() =>
-      runDoctor(vault, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess }),
+      runDoctor(vault, {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      }),
     ).not.toThrow();
   });
 });

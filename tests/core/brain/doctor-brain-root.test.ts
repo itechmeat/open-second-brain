@@ -7,6 +7,7 @@
  * root was fine.
  */
 
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -28,6 +29,8 @@ afterEach(() => {
 describe("runDoctor on a root with no Brain layer", () => {
   test("names the condition instead of reporting clean", () => {
     const result = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     expect(result.trust_verdict).not.toBe("clean");
@@ -39,7 +42,11 @@ describe("runDoctor on a root with no Brain layer", () => {
 
   test("still never throws", () => {
     expect(() =>
-      runDoctor(vault, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess }),
+      runDoctor(vault, {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      }),
     ).not.toThrow();
   });
 
@@ -48,6 +55,8 @@ describe("runDoctor on a root with no Brain layer", () => {
     mkdirSync(join(vault, "Brain", "inbox"), { recursive: true });
     mkdirSync(join(vault, "Brain", "retired"), { recursive: true });
     const result = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     expect(result.warnings.map((w) => w.code)).not.toContain("brain-root-absent");

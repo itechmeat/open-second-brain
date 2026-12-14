@@ -8,6 +8,7 @@
  * directory-scanning reader routes through.
  */
 
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -212,6 +213,8 @@ describe("doctor sync-conflict lint", () => {
     mkdirSync(logDir(), { recursive: true });
     writeFileSync(join(logDir(), "2026-06-01.sync-conflict-20260601-120000-ABCDEF.jsonl"), "{}");
     const issues = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     }).warnings.filter((i) => i.code === "sync-conflict-log");
     expect(issues).toHaveLength(1);

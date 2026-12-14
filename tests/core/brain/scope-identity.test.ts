@@ -20,7 +20,6 @@ import {
   resolveHostScope,
   resolveProjectScope,
 } from "../../../src/core/brain/scope-identity.ts";
-import { withDeviceId } from "../../helpers/device-id.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import { capitalised, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 
@@ -117,30 +116,29 @@ describe("resolveProjectScope and the serving vault", () => {
 
 describe("resolveHostScope", () => {
   test("a device id keys the host", () => {
-    expect(withDeviceId("aaaa0001", () => resolveHostScope(undefined))).toEqual({
+    expect(resolveHostScope({ kind: "resolved", deviceId: "aaaa0001" })).toEqual({
       host: "aaaa0001",
       unreadable: false,
     });
   });
 
   test("the empty device id is the explicit opt-out, not a failure", () => {
-    expect(withDeviceId("", () => resolveHostScope(undefined))).toEqual({
+    expect(resolveHostScope({ kind: "resolved", deviceId: "" })).toEqual({
       host: null,
       unreadable: false,
     });
   });
 
   test("an unreadable config is reported, not read as absent", () => {
-    // A directory in the config file's place fails the read on every
-    // platform, so no permission bit is needed.
-    const root = mkTemp("o2b-scope-host-");
-    const configPath = join(root, "config.yaml");
-    mkdirSync(configPath, { recursive: true });
-    // An invalid override falls through to the config file.
-    expect(withDeviceId("NOT A VALID ID", () => resolveHostScope(configPath))).toEqual({
+    expect(resolveHostScope({ kind: "unreadable" })).toEqual({
       host: null,
       unreadable: true,
     });
+  });
+
+  test("a missing or malformed input is refused by name", () => {
+    expect(() => resolveHostScope(undefined as unknown as never)).toThrow(TypeError);
+    expect(() => resolveHostScope({ kind: "other" } as unknown as never)).toThrow(TypeError);
   });
 });
 

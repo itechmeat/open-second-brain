@@ -23,6 +23,7 @@
  * identical cases below pin the same property from this side.
  */
 
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   existsSync,
@@ -746,7 +747,7 @@ describe("captureSessionLifecycleEvent - sourcing the declaration", () => {
         lane_id: LANE_A,
         prompt: "hi",
       },
-      { agent: "tester", now: new Date(T0) },
+      { configPath: defaultConfigPath(), env: process.env, agent: "tester", now: new Date(T0) },
     );
     const entry = readLineageLedger(vault).get("c-1");
     expect(entry?.workId).toBe(WORK_ID);
@@ -764,7 +765,7 @@ describe("captureSessionLifecycleEvent - sourcing the declaration", () => {
         lane_id: LANE_A,
         prompt: "hi",
       },
-      { agent: "tester", now: new Date(T0) },
+      { configPath: defaultConfigPath(), env: process.env, agent: "tester", now: new Date(T0) },
     );
     expect(readWorkIdentityMarker(vault, WORKTREE_A, { nowMs: T0 })).toEqual({
       workId: WORK_ID,
@@ -783,12 +784,17 @@ describe("captureSessionLifecycleEvent - sourcing the declaration", () => {
         work_id: WORK_ID,
         prompt: "hi",
       },
-      { agent: "tester", now: new Date(T0) },
+      { configPath: defaultConfigPath(), env: process.env, agent: "tester", now: new Date(T0) },
     );
     const result = await captureSessionLifecycleEvent(
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "c-2", cwd: WORKTREE_A, prompt: "again" },
-      { agent: "tester", now: new Date(T0 + CRUTCH_LINK_WINDOW_MS * 5) },
+      {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "tester",
+        now: new Date(T0 + CRUTCH_LINK_WINDOW_MS * 5),
+      },
     );
     expect(result.lineage).toEqual({
       rootId: "c-1",
@@ -808,12 +814,17 @@ describe("captureSessionLifecycleEvent - sourcing the declaration", () => {
         work_id: WORK_ID,
         prompt: "hi",
       },
-      { agent: "tester", now: new Date(T0) },
+      { configPath: defaultConfigPath(), env: process.env, agent: "tester", now: new Date(T0) },
     );
     const result = await captureSessionLifecycleEvent(
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "c-2", cwd: WORKTREE_A, prompt: "again" },
-      { agent: "tester", now: new Date(T0 + WORK_IDENTITY_MARKER_MAX_AGE_MS + 1) },
+      {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "tester",
+        now: new Date(T0 + WORK_IDENTITY_MARKER_MAX_AGE_MS + 1),
+      },
     );
     // A missed stitch is strictly better than a false one: nothing here
     // declared this work, the marker is only what the directory last saw,
@@ -825,7 +836,7 @@ describe("captureSessionLifecycleEvent - sourcing the declaration", () => {
     await captureSessionLifecycleEvent(
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "c-1", cwd: WORKTREE_A, prompt: "hi" },
-      { agent: "tester", now: new Date(T0) },
+      { configPath: defaultConfigPath(), env: process.env, agent: "tester", now: new Date(T0) },
     );
     expect(readWorkIdentityMarker(vault, WORKTREE_A)).toBeNull();
     const raw = readFileSync(sessionLineageLedgerPath(vault), "utf8").trim();

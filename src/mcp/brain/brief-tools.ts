@@ -6,6 +6,7 @@
  * BRAIN_TOOLS surface.
  */
 
+import { defaultConfigPath } from "../../core/config.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../core/runtime/markdown-neutralize-mode.ts";
 import { INVALID_PARAMS, MCPError } from "../protocol.ts";
 import { type ServerContext, type ToolDefinition } from "../tool-contract.ts";
@@ -23,6 +24,7 @@ import {
   toolBrainToday,
   toolBrainWeeklySynthesis,
 } from "./brief-view-tools.ts";
+import { callerEnv } from "../../core/runtime/connection-context.ts";
 
 /** What a reader outside the operator's queue is told about it: nothing. */
 const BRIEF_VIEW_HANDLERS: Readonly<
@@ -44,6 +46,8 @@ const BRIEF_VIEW_HANDLERS: Readonly<
     toolBrainOperatorSummary(
       (target, options) =>
         runDoctor(target, {
+          configPath: defaultConfigPath(),
+          env: callerEnv(),
           ...options,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),

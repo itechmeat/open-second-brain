@@ -7,6 +7,7 @@
  * without waiting (the start never waits on the worker, by construction);
  * a fresh install starts nothing; a switched machine skips the step.
  */
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -619,6 +620,7 @@ describe("the managed-file upgrade and the migration", () => {
       const report = autoMigrationReport({ vault, configPath });
       const uncertain =
         runDoctor(vault, {
+          env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           configPath,
         }).uncertain ?? [];

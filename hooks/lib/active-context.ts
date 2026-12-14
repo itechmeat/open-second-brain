@@ -53,7 +53,8 @@ import {
   SCOPED_RULES_NOTICE_RESERVE,
 } from "../../src/core/brain/scoped-rules.ts";
 import { projectKeyOf } from "../../src/core/brain/project-identity.ts";
-import { resolveHostScope } from "../../src/core/brain/scope-identity.ts";
+import { resolveHostScope, type HostDeviceInput } from "../../src/core/brain/scope-identity.ts";
+import { ConfigReadError, resolveDeviceId } from "../../src/core/config.ts";
 import {
   collectRuntimeNotices,
   renderRuntimeNotices,
@@ -290,7 +291,15 @@ export function renderScopedBlock(
   try {
     let host: { readonly host: string | null; readonly unreadable: boolean };
     try {
-      host = resolveHostScope(undefined);
+      const device: HostDeviceInput = (() => {
+        try {
+          return { kind: "resolved", deviceId: resolveDeviceId(undefined) };
+        } catch (err) {
+          if (err instanceof ConfigReadError) return { kind: "unreadable" };
+          throw err;
+        }
+      })();
+      host = resolveHostScope(device);
     } catch {
       host = { host: null, unreadable: true };
     }

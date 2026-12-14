@@ -10,6 +10,7 @@
  * failure, 2 on usage errors.
  */
 
+import { defaultConfigPath } from "../../../core/config.ts";
 import { join } from "node:path";
 
 import {
@@ -280,7 +281,11 @@ export async function cmdBrainClusters(argv: string[]): Promise<number> {
     try {
       const safeguard = createSafeguard({
         operation: OPERATION.clusters,
-        timeoutMs: resolveSafeguardTimeoutMs(OPERATION.clusters, config ?? undefined),
+        timeoutMs: resolveSafeguardTimeoutMs(
+          OPERATION.clusters,
+          config ?? defaultConfigPath(),
+          process.env,
+        ),
       });
       const communities = detectCommunities(store, {
         ...(minSize !== undefined ? { minSize } : {}),

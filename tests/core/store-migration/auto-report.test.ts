@@ -5,6 +5,7 @@
  * the store status block, `o2b brain upgrade --dry-run` and the session
  * start notices all word their answer from it.
  */
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -104,6 +105,8 @@ describe("autoMigrationReport", () => {
               report: autoMigrationReport({ vault: bench.vault, now: claimedAt }),
               doctor: JSON.stringify(
                 runDoctor(bench.vault, {
+                  configPath: defaultConfigPath(),
+                  env: process.env,
                   readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
                   now: claimedAt,
                 }),
@@ -204,6 +207,8 @@ function stopAfterSwitch(step: string): void {
 
 const doctorFindings = () => {
   const result = runDoctor(bench.vault, {
+    configPath: defaultConfigPath(),
+    env: process.env,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     now: NOW,
   });
@@ -237,6 +242,8 @@ describe("a switched machine whose vault is not bound", () => {
         now: NOW,
       });
       const warning = runDoctor(bench.vault, {
+        configPath: defaultConfigPath(),
+        env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         now: NOW,
       }).warnings.find((w) => w.code === STORE_MIGRATION_FAILED_CODE);

@@ -59,8 +59,18 @@ const VALUES: Readonly<Record<string, unknown>> = {
   "decision_model.enabled": true,
 };
 
-const agent = (vault: string) => ({ vault, authority: "agent" as const, agent: "a" });
-const human = (vault: string) => ({ vault, authority: "human" as const, agent: "o" });
+const agent = (vault: string) => ({
+  vault,
+  authority: "agent" as const,
+  agent: "a",
+  forgetDreamOwnerCheck: () => {},
+});
+const human = (vault: string) => ({
+  vault,
+  authority: "human" as const,
+  agent: "o",
+  forgetDreamOwnerCheck: () => {},
+});
 
 describe("operator-only settings", () => {
   test("the protected list is the one the test names", () => {

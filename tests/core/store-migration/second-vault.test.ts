@@ -5,6 +5,7 @@
  * only once nothing of B is left behind, and a rollback never restores
  * A's backup into B.
  */
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import {
@@ -236,7 +237,8 @@ describe("operator settings of vault B", () => {
         now: new Date("2026-11-08T12:00:00Z"),
         config: undefined,
         dbPath: undefined,
-        configPath: undefined,
+        configPath: defaultConfigPath(),
+        env: process.env,
         knownBasenames: new Set(),
         idIndex: new Map(),
         preferences: [],

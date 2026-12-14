@@ -9,6 +9,7 @@
  * workrun is written by hand because no public writer leaves one behind.
  */
 
+import { defaultConfigPath } from "../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -110,14 +111,14 @@ describe("diagnostics-signal model", () => {
 
 describe("planRepair", () => {
   test("a clean vault plans no fixes and lists no unfixable classes", () => {
-    const plan = planRepair(tmp);
+    const plan = planRepair(tmp, { env: process.env });
     expect(plan.fixes).toEqual([]);
     expect(plan.unfixable).toEqual([]);
   });
 
   test("detects a dangling workrun as an applicable wal-gap fix", () => {
     writeDanglingWorkrun("run-abc");
-    const plan = planRepair(tmp);
+    const plan = planRepair(tmp, { env: process.env });
     const wal = plan.fixes.filter((f) => f.code === REPAIR_CODE.walGap);
     expect(wal).toHaveLength(1);
     expect(wal[0]!.applicable).toBe(true);
@@ -134,7 +135,7 @@ describe("planRepair", () => {
       status: "unconfirmed",
       evidenced_by: ["[[sig-never-existed]]"],
     });
-    const plan = planRepair(tmp);
+    const plan = planRepair(tmp, { env: process.env });
     const orphan = plan.fixes.filter((f) => f.code === REPAIR_CODE.orphanedReference);
     expect(orphan).toHaveLength(1);
     expect(orphan[0]!.applicable).toBe(true);
@@ -151,7 +152,7 @@ describe("planRepair", () => {
       status: "unconfirmed",
       evidenced_by: ["[[src/some/code.ts]]"],
     });
-    const plan = planRepair(tmp);
+    const plan = planRepair(tmp, { env: process.env });
     expect(plan.fixes.filter((f) => f.code === REPAIR_CODE.orphanedReference)).toEqual([]);
   });
 
@@ -165,7 +166,7 @@ describe("planRepair", () => {
       "provenance: observed\n_status: unconfirmed\n---\nbody\n";
     writeFileSync(dupA, fm, "utf8");
     writeFileSync(dupB, fm, "utf8");
-    const plan = planRepair(tmp);
+    const plan = planRepair(tmp, { env: process.env });
     const dup = plan.unfixable.find((u) => u.code === "duplicate-id");
     expect(dup).toBeDefined();
     expect(dup!.nextCommand.startsWith("o2b ")).toBe(true);
@@ -176,7 +177,11 @@ describe("applyRepair - dry run", () => {
   test("previews fixes and writes nothing (no event, files untouched)", () => {
     const wrPath = writeDanglingWorkrun("run-dry");
     const before = readFileSync(wrPath, "utf8");
-    const out = applyRepair(tmp, { dryRun: true, now: new Date("2026-07-18T12:00:00Z") });
+    const out = applyRepair(tmp, {
+      env: process.env,
+      dryRun: true,
+      now: new Date("2026-07-18T12:00:00Z"),
+    });
     expect(out.dryRun).toBe(true);
     expect(out.applied.length).toBe(1);
     expect(readFileSync(wrPath, "utf8")).toBe(before); // byte-identical
@@ -187,14 +192,22 @@ describe("applyRepair - dry run", () => {
 describe("applyRepair - apply", () => {
   test("closes a dangling workrun and logs one typed event", () => {
     const wrPath = writeDanglingWorkrun("run-apply");
-    const out = applyRepair(tmp, { dryRun: false, now: new Date("2026-07-18T12:00:00Z") });
+    const out = applyRepair(tmp, {
+      env: process.env,
+      dryRun: false,
+      now: new Date("2026-07-18T12:00:00Z"),
+    });
     expect(out.dryRun).toBe(false);
     expect(out.applied.some((f) => f.code === REPAIR_CODE.walGap)).toBe(true);
     // Terminal marker now present -> no longer dangling.
     expect(readFileSync(wrPath, "utf8")).toContain("interrupted");
     expect(countRepairEvents()).toBe(1);
     // Idempotent: a second apply finds nothing and logs nothing new.
-    const again = applyRepair(tmp, { dryRun: false, now: new Date("2026-07-18T12:05:00Z") });
+    const again = applyRepair(tmp, {
+      env: process.env,
+      dryRun: false,
+      now: new Date("2026-07-18T12:05:00Z"),
+    });
     expect(again.applied).toEqual([]);
     expect(countRepairEvents()).toBe(1);
   });
@@ -209,14 +222,22 @@ describe("applyRepair - apply", () => {
       status: "unconfirmed",
       evidenced_by: ["[[sig-never-existed]]"],
     });
-    const out = applyRepair(tmp, { dryRun: false, now: new Date("2026-07-18T12:00:00Z") });
+    const out = applyRepair(tmp, {
+      env: process.env,
+      dryRun: false,
+      now: new Date("2026-07-18T12:00:00Z"),
+    });
     expect(out.applied.some((f) => f.code === REPAIR_CODE.orphanedReference)).toBe(true);
     expect(countRepairEvents()).toBe(1);
     // The dead reference is gone from both the frontmatter and the body
     // Origin prose; re-running is a no-op.
     const prefFile = join(brainDirs(tmp).preferences, "pref-gamma.md");
     expect(readFileSync(prefFile, "utf8")).not.toContain("sig-never-existed");
-    const again = applyRepair(tmp, { dryRun: false, now: new Date("2026-07-18T12:05:00Z") });
+    const again = applyRepair(tmp, {
+      env: process.env,
+      dryRun: false,
+      now: new Date("2026-07-18T12:05:00Z"),
+    });
     expect(again.applied).toEqual([]);
     expect(countRepairEvents()).toBe(1);
   });
@@ -231,7 +252,7 @@ describe("applyRepair - apply", () => {
       "retired_at: 2026-06-01T10:00:00Z\nretired_by: '[[pref-vanished]]'\n" +
       "retired_reason: superseded-by-context\n_status: retired\n_evidenced_by: []\n---\nbody\n";
     writeFileSync(path, fm, "utf8");
-    const out = applyRepair(tmp, { dryRun: false });
+    const out = applyRepair(tmp, { env: process.env, dryRun: false });
     expect(out.needsReview.some((f) => f.target.includes("retired_by"))).toBe(true);
     expect(out.applied).toEqual([]);
     expect(existsSync(path)).toBe(true);
@@ -244,7 +265,11 @@ describe("applyRepair - apply", () => {
     // between preview and apply) must not be written behind an approval
     // that never showed it: only the approved targets land.
     writeDanglingWorkrun("run-seen");
-    const preview = applyRepair(tmp, { dryRun: true, now: new Date("2026-07-18T12:00:00Z") });
+    const preview = applyRepair(tmp, {
+      env: process.env,
+      dryRun: true,
+      now: new Date("2026-07-18T12:00:00Z"),
+    });
     expect(preview.applied.length).toBe(1);
     const seenPath = preview.applied[0]!.target;
 
@@ -253,6 +278,7 @@ describe("applyRepair - apply", () => {
     const unseenPath = writeDanglingWorkrun("run-unseen");
 
     const out = applyRepair(tmp, {
+      env: process.env,
       dryRun: false,
       consent: "interactive-yes",
       approvedTargets: [seenPath],
@@ -266,7 +292,11 @@ describe("applyRepair - apply", () => {
 
     // A later run without the pin picks the straggler up - skipping is
     // deferral, not deletion.
-    const next = applyRepair(tmp, { dryRun: false, now: new Date("2026-07-18T12:00:10Z") });
+    const next = applyRepair(tmp, {
+      env: process.env,
+      dryRun: false,
+      now: new Date("2026-07-18T12:00:10Z"),
+    });
     expect(next.applied.length).toBe(1);
     expect(readFileSync(unseenPath, "utf8")).toContain("interrupted");
   });
@@ -276,6 +306,7 @@ describe("applyRepair - consent receipt (t_b6bcd984)", () => {
   test("the doctor-repair event body carries the consent verdict", () => {
     writeDanglingWorkrun("run-consent");
     const out = applyRepair(tmp, {
+      env: process.env,
       dryRun: false,
       consent: "yes-flag",
       now: new Date("2026-07-18T12:00:00Z"),
@@ -289,6 +320,7 @@ describe("applyRepair - consent receipt (t_b6bcd984)", () => {
   test("the MCP provenance value records as caller-apply", () => {
     writeDanglingWorkrun("run-caller");
     applyRepair(tmp, {
+      env: process.env,
       dryRun: false,
       consent: "caller-apply",
       now: new Date("2026-07-18T12:00:00Z"),
@@ -299,6 +331,7 @@ describe("applyRepair - consent receipt (t_b6bcd984)", () => {
   test("a dry run records nothing, with or without a verdict", () => {
     writeDanglingWorkrun("run-dry-consent");
     const out = applyRepair(tmp, {
+      env: process.env,
       dryRun: true,
       consent: "yes-flag",
       now: new Date("2026-07-18T12:00:00Z"),
@@ -310,6 +343,7 @@ describe("applyRepair - consent receipt (t_b6bcd984)", () => {
   test("the apply outcome carries the consent verdict (M4)", () => {
     writeDanglingWorkrun("run-outcome-consent");
     const out = applyRepair(tmp, {
+      env: process.env,
       dryRun: false,
       consent: "yes-flag",
       now: new Date("2026-07-18T12:00:00Z"),
@@ -324,12 +358,14 @@ describe("applyRepair - consent receipt (t_b6bcd984)", () => {
     // to do, so no consent was consumed: the outcome reports `unchanged`
     // rather than the caller's verdict.
     const first = applyRepair(tmp, {
+      env: process.env,
       dryRun: false,
       consent: "interactive-yes",
       now: new Date("2026-07-18T12:00:00Z"),
     });
     expect(first.applied.length).toBe(1);
     const again = applyRepair(tmp, {
+      env: process.env,
       dryRun: false,
       consent: "interactive-yes",
       now: new Date("2026-07-18T12:05:00Z"),
@@ -343,7 +379,11 @@ describe("applyRepair - dry-run diff preview (t_b6bcd984)", () => {
   test("the preview carries a unified diff of the fixable file", () => {
     const wrPath = writeDanglingWorkrun("run-diff");
     const before = readFileSync(wrPath, "utf8");
-    const out = applyRepair(tmp, { dryRun: true, now: new Date("2026-07-18T12:00:00Z") });
+    const out = applyRepair(tmp, {
+      env: process.env,
+      dryRun: true,
+      now: new Date("2026-07-18T12:00:00Z"),
+    });
     expect(out.applied.length).toBe(1);
     const diff = out.applied[0]!.diff!;
     expect(diff).toContain("---");
@@ -375,7 +415,7 @@ describe("applyRepair - dry-run diff preview (t_b6bcd984)", () => {
         "```",
       ].join("\n"),
     });
-    applyRepair(tmp, { dryRun: false, now: new Date("2026-07-18T12:00:00Z") });
+    applyRepair(tmp, { env: process.env, dryRun: false, now: new Date("2026-07-18T12:00:00Z") });
     const text = readFileSync(join(brainDirs(tmp).preferences, "pref-fenced.md"), "utf8");
     expect(text).not.toMatch(/^## Origin\n\n- \[\[sig-never-existed\]\]/m);
     expect(text).toContain("```md\n## Origin\n- [[sig-never-existed]]\n```");
@@ -391,7 +431,11 @@ describe("applyRepair - dry-run diff preview (t_b6bcd984)", () => {
       status: "unconfirmed",
       evidenced_by: ["[[sig-never-existed]]"],
     });
-    const out = applyRepair(tmp, { dryRun: true, now: new Date("2026-07-18T12:00:00Z") });
+    const out = applyRepair(tmp, {
+      env: process.env,
+      dryRun: true,
+      now: new Date("2026-07-18T12:00:00Z"),
+    });
     const fix = out.applied.find((f) => f.code === REPAIR_CODE.orphanedReference);
     expect(fix).toBeDefined();
     expect(fix!.diff).toBeDefined();
@@ -426,7 +470,11 @@ describe("applyRepair - dry-run diff preview (t_b6bcd984)", () => {
     expect(noncanonical).not.toBe(canonical);
     writeFileSync(page, noncanonical, "utf8");
     const rawBefore = readFileSync(page, "utf8");
-    const out = applyRepair(tmp, { dryRun: true, now: new Date("2026-07-18T12:00:00Z") });
+    const out = applyRepair(tmp, {
+      env: process.env,
+      dryRun: true,
+      now: new Date("2026-07-18T12:00:00Z"),
+    });
     const fix = out.applied.find((f) => f.code === REPAIR_CODE.orphanedReference);
     expect(fix).toBeDefined();
     const diff = fix!.diff!;
@@ -442,6 +490,7 @@ describe("applyRepair - dry-run diff preview (t_b6bcd984)", () => {
     // nothing left to do, so the bytes on disk ARE the state the diff
     // described.
     applyRepair(tmp, {
+      env: process.env,
       dryRun: false,
       consent: "yes-flag",
       now: new Date("2026-07-18T12:00:05Z"),
@@ -451,7 +500,11 @@ describe("applyRepair - dry-run diff preview (t_b6bcd984)", () => {
     expect(landed).not.toContain('topic: "noncanon"');
     expect(landed).not.toContain("sig-never-existed");
     expect(landed).toContain("---\n\n## Origin");
-    const settled = applyRepair(tmp, { dryRun: true, now: new Date("2026-07-18T12:00:10Z") });
+    const settled = applyRepair(tmp, {
+      env: process.env,
+      dryRun: true,
+      now: new Date("2026-07-18T12:00:10Z"),
+    });
     expect(settled.applied).toEqual([]);
     expect(landed).not.toBe(rawBefore);
   });
