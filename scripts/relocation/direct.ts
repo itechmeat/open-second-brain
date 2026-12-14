@@ -50,6 +50,7 @@ import { StepLog, importersOf } from "./steps.ts";
 import {
   codeFacts,
   literalContent,
+  moduleCandidates,
   parseSource,
   relativeSpecifier,
   resolvedPath,
@@ -251,9 +252,12 @@ function freshRefusal(
 
 /**
  * Whether an unreadable mock argument may name a moved file: the test
- * imports a moved file, or the argument (through its constants) holds
- * a literal that resolves to a moved path. A computed mock of an
- * unrelated module does not block a relocation that never touches it.
+ * imports a moved file, the argument (through its constants) holds a
+ * literal that resolves to a moved path, or any string of the test
+ * names or resolves to a moved path, since an argument that is a
+ * parameter carries its value from a call the argument does not show.
+ * A computed mock of an unrelated module does not block a relocation
+ * that never touches it.
  */
 function mockMayNameMoved(
   path: string,
@@ -287,9 +291,13 @@ function mockMayNameMoved(
     }
     ts.forEachChild(node, (child) => literalsOf(child, seen, into));
   };
+  const namesMoved = (literal: string): boolean =>
+    targetsAll.has(literal) ||
+    moduleCandidates(path, literal).some((candidate) => targetsAll.has(candidate));
   let may = false;
   const visit = (node: ts.Node): void => {
     if (may) return;
+    if (ts.isStringLiteralLike(node) && namesMoved(node.text)) may = true;
     if (ts.isCallExpression(node)) {
       const expr = node.expression;
       const isMock = ts.isPropertyAccessExpression(expr) && expr.name.text === "module";
@@ -297,15 +305,7 @@ function mockMayNameMoved(
       if (isMock && first !== undefined && !ts.isStringLiteralLike(first)) {
         const literals: string[] = [];
         literalsOf(first, new Set(), literals);
-        const joined = literals.join("/");
-        for (const from of targetsAll.keys()) {
-          if (literals.includes(from) || joined === from || resolvedPath(path, from) === from) {
-            may = true;
-          }
-          for (const literal of literals) {
-            if (resolvedPath(path, literal) === from) may = true;
-          }
-        }
+        if (targetsAll.has(literals.join("/")) || literals.some(namesMoved)) may = true;
       }
     }
     ts.forEachChild(node, visit);

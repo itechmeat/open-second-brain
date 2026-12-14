@@ -222,6 +222,16 @@ describe("verify negative controls", () => {
     expect(codes(result)).toContain("stale");
   });
 
+  test("a stale relative path held in a constant a mock receives as a parameter", () => {
+    const helper = `function swap(path: string): void {\n  mock.module(path, () => ({}));\n}\n`;
+    const root = repo({ ...baseTree(), "tests/m.test.ts": `${helper}swap(TARGET);\n` });
+    direct(root);
+    write(root, "tests/m.test.ts", `const TARGET = "../src/core/old/a";\n${helper}swap(TARGET);\n`);
+    const result = verify(root);
+    expect(result.exitCode).toBe(1);
+    expect(codes(result)).toContain("stale");
+  });
+
   test("a packaged resource that disappears", () => {
     const root = repo(baseTree());
     direct(root);

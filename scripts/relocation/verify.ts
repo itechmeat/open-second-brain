@@ -23,7 +23,7 @@ import { walkAll, workingFiles } from "./derive.ts";
 import { joinedPaths, walkAllTs } from "./direct-stage.ts";
 import { readDirectPlan } from "./plan.ts";
 import { isReferenceLocation, mappedText } from "./references.ts";
-import { parseSource, resolvedPath } from "./syntax.ts";
+import { moduleCandidates, parseSource } from "./syntax.ts";
 import {
   compareCodeUnits,
   EXIT_INPUT,
@@ -281,26 +281,22 @@ function staleFindings(headRoot: string, targetsAll: ReadonlyMap<string, string>
     const bytes = readBytes(headRoot, path);
     const text = bytes === null ? null : textOf(bytes);
     if (text === null) continue;
+    const namesOld = (value: string): boolean =>
+      froms.has(value) || moduleCandidates(path, value).some((candidate) => froms.has(candidate));
+    const named = new Set<string>();
     for (const span of specifierSpans(path, text)) {
-      if (!isRelativeSpecifier(span.value)) continue;
-      const resolved = resolvedPath(path, span.value);
-      const candidates =
-        resolved === null ? [] : [resolved, `${resolved}.ts`, `${resolved}/index.ts`];
-      if (candidates.some((candidate) => froms.has(candidate))) {
-        stale(path, `${path} still names ${span.value}`);
-      }
+      if (isRelativeSpecifier(span.value) && namesOld(span.value)) named.add(span.value);
     }
     const sourceFile = parseSource(path, text);
     const visit = (node: ts.Node): void => {
-      if (ts.isStringLiteralLike(node) && froms.has(node.text)) {
-        stale(path, `${path} still names ${node.text}`);
-      }
+      if (ts.isStringLiteralLike(node) && namesOld(node.text)) named.add(node.text);
       ts.forEachChild(node, visit);
     };
     visit(sourceFile);
     for (const joined of joinedPaths(sourceFile)) {
-      if (froms.has(joined)) stale(path, `${path} still names ${joined}`);
+      if (froms.has(joined)) named.add(joined);
     }
+    for (const value of named) stale(path, `${path} still names ${value}`);
   }
   return findings;
 }

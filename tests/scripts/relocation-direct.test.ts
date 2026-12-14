@@ -434,6 +434,23 @@ describe("direct refusals write nothing", () => {
     );
   });
 
+  test("unresolved-reference: a mock of a parameter whose moved target sits in a constant", () => {
+    refused(
+      {
+        [A]: BODY,
+        "tests/m.test.ts": [
+          `const TARGET = "../src/core/old/a";`,
+          `function swap(path: string): void {`,
+          `  mock.module(path, () => ({}));`,
+          `}`,
+          `swap(TARGET);`,
+        ].join("\n"),
+      },
+      dplan([[A, A_NEW]]),
+      "unresolved-reference",
+    );
+  });
+
   test("the same test listed as manual lets the run proceed", () => {
     const root = tree({
       [A]: BODY,
