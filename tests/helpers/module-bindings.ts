@@ -32,6 +32,28 @@ export function specifierTarget(from: string, specifier: string): string | null 
   return posix.normalize(posix.join(posix.dirname(from), spelled));
 }
 
+/** The names a binding pattern or name declares. */
+export function boundNames(name: ts.BindingName): string[] {
+  if (ts.isIdentifier(name)) return [name.text];
+  return name.elements.flatMap((element) =>
+    ts.isOmittedExpression(element) ? [] : boundNames(element.name),
+  );
+}
+
+/** `node` without the parentheses and the type assertions around it. */
+export function unwrapped(node: ts.Expression): ts.Expression {
+  let inner = node;
+  while (
+    ts.isParenthesizedExpression(inner) ||
+    ts.isAsExpression(inner) ||
+    ts.isSatisfiesExpression(inner) ||
+    ts.isNonNullExpression(inner)
+  ) {
+    inner = inner.expression;
+  }
+  return inner;
+}
+
 /** The file or package a module specifier of `path` names, or `null` when there is none. */
 export function moduleTarget(path: string, specifier: ts.Expression | undefined): string | null {
   if (specifier === undefined || !ts.isStringLiteralLike(specifier)) return null;
@@ -57,8 +79,8 @@ function declaresExported(statement: ts.Statement, name: string): boolean {
   if (!hasModifier(statement, ts.SyntaxKind.ExportKeyword)) return false;
   if (hasModifier(statement, ts.SyntaxKind.DefaultKeyword)) return name === DEFAULT_EXPORT;
   if (ts.isVariableStatement(statement)) {
-    return statement.declarationList.declarations.some(
-      (declaration) => ts.isIdentifier(declaration.name) && declaration.name.text === name,
+    return statement.declarationList.declarations.some((declaration) =>
+      boundNames(declaration.name).includes(name),
     );
   }
   return (
@@ -126,7 +148,7 @@ export function exportedBinding(
       ts.isExportAssignment(statement) &&
       statement.isExportEquals !== true
     ) {
-      const value = statement.expression;
+      const value = unwrapped(statement.expression);
       return ts.isIdentifier(value)
         ? resolveLocal(path, source, value.text, sourceOf, seen)
         : { path, name };

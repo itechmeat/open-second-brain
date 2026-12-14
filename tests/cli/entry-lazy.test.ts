@@ -25,7 +25,7 @@
  */
 
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -121,6 +121,13 @@ function tracedRun(argv: ReadonlyArray<string>, input = ""): TracedRun {
     stdout: "pipe",
     stderr: "pipe",
   });
+  // A child that dies before its exit handler writes the trace fails with
+  // its own exit code and stderr, not with the missing file.
+  if (!existsSync(trace)) {
+    throw new Error(
+      `${argv.join(" ")} wrote no trace and exited ${result.exitCode}\n${result.stderr.toString()}`,
+    );
+  }
   const text = readFileSync(trace, "utf8");
   const modules = new Set<string>();
   for (const line of text.split("\n")) {

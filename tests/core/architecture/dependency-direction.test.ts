@@ -76,8 +76,9 @@ import {
 } from "../../../scripts/boundaries/units.ts";
 import { catalogue, shim } from "../../helpers/boundaries-modules-fixture.ts";
 import { BOUNDARIES_TEMP_PREFIX, writeBoundariesTree } from "../../helpers/boundaries-tree.ts";
-import { dynamicImportSites, loadReach } from "../../helpers/load-reach.ts";
+import { dynamicImportSites, loadReach, NODE_SCHEME } from "../../helpers/load-reach.ts";
 import {
+  boundNames,
   exportedBinding,
   moduleTarget,
   specifierTarget,
@@ -1502,12 +1503,18 @@ interface DynamicUse extends Pair {
   readonly names: ReadonlyArray<string> | null;
 }
 
-/** What a dynamic import call takes: the names it destructures or reads, else `null`. */
-function takenNames(call: ts.CallExpression): ReadonlyArray<string> | null {
+/** A load call with the parentheses and the `await` around it: what binds its result. */
+function awaitedLoad(call: ts.CallExpression): ts.Node {
   let node: ts.Node = call;
   while (ts.isParenthesizedExpression(node.parent) || ts.isAwaitExpression(node.parent)) {
     node = node.parent;
   }
+  return node;
+}
+
+/** What a dynamic import call takes: the names it destructures or reads, else `null`. */
+function takenNames(call: ts.CallExpression): ReadonlyArray<string> | null {
+  const node = awaitedLoad(call);
   const parent = node.parent;
   if (
     ts.isVariableDeclaration(parent) &&
@@ -2087,6 +2094,14 @@ describe("the door rules on synthetic trees", () => {
       `void import("node:net");\nexport const light = 1;\n`,
     ],
     [
+      "a top-level dynamic import of a built-in spelled without the scheme",
+      `void import("net");\nexport const light = 1;\n`,
+    ],
+    [
+      "a static import of a built-in spelled without the scheme",
+      `import "net";\nexport const light = 1;\n`,
+    ],
+    [
       "an immediately invoked function",
       `export const light = (async () => (await import("node:net")).connect)();\n`,
     ],
@@ -2151,6 +2166,14 @@ describe("the door rules on synthetic trees", () => {
       "a static method of a local class",
       `class Warm {\n  static net(): void {\n    void import("node:net");\n  }\n}\nWarm.net();\n`,
     ],
+    [
+      "a method of a local object named call",
+      `const warm = { call(): void { void import("node:net"); } };\nwarm.call();\n`,
+    ],
+    [
+      "a static method of a local class named apply",
+      `class Warm {\n  static apply(): void {\n    void import("node:net");\n  }\n}\nWarm.apply();\n`,
+    ],
   ])("a dynamic import in a method called at load is found: %s", (_form, light) => {
     const tree = sourcedGraphOf({
       "src/core/serving/index.ts": `export { light } from "./light.ts";\n`,
@@ -2193,6 +2216,21 @@ describe("the door rules on synthetic trees", () => {
     expect(forwardsOutside(MCP_DOOR, sourceOf, MCP_DIR)).toEqual([
       { name: "bound", declaredIn: "src/core/x.ts" },
       { name: "hop", declaredIn: "src/core/serving/hop.ts" },
+    ]);
+  });
+
+  test("a destructured export is declared where it is written, and a parenthesized default forward is followed", () => {
+    const files: Record<string, string> = {
+      [MCP_DOOR]: `export { label, tags, default as forwarded } from "./a.ts";\n`,
+      "src/mcp/a.ts":
+        `export const { label } = { label: "light" };\nexport const [, tags] = [0, ["a"]];\n` +
+        `import x from "../core/x.ts";\nexport default (x);\n`,
+      "src/core/x.ts": `export default function x() {}\n`,
+    };
+    const sourceOf = (path: string): ts.SourceFile | null =>
+      path in files ? parse(path, files[path]!) : null;
+    expect(forwardsOutside(MCP_DOOR, sourceOf, MCP_DIR)).toEqual([
+      { name: "forwarded", declaredIn: "src/core/x.ts" },
     ]);
   });
 });
@@ -3025,8 +3063,6 @@ const BUNDLE_MODULE_RE = /^\/\/ (\S+\.(?:[cm]?[jt]s|json))$/gm;
 const BUNDLE_PRELUDE = "(bundle prelude)";
 /** The functions a Bun bundle loads a CommonJS module or a built-in through. */
 const BUNDLE_REQUIRES: ReadonlySet<string> = new Set(["require", "__require"]);
-/** The scheme a built-in may be spelled with. */
-const NODE_SCHEME = "node:";
 
 /** A parsed Bun bundle and the offset at which each of its modules opens. */
 interface Bundle {
@@ -3060,14 +3096,6 @@ function bundleModules(bundle: Bundle): string[] {
 /** A specifier without the scheme a built-in may be spelled with. */
 function bareSpecifier(specifier: string): string {
   return specifier.startsWith(NODE_SCHEME) ? specifier.slice(NODE_SCHEME.length) : specifier;
-}
-
-/** The names a binding pattern or name declares. */
-function boundNames(name: ts.BindingName): string[] {
-  if (ts.isIdentifier(name)) return [name.text];
-  return name.elements.flatMap((element) =>
-    ts.isOmittedExpression(element) ? [] : boundNames(element.name),
-  );
 }
 
 /**
@@ -3111,8 +3139,9 @@ function bundleUse(bundle: Bundle, specifier: string): BundleUse {
         (ts.isIdentifier(callee) && BUNDLE_REQUIRES.has(callee.text));
       if (loads) {
         loaders.add(moduleAt(node));
-        const holder = node.parent;
-        if (ts.isVariableDeclaration(holder) && holder.initializer === node) {
+        const initializer = awaitedLoad(node);
+        const holder = initializer.parent;
+        if (ts.isVariableDeclaration(holder) && holder.initializer === initializer) {
           declarations.add(holder.name);
           take(holder.name);
         }
@@ -3229,6 +3258,19 @@ describe("the OpenClaw reach on synthetic trees", () => {
     expect(bundleUse(bundle, CHILD_PROCESS)).toEqual({
       loaders: BUNDLE_CALLERS,
       users: ["src/core/extra.ts", ...BUNDLE_CALLERS],
+    });
+  });
+
+  test.each([
+    ["an awaited import", `var { spawnSync: run } = await import("node:child_process");\n`],
+    ["a direct require", `var { spawnSync: run } = __require("node:child_process");\n`],
+  ])("a binding taken through %s is attributed to the module that uses it", (_form, code) => {
+    const bundle = readBundle(
+      `${BUNDLE}// src/core/lazy.ts\n${code}// src/core/caller.ts\nvar r = run("r");\n`,
+    );
+    expect(bundleUse(bundle, CHILD_PROCESS)).toEqual({
+      loaders: [...BUNDLE_CALLERS, "src/core/lazy.ts"].toSorted(),
+      users: [...BUNDLE_CALLERS, "src/core/caller.ts"].toSorted(),
     });
   });
 

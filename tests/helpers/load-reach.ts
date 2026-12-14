@@ -20,6 +20,8 @@
  * `this`; a member under a computed key or behind an accessor; and a
  * function of a package or of any module without a parsed source.
  */
+import { isBuiltin } from "node:module";
+
 import ts from "typescript";
 
 import type { ModuleGraph } from "../../scripts/boundaries/types.ts";
@@ -30,6 +32,7 @@ import {
   isDefaultDeclaration,
   type ModuleBinding,
   specifierTarget,
+  unwrapped,
   WHOLE_MODULE,
 } from "./module-bindings.ts";
 
@@ -71,20 +74,6 @@ function isFunctionLike(node: ts.Node): boolean {
 
 function isClassLike(node: ts.Node): node is ts.ClassLikeDeclaration {
   return ts.isClassDeclaration(node) || ts.isClassExpression(node);
-}
-
-/** `node` without the parentheses and the type assertions around it. */
-function unwrapped(node: ts.Expression): ts.Expression {
-  let inner = node;
-  while (
-    ts.isParenthesizedExpression(inner) ||
-    ts.isAsExpression(inner) ||
-    ts.isSatisfiesExpression(inner) ||
-    ts.isNonNullExpression(inner)
-  ) {
-    inner = inner.expression;
-  }
-  return inner;
 }
 
 /** The constructor of `node`, or `null` when it declares none. */
@@ -206,15 +195,19 @@ class LoadTimeReader {
   private invoked(
     node: ts.CallExpression | ts.NewExpression | ts.TaggedTemplateExpression,
   ): ts.Node[] {
-    let callee = unwrapped(ts.isTaggedTemplateExpression(node) ? node.tag : node.expression);
+    const callee = unwrapped(ts.isTaggedTemplateExpression(node) ? node.tag : node.expression);
+    const value = this.valueOf(callee, new Set());
+    // A member named `call` or `apply` that resolves runs itself; only one
+    // that does not is `Function.prototype`'s, which runs its receiver.
     if (
+      value === null &&
       ts.isCallExpression(node) &&
       ts.isPropertyAccessExpression(callee) &&
       INVOKING_METHODS.has(callee.name.text)
     ) {
-      callee = unwrapped(callee.expression);
+      return this.runs(this.valueOf(unwrapped(callee.expression), new Set()), new Set());
     }
-    return this.runs(this.valueOf(callee, new Set()), new Set());
+    return this.runs(value, new Set());
   }
 
   /** What running `value` runs: a function itself, a class its constructor and those of its bases. */
@@ -364,11 +357,22 @@ export function dynamicImportSites(
   return out;
 }
 
+/** The scheme a Node built-in may be spelled with. */
+export const NODE_SCHEME = "node:";
+
+/** An external specifier with a Node built-in spelled the one way, with {@link NODE_SCHEME}. */
+function schemedBuiltin(specifier: string): string {
+  return !specifier.includes(":") && isBuiltin(specifier)
+    ? `${NODE_SCHEME}${specifier}`
+    : specifier;
+}
+
 /**
  * Every file and external target that loading `start` evaluates: the
  * static value imports and the literal dynamic imports that run when a
- * source file reached loads, through any source file. A source file whose
- * source `sourceOf` cannot give is an error, never a silent stop.
+ * source file reached loads, through any source file, a Node built-in
+ * under its {@link NODE_SCHEME} spelling however it is written. A source
+ * file whose source `sourceOf` cannot give is an error, never a silent stop.
  */
 export function loadReach(
   graph: ModuleGraph,
@@ -379,7 +383,8 @@ export function loadReach(
   const reader = new LoadTimeReader(sourceOf);
   const reached = new Set([start]);
   const queue = [start];
-  const reach = (to: string, external: boolean): void => {
+  const reach = (target: string, external: boolean): void => {
+    const to = external ? schemedBuiltin(target) : target;
     if (reached.has(to)) return;
     reached.add(to);
     if (!external) queue.push(to);
