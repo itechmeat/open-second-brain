@@ -34,17 +34,15 @@
  * connection can never claim a reach: there is no such field.
  */
 
+import { DRAIN_STATE, type DrainOutcome } from "../drain-state.ts";
+import { handedOverSocketPath, SOCKET_PATH_MAX_BYTES } from "../shared-socket.ts";
 import {
-  DRAIN_STATE,
-  type DrainOutcome,
-  handedOverSocketPath,
-  SOCKET_PATH_MAX_BYTES,
   requireAssembly,
   TRANSPORT_NAME,
   type McpAssembly,
   type McpEndpoint,
   type TransportRuntime,
-} from "../index.ts";
+} from "../transport-contract.ts";
 import { lstatSync, renameSync, unlinkSync } from "node:fs";
 import { createServer, type Server, type Socket } from "node:net";
 import { isAbsolute, resolve } from "node:path";

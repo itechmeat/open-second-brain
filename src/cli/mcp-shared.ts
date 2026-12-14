@@ -9,10 +9,14 @@
  */
 
 import {
+  loadSharedListener,
+  loadSharedLock,
+  loadSharedWatchModule,
   pathsBeside,
   privateFolder,
   SHARED_GC_TIMER_ENV,
   SHARED_STAND_IN_ENV,
+  sharedControlRequest,
   type SharedPaths,
   sharedPaths,
 } from "../core/serving/index.ts";
@@ -23,7 +27,6 @@ import { fileURLToPath } from "node:url";
 import { defaultConfigPath, resolveMcpSharedIdleExitS } from "../core/config.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../core/version.ts";
 import { parseFlags } from "./argparse.ts";
-import { controlRequest } from "../core/serving/shared/control.ts";
 
 export { privateFolder };
 
@@ -48,7 +51,7 @@ export function control(
   socketPath: string,
   request: object,
 ): Promise<Record<string, unknown> | null> {
-  return controlRequest(socketPath, request);
+  return sharedControlRequest(socketPath, request);
 }
 
 function stamp(line: string): string {
@@ -58,7 +61,7 @@ function stamp(line: string): string {
 /** The exit code of a held process (the watch service's) that handed over and served its last session. */
 export const SHARED_HANDED_OVER_EXIT = 75;
 
-/** How a shared process runs the pulse watch module (`../mcp/shared/watch-module.ts`). */
+/** How a shared process runs the pulse watch module (`core/serving/shared/watch-module.ts`). */
 export type SharedWatchFlag = "held" | "auto" | "off";
 
 /** What {@link runSharedProcess} takes. */
@@ -93,7 +96,7 @@ export async function runSharedProcess(opts: RunSharedOptions): Promise<number> 
     log(`server: ${paths.dir} is not a folder only this user can enter; not serving`);
     return 2;
   }
-  const { takeSharedLock } = await import("../core/serving/shared/lock.ts");
+  const { takeSharedLock } = await loadSharedLock();
   let lock = await takeSharedLock(paths.lock);
   if (lock === "held" && opts.takeOver) {
     const answer = await control(paths.socket, { o2b_control: "handover" });
@@ -132,11 +135,10 @@ export async function runSharedProcess(opts: RunSharedOptions): Promise<number> 
     const faults = installMcpFaultGuard();
     try {
       const { loadMcpAssembly, resolveMcpLaunch } = await import("./dispatch.ts");
-      const { startSharedServer } = await import("../core/serving/shared/server.ts");
+      const { startSharedServer } = await loadSharedListener();
       const { installMcpSignalDrain } = await import("./mcp-drain.ts");
       const { setOriginChannel, ORIGIN_CHANNEL } = await import("../core/origin-channel.ts");
-      const { pulseWatchModule, WatchModuleConfigError } =
-        await import("../core/serving/shared/watch-module.ts");
+      const { pulseWatchModule, WatchModuleConfigError } = await loadSharedWatchModule();
       setOriginChannel(ORIGIN_CHANNEL.mcpTool);
       const ownEnv = { ...process.env };
       const idleExitS = resolveMcpSharedIdleExitS(configPath, (raw) =>

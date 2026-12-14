@@ -44,7 +44,7 @@ import {
   resolveAgentForToken,
   revokeAgentToken,
 } from "../../src/core/brain/secrets/token-store.ts";
-import { startHttp, type HttpServerHandle } from "../../src/mcp/index.ts";
+import { startHttp, type HttpServerHandle } from "../../src/core/serving/http.ts";
 import { JSONRPC_VERSION } from "../../src/mcp/protocol.ts";
 
 // The payload-refusal test below needs buildPayload to throw a PayloadError

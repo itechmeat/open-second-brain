@@ -7,6 +7,12 @@
  * launch's tool window and of the fault counts, the choice of a named tool
  * profile, the JSON-RPC facts a transport frames with, and the contract
  * through which a transport is given its server operations.
+ *
+ * The heavy parts of the unit (the HTTP and stdio transports, the token
+ * lookup, the shared control channel, lock, C library, listener and watch
+ * module) are reached through lazy operations of the internal leaf files
+ * `load-transports.ts` and `shared/load-shared.ts`, each a literal dynamic
+ * import at its demand point, so loading this door loads none of them.
  */
 
 export { DRAIN_DEADLINE_ENV, DRAIN_STATE, describeAbandonedRequests } from "./drain-state.ts";
@@ -67,3 +73,14 @@ export type {
   TransportRuntime,
   TransportServerContext,
 } from "./transport-contract.ts";
+export { loadHttpTransport, loadStdioTransport, mcpTokenMinted } from "./load-transports.ts";
+export type { HttpTransport } from "./load-transports.ts";
+export {
+  findHandedOverProcesses,
+  loadSharedListener,
+  loadSharedLock,
+  loadSharedWatchModule,
+  sharedControlRequest,
+  sharedLibcAvailable,
+} from "./shared/load-shared.ts";
+export type { McpLaunch } from "./shared/launch.ts";

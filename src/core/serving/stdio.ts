@@ -21,19 +21,21 @@
  * no MCP assembly.
  */
 
+import type { DrainOutcome } from "./drain-state.ts";
 import {
   INVALID_REQUEST,
   PARSE_ERROR,
-  requireAssembly,
-  TRANSPORT_NAME,
-  type DrainOutcome,
   type JsonRpcNotification,
   type JsonRpcResponse,
+} from "./json-rpc.ts";
+import {
+  requireAssembly,
+  TRANSPORT_NAME,
   type McpAssembly,
   type McpEndpoint,
   type TransportRuntime,
   type TransportServerContext,
-} from "./index.ts";
+} from "./transport-contract.ts";
 import { createInterface } from "node:readline";
 import type { Readable, Writable } from "node:stream";
 

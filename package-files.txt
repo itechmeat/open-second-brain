@@ -1804,6 +1804,7 @@ src/core/serving/drain.ts
 src/core/serving/http.ts
 src/core/serving/index.ts
 src/core/serving/json-rpc.ts
+src/core/serving/load-transports.ts
 src/core/serving/scopes.ts
 src/core/serving/serving-types.ts
 src/core/serving/shared-socket.ts
@@ -1812,6 +1813,7 @@ src/core/serving/shared/fd-channel.ts
 src/core/serving/shared/handed-over.ts
 src/core/serving/shared/launch.ts
 src/core/serving/shared/libc.ts
+src/core/serving/shared/load-shared.ts
 src/core/serving/shared/lock.ts
 src/core/serving/shared/protocol.ts
 src/core/serving/shared/server.ts

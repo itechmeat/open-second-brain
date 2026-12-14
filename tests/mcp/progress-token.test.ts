@@ -23,14 +23,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
 
-import {
-  JSONRPC_VERSION,
-  MCPServer,
-  PROTOCOL_VERSION,
-  serveStdio,
-  serveStdioFromString,
-  startHttp,
-} from "../../src/mcp/index.ts";
+import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { startHttp } from "../../src/core/serving/http.ts";
+import { serveStdio, serveStdioFromString } from "../../src/core/serving/stdio.ts";
 import {
   PROGRESS_META_KEY,
   PROGRESS_NOTIFICATION_METHOD,

@@ -10,8 +10,8 @@ import {
   PROTOCOL_VERSION,
   SERVER_NAME,
   SERVER_VERSION,
-  serveStdioFromString,
 } from "../../src/mcp/index.ts";
+import { serveStdioFromString } from "../../src/core/serving/stdio.ts";
 import { slugify } from "../../src/core/vault.ts";
 import { createPluginRepo, createSandboxVault } from "../helpers/fixtures.ts";
 import { readToolErrorCode } from "../helpers/tool-error-envelope.ts";

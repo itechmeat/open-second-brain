@@ -79,13 +79,25 @@ afterEach(() => {
   scratch = undefined;
 });
 
-/** The modules `bun src/cli/main.ts <args>` resolves, as repo-relative POSIX paths. */
-function resolvedModules(args: ReadonlyArray<string>): Set<string> {
+/** A finished traced run: its exit code, its output and the modules it resolved. */
+interface TracedRun {
+  readonly exitCode: number;
+  readonly stdout: string;
+  readonly stderr: string;
+  /** Repo-relative POSIX paths of the modules the process resolved. */
+  readonly modules: Set<string>;
+}
+
+/**
+ * Run `bun <argv>` under the tracer to its end, with `input` on stdin, in
+ * an environment built from nothing.
+ */
+function tracedRun(argv: ReadonlyArray<string>, input = ""): TracedRun {
   scratch = mkdtempSync(join(tmpdir(), "perf-y3bre-entry-"));
   const preload = join(scratch, "trace-preload.ts");
   const trace = join(scratch, "resolved.txt");
   writeFileSync(preload, TRACER, "utf8");
-  const result = Bun.spawnSync([process.execPath, "--preload", preload, CLI, ...args], {
+  const result = Bun.spawnSync([process.execPath, "--preload", preload, ...argv], {
     cwd: ROOT,
     // Built from nothing, not inherited: whatever the developer's shell
     // carries (a vault, a device id, a feature switch) is not this test's.
@@ -105,12 +117,10 @@ function resolvedModules(args: ReadonlyArray<string>): Set<string> {
       [STORE_ROOT_ENV]: join(scratch, "store"),
       VAULT_DIR: "",
     },
+    stdin: new Blob([input]),
     stdout: "pipe",
     stderr: "pipe",
   });
-  if (result.exitCode !== 0 && args.join(" ") !== "brain status") {
-    throw new Error(`o2b ${args.join(" ")} exited ${result.exitCode}\n${result.stderr.toString()}`);
-  }
   const text = readFileSync(trace, "utf8");
   const modules = new Set<string>();
   for (const line of text.split("\n")) {
@@ -122,7 +132,21 @@ function resolvedModules(args: ReadonlyArray<string>): Set<string> {
           .join("/"),
       );
   }
-  return modules;
+  return {
+    exitCode: result.exitCode,
+    stdout: result.stdout.toString(),
+    stderr: result.stderr.toString(),
+    modules,
+  };
+}
+
+/** The modules `bun src/cli/main.ts <args>` resolves, as repo-relative POSIX paths. */
+function resolvedModules(args: ReadonlyArray<string>): Set<string> {
+  const run = tracedRun([CLI, ...args]);
+  if (run.exitCode !== 0 && args.join(" ") !== "brain status") {
+    throw new Error(`o2b ${args.join(" ")} exited ${run.exitCode}\n${run.stderr}`);
+  }
+  return run.modules;
 }
 
 /**
@@ -170,5 +194,110 @@ describe("the tracer sees what a command loads on demand", () => {
       "src/cli/brain/verbs/status.ts",
     ]);
     expect(loaded(modules, "src/cli/brain/verbs/index.ts")).toEqual([]);
+  });
+});
+
+/** The door of the serving unit. */
+const SERVING_DOOR = "src/core/serving/index.ts";
+
+/**
+ * What no version or help form and no load of the serving door may pull
+ * in (design Decision 1, "Imports and start-up cost"): the transports and
+ * the drain, the token lookup, the shared control, lock, C library,
+ * listener and watch module, the signal drain register, the configuration,
+ * the install environment, the token store and the pulse watch.
+ */
+const HEAVY: ReadonlyArray<string> = [
+  "src/core/serving/http.ts",
+  "src/core/serving/stdio.ts",
+  "src/core/serving/drain.ts",
+  "src/core/serving/token-source.ts",
+  "src/core/serving/shared/control.ts",
+  "src/core/serving/shared/handed-over.ts",
+  "src/core/serving/shared/libc.ts",
+  "src/core/serving/shared/lock.ts",
+  "src/core/serving/shared/server.ts",
+  "src/core/serving/shared/watch-module.ts",
+  "src/cli/mcp-drain.ts",
+  "src/core/config.ts",
+  "src/core/install/env.ts",
+  "src/core/brain/secrets/token-store.ts",
+  "src/core/pulse/watch.ts",
+];
+
+function heavyLoaded(modules: ReadonlySet<string>): string[] {
+  return HEAVY.filter((path) => modules.has(path));
+}
+
+describe("the serving unit loads only at its demand points", () => {
+  for (const args of [["--version"], ["--help"], ["version"], ["search", "--help"]]) {
+    test(`o2b ${args.join(" ")} loads no serving code and none of its heavy dependencies`, () => {
+      const modules = resolvedModules(args);
+      expect(loaded(modules, "src/cli/main.ts")).toEqual(["src/cli/main.ts"]);
+      expect(loaded(modules, SERVING_DOOR)).toEqual([]);
+      expect(heavyLoaded(modules)).toEqual([]);
+    });
+  }
+
+  test("loading the serving door alone loads its light facts and nothing heavy", () => {
+    const script = join(mkdtempSync(join(tmpdir(), "perf-y3bre-door-")), "load-door.ts");
+    writeFileSync(script, `await import(${JSON.stringify(join(ROOT, SERVING_DOOR))});\n`, "utf8");
+    try {
+      const run = tracedRun([script]);
+      expect(run.exitCode).toBe(0);
+      // The tracer saw the door and the facts it re-exports.
+      expect(loaded(run.modules, SERVING_DOOR)).toEqual([SERVING_DOOR]);
+      expect(loaded(run.modules, "src/core/serving/shared-socket.ts")).toEqual([
+        "src/core/serving/shared-socket.ts",
+      ]);
+      expect(heavyLoaded(run.modules)).toEqual([]);
+    } finally {
+      rmSync(join(script, ".."), { recursive: true, force: true });
+    }
+  });
+
+  test("o2b mcp --probe evaluates tools and capabilities without a transport, a listener or the signal drain", () => {
+    const run = tracedRun([CLI, "mcp", "--probe", "--json"]);
+    expect(run.exitCode).toBe(0);
+    expect(JSON.parse(run.stdout)).toMatchObject({ ok: true });
+    expect(loaded(run.modules, "src/mcp/tools.ts")).toEqual(["src/mcp/tools.ts"]);
+    expect(loaded(run.modules, "src/mcp/capabilities.ts")).toEqual(["src/mcp/capabilities.ts"]);
+    expect(
+      [
+        "src/core/serving/http.ts",
+        "src/core/serving/stdio.ts",
+        "src/core/serving/shared/server.ts",
+        "src/core/serving/shared/lock.ts",
+        "src/core/serving/shared/libc.ts",
+        "src/cli/mcp-drain.ts",
+      ].filter((path) => run.modules.has(path)),
+    ).toEqual([]);
+  });
+
+  test("o2b mcp on stdio answers a real handshake and ends cleanly at EOF, with stdio and without HTTP", () => {
+    const initialize = {
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: {
+        protocolVersion: "2025-06-18",
+        capabilities: {},
+        clientInfo: { name: "entry-lazy", version: "1" },
+      },
+    };
+    const run = tracedRun([CLI, "mcp"], `${JSON.stringify(initialize)}\n`);
+    expect(run.exitCode).toBe(0);
+    const answer = JSON.parse(run.stdout.split("\n").find((line) => line.trim() !== "")!) as {
+      id: number;
+      result?: { serverInfo?: { name?: string } };
+    };
+    expect(answer.id).toBe(1);
+    expect(answer.result?.serverInfo?.name).toBe("open-second-brain");
+    expect(loaded(run.modules, "src/core/serving/stdio.ts")).toEqual(["src/core/serving/stdio.ts"]);
+    expect(
+      ["src/core/serving/http.ts", "src/core/serving/shared/server.ts"].filter((path) =>
+        run.modules.has(path),
+      ),
+    ).toEqual([]);
   });
 });

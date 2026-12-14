@@ -17,7 +17,7 @@
  * exist costs one `stat`.
  */
 
-import { HANDED_OVER_SOCKET_NAME, privateFolder, sharedSocketDir } from "../index.ts";
+import { HANDED_OVER_SOCKET_NAME, privateFolder, sharedSocketDir } from "../shared-socket.ts";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 

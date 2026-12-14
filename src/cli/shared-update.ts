@@ -22,12 +22,17 @@
  * among them, and leaves the folder empty of its files.
  */
 
-import { HANDED_OVER_SOCKET_NAME, pathsBeside, sharedSocketDir } from "../core/serving/index.ts";
+import {
+  findHandedOverProcesses,
+  HANDED_OVER_SOCKET_NAME,
+  loadSharedLock,
+  pathsBeside,
+  sharedSocketDir,
+} from "../core/serving/index.ts";
 import { existsSync, readdirSync, unlinkSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { compareVersions } from "../core/install/semver.ts";
-import { handedOverProcesses } from "../core/serving/shared/handed-over.ts";
 import { control, privateFolder, SHARED_CODE_ROOT } from "./mcp-shared.ts";
 
 /** One shared process the step found, and what it did. */
@@ -81,7 +86,7 @@ export interface SharedUpdateInput {
  * no process takes a lock that is then removed under it.
  */
 async function holdIdleKey(lockPath: string, startPath: string): Promise<(() => void) | null> {
-  const { takeExistingSharedLock } = await import("../core/serving/shared/lock.ts");
+  const { takeExistingSharedLock } = await loadSharedLock();
   const lock = await takeExistingSharedLock(lockPath);
   if (lock === "held" || lock === "unavailable") return null;
   const start = await takeExistingSharedLock(startPath);
@@ -122,7 +127,7 @@ export async function sharedUpdateStep(input: SharedUpdateInput): Promise<Shared
   // The keys of this install's processes an uninstall drained: only their
   // files are waited for and removed at its end.
   const drained = new Set<string>();
-  for (const found of await handedOverProcesses(dir, 5000)) {
+  for (const found of await findHandedOverProcesses(dir, 5000)) {
     serving.add(found.stem);
     answered.add(found.socket);
     const { status } = found;
