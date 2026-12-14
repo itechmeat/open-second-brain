@@ -2319,41 +2319,59 @@ const HOST_RESIDUE: ReadonlyArray<HostPair> = [
 ];
 
 /**
+ * A bounded transfer: its pair, the names it takes and where its importer
+ * uses them, as {@link bindingSites} reads them, so that a further call or
+ * a forward of an already imported probe is a new use.
+ */
+interface HostTransfer extends HostPair {
+  readonly sites: ReadonlyArray<string>;
+}
+
+/** Where the process lock and the migration gate hand both probes to the storage decisions. */
+const PROBES_SITE = "HOLDER_PROBES";
+
+/**
  * The two bounded transfers of Decision 2: the process lock and the
  * migration gate supply the existing signal and start-identity probes to
- * the storage decisions, and the protected publication of state takes the
+ * the storage decisions, the lock also reading its own start identity
+ * once per process, and the protected publication of state takes the
  * owner protection. Each ends when its host operation is injected, before
  * `core/store` is declared.
  */
-const HOST_TRANSFERS: ReadonlyArray<HostPair & { readonly purpose: "lock" | "acl" }> = [
+const HOST_TRANSFERS: ReadonlyArray<HostTransfer & { readonly purpose: "lock" | "acl" }> = [
   {
     from: "core/store/process-lock.ts",
     to: "core/runtime/process-alive.ts",
     names: ["processAlive"],
+    sites: [PROBES_SITE],
     purpose: "lock",
   },
   {
     from: "core/store/process-lock.ts",
     to: "core/runtime/process-identity.ts",
     names: ["processStartIdentity"],
+    sites: [PROBES_SITE, "selfIdentity"],
     purpose: "lock",
   },
   {
     from: "core/migration-gate.ts",
     to: "core/runtime/process-alive.ts",
     names: ["processAlive"],
+    sites: [PROBES_SITE],
     purpose: "lock",
   },
   {
     from: "core/migration-gate.ts",
     to: "core/runtime/process-identity.ts",
     names: ["processStartIdentity"],
+    sites: [PROBES_SITE],
     purpose: "lock",
   },
   {
     from: "core/state/state-moves.ts",
     to: "core/runtime/owner-acl.ts",
     names: ["restrictToOwner"],
+    sites: ["mkdirOwnerOnly"],
     purpose: "acl",
   },
 ];
@@ -2378,6 +2396,82 @@ interface HostVerdict {
   readonly extra: ReadonlyArray<HostPair>;
   /** Transfers no import uses any more: each must leave the list. */
   readonly unusedTransfers: ReadonlyArray<Pair>;
+  /** Transfers whose importer uses what they take at other sites than recorded. */
+  readonly movedUses: ReadonlyArray<Pair & { readonly sites: ReadonlyArray<string> }>;
+}
+
+/** The site of a reference outside every named top-level declaration. */
+const TOP_LEVEL_SITE = "(top level)";
+/** The site of each name a file re-exports from a module. */
+const RE_EXPORT_SITE = "(re-export)";
+
+/** The name of the top-level statement a reference sits in. */
+function siteOf(statement: ts.Statement, source: ts.SourceFile): string {
+  if (ts.isVariableStatement(statement)) {
+    return statement.declarationList.declarations
+      .map((declaration) => declaration.name.getText(source))
+      .join(",");
+  }
+  if (
+    (ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) &&
+    statement.name !== undefined
+  ) {
+    return statement.name.text;
+  }
+  return TOP_LEVEL_SITE;
+}
+
+/** Whether `node` names a binding, not a property, a member or a qualified part. */
+function isBindingReference(node: ts.Identifier): boolean {
+  const parent = node.parent;
+  if (ts.isPropertyAccessExpression(parent)) return parent.expression === node;
+  if (ts.isQualifiedName(parent)) return parent.left === node;
+  return !(
+    (ts.isPropertyAssignment(parent) ||
+      ts.isPropertyDeclaration(parent) ||
+      ts.isMethodDeclaration(parent) ||
+      ts.isPropertySignature(parent)) &&
+    parent.name === node
+  );
+}
+
+/**
+ * Where the file at `path` uses what it takes from `to`: the top-level
+ * declaration that holds each reference to a binding imported from `to`,
+ * once per reference, and {@link RE_EXPORT_SITE} once per name it
+ * re-exports from `to`, sorted.
+ */
+function bindingSites(path: string, source: ts.SourceFile, to: string): string[] {
+  const locals = new Set<string>();
+  const sites: string[] = [];
+  for (const statement of source.statements) {
+    if (!ts.isImportDeclaration(statement) && !ts.isExportDeclaration(statement)) continue;
+    if (moduleTarget(path, statement.moduleSpecifier) !== to) continue;
+    if (ts.isExportDeclaration(statement)) {
+      const clause = statement.exportClause;
+      const count = clause !== undefined && ts.isNamedExports(clause) ? clause.elements.length : 1;
+      sites.push(...Array.from({ length: count }, () => RE_EXPORT_SITE));
+      continue;
+    }
+    const clause = statement.importClause;
+    if (clause?.name !== undefined) locals.add(clause.name.text);
+    const bindings = clause?.namedBindings;
+    if (bindings === undefined) continue;
+    if (ts.isNamespaceImport(bindings)) locals.add(bindings.name.text);
+    else for (const element of bindings.elements) locals.add(element.name.text);
+  }
+  for (const statement of source.statements) {
+    if (ts.isImportDeclaration(statement)) continue;
+    const site = siteOf(statement, source);
+    const visit = (node: ts.Node): void => {
+      if (ts.isIdentifier(node) && locals.has(node.text) && isBindingReference(node)) {
+        sites.push(site);
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(statement);
+  }
+  return sites.toSorted();
 }
 
 /** `pair` with both paths taken from below `src/` to the repository root. */
@@ -2393,7 +2487,7 @@ function hostUnderSource<T extends HostPair>(pair: T): T {
 function storageHostVerdict(
   tree: DoctorTree,
   residue: ReadonlyArray<HostPair>,
-  transfers: ReadonlyArray<HostPair>,
+  transfers: ReadonlyArray<HostTransfer>,
 ): HostVerdict {
   const allowed = [...residue, ...transfers].map(hostUnderSource);
   const extra: HostPair[] = [];
@@ -2417,7 +2511,17 @@ function storageHostVerdict(
     .map(hostUnderSource)
     .filter((pair) => !used.some((seen) => samePair(seen, pair)))
     .map(({ from, to }) => ({ from, to }));
-  return { extra, unusedTransfers };
+  const movedUses: Array<Pair & { readonly sites: ReadonlyArray<string> }> = [];
+  for (const transfer of transfers.map(hostUnderSource)) {
+    if (!used.some((seen) => samePair(seen, transfer))) continue;
+    const source = tree.sourceOf(transfer.from);
+    if (source === null) throw new Error(`no parsed source for the transfer ${transfer.from}`);
+    const sites = bindingSites(transfer.from, source, transfer.to);
+    if (!sameList(sites, transfer.sites.toSorted())) {
+      movedUses.push({ from: transfer.from, to: transfer.to, sites });
+    }
+  }
+  return { extra, unusedTransfers, movedUses };
 }
 
 const HOST_CATALOGUE = catalogue(
@@ -2456,21 +2560,24 @@ const SYNTHETIC_RESIDUE: ReadonlyArray<HostPair> = [
   { from: "core/store/reader.ts", to: "core/config.ts", names: ["isValidDeviceId"] },
   { from: "core/store/writer.ts", to: "core/config.ts", names: ["resolveDeviceId"] },
 ];
-const SYNTHETIC_TRANSFERS: ReadonlyArray<HostPair> = [
+const SYNTHETIC_TRANSFERS: ReadonlyArray<HostTransfer> = [
   {
     from: "core/store/process-lock.ts",
     to: "core/runtime/process-alive.ts",
     names: ["processAlive"],
+    sites: ["l"],
   },
   {
     from: "core/store/process-lock.ts",
     to: "core/runtime/process-identity.ts",
     names: ["processStartIdentity"],
+    sites: ["l"],
   },
   {
     from: "core/state/state-moves.ts",
     to: "core/runtime/owner-acl.ts",
     names: ["restrictToOwner"],
+    sites: ["m"],
   },
 ];
 
@@ -2480,7 +2587,7 @@ function hostTreeOf(changes: Record<string, string>): DoctorTree {
   return doctorTree(root);
 }
 
-const NO_HOST_FAULT: HostVerdict = { extra: [], unusedTransfers: [] };
+const NO_HOST_FAULT: HostVerdict = { extra: [], unusedTransfers: [], movedUses: [] };
 
 describe("the storage host rule on synthetic trees", () => {
   test("the recorded residue and the two transfers pass, and so does a residue one pair smaller", () => {
@@ -2536,6 +2643,43 @@ describe("the storage host rule on synthetic trees", () => {
         from: "src/core/store/process-lock.ts",
         to: "src/core/runtime/owner-acl.ts",
         names: ["restrictToOwner"],
+      },
+    ]);
+  });
+
+  test("a further observation through an imported probe fails, though its import is unchanged", () => {
+    const tree = hostTreeOf({
+      "src/core/store/process-lock.ts":
+        `import { processAlive } from "../runtime/process-alive.ts";\n` +
+        `import { processStartIdentity } from "../runtime/process-identity.ts";\n` +
+        `export const l = [processAlive, processStartIdentity];\n` +
+        `export function judge(pid: number) {\n  return processStartIdentity(pid);\n}\n`,
+    });
+    expect(storageHostVerdict(tree, SYNTHETIC_RESIDUE, SYNTHETIC_TRANSFERS)).toEqual({
+      ...NO_HOST_FAULT,
+      movedUses: [
+        {
+          from: "src/core/store/process-lock.ts",
+          to: "src/core/runtime/process-identity.ts",
+          sites: ["judge", "l"],
+        },
+      ],
+    });
+  });
+
+  test("forwarding an imported probe to another caller fails", () => {
+    const tree = hostTreeOf({
+      "src/core/store/process-lock.ts":
+        `import { processAlive } from "../runtime/process-alive.ts";\n` +
+        `import { processStartIdentity } from "../runtime/process-identity.ts";\n` +
+        `export const l = [processAlive, processStartIdentity];\n` +
+        `export { processAlive as probe };\n`,
+    });
+    expect(storageHostVerdict(tree, SYNTHETIC_RESIDUE, SYNTHETIC_TRANSFERS).movedUses).toEqual([
+      {
+        from: "src/core/store/process-lock.ts",
+        to: "src/core/runtime/process-alive.ts",
+        sites: [TOP_LEVEL_SITE, "l"],
       },
     ]);
   });
