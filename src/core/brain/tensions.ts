@@ -22,8 +22,8 @@
  * subject of an UNRESOLVED (open or confirmed) tension. Dismissed and
  * resolved tensions warn about nothing.
  *
- * Import direction: this module imports from health/contradiction /
- * paths / log / vault helpers, never the reverse.
+ * Import direction: this module imports from policy/stance / paths /
+ * log / vault helpers, never the reverse.
  */
 
 import { createHash } from "node:crypto";
