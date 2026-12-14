@@ -90,6 +90,11 @@ function baseTree(): Record<string, string> {
   };
 }
 
+/** The text of a domain declaration of tier 1 with `exceptions`. */
+function declarationWith(exceptions: ReadonlyArray<Record<string, string>>): string {
+  return `${JSON.stringify({ layer: "domain", tier: 1, allow: [], exceptions }, null, 2)}\n`;
+}
+
 function codes(result: ReturnType<typeof relocate>): string[] {
   return result.report.refusals.map((refusal) => refusal.code);
 }
@@ -445,6 +450,55 @@ describe("verify classes for hand and generated files", () => {
     const bad = verify(root, plan);
     expect(bad.exitCode).toBe(1);
     expect(codes(bad)).toContain("declared");
+  });
+
+  test("an unmoved exception stays as written and a moved one changes only its path and until", () => {
+    const plan: DirectPlan = {
+      moves: [{ from: "src/core/brain/shared-a.ts", to: "src/core/alpha/shared-a.ts" }],
+      resources: [],
+      located: [],
+      manual: [],
+    };
+    const catalogue = `${JSON.stringify({
+      modules: [
+        {
+          name: "core/alpha",
+          layer: "domain",
+          tier: 1,
+          units: ["core/alpha"],
+          groups: ["core/brain/shared-a.ts"],
+          allow: [],
+        },
+      ],
+    })}\n`;
+    const kept = { imports: "core/brain/shared-b.ts", until: "a condition kept as written" };
+    const root = repo({
+      "docs/module-catalogue.json": catalogue,
+      "src/core/alpha/module.json": declarationWith([
+        { imports: "core/brain/shared-a.ts", until: "this file is claimed into this module" },
+        kept,
+      ]),
+      "src/core/brain/shared-a.ts": BODY,
+      "src/core/brain/shared-b.ts": BODY,
+      "src/core/alpha/main.ts": `import { x } from "../brain/shared-a.ts";\nimport { x as y } from "../brain/shared-b.ts";\nexport const m = x + y;\n`,
+    });
+    direct(root, plan);
+    const result = verify(root, plan);
+    expect(codes(result)).toEqual([]);
+    expect(result.exitCode).toBe(0);
+    const moved = {
+      imports: "core/alpha/shared-a.ts",
+      until: "this file is claimed into this module",
+    };
+    for (const exceptions of [
+      [moved, { ...kept, until: "another condition" }],
+      [{ ...moved, note: "an added field" }, kept],
+    ]) {
+      write(root, "src/core/alpha/module.json", declarationWith(exceptions));
+      const bad = verify(root, plan);
+      expect(bad.exitCode).toBe(1);
+      expect(codes(bad)).toContain("declared");
+    }
   });
 });
 

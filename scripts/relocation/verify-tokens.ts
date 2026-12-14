@@ -254,6 +254,16 @@ export function compareCatalogue(baseText: string, headText: string): boolean {
   );
 }
 
+/** The fields of an exception a direct relocation rewrites when its file moves. */
+const MOVABLE_EXCEPTION_FIELDS: ReadonlySet<string> = new Set(["imports", "until"]);
+
+/** An exception without the fields a move rewrites. */
+function fixedExceptionFields(entry: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(entry).filter(([key]) => !MOVABLE_EXCEPTION_FIELDS.has(key)),
+  );
+}
+
 export interface HeadContext {
   readonly catalogue: Catalogue;
   readonly moduleOf: ReadonlyMap<string, string>;
@@ -319,6 +329,15 @@ export function compareDeclared(
     const expectedImports = mapped.slice("src/".length);
     const headEntry = headEntries.get(expectedImports);
     if (headEntry === undefined) return `${record["imports"]} does not follow the mapping`;
+    if (!targetsAll.has(from)) {
+      if (canonical(headEntry) !== canonical(record)) {
+        return `the exception of ${expectedImports} changed though its file did not move`;
+      }
+      continue;
+    }
+    if (canonical(fixedExceptionFields(headEntry)) !== canonical(fixedExceptionFields(record))) {
+      return `the exception of ${expectedImports} changed beyond its path and its until`;
+    }
     if (headContext !== null && unit !== null) {
       const claimant = flatRootClaimant(headContext.catalogue);
       const form = untilFor(unit, mapped, headContext.catalogue, claimant);
