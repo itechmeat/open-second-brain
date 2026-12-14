@@ -176,6 +176,16 @@ A second round of two independent reviews read the revised artifacts. Where a re
 10. **Importers of a file claimed into a declared module.** Both reviews found that step two cannot rewrite them to the inner path; one also asked to align the relocation tool. The gate refuses that edge (Decision 3, R3) and the tool writes it today, for importers outside `src/` always (`runRewrite`), so the rule and the tool change together here, with the spec of the tool.
 11. **The dynamic import of `hooks/backlog-nudge.ts`.** The first round turned its sessions disposition into an accepted load with exact files. Its import of the sessions module is a literal dynamic import inside its handler (line 74), so pointing it at the door changes a dynamic target: the door is a load point that is new or gains a dynamic importer, printed as a `route` line, and the hook's own load set gains no file. An accept file that listed those files would fail the comparison with a surplus. The follow-up states the `route` line and its reason instead.
 
+## Implementation notes
+
+What the implementation settled against the live code:
+
+1. **Succession and existing shims.** A path succeeds a saved path only through a validated shim that the later tree holds and the saved tree did not. Read literally, Decision 2 also mapped the shims `main` already holds onto their targets; the comparison of the head with `origin/main` then reported two proposals at the shims of `src/core/brain/secrets/owner-acl.ts` and `src/core/state/migrate.ts` that both trees share. The saved graph records the shims of its tree, and a test pins the case.
+2. **Shipped importers.** A file under `src/` ships by L5; `package-files.txt` is read only when an entry or an importer outside `src/` needs it, and a missing list is then an error of the report and the listing, never a guess.
+3. **Undeclared rows.** The listing of a row that no declaration holds ends with `level undeclared`.
+4. **The heavy-door remedy of the host group.** Lowering the adapter ids into `core/paths` is a step of the unmerged `host-group-module`, so the documents name the remedy without that example.
+5. **Rule 13.** `verify:models --json` reports a `durationMs` per check, so the budget is the sum over the checks.
+
 ## Open questions
 
 1. **No ceiling on owned routes.** Assumption: stated and measured per route, no ceiling in the conventions; a design may set one. The alternative, a pinned figure per route, breaks on any growth of an unrelated module.
