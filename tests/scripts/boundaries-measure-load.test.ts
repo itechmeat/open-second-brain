@@ -308,6 +308,29 @@ describe("new load points and dynamic importers", () => {
     expect(routes("core/d")).toHaveLength(1);
     expect(routes("core/k")).toEqual([]);
   });
+
+  test("--module keeps the routes of a row whose root does not exist at its planned files", () => {
+    const rootless = copyOf(BASE);
+    write(rootless, {
+      "docs/module-catalogue.json": catalogue({
+        name: "core/machine",
+        layer: "host",
+        units: ["core/b"],
+      }),
+    });
+    const result = compared(
+      rootless,
+      {
+        "src/mcp/index.ts": `export const mcp = async (): Promise<unknown> => import("../core/b/b.ts");\n`,
+      },
+      "--module",
+      "core/machine",
+    );
+    expect(result.code).toBe(0);
+    expect(lines(result.stdout).filter((line) => line.startsWith("route "))).toEqual([
+      `route src/core/b/b.ts 1 src/core/b/b.ts`,
+    ]);
+  });
 });
 
 /** The parent's environment without the user's git configuration and without {@link REPOSITORY_OVERRIDE_VARIABLES}. */

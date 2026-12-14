@@ -22,6 +22,7 @@ import { cutFigures, cutIdentity, parseCutLine, type CutsRead } from "./cuts.ts"
 import { EDGE_SET_NAMES } from "./cycles.ts";
 import { moduleOfPath } from "./doors.ts";
 import type { LoadSet } from "./load-points.ts";
+import { rowFiles } from "./measure-module.ts";
 import { SAVED_FILES, type Measurement } from "./measure-save.ts";
 import { moduleCycles, plannedModules, proposals, type Proposal } from "./planned.ts";
 import { doorOf } from "./source-facts.ts";
@@ -287,16 +288,18 @@ export function compareMeasurement(
   const surplus: string[] = [];
   const routes: string[] = [];
   let newPoints = 0;
-  const modulePrefix = options.module === null ? null : `${SOURCE_PREFIX}${options.module}/`;
+  const catalogue = inputs.catalogue!;
+  const members =
+    options.module === null
+      ? null
+      : rowFiles(inputs.graph, plannedModules(inputs.graph, catalogue).moduleOf, options.module)
+          .members;
   for (const [point, set] of loads) {
     const before = base.get(point);
     const gained =
       before !== undefined && set.dynamicImporters.some((path) => !before.dynamic.has(path));
     if (before === undefined) newPoints += 1;
-    if (
-      (before === undefined || gained) &&
-      (modulePrefix === null || point.startsWith(modulePrefix))
-    ) {
+    if ((before === undefined || gained) && (members === null || members.has(point))) {
       routes.push(`route ${point} ${set.files.length} ${set.files.join(",")}`);
     }
     if (before === undefined) continue;
@@ -318,7 +321,6 @@ export function compareMeasurement(
     (point) => !loads.has(point) && !loads.has(succ(point)),
   ).length;
 
-  const catalogue = inputs.catalogue!;
   const head = cycleFigures(inputs.graph, catalogue, inputs.cuts!.tree.entries);
   const before = cycleFigures(
     savedGraph(saved, succ),

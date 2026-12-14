@@ -102,6 +102,30 @@ function sortedUnique<T>(items: ReadonlyArray<T>, key: (item: T) => string): T[]
   return [...byKey.keys()].toSorted(compareCodeUnits).map((item) => byKey.get(item)!);
 }
 
+/** The files of the row `name`: those under its root, those it plans outside it, and its members. */
+export interface RowFiles {
+  readonly root: string;
+  readonly files: ReadonlyArray<string>;
+  readonly planned: ReadonlyArray<string>;
+  /** The files under the root, or the planned files of a row whose root does not exist yet. */
+  readonly members: ReadonlySet<string>;
+}
+
+/** The files of the row `name` in `graph`, with the owners of `moduleOf`. */
+export function rowFiles(
+  graph: GateInputs["graph"],
+  moduleOf: ReadonlyMap<string, string>,
+  name: string,
+): RowFiles {
+  const root = `${SOURCE_PREFIX}${name}/`;
+  const files = graph.files.map((file) => file.path).filter((path) => path.startsWith(root));
+  const planned = [...moduleOf]
+    .filter(([path, owner]) => owner === name && !path.startsWith(root))
+    .map(([path]) => path)
+    .toSorted(compareCodeUnits);
+  return { root, files, planned, members: new Set(files.length > 0 ? files : planned) };
+}
+
 /** The listing of the catalogue row `name` over the tree of `inputs`. */
 export function moduleListing(inputs: GateInputs, name: string): ListingResult {
   const catalogue = inputs.catalogue!;
@@ -112,16 +136,10 @@ export function moduleListing(inputs: GateInputs, name: string): ListingResult {
   }
   const { graph } = inputs;
   const { moduleOf } = plannedModules(graph, catalogue);
-  const root = `${SOURCE_PREFIX}${name}/`;
+  const { root, files, planned, members } = rowFiles(graph, moduleOf, name);
   const declaration = declared.modules.find((module) => module.name === name);
   const layer = declaration?.fields?.layer ?? row.layer;
   const declaredNames = new Set(declared.modules.map((module) => module.name));
-  const files = graph.files.map((file) => file.path).filter((path) => path.startsWith(root));
-  const planned = [...moduleOf]
-    .filter(([path, owner]) => owner === name && !path.startsWith(root))
-    .map(([path]) => path)
-    .toSorted(compareCodeUnits);
-  const members = new Set(files.length > 0 ? files : planned);
 
   const allow = new Set<string>();
   const exceptions: Array<{ imports: string; owner: string; form: string }> = [];
