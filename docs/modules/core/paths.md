@@ -1,6 +1,6 @@
 # Module `core/paths`
 
-The paths module of the kernel of Open Second Brain: a note path resolved under a vault root the caller supplies, refusing traversal and links that leave the vault, and time read at an instant the caller supplies, with the age of a file and whole days. It is a tier 0 module, used through its door, `src/core/paths/index.ts`; its door is tested in `tests/contract/kernel-paths.test.ts`, and the names and signatures the door exports in `tests/contract/kernel-doors.test.ts`.
+The paths module of the kernel of Open Second Brain: a note path resolved under a vault root the caller supplies, refusing lexical traversal always and a link that leaves the vault whenever the path exists (an absent path the caller does not require resolves lexically), and time read at an instant the caller supplies, with the age of a file and whole days. It is a tier 0 module, used through its door, `src/core/paths/index.ts`; its door is tested in `tests/contract/kernel-paths.test.ts`, and the names and signatures the door exports in `tests/contract/kernel-doors.test.ts`.
 
 ## State
 
