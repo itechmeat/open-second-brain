@@ -134,6 +134,9 @@ export function moduleListing(inputs: GateInputs, name: string): ListingResult {
     if (target !== null) {
       allow.add(target);
       if (edge.to !== doorOf(target)) markers.push({ marker: "inner", path: edge.to });
+      if (rowOf(catalogue, target) !== undefined && !mayImport(catalogue, name, target)) {
+        markers.push({ marker: "later", path: edge.to });
+      }
       continue;
     }
     const owner = moduleOf.get(declared.shims.get(edge.to) ?? edge.to);

@@ -182,6 +182,14 @@ describe("the listing of one module", () => {
     expect(listing.level).toEqual({ level: "declared", unmet: { "1": 2, "3": 8, "5": 1 } });
   });
 
+  test("a declared dependency the layers or the order forbid is marked later even at its door", () => {
+    const result = measure(ROOT, "--module", "core/store");
+    expect(result.code).toBe(0);
+    const lines = result.stdout.split("\n");
+    expect(lines).toContain("allow core/sessions");
+    expect(lines).toContain("later src/core/sessions/index.ts");
+  });
+
   test("a row whose root does not exist lists its planned files, no file, and their entries", () => {
     const result = measure(ROOT, "--module", "core/ghost");
     expect(result.code).toBe(0);
