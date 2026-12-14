@@ -313,8 +313,19 @@ describe("new load points and dynamic importers", () => {
 function git(root: string, args: ReadonlyArray<string>): void {
   const result = spawnSync(
     "git",
-    ["-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", ...args],
-    { cwd: root, env: { ...process.env, GIT_CONFIG_NOSYSTEM: "1" } },
+    [
+      "-c",
+      "user.name=Fixture",
+      "-c",
+      "user.email=fixture@example.invalid",
+      "-c",
+      "commit.gpgsign=false",
+      ...args,
+    ],
+    {
+      cwd: root,
+      env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" },
+    },
   );
   if (result.status !== 0) throw new Error(`git ${args.join(" ")}: ${result.stderr}`);
 }
