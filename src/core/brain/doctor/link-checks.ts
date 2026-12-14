@@ -11,7 +11,7 @@ import { brainDirs } from "../paths.ts";
 import { isBrainArtifactId } from "../wikilink.ts";
 import type { DoctorCheck } from "./check.ts";
 import type { DoctorUncertainEntry } from "./report.ts";
-import { reportSweptFailure, sweptFailurePath, SWEEP_ORIGIN } from "./unreadable-path.ts";
+import { reportSweptFailure, sweptFailurePath, SWEEP_ORIGIN } from "../../integrity/index.ts";
 
 /**
  * 8. Broken-backlinks lint — any preference / retired / log entry

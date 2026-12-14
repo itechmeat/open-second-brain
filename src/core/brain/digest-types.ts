@@ -41,7 +41,7 @@ export interface RenderDigestOptions {
    * lands in the JSON payload and a `## Trust` section renders in
    * markdown.
    */
-  readonly doctorResult?: import("./doctor.ts").RunDoctorResult;
+  readonly doctorResult?: { readonly trust_verdict?: import("./types.ts").TrustVerdict };
   /**
    * Optional dream summary (v0.10.16). When supplied,
    * `uncertain_count` and `quarantined_count` reflect the

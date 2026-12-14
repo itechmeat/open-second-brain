@@ -12,9 +12,9 @@ import { join } from "node:path";
 
 import {
   collectAllBasenames,
-  readAllPreferenceRecords,
   readAllRetiredRecords,
-} from "../../../src/core/brain/doctor/records.ts";
+} from "../../../src/core/brain/notes/record-reads.ts";
+import { readAllPreferenceRecords } from "../../../src/core/brain/doctor/records.ts";
 import { runDoctor } from "../../../src/core/brain/doctor.ts";
 import { brainDirs, preferencePath } from "../../../src/core/brain/paths.ts";
 import { moveToRetired, writePreference } from "../../../src/core/brain/preference.ts";
@@ -134,7 +134,10 @@ const READERS: ReadonlyArray<readonly [string, Reader]> = [
         retired: [{ id: FIXTURE_IDS.retired }, { id: "ret-naming" }],
       } as unknown as DreamRunSummary),
   ],
-  ["vitals computeVaultVitals", (vault) => computeVaultVitals(vault)],
+  [
+    "vitals computeVaultVitals",
+    (vault) => computeVaultVitals(vault, { semanticHealth: computeSemanticHealth }),
+  ],
   [
     "write-advisory adviseUnroutableCapture",
     (vault) => adviseUnroutableCapture(vault, { agent: "claude", now: FIXTURE_NOW }),
@@ -323,7 +326,8 @@ function answers(mode: MemoryMode, seed = true): Map<string, unknown> {
 async function snapshotCounts(mode: MemoryMode, seed = true): Promise<unknown> {
   return withMemoryFixtureAsync(
     mode,
-    async (env) => (await buildOperatorSnapshot(env.vault, { now: FIXTURE_NOW })).counts,
+    async (env) =>
+      (await buildOperatorSnapshot(env.vault, { doctorPass: runDoctor, now: FIXTURE_NOW })).counts,
     { seed },
   );
 }

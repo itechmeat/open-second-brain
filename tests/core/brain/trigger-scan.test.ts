@@ -22,6 +22,7 @@ import {
 } from "../../../src/core/brain/triggers/store.ts";
 import type { SemanticHealthReport } from "../../../src/core/brain/health/reconcile.ts";
 import type { RetentionReviewReport } from "../../../src/core/brain/retention.ts";
+import { runDoctor } from "../../../src/core/brain/doctor.ts";
 
 const NOW = new Date("2026-06-03T10:00:00Z");
 
@@ -123,6 +124,7 @@ afterEach(() => {
 
 test("scanTriggers is fail-soft on a bare vault and persists extra candidates", () => {
   const result = scanTriggers(vault, {
+    doctorPass: runDoctor,
     now: NOW,
     extraCandidates: candidatesFromHealth(HEALTH),
   });
@@ -130,7 +132,11 @@ test("scanTriggers is fail-soft on a bare vault and persists extra candidates", 
   expect(listTriggers(vault, { now: NOW }).length).toBe(result.created.length);
 
   // Re-run: idempotent, everything active.
-  const again = scanTriggers(vault, { now: NOW, extraCandidates: candidatesFromHealth(HEALTH) });
+  const again = scanTriggers(vault, {
+    doctorPass: runDoctor,
+    now: NOW,
+    extraCandidates: candidatesFromHealth(HEALTH),
+  });
   expect(again.created).toHaveLength(0);
 });
 
@@ -172,7 +178,7 @@ test("two scans at different reach resolve one batch to one cooldown entry", () 
   for (let i = 0; i < BURST_SIZE; i++) confirmedBurstMember(i);
 
   // Full reach: one batch_inflation trigger over the whole burst.
-  const full = scanTriggers(vault, { now: NOW });
+  const full = scanTriggers(vault, { doctorPass: runDoctor, now: NOW });
   expect(full.created).toHaveLength(1);
   expect(full.created[0]!.kind).toBe("batch_inflation");
   expect(full.created[0]!.cooldownKey).toBe("batch_inflation:pref-zzburst-0:pref-zzburst-5");
@@ -183,6 +189,7 @@ test("two scans at different reach resolve one batch to one cooldown entry", () 
   // shifted - and the scan must resolve the sighting to the persisted
   // twin instead of resurrecting the finding under a new key.
   const narrowed = scanTriggers(vault, {
+    doctorPass: runDoctor,
     now: new Date(NOW.getTime() + DAY_MS),
     readable: (rel) => !rel.includes("pref-zzburst-0.md"),
   });
@@ -199,6 +206,7 @@ test("a narrowed first scan still writes the narrowed batch when no twin exists"
   // grounded in the records it may read.
   for (let i = 0; i < BURST_SIZE; i++) confirmedBurstMember(i);
   const narrowed = scanTriggers(vault, {
+    doctorPass: runDoctor,
     now: NOW,
     readable: (rel) => !rel.includes("pref-zzburst-0.md"),
   });

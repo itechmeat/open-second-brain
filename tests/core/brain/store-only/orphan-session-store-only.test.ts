@@ -15,7 +15,7 @@ import {
   ORPHAN_SESSION_REF_CODE,
   orphanSessionCheck,
 } from "../../../../src/core/brain/doctor/orphan-session-check.ts";
-import type { DoctorUncertainEntry } from "../../../../src/core/brain/doctor/report.ts";
+import type { UncertainEntry } from "../../../../src/core/integrity/index.ts";
 import { appendLogEvent } from "../../../../src/core/brain/log.ts";
 import {
   detachStoreSessionRef,
@@ -54,7 +54,7 @@ function observe(vault: string, slug: string, sessionRef: string): string {
 
 function orphanIssues(vault: string): DoctorIssue[] {
   const issues: DoctorIssue[] = [];
-  const uncertain: DoctorUncertainEntry[] = [];
+  const uncertain: UncertainEntry[] = [];
   orphanSessionCheck.run(
     { vault, now: new Date("2026-06-02T00:00:00Z"), logs: [] } as unknown as Parameters<
       typeof orphanSessionCheck.run
@@ -121,7 +121,7 @@ test("the repair detaches nothing while a signal lifecycle shard cannot be read"
   // reference, so the scan is no proof the reference dangles.
   rmSync(shard);
   const issues: DoctorIssue[] = [];
-  const uncertain: DoctorUncertainEntry[] = [];
+  const uncertain: UncertainEntry[] = [];
   orphanSessionCheck.run(
     { vault: env.vault, now: new Date("2026-06-02T00:00:00Z"), logs: [] } as unknown as Parameters<
       typeof orphanSessionCheck.run

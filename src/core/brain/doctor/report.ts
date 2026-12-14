@@ -7,6 +7,7 @@
  */
 
 import type { TransportReach } from "../../graph/transport-reach.ts";
+import type { UncertainEntry } from "../../integrity/index.ts";
 import type { SemanticHealthReport } from "../health/reconcile.ts";
 import type { DoctorIssue, InstructionFileCeilingWarning, TrustVerdict } from "../types.ts";
 
@@ -72,6 +73,12 @@ export interface RunDoctorOptions {
    * instruction-file-ceiling check.
    */
   readonly guardrails?: import("../types.ts").ResolvedBrainGuardrailConfig;
+  /**
+   * The installation and machine checks the host supplies (module
+   * catalogue, Hypothesis 15), each run at its established position.
+   * Omitted, the ones this installation ships, assembled for this pass.
+   */
+  readonly installationChecks?: import("./check.ts").InstallationChecks;
 }
 
 /**
@@ -92,13 +99,10 @@ export interface VerificationDeltaSummary {
  * these are sub-operations the doctor attempted but cannot claim
  * completed cleanly (e.g. an instruction-file the doctor could not
  * read, a verification step that timed out). Empty on every clean
- * run. v0.10.16 extension point.
+ * run. v0.10.16 extension point. The shape is the sweep reads' own
+ * entry in `core/integrity`, which every sweep writes into.
  */
-export interface DoctorUncertainEntry {
-  readonly code: string;
-  readonly path?: string;
-  readonly message: string;
-}
+export type DoctorUncertainEntry = UncertainEntry;
 
 export interface RunDoctorResult {
   readonly warnings: ReadonlyArray<DoctorIssue>;

@@ -24,7 +24,7 @@ import { configuredStore } from "../../store/read/store-entities.ts";
 import { misfiledLaneIds } from "../../store-migration/lane-id-repair.ts";
 import { TRANSPORT_REACH } from "../../graph/transport-reach.ts";
 import { withholdsPrivate } from "./store-check.ts";
-import { pushUncertain } from "./uncertain-stream.ts";
+import { pushUncertain } from "../../integrity/index.ts";
 import type {
   DoctorCheck,
   DoctorCheckContext,

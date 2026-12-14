@@ -49,7 +49,7 @@ import { envOrConfig } from "../../validate.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
 import { EMBEDDING_SUNSET_WARNING_WINDOW_DAYS } from "./embedding-sunset-check.ts";
-import { pushUncertain } from "./uncertain-stream.ts";
+import { pushUncertain } from "../../integrity/index.ts";
 
 /** An enabled remote rerank whose endpoint cannot resolve. */
 export const RERANK_ENDPOINT_UNCONFIGURED_CODE = "rerank-endpoint-unconfigured";

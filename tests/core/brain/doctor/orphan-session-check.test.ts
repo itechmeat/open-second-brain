@@ -23,13 +23,15 @@ import { appendContinuityRecord } from "../../../../src/core/brain/continuity/st
 import { runDoctor } from "../../../../src/core/brain/doctor.ts";
 import {
   collectKnownSessionIds,
+  isImportedTranscriptRef,
+  parseSessionRef,
+} from "../../../../src/core/brain/link-graph/session-refs.ts";
+import {
   ORPHAN_SESSION_REF_CODE,
   ORPHAN_SESSION_REPAIR_COMMAND,
   orphanSessionCheck,
-  isImportedTranscriptRef,
-  parseSessionRef,
 } from "../../../../src/core/brain/doctor/orphan-session-check.ts";
-import type { DoctorUncertainEntry } from "../../../../src/core/brain/doctor/report.ts";
+import type { UncertainEntry } from "../../../../src/core/integrity/index.ts";
 import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
 import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
 import { brainDirs } from "../../../../src/core/brain/paths.ts";
@@ -71,7 +73,7 @@ function writeObservation(sessionRef: string | undefined): string {
 
 function issuesFor(logs: LogRecords = readAllLogRecords(vault)): ReadonlyArray<DoctorIssue> {
   const issues: DoctorIssue[] = [];
-  const uncertain: DoctorUncertainEntry[] = [];
+  const uncertain: UncertainEntry[] = [];
   orphanSessionCheck.run(
     {
       vault,
@@ -244,10 +246,8 @@ describe("an unreadable log day is uncertainty, not an orphan", () => {
   );
 });
 
-function uncertainFor(
-  logs: LogRecords = readAllLogRecords(vault),
-): ReadonlyArray<DoctorUncertainEntry> {
-  const uncertain: DoctorUncertainEntry[] = [];
+function uncertainFor(logs: LogRecords = readAllLogRecords(vault)): ReadonlyArray<UncertainEntry> {
+  const uncertain: UncertainEntry[] = [];
   orphanSessionCheck.run(
     {
       vault,

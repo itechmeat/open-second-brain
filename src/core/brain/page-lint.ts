@@ -97,7 +97,7 @@ import { compositeScopeKey, scopeFromFrontmatter } from "../scope-key.ts";
 import { parseFrontmatterText } from "../vault.ts";
 import type { FrontmatterMap } from "../types.ts";
 import { memoryFromStore, storeMemoryRel } from "../store/read/memory-ids.ts";
-import { collectAllBasenames } from "./doctor/records.ts";
+import { collectAllBasenames } from "./notes/record-reads.ts";
 import { LINT_CONSOLIDATE_KIND } from "./policy/signals/lint-kinds.ts";
 import {
   createMergedLinkResolver,

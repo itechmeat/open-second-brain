@@ -13,6 +13,7 @@ import { computeVaultVitals } from "../../../core/brain/vitals.ts";
 import { appendMetric } from "../../../core/brain/metrics.ts";
 import { isoSecond } from "../../../core/brain/time.ts";
 import { brainVerbContext, fail, ok, okJson, parse } from "../helpers.ts";
+import { computeSemanticHealth } from "../../../core/brain/doctor.ts";
 
 const USAGE = "usage: o2b brain vitals [--orphan-threshold N] [--vault <path>] [--json]";
 
@@ -37,10 +38,10 @@ export async function cmdBrainVitals(argv: string[]): Promise<number> {
   const { vault } = brainVerbContext(flags);
 
   try {
-    const report = computeVaultVitals(
-      vault,
-      orphanThreshold !== undefined ? { orphanThreshold } : {},
-    );
+    const report = computeVaultVitals(vault, {
+      semanticHealth: computeSemanticHealth,
+      ...(orphanThreshold !== undefined ? { orphanThreshold } : {}),
+    });
 
     try {
       appendMetric(vault, {

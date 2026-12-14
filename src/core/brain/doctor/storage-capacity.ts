@@ -41,7 +41,7 @@ import {
 import { measureStorageUsage } from "../storage/usage.ts";
 import { brainDirs } from "../paths.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
-import { pushUncertain } from "./uncertain-stream.ts";
+import { pushUncertain } from "../../integrity/index.ts";
 import {
   STORAGE_CAPACITY_CRITICAL_CODE,
   STORAGE_CAPACITY_UNMEASURED_CODE,

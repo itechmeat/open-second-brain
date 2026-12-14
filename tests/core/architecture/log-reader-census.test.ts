@@ -139,7 +139,7 @@ const LOG_READERS: Readonly<Record<string, LogReaderRow>> = Object.freeze(
       "the store log's event kinds for the schema report; a caller below local reach (`privateWithheld`) is not counted the private partition's events",
     ),
     ...rows(
-      ["core/brain/doctor/orphan-session-check.ts", "core/brain/doctor/records.ts"],
+      ["core/brain/link-graph/session-refs.ts", "core/brain/notes/record-reads.ts"],
       "computation",
       "D2, settled rows",
     ),

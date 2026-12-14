@@ -58,7 +58,7 @@ import {
   stanceJudgeable,
   extractSpan,
   type NoteForContradiction,
-} from "./contradiction.ts";
+} from "../policy/stance.ts";
 import { jaccard, tokenise } from "../similarity.ts";
 import { parseIsoUtc } from "./iso-time.ts";
 import {

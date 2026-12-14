@@ -21,6 +21,7 @@ import {
   type TriggerRecord,
 } from "../../../core/brain/triggers/types.ts";
 import { fail, normalizeFlagString, ok, okJson, parse, resolveBrainVault } from "../helpers.ts";
+import { runDoctor } from "../../../core/brain/doctor.ts";
 
 /**
  * Verb to lifecycle action, stated exhaustively.
@@ -112,7 +113,7 @@ export async function cmdBrainTrigger(argv: string[]): Promise<number> {
 
     if (action === "scan") {
       const cooldownDays = resolveTriggerCooldownDays(config);
-      const result = scanTriggers(vault, { now, cooldownDays });
+      const result = scanTriggers(vault, { now, cooldownDays, doctorPass: runDoctor });
       if (json) {
         okJson({
           ok: true,

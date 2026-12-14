@@ -36,6 +36,7 @@ import {
   localServer,
   server,
 } from "./lane-private-partition-reach-writes-fixture.ts";
+import { runDoctor } from "../../src/core/brain/doctor.ts";
 
 const lanes: LaneEnv[] = [];
 afterEach(() => {
@@ -139,6 +140,7 @@ describe("a trigger skipped for a private trigger is not counted", () => {
     expect(laneEntryInPrivate(e.vault, created[0]!.path)).toBe(true);
     const result = withPrivateWithheld(remote, () =>
       scanTriggers(e.vault, {
+        doctorPass: runDoctor,
         now: NOW,
         extraCandidates: [
           candidate("zqcount:held", "held again"),

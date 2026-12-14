@@ -18,7 +18,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import type { NoteContradictionFinding } from "../../src/core/brain/health/contradiction.ts";
+import type { NoteContradictionFinding } from "../../src/core/brain/policy/stance.ts";
 import { persistTension } from "../../src/core/brain/tensions.ts";
 import { FAKE_DECISION_KEY } from "../helpers/fake-credentials.ts";
 import { choiceReply } from "../helpers/fake-choice-decision.ts";

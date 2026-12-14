@@ -24,7 +24,6 @@ import { join, relative } from "node:path";
 import { toPosix } from "../../path-safety.ts";
 import { memoryFromStore, storePagesIn } from "../memory-pages.ts";
 
-import { runDoctor, type RunDoctorResult } from "../doctor.ts";
 import type { DreamRunSummary } from "../dream.ts";
 import {
   closedCollectError,
@@ -89,6 +88,27 @@ export interface DreamSummary {
   readonly quarantined_count: number;
 }
 
+/** The doctor's warnings and errors, the part of its result the summary reads. */
+export interface SummaryDoctorResult {
+  readonly warnings: ReadonlyArray<DoctorIssue>;
+  readonly errors: ReadonlyArray<DoctorIssue>;
+}
+
+/**
+ * The doctor pass the summary runs on demand, with the options it has
+ * always passed. Entry composition binds it (`runDoctor`); the summary
+ * never imports the doctor.
+ */
+export type SummaryDoctorPass = (
+  vault: string,
+  opts: {
+    readonly guardrails: ResolvedBrainGuardrailConfig;
+    readonly dreamSummary?: DreamRunSummary;
+    readonly readable?: (rel: string) => boolean;
+    readonly withholdsPrivate?: boolean;
+  },
+) => SummaryDoctorResult;
+
 export interface BuildOperatorSummaryOptions {
   /**
    * Recent dream-pass summary. Verification delta is computed
@@ -103,6 +123,8 @@ export interface BuildOperatorSummaryOptions {
   readonly guardrails?: ResolvedBrainGuardrailConfig;
   /** Top-N cap on the maintenance action list. */
   readonly topActionsN?: number;
+  /** The doctor pass, bound by entry composition. */
+  readonly doctorPass: SummaryDoctorPass;
   /**
    * Whether the caller may see a doctor finding. The doctor counts and
    * the trust verdict are taken over the findings it keeps. Omitted,
@@ -156,7 +178,14 @@ export function buildOperatorSummary(
   const dreamSummary = opts.dreamSummary;
 
   const doctorResult = keptDoctorResult(
-    safeDoctor(vault, guardrails, dreamSummary, opts.readable, opts.withholdsPrivate === true),
+    safeDoctor(
+      opts.doctorPass,
+      vault,
+      guardrails,
+      dreamSummary,
+      opts.readable,
+      opts.withholdsPrivate === true,
+    ),
     opts.keepIssue,
   );
   const dreamCounts = summariseDream(dreamSummary);
@@ -261,14 +290,15 @@ export function renderOperatorSummaryMarkdown(summary: OperatorSummary): string 
 // ----- Internals -----------------------------------------------------------
 
 function safeDoctor(
+  doctorPass: SummaryDoctorPass,
   vault: string,
   guardrails: ResolvedBrainGuardrailConfig,
   dreamSummary: DreamRunSummary | undefined,
   readable: BuildOperatorSummaryOptions["readable"],
   withholdsPrivate: boolean,
-): RunDoctorResult {
+): SummaryDoctorResult {
   try {
-    return runDoctor(vault, {
+    return doctorPass(vault, {
       guardrails,
       ...(dreamSummary ? { dreamSummary } : {}),
       ...(readable !== undefined ? { readable } : {}),
@@ -281,9 +311,9 @@ function safeDoctor(
 
 /** The doctor's warnings and errors the caller may see. */
 function keptDoctorResult(
-  result: RunDoctorResult,
+  result: SummaryDoctorResult,
   keepIssue: BuildOperatorSummaryOptions["keepIssue"],
-): RunDoctorResult {
+): SummaryDoctorResult {
   if (keepIssue === undefined) return result;
   return Object.freeze({
     ...result,

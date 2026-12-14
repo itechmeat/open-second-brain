@@ -3,11 +3,7 @@ import { join } from "node:path";
 import { resolveSearchConfig } from "../../../core/search/index.ts";
 import { VaultUnexaminableError } from "../../../core/vault-unexaminable.ts";
 import { runDoctor } from "../../../core/brain/doctor.ts";
-import {
-  reportSweptFailure,
-  SWEEP_ORIGIN,
-  type SweptPath,
-} from "../../../core/brain/doctor/unreadable-path.ts";
+import { reportSweptFailure, SWEEP_ORIGIN, type SweptPath } from "../../../core/integrity/index.ts";
 import { BRAIN_ARCHIVES_REL } from "../../../core/brain/path-constants.ts";
 import {
   auditArchiveStamps,

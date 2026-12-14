@@ -36,12 +36,23 @@ import { brainDirs } from "./paths.ts";
 import { memoryFromStore } from "./memory-pages.ts";
 import { storePreferenceRecords } from "./memory-page-records.ts";
 import { parsePreference } from "./preference.ts";
-import { computeSemanticHealth } from "./doctor.ts";
 import { BRAIN_PREFERENCE_STATUS, type BrainPreference } from "./types.ts";
+
+/**
+ * The semantic-only doctor pass vitals reads its gap count from: the
+ * concept gaps of a vault, or `undefined` when the pass could not run.
+ * Entry composition binds it (`computeSemanticHealth`); vitals never
+ * imports the doctor.
+ */
+export type VitalsSemanticHealth = (
+  vault: string,
+) => { readonly conceptGaps: ReadonlyArray<unknown> } | undefined;
 
 export interface VaultVitalsOptions {
   /** `evidenced_by.length` strictly below this counts as an orphan. Default 2. */
   readonly orphanThreshold?: number;
+  /** The semantic-only doctor pass, bound by entry composition. */
+  readonly semanticHealth: VitalsSemanticHealth;
 }
 
 export interface VaultVitalsOrphan {
@@ -125,10 +136,7 @@ function scopeDiversity(prefs: ReadonlyArray<BrainPreference>): {
  * failure degrades `gap_pressure` to `0` rather than failing the whole
  * report: vitals is observability, not correctness.
  */
-export function computeVaultVitals(
-  vault: string,
-  opts: VaultVitalsOptions = {},
-): VaultVitalsReport {
+export function computeVaultVitals(vault: string, opts: VaultVitalsOptions): VaultVitalsReport {
   const orphanThreshold = opts.orphanThreshold ?? 2;
   const prefs = readConfirmedPreferences(vault);
   const { diversity, distribution } = scopeDiversity(prefs);
@@ -149,7 +157,7 @@ export function computeVaultVitals(
   // suspenders so gap_pressure degrades to 0 rather than failing.
   let gapCount = 0;
   try {
-    gapCount = computeSemanticHealth(vault)?.conceptGaps.length ?? 0;
+    gapCount = opts.semanticHealth(vault)?.conceptGaps.length ?? 0;
   } catch {
     // Vitals is observability, not correctness — a probe failure
     // should not block the rest of the report.

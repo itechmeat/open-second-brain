@@ -72,7 +72,7 @@ import {
 import { snapshotsDir } from "../paths.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
-import { pushUncertain } from "./uncertain-stream.ts";
+import { pushUncertain } from "../../integrity/index.ts";
 
 /** The newest recovery point is older than the window. */
 export const RECOVERY_POINT_STALE_CODE = "recovery-point-stale";
