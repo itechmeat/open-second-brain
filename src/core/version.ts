@@ -15,7 +15,12 @@
  * import from spreading back out.
  */
 
-import packageJson from "../../package.json" with { type: "json" };
+import { version } from "../../package.json" with { type: "json" };
 
-/** The version this install reports on every surface. */
-export const OPEN_SECOND_BRAIN_VERSION: string = packageJson.version;
+/**
+ * The version this install reports on every surface. The named import is
+ * deliberate: a bundler inlines only this field, so a bundle built from
+ * `src/` (the OpenClaw plugin) carries the version and not the rest of the
+ * manifest, whose maintainer scripts name tools the plugin never runs.
+ */
+export const OPEN_SECOND_BRAIN_VERSION: string = version;

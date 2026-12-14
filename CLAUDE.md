@@ -182,10 +182,14 @@ proposed cuts; a proposal that is not listed is reported and not gated.
 A relocation is carried out with `bun scripts/relocate.ts` on a JSON
 move plan, in three commands for the three steps of rule R3: `move`
 (the file, its shim and the references that are not imports), then
-`rewrite` (every importer), then `remove` (the shims nothing imports),
-each in its own pull request; `check` previews `move` and `--dry-run`
-previews any step. The regeneration commands each report lists are run
-afterwards.
+`rewrite` (the importers), then `remove` (the shims nothing imports).
+`move` and `rewrite` may share a pull request; `remove` never shares
+one with `move`. A `rewrite` whose plan moves a file into a declared
+module is a pull request of its own, since it moves the importers
+outside that module to its door (rule D6), and it leaves an importer
+the door cannot serve on the shim, reported as kept on shim. `check`
+previews `move` and `--dry-run` previews any step. The regeneration
+commands each report lists are run afterwards.
 
 ## Verification
 

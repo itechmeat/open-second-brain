@@ -9,23 +9,27 @@ It is not a description of today's code. Most of the tree does not follow these 
 | Code | Rules that bind it |
 | --- | --- |
 | A declared module (a unit root with a `module.json`) | every rule |
-| All code, declared or not, for what a change adds | B1; L1 (no new `require()` or other alternate loading form); L4 (no new file in a flat root); L5; D2 (no new `export *`); Y2 (the top-directory directions); R1 to R5 for every relocation; C2 and C3 for code under `src/core` that is not host code as Y1 defines it |
-| Existing breaches | tolerated exactly as far as the baseline records them (B1) |
+| All code, declared or not, for what a change adds | B1; L1 (no new `require()` or other alternate loading form); L4 (no new file in a flat root); L5; D2 (no new `export *`); Y2 (the top-directory directions); R1 to R5 for every relocation; D6 for a change that declares a module or moves an importer to a door; C2 and C3 for code under `src/core` that is not host code as Y1 defines it |
+| Existing breaches | tolerated exactly as far as the baseline records them (B1); a unit carries into its declaration every entry whose file or importing file lies in it, of any rule, and those entries keep the module from graduating (G2) |
 
 For code that is not yet in a declared module, whether it is host code is decided in review; once that is known, the named uses of C2 and C3 are checked like any Static rule. A declared module states its layer, so nothing is left to decide.
 
 Every numbered rule carries an id and one of two kinds. A Static rule can be decided by a program from the tree and the baseline, and, where the rule speaks of what a change adds or removes, from the tree before and after that change; until such a program exists it is applied by hand. A Review rule is enforced by review and by tests. Guidance that is neither is unnumbered prose.
 
-Exceptions. A Static rule has exactly two forms of exception, both recorded in the tree: an entry of the baseline (B1) and an entry of `exceptions` in a `module.json` (M1, M2). There is no other. An exception to a Review rule is stated, with the rule id and the condition under which it ends, in the pull request that introduces it.
+Exceptions. A Static rule has exactly two forms of exception, both recorded in the tree: an entry of the baseline (B1) and an entry of `exceptions` in a `module.json` (M1, M2). There is no other. An exception to a Review rule is stated, with the rule id and the condition under which it ends, in the pull request that introduces it; for a declared module it is also recorded on the module's contract page under `## Exceptions`, as one line `- <rule id> <subject>: until <condition>` whose rule id is that of a Review rule. Every declared module has a contract page, whatever its tier ("Tiers"). The entries of the baseline a module carries are not written on its page: the baseline is their only record. R1 and D6 take no exception.
 
-Authority. The [module catalogue](module-catalogue.md), a separate document, defines the planned modules with their layers, tiers and dependencies. For a declared module its valid `module.json` is what is enforced, and the catalogue entry of a declared module agrees with its declaration.
+Authority. The [module catalogue](module-catalogue.md), a separate document, defines the planned modules with their layers, tiers and dependencies, and it is the only source of the planned owner of a file. For a declared module its valid `module.json` is what is enforced, and the catalogue entry of a declared module agrees with its declaration. The steps by which a planned module is declared and graduates are fixed in the [graduation template](module-graduation.md).
 
 ## Vocabulary
 
 - Unit: what L3 maps a file to by its path.
 - Flat root: the files directly in `src/core`, and the files directly in `src/core/brain`.
-- Module: a unit that is not a flat root and whose root holds a `module.json`. Declared and module mean the same.
+- Module: a unit that is not a flat root and whose root holds a `module.json`. A module whose declaration is valid is declared (G1) and may be graduated (G2).
+- Level: how far a declared module has come: declared, graduated, or `invalid` for a declaration whose fields cannot be used (G1, G2).
 - Door: the `index.ts` in the root of a module.
+- Planned owner: the module the catalogue plans for a file, by its units and groups; a file no row plans has none.
+- Files of a row: every source file the catalogue plans for a module, the files of its units and the flat-root files its groups match.
+- Contract page: the page of a declared module under `docs/modules/` ("Tiers").
 
 Import edge: a pair of an importing file and a resolved target, created by one of five forms: `import ... from "x"`; the side-effect form `import "x"`; a re-export `export ... from "x"`, `export *` included; a dynamic `import("x")`; and `import("x").T` in type position. The target is a source file under `src/` or, for anything else, an external target: a relative specifier that resolves outside `src/` becomes its resolved path relative to the repository root, written with a leading `./`, and any other specifier is kept as written. Every rule that says "imports" means import edges of every kind unless it names a kind.
 
@@ -43,6 +47,8 @@ Import edge: a pair of an importing file and a resolved target, created by one o
 - Handle: an object created from a context that holds state and has a `close()`.
 - Shim: the re-export file a relocation leaves at the old path, in the exact form of R2.
 - Baseline: the recorded list of tolerated breaches (B1).
+- Shipped file: a file the package publishes, which `package-files.txt` lists.
+- Load point, load set, demand point, accepted load: the terms of D6.
 - Tier: the level of verification a module owes.
 
 ## The baseline
@@ -95,6 +101,15 @@ export type { SessionHandle } from "./open.ts";
 export type { SessionSummary } from "./summary.ts";
 ```
 
+**D6.** A change that declares a module or moves an importer to a door adds, to no load point that exists before it, a file other than a door of a declared module or a file of a declared kernel module, unless the change names that point and the exact files as an accepted load with its reason. Sets are compared, never counts. _Review._
+
+- Load points: `src/cli/main.ts`, `src/mcp/index.ts`, `src/openclaw/index.ts`, every `*.ts` file directly in `hooks/` (not in `hooks/lib/`), and the resolved literal target of every dynamic import in a file under `src/` or `hooks/`. Tests and scripts add no load point.
+- Load set: the point itself and every file reached from it by value edges, transitively. A relative specifier that resolves to a file under `src/` or `hooks/` is followed, even where the import edge it makes has an external target (Vocabulary); package and built-in specifiers, and files elsewhere, are not files of a load set. So a top-level hook loads the helpers under `hooks/lib/` it imports and the source files they import. Type-only edges are not followed, and neither is a dynamic edge: its target is a load point of its own, a helper under `hooks/lib/` included.
+- Succession: a path of the later tree succeeds a path of the earlier one when a validated shim that the later tree holds at the earlier path, and the earlier tree did not, targets it, or when a move plan given to the comparison maps one to the other. A file is added at a point only when neither it nor a path it succeeds is in the earlier set of that point or of the point it succeeds; a renamed load point is compared with its predecessor.
+- Demand point: the target of a literal `await import` of a door inside the async handler of an owned command or tool. Its route load is the number of files of its load set, stated in the change for every load point that is new or gains a dynamic importer. These conventions set no ceiling on it, because only that route pays it and the alternative, a second door, breaks L2; a change may set its own ceiling with a fallback.
+
+A file of a declared kernel module is admitted because it obeys C2 and C3; a file of another allowed module is not, since a host module may start programs. Moves that D1 or M2 force follow D6 too: the growth they cause is an accepted load, never a reason to keep a unit undeclared. D6 binds changes that declare a module or move importers to doors, not feature work. A door that loads too much for its busy importers has three remedies that keep one door: loading it at a demand point; a handle whose methods load groups of operations by literal dynamic imports of inner files; and lowering pure facts into a lower module by a cut. The [graduation template](module-graduation.md) gives the command that compares the sets and the file that lists accepted loads.
+
 ## The declaration
 
 The declaration records only what a path cannot say: the layer, the tier and the other modules this one depends on.
@@ -107,7 +122,19 @@ The declaration records only what a path cannot say: the layer, the tier and the
 | `tier` | yes | `0`, `1` or `2` |
 | `allow` | yes | names of other modules; may be empty |
 | `forbidExternal` | no | external targets that must not be reachable from this module (M3) |
-| `exceptions` | no | objects `{ "imports": "<file>", "until": "<condition>" }`: `imports` is the exact path of one source file relative to `src/`, with forward slashes and its extension; `until` is a nonempty condition of removal |
+| `exceptions` | no | objects `{ "imports": "<file>", "until": "<condition>" }`: `imports` is the exact path of one source file relative to `src/`, with forward slashes and its extension; `until` is the condition of removal in the form the table below gives |
+
+The `until` of an entry follows its target, with the planned owner of the file. The rows are tested in order, and the first that applies gives the form:
+
+| Target | `until` |
+| --- | --- |
+| A validated shim | the form the rows below give for the shim's target |
+| A file planned into this module | `this file is claimed into this module` |
+| A file planned for a module this one may import by layers and order | `<owner> claims this file and the import uses its door` |
+| A file planned for a module this one may not import by layers or order | `the import is removed` |
+| A file planned for no module | `a module claims this file and the import uses its door` |
+
+A module may import an owner by layers and order when the owner's layer is one that Y1 permits for this module's layer and the owner comes before this module in the catalogue order. A shim takes the form of its target because an import rewritten from a shim to its target is the same edge (B1). "Claims" covers a declaration that holds the file as well as a later claim, so an entry stays true when its owner is declared first. The catalogue is the only source of the owner: a file meant for another owner than the catalogue plans moves into a unit or group the catalogue plans for that owner, or the row changes, before a declaration names the file. A change that declares a module carries no entry that names a shim and none of the form `the import is removed`. Those two rows serve only entries whose target changed after the declaration, by a later relocation or a change of the catalogue; that change rewrites the entry's `until` in the same pull request and, for a removal, states the cut. A change that renames a catalogue row rewrites, in the same pull request, every `allow`, `intended` and `until` that names it.
 
 **M2.** `allow` is exactly the set of other modules that files of this module import, by any kind of edge: a module that is imported and not listed is an error, and so is a listed module that is not imported. Edges inside the module and edges to external targets are not part of it. Every dynamic `import()` in a module is resolved. Every entry of `allow` is permitted by the layers (Y1). An import of a source file that lies in no declared module is allowed only when `exceptions` lists that exact file; the rule id and the importing module are implied, an entry covers that one file only, and it waives the declaration of the dependency and nothing else, so Y2 still holds. An entry that no file of the module imports, that names a file of a declared module, or that names no existing file is an error. Declaration is bottom-up except for these listed temporary dependencies. Before a unit is declared, every `exceptions` entry of another module that names one of its files is resolved in the same change: the import is removed, or replaced by an import of the new door with the new module added to `allow`. If that would close a cycle (Y3), the cycle is broken first, and until then the unit stays undeclared: a group of units that import each other can remain partly undeclared for as long as its dependencies are not separated. _Static._
 
@@ -122,7 +149,7 @@ An example with both optional fields:
   "allow": ["core/fs", "core/store"],
   "forbidExternal": ["node:child_process"],
   "exceptions": [
-    { "imports": "core/brain/paths.ts", "until": "paths are claimed by a kernel module" }
+    { "imports": "core/brain/paths.ts", "until": "core/paths claims this file and the import uses its door" }
   ]
 }
 ```
@@ -162,7 +189,7 @@ export function listSessions(context: SessionContext): string[] {
 
 S1 and S2 bind portable modules. Composition owns the handles and registries that live as long as the process. With state scoped this way, one process can work with several stores at once, and a test can run two vaults in one process.
 
-**S1.** No module-level value of a portable module depends on a vault, a store or an identity: no cache, no database handle, no collection that is filled after load, no `let` that remembers the last root, and no registry of handles keyed by path. Immutable constants and pure lookup tables are allowed at module level. _Review._
+**S1.** No module-level value of a portable module depends on a vault, a store or an identity: no cache, no database handle, no collection that is filled after load, no `let` that remembers the last root, and no registry of handles keyed by path. Immutable constants and pure lookup tables are allowed at module level. A value keyed by a resolved root, a path or an identity depends on them, however it revalidates or bounds itself; a value keyed by an object that belongs to one vault or store, such as a handle, a fold or a cache entry, depends on that vault; a value keyed by immutable content that holds no root, handle or identity is a pure lookup table. An exception to S1 is recorded on the contract page, and its condition names the handle that will hold the value. _Review._
 
 **S2.** State belongs to a handle. A portable module that needs a cache, a database handle, a lock or a timer exposes a function that creates a handle from a context. The handle has an explicit `close()` that releases everything the handle holds; whoever creates a handle closes it. A repeated `close()` does nothing; any other call on a closed handle fails loudly. Handles for different vaults, or for stores that are independent of each other, do not affect each other; handles on the same store see each other's writes as the store intends. Recommended names: `open<Name>(context)` and `close()`. _Review._
 
@@ -210,21 +237,32 @@ Which module is planned for which layer is in the [module catalogue](module-cata
 
 ## Tiers
 
-Every module, whatever its tier, has a door and a declaration; the tiers list what it owes beyond them.
+Every module, whatever its tier, has a door, a declaration and a contract page; the tiers list what it owes beyond them and what its page holds. The page records each exception to a Review rule under `## Exceptions` ("Status and reach").
 
-**T1.** Tier 0, utilities and thin shells: ordinary tests. _Review._
+**T1.** Tier 0, utilities and thin shells: ordinary tests, and a contract page at the path and of the length T2 gives, with its title, the state the module owns under `## State` and, when it has any, `## Exceptions`. Promises are not required. _Review._
 
 **T2.** Tier 1, the usual choice: a contract page and one test per promise, with property tests on generated input only where a real law holds (round trip, idempotence, determinism, independence of input order). The contract page lives at `docs/modules/<module name>.md` (for example, for `core/sessions`: `docs/modules/core/sessions.md`), is at most 80 lines, and holds the state the module owns and three to seven numbered promises. It does not repeat the dependencies; for a declared module `module.json` is their record. _Review._
 
-**T3.** Tier 2, the few modules that hold a stateful, concurrent or irreversible protocol: tier 1, plus protocol and fault verification that is defined when the first tier 2 module is declared. _Review._
+**T3.** Tier 2, the few modules that hold a stateful, concurrent or irreversible protocol: tier 1, plus protocol and fault verification by the rules of [protocol verification](verification.md). That evidence is complete no later than the pull request that declares the module. It may land earlier against the code where it lies, and the declaring pull request moves its adapter to the door. _Review._
 
-**T4.** A portable module of tier 1 or 2 that holds state carries one two-vault test: mixed operations against two temporary vaults in one process, no effect of one on the other, every handle closed at the end. _Review._
+**T4.** Every module of tier 1 or 2 whose door touches a vault or a store, host modules included, has "Vaults do not affect each other" as its last promise, with one two-vault test: mixed operations against two temporary vaults with separate stores in one process, no effect of one on the other, every value under a recorded S1 exception exercised, every handle closed at the end. _Review._
 
 ## Relocation
 
 A relocation that also changes behaviour cannot be checked by comparison, and a relocation that breaks importers cannot be merged while other branches are open.
 
-**R1.** A relocation and a behaviour change never share a pull request. A relocation pull request holds only these mechanical changes: the file at its new path, with its own relative specifiers and module-relative resource lookups adjusted so that they resolve as before; the shim (R2); the references of R5; the changes to `module.json` files and the re-keying of the baseline that keep every declaration valid; and regenerated files that list paths. Every step of R3 leaves every declaration valid. The procedure of R2 and R3 is for files whose observable behaviour is fully preserved by forwarding their exports. It is not used for the door of a module or for a file that is run or loaded as an entry point (a `bin` target, a build or framework entry, a file that tests `import.meta.main`): such a file is moved in one change that updates every reference at once, without a shim. _Review._
+**R1.** A relocation and a behaviour change never share a pull request, without exception. A relocation pull request holds only these mechanical changes:
+
+1. the file at its new path, with its own relative specifiers and module-relative resource lookups adjusted so that they resolve as before;
+2. the shim (R2) and the references of R5;
+3. the changes to `module.json` files and the re-keying of the baseline that keep every declaration valid, among them the `until` of every entry another declaration holds for a moved file or its shim, rewritten to the form M1 then gives;
+4. the units, groups and scanned `allow` of the catalogue rows the move changes, in both catalogue forms;
+5. the entries of registries keyed by path (destructive sites, censuses, inventory rows), which follow the moved file;
+6. the rewrite of the import specifiers of existing importers to the new path where R3 permits it, and nothing else in those files;
+7. regenerated files that list paths;
+8. the change's own folder under `openspec/changes/`, its archive and the files under `openspec/specs/` the archive updates.
+
+Rewriting an importer to a door is not on the list: D6 governs it, so it is a pull request of its own. A behaviour-preserving cut lands in a pull request before the relocation, never inside it, so that the move is compared against a base that already holds the cut. Every step of R3 leaves every declaration valid. The procedure of R2 and R3 is for files whose observable behaviour is fully preserved by forwarding their exports. It is not used for the door of a module or for a file that is run or loaded as an entry point (a `bin` target, a build or framework entry, a file that tests `import.meta.main`): such a file is moved in one pull request that updates every reference at once, without a shim. A file whose behaviour depends on its own location moves the same way, in one pull request with the resources it reads and without a shim. _Review._
 
 **R2.** A relocated file leaves a shim at its old path. A shim has exactly this form: a first line `// relocation-shim: remove when <condition>` with a nonempty condition; then `export * from "<target>";`; then, only when the relocated file has a default export, `export { default } from "<target>";` with the same target; and nothing else. The target resolves to an existing source file under `src/` that is neither a shim nor the shim itself. A shim appears only at a path that held a source file that was not a shim before the change. The edge from a shim to its target is exempt from D1, M2, Y1 and Y2 for as long as the shim exists. In review: the stated condition of removal is true to the plan. _Static._
 
@@ -235,14 +273,34 @@ A shim; the names are illustrations, and a relocated file with a default export 
 export * from "./sessions/read.ts";
 ```
 
-**R3.** Life of a shim, three separate steps. First the relocation with the shim: import edges to the old path are not touched, and the references of R5 are updated. Then the rewrite of every importer, static and dynamic, to the new path or, where the new place is a module and the importer is outside it, to its door. Then the removal of the shim, once no source file, test or open pull request imports the old path. _Review._
+**R3.** Life of a shim, three steps. First the relocation with the shim: import edges to the old path are not touched, and the references of R5 are updated. Then the rewrite of importers, static and dynamic, tests included, to the new path: only where the new path lies in an undeclared unit, or where the importer lies in the declared module that holds the new path. An importer outside a declared destination (a file of another module, an undeclared source file, a hook, a script or a test) keeps its edge to the shim, which the first step recorded (R4), until a later pull request moves it to the door under D6; it is never rewritten to the inner path. Then the removal of the shim, once no source file, test or open pull request imports the old path. Steps one and two may share a pull request; step three never shares one with step one. _Review._
 
 **R4.** No import edge targets a shim apart from the edges recorded in the baseline when the shim was created. A shim never targets another shim and is never relocated: a second relocation of the same file updates the first shim to target the final place. _Static._
 
-**R5.** The first step also updates every reference to the old path that is not an import edge: paths passed to test mocks, `package.json` (`files`, `bin`, scripts), entry points under `bin/`, `scripts/`, `hooks/` and `plugins/`, build entry points, the feature catalogue under `docs/catalog/` (then `bun run catalog:build`), and documentation that names the path. _Review._
+**R5.** The first step also updates every reference to the old path that is not an import edge: paths passed to test mocks, paths a test assembles from segments, path fragments a census matches, messages that name the path, `package.json` (`files`, `bin`, scripts), entry points under `bin/`, `scripts/`, `hooks/` and `plugins/`, build entry points, the feature catalogue under `docs/catalog/` (then `bun run catalog:build`), and documentation that names the path. _Review._
 
 A shim stands for the one file it replaces and for nothing else.
 
+When a module is declared and when its files are claimed follows from its root. A module is declared in place when its root exists and holds the files its door needs; the other files of its row are claimed afterwards by relocations into the declared module, whose importers outside it stay on the shims (R3). Its files are claimed first, in a relocation pull request of their own, only when the root does not exist yet or lacks a file the door needs. A shim at the path of the door of the unit being declared is replaced by the door in the declaring change, and its R4 entries end.
+
+## Levels
+
+A declared module can still have files elsewhere, temporary exceptions and imports past its door. Two levels say how far it has come, and a program decides them.
+
+**G1.** A module is declared when its valid `module.json` exists. A change that declares a module names declared as its level. A declaration with a defect of form (M1) gives its module neither level: its level is `invalid`. _Static._
+
+**G2.** A declared module is graduated exactly when all five of these hold:
+
+1. every file of its row lies under its root;
+2. its `exceptions` is empty;
+3. the baseline holds no entry whose file or importing file lies in the module, and no entry for an import edge into a file of the module other than its door whose importing file is a shipped file;
+4. no shim targets a file of the module, and no shim lies under its root;
+5. its contract page exists, and its `## Exceptions` section is absent or empty.
+
+Otherwise it is declared. _Static._
+
+Condition 3 counts only importers the package ships, because only they keep a reach into inner files alive for users: tests keep their recorded edges (D5), and the development scripts under `scripts/` are not shipped. Hooks, plugins and the launchers count. Condition 4 covers a shim inside the root as well, since such a shim forwards to another module. The entries a unit carries into its declaration stay tolerated and only shrink; they keep the module declared until they are gone. Graduation is reached by later changes, such as sweeps, lower declarations and shim removals; no change has to reach it. The boundaries report states the level of every placed declaration and counts the graduated modules and the invalid declarations; its count of declared modules counts every placed declaration.
+
 ## Changing these conventions
 
-The conventions change by a pull request to this document. A rule that is removed retires its id, and the id is never given to another rule. The document is revised once after the first modules are declared, and after that only for a stated reason.
+The conventions change by a pull request to this document. A rule that is removed retires its id, and the id is never given to another rule. The revision after the first modules were declared took place on 2026-12-14; every later change to this document states its reason.

@@ -226,7 +226,7 @@ describe("the report", () => {
     const result = run(LISTED, ["--report", "--json"]);
     expect(result.code).toBe(0);
     const report = JSON.parse(result.stdout) as ModuleReport;
-    expect(report.schema).toBe(4);
+    expect(report.schema).toBe(5);
     expect(report.cuts).toEqual({ listed: 5, module: 4, file: 1, unlisted: 0 });
   });
 
