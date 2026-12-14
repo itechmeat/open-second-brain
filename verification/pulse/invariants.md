@@ -112,8 +112,12 @@ results come from the quoted sources, not from the model or the fold.
 
 ## Additional cases
 
-Decision 3 of the design adds these; the kept traces and the generated
-properties cover them with the same thresholds.
+Decision 3 of the design adds these. Cases 1, 3, 4 and 6 have a kept
+trace and a generated situation counted against the threshold. Cases 2
+and 5 rest on their kept traces alone: a restart and a time advance are
+model actions, and a generated history has neither, so its counted
+situations reach only D and P before F, and E with Z read at one fixed
+time.
 
 1. Every contested sequence above in reverse delivery order at the same
    final time gives the same final projection.
