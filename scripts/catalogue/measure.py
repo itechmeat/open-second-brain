@@ -30,7 +30,7 @@ import os
 import re
 import sys
 
-CLAUSE = r"""(?:[\w$\s{},*]|\btype\b)*?"""
+CLAUSE = r"""[\w$\s{},*]*?"""
 IMPORT = re.compile(
     r"""^[ \t]*(?:import|export)\b\s*(type\b)?""" + CLAUSE + r"""\bfrom\s*['"]([^'"\n]+)['"]"""
     r"""|\bimport\(\s*['"]([^'"\n]+)['"]\s*\)(?:\s*\.\s*([A-Za-z_$][\w$]*))?"""
