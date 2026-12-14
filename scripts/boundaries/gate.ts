@@ -33,6 +33,7 @@ import {
   CUTS_LINE,
   isPermanentLine,
   lineOfEntry,
+  moduleOfLine,
   ruleLine,
   ruleOfRecordedLine,
 } from "./recording.ts";
@@ -115,10 +116,16 @@ export function gateInputs(root: string, base: BaseSnapshot | null): GateInputs 
   const graph = buildGraph(root, { visit: collector.visit });
   const read = readCatalogue(root);
   const catalogue = "catalogue" in read ? read.catalogue : null;
-  const declared =
-    catalogue === null
+  const baseStore = base === null ? null : parseStore(base.files);
+  const planned = catalogue === null ? null : plannedModules(graph, catalogue);
+  const declaredBase =
+    base === null || baseStore === null
       ? null
-      : analyseDeclared(root, graph, collector.facts, catalogue, base?.inventory ?? null);
+      : { inventory: base.inventory, modules: recordedModules(baseStore) };
+  const declared =
+    catalogue === null || planned === null
+      ? null
+      : analyseDeclared(root, graph, collector.facts, catalogue, planned.moduleOf, declaredBase);
   const policy = declared === null ? EMPTY_POLICY : declared.policy;
   const breaches =
     declared === null
@@ -130,7 +137,6 @@ export function gateInputs(root: string, base: BaseSnapshot | null): GateInputs 
           ...declared.records,
         ].toSorted(compareEntries);
   const store = readStore(root);
-  const baseStore = base === null ? null : parseStore(base.files);
   const partial: GateInputs = {
     root,
     graph,
@@ -149,8 +155,7 @@ export function gateInputs(root: string, base: BaseSnapshot | null): GateInputs 
     ]),
     cuts: null,
   };
-  if (catalogue === null) return partial;
-  const planned = plannedModules(graph, catalogue);
+  if (planned === null) return partial;
   return {
     ...partial,
     cuts: {
@@ -164,6 +169,12 @@ export function gateInputs(root: string, base: BaseSnapshot | null): GateInputs 
       succession: successionOf(partial),
     },
   };
+}
+
+/** The modules the `module` lines of a store name. */
+function recordedModules(store: BoundariesStore): Set<string> {
+  const names = store.recorded.lines.map(moduleOfLine);
+  return new Set(names.filter((name): name is string => name !== null));
 }
 
 /** Lines of the tree whose module is no longer declared or whose path is no longer a shim. */

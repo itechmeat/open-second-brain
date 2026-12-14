@@ -38,7 +38,7 @@ import {
 } from "./units.ts";
 
 /** The schema number of the JSON report; it rises when a key is added. */
-export const REPORT_SCHEMA = 4;
+export const REPORT_SCHEMA = 5;
 
 /** The fixed lines that close the text report. */
 export const REPORT_NOTES: ReadonlyArray<string> = [
@@ -140,7 +140,14 @@ export interface ReportExtras {
 }
 
 /** The `modules` key of a tree without a declaration or a shim. */
-export const NO_MODULES: ModuleFigures = Object.freeze({ declared: 0, exceptions: 0, shims: 0 });
+export const NO_MODULES: ModuleFigures = Object.freeze({
+  declared: 0,
+  exceptions: 0,
+  shims: 0,
+  levels: Object.freeze({}),
+  graduated: 0,
+  invalid: 0,
+});
 
 /** The `cuts` key of a tree without a cut list or a proposal. */
 export const NO_CUTS: CutFigures = Object.freeze({ listed: 0, module: 0, file: 0, unlisted: 0 });

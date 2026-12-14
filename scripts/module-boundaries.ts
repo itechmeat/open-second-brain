@@ -48,6 +48,7 @@ import {
   updatedFiles,
   writeFiles,
 } from "./boundaries/gate.ts";
+import { reportModules } from "./boundaries/levels.ts";
 import { buildReport, renderReportJson, renderReportText } from "./boundaries/report.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -153,10 +154,15 @@ function runReport(options: ModuleBoundariesRunOptions, json: boolean): number {
     options.stderr(`error - ${CATALOGUE_PATH}: ${inputs.catalogueError}\n`);
     return EXIT_FAILURE;
   }
+  const modules = reportModules(inputs);
+  if ("error" in modules) {
+    options.stderr(`error - ${modules.error.path}: ${modules.error.detail}\n`);
+    return EXIT_FAILURE;
+  }
   const { graph } = inputs;
   const report = buildReport(graph, inputs.policy, {
     store: inputs.store,
-    modules: inputs.declared.figures,
+    modules: modules.figures,
     cuts: cutFigures(inputs.cuts!.proposals, inputs.cuts!.tree),
   });
   options.stdout(json ? renderReportJson(report) : renderReportText(report));

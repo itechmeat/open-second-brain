@@ -18,7 +18,7 @@ import { SOURCE_PREFIX } from "./units.ts";
 import type { Layer } from "./catalogue.ts";
 
 /** The layers each layer may import (rule Y1). */
-const PERMITTED: Readonly<Record<Layer, ReadonlySet<Layer>>> = {
+export const PERMITTED: Readonly<Record<Layer, ReadonlySet<Layer>>> = {
   kernel: new Set(["kernel"]),
   storage: new Set(["kernel", "storage"]),
   domain: new Set(["kernel", "storage", "domain"]),
@@ -54,13 +54,19 @@ export function matchesForbidden(target: string, entry: string): boolean {
   return underOrEqual(target, entry);
 }
 
-/** The rules M2, M3, Y1 and Y3 over every declared module. */
+/**
+ * The rules M2, M3, Y1 and Y3 over every declared module. Returns, per
+ * module with valid fields, the `imports` of the `exceptions` entries M2
+ * accepts: a source file in no declared module that a file of the module
+ * imports.
+ */
 export function allowFindings(
   graph: ModuleGraph,
   modules: ReadonlyArray<DeclaredModule>,
   shims: ShimTargets,
   findings: Finding[],
-): void {
+): Map<string, ReadonlySet<string>> {
+  const accepted = new Map<string, ReadonlySet<string>>();
   const declared = new Set(modules.map((module) => module.name));
   const byName = new Map(modules.map((module) => [module.name, module]));
   const sources = new Set(graph.files.map((file) => file.path));
@@ -148,6 +154,7 @@ export function allowFindings(
         );
       }
     }
+    accepted.set(module.name, excepted);
     if (fields.forbidExternal !== null) {
       reachFindings(
         graph,
@@ -172,6 +179,7 @@ export function allowFindings(
       findings.push(forbidden("Y3", byName.get(name)!.path, `allow closes a cycle with ${others}`));
     }
   }
+  return accepted;
 }
 
 /** Rule M3 for one module: what its run-time edges reach. */

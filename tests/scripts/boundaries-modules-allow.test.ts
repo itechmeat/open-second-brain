@@ -40,6 +40,8 @@ function variant(files: Record<string, string>): string {
 const FS_JSON = "src/core/fs/module.json";
 const SESSIONS_JSON = "src/core/sessions/module.json";
 const READ = "src/core/fs/read.ts";
+const ANY_CLAIMS = "a module claims this file and the import uses its door";
+const REMOVED = "the import is removed";
 const IMPORTS_FLAT = `import { flat } from "../flat.ts";\nexport function read(): number {\n  return flat;\n}\n`;
 
 function fsWith(more: Record<string, unknown>): string {
@@ -80,21 +82,21 @@ describe("allow is exactly what a module imports", () => {
     expect(check(variant({ [READ]: IMPORTS_FLAT })).findings).toEqual([
       "forbidden M2 src/core/fs/read.ts -> src/core/flat.ts: no entry of exceptions covers the import",
     ]);
-    const flat = { imports: "core/flat.ts", until: "flat is claimed" };
+    const flat = { imports: "core/flat.ts", until: ANY_CLAIMS };
     expect(
       check(variant({ [READ]: IMPORTS_FLAT, [FS_JSON]: fsWith({ exceptions: [flat] }) })).code,
     ).toBe(0);
     expect(check(variant({ [FS_JSON]: fsWith({ exceptions: [flat] }) })).findings).toEqual([
       "forbidden M2 src/core/fs/module.json -> core/flat.ts: no file of the module imports the exception",
     ]);
-    const ofModule = { imports: "core/sessions/open.ts", until: "x" };
+    const ofModule = { imports: "core/sessions/open.ts", until: REMOVED };
     expect(
       check(variant({ [READ]: IMPORTS_FLAT, [FS_JSON]: fsWith({ exceptions: [flat, ofModule] }) }))
         .findings,
     ).toEqual([
       "forbidden M2 src/core/fs/module.json -> core/sessions/open.ts: the exception names a file of a declared module",
     ]);
-    const nothing = { imports: "core/nothing.ts", until: "x" };
+    const nothing = { imports: "core/nothing.ts", until: ANY_CLAIMS };
     expect(
       check(variant({ [READ]: IMPORTS_FLAT, [FS_JSON]: fsWith({ exceptions: [flat, nothing] }) }))
         .findings,
@@ -107,7 +109,7 @@ describe("allow is exactly what a module imports", () => {
     const root = variant({
       "src/cli/a.ts": `export const a = 1;\n`,
       [READ]: `import { a } from "../../cli/a.ts";\nexport function read(): number {\n  return a;\n}\n`,
-      [FS_JSON]: fsWith({ exceptions: [{ imports: "cli/a.ts", until: "a moves into core" }] }),
+      [FS_JSON]: fsWith({ exceptions: [{ imports: "cli/a.ts", until: ANY_CLAIMS }] }),
     });
     const expected = ["new Y2 src/core/fs/read.ts -> src/cli/a.ts: no entry"];
     expect(check(root).findings).toEqual(expected);
@@ -276,7 +278,7 @@ describe("forbidden external targets", () => {
       "forbidden M3 src/core/sessions/module.json -> ./tools/: reachable through src/core/fs/read.ts",
     ]);
 
-    const mid = { imports: "core/loose/mid.ts", until: "mid moves into a module" };
+    const mid = { imports: "core/loose/mid.ts", until: ANY_CLAIMS };
     const hop = recorded(
       withF({
         "src/core/sessions/open.ts": `import { read } from "../fs/index.ts";\nimport type { Mid } from "../loose/mid.ts";\nexport const open = (mid?: Mid): number => read() + (mid === undefined ? 0 : 1);\n`,
@@ -302,8 +304,8 @@ describe("forbidden external targets", () => {
 
   test("case 13b: through a validated shim and through an excepted undeclared file", () => {
     const exceptions = [
-      { imports: "core/loose/b.ts", until: "b moves into a module" },
-      { imports: "core/loose/old.ts", until: "old is removed" },
+      { imports: "core/loose/b.ts", until: ANY_CLAIMS },
+      { imports: "core/loose/old.ts", until: ANY_CLAIMS },
     ];
     const root = recorded(
       withF({
@@ -333,7 +335,7 @@ describe("forbidden external targets", () => {
   });
 
   test("case 13c: one unresolved file reached by two modules, one with an empty list", () => {
-    const dyn = { imports: "core/loose/dyn.ts", until: "dyn is resolved" };
+    const dyn = { imports: "core/loose/dyn.ts", until: ANY_CLAIMS };
     const files = withF({
       "src/core/loose/dyn.ts": `export async function load(name: string): Promise<unknown> {\n  return import(name);\n}\n`,
       [READ]: `import { load } from "../loose/dyn.ts";\nexport function read(): number {\n  return load.length;\n}\n`,

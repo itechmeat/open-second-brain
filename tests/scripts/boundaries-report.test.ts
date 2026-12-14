@@ -5,6 +5,7 @@ import { join, relative, resolve, sep } from "node:path";
 import { cutFigures } from "../../scripts/boundaries/cuts.ts";
 import { gateInputs } from "../../scripts/boundaries/gate.ts";
 import { buildGraph } from "../../scripts/boundaries/graph.ts";
+import { reportModules } from "../../scripts/boundaries/levels.ts";
 import {
   buildReport,
   NO_CUTS,
@@ -34,9 +35,11 @@ const EMPTY_CATALOGUE = { "docs/module-catalogue.json": `{"modules":[]}` };
 function reportOf(root: string): ModuleReport {
   const inputs = gateInputs(root, null);
   if (inputs.declared === null) throw new Error(inputs.catalogueError ?? "no catalogue");
+  const modules = reportModules(inputs);
+  if ("error" in modules) throw new Error(modules.error.detail);
   return buildReport(inputs.graph, inputs.policy, {
     store: inputs.store,
-    modules: inputs.declared.figures,
+    modules: modules.figures,
     cuts: cutFigures(inputs.cuts!.proposals, inputs.cuts!.tree),
   });
 }
@@ -64,7 +67,7 @@ const TREE_2 = {
 };
 
 const REPORT_1: ModuleReport = {
-  schema: 4,
+  schema: 5,
   treeFiles: 5,
   sourceFiles: 5,
   units: { total: 4, entry: 2, flatRoot: 1, declared: 0 },
@@ -110,11 +113,11 @@ const REPORT_1: ModuleReport = {
     entries: { C2: 0, C3: 0, D1: 0, D2: 0, L1: 0, L4: 0, L5: 0, R4: 0, Y2: 0 },
     total: 0,
   },
-  modules: { declared: 0, exceptions: 0, shims: 0 },
+  modules: { declared: 0, exceptions: 0, shims: 0, levels: {}, graduated: 0, invalid: 0 },
   cuts: { listed: 0, module: 0, file: 0, unlisted: 0 },
 };
 
-const TEXT_1 = `schema: 4
+const TEXT_1 = `schema: 5
 treeFiles: 5
 sourceFiles: 5
 units.total: 4
@@ -207,6 +210,9 @@ baseline.total: 0
 modules.declared: 0
 modules.exceptions: 0
 modules.shims: 0
+modules.levels: -
+modules.graduated: 0
+modules.invalid: 0
 cuts.listed: 0
 cuts.module: 0
 cuts.file: 0
@@ -216,7 +222,7 @@ note: importers outside src/ are counted in importers only
 `;
 
 const REPORT_2: ModuleReport = {
-  schema: 4,
+  schema: 5,
   treeFiles: 8,
   sourceFiles: 7,
   units: { total: 6, entry: 2, flatRoot: 2, declared: 1 },
@@ -262,11 +268,18 @@ const REPORT_2: ModuleReport = {
     entries: { C2: 0, C3: 0, D1: 0, D2: 0, L1: 0, L4: 0, L5: 0, R4: 0, Y2: 0 },
     total: 0,
   },
-  modules: { declared: 1, exceptions: 0, shims: 0 },
+  modules: {
+    declared: 1,
+    exceptions: 0,
+    shims: 0,
+    levels: { "core/fs": { level: "invalid", unmet: {} } },
+    graduated: 0,
+    invalid: 1,
+  },
   cuts: { listed: 0, module: 0, file: 0, unlisted: 1 },
 };
 
-const TEXT_2 = `schema: 4
+const TEXT_2 = `schema: 5
 treeFiles: 8
 sourceFiles: 7
 units.total: 6
@@ -359,6 +372,10 @@ baseline.total: 0
 modules.declared: 1
 modules.exceptions: 0
 modules.shims: 0
+modules.levels.core/fs.level: invalid
+modules.levels.core/fs.unmet: -
+modules.graduated: 0
+modules.invalid: 1
 cuts.listed: 0
 cuts.module: 0
 cuts.file: 0

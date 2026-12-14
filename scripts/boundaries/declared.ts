@@ -20,6 +20,7 @@ import { shimCandidates, shimRecords, validateShims } from "./shims.ts";
 import { doorOf, type SourceFacts } from "./source-facts.ts";
 import type { Succession } from "./successors.ts";
 import type { Breach, BoundaryPolicy, ModuleGraph } from "./types.ts";
+import { untilFindings } from "./until.ts";
 
 export interface DeclaredAnalysis {
   readonly modules: ReadonlyArray<DeclaredModule>;
@@ -32,35 +33,66 @@ export interface DeclaredAnalysis {
   readonly findings: ReadonlyArray<Finding>;
   /** `module` and `shim` lines the tree requires. */
   readonly lines: ReadonlyArray<string>;
-  readonly figures: ModuleFigures;
+  readonly counts: ModuleCounts;
 }
 
-/** The `modules` key of the report. */
-export interface ModuleFigures {
+/** The counts of the `modules` key of the report that the analysis gives. */
+export interface ModuleCounts {
+  /** Every placed declaration, a declaration with a defect of form included. */
   readonly declared: number;
   readonly exceptions: number;
   readonly shims: number;
 }
 
-/** Analyse the declarations and shims of a tree; `baseInventory` only with a base. */
+/** The level of a placed declaration (rules G1 and G2). */
+export type Level = "declared" | "graduated" | "invalid";
+
+/** The level of one declaration and the count of each unmet condition of G2, by its number. */
+export interface ModuleLevel {
+  readonly level: Level;
+  readonly unmet: Readonly<Record<string, number>>;
+}
+
+/** The `modules` key of the report. */
+export interface ModuleFigures extends ModuleCounts {
+  /** Each placed declaration with its level, by module name. */
+  readonly levels: Readonly<Record<string, ModuleLevel>>;
+  readonly graduated: number;
+  readonly invalid: number;
+}
+
+/** What the analysis reads of the base of a change. */
+export interface DeclaredBase {
+  readonly inventory: ReadonlySet<string>;
+  /** The modules the base's `boundaries/recorded.txt` names. */
+  readonly modules: ReadonlySet<string>;
+}
+
+/** Analyse the declarations and shims of a tree; `base` only with a base. */
 export function analyseDeclared(
   root: string,
   graph: ModuleGraph,
   facts: ReadonlyMap<string, SourceFacts>,
   catalogue: Catalogue,
-  baseInventory: ReadonlySet<string> | null,
+  moduleOf: ReadonlyMap<string, string>,
+  base: DeclaredBase | null,
 ): DeclaredAnalysis {
   const findings: Finding[] = [];
   const modules = readDeclarations(root, graph, findings);
   catalogueAgreement(modules, catalogue, findings);
-  const shims = validateShims(root, graph, facts, baseInventory, findings);
+  const shims = validateShims(root, graph, facts, base?.inventory ?? null, findings);
   const policy: BoundaryPolicy = {
     hostPaths: declaredHostPaths(catalogueHostPaths(catalogue, graph.treeFiles), modules),
     shims: new Set(shims.keys()),
   };
   const records = [...doorEdges(graph, modules, shims, findings), ...shimRecords(graph, shims)];
   const doors = doorContents(root, graph, modules, facts, findings);
-  allowFindings(graph, modules, shims, findings);
+  const accepted = allowFindings(graph, modules, shims, findings);
+  untilFindings(
+    modules,
+    { catalogue, moduleOf, shims, accepted, baseModules: base?.modules ?? null },
+    findings,
+  );
   return {
     modules,
     shims,
@@ -72,7 +104,7 @@ export function analyseDeclared(
       ...modules.map((module) => moduleLine(module.name)),
       ...[...shims.keys()].map(shimLine),
     ],
-    figures: {
+    counts: {
       declared: modules.length,
       exceptions: modules.reduce((sum, module) => sum + module.exceptionCount, 0),
       shims: shimCandidates(facts).length,

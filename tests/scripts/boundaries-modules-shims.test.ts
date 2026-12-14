@@ -32,6 +32,7 @@ function recorded(files: Readonly<Record<string, string>>): string {
 }
 
 const RECORDED_TXT = "boundaries/recorded.txt";
+const ANY_CLAIMS = "a module claims this file and the import uses its door";
 const OLD = "src/core/loose/a.ts";
 const NEW = "src/core/kept/a.ts";
 
@@ -171,7 +172,7 @@ describe("the exemptions of a validated shim", () => {
     const excepted = copyOf(root);
     write(excepted, {
       "src/core/fs/module.json": declaration("kernel", [], {
-        exceptions: [{ imports: "core/loose/read.ts", until: "the shim is removed" }],
+        exceptions: [{ imports: "core/loose/read.ts", until: ANY_CLAIMS }],
       }),
     });
     expect(check(excepted, base).findings).toEqual([
