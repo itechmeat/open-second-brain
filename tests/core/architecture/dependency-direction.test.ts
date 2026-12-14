@@ -704,6 +704,9 @@ const OWNERSHIP_CORRECTIONS: ReadonlyArray<{
 const WHOLE_MODULE = "*";
 const SIDE_EFFECT = "(side effect)";
 
+/** The import form of an export declaration with a specifier, which forwards the target. */
+const RE_EXPORT: ImportForm = "re-export";
+
 /** One name a file imports from one target, with whether it is a type-only name. */
 interface ImportedName {
   readonly target: string;
@@ -726,7 +729,8 @@ function specifierTarget(from: string, specifier: string): string | null {
  * declarations: named imports and re-exports by their exported name,
  * type-only names included; a default as `default`; a namespace, an
  * `export *`, a dynamic import and an unqualified import type as
- * {@link WHOLE_MODULE}; a side-effect import as {@link SIDE_EFFECT}.
+ * {@link WHOLE_MODULE}; a side-effect import, and an import whose clause
+ * binds no name, as {@link SIDE_EFFECT}.
  */
 function importedNames(path: string, source: ts.SourceFile): ImportedName[] {
   const out: ImportedName[] = [];
@@ -745,6 +749,9 @@ function importedNames(path: string, source: ts.SourceFile): ImportedName[] {
         if (bindings !== undefined && ts.isNamespaceImport(bindings)) {
           add(node.moduleSpecifier, WHOLE_MODULE, clause.isTypeOnly);
         } else if (bindings !== undefined) {
+          if (clause.name === undefined && bindings.elements.length === 0) {
+            add(node.moduleSpecifier, SIDE_EFFECT, clause.isTypeOnly);
+          }
           for (const element of bindings.elements) {
             const name = (element.propertyName ?? element.name).text;
             add(node.moduleSpecifier, name, clause.isTypeOnly || element.isTypeOnly);
@@ -857,8 +864,9 @@ interface DoctorReport {
  * The doctor rule over `tree`: every edge from a file whose owner is not
  * the planned doctor owner to a file the doctor owns, after following a
  * validated shim, is rejected unless its importer is an entry file and
- * the pair is a listed binding whose imported names the binding permits.
- * `ownerOf` overrides the tree's owners, for the original mapping.
+ * the pair is a listed binding whose imported names the binding permits,
+ * imported and never re-exported. `ownerOf` overrides the tree's owners,
+ * for the original mapping.
  */
 function doctorDirections(
   tree: DoctorTree,
@@ -872,15 +880,17 @@ function doctorDirections(
   const shimForwards: Pair[] = [];
   for (const edge of tree.graph.edges) {
     if (edge.external) continue;
+    if (edge.to === REPAIR_DRIVER) signals.push({ from: edge.from, to: edge.to });
     if (tree.shims.has(edge.from)) {
       shimForwards.push({ from: edge.from, to: edge.to });
       continue;
     }
     const effective = tree.shims.get(edge.to) ?? edge.to;
+    const forwards = edge.forms.includes(RE_EXPORT);
     if (effective === REPAIR_DRIVER) {
-      signals.push({ from: edge.from, to: edge.to });
       const names = tree.namesOf(edge.from, edge.to).map((name) => name.name);
       const repairOnly =
+        !forwards &&
         names.length > 0 &&
         names.every((name) => REPAIR_BINDING_NAMES.has(name)) &&
         bindings.some((binding) => samePair(binding, edge));
@@ -897,7 +907,7 @@ function doctorDirections(
     const extra = names
       .map((name) => name.name)
       .filter((name) => binding === undefined || !binding.names.includes(name));
-    if (fromEntry && binding !== undefined && names.length > 0 && extra.length === 0) {
+    if (fromEntry && binding !== undefined && !forwards && names.length > 0 && extra.length === 0) {
       used.push({ from: edge.from, to: edge.to });
       continue;
     }
@@ -1112,6 +1122,21 @@ describe("the doctor rule on synthetic trees", () => {
     ]);
   });
 
+  test("the raw pairs to the repair driver count a shim's forwarding edge, not its importer", () => {
+    const shimPath = "src/core/brain/policy/old-repair.ts";
+    const tree = doctorTreeOf({
+      [shimPath]: shim("../diagnostics.ts"),
+      "src/mcp/repair.ts": `import { applyRepair } from "../core/brain/policy/old-repair.ts";\nexport const r = applyRepair;\n`,
+    });
+    expect(tree.shims.get(shimPath)).toBe(REPAIR_DRIVER);
+    const report = doctorDirections(tree, SYNTHETIC_BINDINGS);
+    expect(report.signals).toEqual([
+      { from: "src/cli/verbs/doctor.ts", to: REPAIR_DRIVER },
+      { from: shimPath, to: REPAIR_DRIVER },
+    ]);
+    expect(report.forbiddenSignals).toEqual([{ from: "src/mcp/repair.ts", to: shimPath }]);
+  });
+
   test("an intermediate forwarding export is rejected at the forwarding file", () => {
     const report = doctorDirections(
       doctorTreeOf({
@@ -1220,6 +1245,41 @@ describe("the named composition bindings on synthetic trees", () => {
     expect(report.rejected.map(({ to, names }) => ({ to, names }))).toEqual([
       { to: "src/core/brain/diagnostics.ts", names: ["doctorIssueRefs"] },
       { to: "src/core/brain/doctor.ts", names: ["privateHelper"] },
+    ]);
+    expect(report.forbiddenSignals).toEqual([
+      { from: "src/cli/verbs/doctor.ts", to: "src/core/brain/diagnostics.ts" },
+    ]);
+  });
+
+  test("an import clause that binds no name, beside a permitted import, fails", () => {
+    const report = doctorDirections(
+      doctorTreeOf({
+        "src/cli/verbs/doctor.ts":
+          `import { runDoctor } from "../../core/brain/doctor.ts";\n` +
+          `import {} from "../../core/brain/doctor.ts";\n` +
+          `import { applyRepair, type RepairOutcome } from "../../core/brain/diagnostics.ts";\n` +
+          `export const verb = [runDoctor, applyRepair];\nexport type V = RepairOutcome;\n`,
+      }),
+      SYNTHETIC_BINDINGS,
+    );
+    expect(report.rejected.map(({ to, names }) => ({ to, names }))).toEqual([
+      { to: "src/core/brain/doctor.ts", names: [SIDE_EFFECT] },
+    ]);
+  });
+
+  test("a re-export of a permitted name from the binding file fails the binding", () => {
+    const report = doctorDirections(
+      doctorTreeOf({
+        "src/cli/verbs/doctor.ts":
+          `import { runDoctor } from "../../core/brain/doctor.ts";\n` +
+          `import { applyRepair, type RepairOutcome } from "../../core/brain/diagnostics.ts";\n` +
+          `export { applyRepair } from "../../core/brain/diagnostics.ts";\n` +
+          `export const verb = [runDoctor, applyRepair];\nexport type V = RepairOutcome;\n`,
+      }),
+      SYNTHETIC_BINDINGS,
+    );
+    expect(rejectedPairs(report)).toEqual([
+      { from: "src/cli/verbs/doctor.ts", to: "src/core/brain/diagnostics.ts", kinds: ["value"] },
     ]);
     expect(report.forbiddenSignals).toEqual([
       { from: "src/cli/verbs/doctor.ts", to: "src/core/brain/diagnostics.ts" },
@@ -1346,7 +1406,7 @@ describe("the doctor rule on the source tree", () => {
         !edge.external &&
         isPlannedDoctorFile(edge.from) &&
         !sourceDoctorTree.shims.has(edge.from) &&
-        edge.forms.includes("re-export") &&
+        edge.forms.includes(RE_EXPORT) &&
         (edge.to === REPAIR_DRIVER || sourceDoctorTree.ownerOf(edge.to) !== DOCTOR_OWNER),
     );
     expect(forwarders.map(({ from, to }) => ({ from, to }))).toEqual([]);
