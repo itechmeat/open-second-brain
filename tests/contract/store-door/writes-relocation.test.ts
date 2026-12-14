@@ -143,7 +143,7 @@ describe("a handle opened through a redirect", () => {
 });
 
 describe("durable writes are flushed", () => {
-  test("the shard line and the clock temp are fsynced before the append returns", () => {
+  test("the shard line, the clock temp and the clock directory are fsynced before the append returns", () => {
     if (process.platform === "win32") return;
     const f = fixture("o2b-door-fsync-");
     const handle = f.open();
@@ -166,6 +166,9 @@ describe("durable writes are flushed", () => {
     f.resources.close();
     expect(paths.some((p) => p.endsWith(join("events", "dev-a", "2026-01.jsonl")))).toBe(true);
     expect(paths.some((p) => p.includes(join("clock")) && p.endsWith(".tmp"))).toBe(true);
+    // The directory that holds the clock is flushed after the replace, so
+    // the new entry survives a power loss and no stamp is issued twice.
+    expect(paths.some((p) => p.endsWith(join("/", "clock")) && !p.endsWith(".tmp"))).toBe(true);
   });
 });
 

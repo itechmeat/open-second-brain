@@ -1,0 +1,207 @@
+/**
+ * A freeze marker that waits at a source the settling lookup of the
+ * machine state would adopt or restore (the migration backup, the folder
+ * of all stores, a fresh-vault folder) on a switched machine. The content
+ * writers above the store door settle it, so the marker is brought in and
+ * refuses the write; the store door admission moves no file and still
+ * refuses, leaving the marker where it waits.
+ */
+import { afterEach, describe, expect, test } from "bun:test";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+
+import { assertLifecycleWrite } from "../../../../src/core/brain/lifecycle/memory-target.ts";
+import { storeCommit } from "../../../../src/core/brain/policy/settings-store-commit.ts";
+import { applySchemaMutationsToStore } from "../../../../src/core/brain/schema-mutate-store.ts";
+import {
+  resetFreezeMarkerCache,
+  VaultFrozenError,
+} from "../../../../src/core/brain/freeze-marker.ts";
+import { resetVaultIdentityPins } from "../../../../src/core/brain/vault-identity.ts";
+import {
+  configuredStoreId,
+  deviceStateDir,
+  freshVaultRel,
+  migrationLocalRoot,
+} from "../../../../src/core/state/layout.ts";
+import { forgetMachineStateCache } from "../../../../src/core/state/machine-state.ts";
+import { appendRecord } from "../../../../src/core/store/appender.ts";
+import {
+  assertStoreAppendNotFrozen,
+  assertStoreContentWrite,
+} from "../../../../src/core/store/content-write-gates.ts";
+import { assertLaneWrite } from "../../../../src/core/store/lane-pages.ts";
+import { openStore } from "../../../../src/core/store/store-open.ts";
+import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
+import { partitionRecords, switchDevice } from "./fixtures.ts";
+
+const MARKER_REL = join("Brain", ".state", "frozen.json");
+
+let env: StoreEnv | undefined;
+
+afterEach(() => {
+  env?.cleanup();
+  env = undefined;
+  forgetMachineStateCache();
+  resetFreezeMarkerCache();
+  resetVaultIdentityPins();
+});
+
+function writeMarker(path: string, by: string): void {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(
+    path,
+    `${JSON.stringify({
+      schema: 1,
+      frozen_at: "2026-11-06T10:00:00Z",
+      by,
+      device_id: "dev-a",
+      reason: "waiting in a pending copy",
+    })}\n`,
+  );
+}
+
+/** A switched machine whose live machine state holds no freeze marker. */
+function switched(prefix: string): { e: StoreEnv; local: string; storeId: string } {
+  const e = makeStoreEnv(prefix, { dualWrite: false });
+  env = e;
+  switchDevice(e.storeRoot);
+  const storeId = configuredStoreId();
+  if (storeId === null) throw new Error("the fixture store has no id");
+  return { e, local: migrationLocalRoot(storeId), storeId };
+}
+
+/** The pending copies of the marker, one per source the settling lookup would move from. */
+const SOURCES: ReadonlyArray<{
+  readonly name: string;
+  readonly at: (e: StoreEnv, local: string, storeId: string) => string;
+}> = [
+  {
+    name: "the migration backup",
+    at: (_e, local) => join(dirname(local), "backup", "files", MARKER_REL),
+  },
+  { name: "the folder of all stores", at: () => join(migrationLocalRoot(null), MARKER_REL) },
+  {
+    name: "the fresh-vault folder of all stores",
+    at: (e) => join(deviceStateDir(null), freshVaultRel(e.vault), MARKER_REL),
+  },
+  {
+    name: "the fresh-vault folder of the store",
+    at: (e, _local, storeId) => join(deviceStateDir(storeId), freshVaultRel(e.vault), MARKER_REL),
+  },
+];
+
+function pending(prefix: string, source: (typeof SOURCES)[number]) {
+  const s = switched(prefix);
+  const copy = source.at(s.e, s.local, s.storeId);
+  writeMarker(copy, "@pending");
+  forgetMachineStateCache();
+  resetFreezeMarkerCache();
+  return { ...s, copy, live: join(s.local, MARKER_REL) };
+}
+
+describe("a content write through the door refuses on a pending marker and moves nothing", () => {
+  // The door has no vault: its lookup is the no-vault one, whose settling
+  // adopts the folder of all stores and restores the backup.
+  for (const source of SOURCES.slice(0, 2)) {
+    test(`a marker only in ${source.name}`, () => {
+      const p = pending("o2b-freeze-pending-door-", source);
+      const store = openStore({ root: p.e.storeRoot, device: "dev-a" });
+      let caught: unknown;
+      try {
+        appendRecord(store, {
+          partition: "shared",
+          stream: "events",
+          kind: "note-set",
+          agent: "tester",
+          body: { text: "held" },
+        });
+      } catch (err) {
+        caught = err;
+      }
+      expect(caught).toBeInstanceOf(VaultFrozenError);
+      expect((caught as VaultFrozenError).by).toBe("@pending");
+      expect(
+        partitionRecords(p.e.storeRoot, "shared").filter((r) => r.kind === "note-set"),
+      ).toHaveLength(0);
+      expect(existsSync(p.copy)).toBe(true);
+      expect(existsSync(p.live)).toBe(false);
+    });
+  }
+});
+
+describe("the non-moving check of a vault refuses on every pending source the settling read adopts", () => {
+  for (const source of SOURCES) {
+    test(`a marker only in ${source.name}: refused, left in place, and settled above the door`, () => {
+      const p = pending("o2b-freeze-pending-peek-", source);
+      expect(() => assertStoreAppendNotFrozen(p.e.vault)).toThrow(VaultFrozenError);
+      expect(existsSync(p.copy)).toBe(true);
+      expect(existsSync(p.live)).toBe(false);
+      // The settling check brings the same copy in and refuses as well.
+      expect(() => assertStoreContentWrite(p.e.vault)).toThrow(VaultFrozenError);
+      expect(existsSync(p.live)).toBe(true);
+    });
+  }
+
+  test("with no pending copy and no live marker, neither check refuses", () => {
+    switched("o2b-freeze-pending-none-");
+    forgetMachineStateCache();
+    resetFreezeMarkerCache();
+    expect(() => assertStoreAppendNotFrozen(env!.vault)).not.toThrow();
+    expect(() => assertStoreContentWrite(env!.vault)).not.toThrow();
+  });
+});
+
+describe("the content writers above the door settle a backup-only marker and refuse", () => {
+  const backup = SOURCES[0]!;
+
+  test("the store-only content gate itself", () => {
+    const p = pending("o2b-freeze-pending-gate-", backup);
+    expect(() => assertStoreContentWrite(p.e.vault)).toThrow(VaultFrozenError);
+    expect(existsSync(p.live)).toBe(true);
+  });
+
+  test("a settings commit to the store", () => {
+    const p = pending("o2b-freeze-pending-settings-", backup);
+    expect(() =>
+      storeCommit(
+        {
+          vault: p.e.vault,
+          authority: "human",
+          agent: "@operator",
+          forgetDreamOwnerCheck: () => {},
+        },
+        [],
+      ),
+    ).toThrow(VaultFrozenError);
+    expect(existsSync(p.live)).toBe(true);
+  });
+
+  test("a schema mutation applied to the store", async () => {
+    const p = pending("o2b-freeze-pending-schema-", backup);
+    let caught: unknown;
+    try {
+      await applySchemaMutationsToStore(p.e.vault, [], {
+        actor: "@operator",
+        now: new Date("2026-11-06T10:05:00Z"),
+        next: (current) => current,
+      });
+    } catch (err) {
+      caught = err;
+    }
+    expect(caught).toBeInstanceOf(VaultFrozenError);
+    expect(existsSync(p.live)).toBe(true);
+  });
+
+  test("a lifecycle write", () => {
+    const p = pending("o2b-freeze-pending-lifecycle-", backup);
+    expect(() => assertLifecycleWrite(p.e.vault)).toThrow(VaultFrozenError);
+    expect(existsSync(p.live)).toBe(true);
+  });
+
+  test("a lane page write", () => {
+    const p = pending("o2b-freeze-pending-lane-", backup);
+    expect(() => assertLaneWrite(p.e.vault)).toThrow(VaultFrozenError);
+    expect(existsSync(p.live)).toBe(true);
+  });
+});

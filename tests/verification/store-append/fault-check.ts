@@ -9,9 +9,16 @@
  */
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
+
+import { withLocalLock } from "../../../src/core/store/local-lock.ts";
+import { processLockHeld } from "../../../src/core/store/process-lock.ts";
+import { waitForRelocation } from "../../../src/core/store/relocation-marker.ts";
+
+/** The folder of the host lock modules, for the child processes of the concurrent scenario. */
+const HOST_DIR = join(import.meta.dir, "..", "..", "..", "src", "core", "store");
 
 const [doorPath, workDir, scenario] = process.argv.slice(2);
 if (doorPath === undefined || workDir === undefined || scenario === undefined) {
@@ -31,31 +38,6 @@ function sleepSync(ms: number): void {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
 
-/** A mkdir spin lock standing in for the host lock the composition binds. */
-function withLock<T>(target: string, fn: () => T, budgetMs?: number): T {
-  mkdirSync(dirname(target), { recursive: true });
-  const lockDir = `${target}.lock`;
-  const deadline = Date.now() + (budgetMs ?? 5_000);
-  for (;;) {
-    try {
-      mkdirSync(lockDir);
-      break;
-    } catch (err) {
-      if ((err as NodeJS.ErrnoException).code !== "EEXIST" || Date.now() > deadline) {
-        const busy = new Error("lock busy") as NodeJS.ErrnoException;
-        busy.code = "ELOCKED";
-        throw busy;
-      }
-      sleepSync(5);
-    }
-  }
-  try {
-    return fn();
-  } finally {
-    rmSync(lockDir, { recursive: true, force: true });
-  }
-}
-
 function context(
   place: { root: string; storesStateDir: string },
   resources: unknown,
@@ -70,9 +52,12 @@ function context(
     now: () => nowCell.ms,
     prefixTrust: "off" as const,
     device: "dev-a",
-    withLock,
-    processLockHeld: (target: string) => existsSync(`${target}.lock`),
-    awaitProcessLock: () => {},
+    // The host lock the production composition binds, as the contract
+    // fixtures bind it.
+    withLock: <T>(target: string, fn: () => T, budgetMs?: number): T =>
+      withLocalLock(target, fn, budgetMs),
+    processLockHeld: (target: string) => processLockHeld(target),
+    awaitProcessLock: (target: string) => waitForRelocation(dirname(target)),
     processId: process.pid,
     assertWriteAllowed: () => true as const,
     nextRecordId: () => recordId(idBase + (issued += 1)),
@@ -193,32 +178,23 @@ if (scenario === "unheld") {
   const p = place("concurrent");
   init(p);
   const childSource = `
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 const door = await import(process.env["FAULT_DOOR"]);
+const host = process.env["FAULT_HOST"];
+const { withLocalLock } = await import(host + "/local-lock.ts");
+const { processLockHeld } = await import(host + "/process-lock.ts");
+const { waitForRelocation } = await import(host + "/relocation-marker.ts");
 const [root, storesStateDir, workDir, base] = process.argv.slice(2);
 const resources = door.createStoreResources();
 let issued = 0;
 const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 const recordId = (n) => \`01J0000000000000000000\${ALPHABET[(n >> 5) & 31]}\${ALPHABET[n & 31]}00\`;
 function sleepSync(ms) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); }
-function withLock(target, fn, budgetMs) {
-  mkdirSync(dirname(target), { recursive: true });
-  const lockDir = target + ".lock";
-  const deadline = Date.now() + (budgetMs ?? 5000);
-  for (;;) {
-    try { mkdirSync(lockDir); break; }
-    catch (e) {
-      if (e.code !== "EEXIST" || Date.now() > deadline) { const b = new Error("busy"); b.code = "ELOCKED"; throw b; }
-      sleepSync(5);
-    }
-  }
-  try { return fn(); } finally { rmSync(lockDir, { recursive: true, force: true }); }
-}
 const handle = door.openStore({
   root, storesStateDir, resources, now: () => Number("${BASE}"), prefixTrust: "off",
-  device: "dev-a", withLock,
-  processLockHeld: (t) => existsSync(t + ".lock"), awaitProcessLock: () => {},
+  device: "dev-a", withLock: (t, fn, budgetMs) => withLocalLock(t, fn, budgetMs),
+  processLockHeld: (t) => processLockHeld(t), awaitProcessLock: (t) => waitForRelocation(dirname(t)),
   processId: process.pid, assertWriteAllowed: () => true,
   nextRecordId: () => recordId(Number(base) + (issued += 1)),
 });
@@ -248,6 +224,7 @@ void readFileSync;
           env: {
             ...process.env,
             FAULT_DOOR: pathToFileURL(doorPath).href,
+            FAULT_HOST: pathToFileURL(HOST_DIR).href,
             FAULT_CLOCK_BARRIER: barrierDir,
           },
           stdio: "inherit",

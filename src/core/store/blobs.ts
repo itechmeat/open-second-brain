@@ -66,7 +66,7 @@ export interface WriteBlobOptions {
    * The rename a repair uses. A seam only so tests can reproduce a Windows
    * sharing violation (a rename over a file another process still holds
    * open), which no POSIX test host can produce; production always uses
-   * `renameWithRetry` through the engine's rename.
+   * the engine's `renameOver` (`store-engine/atomic.ts`).
    */
   readonly rename?: (from: string, to: string) => void;
 }

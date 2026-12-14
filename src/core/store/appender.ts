@@ -40,8 +40,8 @@ import {
 import type { StorePartition } from "./constants.ts";
 import { withLocalLock } from "./local-lock.ts";
 import { processLockHeld } from "./process-lock.ts";
-import { assertStoreContentWrite } from "./content-write-gates.ts";
-import { isAuditLaneStoreWrite } from "./freeze-gate.ts";
+import { assertStoreAppendNotFrozen } from "./content-write-gates.ts";
+import { isAuditLaneStoreWrite, isViewLogStoreWrite } from "./freeze-gate.ts";
 import { waitForRelocation } from "./relocation-marker.ts";
 import type { StoreHandle } from "./store-handle.ts";
 
@@ -87,32 +87,39 @@ export interface AppendResult {
 
 /**
  * The one production admission of a writable engine open: test
- * isolation, the freeze lookup of the content lane (resolved through
- * the no-vault marker without settling it, so the lookup moves no file
- * from inside an append), and the recorded requirements. A batch made
- * only of audit-lane store writes ({@link isAuditLaneStoreWrite}, the
- * shared list the vault-side audit lane derives from) or of the
- * migration `settings` stream is exempt, as the legacy appender never
- * froze either; the freeze of content writers stays above the door,
- * where every legacy content writer already passes its vault guard.
- * Returns literal `true` only after every check succeeds; a refusal
- * propagates as it was thrown.
+ * isolation, the freeze lookup of the content lane, and the recorded
+ * requirements. The freeze lookup resolves the no-vault marker without
+ * settling it, so it moves no file from inside an append, and still
+ * refuses when a marker waits at a source the settling lookup would
+ * adopt, seed or restore ({@link assertStoreAppendNotFrozen}). A batch
+ * made only of audit-lane store writes ({@link isAuditLaneStoreWrite},
+ * the shared list the vault-side audit lane derives from), view records
+ * of the `log` stream ({@link isViewLogStoreWrite}) or records of the
+ * migration `settings` stream is exempt, as the legacy appender froze
+ * none of them; the freeze of the settings writers stays above the door,
+ * and the view writer never had one. Returns literal `true` only after
+ * every check succeeds; a refusal propagates as it was thrown.
  */
 export function storeWriteAdmission(): WriteAdmission {
   return {
     assertWriteAllowed: (target, inputs) => {
       assertIsolatedTestWrite();
-      if (
-        !inputs.every(
-          (input) => input.stream === "settings" || isAuditLaneStoreWrite(input.stream, input.kind),
-        )
-      ) {
-        assertStoreContentWrite(null);
+      if (!inputs.every((input) => freezeExempt(input.stream, input.kind))) {
+        assertStoreAppendNotFrozen(null);
       }
       assertKindsAllowed(target.deviceStateDir, inputs);
       return true;
     },
   };
+}
+
+/** Whether one store record is written while frozen, as the legacy appender wrote it. */
+function freezeExempt(stream: string, kind: string): boolean {
+  return (
+    stream === "settings" ||
+    isAuditLaneStoreWrite(stream, kind) ||
+    isViewLogStoreWrite(stream, kind)
+  );
 }
 
 /** The engine handle one legacy descriptor writes through, with its per-call cells. */

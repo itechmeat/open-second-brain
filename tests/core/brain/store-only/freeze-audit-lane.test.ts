@@ -4,9 +4,11 @@
  * not silence its own record, content writes through the door refuse,
  * and the migration `settings` stream stays exempt at the door as the
  * legacy appender never froze it (its content writers keep their vault
- * freeze check above the door). The admission lookup itself moves no
- * file: a freeze marker still only in the migration backup is not
- * restored from inside an append.
+ * freeze check above the door), and so do the view records of the `log`
+ * stream, which the view writer appended while frozen before the door
+ * existed. The admission lookup itself moves no file: a freeze marker
+ * still only in the migration backup refuses an append and is not
+ * restored from inside it.
  */
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
@@ -33,6 +35,12 @@ import { resetVaultIdentityPins } from "../../../../src/core/brain/vault-identit
 import { forgetMachineStateCache } from "../../../../src/core/state/machine-state.ts";
 import { appendRecord } from "../../../../src/core/store/appender.ts";
 import { LOG_EVENT_KIND } from "../../../../src/core/store/constants.ts";
+import { VIEW_LOG_STORE_WRITES } from "../../../../src/core/store/freeze-gate.ts";
+import {
+  VIEW_PASS_KIND,
+  VIEW_RENDER_KIND,
+  VIEW_REPLACED_KIND,
+} from "../../../../src/core/view/constants.ts";
 import { migrationDir } from "../../../../src/core/store-migration/journal.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
@@ -142,7 +150,7 @@ describe("the audit lane on a frozen switched machine", () => {
     expect(settings.record.body).toEqual({ text: "still lands" });
   });
 
-  test("the admission lookup moves no file: a backup-only marker is not restored by an append", () => {
+  test("the admission lookup moves no file: a backup-only marker refuses an append and stays in the backup", () => {
     env = makeStoreEnv("o2b-freeze-peek-", { dualWrite: false });
     switchDevice(env.storeRoot);
     forgetMachineStateCache();
@@ -170,14 +178,59 @@ describe("the audit lane on a frozen switched machine", () => {
     );
     forgetMachineStateCache();
     resetFreezeMarkerCache();
-    const written = appendRecord(store, {
-      partition: "shared",
-      stream: "events",
-      kind: "note-set",
-      agent: "tester",
-      body: { text: "no settling happened" },
-    });
-    expect(written.record.body).toEqual({ text: "no settling happened" });
+    expect(() =>
+      appendRecord(store, {
+        partition: "shared",
+        stream: "events",
+        kind: "note-set",
+        agent: "tester",
+        body: { text: "held by the pending marker" },
+      }),
+    ).toThrow(VaultFrozenError);
+    expect(
+      partitionRecords(env.storeRoot, "shared").filter((r) => r.kind === "note-set"),
+    ).toHaveLength(0);
+    expect(existsSync(backupMarker)).toBe(true);
     expect(existsSync(join(local, "Brain", ".state", "frozen.json"))).toBe(false);
+  });
+});
+
+describe("the view records of the log stream on a frozen switched machine", () => {
+  test("the exempt view kinds are the view's own constants", () => {
+    expect(VIEW_LOG_STORE_WRITES).toEqual([
+      { stream: "log", kind: VIEW_RENDER_KIND },
+      { stream: "log", kind: VIEW_PASS_KIND },
+      { stream: "log", kind: VIEW_REPLACED_KIND },
+    ]);
+  });
+
+  for (const kind of [VIEW_RENDER_KIND, VIEW_PASS_KIND, VIEW_REPLACED_KIND]) {
+    test(`a ${kind} record is still written while frozen`, () => {
+      const e = switchedFrozen();
+      const written = appendRecord(descriptor(e), {
+        partition: "shared",
+        stream: "log",
+        kind,
+        agent: "o2b-view",
+        body: { page: "Brain/Index.md", sum: "0".repeat(64) },
+      });
+      expect(written.record.kind).toBe(kind);
+      expect(partitionRecords(e.storeRoot, "shared").filter((r) => r.kind === kind)).toHaveLength(
+        1,
+      );
+    });
+  }
+
+  test("another kind in the log stream is still refused while frozen", () => {
+    const e = switchedFrozen();
+    expect(() =>
+      appendRecord(descriptor(e), {
+        partition: "shared",
+        stream: "log",
+        kind: "note-set",
+        agent: "tester",
+        body: { text: "held" },
+      }),
+    ).toThrow(VaultFrozenError);
   });
 });

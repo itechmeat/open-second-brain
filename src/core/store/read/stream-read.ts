@@ -37,6 +37,7 @@ import {
   compareHlc,
   HeldPartitionLostError,
   NoStoreError,
+  RelocatedStoreUnavailableError,
   noteObservedClock as noteEngineFloor,
   openStoreReadOnly,
   parseHlc,
@@ -472,9 +473,11 @@ function streamPrefix(ref: StreamRef): string {
  * {@link readStreamRecords} through the engine's stream read, or null
  * when the legacy loop below must answer instead: kept tails (the door
  * has none), a partition with no readable identity (the loop lists and
- * scans bare folders the engine's open refuses), or a store the engine
+ * scans bare folders the engine's open refuses), a store the engine
  * open refuses for a partition this machine held and lost (the loop
- * never consulted the held ledger). The engine handle records no seen
+ * never consulted the held ledger), or a root that was relocated (the
+ * engine's open follows the move or refuses an unreadable one, while
+ * this reader reads `root` as given, as the loop always did). The engine handle records no seen
  * shards, so the legacy ledger is tracked here from the same listing,
  * with the replacements the keep wrapper harvested from every record
  * the scan handed on.
@@ -530,8 +533,19 @@ function readStreamRecordsEngineAdapter(
       onGcHint: () => gcHint(),
     });
   } catch (err) {
-    if (err instanceof NoStoreError || err instanceof HeldPartitionLostError) return null;
+    if (
+      err instanceof NoStoreError ||
+      err instanceof HeldPartitionLostError ||
+      err instanceof RelocatedStoreUnavailableError
+    ) {
+      return null;
+    }
     throw err;
+  }
+  if (handle.root !== nativeRoot) {
+    // The open followed a relocation; this reader reads `root` as given.
+    handle.close();
+    return null;
   }
   let result: ReturnType<typeof readStreamRecordsEngine>;
   try {

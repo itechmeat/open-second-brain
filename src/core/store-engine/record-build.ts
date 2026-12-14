@@ -13,6 +13,7 @@ import {
   bodyChecksum,
   bodyTooDeep,
   EnvelopeError,
+  isRecordLabel,
   RECORD_KIND_RE,
   type RecordBody,
   type StoreRecord,
@@ -35,14 +36,23 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** Why `value` cannot stand as a label, in the reader's terms, or `null` when it can. */
+/** The most characters a label may have: the reader's bound (`envelope.ts`). */
+const MAX_LABEL_LENGTH = 200;
+
+/**
+ * Why `value` cannot stand as a label (`agent`, `scope`), or `null` when
+ * it can. Whether it can is the reader's own rule, {@link isRecordLabel}
+ * (a non-empty string after trimming, at most {@link MAX_LABEL_LENGTH}
+ * characters, no CR or LF), so the writer never refuses a label the
+ * reader accepts nor builds one it refuses. The messages are the ones
+ * the legacy writer gave.
+ */
 function labelProblem(value: unknown): string | null {
-  if (typeof value !== "string") return "is required";
-  if (value.trim() === "") return "must not be empty";
-  if (value.length > 200) return "must be at most 200 characters";
-  if (/[\u0000-\u001f\u007f]/.test(value)) return "must not contain control characters";
-  if (value.trim() !== value) return "must not have leading or trailing whitespace";
-  return null;
+  if (isRecordLabel(value)) return null;
+  if (typeof value === "string" && value.trim() !== "" && value.length <= MAX_LABEL_LENGTH) {
+    return "must be one line";
+  }
+  return `must be a non-empty string of at most ${MAX_LABEL_LENGTH} characters`;
 }
 
 function builtLabel(

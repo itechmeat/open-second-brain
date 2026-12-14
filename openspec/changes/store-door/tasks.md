@@ -85,7 +85,7 @@ Follow the spec delta and the numbered design decisions. For each promise first 
 
 ### 10. Evidence for Part 2
 
-- [x] 10.1 Record the actual path count of the part, the complete public surface, state ownership and the checks for each promise. Include counter coverage, caught faults, each release and both pass results. Identify any deviations with reasons.
+- [ ] 10.1 Record the actual path count of the part, the complete public surface, state ownership and the checks for each promise. Include counter coverage, caught faults, each release and both pass results. Identify any deviations with reasons.
 - [ ] 10.2 Recheck `openspec validate store-door --strict`. Account for every implementation box of both parts before archiving.
 
 ### 11. Archive in the same pull request
