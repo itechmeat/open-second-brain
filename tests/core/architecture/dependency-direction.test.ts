@@ -3357,12 +3357,21 @@ const STORAGE_OWNERSHIP_CORRECTIONS: ReadonlyArray<{
   },
 ];
 
+/** A pair with the exact names its importer takes from the target. */
+interface NamedPair extends Pair {
+  readonly names: ReadonlyArray<string>;
+}
+
+/** The mark a type-only imported name carries in {@link NamedPair.names}. */
+const TYPE_NAME_MARK = "type ";
+
 /**
  * The two temporary storage exceptions of design Decision 2 of
  * `decouple-storage-and-diagnostics`: storage-to-domain pairs that wait for
  * a prerequisite the merged base lacks. Until its end condition holds each
- * must remain exactly as listed: a new pair fails, and so does a listed one
- * that left without its entry being removed here. The change that meets an
+ * must remain exactly as listed, with the value names it takes: a new pair
+ * fails, so does a listed pair that takes any other name, type or namespace,
+ * and so does a listed one that left without its entry being removed here. The change that meets an
  * end condition removes the import, its entry and its cycle cut line
  * together.
  *
@@ -3382,12 +3391,20 @@ const STORAGE_OWNERSHIP_CORRECTIONS: ReadonlyArray<{
  *    of the gate. Ends when the cycle between the board and the dream is
  *    cut, in the change `cut-remaining-cycles`.
  */
-const PENDING_STORAGE_PAIRS: ReadonlyArray<Pair> = [
-  { from: "src/core/store/appender.ts", to: "src/core/repairs/requirement-gate.ts" },
-  { from: "src/core/store/partition-leave.ts", to: "src/core/board/session-paths.ts" },
+const PENDING_STORAGE_PAIRS: ReadonlyArray<NamedPair> = [
+  {
+    from: "src/core/store/appender.ts",
+    to: "src/core/repairs/requirement-gate.ts",
+    names: ["assertKindsAllowed"],
+  },
+  {
+    from: "src/core/store/partition-leave.ts",
+    to: "src/core/board/session-paths.ts",
+    names: ["clearSessionPaths"],
+  },
 ];
 
-/** Whether `pair` is one of {@link PENDING_STORAGE_PAIRS}. */
+/** Whether `pair` is one of {@link PENDING_STORAGE_PAIRS}, whatever names it takes. */
 function isPendingStoragePair(pair: Pair): boolean {
   return PENDING_STORAGE_PAIRS.some((listed) => samePair(listed, pair));
 }
@@ -3467,6 +3484,25 @@ function originalStorageOwners(tree: DoctorTree): (path: string) => string | und
 /** The pairs of a report by importer and effective target, sorted. */
 function storagePairs(pairs: ReadonlyArray<StorageRejected>): Pair[] {
   return pairs.map(({ from, effective }) => ({ from, to: effective })).toSorted(byImporter);
+}
+
+/**
+ * Every pair of `report` with the names its importer takes from the target,
+ * sorted: a type-only name is marked as such, so a pair that also takes a
+ * type, a namespace or a side effect differs from a pair that takes the
+ * listed value names alone.
+ */
+function storagePairsWithNames(tree: DoctorTree, report: StorageReport): NamedPair[] {
+  return [...report.unit, ...report.rest]
+    .map(({ from, to, effective }) => ({
+      from,
+      to: effective,
+      names: tree
+        .namesOf(from, to)
+        .map(({ name, typeOnly }) => (typeOnly ? `${TYPE_NAME_MARK}${name}` : name))
+        .toSorted(),
+    }))
+    .toSorted(byImporter);
 }
 
 const STORAGE_CATALOGUE = catalogue(
@@ -3654,6 +3690,36 @@ describe("the storage rule on synthetic trees", () => {
   });
 });
 
+describe("the names a listed storage pair takes", () => {
+  const listed: NamedPair = {
+    from: "src/core/store/digest.ts",
+    to: "src/core/topics/fold.ts",
+    names: ["foldTopics"],
+  };
+  const LISTED_IMPORT = `import { foldTopics } from "../topics/fold.ts";\n`;
+  const pairsOf = (text: string): NamedPair[] => {
+    const tree = storageTreeOf({ "src/core/store/digest.ts": `${text}export const x = 1;\n` });
+    return storagePairsWithNames(tree, storageDirections(tree));
+  };
+
+  test("the listed value name alone matches the listed pair", () => {
+    expect(pairsOf(LISTED_IMPORT)).toEqual([listed]);
+  });
+
+  test.each<[string, string]>([
+    ["an added type name", `import type { TopicFold } from "../topics/fold.ts";\n`],
+    ["a namespace import", `import * as fold from "../topics/fold.ts";\nexport const f = fold;\n`],
+    ["a side-effect import", `import "../topics/fold.ts";\n`],
+    ["a re-export of the listed name", `export { foldTopics } from "../topics/fold.ts";\n`],
+  ])("the listed pair with %s no longer matches", (_form, extra) => {
+    const found = pairsOf(`${LISTED_IMPORT}${extra}`);
+    expect(found.map(({ from, to }) => ({ from, to }))).toEqual([
+      { from: listed.from, to: listed.to },
+    ]);
+    expect(found).not.toEqual([listed]);
+  });
+});
+
 describe("the storage operations on the source tree", () => {
   const tree = sourceDoctorTree;
   const report = storageDirections(tree);
@@ -3668,9 +3734,9 @@ describe("the storage operations on the source tree", () => {
   });
 
   test("storage imports no domain code under the corrected ownership, the pending pairs aside", () => {
-    expect(
-      [...storagePairs(report.unit), ...storagePairs(report.rest)].toSorted(byImporter),
-    ).toEqual([...PENDING_STORAGE_PAIRS].toSorted(byImporter));
+    expect(storagePairsWithNames(tree, report)).toEqual(
+      [...PENDING_STORAGE_PAIRS].toSorted(byImporter),
+    );
   });
 
   test("under the original mapping the only further pairs are those of the four corrected files", () => {
