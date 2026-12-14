@@ -55,7 +55,7 @@ therefore kept apart, in `hist.blobWrites`.
 
 ## Actions
 
-`step` is one choice among fourteen named actions. Writer actions:
+`step` is one choice among thirteen named actions. Writer actions:
 `peek` (only under `EARLY_READ`), `acquire` (admission, then the clock
 lock and the read under it), `replace` (the reservation, the rename and
 the release), `publish` (the flush, then the blobs; under `LATE_CHECK`
@@ -187,7 +187,7 @@ tests/verification/store-append/traces.ts --write` rewrites every kept
 trace from its entry.
 For `restartStamps` and `replyOrder` the search uses `traceStep`, a
 choice among the actions of `step` that the situation needs, because a
-search over all fourteen actions needs far more samples to reach a
+search over all thirteen actions needs far more samples to reach a
 crash, a second writer and a delayed observation in order; every step of
 such a trace is a step of `step`, and the trace still starts from `init`.
 The tests re-derive every trace and compare it as data before any replay

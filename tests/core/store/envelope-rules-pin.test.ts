@@ -14,10 +14,11 @@
  *    the label, kind and sum rules, the depth bound, `isBlobRef`,
  *    `bodyChecksum` and the rules version. The check moved here from
  *    `src/core/store/envelope.ts` with the store engine; only its imports
- *    and the writer's record building changed, which the verdict corpus of
- *    `tests/contract/store-door/envelope-corpus.test.ts` proves (the same
- *    valid and invalid lines get the same verdicts), so the rules version
- *    did not move;
+ *    and the writer's record building changed, which the verdict corpus
+ *    `tests/contract/store-door/envelope-corpus.json`, checked by
+ *    `tests/contract/store-door/parity.test.ts`, proves (the same valid and
+ *    invalid lines get the same verdicts), so the rules version did not
+ *    move;
  *  - `src/core/integrity/digest.ts`, whole: `canonicalJson` and `sha256Hex`,
  *    the text a body's checksum is taken over and the hash;
  *  - `src/core/store/constants.ts`: `STORE_FORMAT_VERSION` (the only
