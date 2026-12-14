@@ -29,7 +29,7 @@ import { PULSE_WATCH_STATE_SCHEMA, pulseWatchFiles } from "../../src/core/pulse/
 import { initStore } from "../../src/core/store/store-init.ts";
 import { openStore, type StoreHandle } from "../../src/core/store/store-open.ts";
 import { vaultStoreRoot } from "../../src/core/store/store-paths.ts";
-import { processStartIdentity } from "../../src/core/store-migration/process-identity.ts";
+import { processStartIdentity } from "../../src/core/runtime/process-identity.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../../src/core/version.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 

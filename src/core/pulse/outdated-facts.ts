@@ -49,7 +49,7 @@ import { homedir, userInfo } from "node:os";
 import { basename, dirname, resolve } from "node:path";
 
 import { findVaultPointer } from "../brain/portability/pointer.ts";
-import { processStartIdentity } from "../store-migration/process-identity.ts";
+import { processStartIdentity } from "../runtime/process-identity.ts";
 import { pulseProjectAt } from "./identity.ts";
 
 /** What the page names of one outdated server besides its versions. */

@@ -11,7 +11,7 @@ import { join } from "node:path";
 
 import { acquireProcessLock, readProcessLockHolder } from "../../../src/core/store/process-lock.ts";
 import { STORE_LOCK_STALE_MS } from "../../../src/core/store/local-lock.ts";
-import { processStartIdentity } from "../../../src/core/store-migration/process-identity.ts";
+import { processStartIdentity } from "../../../src/core/runtime/process-identity.ts";
 import { makeStoreEnv, type StoreEnv } from "./fixtures/store-env.ts";
 
 let env: StoreEnv | undefined;

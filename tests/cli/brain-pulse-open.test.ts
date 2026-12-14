@@ -13,7 +13,7 @@ import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { chmodSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { processAlive } from "../../src/core/store-migration/holder-liveness.ts";
+import { processAlive } from "../../src/core/runtime/process-alive.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";

@@ -27,6 +27,7 @@ import {
   SHARED_GC_TIMER_ENV,
   SHARED_SERVER_SWITCH_ENV,
   SHARED_STAND_IN_ENV,
+  sharedLibcAvailable,
 } from "../../../core/serving/index.ts";
 import { discoverConfig, defaultConfigPath } from "../../../core/config.ts";
 import { noDesktopReason } from "../../../core/board/desktop.ts";
@@ -188,8 +189,7 @@ async function runAsSharedProcess(
     }
   }
   // The shared process's lock is a `flock` through the C library.
-  const { loadLibc } = await import("../../../core/serving/shared/libc.ts");
-  if ((await loadLibc()) === null) return null;
+  if (!(await sharedLibcAvailable())) return null;
   ok(`pulse watch: runs in the shared MCP process (socket ${paths.socket}); press Ctrl+C to stop`);
   return await runSharedProcess({
     paths,

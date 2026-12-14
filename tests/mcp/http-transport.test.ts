@@ -4,7 +4,8 @@ import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { JSONRPC_VERSION, PROTOCOL_VERSION, startHttp } from "../../src/mcp/index.ts";
+import { JSONRPC_VERSION, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { startHttp } from "../../src/core/serving/http.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import { mintAgentToken } from "../../src/core/brain/secrets/token-store.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";

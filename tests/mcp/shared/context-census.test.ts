@@ -114,7 +114,7 @@ const RAW_ENV_READS: Readonly<Record<string, number>> = {
   "src/core/secret-resolver.ts": 4,
   "src/core/store-migration/auto-removal.ts": 1,
   "src/core/store-migration/auto-state.ts": 2,
-  "src/core/store-migration/process-identity.ts": 2,
+  "src/core/runtime/process-identity.ts": 2,
   "src/core/store/store-location.ts": 1,
   "src/core/store/store-paths.ts": 1,
   "src/core/store/store-relocation.ts": 1,

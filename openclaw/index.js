@@ -9017,7 +9017,21 @@ var init_clock_store = __esm(() => {
   durableClocks = new Map;
 });
 
-// src/core/store-migration/process-identity.ts
+// src/core/runtime/process-alive.ts
+function processAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0)
+    return false;
+  if (pid === process.pid)
+    return true;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code === "EPERM";
+  }
+}
+
+// src/core/runtime/process-identity.ts
 import { spawnSync } from "node:child_process";
 import { readFileSync as readFileSync15 } from "node:fs";
 function linuxIdentity(pid) {
@@ -9078,28 +9092,16 @@ function processStartIdentity(pid, timeoutMs = QUERY_TIMEOUT_MS) {
     own = identity;
   return identity;
 }
+var QUERY_TIMEOUT_MS = 15000, STAT_STARTTIME_INDEX = 19, own;
+var init_process_identity = () => {};
+
+// src/core/store/holder-liveness.ts
 function identitiesNameTwoProcesses(recorded, current) {
   const before = /^linux:([^:]*):(\d+)$/.exec(recorded);
   const now = /^linux:([^:]*):(\d+)$/.exec(current);
   if (before === null || now === null)
     return true;
   return before[2] !== now[2] || before[1] !== "" && now[1] !== "";
-}
-var QUERY_TIMEOUT_MS = 15000, STAT_STARTTIME_INDEX = 19, own;
-var init_process_identity = () => {};
-
-// src/core/store-migration/holder-liveness.ts
-function processAlive(pid) {
-  if (!Number.isInteger(pid) || pid <= 0)
-    return false;
-  if (pid === process.pid)
-    return true;
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return error.code === "EPERM";
-  }
 }
 function holderLivenessOf(started, current) {
   if (started === undefined || started === null || current === null)
@@ -9108,22 +9110,19 @@ function holderLivenessOf(started, current) {
     return "alive";
   return identitiesNameTwoProcesses(started, current) ? "dead" : "unknown";
 }
-function holderLiveness(pid, started, identity = processStartIdentity) {
-  if (!processAlive(pid))
+function holderLiveness(pid, started, probes) {
+  if (!probes.alive(pid))
     return "dead";
   if (started === undefined || started === null)
     return "unknown";
-  return holderLivenessOf(started, identity(pid, QUERY_TIMEOUT_MS2));
+  return holderLivenessOf(started, probes.identity(pid, QUERY_TIMEOUT_MS2));
 }
-function gateHolderLiveness(gate, judge) {
+function gateHolderLiveness(gate, judge, probes) {
   if (judge === "cheap")
-    return processAlive(gate.pid) ? "unknown" : "dead";
-  return holderLiveness(gate.pid, gate.started);
+    return probes.alive(gate.pid) ? "unknown" : "dead";
+  return holderLiveness(gate.pid, gate.started, probes);
 }
 var QUERY_TIMEOUT_MS2 = 15000;
-var init_holder_liveness = __esm(() => {
-  init_process_identity();
-});
 
 // src/core/store/process-lock.ts
 import { readFileSync as readFileSync16, statSync as statSync13, unlinkSync as unlinkSync8, writeSync as writeSync4 } from "node:fs";
@@ -9161,7 +9160,7 @@ function abandoned(seen, now, unknownHolderIsLive) {
     return true;
   if (seen.kind === "unreadable")
     return now - seen.mtimeMs > STORE_LOCK_STALE_MS;
-  const liveness = holderLiveness(seen.holder.pid, seen.holder.started);
+  const liveness = holderLiveness(seen.holder.pid, seen.holder.started, HOLDER_PROBES);
   if (liveness === "dead")
     return true;
   if (liveness === "alive")
@@ -9177,15 +9176,18 @@ function processLockHeld(lockTarget, now = Date.now) {
   }
   return !abandoned(seen, now(), false);
 }
-var HOLDER_SUFFIX = ".holder";
+var HOLDER_PROBES, HOLDER_SUFFIX = ".holder";
 var init_process_lock = __esm(() => {
   init_sync_lockfile();
   init_fs_atomic();
   init_fs_lock();
   init_lock_wait_allowance();
-  init_holder_liveness();
   init_process_identity();
   init_local_lock();
+  HOLDER_PROBES = {
+    alive: (pid) => processAlive(pid),
+    identity: (pid, timeoutMs) => processStartIdentity(pid, timeoutMs)
+  };
 });
 
 // src/core/store/relocation-marker.ts
@@ -11154,18 +11156,22 @@ function refusalHolder(gate) {
   if (known !== undefined && now - known.at >= 0 && now - known.at < HOLDER_TTL_MS) {
     return known.holder;
   }
-  const liveness = gateHolderLiveness(gate, judge);
+  const liveness = gateHolderLiveness(gate, judge, HOLDER_PROBES2);
   const holder = liveness === "alive" ? GATE_HOLDER.running : liveness === "dead" ? GATE_HOLDER.stopped : GATE_HOLDER.unknown;
   if (HOLDERS.size >= NAMES_LIMIT)
     HOLDERS.clear();
   HOLDERS.set(key, { at: now, holder });
   return holder;
 }
-var GATE_FILE = "migration-gate.json", PROGRESS_FILE = "migration-gate-progress.json", MIGRATION_GATE_NEXT_COMMAND = "o2b brain migrate-store --resume", ROLLBACK_GATE_NEXT_COMMAND = "o2b brain migrate-store --rollback", REMOVAL_GATE_NEXT_COMMAND = "o2b brain migrate-store --remove-legacy", GATE_RUN_KIND, RUN_NAME, RUN_COMMAND, GATE_RETRY, GATE_HOLDER, FORCE_RELEASE_GATE_COMMAND = "o2b brain migrate-store --force-release-gate", MigrationInProgressError, resolveCount = 0, statCount = 0, READ_ATTEMPTS = 3, READ_RETRY_MS = 25, UNREADABLE_GATE, holderScope = null, NAMES, NAMES_LIMIT = 64, HOLDER_TTL_MS = 5000, HOLDERS, JUDGE, REFUSALS;
+var HOLDER_PROBES2, GATE_FILE = "migration-gate.json", PROGRESS_FILE = "migration-gate-progress.json", MIGRATION_GATE_NEXT_COMMAND = "o2b brain migrate-store --resume", ROLLBACK_GATE_NEXT_COMMAND = "o2b brain migrate-store --rollback", REMOVAL_GATE_NEXT_COMMAND = "o2b brain migrate-store --remove-legacy", GATE_RUN_KIND, RUN_NAME, RUN_COMMAND, GATE_RETRY, GATE_HOLDER, FORCE_RELEASE_GATE_COMMAND = "o2b brain migrate-store --force-release-gate", MigrationInProgressError, resolveCount = 0, statCount = 0, READ_ATTEMPTS = 3, READ_RETRY_MS = 25, UNREADABLE_GATE, holderScope = null, NAMES, NAMES_LIMIT = 64, HOLDER_TTL_MS = 5000, HOLDERS, JUDGE, REFUSALS;
 var init_migration_gate = __esm(() => {
   init_fs_atomic();
   init_platform_dirs();
-  init_holder_liveness();
+  init_process_identity();
+  HOLDER_PROBES2 = {
+    alive: (pid) => processAlive(pid),
+    identity: (pid, timeoutMs) => processStartIdentity(pid, timeoutMs)
+  };
   GATE_RUN_KIND = Object.freeze({
     migration: "migration",
     rollback: "rollback",

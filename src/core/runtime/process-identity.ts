@@ -16,6 +16,11 @@
  * tool is missing, access is denied); callers treat that as "cannot tell"
  * and never as proof either way. Only comparisons on one machine matter:
  * the gate file is device-local and never syncs.
+ *
+ * This is the look at a running process, host code. The rule that judges a
+ * recorded holder from two identities lies in storage
+ * (`core/store/holder-liveness.ts`), which takes this reader as an explicit
+ * probe; the signal probe alone lies in `process-alive.ts` beside this file.
  */
 
 import { spawnSync } from "node:child_process";
@@ -110,22 +115,4 @@ export function processStartIdentity(
   }
   if (pid === process.pid) own = identity;
   return identity;
-}
-
-/**
- * Whether two start identities that are not equal name two processes.
- * They do, unless one of them is incomplete: a Linux identity whose boot
- * id could not be read (`linux::<ticks>`, {@link linuxIdentity}) beside
- * one that carries it with the same start ticks. One process reads each
- * form on one machine (a holder in a container that hides the boot id, a
- * waiter outside it), and there the missing part alone may explain the
- * difference. The start ticks still tell two processes apart, so two that
- * differ name two processes in any boot; only equal ticks beside a boot
- * id one side lacks cannot be compared.
- */
-export function identitiesNameTwoProcesses(recorded: string, current: string): boolean {
-  const before = /^linux:([^:]*):(\d+)$/.exec(recorded);
-  const now = /^linux:([^:]*):(\d+)$/.exec(current);
-  if (before === null || now === null) return true;
-  return before[2] !== now[2] || (before[1] !== "" && now[1] !== "");
 }

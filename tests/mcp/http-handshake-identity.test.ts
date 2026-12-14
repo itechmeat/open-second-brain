@@ -17,7 +17,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { startHttp, type HttpServerHandle } from "../../src/mcp/index.ts";
+import { startHttp, type HttpServerHandle } from "../../src/core/serving/http.ts";
 import { serveStdioFromString } from "../../src/core/serving/stdio.ts";
 import { bootstrapBrain } from "../../src/core/brain/init.ts";
 import { mintAgentToken } from "../../src/core/brain/secrets/token-store.ts";

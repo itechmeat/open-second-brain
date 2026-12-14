@@ -589,7 +589,6 @@
         "core/paths",
         "core/rules",
         "core/store",
-        "core/store-migration",
         "core/text"
       ]
     },
@@ -740,7 +739,6 @@
         "core/search",
         "core/sources",
         "core/store",
-        "core/store-migration",
         "core/surface",
         "core/text",
         "core/topics",
@@ -1030,7 +1028,6 @@
         "core/serving",
         "core/sources",
         "core/store",
-        "core/store-migration",
         "core/surface",
         "core/text",
         "core/topics",

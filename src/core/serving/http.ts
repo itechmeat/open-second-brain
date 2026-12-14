@@ -21,22 +21,19 @@
  * supervisor nothing about which state it is in.
  */
 
+import { DRAIN_STATE, type DrainOutcome } from "./drain-state.ts";
+import { INVALID_REQUEST, PARSE_ERROR, type JsonRpcResponse } from "./json-rpc.ts";
+import type { McpFaultCounts } from "./serving-types.ts";
 import {
-  DRAIN_STATE,
-  INVALID_REQUEST,
-  PARSE_ERROR,
   requireAssembly,
   TRANSPORT_NAME,
-  type DrainOutcome,
-  type JsonRpcResponse,
   type McpAssembly,
   type McpEndpoint,
-  type McpFaultCounts,
   type RequestIdentity,
   type TransportResponses,
   type TransportRuntime,
   type TransportServerContext,
-} from "./index.ts";
+} from "./transport-contract.ts";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { once } from "node:events";

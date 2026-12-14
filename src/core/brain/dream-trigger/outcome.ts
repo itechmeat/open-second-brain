@@ -48,7 +48,7 @@ import {
   DREAM_TRIGGER_RETRY_CAP_MS,
   type DreamRunBy,
 } from "./constants.ts";
-import { processAlive } from "../../store-migration/holder-liveness.ts";
+import { processAlive } from "../../runtime/process-alive.ts";
 import {
   OPERATION,
   resolveSafeguardTimeoutMs,

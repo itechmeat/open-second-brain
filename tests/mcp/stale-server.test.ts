@@ -32,7 +32,7 @@ import { MCPError } from "../../src/mcp/protocol.ts";
 import * as o2bCommand from "../../src/core/maintenance/o2b-command.ts";
 import { installedVerdict } from "../../src/core/install/installed-version.ts";
 import { outdatedServersDir } from "../../src/core/pulse/outdated-marks.ts";
-import { processStartIdentity } from "../../src/core/store-migration/process-identity.ts";
+import { processStartIdentity } from "../../src/core/runtime/process-identity.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { installCli } from "../../src/cli/install-cli.ts";
 import {

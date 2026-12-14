@@ -49,8 +49,9 @@ import {
   type PulseWatchState,
 } from "../../../src/core/pulse/watch-state.ts";
 import { pulseWatchModule } from "../../../src/core/serving/shared/watch-module.ts";
-import { holderLiveness } from "../../../src/core/store-migration/holder-liveness.ts";
-import { processStartIdentity } from "../../../src/core/store-migration/process-identity.ts";
+import { processAlive } from "../../../src/core/runtime/process-alive.ts";
+import { processStartIdentity } from "../../../src/core/runtime/process-identity.ts";
+import { holderLiveness } from "../../../src/core/store/holder-liveness.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import type { TestStore } from "../../helpers/test-store.ts";
 import { withChangeText } from "./fixtures/change-text.ts";
@@ -505,7 +506,10 @@ describe("one service per store, with no heartbeat", () => {
  * read, else a file written within three intervals (five minutes at least).
  */
 function olderReaderRuns(state: PulseWatchState, writtenAt: number | null, now: number): boolean {
-  const liveness = holderLiveness(state.pid, state.started);
+  const liveness = holderLiveness(state.pid, state.started, {
+    alive: processAlive,
+    identity: processStartIdentity,
+  });
   if (liveness === "dead") return false;
   if (liveness === "alive") return true;
   if (writtenAt === null) return false;

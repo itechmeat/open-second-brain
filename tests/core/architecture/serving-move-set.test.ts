@@ -13,7 +13,10 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 
+import type ts from "typescript";
+
 import { buildGraph } from "../../../scripts/boundaries/graph.ts";
+import { loadReach } from "../../helpers/load-reach.ts";
 
 const ROOT = resolve(import.meta.dir, "..", "..", "..");
 const SHARED_DIR = "src/mcp/shared";
@@ -30,6 +33,7 @@ const ENTRY_RE = /^src\/(cli|mcp|openclaw)\//;
 const DOOR = "src/core/serving/index.ts";
 /** What the door must never load (design, Decision 1, "In-place preparation"). */
 const HEAVY_EXTERNALS: ReadonlyArray<string> = ["node:http", "node:net", "bun:ffi"];
+/** The edges a module may evaluate at run time, lazy operations included. */
 const RUNTIME_KINDS: ReadonlySet<string> = new Set(["value", "dynamic"]);
 
 function moveSet(): ReadonlySet<string> {
@@ -57,17 +61,21 @@ describe("the projected move set", () => {
 });
 
 describe("the serving door", () => {
-  const graph = buildGraph(ROOT);
+  const sources = new Map<string, ts.SourceFile>();
+  const graph = buildGraph(ROOT, { visit: (path, source) => sources.set(path, source) });
 
-  /** Every file and external module the door loads at run time. */
-  function runtimeReach(): Set<string> {
+  /**
+   * Every file and external module the door reaches through edges of the
+   * given kinds, followed transitively.
+   */
+  function reachThrough(kinds: ReadonlySet<string>): Set<string> {
     const seen = new Set<string>();
     const queue = [DOOR];
     while (queue.length > 0) {
       const next = queue.pop()!;
       for (const edge of graph.edges) {
         if (edge.from !== next || seen.has(edge.to)) continue;
-        if (!edge.kinds.some((kind) => RUNTIME_KINDS.has(kind))) continue;
+        if (!edge.kinds.some((kind) => kinds.has(kind))) continue;
         seen.add(edge.to);
         if (!edge.external) queue.push(edge.to);
       }
@@ -75,10 +83,23 @@ describe("the serving door", () => {
     return seen;
   }
 
+  /*
+   * Loading the door evaluates its static imports and the dynamic imports
+   * that run when a reached file loads. The heavy parts of the unit sit
+   * behind the literal dynamic imports of its lazy operations, which run
+   * only when an operation is called, so the weight is held over that
+   * load reach.
+   */
   test("loads lightweight facts only: no entry file, no listener, no FFI", () => {
-    const reach = runtimeReach();
+    const reach = loadReach(graph, DOOR, (path) => sources.get(path) ?? null);
     expect(reach.size).toBeGreaterThan(0);
     expect([...reach].filter((to) => ENTRY_RE.test(to))).toEqual([]);
     expect(HEAVY_EXTERNALS.filter((name) => reach.has(name))).toEqual([]);
+  });
+
+  test("reaches no entry file even through its lazy operations", () => {
+    const reach = reachThrough(RUNTIME_KINDS);
+    expect(reach.size).toBeGreaterThan(0);
+    expect([...reach].filter((to) => ENTRY_RE.test(to))).toEqual([]);
   });
 });

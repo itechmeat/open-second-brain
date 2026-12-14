@@ -28,7 +28,9 @@ import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import type { StoreHandle } from "../store/store-open.ts";
-import { holderLiveness } from "../store-migration/holder-liveness.ts";
+import { processAlive } from "../runtime/process-alive.ts";
+import { processStartIdentity } from "../runtime/process-identity.ts";
+import { holderLiveness, type HolderProbes } from "../store/holder-liveness.ts";
 import { pulseWakeHeld } from "./web-wake.ts";
 import {
   PULSE_STATE_DIR,
@@ -36,6 +38,12 @@ import {
   PULSE_WATCH_LOG_FILE,
   PULSE_WATCH_STATE_FILE,
 } from "./constants.ts";
+
+/** The two looks at a running process the liveness rule of storage judges a holder with. */
+const HOLDER_PROBES: HolderProbes = {
+  alive: (pid) => processAlive(pid),
+  identity: (pid, timeoutMs) => processStartIdentity(pid, timeoutMs),
+};
 
 /** The schema of the state file. */
 export const PULSE_WATCH_STATE_SCHEMA = 1;
@@ -192,7 +200,7 @@ export function pulseWatchServiceRuns(
   channelHeld?: () => boolean,
 ): boolean {
   if (state.pid === process.pid) return RUNNING_HERE.has(state.instance);
-  const liveness = holderLiveness(state.pid, state.started);
+  const liveness = holderLiveness(state.pid, state.started, HOLDER_PROBES);
   if (liveness === "dead") return false;
   if (liveness === "alive") return true;
   return freshEnough(state, writtenAt, now) || channelHeld?.() === true;
@@ -273,10 +281,10 @@ export const PULSE_WATCH_KILL_WAIT_MS = 2000;
 function endsWithin(pid: number, started: string | null, waitMs: number): boolean {
   const from = performance.now();
   while (performance.now() - from < waitMs) {
-    if (holderLiveness(pid, started) === "dead") return true;
+    if (holderLiveness(pid, started, HOLDER_PROBES) === "dead") return true;
     Bun.sleepSync(50);
   }
-  return holderLiveness(pid, started) === "dead";
+  return holderLiveness(pid, started, HOLDER_PROBES) === "dead";
 }
 
 /**
@@ -285,7 +293,7 @@ function endsWithin(pid: number, started: string | null, waitMs: number): boolea
  * the signal was sent.
  */
 function signalConfirmed(pid: number, started: string | null, signal: NodeJS.Signals): boolean {
-  if (holderLiveness(pid, started) !== "alive") return false;
+  if (holderLiveness(pid, started, HOLDER_PROBES) !== "alive") return false;
   try {
     // The instant between the confirmation above and this signal is accepted:
     // a pid reused in it is the one case the start identity cannot rule out.
@@ -314,7 +322,7 @@ export function stopPulseWatchService(
   const { pid, started } = state;
   if (pid === process.pid) return { kind: "unconfirmed", pid };
   if (!signalConfirmed(pid, started, "SIGTERM")) {
-    return holderLiveness(pid, started) === "dead"
+    return holderLiveness(pid, started, HOLDER_PROBES) === "dead"
       ? { kind: "none" }
       : { kind: "unconfirmed", pid };
   }
@@ -327,7 +335,7 @@ export function stopPulseWatchService(
     }
     return { kind: "still-running", pid };
   }
-  return holderLiveness(pid, started) === "dead"
+  return holderLiveness(pid, started, HOLDER_PROBES) === "dead"
     ? { kind: "stopped", pid, killed: false }
     : { kind: "still-running", pid };
 }

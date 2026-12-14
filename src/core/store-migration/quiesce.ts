@@ -19,7 +19,7 @@
  * read at all is refused until it can. A run opens only the gate it holds.
  *
  * The gate records its holder's pid and start identity
- * (`process-identity.ts`). A live pid whose start identity differs from
+ * (`core/runtime/process-identity.ts`). A live pid whose start identity differs from
  * the recorded one belongs to an unrelated process that reused the pid of
  * a crashed run, so the gate is stale. When the identity cannot be told
  * (a gate from an older release, a query that failed) a live pid counts
@@ -54,9 +54,16 @@ import {
   releaseMigrationGate,
 } from "../migration-gate.ts";
 import { acquireDirLock, STORE_LOCK_STALE_MS } from "../store/local-lock.ts";
-import { gateHolderLiveness } from "./holder-liveness.ts";
-import { processStartIdentity } from "./process-identity.ts";
+import { processAlive } from "../runtime/process-alive.ts";
+import { processStartIdentity } from "../runtime/process-identity.ts";
+import { gateHolderLiveness, type HolderProbes } from "../store/holder-liveness.ts";
 import { sameVaultPath } from "./removal-marker.ts";
+
+/** The two looks at a running process the liveness rule of storage judges a holder with. */
+const HOLDER_PROBES: HolderProbes = {
+  alive: (pid) => processAlive(pid),
+  identity: (pid, timeoutMs) => processStartIdentity(pid, timeoutMs),
+};
 
 /** The default settle period, in milliseconds. */
 export const MIGRATION_SETTLE_MS = 2000;
@@ -97,12 +104,12 @@ export class MigrationGateBusyError extends Error {
  * same process. A pid reused by another process is not the holder.
  */
 export function holderMayRun(gate: MigrationGate): boolean {
-  return gateHolderLiveness(gate, "exact") !== "dead";
+  return gateHolderLiveness(gate, "exact", HOLDER_PROBES) !== "dead";
 }
 
 /** Whether the process that took `gate` is running: pid alive, same start identity. */
 function holderProvablyRuns(gate: MigrationGate): boolean {
-  return gateHolderLiveness(gate, "exact") === "alive";
+  return gateHolderLiveness(gate, "exact", HOLDER_PROBES) === "alive";
 }
 
 /** How {@link holdGateFor} treats a same-vault gate whose holder has died. */

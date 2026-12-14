@@ -31,9 +31,21 @@ import {
   type RollbackSeen,
   type RunSeen,
 } from "./gate-decision.ts";
-import { gateHolderLiveness, type HolderJudge } from "./holder-liveness.ts";
+import { processAlive } from "../runtime/process-alive.ts";
+import { processStartIdentity } from "../runtime/process-identity.ts";
+import {
+  gateHolderLiveness,
+  type HolderJudge,
+  type HolderProbes,
+} from "../store/holder-liveness.ts";
 import { MIGRATION_RUN_PREFIX } from "./quiesce.ts";
 import { sameVaultPath } from "./removal-marker.ts";
+
+/** The two looks at a running process the liveness rule of storage judges a holder with. */
+const HOLDER_PROBES: HolderProbes = {
+  alive: (pid) => processAlive(pid),
+  identity: (pid, timeoutMs) => processStartIdentity(pid, timeoutMs),
+};
 
 /** The prefix of a rollback's gate run id. */
 export const ROLLBACK_RUN_PREFIX = "rollback-";
@@ -60,7 +72,7 @@ export function gateSeen(
     : gate.run_id.startsWith(ROLLBACK_RUN_PREFIX)
       ? "rollback"
       : "removal";
-  const holder = gateHolderLiveness(gate, judge);
+  const holder = gateHolderLiveness(gate, judge, HOLDER_PROBES);
   const since = Date.parse(gate.since);
   const aged =
     !Number.isFinite(since) || now.getTime() - since > AUTO_MIGRATION_LIVE_PID_CEILING_MS;

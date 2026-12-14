@@ -33,8 +33,8 @@ import { runCli } from "../helpers/run-cli.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 import type { TestStore } from "../helpers/test-store.ts";
 import { PULSE_WATCH_STATE_SCHEMA, pulseWatchFiles } from "../../src/core/pulse/watch-state.ts";
-import { processAlive } from "../../src/core/store-migration/holder-liveness.ts";
-import { processStartIdentity } from "../../src/core/store-migration/process-identity.ts";
+import { processAlive } from "../../src/core/runtime/process-alive.ts";
+import { processStartIdentity } from "../../src/core/runtime/process-identity.ts";
 import { until } from "../core/pulse/fixtures/watch.ts";
 import { cliMachine, spawnWatch, stopPid, type CliMachine } from "./fixtures/pulse-watch.ts";
 

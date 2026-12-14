@@ -3,7 +3,8 @@
  * shared MCP process import (the shared process never imports the CLI).
  */
 
-import type { RuntimeCapabilityWindow, ToolScope } from "../index.ts";
+import type { ToolScope } from "../scopes.ts";
+import type { RuntimeCapabilityWindow } from "../serving-types.ts";
 import type { HarnessId } from "../../brain/scoped-rules.ts";
 import type { InstallTargetId } from "../../runtime/host-facts.ts";
 

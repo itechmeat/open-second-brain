@@ -16,7 +16,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { startHttp, type HttpServerHandle } from "../../src/mcp/index.ts";
+import { startHttp, type HttpServerHandle } from "../../src/core/serving/http.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
 import {
   MCP_TOKENS_REQUIRED_CONFIG_KEY,

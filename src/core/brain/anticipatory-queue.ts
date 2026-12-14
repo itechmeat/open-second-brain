@@ -69,9 +69,17 @@ import {
 } from "node:fs";
 import { join, resolve } from "node:path";
 
-import { gateHolderLiveness } from "../store-migration/holder-liveness.ts";
+import { processAlive } from "../runtime/process-alive.ts";
+import { processStartIdentity } from "../runtime/process-identity.ts";
+import { gateHolderLiveness, type HolderProbes } from "../store/holder-liveness.ts";
 import { acquireProcessLock, readProcessLockHolder } from "../store/process-lock.ts";
 import { storesStateDir } from "../store/store-paths.ts";
+
+/** The two looks at a running process the liveness rule of storage judges a holder with. */
+const HOLDER_PROBES: HolderProbes = {
+  alive: (pid) => processAlive(pid),
+  identity: (pid, timeoutMs) => processStartIdentity(pid, timeoutMs),
+};
 
 /** A pending refresh, as the hook captured it: the event's own `now`. */
 export interface AnticipatoryRefreshRequest {
@@ -233,6 +241,7 @@ export function anticipatoryWorkerWanted(vault: string): boolean {
     const liveness = gateHolderLiveness(
       seen.holder,
       process.platform === "win32" ? "cheap" : "exact",
+      HOLDER_PROBES,
     );
     if (liveness === "dead") return true;
     return Date.now() - seen.holder.at > ANTICIPATORY_WORKER_STALE_MS;

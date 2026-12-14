@@ -24,7 +24,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { startHttp, type HttpServerHandle } from "../../src/mcp/index.ts";
+import { startHttp, type HttpServerHandle } from "../../src/core/serving/http.ts";
 import { FEEDBACK_TOOLS } from "../../src/mcp/brain/feedback-tools.ts";
 import { EXPIRE_TOOL } from "../../src/mcp/brain/expire-tools.ts";
 import { INGEST_TOOLS } from "../../src/mcp/brain/ingest-tools.ts";

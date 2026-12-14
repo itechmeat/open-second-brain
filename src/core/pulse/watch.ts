@@ -97,7 +97,7 @@ import { atomicWriteText } from "../fs-atomic.ts";
 import { o2bCommand, spawnSelfDetached } from "../maintenance/o2b-command.ts";
 import { LockBusyError, withLocalLock, withLockWaitCap } from "../store/local-lock.ts";
 import type { StoreHandle } from "../store/store-open.ts";
-import { processStartIdentity } from "../store-migration/process-identity.ts";
+import { processStartIdentity } from "../runtime/process-identity.ts";
 import { pulsePageFile, pulsePageLocation, refreshPulsePage } from "../view/pulse-page.ts";
 import { processDirsEnv } from "../platform-dirs.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../version.ts";

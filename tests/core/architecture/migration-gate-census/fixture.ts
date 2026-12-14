@@ -31,7 +31,7 @@ import { BRAIN_CONFIDENCE, BRAIN_PREFERENCE_STATUS } from "../../../../src/core/
 import { resetVaultIdentityPins } from "../../../../src/core/brain/vault-identity.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { migrationGatePath } from "../../../../src/core/migration-gate.ts";
-import { processStartIdentity } from "../../../../src/core/store-migration/process-identity.ts";
+import { processStartIdentity } from "../../../../src/core/runtime/process-identity.ts";
 import { STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
 import {
   makeMigrationBench,

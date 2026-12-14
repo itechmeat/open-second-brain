@@ -8,11 +8,11 @@
  * refreshes it while the thread is busy): a long holder would lose it, and
  * the next holder would then run beside it. The holder is judged by its
  * process instead, with the rule the migration gate uses
- * (`store-migration/holder-liveness.ts`):
+ * (`store/holder-liveness.ts`):
  *
  *  - The lock is a file created exclusively (`tryCreateLockFile`) that
  *    records the holder's pid, its start identity
- *    (`store-migration/process-identity.ts`), when it was taken and a
+ *    (`runtime/process-identity.ts`), when it was taken and a
  *    random token.
  *  - A holder whose process is gone, or whose pid now names another
  *    process, is taken over at once.
@@ -51,9 +51,16 @@ import {
   lockWaitAllowanceNote,
   spendLockWait,
 } from "../lock-wait-allowance.ts";
-import { holderLiveness } from "../store-migration/holder-liveness.ts";
-import { processStartIdentity } from "../store-migration/process-identity.ts";
+import { processAlive } from "../runtime/process-alive.ts";
+import { processStartIdentity } from "../runtime/process-identity.ts";
+import { holderLiveness, type HolderProbes } from "./holder-liveness.ts";
 import { STORE_LOCK_STALE_MS, withLocalLock } from "./local-lock.ts";
+
+/** The two looks at a running process the liveness rule of storage judges a holder with. */
+const HOLDER_PROBES: HolderProbes = {
+  alive: (pid) => processAlive(pid),
+  identity: (pid, timeoutMs) => processStartIdentity(pid, timeoutMs),
+};
 
 /** Suffix of the holder file beside the lock target. */
 const HOLDER_SUFFIX = ".holder";
@@ -147,7 +154,7 @@ function abandoned(seen: HolderSeen, now: number, unknownHolderIsLive: boolean):
   if (seen.kind === "absent") return true;
   // A record being written, or one that is not a record: the age rule.
   if (seen.kind === "unreadable") return now - seen.mtimeMs > STORE_LOCK_STALE_MS;
-  const liveness = holderLiveness(seen.holder.pid, seen.holder.started);
+  const liveness = holderLiveness(seen.holder.pid, seen.holder.started, HOLDER_PROBES);
   if (liveness === "dead") return true;
   if (liveness === "alive") return false;
   return !unknownHolderIsLive && now - seen.holder.at > STORE_LOCK_STALE_MS;

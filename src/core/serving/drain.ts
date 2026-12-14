@@ -29,7 +29,7 @@ import {
   type DrainOutcome,
   type DrainState,
   type InFlightRequest,
-} from "./index.ts";
+} from "./drain-state.ts";
 
 /** How long a drain waits for in-flight work before it gives up, in ms. */
 export const DEFAULT_DRAIN_DEADLINE_MS = 10_000;

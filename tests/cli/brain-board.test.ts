@@ -25,7 +25,7 @@ import { writeVaultPointer } from "../../src/core/brain/portability/pointer.ts";
 import { EGRESS_REDACTION_NOTICE } from "../../src/core/egress/guard.ts";
 import { holdMigrationGate, releaseMigrationGate } from "../../src/core/migration-gate.ts";
 import { REDACTION_PLACEHOLDER } from "../../src/core/redactor.ts";
-import { processStartIdentity } from "../../src/core/store-migration/process-identity.ts";
+import { processStartIdentity } from "../../src/core/runtime/process-identity.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { FAKE_VENDOR_KEY } from "../helpers/fake-credentials.ts";
 import { runCli, type RunResult } from "../helpers/run-cli.ts";

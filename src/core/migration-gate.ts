@@ -32,7 +32,19 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 
 import { atomicWriteFileSync, sleepSync } from "./fs-atomic.ts";
 import { processDirsEnv, stateRootDir, type PlatformDirsEnv } from "./platform-dirs.ts";
-import { gateHolderLiveness, type HolderJudge } from "./store-migration/holder-liveness.ts";
+import { processAlive } from "./runtime/process-alive.ts";
+import { processStartIdentity } from "./runtime/process-identity.ts";
+import {
+  gateHolderLiveness,
+  type HolderJudge,
+  type HolderProbes,
+} from "./store/holder-liveness.ts";
+
+/** The two looks at a running process the liveness rule of storage judges a holder with. */
+const HOLDER_PROBES: HolderProbes = {
+  alive: (pid) => processAlive(pid),
+  identity: (pid, timeoutMs) => processStartIdentity(pid, timeoutMs),
+};
 
 /** What the gate file holds. */
 export interface MigrationGate {
@@ -43,7 +55,7 @@ export interface MigrationGate {
   /** Process id of the run holding the gate. */
   readonly pid: number;
   /**
-   * The start identity of that process (`store-migration/process-identity.ts`),
+   * The start identity of that process (`runtime/process-identity.ts`),
    * so a pid reused by an unrelated process is told apart from the holder.
    * Absent in a gate written by an older release.
    */
@@ -698,7 +710,7 @@ function refusalHolder(gate: MigrationGate): GateHolder {
   if (known !== undefined && now - known.at >= 0 && now - known.at < HOLDER_TTL_MS) {
     return known.holder;
   }
-  const liveness = gateHolderLiveness(gate, judge);
+  const liveness = gateHolderLiveness(gate, judge, HOLDER_PROBES);
   const holder =
     liveness === "alive"
       ? GATE_HOLDER.running

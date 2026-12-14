@@ -40,7 +40,7 @@ import {
 } from "../fs-atomic.ts";
 import { o2bCommand, spawnSelfDetached } from "../maintenance/o2b-command.ts";
 import { autoMigrationStateDir, printable, reportableText } from "./auto-state.ts";
-import { processAlive } from "./holder-liveness.ts";
+import { processAlive } from "../runtime/process-alive.ts";
 import { STORE_VAULT_DIR } from "../store/constants.ts";
 import { cohortRecordsInFlight } from "./cohort-in-flight.ts";
 import { openMigrationStore, recordOwnSwitchCut, safeAgent } from "./migrate.ts";

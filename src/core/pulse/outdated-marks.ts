@@ -73,12 +73,9 @@ import { join } from "node:path";
 import { readOwnRegularFile } from "../board/regular-file.ts";
 import { atomicWriteText } from "../fs-atomic.ts";
 import type { StoreHandle } from "../store/store-open.ts";
-import {
-  holderLivenessOf,
-  processAlive,
-  type HolderLiveness,
-} from "../store-migration/holder-liveness.ts";
-import { processStartIdentity } from "../store-migration/process-identity.ts";
+import { processAlive } from "../runtime/process-alive.ts";
+import { processStartIdentity } from "../runtime/process-identity.ts";
+import { holderLivenessOf, type HolderLiveness } from "../store/holder-liveness.ts";
 import { PULSE_OUTDATED_SERVERS_DIR, PULSE_STATE_DIR } from "./constants.ts";
 import {
   NO_SERVER_FACTS,
