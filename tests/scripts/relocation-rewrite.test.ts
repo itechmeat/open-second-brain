@@ -33,38 +33,36 @@ const USER_BEFORE = [
 
 const DOOR_SPEC = `"../core/sessions/index.ts"`;
 const INNER_SPEC = `"../core/sessions/read.ts"`;
-const USER_AFTER = [
-  `import { read } from ${DOOR_SPEC};`,
-  `import { read as r2, hidden } from ${INNER_SPEC};`,
-  `import def, { read as r3 } from ${INNER_SPEC};`,
-  `import * as ns from ${INNER_SPEC};`,
-  `import type { Shape } from ${DOOR_SPEC};`,
-  `import { type Shape as S2 } from ${DOOR_SPEC};`,
-  `import { typed } from ${INNER_SPEC};`,
-  `import type { typed as T3 } from ${DOOR_SPEC};`,
-  `export { read as reread } from ${DOOR_SPEC};`,
-  `export * from ${INNER_SPEC};`,
-  `const lazy = () => import(${INNER_SPEC});`,
-  `type X = import(${INNER_SPEC}).Shape;`,
-  `import ${INNER_SPEC};`,
+const KEPT_USER = `kept on shim: src/cli/user.ts -> ${OLD}`;
+
+/** Statements the door serves: named bindings it forwards unchanged, values as values. */
+const SERVED_BEFORE = [
+  `import { read } from "./read.ts";`,
+  `import { read as r2 } from "./read.ts";`,
+  `import type { Shape } from "./read.ts";`,
+  `import { type Shape as S2 } from "./read.ts";`,
+  `import type { typed as T3 } from "./read.ts";`,
+  `export { read as reread } from "./read.ts";`,
   ``,
 ].join("\n");
+const SERVED_AFTER = SERVED_BEFORE.replaceAll(`"./read.ts"`, DOOR_SPEC);
 
 const INSIDE = `import { read } from "../../cli/read.ts";\nexport const inside = read;\n`;
 const TEST_FILE = `import { read } from "../src/cli/read.ts";\nimport type { Shape } from "../src/cli/read.ts";\n`;
 const SCRIPT = `import { read } from "../src/cli/read.ts";\nexport const s = read;\n`;
 
-function movedTree(declared = true): string {
-  const files: Record<string, string> = {
+function movedTree(declared = true, files: Record<string, string> = {}): string {
+  const all: Record<string, string> = {
     [OLD]: MOVED,
     "src/cli/user.ts": USER_BEFORE,
     "src/core/sessions/inner.ts": INSIDE,
     "tests/read.test.ts": TEST_FILE,
     "scripts/tool.ts": SCRIPT,
     "src/core/sessions/index.ts": DOOR,
+    ...files,
   };
-  if (declared) files["src/core/sessions/module.json"] = DECLARATION;
-  const root = tree(files);
+  if (declared) all["src/core/sessions/module.json"] = DECLARATION;
+  const root = tree(all);
   const move = run(root, "move", plan([OLD, NEW]));
   expect(move.report.refusals).toEqual([]);
   return root;
@@ -79,29 +77,106 @@ function edgesTo(root: string, target: string): string[] {
 }
 
 describe("rewrite", () => {
-  test("every form, statement by statement, between the door and the inner file", () => {
+  test("inside the module the new path, outside the door, and a mixed importer keeps the shim", () => {
     const root = movedTree();
     const result = run(root, "rewrite", plan([OLD, NEW]));
     expect(result.report.refusals).toEqual([]);
     expect(result.exitCode).toBe(0);
-    expect(readTree(root, "src/cli/user.ts")).toBe(USER_AFTER);
+    expect(readTree(root, "src/cli/user.ts")).toBe(USER_BEFORE);
     expect(readTree(root, "src/core/sessions/inner.ts")).toBe(
       INSIDE.replace("../../cli/read.ts", "./read.ts"),
     );
     expect(readTree(root, "tests/read.test.ts")).toBe(
-      TEST_FILE.replaceAll("../src/cli/read.ts", "../src/core/sessions/read.ts"),
+      TEST_FILE.replaceAll("../src/cli/read.ts", "../src/core/sessions/index.ts"),
     );
     expect(readTree(root, "scripts/tool.ts")).toBe(
-      SCRIPT.replace("../src/cli/read.ts", "../src/core/sessions/read.ts"),
+      SCRIPT.replace("../src/cli/read.ts", "../src/core/sessions/index.ts"),
     );
-    expect(result.report.notes).toEqual([`inner edge kept: src/cli/user.ts -> ${NEW}`]);
+    expect(result.report.notes).toEqual([KEPT_USER]);
     expect(result.report.edited).toEqual([
       { path: "scripts/tool.ts", replacements: 1 },
-      { path: "src/cli/user.ts", replacements: 13 },
       { path: "src/core/sessions/inner.ts", replacements: 1 },
       { path: "tests/read.test.ts", replacements: 2 },
     ]);
+    expect(edgesTo(root, OLD)).toEqual(["src/cli/user.ts"]);
+  });
+
+  test("an outside importer the door serves in every statement takes the door in each", () => {
+    const root = movedTree(true, { "src/cli/user.ts": SERVED_BEFORE });
+    const result = run(root, "rewrite", plan([OLD, NEW]));
+    expect(result.exitCode).toBe(0);
+    expect(readTree(root, "src/cli/user.ts")).toBe(SERVED_AFTER);
+    expect(result.report.notes).toEqual([]);
+    expect(result.report.edited).toContainEqual({ path: "src/cli/user.ts", replacements: 6 });
     expect(edgesTo(root, OLD)).toEqual([]);
+  });
+
+  test.each([
+    ["a default import", `import def, { read as r3 } from "./read.ts";`],
+    ["a name the door lacks", `import { hidden } from "./read.ts";`],
+    ["a value the door forwards only as a type", `import { typed } from "./read.ts";`],
+    ["a dynamic import", `const lazy = () => import("./read.ts");`],
+    ["a namespace import", `import * as ns from "./read.ts";`],
+    ["a star re-export", `export * from "./read.ts";`],
+    ["a side-effect import", `import "./read.ts";`],
+    ["a type in an import type position", `type X = import("./read.ts").Shape;`],
+  ])("one statement with %s keeps every statement of the importer on the shim", (_, blocker) => {
+    const text = `import { read } from "./read.ts";\nimport type { Shape } from "./read.ts";\n${blocker}\n`;
+    const root = movedTree(true, { "src/cli/user.ts": text });
+    const result = run(root, "rewrite", plan([OLD, NEW]));
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
+    expect(readTree(root, "src/cli/user.ts")).toBe(text);
+    expect(result.report.notes).toEqual([KEPT_USER]);
+    expect(edgesTo(root, OLD)).toEqual(["src/cli/user.ts"]);
+  });
+
+  test("a value and a type of one name the door forwards only as a type keep the shim", () => {
+    const text = `import { typed } from "./read.ts";\nimport type { typed as T } from "./read.ts";\n`;
+    const root = movedTree(true, { "src/cli/user.ts": text });
+    const result = run(root, "rewrite", plan([OLD, NEW]));
+    expect(result.exitCode).toBe(0);
+    expect(readTree(root, "src/cli/user.ts")).toBe(text);
+    expect(result.report.notes).toEqual([KEPT_USER]);
+  });
+
+  test("an importer with only a dynamic import into a declared module keeps the shim", () => {
+    const text = `export const lazy = () => import("./read.ts");\n`;
+    const root = movedTree(true, { "src/cli/user.ts": text });
+    const result = run(root, "rewrite", plan([OLD, NEW]));
+    expect(result.exitCode).toBe(0);
+    expect(readTree(root, "src/cli/user.ts")).toBe(text);
+    expect(result.report.notes).toEqual([KEPT_USER]);
+  });
+
+  test("a test and a script follow the rule of an outside source", () => {
+    const testText = `import { read } from "../src/cli/read.ts";\nimport { hidden } from "../src/cli/read.ts";\n`;
+    const root = movedTree(true, {
+      "src/cli/user.ts": SERVED_BEFORE,
+      "tests/read.test.ts": testText,
+    });
+    const result = run(root, "rewrite", plan([OLD, NEW]));
+    expect(result.exitCode).toBe(0);
+    expect(readTree(root, "tests/read.test.ts")).toBe(testText);
+    expect(readTree(root, "scripts/tool.ts")).toBe(
+      SCRIPT.replace("../src/cli/read.ts", "../src/core/sessions/index.ts"),
+    );
+    expect(result.report.notes).toEqual([`kept on shim: tests/read.test.ts -> ${OLD}`]);
+    expect(edgesTo(root, OLD)).toEqual(["tests/read.test.ts"]);
+  });
+
+  test("a source in the module and a test take the inner file and the door, without a note", () => {
+    const root = movedTree(true, { "src/cli/user.ts": SERVED_BEFORE });
+    const result = run(root, "rewrite", plan([OLD, NEW]));
+    expect(result.exitCode).toBe(0);
+    expect(readTree(root, "src/core/sessions/inner.ts")).toBe(
+      INSIDE.replace("../../cli/read.ts", "./read.ts"),
+    );
+    expect(readTree(root, "tests/read.test.ts")).toBe(
+      TEST_FILE.replaceAll("../src/cli/read.ts", "../src/core/sessions/index.ts"),
+    );
+    expect(result.report.notes).toEqual([]);
+    expect(result.report.notes.some((note) => note.startsWith("inner edge kept"))).toBe(false);
   });
 
   test("an undeclared destination takes the inner path everywhere without notes", () => {
@@ -193,7 +268,7 @@ describe("remove", () => {
   });
 
   test("the full life of a shim ends with no edge to the old path", () => {
-    const root = movedTree();
+    const root = movedTree(true, { "src/cli/user.ts": SERVED_BEFORE });
     expect(run(root, "rewrite", plan([OLD, NEW])).exitCode).toBe(0);
     const result = run(root, "remove", plan([OLD, NEW]));
     expect(result.exitCode).toBe(0);

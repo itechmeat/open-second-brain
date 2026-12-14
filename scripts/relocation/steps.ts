@@ -6,7 +6,7 @@
 import ts from "typescript";
 
 import { isTypeOnlyClause, specifierImportedName } from "../boundaries/imports.ts";
-import { DECLARATION_FILE, unitKind, unitOf } from "../boundaries/units.ts";
+import { DECLARATION_FILE, SOURCE_PREFIX, unitKind, unitOf } from "../boundaries/units.ts";
 import type { ModuleGraph } from "../boundaries/types.ts";
 import { movedBytes, shimBytesFor, type TreeFacts } from "./classify.ts";
 import {
@@ -25,16 +25,22 @@ import {
   resolvedPath,
   shimExportSites,
   specifierSites,
+  type SpecifierSite,
   type TextEdit,
 } from "./syntax.ts";
 import type { Move, Plan } from "./types.ts";
 import { bytesOf, isShimBytes, textOf, type Workspace } from "./workspace.ts";
+
+/** The note of an importer that `rewrite` leaves on a shim of a declared destination. */
+export const KEPT_ON_SHIM = "kept on shim";
 
 /** What a step changed, kept per path and per move. */
 export class StepLog {
   readonly replacements = new Map<string, number>();
   readonly touchedBy = new Map<string, Set<string>>();
   readonly notes = new Set<string>();
+  /** The importers each moved shim keeps, by the shim's path. */
+  readonly kept = new Map<string, Set<string>>();
 
   count(path: string, count: number, source: string): void {
     this.replacements.set(path, (this.replacements.get(path) ?? 0) + count);
@@ -45,6 +51,13 @@ export class StepLog {
     const set = this.touchedBy.get(source) ?? new Set<string>();
     set.add(path);
     this.touchedBy.set(source, set);
+  }
+
+  keep(shim: string, importer: string): void {
+    const set = this.kept.get(shim) ?? new Set<string>();
+    set.add(importer);
+    this.kept.set(shim, set);
+    this.notes.add(`${KEPT_ON_SHIM}: ${importer} -> ${shim}`);
   }
 }
 
@@ -221,7 +234,40 @@ function requestedNames(node: ts.Node): Array<{ name: string; type: boolean }> |
   return null;
 }
 
-/** Step two: rewrite every importer of a moved shim, statement by statement. */
+/** Whether the door forwards every requested name unchanged, values as values. */
+function serves(
+  door: DoorFacts,
+  names: ReadonlyArray<{ name: string; type: boolean }> | null,
+): boolean {
+  return (
+    names !== null &&
+    names.every(({ name, type }) => {
+      const forwarded = door.forwards.get(name);
+      return forwarded !== undefined && (type || forwarded);
+    })
+  );
+}
+
+/** Whether a file lies in the unit `unit`; a file outside `src/` lies in none. */
+function liesIn(path: string, unit: string): boolean {
+  return path.startsWith(SOURCE_PREFIX) && unitOf(path) === unit;
+}
+
+/** One statement of an importer that names a moved shim. */
+interface NamedSite {
+  readonly site: SpecifierSite;
+  readonly source: string;
+  readonly door: DoorFacts;
+}
+
+/**
+ * Step two (rule R3): rewrite every importer of a moved shim. A move
+ * into an undeclared unit, and an importer inside the declared module
+ * that holds the new path, take the new path. An importer outside that
+ * module takes its door in every statement naming a moved file of the
+ * module when the door serves each of them, and otherwise changes none
+ * of them and is kept on the shim.
+ */
 export function runRewrite(
   graph: ModuleGraph,
   workspace: Workspace,
@@ -237,27 +283,28 @@ export function runRewrite(
     const text = textOf(bytes);
     if (text === null) continue;
     const edits: ReferenceEdit[] = [];
+    const edit = (named: NamedSite, target: string): void => {
+      edits.push({
+        ...named.site,
+        text: literalContent(relativeSpecifier(importer, target), named.site.quote),
+        source: named.source,
+      });
+    };
+    const outside = new Map<string, NamedSite[]>();
     for (const site of specifierSites(parseSource(importer, text))) {
       const source = resolvedPath(importer, site.specifier);
       const to = source === null ? undefined : targets.get(source);
       if (to === undefined) continue;
-      const door = doors.get(source!)!;
-      const outside =
-        door.declared && importer.startsWith("src/") && unitOf(importer) !== door.unit;
-      const names = outside ? requestedNames(site.node) : null;
-      const viaDoor =
-        names !== null &&
-        names.every(({ name, type }) => {
-          const forwarded = door.forwards.get(name);
-          return forwarded !== undefined && (type || forwarded);
-        });
-      const target = viaDoor ? door.door : to;
-      if (outside && !viaDoor) log.notes.add(`inner edge kept: ${importer} -> ${to}`);
-      edits.push({
-        ...site,
-        text: literalContent(relativeSpecifier(importer, target), site.quote),
-        source: source!,
-      });
+      const named: NamedSite = { site, source: source!, door: doors.get(source!)! };
+      if (!named.door.declared || liesIn(importer, named.door.unit)) edit(named, to);
+      else outside.set(named.door.unit, [...(outside.get(named.door.unit) ?? []), named]);
+    }
+    for (const sites of outside.values()) {
+      if (sites.every((named) => serves(named.door, requestedNames(named.site.node)))) {
+        for (const named of sites) edit(named, named.door.door);
+      } else {
+        for (const named of sites) log.keep(named.source, importer);
+      }
     }
     writeEdited(workspace, log, importer, text, edits);
   }

@@ -8,11 +8,17 @@
  * `move` writes the file at its new path, leaves the exact shim at the
  * old one, retargets earlier shims and updates references that are not
  * imports; `rewrite` points every importer of a moved shim at the new
- * path or the door of its module; `remove` deletes shims nothing
+ * path, except where the new path lies in a declared module: there an
+ * importer outside that module, under `src/` or not, takes the door in
+ * every statement naming a moved file of the module when the door
+ * forwards each requested name unchanged (values as values), and
+ * otherwise changes none of them and is reported as kept on the shim,
+ * never pointed at the inner path; `remove` deletes shims nothing
  * imports; `check` previews `move` and lists the importers `rewrite`
  * will meet. Exit 0 is success, 1 a refusal or a failed check after
- * writing, 2 bad arguments or an invalid plan. The regeneration
- * commands the report lists are run afterwards by hand.
+ * writing (an importer of a shim that `rewrite` did not keep on it),
+ * 2 bad arguments or an invalid plan. The regeneration commands the
+ * report lists are run afterwards by hand.
  */
 
 import { resolve } from "node:path";
