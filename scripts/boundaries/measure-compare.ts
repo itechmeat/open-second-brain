@@ -255,6 +255,32 @@ function cycleFigures(
   };
 }
 
+/**
+ * What an exact comparison finds beyond growth: a proposal of the saved
+ * tree that is gone, an unlisted count that changed, and a member of a
+ * module cycle that left it, in each edge set.
+ */
+function shrunkFigures(before: CycleFigures, head: CycleFigures): string[] {
+  const findings: string[] = [];
+  const present = new Set(head.proposals.map(cutIdentity));
+  for (const proposal of before.proposals) {
+    if (present.has(cutIdentity(proposal))) continue;
+    findings.push(
+      `gone proposal ${proposal.level} ${proposal.set} ${proposal.from} ${proposal.to}`,
+    );
+  }
+  if (head.unlisted !== before.unlisted) {
+    findings.push(`changed unlisted ${before.unlisted} ${head.unlisted}`);
+  }
+  for (const set of EDGE_SET_NAMES) {
+    const now = head.members.get(set)!;
+    for (const member of [...before.members.get(set)!].toSorted(compareCodeUnits)) {
+      if (!now.has(member)) findings.push(`removed cycle member ${set} ${member}`);
+    }
+  }
+  return findings;
+}
+
 /** Compare the measured tree with the saved one, or give the usage message of a bad input. */
 export function compareMeasurement(
   measurement: Measurement,
@@ -279,10 +305,14 @@ export function compareMeasurement(
   };
 
   const base = new Map<string, { files: Set<string>; dynamic: Set<string> }>();
+  // Under --exact the saved loads are read at their successors alone, so a
+  // file the plan moves that stays, or loads beside its successor, differs.
+  const readAt = (path: string): ReadonlyArray<string> =>
+    exact ? [succ(path)] : [...new Set([path, succ(path)])];
   for (const [point, set] of saved.points) {
-    for (const at of new Set([point, succ(point)])) {
+    for (const at of readAt(point)) {
       const entry = base.get(at) ?? { files: new Set<string>(), dynamic: new Set<string>() };
-      for (const file of set.files) entry.files.add(file).add(succ(file));
+      for (const file of set.files) for (const path of readAt(file)) entry.files.add(path);
       for (const importer of set.dynamicImporters) entry.dynamic.add(succ(importer));
       base.set(at, entry);
     }
@@ -333,19 +363,17 @@ export function compareMeasurement(
       if (!base.has(point)) exactFindings.push(`new point ${point}`);
     }
     for (const point of saved.points.keys()) {
-      if (!loads.has(point) && !loads.has(succ(point))) {
-        exactFindings.push(`removed point ${point}`);
-      }
+      if (!loads.has(succ(point))) exactFindings.push(`removed point ${point}`);
     }
     for (const [point, set] of loads) {
       const before = base.get(point);
       if (before === undefined) continue;
       const gone = new Set<string>();
       for (const [savedPoint, savedLoad] of saved.points) {
-        if (savedPoint !== point && succ(savedPoint) !== point) continue;
+        if (succ(savedPoint) !== point) continue;
         for (const file of savedLoad.files) {
           const at = succ(file);
-          if (!set.files.includes(at) && !set.files.includes(file)) gone.add(at);
+          if (!set.files.includes(at)) gone.add(at);
         }
         for (const importer of savedLoad.dynamicImporters) {
           const at = succ(importer);
@@ -400,6 +428,7 @@ export function compareMeasurement(
       if (!earlier.has(member)) figureFindings.push(`new cycle member ${set} ${member}`);
     }
   }
+  if (exact) figureFindings.push(...shrunkFigures(before, head));
 
   lines.push(
     ...added.toSorted(compareCodeUnits),

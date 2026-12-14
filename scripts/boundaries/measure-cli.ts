@@ -9,8 +9,9 @@
  *       with the current code, written to `<dir>`.
  *   --measure --compare <dir> [--module <name>] [--accept <file>]
  *             [--declared <n>] [--plan <moves.json>] [--exact]
- *       the tree compared with a saved measurement; `--exact` holds the
- *       comparison to equality, with no admission and no growth accepted.
+ *       the tree compared with a saved measurement; `--exact`, valid only
+ *       with `--plan`, holds the comparison to equality under the plan's
+ *       mapping, with no admission, no growth and no shrinking accepted.
  *
  * Exit 0 without a finding, 1 on a finding or a tree that cannot be
  * measured, 2 on a usage error or an input file that cannot be used.
@@ -55,7 +56,7 @@ const ALLOWED: Readonly<Record<"listing" | "save" | "compare", ReadonlySet<strin
   compare: new Set(["--compare", "--module", "--accept", "--declared", "--plan", EXACT_FLAG]),
 };
 
-export const MEASURE_USAGE = `usage: bun run scripts/module-boundaries.ts ${MEASURE_FLAG} --module <name> [${JSON_FLAG}] | ${MEASURE_FLAG} --save <dir> [--base <ref>] | ${MEASURE_FLAG} --compare <dir> [--module <name>] [--accept <file>] [--declared <n>] [--plan <moves.json>] [${EXACT_FLAG}]`;
+export const MEASURE_USAGE = `usage: bun run scripts/module-boundaries.ts ${MEASURE_FLAG} --module <name> [${JSON_FLAG}] | ${MEASURE_FLAG} --save <dir> [--base <ref>] | ${MEASURE_FLAG} --compare <dir> [--module <name>] [--accept <file>] [--declared <n>] [--plan <moves.json> [${EXACT_FLAG}]]`;
 
 export interface MeasureRunOptions {
   readonly root: string;
@@ -93,7 +94,9 @@ function parse(argv: ReadonlyArray<string>): Parsed | null {
   const declared = values.get("--declared");
   if (declared !== undefined && !COUNT_CHANGE.test(declared)) return null;
   const exact = seen.has(EXACT_FLAG);
-  if (exact && (values.has("--accept") || values.has("--declared"))) return null;
+  if (exact && (values.has("--accept") || values.has("--declared") || !values.has("--plan"))) {
+    return null;
+  }
   return { form, values, json: seen.has(JSON_FLAG), exact };
 }
 

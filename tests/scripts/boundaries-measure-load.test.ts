@@ -625,20 +625,33 @@ describe("a relocation into the root of a row in a module cycle", () => {
 
 describe("a direct plan and the exact comparison", () => {
   const A_MOVED = "src/core/a2/a.ts";
+  const A_TEXT = TREE[A]!;
+  const MAIN_MOVED = `import { a } from "../core/a2/a.ts";\nexport const main = async (): Promise<unknown> => [a, await import("../core/b/b.ts")];\n`;
+
+  function planFileOf(moves: ReadonlyArray<{ from: string; to: string }>): string {
+    const path = join(mkTemp("o2b-direct-plan-"), "plan.json");
+    writeFileSync(path, JSON.stringify({ moves, resources: [], located: [], manual: [] }), "utf8");
+    return path;
+  }
 
   function directPlanFile(): string {
-    const path = join(mkTemp("o2b-direct-plan-"), "plan.json");
-    writeFileSync(
-      path,
-      JSON.stringify({
-        moves: [{ from: A, to: A_MOVED }],
-        resources: [],
-        located: [],
-        manual: [],
-      }),
-      "utf8",
-    );
-    return path;
+    return planFileOf([{ from: A, to: A_MOVED }]);
+  }
+
+  /** The base with `a.ts` moved as the plan says, then `changes` written, compared exactly. */
+  function exactAfterMove(changes: Record<string, string> = {}) {
+    const head = copyOf(BASE);
+    write(head, { [A_MOVED]: A_TEXT, [MAIN]: MAIN_MOVED });
+    remove(head, A);
+    write(head, changes);
+    return run(head, [
+      "--measure",
+      "--compare",
+      saved(BASE),
+      "--plan",
+      directPlanFile(),
+      "--exact",
+    ]);
   }
 
   test("the saved loads read at their mapped successors", () => {
@@ -653,38 +666,69 @@ describe("a direct plan and the exact comparison", () => {
     expect(result.findings).toEqual([]);
   });
 
-  test("exact holds an unchanged tree equal", () => {
-    const result = compared(BASE, {}, "--exact");
+  test("exact holds a relocation that changes nothing equal", () => {
+    const result = exactAfterMove();
     expect(result.code).toBe(0);
     expect(result.findings).toEqual([]);
   });
 
+  test("exact is a usage error without a plan", () => {
+    expect(compared(BASE, {}, "--exact").code).toBe(2);
+  });
+
   test("exact refuses an added file at a load point", () => {
-    const result = compared(
-      BASE,
-      {
-        "src/core/k/extra.ts": `export const extra = 1;\n`,
-        [A]: `import { k } from "../k/k.ts";\nimport { extra } from "../k/extra.ts";\nimport type { T } from "../t/t.ts";\nexport const a: T = k + extra;\n`,
-      },
-      "--exact",
-    );
+    const result = exactAfterMove({
+      "src/core/k/extra.ts": `export const extra = 1;\n`,
+      [A_MOVED]: `import { k } from "../k/k.ts";\nimport { extra } from "../k/extra.ts";\nimport type { T } from "../t/t.ts";\nexport const a: T = k + extra;\n`,
+    });
     expect(result.code).toBe(1);
     expect(lines(result.stdout).join("\n")).toContain(`added ${MAIN} src/core/k/extra.ts`);
   });
 
   test("exact refuses a load that shrinks and a new load point", () => {
-    const shrunk = compared(
-      BASE,
-      {
-        [A]: `import type { T } from "../t/t.ts";\nexport const a: T = 1;\n`,
-      },
-      "--exact",
-    );
+    const shrunk = exactAfterMove({
+      [A_MOVED]: `import type { T } from "../t/t.ts";\nexport const a: T = 1;\n`,
+    });
     expect(shrunk.code).toBe(1);
     expect(lines(shrunk.stdout).join("\n")).toContain(`removed ${MAIN} ${K}`);
-    const pointed = compared(BASE, { "hooks/new.ts": `export const fresh = 1;\n` }, "--exact");
+    const pointed = exactAfterMove({ "hooks/new.ts": `export const fresh = 1;\n` });
     expect(pointed.code).toBe(1);
     expect(lines(pointed.stdout).join("\n")).toContain("new point hooks/new.ts");
-    expect(compared(BASE, {}, "--exact", "--accept", "x.json").code).toBe(2);
+    const head = copyOf(BASE);
+    const argv = ["--plan", directPlanFile(), "--exact", "--accept", "x.json"];
+    expect(run(head, ["--measure", "--compare", saved(BASE), ...argv]).code).toBe(2);
+  });
+
+  test("exact refuses a file the plan moves that stayed, or that loads beside its successor", () => {
+    const head = copyOf(BASE);
+    const stayed = run(head, [
+      "--measure",
+      "--compare",
+      saved(BASE),
+      "--plan",
+      directPlanFile(),
+      "--exact",
+    ]);
+    expect(stayed.code).toBe(1);
+    expect(lines(stayed.stdout)).toContain(`added ${MAIN} ${A}`);
+    expect(lines(stayed.stdout)).toContain(`removed ${MAIN} ${A_MOVED}`);
+    const both = exactAfterMove({
+      [A]: A_TEXT,
+      [MAIN]: `import { a } from "../core/a2/a.ts";\nimport { a as old } from "../core/a/a.ts";\nexport const main = async (): Promise<unknown> => [a, old, await import("../core/b/b.ts")];\n`,
+    });
+    expect(both.code).toBe(1);
+    expect(lines(both.stdout)).toContain(`added ${MAIN} ${A}`);
+  });
+
+  test("exact refuses cycle figures that shrink, which the ordinary comparison accepts", () => {
+    const base = { ...CYCLE_TREE, [LOW]: CLOSING };
+    const open = (head: string): void => write(head, { [LOW]: CYCLE_TREE[LOW]! });
+    const plan = planFileOf([{ from: "src/core/unused/x.ts", to: "src/core/unused2/x.ts" }]);
+    expect(comparedTrees(base, open, "--plan", plan).code).toBe(0);
+    const result = comparedTrees(base, open, "--plan", plan, "--exact");
+    expect(result.code).toBe(1);
+    expect(result.lines).toContain(`gone proposal module value ${LOW} ${HIGH}`);
+    expect(result.lines).toContain("changed unlisted 1 0");
+    expect(result.lines).toContain("removed cycle member value core/low");
   });
 });
