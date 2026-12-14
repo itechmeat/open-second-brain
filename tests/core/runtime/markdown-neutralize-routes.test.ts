@@ -6,8 +6,9 @@
  * the MCP server hand each of them the host reader
  * (`src/core/runtime/markdown-neutralize-mode.ts`), which the seam asks at
  * the point it resolved the mode before. Each route is driven from its
- * entry with and without the environment override: the capture and the
- * MCP ingest write neutralized bytes only under `enforce`, the doctor
+ * entry with and without the environment override: the capture, the MCP
+ * ingest, the MCP distillation and the MCP entity intake write neutralized
+ * bytes only under `enforce`, the doctor
  * words its planted-rows finding by `shadow` only when the override says
  * so, and the inbox drain still asks the reader only when it ingests, so
  * a misconfigured value refuses an applied ingest and leaves a preview
@@ -23,6 +24,8 @@ import {
   listStagedCaptures,
   writeCaptureNote,
 } from "../../../src/core/brain/capture/capture-note.ts";
+import { listEntities } from "../../../src/core/brain/entities/registry.ts";
+import { BRAIN_ENTITY_STATUS } from "../../../src/core/brain/entities/types.ts";
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";
 import { MARKDOWN_NEUTRALIZE_MODE_ENV } from "../../../src/core/brain/text/neutralize-markdown.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
@@ -36,6 +39,8 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 const PLANTED = "keep [[planted-note]] in mind";
 const ESCAPED = "keep \\[\\[planted-note\\]\\] in mind";
+/** A source with no vault bytes, so every MCP seam classifies it untrusted. */
+const UNTRUSTED_SOURCE = "https://example.com/planted";
 
 let tmp: string;
 let vault: string;
@@ -161,7 +166,7 @@ describe("the inbox drain route", () => {
 async function ingestSummary(): Promise<string> {
   const harness = mcpHarness(mkTemp, { config: "agent_name: claude" });
   const outcome = await harness.call("brain_ingest_source", {
-    source_path: "https://example.com/planted",
+    source_path: UNTRUSTED_SOURCE,
     summary: PLANTED,
     entities: [{ category: "concept", name: "Alpha" }],
     relations: [],
@@ -181,6 +186,51 @@ describe("the MCP ingest route", () => {
     const page = await withOverride("enforce", ingestSummary);
     expect(page).toContain(ESCAPED);
     expect(page).not.toContain(PLANTED);
+  });
+});
+
+async function distillPage(): Promise<string> {
+  const harness = mcpHarness(mkTemp, { config: "agent_name: claude" });
+  const outcome = await harness.call("brain_distill_source", {
+    source_path: UNTRUSTED_SOURCE,
+    claims: [{ text: PLANTED }],
+  });
+  if (outcome.isError) throw new Error(outcome.text);
+  const result = JSON.parse(outcome.text) as { distillation_path: string };
+  return readFileSync(join(harness.vault, result.distillation_path), "utf8");
+}
+
+describe("the MCP distill route", () => {
+  test("writes an untrusted claim verbatim without the override", async () => {
+    expect(await distillPage()).toContain(PLANTED);
+  });
+
+  test("writes it neutralized under the enforce override", async () => {
+    const page = await withOverride("enforce", distillPage);
+    expect(page).toContain(ESCAPED);
+    expect(page).not.toContain(PLANTED);
+  });
+});
+
+async function intakeAliases(): Promise<ReadonlyArray<string>> {
+  const harness = mcpHarness(mkTemp, { config: "agent_name: claude" });
+  const outcome = await harness.call("brain_intake_entities", {
+    entities: [{ category: "concept", name: "Alpha", aliases: [PLANTED] }],
+    source: UNTRUSTED_SOURCE,
+  });
+  if (outcome.isError) throw new Error(outcome.text);
+  const quarantined = listEntities(harness.vault, { status: BRAIN_ENTITY_STATUS.quarantine });
+  expect(quarantined.map((entity) => entity.name)).toEqual(["Alpha"]);
+  return quarantined[0]!.aliases;
+}
+
+describe("the MCP entity intake route", () => {
+  test("stores an untrusted alias verbatim without the override", async () => {
+    expect(await intakeAliases()).toEqual([PLANTED]);
+  });
+
+  test("stores it neutralized under the enforce override", async () => {
+    expect(await withOverride("enforce", intakeAliases)).toEqual([ESCAPED]);
   });
 });
 
