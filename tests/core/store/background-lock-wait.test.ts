@@ -26,13 +26,18 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
-import {
-  clockFilePath,
-  observeClock,
-  readClock,
-  tickClock,
-} from "../../../src/core/store/clock-store.ts";
-import { formatHlc, parseHlc } from "../../../src/core/store/hlc.ts";
+import { clockFilePath, observeClock, readClock } from "../../../src/core/store/clock-store.ts";
+import { formatHlc, HLC_ZERO, parseHlc, sendHlc, type Hlc } from "../../../src/core/store/hlc.ts";
+
+/**
+ * One send tick, driven through the kept persisted receive
+ * (`observeClock`): the send stamp over the saved clock, observed back
+ * so the wait runs on the same clock lock a tick takes.
+ */
+function tickClock(root: string, device: string, now: () => number = () => Date.now()): Hlc {
+  const local = readClock(root, device) ?? HLC_ZERO;
+  return observeClock(root, device, sendHlc(local, now()), now);
+}
 import {
   acquireDirLock,
   BACKGROUND_LOCK_WAIT_MS,

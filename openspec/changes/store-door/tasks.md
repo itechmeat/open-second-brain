@@ -86,12 +86,12 @@ Follow the spec delta and the numbered design decisions. For each promise first 
 ### 10. Evidence for Part 2
 
 - [x] 10.1 Record the actual path count of the part, the complete public surface, state ownership and the checks for each promise. Include counter coverage, caught faults, each release and both pass results. Identify any deviations with reasons.
-- [x] 10.2 Recheck `openspec validate store-door --strict`. Account for every implementation box of both parts before archiving.
+- [ ] 10.2 Recheck `openspec validate store-door --strict`. Account for every implementation box of both parts before archiving.
 
 ### 11. Archive in the same pull request
 
-- [x] 11.1 With implementation complete, mark the archive boxes for the archived copy and run `openspec archive store-door --yes`. Require exactly the bookkeeping paths of the archive row.
-- [x] 11.2 Run `openspec validate store-door --type spec --strict` and compare the resulting requirements with the delta. If the archive or validation fails, correct the discrepancy and leave no false completion mark.
+- [ ] 11.1 With implementation complete, mark the archive boxes for the archived copy and run `openspec archive store-door --yes`. Require exactly the bookkeeping paths of the archive row.
+- [ ] 11.2 Run `openspec validate store-door --type spec --strict` and compare the resulting requirements with the delta. If the archive or validation fails, correct the discrepancy and leave no false completion mark.
 
 ## After CI of each part
 

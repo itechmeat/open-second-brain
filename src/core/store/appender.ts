@@ -10,8 +10,8 @@
  * appends are synchronous.
  *
  * This file also holds {@link storeWriteAdmission}, the one production
- * admission of the engine's writable open: test isolation, the settling
- * freeze lookup for the content lane (the audit `log` stream and the
+ * admission of the engine's writable open: test isolation, the freeze
+ * lookup for the content lane (the audit lane's store writes and the
  * migration `settings` stream exempt), and the recorded store
  * requirements, in that order.
  */
@@ -30,6 +30,7 @@ import {
   type AppendResult as EngineAppendResult,
   type StoreContext,
   type StoreHandle as EngineStoreHandle,
+  type StoreResources,
   type WriteAdmission,
 } from "../store-engine/index.ts";
 import {
@@ -40,6 +41,7 @@ import type { StorePartition } from "./constants.ts";
 import { withLocalLock } from "./local-lock.ts";
 import { processLockHeld } from "./process-lock.ts";
 import { assertStoreContentWrite } from "./content-write-gates.ts";
+import { isAuditLaneStoreWrite } from "./freeze-gate.ts";
 import { waitForRelocation } from "./relocation-marker.ts";
 import type { StoreHandle } from "./store-handle.ts";
 
@@ -85,17 +87,26 @@ export interface AppendResult {
 
 /**
  * The one production admission of a writable engine open: test
- * isolation, the freeze lookup of the content lane (settled through the
- * no-vault marker; a batch of the audit `log` stream or the migration
- * `settings` stream only is exempt, as the legacy appender never froze
- * either), and the recorded requirements. Returns literal `true` only
- * after every check succeeds; a refusal propagates as it was thrown.
+ * isolation, the freeze lookup of the content lane (resolved through
+ * the no-vault marker without settling it, so the lookup moves no file
+ * from inside an append), and the recorded requirements. A batch made
+ * only of audit-lane store writes ({@link isAuditLaneStoreWrite}, the
+ * shared list the vault-side audit lane derives from) or of the
+ * migration `settings` stream is exempt, as the legacy appender never
+ * froze either; the freeze of content writers stays above the door,
+ * where every legacy content writer already passes its vault guard.
+ * Returns literal `true` only after every check succeeds; a refusal
+ * propagates as it was thrown.
  */
 export function storeWriteAdmission(): WriteAdmission {
   return {
     assertWriteAllowed: (target, inputs) => {
       assertIsolatedTestWrite();
-      if (!inputs.every((input) => input.stream === "log" || input.stream === "settings")) {
+      if (
+        !inputs.every(
+          (input) => input.stream === "settings" || isAuditLaneStoreWrite(input.stream, input.kind),
+        )
+      ) {
         assertStoreContentWrite(null);
       }
       assertKindsAllowed(target.deviceStateDir, inputs);
@@ -108,6 +119,8 @@ export function storeWriteAdmission(): WriteAdmission {
 export interface EngineHandleEntry {
   handle: EngineStoreHandle | null;
   fingerprint: string;
+  /** The legacy resource object the handle was opened over; renewed resources reopen it. */
+  resources: StoreResources | null;
   now: () => number;
   afterShard: (() => void) | undefined;
 }
@@ -118,7 +131,13 @@ const entries = new WeakMap<object, EngineHandleEntry>();
 export function engineHandleEntry(descriptor: object): EngineHandleEntry {
   let entry = entries.get(descriptor);
   if (entry === undefined) {
-    entry = { handle: null, fingerprint: "", now: () => Date.now(), afterShard: undefined };
+    entry = {
+      handle: null,
+      fingerprint: "",
+      resources: null,
+      now: () => Date.now(),
+      afterShard: undefined,
+    };
     entries.set(descriptor, entry);
   }
   return entry;
@@ -147,17 +166,30 @@ export function adoptEngineHandle(descriptor: object, handle: EngineStoreHandle)
   const entry = engineHandleEntry(descriptor);
   entry.handle = handle;
   entry.fingerprint = fingerprint(descriptor as StoreHandle);
+  entry.resources = legacyStoreResources();
 }
 
-/** Open the engine handle `entry` delegates its clock and shard hook to. */
-function openFor(store: StoreHandle, entry: EngineHandleEntry): EngineStoreHandle {
+/**
+ * Open an engine handle for a legacy caller: the one construction of
+ * the production writable context (legacy resources, the delegating
+ * clock and shard hook of `entry`, the host locks and the one
+ * admission). The legacy open and the appender both reach the door
+ * through here, so the context is built in exactly one place.
+ */
+export function openLegacyEngineHandle(args: {
+  readonly root: string;
+  readonly storesStateDir: string;
+  readonly device: string;
+  readonly entry: EngineHandleEntry;
+}): EngineStoreHandle {
+  const { entry } = args;
   const context: StoreContext = {
-    root: nativeStorePath(store.root),
-    storesStateDir: storesDirOf(store),
+    root: args.root,
+    storesStateDir: args.storesStateDir,
     resources: legacyStoreResources(),
     now: () => entry.now(),
     prefixTrust: "off",
-    device: store.device,
+    device: args.device,
     withLock: (target, fn, budgetMs) => withLocalLock(target, fn, budgetMs),
     processLockHeld: (target) => processLockHeld(target),
     awaitProcessLock: (target) => waitForRelocation(dirname(target)),
@@ -169,14 +201,30 @@ function openFor(store: StoreHandle, entry: EngineHandleEntry): EngineStoreHandl
   return openStoreEngine(context);
 }
 
-/** The adopted or freshly opened engine handle for `store`, reopened when the descriptor changed. */
+/** Open the engine handle `entry` delegates its clock and shard hook to. */
+function openFor(store: StoreHandle, entry: EngineHandleEntry): EngineStoreHandle {
+  return openLegacyEngineHandle({
+    root: nativeStorePath(store.root),
+    storesStateDir: storesDirOf(store),
+    device: store.device,
+    entry,
+  });
+}
+
+/**
+ * The adopted or freshly opened engine handle for `store`, reopened
+ * when the descriptor changed or when the legacy resources were renewed
+ * under it (a renewed resource object closes the handles opened over
+ * the old one, so keeping it would refuse every later append).
+ */
 function engineHandleFor(store: StoreHandle): {
   entry: EngineHandleEntry;
   handle: EngineStoreHandle;
 } {
   const entry = engineHandleEntry(store);
   const current = fingerprint(store);
-  if (entry.handle !== null && entry.fingerprint === current) {
+  const resources = legacyStoreResources();
+  if (entry.handle !== null && entry.fingerprint === current && entry.resources === resources) {
     return { entry, handle: entry.handle };
   }
   if (entry.handle !== null) {
@@ -190,6 +238,7 @@ function engineHandleFor(store: StoreHandle): {
   const handle = openFor(store, entry);
   entry.handle = handle;
   entry.fingerprint = current;
+  entry.resources = resources;
   return { entry, handle };
 }
 

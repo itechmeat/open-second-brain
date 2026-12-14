@@ -236,7 +236,13 @@ function handleScan(
       storesStateDir: live.handle.storesStateDir,
       ...(mode === "off"
         ? {}
-        : { trust: { state, mode, keeps: mode === "once" || live.handle.mode === "read-write" } }),
+        : {
+            trust: {
+              state,
+              mode,
+              keeps: mode === "once" || live.handle.mode === "read-write",
+            },
+          }),
     },
     // Reading is receiving: the stamp raises the floor before the record
     // is handed on, so a write the caller makes for it orders after it.

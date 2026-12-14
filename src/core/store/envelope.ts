@@ -25,21 +25,13 @@
  * name; this file keeps the writer's side: building a record from input.
  */
 
-import { isValidDeviceId } from "../config.ts";
 import { canonicalJson, sha256Hex } from "../integrity/digest.ts";
+import { BLOB_REF_BYTES_KEY, BLOB_REF_KEY, STORE_BODY_MAX_DEPTH } from "./constants.ts";
 import {
-  BLOB_REF_BYTES_KEY,
-  BLOB_REF_KEY,
-  STORE_BODY_MAX_DEPTH,
-  STORE_FORMAT_VERSION,
-} from "./constants.ts";
-import {
-  EnvelopeError,
+  buildRecord as buildRecordEngine,
   type Hlc,
   type RecordBody,
   type StoreRecord,
-  formatHlc,
-  isUlid,
 } from "../store-engine/index.ts";
 import { newUlid } from "./ulid.ts";
 
@@ -68,10 +60,6 @@ export function canonicalBodyText(body: RecordBody): string {
 /** The checksum of a body: sha256 of its canonical JSON. */
 export function bodyChecksum(body: RecordBody): string {
   return sha256Hex(canonicalBodyText(body));
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /**
@@ -126,56 +114,27 @@ export function isRecordLabel(value: unknown): value is string {
   return labelProblem(value) === null;
 }
 
-function label(name: string, value: string | null | undefined, nullable: boolean): string | null {
-  if (value === null || value === undefined) {
-    if (nullable) return null;
-    throw new EnvelopeError(`record ${name} is required`);
-  }
-  const problem = labelProblem(value);
-  if (problem !== null) throw new EnvelopeError(`record ${name} ${problem}`);
-  return value;
-}
-
 /**
  * Build a record from writer input. Throws {@link EnvelopeError} for a
  * device id the shard grammar refuses, a malformed kind, an empty agent,
  * a topic that is not a ULID, or a body that uses the reserved blob key.
+ * The one implementation is the engine's (`src/core/store-engine/`): a
+ * fresh id is minted through it only after every other validation has
+ * passed, exactly as this file did when it held the implementation.
  */
 export function buildRecord(input: RecordInput): StoreRecord {
-  if (!isValidDeviceId(input.device)) {
-    throw new EnvelopeError(
-      `record device "${input.device}" is not a valid device id (lowercase letters, digits and hyphens, not "sync-conflict")`,
-    );
-  }
-  if (!RECORD_KIND_RE.test(input.kind)) {
-    throw new EnvelopeError(`record kind "${input.kind}" must match ${RECORD_KIND_RE}`);
-  }
-  const agent = label("agent", input.agent, false)!;
-  const scope = label("scope", input.scope, true);
-  const topic = input.topic ?? null;
-  if (topic !== null && !isUlid(topic)) {
-    throw new EnvelopeError(`record topic "${topic}" must be a topic id (ULID) or null`);
-  }
-  if (!isPlainObject(input.body)) throw new EnvelopeError("record body must be a JSON object");
-  if (bodyTooDeep(input.body)) throw new EnvelopeError(`record ${BODY_TOO_DEEP_REASON}`);
-  if (BLOB_REF_KEY in input.body) {
-    throw new EnvelopeError(`record body must not use the reserved key "${BLOB_REF_KEY}"`);
-  }
-  const id = input.id ?? newUlid(input.hlc.physical);
-  if (!isUlid(id)) throw new EnvelopeError(`record id "${id}" must be a ULID`);
-  const body = JSON.parse(JSON.stringify(input.body)) as RecordBody;
-  return {
-    v: STORE_FORMAT_VERSION,
-    id,
-    hlc: formatHlc(input.hlc),
-    device: input.device,
-    agent,
-    kind: input.kind,
-    scope,
-    topic,
-    sum: bodyChecksum(body),
-    body,
-  };
+  return buildRecordEngine(
+    {
+      hlc: input.hlc,
+      device: input.device,
+      agent: input.agent,
+      kind: input.kind,
+      scope: input.scope,
+      topic: input.topic,
+      body: input.body,
+    },
+    input.id ?? (() => newUlid(input.hlc.physical)),
+  );
 }
 
 export {

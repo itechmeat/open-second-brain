@@ -46,11 +46,14 @@ const VALUES = [
   "appendRecords",
   "appendedBeforeFailure",
   "appendedByThisProcess",
+  "buildRecord",
   "compareHlc",
   "compareRecords",
+  "createFileOnce",
   "createStoreResources",
   "flushVerifiedPrefixes",
   "formatHlc",
+  "initPreflight",
   "initStore",
   "inspectStore",
   "isTornObjectPrefix",
@@ -77,6 +80,7 @@ const VALUES = [
   "shardRelPath",
   "verifiedPrefixStats",
   "verifyEnvelope",
+  "writeBlob",
 ];
 
 /** The types of the complete door, from the design's table. */
@@ -131,11 +135,16 @@ const SIGNATURES: Record<string, string> = {
   appendedBeforeFailure: "(error: unknown) => readonly (AppendResult | undefined)[] | null",
   appendedByThisProcess:
     "(resources: StoreResources, path: string, from: AppendStamp | null, to: AppendStamp) => boolean",
+  buildRecord: "(input: RecordBuildInput, id: string | (() => string)) => StoreRecord",
   compareHlc: "(a: Hlc, b: Hlc) => number",
   compareRecords: "(a: StoreRecord, b: StoreRecord) => number",
+  createFileOnce:
+    "(path: string, bytes: Buffer<ArrayBufferLike>, options: WriteBlobOptions) => boolean",
   createStoreResources: "() => StoreResources",
   flushVerifiedPrefixes: "(resources: StoreResources) => void",
   formatHlc: "(clock: Hlc) => string",
+  initPreflight:
+    '(root: string, requested: readonly ("shared" | "private")[]) => { readonly held: ReadonlySet<"shared" | "private">; readonly storeId: string | null; }',
   initStore: "(location: StoreLocation, options: InitStoreOptions) => InitStoreResult",
   inspectStore: "(location: StoreLocation) => StoreInspection | null",
   isTornObjectPrefix: "(text: string) => boolean",
@@ -169,6 +178,7 @@ const SIGNATURES: Record<string, string> = {
   shardRelPath: "(ref: StreamRef, device: string, month: string) => string",
   verifiedPrefixStats: "(resources: StoreResources) => VerifiedPrefixStats",
   verifyEnvelope: "(value: unknown) => EnvelopeCheck",
+  writeBlob: "(partitionRoot: string, text: string, options: WriteBlobOptions) => WrittenBlob",
 };
 
 const HERE = dirname(fileURLToPath(import.meta.url));

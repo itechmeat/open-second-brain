@@ -116,25 +116,17 @@ function ordered(partitions: ReadonlyArray<StorePartition>): StorePartition[] {
 }
 
 /**
- * Create the store at `location`, or complete a half-created one.
- * `options.newStoreId` is called once and validated before any disk
- * access; a held id always prevails over its candidate.
+ * The refusals of an init, judged below candidate selection and shared
+ * with the legacy open of this file's predecessor
+ * (`src/core/store/store-init.ts`): a corrupt or mixed store, an
+ * existing store holding every requested partition, and a requested
+ * partition that holds store files without an identity file. Returns
+ * the held partitions and the id they name when none of them refuses.
  */
-export function initStore(location: StoreLocation, options: InitStoreOptions): InitStoreResult {
-  assertLocation(location);
-  const { root, storesStateDir } = location;
-  const requested = ordered(options.partitions ?? STORE_PARTITIONS);
-  if (requested.length === 0) {
-    throw new TypeError("store init needs at least one partition");
-  }
-  const candidate = options.storeId ?? options.newStoreId();
-  if (!isUlid(candidate)) {
-    throw new TypeError(`store id "${String(candidate)}" is not a ULID`);
-  }
-  // Init holds no lock and consults no process: temporary names carry a
-  // fresh random part (processId 0 below names none).
-  const processId = 0;
-
+export function initPreflight(
+  root: string,
+  requested: ReadonlyArray<StorePartition>,
+): { readonly held: ReadonlySet<StorePartition>; readonly storeId: string | null } {
   let held: Set<StorePartition>;
   let heldId: string | null;
   try {
@@ -144,7 +136,6 @@ export function initStore(location: StoreLocation, options: InitStoreOptions): I
     if (err instanceof StoreOpenError) throw new StoreInitRefusal("mixed", err.message);
     throw err;
   }
-
   const missing = requested.filter((p) => !held.has(p));
   if (missing.length === 0) {
     throw new StoreInitRefusal(
@@ -166,6 +157,31 @@ export function initStore(location: StoreLocation, options: InitStoreOptions): I
       );
     }
   }
+  return { held, storeId: heldId };
+}
+
+/**
+ * Create the store at `location`, or complete a half-created one.
+ * `options.newStoreId` is called once and validated before any disk
+ * access; a held id always prevails over its candidate.
+ */
+export function initStore(location: StoreLocation, options: InitStoreOptions): InitStoreResult {
+  assertLocation(location);
+  const { root, storesStateDir } = location;
+  const requested = ordered(options.partitions ?? STORE_PARTITIONS);
+  if (requested.length === 0) {
+    throw new TypeError("store init needs at least one partition");
+  }
+  const candidate = options.storeId ?? options.newStoreId();
+  if (!isUlid(candidate)) {
+    throw new TypeError(`store id "${String(candidate)}" is not a ULID`);
+  }
+  // Init holds no lock and consults no process: temporary names carry a
+  // fresh random part (processId 0 below names none).
+  const processId = 0;
+
+  const { held, storeId: heldId } = initPreflight(root, requested);
+  const missing = requested.filter((p) => !held.has(p));
 
   let storeId = heldId ?? candidate;
   const created: StorePartition[] = [];

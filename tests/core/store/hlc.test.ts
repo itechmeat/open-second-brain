@@ -6,18 +6,25 @@ import { dirname, join } from "node:path";
 import {
   compareHlc,
   formatHlc,
+  HLC_ZERO,
   HLC_MAX_DRIFT_MS,
   parseHlc,
   receiveHlc,
   sendHlc,
   type Hlc,
 } from "../../../src/core/store/hlc.ts";
-import {
-  clockFilePath,
-  observeClock,
-  readClock,
-  tickClock,
-} from "../../../src/core/store/clock-store.ts";
+import { clockFilePath, observeClock, readClock } from "../../../src/core/store/clock-store.ts";
+
+/**
+ * One send tick, driven through the kept persisted receive
+ * (`observeClock`) since the legacy tick drivers left with the door:
+ * the send stamp over the saved clock, observed back so the file is
+ * written exactly when a tick would have written it.
+ */
+function tickClock(root: string, device: string, now: () => number): Hlc {
+  const local = readClock(root, device) ?? HLC_ZERO;
+  return observeClock(root, device, sendHlc(local, now()), now);
+}
 
 describe("hlc text form", () => {
   test("round-trips physical milliseconds and counter", () => {

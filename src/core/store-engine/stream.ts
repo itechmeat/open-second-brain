@@ -101,7 +101,10 @@ function scanKeeping(
             trust: {
               state: resources,
               mode,
-              keeps: mode === "once" || state.mode === "read-write",
+              keeps:
+                mode === "once" ||
+                state.mode === "read-write" ||
+                (mode === "persistent" && options.keepTrust === true),
             },
           }),
     },

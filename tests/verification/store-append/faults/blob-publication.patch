@@ -1,0 +1,16 @@
+--- a/src/core/store-engine/append.ts
++++ b/src/core/store-engine/append.ts
+@@ -374,13 +374,6 @@
+             shardLockTarget(w.deviceStateDir, first.partition, first.result.rel),
+             () => {
+               if (!targetStands(w, target, first.partition)) return false;
+-              for (const line of group) {
+-                if (line.blob === null) continue;
+-                writeBlob(partitionDir(target.root, line.partition), line.blob, {
+-                  tempDir: join(w.deviceStateDir, STORE_TMP_DIR),
+-                  processId: state.lock!.processId,
+-                });
+-              }
+               appendLine(
+                 w,
+                 partitionDir(target.root, first.partition),

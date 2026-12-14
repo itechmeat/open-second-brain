@@ -267,20 +267,21 @@ describe("stream reads through kept tails", () => {
   });
 
   test("without kept tails every read is whole, as before", () => {
+    // No tail is kept, so a same-size replacement under a frozen stamp is
+    // still seen: the second read parses the shard as it stands now, not
+    // the bytes the first read kept.
     const s = store();
-    append(s, 0, 2);
-    const offsets: number[] = [];
-    const real = reader.scanShard;
-    const spy = spyOn(reader, "scanShard").mockImplementation((path, options, onRecord) => {
-      offsets.push(options?.offset ?? 0);
-      return real(path, options, onRecord);
+    const path = append(s, 0, 2);
+    const ns = () =>
+      readStreamRecords(s.root, "shared", { stream: "events" }).records.map(
+        (r) => r.body["n"] as number,
+      );
+    expect(ns()).toEqual([0, 1]);
+    onFrozenVolume(() => {
+      const lines = readFileSync(path, "utf8").split("\n");
+      writeFileSync(`${path}.new`, [lines[1], lines[0], ...lines.slice(2)].join("\n"));
+      renameSync(`${path}.new`, path);
+      expect(ns()).toEqual([1, 0]);
     });
-    try {
-      readStreamRecords(s.root, "shared", { stream: "events" });
-      readStreamRecords(s.root, "shared", { stream: "events" });
-    } finally {
-      spy.mockRestore();
-    }
-    expect(offsets).toEqual([0, 0]);
   });
 });

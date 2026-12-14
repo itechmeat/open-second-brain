@@ -4,8 +4,9 @@
  * temporary file hard-linked to its final name (an exclusive create where
  * the filesystem has no hard links). A taken name that does not verify is
  * replaced with the one content its name promises. The legacy
- * `src/core/store/blobs.ts` keeps the same protocol for its own callers;
- * both write the same names under the same shard locks.
+ * `src/core/store/blobs.ts` adapters delegate here, so every caller
+ * writes the same names under the same shard locks through this one
+ * implementation.
  */
 
 import {
@@ -113,13 +114,14 @@ function settleExisting(
   bytes: Buffer,
   tempDir: string | undefined,
   processId: number,
+  rename: (from: string, to: string) => void,
 ): void {
   if (verifies(path, sha, bytes.length, VERIFY_ATTEMPTS, VERIFY_SLEEP_MS)) return;
   const repair = tempPathFor(path, tempDir, processId);
   try {
     createExclusive(repair, bytes);
     try {
-      renameOver(repair, path);
+      rename(repair, path);
     } catch (err) {
       const code = errnoCode(err);
       if (code === undefined || !STILL_OPEN_CODES.has(code)) throw err;
@@ -139,22 +141,37 @@ function settleExisting(
   }
 }
 
+/** Options of the one blob publication: where temps go, whose name they carry, and the test seams. */
+export interface WriteBlobOptions {
+  readonly tempDir?: string;
+  readonly processId: number;
+  /** The hard-link call; a seam only so tests can stand for a filesystem without hard links. */
+  readonly link?: (existingPath: string, newPath: string) => void;
+  /** The repair rename; a seam only so tests can stand for a Windows sharing refusal. */
+  readonly rename?: (from: string, to: string) => void;
+}
+
+/** What a blob publication left behind. */
+export interface WrittenBlob {
+  readonly sha: string;
+  readonly path: string;
+  /** False when the blob was already present (written earlier, or by another process). */
+  readonly created: boolean;
+}
+
 /**
  * Create `path` with `bytes` exactly once. Returns `false` when the name
  * is already taken; every other error propagates. Shared with the store
  * identity file.
  */
-export function createFileOnce(
-  path: string,
-  bytes: Buffer,
-  options: { readonly tempDir?: string; readonly processId: number },
-): boolean {
+export function createFileOnce(path: string, bytes: Buffer, options: WriteBlobOptions): boolean {
+  const link = options.link ?? linkSync;
   mkdirSync(dirname(path), { recursive: true, mode: STORE_DIR_MODE });
   const temp = tempPathFor(path, options.tempDir, options.processId);
   try {
     createExclusive(temp, bytes);
     try {
-      linkSync(temp, path);
+      link(temp, path);
       return true;
     } catch (err) {
       const code = errnoCode(err);
@@ -181,12 +198,20 @@ export function createFileOnce(
 export function writeBlob(
   partitionRoot: string,
   text: string,
-  options: { readonly tempDir?: string; readonly processId: number },
-): void {
+  options: WriteBlobOptions,
+): WrittenBlob {
   const sha = sha256Hex(text);
   const path = blobPath(partitionRoot, sha);
   const bytes = Buffer.from(text, "utf8");
   ensureStoreDir(partitionRoot, dirname(path));
-  if (createFileOnce(path, bytes, options)) return;
-  settleExisting(path, sha, bytes, options.tempDir, options.processId);
+  if (createFileOnce(path, bytes, options)) return { sha, path, created: true };
+  settleExisting(
+    path,
+    sha,
+    bytes,
+    options.tempDir,
+    options.processId,
+    options.rename ?? renameOver,
+  );
+  return { sha, path, created: false };
 }

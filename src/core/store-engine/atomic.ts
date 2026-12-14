@@ -37,8 +37,17 @@ export function sleepSyncMs(ms: number): void {
 /** Error codes of a rename refused because a reader still holds the target (Windows). */
 const RENAME_RETRY_CODES = new Set(["EPERM", "EBUSY", "EACCES"]);
 
-/** Rename `from` over `to`, retrying a sharing refusal for up to two seconds. */
+/**
+ * Rename `from` over `to`, retrying a sharing refusal for up to two
+ * seconds on Windows only, as the legacy `renameWithRetry` did: POSIX
+ * `rename(2)` does not care who holds the target open, so a refusal
+ * there is permanent and must not wait.
+ */
 export function renameOver(from: string, to: string): void {
+  if (process.platform !== "win32") {
+    renameSync(from, to);
+    return;
+  }
   const deadline = Date.now() + 2_000;
   for (;;) {
     try {

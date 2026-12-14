@@ -16,6 +16,15 @@
  * on any.
  *
  * Nothing here writes: no store is created, no partition copy refreshed.
+ *
+ * A read without kept tails is an adapter over the engine's stream read
+ * (`src/core/store-engine/`, through a read-only handle over this
+ * process's legacy resources and prefix trust): the engine scans, gaps
+ * and pending accounting are the one implementation, and this file adds
+ * the legacy seen-shard ledger recording and the legacy clock-floor
+ * bridge around it. A read with kept tails stays on the loop below over
+ * the engine's shard reader through `reader.ts`, because the door has
+ * no kept tails by design.
  */
 
 import { createHash, type Hash } from "node:crypto";
@@ -24,7 +33,19 @@ import { type BigIntStats, closeSync, lstatSync, readSync } from "node:fs";
 import { sameDevIno } from "../../fs-identity.ts";
 import { statSettled } from "../../fs-stamp.ts";
 
+import {
+  compareHlc,
+  HeldPartitionLostError,
+  NoStoreError,
+  noteObservedClock as noteEngineFloor,
+  openStoreReadOnly,
+  parseHlc,
+  readStreamRecords as readStreamRecordsEngine,
+  type Hlc,
+} from "../../store-engine/index.ts";
+import { COMPACTED_KIND } from "../constants.ts";
 import { BLOB_REF_KEY, type StorePartition } from "../constants.ts";
+import { legacyFloorStore, legacyStoreResources, noteRootClock } from "../clock-floor.ts";
 import type { StoreRecord } from "../envelope.ts";
 import {
   replacedShards,
@@ -36,11 +57,13 @@ import {
   type ShardScan,
 } from "../reader.ts";
 import { appendedByThisProcess, type AppendStamp } from "../own-appends.ts";
-import { gcHintTick } from "../gc-hint.ts";
+import { gcHint, gcHintTick } from "../gc-hint.ts";
 import { trackSeenShards } from "../seen-shards.ts";
 import { openRegularFileForRead } from "../safe-fs.ts";
 import { listShards } from "../shard-list.ts";
-import { partitionDir, type StreamRef } from "../store-paths.ts";
+import { readStoreId } from "../store-inspect.ts";
+import { nativeStorePath, partitionDir, storesStateDir, type StreamRef } from "../store-paths.ts";
+import { legacyPrefixTrust } from "../verified-prefixes.ts";
 
 /** What one stream read found. */
 export interface StreamRead {
@@ -445,6 +468,104 @@ function streamPrefix(ref: StreamRef): string {
   return ref.ledger !== undefined ? `${ref.stream}/${ref.ledger}` : ref.stream;
 }
 
+/**
+ * {@link readStreamRecords} through the engine's stream read, or null
+ * when the legacy loop below must answer instead: kept tails (the door
+ * has none), a partition with no readable identity (the loop lists and
+ * scans bare folders the engine's open refuses), or a store the engine
+ * open refuses for a partition this machine held and lost (the loop
+ * never consulted the held ledger). The engine handle records no seen
+ * shards, so the legacy ledger is tracked here from the same listing,
+ * with the replacements the keep wrapper harvested from every record
+ * the scan handed on.
+ */
+function readStreamRecordsEngineAdapter(
+  root: string,
+  partition: StorePartition,
+  ref: StreamRef,
+  options: StreamReadOptions,
+): StreamRead | null {
+  const partitionRoot = partitionDir(root, partition);
+  let listed: ReturnType<typeof listShards>;
+  try {
+    listed = listShards(partitionRoot, ref);
+  } catch {
+    // Named whole by the caller below, exactly as before.
+    return null;
+  }
+  try {
+    if (readStoreId(partitionRoot) === null) return null;
+  } catch {
+    return null;
+  }
+  const trust = legacyPrefixTrust();
+  const replaced = new Set<string>();
+  let floorStore: ReturnType<typeof legacyFloorStore> = null;
+  let newest: Hlc | null = null;
+  const nativeRoot = nativeStorePath(root);
+  const keep = (record: StoreRecord): boolean => {
+    if (record.kind === COMPACTED_KIND) {
+      const replaces = record.body["replaces"];
+      if (Array.isArray(replaces)) {
+        for (const rel of replaces) if (typeof rel === "string") replaced.add(rel);
+      }
+    }
+    const clock = parseHlc(record.hlc);
+    if (clock !== null && (newest === null || compareHlc(clock, newest) > 0)) {
+      newest = clock;
+      noteRootClock(nativeRoot, clock);
+      if (floorStore === null) floorStore = legacyFloorStore(nativeRoot);
+      if (floorStore !== null) noteEngineFloor(legacyStoreResources(), floorStore, clock);
+    }
+    return options.keep?.(record) ?? true;
+  };
+  let handle: ReturnType<typeof openStoreReadOnly>;
+  try {
+    handle = openStoreReadOnly({
+      root: nativeRoot,
+      storesStateDir: nativeStorePath(storesStateDir()),
+      resources: trust?.resources ?? legacyStoreResources(),
+      now: () => Date.now(),
+      prefixTrust: trust?.prefixTrust ?? "off",
+      onGcHint: () => gcHint(),
+    });
+  } catch (err) {
+    if (err instanceof NoStoreError || err instanceof HeldPartitionLostError) return null;
+    throw err;
+  }
+  let result: ReturnType<typeof readStreamRecordsEngine>;
+  try {
+    result = readStreamRecordsEngine(handle, partition, ref, {
+      keep,
+      keepTrust: true,
+      ...(options.device !== undefined ? { device: options.device } : {}),
+      ...(options.month !== undefined ? { month: options.month } : {}),
+      ...(options.checkpoint !== undefined ? { checkpoint: options.checkpoint } : {}),
+      ...(options.until !== undefined ? { until: options.until } : {}),
+    });
+  } finally {
+    handle.close();
+  }
+  const listedRels = new Set(listed.map((shard) => shard.rel));
+  const gone = trackSeenShards(
+    partitionRoot,
+    {
+      prefix: `${streamPrefix(ref)}/`,
+      ...(options.device !== undefined ? { device: options.device } : {}),
+      ...(options.month !== undefined ? { month: options.month } : {}),
+    },
+    listed.map((shard) => shard.rel),
+    replaced,
+  );
+  return {
+    records: result.records,
+    unreadable: [...result.unreadable.filter((rel) => listedRels.has(rel)), ...gone],
+    skippedPending: result.skippedPending,
+    pendingBlobs: result.pendingBlobs,
+    pendingKinds: result.pendingKinds,
+  };
+}
+
 /** Every record of `ref` in `partition` under the store at `root`. */
 export function readStreamRecords(
   root: string,
@@ -452,6 +573,10 @@ export function readStreamRecords(
   ref: StreamRef,
   options: StreamReadOptions = {},
 ): StreamRead {
+  if (options.tails === undefined) {
+    const delegated = readStreamRecordsEngineAdapter(root, partition, ref, options);
+    if (delegated !== null) return delegated;
+  }
   const partitionRoot = partitionDir(root, partition);
   const records: StoreRecord[] = [];
   const unreadable: string[] = [];

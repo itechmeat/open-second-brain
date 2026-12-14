@@ -68,6 +68,7 @@ import { machineStateRoot } from "../state/machine-state.ts";
 import { markerPathIn } from "../store/freeze-gate.ts";
 
 export {
+  AUDIT_LANE_STORE_WRITES,
   FREEZE_MARKER_SCHEMA_VERSION,
   FREEZE_MARKER_UNREADABLE_REASON,
   FREEZE_NEXT_COMMAND,
@@ -75,8 +76,11 @@ export {
   VaultFrozenError,
   WRITE_LANE,
   assertVaultNotFrozen,
+  assertVaultNotFrozenPeeked,
   freezeMarkerReloadCount,
+  isAuditLaneStoreWrite,
   readFreezeMarker,
+  readFreezeMarkerPeeked,
   resetFreezeMarkerCache,
   vaultFrozenNotice,
 } from "../store/freeze-gate.ts";

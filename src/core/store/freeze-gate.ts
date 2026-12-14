@@ -7,11 +7,13 @@
  * policy face of the freeze, `core/brain/freeze-marker.ts`, takes these
  * names from here and adds the writer's helpers.
  *
- * The marker is resolved through the settling lookup of
+ * Above the door the marker is resolved through the settling lookup of
  * `state/machine-state.ts` (`machineStateLocation`) before `frozen.json`
  * is read, so a pending bare-vault, all-store or backup copy of the
- * marker is settled first and still blocks the write. A peek could miss
- * it.
+ * marker is settled first and still blocks the write. A check that runs
+ * from inside a store append resolves without settling instead
+ * ({@link readFreezeMarkerPeeked}), so the lookup moves no file while a
+ * migration or device switch may be in flight.
  *
  * ## An unreadable marker is a freeze
  *
@@ -43,6 +45,7 @@ import {
   type DegradationNotice,
 } from "../integrity/index.ts";
 import { BRAIN_INTERNAL_STATE_REL } from "../brain/path-constants.ts";
+import { peekMachineStateLocation, type MachineStateLocation } from "../state/layout.ts";
 import { machineStateLocation, machineStatePathIn } from "../state/machine-state.ts";
 
 /** Marker schema version. Bumped only on an incompatible field change. */
@@ -83,6 +86,31 @@ export const WRITE_LANE = Object.freeze({
 } as const);
 
 export type WriteLane = (typeof WRITE_LANE)[keyof typeof WRITE_LANE];
+
+/**
+ * The store writes of the audit lane, by stream and kind: the one shared
+ * list the vault-side lane and the store door both derive from. On the
+ * vault side the audit lane is requested by the Brain log appender
+ * (`log-event` records in the `log` stream) and the attestation writer
+ * (`attestation` records in `events`); on a store-only machine those
+ * same writes reach the store door, whose freeze check exempts exactly
+ * this list and nothing else. The freeze marker writer and the key
+ * generator write no store record, and the migration snapshot reaches
+ * the store only through the log appender, so no other pair belongs
+ * here.
+ */
+export const AUDIT_LANE_STORE_WRITES: ReadonlyArray<{
+  readonly stream: string;
+  readonly kind: string;
+}> = Object.freeze([
+  Object.freeze({ stream: "log", kind: "log-event" }),
+  Object.freeze({ stream: "events", kind: "attestation" }),
+]);
+
+/** Whether one store record belongs to the audit lane ({@link AUDIT_LANE_STORE_WRITES}). */
+export function isAuditLaneStoreWrite(stream: string, kind: string): boolean {
+  return AUDIT_LANE_STORE_WRITES.some((w) => w.stream === stream && w.kind === kind);
+}
 
 /**
  * The durable freeze record. Like the identity marker it carries nothing
@@ -218,12 +246,16 @@ function parseMarker(path: string): FreezeMarker {
 }
 
 /**
- * The freeze marker for `vault`, or `null` when the vault is not frozen.
+ * The freeze marker for `vault`, or `null` when the vault is not frozen,
+ * resolved through `locate`.
  *
  * A present-but-unparseable marker returns {@link UNREADABLE_MARKER} -
  * that is, a freeze - never `null`.
  */
-export function readFreezeMarker(vault: string): FreezeMarker | null {
+function readMarker(
+  vault: string,
+  locate: (vault: string) => MachineStateLocation,
+): FreezeMarker | null {
   const root = resolve(vault);
   let path = MARKER_PATHS.get(root);
   if (path === undefined) {
@@ -231,7 +263,7 @@ export function readFreezeMarker(vault: string): FreezeMarker | null {
     // rollback, while an unswitched answer can change under this process
     // (another process switches the machine), and the guarded write
     // resolves the mode for itself anyway.
-    const location = machineStateLocation(root);
+    const location = locate(root);
     path = markerPathIn(location.root);
     if (location.relocated) MARKER_PATHS.set(root, path);
   }
@@ -263,6 +295,28 @@ export function readFreezeMarker(vault: string): FreezeMarker | null {
   return marker;
 }
 
+/**
+ * The freeze marker for `vault`, settled: a pending bare-vault, all-store
+ * or backup copy of the marker is adopted or restored first, so it still
+ * blocks the write. The settling lookup can move files, which the write
+ * above the door already does on its way in.
+ */
+export function readFreezeMarker(vault: string): FreezeMarker | null {
+  return readMarker(vault, (root) => machineStateLocation(root));
+}
+
+/**
+ * The freeze marker for `vault`, resolved without settling it: no folder
+ * is adopted, seeded or restored and no file moves. For a check that runs
+ * from inside a store append, where moving machine state mid-write could
+ * race the migration or device switch in flight. Once the machine is
+ * settled the peeked root is the settled root; a marker still only in a
+ * backup copy is seen by the settling read above the door, not here.
+ */
+export function readFreezeMarkerPeeked(vault: string): FreezeMarker | null {
+  return readMarker(vault, (root) => peekMachineStateLocation(root));
+}
+
 /** The `vault-frozen` notice for `marker`, worded once. */
 export function vaultFrozenNotice(vault: string, marker: FreezeMarker): DegradationNotice {
   const why = marker.reason === "" ? "no reason given" : marker.reason;
@@ -286,6 +340,17 @@ export function vaultFrozenNotice(vault: string, marker: FreezeMarker): Degradat
  */
 export function assertVaultNotFrozen(vault: string): void {
   const marker = readFreezeMarker(vault);
+  if (marker === null) return;
+  throw new VaultFrozenError(vaultFrozenNotice(vault, marker), marker);
+}
+
+/**
+ * {@link assertVaultNotFrozen} through the peeked resolution: refuses
+ * while the marker at the resolved root is present, and moves no file
+ * to settle the resolution. For checks that run inside a store append.
+ */
+export function assertVaultNotFrozenPeeked(vault: string): void {
+  const marker = readFreezeMarkerPeeked(vault);
   if (marker === null) return;
   throw new VaultFrozenError(vaultFrozenNotice(vault, marker), marker);
 }

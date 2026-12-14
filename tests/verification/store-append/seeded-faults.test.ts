@@ -17,6 +17,7 @@ import { withPatchedTree } from "./tree-patch.ts";
 
 const mkTemp = tempDirs();
 const CHECK = join(import.meta.dir, "fault-check.ts");
+const LEGACY_CHECK = join(import.meta.dir, "fault-check-legacy.ts");
 const DOOR = join(REPO_ROOT, "src", "core", "store-engine", "index.ts");
 
 interface Verdict {
@@ -34,6 +35,18 @@ function runCheck(doorIndex: string, workDir: string, scenario: string): Verdict
     throw new Error(
       `fault check ${scenario} printed nothing (exit ${run.status}): ${run.stderr ?? ""}`,
     );
+  }
+  return JSON.parse(line) as Verdict;
+}
+
+function runLegacyCheck(treeRoot: string, workDir: string): Verdict {
+  const run = spawnSync(process.execPath, ["run", LEGACY_CHECK, treeRoot, workDir], {
+    encoding: "utf8",
+    timeout: 120_000,
+  });
+  const line = (run.stdout ?? "").trim().split("\n").at(-1) ?? "";
+  if (line === "") {
+    throw new Error(`legacy fault check printed nothing (exit ${run.status}): ${run.stderr ?? ""}`);
   }
   return JSON.parse(line) as Verdict;
 }
@@ -74,6 +87,12 @@ const SCENARIOS: ReadonlyArray<{
     file: "src/core/store-engine/scan.ts",
     discrepancy: "pending-treated-complete",
   },
+  {
+    name: "blob",
+    patch: "blob-publication.patch",
+    file: "src/core/store-engine/append.ts",
+    discrepancy: "blob-missing",
+  },
 ];
 
 describe("seeded faults", () => {
@@ -99,4 +118,29 @@ describe("seeded faults", () => {
       expect(verdict).toEqual({ ok: false, discrepancy: scenario.discrepancy });
     }, 300_000);
   }
+
+  test("blob through the legacy writer: clean passes, patched copy fails as blob-missing", async () => {
+    const cleanWork = mkTemp("o2b-fault-legacy-clean-");
+    expect(runLegacyCheck(REPO_ROOT, cleanWork)).toEqual({ ok: true });
+    const patch = readFileSync(join(import.meta.dir, "faults", "blob-publication.patch"), "utf8");
+    const verdict = await withPatchedTree(
+      {
+        checkout: REPO_ROOT,
+        entries: [
+          "src/core/store/appender.ts",
+          "src/core/store/store-open.ts",
+          "src/core/store/store-init.ts",
+          "src/core/store/reader.ts",
+        ],
+        resources: ["src/core/store/FORMAT.md"],
+        patch,
+      },
+      (tree) => {
+        expect(tree.files.has("src/core/store-engine/append.ts")).toBe(true);
+        const work = mkTemp("o2b-fault-legacy-blob-");
+        return runLegacyCheck(tree.root, work);
+      },
+    );
+    expect(verdict).toEqual({ ok: false, discrepancy: "blob-missing" });
+  }, 300_000);
 });

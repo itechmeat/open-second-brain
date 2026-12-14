@@ -16,21 +16,14 @@
  * answer it always did.
  */
 
-import { readdirSync } from "node:fs";
-
 import {
+  initPreflight,
   initStore as initStoreEngine,
   StoreInitRefusal,
   type StoreInitRefusalReason,
 } from "../store-engine/index.ts";
-import {
-  STORE_FORMAT_FILE,
-  STORE_IDENTITY_FILE,
-  STORE_PARTITIONS,
-  type StorePartition,
-} from "./constants.ts";
-import { nativeStorePath, partitionDir, storesStateDir } from "./store-paths.ts";
-import { heldPartitions, StoreIdentityError, StoreOpenError } from "./store-open.ts";
+import { STORE_PARTITIONS, type StorePartition } from "./constants.ts";
+import { nativeStorePath, storesStateDir } from "./store-paths.ts";
 import { isUlid, newUlid } from "./ulid.ts";
 
 /** The store engine's error class, re-exported by name so both interfaces share one constructor. */
@@ -65,22 +58,6 @@ export interface InitStoreResult {
  * ids); an identity file is `corrupt` (it holds no valid store id).
  */
 
-/**
- * Entries of a partition folder that only a store writes: anything but the
- * format document and dot-prefixed names (temp files, sync tools' markers
- * such as `.stfolder`).
- */
-function storeEntries(dir: string): string[] {
-  let names: string[];
-  try {
-    names = readdirSync(dir);
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "ENOENT") return [];
-    throw err;
-  }
-  return names.filter((name) => name !== STORE_FORMAT_FILE && !name.startsWith("."));
-}
-
 function ordered(partitions: ReadonlyArray<StorePartition>): StorePartition[] {
   return STORE_PARTITIONS.filter((p) => partitions.includes(p));
 }
@@ -93,37 +70,10 @@ export function initStore(options: InitStoreOptions): InitStoreResult {
     throw new TypeError("store init needs at least one partition");
   }
 
-  let held: Set<StorePartition>;
-  let heldId: string | null;
-  try {
-    ({ held, storeId: heldId } = heldPartitions(root));
-  } catch (err) {
-    if (err instanceof StoreIdentityError) throw new StoreInitRefusal("corrupt", err.message);
-    if (err instanceof StoreOpenError) throw new StoreInitRefusal("mixed", err.message);
-    throw err;
-  }
-
-  const missing = requested.filter((p) => !held.has(p));
-  if (missing.length === 0) {
-    throw new StoreInitRefusal(
-      "exists",
-      `a brain store already exists at ${root} (store id ${heldId}, partitions: ` +
-        `${ordered([...held]).join(", ")}); nothing to create`,
-    );
-  }
-  for (const partition of missing) {
-    const dir = partitionDir(root, partition);
-    const found = storeEntries(dir);
-    if (found.length > 0) {
-      throw new StoreInitRefusal(
-        "partial",
-        `${dir} holds store files (${found.slice(0, 3).join(", ")}) but no ` +
-          `${STORE_IDENTITY_FILE}: the ${partition} partition's identity is missing. ` +
-          "Let sync deliver it from a machine that holds the store, or restore it from a " +
-          "backup; init does not guess the store id of existing records",
-      );
-    }
-  }
+  // The shared refusals (exists, partial, mixed, corrupt), judged here
+  // before the supplied id, exactly as the legacy init judged them: a
+  // caller that saw `exists` for a bad id sees the same answer.
+  initPreflight(nativeStorePath(root), requested);
 
   if (options.storeId !== undefined && !isUlid(options.storeId)) {
     throw new TypeError(`store id "${options.storeId}" is not a ULID`);

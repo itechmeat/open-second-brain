@@ -202,6 +202,13 @@ export interface StreamReadOptions {
    * partition-relative path. A shard the map does not name is not read.
    */
   readonly until?: ReadonlyMap<string, number>;
+  /**
+   * Remember verifications under persistent trust as well as process-local
+   * trust. Off, a read-only handle consults the persistent memory without
+   * writing it; the legacy stream adapter turns it on so its flush keeps
+   * the lines its reads verified, as the legacy reader did.
+   */
+  readonly keepTrust?: boolean;
 }
 
 /** What one stream read found. */

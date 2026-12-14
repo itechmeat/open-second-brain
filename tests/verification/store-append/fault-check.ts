@@ -232,13 +232,24 @@ void readFileSync;
 `;
   const childPath = join(WD, "fault-child.ts");
   writeFileSync(childPath, childSource);
+  // The barrier the seeded clock fault waits on: each child marks the
+  // saved clock it read before the lock, and the patched reservation
+  // proceeds only once both marks stand, so both children stamp from
+  // the same saved clock deterministically, with no sleep to widen a
+  // race. The clean door never reads the barrier.
+  const barrierDir = join(WD, "clock-barrier");
+  mkdirSync(barrierDir, { recursive: true });
   const runChild = (base: number) =>
     new Promise<void>((resolvePromise, rejectPromise) => {
       const child = spawn(
         process.execPath,
         ["run", childPath, p.root, p.storesStateDir, WD, String(base)],
         {
-          env: { ...process.env, FAULT_DOOR: pathToFileURL(doorPath).href },
+          env: {
+            ...process.env,
+            FAULT_DOOR: pathToFileURL(doorPath).href,
+            FAULT_CLOCK_BARRIER: barrierDir,
+          },
           stdio: "inherit",
         },
       );
@@ -346,6 +357,20 @@ void readFileSync;
   if (complete || !read.skippedPending || !read.pendingBlobs.includes(sha)) {
     verdict(false, "pending-treated-complete");
   } else verdict(true);
+} else if (scenario === "blob") {
+  const p = place("blob");
+  init(p);
+  const resources = D.createStoreResources();
+  const handle = D.openStore(context(p, resources, { ms: BASE }, 0) as never);
+  D.appendRecords(handle, [input("shared", "z".repeat(20_000)) as never]);
+  const rel = `events/dev-a/${new Date(BASE).toISOString().slice(0, 7)}.jsonl`;
+  const read = D.readShard(handle, "shared", rel) as {
+    records: ReadonlyArray<{ bodyState?: string }>;
+  };
+  (handle as { close(): void }).close();
+  (resources as { close(): void }).close();
+  if (read.records[0]?.bodyState !== "blob") verdict(false, "blob-missing");
+  else verdict(true);
 } else {
   throw new Error(`unknown scenario ${scenario}`);
 }

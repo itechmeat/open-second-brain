@@ -525,7 +525,6 @@
 {"level":"module","set":"value","from":"src/core/store/device-roster.ts","to":"src/core/config.ts"}
 {"level":"module","set":"value","from":"src/core/store/device-state-scan.ts","to":"src/core/config.ts"}
 {"level":"module","set":"value","from":"src/core/store/dual-write.ts","to":"src/core/config.ts"}
-{"level":"module","set":"value","from":"src/core/store/envelope.ts","to":"src/core/config.ts"}
 {"level":"module","set":"value","from":"src/core/store/fresh-switch.ts","to":"src/core/config.ts"}
 {"level":"module","set":"value","from":"src/core/store/held-ledger.ts","to":"src/core/platform-dirs.ts"}
 {"level":"module","set":"value","from":"src/core/store/lane-fold-cache.ts","to":"src/core/platform-dirs.ts"}

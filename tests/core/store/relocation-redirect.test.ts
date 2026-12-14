@@ -10,7 +10,12 @@ import * as fs from "node:fs";
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-import { appendRecord, PartitionUnavailableError } from "../../../src/core/store/appender.ts";
+import {
+  appendRecord,
+  appendRecords,
+  appendedBeforeFailure,
+  PartitionUnavailableError,
+} from "../../../src/core/store/appender.ts";
 import { noteObservedClock } from "../../../src/core/store/clock-floor.ts";
 import {
   STORE_LINE_CAP_BYTES,
@@ -88,6 +93,52 @@ describe("a write through a handle opened before the move", () => {
     // The partition still there takes the write.
     const id = appendRecord(stale, EVENT).record.id;
     expect(recordIds(a.vaultStore)).toContain(id);
+  });
+
+  test("through a handle opened at the old root after the move writes at the vault folder", () => {
+    machine = machineOnOldDefault();
+    const { a } = machine;
+    staleHandle(a);
+    expect(relocateStore().kind).toBe("relocated");
+    // The configuration still names the old root: the open follows the
+    // redirect, and the write through that fresh handle lands where the
+    // open settled. (A handle anchored at the handed root instead could
+    // never see its target stand and would retry without end.)
+    const fresh = openStore({ root: a.externalStore, device: "dev-a" });
+    expect(fresh.root).toBe(a.vaultStore);
+    const id = appendRecord(fresh, EVENT).record.id;
+    expect(recordIds(a.vaultStore)).toContain(id);
+    const again = appendRecord(fresh, EVENT).record.id;
+    expect(recordIds(a.vaultStore)).toContain(again);
+  });
+
+  test("to a partition lost at the destination mid-batch is refused after the first shard", () => {
+    machine = machineOnOldDefault();
+    const { a } = machine;
+    const stale = staleHandle(a);
+    expect(relocateStore().kind).toBe("relocated");
+    let caught: unknown;
+    try {
+      appendRecords(
+        stale,
+        [EVENT, { ...EVENT, partition: "private", body: { event_type: "note", text: "lost" } }],
+        {
+          afterShard: () => {
+            // The destination loses the private partition after the
+            // shared shard landed: the recheck after the move must
+            // refuse the private input, not recreate the partition.
+            rmSync(join(a.vaultStore, "private"), { recursive: true, force: true });
+          },
+        },
+      );
+    } catch (err) {
+      caught = err;
+    }
+    expect(caught).toBeInstanceOf(PartitionUnavailableError);
+    const done = appendedBeforeFailure(caught);
+    expect(done![0]).toBeDefined();
+    expect(done![1]).toBeUndefined();
+    expect(existsSync(join(a.vaultStore, "private"))).toBe(false);
   });
 
   test("is stamped after a record the process read at the vault folder", () => {

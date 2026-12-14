@@ -38,6 +38,7 @@ import type {
   StoreInspection,
   StoreLocation,
   StoreLockServices,
+  StoreReadServices,
   StoreResources,
   WriteAdmission,
 } from "./types.ts";
@@ -198,7 +199,7 @@ export function liveHandle(handle: unknown): { handle: HandleState; resources: R
 
 const TRUST_MODES: ReadonlyArray<PrefixTrustMode> = ["off", "once", "persistent"];
 
-function assertReadServices(context: import("./types.ts").StoreReadServices): void {
+function assertReadServices(context: StoreReadServices): void {
   if (typeof context.now !== "function") throw new TypeError("now must be a function");
   if (!TRUST_MODES.includes(context.prefixTrust)) {
     throw new TypeError(`prefixTrust must be one of ${TRUST_MODES.join(", ")}`);

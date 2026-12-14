@@ -3,7 +3,7 @@
  * clock reservation, blobs complete before the lines that name them,
  * each shard's lines in one write under its lock, results in input
  * order. The root a batch writes to is settled before the reservation
- * (following one relocation from the root handed to the open) and
+ * (following one relocation from the root the open settled on) and
  * rechecked under each shard lock; a destination replaced while waiting
  * refuses the rest of the batch. A failure after publication carries the
  * completed results on the error itself, readable after close through
@@ -16,30 +16,21 @@ import { dirname, join } from "node:path";
 import {
   BLOB_REF_BYTES_KEY,
   BLOB_REF_KEY,
-  STORE_FORMAT_VERSION,
   STORE_LINE_CAP_BYTES,
   STORE_LOCKS_DIR,
   STORE_TMP_DIR,
 } from "../store/constants.ts";
 import { writeBlob } from "./blob-write.ts";
-import { clockFilePath, reserveStamps } from "./clock.ts";
-import {
-  BODY_TOO_DEEP_REASON,
-  bodyChecksum,
-  bodyTooDeep,
-  canonicalBodyText,
-  EnvelopeError,
-  RECORD_KIND_RE,
-  type StoreRecord,
-} from "./envelope.ts";
+import { reserveStamps } from "./clock.ts";
+import { canonicalBodyText, type StoreRecord } from "./envelope.ts";
+import { buildRecord } from "./record-build.ts";
 import {
   PartitionUnavailableError,
   RecordTooLargeError,
   RelocatedStoreUnavailableError,
 } from "./errors.ts";
 import type { Hlc } from "./hlc.ts";
-import { compareHlc, formatHlc } from "./hlc.ts";
-import { isValidDeviceId } from "./ids.ts";
+import { compareHlc } from "./hlc.ts";
 import {
   isPartition,
   partitionDir,
@@ -47,7 +38,6 @@ import {
   type StorePartition,
   type StreamRef,
 } from "./layout.ts";
-import { isUlid } from "./ids.ts";
 import { liveHandle, type HandleState } from "./open.ts";
 import { followRelocation } from "./relocation.ts";
 import { noteOwnAppend, storeFloorKey, type ResourceState } from "./resources.ts";
@@ -57,6 +47,9 @@ import { ensureStoreDir, openShardForAppend } from "./write-fs.ts";
 export type { AppendInput, AppendResult, AppendStamp } from "./types.ts";
 
 const NEWLINE = 0x0a;
+
+/** How many times one batch may re-settle its target after a move before it refuses. */
+const MAX_RESETTLES = 8;
 
 /** The snapshot key {@link appendedBeforeFailure} reads: attached non-enumerably to the thrown error. */
 const FAILURE_SNAPSHOT: unique symbol = Symbol("store-append-completed");
@@ -88,7 +81,13 @@ function relocationTarget(deviceStateDir: string): string {
   return join(deviceStateDir, "relocation");
 }
 
-/** Where writes go now: the opened root, or the root its store moved to (one hop). */
+/**
+ * Where writes go now: the root the open settled on, or the root its
+ * store moved to from there (one hop). Anchoring at the settled root,
+ * not at the root handed to the open, is what a handle opened through a
+ * redirect needs: from the handed root the move can only ever answer
+ * "moved" to the settled root, so a target there could never stand.
+ */
 interface WriteTarget {
   readonly root: string;
   readonly held: ReadonlySet<StorePartition>;
@@ -97,7 +96,7 @@ interface WriteTarget {
 function settleTarget(w: WritableState): WriteTarget {
   const { state, deviceStateDir } = w;
   state.lock!.awaitProcessLock(relocationTarget(deviceStateDir));
-  const followed = followRelocation(state.openedRoot, state.storeId);
+  const followed = followRelocation(state.root, state.storeId);
   if (followed.kind === "refused") {
     throw new RelocatedStoreUnavailableError(followed.root, followed.state);
   }
@@ -108,7 +107,7 @@ function settleTarget(w: WritableState): WriteTarget {
 
 /**
  * Whether `target` still takes an append to `partition`, checked under
- * the shard lock: no relocation runs and the opened root's marker names
+ * the shard lock: no relocation runs and the settled root's marker names
  * no move, or it still names this target holding this partition.
  */
 function targetStands(w: WritableState, target: WriteTarget, partition: StorePartition): boolean {
@@ -116,7 +115,7 @@ function targetStands(w: WritableState, target: WriteTarget, partition: StorePar
   if (target.root === state.root && state.lock!.processLockHeld(relocationTarget(deviceStateDir))) {
     return false;
   }
-  const now = followRelocation(state.openedRoot, state.storeId);
+  const now = followRelocation(state.root, state.storeId);
   if (target.root === state.root) return now.kind === "none";
   return now.kind === "moved" && now.to === target.root && now.held.has(partition);
 }
@@ -205,87 +204,6 @@ function shardMonth(physicalMs: number): string {
   return new Date(physicalMs).toISOString().slice(0, 7);
 }
 
-const MAX_LABEL_LENGTH = 200;
-
-function labelProblem(value: unknown): string | null {
-  if (typeof value !== "string" || value.trim() === "" || value.length > MAX_LABEL_LENGTH) {
-    return `must be a non-empty string of at most ${MAX_LABEL_LENGTH} characters`;
-  }
-  if (/[\r\n]/.test(value)) return "must be one line";
-  return null;
-}
-
-function builtLabel(
-  name: string,
-  value: string | null | undefined,
-  nullable: boolean,
-): string | null {
-  if (value === null || value === undefined) {
-    if (nullable) return null;
-    throw new EnvelopeError(`record ${name} is required`);
-  }
-  const problem = labelProblem(value);
-  if (problem !== null) throw new EnvelopeError(`record ${name} ${problem}`);
-  return value;
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-/**
- * Build one record from a writer input and the context's record id.
- * Throws {@link EnvelopeError} for an invalid device, kind, agent, scope
- * or topic, a body that is not a JSON object or nests past the bound, a
- * body using the reserved blob key, or an id that is not a ULID.
- */
-function buildRecord(
-  input: {
-    readonly hlc: Hlc;
-    readonly device: string;
-    readonly agent: string;
-    readonly kind: string;
-    readonly scope: string | null;
-    readonly topic: string | null;
-    readonly body: AppendInput["body"];
-  },
-  id: string,
-): StoreRecord {
-  if (!isValidDeviceId(input.device)) {
-    throw new EnvelopeError(
-      `record device "${input.device}" is not a valid device id (lowercase letters, digits and hyphens, not "sync-conflict")`,
-    );
-  }
-  if (!RECORD_KIND_RE.test(input.kind)) {
-    throw new EnvelopeError(`record kind "${input.kind}" must match ${RECORD_KIND_RE}`);
-  }
-  const agent = builtLabel("agent", input.agent, false)!;
-  const scope = builtLabel("scope", input.scope, true);
-  const topic = input.topic ?? null;
-  if (topic !== null && !isUlid(topic)) {
-    throw new EnvelopeError(`record topic "${topic}" must be a topic id (ULID) or null`);
-  }
-  if (!isPlainObject(input.body)) throw new EnvelopeError("record body must be a JSON object");
-  if (bodyTooDeep(input.body)) throw new EnvelopeError(`record ${BODY_TOO_DEEP_REASON}`);
-  if (BLOB_REF_KEY in input.body) {
-    throw new EnvelopeError(`record body must not use the reserved key "${BLOB_REF_KEY}"`);
-  }
-  if (!isUlid(id)) throw new EnvelopeError(`record id "${id}" must be a ULID`);
-  const body = JSON.parse(JSON.stringify(input.body)) as AppendInput["body"];
-  return {
-    v: STORE_FORMAT_VERSION,
-    id,
-    hlc: formatHlc(input.hlc),
-    device: input.device,
-    agent,
-    kind: input.kind,
-    scope,
-    topic,
-    sum: bodyChecksum(body),
-    body,
-  };
-}
-
 /** The shard path of one input at `targetRoot`, validating stream, ledger and device. */
 function prepareLine(
   w: WritableState,
@@ -310,7 +228,7 @@ function prepareLine(
       topic: input.topic ?? null,
       body: input.body,
     },
-    state.nextRecordId!(hlc.physical),
+    () => state.nextRecordId!(hlc.physical),
   );
   let bytes = lineBytes(record);
   let blob: string | null = null;
@@ -440,6 +358,10 @@ export function appendRecords(handle: StoreHandle, inputs: readonly AppendInput[
   let lines = inputs.map((input, i) => prepareLine(w, target, input, stamps[i]!));
   const results: Array<AppendResult | undefined> = lines.map(() => undefined);
   let done = 0;
+  // A batch whose target keeps failing to stand is re-settled, never
+  // retried without end: no input, however the store moves under it,
+  // can spin this loop.
+  let resettles = 0;
   try {
     while (done < lines.length) {
       const byShard = groupByShard(lines.filter((_, i) => results[i] === undefined));
@@ -485,6 +407,14 @@ export function appendRecords(handle: StoreHandle, inputs: readonly AppendInput[
         state.onShardAppended?.(first.result.rel);
       }
       if (moved) {
+        resettles += 1;
+        if (resettles > MAX_RESETTLES) {
+          throw new RelocatedStoreUnavailableError(target.root, {
+            kind: "unavailable",
+            to: target.root,
+            found: "the store keeps moving while one batch is appended",
+          });
+        }
         target = settleTarget(w);
         const left = lines.filter((_, i) => results[i] === undefined);
         for (const line of left) {

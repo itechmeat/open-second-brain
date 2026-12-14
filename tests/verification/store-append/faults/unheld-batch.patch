@@ -1,6 +1,6 @@
 --- a/src/core/store-engine/append.ts
 +++ b/src/core/store-engine/append.ts
-@@ -422,11 +422,6 @@
+@@ -340,11 +340,6 @@
    );
    if (verdict !== true) {
      throw new TypeError("assertWriteAllowed must return true after its checks succeed");
@@ -12,7 +12,7 @@
    }
    let stamps = reserveStamps(
      w.resources,
-@@ -522,5 +517,10 @@
+@@ -452,5 +447,10 @@
      if (done > 0) throw withSnapshot(err, results);
      throw err;
    }

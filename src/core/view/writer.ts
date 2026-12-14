@@ -58,6 +58,12 @@ import {
 export interface ViewWriterWriteOptions {
   /** Agent identity written on the record. */
   readonly agent: string;
+  /**
+   * Wall clock for the read that precedes the write, and for the write
+   * itself through a legacy descriptor. An engine handle takes its
+   * clock from its open context instead, so setting `now` with one is
+   * refused rather than silently ignored for the write.
+   */
   readonly now?: () => number;
 }
 
@@ -114,7 +120,14 @@ function appendSetting(
   };
   // A live engine handle takes its clock from its open context; a legacy
   // descriptor takes the per-call clock here, as before.
-  if (isEngineHandle(store)) return appendRecordEngine(store, input);
+  if (isEngineHandle(store)) {
+    if (options.now !== undefined) {
+      throw new TypeError(
+        "now is honoured only through a legacy descriptor; an engine handle writes with the clock of its open context",
+      );
+    }
+    return appendRecordEngine(store, input);
+  }
   return appendRecord(store, input, options.now !== undefined ? { now: options.now } : {});
 }
 

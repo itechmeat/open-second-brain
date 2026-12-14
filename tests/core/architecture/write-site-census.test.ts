@@ -87,6 +87,7 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
+import ts from "typescript";
 
 import { type LexedSource, lexSource } from "../../helpers/source-lexer.ts";
 
@@ -2423,10 +2424,17 @@ describe("the store engine admission census", () => {
   /**
    * One admission is defined for the whole tree, in the storage-owned
    * factory, and every source call of the door's writable open passes
-   * that factory's verdict. A definition is a method or arrow body; the
-   * interface declaration in the engine and call sites are not
-   * definitions. The checks run over any file list, so a second
-   * definition or an unadmitted open fails here before it can ship.
+   * that factory's verdict. The census reads the TypeScript syntax
+   * tree, not text: a definition is any property, method or function
+   * named `assertWriteAllowed` with a function body in any form
+   * (braced or expression arrow, function expression, method
+   * shorthand), and an open is admitted only when the spread of
+   * `storeWriteAdmission()` is the last source of that key in its
+   * context object, with no later `assertWriteAllowed` overriding it.
+   * The interface declaration in the engine and a copied reference to
+   * the context's own admission are not definitions. The checks run
+   * over any file list, so a second definition or an unadmitted open
+   * fails here before it can ship.
    */
   function admissionCensus(files: ReadonlyArray<CensusFile>): {
     definitions: string[];
@@ -2435,91 +2443,109 @@ describe("the store engine admission census", () => {
     const definitions: string[] = [];
     const unadmitted: string[] = [];
     for (const file of files) {
-      const defines =
-        /assertWriteAllowed\s*\([^)]*\)\s*\{/.test(file.text) ||
-        /assertWriteAllowed\s*:\s*\([^)]*\)\s*=>\s*\{/.test(file.text);
-      if (defines) definitions.push(file.path);
-      const alias = doorOpenAlias(file.text);
-      if (alias === null) continue;
-      for (const args of callArguments(file.text, alias)) {
-        // A context built into a named const carries its admission there.
-        const named = /^\s*([A-Za-z_$][\w$]*)\s*$/.exec(args);
-        const haystack =
-          named !== null
-            ? (new RegExp("\\b" + named[1] + "\\s*(?::[^=]+)?=\\s*\\{").exec(file.text)?.[0] ??
-                "") + objectBody(file.text, named[1]!)
-            : args;
-        if (!/storeWriteAdmission\s*\(\s*\)/.test(haystack)) unadmitted.push(file.path);
-      }
-    }
-    return { definitions, unadmitted };
-  }
-
-  /** The local name a file binds the door's `openStore` to, if it imports it from the door. */
-  function doorOpenAlias(text: string): string | null {
-    const match = /import\s*\{([^}]*)\}\s*from\s*["'][^"']*store-engine\/index\.ts["']/.exec(text);
-    if (match === null) return null;
-    for (const part of match[1]!.split(",")) {
-      const name = part.trim().replace(/^type\s+/, "");
-      if (name === "openStore") return "openStore";
-      const aliased = /^openStore\s+as\s+([A-Za-z_$][\w$]*)$/.exec(name);
-      if (aliased !== null) return aliased[1]!;
-    }
-    return null;
-  }
-
-  /** The balanced `{...}` body assigned to `name` in `text`, or empty. */
-  function objectBody(text: string, name: string): string {
-    const start = new RegExp(`\\b${name}\\s*(?::[^=]+)?=\\s*\\{`).exec(text);
-    if (start === null) return "";
-    const open = start.index + start[0].length - 1;
-    let depth = 0;
-    let quote: string | null = null;
-    for (let i = open; i < text.length; i++) {
-      const ch = text[i]!;
-      if (quote !== null) {
-        if (ch === "\\") i++;
-        else if (ch === quote) quote = null;
-        continue;
-      }
-      if (ch === '"' || ch === "'" || ch === "`") quote = ch;
-      else if (ch === "{") depth++;
-      else if (ch === "}") {
-        depth--;
-        if (depth === 0) return text.slice(open, i + 1);
-      }
-    }
-    return "";
-  }
-  /** The argument text of every `alias(...)` call, with nested calls and strings balanced. */
-  function callArguments(text: string, alias: string): string[] {
-    const out: string[] = [];
-    const re = new RegExp(`\\b${alias}\\s*\\(`, "g");
-    let match: RegExpExecArray | null;
-    while ((match = re.exec(text)) !== null) {
-      const open = match.index + match[0].length - 1;
-      let depth = 0;
-      let quote: string | null = null;
-      for (let i = open; i < text.length; i++) {
-        const ch = text[i]!;
-        if (quote !== null) {
-          if (ch === "\\") i++;
-          else if (ch === quote) quote = null;
-          continue;
-        }
-        if (ch === '"' || ch === "'" || ch === "`") quote = ch;
-        else if (ch === "(") depth++;
-        else if (ch === ")") {
-          depth--;
-          if (depth === 0) {
-            out.push(text.slice(open + 1, i));
-            re.lastIndex = i + 1;
-            break;
+      const source = ts.createSourceFile(file.path, file.text, ts.ScriptTarget.Latest, true);
+      const variables = new Map<string, ts.Expression | undefined>();
+      const functionLocals = new Set<string>();
+      let openAlias: string | null = null;
+      const visit = (node: ts.Node): void => {
+        if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)) {
+          variables.set(node.name.text, node.initializer);
+          if (
+            node.initializer !== undefined &&
+            (ts.isArrowFunction(node.initializer) || ts.isFunctionExpression(node.initializer))
+          ) {
+            functionLocals.add(node.name.text);
           }
         }
-      }
+        if (
+          ts.isImportDeclaration(node) &&
+          ts.isStringLiteral(node.moduleSpecifier) &&
+          /(?:^|\/)store-engine\/index\.ts$/.test(node.moduleSpecifier.text) &&
+          node.importClause?.namedBindings !== undefined &&
+          ts.isNamedImports(node.importClause.namedBindings)
+        ) {
+          for (const element of node.importClause.namedBindings.elements) {
+            const imported = element.propertyName?.text ?? element.name.text;
+            if (imported === "openStore") openAlias = element.name.text;
+          }
+        }
+        node.forEachChild(visit);
+      };
+      visit(source);
+      const propertyName = (node: ts.Node): string | undefined => {
+        if (
+          ts.isPropertyAssignment(node) ||
+          ts.isMethodDeclaration(node) ||
+          ts.isShorthandPropertyAssignment(node)
+        ) {
+          const name = node.name;
+          return ts.isIdentifier(name) || ts.isStringLiteral(name) ? name.text : undefined;
+        }
+        return undefined;
+      };
+      const isFunctionValued = (node: ts.Node): boolean => {
+        if (ts.isArrowFunction(node) || ts.isFunctionExpression(node)) return true;
+        return ts.isIdentifier(node) && functionLocals.has(node.text);
+      };
+      let defines = false;
+      const scanDefinitions = (node: ts.Node): void => {
+        if (ts.isMethodDeclaration(node) && propertyName(node) === "assertWriteAllowed") {
+          defines = true;
+        }
+        if (ts.isFunctionDeclaration(node) && node.name?.text === "assertWriteAllowed") {
+          defines = true;
+        }
+        if (
+          ts.isPropertyAssignment(node) &&
+          propertyName(node) === "assertWriteAllowed" &&
+          isFunctionValued(node.initializer)
+        ) {
+          defines = true;
+        }
+        node.forEachChild(scanDefinitions);
+      };
+      scanDefinitions(source);
+      if (defines) definitions.push(file.path);
+      if (openAlias === null) continue;
+      const admitted = (arg: ts.Node | undefined): boolean => {
+        let object: ts.ObjectLiteralExpression | undefined;
+        if (arg !== undefined && ts.isObjectLiteralExpression(arg)) {
+          object = arg;
+        } else if (arg !== undefined && ts.isIdentifier(arg)) {
+          const init = variables.get(arg.text);
+          if (init !== undefined && ts.isObjectLiteralExpression(init)) object = init;
+        }
+        if (object === undefined) return false;
+        let spreadAt = -1;
+        object.properties.forEach((property, index) => {
+          if (
+            ts.isSpreadAssignment(property) &&
+            ts.isCallExpression(property.expression) &&
+            ts.isIdentifier(property.expression.expression) &&
+            property.expression.expression.text === "storeWriteAdmission"
+          ) {
+            spreadAt = index;
+          }
+        });
+        if (spreadAt < 0) return false;
+        return !object.properties
+          .slice(spreadAt + 1)
+          .some((property) => propertyName(property) === "assertWriteAllowed");
+      };
+      const scanOpens = (node: ts.Node): void => {
+        if (
+          ts.isCallExpression(node) &&
+          ts.isIdentifier(node.expression) &&
+          node.expression.text === openAlias &&
+          !admitted(node.arguments[0])
+        ) {
+          unadmitted.push(file.path);
+        }
+        node.forEachChild(scanOpens);
+      };
+      scanOpens(source);
     }
-    return out;
+    return { definitions, unadmitted };
   }
 
   test("exactly one admission is defined, in the storage-owned factory", () => {
@@ -2554,5 +2580,36 @@ describe("the store engine admission census", () => {
         "openStore({ root: '/s', ...storeWriteAdmission() });\n",
     };
     expect(admissionCensus([admitted]).unadmitted).toEqual([]);
+  });
+
+  test("an expression-bodied arrow definition is reported, braced body or not", () => {
+    const intruder: CensusFile = {
+      path: "src/core/brain/synthetic-admission-arrow.ts",
+      text: "export const mine = { assertWriteAllowed: () => true };\n",
+    };
+    expect(admissionCensus([intruder]).definitions).toEqual([intruder.path]);
+  });
+
+  test("an admission overriding the spread is reported, with the spread present", () => {
+    const intruder: CensusFile = {
+      path: "src/core/brain/synthetic-open-override.ts",
+      text:
+        'import { openStore } from "../../core/store-engine/index.ts";\n' +
+        "import { storeWriteAdmission } from '../store/appender.ts';\n" +
+        "openStore({ root: '/s', ...storeWriteAdmission(), assertWriteAllowed: () => true });\n",
+    };
+    const census = admissionCensus([intruder]);
+    expect(census.unadmitted).toEqual([intruder.path]);
+    expect(census.definitions).toEqual([intruder.path]);
+    // An override in a named context object is the same open.
+    const named: CensusFile = {
+      path: "src/core/brain/synthetic-open-named.ts",
+      text:
+        'import { openStore } from "../../core/store-engine/index.ts";\n' +
+        "import { storeWriteAdmission } from '../store/appender.ts';\n" +
+        "const context = { root: '/s', ...storeWriteAdmission(), assertWriteAllowed: () => true };\n" +
+        "openStore(context);\n",
+    };
+    expect(admissionCensus([named]).unadmitted).toEqual([named.path]);
   });
 });

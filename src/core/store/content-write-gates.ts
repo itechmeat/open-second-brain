@@ -12,12 +12,19 @@
  * store-only machine calls {@link assertStoreContentWrite} instead. With
  * no vault, the freeze is read from the device-local state through the
  * no-vault root, so no vault is needed.
+ *
+ * This check also runs from inside a store append (the door admission),
+ * where the settling lookup must move no file while a migration or device
+ * switch may be in flight: the marker is resolved by peeking at the
+ * machine state (`freeze-gate.ts` `assertVaultNotFrozenPeeked`), never by
+ * settling it. Content writers above the door keep their own settling
+ * vault freeze check, as before.
  */
 
-import { assertVaultNotFrozen } from "./freeze-gate.ts";
+import { assertVaultNotFrozenPeeked } from "./freeze-gate.ts";
 import { noVaultRoot } from "../platform-dirs.ts";
 
 /** Refuse a store-only content write while this machine is frozen (`VaultFrozenError`). */
 export function assertStoreContentWrite(vault: string | null): void {
-  assertVaultNotFrozen(vault ?? noVaultRoot());
+  assertVaultNotFrozenPeeked(vault ?? noVaultRoot());
 }

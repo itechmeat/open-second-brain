@@ -1,4 +1,5 @@
 export { appendRecord, appendRecords, appendedBeforeFailure } from "./append.ts";
+export { createFileOnce, writeBlob } from "./blob-write.ts";
 export {
   compareRecords,
   ENVELOPE_RULES_VERSION,
@@ -31,7 +32,8 @@ export {
   sendHlc,
 } from "./hlc.ts";
 export { isUlid } from "./ids.ts";
-export { initStore } from "./init.ts";
+export { initPreflight, initStore } from "./init.ts";
+export { buildRecord } from "./record-build.ts";
 export { shardRelPath } from "./layout.ts";
 export { inspectStore, openStore, openStoreReadOnly } from "./open.ts";
 export {

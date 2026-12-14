@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 8703625 bytes
-# Maximum unpacked size: 29556875 bytes
+# Maximum packed size: 9114212 bytes
+# Maximum unpacked size: 30468457 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -1862,6 +1862,7 @@ src/core/store-engine/prefix-trust.ts
 src/core/store-engine/prepare.ts
 src/core/store-engine/quarantine-read.ts
 src/core/store-engine/reads.ts
+src/core/store-engine/record-build.ts
 src/core/store-engine/relocation.ts
 src/core/store-engine/resources.ts
 src/core/store-engine/retirement.ts

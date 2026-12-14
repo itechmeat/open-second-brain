@@ -18,7 +18,8 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { createHash } from "node:crypto";
+import { join, resolve } from "node:path";
 
 import { appendRecord as legacyAppendRecord } from "../../../src/core/store/appender.ts";
 import { buildRecord } from "../../../src/core/store/envelope.ts";
@@ -406,30 +407,61 @@ describe("acknowledged sends survive restart and order after admissible reads", 
     const f = fixture("o2b-door-clock-unreadable-");
     const handle = f.open();
     const first = appendRecord(handle, input({ body: { text: "first" } }));
-    const deviceStateDir = handle.deviceStateDir;
-    const clockDir = join(deviceStateDir, "clock");
-    const clockFile = join(clockDir, "dev-a.json");
+    const clockFile = join(handle.deviceStateDir, "clock", "dev-a.json");
     const saved = readFileSync(clockFile, "utf8");
-    rmSync(clockFile);
-    mkdirSync(clockFile);
+    // The read itself fails, as an indexer holding the file open makes it
+    // fail: the same error must reach the caller, the saved clock bytes
+    // must stand, and no line may land. A clock read that quietly became
+    // "no clock" would append successfully here and reissue stamps.
+    const denied = Object.assign(new Error("permission denied"), { code: "EACCES" });
+    const realRead = fs.readFileSync;
+    const spy = spyOn(fs, "readFileSync").mockImplementation(((
+      path: fs.PathOrFileDescriptor,
+      ...rest: unknown[]
+    ) => {
+      if (typeof path === "string" && path === clockFile) throw denied;
+      return (realRead as (...args: unknown[]) => unknown)(path, ...rest);
+    }) as typeof fs.readFileSync);
+    let caught: unknown;
     try {
       const before = snapshot(f.where.root);
-      expect(() => appendRecord(handle, input({ body: { text: "second" } }))).toThrow();
+      try {
+        appendRecord(handle, input({ body: { text: "second" } }));
+      } catch (err) {
+        caught = err;
+      }
       expect(snapshot(f.where.root)).toEqual(before);
-      expect(existsSync(clockFile)).toBe(true);
     } finally {
-      handle.close();
+      spy.mockRestore();
     }
-    rmSync(clockFile, { recursive: true });
-    writeFileSync(clockFile, saved);
-    const again = f.open();
+    expect(caught).toBe(denied);
+    expect((caught as NodeJS.ErrnoException).code).toBe("EACCES");
+    expect(readFileSync(clockFile, "utf8")).toBe(saved);
     try {
-      const second = appendRecord(again, input({ body: { text: "second" } }));
+      const second = appendRecord(handle, input({ body: { text: "second" } }));
       expect(parseHlc(second.record.hlc)!.counter).toBeGreaterThan(
         parseHlc(first.record.hlc)!.counter,
       );
     } finally {
-      again.close();
+      handle.close();
+    }
+    f.resources.close();
+  });
+
+  test("a writable open records the held partitions in the machine ledger", () => {
+    const f = fixture("o2b-door-held-recorded-");
+    const ledgerDir = join(f.where.storesStateDir, "held-partitions");
+    rmSync(ledgerDir, { recursive: true, force: true });
+    const handle = f.open();
+    try {
+      const key = createHash("sha256").update(resolve(f.where.root)).digest("hex").slice(0, 32);
+      for (const partition of ["shared", "private"]) {
+        const file = join(ledgerDir, `${key}.${partition}`);
+        expect(existsSync(file)).toBe(true);
+        expect(readFileSync(file, "utf8")).toContain(f.where.root);
+      }
+    } finally {
+      handle.close();
     }
     f.resources.close();
   });

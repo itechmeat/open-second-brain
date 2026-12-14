@@ -120,19 +120,23 @@ request was opened.
   operations `appendedByThisProcess` and `ownAppendCount`.
   `noteOwnAppend` is deleted with its last caller.
 - `storeWriteAdmission()` in `src/core/store/appender.ts`: the single
-  production admission (test isolation, the settling freeze lookup for
-  the content lane with the audit `log` stream exempt, recorded
-  requirements). The write-site census now also proves exactly one
-  admission definition in `src/` and that every door `openStore` call
-  under `src/` passes the factory; both checks fail on synthetic
-  intruders.
+  production admission (test isolation, the freeze lookup for the
+  content lane with the audit lane's store writes and the migration
+  `settings` stream exempt, recorded requirements). The lookup resolves
+  the marker without settling it, so it moves no file from inside an
+  append. The write-site census now also proves exactly one admission
+  definition in `src/` and that every door `openStore` call under
+  `src/` passes the factory as the last source of that key; both checks
+  fail on synthetic intruders.
 - Legacy adapters: `appender.ts` writes through an adopted or lazily
   opened engine handle (per-call clock and `afterShard` ride a
   delegating cell; the legacy floor reaches the engine key through a
   bridge for injected state directories), `store-open.ts` opens through
   the door and adopts the handle, `store-init.ts` keeps the legacy
   refusal order in front of the door init, `own-appends.ts` reads the
-  engine evidence over the legacy default resources. `src/cli/store.ts`
+  engine evidence over the legacy default resources, and
+  `read/stream-read.ts` delegates whole reads to the engine stream
+  read (kept tails stay on its loop over the engine shard reader). `src/cli/store.ts`
   creates and claims through the door with an owned resource object, and
   `src/core/view/writer.ts` accepts engine handles beside legacy
   descriptors. No on-disk format, record shape or legacy signature changed.
@@ -223,27 +227,98 @@ request was opened.
   `tests/core/brain`, each reproduced unchanged on the Part 1 base.
   9.1 stays unticked because the ten-minute bound of 5.3 is not met
   and the Windows measurements remain CI-only.
-- An engine handle opened after a first relocation anchors its appends
-  at the root handed to the open, so a second relocation of an
-  already-moved store is refused where a legacy descriptor (which names
-  the final root) would follow it. The legacy adapter keeps the legacy
-  anchor for descriptor callers in the common path.
-- The freeze check inside `storeWriteAdmission` resolves the marker of
-  the no-vault root through the settling lookup and exempts a batch of
-  the audit `log` stream only; content writers above the door keep
-  their own vault freeze check, as before. Completion run: the
-  migration `settings` stream is exempt as well, because the legacy
-  appender never froze it and its settling lookup restored the
-  migration backup during the device-switch append itself, which
-  broke the state layout peek test. Settings content writers keep
-  their own vault freeze check above the door.
+- An engine handle anchors its appends at the root the open settled
+  on, following one further relocation from there, as the legacy writer
+  anchored at the descriptor root. An earlier draft of this paragraph
+  claimed the legacy adapter kept a separate legacy anchor; it did not,
+  and the handed-root anchor spun forever for a handle opened through a
+  redirect. The fix round anchors at the settled root in both
+  `settleTarget` and `targetStands` and bounds re-settlement per batch,
+  with regression tests in `tests/core/store/relocation-redirect.test.ts`
+  and `tests/contract/store-door/writes-relocation.test.ts`.
+- Deviation (settings exemption, Decision 3): the migration
+  `settings` stream is exempt from the door freeze. The first option
+  of the fix review is taken: the legacy semantics stay, because the
+  legacy appender froze nothing, and the freeze of content writers
+  stays above the door, where every legacy content writer already
+  passes its vault freeze check. Against Decision 3 this is a stated
+  deviation: a direct door caller writing `settings` bypasses the
+  mandatory freeze at the door (only `settings-store-commit.ts`
+  checked above it before; every settings writer now relies on its
+  own above-door check). The settling lookup that hid behind this
+  exemption no longer runs from inside an append at all: the door
+  resolves the no-vault marker by peeking at the machine state
+  (`freeze-gate.ts` `assertVaultNotFrozenPeeked`), so no file moves
+  while a migration or device switch is in flight; the settling read
+  above the door is unchanged.
+- The audit lane at the door is exempt by lane from one shared list
+  (`AUDIT_LANE_STORE_WRITES` in `src/core/store/freeze-gate.ts`): the
+  `log` stream's `log-event` kind and the `events` stream's
+  `attestation` kind. The vault-side audit lane derives from the same
+  list (the log appender and the attestation writer are its only
+  store-writing members; the freeze marker writer and the key
+  generator write no store record, and the migration snapshot reaches
+  the store only through the log appender). A switched-machine
+  regression in `tests/core/brain/store-only/freeze-audit-lane.test.ts`
+  writes an attestation and a log event while frozen, refuses a
+  content write through the door, and pins the exemption list.
 - The legacy clock reservation (`clock-store.ts`) remains for its
   readers (`observeClock`); the engine reserves through its own port of
   the same file protocol under the same lock. The two meet at the lock
   and the file, and both directions are covered by the lock interplay
   cases.
 
+- Deviation (allowlist, Decision 8): three new files and seven
+  rewrites outside the allowlist are cycle cuts for the admission
+  freeze lookup, recorded here in full. New files:
+  `src/core/store/store-handle.ts` (the descriptor type, cut from the
+  legacy open), `src/core/store/store-inspect.ts` (the identity, held
+  and inspection reads, cut from the legacy open), and
+  `src/core/store/digest-streams.ts` (the stream refs and cut entry
+  the state digest needs). Importer rewrites onto those leaves:
+  `src/core/state/layout.ts`, `src/core/store/newest-records.ts`,
+  `src/core/store/read/store-entities.ts`, `src/core/store/state-digest.ts`,
+  `src/core/store/store-only.ts` and `src/core/store/switch-facts.ts`.
+  Test helper edited outside the allowlist:
+  `tests/helpers/held-partitions.ts`. The reason in every case is the
+  same: a static import of the content-write gate closed a module
+  cycle through the state layout, and the leaves carry exactly the
+  names the cycle needed apart, with no behaviour change.
+- Deviation (fix round door exports): one implementation per
+  responsibility is now reached through the door, so the door gained
+  four values beyond Decision 2's table: `buildRecord` and
+  `initPreflight` and `createFileOnce` and `writeBlob`, exported for
+  the legacy adapters (`envelope.ts`, `store-init.ts`, `blobs.ts`)
+  that delegate to them. No existing signature changed; the surface
+  pin in `tests/contract/store-door/surface.test.ts` records the
+  additions. Fix-round test files outside the original allowlist:
+  `tests/contract/store-door/writes-relocation.test.ts`,
+  `tests/core/brain/store-only/freeze-audit-lane.test.ts`,
+  `tests/verification/store-append/fault-check-legacy.ts` and
+  `tests/verification/store-append/faults/blob-publication.patch`.
+- Declared behaviour (hand-built descriptors): a hand-built legacy
+  descriptor's first append opens the engine handle, which refreshes
+  `FORMAT.md`, records held partitions, and checks identity, held
+  history and that the root exists; the engine also ignores a
+  descriptor's narrowed `partitions` set and uses the held set on
+  disk. The legacy writer did none of this. The behaviour is
+  stricter and is declared here rather than changed.
+- Declared behaviour (own-append count): the engine's own-append
+  evidence is per resource object. A process append through a
+  non-legacy resource (the `src/cli/store.ts` claim) does not move
+  the legacy default count that `log-days.ts` relies on. It is
+  harmless today because only `settings` is written that way.
+- Mutation M11 (clock directory flush skipped) is not killed by any
+  test in this change: proving it needs a crash harness that drops
+  unsynced directory entries (a power-loss or page-cache harness),
+  which no in-process test can stand for. It is recorded here rather
+  than claimed.
+
 ### Archive
 
-The change is archived by `openspec archive store-door --yes` after
-this evidence; the archived tasks carry the ticks above.
+The archive step was taken back in the fix round: the change moved
+from `openspec/changes/archive/2026-12-14-store-door/` back to
+`openspec/changes/store-door/`, the `openspec/specs/store-door/spec.md`
+the archive step created was removed, and boxes 10.2, 11.1 and 11.2
+were unticked (5.3, 5.4 and 9.1 were already unticked). The archive
+will be a later step, taken only with implementation complete.

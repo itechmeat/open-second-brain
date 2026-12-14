@@ -23,23 +23,15 @@
  * instead of reading a shared-only store.
  */
 
-import { dirname } from "node:path";
-
 import { processDirsEnv, type PlatformDirsEnv } from "../platform-dirs.ts";
 import { isUsableLocalDeviceId } from "../config.ts";
 import { lostHeldPartitions } from "./held-ledger.ts";
 import { heldPartitions } from "./store-inspect.ts";
 import type { StoreHandle } from "./store-handle.ts";
 import { nativeStorePath, storesStateDir } from "./store-paths.ts";
-import { newUlid } from "./ulid.ts";
-import { adoptEngineHandle, engineHandleEntry, storeWriteAdmission } from "./appender.ts";
-import { legacyStoreResources } from "./clock-floor.ts";
-import { withLocalLock } from "./local-lock.ts";
-import { processLockHeld } from "./process-lock.ts";
-import { waitForRelocation } from "./relocation-marker.ts";
+import { adoptEngineHandle, engineHandleEntry, openLegacyEngineHandle } from "./appender.ts";
 import {
   HeldPartitionLostError,
-  openStore as openStoreEngine,
   LinkedVaultStoreFolderError,
   NoStoreError,
   RelocatedStoreUnavailableError,
@@ -104,20 +96,11 @@ export function openStore(options: OpenStoreOptions): StoreHandle {
     partitions: new Set(),
   };
   const entry = engineHandleEntry(descriptor);
-  const handle = openStoreEngine({
+  const handle = openLegacyEngineHandle({
     root: nativeStorePath(options.root),
     storesStateDir: nativeStorePath(storesStateDir(dirs)),
-    resources: legacyStoreResources(),
-    now: () => entry.now(),
-    prefixTrust: "off",
     device: options.device,
-    withLock: (target, fn, budgetMs) => withLocalLock(target, fn, budgetMs),
-    processLockHeld: (target) => processLockHeld(target),
-    awaitProcessLock: (target) => waitForRelocation(dirname(target)),
-    processId: process.pid,
-    ...storeWriteAdmission(),
-    nextRecordId: (physicalMs) => newUlid(physicalMs),
-    onShardAppended: () => entry.afterShard?.(),
+    entry,
   });
   descriptor.storeId = handle.storeId;
   // The descriptor names the root it was found at, as the legacy open did:
