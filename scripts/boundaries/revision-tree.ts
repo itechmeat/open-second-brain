@@ -4,7 +4,9 @@
  * with the current code. Git reads the revision into an index file of
  * its own and checks it out into that directory, so the working tree and
  * the index of the repository are never touched. Git is started with an
- * argument list, never through a shell. The directory is removed after
+ * argument list, never through a shell, and without the inherited
+ * variables that would make it read another repository than the one at
+ * the given root (a git hook sets them). The directory is removed after
  * use, whatever the use does.
  */
 
@@ -19,6 +21,22 @@ const TREE_DIR = "tree";
 const INDEX_FILE = "index";
 const GIT_BUFFER = 64 * 1024 * 1024;
 
+/** The variables that make git read another repository than the one of its working directory. */
+export const REPOSITORY_OVERRIDE_VARIABLES: ReadonlyArray<string> = [
+  "GIT_DIR",
+  "GIT_WORK_TREE",
+  "GIT_COMMON_DIR",
+  "GIT_INDEX_FILE",
+  "GIT_OBJECT_DIRECTORY",
+];
+
+/** The environment of this process without {@link REPOSITORY_OVERRIDE_VARIABLES}, then `env` over it. */
+function gitEnv(env: Readonly<Record<string, string>>): NodeJS.ProcessEnv {
+  const result: NodeJS.ProcessEnv = { ...process.env };
+  for (const name of REPOSITORY_OVERRIDE_VARIABLES) delete result[name];
+  return { ...result, ...env };
+}
+
 function git(
   root: string,
   args: ReadonlyArray<string>,
@@ -26,7 +44,7 @@ function git(
 ): { readonly ok: boolean; readonly stdout: string } {
   const result = spawnSync("git", args as string[], {
     cwd: root,
-    env: { ...process.env, ...env },
+    env: gitEnv(env),
     maxBuffer: GIT_BUFFER,
     stdio: ["ignore", "pipe", "pipe"],
   });

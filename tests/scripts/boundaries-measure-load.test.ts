@@ -4,6 +4,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { buildGraph } from "../../scripts/boundaries/graph.ts";
+import { REPOSITORY_OVERRIDE_VARIABLES } from "../../scripts/boundaries/revision-tree.ts";
 import { catalogue, declaration, shim } from "../helpers/boundaries-modules-fixture.ts";
 import { gateFixtures, remove, run, write } from "../helpers/boundaries-gate.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
@@ -309,14 +310,6 @@ describe("new load points and dynamic importers", () => {
   });
 });
 
-/** The variables that make git read another repository than the directory's own. */
-const REPOSITORY_OVERRIDE_VARIABLES = [
-  "GIT_DIR",
-  "GIT_WORK_TREE",
-  "GIT_COMMON_DIR",
-  "GIT_INDEX_FILE",
-];
-
 /** The parent's environment without the user's git configuration and without {@link REPOSITORY_OVERRIDE_VARIABLES}. */
 function fixtureGitEnv(): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {
@@ -367,6 +360,29 @@ describe("the base of a change", () => {
     expect(readFileSync(join(dir, "cuts.jsonl"), "utf8")).toBe(cut);
     expect(readFileSync(join(root, A), "utf8")).toBe(`export const a = 1;\n`);
     expect(existsSync(join(root, "boundaries/cycle-cuts.jsonl"))).toBe(false);
+  });
+
+  test("--save --base reads the repository of the tree, not one an inherited GIT_DIR names", () => {
+    const other = copyOf(BASE);
+    write(other, { [A]: `export const a = 1;\n` });
+    git(other, ["init", "-q"]);
+    git(other, ["add", "-A"]);
+    git(other, ["commit", "-q", "-m", "other"]);
+    const root = copyOf(BASE);
+    git(root, ["init", "-q"]);
+    git(root, ["add", "-A"]);
+    git(root, ["commit", "-q", "-m", "base"]);
+    const dir = join(mkTemp("o2b-measure-ref-"), "saved");
+    const inherited = process.env.GIT_DIR;
+    process.env.GIT_DIR = join(other, ".git");
+    try {
+      expect(run(root, ["--measure", "--save", dir, "--base", "HEAD"]).code).toBe(0);
+    } finally {
+      if (inherited === undefined) delete process.env.GIT_DIR;
+      else process.env.GIT_DIR = inherited;
+    }
+    const loads = JSON.parse(readFileSync(join(dir, "loads.json"), "utf8"));
+    expect(loads.points[MAIN].files).toEqual([MAIN, A, K]);
   });
 
   test("a ref git cannot resolve is a usage error", () => {
