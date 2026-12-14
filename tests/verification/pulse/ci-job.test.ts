@@ -12,12 +12,20 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const WORKFLOW = join(import.meta.dir, "..", "..", "..", ".github", "workflows", "ci.yml");
+const REPO_ROOT = join(import.meta.dir, "..", "..", "..");
+const WORKFLOW = join(REPO_ROOT, ".github", "workflows", "ci.yml");
 
 const AGGREGATE = "verification";
 const PLAN = "verification-plan";
 const PROTOCOL = "verification-protocol";
 const SELF_TEST = "verify-self-test";
+
+/** Each leg the aggregate needs, with the variable that carries its result. */
+const RESULT_VARIABLES: ReadonlyArray<readonly [string, string]> = [
+  [PLAN, "PLAN_RESULT"],
+  [PROTOCOL, "PROTOCOL_RESULT"],
+  [SELF_TEST, "SELF_TEST_RESULT"],
+];
 
 /** The text of each top-level job of the workflow, by its id. */
 function jobsOf(workflow: string): Map<string, string> {
@@ -102,14 +110,23 @@ function legProblems(workflow: string): string[] {
   if (!new RegExp(`^ {4}if: always\\(\\)$`, "m").test(aggregate)) {
     problems.push(`${AGGREGATE} does not run on always()`);
   }
-  for (const needed of [PLAN, PROTOCOL, SELF_TEST]) {
+  for (const [needed, variable] of RESULT_VARIABLES) {
     if (!aggregate.includes(needed)) problems.push(`${AGGREGATE} does not need ${needed}`);
-    if (!aggregate.includes(`needs.${needed}.result }}" = "success"`)) {
+    if (
+      !aggregate.includes(`${variable}: \${{ needs.${needed}.result }}`) ||
+      !aggregate.includes(`test "$${variable}" = "success"`)
+    ) {
       problems.push(`${AGGREGATE} does not require ${needed} to succeed`);
     }
   }
-  if (!aggregate.includes("needs.verification-plan.outputs.protocols")) {
+  if (
+    !aggregate.includes("PROTOCOLS: ${{ needs.verification-plan.outputs.protocols }}") ||
+    !aggregate.includes('test -n "$PROTOCOLS" && test "$PROTOCOLS" != "[]"')
+  ) {
     problems.push(`${AGGREGATE} does not fail on an empty protocol list`);
+  }
+  if (/\brun:[\s\S]*\$\{\{/.test(aggregate)) {
+    problems.push(`${AGGREGATE} interpolates an expression into its run script`);
   }
   return problems;
 }
@@ -131,18 +148,26 @@ describe("the verification jobs", () => {
       "  verification:\n    name: verification\n",
     );
     const acceptsCancelled = workflow.replace(
-      'test "${{ needs.verification-protocol.result }}" = "success"',
-      'test "${{ needs.verification-protocol.result }}" != "cancelled"',
+      'test "$PROTOCOL_RESULT" = "success"',
+      'test "$PROTOCOL_RESULT" != "cancelled"',
     );
-    const emptyPasses = workflow.replace(
-      'test -n "${{ needs.verification-plan.outputs.protocols }}"\n',
-      "",
+    const emptyPasses = workflow.replace(' && test "$PROTOCOLS" != "[]"', "");
+    const aggregateInterpolated = workflow.replace(
+      'test "$SELF_TEST_RESULT" = "success"',
+      'test "${{ needs.verify-self-test.result }}" = "success"',
     );
     const interpolated = workflow.replace(
       'bun run verify:models --only "$PROTOCOL" --json',
       "bun run verify:models --only ${{ matrix.protocol }} --json",
     );
-    for (const changed of [handWritten, noAlways, acceptsCancelled, emptyPasses, interpolated]) {
+    for (const changed of [
+      handWritten,
+      noAlways,
+      acceptsCancelled,
+      emptyPasses,
+      interpolated,
+      aggregateInterpolated,
+    ]) {
       expect(changed).not.toBe(workflow);
       expect(legProblems(changed)).not.toEqual([]);
     }

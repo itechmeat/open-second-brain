@@ -2158,9 +2158,14 @@ jobs:
     steps:
       - name: Require every leg to succeed
         shell: bash
+        env:
+          PLAN_RESULT: ${{ needs.verification-plan.result }}
+          PROTOCOL_RESULT: ${{ needs.verification-protocol.result }}
+          SELF_TEST_RESULT: ${{ needs.verify-self-test.result }}
+          PROTOCOLS: ${{ needs.verification-plan.outputs.protocols }}
         run: |
           set -euo pipefail
-          test "${{ needs.verification-plan.result }}" = "success"
-          test "${{ needs.verification-protocol.result }}" = "success"
-          test "${{ needs.verify-self-test.result }}" = "success"
-          test -n "${{ needs.verification-plan.outputs.protocols }}"
+          test "$PLAN_RESULT" = "success"
+          test "$PROTOCOL_RESULT" = "success"
+          test "$SELF_TEST_RESULT" = "success"
+          test -n "$PROTOCOLS" && test "$PROTOCOLS" != "[]"
