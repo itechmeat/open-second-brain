@@ -462,9 +462,19 @@ export function runDirect(options: DirectOptions): RunResult {
   const freshResources: ResourceMove[] = [];
   const appliedResources: ResourceMove[] = [];
   for (const resource of plan.resources) {
+    const obstructed = [
+      workspace.diskKind(resource.from),
+      workspace.diskKind(resource.to, true),
+    ].includes("obstructed");
     const fromBytes = workspace.original(resource.from);
     const toBytes = workspace.original(resource.to);
-    if (fromBytes === null && toBytes === null) {
+    if (obstructed) {
+      refusals.push({
+        from: resource.from,
+        code: "inconsistent",
+        detail: `${resource.from} -> ${resource.to} meets an entry that is no regular file`,
+      });
+    } else if (fromBytes === null && toBytes === null) {
       refusals.push({
         from: resource.from,
         code: "resource",
@@ -563,7 +573,10 @@ export function runDirect(options: DirectOptions): RunResult {
       writeEdited(workspace, log, stagedPath, text, disjointEdits(edits));
     }
     const blastSet = new Set(plan.moves.flatMap((move) => importersOf(facts.graph, move.from)));
+    // A resource moves byte for byte, so the reference pass never edits it.
+    const resourceDestinations = new Set(resourceTargets.values());
     for (const path of referenceFiles(workspace, facts.referenceCandidates())) {
+      if (resourceDestinations.has(path)) continue;
       const bytes = workspace.read(path);
       if (bytes === null) continue;
       const text = textOf(bytes);

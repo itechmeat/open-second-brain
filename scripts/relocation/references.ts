@@ -18,7 +18,7 @@ import {
   MOCK_MEMBER,
   parseSource,
   relativeSpecifier,
-  resolvedPath,
+  moduleCandidates,
   stringLiteralSpan,
   type TextEdit,
 } from "./syntax.ts";
@@ -241,8 +241,8 @@ export function mockEdits(
   let constants: Map<string, Array<ts.StringLiteralLike | null>> | null = null;
   const consider = (literal: ts.StringLiteralLike): void => {
     if (!isRelativeSpecifier(literal.text)) return;
-    const target = resolvedPath(path, literal.text);
-    if (target === null || !moves.has(target)) return;
+    const target = moduleCandidates(path, literal.text).find((candidate) => moves.has(candidate));
+    if (target === undefined) return;
     const span = stringLiteralSpan(literal, sourceFile);
     const replacement = literalContent(relativeSpecifier(path, moves.get(target)!), span.quote);
     if (edits.some((edit) => edit.start === span.start)) return;

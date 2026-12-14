@@ -154,6 +154,16 @@ describe("direct moves files and rewrites every importer", () => {
     expect(text).toContain(`const P = "../src/core/new/b.ts";`);
   });
 
+  test("an extensionless mock.module path to a moved file", () => {
+    const root = tree({
+      [A]: BODY,
+      "tests/m.test.ts": `mock.module("../src/core/old/a", () => ({}));\n`,
+    });
+    const result = runDirect(root, dplan([[A, A_NEW]]));
+    expect(result.exitCode).toBe(0);
+    expect(readTree(root, "tests/m.test.ts")).toContain(`mock.module("../src/core/new/a.ts"`);
+  });
+
   test("references in a document, a verification patch and a workflow file", () => {
     const root = tree({
       [A]: BODY,
@@ -202,6 +212,27 @@ describe("direct carries resources and refuses by their rules", () => {
       "src/core/pulse/web/icon.svg -> src/core/pages/pulse/web/icon.svg",
       "src/core/pulse/web/shell.html -> src/core/pages/pulse/web/shell.html",
     ]);
+  });
+
+  test("a resource that names a moved path keeps its bytes", () => {
+    const text = `See ${A}.\n`;
+    const root = tree({ [A]: BODY, "docs/old.txt": text });
+    const result = runDirect(
+      root,
+      dplan([[A, A_NEW]], { resources: [{ from: "docs/old.txt", to: "docs/new.txt" }] }),
+    );
+    expect(result.exitCode).toBe(0);
+    expect(readTree(root, "docs/new.txt")).toBe(text);
+  });
+
+  test("a resource destination below a regular file is refused", () => {
+    refused(
+      { [A]: BODY, "src/core/old/data.txt": "payload\n", "src/core/blocked": "file\n" },
+      dplan([[A, A_NEW]], {
+        resources: [{ from: "src/core/old/data.txt", to: "src/core/blocked/data.txt" }],
+      }),
+      "inconsistent",
+    );
   });
 
   test("a file that reads its location without a listing is path-sensitive", () => {
