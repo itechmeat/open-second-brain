@@ -105,7 +105,7 @@ The Note says what the remaining subject is, including the ambient inputs and ca
 | src/core/store/operation-scope.ts | domain | * | core/brain/policy | unit-declared:core/brain/policy | Ambient operation privacy scope |
 | src/core/store/own-appends.ts | compatibility | * | core/store-engine | file-gone | Legacy own-append evidence over the default resource object |
 | src/core/store/partition-leave.ts | domain | BOARD_HTML_LOCK_MARK, BoardDeparture, BoardIndexHome, boardHtmlLockTarget, clearStaleBoardLockMark, purgeLostBoardHtml, removeBoardHtml, takeBoardHtmlLock | core/board | symbols-gone | Board page cleanup a partition leave runs |
-| src/core/store/partition-leave.ts | portable | LeavePartitionResult, PartitionLeaveRefusal, leavePartition | core/store-engine | symbols-gone | Partition leave with its supplied cleanup operations |
+| src/core/store/partition-leave.ts | portable | LeavePartitionResult, PartitionDepartureMissingError, PartitionLeaveRefusal, leavePartition | core/store-engine | symbols-gone | Partition leave with its supplied cleanup operations |
 | src/core/store/partition-view.ts | portable | * | core/store-engine | file-gone | Record by record view of one held partition for the store checks |
 | src/core/store/preference-fields.ts | domain | * | core/rules | unit-declared:core/rules | Record representation of a preference that storage readers use today |
 | src/core/store/private-page.ts | domain | * | core/brain/policy | unit-declared:core/brain/policy | Private page rule |
