@@ -46,6 +46,13 @@ function saved(root: string): string {
   return dir;
 }
 
+/** A direct plan file of `moves` with no resource, located or manual entry. */
+function planFileOf(moves: ReadonlyArray<{ from: string; to: string }>): string {
+  const path = join(mkTemp("o2b-direct-plan-"), "plan.json");
+  writeFileSync(path, JSON.stringify({ moves, resources: [], located: [], manual: [] }), "utf8");
+  return path;
+}
+
 /** A copy of `base` with `changes` written, compared with the saved base. */
 function compared(base: string, changes: Record<string, string>, ...argv: ReadonlyArray<string>) {
   const head = copyOf(base);
@@ -627,12 +634,6 @@ describe("a direct plan and the exact comparison", () => {
   const A_MOVED = "src/core/a2/a.ts";
   const A_TEXT = TREE[A]!;
   const MAIN_MOVED = `import { a } from "../core/a2/a.ts";\nexport const main = async (): Promise<unknown> => [a, await import("../core/b/b.ts")];\n`;
-
-  function planFileOf(moves: ReadonlyArray<{ from: string; to: string }>): string {
-    const path = join(mkTemp("o2b-direct-plan-"), "plan.json");
-    writeFileSync(path, JSON.stringify({ moves, resources: [], located: [], manual: [] }), "utf8");
-    return path;
-  }
 
   function directPlanFile(): string {
     return planFileOf([{ from: A, to: A_MOVED }]);
