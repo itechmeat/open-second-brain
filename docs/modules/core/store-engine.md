@@ -21,7 +21,7 @@ Every door error class is the one constructor the legacy files re-export ([error
 
 ## Protocol verification
 
-The store append protocol is modelled in [verification/store-append](../../../verification/store-append/): five invariants with controls, witnesses and model-derived traces run in `bun run verify:models` and stand at status `modelled`.
+The store append protocol is modelled in [verification/store-append](../../../verification/store-append/): the five invariants `unheldBatch`, `restartStamps`, `concurrentStamps` (under the clock-lock assumption of `decisions.md`), `replyOrder` and `pendingBody`, each with its control and its witness at the same bound, run in `bun run verify:models`; their kept traces re-derive from `traces/manifest.json` ([trace tests](../../../tests/verification/store-append/)). They stand at status `modelled`.
 
 **T3 exception, Part 1 of `store-door`.** Tier 2 asks for conformance of the code with the model, generated properties and seeded faults. They come with Part 2, together with the write side they check, and raise the invariants to `conformant` and `gated`. Until Part 2 merges, this page and the pull request of Part 1 state the exception; it ends when Part 2 merges.
 

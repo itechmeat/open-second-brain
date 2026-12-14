@@ -27,7 +27,6 @@ import {
   type Hlc,
   type StoreResources,
 } from "../store-engine/index.ts";
-import { processDirsEnv } from "../platform-dirs.ts";
 import { storeIdsAt } from "./relocation-target.ts";
 import { nativeStorePath, storesStateDir } from "./store-paths.ts";
 
@@ -57,7 +56,7 @@ export function legacyFloorStore(
   if (ids.length !== 1 || !isUlid(ids[0])) return null;
   return {
     root,
-    storesStateDir: nativeStorePath(storesStateDir(processDirsEnv())),
+    storesStateDir: nativeStorePath(storesStateDir()),
     storeId: ids[0],
   };
 }

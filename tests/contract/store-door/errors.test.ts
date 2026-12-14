@@ -111,6 +111,18 @@ describe("the door's error classes", () => {
     });
   }
 
+  test("a class of the same name and shape is told apart (the check discriminates)", () => {
+    class NoStoreError extends Error {
+      constructor(readonly root: string) {
+        super(`no brain store at ${root}`);
+        this.name = "NoStoreError";
+      }
+    }
+    expect(NoStoreError).not.toBe(door.NoStoreError);
+    expect(new NoStoreError("/r")).not.toBeInstanceOf(storeOpen.NoStoreError);
+    expect(new door.NoStoreError("/r")).not.toBeInstanceOf(NoStoreError);
+  });
+
   test("the open errors keep their hierarchy", () => {
     for (const name of [
       "NoStoreError",

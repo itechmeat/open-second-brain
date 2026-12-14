@@ -55,7 +55,6 @@ import {
   type ShardRead,
   type ShardScan,
 } from "../store-engine/index.ts";
-import { processDirsEnv } from "../platform-dirs.ts";
 import { BLOB_REF_KEY } from "./constants.ts";
 import { readBlob } from "./blobs.ts";
 import { legacyFloorStore, legacyStoreResources } from "./clock-floor.ts";
@@ -139,7 +138,7 @@ function fileOptions(options: ReadShardOptions): ShardFileOptions {
     ...(options.partitionRoot !== undefined
       ? { partitionRoot: nativeStorePath(options.partitionRoot) }
       : {}),
-    storesStateDir: nativeStorePath(storesStateDir(processDirsEnv())),
+    storesStateDir: nativeStorePath(storesStateDir()),
     ...(trust !== undefined ? { trust } : {}),
   };
 }
