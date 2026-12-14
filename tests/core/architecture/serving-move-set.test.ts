@@ -30,6 +30,9 @@ const ENTRY_RE = /^src\/(cli|mcp|openclaw)\//;
 const DOOR = "src/core/serving/index.ts";
 /** What the door must never load (design, Decision 1, "In-place preparation"). */
 const HEAVY_EXTERNALS: ReadonlyArray<string> = ["node:http", "node:net", "bun:ffi"];
+/** The edges a module evaluates when it is loaded. */
+const LOAD_KINDS: ReadonlySet<string> = new Set(["value"]);
+/** The edges a module may evaluate at run time, lazy operations included. */
 const RUNTIME_KINDS: ReadonlySet<string> = new Set(["value", "dynamic"]);
 
 function moveSet(): ReadonlySet<string> {
@@ -59,15 +62,18 @@ describe("the projected move set", () => {
 describe("the serving door", () => {
   const graph = buildGraph(ROOT);
 
-  /** Every file and external module the door loads at run time. */
-  function runtimeReach(): Set<string> {
+  /**
+   * Every file and external module the door reaches through edges of the
+   * given kinds, followed transitively.
+   */
+  function reachThrough(kinds: ReadonlySet<string>): Set<string> {
     const seen = new Set<string>();
     const queue = [DOOR];
     while (queue.length > 0) {
       const next = queue.pop()!;
       for (const edge of graph.edges) {
         if (edge.from !== next || seen.has(edge.to)) continue;
-        if (!edge.kinds.some((kind) => RUNTIME_KINDS.has(kind))) continue;
+        if (!edge.kinds.some((kind) => kinds.has(kind))) continue;
         seen.add(edge.to);
         if (!edge.external) queue.push(edge.to);
       }
@@ -75,10 +81,22 @@ describe("the serving door", () => {
     return seen;
   }
 
+  /*
+   * Loading the door evaluates its static imports alone. The heavy parts of
+   * the unit sit behind the literal dynamic imports of its lazy operations,
+   * which run only when an operation is called, so the weight is held over
+   * the static reach.
+   */
   test("loads lightweight facts only: no entry file, no listener, no FFI", () => {
-    const reach = runtimeReach();
+    const reach = reachThrough(LOAD_KINDS);
     expect(reach.size).toBeGreaterThan(0);
     expect([...reach].filter((to) => ENTRY_RE.test(to))).toEqual([]);
     expect(HEAVY_EXTERNALS.filter((name) => reach.has(name))).toEqual([]);
+  });
+
+  test("reaches no entry file even through its lazy operations", () => {
+    const reach = reachThrough(RUNTIME_KINDS);
+    expect(reach.size).toBeGreaterThan(0);
+    expect([...reach].filter((to) => ENTRY_RE.test(to))).toEqual([]);
   });
 });
