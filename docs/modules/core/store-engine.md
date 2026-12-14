@@ -1,8 +1,8 @@
-# core/store-engine
+# Module `core/store-engine`
 
 The portable storage engine of Open Second Brain: the one door through which a caller opens, reads and (from the second part of the change `store-door` on) writes a brain store, given every store, state location, device and time input explicitly. The format it keeps is [FORMAT.md](../../../src/core/store/FORMAT.md); the declaration is `src/core/store-engine/module.json`; what the old directory still holds is listed in [module-store-remainder.md](../../module-store-remainder.md).
 
-## State it owns
+## State
 
 - Per handle, in a private field: the store root it opened (after one followed relocation), the store id, the private copy of the held partitions, the stores state directory, the resource object it reads with, its prefix trust mode, its clock, and whether it is closed.
 - Per resource object (`createStoreResources()`): the volatile receive floors, keyed by resolved root, store id and stores state directory; the verified-prefix memory, persistent entries apart from `once` entries; the counters of that memory.
@@ -23,8 +23,12 @@ Every door error class is the one constructor the legacy files re-export ([error
 
 The store append protocol is modelled in [verification/store-append](../../../verification/store-append/): the five invariants `unheldBatch`, `restartStamps`, `concurrentStamps` (under the clock-lock assumption of `decisions.md`), `replyOrder` and `pendingBody`, each with its control and its witness at the same bound, run in `bun run verify:models`; their kept traces re-derive from `traces/manifest.json` ([trace tests](../../../tests/verification/store-append/)). They stand at status `modelled`.
 
-**T3 exception, Part 1 of `store-door`.** Tier 2 asks for conformance of the code with the model, generated properties and seeded faults. They come with Part 2, together with the write side they check, and raise the invariants to `conformant` and `gated`. Until Part 2 merges, this page and the pull request of Part 1 state the exception; it ends when Part 2 merges.
+Tier 2 asks for conformance of the code with the model, generated properties and seeded faults. They come with Part 2, together with the write side they check, and raise the invariants to `conformant` and `gated`; until then the T3 exception below holds.
 
 ## Time and the racy window
 
 Protocol times come from the context. The verified-prefix memory alone reads the wall clock, because it compares a file's own times with the moment it was read; a frozen test clock there would make the stamp rule unsound.
+
+## Exceptions
+
+- T3 conformance, generated properties and seeded faults of the store append protocol, Part 1 of `store-door`: until Part 2 of `store-door` merges
