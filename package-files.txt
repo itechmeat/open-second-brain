@@ -679,7 +679,6 @@ src/core/brain/doctor/store-gap-check.ts
 src/core/brain/doctor/store-integrity.ts
 src/core/brain/doctor/store-side-pass.ts
 src/core/brain/doctor/store-trust-check.ts
-src/core/brain/doctor/uncertain-stream.ts
 src/core/brain/doctor/uncertainty-probes.ts
 src/core/brain/doctor/unreadable-path.ts
 src/core/brain/doctor/view-writer-check.ts
@@ -909,6 +908,7 @@ src/core/brain/link-graph/orphan-repair.ts
 src/core/brain/link-graph/parse-wikilink.ts
 src/core/brain/link-graph/repair-lane.ts
 src/core/brain/link-graph/session-mining.ts
+src/core/brain/link-graph/session-refs.ts
 src/core/brain/link-graph/unlinked-mentions.ts
 src/core/brain/lint-consolidate.ts
 src/core/brain/llm-step.ts
@@ -965,6 +965,7 @@ src/core/brain/notes/log-window.ts
 src/core/brain/notes/note-template.ts
 src/core/brain/notes/note-title-resolver.ts
 src/core/brain/notes/note-walk.ts
+src/core/brain/notes/record-reads.ts
 src/core/brain/notes/revert.ts
 src/core/brain/notes/scaffold-stub.ts
 src/core/brain/notes/write-destinations.ts
@@ -1056,6 +1057,7 @@ src/core/brain/policy/signals/signal.ts
 src/core/brain/policy/signals/table-exits.ts
 src/core/brain/policy/signals/table-repair-and-doctor.ts
 src/core/brain/policy/signals/table-states.ts
+src/core/brain/policy/stance.ts
 src/core/brain/policy/validate.ts
 src/core/brain/portability/bundle.ts
 src/core/brain/portability/codec.ts
@@ -1127,6 +1129,7 @@ src/core/brain/recurrence.ts
 src/core/brain/regions.ts
 src/core/brain/reground-parts.ts
 src/core/brain/render/activity-line.ts
+src/core/brain/render/finding-refs.ts
 src/core/brain/repeat-call.ts
 src/core/brain/report-snapshot.ts
 src/core/brain/research/external-fetch.ts
@@ -1478,6 +1481,7 @@ src/core/integrity/digest.ts
 src/core/integrity/index.ts
 src/core/integrity/module.json
 src/core/integrity/stamp.ts
+src/core/integrity/swept-read.ts
 src/core/lock-wait-allowance.ts
 src/core/maintenance/dependency-tree.ts
 src/core/maintenance/ensure-current.ts

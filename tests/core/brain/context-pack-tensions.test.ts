@@ -9,7 +9,7 @@ import {
   persistTension,
   resolveTension,
 } from "../../../src/core/brain/tensions.ts";
-import type { NoteContradictionFinding } from "../../../src/core/brain/health/contradiction.ts";
+import type { NoteContradictionFinding } from "../../../src/core/brain/policy/stance.ts";
 
 let vault: string;
 

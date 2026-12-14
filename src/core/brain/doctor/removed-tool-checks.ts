@@ -21,7 +21,7 @@ import {
   SWEEP_ORIGIN,
   type SweepOrigin,
   type SweptPath,
-} from "./unreadable-path.ts";
+} from "../../integrity/index.ts";
 
 /** Word-boundary regex per removed tool name, compiled once. */
 const REMOVED_TOOL_PATTERNS: ReadonlyArray<{ name: string; pattern: RegExp }> = Object.freeze(

@@ -185,7 +185,7 @@ export function renderDigest(vault: string, opts: RenderDigestOptions = {}): Ren
  * options - otherwise legacy output stays bit-identical.
  */
 function renderTrustSection(
-  doctor?: import("./doctor.ts").RunDoctorResult,
+  doctor?: { readonly trust_verdict?: import("./types.ts").TrustVerdict },
   dream?: import("./dream.ts").DreamRunSummary,
 ): string {
   if (doctor === undefined && dream === undefined) return "";

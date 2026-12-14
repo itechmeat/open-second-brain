@@ -46,7 +46,7 @@ import { attestationKeyPaths } from "../attestation/signing.ts";
 import { verifyAttestation } from "../attestation/verify.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
-import { pushUncertain } from "./uncertain-stream.ts";
+import { pushUncertain } from "../../integrity/index.ts";
 import { ATTESTATION_CHECK_CODE } from "../policy/signals/check-codes.ts";
 
 /** The attestation family could not be read, so its state is unknown. */

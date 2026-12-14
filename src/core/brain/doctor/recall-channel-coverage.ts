@@ -56,8 +56,7 @@ import {
 } from "../recall-telemetry.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
-import { pushUncertain } from "./uncertain-stream.ts";
-import { sweptFailureReason } from "./unreadable-path.ts";
+import { pushUncertain, sweptFailureReason } from "../../integrity/index.ts";
 
 /** An enabled channel with nothing delivered inside the window. */
 export const RECALL_CHANNEL_SILENT_CODE = "recall-channel-silent";

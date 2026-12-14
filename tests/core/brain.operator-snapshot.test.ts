@@ -21,6 +21,7 @@ import { brainConfigPath, brainDirs } from "../../src/core/brain/paths.ts";
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../../src/core/brain/config-template.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { resolveSearchConfig } from "../../src/core/search/index.ts";
+import { runDoctor } from "../../src/core/brain/doctor.ts";
 
 let tmp: string;
 
@@ -47,7 +48,10 @@ afterEach(() => {
 
 describe("buildOperatorSnapshot", () => {
   test("a clean vault snapshots to all-clear with no problems", async () => {
-    const snap = await buildOperatorSnapshot(tmp, { now: new Date("2026-07-18T12:00:00Z") });
+    const snap = await buildOperatorSnapshot(tmp, {
+      doctorPass: runDoctor,
+      now: new Date("2026-07-18T12:00:00Z"),
+    });
     expect(snap.healthy).toBe(true);
     expect(snap.problems).toEqual([]);
     expect(snap.stateFiles.config).toBe(true);
@@ -64,7 +68,10 @@ describe("buildOperatorSnapshot", () => {
       JSON.stringify({ phase: "started", at: "2026-07-18T00:00:00.000Z", run_id: "run-x" }) + "\n",
       "utf8",
     );
-    const snap = await buildOperatorSnapshot(tmp, { now: new Date("2026-07-18T12:00:00Z") });
+    const snap = await buildOperatorSnapshot(tmp, {
+      doctorPass: runDoctor,
+      now: new Date("2026-07-18T12:00:00Z"),
+    });
     expect(snap.healthy).toBe(false);
     const dw = snap.problems.find((p) => p.code === "doctor-warnings");
     expect(dw).toBeDefined();
@@ -77,7 +84,10 @@ describe("buildOperatorSnapshot", () => {
 
   test("a missing config surfaces a state-file problem", async () => {
     rmSync(brainConfigPath(tmp), { force: true });
-    const snap = await buildOperatorSnapshot(tmp, { now: new Date("2026-07-18T12:00:00Z") });
+    const snap = await buildOperatorSnapshot(tmp, {
+      doctorPass: runDoctor,
+      now: new Date("2026-07-18T12:00:00Z"),
+    });
     expect(snap.stateFiles.config).toBe(false);
     const sf = snap.problems.find((p) => p.code === "state-file");
     expect(sf).toBeDefined();
@@ -92,7 +102,10 @@ describe("buildOperatorSnapshot", () => {
       JSON.stringify({ phase: "started", at: "2026-07-18T00:00:00.000Z", run_id: "run-y" }) + "\n",
       "utf8",
     );
-    const snap = await buildOperatorSnapshot(tmp, { now: new Date("2026-07-18T12:00:00Z") });
+    const snap = await buildOperatorSnapshot(tmp, {
+      doctorPass: runDoctor,
+      now: new Date("2026-07-18T12:00:00Z"),
+    });
     for (const p of snap.problems) {
       expect(p.nextCommand).toBe(resolveSignal(p.code).nextCommand);
       expect(p.nextCommand.startsWith("o2b ")).toBe(true);
@@ -118,7 +131,10 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
   }
 
   test("no lock directory reads free", async () => {
-    const snap = await buildOperatorSnapshot(tmp, { now: new Date("2026-07-18T12:00:00Z") });
+    const snap = await buildOperatorSnapshot(tmp, {
+      doctorPass: runDoctor,
+      now: new Date("2026-07-18T12:00:00Z"),
+    });
     expect(snap.store.writerLock).toBe("free");
     expect(snap.store.writerLockReason).toBeNull();
     expect(snap.store.writerLockAgeMs).toBeNull();
@@ -128,7 +144,10 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
 
   test("a lock directory created the way proper-lockfile takes the lock reads held with a non-negative age", async () => {
     takeWriterLock();
-    const snap = await buildOperatorSnapshot(tmp, { now: new Date("2026-07-18T12:00:00Z") });
+    const snap = await buildOperatorSnapshot(tmp, {
+      doctorPass: runDoctor,
+      now: new Date("2026-07-18T12:00:00Z"),
+    });
     expect(snap.store.writerLock).toBe("held");
     expect(snap.store.writerLockAgeMs).not.toBeNull();
     expect(snap.store.writerLockAgeMs!).toBeGreaterThanOrEqual(0);
@@ -140,6 +159,7 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
   test("an injected throw reads unknown with the errno in the reason", async () => {
     const failure = Object.assign(new Error("permission denied"), { code: "EACCES" });
     const snap = await buildOperatorSnapshot(tmp, {
+      doctorPass: runDoctor,
       now: new Date("2026-07-18T12:00:00Z"),
       writerLockHeldAt: () => {
         throw failure;
@@ -151,19 +171,31 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
   });
 
   test("a held lock is a live writer, not a fault: healthy stays true and problems are unchanged", async () => {
-    const before = await buildOperatorSnapshot(tmp, { now: new Date("2026-07-18T12:00:00Z") });
+    const before = await buildOperatorSnapshot(tmp, {
+      doctorPass: runDoctor,
+      now: new Date("2026-07-18T12:00:00Z"),
+    });
     takeWriterLock();
-    const held = await buildOperatorSnapshot(tmp, { now: new Date("2026-07-18T12:00:00Z") });
+    const held = await buildOperatorSnapshot(tmp, {
+      doctorPass: runDoctor,
+      now: new Date("2026-07-18T12:00:00Z"),
+    });
     expect(held.healthy).toBe(true);
     expect(held.problems).toEqual(before.problems);
   });
 
   test("the renderer prints the store line on both branches", async () => {
-    const clear = await buildOperatorSnapshot(tmp, { now: new Date("2026-07-18T12:00:00Z") });
+    const clear = await buildOperatorSnapshot(tmp, {
+      doctorPass: runDoctor,
+      now: new Date("2026-07-18T12:00:00Z"),
+    });
     expect(renderOperatorSnapshot(clear)).toContain("store: writer lock free");
 
     takeWriterLock();
-    const held = await buildOperatorSnapshot(tmp, { now: new Date("2026-07-18T12:00:00Z") });
+    const held = await buildOperatorSnapshot(tmp, {
+      doctorPass: runDoctor,
+      now: new Date("2026-07-18T12:00:00Z"),
+    });
     const heldText = renderOperatorSnapshot(held);
     expect(heldText).toContain("store: writer lock held");
     // The owner's absence is a stated measurement, not a gap.
@@ -179,6 +211,7 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
     expect(heldText).toContain("this caller read-only");
 
     const unclear = await buildOperatorSnapshot(tmp, {
+      doctorPass: runDoctor,
       now: new Date("2026-07-18T12:00:00Z"),
       writerLockHeldAt: () => {
         throw Object.assign(new Error("permission denied"), { code: "EACCES" });

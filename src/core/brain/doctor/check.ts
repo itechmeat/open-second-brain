@@ -11,7 +11,8 @@
 
 import type { TransportReach } from "../../graph/transport-reach.ts";
 import type { BrainConfig, DoctorIssue } from "../types.ts";
-import type { LogRecord, PreferenceRecord, UnreadableLogDay } from "./records.ts";
+import type { LogRecord, UnreadableLogDay } from "../notes/record-reads.ts";
+import type { PreferenceRecord } from "./records.ts";
 import type { DoctorUncertainEntry } from "./report.ts";
 
 /**

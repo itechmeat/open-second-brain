@@ -16,7 +16,8 @@ import { runDoctor } from "../../core/brain/doctor.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { annotateEntityAliasIssues } from "../../core/brain/doctor/entity-alias-verdicts.ts";
 import { verdictFields } from "../../core/decision-model/pair-verdict.ts";
-import { applyRepair, doctorIssueRefs } from "../../core/brain/diagnostics.ts";
+import { doctorIssueRefs } from "../../core/brain/render/finding-refs.ts";
+import { applyRepair } from "../../core/brain/diagnostics.ts";
 import { type DoctorIssueNaming } from "../../core/brain/policy/signals/naming.ts";
 import { nextCommandField } from "../../core/brain/next-step.ts";
 import { NO_EXIT_KEY, noExitReasons } from "../../core/brain/doctor-exits.ts";
@@ -403,6 +404,7 @@ async function toolBrainStatus(
     reachView(ctx.vault, contextReach(ctx)),
   );
   const snapshot = await buildOperatorSnapshot(ctx.vault, {
+    doctorPass: runDoctor,
     ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),
     // A cited page the caller may not read at its reach answers as an absent one.
     readable: readableAtContextReach(ctx),

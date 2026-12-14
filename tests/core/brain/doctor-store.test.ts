@@ -27,7 +27,6 @@ import {
   STORE_DIGEST_DIVERGENT_CODE,
   STORE_DUAL_WRITE_FAILURES_CODE,
   STORE_DUAL_WRITE_NO_STORE_CODE,
-  STORE_MISSING_CODE,
   STORE_DIGEST_SILENT_CODE,
   STORE_PARTITION_LOST_CODE,
   STORE_PARTITION_UNREADABLE_CODE,
@@ -61,7 +60,10 @@ import {
   STORE_SHARD_NEWER_FORMAT_CODE,
   storeGapFindings,
 } from "../../../src/core/brain/doctor/store-gap-check.ts";
-import { STORE_SHARD_CORRUPT_LINE_CODE } from "../../../src/core/brain/policy/signals/check-codes.ts";
+import {
+  STORE_SHARD_CORRUPT_LINE_CODE,
+  STORE_MISSING_CODE,
+} from "../../../src/core/brain/policy/signals/check-codes.ts";
 import type { DoctorFindings } from "../../../src/core/brain/doctor/check.ts";
 import { addQuarantine } from "../../../src/core/store/shard-quarantine-write.ts";
 import {

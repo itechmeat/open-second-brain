@@ -229,7 +229,7 @@
       ],
       "code": [
         "src/core/brain/tensions.ts",
-        "src/core/brain/health/contradiction.ts",
+        "src/core/brain/policy/stance.ts",
         "src/core/brain/tension-verdicts.ts"
       ],
       "keywords": [

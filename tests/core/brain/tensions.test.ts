@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync }
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import type { NoteContradictionFinding } from "../../../src/core/brain/health/contradiction.ts";
+import type { NoteContradictionFinding } from "../../../src/core/brain/policy/stance.ts";
 import { parseLogDay } from "../../../src/core/brain/log.ts";
 import { tensionsDir } from "../../../src/core/brain/paths.ts";
 import {

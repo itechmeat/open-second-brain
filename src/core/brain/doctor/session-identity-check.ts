@@ -46,7 +46,7 @@ import type { ContinuityRecord, ContinuityRecordKind } from "../continuity/types
 import { sessionIdOf } from "../session-recall.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
-import { reportSweptFailure, SWEEP_ORIGIN, type SweptPath } from "./unreadable-path.ts";
+import { reportSweptFailure, SWEEP_ORIGIN, type SweptPath } from "../../integrity/index.ts";
 
 /** A continuity record names no session where the writers stamped one conditionally. */
 export const SESSION_IDENTITY_CHECK_CODE = "blank-session-identity";

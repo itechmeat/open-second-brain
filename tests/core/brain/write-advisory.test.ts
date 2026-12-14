@@ -20,11 +20,11 @@ import { readAllLogEntries } from "../../../src/core/brain/query.ts";
 import { routeExtractedFacts } from "../../../src/core/brain/fact-extract.ts";
 import type { DedupIndexEntry } from "../../../src/core/brain/dedup-hash.ts";
 import { BRAIN_LOG_EVENT_KIND, BRAIN_PREFERENCE_STATUS } from "../../../src/core/brain/types.ts";
-import { adviseIncomingFeedback } from "../../../src/core/brain/write-advisory.ts";
 import {
+  adviseIncomingFeedback,
   adviseOnIncoming,
   type PreferenceForContradiction,
-} from "../../../src/core/brain/health/contradiction.ts";
+} from "../../../src/core/brain/write-advisory.ts";
 import { NEAR_DUPLICATE_MIN_TOKENS } from "../../../src/core/brain/near-duplicate.ts";
 import { BRAIN_HEALTH_DEFAULTS } from "../../../src/core/brain/policy.ts";
 import { createRouteScope, ROUTE_STAGE } from "../../../src/core/route-scope.ts";

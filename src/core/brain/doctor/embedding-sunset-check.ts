@@ -72,7 +72,7 @@ import {
 import { LOCAL_EMBEDDING_MODEL } from "../../search/embeddings/signature.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
-import { pushUncertain } from "./uncertain-stream.ts";
+import { pushUncertain } from "../../integrity/index.ts";
 
 /** A decommission date is declared and is inside the warning window. */
 export const EMBEDDING_MODEL_SUNSET_ANNOUNCED_CODE = "embedding-model-sunset-announced";

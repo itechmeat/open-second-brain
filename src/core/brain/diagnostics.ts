@@ -51,17 +51,18 @@ import { normalizeAgentArgument } from "../agent-identity.ts";
 import { resolveAgentName } from "../config.ts";
 import { renderUnifiedDiff } from "../diff.ts";
 import type { TransportReach } from "../graph/transport-reach.ts";
-import { pathIsInside, vaultRelative } from "../path-safety.ts";
+import { vaultRelative } from "../path-safety.ts";
 import { formatFrontmatter, parseFrontmatter, writeFrontmatterAtomic } from "../vault.ts";
 import type { FrontmatterMap } from "../types.ts";
 
 import { UnclassifiedRepairCodeError, requireMechanicalRepair } from "./applier-capability.ts";
 
-import { collectAllBasenames, runDoctor } from "./doctor.ts";
+import { collectAllBasenames } from "./notes/record-reads.ts";
+import { runDoctor } from "./doctor.ts";
 import { scanDanglingWorkruns, WORKRUN_PHASE } from "./dream-workrun.ts";
 import { extractWikilinkRichBodies, parseWikilinkRich } from "./link-graph/parse-wikilink.ts";
 import { appendLogEvent } from "./log.ts";
-import { everyArtifactRefView, type ArtifactRef } from "./artifact-ref-view.ts";
+import { everyArtifactRefView } from "./artifact-ref-view.ts";
 import { ownerScopeView } from "./owner-scope-view.ts";
 import { reachView } from "./reach-view.ts";
 import { acquireLockSync } from "./sync-lockfile.ts";
@@ -77,11 +78,9 @@ import { BRAIN_LOG_EVENT_KIND, type DoctorIssue } from "./types.ts";
 import { isBrainArtifactId, normaliseWikilinkTarget } from "./wikilink.ts";
 import { fencedLineMask } from "./source-links.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
-import { recordRefs } from "./log-events-at-reach.ts";
-import { extractId } from "./temporal/period-common.ts";
+import { doctorIssueRefs } from "./render/finding-refs.ts";
 import { REPAIR_CODE } from "./policy/signals/codes.ts";
 import type { RepairConsent } from "./policy/signals/consent.ts";
-import type { DoctorIssueNaming } from "./policy/signals/naming.ts";
 import { resolveSignal } from "./policy/signals/registry.ts";
 
 // ----- Repair plan shapes ---------------------------------------------------
@@ -710,37 +709,6 @@ export interface ApplyRepairOptions {
    * Absent, those checks skip.
    */
   readonly dbPath?: string;
-}
-
-/**
- * Every artifact one doctor finding names: its page (vault-relative when
- * inside the vault), its target, the referencing sources, and the
- * wikilinks its message spells. The semantic-health codes carry no
- * structured target and name their subjects inside the message as
- * `[[pref-x]]`; they are read through the shared wikilink lexer, a
- * structural read of link syntax rather than a match on prose. A finding
- * survives a view only when every reference passes it. A record id - the
- * target, an id-shaped source, a message wikilink - is asked under every
- * spelling it answers to ({@link recordRefs}), so a broken backlink to
- * `pref-x` names the reserved `ret-x` it became.
- */
-export function doctorIssueRefs(
-  vault: string | null,
-  issue: DoctorIssueNaming,
-): ReadonlyArray<ArtifactRef> {
-  return [
-    issue.path === undefined ? undefined : vaultRelativeOrSelf(vault, issue.path),
-    ...recordRefs(issue.target),
-    ...(issue.sources ?? []).flatMap((source) => [source, ...recordRefs(extractId(source))]),
-    ...extractWikilinkRichBodies(issue.message).flatMap((b) =>
-      recordRefs(parseWikilinkRich(b).target),
-    ),
-  ];
-}
-
-/** The in-vault form of a path, or the path itself when it lies outside. */
-function vaultRelativeOrSelf(vault: string | null, path: string): string {
-  return vault !== null && pathIsInside(path, vault) ? vaultRelative(path, vault) : path;
 }
 
 /**

@@ -45,7 +45,7 @@ import { parseFrontmatter } from "../../vault.ts";
 import { brainDirs } from "../paths.ts";
 import { pageIdToPath, readMergedInto, reportMergeChain } from "../page-meta/page-id.ts";
 import type { DoctorCheck } from "./check.ts";
-import { readSweptDir, SWEEP_ORIGIN, type SweptPath } from "./unreadable-path.ts";
+import { readSweptDir, SWEEP_ORIGIN, type SweptPath } from "../../integrity/index.ts";
 import type { DoctorIssue } from "../types.ts";
 
 /** Stable code: a `merged_into:` pointer whose target has no file. */

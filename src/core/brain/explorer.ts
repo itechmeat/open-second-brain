@@ -44,7 +44,7 @@ import {
   type BrainRetired,
 } from "./types.ts";
 import { collectExplorerConsole } from "./explorer-console.ts";
-import { buildOperatorSnapshot } from "./operator-snapshot.ts";
+import { buildOperatorSnapshot, type SnapshotDoctorPass } from "./operator-snapshot.ts";
 import { redactRawOutput } from "../redactor.ts";
 import { sortedDistinctLiterals } from "../secret-ref.ts";
 
@@ -430,6 +430,8 @@ export interface LiveServerHandle {
  */
 export interface LiveServerOptions {
   readonly configPath?: string;
+  /** The doctor pass of the snapshot route, bound by entry composition. */
+  readonly doctorPass: SnapshotDoctorPass;
 }
 
 /**
@@ -458,10 +460,13 @@ export interface LiveServerOptions {
 export function buildLiveServer(
   vault: string,
   port: number,
-  options: LiveServerOptions = {},
+  options: LiveServerOptions,
 ): LiveServerHandle {
   const configPath = options.configPath;
-  const snapshotOptions = configPath === undefined ? {} : { configPath };
+  const snapshotOptions = {
+    doctorPass: options.doctorPass,
+    ...(configPath === undefined ? {} : { configPath }),
+  };
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port,

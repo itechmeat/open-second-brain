@@ -79,12 +79,8 @@ import {
   retiredCheck,
   signalCheck,
 } from "./doctor/record-checks.ts";
-import {
-  collectAllBasenames,
-  readLogSnapshot,
-  type LogSnapshot,
-  readAllPreferenceRecords,
-} from "./doctor/records.ts";
+import { collectAllBasenames, readLogSnapshot, type LogSnapshot } from "./notes/record-reads.ts";
+import { readAllPreferenceRecords } from "./doctor/records.ts";
 import { embeddingSunsetCheck } from "./doctor/embedding-sunset-check.ts";
 import { embeddingsHealthCheck } from "./doctor/embeddings-health-check.ts";
 import { chunkHoldsCheck } from "./doctor/chunk-holds-check.ts";
@@ -140,8 +136,13 @@ import {
   vaultMarkerProbe,
 } from "./doctor/uncertainty-probes.ts";
 import type { DoctorUncertainEntry, RunDoctorOptions, RunDoctorResult } from "./doctor/report.ts";
-import { reportSweptSkip, sweptFailureReason, sweptPathWarning } from "./doctor/unreadable-path.ts";
-import { uncertainStream, type UncertainAdmission } from "./doctor/uncertain-stream.ts";
+import {
+  reportSweptSkip,
+  sweptFailureReason,
+  uncertainStream,
+  type UncertainAdmission,
+} from "../integrity/index.ts";
+import { sweptPathWarning } from "./doctor/unreadable-path.ts";
 import type { SemanticHealthReport } from "./health/reconcile.ts";
 import { brainDirs } from "./paths.ts";
 import {
@@ -170,7 +171,6 @@ import {
 // with no imports of its own — so the `trust/` helpers below can depend
 // on those shapes without importing this file.
 
-export { collectAllBasenames } from "./doctor/records.ts";
 export { computeSemanticHealth } from "./doctor/semantic-health-check.ts";
 export type {
   DoctorUncertainEntry,

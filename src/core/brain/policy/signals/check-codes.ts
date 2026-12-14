@@ -43,3 +43,6 @@ export const STORAGE_CAPACITY_CRITICAL_CODE = "storage-capacity-critical";
 
 /** The storage census could not read every surface, so fullness is unknown. */
 export const STORAGE_CAPACITY_UNMEASURED_CODE = "storage-capacity-unmeasured";
+
+/** No store exists at the root; `o2b store init` creates one. */
+export const STORE_MISSING_CODE = "store-missing";

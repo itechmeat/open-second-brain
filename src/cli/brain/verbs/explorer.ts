@@ -16,6 +16,7 @@ import {
   redactForEgress,
 } from "../../../core/egress/guard.ts";
 import { brainVerbContext, fail, info, ok, parse } from "../helpers.ts";
+import { runDoctor } from "../../../core/brain/doctor.ts";
 
 /** How many unreadable files the refusal names before it stops listing. */
 const MAX_NAMED_PARSE_FAILURES = 10;
@@ -121,7 +122,7 @@ export async function cmdBrainExplorer(argv: string[]): Promise<number> {
 
   let server: LiveServerHandle;
   try {
-    server = buildLiveServer(vault, port, { configPath: config });
+    server = buildLiveServer(vault, port, { configPath: config, doctorPass: runDoctor });
   } catch (err) {
     const msg = (err as Error).message ?? String(err);
     if (/EADDRINUSE|address already in use/i.test(msg))

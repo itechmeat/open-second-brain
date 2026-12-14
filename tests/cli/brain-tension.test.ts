@@ -10,7 +10,7 @@ import { join } from "node:path";
 
 import { runCli } from "../helpers/run-cli.ts";
 import { persistTension } from "../../src/core/brain/tensions.ts";
-import type { NoteContradictionFinding } from "../../src/core/brain/health/contradiction.ts";
+import type { NoteContradictionFinding } from "../../src/core/brain/policy/stance.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.

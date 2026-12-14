@@ -10,7 +10,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { extractSpan } from "../../src/core/brain/health/contradiction.ts";
+import { extractSpan } from "../../src/core/brain/policy/stance.ts";
 import { applyCharBudget } from "../../src/core/brain/recall-budget.ts";
 import { pulseNameProblem } from "../../src/core/pulse/name-rule.ts";
 import { firstSentence } from "../../src/core/pulse/text-shape.ts";

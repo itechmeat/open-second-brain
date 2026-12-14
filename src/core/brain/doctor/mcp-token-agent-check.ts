@@ -25,7 +25,7 @@ import {
 } from "../secrets/token-store.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorFindings, StoreSideCheckContext, StoreSideDoctorCheck } from "./check.ts";
-import { pushUncertain } from "./uncertain-stream.ts";
+import { pushUncertain } from "../../integrity/index.ts";
 
 /** Doctor issue code for a live token minted under a placeholder agent name. */
 export const MCP_TOKEN_PLACEHOLDER_AGENT_CODE = "mcp-token-placeholder-agent";

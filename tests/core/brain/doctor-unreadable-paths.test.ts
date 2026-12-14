@@ -48,8 +48,8 @@ import {
   readSweptDir,
   SWEEP_ORIGIN,
   type SweptPath,
-} from "../../../src/core/brain/doctor/unreadable-path.ts";
-import { UNCERTAIN_MAX_PER_CODE } from "../../../src/core/brain/doctor/uncertain-stream.ts";
+  UNCERTAIN_MAX_PER_CODE,
+} from "../../../src/core/integrity/index.ts";
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";
 import { resolveNextStep } from "../../../src/core/brain/next-step.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";

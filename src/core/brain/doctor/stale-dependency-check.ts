@@ -67,7 +67,7 @@
  */
 
 import type { DoctorCheck } from "./check.ts";
-import { reportSweptFailure, SWEEP_ORIGIN } from "./unreadable-path.ts";
+import { reportSweptFailure, SWEEP_ORIGIN } from "../../integrity/index.ts";
 import {
   StaleDependencyReadError,
   type StaleDependencyRow,

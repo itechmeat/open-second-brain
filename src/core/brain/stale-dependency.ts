@@ -12,8 +12,9 @@
  * currency:
  *
  *   - `moveToRetired` renames `pref-<slug>` to `ret-<slug>` and stamps
- *     `retired_at`. The records arrive through `doctor/records.ts`, so
- *     the parse discipline is the doctor's, not this module's.
+ *     `retired_at`. The records arrive through `notes/record-reads.ts`,
+ *     so the parse discipline is the one the doctor shares, not this
+ *     module's.
  *   - `tombstone` stamps `_status: tombstoned` and `tombstoned_at` on
  *     any Brain artifact.
  *   - `temporalReplace` closes a fact's half-open interval by writing
@@ -62,7 +63,7 @@ import {
   receiptsDir,
 } from "./decisions/receipts.ts";
 import { memoryFromStore, storePagesIn } from "./memory-pages.ts";
-import { readAllRetiredRecords } from "./doctor/records.ts";
+import { readAllRetiredRecords } from "./notes/record-reads.ts";
 import {
   joinStaleDependencies,
   STALE_DEPENDENCY_CONSUMER,

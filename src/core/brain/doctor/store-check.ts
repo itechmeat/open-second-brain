@@ -85,6 +85,7 @@ import {
   StoreRootInsideVaultError,
   type ResolvedStoreRoot,
 } from "../../store/store-paths.ts";
+import { STORE_MISSING_CODE } from "../policy/signals/check-codes.ts";
 import type { DoctorIssue } from "../types.ts";
 import {
   crossPartitionIdIssues,
@@ -129,8 +130,6 @@ export const STORE_RECORD_ID_CONFLICT_CODE = "store-record-id-conflict";
 export const STORE_PARTITION_UNREADABLE_CODE = "store-partition-unreadable";
 /** A shard's last bytes have not verified for a long time, so its last record is read nowhere. */
 export const STORE_SHARD_TAIL_HELD_CODE = "store-shard-tail-held";
-/** No store exists at the root; `o2b store init` creates one. */
-export const STORE_MISSING_CODE = "store-missing";
 /** Dual writes were skipped because no store existed. */
 export const STORE_DUAL_WRITE_NO_STORE_CODE = "store-dual-write-no-store";
 /**

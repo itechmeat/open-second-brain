@@ -12,7 +12,7 @@
  * existing note in place instead of spawning a duplicate.
  *
  * This module CONSUMES the existing contradiction detector
- * (`health/contradiction.ts` - {@link detectNoteContradictions}); it does
+ * (`policy/stance.ts` - {@link detectNoteContradictions}); it does
  * not re-implement detection. The dedup key is built purely from
  * structural signals (ids + derived stance signs), so it stays
  * language-agnostic and identical on every Syncthing peer.
@@ -40,7 +40,7 @@ import {
   type DetectNoteContradictionsOptions,
   type NoteContradictionFinding,
   type NoteForContradiction,
-} from "./health/contradiction.ts";
+} from "./policy/stance.ts";
 import { appendLogEvent } from "./log.ts";
 import { laneTextLandsPrivate } from "../store/lane-entry-store.ts";
 import { withOperationPrivacy } from "../store/operation-scope.ts";

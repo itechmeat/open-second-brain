@@ -4,16 +4,31 @@
  * findings through the adapters, and persists deduped triggers.
  */
 
-import { runDoctor } from "../doctor.ts";
 import { buildRetentionReview } from "../retention.ts";
 import { collisionCandidates, detectAgentCollisions } from "../truth/collision.ts";
 import { readClaimEvents } from "../truth/store.ts";
-import { candidatesFromHealth, candidatesFromRetention } from "./adapters.ts";
+import {
+  candidatesFromHealth,
+  candidatesFromRetention,
+  type TriggerHealthReport,
+} from "./adapters.ts";
 import { createTriggersCountedAtReach } from "./create-at-reach.ts";
 import { type CreateTriggersOptions, type CreateTriggersResult } from "./store.ts";
 import type { InsightCandidate } from "./types.ts";
 
+/**
+ * The doctor pass the scan reads semantic health from, with the options
+ * it has always passed. Entry composition binds it (`runDoctor`); the
+ * scan never imports the doctor.
+ */
+export type TriggerDoctorPass = (
+  vault: string,
+  opts: { readonly now?: Date; readonly readable?: (rel: string) => boolean },
+) => { readonly semantic_health?: TriggerHealthReport };
+
 export interface ScanTriggersOptions extends CreateTriggersOptions {
+  /** The doctor pass, bound by entry composition. */
+  readonly doctorPass: TriggerDoctorPass;
   /** Extra candidates from other producers (synthesis, ideas). */
   readonly extraCandidates?: ReadonlyArray<InsightCandidate>;
   /**
@@ -44,7 +59,7 @@ export function scanTriggers(vault: string, opts: ScanTriggersOptions): ScanTrig
     // clock while the retention and collision sources used `opts.now`,
     // so an injected `now` was only half-honoured and a scan pinned for
     // determinism still moved with the calendar.
-    const doctor = runDoctor(vault, {
+    const doctor = opts.doctorPass(vault, {
       now: opts.now,
       ...(readable !== undefined ? { readable } : {}),
     });

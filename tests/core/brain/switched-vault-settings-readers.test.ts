@@ -30,6 +30,7 @@ import { SETTING_SET_KIND } from "../../../src/core/store/constants.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { switchDevice } from "./store-only/fixtures.ts";
+import { runDoctor } from "../../../src/core/brain/doctor.ts";
 
 let env: StoreEnv | null = null;
 afterEach(() => {
@@ -124,7 +125,7 @@ describe("settings readers on a switched vault", () => {
 
   test("the operator snapshot reports no missing config", async () => {
     env = switchedVault();
-    const snap = await buildOperatorSnapshot(env.vault);
+    const snap = await buildOperatorSnapshot(env.vault, { doctorPass: runDoctor });
     expect(snap.problems.map((p) => p.detail)).not.toContain(
       "Brain config `_brain.yaml` is missing",
     );

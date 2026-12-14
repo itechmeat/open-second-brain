@@ -9,6 +9,7 @@ import {
   buildOperatorSummary,
   renderOperatorSummaryMarkdown,
 } from "../../../../src/core/brain/trust/operator-summary.ts";
+import { runDoctor } from "../../../../src/core/brain/doctor.ts";
 
 let vault: string;
 
@@ -40,7 +41,7 @@ function emptyDream(over: Partial<DreamRunSummary> = {}): DreamRunSummary {
 
 describe("buildOperatorSummary - structural envelope", () => {
   test("clean vault produces all-zero envelope with trust=clean", () => {
-    const r = buildOperatorSummary(vault, { dreamSummary: emptyDream() });
+    const r = buildOperatorSummary(vault, { doctorPass: runDoctor, dreamSummary: emptyDream() });
     expect(r.trust_verdict).toBe("clean");
     expect(r.verification_delta.summary.confirmed).toBe(0);
     expect(r.verification_delta.summary.drift).toBe(0);
@@ -64,6 +65,7 @@ describe("buildOperatorSummary - structural envelope", () => {
       "---\norigin_channel: cli\n---\n" + "line\n".repeat(300),
     );
     const r = buildOperatorSummary(vault, {
+      doctorPass: runDoctor,
       dreamSummary: emptyDream(),
       guardrails: {
         promotion_min_signals: 2,
@@ -88,14 +90,14 @@ describe("buildOperatorSummary - structural envelope", () => {
   });
 
   test("without dream summary, verification delta is empty and trust is clean", () => {
-    const r = buildOperatorSummary(vault, {});
+    const r = buildOperatorSummary(vault, { doctorPass: runDoctor });
     expect(r.verification_delta.summary.confirmed).toBe(0);
     expect(r.verification_delta.entries).toEqual([]);
     expect(r.trust_verdict).toBe("clean");
   });
 
   test("returned object is frozen", () => {
-    const r = buildOperatorSummary(vault, { dreamSummary: emptyDream() });
+    const r = buildOperatorSummary(vault, { doctorPass: runDoctor, dreamSummary: emptyDream() });
     expect(Object.isFrozen(r)).toBe(true);
   });
 });
@@ -107,7 +109,7 @@ describe("buildOperatorSummary - collect_errors (review M10)", () => {
     rmSync(join(vault, "Brain", "preferences"), { recursive: true });
     writeFileSync(join(vault, "Brain", "preferences"), "not a directory", "utf8");
 
-    const r = buildOperatorSummary(vault, {});
+    const r = buildOperatorSummary(vault, { doctorPass: runDoctor });
     // The break can refuse more than one scan on this surface (the lint
     // resolver shares the directory); the row is about WHAT refused, so
     // the assertion is on the shape and the named dedup entry.
@@ -123,7 +125,7 @@ describe("buildOperatorSummary - collect_errors (review M10)", () => {
     rmSync(join(vault, "Brain", "preferences"), { recursive: true });
     writeFileSync(join(vault, "Brain", "preferences"), "not a directory", "utf8");
 
-    const r = buildOperatorSummary(vault, { readable: () => true });
+    const r = buildOperatorSummary(vault, { doctorPass: runDoctor, readable: () => true });
     const errors = r.collect_errors ?? [];
     expect(errors.some((e) => e.scan === "dedup")).toBe(true);
     for (const e of errors) {
@@ -133,7 +135,7 @@ describe("buildOperatorSummary - collect_errors (review M10)", () => {
   });
 
   test("a healthy vault carries no collect_errors row", () => {
-    const r = buildOperatorSummary(vault, {});
+    const r = buildOperatorSummary(vault, { doctorPass: runDoctor });
     expect(r.collect_errors).toBeUndefined();
   });
 
@@ -141,7 +143,9 @@ describe("buildOperatorSummary - collect_errors (review M10)", () => {
     rmSync(join(vault, "Brain", "preferences"), { recursive: true });
     writeFileSync(join(vault, "Brain", "preferences"), "not a directory", "utf8");
 
-    const md = renderOperatorSummaryMarkdown(buildOperatorSummary(vault, {}));
+    const md = renderOperatorSummaryMarkdown(
+      buildOperatorSummary(vault, { doctorPass: runDoctor }),
+    );
     expect(md).toContain("## Collection errors");
     expect(md).toContain("dedup");
   });
@@ -149,7 +153,7 @@ describe("buildOperatorSummary - collect_errors (review M10)", () => {
 
 describe("renderOperatorSummaryMarkdown", () => {
   test("markdown contains the three signal sections", () => {
-    const r = buildOperatorSummary(vault, { dreamSummary: emptyDream() });
+    const r = buildOperatorSummary(vault, { doctorPass: runDoctor, dreamSummary: emptyDream() });
     const md = renderOperatorSummaryMarkdown(r);
     expect(md).toContain("# Operator summary");
     expect(md).toContain("Trust:");
@@ -160,6 +164,7 @@ describe("renderOperatorSummaryMarkdown", () => {
   test("markdown lists instruction-file warnings when present", () => {
     writeFileSync(join(vault, "CLAUDE.md"), "x\n".repeat(300));
     const r = buildOperatorSummary(vault, {
+      doctorPass: runDoctor,
       dreamSummary: emptyDream(),
       guardrails: {
         promotion_min_signals: 2,

@@ -17,7 +17,7 @@ import { BRAIN_LOG_EVENT_KIND } from "../types.ts";
 import { parseArtifactRef } from "../wikilink.ts";
 import type { DoctorCheck, DoctorCheckContext } from "./check.ts";
 import type { DoctorUncertainEntry } from "./report.ts";
-import { forwardSweepNotices, reportSweptFailure, SWEEP_ORIGIN } from "./unreadable-path.ts";
+import { forwardSweepNotices, reportSweptFailure, SWEEP_ORIGIN } from "../../integrity/index.ts";
 
 /** Subsystem name the shard discovery reports an unreadable path under. */
 const LOG_SHARD_SITE = "brain.doctor.logShard";

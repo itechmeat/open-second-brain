@@ -27,7 +27,7 @@ import { scanReceiptLedgers, receiptLedgerDir } from "../receipts/scan.ts";
 import { RECEIPT_LEDGER_FAMILIES } from "../receipts/types.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
-import { pushUncertain } from "./uncertain-stream.ts";
+import { pushUncertain } from "../../integrity/index.ts";
 
 /** A receipt ledger's foldable population crossed the growth threshold. */
 export const RECEIPT_LEDGER_GROWTH_CODE = "receipt-ledger-growth";

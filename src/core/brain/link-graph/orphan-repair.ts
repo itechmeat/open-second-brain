@@ -45,14 +45,9 @@ import type { FrontmatterMap } from "../../types.ts";
 import { vaultRelative } from "../../path-safety.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import { routeSignalState } from "../signal-state.ts";
-import {
-  collectKnownSessionIds,
-  scanOrphanedSessionRefs,
-  signalFoldGap,
-} from "../doctor/orphan-session-check.ts";
+import { collectKnownSessionIds, scanOrphanedSessionRefs, signalFoldGap } from "./session-refs.ts";
 import { readStoreEntities } from "../../store/read/store-entities.ts";
-import type { DoctorUncertainEntry } from "../doctor/report.ts";
-import type { SweptPath } from "../doctor/unreadable-path.ts";
+import type { SweptPath, UncertainEntry } from "../../integrity/index.ts";
 
 /** Exact phrase an apply must supply as confirmation. */
 export const ORPHAN_REPAIR_CONFIRM_PHRASE = "apply orphan repair";
@@ -140,7 +135,7 @@ export function runOrphanRepair(vault: string, opts: OrphanRepairOptions = {}): 
     );
   }
 
-  const uncertain: DoctorUncertainEntry[] = [];
+  const uncertain: UncertainEntry[] = [];
   const swept: SweptPath = {
     site: REPAIR_SITE,
     consequence:
