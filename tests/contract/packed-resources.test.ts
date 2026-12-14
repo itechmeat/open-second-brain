@@ -1,0 +1,116 @@
+/**
+ * Packaged resources resolve from the unpacked copy (relocation-rules
+ * Decision 8): the package is packed and installed into a temporary
+ * home, its command line initialises a starter vault whose manual and
+ * base templates are written from the bundled templates, and the pulse
+ * page shell and icons are read through the unpacked module that loads
+ * them beside itself. Every result is compared with the bytes of the
+ * tracked resource of the same basename. No path under `src/` is named,
+ * so the test is green before a relocation and must stay green after
+ * it; it fails when a resource is left out of the package.
+ */
+import { expect, test } from "bun:test";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+import { installPacked, packCheckout, runPackedCommand } from "../helpers/packed-install.ts";
+import { tempDirs } from "../helpers/temp-dir.ts";
+
+const REPO = resolve(import.meta.dir, "..", "..");
+const makeTemp = tempDirs();
+const PACK_BUDGET_MS = 600_000;
+
+function walkFiles(dir: string, into: string[]): string[] {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name === "node_modules" || entry.name === ".git") continue;
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) walkFiles(path, into);
+    else if (entry.isFile()) into.push(path);
+  }
+  return into;
+}
+
+function trackedByBasename(name: string): string {
+  const hits = walkFiles(REPO, []).filter((path) => basename(path) === name);
+  expect(hits.length).toBeGreaterThan(0);
+  return hits[0]!;
+}
+
+function bytesOf(path: string): Buffer {
+  return readFileSync(path);
+}
+
+test(
+  "packaged resources resolve from the unpacked copy",
+  async () => {
+    const packed = packCheckout();
+    const install = installPacked(packed, "bun");
+    const vault = join(makeTemp("o2b-packed-vault-"), "vault");
+    mkdirSync(join(vault, "Brain"), { recursive: true });
+    const configPath = join(vault, "..", "config.yaml");
+    writeFileSync(configPath, `vault: ${JSON.stringify(vault)}\n`, "utf8");
+
+    const initialized = runPackedCommand(install, "o2b", [
+      "brain",
+      "init",
+      "--vault",
+      vault,
+      "--config",
+      configPath,
+    ]);
+    expect(initialized.exitCode).toBe(0);
+
+    // The manual template, rendered by the unpacked copy into the vault.
+    const manualPath = join(vault, "Brain", "_BRAIN.md");
+    expect(existsSync(manualPath)).toBe(true);
+    const manual = readFileSync(manualPath, "utf8");
+    const template = readFileSync(trackedByBasename("_BRAIN.md.tpl"), "utf8");
+    const heading = template.split("\n").find((line) => line.startsWith("# "))!;
+    expect(manual).toContain(heading);
+    expect(manual).not.toContain("{{vault_name}}");
+    expect(manual).toContain(`vault_name: ${basename(vault)}`);
+
+    // The four base templates, copied byte for byte.
+    const baseNames = walkFiles(REPO, [])
+      .map((path) => basename(path))
+      .filter((name) => name.endsWith(".base"));
+    expect(new Set(baseNames).size).toBe(4);
+    for (const name of new Set(baseNames)) {
+      const written = join(vault, "Brain", "bases", name);
+      expect(existsSync(written)).toBe(true);
+      expect(bytesOf(written)).toEqual(bytesOf(trackedByBasename(name)));
+    }
+
+    // The shell page and its icons, read through the unpacked module
+    // that loads them beside itself, found without naming its path.
+    const installedFiles = walkFiles(join(install.installDir, "src"), []).filter((path) =>
+      path.endsWith(".ts"),
+    );
+    const shellModulePath = installedFiles.find((path) =>
+      readFileSync(path, "utf8").includes("export function loadPulseWebShell"),
+    );
+    expect(shellModulePath).toBeDefined();
+    const shellModule = (await import(pathToFileURL(shellModulePath!).href)) as {
+      readonly PULSE_WEB_SHELL_PATH: string;
+      loadPulseWebShell: () => { readonly html: string };
+    };
+    expect(shellModule.loadPulseWebShell().html.length).toBeGreaterThan(0);
+    const unpackedShell = shellModule.PULSE_WEB_SHELL_PATH;
+    expect(bytesOf(unpackedShell)).toEqual(bytesOf(trackedByBasename(basename(unpackedShell))));
+
+    const iconNames = [
+      ...new Set(
+        walkFiles(REPO, [])
+          .map((path) => basename(path))
+          .filter((name) => name.startsWith("icon") && name.endsWith(".png")),
+      ),
+    ].toSorted();
+    expect(iconNames.length).toBeGreaterThan(0);
+    for (const name of iconNames) {
+      const unpackedIcon = join(dirname(unpackedShell), "icons", name);
+      expect(bytesOf(unpackedIcon)).toEqual(bytesOf(trackedByBasename(name)));
+    }
+  },
+  PACK_BUDGET_MS,
+);

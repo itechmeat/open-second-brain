@@ -1,0 +1,331 @@
+/**
+ * Token comparison for the equivalence proof (design Decision 6):
+ * leaf tokens of both files, specifier literals canonicalized to the
+ * final path they resolve to, other strings compared with the mapping
+ * applied. A trailing comma before a closing brace is the formatter's
+ * re-wrap, not a token change.
+ */
+
+import ts from "typescript";
+
+import { requireSites, untilFor } from "./direct-stage.ts";
+import { flatRootClaimant, type Catalogue } from "../boundaries/catalogue.ts";
+import { unitOf } from "../boundaries/units.ts";
+
+import { canonical } from "./plan.ts";
+import { mappedText } from "./references.ts";
+import {
+  isMockModuleCall,
+  parseSource,
+  resolvedPath,
+  specifierSites,
+  stringLiteralSpan,
+} from "./syntax.ts";
+import { isRelativeSpecifier } from "../boundaries/resolve.ts";
+import { compareCodeUnits } from "./types.ts";
+
+interface Leaf {
+  readonly kind: number;
+  readonly start: number;
+  readonly end: number;
+  readonly text: string;
+  readonly isString: boolean;
+  /** The content of a string-like leaf without its delimiters, when it has them. */
+  readonly value: string;
+}
+
+export function leaves(sourceFile: ts.SourceFile, text: string): Leaf[] {
+  const out: Leaf[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isJSDoc(node)) return;
+    const children = node.getChildren(sourceFile);
+    if (children.length === 0) {
+      const start = node.getStart(sourceFile);
+      const end = node.getEnd();
+      if (start === end) return;
+      const leafText = text.slice(start, end);
+      // Comments are trivia the formatter leaves alone; a path a
+      // comment names is a reference the move rewrites, not a token.
+      if (leafText.startsWith("//") || leafText.startsWith("/*")) return;
+      const isString =
+        ts.isStringLiteralLike(node) ||
+        ts.isTemplateHead(node) ||
+        ts.isTemplateMiddle(node) ||
+        ts.isTemplateTail(node);
+      out.push({
+        kind: node.kind,
+        start,
+        end,
+        text: leafText,
+        isString,
+        value: isString ? node.text : leafText,
+      });
+      return;
+    }
+    for (const child of children) visit(child);
+  };
+  visit(sourceFile);
+  return out;
+}
+
+interface SpecSpan {
+  readonly start: number;
+  readonly end: number;
+  readonly value: string;
+}
+
+export function specifierSpans(path: string, text: string): SpecSpan[] {
+  const sourceFile = parseSource(path, text);
+  const spans: SpecSpan[] = [];
+  for (const site of [...specifierSites(sourceFile), ...requireSites(sourceFile)]) {
+    spans.push({ start: site.start, end: site.end, value: site.specifier });
+  }
+  const constants = new Map<string, ts.StringLiteralLike>();
+  const counts = new Map<string, number>();
+  const collect = (node: ts.Node): void => {
+    if (
+      ts.isVariableDeclaration(node) &&
+      node.initializer !== undefined &&
+      ts.isStringLiteralLike(node.initializer) &&
+      ts.isVariableDeclarationList(node.parent) &&
+      (node.parent.flags & ts.NodeFlags.Const) !== 0 &&
+      node.name !== undefined &&
+      ts.isIdentifier(node.name)
+    ) {
+      counts.set(node.name.text, (counts.get(node.name.text) ?? 0) + 1);
+      constants.set(node.name.text, node.initializer);
+    }
+    ts.forEachChild(node, collect);
+  };
+  collect(sourceFile);
+  const visit = (node: ts.Node): void => {
+    if (isMockModuleCall(node)) {
+      const first = node.arguments[0];
+      const literal =
+        first !== undefined && ts.isStringLiteralLike(first)
+          ? first
+          : first !== undefined && ts.isIdentifier(first) && counts.get(first.text) === 1
+            ? constants.get(first.text)
+            : undefined;
+      if (literal !== undefined) {
+        const span = stringLiteralSpan(literal, sourceFile);
+        spans.push({ start: span.start, end: span.end, value: literal.text });
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceFile);
+  return spans;
+}
+
+function looseCandidates(fromPath: string, specifier: string): string[] {
+  const resolved = resolvedPath(fromPath, specifier) ?? specifier;
+  return [resolved, `${resolved}.ts`, `${resolved}/index.ts`];
+}
+
+export function canonicalSpecifier(
+  fromPath: string,
+  specifier: string,
+  side: "base" | "head",
+  targetsAll: ReadonlyMap<string, string>,
+  headValues: ReadonlySet<string>,
+): string {
+  if (!isRelativeSpecifier(specifier)) return specifier;
+  for (const candidate of looseCandidates(fromPath, specifier)) {
+    if (side === "base" && targetsAll.has(candidate)) return targetsAll.get(candidate)!;
+    if (side === "head" && headValues.has(candidate)) return candidate;
+  }
+  return looseCandidates(fromPath, specifier)[0]!;
+}
+
+export function tokenForms(
+  path: string,
+  text: string,
+  side: "base" | "head",
+  targetsAll: ReadonlyMap<string, string>,
+  headValues: ReadonlySet<string>,
+): string[] {
+  const sourceFile = parseSource(path, text);
+  const spans = specifierSpans(path, text);
+  const forms: string[] = [];
+  const allLeaves = leaves(sourceFile, text);
+  const kept = allLeaves.filter(
+    (leaf, index) => !(leaf.text === "," && allLeaves[index + 1]?.text === "}"),
+  );
+  for (const leaf of kept) {
+    const span = spans.find((entry) => leaf.start < entry.end && leaf.end > entry.start);
+    if (span !== undefined) {
+      forms.push(`spec:${canonicalSpecifier(path, span.value, side, targetsAll, headValues)}`);
+      continue;
+    }
+    if (leaf.isString) {
+      const normalized = side === "base" ? mappedText(leaf.value, targetsAll) : leaf.value;
+      forms.push(`str:${normalized}`);
+      continue;
+    }
+    forms.push(`${leaf.kind}:${leaf.text}`);
+  }
+  return forms;
+}
+
+export function tokensEqual(
+  basePath: string,
+  baseText: string,
+  headPath: string,
+  headText: string,
+  targetsAll: ReadonlyMap<string, string>,
+  headValues: ReadonlySet<string>,
+): boolean {
+  const base = tokenForms(basePath, baseText, "base", targetsAll, headValues);
+  const head = tokenForms(headPath, headText, "head", targetsAll, headValues);
+  return base.length === head.length && base.every((entry, index) => entry === head[index]);
+}
+
+export function lineDiff(path: string, baseText: string, headText: string): string {
+  const baseLines = baseText.split("\n");
+  const headLines = headText.split("\n");
+  let prefix = 0;
+  while (
+    prefix < baseLines.length &&
+    prefix < headLines.length &&
+    baseLines[prefix] === headLines[prefix]
+  ) {
+    prefix += 1;
+  }
+  let suffix = 0;
+  while (
+    suffix < baseLines.length - prefix &&
+    suffix < headLines.length - prefix &&
+    baseLines[baseLines.length - 1 - suffix] === headLines[headLines.length - 1 - suffix]
+  ) {
+    suffix += 1;
+  }
+  const lines = [`--- ${path} (base)`, `+++ ${path} (head)`];
+  for (const line of baseLines.slice(prefix, baseLines.length - suffix)) lines.push(`-${line}`);
+  for (const line of headLines.slice(prefix, headLines.length - suffix)) lines.push(`+${line}`);
+  return lines.join("\n");
+}
+
+export function multisetEqual(a: string, b: string): boolean {
+  const left = a.split("\n").toSorted(compareCodeUnits);
+  const right = b.split("\n").toSorted(compareCodeUnits);
+  return left.length === right.length && left.every((line, index) => line === right[index]);
+}
+
+export function isSubMultiset(subset: string, superset: string): boolean {
+  const counts = new Map<string, number>();
+  for (const line of superset.split("\n")) counts.set(line, (counts.get(line) ?? 0) + 1);
+  for (const line of subset.split("\n")) {
+    const left = counts.get(line) ?? 0;
+    if (left === 0) return false;
+    counts.set(line, left - 1);
+  }
+  return true;
+}
+
+export function compareCatalogue(baseText: string, headText: string): boolean {
+  let base: unknown;
+  let head: unknown;
+  try {
+    base = JSON.parse(baseText) as unknown;
+    head = JSON.parse(headText) as unknown;
+  } catch {
+    return false;
+  }
+  const strip = (value: unknown): unknown => {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) return value;
+    return (value as Record<string, unknown>)["modules"];
+  };
+  const baseModules = strip(base);
+  const headModules = strip(head);
+  if (!Array.isArray(baseModules) || !Array.isArray(headModules)) return false;
+  if (baseModules.length !== headModules.length) return false;
+  const movable = new Set(["name", "units", "groups", "allow", "intended"]);
+  const fixed = (row: unknown): unknown => {
+    if (typeof row !== "object" || row === null || Array.isArray(row)) return row;
+    const copy: Record<string, unknown> = {};
+    for (const [key, entry] of Object.entries(row as Record<string, unknown>)) {
+      if (!movable.has(key)) copy[key] = entry;
+    }
+    return copy;
+  };
+  return baseModules.every(
+    (row, index) => canonical(fixed(row)) === canonical(fixed(headModules[index])),
+  );
+}
+
+export interface HeadContext {
+  readonly catalogue: Catalogue;
+  readonly moduleOf: ReadonlyMap<string, string>;
+}
+
+export function compareDeclared(
+  path: string,
+  baseText: string,
+  headText: string,
+  targetsAll: ReadonlyMap<string, string>,
+  headContext: HeadContext | null,
+): string | null {
+  let base: unknown;
+  let head: unknown;
+  try {
+    base = JSON.parse(baseText) as unknown;
+    head = JSON.parse(headText) as unknown;
+  } catch {
+    return "a declaration is no JSON";
+  }
+  if (
+    typeof base !== "object" ||
+    base === null ||
+    Array.isArray(base) ||
+    typeof head !== "object" ||
+    head === null ||
+    Array.isArray(head)
+  ) {
+    return "a declaration is no object";
+  }
+  const baseRecord = base as Record<string, unknown>;
+  const headRecord = head as Record<string, unknown>;
+  const { exceptions: baseExceptions, ...baseRest } = baseRecord;
+  const { exceptions: headExceptions, ...headRest } = headRecord;
+  if (canonical(baseRest) !== canonical(headRest)) {
+    return "a declaration differs outside its exceptions";
+  }
+  if (!Array.isArray(baseExceptions) || !Array.isArray(headExceptions)) {
+    return "the exceptions are no lists";
+  }
+  if (baseExceptions.length !== headExceptions.length) return "the exceptions changed count";
+  let unit: string | null = null;
+  try {
+    unit = unitOf(path);
+  } catch {
+    unit = null;
+  }
+  const headEntries = new Map<string, Record<string, unknown>>();
+  for (const entry of headExceptions) {
+    if (typeof entry === "object" && entry !== null && !Array.isArray(entry)) {
+      const record = entry as Record<string, unknown>;
+      if (typeof record["imports"] === "string") headEntries.set(record["imports"], record);
+    }
+  }
+  for (const entry of baseExceptions) {
+    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
+      return "an exception is no object";
+    }
+    const record = entry as Record<string, unknown>;
+    if (typeof record["imports"] !== "string") return "an exception names no file";
+    const from = `src/${record["imports"]}`;
+    const mapped = targetsAll.get(from) ?? from;
+    const expectedImports = mapped.slice("src/".length);
+    const headEntry = headEntries.get(expectedImports);
+    if (headEntry === undefined) return `${record["imports"]} does not follow the mapping`;
+    if (headContext !== null && unit !== null) {
+      const claimant = flatRootClaimant(headContext.catalogue);
+      const form = untilFor(unit, mapped, headContext.catalogue, claimant);
+      if (form !== null && headEntry["until"] !== form) {
+        return `the until of ${expectedImports} must read "${form}"`;
+      }
+    }
+  }
+  return null;
+}

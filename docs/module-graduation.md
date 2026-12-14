@@ -4,31 +4,53 @@
 
 This page is the fixed template of a graduation change in the source tree of Open Second Brain: the change that turns a planned module of the [module catalogue](module-catalogue.md) into a declared module (G1), and the later changes that bring it to graduated (G2). Its rules are those of the [module conventions](module-conventions.md), cited by id. A design names every step below in this order, says what the step decides for its module, and says why when a step does not apply. A design does not choose an answer this page already gives.
 
-A graduation change may span several pull requests, its parts, under the rule of `openspec/project.md`: the design names every part with its own acceptance, `tasks.md` has one section per part, and the last part archives the change.
-
 ## Admission
 
-A graduation change starts only when all of these hold:
+This page holds two templates. A mechanical wave claims the files of planned rows into their roots; a substantive batch declares and graduates the modules whose files lie at their final paths. Each template has its own admission.
+
+The mechanical wave starts only when all of these hold:
 
 1. the changes it depends on are merged, and its design names them;
 2. `bun run boundaries:check -- --base origin/main` passes on `main`;
-3. no open change relocates the files of the row: `bun scripts/relocate.ts check --plan <file> --other <file>` refuses an overlap with the move plan of another open change;
-4. the layer and the tier of the catalogue row stand.
+3. every move plan of an open change is reconciled with the wave plan: `bun scripts/relocate.ts direct --plan <file> --other <file>` refuses an overlap with the move plan of another open change;
+4. the destinations of its rules file agree with the module catalogue and with the roots "Roots and claims" fixes.
 
-## Steps
+The substantive batch starts only when all of these hold:
 
-1. **Measure** on the merged base: `--save <dir> --base origin/main` and `--module <name>`. Every part measures again at its first task, and the design follows the program.
-2. **Level.** The change reaches declared (G1). The design lists each unmet condition of G2 with its count from the `unmet` lines.
-3. **Root and claims** by "Roots and claims", the rename of a row with every reference to it included.
-4. **Parts**, of these kinds: relocations (R1 only); seams (context, host inputs, state, own imports, the door before the `module.json`); tier 2 evidence (at any time up to the declaration, T3); the declaration; routes, which may join the declaration; door rewrites of the outside importers of files claimed into the declared module (D6, `bun scripts/relocate.ts rewrite`); shim removal. Each part has its own acceptance, starts from the merged part before it, and needs no relocation made in a later part. A part holds 70 to 90 changed files; a smaller part states why nothing compatible can join it, and the design fixes in advance which whole items move when a part passes 90 files at its first task. A part whose edit would make an existing requirement of `openspec/specs/` false carries that edit as a change of its own, with its delta, archived in that part.
-5. **Clear** what the declaration cannot carry: the incoming entries of M2, where a forced move whose importer's planned module may not import this module by layers (Y1) or by catalogue order, or whose dependency would close a cycle of `allow` (Y3), is cut in an earlier part; `later` and `host` targets, cut before the declaration; the context of C1; S1 and S2, by handles or by exceptions recorded on the contract page; C2, C3 and L1, cleared or carried, never added. `forbidExternal` (M3) is omitted while undeclared code still reaches the target, and the design states the condition that adds it.
-6. **Own imports**: a sibling shim to its sibling; a shim whose target lies in an undeclared unit to that target (R3 step two); a shim whose target lies in a declared module, and an inner file of a declared module, to that module's door with explicit context, never to the inner path (D1, R3). A name the door lacks is added to it as a stated contract addition, and its door test widened. No entry of the declaration names a shim.
-7. **Declare**: the catalogue's layer and tier, `allow` as listed, `exceptions` in the forms of M1.
-8. **Door**: the names `eligible` importers take today, and the names the tier 2 adapter, its fault loader and its property tests need, each stated as a contract addition; one export per binding, from its defining file; nothing forwarded from another module (D3). Names that only tests use stay private, apart from names already taken through the path the door replaces. The door test pins the names literally.
-9. **Importers**: an importer moves to the door as a whole file or not at all. An importer of a file claimed into the declared module stays on its recorded shim edge until it moves (R3). A forced move happens under D6; a voluntary move needs the class `eligible` and D6. Every other importer has one disposition ("Dispositions").
-10. **Routes**: an owned command or tool handler takes the door by a literal `await import` inside its async function, a demand point of D6; bindings are passed to synchronous helpers, and type imports stay static. A value read when a table is built takes the door statically only within D6, and otherwise keeps a recorded edge, pinned by name in the door test. Registrations stay unchanged. A census of text recognises static and literal dynamic imports of the door with equal populations. In-process tests of the routes are written first and pass on the base and the head. The load of each route is stated from its `route` line.
-11. **Contract and tests**: a contract page for the module, at most 80 lines, with `## State`, `## Exceptions` when it has any, and three to seven promises for tier 1 and 2 (T1, T2); door and promise tests; the two-vault test of T4; tier 2 evidence through the door (T3, [verification](verification.md)).
-12. **Records and acceptance**: `bun run boundaries:update -- --base origin/main`, never by hand; both catalogue forms and `bun run boundaries:catalogue`; the package list; the OpenClaw bundle only when its bytes change. Every part runs `--compare` against its merged base, with `--declared 0` or `--declared 1`, its accept file and, for moves without a shim, `--plan`.
+1. the mechanical wave that claims the files of its rows is merged, and its design names the path map the wave published;
+2. `bun run boundaries:check -- --base origin/main` passes on `main`;
+3. no open change relocates a file of its rows by direct relocation;
+4. the layer and the tier of each catalogue row of the batch stand.
+
+## Mechanical wave
+
+The wave is one direct relocation (R1 only) of every file its rules file places, with no shim and no behaviour change. Its eight steps:
+
+1. **Inventory and ownership.** Derive the plan from the rules file against the catalogue (`bun scripts/relocate.ts derive --rules <rules.json> --out <plan.json>`) on the merged base. Review every `owner` line and every `shim` line of the derivation; a validated shim is never moved (R4). Complete the `manual` list by measurement, each entry with its reason.
+2. **Reservation.** No other pull request owns the import graph while the wave runs. Every move plan of an open change is given to `direct` with `--other`; an `overlap` stops the work. A plan names final places, so a later plan does not move a file of the wave again (R3).
+3. **The merged base and its saved measurement.** Measure the base the wave applies to: `--save <dir> --base origin/main` and `--module <name>` for each row. The wave measures again at its first task on the base it merges, and the design follows the program.
+4. **Prerequisite cuts verified by their own checks.** A cut the move rests on lands in a pull request before the wave, never inside it (R1), and its own acceptance passes on the merged base before any file moves.
+5. **Direct relocation.** Preview with `direct --plan <plan.json> --dry-run`, then apply with `direct --plan <plan.json>`: every importer rewritten to the final path in the same pull request, no file at an old path, no shim created (R3). A file that files outside a declared module import is not claimed into that module here; it is held by the rules file with its condition.
+6. **References, catalogue and records.** The hand edits of the `manual` files, each one a path, a directory name, a row name or an inventory row and nothing else. `docs/module-catalogue.json` is data: its rows change by hand exactly as the derivation report says, in both catalogue forms through `bun run boundaries:catalogue`. Then `bun run boundaries:update -- --base origin/main --plan <plan.json>`, never by hand, the package list, and the OpenClaw bundle only when its bytes change.
+7. **Proof of graph, load, resource and behaviour equivalence.** `direct` itself stages the mapped graph check; afterwards `verify` proves every changed file against the base, and the exact comparison (`--compare` with `--plan` and `--exact`) holds every load set equal. The surface snapshots and the store golden data pass unchanged; they are never regenerated in a wave.
+8. **The merged path map.** The derived plan and the equivalence report stay in the folder of the change and move with it into the archive. Every later change of the phase reads final paths from that map and moves no file of it again.
+
+## Substantive batch
+
+The batch moves no file. Its ten steps:
+
+1. **Measure the modules at their final paths on the merged base**: `--save <dir> --base origin/main` and `--module <name>`. Every pull request of the batch measures again at its first task, and the design follows the program.
+2. **Level.** The batch reaches declared (G1); confirm tier, dependencies and the level it reaches, with the count of each unmet condition of G2 from the `unmet` lines.
+3. **Dependencies.** Resolve what a declaration cannot carry: the incoming entries of M2, where a forced move whose importer's planned module may not import this module by layers (Y1) or by catalogue order, or whose dependency would close a cycle of `allow` (Y3), is cut first; `later` and `host` targets, cut before the declaration. `forbidExternal` (M3) is omitted while undeclared code still reaches the target, and the design states the condition that adds it.
+4. **Context, host inputs and state.** Clear C1 by explicit context, C2, C3 and L1 cleared or carried, never added, and S1 and S2 by handles or by exceptions recorded on the contract page.
+5. **Doors and own imports.** Own imports first: a sibling shim to its sibling; a shim whose target lies in an undeclared unit to that target (R3); a shim whose target lies in a declared module, and an inner file of a declared module, to that module's door with explicit context, never to the inner path (D1, R3). No entry of a declaration names a shim. The door takes the names `eligible` importers take today and the names the tier 2 adapter, its fault loader and its property tests need, each stated as a contract addition; one export per binding, from its defining file; nothing forwarded from another module (D3). Names that only tests use stay private, apart from names already taken through the path the door replaces. The door test pins the names literally.
+6. **Declare bottom-up, in catalogue order inside the batch**: the catalogue's layer and tier, `allow` as listed, `exceptions` in the forms of M1. A name the door lacks is added to it as a stated contract addition, and its door test widened.
+7. **Handlers and eligible outside importers**, under D6 with the accept file. An owned command or tool handler takes the door by a literal `await import` inside its async function, a demand point of D6; bindings are passed to synchronous helpers, and type imports stay static. A value read when a table is built takes the door statically only within D6, and otherwise keeps a recorded edge, pinned by name in the door test. Registrations stay unchanged. A census of text recognises static and literal dynamic imports of the door with equal populations. In-process tests of the routes are written first and pass on the base and the head. The load of each route is stated from its `route` line. An importer moves to the door as a whole file or not at all; a forced move happens under D6, a voluntary move needs the class `eligible` and D6, and every other importer has one disposition ("Dispositions").
+8. **Contract page and tier tests** (T1, T2, T4): a contract page for the module, at most 80 lines, with `## State`, `## Exceptions` when it has any, and three to seven promises for tier 1 and 2; door and promise tests; the two-vault test of T4.
+9. **Tier 2 evidence where the tier asks for it** (T3, [verification](verification.md)): protocol and fault verification through the door, complete no later than the pull request that declares the module.
+10. **Records, loads and the remaining conditions of G2.** `bun run boundaries:update -- --base origin/main`, never by hand; both catalogue forms and `bun run boundaries:catalogue`; the package list; the OpenClaw bundle only when its bytes change. Every pull request runs `--compare` against its merged base, with `--declared <n>` counting the new declarations of the batch, its accept file and, for a move without a shim, `--plan`.
+
+A pull request of the phase holds one kind of work. A mechanical change is one pull request of any size. Substantive work is one pull request per group that a review can hold as one dependency transition or one protocol boundary, with its own acceptance, or several such transitions that share one admission and each keep their own acceptance; the fewest pull requests the dependencies allow. A pull request whose edit would make an existing requirement of `openspec/specs/` false carries that edit as a change of its own, with its delta, archived in that pull request.
 
 ## Measurement
 
@@ -60,9 +82,9 @@ The catalogue has its own command, `bun run boundaries:catalogue`, which runs `c
 
 ## Roots and claims
 
-The files of a row are every source file the catalogue plans for it: the files of its units and the flat-root files its groups match. Its root is the unit the row names when that unit exists; otherwise the existing unit that holds more than half of the files of the row, and the row is renamed to it; otherwise a new root named by the row, created by the first relocation part. A row whose root does not exist yet is measured over its planned files. A feeder unit becomes a subdirectory of the root under its last path segment, without a prefix equal to the root's last segment; a flat-root file keeps its basename, and a collision is renamed in the move plan. A renamed row rewrites, in the same pull request, every `allow`, `intended` and `until` that names it, in both catalogue forms and in every declaration.
+The files of a row are every source file the catalogue plans for it: the files of its units and the flat-root files its groups match. Its root is the unit the row names when that unit exists; otherwise the existing unit that holds more than half of the files of the row, and the row is renamed to it; otherwise a new root named by the row, created by the mechanical wave. A row whose root does not exist yet is measured over its planned files. A feeder unit becomes a subdirectory of the root under its last path segment, without a prefix equal to the root's last segment; a flat-root file keeps its basename, and a collision is renamed in the move plan. A renamed row rewrites, in the same pull request, every `allow`, `intended` and `until` that names it, in both catalogue forms and in every declaration.
 
-A module is declared in place when its root exists and holds the files its door needs; its other files are claimed afterwards, in relocation parts into the declared module. Claims come first, in a relocation part of their own, only when the root does not exist yet or lacks a file the door needs. This order is fixed here, not chosen per design.
+The files of a row are claimed into its root by direct relocation before the row is declared, in the mechanical wave. A module whose root already holds every file of its row that the rules of a relocation do not hold is declared in place in a substantive batch; a held file is claimed later under its stated condition. This order is fixed here, not chosen per design.
 
 ## Forms of `until`
 
@@ -102,7 +124,7 @@ An importer that does not move to the door has exactly one disposition, stated i
 
 ## Acceptance
 
-Each row of the acceptance table of a part has a command, a success condition and a known violation that must fail. A violation is made in a disposable copy of the tracked and untracked files, under a temporary directory `$T`, never in the checkout:
+Each row of the acceptance table of a part has a command, a success condition and a known violation that must fail. A violation is made outside the checkout, in the place its command needs:
 
 ```sh
 mkdir "$T/copy"
@@ -110,4 +132,4 @@ git ls-files -co --exclude-standard | tar -cf - -T - | tar -xf - -C "$T/copy"
 ln -s "$PWD/node_modules" "$T/copy/node_modules"
 ```
 
-In the copy the gate runs as `bun run boundaries:check`, without `--base`. A control that needs the base runs in a detached worktree of the part's head. The copy is removed after each control.
+In the copy the gate runs as `bun run boundaries:check`, without `--base`. A violation that needs no history is made in a disposable copy of the tracked and untracked files. A control that runs `bun scripts/relocate.ts verify`, a command with `--base`, or `--compare` against a saved tree is made in a detached worktree of the head, or of the base where the control says so, under the temporary directory, because a copy of the files has no history to read a base from. The copy is removed after each control.

@@ -6,10 +6,18 @@
  * written with forward slashes.
  */
 
-/** The four commands of the tool. */
-export type Command = "move" | "rewrite" | "remove" | "check";
+/** The commands of the tool: the shim procedure, its preview and the direct relocation. */
+export type Command = "move" | "rewrite" | "remove" | "check" | "derive" | "direct" | "verify";
 
-export const COMMANDS: ReadonlyArray<Command> = ["move", "rewrite", "remove", "check"];
+export const COMMANDS: ReadonlyArray<Command> = [
+  "move",
+  "rewrite",
+  "remove",
+  "check",
+  "derive",
+  "direct",
+  "verify",
+];
 
 /** The state of one move on disk. */
 export type MoveState = "fresh" | "moved" | "removed";
@@ -30,7 +38,24 @@ export type RefusalCode =
   | "entry"
   | "path-sensitive"
   | "still-imported"
-  | "overlap";
+  | "overlap"
+  | "resource"
+  | "declared-destination"
+  | "unresolved-reference"
+  | "stale-importer"
+  | "graph"
+  | "stale-rule"
+  | "collision"
+  | "unplaced"
+  | "stale"
+  | "moved"
+  | "importer"
+  | "reference"
+  | "registry"
+  | "declared"
+  | "catalogue"
+  | "unexplained"
+  | "direction";
 
 /** One move of a plan. */
 export interface Move {
@@ -42,6 +67,33 @@ export interface Move {
 export interface Plan {
   readonly until: string;
   readonly moves: ReadonlyArray<Move>;
+}
+
+/** One packaged resource move of a direct plan, byte for byte. */
+export interface ResourceMove {
+  readonly from: string;
+  readonly to: string;
+}
+
+/** A moved file that reads its own location (Decision 3). */
+export interface LocatedEntry {
+  readonly file: string;
+  readonly reads: ReadonlyArray<string>;
+  readonly adjusts: boolean;
+}
+
+/** A file edited by hand after the run, with its reason (Decision 3). */
+export interface ManualEntry {
+  readonly file: string;
+  readonly reason: string;
+}
+
+/** A validated direct plan: exactly the keys `moves`, `resources`, `located` and `manual`. */
+export interface DirectPlan {
+  readonly moves: ReadonlyArray<Move>;
+  readonly resources: ReadonlyArray<ResourceMove>;
+  readonly located: ReadonlyArray<LocatedEntry>;
+  readonly manual: ReadonlyArray<ManualEntry>;
 }
 
 export interface Refusal {
@@ -78,6 +130,14 @@ export interface Report {
   readonly importers: ReadonlyArray<ImporterPair>;
   readonly notes: ReadonlyArray<string>;
   readonly followUp: ReadonlyArray<string>;
+  /** Resource moves of a direct relocation, each `<from> -> <to>`. */
+  readonly resources?: ReadonlyArray<string>;
+  /** Directories a file outside the plan names, each `<file> <directory>`. */
+  readonly prefixes?: ReadonlyArray<string>;
+  /** The counts per class of an equivalence report (command `verify`). */
+  readonly classes?: ReadonlyArray<{ readonly name: string; readonly count: number }>;
+  /** The whole diff of every file the plan lists as edited by hand. */
+  readonly manualDiffs?: ReadonlyArray<string>;
 }
 
 /** Exit status of a command: success, refusal, bad input. */

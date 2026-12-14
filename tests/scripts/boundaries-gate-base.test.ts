@@ -27,6 +27,7 @@ import {
   update,
   write,
 } from "../helpers/boundaries-gate.ts";
+import { catalogue, shim } from "../helpers/boundaries-modules-fixture.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 
 const mkTemp = tempDirs();
@@ -527,5 +528,124 @@ describe("the staged snapshot (the pre-commit form)", () => {
   test("the pre-commit hook gates the staged snapshot against HEAD", () => {
     const hook = readFileSync(join(import.meta.dir, "..", "..", ".githooks", "pre-commit"), "utf8");
     expect(hook).toContain("bun run boundaries:check -- --base HEAD --staged");
+  });
+});
+
+describe("succession by a move plan", () => {
+  test("the entry follows its mapped destination, which the inventory cannot pair", () => {
+    const root = treeOf({
+      ...GATE_TREE,
+      "src/core/x/a.ts": `import { tool } from "../../mcp/tool.ts";\nexport const a = tool;\n`,
+      "src/core/y/b.ts": `export const b = 1;\n`,
+    });
+    expect(update(root).code).toBe(0);
+    expect(check(root).code).toBe(0);
+    git(root, ["init", "-q"]);
+    git(root, ["add", "-A"]);
+    git(root, ["commit", "-q", "-m", "base"]);
+    remove(root, "src/core/x/a.ts");
+    write(root, {
+      "src/core/y/b.ts": `import { tool } from "../../mcp/tool.ts";\nexport const b = tool;\n`,
+    });
+    const planPath = join(mkTemp("o2b-direct-plan-"), "plan.json");
+    writeFileSync(
+      planPath,
+      JSON.stringify({
+        moves: [{ from: "src/core/x/a.ts", to: "src/core/y/b.ts" }],
+        resources: [],
+        located: [],
+        manual: [],
+      }),
+      "utf8",
+    );
+    expect(run(root, ["--update", "--base", "HEAD"]).code).toBe(0);
+    const withoutPlan = run(root, ["--check", "--base", "HEAD"]);
+    expect(withoutPlan.code).toBe(1);
+    expect(withoutPlan.findings.join("\n")).toContain("new Y2 src/core/y/b.ts");
+    git(root, ["checkout", "-q", "--", "boundaries"]);
+    expect(run(root, ["--update", "--base", "HEAD", "--plan", planPath]).code).toBe(0);
+    const withPlan = run(root, ["--check", "--base", "HEAD", "--plan", planPath]);
+    expect(withPlan.code).toBe(0);
+    expect(withPlan.findings).toEqual([]);
+    const badPlan = join(mkTemp("o2b-direct-plan-"), "bad.json");
+    writeFileSync(badPlan, "{}\n", "utf8");
+    expect(run(root, ["--check", "--base", "HEAD", "--plan", badPlan]).code).toBe(2);
+  });
+
+  test("a new breach at an unmapped path beside a departed file passes without the plan and fails with it", () => {
+    const root = treeOf({
+      ...GATE_TREE,
+      "src/core/x/a.ts": `import { tool } from "../../mcp/tool.ts";\nexport const a = tool;\n`,
+    });
+    expect(update(root).code).toBe(0);
+    expect(check(root).code).toBe(0);
+    git(root, ["init", "-q"]);
+    git(root, ["add", "-A"]);
+    git(root, ["commit", "-q", "-m", "base"]);
+    remove(root, "src/core/x/a.ts");
+    write(root, {
+      "src/core/y/b.ts": `import { tool } from "../../mcp/tool.ts";\nexport const b = tool;\n`,
+    });
+    const planPath = join(mkTemp("o2b-direct-plan-"), "unmapped.json");
+    writeFileSync(
+      planPath,
+      JSON.stringify({
+        moves: [{ from: "src/core/x/up.ts", to: "src/core/y/up.ts" }],
+        resources: [],
+        located: [],
+        manual: [],
+      }),
+      "utf8",
+    );
+    expect(run(root, ["--update", "--base", "HEAD", "--plan", planPath]).code).toBe(0);
+    const withPlan = run(root, ["--check", "--base", "HEAD", "--plan", planPath]);
+    expect(withPlan.code).toBe(1);
+    expect(withPlan.findings.join("\n")).toContain("new Y2 src/core/y/b.ts");
+    git(root, ["checkout", "-q", "--", "boundaries"]);
+    expect(run(root, ["--update", "--base", "HEAD"]).code).toBe(0);
+    expect(run(root, ["--check", "--base", "HEAD"]).code).toBe(0);
+  });
+});
+
+describe("the measure comparison under a direct plan", () => {
+  const MAIN = "src/cli/main.ts";
+  const A = "src/core/a/a.ts";
+  const K = "src/core/k/k.ts";
+  const K3 = "src/core/k3/k.ts";
+  const X = "src/core/x/x.ts";
+
+  test("a direct plan makes the mapping alone the succession, with no shim map", () => {
+    const base = treeOf({
+      "docs/module-catalogue.json": catalogue(),
+      [MAIN]: `import { a } from "../core/a/a.ts";\nexport const main = a;\n`,
+      "src/mcp/index.ts": `export const mcp = 1;\n`,
+      "src/openclaw/index.ts": `export const openclaw = 1;\n`,
+      [A]: `import { k } from "../k/k.ts";\nexport const a = k;\n`,
+      [K]: `export const k = 1;\n`,
+    });
+    const dir = join(mkTemp("o2b-measure-saved-"), "saved");
+    expect(run(base, ["--measure", "--save", dir]).code).toBe(0);
+    const head = copyOf(base);
+    remove(head, K);
+    write(head, {
+      [K3]: `export const k = 1;\n`,
+      [A]: shim("../x/x.ts"),
+      [X]: `import { k } from "../k3/k.ts";\nexport const a = k;\n`,
+    });
+    const plan = join(mkTemp("o2b-measure-plan-"), "direct.json");
+    writeFileSync(
+      plan,
+      JSON.stringify({
+        moves: [{ from: K, to: K3 }],
+        resources: [],
+        located: [],
+        manual: [],
+      }),
+      "utf8",
+    );
+    const result = run(head, ["--measure", "--compare", dir, "--plan", plan]);
+    expect(result.code).toBe(1);
+    const added = result.stdout.split("\n").filter((line) => line.startsWith("added "));
+    expect(added).toEqual([`added ${MAIN} ${X}`]);
   });
 });

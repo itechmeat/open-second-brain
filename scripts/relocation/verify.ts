@@ -1,0 +1,593 @@
+/**
+ * The equivalence proof of a direct relocation (design Decision 6):
+ * the working tree against a base revision under a direct plan. Every
+ * changed, added or removed path gets exactly one class with a fixed
+ * accepted difference; the two import graphs, every load set, the
+ * directions under each tree's own catalogue and the stale mock and
+ * assembled paths are compared besides. Exit 0 without a finding, 1
+ * with one, 2 on bad input.
+ */
+
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { dirname, join } from "node:path";
+import ts from "typescript";
+
+import { readCatalogue, CATALOGUE_PATH } from "../boundaries/catalogue.ts";
+import { buildGraph } from "../boundaries/graph.ts";
+import { isRelativeSpecifier } from "../boundaries/resolve.ts";
+import { withRevisionTree } from "../boundaries/revision-tree.ts";
+import { moduleCycles, plannedModules, proposals } from "../boundaries/planned.ts";
+import { EDGE_SET_NAMES } from "../boundaries/cycles.ts";
+import { measureTree } from "../boundaries/measure-save.ts";
+import { walkAll, workingFiles } from "./derive.ts";
+import { joinedPaths, walkAllTs } from "./direct-stage.ts";
+import { readDirectPlan } from "./plan.ts";
+import { isReferenceLocation, mappedText } from "./references.ts";
+import { parseSource, resolvedPath } from "./syntax.ts";
+import {
+  compareCodeUnits,
+  EXIT_INPUT,
+  EXIT_OK,
+  EXIT_REFUSED,
+  type DirectPlan,
+  type Refusal,
+  type Report,
+} from "./types.ts";
+import { textOf, sameBytes } from "./workspace.ts";
+import {
+  compareCatalogue,
+  compareDeclared,
+  isSubMultiset,
+  lineDiff,
+  multisetEqual,
+  specifierSpans,
+  tokensEqual,
+  type HeadContext,
+} from "./verify-tokens.ts";
+import type { RunResult } from "./run.ts";
+
+/** What the equivalence proof was asked to do. */
+export interface VerifyOptions {
+  readonly root: string;
+  readonly planFile: string;
+  readonly base: string;
+  readonly reportFile: string | null;
+}
+
+const CLASS_ORDER = [
+  "moved",
+  "importer",
+  "resource",
+  "reference",
+  "registry",
+  "record",
+  "declared",
+  "manual",
+  "change",
+  "catalogue",
+] as const;
+type ClassName = (typeof CLASS_ORDER)[number];
+
+const RECORD_FILES: ReadonlySet<string> = new Set([
+  "package-files.txt",
+  "openclaw/index.js",
+  "docs/catalog/INDEX.md",
+  "docs/module-catalogue.md",
+]);
+
+function isChangePath(path: string): boolean {
+  return path.startsWith("openspec/changes/") || path.startsWith("openspec/specs/");
+}
+
+function isRecordPath(path: string): boolean {
+  return RECORD_FILES.has(path) || path.startsWith("boundaries/");
+}
+
+function readBytes(root: string, path: string): Uint8Array | null {
+  try {
+    return new Uint8Array(readFileSync(join(root, ...path.split("/"))));
+  } catch {
+    return null;
+  }
+}
+
+function graphFindings(
+  baseDir: string,
+  headRoot: string,
+  targetsAll: ReadonlyMap<string, string>,
+): Refusal[] {
+  const findings: Refusal[] = [];
+  const baseGraph = buildGraph(baseDir);
+  const headGraph = buildGraph(headRoot);
+  const keyOf = (
+    from: string,
+    external: boolean,
+    to: string,
+    kinds: ReadonlyArray<string>,
+    forms: ReadonlyArray<string>,
+  ): string => JSON.stringify([from, external ? 1 : 0, to, kinds, forms]);
+  const mapped = new Map<string, { from: string; to: string }>();
+  for (const edge of [...baseGraph.edges, ...baseGraph.importerEdges]) {
+    const from = targetsAll.get(edge.from) ?? edge.from;
+    const to = edge.external ? edge.to : (targetsAll.get(edge.to) ?? edge.to);
+    mapped.set(keyOf(from, edge.external, to, edge.kinds, edge.forms), { from, to });
+  }
+  const head = new Map<string, { from: string; to: string }>();
+  for (const edge of [...headGraph.edges, ...headGraph.importerEdges]) {
+    head.set(keyOf(edge.from, edge.external, edge.to, edge.kinds, edge.forms), {
+      from: edge.from,
+      to: edge.to,
+    });
+  }
+  for (const key of [...mapped.keys()].toSorted(compareCodeUnits)) {
+    if (!head.has(key)) {
+      const entry = mapped.get(key)!;
+      findings.push({
+        from: entry.from,
+        code: "graph",
+        detail: `edge ${entry.from} -> ${entry.to} is gone`,
+      });
+    }
+  }
+  for (const key of [...head.keys()].toSorted(compareCodeUnits)) {
+    if (!mapped.has(key)) {
+      const entry = head.get(key)!;
+      findings.push({
+        from: entry.from,
+        code: "graph",
+        detail: `edge ${entry.from} -> ${entry.to} is new`,
+      });
+    }
+  }
+  const mappedErrors = new Set(
+    baseGraph.errors.map(
+      (error) =>
+        `${targetsAll.get(error.file) ?? error.file} ${error.code} ${targetsAll.get(error.detail) ?? error.detail}`,
+    ),
+  );
+  for (const error of headGraph.errors) {
+    if (!mappedErrors.has(`${error.file} ${error.code} ${error.detail}`)) {
+      findings.push({
+        from: error.file,
+        code: "graph",
+        detail: `error ${error.code} ${error.detail}`,
+      });
+    }
+  }
+  return findings;
+}
+
+function loadFindings(
+  baseDir: string,
+  headRoot: string,
+  targetsAll: ReadonlyMap<string, string>,
+): Refusal[] {
+  const findings: Refusal[] = [];
+  const baseMeasured = measureTree(baseDir);
+  const headMeasured = measureTree(headRoot);
+  if ("errors" in baseMeasured || "errors" in headMeasured) {
+    const errors = [
+      ...("errors" in baseMeasured ? baseMeasured.errors : []),
+      ...("errors" in headMeasured ? headMeasured.errors : []),
+    ];
+    for (const line of [...new Set(errors)].toSorted(compareCodeUnits)) {
+      findings.push({ from: "", code: "graph", detail: `load listing: ${line}` });
+    }
+    return findings;
+  }
+  const baseLoads = baseMeasured.measurement.loads;
+  const headLoads = headMeasured.measurement.loads;
+  const mappedPoint = (point: string): string => targetsAll.get(point) ?? point;
+  const mappedSet = (values: ReadonlyArray<string>): string[] =>
+    [...new Set(values.map((path) => targetsAll.get(path) ?? path))].toSorted(compareCodeUnits);
+  const headPoints = new Set(headLoads.keys());
+  const basePoints = new Set([...baseLoads.keys()].map(mappedPoint));
+  for (const point of [...basePoints].toSorted(compareCodeUnits)) {
+    if (!headPoints.has(point)) {
+      findings.push({ from: point, code: "graph", detail: `load point ${point} is gone` });
+    }
+  }
+  for (const point of [...headPoints].toSorted(compareCodeUnits)) {
+    if (!basePoints.has(point)) {
+      findings.push({ from: point, code: "graph", detail: `load point ${point} is new` });
+    }
+  }
+  for (const [point, set] of baseLoads) {
+    const at = mappedPoint(point);
+    const headSet = headLoads.get(at);
+    if (headSet === undefined) continue;
+    const files = mappedSet(set.files);
+    const dynamic = mappedSet(set.dynamicImporters);
+    const sameFiles =
+      files.length === headSet.files.length &&
+      files.every((file, index) => file === headSet.files[index]);
+    const sameDynamic =
+      dynamic.length === headSet.dynamicImporters.length &&
+      dynamic.every((file, index) => file === headSet.dynamicImporters[index]);
+    if (!sameFiles || !sameDynamic) {
+      findings.push({ from: at, code: "graph", detail: `load point ${at} differs` });
+    }
+  }
+  return findings;
+}
+
+function directionFindings(
+  baseDir: string,
+  headRoot: string,
+  targetsAll: ReadonlyMap<string, string>,
+): Refusal[] {
+  const findings: Refusal[] = [];
+  const baseRead = readCatalogue(baseDir);
+  const headRead = readCatalogue(headRoot);
+  if ("error" in baseRead || "error" in headRead) {
+    findings.push({
+      from: "",
+      code: "direction",
+      detail: "a catalogue cannot be read for the directions comparison",
+    });
+    return findings;
+  }
+  const baseGraph = buildGraph(baseDir);
+  const headGraph = buildGraph(headRoot);
+  const basePlanned = plannedModules(baseGraph, baseRead.catalogue);
+  const headPlanned = plannedModules(headGraph, headRead.catalogue);
+  const mapPath = (path: string): string => targetsAll.get(path) ?? path;
+  const baseProps = new Set(
+    proposals(baseGraph, basePlanned.moduleOf, basePlanned.order).map((proposal) =>
+      JSON.stringify([proposal.level, proposal.set, mapPath(proposal.from), mapPath(proposal.to)]),
+    ),
+  );
+  for (const proposal of proposals(headGraph, headPlanned.moduleOf, headPlanned.order)) {
+    const key = JSON.stringify([proposal.level, proposal.set, proposal.from, proposal.to]);
+    if (!baseProps.has(key)) {
+      findings.push({
+        from: proposal.from,
+        code: "direction",
+        detail: `new proposal ${proposal.level} ${proposal.set} ${proposal.from} ${proposal.to}`,
+      });
+    }
+  }
+  for (const set of EDGE_SET_NAMES) {
+    const baseMembers = new Set(moduleCycles(baseGraph, basePlanned.moduleOf, set).flat());
+    const transformed = new Set<string>();
+    for (const file of baseGraph.files) {
+      const owner = basePlanned.moduleOf.get(file.path);
+      if (owner === undefined || !baseMembers.has(owner)) continue;
+      const headOwner = headPlanned.moduleOf.get(mapPath(file.path));
+      if (headOwner !== undefined) transformed.add(headOwner);
+    }
+    for (const member of moduleCycles(headGraph, headPlanned.moduleOf, set).flat()) {
+      if (!transformed.has(member)) {
+        findings.push({
+          from: member,
+          code: "direction",
+          detail: `new cycle member ${set} ${member}`,
+        });
+      }
+    }
+  }
+  return findings;
+}
+
+function staleFindings(headRoot: string, targetsAll: ReadonlyMap<string, string>): Refusal[] {
+  const findings: Refusal[] = [];
+  const froms = new Set(targetsAll.keys());
+  const working = new Set(workingFiles(headRoot));
+  const stale = (file: string, detail: string): void => {
+    findings.push({ from: file, code: "stale", detail });
+  };
+  for (const path of walkAllTs(headRoot).filter((candidate) => working.has(candidate))) {
+    if (!path.startsWith("tests/") && !path.startsWith("scripts/")) continue;
+    const bytes = readBytes(headRoot, path);
+    const text = bytes === null ? null : textOf(bytes);
+    if (text === null) continue;
+    for (const span of specifierSpans(path, text)) {
+      if (!isRelativeSpecifier(span.value)) continue;
+      const resolved = resolvedPath(path, span.value);
+      const candidates =
+        resolved === null ? [] : [resolved, `${resolved}.ts`, `${resolved}/index.ts`];
+      if (candidates.some((candidate) => froms.has(candidate))) {
+        stale(path, `${path} still names ${span.value}`);
+      }
+    }
+    const sourceFile = parseSource(path, text);
+    const visit = (node: ts.Node): void => {
+      if (ts.isStringLiteralLike(node) && froms.has(node.text)) {
+        stale(path, `${path} still names ${node.text}`);
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(sourceFile);
+    for (const joined of joinedPaths(sourceFile)) {
+      if (froms.has(joined)) stale(path, `${path} still names ${joined}`);
+    }
+  }
+  return findings;
+}
+
+function emptyReport(plan: DirectPlan): Report {
+  return {
+    command: "verify",
+    dryRun: false,
+    moves: plan.moves.map((move) => ({ ...move, state: null })),
+    created: [],
+    removed: [],
+    edited: [],
+    refusals: [],
+    importers: [],
+    notes: [],
+    followUp: [],
+    classes: CLASS_ORDER.map((name) => ({ name, count: 0 })),
+    manualDiffs: [],
+  };
+}
+
+function compareTrees(
+  baseDir: string,
+  headRoot: string,
+  plan: DirectPlan,
+  selfPath: string | null,
+): { report: Report; exitCode: number } {
+  const targetsAll = new Map<string, string>([
+    ...plan.moves.map((move) => [move.from, move.to] as const),
+    ...plan.resources.map((resource) => [resource.from, resource.to] as const),
+  ]);
+  const headValues = new Set(targetsAll.values());
+  const manualSet = new Set(plan.manual.map((entry) => entry.file));
+  const baseInventory = new Set(walkAll(baseDir));
+  const headInventory = new Set(workingFiles(headRoot));
+  const counts = new Map<ClassName, number>();
+  const count = (name: ClassName): void => {
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+  };
+  const findings: Refusal[] = [];
+  const manualDiffs: string[] = [];
+  const finding = (code: Refusal["code"], from: string, detail: string): void => {
+    findings.push({ from, code, detail });
+  };
+  const handled = new Set<string>();
+  for (const move of plan.moves) {
+    count("moved");
+    handled.add(move.from);
+    handled.add(move.to);
+    const baseBytes = readBytes(baseDir, move.from);
+    const headBytes = readBytes(headRoot, move.to);
+    if (baseBytes === null || headBytes === null) {
+      finding("moved", move.to, `${move.from} -> ${move.to} is missing on one side`);
+      continue;
+    }
+    const baseText = textOf(baseBytes);
+    const headText = textOf(headBytes);
+    if (baseText === null || headText === null) {
+      if (!sameBytes(baseBytes, headBytes))
+        finding("moved", move.to, `${move.to} differs in bytes`);
+      continue;
+    }
+    if (!tokensEqual(move.from, baseText, move.to, headText, targetsAll, headValues)) {
+      finding("moved", move.to, `${move.to} differs from ${move.from} beyond its specifiers`);
+    }
+  }
+  for (const resource of plan.resources) {
+    count("resource");
+    handled.add(resource.from);
+    handled.add(resource.to);
+    const baseBytes = readBytes(baseDir, resource.from);
+    const headBytes = readBytes(headRoot, resource.to);
+    if (baseBytes === null || headBytes === null) {
+      finding("resource", resource.to, `${resource.from} -> ${resource.to} is missing on one side`);
+    } else if (!sameBytes(baseBytes, headBytes)) {
+      finding("resource", resource.to, `${resource.to} differs in bytes from ${resource.from}`);
+    }
+  }
+  const headCatalogueRead = readCatalogue(headRoot);
+  const headContext: HeadContext | null =
+    "catalogue" in headCatalogueRead
+      ? {
+          catalogue: headCatalogueRead.catalogue,
+          moduleOf: plannedModules(buildGraph(headRoot), headCatalogueRead.catalogue).moduleOf,
+        }
+      : null;
+  let changeSeen = false;
+  const union = [...new Set([...baseInventory, ...headInventory])].toSorted(compareCodeUnits);
+  for (const path of union) {
+    if (handled.has(path)) continue;
+    if (isChangePath(path)) {
+      changeSeen = true;
+      continue;
+    }
+    const baseBytes = baseInventory.has(path) ? readBytes(baseDir, path) : null;
+    const headBytes = headInventory.has(path) ? readBytes(headRoot, path) : null;
+    if (baseBytes !== null && headBytes !== null && sameBytes(baseBytes, headBytes)) continue;
+    if (isRecordPath(path)) {
+      count("record");
+      continue;
+    }
+    if (path === CATALOGUE_PATH) {
+      count("catalogue");
+      const baseText = baseBytes === null ? null : textOf(baseBytes);
+      const headText = headBytes === null ? null : textOf(headBytes);
+      if (baseText === null || headText === null || !compareCatalogue(baseText, headText)) {
+        finding("catalogue", path, "the catalogue differs beyond its movable fields");
+      }
+      continue;
+    }
+    if (path.startsWith("src/") && path.endsWith("/module.json")) {
+      count("declared");
+      const baseText = baseBytes === null ? null : textOf(baseBytes);
+      const headText = headBytes === null ? null : textOf(headBytes);
+      if (baseText === null || headText === null) {
+        finding("declared", path, "a declaration is missing on one side");
+        continue;
+      }
+      const problem = compareDeclared(path, baseText, headText, targetsAll, headContext);
+      if (problem !== null) finding("declared", path, problem);
+      continue;
+    }
+    if (manualSet.has(path)) {
+      count("manual");
+      const baseText = baseBytes === null ? "" : (textOf(baseBytes) ?? "");
+      const headText = headBytes === null ? "" : (textOf(headBytes) ?? "");
+      manualDiffs.push(lineDiff(path, baseText, headText));
+      continue;
+    }
+    if (baseBytes !== null && headBytes !== null) {
+      const baseText = textOf(baseBytes);
+      const headText = textOf(headBytes);
+      if (baseText === null || headText === null) {
+        finding("unexplained", path, `${path} changed and is no readable text`);
+        continue;
+      }
+      if (path.endsWith(".ts")) {
+        if (tokensEqual(path, baseText, path, headText, targetsAll, headValues)) {
+          count("importer");
+        } else if (mappedText(baseText, targetsAll) === headText) {
+          count("reference");
+        } else if (multisetEqual(mappedText(baseText, targetsAll), headText)) {
+          count("registry");
+        } else {
+          count("importer");
+          finding("importer", path, `${path} differs beyond specifiers and mapped references`);
+        }
+        continue;
+      }
+      if (isReferenceLocation(path)) {
+        const mapped = mappedText(baseText, targetsAll);
+        if (mapped === headText) count("reference");
+        else if (multisetEqual(mapped, headText)) count("registry");
+        else if (isSubMultiset(mapped, headText) || isSubMultiset(headText, mapped)) {
+          count("registry");
+          finding("registry", path, `${path} lost or gained a line`);
+        } else {
+          count("reference");
+          finding("reference", path, `${path} differs beyond the mapped paths`);
+        }
+        continue;
+      }
+      finding("unexplained", path, `${path} changed without a class`);
+      continue;
+    }
+    finding(
+      "unexplained",
+      path,
+      headBytes !== null
+        ? `${path} was added without a class`
+        : `${path} was removed without a class`,
+    );
+  }
+  if (selfPath !== null && isChangePath(selfPath)) changeSeen = true;
+  if (changeSeen) count("change");
+  findings.push(...graphFindings(baseDir, headRoot, targetsAll));
+  findings.push(...loadFindings(baseDir, headRoot, targetsAll));
+  findings.push(...directionFindings(baseDir, headRoot, targetsAll));
+  findings.push(...staleFindings(headRoot, targetsAll));
+  const notes: string[] = [];
+  const baseCat = readCatalogue(baseDir);
+  if ("catalogue" in baseCat && headContext !== null) {
+    const baseModuleOf = plannedModules(buildGraph(baseDir), baseCat.catalogue).moduleOf;
+    for (const move of plan.moves) {
+      const before = baseModuleOf.get(move.from) ?? "unassigned";
+      const after = headContext.moduleOf.get(move.to) ?? "unassigned";
+      if (before !== after) notes.push(`owner ${move.from} ${before} -> ${after}`);
+    }
+  }
+  const sortedFindings = findings.toSorted(
+    (a, b) =>
+      compareCodeUnits(a.from, b.from) ||
+      compareCodeUnits(a.code, b.code) ||
+      compareCodeUnits(a.detail, b.detail),
+  );
+  const movedDests = new Set(plan.moves.map((move) => move.to));
+  const report: Report = {
+    ...emptyReport(plan),
+    moves: plan.moves.map((move) => ({
+      ...move,
+      state: headInventory.has(move.to) ? ("moved" as const) : null,
+    })),
+    created: union.filter(
+      (path) =>
+        path !== selfPath &&
+        !baseInventory.has(path) &&
+        headInventory.has(path) &&
+        !movedDests.has(path),
+    ),
+    removed: union.filter(
+      (path) => path !== selfPath && baseInventory.has(path) && !headInventory.has(path),
+    ),
+    edited: union
+      .filter(
+        (path) =>
+          path !== selfPath &&
+          baseInventory.has(path) &&
+          headInventory.has(path) &&
+          !sameBytes(
+            readBytes(baseDir, path) ?? new Uint8Array(),
+            readBytes(headRoot, path) ?? new Uint8Array(),
+          ),
+      )
+      .map((path) => ({ path, replacements: 1 })),
+    refusals: sortedFindings,
+    notes: notes.toSorted(compareCodeUnits),
+    classes: CLASS_ORDER.map((name) => ({ name, count: counts.get(name) ?? 0 })),
+    manualDiffs: manualDiffs.toSorted(compareCodeUnits),
+  };
+  return { report, exitCode: sortedFindings.length === 0 ? EXIT_OK : EXIT_REFUSED };
+}
+
+/** Run the equivalence proof. Never throws for anything a plan or a tree holds. */
+export function runVerify(options: VerifyOptions): RunResult {
+  const read = readDirectPlan(options.planFile);
+  if ("error" in read) {
+    return {
+      exitCode: EXIT_INPUT,
+      report: {
+        ...emptyReport({ moves: [], resources: [], located: [], manual: [] }),
+        refusals: [
+          { from: "", code: "plan-invalid", detail: `${options.planFile}: ${read.error}` },
+        ],
+      },
+    };
+  }
+  const plan = read.plan;
+  const selfInRoot =
+    options.reportFile !== null && options.reportFile.startsWith(`${options.root}/`);
+  const selfPath = selfInRoot
+    ? options.reportFile
+        .slice(options.root.length + 1)
+        .split("\\")
+        .join("/")
+    : null;
+  const compared = withRevisionTree(options.root, options.base, (baseDir) => {
+    try {
+      return compareTrees(baseDir, options.root, plan, selfPath);
+    } catch (error) {
+      return {
+        report: {
+          ...emptyReport(plan),
+          refusals: [
+            {
+              from: "",
+              code: "usage" as const,
+              detail: `cannot compare the trees: ${(error as Error).message}`,
+            },
+          ],
+        },
+        exitCode: EXIT_INPUT,
+      };
+    }
+  });
+  if ("usage" in compared) {
+    return {
+      exitCode: EXIT_INPUT,
+      report: {
+        ...emptyReport(plan),
+        refusals: [{ from: "", code: "usage", detail: compared.usage }],
+      },
+    };
+  }
+  const { report, exitCode } = compared.value;
+  if (options.reportFile !== null) {
+    mkdirSync(dirname(options.reportFile), { recursive: true });
+    writeFileSync(options.reportFile, `${JSON.stringify(report, null, 2)}\n`, "utf8");
+  }
+  return { exitCode, report };
+}

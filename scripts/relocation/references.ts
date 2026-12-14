@@ -12,6 +12,7 @@ import ts from "typescript";
 import { BASELINE_DIR } from "../boundaries/entries.ts";
 import { isRelativeSpecifier } from "../boundaries/resolve.ts";
 import {
+  applyEdits,
   isMockModuleCall,
   literalContent,
   MOCK_MEMBER,
@@ -37,6 +38,7 @@ export const REFERENCE_DIRECTORIES: ReadonlyArray<string> = [
   "skills",
   "src",
   "tests",
+  "verification",
 ];
 
 /** Root files of the reference set apart from root Markdown. */
@@ -278,6 +280,45 @@ export function disjointEdits<T extends TextEdit>(edits: ReadonlyArray<T>): T[] 
     kept.push(edit);
   }
   return kept;
+}
+
+/**
+ * Edits of the header paths of a patch under `verification/`: a line
+ * `--- a/<path>` or `+++ b/<path>` carrying a moved path. The whole
+ * path pattern cannot see these, because the `/` of the prefix stands
+ * before the path.
+ */
+export function patchHeaderEdits(
+  text: string,
+  moves: ReadonlyMap<string, string>,
+): ReferenceEdit[] {
+  const edits: ReferenceEdit[] = [];
+  let lineStart = 0;
+  for (const line of text.split("\n")) {
+    for (const marker of ["--- a/", "+++ b/"]) {
+      if (!line.startsWith(marker)) continue;
+      const from = line.slice(marker.length).trimEnd();
+      const to = moves.get(from);
+      if (to !== undefined) {
+        edits.push({
+          start: lineStart + marker.length,
+          end: lineStart + marker.length + from.length,
+          text: to,
+          source: from,
+        });
+      }
+    }
+    lineStart += line.length + 1;
+  }
+  return edits;
+}
+
+/** The text with every mapped whole path and patch header path replaced. */
+export function mappedText(text: string, moves: ReadonlyMap<string, string>): string {
+  return applyEdits(
+    text,
+    disjointEdits([...wholePathEdits(text, moves), ...patchHeaderEdits(text, moves)]),
+  );
 }
 
 /** Whether a reference-set file, by path, is a test file whose mock arguments are read. */

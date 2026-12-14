@@ -622,3 +622,69 @@ describe("a relocation into the root of a row in a module cycle", () => {
     expect(findingLines(result.lines)).toContain("new cycle member value core/low");
   });
 });
+
+describe("a direct plan and the exact comparison", () => {
+  const A_MOVED = "src/core/a2/a.ts";
+
+  function directPlanFile(): string {
+    const path = join(mkTemp("o2b-direct-plan-"), "plan.json");
+    writeFileSync(
+      path,
+      JSON.stringify({
+        moves: [{ from: A, to: A_MOVED }],
+        resources: [],
+        located: [],
+        manual: [],
+      }),
+      "utf8",
+    );
+    return path;
+  }
+
+  test("the saved loads read at their mapped successors", () => {
+    const head = copyOf(BASE);
+    write(head, {
+      [A_MOVED]: `import { k } from "../k/k.ts";\nimport type { T } from "../t/t.ts";\nexport const a: T = k;\n`,
+      [MAIN]: `import { a } from "../core/a2/a.ts";\nexport const main = async (): Promise<unknown> => [a, await import("../core/b/b.ts")];\n`,
+    });
+    remove(head, A);
+    const result = run(head, ["--measure", "--compare", saved(BASE), "--plan", directPlanFile()]);
+    expect(result.code).toBe(0);
+    expect(result.findings).toEqual([]);
+  });
+
+  test("exact holds an unchanged tree equal", () => {
+    const result = compared(BASE, {}, "--exact");
+    expect(result.code).toBe(0);
+    expect(result.findings).toEqual([]);
+  });
+
+  test("exact refuses an added file at a load point", () => {
+    const result = compared(
+      BASE,
+      {
+        "src/core/k/extra.ts": `export const extra = 1;\n`,
+        [A]: `import { k } from "../k/k.ts";\nimport { extra } from "../k/extra.ts";\nimport type { T } from "../t/t.ts";\nexport const a: T = k + extra;\n`,
+      },
+      "--exact",
+    );
+    expect(result.code).toBe(1);
+    expect(lines(result.stdout).join("\n")).toContain(`added ${MAIN} src/core/k/extra.ts`);
+  });
+
+  test("exact refuses a load that shrinks and a new load point", () => {
+    const shrunk = compared(
+      BASE,
+      {
+        [A]: `import type { T } from "../t/t.ts";\nexport const a: T = 1;\n`,
+      },
+      "--exact",
+    );
+    expect(shrunk.code).toBe(1);
+    expect(lines(shrunk.stdout).join("\n")).toContain(`removed ${MAIN} ${K}`);
+    const pointed = compared(BASE, { "hooks/new.ts": `export const fresh = 1;\n` }, "--exact");
+    expect(pointed.code).toBe(1);
+    expect(lines(pointed.stdout).join("\n")).toContain("new point hooks/new.ts");
+    expect(compared(BASE, {}, "--exact", "--accept", "x.json").code).toBe(2);
+  });
+});

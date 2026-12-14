@@ -159,7 +159,7 @@ export function isPlanSource(path: string): boolean {
 /** The bytes of the moved file (step 1), or the relative specifier that cannot resolve. */
 export function movedBytes(
   workspace: Workspace,
-  plan: Plan,
+  plan: { readonly moves: ReadonlyArray<Move> },
   move: Move,
 ): { bytes: Uint8Array } | { unresolved: string } | { notText: true } {
   const source = workspace.original(move.from)!;

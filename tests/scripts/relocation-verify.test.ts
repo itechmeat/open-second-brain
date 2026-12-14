@@ -1,0 +1,569 @@
+/**
+ * The equivalence proof (relocation-rules Decision 6) on synthetic git
+ * repositories: one case per class, the negative controls failing with
+ * their named finding, the directions comparison under each tree's own
+ * catalogue, and the report as text and as JSON.
+ */
+import { describe, expect, test } from "bun:test";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+
+import { formatReport, relocate } from "../../scripts/relocate.ts";
+import { TreeFacts } from "../../scripts/relocation/classify.ts";
+import { stagedRefusals } from "../../scripts/relocation/direct-stage.ts";
+import type { DirectPlan } from "../../scripts/relocation/types.ts";
+import { Workspace } from "../../scripts/relocation/workspace.ts";
+import { relocationFixtures, readTree } from "../helpers/relocation-tree.ts";
+
+const { tree, planFile } = relocationFixtures();
+
+const BODY = "export const x = 1;\n";
+const A = "src/core/old/a.ts";
+const A_NEW = "src/core/new/a.ts";
+const MOVES: DirectPlan = {
+  moves: [{ from: A, to: A_NEW }],
+  resources: [{ from: "src/core/old/data.txt", to: "src/core/new/data.txt" }],
+  located: [],
+  manual: [],
+};
+
+function git(root: string, args: ReadonlyArray<string>): void {
+  const proc = Bun.spawnSync(["git", ...args], {
+    cwd: root,
+    stdout: "pipe",
+    stderr: "pipe",
+    env: {
+      ...process.env,
+      HOME: root,
+      GIT_AUTHOR_NAME: "Fixture",
+      GIT_AUTHOR_EMAIL: "fixture@example.invalid",
+      GIT_COMMITTER_NAME: "Fixture",
+      GIT_COMMITTER_EMAIL: "fixture@example.invalid",
+    },
+  });
+  if (proc.exitCode !== 0) {
+    throw new Error(`git ${args.join(" ")} failed: ${new TextDecoder().decode(proc.stderr)}`);
+  }
+}
+
+function repo(files: Record<string, string>): string {
+  const root = tree({ ...files, "package.json": "{}\n" });
+  git(root, ["init", "-q"]);
+  git(root, ["add", "-A"]);
+  git(root, ["commit", "-qm", "base"]);
+  return root;
+}
+
+function direct(root: string, plan: DirectPlan = MOVES): void {
+  const result = relocate(["direct", "--plan", planFile(plan), "--root", root], root);
+  expect(result.exitCode).toBe(0);
+}
+
+function verify(
+  root: string,
+  plan: DirectPlan = MOVES,
+  extra: ReadonlyArray<string> = [],
+): ReturnType<typeof relocate> {
+  return relocate(
+    ["verify", "--plan", planFile(plan), "--base", "HEAD", "--root", root, ...extra],
+    root,
+  );
+}
+
+function write(root: string, path: string, text: string): void {
+  const target = join(root, ...path.split("/"));
+  mkdirSync(dirname(target), { recursive: true });
+  writeFileSync(target, text, "utf8");
+}
+
+function baseTree(): Record<string, string> {
+  return {
+    [A]: BODY,
+    "src/core/old/data.txt": "payload\n",
+    "src/cli/u.ts": `import { x } from "../core/old/a.ts";\nexport const u = x;\n`,
+    "docs/guide.md": `See ${A}.\n`,
+    "docs/module-catalogue.json": `${JSON.stringify({ modules: [] })}\n`,
+  };
+}
+
+function codes(result: ReturnType<typeof relocate>): string[] {
+  return result.report.refusals.map((refusal) => refusal.code);
+}
+
+function classCount(result: ReturnType<typeof relocate>, name: string): number {
+  return result.report.classes?.find((entry) => entry.name === name)?.count ?? -1;
+}
+
+describe("verify accepts a direct relocation", () => {
+  test("every class of a clean move, with its count", () => {
+    const root = repo(baseTree());
+    direct(root);
+    const result = verify(root);
+    expect(result.exitCode).toBe(0);
+    expect(result.report.refusals).toEqual([]);
+    expect(classCount(result, "moved")).toBe(1);
+    expect(classCount(result, "importer")).toBe(1);
+    expect(classCount(result, "resource")).toBe(1);
+    expect(classCount(result, "reference")).toBe(1);
+  });
+
+  test("a re-wrapped import is still an importer", () => {
+    const root = repo(baseTree());
+    direct(root);
+    write(
+      root,
+      "src/cli/u.ts",
+      `import {\n  x,\n} from "../core/new/a.ts";\nexport const u = x;\n`,
+    );
+    const result = verify(root);
+    expect(result.exitCode).toBe(0);
+    expect(classCount(result, "importer")).toBe(1);
+  });
+
+  test("a registry re-sorted by the move is accepted", () => {
+    const root = repo({
+      ...baseTree(),
+      "docs/registry.txt": `${A}\nsrc/core/zzz.ts\n`,
+    });
+    direct(root);
+    write(root, "docs/registry.txt", `src/core/zzz.ts\n${A_NEW}\n`);
+    const result = verify(root);
+    expect(result.exitCode).toBe(0);
+    expect(classCount(result, "registry")).toBe(1);
+  });
+
+  test("the report does not count its own file", () => {
+    const root = repo(baseTree());
+    direct(root);
+    const reportPath = join(root, "openspec/changes/demo/equivalence.json");
+    const first = verify(root, MOVES, ["--report", reportPath]);
+    expect(first.exitCode).toBe(0);
+    const firstText = readFileSync(reportPath, "utf8");
+    const second = verify(root, MOVES, ["--report", reportPath]);
+    expect(second.exitCode).toBe(0);
+    expect(readFileSync(reportPath, "utf8")).toBe(firstText);
+    expect(classCount(second, "change")).toBe(1);
+  });
+
+  test("the report as text and as JSON", () => {
+    const root = repo(baseTree());
+    direct(root);
+    const result = verify(root);
+    expect(result.exitCode).toBe(0);
+    expect(formatReport(result.report)).toContain("class moved 1");
+    const roundTripped = JSON.parse(JSON.stringify(result.report)) as typeof result.report;
+    expect(roundTripped.classes).toEqual(result.report.classes);
+  });
+});
+
+describe("verify negative controls", () => {
+  test("a moved file with one added statement", () => {
+    const root = repo(baseTree());
+    direct(root);
+    write(root, A_NEW, `${BODY}export const extra = 2;\n`);
+    const result = verify(root);
+    expect(result.exitCode).toBe(1);
+    expect(codes(result)).toContain("moved");
+  });
+
+  test("an importer that loses an unrelated line", () => {
+    const root = repo(baseTree());
+    direct(root);
+    write(root, "src/cli/u.ts", `import { x } from "../core/new/a.ts";\n`);
+    const result = verify(root);
+    expect(result.exitCode).toBe(1);
+    expect(codes(result)).toContain("importer");
+  });
+
+  test("a lazy import made static", () => {
+    const root = repo({
+      ...baseTree(),
+      "src/cli/lazy.ts": `export const load = () => import("../core/old/a.ts");\n`,
+    });
+    direct(root);
+    write(
+      root,
+      "src/cli/lazy.ts",
+      `import { x } from "../core/new/a.ts";\nexport const load = x;\n`,
+    );
+    const result = verify(root);
+    expect(result.exitCode).toBe(1);
+    expect(codes(result)).toContain("graph");
+    const details = result.report.refusals.map((refusal) => refusal.detail).join("\n");
+    expect(details).toContain("edge");
+    expect(details).toContain("load point");
+  });
+
+  test("a type-only import made a value import", () => {
+    const root = repo({
+      ...baseTree(),
+      "src/cli/typed.ts": `import type { x } from "../core/old/a.ts";\nexport type T = typeof x;\n`,
+    });
+    direct(root);
+    write(
+      root,
+      "src/cli/typed.ts",
+      `import { x } from "../core/new/a.ts";\nexport type T = typeof x;\n`,
+    );
+    const result = verify(root);
+    expect(result.exitCode).toBe(1);
+    expect(codes(result)).toContain("graph");
+  });
+
+  test("a stale mock path", () => {
+    const root = repo({
+      ...baseTree(),
+      "tests/m.test.ts": `mock.module("../src/core/old/a.ts", () => ({}));\n`,
+    });
+    direct(root);
+    write(root, "tests/m.test.ts", `mock.module("../src/core/old/a.ts", () => ({}));\n`);
+    const result = verify(root);
+    expect(result.exitCode).toBe(1);
+    expect(codes(result)).toContain("stale");
+  });
+
+  test("a packaged resource that disappears", () => {
+    const root = repo(baseTree());
+    direct(root);
+    write(root, "src/core/new/data.txt", "tampered\n");
+    const changed = verify(root);
+    expect(changed.exitCode).toBe(1);
+    expect(codes(changed)).toContain("resource");
+    rmSync(join(root, "src/core/new/data.txt"));
+    const result = verify(root);
+    expect(result.exitCode).toBe(1);
+    expect(codes(result)).toContain("resource");
+  });
+
+  test("a registry that lost a line", () => {
+    const root = repo({
+      ...baseTree(),
+      "docs/registry.txt": `${A}\nsrc/core/zzz.ts\n`,
+    });
+    direct(root);
+    write(root, "docs/registry.txt", `${A_NEW}\n`);
+    const result = verify(root);
+    expect(result.exitCode).toBe(1);
+    expect(codes(result)).toContain("registry");
+  });
+
+  test("an unexplained file", () => {
+    const root = repo(baseTree());
+    direct(root);
+    write(root, "notes.txt", "unrelated\n");
+    const result = verify(root);
+    expect(result.exitCode).toBe(1);
+    expect(codes(result)).toContain("unexplained");
+  });
+});
+
+describe("verify compares directions under each catalogue", () => {
+  test("a file moved under a host root turns an import against the order", () => {
+    const catalogue = `${JSON.stringify({
+      modules: [
+        { name: "core/dom", layer: "domain", tier: 1, units: ["core/dom"], groups: [], allow: [] },
+        { name: "core/host", layer: "host", tier: 1, units: ["core/host"], groups: [], allow: [] },
+      ],
+    })}\n`;
+    const plan: DirectPlan = {
+      moves: [{ from: "src/core/dom/f.ts", to: "src/core/host/f.ts" }],
+      resources: [],
+      located: [],
+      manual: [],
+    };
+    const root = repo({
+      "docs/module-catalogue.json": catalogue,
+      "src/core/dom/f.ts": BODY,
+      "src/core/dom/d.ts": `import { x } from "./f.ts";\nexport const d = x;\n`,
+      "src/core/host/h.ts": `import { d } from "../dom/d.ts";\nexport const h = d;\n`,
+    });
+    direct(root, plan);
+    const result = verify(root, plan);
+    expect(result.exitCode).toBe(1);
+    expect(codes(result)).toContain("direction");
+  });
+});
+
+describe("verify classes for hand and generated files", () => {
+  test("a manual file is classed and its diff printed whole", () => {
+    const plan: DirectPlan = {
+      ...MOVES,
+      manual: [{ file: "tests/manual.test.ts", reason: "assembles its path from segments" }],
+    };
+    const root = repo({
+      ...baseTree(),
+      "tests/manual.test.ts": `import { join } from "node:path";\nexport const p = join("src", "core", "old", "a.ts");\n`,
+    });
+    direct(root, plan);
+    write(
+      root,
+      "tests/manual.test.ts",
+      `import { join } from "node:path";\nexport const p = join("src", "core", "new", "a.ts");\n`,
+    );
+    const result = verify(root, plan);
+    expect(result.exitCode).toBe(0);
+    expect(classCount(result, "manual")).toBe(1);
+    expect(result.report.manualDiffs?.join("\n") ?? "").toContain("tests/manual.test.ts");
+    expect(result.report.manualDiffs?.join("\n") ?? "").toContain(
+      `-export const p = join("src", "core", "old", "a.ts");`,
+    );
+  });
+
+  test("a regenerated record is classed without a finding", () => {
+    const root = repo({ ...baseTree(), "boundaries/recorded.txt": "rule B1\n" });
+    direct(root);
+    write(root, "boundaries/recorded.txt", "rule B1\nrule L1\n");
+    const result = verify(root);
+    expect(result.exitCode).toBe(0);
+    expect(classCount(result, "record")).toBe(1);
+  });
+
+  test("the catalogue differs only in its movable fields", () => {
+    const catalogue = (layer: string): string =>
+      `${JSON.stringify({
+        modules: [{ name: "core/old", layer, tier: 1, units: ["core/old"], groups: [], allow: [] }],
+      })}\n`;
+    const root = repo({ ...baseTree(), "docs/module-catalogue.json": catalogue("domain") });
+    direct(root);
+    write(
+      root,
+      "docs/module-catalogue.json",
+      `${JSON.stringify({
+        modules: [
+          {
+            name: "core/old",
+            layer: "domain",
+            tier: 1,
+            units: ["core/new"],
+            groups: [],
+            allow: [],
+          },
+        ],
+      })}\n`,
+    );
+    const ok = verify(root);
+    expect(ok.exitCode).toBe(0);
+    expect(classCount(ok, "catalogue")).toBe(1);
+    write(root, "docs/module-catalogue.json", catalogue("host"));
+    const bad = verify(root);
+    expect(bad.exitCode).toBe(1);
+    expect(codes(bad)).toContain("catalogue");
+  });
+
+  test("a declaration differs only in exceptions", () => {
+    const plan: DirectPlan = {
+      moves: [{ from: "src/core/brain/shared-a.ts", to: "src/core/alpha/shared-a.ts" }],
+      resources: [],
+      located: [],
+      manual: [],
+    };
+    const catalogue = `${JSON.stringify({
+      modules: [
+        {
+          name: "core/alpha",
+          layer: "domain",
+          tier: 1,
+          units: ["core/alpha"],
+          groups: ["core/brain/shared-a.ts"],
+          allow: [],
+        },
+      ],
+    })}\n`;
+    const declaration = {
+      layer: "domain",
+      tier: 1,
+      allow: [] as string[],
+      exceptions: [
+        { imports: "core/brain/shared-a.ts", until: "this file is claimed into this module" },
+      ],
+    };
+    const root = repo({
+      "docs/module-catalogue.json": catalogue,
+      "src/core/alpha/module.json": `${JSON.stringify(declaration, null, 2)}\n`,
+      "src/core/brain/shared-a.ts": BODY,
+      "src/core/alpha/main.ts": `import { x } from "../brain/shared-a.ts";\nexport const m = x;\n`,
+    });
+    direct(root, plan);
+    const result = verify(root, plan);
+    expect(result.exitCode).toBe(0);
+    expect(classCount(result, "declared")).toBe(1);
+    expect(existsSync(join(root, "src/core/alpha/shared-a.ts"))).toBe(true);
+    expect(readTree(root, "src/core/alpha/main.ts")).toContain("shared-a.ts");
+    const tampered = {
+      ...declaration,
+      layer: "host",
+      exceptions: declaration.exceptions,
+    };
+    write(root, "src/core/alpha/module.json", `${JSON.stringify(tampered, null, 2)}\n`);
+    const bad = verify(root, plan);
+    expect(bad.exitCode).toBe(1);
+    expect(codes(bad)).toContain("declared");
+  });
+});
+
+describe("verify agrees with direct on whole-path references", () => {
+  test("direct then verify on one tree with template literals naming the moved path", () => {
+    const root = repo({
+      [A]:
+        `/**\n * Note {@link P} at ${A} in the tree.\n */\n` +
+        `export const P = "${A}";\n` +
+        "export const T = `path " +
+        A +
+        " and ${1}`;\n" +
+        `export const x = 1;\n`,
+      "src/core/old/data.txt": "payload\n",
+      "src/cli/u.ts":
+        `import { x } from "../core/old/a.ts";\n` +
+        "export const S = `x${1} " +
+        A +
+        "`;\n" +
+        `export const u = x;\n`,
+      "tests/m.test.ts": `const MP = "../src/core/old/a.ts";\nmock.module(MP, () => ({}));\n`,
+      "docs/module-catalogue.json": `${JSON.stringify({ modules: [] })}\n`,
+    });
+    direct(root);
+    expect(readTree(root, A_NEW)).toContain(`"${A_NEW}"`);
+    expect(readTree(root, A_NEW)).toContain(A_NEW);
+    const result = verify(root);
+    expect(result.exitCode).toBe(0);
+    expect(result.report.refusals).toEqual([]);
+    expect(classCount(result, "moved")).toBe(1);
+    expect(classCount(result, "importer")).toBe(2);
+  });
+
+  test("the moved file's own whole-path reference is rewritten by direct and accepted by verify", () => {
+    const root = repo({
+      [A]: `export const SELF = "${A}";\nexport const x = 1;\n`,
+      "src/core/old/data.txt": "payload\n",
+      "src/cli/u.ts": `import { x } from "../core/old/a.ts";\nexport const u = x;\n`,
+      "docs/module-catalogue.json": `${JSON.stringify({ modules: [] })}\n`,
+    });
+    direct(root);
+    const moved = readTree(root, A_NEW) ?? "";
+    expect(moved).toContain(`"${A_NEW}"`);
+    expect(moved).not.toContain(A);
+    const result = verify(root);
+    expect(result.exitCode).toBe(0);
+    expect(result.report.refusals).toEqual([]);
+    expect(classCount(result, "moved")).toBe(1);
+  });
+
+  test("a moved file that names another moved file by its whole path", () => {
+    const other = "src/core/old/b.ts";
+    const otherNew = "src/core/new/b.ts";
+    const plan: DirectPlan = {
+      moves: [
+        { from: A, to: A_NEW },
+        { from: other, to: otherNew },
+      ],
+      resources: [{ from: "src/core/old/data.txt", to: "src/core/new/data.txt" }],
+      located: [],
+      manual: [],
+    };
+    const root = repo({
+      [A]: `export const OTHER = "${other}";\nexport const x = 1;\n`,
+      [other]: BODY,
+      "src/core/old/data.txt": "payload\n",
+      "src/cli/u.ts": `import { x } from "../core/old/a.ts";\nexport const u = x;\n`,
+      "docs/module-catalogue.json": `${JSON.stringify({ modules: [] })}\n`,
+    });
+    direct(root, plan);
+    const moved = readTree(root, A_NEW) ?? "";
+    expect(moved).toContain(`"${otherNew}"`);
+    expect(moved).not.toContain(other);
+    const result = verify(root, plan);
+    expect(result.exitCode).toBe(0);
+    expect(result.report.refusals).toEqual([]);
+    expect(classCount(result, "moved")).toBe(2);
+    write(root, A_NEW, `export const OTHER = "src/core/old/zzz.ts";\nexport const x = 1;\n`);
+    const tampered = verify(root, plan);
+    expect(tampered.exitCode).toBe(1);
+    expect(codes(tampered)).toContain("moved");
+  });
+
+  test("an edited comment in a moved file and in an importer is no finding", () => {
+    const root = repo({
+      ...baseTree(),
+      [A]: `// first note on the moved file\nexport const x = 1;\n`,
+      "src/cli/u.ts":
+        `/* first note on the importer */\n` +
+        `import { x } from "../core/old/a.ts";\nexport const u = x;\n`,
+    });
+    direct(root);
+    write(root, A_NEW, `// second note on the moved file\nexport const x = 1;\n`);
+    write(
+      root,
+      "src/cli/u.ts",
+      `/* second note on the importer */\n` +
+        `import { x } from "../core/new/a.ts";\nexport const u = x;\n`,
+    );
+    const result = verify(root);
+    expect(result.exitCode).toBe(0);
+    expect(result.report.refusals).toEqual([]);
+    expect(classCount(result, "moved")).toBe(1);
+    expect(classCount(result, "importer")).toBe(1);
+  });
+
+  test("a whole path named in a comment is rewritten by direct", () => {
+    const root = repo({
+      [A]: `// See ${A} for the old place.\nexport const x = 1;\n`,
+      "src/core/old/data.txt": "payload\n",
+      "src/cli/u.ts":
+        `import { x } from "../core/old/a.ts";\n` +
+        `// The moved file was ${A}.\nexport const u = x;\n`,
+      "docs/module-catalogue.json": `${JSON.stringify({ modules: [] })}\n`,
+    });
+    direct(root);
+    const moved = readTree(root, A_NEW) ?? "";
+    expect(moved).toContain(`// See ${A_NEW} for the old place.`);
+    expect(moved).not.toContain(A);
+    const importer = readTree(root, "src/cli/u.ts") ?? "";
+    expect(importer).toContain(`// The moved file was ${A_NEW}.`);
+    expect(importer).not.toContain(A);
+    const result = verify(root);
+    expect(result.exitCode).toBe(0);
+    expect(result.report.refusals).toEqual([]);
+  });
+
+  test("an ignored file in the tree is no repository path", () => {
+    const root = repo({ ...baseTree(), ".gitignore": "local/\n" });
+    direct(root);
+    write(root, "local/notes.txt", "not a repository path\n");
+    const result = verify(root);
+    expect(result.exitCode).toBe(0);
+    expect(result.report.refusals).toEqual([]);
+  });
+
+  test("a changed file without a class is unexplained", () => {
+    const root = repo({ ...baseTree(), "notes.txt": "one\n" });
+    direct(root);
+    write(root, "notes.txt", "two\n");
+    const result = verify(root);
+    expect(result.exitCode).toBe(1);
+    expect(codes(result)).toContain("unexplained");
+  });
+});
+
+describe("the staged graph holds edge kinds and forms", () => {
+  test("a type-only import staged as a value import is a graph refusal", () => {
+    const root = tree({
+      [A]: BODY,
+      "src/cli/u.ts": `import type { x } from "../core/old/a.ts";\nexport type T = typeof x;\n`,
+    });
+    const targets = new Map([[A, A_NEW]]);
+    const stagedWith = (text: string): ReturnType<typeof stagedRefusals> => {
+      const workspace = new Workspace(root);
+      workspace.write(A_NEW, new TextEncoder().encode(BODY));
+      workspace.write("src/cli/u.ts", new TextEncoder().encode(text));
+      return stagedRefusals(new TreeFacts(root), workspace, targets);
+    };
+    const asValue = stagedWith(
+      `import { x } from "../core/new/a.ts";\nexport type T = typeof x;\n`,
+    );
+    expect(asValue.map((refusal) => refusal.code)).toContain("graph");
+    const asType = stagedWith(
+      `import type { x } from "../core/new/a.ts";\nexport type T = typeof x;\n`,
+    );
+    expect(asType.map((refusal) => refusal.code)).not.toContain("graph");
+  });
+});

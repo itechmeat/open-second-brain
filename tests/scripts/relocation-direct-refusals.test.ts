@@ -1,0 +1,170 @@
+/**
+ * The direct relocation refusals on synthetic trees (relocation-rules
+ * Decision 5 and the reviewed limits): an interrupted run, an old path
+ * assembled from segments that no manual entry lists, and a declared
+ * destination judged after the move.
+ */
+import { describe, expect, test } from "bun:test";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { relocate } from "../../scripts/relocate.ts";
+import type { DirectPlan, RefusalCode } from "../../scripts/relocation/types.ts";
+import { relocationFixtures, readTree, snapshotTree } from "../helpers/relocation-tree.ts";
+
+const { tree, planFile } = relocationFixtures();
+
+const BODY = "export const x = 1;\n";
+const A = "src/core/old/a.ts";
+const A_NEW = "src/core/new/a.ts";
+
+function dplan(
+  moves: ReadonlyArray<[string, string]>,
+  extra: Partial<DirectPlan> = {},
+): DirectPlan {
+  return {
+    moves: moves.map(([from, to]) => ({ from, to })),
+    resources: extra.resources ?? [],
+    located: extra.located ?? [],
+    manual: extra.manual ?? [],
+  };
+}
+
+function runDirect(
+  root: string,
+  plan: DirectPlan | unknown,
+  extra: ReadonlyArray<string> = [],
+): ReturnType<typeof relocate> {
+  const file = typeof plan === "string" ? plan : planFile(plan);
+  return relocate(["direct", "--plan", file, "--root", root, ...extra], root);
+}
+
+function refused(
+  files: Record<string, string>,
+  plan: DirectPlan,
+  code: RefusalCode,
+): ReturnType<typeof relocate> {
+  const root = tree(files);
+  const before = snapshotTree(root);
+  const result = runDirect(root, plan);
+  expect(result.exitCode).toBe(1);
+  expect(result.report.refusals.map((r) => r.code)).toContain(code);
+  expect(snapshotTree(root)).toEqual(before);
+  return result;
+}
+
+function writeAt(root: string, path: string, text: string): void {
+  const target = join(root, ...path.split("/"));
+  mkdirSync(join(target, ".."), { recursive: true });
+  writeFileSync(target, text, "utf8");
+}
+
+describe("direct refuses an interrupted run", () => {
+  test("killed after the new files were written: source and destination both stand", () => {
+    const root = tree({
+      [A]: BODY,
+      "src/cli/u.ts": `import { x } from "../core/old/a.ts";\nexport const u = x;\n`,
+    });
+    writeAt(root, A_NEW, BODY);
+    const before = snapshotTree(root);
+    const result = runDirect(root, dplan([[A, A_NEW]]));
+    expect(result.exitCode).toBe(1);
+    expect(result.report.refusals.map((r) => r.code)).toContain("inconsistent");
+    expect(snapshotTree(root)).toEqual(before);
+  });
+
+  test("killed after the edited files were written: the destination holds the final text", () => {
+    const root = tree({
+      [A]: `import { c } from "./c.ts";\nexport const SELF = "${A}";\nexport const a = c;\n`,
+      "src/core/old/c.ts": BODY,
+      "src/cli/u.ts": `import { a } from "../core/old/a.ts";\nexport const u = a;\n`,
+    });
+    writeAt(
+      root,
+      A_NEW,
+      `import { c } from "../old/c.ts";\nexport const SELF = "${A_NEW}";\nexport const a = c;\n`,
+    );
+    writeAt(root, "src/cli/u.ts", `import { a } from "../core/new/a.ts";\nexport const u = a;\n`);
+    const before = snapshotTree(root);
+    const result = runDirect(root, dplan([[A, A_NEW]]));
+    expect(result.exitCode).toBe(1);
+    expect(result.report.refusals.map((r) => r.code)).toEqual(["inconsistent"]);
+    expect(snapshotTree(root)).toEqual(before);
+  });
+
+  test("a resource written beside its source is inconsistent, not fresh", () => {
+    const root = tree({
+      [A]: BODY,
+      "src/core/old/data.txt": "payload\n",
+    });
+    writeAt(root, "src/core/new/data.txt", "payload\n");
+    const before = snapshotTree(root);
+    const result = runDirect(
+      root,
+      dplan([[A, A_NEW]], {
+        resources: [{ from: "src/core/old/data.txt", to: "src/core/new/data.txt" }],
+      }),
+    );
+    expect(result.exitCode).toBe(1);
+    expect(result.report.refusals.map((r) => r.code)).toContain("inconsistent");
+    expect(snapshotTree(root)).toEqual(before);
+  });
+});
+
+describe("direct refuses assembled old paths it cannot rewrite", () => {
+  test("a test that joins the segments of a moved file", () => {
+    refused(
+      {
+        [A]: BODY,
+        "tests/census.test.ts": `import { join } from "node:path";\nexport const p = join("src", "core", "old", "a.ts");\n`,
+      },
+      dplan([[A, A_NEW]]),
+      "unresolved-reference",
+    );
+  });
+
+  test("the same join behind a non-literal root", () => {
+    refused(
+      {
+        [A]: BODY,
+        "tests/census.test.ts": `import { join } from "node:path";\nexport const p = join(ROOT, "src", "core", "old", "a.ts");\n`,
+      },
+      dplan([[A, A_NEW]]),
+      "unresolved-reference",
+    );
+  });
+
+  test("the same file listed as manual lets the run proceed", () => {
+    const root = tree({
+      [A]: BODY,
+      "tests/census.test.ts": `import { join } from "node:path";\nexport const p = join("src", "core", "old", "a.ts");\n`,
+    });
+    const result = runDirect(
+      root,
+      dplan([[A, A_NEW]], {
+        manual: [{ file: "tests/census.test.ts", reason: "assembles its path by hand" }],
+      }),
+    );
+    expect(result.exitCode).toBe(0);
+  });
+});
+
+describe("direct judges a declared destination after the move", () => {
+  test("an importer that moves into the same module in the same plan is inside it", () => {
+    const root = tree({
+      [A]: BODY,
+      "src/core/alpha/index.ts": BODY,
+      "src/core/alpha/module.json": "{}\n",
+      "src/core/old/b.ts": `import { x } from "./a.ts";\nexport const b = x;\n`,
+    });
+    const result = runDirect(
+      root,
+      dplan([
+        [A, "src/core/alpha/a.ts"],
+        ["src/core/old/b.ts", "src/core/alpha/b.ts"],
+      ]),
+    );
+    expect(result.exitCode).toBe(0);
+    expect(readTree(root, "src/core/alpha/b.ts")).toContain(`from "./a.ts"`);
+  });
+});
