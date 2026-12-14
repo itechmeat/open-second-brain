@@ -650,7 +650,7 @@ export function expandToolWindow(
   const additions = windowTools(TOOL_REGISTRATIONS, registeredWindow);
   if (additions.length === 0) throw new UnknownToolWindowError(registeredWindow);
   if (rest.allowedTools !== undefined) return rest;
-  return { allowedTools: [...WRITER_SET, ...additions], ...rest };
+  return { ...rest, allowedTools: [...WRITER_SET, ...additions] };
 }
 
 /**

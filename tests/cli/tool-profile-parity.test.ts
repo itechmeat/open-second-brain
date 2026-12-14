@@ -180,6 +180,24 @@ describe("a named window reaches the tools only expanded", () => {
     },
   );
 
+  test.each([["recall"], ["minimal"]])(
+    "an allow list set to undefined keeps the %s window's restriction",
+    (name) => {
+      const window: RuntimeCapabilityWindow = { registeredWindow: name, allowedTools: undefined };
+      const expected = evaluateToolCapabilities(buildToolTable(TOOL_SCOPE.full), {
+        scope: TOOL_SCOPE.full,
+        serverName: SERVER_NAME,
+        window: profileWindow(name)!,
+      });
+      const actual = evaluateToolSurface({
+        scope: TOOL_SCOPE.full,
+        serverName: SERVER_NAME,
+        window,
+      });
+      expect(served(actual)).toEqual(served(expected));
+    },
+  );
+
   test("the tool surface refuses a window no registration carries", () => {
     const name = "no-such-window";
     const window: RuntimeCapabilityWindow = { registeredWindow: name };
