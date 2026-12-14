@@ -47,7 +47,7 @@ One report also noted that it could not see the inputs of the first round and so
 
 ## Part 1 implementation
 
-Part 1 was implemented on top of the finished branch of `relocate-serving-and-migration`, before that change merged. Its measurements compare with that branch, not with `main`.
+Part 1 was implemented on top of the finished branch of `relocate-serving-and-migration` and rebased onto `main` once that change merged. The design measurement on `main` at that merge gives the same base figures as the finished branch, so every comparison below holds against `main`.
 
 ### Findings
 
@@ -83,9 +83,29 @@ The baseline lost one D1 record (`doctor/unreadable-path.ts` to `integrity/degra
 
 The part changes 113 files outside `openspec/` and the two bookkeeping files, inside the estimate of about 110 to 125.
 
-Not yet run for this part: preconditions 0.1 and 0.6 (the prerequisite has not merged, and the contract and released-upgrade suites were outside the checks of this implementation), the existing gate and cycle negative tests of task 1.4, the whole `tests/core/decision-model` directory of task 4.5i beyond its three files that import a moved name, the missing-vault tests of task 4.3, the existing pack negative tests of step 5.7 and the full gate of section 6.
+### Checks on `main`
+
+After the rebase every runnable step that had not run was run in the isolated environment of the gate, against `main` with `relocate-serving-and-migration` merged.
+
+| Step | Result |
+| --- | --- |
+| 0.1 | `relocate-serving-and-migration` is merged into `main` and this change is active at its path. |
+| 0.2 | `bun install --frozen-lockfile` passes. |
+| 0.5 and 5.1 | The design measurement on an export of `main` gives `doctor-core` 19, `doctor-cli` 10, `doctor-mcp` 7 and `signals` 3. On this part it gives `doctor-core` 4, `doctor-cli` 13, `doctor-mcp` 8 and `signals` 2: the seven pairs of `PENDING_ISO_TIME_PAIRS`, the two repair bindings and the named composition bindings. `unit`, `rest`, `host` and the three `cli->mcp` faults are the same on both. |
+| 0.6, 6.1 to 6.3 | `bun test tests/contract --timeout 60000`: 320 pass, 0 fail, 1 skip that runs on Windows only, among them the surface snapshots, the stored-data golden tests and the upgrade tests of the four released stores. No snapshot, fixture or release file differs from `main`. The boundary check passes against `main`. |
+| 1.4 | The eleven boundary gate, door, allowance, report, cycle-list and cycle-proposal test files with `tests/core/architecture/import-cycles.test.ts`, `dependency-direction.test.ts` and `status-ownership.test.ts`: 420 pass, 0 fail. |
+| 4.3 | The absent root, unreadable root, missing vault and store-only tests with the read-only pass of `tests/core/brain/doctor-pass-recording.test.ts` and the repair consent tests: 227 pass, 0 fail. |
+| 4.5i | The whole `tests/core/decision-model` directory with the five tension test files: 498 pass, 0 fail. |
+| 4.5a, 4.5b, 4.7 | The consumers whose doctor pairs this part removed (digest, trigger scan and adapters, operator snapshot and summary), the health baseline, the lessons readiness check, the repair driver, the finding references and the three censuses: 241 pass, 0 fail. The diagnostic assertions and the status ownership test of the 1.4 row pass with `HANDED_OVER_PAIRS` at nine pairs, none present, and the pending list exact. |
+| 5.2 and 5.3 | A second shrink against `main` updates no file. The cut list holds 637 lines and none of the nine handed-over lines; the cycle report proposes none of their pairs and keeps ten unlisted cuts. |
+| 5.4 | The catalogue aid passes both forms and fails on a copy with a dependency list removed and on a copy with a document row changed. |
+| 5.6 | Not rebuilt again: since the byte-identical rebuild above only a source comment changed, and the bundle holds no source comments. |
+| 5.7, 6.15 | `bun run pack:check` passes with 2257 paths, the pack tests pass 13 of 13 and the registry installation test 5 of 5. |
+| 6.5 to 6.11, 6.14, 6.16 | The type check, lint, format check, path check, plugin mirrors, version sync, feature catalogue, link ratchet, Hermes scan and `openspec validate decouple-storage-and-diagnostics --strict` pass. |
+| 6.12 on Linux | The Python plugin tests run 232, OK, with two skips that run on Windows only; the live schema comparison ran. |
+
+The whole suite of 6.4, the Windows half of 6.12 and the shared mode of 6.13 run in CI on the pull request and are not run on a workstation. Boxes P1.6 and P1.7 wait for that run.
 
 ## Verdict
 
-Part 1 is implemented and not yet ready to merge: `relocate-serving-and-migration` has not merged, findings 30 and 31 are open, and the gate of section 6 has not run on this part. Parts 2 and 3 have not started.
-
+Part 1 is implemented and ready for its pull request: `relocate-serving-and-migration` has merged, findings 30 and 31 are settled and every step of the gate that runs outside CI passes. It merges once CI passes 6.4, the Windows half of 6.12 and 6.13, which close P1.6 and P1.7. Parts 2 and 3 have not started.
