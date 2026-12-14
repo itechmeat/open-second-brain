@@ -12,6 +12,7 @@ import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { AGENT_SCOPE_ARG_NAME, AGENT_SCOPE_SCHEMA } from "../coerce.ts";
 import { dispatchByView, localizeEnvelope } from "./shared.ts";
 import type { ProgressSink } from "../../core/brain/progress.ts";
+import { runDoctor } from "../../core/brain/doctor.ts";
 import {
   toolBrainDailyBrief,
   toolBrainDigest,
@@ -37,7 +38,8 @@ const BRIEF_VIEW_HANDLERS: Readonly<
   daily: toolBrainDailyBrief,
   weekly: toolBrainWeeklySynthesis,
   monthly: toolBrainMonthlyReview,
-  operator: toolBrainOperatorSummary,
+  // The operator view runs the doctor pass, bound here beside the view.
+  operator: (ctx, args, onProgress) => toolBrainOperatorSummary(runDoctor, ctx, args, onProgress),
   digest: toolBrainDigest,
   today: toolBrainToday,
 });

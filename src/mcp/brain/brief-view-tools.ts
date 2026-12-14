@@ -42,10 +42,13 @@ import {
   buildMonthlyReview,
   normalizeMonthlyReviewMonth,
 } from "../../core/brain/monthly-review.ts";
-import { buildOperatorSummary } from "../../core/brain/trust/operator-summary.ts";
+import {
+  buildOperatorSummary,
+  type SummaryDoctorPass,
+} from "../../core/brain/trust/operator-summary.ts";
 import type { VerificationDeltaEntry } from "../../core/brain/trust/compute-verification-delta.ts";
 import { everyArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
-import { doctorIssueRefs } from "../../core/brain/diagnostics.ts";
+import { doctorIssueRefs } from "../../core/brain/render/finding-refs.ts";
 import { type DoctorIssueNaming } from "../../core/brain/policy/signals/naming.ts";
 import type { ActionItem } from "../../core/brain/maintenance/action-scorer.ts";
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
@@ -496,6 +499,7 @@ export async function toolBrainMonthlyReview(
  * operator does not run `brain_digest` + `brain_doctor` separately.
  */
 export async function toolBrainOperatorSummary(
+  doctorPass: SummaryDoctorPass,
   ctx: ServerContext,
   args: Record<string, unknown>,
   onProgress?: ProgressSink,
@@ -579,6 +583,7 @@ export async function toolBrainOperatorSummary(
   );
   const readable = readableAtContextReachOrUndefined(ctx);
   const summary = buildOperatorSummary(ctx.vault, {
+    doctorPass,
     ...(dreamSummary ? { dreamSummary } : {}),
     ...(topActionsN !== undefined ? { topActionsN } : {}),
     ...(readable !== undefined ? { readable } : {}),

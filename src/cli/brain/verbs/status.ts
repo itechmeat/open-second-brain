@@ -3,6 +3,7 @@ import {
   renderOperatorSnapshot,
 } from "../../../core/brain/operator-snapshot.ts";
 import { brainVerbContext, fail, parse } from "../helpers.ts";
+import { runDoctor } from "../../../core/brain/doctor.ts";
 
 /**
  * `o2b brain status` - unified operator status snapshot (O3). Composes
@@ -21,7 +22,7 @@ export async function cmdBrainStatus(argv: string[]): Promise<number> {
 
   let snapshot;
   try {
-    snapshot = await buildOperatorSnapshot(vault, { configPath: config });
+    snapshot = await buildOperatorSnapshot(vault, { configPath: config, doctorPass: runDoctor });
   } catch (exc) {
     return fail(`status failed: ${(exc as Error).message ?? exc}`);
   }

@@ -9,7 +9,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import type { NoteContradictionFinding } from "../../../src/core/brain/health/contradiction.ts";
+import type { NoteContradictionFinding } from "../../../src/core/brain/policy/stance.ts";
 import { assignNoteLabel } from "../../../src/core/brain/labels.ts";
 import { suggestNoteLabels } from "../../../src/core/brain/label-suggest.ts";
 import { parseSchemaPack } from "../../../src/core/brain/schema-pack.ts";

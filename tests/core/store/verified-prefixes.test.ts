@@ -757,17 +757,21 @@ describe("the process-local scope (withVerifiedOnce)", () => {
     switchDevice(env.storeRoot);
     append(env, 0, 30);
     // A clean store: the second snapshot trusts what the first verified.
-    const plain = JSON.stringify(await buildOperatorSnapshot(env.vault));
+    const plain = JSON.stringify(await buildOperatorSnapshot(env.vault, { doctorPass: runDoctor }));
     // Every build is one scope, and one snapshot reads the log shard more
     // than once, so each build verifies the store once and trusts the rest.
     const plainStart = counts();
-    const outside = await buildOperatorSnapshot(env.vault);
+    const outside = await buildOperatorSnapshot(env.vault, { doctorPass: runDoctor });
     const plainDelta = between(plainStart, counts());
     const firstStart = counts();
-    const first = await withVerifiedOnceAsync(() => buildOperatorSnapshot(env!.vault));
+    const first = await withVerifiedOnceAsync(() =>
+      buildOperatorSnapshot(env!.vault, { doctorPass: runDoctor }),
+    );
     const firstDelta = between(firstStart, counts());
     const secondStart = counts();
-    const second = await withVerifiedOnceAsync(() => buildOperatorSnapshot(env!.vault));
+    const second = await withVerifiedOnceAsync(() =>
+      buildOperatorSnapshot(env!.vault, { doctorPass: runDoctor }),
+    );
     const secondDelta = between(secondStart, counts());
     expect(firstDelta.trusted).toBeGreaterThan(0);
     // Each scope stands alone: every build verifies the same lines and
@@ -781,8 +785,12 @@ describe("the process-local scope (withVerifiedOnce)", () => {
     // A corrupt line: the same snapshot outside and inside the scope.
     const path = append(env, 30, 5);
     changeByte(path, "event 3", "event X");
-    const corruptPlain = JSON.stringify(await buildOperatorSnapshot(env.vault));
-    const scoped = await withVerifiedOnceAsync(() => buildOperatorSnapshot(env!.vault));
+    const corruptPlain = JSON.stringify(
+      await buildOperatorSnapshot(env.vault, { doctorPass: runDoctor }),
+    );
+    const scoped = await withVerifiedOnceAsync(() =>
+      buildOperatorSnapshot(env!.vault, { doctorPass: runDoctor }),
+    );
     expect(JSON.stringify(scoped)).toBe(corruptPlain);
     expect(memoryFiles(env)).toEqual([]);
   });

@@ -14,8 +14,13 @@
  * first, and the wrapping is undone after each test.
  */
 import { afterEach, describe, expect, setDefaultTimeout, setSystemTime, test } from "bun:test";
+import { createHash } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
 
 import { runDoctor } from "../../../src/core/brain/doctor.ts";
+import type { InstallationChecks } from "../../../src/core/brain/doctor/check.ts";
+import { installationChecks } from "../../../src/core/brain/doctor/installation-checks.ts";
 import type { DoctorIssue } from "../../../src/core/brain/types.ts";
 import { runMigration } from "../../../src/core/store-migration/migrate.ts";
 import { bindVaultToStore } from "../../../src/core/vault-adapter/vault-binding.ts";
@@ -166,6 +171,36 @@ describe("the recording", () => {
   });
 });
 
+/**
+ * Synthetic providers: a pass list built from the recorded checks with one
+ * check left out, one repeated, or two neighbours swapped.
+ */
+function changedLists(
+  list: ReadonlyArray<PassCheck>,
+): ReadonlyArray<readonly [string, ReadonlyArray<PassCheck>]> {
+  const other = list.findIndex((check) => check.name !== list[0]!.name);
+  const swapped = [...list];
+  [swapped[0], swapped[other]] = [swapped[other]!, swapped[0]!];
+  return [
+    ["an omitted check", list.slice(1)],
+    ["a duplicated check", [...list, list[0]!]],
+    ["a reordered check", swapped],
+  ];
+}
+
+describe("a changed pass is detected", () => {
+  test.each(MODES)("in the pass of %s", async (_label, pass) => {
+    const original = passes[pass];
+    expect(original.length).toBeGreaterThan(1);
+    for (const [, changed] of changedLists(original)) {
+      // oxlint-disable-next-line no-await-in-loop -- one variant at a time
+      const recorded = await passRecording({ ...passes, [pass]: changed });
+      expect(recorded[pass]).not.toEqual(recording[pass]);
+      expect(recorded).not.toEqual(recording);
+    }
+  });
+});
+
 describe.each(MODES)("%s", (_label, pass, vaultOf) => {
   test("runs exactly its pass, in the recorded order", async () => {
     const [vault, opts] = vaultOf();
@@ -206,5 +241,112 @@ describe.each(MODES)("%s", (_label, pass, vaultOf) => {
       throw new StructuralProbeError();
     });
     expect(() => runDoctor(vault, opts)).toThrow(StructuralProbeError);
+  });
+});
+
+/** The installation and machine checks a pass is assembled with (Hypothesis 15). */
+const INSTALLATION_NAMES: ReadonlyArray<keyof InstallationChecks> = [
+  "sessionIdentityCheck",
+  "lessonsBlockCheck",
+  "staleLockProbe",
+  "disciplineDoctorCheck",
+  "legacyDisciplineJobsCheck",
+];
+
+/**
+ * A registration supplied by the caller: each installation check of the
+ * shipped one, wrapped to log `<tag>:<name>` before it runs.
+ */
+function taggedRegistration(tag: string): InstallationChecks {
+  const shipped = installationChecks();
+  const entries = INSTALLATION_NAMES.map((name) => {
+    const original = shipped[name] as unknown as RunnableCheck;
+    const wrapper: RunnableCheck = {
+      failSoft: original.failSoft,
+      run(ctx, out) {
+        out.issues.push(traceIssue(`${tag}:${name}`));
+        original.run(ctx, out);
+      },
+    };
+    return [name, wrapper] as const;
+  });
+  return Object.freeze(Object.fromEntries(entries)) as unknown as InstallationChecks;
+}
+
+/** `order` with each installation check preceded by the log of the registration tagged `tag`. */
+function withTags(order: ReadonlyArray<string>, tag: string): string[] {
+  return order.flatMap((name) =>
+    (INSTALLATION_NAMES as ReadonlyArray<string>).includes(name)
+      ? [`${tag}:${name}`, name]
+      : [name],
+  );
+}
+
+describe("the installation and machine checks", () => {
+  test("each assembly is a new, frozen registration of the five recorded checks", () => {
+    const first = installationChecks();
+    const second = installationChecks();
+    expect(first).not.toBe(second);
+    expect(Object.isFrozen(first)).toBe(true);
+    expect(Object.keys(first).toSorted()).toEqual([...INSTALLATION_NAMES].toSorted());
+    for (const name of INSTALLATION_NAMES) {
+      expect(Object.values(recording).some((list) => list.some((c) => c.name === name))).toBe(true);
+    }
+  });
+});
+
+describe.each(MODES)("%s, assembled twice", (_label, pass, vaultOf) => {
+  test("each assembly runs its own registration once, at its positions, on its own store", async () => {
+    await traceAll();
+    const expected = await expectedOrder(passes[pass]);
+    expect(
+      expected.filter((name) => (INSTALLATION_NAMES as ReadonlyArray<string>).includes(name)),
+    ).not.toEqual([]);
+    const [vaultA, optsA] = vaultOf();
+    let a: string[];
+    try {
+      a = traced(runDoctor(vaultA, { ...optsA, installationChecks: taggedRegistration("a") }));
+    } finally {
+      // The first store goes before the second is made: each fixture
+      // restores the process variables it set, in the reverse order.
+      env?.cleanup();
+      env = undefined;
+      fleet?.cleanup();
+      fleet = undefined;
+    }
+    const [vaultB, optsB] = vaultOf();
+    expect(vaultB).not.toBe(vaultA);
+    const b = traced(runDoctor(vaultB, { ...optsB, installationChecks: taggedRegistration("b") }));
+    expect(a).toEqual(withTags(expected, "a"));
+    expect(b).toEqual(withTags(expected, "b"));
+  });
+});
+
+/**
+ * Every file of the vault and the store below `root`, by its path below
+ * `root`, with a digest of its bytes. The device-local state beside them
+ * is left out: storage settles it on any ordinary read (the index
+ * location, a restored local copy), which is no effect of the pass.
+ */
+function vaultAndStoreDigest(root: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const path = join(entry.parentPath, entry.name);
+    const rel = relative(root, path).split("\\").join("/");
+    if (!rel.startsWith("vault/") && !rel.startsWith("store/")) continue;
+    out[rel] = createHash("sha256").update(readFileSync(path)).digest("hex");
+  }
+  return out;
+}
+
+describe.each(MODES)("%s, read only", (_label, _pass, vaultOf) => {
+  test("the pass records no seen state and repairs nothing: no file of the vault or the store changes", () => {
+    const [vault, opts] = vaultOf();
+    const root = dirname(vault);
+    const before = vaultAndStoreDigest(root);
+    expect(Object.keys(before).some((path) => path.startsWith("store/"))).toBe(true);
+    runDoctor(vault, opts);
+    expect(vaultAndStoreDigest(root)).toEqual(before);
   });
 });

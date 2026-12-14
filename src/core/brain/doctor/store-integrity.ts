@@ -37,7 +37,7 @@ import {
   reportSweptFailure,
   SWEEP_ORIGIN,
   type SweepOrigin,
-} from "./unreadable-path.ts";
+} from "../../integrity/index.ts";
 
 /**
  * Tier guard (write-time-integrity-governance): staged identity

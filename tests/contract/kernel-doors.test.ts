@@ -37,7 +37,11 @@ interface Inventory {
   readonly types: ReadonlyArray<string>;
 }
 
-/** The public inventory of the spec delta, one entry per door. */
+/**
+ * The public inventory of the spec delta, one entry per door, with the
+ * sweep reads and uncertainty stream `core/integrity` gained in the change
+ * `decouple-storage-and-diagnostics` (design Decision 3).
+ */
 const INVENTORY: Readonly<Record<string, Inventory>> = {
   "core/fs": {
     values: [
@@ -84,6 +88,18 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "degradationNotice",
       "emitDegradationNotice",
       "formatDegradationNotice",
+      "CLAUSE_SEP",
+      "SWEEP_ORIGIN",
+      "UNCERTAIN_MAX_PER_CODE",
+      "forwardSweepNotices",
+      "pushUncertain",
+      "readSweptDir",
+      "readSweptFile",
+      "reportSweptFailure",
+      "reportSweptSkip",
+      "sweptFailurePath",
+      "sweptFailureReason",
+      "uncertainStream",
     ],
     types: [
       "ContentHashInput",
@@ -96,6 +112,10 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "DegradationCode",
       "DegradationNotice",
       "DegradationNoticeInput",
+      "SweepOrigin",
+      "SweptPath",
+      "UncertainAdmission",
+      "UncertainEntry",
     ],
   },
   "core/paths": {

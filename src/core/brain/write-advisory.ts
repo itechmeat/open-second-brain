@@ -40,7 +40,6 @@ import { join } from "node:path";
 import { vaultRelative } from "../path-safety.ts";
 import { ROUTE_STAGE, timeStageSync } from "../route-scope.ts";
 
-import { adviseOnIncoming, type PreferenceForContradiction } from "./health/contradiction.ts";
 import { appendLogEvent } from "./log.ts";
 import { nextCommandField, requireNextStep, type NextCommandField } from "./next-step.ts";
 import { brainDirsOf } from "./paths.ts";
@@ -53,13 +52,123 @@ import {
 import { parsePreference, parsePreferenceMeta } from "./preference.ts";
 import { parseSignal, parseStoreSignal } from "./signal.ts";
 import { isoSecond } from "./time.ts";
-import { BRAIN_LOG_EVENT_KIND, BRAIN_PREFERENCE_STATUS } from "./types.ts";
+import { BRAIN_HEALTH_DEFAULTS } from "./policy.ts";
+import {
+  findNearDuplicates,
+  READ_ALL_REFS,
+  type NearDuplicatePoolEntry,
+} from "./near-duplicate.ts";
+import { tokenise } from "./similarity.ts";
+import {
+  BRAIN_LOG_EVENT_KIND,
+  BRAIN_PREFERENCE_STATUS,
+  type BrainPreferenceStatus,
+} from "./types.ts";
 
 /** Extension every Brain corpus document on disk carries. */
 const MARKDOWN_EXT = ".md";
 
 /** Bucket key standing for "carries no scope", shared with `adviseOnIncoming`. */
 const UNSCOPED_BUCKET = "";
+
+/**
+ * Narrow projection of {@link BrainPreference} the detector needs. The
+ * full preference type satisfies this structurally, so callers pass
+ * parsed preferences directly.
+ */
+export interface PreferenceForContradiction {
+  readonly id: string;
+  readonly scope?: string;
+  readonly status: BrainPreferenceStatus;
+  readonly principle: string;
+  readonly evidenced_by: ReadonlyArray<string>;
+}
+
+/** Evidence for one incoming-vs-confirmed conflict. */
+export interface IncomingConflictEvidence {
+  /** The confirmed preference the incoming principle resembles. */
+  readonly prefId: string;
+  /** Principle-token jaccard that put the pair over the threshold. */
+  readonly jaccard: number;
+}
+
+/**
+ * A write-time conflict advisory: the confirmed same-scope preferences an
+ * incoming feedback principle resembles closely enough to be worth a
+ * second look. Advisory only - it is never a reason to block a write.
+ */
+export interface IncomingConflictAdvisory {
+  /** The scope bucket compared against; `null` for the unscoped bucket. */
+  readonly scope: string | null;
+  /** Non-empty, sorted by descending similarity then id. */
+  readonly conflicts: ReadonlyArray<IncomingConflictEvidence>;
+}
+
+export interface AdviseOnIncomingOptions {
+  /**
+   * Minimum principle jaccard for a confirmed preference to count as the
+   * same subject. Defaults to the health-pass default
+   * (`BRAIN_HEALTH_DEFAULTS.contradiction_jaccard`) so the write-time
+   * advisory and the batch contradiction detector use one threshold.
+   */
+  readonly jaccard?: number;
+}
+
+/**
+ * Compute a write-time conflict advisory for a single incoming feedback
+ * principle against already-confirmed preferences. Scores through the
+ * shared near-duplicate kernel (`findNearDuplicates`, over the same
+ * `tokenise` + `jaccard` primitives `detectContradictions` builds on), and
+ * mirrors its bucketing: only confirmed preferences in the
+ * SAME scope bucket are compared (an unscoped incoming signal compares
+ * against the unscoped bucket). Every confirmed same-scope preference
+ * whose principle overlaps the incoming principle at or above the
+ * threshold is returned as evidence.
+ *
+ * Unlike `detectContradictions`, this is a similarity-only signal: it does
+ * not derive preference polarity (that would require the full signal-sign
+ * map, which the write path deliberately does not load - only the scope
+ * bucket is read). High principle overlap is the language-agnostic shape
+ * of "you may be contradicting or duplicating an existing rule"; the
+ * operator judges. Pure and deterministic; never throws on well-formed
+ * input.
+ *
+ * Two kernel rules apply: a principle (incoming or confirmed) under
+ * `NEAR_DUPLICATE_MIN_TOKENS` is not scored, because short principles
+ * share most of their tokens by accident, and each similarity is rounded
+ * to 3 decimals. Reach is not decided here: the caller hands in only the
+ * preferences it may read (`write-advisory.ts` applies the reach when it
+ * loads them), so the kernel's predicate is the explicit allow-all.
+ *
+ * Returns `null` when no confirmed same-scope preference clears the
+ * threshold - i.e. there is nothing to advise about.
+ */
+export function adviseOnIncoming(
+  principle: string,
+  scope: string | undefined,
+  confirmedPrefs: ReadonlyArray<PreferenceForContradiction>,
+  opts: AdviseOnIncomingOptions = {},
+): IncomingConflictAdvisory | null {
+  const pool: NearDuplicatePoolEntry[] = [];
+  for (const p of confirmedPrefs) {
+    if (p.status !== BRAIN_PREFERENCE_STATUS.confirmed) continue;
+    pool.push({ ref: p.id, tokens: tokenise(p.principle), bucket: p.scope ?? "" });
+  }
+  // The incoming signal has no id yet, so no preference id can equal the
+  // empty probe ref. Every confirmed preference is scored, as before: the
+  // pool is the caller's, so the kernel's cap is set to its size.
+  const { matches } = findNearDuplicates({ ref: "", tokens: tokenise(principle) }, pool, {
+    threshold: opts.jaccard ?? BRAIN_HEALTH_DEFAULTS.contradiction_jaccard,
+    readable: READ_ALL_REFS,
+    bucket: scope ?? "",
+    cap: pool.length,
+  });
+  if (matches.length === 0) return null;
+  return {
+    scope: scope ?? null,
+    conflicts: matches.map((m) => ({ prefId: m.ref, jaccard: m.score })),
+  };
+}
 
 /** One resembling preference: its id and the incoming-vs-confirmed jaccard. */
 export interface WriteConflictEvidence {

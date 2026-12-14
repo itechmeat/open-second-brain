@@ -14,7 +14,7 @@ import {
   DEFAULT_NEGATION_MARKERS,
   detectNoteContradictions,
   stanceJudgeable,
-} from "../../../../src/core/brain/health/contradiction.ts";
+} from "../../../../src/core/brain/policy/stance.ts";
 import { monitorNotesAgainstTheses } from "../../../../src/core/brain/health/thesis.ts";
 import { classifyObservedUse } from "../../../../src/core/brain/observed-use.ts";
 import { capitalised, ideographs, wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";

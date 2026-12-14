@@ -14,7 +14,7 @@
 
 import { computeTrustVerdict } from "../trust/compute-trust-verdict.ts";
 import type { TrustVerdict } from "../types.ts";
-import type { DoctorFindings, StoreSideDoctorCheck } from "./check.ts";
+import type { DoctorFindings, InstallationChecks, StoreSideDoctorCheck } from "./check.ts";
 import { adoptConflictsCheck } from "./adopt-conflicts-check.ts";
 import { laneIdMisfiledCheck } from "./lane-id-check.ts";
 import { deviceStateCheck } from "./device-state-check.ts";
@@ -26,35 +26,44 @@ import { dreamOwnerCheck } from "./dream-owner-check.ts";
 import { dreamQueueCheck } from "./dream-queue-check.ts";
 import { dreamReplayCheck } from "./dream-replay-check.ts";
 import { dreamTriggerCheck } from "./dream-trigger-check.ts";
-import { disciplineDoctorCheck, legacyDisciplineJobsCheck } from "./discipline-check.ts";
+import { installationChecks } from "./installation-checks.ts";
 import { reviewObligationSharedCheck } from "./review-obligation-check.ts";
 import { boardCheck } from "./board-check.ts";
 import { ruleSubjectsCheck } from "./rule-subjects-check.ts";
 import { repairsCheck } from "./repairs-check.ts";
 import { mcpTokenAgentCheck } from "./mcp-token-agent-check.ts";
 
-/** The store-side checks, in the order the vault pass runs them. */
-export const STORE_SIDE_CHECKS: ReadonlyArray<StoreSideDoctorCheck> = Object.freeze([
-  storeCheck,
-  viewWriterCheck,
-  dreamOwnerCheck,
-  dreamQueueCheck,
-  dreamReplayCheck,
-  dreamTriggerCheck,
-  deviceStateCheck,
-  adoptConflictsCheck,
-  laneIdMisfiledCheck,
-  legacyLocalFilesCheck,
-  disciplineDoctorCheck,
-  legacyDisciplineJobsCheck,
-  reviewObligationSharedCheck,
-  boardCheck,
-  ruleSubjectsCheck,
-  repairsCheck,
-  // The names of the HTTP MCP callers: the device's token map is served
-  // with no vault too.
-  mcpTokenAgentCheck,
-]);
+/**
+ * The store-side checks, in the order the vault pass runs them, with the
+ * installation and machine checks of `installation` at their positions.
+ */
+export function storeSideChecks(
+  installation: InstallationChecks,
+): ReadonlyArray<StoreSideDoctorCheck> {
+  const { disciplineDoctorCheck, legacyDisciplineJobsCheck } = installation;
+  const STORE_SIDE_CHECKS: ReadonlyArray<StoreSideDoctorCheck> = Object.freeze([
+    storeCheck,
+    viewWriterCheck,
+    dreamOwnerCheck,
+    dreamQueueCheck,
+    dreamReplayCheck,
+    dreamTriggerCheck,
+    deviceStateCheck,
+    adoptConflictsCheck,
+    laneIdMisfiledCheck,
+    legacyLocalFilesCheck,
+    disciplineDoctorCheck,
+    legacyDisciplineJobsCheck,
+    reviewObligationSharedCheck,
+    boardCheck,
+    ruleSubjectsCheck,
+    repairsCheck,
+    // The names of the HTTP MCP callers: the device's token map is served
+    // with no vault too.
+    mcpTokenAgentCheck,
+  ]);
+  return STORE_SIDE_CHECKS;
+}
 
 /**
  * Run the store-side checks and report them as a doctor result: with no
@@ -75,7 +84,7 @@ export function runStoreSideDoctor(
     ...(opts.reach !== undefined ? { reach: opts.reach } : {}),
     ...(opts.withholdsPrivate === true ? { withholdsPrivate: true } : {}),
   };
-  for (const check of STORE_SIDE_CHECKS) {
+  for (const check of storeSideChecks(opts.installationChecks ?? installationChecks())) {
     if (!check.failSoft) {
       check.run(ctx, findings);
       continue;

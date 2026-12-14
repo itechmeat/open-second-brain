@@ -23,7 +23,7 @@ import {
   loadBrainConfigDetailed,
 } from "../policy.ts";
 import type { DoctorCheck } from "./check.ts";
-import { sweptFailureReason } from "./unreadable-path.ts";
+import { sweptFailureReason } from "../../integrity/index.ts";
 import type { DoctorIssue } from "../types.ts";
 
 export const configCheck: DoctorCheck = {

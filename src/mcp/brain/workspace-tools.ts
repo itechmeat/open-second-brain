@@ -45,6 +45,7 @@ import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { coerceStr, unknownOperationError } from "../coerce.ts";
 import { lanePath, laneVault } from "./lane-vault.ts";
+import { runDoctor } from "../../core/brain/doctor.ts";
 
 function toolBrainIntention(
   ctx: ServerContext,
@@ -222,6 +223,7 @@ function toolBrainTrigger(
     const result = scanTriggers(vault, {
       now,
       cooldownDays,
+      doctorPass: runDoctor,
       ...(readable !== undefined ? { readable } : {}),
     });
     return {

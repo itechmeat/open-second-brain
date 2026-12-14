@@ -26,6 +26,7 @@ import { runHygieneScan } from "../../src/core/brain/hygiene/scan.ts";
 import { scanTriggers } from "../../src/core/brain/triggers/scan.ts";
 import { transitionTrigger } from "../../src/core/brain/triggers/store.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
+import { runDoctor } from "../../src/core/brain/doctor.ts";
 
 export const OWNER_A = "agent-a";
 export const OWNER_B = "agent-b";
@@ -343,7 +344,7 @@ export function triggerQueueArgs(
 ): (vault: string) => Record<string, unknown> {
   return (vault: string) => {
     const now = new Date();
-    const scan = scanTriggers(vault, { now });
+    const scan = scanTriggers(vault, { doctorPass: runDoctor, now });
     if (terminal) {
       for (const record of scan.created) transitionTrigger(vault, record.id, "dismiss", { now });
     }

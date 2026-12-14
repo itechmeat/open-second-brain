@@ -62,7 +62,7 @@ import type { ChunkHoldExclusion } from "../../search/store/chunks.ts";
 import type { PendingVectorCensus, ResolvedEmbeddingConfig } from "../../search/types.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
-import { pushUncertain } from "./uncertain-stream.ts";
+import { pushUncertain } from "../../integrity/index.ts";
 
 /** Indexed chunks wait for vectors, or stored vectors no longer match. */
 export const EMBEDDINGS_BACKLOG_CODE = "embeddings-backlog";

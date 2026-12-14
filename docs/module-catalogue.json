@@ -30,6 +30,7 @@
         "core/brain/wikilink.ts",
         "core/brain/tag-syntax.ts",
         "core/brain/similarity.ts",
+        "core/brain/near-duplicate.ts",
         "core/brain/parse-error.ts"
       ],
       "hypothesis": true,
@@ -383,6 +384,7 @@
         "core/egress",
         "core/fs",
         "core/graph",
+        "core/integrity",
         "core/paths",
         "core/rules",
         "core/store",
@@ -400,7 +402,7 @@
         "core/brain/recall-budget.ts",
         "core/brain/recall-telemetry.ts",
         "core/brain/retrieval-plan.ts",
-        "core/brain/near-duplicate*.ts",
+        "core/brain/near-duplicate-vectors.ts",
         "core/brain/negative-recall.ts",
         "core/brain/file-recall.ts"
       ],

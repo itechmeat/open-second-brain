@@ -26,3 +26,18 @@ export {
   isGateMode,
 } from "./stamp.ts";
 export type { GateMode, StampCheck, StampMismatch, StampTokens, StampVerdict } from "./stamp.ts";
+export {
+  CLAUSE_SEP,
+  SWEEP_ORIGIN,
+  UNCERTAIN_MAX_PER_CODE,
+  forwardSweepNotices,
+  pushUncertain,
+  readSweptDir,
+  readSweptFile,
+  reportSweptFailure,
+  reportSweptSkip,
+  sweptFailurePath,
+  sweptFailureReason,
+  uncertainStream,
+} from "./swept-read.ts";
+export type { SweepOrigin, SweptPath, UncertainAdmission, UncertainEntry } from "./swept-read.ts";

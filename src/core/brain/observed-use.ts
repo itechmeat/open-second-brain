@@ -20,11 +20,7 @@
 
 import { appendContinuityRecord, listContinuityRecords } from "./continuity/store.ts";
 import type { ContinuityRecord } from "./continuity/types.ts";
-import {
-  DEFAULT_NEGATION_MARKERS,
-  deriveNoteStance,
-  stanceJudgeable,
-} from "./health/contradiction.ts";
+import { DEFAULT_NEGATION_MARKERS, deriveNoteStance, stanceJudgeable } from "./policy/stance.ts";
 
 export const OBSERVED_USE_VERDICTS = ["USED", "IGNORED", "CONTRADICTED"] as const;
 export type ObservedUseVerdict = (typeof OBSERVED_USE_VERDICTS)[number];

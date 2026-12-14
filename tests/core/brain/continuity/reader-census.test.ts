@@ -106,7 +106,7 @@ const DIRECT_STORE_READERS: Readonly<Record<string, string>> = Object.freeze({
   "src/core/brain/generation-reports.ts": "reads `generation_report` for list, summary and show.",
   "src/core/brain/idea-lineage.ts":
     "reads the WHOLE store to build id / turn-id / session-turn indexes.",
-  "src/core/brain/doctor/orphan-session-check.ts":
+  "src/core/brain/link-graph/session-refs.ts":
     "reads the WHOLE store to collect every known session id, so a " +
     "session_ref resolves against the same universe the writers stamp.",
   "src/core/brain/doctor/session-identity-check.ts":

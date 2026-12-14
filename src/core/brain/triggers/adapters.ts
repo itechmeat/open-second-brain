@@ -8,14 +8,39 @@
  * grounded in artifacts the report already names.
  */
 
-import type { SemanticHealthReport } from "../health/reconcile.ts";
 import type { RetentionReviewReport } from "../retention.ts";
 import type { InsightCandidate } from "./types.ts";
 
+/**
+ * The findings of a semantic-health report the adapter reads. The
+ * report the doctor produces satisfies this structurally, so the adapter
+ * reads the report shape without importing the doctor.
+ */
+export interface TriggerHealthReport {
+  readonly contradictions: ReadonlyArray<{
+    readonly aId: string;
+    readonly bId: string;
+    readonly aSign: string;
+    readonly bSign: string;
+    readonly scope: string | null;
+    readonly jaccard: number;
+  }>;
+  readonly staleClaims: ReadonlyArray<{
+    readonly id: string;
+    readonly ageDays: number;
+    readonly lastEvidenceAt: string;
+  }>;
+  readonly batchInflation: ReadonlyArray<{
+    readonly count: number;
+    readonly windowStart: string;
+    readonly windowEnd: string;
+    readonly topics: ReadonlyArray<string>;
+    readonly ids: ReadonlyArray<string>;
+  }>;
+}
+
 /** Contradictory preference pairs and stale claims from semantic health. */
-export function candidatesFromHealth(
-  report: SemanticHealthReport,
-): ReadonlyArray<InsightCandidate> {
+export function candidatesFromHealth(report: TriggerHealthReport): ReadonlyArray<InsightCandidate> {
   const out: InsightCandidate[] = [];
   for (const finding of report.contradictions) {
     const [a, b] = [finding.aId, finding.bId].toSorted();

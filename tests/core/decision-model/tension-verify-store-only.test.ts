@@ -9,7 +9,7 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import type { NoteContradictionFinding } from "../../../src/core/brain/health/contradiction.ts";
+import type { NoteContradictionFinding } from "../../../src/core/brain/policy/stance.ts";
 import { listTensions, persistTension } from "../../../src/core/brain/tensions.ts";
 import { verifyTensions } from "../../../src/core/brain/tension-verdicts.ts";
 import { activeDecisionConfig } from "../../helpers/fake-decision-provider.ts";

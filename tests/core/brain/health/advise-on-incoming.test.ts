@@ -16,7 +16,7 @@ import { BRAIN_PREFERENCE_STATUS } from "../../../../src/core/brain/types.ts";
 import {
   adviseOnIncoming,
   type PreferenceForContradiction,
-} from "../../../../src/core/brain/health/contradiction.ts";
+} from "../../../../src/core/brain/write-advisory.ts";
 
 function pref(
   over: Partial<PreferenceForContradiction> & Pick<PreferenceForContradiction, "id" | "principle">,

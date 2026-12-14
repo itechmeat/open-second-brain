@@ -22,7 +22,6 @@ import { resolveSearchConfig } from "../search/index.ts";
 import { withVerifiedOnceAsync } from "../store/verified-prefixes.ts";
 import { isWriterLockHeld } from "../search/store/writer-lock.ts";
 import { FREEZE_NEXT_COMMAND, readFreezeMarker, type FreezeMarker } from "./freeze-marker.ts";
-import { runDoctor } from "./doctor.ts";
 import { resolveSignal } from "./policy/signals/registry.ts";
 import {
   describeSelfHealUpgradeFailure,
@@ -182,7 +181,33 @@ export interface OperatorSnapshot {
   readonly store: SnapshotStore;
 }
 
+/**
+ * The part of a doctor result the snapshot reads: the finding counts and
+ * the semantic-health verdict.
+ */
+export interface SnapshotDoctorResult {
+  readonly errors: ReadonlyArray<unknown>;
+  readonly warnings: ReadonlyArray<unknown>;
+  readonly semantic_health?: { readonly verdict: string };
+}
+
+/**
+ * The doctor pass the snapshot runs on demand, with the options it has
+ * always passed. Entry composition binds it (`runDoctor`); the snapshot
+ * never imports the doctor.
+ */
+export type SnapshotDoctorPass = (
+  vault: string | null,
+  opts: {
+    readonly now: Date;
+    readonly dbPath?: string;
+    readonly withholdsPrivate?: boolean;
+  },
+) => SnapshotDoctorResult;
+
 export interface BuildOperatorSnapshotOptions {
+  /** The doctor pass, bound by entry composition. */
+  readonly doctorPass: SnapshotDoctorPass;
   /** Config path for the search-index and profile lookups. */
   readonly configPath?: string;
   /** Wall clock for stale/review scans. Defaults to `new Date()`. */
@@ -229,7 +254,7 @@ export interface BuildOperatorSnapshotOptions {
  */
 export function buildOperatorSnapshot(
   vault: string | null,
-  opts: BuildOperatorSnapshotOptions = {},
+  opts: BuildOperatorSnapshotOptions,
 ): Promise<OperatorSnapshot> {
   // The status reads the store several times over; inside one scope a
   // later read trusts only bytes an earlier one verified and that are
@@ -287,7 +312,7 @@ async function buildOperatorSnapshotBody(
   try {
     // Thread the resolved search DB path so DB-backed findings (e.g.
     // tier-drift) are included rather than silently skipped.
-    const doctor = runDoctor(vault, {
+    const doctor = opts.doctorPass(vault, {
       now,
       ...(searchDbPath !== null ? { dbPath: searchDbPath } : {}),
       ...(opts.withholdsPrivate === true ? { withholdsPrivate: true } : {}),

@@ -26,7 +26,7 @@ import { brainDirs } from "../paths.ts";
 import { scanStaleLocks } from "../sync-lockfile.ts";
 import { vaultMarkerAbsentNotice } from "../vault-identity.ts";
 import type { DoctorCheck } from "./check.ts";
-import { pushUncertain } from "./uncertain-stream.ts";
+import { pushUncertain } from "../../integrity/index.ts";
 import { MAINTENANCE_LANE_REACH } from "../../graph/transport-reach.ts";
 
 /** Site recorded on the notices the doctor's Brain-tree sweep collects. */

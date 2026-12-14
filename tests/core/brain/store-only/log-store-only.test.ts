@@ -12,7 +12,7 @@ import { join } from "node:path";
 
 import { appendContinuityRecord } from "../../../../src/core/brain/continuity/store.ts";
 import { runDoctor } from "../../../../src/core/brain/doctor.ts";
-import { collectKnownSessionIds } from "../../../../src/core/brain/doctor/orphan-session-check.ts";
+import { collectKnownSessionIds } from "../../../../src/core/brain/link-graph/session-refs.ts";
 import { STORE_WRITE_FAIL_OPEN_CODE } from "../../../../src/core/brain/doctor/store-check.ts";
 import { appendLogEvent, LOG_CHAIN_FIELDS } from "../../../../src/core/brain/log.ts";
 import { appendBrainNote } from "../../../../src/core/brain/note.ts";

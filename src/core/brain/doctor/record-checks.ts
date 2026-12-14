@@ -33,7 +33,7 @@ import type { DoctorIssue } from "../types.ts";
 import { normaliseWikilinkTarget } from "../wikilink.ts";
 import type { DoctorCheck } from "./check.ts";
 import type { DoctorUncertainEntry } from "./report.ts";
-import { readSweptDir, SWEEP_ORIGIN, type SweptPath } from "./unreadable-path.ts";
+import { readSweptDir, SWEEP_ORIGIN, type SweptPath } from "../../integrity/index.ts";
 
 // ----- Signal check ---------------------------------------------------------
 

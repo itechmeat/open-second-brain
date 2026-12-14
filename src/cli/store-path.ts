@@ -12,7 +12,7 @@
  * used as configured is a refusal (1); a broken argv is 2.
  */
 
-import { STORE_MISSING_CODE } from "../core/brain/doctor/store-check.ts";
+import { STORE_MISSING_CODE } from "../core/brain/policy/signals/check-codes.ts";
 import { nextCommandField } from "../core/brain/next-step.ts";
 import { ConfigReadError } from "../core/config.ts";
 import {
