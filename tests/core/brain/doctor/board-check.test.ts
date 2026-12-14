@@ -37,6 +37,7 @@ import { agentCapture, capture, captured } from "../../board/fixtures/capture.ts
 import { MARKER, seedSessions } from "../../board/fixtures/capture-health.ts";
 import { makeFleet, type Fleet } from "../../store-migration/fixtures/fleet.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 // The archived-tree case runs a migration and a doctor pass.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -109,7 +110,10 @@ describe("board-capture-silent (WP10 10.4)", () => {
   test("a vault with its tree: advice once in the uncertain stream, dates and counts only; nothing on a healthy store", () => {
     const e = (env = makeStoreEnv("o2b-doctor-board-silent-"));
     const last = silent(e.vault, e);
-    const result = runDoctor(e.vault, { configPath: e.configPath });
+    const result = runDoctor(e.vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      configPath: e.configPath,
+    });
     const found = findings(result);
     expect(found.length).toBe(1);
     expect(
@@ -123,18 +127,39 @@ describe("board-capture-silent (WP10 10.4)", () => {
     const e = (env = makeStoreEnv("o2b-doctor-board-healthy-"));
     captureAgo(DAY);
     seedSessions(e, [{ id: "s-1", hooks: true, ago: DAY }]);
-    expect(findings(runDoctor(e.vault, { configPath: e.configPath }))).toEqual([]);
+    expect(
+      findings(
+        runDoctor(e.vault, {
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          configPath: e.configPath,
+        }),
+      ),
+    ).toEqual([]);
     // The same store made silent (lead ruling 11 on the review of WP10): the check runs.
     setSystemTime(new Date(Date.now() + 15 * DAY));
     seedSessions(e, [{ id: "s-2", hooks: true, ago: 0 }]);
-    expect(findings(runDoctor(e.vault, { configPath: e.configPath })).length).toBe(1);
+    expect(
+      findings(
+        runDoctor(e.vault, {
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          configPath: e.configPath,
+        }),
+      ).length,
+    ).toBe(1);
   });
 
   test("a store-only machine whose vault holds no Brain/: once", () => {
     const e = (env = makeStoreEnv("o2b-doctor-board-store-only-", { legacyTree: false }));
     switched(e.storeRoot);
     silent(e.vault, e, false);
-    expect(findings(runDoctor(e.vault, { configPath: e.configPath })).length).toBe(1);
+    expect(
+      findings(
+        runDoctor(e.vault, {
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          configPath: e.configPath,
+        }),
+      ).length,
+    ).toBe(1);
   });
 
   test("a machine with no vault and a readable store: once", () => {
@@ -143,7 +168,14 @@ describe("board-capture-silent (WP10 10.4)", () => {
       configureVault: false,
     }));
     silent(null, e, false);
-    expect(findings(runDoctor(null, { configPath: e.configPath })).length).toBe(1);
+    expect(
+      findings(
+        runDoctor(null, {
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          configPath: e.configPath,
+        }),
+      ).length,
+    ).toBe(1);
   });
 
   test("the archived-tree pass: once", () => {
@@ -152,7 +184,11 @@ describe("board-capture-silent (WP10 10.4)", () => {
     a.use();
     expect(runMigration(a.vault, { settleMs: 0 }).ok).toBe(true);
     silent(a.vault, { vault: a.vault }, false);
-    expect(findings(runDoctor(a.vault)).length).toBe(1);
+    expect(
+      findings(
+        runDoctor(a.vault, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess }),
+      ).length,
+    ).toBe(1);
   });
 
   test.skipIf(CHMOD_CANNOT_DENY)(
@@ -165,7 +201,14 @@ describe("board-capture-silent (WP10 10.4)", () => {
         chmodSync(join(dir, name), 0o000);
         locked.push(join(dir, name));
       }
-      expect(findings(runDoctor(e.vault, { configPath: e.configPath }))).toEqual([]);
+      expect(
+        findings(
+          runDoctor(e.vault, {
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+            configPath: e.configPath,
+          }),
+        ),
+      ).toEqual([]);
     },
   );
 
@@ -175,8 +218,16 @@ describe("board-capture-silent (WP10 10.4)", () => {
     const spy = spyOn(health, "captureHealth");
     try {
       const results = [
-        runDoctor(e.vault, { configPath: e.configPath, reach: TRANSPORT_REACH.remote }),
-        runDoctor(e.vault, { configPath: e.configPath, withholdsPrivate: true }),
+        runDoctor(e.vault, {
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          configPath: e.configPath,
+          reach: TRANSPORT_REACH.remote,
+        }),
+        runDoctor(e.vault, {
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          configPath: e.configPath,
+          withholdsPrivate: true,
+        }),
       ];
       for (const result of results) expect(findings(result)).toEqual([]);
       const server = new MCPServer(

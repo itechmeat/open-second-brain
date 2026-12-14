@@ -47,11 +47,9 @@
  */
 
 import { STORE_VAULT_DIR } from "./store/constants.ts";
-import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
-import { scopedRuleKey } from "./brain/scoped-rule-key.ts";
 import { WIKILINK_TARGET_RE, isLiveWikilinkSpan, maskCodeRegions } from "./brain/wikilink.ts";
 import {
   FileAlreadyExistsError,
@@ -70,6 +68,18 @@ import { type TransportReach } from "./graph/transport-reach.ts";
 import { remoteDenyVisibilityTokens } from "./graph/privacy-markers.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN, isRemotelyReadable } from "./graph/visibility.ts";
 import type { FrontmatterMap, FrontmatterValue, VaultPage } from "./types.ts";
+import {
+  SLUG_FALLBACK_HASH_LEN,
+  SLUG_FALLBACK_PREFIX,
+  SLUG_MAX_LEN,
+  slugify,
+  titleKeySlug,
+  titleSlug,
+} from "./text/index.ts";
+
+// The title slugs are facts of the kernel text module, re-exported here so
+// every importer of the vault layer keeps its path.
+export { SLUG_MAX_LEN, hasTitleWords, slugify, titleKeySlug, titleSlug } from "./text/index.ts";
 
 /**
  * A leading frontmatter block, its body captured. The opening fence takes
@@ -173,16 +183,6 @@ const KEY_VALUE_RE = new RegExp(`^(${FRONTMATTER_KEY_PATTERN})\\s*:\\s*(.*?)\\s*
 // list item) is NOT matched. Captures the item text after the whitespace.
 const DASH_ITEM_RE = /^-(?:\s+(.*))?$/;
 const PLAIN_SCALAR_RE = /^[A-Za-z0-9_./-](?:[A-Za-z0-9_./ -]*[A-Za-z0-9_./-])?$/;
-const SLUG_INVALID_RE = /[^a-z0-9]+/g;
-
-/**
- * Hard cap on one slug, enforced by {@link slugify} by truncating from the
- * START of the string. Exported so slug-deriving callers can budget a tail
- * (a collision suffix, a per-record id) to sit INSIDE the cap instead of
- * after it, where truncation would silently drop it.
- */
-export const SLUG_MAX_LEN = 64;
-
 const MEDIA_EXTENSIONS = new Set([
   ".png",
   ".jpg",
@@ -606,104 +606,6 @@ export function writeFrontmatterAtomic(
     }
     throw err;
   }
-}
-
-const SLUG_FALLBACK_PREFIX = "unnamed";
-const SLUG_FALLBACK_HASH_LEN = 8;
-
-/**
- * Stable safe basename for a title that slugifies to nothing — empty,
- * whitespace-only, or punctuation / emoji / combining-mark-only input.
- *
- * A bare shared constant (the old `"note"`) is stable but collides: every
- * punctuation-only title lands on the same basename, so `@`, `!!!`, and an
- * emoji all fight for one filename in a synced vault. Instead we suffix a
- * short sha256 digest of the normalized input, which is
- *   - deterministic — the same empty-slug title yields the same basename on
- *     every device and under a re-slug, and
- *   - distinct — different empty-slug titles get different basenames.
- *
- * The suffix is hex (`[a-f0-9]`), so the result stays traversal-safe and is
- * idempotent under a second `slugify` pass.
- */
-function unnamedFallbackSlug(normalized: string): string {
-  return `${SLUG_FALLBACK_PREFIX}-${slugDigest(normalized)}`;
-}
-
-/** The short sha256 hex digest the fallback and device-name slugs carry. */
-function slugDigest(value: string): string {
-  return createHash("sha256").update(value, "utf8").digest("hex").slice(0, SLUG_FALLBACK_HASH_LEN);
-}
-
-/**
- * Convert a free-form title to a URL-safe slug. Lowercase, alphanumeric
- * runs joined by `-`, trimmed to 64 chars. Inputs that slugify to nothing
- * (empty, whitespace-only, punctuation / emoji / combining-mark-only) fall
- * back to a stable `unnamed-<hash>` basename — see `unnamedFallbackSlug`.
- */
-export function slugify(value: string): string {
-  const lowered = value.trim().toLowerCase();
-  let slug = lowered.replace(SLUG_INVALID_RE, "-").replace(/^-+|-+$/g, "");
-  if (!slug) return unnamedFallbackSlug(lowered);
-  slug = slug.slice(0, SLUG_MAX_LEN).replace(/-+$/, "");
-  // Defensive only: SLUG_MAX_LEN (64) > 0 and the leading-trim above
-  // guarantees a non-empty alnum-started slug here, so slicing cannot
-  // produce "". Kept so a future SLUG_MAX_LEN or generation change cannot
-  // silently produce an empty slug.
-  return slug || unnamedFallbackSlug(lowered);
-}
-
-/**
- * Slug for a human title that names a record in a synced vault (a
- * decision, an open question, an obligation): letters, combining marks and
- * digits of ANY script stay, through the same key rule the project keys use
- * ({@link scopedRuleKey}: NFC, lowercase, NFC again, every other run one
- * `-`, at most {@link SLUG_MAX_LEN} code units, never half of a surrogate
- * pair). `slugify` keeps only `a-z0-9`, so two titles of different
- * non-Latin words, each beside the Latin word "release", both became
- * `release` and the second record was refused
- * as a duplicate, and a title with no Latin letter had no words at all.
- *
- * For an ASCII title the result is byte-identical to {@link slugify}, so
- * every slug already on disk for such a title is unchanged, except a title
- * that keys to a Windows device name (below); a title with no letter or
- * digit (combining marks alone included) falls back to the same
- * `unnamed-<hash>` slugify gives it. The output holds no path separator,
- * dot, space or Windows-forbidden character, is never a Windows device
- * name, is NFC (one key on macOS, Windows and Linux whatever form the
- * title came in), and is idempotent, so a slug passed back in as a lookup
- * key resolves to itself.
- */
-export function titleSlug(value: string): string {
-  const key = titleKeySlug(value);
-  return WINDOWS_DEVICE_KEY_RE.test(key) ? `${key}-${slugDigest(key)}` : key;
-}
-
-/**
- * {@link titleSlug} without the Windows device-name suffix, for a slug
- * that only ever sits inside a longer name: a prefixed and suffixed file
- * stem (`src-<slug>-<hash>`, `design-<date>-<slug>`, `adr-<sha>-<slug>`),
- * an entity id, a tag segment, a grouping key. Such a name is never a bare
- * device name, so `CON` keeps the stem `con` it always had, and for every
- * ASCII value the result is byte-identical to {@link slugify}.
- */
-export function titleKeySlug(value: string): string {
-  const key = scopedRuleKey(value);
-  if (key === null || !TITLE_KEY_WORD_RE.test(key)) {
-    return unnamedFallbackSlug(value.trim().toLowerCase());
-  }
-  return key;
-}
-
-/**
- * True when `value` holds a letter or digit of any script, so its slug is
- * made of its own words; false when the slug would be the hashed
- * `unnamed-<hash>` fallback. Asked of the value itself, never of the slug,
- * so a literal title such as `unnamed-deadbeef` is a title with words.
- */
-export function hasTitleWords(value: string): boolean {
-  const key = scopedRuleKey(value);
-  return key !== null && TITLE_KEY_WORD_RE.test(key);
 }
 
 /**
@@ -1171,24 +1073,6 @@ export function locateSuffixedTitleStem(
   }
   return { stem: `${titleKeySlug(value)}-${suffix}`, withheld: true };
 }
-
-/**
- * A letter or digit. A key of combining marks alone (a variation selector
- * left after the symbol it modified was dropped: `"\u2764\uFE0F"` and
- * `"\u2600\uFE0F"` both key to `"\uFE0F"`) names nothing, so such titles
- * take the hashed fallback and stay apart.
- */
-const TITLE_KEY_WORD_RE = /[\p{L}\p{N}]/u;
-
-/**
- * The device names Windows reserves in every folder and with any extension,
- * as a lowercase key: `con`, `prn`, `aux`, `nul`, and the `com` and `lpt`
- * ports numbered 0-9 or with a superscript digit (`com¹`). A captured note
- * is `captured/<slug>.md` and an obligation `<slug>.md`, with no prefix to
- * protect them, so such a key gets the digest of itself as a suffix: still
- * readable, stable on every machine, and a fixed point of `titleSlug`.
- */
-const WINDOWS_DEVICE_KEY_RE = /^(?:con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])$/u;
 
 /**
  * Extract unique `[[wikilink]]` targets from Markdown content. Skips media

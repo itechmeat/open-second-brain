@@ -36,6 +36,7 @@ import { secretsDir } from "../../../../src/core/brain/secrets/store.ts";
 import { fakeCredential } from "../../../helpers/fake-credentials.ts";
 import { runCli } from "../../../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -66,7 +67,9 @@ function syncthingFolder(root: string, stignore: string | null): void {
 }
 
 async function exposureFindings(): Promise<ReadonlyArray<{ message: string; path?: string }>> {
-  const report = await runDoctor(vault);
+  const report = await runDoctor(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+  });
   return report.warnings.filter((i) => i.code === SECRETS_SYNC_EXPOSED_CODE);
 }
 

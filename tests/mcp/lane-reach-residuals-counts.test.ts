@@ -37,6 +37,7 @@ import {
   server,
 } from "./lane-private-partition-reach-writes-fixture.ts";
 import { runDoctor } from "../../src/core/brain/doctor.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/markdown-neutralize-mode.ts";
 
 const lanes: LaneEnv[] = [];
 afterEach(() => {
@@ -140,7 +141,11 @@ describe("a trigger skipped for a private trigger is not counted", () => {
     expect(laneEntryInPrivate(e.vault, created[0]!.path)).toBe(true);
     const result = withPrivateWithheld(remote, () =>
       scanTriggers(e.vault, {
-        doctorPass: runDoctor,
+        doctorPass: (target, options) =>
+          runDoctor(target, {
+            ...options,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          }),
         now: NOW,
         extraCandidates: [
           candidate("zqcount:held", "held again"),

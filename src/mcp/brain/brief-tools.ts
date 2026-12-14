@@ -6,6 +6,7 @@
  * BRAIN_TOOLS surface.
  */
 
+import { resolveMarkdownNeutralizeModeForProcess } from "../../core/runtime/markdown-neutralize-mode.ts";
 import { INVALID_PARAMS, MCPError } from "../protocol.ts";
 import { type ServerContext, type ToolDefinition } from "../tool-contract.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
@@ -39,7 +40,17 @@ const BRIEF_VIEW_HANDLERS: Readonly<
   weekly: toolBrainWeeklySynthesis,
   monthly: toolBrainMonthlyReview,
   // The operator view runs the doctor pass, bound here beside the view.
-  operator: (ctx, args, onProgress) => toolBrainOperatorSummary(runDoctor, ctx, args, onProgress),
+  operator: (ctx, args, onProgress) =>
+    toolBrainOperatorSummary(
+      (target, options) =>
+        runDoctor(target, {
+          ...options,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        }),
+      ctx,
+      args,
+      onProgress,
+    ),
   digest: toolBrainDigest,
   today: toolBrainToday,
 });

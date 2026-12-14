@@ -19,6 +19,7 @@ import {
   getIngestedSource,
   listIngestedSources,
 } from "../../../../src/core/brain/ingest/sources-registry.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let vault: string;
 let configHome: string;
@@ -50,7 +51,11 @@ function seedSource(sourcePath: string): string {
       summary: `summary of ${sourcePath}`,
       extraction: { entities: [{ category: "concept", name: "Topic" }], relations: [] },
     },
-    { agent: "claude", now: new Date("2026-01-01T00:00:00Z") },
+    {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: new Date("2026-01-01T00:00:00Z"),
+    },
   );
   return res.summaryPath;
 }

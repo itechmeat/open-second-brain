@@ -20,6 +20,7 @@ import { ingestSource } from "../../../../src/core/brain/ingest/ingest.ts";
 import { resetVaultIdentityPins } from "../../../../src/core/brain/vault-identity.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let vault: string;
 let configHome: string;
@@ -45,7 +46,11 @@ beforeEach(() => {
       summary: "Benchmark import summary.",
       extraction: { entities: [{ category: "concept", name: "BenchWidget" }] },
     },
-    { agent: "tester", now: NOW },
+    {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "tester",
+      now: NOW,
+    },
   );
 });
 

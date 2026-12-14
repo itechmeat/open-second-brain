@@ -22,6 +22,7 @@ import { DEFAULT_BRAIN_CONFIG_YAML } from "../../src/core/brain/config-template.
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { resolveSearchConfig } from "../../src/core/search/index.ts";
 import { runDoctor } from "../../src/core/brain/doctor.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let tmp: string;
 
@@ -49,7 +50,11 @@ afterEach(() => {
 describe("buildOperatorSnapshot", () => {
   test("a clean vault snapshots to all-clear with no problems", async () => {
     const snap = await buildOperatorSnapshot(tmp, {
-      doctorPass: runDoctor,
+      doctorPass: (target, options) =>
+        runDoctor(target, {
+          ...options,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        }),
       now: new Date("2026-07-18T12:00:00Z"),
     });
     expect(snap.healthy).toBe(true);
@@ -69,7 +74,11 @@ describe("buildOperatorSnapshot", () => {
       "utf8",
     );
     const snap = await buildOperatorSnapshot(tmp, {
-      doctorPass: runDoctor,
+      doctorPass: (target, options) =>
+        runDoctor(target, {
+          ...options,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        }),
       now: new Date("2026-07-18T12:00:00Z"),
     });
     expect(snap.healthy).toBe(false);
@@ -85,7 +94,11 @@ describe("buildOperatorSnapshot", () => {
   test("a missing config surfaces a state-file problem", async () => {
     rmSync(brainConfigPath(tmp), { force: true });
     const snap = await buildOperatorSnapshot(tmp, {
-      doctorPass: runDoctor,
+      doctorPass: (target, options) =>
+        runDoctor(target, {
+          ...options,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        }),
       now: new Date("2026-07-18T12:00:00Z"),
     });
     expect(snap.stateFiles.config).toBe(false);
@@ -103,7 +116,11 @@ describe("buildOperatorSnapshot", () => {
       "utf8",
     );
     const snap = await buildOperatorSnapshot(tmp, {
-      doctorPass: runDoctor,
+      doctorPass: (target, options) =>
+        runDoctor(target, {
+          ...options,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        }),
       now: new Date("2026-07-18T12:00:00Z"),
     });
     for (const p of snap.problems) {
@@ -132,7 +149,11 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
 
   test("no lock directory reads free", async () => {
     const snap = await buildOperatorSnapshot(tmp, {
-      doctorPass: runDoctor,
+      doctorPass: (target, options) =>
+        runDoctor(target, {
+          ...options,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        }),
       now: new Date("2026-07-18T12:00:00Z"),
     });
     expect(snap.store.writerLock).toBe("free");
@@ -145,7 +166,11 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
   test("a lock directory created the way proper-lockfile takes the lock reads held with a non-negative age", async () => {
     takeWriterLock();
     const snap = await buildOperatorSnapshot(tmp, {
-      doctorPass: runDoctor,
+      doctorPass: (target, options) =>
+        runDoctor(target, {
+          ...options,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        }),
       now: new Date("2026-07-18T12:00:00Z"),
     });
     expect(snap.store.writerLock).toBe("held");
@@ -159,7 +184,11 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
   test("an injected throw reads unknown with the errno in the reason", async () => {
     const failure = Object.assign(new Error("permission denied"), { code: "EACCES" });
     const snap = await buildOperatorSnapshot(tmp, {
-      doctorPass: runDoctor,
+      doctorPass: (target, options) =>
+        runDoctor(target, {
+          ...options,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        }),
       now: new Date("2026-07-18T12:00:00Z"),
       writerLockHeldAt: () => {
         throw failure;
@@ -172,12 +201,20 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
 
   test("a held lock is a live writer, not a fault: healthy stays true and problems are unchanged", async () => {
     const before = await buildOperatorSnapshot(tmp, {
-      doctorPass: runDoctor,
+      doctorPass: (target, options) =>
+        runDoctor(target, {
+          ...options,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        }),
       now: new Date("2026-07-18T12:00:00Z"),
     });
     takeWriterLock();
     const held = await buildOperatorSnapshot(tmp, {
-      doctorPass: runDoctor,
+      doctorPass: (target, options) =>
+        runDoctor(target, {
+          ...options,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        }),
       now: new Date("2026-07-18T12:00:00Z"),
     });
     expect(held.healthy).toBe(true);
@@ -186,14 +223,22 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
 
   test("the renderer prints the store line on both branches", async () => {
     const clear = await buildOperatorSnapshot(tmp, {
-      doctorPass: runDoctor,
+      doctorPass: (target, options) =>
+        runDoctor(target, {
+          ...options,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        }),
       now: new Date("2026-07-18T12:00:00Z"),
     });
     expect(renderOperatorSnapshot(clear)).toContain("store: writer lock free");
 
     takeWriterLock();
     const held = await buildOperatorSnapshot(tmp, {
-      doctorPass: runDoctor,
+      doctorPass: (target, options) =>
+        runDoctor(target, {
+          ...options,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        }),
       now: new Date("2026-07-18T12:00:00Z"),
     });
     const heldText = renderOperatorSnapshot(held);
@@ -211,7 +256,11 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
     expect(heldText).toContain("this caller read-only");
 
     const unclear = await buildOperatorSnapshot(tmp, {
-      doctorPass: runDoctor,
+      doctorPass: (target, options) =>
+        runDoctor(target, {
+          ...options,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        }),
       now: new Date("2026-07-18T12:00:00Z"),
       writerLockHeldAt: () => {
         throw Object.assign(new Error("permission denied"), { code: "EACCES" });

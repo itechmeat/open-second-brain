@@ -1,3 +1,4 @@
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../core/runtime/markdown-neutralize-mode.ts";
 import {
   buildOperatorSnapshot,
   renderOperatorSnapshot,
@@ -22,7 +23,14 @@ export async function cmdBrainStatus(argv: string[]): Promise<number> {
 
   let snapshot;
   try {
-    snapshot = await buildOperatorSnapshot(vault, { configPath: config, doctorPass: runDoctor });
+    snapshot = await buildOperatorSnapshot(vault, {
+      configPath: config,
+      doctorPass: (target, options) =>
+        runDoctor(target, {
+          ...options,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        }),
+    });
   } catch (exc) {
     return fail(`status failed: ${(exc as Error).message ?? exc}`);
   }

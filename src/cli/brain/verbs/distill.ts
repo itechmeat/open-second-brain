@@ -15,6 +15,7 @@
  * Exit codes: 0 on success, 1 on an operational failure, 2 on usage errors.
  */
 
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../core/runtime/markdown-neutralize-mode.ts";
 import { readFileSync } from "node:fs";
 
 import {
@@ -217,6 +218,7 @@ export async function cmdBrainDistill(argv: string[]): Promise<number> {
         agent: resolveBrainAgent(flags, config),
         now: new Date(),
         strictQuotes: flags["strict-quotes"] === true,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       },
     );
     if (flags["json"]) {

@@ -21,6 +21,7 @@ import { runDoctor } from "../../../src/core/brain/doctor.ts";
 import { PRIVACY_MARKER_UNSTAMPED_CODE } from "../../../src/core/brain/doctor/privacy-marker-check.ts";
 import { planPrivacyMarkerRestamp } from "../../../src/core/brain/privacy-marker-restamp.ts";
 import { resetVaultIdentityPins } from "../../../src/core/brain/vault-identity.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let tmp: string;
 let vault: string;
@@ -47,7 +48,9 @@ afterEach(() => {
 });
 
 async function findings() {
-  const report = await runDoctor(vault);
+  const report = await runDoctor(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+  });
   return report.warnings.filter((i) => i.code === PRIVACY_MARKER_UNSTAMPED_CODE);
 }
 

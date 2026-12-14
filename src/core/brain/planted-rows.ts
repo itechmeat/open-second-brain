@@ -90,6 +90,7 @@ import { BRAIN_SOURCE_KIND } from "./ingest/ingest.ts";
 import { BRAIN_DISTILLATION_KIND } from "./distill/claim.ts";
 import { BRAIN_ENTITY_KIND, BRAIN_ENTITY_STATUS } from "./entities/types.ts";
 import { PROVENANCE_LEVELS } from "./provenance/provenance.ts";
+import { MARKDOWN_MARKER_GRAMMAR } from "./inline.ts";
 import { fencedLineMask } from "./source-links.ts";
 import {
   MARKDOWN_STRUCTURE_KIND,
@@ -506,7 +507,7 @@ export function planPlantedRows(
       // audit cannot scan is a page it does not name, never a throw.
       continue;
     }
-    const matches = detectMarkdownStructure(body);
+    const matches = detectMarkdownStructure(body, MARKDOWN_MARKER_GRAMMAR);
     const lane = inThirdPartyLane(page.metadata);
     const scoped = lane ? matches : matches.filter((m) => ALWAYS_PLANTED_KINDS.has(m.kind));
     const live = excludeWriterAuthoredRows(page.metadata, body, scoped);

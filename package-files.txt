@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 8633356 bytes
-# Maximum unpacked size: 29289534 bytes
+# Maximum packed size: 8656876 bytes
+# Maximum unpacked size: 29361722 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -1425,6 +1425,8 @@ src/core/fs/git-discovery.ts
 src/core/fs/ignore.ts
 src/core/fs/index.ts
 src/core/fs/module.json
+src/core/fs/unexaminable.ts
+src/core/fs/vault-layout.ts
 src/core/graph/agent-scope.ts
 src/core/graph/frontmatter-relations.ts
 src/core/graph/mcp-config.ts
@@ -1613,6 +1615,7 @@ src/core/route-scope.ts
 src/core/runtime/collect-garbage.ts
 src/core/runtime/connection-context.ts
 src/core/runtime/host-facts.ts
+src/core/runtime/markdown-neutralize-mode.ts
 src/core/runtime/owner-acl.ts
 src/core/runtime/process-alive.ts
 src/core/runtime/process-identity.ts
@@ -1998,10 +2001,14 @@ src/core/surface/skill-offer.ts
 src/core/surface/skills-dir.ts
 src/core/surface/skills.ts
 src/core/tags.ts
+src/core/text/fenced-lines.ts
+src/core/text/frontmatter.ts
 src/core/text/index.ts
 src/core/text/module.json
 src/core/text/nearest-name.ts
 src/core/text/normalize.ts
+src/core/text/scoped-key.ts
+src/core/text/slug.ts
 src/core/topics/actions.ts
 src/core/topics/candidates.ts
 src/core/topics/constants.ts

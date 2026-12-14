@@ -16,6 +16,7 @@ import { join } from "node:path";
 import { runCli } from "../helpers/run-cli.ts";
 import { writeCaptureNote } from "../../src/core/brain/capture/capture-note.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/markdown-neutralize-mode.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -69,10 +70,12 @@ test("a $secret: token reference resolves through the vault's custody store", as
 
 test("catchup renders staged captures without needing a token or network", async () => {
   writeCaptureNote(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     body: "first captured idea",
     provenance: { source: "telegram", sender: "100", capturedAt: "2026-07-19T12:00:01Z" },
   });
   writeCaptureNote(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     body: "second captured idea",
     provenance: { source: "telegram", sender: "100", capturedAt: "2026-07-19T12:00:02Z" },
   });

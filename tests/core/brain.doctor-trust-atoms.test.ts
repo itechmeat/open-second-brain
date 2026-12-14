@@ -15,6 +15,7 @@ import { brainConfigPath, brainDirs } from "../../src/core/brain/paths.ts";
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../../src/core/brain/config-template.ts";
 import { writeVaultIdentity } from "../../src/core/brain/vault-identity.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let tmp: string;
 
@@ -45,7 +46,9 @@ afterEach(() => {
 
 describe("RunDoctorResult trust-layer atoms", () => {
   test("clean vault: legacy fields empty, trust verdict computed by C4", () => {
-    const result = runDoctor(tmp);
+    const result = runDoctor(tmp, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     // Old surface unchanged.
     expect(result.warnings).toEqual([]);
     expect(result.errors).toEqual([]);
@@ -59,7 +62,9 @@ describe("RunDoctorResult trust-layer atoms", () => {
   });
 
   test("frozen result", () => {
-    const result = runDoctor(tmp);
+    const result = runDoctor(tmp, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(Object.isFrozen(result)).toBe(true);
   });
 });

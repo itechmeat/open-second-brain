@@ -18,6 +18,7 @@ import { MCPServer } from "../../src/mcp/server.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/markdown-neutralize-mode.ts";
 
 const SOURCE = "imports/benchmark.md";
 const NOW = new Date("2026-06-01T00:00:00Z");
@@ -49,7 +50,11 @@ function fixture(reach?: TransportReach): Fixture {
       summary: "Benchmark import summary.",
       extraction: { entities: [{ category: "concept", name: "BenchWidget" }] },
     },
-    { agent: "tester", now: NOW },
+    {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "tester",
+      now: NOW,
+    },
   );
   return {
     vault,

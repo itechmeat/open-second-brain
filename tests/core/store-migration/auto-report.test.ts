@@ -37,6 +37,7 @@ import {
   makeMigrationBench,
   type MigrationBench,
 } from "./fixtures/migration-env.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 const AUTO_ENV = "OPEN_SECOND_BRAIN_AUTO_STORE_MIGRATION";
 /** A fixed clock: the report reads it, never advances it. */
@@ -101,7 +102,12 @@ describe("autoMigrationReport", () => {
           try {
             seen = {
               report: autoMigrationReport({ vault: bench.vault, now: claimedAt }),
-              doctor: JSON.stringify(runDoctor(bench.vault, { now: claimedAt })),
+              doctor: JSON.stringify(
+                runDoctor(bench.vault, {
+                  readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+                  now: claimedAt,
+                }),
+              ),
             };
           } finally {
             releaseAutoMigrationLock(bench.vault, token!);
@@ -197,7 +203,10 @@ function stopAfterSwitch(step: string): void {
 }
 
 const doctorFindings = () => {
-  const result = runDoctor(bench.vault, { now: NOW });
+  const result = runDoctor(bench.vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    now: NOW,
+  });
   return [...result.warnings, ...(result.uncertain ?? [])];
 };
 
@@ -227,9 +236,10 @@ describe("a switched machine whose vault is not bound", () => {
         manualCommand: "o2b brain migrate-store",
         now: NOW,
       });
-      const warning = runDoctor(bench.vault, { now: NOW }).warnings.find(
-        (w) => w.code === STORE_MIGRATION_FAILED_CODE,
-      );
+      const warning = runDoctor(bench.vault, {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        now: NOW,
+      }).warnings.find((w) => w.code === STORE_MIGRATION_FAILED_CODE);
       expect([step, warning?.message.includes("the disk is full")]).toEqual([step, true]);
       bench.cleanup();
       bench = makeMigrationBench("o2b-auto-report-");

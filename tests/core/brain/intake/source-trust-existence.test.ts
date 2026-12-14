@@ -50,6 +50,7 @@ import {
   SOURCE_CONTENT_HASH_FRONTMATTER_KEY,
 } from "../../../../src/core/brain/trust/untrusted-provenance.ts";
 import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let vault: string;
 let configHome: string;
@@ -196,6 +197,7 @@ describe("classifySourceTrust - the lane without the bytes", () => {
 describe("intakeExtraction - the verdict follows the bytes", () => {
   function intake(source: string): void {
     intakeExtraction(vault, EXTRACTION, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "ingest-agent",
       now: NOW,
       provenance: { level: "stated", sources: [`[[${source}]]`], premises: [] },
@@ -220,6 +222,7 @@ describe("intakeExtraction - the verdict follows the bytes", () => {
   test("the verdict is returned to the caller rather than recomputed by it", () => {
     seed(SOURCE);
     const res = intakeExtraction(vault, EXTRACTION, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "ingest-agent",
       now: NOW,
       provenance: { level: "stated", sources: [`[[${SOURCE}]]`], premises: [] },
@@ -236,6 +239,7 @@ describe("intakeExtraction - the verdict follows the bytes", () => {
     seed(SOURCE);
     seed("Articles/huge.md", "x".repeat(SOURCE_HASH_MAX_BYTES + 1));
     intakeExtraction(vault, EXTRACTION, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "ingest-agent",
       now: NOW,
       provenance: {
@@ -253,6 +257,7 @@ describe("intakeExtraction - the verdict follows the bytes", () => {
   test("an intake citing no source at all is refused, and writes nothing", () => {
     expect(() =>
       intakeExtraction(vault, EXTRACTION, {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "ingest-agent",
         now: NOW,
         provenance: { level: "stated", sources: [], premises: [] },

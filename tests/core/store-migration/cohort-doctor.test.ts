@@ -25,6 +25,7 @@ import { runMigration } from "../../../src/core/store-migration/migrate.ts";
 import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import { setSilenceDays } from "./fixtures/silence.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 // Tests here run full migrations and the doctor, seconds each on a loaded
 // machine; see tests/helpers/cli-timeout.ts.
@@ -56,7 +57,10 @@ function migrated(): Machine {
 describe("doctor on the migration cohort", () => {
   test("lists each device: switched, pending with its date, retired by silence with the threshold", () => {
     const a = migrated();
-    const result = runDoctor(a.vault, { now: NOW });
+    const result = runDoctor(a.vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      now: NOW,
+    });
     const pending = (result.uncertain ?? []).find((u) => u.code === LEGACY_DEVICES_PENDING_CODE);
     expect(pending?.message).toContain("dev-b still writes the legacy Brain/ tree");
     expect(pending?.message).toContain("dev-a switched");
@@ -72,7 +76,10 @@ describe("doctor on the migration cohort", () => {
   test("nothing pending: advice that the tree can leave the vault, with the command", () => {
     const a = migrated();
     setSilenceDays(a, 10);
-    const result = runDoctor(a.vault, { now: NOW });
+    const result = runDoctor(a.vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      now: NOW,
+    });
     const uncertain = result.uncertain ?? [];
     expect(uncertain.map((u) => u.code)).not.toContain(LEGACY_DEVICES_PENDING_CODE);
     const leave = uncertain.find((u) => u.code === LEGACY_TREE_CAN_LEAVE_CODE);
@@ -87,7 +94,11 @@ describe("doctor on the migration cohort", () => {
   test("a device retired by silence that writes again shows pending again", () => {
     const a = migrated();
     setSilenceDays(a, 10);
-    const before = runDoctor(a.vault, { now: NOW }).uncertain ?? [];
+    const before =
+      runDoctor(a.vault, {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        now: NOW,
+      }).uncertain ?? [];
     expect(before.map((u) => u.code)).not.toContain(LEGACY_DEVICES_PENDING_CODE);
     expect(before.find((u) => u.code === LEGACY_TREE_CAN_LEAVE_CODE)?.message).toContain(
       "dev-c retired by silence (last evidence 2026-09-01",
@@ -96,7 +107,11 @@ describe("doctor on the migration cohort", () => {
       "Brain/log/2026-11-18.dev-c.jsonl",
       `${JSON.stringify({ ts: "2026-11-18T09:00:00Z", event_type: "note", text: "back" })}\n`,
     );
-    const uncertain = runDoctor(a.vault, { now: NOW }).uncertain ?? [];
+    const uncertain =
+      runDoctor(a.vault, {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        now: NOW,
+      }).uncertain ?? [];
     const pending = uncertain.find((u) => u.code === LEGACY_DEVICES_PENDING_CODE);
     expect(pending?.message).toContain("dev-c pending (last evidence 2026-11-18)");
     expect(uncertain.map((u) => u.code)).not.toContain(LEGACY_TREE_CAN_LEAVE_CODE);

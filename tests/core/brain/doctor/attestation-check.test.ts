@@ -47,6 +47,7 @@ import { acquireLogLock, appendLogEvent } from "../../../../src/core/brain/log.t
 import { brainDirs } from "../../../../src/core/brain/paths.ts";
 import { writeVaultIdentity } from "../../../../src/core/brain/vault-identity.ts";
 import { useUnshardedLegacyLog } from "../../../helpers/device-id.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 // The legacy day log and ledgers are read under their un-sharded names.
 useUnshardedLegacyLog();
@@ -84,6 +85,7 @@ function append(count: number): void {
 
 function fixtureContext(now: Date): DoctorCheckContext {
   return {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     vault,
     now,
     config: undefined,

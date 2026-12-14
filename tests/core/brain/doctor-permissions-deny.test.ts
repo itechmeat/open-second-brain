@@ -28,6 +28,7 @@ import {
   PERMISSIONS_UNREADABLE_CODE,
 } from "../../../src/core/brain/doctor/permissions-check.ts";
 import type { DoctorCheckContext, DoctorFindings } from "../../../src/core/brain/doctor/check.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let vault: string;
 let savedAgentName: string | undefined;
@@ -51,6 +52,7 @@ function writeDoc(text: string): void {
 
 function context(): DoctorCheckContext {
   return {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     vault,
     now: new Date("2026-06-05T12:00:00Z"),
     config: undefined,

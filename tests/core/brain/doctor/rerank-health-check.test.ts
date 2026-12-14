@@ -34,6 +34,7 @@ import {
   EMBEDDING_SUNSET_SURVEY_HORIZON_DAYS,
   type EmbeddingSunsetSurvey,
 } from "../../../../src/core/search/embeddings/sunset.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const NOW = new Date("2026-06-01T00:00:00.000Z");
@@ -353,7 +354,11 @@ describe("the check is config-only and registered", () => {
 
   test("the doctor pass runs it", () => {
     configure({ baseUrl: null });
-    const result = runDoctor(vault, { now: NOW, configPath });
+    const result = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      now: NOW,
+      configPath,
+    });
     expect(result.errors.map((e) => e.code)).toContain(RERANK_ENDPOINT_UNCONFIGURED_CODE);
   });
 

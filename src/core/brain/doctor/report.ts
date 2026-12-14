@@ -9,6 +9,7 @@
 import type { TransportReach } from "../../graph/transport-reach.ts";
 import type { UncertainEntry } from "../../integrity/index.ts";
 import type { SemanticHealthReport } from "../health/reconcile.ts";
+import type { MarkdownNeutralizeMode } from "../text/neutralize-markdown.ts";
 import type { DoctorIssue, InstructionFileCeilingWarning, TrustVerdict } from "../types.ts";
 
 export interface RunDoctorOptions {
@@ -79,6 +80,13 @@ export interface RunDoctorOptions {
    * Omitted, the ones this installation ships, assembled for this pass.
    */
   readonly installationChecks?: import("./check.ts").InstallationChecks;
+  /**
+   * Reads the mode of the write-time markdown neutralization gate, which
+   * the planted-rows finding words itself by, supplied by the entry code
+   * that runs the pass (`runtime/markdown-neutralize-mode.ts`); the pass
+   * reads no process state for it.
+   */
+  readonly readMarkdownNeutralizeMode: () => MarkdownNeutralizeMode;
 }
 
 /**

@@ -29,6 +29,7 @@ import {
 import { planBatches } from "../../../../src/core/brain/ingest/batch-plan.ts";
 import { deleteBySource } from "../../../../src/core/brain/source-cleanup.ts";
 import { acquireLockSync, LOCK_WAIT_BUDGET_ENV } from "../../../../src/core/brain/sync-lockfile.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let vault: string;
 let configHome: string;
@@ -638,7 +639,11 @@ describe("ingestSource integration", () => {
       extraction,
     };
 
-    const first = ingestSource(vault, input, { agent: "claude", now: NOW });
+    const first = ingestSource(vault, input, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+    });
     const summaryAbs = join(vault, first.summaryPath);
 
     // The manifest now records the source's content hash.
@@ -648,12 +653,20 @@ describe("ingestSource integration", () => {
     // Second ingest reaches steady state: the entity created by the first pass
     // now already exists, so it moves into the connections list — a legitimate
     // body change. Capture the steady-state bytes AFTER this pass.
-    ingestSource(vault, input, { agent: "claude", now: NOW });
+    ingestSource(vault, input, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+    });
     const steadyBytes = readFileSync(summaryAbs, "utf8");
 
     // A further re-ingest of the byte-identical source is a true no-op: the
     // summary page is not rewritten (bytes only change when they would differ).
-    ingestSource(vault, input, { agent: "claude", now: NOW });
+    ingestSource(vault, input, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+    });
     expect(readFileSync(summaryAbs, "utf8")).toBe(steadyBytes);
   });
 
@@ -662,7 +675,11 @@ describe("ingestSource integration", () => {
     ingestSource(
       vault,
       { sourcePath: "https://example.com/post", summary: "s", extraction },
-      { agent: "claude", now: NOW },
+      {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        agent: "claude",
+        now: NOW,
+      },
     );
     expect(readManifest(vault).entries).toEqual({});
   });

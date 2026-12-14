@@ -51,6 +51,7 @@ import {
 } from "../../../src/core/brain/pending/pending-lanes.ts";
 import { REVIEW_LANE } from "../../../src/core/brain/write-gate.ts";
 import { WriteRefusedError } from "../../../src/core/brain/write-disposition.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let vault: string;
 let configHome: string;
@@ -76,6 +77,7 @@ function seed(rel: string): void {
 function opts(overrides: Partial<IntakeOptions> = {}): IntakeOptions {
   seed(SOURCE);
   return {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     agent: "ingest-agent",
     now: NOW,
     provenance: { level: "stated", sources: [`[[${SOURCE}]]`], premises: [] },
@@ -107,7 +109,10 @@ afterEach(() => {
 
 describe("intakeExtraction under a stage disposition", () => {
   test("created entity pages stage into review instead of publishing", () => {
-    const res = intakeExtraction(vault, SAMPLE, opts({ disposition: "stage" }));
+    const res = intakeExtraction(vault, SAMPLE, {
+      ...opts({ disposition: "stage" }),
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(res.entitiesCreated).toHaveLength(2);
     // Nothing published: the canonical registry cannot see the pages.
     expect(listEntities(vault, { category: "concept" })).toHaveLength(0);
@@ -129,7 +134,10 @@ describe("intakeExtraction under a stage disposition", () => {
   });
 
   test("applying the staged entry publishes the page verbatim at its canonical path", () => {
-    const res = intakeExtraction(vault, SAMPLE, opts({ disposition: "stage" }));
+    const res = intakeExtraction(vault, SAMPLE, {
+      ...opts({ disposition: "stage" }),
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     const staged = res.stagedEntityPages?.find((s) => s.entityId === res.entitiesCreated[0]);
     expect(staged).toBeDefined();
     const stagedBytes = readFileSync(
@@ -149,7 +157,10 @@ describe("intakeExtraction under a stage disposition", () => {
   });
 
   test("the staged bytes are byte-identical to a publish-disposition intake", () => {
-    const staged = intakeExtraction(vault, SAMPLE, opts({ disposition: "stage" }));
+    const staged = intakeExtraction(vault, SAMPLE, {
+      ...opts({ disposition: "stage" }),
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     const stagedEntry = staged.stagedEntityPages?.[0];
     expect(stagedEntry).toBeDefined();
     const stagedBytes = readFileSync(
@@ -167,6 +178,7 @@ describe("intakeExtraction under a stage disposition", () => {
       mkdirSync(join(abs, ".."), { recursive: true });
       writeFileSync(abs, `bytes of ${SOURCE}\n`, "utf8");
       intakeExtraction(controlVault, SAMPLE, {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "ingest-agent",
         now: NOW,
         provenance: { level: "stated", sources: [`[[${SOURCE}]]`], premises: [] },
@@ -181,11 +193,17 @@ describe("intakeExtraction under a stage disposition", () => {
   });
 
   test("the update arm is untouched: an updated page stays published", () => {
-    intakeExtraction(vault, SAMPLE, opts());
+    intakeExtraction(vault, SAMPLE, {
+      ...opts(),
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     const before = listEntities(vault, { category: "concept" })
       .map((e) => e.id)
       .toSorted();
-    const res = intakeExtraction(vault, SAMPLE, opts({ disposition: "stage" }));
+    const res = intakeExtraction(vault, SAMPLE, {
+      ...opts({ disposition: "stage" }),
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(res.entitiesCreated).toHaveLength(0);
     expect(res.entitiesUpdated).toHaveLength(2);
     expect(res.stagedEntityPages).toBeUndefined();
@@ -198,7 +216,10 @@ describe("intakeExtraction under a stage disposition", () => {
   });
 
   test("an absent disposition keeps the publish arm byte-identical", () => {
-    const res = intakeExtraction(vault, SAMPLE, opts());
+    const res = intakeExtraction(vault, SAMPLE, {
+      ...opts(),
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(res.stagedEntityPages).toBeUndefined();
     expect(listEntities(vault, { category: "concept" })).toHaveLength(2);
     expect(listPendingLane(vault, REVIEW_LANE.notes).entries).toHaveLength(0);
@@ -209,7 +230,10 @@ describe("intakeExtraction under a stage disposition", () => {
       intakeExtraction(
         vault,
         { entities: [{ category: "concept", name: "" }] },
-        opts({ disposition: "stage" }),
+        {
+          ...opts({ disposition: "stage" }),
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        },
       ),
     ).toThrow(IntakeValidationError);
     expect(listPendingLane(vault, REVIEW_LANE.notes).entries).toHaveLength(0);
@@ -238,7 +262,11 @@ describe("the manifest row owes the disposition verdict too", () => {
     const res = ingestSource(
       vault,
       { sourcePath: SOURCE, summary: "A summary.", extraction: SAMPLE },
-      { agent: "ingest-agent", now: NOW },
+      {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        agent: "ingest-agent",
+        now: NOW,
+      },
     );
     // The stage arm engaged: the summary went to the review queue.
     expect(res.staged).toBe(true);
@@ -261,7 +289,11 @@ describe("the manifest row owes the disposition verdict too", () => {
     const res = ingestSource(
       vault,
       { sourcePath: SOURCE, summary: "A summary.", extraction: SAMPLE },
-      { agent: "ingest-agent", now: NOW },
+      {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        agent: "ingest-agent",
+        now: NOW,
+      },
     );
     // The stage arm engaged for the summary page.
     expect(res.staged).toBe(true);
@@ -288,7 +320,11 @@ describe("the manifest row owes the disposition verdict too", () => {
     const res = ingestSource(
       vault,
       { sourcePath: SOURCE, summary: "A summary.", extraction: SAMPLE },
-      { agent: "ingest-agent", now: NOW },
+      {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        agent: "ingest-agent",
+        now: NOW,
+      },
     );
     expect(res.staged).toBeUndefined();
     const manifest = readFileSync(
@@ -327,7 +363,10 @@ describe("a refused label does not abort the intake batch (review M4)", () => {
     seedLexicon(
       "Notes about the setup. The runner kept notes. Notes ran, notes ran. Restaking wraps staking. Restaking compounds. Restaking again.",
     );
-    const res = intakeExtraction(vault, JUNK_BATCH, opts());
+    const res = intakeExtraction(vault, JUNK_BATCH, {
+      ...opts(),
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     // The refused label is skipped and counted - it never aborts the batch.
     expect(res.entitiesSkipped).toBe(1);
     expect(res.entitiesCreated).toHaveLength(2);
@@ -352,7 +391,7 @@ describe("a refused label does not abort the intake batch (review M4)", () => {
         ],
         relations: [{ from: "Restaking", relation: "related", to: "Notes" }],
       },
-      opts(),
+      { ...opts(), readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess },
     );
     expect(res.entitiesSkipped).toBe(1);
     expect(res.entitiesCreated).toHaveLength(1);
@@ -366,8 +405,14 @@ describe("a refused label does not abort the intake batch (review M4)", () => {
     seedLexicon(
       "Notes about the setup. The runner kept notes. Notes ran, notes ran. Restaking wraps staking. Restaking compounds. Restaking again.",
     );
-    const first = intakeExtraction(vault, JUNK_BATCH, opts());
-    const second = intakeExtraction(vault, JUNK_BATCH, opts({ now: LATER }));
+    const first = intakeExtraction(vault, JUNK_BATCH, {
+      ...opts(),
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
+    const second = intakeExtraction(vault, JUNK_BATCH, {
+      ...opts({ now: LATER }),
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(second.entitiesCreated).toHaveLength(0);
     expect(second.entitiesUpdated).toHaveLength(2);
     expect(second.entitiesSkipped).toBe(1);
@@ -390,7 +435,7 @@ describe("a refused label does not abort the intake batch (review M4)", () => {
             { category: "concept", name: "Restaking" },
           ],
         },
-        opts(),
+        { ...opts(), readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess },
       ),
     ).toThrow(/invalid entity label/);
     expect(listEntities(vault, { category: "concept" })).toHaveLength(0);
@@ -414,8 +459,15 @@ describe("staged intake defers relations into published pages (review M13)", () 
   };
 
   function stageValidatorsToRestaking(): IntakeResult {
-    intakeExtraction(vault, { entities: [{ category: "concept", name: "Validators" }] }, opts());
-    return intakeExtraction(vault, ANCHORED_BATCH, opts({ disposition: "stage" }));
+    intakeExtraction(
+      vault,
+      { entities: [{ category: "concept", name: "Validators" }] },
+      { ...opts(), readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess },
+    );
+    return intakeExtraction(vault, ANCHORED_BATCH, {
+      ...opts({ disposition: "stage" }),
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
   }
 
   test("a relation from a published entity into a staged one writes no dangling link", () => {
@@ -436,7 +488,10 @@ describe("staged intake defers relations into published pages (review M13)", () 
   test("a relation between two created pages still rides the staged bytes", () => {
     // Both endpoints stage together, so the edge is written before staging
     // exactly as before - it publishes with the pages it lives on.
-    const res = intakeExtraction(vault, SAMPLE, opts({ disposition: "stage" }));
+    const res = intakeExtraction(vault, SAMPLE, {
+      ...opts({ disposition: "stage" }),
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(res.deferredRelations).toBeUndefined();
     expect(res.relationsApplied).toBe(1);
   });
@@ -449,7 +504,10 @@ describe("staged intake defers relations into published pages (review M13)", () 
     // The same extraction again - the re-run the held-back manifest row
     // guarantees. Both endpoints are published now, so nothing is deferred
     // and the edge lands on the published page.
-    const rerun = intakeExtraction(vault, ANCHORED_BATCH, opts({ disposition: "stage" }));
+    const rerun = intakeExtraction(vault, ANCHORED_BATCH, {
+      ...opts({ disposition: "stage" }),
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(rerun.entitiesCreated).toHaveLength(0);
     expect(rerun.deferredRelations).toBeUndefined();
     expect(rerun.relationsApplied).toBe(1);
@@ -460,9 +518,15 @@ describe("staged intake defers relations into published pages (review M13)", () 
   });
 
   test("a re-ingest while the staged pages are still pending dedupes onto the open entries", () => {
-    const first = intakeExtraction(vault, SAMPLE, opts({ disposition: "stage" }));
+    const first = intakeExtraction(vault, SAMPLE, {
+      ...opts({ disposition: "stage" }),
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     // A different day, so a duplicate staging would carry a different id.
-    const second = intakeExtraction(vault, SAMPLE, opts({ now: LATER, disposition: "stage" }));
+    const second = intakeExtraction(vault, SAMPLE, {
+      ...opts({ now: LATER, disposition: "stage" }),
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     // One open entry per publish target - not a second pair.
     const entries = listPendingLane(vault, REVIEW_LANE.notes).entries;
     expect(entries).toHaveLength(2);
@@ -488,7 +552,11 @@ describe("the deny arm publishes nothing (pinned at the ingest pipeline)", () =>
       ingestSource(
         vault,
         { sourcePath: SOURCE, summary: "A summary.", extraction: SAMPLE },
-        { agent: "ingest-agent", now: NOW },
+        {
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          agent: "ingest-agent",
+          now: NOW,
+        },
       ),
     ).toThrow(WriteRefusedError);
     // No summary page, no entity page, no manifest row, no queue entry.

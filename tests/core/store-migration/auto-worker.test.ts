@@ -102,6 +102,7 @@ import {
   makeMigrationBench,
   type MigrationBench,
 } from "./fixtures/migration-env.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 const KILL_CHILD = join(import.meta.dir, "fixtures", "kill-child.ts");
 
@@ -707,7 +708,10 @@ describe("a machine the operator rolled back", () => {
     migrateAndRollBack();
     for (const setting of ["true", "false"]) {
       process.env[AUTO_ENV] = setting;
-      const result = runDoctor(bench.vault, { now: new Date() });
+      const result = runDoctor(bench.vault, {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        now: new Date(),
+      });
       const finding = [...result.warnings, ...(result.uncertain ?? [])].find(
         (f) => f.code === MIGRATION_AVAILABLE_CODE,
       );
@@ -827,7 +831,10 @@ describe("a rollback that failed after it cleared the switch", () => {
     expect(report.state).toBe(AUTO_MIGRATION_STATE.failed);
     expect(report.manualCommand).toBe(ROLLBACK_COMMAND);
     expect(report.message).toContain("a rollback of this vault began and did not finish");
-    const result = runDoctor(bench.vault, { now: new Date() });
+    const result = runDoctor(bench.vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      now: new Date(),
+    });
     const said = [...result.warnings, ...(result.uncertain ?? [])].map((f) => f.message);
     expect(said).toEqual(expect.arrayContaining([expect.stringContaining(ROLLBACK_COMMAND)]));
 
@@ -930,7 +937,10 @@ describe("a rollback that failed before it cleared the switch", () => {
     expect(readAutoMigrationFailure(bench.vault)?.error).toContain(STAY_ON_STORE);
     forgetMachineStateCache();
     expect(autoMigrationReport({ vault: bench.vault }).message).toContain(STAY_ON_STORE);
-    const doctorBefore = runDoctor(bench.vault, { now: new Date() });
+    const doctorBefore = runDoctor(bench.vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      now: new Date(),
+    });
     expect(
       [...doctorBefore.warnings, ...(doctorBefore.uncertain ?? [])].map((f) => f.message),
     ).toEqual(expect.arrayContaining([expect.stringContaining(STAY_ON_STORE)]));
@@ -952,7 +962,10 @@ describe("a rollback that failed before it cleared the switch", () => {
     const report = autoMigrationReport({ vault: bench.vault });
     expect(report.state).toBe(AUTO_MIGRATION_STATE.done);
     expect(JSON.stringify(report)).not.toContain("rollback");
-    const doctor = runDoctor(bench.vault, { now: new Date() });
+    const doctor = runDoctor(bench.vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      now: new Date(),
+    });
     const said = [...doctor.warnings, ...(doctor.uncertain ?? [])].filter(
       (f) => f.code === MIGRATION_AVAILABLE_CODE || f.message.includes("rollback"),
     );

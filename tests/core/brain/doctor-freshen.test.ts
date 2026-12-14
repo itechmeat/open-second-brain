@@ -16,6 +16,7 @@ import { resolveSearchConfig } from "../../../src/core/search/index.ts";
 import { MCPServer } from "../../../src/mcp/server.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -53,9 +54,10 @@ function failures(n: number): void {
 }
 
 function freshenWarnings() {
-  return runDoctor(vault, { dbPath: join(derived, "brain.sqlite") }).warnings.filter(
-    (w) => w.code === "freshen-failing",
-  );
+  return runDoctor(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    dbPath: join(derived, "brain.sqlite"),
+  }).warnings.filter((w) => w.code === "freshen-failing");
 }
 
 test("three failed background runs in a row are a warning naming the last error", () => {

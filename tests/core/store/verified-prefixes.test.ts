@@ -53,6 +53,7 @@ import {
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { switchDevice } from "../brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "./fixtures/store-env.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 // The concurrency case spawns processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -735,7 +736,14 @@ describe("the process-local scope (withVerifiedOnce)", () => {
     const path = append(env, 0, 10);
     changeByte(path, "event 3", "event X");
     const before = verifiedPrefixStats();
-    const reports = withVerifiedOnce(() => [runDoctor(env!.vault), runDoctor(env!.vault)]);
+    const reports = withVerifiedOnce(() => [
+      runDoctor(env!.vault, {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      }),
+      runDoctor(env!.vault, {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      }),
+    ]);
     const inScope = verifiedPrefixStats();
     for (const report of reports) {
       const corrupt = report.errors.filter((e) => e.code === STORE_SHARD_CORRUPT_LINE_CODE);
@@ -746,8 +754,14 @@ describe("the process-local scope (withVerifiedOnce)", () => {
     // The corrupt shard is never remembered: each of the three passes
     // verified its 10 lines again, inside the scope and out of it.
     expect(inScope.verifiedLines - before.verifiedLines).toBeGreaterThanOrEqual(20);
-    runDoctor(env.vault);
-    expect(JSON.stringify(runDoctor(env.vault))).toBe(JSON.stringify(reports[0]));
+    runDoctor(env.vault, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess });
+    expect(
+      JSON.stringify(
+        runDoctor(env.vault, {
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        }),
+      ),
+    ).toBe(JSON.stringify(reports[0]));
     expect(verifiedPrefixStats().verifiedLines - inScope.verifiedLines).toBeGreaterThanOrEqual(20);
     expect(memoryFiles(env)).toEqual([]);
   });
@@ -757,20 +771,46 @@ describe("the process-local scope (withVerifiedOnce)", () => {
     switchDevice(env.storeRoot);
     append(env, 0, 30);
     // A clean store: the second snapshot trusts what the first verified.
-    const plain = JSON.stringify(await buildOperatorSnapshot(env.vault, { doctorPass: runDoctor }));
+    const plain = JSON.stringify(
+      await buildOperatorSnapshot(env.vault, {
+        doctorPass: (target, options) =>
+          runDoctor(target, {
+            ...options,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          }),
+      }),
+    );
     // Every build is one scope, and one snapshot reads the log shard more
     // than once, so each build verifies the store once and trusts the rest.
     const plainStart = counts();
-    const outside = await buildOperatorSnapshot(env.vault, { doctorPass: runDoctor });
+    const outside = await buildOperatorSnapshot(env.vault, {
+      doctorPass: (target, options) =>
+        runDoctor(target, {
+          ...options,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        }),
+    });
     const plainDelta = between(plainStart, counts());
     const firstStart = counts();
     const first = await withVerifiedOnceAsync(() =>
-      buildOperatorSnapshot(env!.vault, { doctorPass: runDoctor }),
+      buildOperatorSnapshot(env!.vault, {
+        doctorPass: (target, options) =>
+          runDoctor(target, {
+            ...options,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          }),
+      }),
     );
     const firstDelta = between(firstStart, counts());
     const secondStart = counts();
     const second = await withVerifiedOnceAsync(() =>
-      buildOperatorSnapshot(env!.vault, { doctorPass: runDoctor }),
+      buildOperatorSnapshot(env!.vault, {
+        doctorPass: (target, options) =>
+          runDoctor(target, {
+            ...options,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          }),
+      }),
     );
     const secondDelta = between(secondStart, counts());
     expect(firstDelta.trusted).toBeGreaterThan(0);
@@ -786,10 +826,22 @@ describe("the process-local scope (withVerifiedOnce)", () => {
     const path = append(env, 30, 5);
     changeByte(path, "event 3", "event X");
     const corruptPlain = JSON.stringify(
-      await buildOperatorSnapshot(env.vault, { doctorPass: runDoctor }),
+      await buildOperatorSnapshot(env.vault, {
+        doctorPass: (target, options) =>
+          runDoctor(target, {
+            ...options,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          }),
+      }),
     );
     const scoped = await withVerifiedOnceAsync(() =>
-      buildOperatorSnapshot(env!.vault, { doctorPass: runDoctor }),
+      buildOperatorSnapshot(env!.vault, {
+        doctorPass: (target, options) =>
+          runDoctor(target, {
+            ...options,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          }),
+      }),
     );
     expect(JSON.stringify(scoped)).toBe(corruptPlain);
     expect(memoryFiles(env)).toEqual([]);

@@ -14,6 +14,7 @@
  * O2B never matches a natural-language entity-type word list.
  */
 
+import { resolveMarkdownNeutralizeModeForProcess } from "../../core/runtime/markdown-neutralize-mode.ts";
 import { intakeExtraction, IntakeValidationError } from "../../core/brain/intake/extract-intake.ts";
 import { resolveAgentName } from "../../core/config.ts";
 import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
@@ -46,6 +47,7 @@ async function toolBrainIntakeEntities(
       provenance: parsed.provenance,
       // A page the caller may not read at its reach answers as an absent one.
       readable: readableAtContextReach(ctx),
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     return {
       entities_created: [...result.entitiesCreated],

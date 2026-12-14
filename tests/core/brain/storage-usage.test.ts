@@ -50,6 +50,7 @@ import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../../helpers/platform.ts";
 import { machineStateRoot } from "../../../src/core/state/machine-state.ts";
 import { makeStoreEnv } from "../store/fixtures/store-env.ts";
 import { switchDevice } from "./store-only/fixtures.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let vault: string;
 
@@ -357,6 +358,7 @@ describe("the configured store location", () => {
     const out: DoctorFindings = { issues: [], uncertain: [] };
     storageCapacityCheck.run(
       {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         vault,
         now: NOW,
         config: { schema_version: 1, storage: { cap_bytes: 10_000 } } as BrainConfig,

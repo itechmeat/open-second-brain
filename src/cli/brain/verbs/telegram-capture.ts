@@ -12,6 +12,7 @@
  *               neither a token nor the network.
  */
 
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../core/runtime/markdown-neutralize-mode.ts";
 import { resolveTelegramBotToken, resolveTelegramCaptureAllowlist } from "../../../core/config.ts";
 import {
   createFetchTelegramTransport,
@@ -68,6 +69,7 @@ export async function cmdBrainTelegramCapture(argv: string[]): Promise<number> {
       agent,
       now: () => new Date(),
       shouldStop: () => stop,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     ok(
       `telegram-capture: handled ${result.decisions.length} update(s) over ${result.cycles} cycle(s)`,

@@ -24,6 +24,7 @@ import { writePreference } from "../../../src/core/brain/preference.ts";
 import { runMigration } from "../../../src/core/store-migration/migrate.ts";
 import { makeFleet, type Fleet } from "../store-migration/fixtures/fleet.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 // A full migration and two doctor passes, seconds on a loaded machine.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -72,7 +73,10 @@ test("the archived tree is not walked or judged; the store and the cohort still 
     evidenced_by: ["[[sig-never-existed]]"],
   });
 
-  const result = runDoctor(a.vault, { now: NOW });
+  const result = runDoctor(a.vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    now: NOW,
+  });
   // Store records report under their page's path; nothing names the log.
   expect(reportedPaths(result).filter((path) => path.startsWith(log))).toEqual([]);
   expect(result.warnings.map((w) => w.code)).not.toContain("removed-tool-reference");
@@ -99,7 +103,9 @@ test("the archived pass names a live token minted under a placeholder agent name
   // The token map a reader of the switched vault reads: the per-vault map
   // until a writer first writes the device copy.
   plantAgentToken(vault, "mcp_token_codex", "codex");
-  const result = runDoctor(vault);
+  const result = runDoctor(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+  });
   const found = result.warnings.filter((w) => w.code === MCP_TOKEN_PLACEHOLDER_AGENT_CODE);
   expect(found).toHaveLength(1);
   expect(found[0]?.message).toContain("mcp_token_codex");
@@ -109,6 +115,7 @@ test("the archived pass counts the dream verification and the instruction ceilin
   const vault = archived();
   writeFileSync(join(vault, "CLAUDE.md"), "x\n".repeat(300));
   const result = runDoctor(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     dreamSummary: {
       run_id: "dream-2026-05-25-000000",
       changed: false,
@@ -142,7 +149,9 @@ test.skipIf(IS_WINDOWS)(
     const log = join(vault, "Brain", "log");
     mkdirSync(log, { recursive: true });
     writeFileSync(join(log, "2026-05-25.sync-conflict-20260525-101010-ABCDEFG.md"), "# copy\n");
-    const result = runDoctor(vault);
+    const result = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     const codes = [...result.errors, ...result.warnings, ...(result.uncertain ?? [])].map(
       (i) => i.code,
     );
@@ -156,6 +165,8 @@ test("the archived pass still validates the settings in force", () => {
   const config = process.env["OPEN_SECOND_BRAIN_CONFIG"]!;
   // Snapshot retention is a device-local setting of the machine config.
   appendFileSync(config, "brain_snapshots_retention_count: 0\n");
-  const result = runDoctor(vault);
+  const result = runDoctor(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+  });
   expect(result.errors.map((e) => e.code)).toContain("config-invalid");
 });

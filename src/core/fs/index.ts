@@ -19,3 +19,12 @@ export {
 export type { DiscoveredScope } from "./git-discovery.ts";
 export { IgnoreScope, parseIgnorePatterns } from "./ignore.ts";
 export type { IgnoreLayer, IgnoreWarning } from "./ignore.ts";
+export {
+  VaultUnexaminableError,
+  isUnexaminableLook,
+  lookAtDirectory,
+  pathPresent,
+  unexaminablePath,
+} from "./unexaminable.ts";
+export type { DirectoryLook } from "./unexaminable.ts";
+export { BRAIN_ROOT_REL } from "./vault-layout.ts";

@@ -38,6 +38,7 @@ import { brainDirs } from "../../../../src/core/brain/paths.ts";
 import { readAllLogRecords } from "../../../../src/core/brain/doctor/records.ts";
 import { writeSignal } from "../../../../src/core/brain/signal.ts";
 import type { DoctorIssue } from "../../../../src/core/brain/types.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let tmp: string;
 let vault: string;
@@ -236,7 +237,9 @@ describe("an unreadable log day is uncertainty, not an orphan", () => {
         chmodSync(shard, 0o000);
         locked.push(shard);
       }
-      const result = runDoctor(vault);
+      const result = runDoctor(vault, {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      });
       expect((result.warnings ?? []).filter((i) => i.code === ORPHAN_SESSION_REF_CODE)).toEqual([]);
       expect((result.uncertain ?? []).some((u) => u.message.includes("2026-06-01"))).toBe(true);
       const universe = collectKnownSessionIds(vault);
@@ -296,7 +299,9 @@ describe("the check is wired honestly", () => {
     const path = writeObservation("session:sess-gone#turn-1");
     const before = issuesFor();
     expect(before.length).toBe(1);
-    const result = runDoctor(vault);
+    const result = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     const orphan = (result.warnings ?? []).filter((i) => i.code === ORPHAN_SESSION_REF_CODE);
     expect(orphan.length).toBe(1);
     expect(orphan[0]!.fix).toBe(ORPHAN_SESSION_REPAIR_COMMAND);

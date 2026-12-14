@@ -80,6 +80,7 @@ import { planBatches } from "../../../../src/core/brain/ingest/batch-plan.ts";
 import { IS_WINDOWS } from "../../../helpers/platform.ts";
 import { ingestSource } from "../../../../src/core/brain/ingest/ingest.ts";
 import { PRE_EXTRACT_MAX_SOURCE_BYTES } from "../../../../src/core/brain/ingest/source-read.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let tmp: string;
 let vault: string;
@@ -110,7 +111,10 @@ const OPTS = { agent: "tester", now: NOW };
 describe("ingestSource watermark stamping", () => {
   test("a first ingest stamps the full size and reports no delta", () => {
     writeSource("one\ntwo\n");
-    const res = ingestSource(vault, INPUT, OPTS);
+    const res = ingestSource(vault, INPUT, {
+      ...OPTS,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(res.extractionDelta).toBeUndefined();
 
     const entry = readManifest(vault).entries[SOURCE]!;
@@ -130,7 +134,10 @@ describe("ingestSource watermark stamping", () => {
     const before = positionedReadBytes;
     let res: ReturnType<typeof ingestSource>;
     try {
-      res = ingestSource(vault, INPUT, OPTS);
+      res = ingestSource(vault, INPUT, {
+        ...OPTS,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      });
     } finally {
       positionedReadTarget = undefined;
     }
@@ -149,7 +156,10 @@ describe("ingestSource watermark stamping", () => {
 
   test("an appended source reports the appended delta and advances the watermark", () => {
     writeSource("one\ntwo\n");
-    ingestSource(vault, INPUT, OPTS);
+    ingestSource(vault, INPUT, {
+      ...OPTS,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
 
     appendFileSync(join(vault, SOURCE), "three\n", "utf8");
     // Positive control for the positioned-read counter the first-ingest
@@ -160,7 +170,10 @@ describe("ingestSource watermark stamping", () => {
     positionedReadTarget = { dev: sourceStat.dev, ino: sourceStat.ino };
     let res: ReturnType<typeof ingestSource>;
     try {
-      res = ingestSource(vault, INPUT, OPTS);
+      res = ingestSource(vault, INPUT, {
+        ...OPTS,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      });
     } finally {
       positionedReadTarget = undefined;
     }
@@ -174,11 +187,20 @@ describe("ingestSource watermark stamping", () => {
 
   test("two appends yield two correct deltas with no overlap", () => {
     writeSource("one\ntwo\n");
-    ingestSource(vault, INPUT, OPTS);
+    ingestSource(vault, INPUT, {
+      ...OPTS,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     appendFileSync(join(vault, SOURCE), "three\n", "utf8");
-    const second = ingestSource(vault, INPUT, OPTS);
+    const second = ingestSource(vault, INPUT, {
+      ...OPTS,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     appendFileSync(join(vault, SOURCE), "four\n", "utf8");
-    const third = ingestSource(vault, INPUT, OPTS);
+    const third = ingestSource(vault, INPUT, {
+      ...OPTS,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
 
     expect(second.extractionDelta).toEqual({ kind: "appended", fromByte: 8, toByte: 14 });
     expect(third.extractionDelta).toEqual({ kind: "appended", fromByte: 14, toByte: 19 });
@@ -188,15 +210,24 @@ describe("ingestSource watermark stamping", () => {
 
   test("a rewritten source classifies modified, reprocesses fully, resets the watermark", () => {
     writeSource("one\ntwo\n");
-    ingestSource(vault, INPUT, OPTS);
+    ingestSource(vault, INPUT, {
+      ...OPTS,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     appendFileSync(join(vault, SOURCE), "three\n", "utf8");
-    ingestSource(vault, INPUT, OPTS);
+    ingestSource(vault, INPUT, {
+      ...OPTS,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(readManifest(vault).entries[SOURCE]!.extracted_bytes).toBe(14);
 
     // A rewrite that HAPPENS TO GROW: the leading bytes no longer match the
     // recorded digest, so this is modified, never an append.
     writeSource("an entirely different document\n");
-    const res = ingestSource(vault, INPUT, OPTS);
+    const res = ingestSource(vault, INPUT, {
+      ...OPTS,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
 
     expect(res.extractionDelta).toBeUndefined();
     const entry = readManifest(vault).entries[SOURCE]!;
@@ -206,10 +237,16 @@ describe("ingestSource watermark stamping", () => {
 
   test("an appended tail with no complete line reports an empty delta and leaves the watermark", () => {
     writeSource("one\ntwo\n");
-    ingestSource(vault, INPUT, OPTS);
+    ingestSource(vault, INPUT, {
+      ...OPTS,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     appendFileSync(join(vault, SOURCE), "half a line", "utf8");
 
-    const res = ingestSource(vault, INPUT, OPTS);
+    const res = ingestSource(vault, INPUT, {
+      ...OPTS,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(res.extractionDelta).toEqual({ kind: "appended", fromByte: 8, toByte: 8 });
     // The stamp covers exactly the announced prefix (review M15): the
     // unterminated fragment stays unstamped, and the next append's delta
@@ -226,11 +263,17 @@ describe("ingestSource watermark stamping", () => {
     // newline, so the stamp must land there - at the bytes the delta
     // series actually announced - and never at the raw file size.
     writeSource("base\n");
-    ingestSource(vault, INPUT, OPTS);
+    ingestSource(vault, INPUT, {
+      ...OPTS,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(readManifest(vault).entries[SOURCE]!.extracted_bytes).toBe(5);
 
     appendFileSync(join(vault, SOURCE), "line1\nline2-part", "utf8");
-    const second = ingestSource(vault, INPUT, OPTS);
+    const second = ingestSource(vault, INPUT, {
+      ...OPTS,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(second.extractionDelta).toEqual({ kind: "appended", fromByte: 5, toByte: 11 });
 
     // The stamp lands at the announced boundary (11), NOT at the file
@@ -250,7 +293,10 @@ describe("ingestSource watermark stamping", () => {
     expect(replan.batches.flatMap((b) => b.files).map((f) => f.path)).toEqual([]);
 
     appendFileSync(join(vault, SOURCE), "-rest\nline3\n", "utf8");
-    const third = ingestSource(vault, INPUT, OPTS);
+    const third = ingestSource(vault, INPUT, {
+      ...OPTS,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     // The fragment rides the next delta instead of falling out of the
     // delta series for good.
     expect(third.extractionDelta).toEqual({ kind: "appended", fromByte: 11, toByte: 33 });
@@ -267,7 +313,10 @@ describe("ingestSource watermark stamping", () => {
 describe("an appended tail longer than one read chunk", () => {
   test("the prefix digest covers the real appended bytes", () => {
     writeSource("base\n");
-    ingestSource(vault, INPUT, OPTS);
+    ingestSource(vault, INPUT, {
+      ...OPTS,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     // Distinct lines well past one 64 KiB read, ending in a fragment, so
     // the stamp's prefix digest is computed over a multi-chunk tail.
     const lines = Array.from({ length: 6000 }, (_, i) => `line ${i} of the appended tail\n`).join(
@@ -275,7 +324,10 @@ describe("an appended tail longer than one read chunk", () => {
     );
     appendFileSync(join(vault, SOURCE), `${lines}frag`, "utf8");
 
-    const res = ingestSource(vault, INPUT, OPTS);
+    const res = ingestSource(vault, INPUT, {
+      ...OPTS,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     const prefix = `base\n${lines}`;
     expect(res.extractionDelta).toEqual({
       kind: "appended",
@@ -293,7 +345,10 @@ describe("the watermark never moves the extraction contract", () => {
     expect(EXTRACT_CONTRACT_VERSION).toBe(2);
 
     writeSource("one\ntwo\n");
-    ingestSource(vault, INPUT, OPTS);
+    ingestSource(vault, INPUT, {
+      ...OPTS,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
 
     // Byte-identical and contract-current: the planner plans nothing for it.
     const plan = planBatches(vault, "imports", { maxBatchBytes: 10_000, maxBatchFiles: 100 });
@@ -311,7 +366,10 @@ describe("the watermark never moves the extraction contract", () => {
 describe("the CLI extract preview reports the appended slice", () => {
   test("a previously-extracted source answers its appended byte range", async () => {
     writeSource("one\ntwo\n");
-    ingestSource(vault, INPUT, OPTS);
+    ingestSource(vault, INPUT, {
+      ...OPTS,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     appendFileSync(join(vault, SOURCE), "three\n", "utf8");
 
     const res = await runCli(["brain", "extract", join(vault, SOURCE), "--json", "--vault", vault]);
@@ -336,7 +394,10 @@ describe("the CLI extract preview reports the appended slice", () => {
     // the HTML whole-source cap (8 MiB): reprocess-scale for a delta,
     // ordinary for a whole read.
     writeSource("one\ntwo\n");
-    ingestSource(vault, INPUT, OPTS);
+    ingestSource(vault, INPUT, {
+      ...OPTS,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     appendFileSync(
       join(vault, SOURCE),
       `${"x".repeat(PRE_EXTRACT_MAX_SOURCE_BYTES)}\nmore tail\n`,
@@ -349,7 +410,10 @@ describe("the CLI extract preview reports the appended slice", () => {
     // The preview refuses exactly what the pipeline refuses to render: it
     // must never report a slice the delta pass would not accept.
     expect(payload.appended).toBeUndefined();
-    const second = ingestSource(vault, INPUT, OPTS);
+    const second = ingestSource(vault, INPUT, {
+      ...OPTS,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     // The pipeline itself names the over-cap append instead of answering
     // the same shape a rewrite gets (review L3): the whole appended range,
     // no text.
@@ -368,7 +432,10 @@ describe("the CLI extract preview reports the appended slice", () => {
 
   test("a rewritten source that grew answers without a section, like the pipeline", async () => {
     writeSource("one\ntwo\n");
-    ingestSource(vault, INPUT, OPTS);
+    ingestSource(vault, INPUT, {
+      ...OPTS,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     // Bigger than the watermark, but the leading bytes no longer match the
     // recorded digest: the pipeline classifies this modified and reports no
     // delta, so the preview must not label it an append either.
@@ -377,7 +444,10 @@ describe("the CLI extract preview reports the appended slice", () => {
     expect(res.returncode).toBe(0);
     const payload = JSON.parse(res.stdout) as { appended?: unknown };
     expect(payload.appended).toBeUndefined();
-    const second = ingestSource(vault, INPUT, OPTS);
+    const second = ingestSource(vault, INPUT, {
+      ...OPTS,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(second.extractionDelta).toBeUndefined();
   });
 });
@@ -390,7 +460,10 @@ describe("a source that changes kind mid-run degrades fail-safe", () => {
     "a source swapped for a directory after classification reprocesses with no crash",
     () => {
       writeSource("one\ntwo\n");
-      const first = ingestSource(vault, INPUT, OPTS);
+      const first = ingestSource(vault, INPUT, {
+        ...OPTS,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      });
 
       // The caller's reach predicate is asked about the summary page only
       // after the intake has already classified the source trusted (its stat
@@ -404,6 +477,7 @@ describe("a source that changes kind mid-run degrades fail-safe", () => {
       // reprocesses when its real bytes return.
       let swapped = false;
       const second = ingestSource(vault, INPUT, {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         ...OPTS,
         readable: (rel) => {
           if (rel === first.summaryPath && !swapped) {
@@ -430,7 +504,10 @@ describe("a source that changes kind mid-run degrades fail-safe", () => {
       // classifies unchanged, and no delta is reported.
       rmSync(join(vault, SOURCE), { recursive: true });
       writeSource("one\ntwo\n");
-      const third = ingestSource(vault, INPUT, OPTS);
+      const third = ingestSource(vault, INPUT, {
+        ...OPTS,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      });
       expect(third.extractionDelta).toBeUndefined();
       expect(readManifest(vault).entries[SOURCE]!.extracted_bytes).toBe(8);
     },

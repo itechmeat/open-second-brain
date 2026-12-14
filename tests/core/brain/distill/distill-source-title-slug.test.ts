@@ -15,6 +15,7 @@ import { distillSource } from "../../../../src/core/brain/distill/distill-source
 import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
 import { slugify } from "../../../../src/core/vault.ts";
 import { capitalised, wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 // Source paths with no ASCII form, built from Unicode properties: a folder
 // and a file name of cased letters outside the Latin script, and a folder
@@ -52,7 +53,7 @@ function distill(sourcePath: string, now: Date, withFile = true) {
   return distillSource(
     vault,
     { sourcePath, claims: [{ text: "Body text." }] },
-    { agent: "claude", now },
+    { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess, agent: "claude", now },
   );
 }
 
@@ -105,7 +106,12 @@ test("an old-slug distillation the caller may not read answers as an absent one"
   const again = distillSource(
     vault,
     { sourcePath, claims: [{ text: "Body text." }] },
-    { agent: "claude", now: LATER, readable: (rel) => rel !== oldRel },
+    {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: LATER,
+      readable: (rel) => rel !== oldRel,
+    },
   );
   // The answer an absent page gets: the new slug's path, created; the
   // withheld page is never read or rewritten.

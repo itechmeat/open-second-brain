@@ -38,6 +38,7 @@ import {
   INTAKE_TRUST,
   UNTRUSTED_SOURCE_FRONTMATTER_KEY,
 } from "../../../../src/core/brain/trust/untrusted-provenance.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let vault: string;
 let configHome: string;
@@ -174,6 +175,7 @@ describe("intakeExtraction - the trusted path did not move", () => {
   test("an intake citing a real vault source writes the pre-change bytes", () => {
     seed(TRUSTED_SOURCE);
     intakeExtraction(vault, EXTRACTION, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "ingest-agent",
       now: NOW,
       provenance: provenanceCiting(TRUSTED_SOURCE),
@@ -187,6 +189,7 @@ describe("intakeExtraction - the trusted path did not move", () => {
   test("the intake reports the lane it committed in", () => {
     seed(TRUSTED_SOURCE);
     const res = intakeExtraction(vault, EXTRACTION, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "ingest-agent",
       now: NOW,
       provenance: provenanceCiting(TRUSTED_SOURCE),
@@ -198,6 +201,7 @@ describe("intakeExtraction - the trusted path did not move", () => {
 describe("intakeExtraction - the untrusted path", () => {
   function untrustedIntake(): void {
     intakeExtraction(vault, EXTRACTION, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "ingest-agent",
       now: NOW,
       provenance: provenanceCiting(UNTRUSTED_SOURCE),
@@ -236,6 +240,7 @@ describe("intakeExtraction - the untrusted path", () => {
   test("a trusted intake leaves the gate's verdict clean", () => {
     seed(TRUSTED_SOURCE);
     intakeExtraction(vault, EXTRACTION, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "ingest-agent",
       now: NOW,
       provenance: provenanceCiting(TRUSTED_SOURCE),
@@ -248,6 +253,7 @@ describe("intakeExtraction - the untrusted path", () => {
   test("an entity that already exists is not downgraded by a later untrusted mention", () => {
     seed(TRUSTED_SOURCE);
     intakeExtraction(vault, EXTRACTION, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "operator",
       now: NOW,
       provenance: provenanceCiting(TRUSTED_SOURCE),
@@ -269,7 +275,11 @@ describe("ingestSource derives trust from the source identity", () => {
     const res = ingestSource(
       vault,
       { ...INPUT, sourcePath: TRUSTED_SOURCE },
-      { agent: "claude", now: NOW },
+      {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        agent: "claude",
+        now: NOW,
+      },
     );
     expect(readFileSync(join(vault, res.summaryPath), "utf8")).toBe(GOLDEN_TRUSTED_SUMMARY_PAGE);
     expect(listEntities(vault, { category: "concept" })).toHaveLength(1);
@@ -279,7 +289,11 @@ describe("ingestSource derives trust from the source identity", () => {
     const res = ingestSource(
       vault,
       { ...INPUT, sourcePath: UNTRUSTED_SOURCE },
-      { agent: "claude", now: NOW },
+      {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        agent: "claude",
+        now: NOW,
+      },
     );
     expect(listEntities(vault, { category: "concept" })).toHaveLength(0);
     expect(listEntities(vault, { status: BRAIN_ENTITY_STATUS.quarantine })).toHaveLength(1);
@@ -296,7 +310,11 @@ describe("ingestSource derives trust from the source identity", () => {
     const local = ingestSource(
       vault,
       { ...INPUT, sourcePath: TRUSTED_SOURCE },
-      { agent: "claude", now: NOW },
+      {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        agent: "claude",
+        now: NOW,
+      },
     );
     const scraped = ingestSource(
       vault,
@@ -305,7 +323,11 @@ describe("ingestSource derives trust from the source identity", () => {
         sourcePath: UNTRUSTED_SOURCE,
         extraction: { entities: [{ category: "concept", name: "Scraped" }] },
       },
-      { agent: "claude", now: NOW },
+      {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        agent: "claude",
+        now: NOW,
+      },
     );
     const [localMeta] = parseFrontmatter(join(vault, local.summaryPath));
     const [scrapedMeta] = parseFrontmatter(join(vault, scraped.summaryPath));
@@ -326,6 +348,7 @@ describe("intakeExtraction with a reach predicate", () => {
     seed(TRUSTED_SOURCE);
     const asked: string[] = [];
     const res = intakeExtraction(vault, EXTRACTION, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
       provenance: provenanceCiting(TRUSTED_SOURCE),
@@ -342,6 +365,7 @@ describe("intakeExtraction with a reach predicate", () => {
     seed(TRUSTED_SOURCE);
     seed(OTHER_SOURCE);
     const res = intakeExtraction(vault, EXTRACTION, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
       provenance: {
@@ -357,6 +381,7 @@ describe("intakeExtraction with a reach predicate", () => {
   test("a predicate that admits every source changes nothing", () => {
     seed(TRUSTED_SOURCE);
     const res = intakeExtraction(vault, EXTRACTION, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
       provenance: provenanceCiting(TRUSTED_SOURCE),

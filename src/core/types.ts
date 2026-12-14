@@ -6,6 +6,8 @@
  * effect, a single domain vocabulary.
  */
 
+import type { FrontmatterMap } from "./text/index.ts";
+
 /** A configuration discovery result returned by `discoverConfig`. */
 export interface ConfigDiscovery {
   readonly path: string;
@@ -73,9 +75,9 @@ export interface HealthReport {
   readonly checks: Readonly<Record<string, HealthCheckEntry>>;
 }
 
-/** Frontmatter values can be strings, numbers, booleans, or arrays of strings. */
-export type FrontmatterValue = string | number | boolean | ReadonlyArray<string>;
-export type FrontmatterMap = Record<string, FrontmatterValue>;
+// The frontmatter value shapes are facts of the kernel text module,
+// re-exported here by name so every importer keeps its path.
+export type { FrontmatterMap, FrontmatterValue } from "./text/index.ts";
 
 /** A discovered vault page. */
 export interface VaultPage {

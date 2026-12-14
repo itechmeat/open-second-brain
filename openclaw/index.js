@@ -2786,10 +2786,142 @@ var init_errors = __esm(() => {
   };
 });
 
+// src/core/fs/fs-identity.ts
+function identityOfStats(stat) {
+  return stat.ino === 0n ? null : { dev: stat.dev, ino: stat.ino };
+}
+function sameDevIno(a, b) {
+  return a.dev === b.dev && a.ino === b.ino;
+}
+var init_fs_identity = () => {};
+
+// src/core/fs/fs-stamp.ts
+import { randomUUID } from "node:crypto";
+function stampOfStats(stat, readAtMs) {
+  return {
+    dev: stat.dev,
+    ino: stat.ino,
+    size: stat.size,
+    mtimeNs: stat.mtimeNs,
+    ctimeNs: stat.ctimeNs,
+    readAtMs
+  };
+}
+function statSettled(stat, readAtMs) {
+  const latestNs = stat.mtimeNs > stat.ctimeNs ? stat.mtimeNs : stat.ctimeNs;
+  return Number(latestNs / 1000000n) <= readAtMs - RACY_WINDOW_MS;
+}
+function stampVouches(stamp, now) {
+  return sameDevIno(stamp, now) && stamp.size === now.size && stamp.mtimeNs === now.mtimeNs && stamp.ctimeNs === now.ctimeNs && statSettled(stamp, stamp.readAtMs);
+}
+function stampKey(stat, readAtMs) {
+  const key = `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}`;
+  if (statSettled(stat, readAtMs))
+    return key;
+  return `${key}:racy-${randomUUID()}`;
+}
+var RACY_WINDOW_MS = 2000;
+var init_fs_stamp = __esm(() => {
+  init_fs_identity();
+});
+
+// src/core/fs/ignore.ts
+var init_ignore = () => {};
+
+// src/core/fs/git-discovery.ts
+var GIT_ENTRY = ".git", GIT_INFO_EXCLUDE_PATH, GIT_INFO_EXCLUDE_SOURCE, MAX_IGNORE_FILE_BYTES, ABSENT_FILE_CODES;
+var init_git_discovery = __esm(() => {
+  init_ignore();
+  GIT_INFO_EXCLUDE_PATH = [GIT_ENTRY, "info", "exclude"];
+  GIT_INFO_EXCLUDE_SOURCE = GIT_INFO_EXCLUDE_PATH.join("/");
+  MAX_IGNORE_FILE_BYTES = 1024 * 1024;
+  ABSENT_FILE_CODES = new Set(["ENOENT", "ENOTDIR"]);
+});
+
+// src/core/fs/unexaminable.ts
+import { accessSync, constants as constants2, statSync as statSync4 } from "node:fs";
+function lookAtDirectory(path) {
+  let stat;
+  try {
+    stat = statSync4(path);
+  } catch (err) {
+    const code = err.code ?? "";
+    if (ABSENT_CODES.has(code))
+      return "absent";
+    return { failed: err instanceof Error ? err : new Error(String(err)) };
+  }
+  if (!stat.isDirectory()) {
+    return {
+      failed: Object.assign(new Error(`ENOTDIR: not a directory, '${path}'`), { code: "ENOTDIR" })
+    };
+  }
+  try {
+    accessSync(path, constants2.R_OK | constants2.X_OK);
+  } catch (err) {
+    return { failed: err instanceof Error ? err : new Error(String(err)) };
+  }
+  return "present";
+}
+function unexaminablePath(vault, path, cause) {
+  if (path === vault)
+    return new VaultUnexaminableError(vault, cause);
+  const code = cause.code;
+  return new VaultUnexaminableError(vault, cause, `${path} in the vault ${vault} cannot be examined (${code ?? cause.message}); nothing is ` + "read from or written to the store or the vault until it can be read (make it and every " + "parent directory traversable, chmod u+rx)");
+}
+function isUnexaminableLook(err) {
+  return err instanceof Error && UNEXAMINABLE_CODES.has(err.code ?? "");
+}
+function pathPresent(vault, path) {
+  try {
+    statSync4(path);
+    return true;
+  } catch (err) {
+    const code = err.code ?? "";
+    if (ABSENT_CODES.has(code) || code === "ENOTDIR")
+      return false;
+    throw unexaminablePath(vault, path, err instanceof Error ? err : new Error(String(err)));
+  }
+}
+var VaultUnexaminableError, UNEXAMINABLE_CODES, ABSENT_CODES;
+var init_unexaminable = __esm(() => {
+  VaultUnexaminableError = class VaultUnexaminableError extends Error {
+    vault;
+    code;
+    constructor(vault, cause, message) {
+      const code = cause.code;
+      super(message ?? `the vault ${vault} cannot be examined (${code ?? cause.message}); nothing is read from ` + "or written to the store or the vault until it can be read (make it and every parent " + "directory traversable, chmod u+rx)", { cause });
+      this.name = "VaultUnexaminableError";
+      this.vault = vault;
+      this.code = code;
+    }
+  };
+  UNEXAMINABLE_CODES = new Set(["EACCES", "EPERM", "EIO", "ELOOP"]);
+  ABSENT_CODES = new Set([
+    "ENOENT",
+    "ENAMETOOLONG",
+    "ERR_INVALID_ARG_VALUE",
+    "ERR_INVALID_ARG_TYPE"
+  ]);
+});
+
+// src/core/fs/vault-layout.ts
+var BRAIN_ROOT_REL = "Brain";
+
+// src/core/fs/index.ts
+var init_fs = __esm(() => {
+  init_fs_identity();
+  init_fs_stamp();
+  init_git_discovery();
+  init_ignore();
+  init_unexaminable();
+});
+
 // src/core/brain/path-constants.ts
 import { posix as posix2 } from "node:path";
-var BRAIN_ROOT_REL = "Brain", BRAIN_INBOX_REL, BRAIN_PROCESSED_REL, BRAIN_ARCHIVED_SIGNALS_REL, BRAIN_PENDING_REL, BRAIN_PREFERENCES_REL, BRAIN_RETIRED_REL, BRAIN_SKILL_PROPOSALS_REL, BRAIN_SKILL_PROPOSALS_PENDING_REL, BRAIN_SKILL_PROPOSALS_ACCEPTED_REL, BRAIN_SKILL_PROPOSALS_REJECTED_REL, BRAIN_SKILL_ACCEPT_JOURNAL_REL, BRAIN_PROCEDURES_REL, BRAIN_PROCEDURAL_MEMORY_REL, BRAIN_ATTENTION_REL, BRAIN_OBLIGATIONS_REL, BRAIN_PLEDGES_REL, BRAIN_THESES_REL, BRAIN_DECISIONS_REL, BRAIN_GAP_TASKS_REL, BRAIN_TENSIONS_REL, BRAIN_LOG_DIR = "log", BRAIN_LOG_REL, BRAIN_CAPTURES_REL, BRAIN_CAPTURES_PROCESSED_REL, BRAIN_ENTITIES_REL, BRAIN_STATE_REL, BRAIN_INTERNAL_STATE_DIR = ".state", BRAIN_INTERNAL_STATE_REL, BRAIN_ANTICIPATORY_DIR = "anticipatory", BRAIN_ANTICIPATORY_REL, BRAIN_BASES_REL, BRAIN_SOURCES_REL, BRAIN_REPORTS_REL, BRAIN_DISTILLATIONS_REL, BRAIN_SNAPSHOTS_DIR = ".snapshots", BRAIN_SNAPSHOTS_REL, BRAIN_ARTIFACTS_DIR = ".artifacts", BRAIN_ARTIFACTS_REL, BRAIN_ARCHIVES_DIR = ".archives", BRAIN_ARCHIVES_REL, BRAIN_PAYLOADS_DIR = ".payloads", BRAIN_PAYLOADS_REL, BRAIN_WRITE_IMAGES_DIR = "write-images", BRAIN_WRITE_IMAGES_REL, BRAIN_SNAPSHOT_EXCLUDED_ENTRIES, DERIVED_STORE_DIR = ".open-second-brain", BENCH_RUNS_REL, JSONL_LEDGER_EXT = "jsonl", BRAIN_CONFIG_FILE = "_brain.yaml", BRAIN_ACTIVE_FILE = "active.md", BRAIN_LESSONS_FILE = "lessons.md", BRAIN_COMPILED_DIGEST_RELS, BRAIN_INDEX_FILE = "_INDEX.md", BRAIN_INDEX_REL, BRAIN_PAGE_LANES_REL;
+var BRAIN_INBOX_REL, BRAIN_PROCESSED_REL, BRAIN_ARCHIVED_SIGNALS_REL, BRAIN_PENDING_REL, BRAIN_PREFERENCES_REL, BRAIN_RETIRED_REL, BRAIN_SKILL_PROPOSALS_REL, BRAIN_SKILL_PROPOSALS_PENDING_REL, BRAIN_SKILL_PROPOSALS_ACCEPTED_REL, BRAIN_SKILL_PROPOSALS_REJECTED_REL, BRAIN_SKILL_ACCEPT_JOURNAL_REL, BRAIN_PROCEDURES_REL, BRAIN_PROCEDURAL_MEMORY_REL, BRAIN_ATTENTION_REL, BRAIN_OBLIGATIONS_REL, BRAIN_PLEDGES_REL, BRAIN_THESES_REL, BRAIN_DECISIONS_REL, BRAIN_GAP_TASKS_REL, BRAIN_TENSIONS_REL, BRAIN_LOG_DIR = "log", BRAIN_LOG_REL, BRAIN_CAPTURES_REL, BRAIN_CAPTURES_PROCESSED_REL, BRAIN_ENTITIES_REL, BRAIN_STATE_REL, BRAIN_INTERNAL_STATE_DIR = ".state", BRAIN_INTERNAL_STATE_REL, BRAIN_ANTICIPATORY_DIR = "anticipatory", BRAIN_ANTICIPATORY_REL, BRAIN_BASES_REL, BRAIN_SOURCES_REL, BRAIN_REPORTS_REL, BRAIN_DISTILLATIONS_REL, BRAIN_SNAPSHOTS_DIR = ".snapshots", BRAIN_SNAPSHOTS_REL, BRAIN_ARTIFACTS_DIR = ".artifacts", BRAIN_ARTIFACTS_REL, BRAIN_ARCHIVES_DIR = ".archives", BRAIN_ARCHIVES_REL, BRAIN_PAYLOADS_DIR = ".payloads", BRAIN_PAYLOADS_REL, BRAIN_WRITE_IMAGES_DIR = "write-images", BRAIN_WRITE_IMAGES_REL, BRAIN_SNAPSHOT_EXCLUDED_ENTRIES, DERIVED_STORE_DIR = ".open-second-brain", BENCH_RUNS_REL, JSONL_LEDGER_EXT = "jsonl", BRAIN_CONFIG_FILE = "_brain.yaml", BRAIN_ACTIVE_FILE = "active.md", BRAIN_LESSONS_FILE = "lessons.md", BRAIN_COMPILED_DIGEST_RELS, BRAIN_INDEX_FILE = "_INDEX.md", BRAIN_INDEX_REL, BRAIN_PAGE_LANES_REL;
 var init_path_constants = __esm(() => {
+  init_fs();
+  init_fs();
   BRAIN_INBOX_REL = posix2.join(BRAIN_ROOT_REL, "inbox");
   BRAIN_PROCESSED_REL = posix2.join(BRAIN_INBOX_REL, "processed");
   BRAIN_ARCHIVED_SIGNALS_REL = posix2.join(BRAIN_INBOX_REL, "archived");
@@ -3288,7 +3420,7 @@ __export(exports_config, {
   validateTimezoneName: () => validateTimezoneName,
   vaultStoreReference: () => vaultStoreReference
 });
-import { chmodSync, existsSync as existsSync3, mkdirSync as mkdirSync5, readFileSync as readFileSync3, statSync as statSync4 } from "node:fs";
+import { chmodSync, existsSync as existsSync3, mkdirSync as mkdirSync5, readFileSync as readFileSync3, statSync as statSync5 } from "node:fs";
 import { createHmac, randomBytes as randomBytes2 } from "node:crypto";
 import { isIP } from "node:net";
 import { homedir as homedir2 } from "node:os";
@@ -3355,7 +3487,7 @@ function discoverConfig(path) {
 }
 function statConfigPath(resolved) {
   try {
-    return statSync4(resolved, { throwIfNoEntry: false });
+    return statSync5(resolved, { throwIfNoEntry: false });
   } catch (err) {
     throw new ConfigReadError(resolved, err.message ?? String(err));
   }
@@ -3858,7 +3990,7 @@ function isAnswerQuoteCheckMode(value) {
 function readQuoteCheckBlock(path) {
   let stat;
   try {
-    const probed = statSync4(path, { throwIfNoEntry: false });
+    const probed = statSync5(path, { throwIfNoEntry: false });
     if (probed === undefined)
       return null;
     stat = probed;
@@ -5034,72 +5166,6 @@ var init_ledger_shards = __esm(() => {
   NAME_RE_CACHE = new Map;
 });
 
-// src/core/vault-unexaminable.ts
-import { accessSync, constants as constants2, statSync as statSync5 } from "node:fs";
-function lookAtDirectory(path) {
-  let stat;
-  try {
-    stat = statSync5(path);
-  } catch (err) {
-    const code = err.code ?? "";
-    if (ABSENT_CODES.has(code))
-      return "absent";
-    return { failed: err instanceof Error ? err : new Error(String(err)) };
-  }
-  if (!stat.isDirectory()) {
-    return {
-      failed: Object.assign(new Error(`ENOTDIR: not a directory, '${path}'`), { code: "ENOTDIR" })
-    };
-  }
-  try {
-    accessSync(path, constants2.R_OK | constants2.X_OK);
-  } catch (err) {
-    return { failed: err instanceof Error ? err : new Error(String(err)) };
-  }
-  return "present";
-}
-function unexaminablePath(vault, path, cause) {
-  if (path === vault)
-    return new VaultUnexaminableError(vault, cause);
-  const code = cause.code;
-  return new VaultUnexaminableError(vault, cause, `${path} in the vault ${vault} cannot be examined (${code ?? cause.message}); nothing is ` + "read from or written to the store or the vault until it can be read (make it and every " + "parent directory traversable, chmod u+rx)");
-}
-function isUnexaminableLook(err) {
-  return err instanceof Error && UNEXAMINABLE_CODES.has(err.code ?? "");
-}
-function pathPresent(vault, path) {
-  try {
-    statSync5(path);
-    return true;
-  } catch (err) {
-    const code = err.code ?? "";
-    if (ABSENT_CODES.has(code) || code === "ENOTDIR")
-      return false;
-    throw unexaminablePath(vault, path, err instanceof Error ? err : new Error(String(err)));
-  }
-}
-var VaultUnexaminableError, UNEXAMINABLE_CODES, ABSENT_CODES;
-var init_vault_unexaminable = __esm(() => {
-  VaultUnexaminableError = class VaultUnexaminableError extends Error {
-    vault;
-    code;
-    constructor(vault, cause, message) {
-      const code = cause.code;
-      super(message ?? `the vault ${vault} cannot be examined (${code ?? cause.message}); nothing is read from ` + "or written to the store or the vault until it can be read (make it and every parent " + "directory traversable, chmod u+rx)", { cause });
-      this.name = "VaultUnexaminableError";
-      this.vault = vault;
-      this.code = code;
-    }
-  };
-  UNEXAMINABLE_CODES = new Set(["EACCES", "EPERM", "EIO", "ELOOP"]);
-  ABSENT_CODES = new Set([
-    "ENOENT",
-    "ENAMETOOLONG",
-    "ERR_INVALID_ARG_VALUE",
-    "ERR_INVALID_ARG_TYPE"
-  ]);
-});
-
 // src/core/path-safety.ts
 import { lstatSync as lstatSync3, realpathSync, statSync as statSync6 } from "node:fs";
 import {
@@ -5210,8 +5276,7 @@ function vaultRelative(target, vault) {
 }
 var VAULT_ESCAPE_CODE = "ESCAPE", VaultEscapeError;
 var init_path_safety = __esm(() => {
-  init_path_constants();
-  init_vault_unexaminable();
+  init_fs();
   VaultEscapeError = class VaultEscapeError extends Error {
     code = VAULT_ESCAPE_CODE;
     constructor(message) {
@@ -5221,43 +5286,10 @@ var init_path_safety = __esm(() => {
   };
 });
 
-// src/core/fs/fs-identity.ts
-function identityOfStats(stat) {
-  return stat.ino === 0n ? null : { dev: stat.dev, ino: stat.ino };
-}
-function sameDevIno(a, b) {
-  return a.dev === b.dev && a.ino === b.ino;
-}
-var init_fs_identity = () => {};
-
-// src/core/fs/fs-stamp.ts
-import { randomUUID } from "node:crypto";
-function stampOfStats(stat, readAtMs) {
-  return {
-    dev: stat.dev,
-    ino: stat.ino,
-    size: stat.size,
-    mtimeNs: stat.mtimeNs,
-    ctimeNs: stat.ctimeNs,
-    readAtMs
-  };
-}
-function statSettled(stat, readAtMs) {
-  const latestNs = stat.mtimeNs > stat.ctimeNs ? stat.mtimeNs : stat.ctimeNs;
-  return Number(latestNs / 1000000n) <= readAtMs - RACY_WINDOW_MS;
-}
-function stampVouches(stamp, now) {
-  return sameDevIno(stamp, now) && stamp.size === now.size && stamp.mtimeNs === now.mtimeNs && stamp.ctimeNs === now.ctimeNs && statSettled(stamp, stamp.readAtMs);
-}
-function stampKey(stat, readAtMs) {
-  const key = `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}`;
-  if (statSettled(stat, readAtMs))
-    return key;
-  return `${key}:racy-${randomUUID()}`;
-}
-var RACY_WINDOW_MS = 2000;
-var init_fs_stamp = __esm(() => {
-  init_fs_identity();
+// src/core/vault-unexaminable.ts
+var init_vault_unexaminable = __esm(() => {
+  init_fs();
+  init_fs();
 });
 
 // src/core/fs-stamp.ts
@@ -9252,7 +9284,15 @@ var init_fold_preferences = __esm(() => {
   ]);
 });
 
-// src/core/store/setting-grammar.ts
+// src/core/text/fenced-lines.ts
+var init_fenced_lines = () => {};
+
+// src/core/text/nearest-name.ts
+var NEAREST_NAME_MAX_DISTANCE_RATIO;
+var init_nearest_name = __esm(() => {
+  NEAREST_NAME_MAX_DISTANCE_RATIO = 1 / 3;
+});
+// src/core/text/scoped-key.ts
 function scopedRuleKey(value) {
   const folded = value.normalize("NFC").toLowerCase().normalize("NFC").replace(NON_KEY_RUN, "-");
   const trimmed = stripDashes(capCodeUnits(stripDashes(folded), SCOPED_RULE_KEY_MAX_CHARS));
@@ -9274,6 +9314,26 @@ function stripDashes(value) {
     end -= 1;
   return value.slice(start, end);
 }
+var SCOPED_RULE_KEY_MAX_CHARS = 64, NON_KEY_RUN;
+var init_scoped_key = __esm(() => {
+  NON_KEY_RUN = /[^\p{L}\p{M}\p{N}]+/gu;
+});
+
+// src/core/text/slug.ts
+var SLUG_FALLBACK_PREFIX = "unnamed", SLUG_FALLBACK_HASH_LEN = 8;
+var init_slug = __esm(() => {
+  init_scoped_key();
+});
+
+// src/core/text/index.ts
+var init_text = __esm(() => {
+  init_fenced_lines();
+  init_nearest_name();
+  init_scoped_key();
+  init_slug();
+});
+
+// src/core/store/setting-grammar.ts
 function pulseNameProblem(name) {
   if (typeof name !== "string")
     return "a name must be a string";
@@ -9335,9 +9395,10 @@ function pulseNamesValueProblem(value) {
   }
   return null;
 }
-var SCOPED_RULE_KEY_MAX_CHARS = 64, NON_KEY_RUN, PULSE_LINE_BREAK_CHARS = "\\n\\v\\f\\r\\u0085\\u2028\\u2029", LINE_BREAK_RE, PULSE_NAME_MAX = 64, PULSE_NAME_MARKS_MAX = 16, PULSE_NAMES_MAX = 64, PULSE_NAME_SEPARATOR = " ", CONTROL_RE, BIDI_RE, VISIBLE_RE, MARK_RE, EDGE_SPACE_RE, isPulseGroupKey = (value) => value !== "" && scopedRuleKey(value) === value;
+var PULSE_LINE_BREAK_CHARS = "\\n\\v\\f\\r\\u0085\\u2028\\u2029", LINE_BREAK_RE, PULSE_NAME_MAX = 64, PULSE_NAME_MARKS_MAX = 16, PULSE_NAMES_MAX = 64, PULSE_NAME_SEPARATOR = " ", CONTROL_RE, BIDI_RE, VISIBLE_RE, MARK_RE, EDGE_SPACE_RE, isPulseGroupKey = (value) => value !== "" && scopedRuleKey(value) === value;
 var init_setting_grammar = __esm(() => {
-  NON_KEY_RUN = /[^\p{L}\p{M}\p{N}]+/gu;
+  init_text();
+  init_text();
   LINE_BREAK_RE = new RegExp(`[${PULSE_LINE_BREAK_CHARS}]`, "u");
   CONTROL_RE = /\p{Cc}/u;
   BIDI_RE = /\p{Bidi_Control}/u;
@@ -10489,27 +10550,6 @@ var init_stamp = __esm(() => {
   WHITESPACE_RUN_RE2 = /\s+/g;
 });
 
-// src/core/fs/ignore.ts
-var init_ignore = () => {};
-
-// src/core/fs/git-discovery.ts
-var GIT_ENTRY = ".git", GIT_INFO_EXCLUDE_PATH, GIT_INFO_EXCLUDE_SOURCE, MAX_IGNORE_FILE_BYTES, ABSENT_FILE_CODES;
-var init_git_discovery = __esm(() => {
-  init_ignore();
-  GIT_INFO_EXCLUDE_PATH = [GIT_ENTRY, "info", "exclude"];
-  GIT_INFO_EXCLUDE_SOURCE = GIT_INFO_EXCLUDE_PATH.join("/");
-  MAX_IGNORE_FILE_BYTES = 1024 * 1024;
-  ABSENT_FILE_CODES = new Set(["ENOENT", "ENOTDIR"]);
-});
-
-// src/core/fs/index.ts
-var init_fs = __esm(() => {
-  init_fs_identity();
-  init_fs_stamp();
-  init_git_discovery();
-  init_ignore();
-});
-
 // src/core/integrity/content-hash.ts
 var init_content_hash = () => {};
 
@@ -11194,11 +11234,6 @@ var init_privacy_markers = __esm(() => {
   PRIVACY_MARKER_KEY_TOKENS = Object.freeze(new Set(PRIVACY_MARKER_KEYS.map((key) => normToken(key))));
 });
 
-// src/core/brain/scoped-rule-key.ts
-var init_scoped_rule_key = __esm(() => {
-  init_setting_grammar();
-});
-
 // src/core/vault.ts
 import { mkdirSync as mkdirSync17, readFileSync as readFileSync22, readdirSync as readdirSync6, writeFileSync as writeFileSync5 } from "node:fs";
 import { dirname as dirname19, join as join31, relative as relative8 } from "node:path";
@@ -11412,10 +11447,9 @@ function splitInlineArray(inner) {
   }
   return out;
 }
-var FRONTMATTER_RE, EMPTY_FRONTMATTER_RE, BYTE_ORDER_MARK = 65279, FRONTMATTER_KEY_PATTERN = "[a-zA-Z_][a-zA-Z0-9_-]*", FRONTMATTER_KEY_RE, KEY_VALUE_RE, DASH_ITEM_RE, MEDIA_EXTENSIONS, DEFAULT_SKIP_DIRS, DEFAULT_SKIP_FILES, FRONTMATTER_SITE = "vault.parseFrontmatter", NOTICE_LINE_MAX = 120, NOTICE_LINE_ELLIPSIS = "…", SLUG_FALLBACK_PREFIX = "unnamed", SLUG_FALLBACK_HASH_LEN = 8, HASHED_FALLBACK_RE, HASHED_SLUG_STEM_RE, LIST_VAULT_PAGES_SITE = "vault.listVaultPages", COLLATOR, UNMEASURABLE_PAGE_VISIBILITY, DOUBLE_QUOTED_ESCAPES;
+var FRONTMATTER_RE, EMPTY_FRONTMATTER_RE, BYTE_ORDER_MARK = 65279, FRONTMATTER_KEY_PATTERN = "[a-zA-Z_][a-zA-Z0-9_-]*", FRONTMATTER_KEY_RE, KEY_VALUE_RE, DASH_ITEM_RE, MEDIA_EXTENSIONS, DEFAULT_SKIP_DIRS, DEFAULT_SKIP_FILES, FRONTMATTER_SITE = "vault.parseFrontmatter", NOTICE_LINE_MAX = 120, NOTICE_LINE_ELLIPSIS = "…", HASHED_FALLBACK_RE, HASHED_SLUG_STEM_RE, LIST_VAULT_PAGES_SITE = "vault.listVaultPages", COLLATOR, UNMEASURABLE_PAGE_VISIBILITY, DOUBLE_QUOTED_ESCAPES;
 var init_vault = __esm(() => {
   init_constants();
-  init_scoped_rule_key();
   init_wikilink();
   init_fs_atomic();
   init_fs_utils();
@@ -11423,6 +11457,8 @@ var init_vault = __esm(() => {
   init_path_safety();
   init_privacy_markers();
   init_visibility();
+  init_text();
+  init_text();
   init_fs_utils();
   FRONTMATTER_RE = /^---[^\S\n]*\n([\s\S]*?)\n---\s*\n?/;
   EMPTY_FRONTMATTER_RE = /^---[^\S\n]*\n---[^\S\n]*(?:\n|$)(?=$|[^\S\n]*(?:\n|$))/;

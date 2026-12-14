@@ -40,6 +40,7 @@ import {
   SYNC_LEFTOVERS as L,
   TEMP_SIGNAL,
 } from "./fixtures/sync-leftovers.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -249,6 +250,7 @@ describe("the migration", () => {
     bench = plantedBench();
     expect(runMigration(bench.vault, FAST).ok).toBe(true);
     const ctx: DoctorCheckContext = {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       vault: bench.vault,
       now: new Date(),
       config: undefined,
@@ -432,6 +434,7 @@ describe("the migration", () => {
     const result = runMigration(bench.vault, FAST);
     expect(result.ok).toBe(true);
     const ctx: DoctorCheckContext = {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       vault: bench.vault,
       now: new Date(),
       config: undefined,

@@ -142,6 +142,7 @@ import {
   writeLaneText,
 } from "../../../src/core/store/lane-pages.ts";
 import { LANE_MODES, makeLaneEnv, type LaneEnv } from "./fixtures/lane-env.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let lane: LaneEnv | null = null;
 afterEach(() => {
@@ -554,8 +555,16 @@ describe.each(LANE_MODES)("record lanes (%s)", (mode) => {
       sender: "100",
       capturedAt: `2026-11-07T12:00:${s}Z`,
     });
-    const a = writeCaptureNote(vault, { body: "First idea.", provenance: prov("01") });
-    const b = writeCaptureNote(vault, { body: "Second idea.", provenance: prov("02") });
+    const a = writeCaptureNote(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      body: "First idea.",
+      provenance: prov("01"),
+    });
+    const b = writeCaptureNote(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      body: "Second idea.",
+      provenance: prov("02"),
+    });
     expect(listStagedCaptures(vault).map((c) => c.id)).toEqual([a.id, b.id]);
     archiveCapture(vault, a.id);
     expect(readCaptureNote(vault, a.id)?.staged).toBe(false);

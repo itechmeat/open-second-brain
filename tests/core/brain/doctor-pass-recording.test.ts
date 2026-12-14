@@ -36,6 +36,7 @@ import {
 import recording from "../../fixtures/doctor-passes/recording.json";
 import { makeFleet, type Fleet } from "../store-migration/fixtures/fleet.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 // A migration and several doctor passes, seconds on a loaded machine.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -205,7 +206,14 @@ describe.each(MODES)("%s", (_label, pass, vaultOf) => {
   test("runs exactly its pass, in the recorded order", async () => {
     const [vault, opts] = vaultOf();
     await traceAll();
-    expect(traced(runDoctor(vault, opts))).toEqual(await expectedOrder(passes[pass]));
+    expect(
+      traced(
+        runDoctor(vault, {
+          ...opts,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        }),
+      ),
+    ).toEqual(await expectedOrder(passes[pass]));
   });
 
   test("a fail-soft check that throws is passed over and a later check still reports", async () => {
@@ -223,7 +231,10 @@ describe.each(MODES)("%s", (_label, pass, vaultOf) => {
       original.call(later.object, ctx, out);
       out.issues.push({ severity: "warning", code: LATER_CODE, message: later.name });
     });
-    const result = runDoctor(vault, opts);
+    const result = runDoctor(vault, {
+      ...opts,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(result.warnings.filter((issue) => issue.code === LATER_CODE)).toHaveLength(1);
   });
 
@@ -240,7 +251,12 @@ describe.each(MODES)("%s", (_label, pass, vaultOf) => {
     patch(structural.object, () => {
       throw new StructuralProbeError();
     });
-    expect(() => runDoctor(vault, opts)).toThrow(StructuralProbeError);
+    expect(() =>
+      runDoctor(vault, {
+        ...opts,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      }),
+    ).toThrow(StructuralProbeError);
   });
 });
 
@@ -305,7 +321,13 @@ describe.each(MODES)("%s, assembled twice", (_label, pass, vaultOf) => {
     const [vaultA, optsA] = vaultOf();
     let a: string[];
     try {
-      a = traced(runDoctor(vaultA, { ...optsA, installationChecks: taggedRegistration("a") }));
+      a = traced(
+        runDoctor(vaultA, {
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          ...optsA,
+          installationChecks: taggedRegistration("a"),
+        }),
+      );
     } finally {
       // The first store goes before the second is made: each fixture
       // restores the process variables it set, in the reverse order.
@@ -316,7 +338,13 @@ describe.each(MODES)("%s, assembled twice", (_label, pass, vaultOf) => {
     }
     const [vaultB, optsB] = vaultOf();
     expect(vaultB).not.toBe(vaultA);
-    const b = traced(runDoctor(vaultB, { ...optsB, installationChecks: taggedRegistration("b") }));
+    const b = traced(
+      runDoctor(vaultB, {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        ...optsB,
+        installationChecks: taggedRegistration("b"),
+      }),
+    );
     expect(a).toEqual(withTags(expected, "a"));
     expect(b).toEqual(withTags(expected, "b"));
   });
@@ -346,7 +374,10 @@ describe.each(MODES)("%s, read only", (_label, _pass, vaultOf) => {
     const root = dirname(vault);
     const before = vaultAndStoreDigest(root);
     expect(Object.keys(before).some((path) => path.startsWith("store/"))).toBe(true);
-    runDoctor(vault, opts);
+    runDoctor(vault, {
+      ...opts,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(vaultAndStoreDigest(root)).toEqual(before);
   });
 });

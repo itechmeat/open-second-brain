@@ -28,6 +28,7 @@ import { PROPERTY_DESCRIPTION_MAX, TOOL_DESCRIPTION_MAX } from "../../src/mcp/re
 import { runCli } from "../helpers/run-cli.ts";
 import { changedPaths, treeEntries, digestVaultTree } from "../helpers/vault-digest.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/markdown-neutralize-mode.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -299,7 +300,11 @@ describe("the capture-scope archive finding on the CLI scan", () => {
         summary: "Kept durable.",
         extraction: { entities: [{ category: "concept", name: "Keep" }], relations: [] },
       },
-      { agent: "test-agent", now: new Date("2026-02-02T00:00:00Z") },
+      {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        agent: "test-agent",
+        now: new Date("2026-02-02T00:00:00Z"),
+      },
     );
     if (res.sourceArchiveHash === undefined) throw new Error("expected an archive stamp");
     return { summaryPath: res.summaryPath, hash: res.sourceArchiveHash };
@@ -365,7 +370,11 @@ describe("the doctor archive section", () => {
         summary: "Counted.",
         extraction: { entities: [{ category: "concept", name: "Counted" }], relations: [] },
       },
-      { agent: "test-agent", now: new Date("2026-02-03T00:00:00Z") },
+      {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        agent: "test-agent",
+        now: new Date("2026-02-03T00:00:00Z"),
+      },
     );
     if (res.sourceArchiveHash === undefined) throw new Error("expected an archive stamp");
     return { hash: res.sourceArchiveHash, summaryPath: res.summaryPath };

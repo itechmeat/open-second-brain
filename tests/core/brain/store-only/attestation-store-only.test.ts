@@ -45,6 +45,7 @@ import { digestVaultTree } from "../../../helpers/vault-digest.ts";
 import { shippedFormatDoc } from "../../../../src/core/store/format-doc.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { partitionRecords, switchDevice } from "./fixtures.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let env: StoreEnv | undefined;
 
@@ -150,6 +151,7 @@ function doctorFindings(vault: string, now: Date, configPath?: string): DoctorFi
   const out: DoctorFindings = { issues: [], uncertain: [] };
   attestationCheck.run(
     {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       vault,
       now,
       config: undefined,

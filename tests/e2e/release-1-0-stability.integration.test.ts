@@ -30,6 +30,7 @@ import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { makeConfig } from "../helpers/search-fixtures.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let tmp: string;
 let vault: string;
@@ -112,9 +113,9 @@ test("the 1.0.0 composition holds end to end", async () => {
     join(vault, "Brain", "old-playbook.md"),
     "# Playbook\n\nEvery morning call brain_digest first.\n",
   );
-  const doctorWarnings = runDoctor(vault).warnings.filter(
-    (w) => w.code === "removed-tool-reference",
-  );
+  const doctorWarnings = runDoctor(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+  }).warnings.filter((w) => w.code === "removed-tool-reference");
   expect(doctorWarnings).toHaveLength(1);
   expect(doctorWarnings[0]!.message).toContain("brain_brief");
 

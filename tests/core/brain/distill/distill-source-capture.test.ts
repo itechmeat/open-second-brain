@@ -37,6 +37,7 @@ import {
 } from "../../../../src/core/brain/provenance/capture-scope.ts";
 import { hasUntrustedSourceMarker } from "../../../../src/core/brain/trust/untrusted-provenance.ts";
 import { parseFrontmatter } from "../../../../src/core/vault.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let vault: string;
 const NOW = new Date("2026-07-10T08:00:00Z");
@@ -67,7 +68,11 @@ function distill(
       claims,
       ...(extra.excerpt !== undefined ? { excerpt: extra.excerpt } : {}),
     },
-    { agent: "claude", now: extra.now ?? NOW },
+    {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: extra.now ?? NOW,
+    },
   );
 }
 

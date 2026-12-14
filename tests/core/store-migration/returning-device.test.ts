@@ -37,6 +37,7 @@ import { migrateStore, removeLegacy } from "../../../src/core/store-migration/ou
 import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import { setSilenceDays } from "./fixtures/silence.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 // Tests here run full migrations and the doctor, seconds each on a loaded
 // machine; see tests/helpers/cli-timeout.ts.
@@ -85,9 +86,10 @@ describe("a device retired by silence comes back on an old release", () => {
     const { a } = removedWithSilence(["dev-a"]);
     // dev-c, still on an old release, writes the legacy layout and sync delivers it.
     a.write(OFFLINE_LOG, `${OFFLINE_ROW}\n`);
-    const back = runDoctor(a.vault, { now: NOW }).warnings.find(
-      (w) => w.code === LEGACY_TREE_REAPPEARED_CODE,
-    );
+    const back = runDoctor(a.vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      now: NOW,
+    }).warnings.find((w) => w.code === LEGACY_TREE_REAPPEARED_CODE);
     expect(back?.message).toContain("dev-c");
     expect(back?.message).toContain("retired by silence");
     expect(back?.message).toContain("update Open Second Brain on that machine");

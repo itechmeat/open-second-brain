@@ -17,6 +17,7 @@ import { openStore, type StoreHandle } from "../../../src/core/store/store-open.
 import { runViewPass } from "../../../src/core/view/render.ts";
 import { claimViewWriter, requestViewWriter } from "../../../src/core/view/writer.ts";
 import { ensureStore } from "../store/fixtures/temp-store.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 const ENV_KEYS = [STORE_DUAL_WRITE_ENV, STORE_ROOT_ENV, "HOME", "XDG_STATE_HOME", "LOCALAPPDATA"];
 const NOW = Date.UTC(2026, 10, 6, 12, 0, 0);
@@ -71,7 +72,10 @@ function machine(device: string): StoreHandle {
 }
 
 function silent(at: number) {
-  const report = runDoctor(vault, { now: new Date(at) });
+  const report = runDoctor(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    now: new Date(at),
+  });
   return [...report.warnings, ...report.errors].filter((i) => i.code === VIEW_WRITER_SILENT_CODE);
 }
 

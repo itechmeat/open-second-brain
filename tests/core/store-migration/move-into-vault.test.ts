@@ -42,6 +42,7 @@ import {
   staleHandle,
   type OldDefaultMachine,
 } from "../store/fixtures/old-default-store.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -94,7 +95,9 @@ describe("a machine whose store 2.0.0 left outside the vault", () => {
     ]!;
     expect(relocation["pending"]).toBe(true);
     expect(relocation["command"]).toBe("o2b store move-into-vault");
-    const report = runDoctor(a.vault);
+    const report = runDoctor(a.vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     const issue = report.warnings.find((i) => i.code === "store-outside-vault");
     expect(issue?.message).toContain("o2b store move-into-vault");
     expectNotMoved(machine);

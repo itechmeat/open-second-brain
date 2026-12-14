@@ -9,6 +9,7 @@
  * no-op.
  */
 
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../core/runtime/markdown-neutralize-mode.ts";
 import {
   drainInbox,
   type DrainItem,
@@ -55,6 +56,7 @@ export async function cmdBrainInboxDrain(argv: string[]): Promise<number> {
     agent,
     now: new Date(),
     configPath: config,
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
   });
 
   const pending = flags["apply"] !== true && report.items.length > 0;

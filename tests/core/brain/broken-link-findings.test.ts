@@ -24,6 +24,7 @@ import { bootstrapBrain } from "../../../src/core/brain/init.ts";
 import { writePreference } from "../../../src/core/brain/preference.ts";
 import type { DoctorIssue } from "../../../src/core/brain/types.ts";
 import { resetVaultIdentityPins } from "../../../src/core/brain/vault-identity.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let tmp: string;
 let vault: string;
@@ -67,7 +68,9 @@ describe("broken-wikilink carries its field and target", () => {
   test("an evidence pointer with no file exposes both without prose parsing", () => {
     seedPreference("dead-evidence", { evidenced_by: ["[[sig-does-not-exist]]"] });
 
-    const report = runDoctor(vault);
+    const report = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     const hits = findAll(report.warnings, "broken-wikilink");
     expect(hits.length).toBe(1);
     const hit = hits[0]!;
@@ -85,7 +88,11 @@ describe("broken-wikilink carries its field and target", () => {
   test("a structural lifecycle field is distinguishable from an evidence one", () => {
     seedPreference("dead-supersedes", { supersedes: "[[pref-never-existed]]" });
 
-    const hits = findAll(runDoctor(vault).warnings, "broken-wikilink");
+    const hits = findAll(
+      runDoctor(vault, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess })
+        .warnings,
+      "broken-wikilink",
+    );
     expect(hits.length).toBe(1);
     // The whole point: an applier decides prune-vs-review from the field
     // name, and the field name is now a value rather than a substring.
@@ -95,7 +102,9 @@ describe("broken-wikilink carries its field and target", () => {
 
   test("an issue of another code carries none of the new keys", () => {
     seedPreference("clean", {});
-    const report = runDoctor(vault);
+    const report = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     for (const issue of [...report.errors, ...report.warnings]) {
       if (issue.code === "broken-wikilink" || issue.code === "broken-backlinks") continue;
       expect(Object.hasOwn(issue, "field")).toBe(false);
@@ -117,7 +126,11 @@ describe("broken-backlinks carries its target and its sources", () => {
     seedBodyReference("src-a", "pref-vanished");
     seedBodyReference("src-b", "pref-vanished");
 
-    const hits = findAll(runDoctor(vault).warnings, "broken-backlinks");
+    const hits = findAll(
+      runDoctor(vault, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess })
+        .warnings,
+      "broken-backlinks",
+    );
     expect(hits.length).toBe(1);
     const hit = hits[0]!;
 
@@ -133,7 +146,11 @@ describe("broken-backlinks carries its target and its sources", () => {
   test("a consumer can act on the finding without touching the message", () => {
     seedBodyReference("src-a", "pref-vanished");
 
-    const hit = findAll(runDoctor(vault).warnings, "broken-backlinks")[0]!;
+    const hit = findAll(
+      runDoctor(vault, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess })
+        .warnings,
+      "broken-backlinks",
+    )[0]!;
     // A repair driver's whole input, derived from fields only.
     const work = (hit.sources ?? []).map((source) => ({ source, target: hit.target }));
     expect(work).toEqual([{ source: "pref-src-a", target: "pref-vanished" }]);

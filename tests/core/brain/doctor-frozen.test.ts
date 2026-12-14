@@ -19,6 +19,7 @@ import { VAULT_FROZEN_CODE } from "../../../src/core/brain/doctor/frozen-check.t
 import { freezeVault, unfreezeVault } from "../../../src/core/brain/freeze.ts";
 import { frozenMarkerPath, resetFreezeMarkerCache } from "../../../src/core/brain/freeze-marker.ts";
 import { resetVaultIdentityPins } from "../../../src/core/brain/vault-identity.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let tmp: string;
 let vault: string;
@@ -42,13 +43,17 @@ afterEach(() => {
 
 describe("the frozen-vault check", () => {
   test("says nothing about a vault nobody froze", async () => {
-    const report = await runDoctor(vault);
+    const report = await runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(report.warnings.filter((i) => i.code === VAULT_FROZEN_CODE)).toHaveLength(0);
   });
 
   test("warns while the marker stands, naming who froze it and why", async () => {
     freezeVault(vault, { agent: "@operator", reason: "migrating" });
-    const report = await runDoctor(vault);
+    const report = await runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     const found = report.warnings.filter((i) => i.code === VAULT_FROZEN_CODE);
     expect(found).toHaveLength(1);
     expect(found[0]!.severity).toBe("warning");
@@ -60,14 +65,18 @@ describe("the frozen-vault check", () => {
   test("stops warning once the freeze is lifted", async () => {
     freezeVault(vault, { agent: "@operator", reason: "migrating" });
     unfreezeVault(vault, { agent: "@operator" });
-    const report = await runDoctor(vault);
+    const report = await runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(report.warnings.filter((i) => i.code === VAULT_FROZEN_CODE)).toHaveLength(0);
   });
 
   test("warns about a marker nobody can parse, which freezes just the same", async () => {
     mkdirSync(join(vault, "Brain", ".state"), { recursive: true });
     writeFileSync(frozenMarkerPath(vault), "{ not json", "utf8");
-    const report = await runDoctor(vault);
+    const report = await runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(report.warnings.filter((i) => i.code === VAULT_FROZEN_CODE)).toHaveLength(1);
   });
 });

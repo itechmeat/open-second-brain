@@ -1,3 +1,4 @@
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../core/runtime/markdown-neutralize-mode.ts";
 import { runDoctor } from "../../../core/brain/doctor.ts";
 import { brainVerbContext, fail, ok, parse } from "../helpers.ts";
 
@@ -15,7 +16,9 @@ export async function cmdBrainHealth(argv: string[]): Promise<number> {
 
   let result;
   try {
-    result = runDoctor(vault);
+    result = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
   } catch (exc) {
     return fail(`health failed: ${(exc as Error).message ?? exc}`);
   }
