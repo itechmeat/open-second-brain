@@ -19,7 +19,7 @@ import {
   MigrationGateBusyError,
   releaseGateFor,
 } from "../../../src/core/store-migration/quiesce.ts";
-import { processStartIdentity } from "../../../src/core/store-migration/process-identity.ts";
+import { processStartIdentity } from "../../../src/core/runtime/process-identity.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 

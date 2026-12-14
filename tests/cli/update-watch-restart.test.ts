@@ -42,8 +42,8 @@ import {
   PULSE_WATCH_SYSTEMD_UNIT,
   pulseWatchUnitPlace,
 } from "../../src/core/pulse/watch-unit.ts";
-import { processAlive } from "../../src/core/store-migration/holder-liveness.ts";
-import { processStartIdentity } from "../../src/core/store-migration/process-identity.ts";
+import { processAlive } from "../../src/core/runtime/process-alive.ts";
+import { processStartIdentity } from "../../src/core/runtime/process-identity.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../../src/core/version.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 import type { TestStore } from "../helpers/test-store.ts";

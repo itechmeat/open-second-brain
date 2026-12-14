@@ -25,7 +25,7 @@ import { join } from "node:path";
 
 import { closeDatabase } from "../sqlite-close.ts";
 import { gcHintTick } from "../store/gc-hint.ts";
-import { processAlive } from "./holder-liveness.ts";
+import { processAlive } from "../runtime/process-alive.ts";
 
 /** The folder of the scratch files, inside the migration folder. */
 export const SCRATCH_DIR = "scratch";

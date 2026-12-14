@@ -44,8 +44,9 @@ import { treeKillInvocation } from "../process/run-program.ts";
 import { shellArgv } from "../reliability/command-bridge.ts";
 import { LockBusyError, withLocalLock } from "../store/local-lock.ts";
 import type { StoreHandle } from "../store/store-open.ts";
-import { holderLiveness } from "../store-migration/holder-liveness.ts";
-import { processStartIdentity } from "../store-migration/process-identity.ts";
+import { processAlive } from "../runtime/process-alive.ts";
+import { processStartIdentity } from "../runtime/process-identity.ts";
+import { holderLiveness, type HolderProbes } from "../store/holder-liveness.ts";
 import {
   PULSE_COMMAND_SETTLE_MS,
   PULSE_TRIGGER_PENDING_FILE,
@@ -79,6 +80,12 @@ import type {
   PulseTriggerState,
   SnapshotCounts,
 } from "./types.ts";
+
+/** The two looks at a running process the liveness rule of storage judges a holder with. */
+const HOLDER_PROBES: HolderProbes = {
+  alive: (pid) => processAlive(pid),
+  identity: (pid, timeoutMs) => processStartIdentity(pid, timeoutMs),
+};
 
 const isoOf = (ms: number): string => new Date(ms).toISOString();
 
@@ -454,7 +461,11 @@ function recordCommandNow(
  */
 function stopLeftCommand(store: StoreHandle, state: PulseTriggerState, now: number): void {
   const command = state.command;
-  if (command === undefined || holderLiveness(command.pid, command.started) !== "alive") return;
+  if (
+    command === undefined ||
+    holderLiveness(command.pid, command.started, HOLDER_PROBES) !== "alive"
+  )
+    return;
   const stopFailure = stopCommandTree(command.pid);
   // The dispatcher that ran the command: the one recorded with it, or else
   // the one a refresh started this dispatcher over, or the file's own.

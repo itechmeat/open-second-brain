@@ -45,7 +45,7 @@ import {
 import { recordLineageObservation } from "../../../src/core/brain/lineage/ledger.ts";
 import { brainDirs, brainConfigPath } from "../../../src/core/brain/paths.ts";
 import { captureSessionLifecycleEvent } from "../../../src/core/brain/session-lifecycle.ts";
-import { processStartIdentity } from "../../../src/core/store-migration/process-identity.ts";
+import { processStartIdentity } from "../../../src/core/runtime/process-identity.ts";
 import { makeStoreEnv, type StoreEnv } from "../../core/store/fixtures/store-env.ts";
 import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../../helpers/platform.ts";
 

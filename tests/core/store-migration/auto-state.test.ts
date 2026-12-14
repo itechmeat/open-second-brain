@@ -31,7 +31,7 @@ import lockfile from "proper-lockfile";
 import { dirname, join } from "node:path";
 
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
-import * as processIdentity from "../../../src/core/store-migration/process-identity.ts";
+import * as processIdentity from "../../../src/core/runtime/process-identity.ts";
 import { forgetMachineStateCache } from "../../../src/core/state/machine-state.ts";
 import { storesStateDir } from "../../../src/core/store/store-paths.ts";
 import {

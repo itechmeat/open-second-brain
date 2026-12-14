@@ -129,7 +129,7 @@ import {
   type MigrationStep,
 } from "./migrate.ts";
 import { MigrationSwitchedError, migrateStore } from "./outcome.ts";
-import { processStartIdentity } from "./process-identity.ts";
+import { processStartIdentity } from "../runtime/process-identity.ts";
 import { MigrationGateBusyError, releaseStoppedRunGate, stoppedRunGateRemains } from "./quiesce.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";

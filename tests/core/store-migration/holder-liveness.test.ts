@@ -1,6 +1,6 @@
 /**
  * The liveness rule the migration gate, the automatic migration's worker
- * lock and the process locks share (`store-migration/holder-liveness.ts`),
+ * lock and the process locks share (`store/holder-liveness.ts`),
  * for a start identity that is incomplete: some containers hide the boot
  * id, and a process there records `linux::<ticks>` where a process outside
  * reads `linux:<boot>:<ticks>` of the very same process. The two strings
@@ -11,12 +11,23 @@
  */
 import { describe, expect, test } from "bun:test";
 
-import { holderLiveness } from "../../../src/core/store-migration/holder-liveness.ts";
+import { processAlive } from "../../../src/core/runtime/process-alive.ts";
+import {
+  gateHolderLiveness,
+  holderLiveness,
+  type HolderProbes,
+} from "../../../src/core/store/holder-liveness.ts";
 
 const BOOT = "6f1c2e8a-0000-4000-8000-000000000001";
 
-/** A reader of the current identity that always answers `current`. */
-const reads = (current: string | null) => (): string | null => current;
+/**
+ * The probes of a reader of the current identity that always answers
+ * `current`, beside the real signal probe.
+ */
+const reads = (current: string | null): HolderProbes => ({
+  alive: processAlive,
+  identity: () => current,
+});
 
 /** The rule for a live pid that recorded `started` and reads `current` now. */
 const judged = (started: string | null, current: string | null): string =>
@@ -74,11 +85,100 @@ describe("holderLiveness", () => {
     );
     // Never asked: a dead holder costs one signal probe.
     let asked = 0;
-    const counting = (): string | null => {
-      asked += 1;
-      return `linux:${BOOT}:4711`;
+    const counting: HolderProbes = {
+      alive: processAlive,
+      identity: () => {
+        asked += 1;
+        return `linux:${BOOT}:4711`;
+      },
     };
     expect(holderLiveness(gone.pid, "linux::4711", counting)).toBe("dead");
     expect(asked).toBe(0);
+  });
+
+  test("the identity is read within the fifteen-second bound of one query", () => {
+    const bounds: number[] = [];
+    const probes: HolderProbes = {
+      alive: () => true,
+      identity: (_pid, timeoutMs) => {
+        bounds.push(timeoutMs);
+        return `linux:${BOOT}:4711`;
+      },
+    };
+    expect(holderLiveness(4711, `linux:${BOOT}:4711`, probes)).toBe("alive");
+    expect(bounds).toEqual([15_000]);
+  });
+
+  test("a pid reused by another process is dead, judged only through the supplied probes", () => {
+    const seen: string[] = [];
+    const probes: HolderProbes = {
+      alive: (pid) => {
+        seen.push(`alive:${pid}`);
+        return true;
+      },
+      identity: (pid) => {
+        seen.push(`identity:${pid}`);
+        return `linux:${BOOT}:9999`;
+      },
+    };
+    expect(holderLiveness(4711, `linux:${BOOT}:4711`, probes)).toBe("dead");
+    expect(seen).toEqual(["alive:4711", "identity:4711"]);
+  });
+});
+
+describe("gateHolderLiveness", () => {
+  const BOTH = (alive: boolean, current: string | null) => {
+    const asked: string[] = [];
+    const probes: HolderProbes = {
+      alive: () => {
+        asked.push("alive");
+        return alive;
+      },
+      identity: () => {
+        asked.push("identity");
+        return current;
+      },
+    };
+    return { asked, probes };
+  };
+
+  test("the cheap judgement probes the pid alone and never reads an identity", () => {
+    const live = BOTH(true, `linux:${BOOT}:4711`);
+    expect(
+      gateHolderLiveness({ pid: 4711, started: `linux:${BOOT}:4711` }, "cheap", live.probes),
+    ).toBe("unknown");
+    expect(live.asked).toEqual(["alive"]);
+    const gone = BOTH(false, `linux:${BOOT}:4711`);
+    expect(
+      gateHolderLiveness({ pid: 4711, started: `linux:${BOOT}:4711` }, "cheap", gone.probes),
+    ).toBe("dead");
+    expect(gone.asked).toEqual(["alive"]);
+  });
+
+  test("the exact judgement reads the identity of a live pid with a recorded start", () => {
+    const same = BOTH(true, `linux:${BOOT}:4711`);
+    expect(
+      gateHolderLiveness({ pid: 4711, started: `linux:${BOOT}:4711` }, "exact", same.probes),
+    ).toBe("alive");
+    expect(same.asked).toEqual(["alive", "identity"]);
+    const reused = BOTH(true, `linux:${BOOT}:4712`);
+    expect(
+      gateHolderLiveness({ pid: 4711, started: `linux:${BOOT}:4711` }, "exact", reused.probes),
+    ).toBe("dead");
+    const unrecorded = BOTH(true, `linux:${BOOT}:4711`);
+    expect(gateHolderLiveness({ pid: 4711 }, "exact", unrecorded.probes)).toBe("unknown");
+    expect(unrecorded.asked).toEqual(["alive"]);
+    const unreadable = BOTH(true, null);
+    expect(
+      gateHolderLiveness({ pid: 4711, started: `linux:${BOOT}:4711` }, "exact", unreadable.probes),
+    ).toBe("unknown");
+  });
+
+  test("the exact judgement of a dead pid asks no identity", () => {
+    const gone = BOTH(false, `linux:${BOOT}:4711`);
+    expect(
+      gateHolderLiveness({ pid: 4711, started: `linux:${BOOT}:4711` }, "exact", gone.probes),
+    ).toBe("dead");
+    expect(gone.asked).toEqual(["alive"]);
   });
 });

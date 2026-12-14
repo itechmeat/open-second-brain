@@ -32,7 +32,7 @@ import {
   runningPulseWatch,
   servedPulseWebAddress,
 } from "../../../src/core/pulse/watch-state.ts";
-import { processStartIdentity } from "../../../src/core/store-migration/process-identity.ts";
+import { processStartIdentity } from "../../../src/core/runtime/process-identity.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import type { TestStore } from "../../helpers/test-store.ts";
 import {

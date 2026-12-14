@@ -27,7 +27,7 @@ import {
 import { join } from "node:path";
 
 import { PULSE_WATCH_STATE_SCHEMA, pulseWatchFiles } from "../../src/core/pulse/watch-state.ts";
-import { processStartIdentity } from "../../src/core/store-migration/process-identity.ts";
+import { processStartIdentity } from "../../src/core/runtime/process-identity.ts";
 import { initStore } from "../../src/core/store/store-init.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";

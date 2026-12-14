@@ -44,8 +44,8 @@ import {
 } from "../../../src/core/store/local-lock.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
-import { processAlive } from "../../../src/core/store-migration/holder-liveness.ts";
-import { processStartIdentity } from "../../../src/core/store-migration/process-identity.ts";
+import { processAlive } from "../../../src/core/runtime/process-alive.ts";
+import { processStartIdentity } from "../../../src/core/runtime/process-identity.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { commandCalls, commandLine, commandMarks, writeMachineConfig } from "./fixtures/trigger.ts";
 import { putRecords } from "./fixtures/machines.ts";

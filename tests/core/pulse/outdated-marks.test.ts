@@ -38,7 +38,7 @@ import {
   type OutdatedServerCount,
   type OutdatedServerMark,
 } from "../../../src/core/pulse/outdated-marks.ts";
-import { processStartIdentity } from "../../../src/core/store-migration/process-identity.ts";
+import { processStartIdentity } from "../../../src/core/runtime/process-identity.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 
 const mkTemp = tempDirs();

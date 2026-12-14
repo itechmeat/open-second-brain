@@ -88,9 +88,16 @@ import { processDirsEnv } from "../platform-dirs.ts";
 import { vaultKey } from "../state/layout.ts";
 import { isLockContention, withLocalLock } from "../store/local-lock.ts";
 import { storesStateDir } from "../store/store-paths.ts";
-import { holderLiveness, processAlive } from "./holder-liveness.ts";
-import { processStartIdentity } from "./process-identity.ts";
+import { processAlive } from "../runtime/process-alive.ts";
+import { processStartIdentity } from "../runtime/process-identity.ts";
+import { holderLiveness, type HolderProbes } from "../store/holder-liveness.ts";
 import { tryCreateLockFile } from "../fs-lock.ts";
+
+/** The two looks at a running process the liveness rule of storage judges a holder with. */
+const HOLDER_PROBES: HolderProbes = {
+  alive: (pid) => processAlive(pid),
+  identity: (pid, timeoutMs) => processStartIdentity(pid, timeoutMs),
+};
 
 /**
  * Suffix of the device-local file beside a vault's state folder that the
@@ -306,7 +313,7 @@ export type ClaimWorker = "awaited" | "confirmed" | null;
 interface LockRecord {
   token: string;
   pid: number;
-  /** The holder's start identity (`process-identity.ts`), or null when not known. */
+  /** The holder's start identity (`core/runtime/process-identity.ts`), or null when not known. */
   started: string | null;
   since: string;
   worker: ClaimWorker;
@@ -599,7 +606,7 @@ function claimHolderSeen(file: ClaimFile, judge: AutoMigrationLockJudge): ClaimH
   if (judge === AUTO_MIGRATION_LOCK_JUDGE.cheap) {
     return processAlive(file.pid) ? "unknown" : "dead";
   }
-  return holderLiveness(file.pid, file.started);
+  return holderLiveness(file.pid, file.started, HOLDER_PROBES);
 }
 
 /** The decision of `asker` on the claim at `path`, under the mutex when `mutex` is free. */

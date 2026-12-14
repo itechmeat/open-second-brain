@@ -19,10 +19,10 @@ import {
   pulseWatchFiles,
   readPulseWatchState,
 } from "../../src/core/pulse/watch-state.ts";
-import { processStartIdentity } from "../../src/core/store-migration/process-identity.ts";
+import { processStartIdentity } from "../../src/core/runtime/process-identity.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
 import { PULSE_WATCH_AUTO_ENV, pulseWatchUnitPlace } from "../../src/core/pulse/watch-unit.ts";
-import { processAlive } from "../../src/core/store-migration/holder-liveness.ts";
+import { processAlive } from "../../src/core/runtime/process-alive.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 import type { TestStore } from "../helpers/test-store.ts";

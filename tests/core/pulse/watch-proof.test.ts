@@ -53,8 +53,9 @@ import {
 import { listenWakeServer, pulseWakeHeld } from "../../../src/core/pulse/web-wake.ts";
 import { listShards } from "../../../src/core/store/shard-list.ts";
 import { partitionDir } from "../../../src/core/store/store-paths.ts";
-import { holderLiveness } from "../../../src/core/store-migration/holder-liveness.ts";
-import { processStartIdentity } from "../../../src/core/store-migration/process-identity.ts";
+import { processAlive } from "../../../src/core/runtime/process-alive.ts";
+import { processStartIdentity } from "../../../src/core/runtime/process-identity.ts";
+import { holderLiveness } from "../../../src/core/store/holder-liveness.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import type { TestStore } from "../../helpers/test-store.ts";
 import { deliver, machines, raiseOn, type Machine } from "./fixtures/machines.ts";
@@ -173,7 +174,10 @@ function holdWakeChannel(w: Watched): () => void {
  * written within three intervals (five minutes at least).
  */
 function olderReaderRuns(state: PulseWatchState, writtenAt: number | null, now: number): boolean {
-  const liveness = holderLiveness(state.pid, state.started);
+  const liveness = holderLiveness(state.pid, state.started, {
+    alive: processAlive,
+    identity: processStartIdentity,
+  });
   if (liveness === "dead") return false;
   if (liveness === "alive") return true;
   if (writtenAt === null) return false;

@@ -29,7 +29,7 @@ import {
   VAULT_FROZEN_REFUSAL,
 } from "../../src/mcp/frozen-refusal.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
-import { processStartIdentity } from "../../src/core/store-migration/process-identity.ts";
+import { processStartIdentity } from "../../src/core/runtime/process-identity.ts";
 
 let tmp: string;
 let vault: string;

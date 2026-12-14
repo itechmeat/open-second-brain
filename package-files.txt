@@ -1609,6 +1609,8 @@ src/core/runtime/collect-garbage.ts
 src/core/runtime/connection-context.ts
 src/core/runtime/host-facts.ts
 src/core/runtime/owner-acl.ts
+src/core/runtime/process-alive.ts
+src/core/runtime/process-identity.ts
 src/core/runtime/session-only-env.ts
 src/core/runtime/vault-path-field.ts
 src/core/scope-key.ts
@@ -1850,7 +1852,6 @@ src/core/store-migration/dry-run.ts
 src/core/store-migration/exporters.ts
 src/core/store-migration/gate-decision.ts
 src/core/store-migration/gate-state.ts
-src/core/store-migration/holder-liveness.ts
 src/core/store-migration/import-batch.ts
 src/core/store-migration/incremental-reads.ts
 src/core/store-migration/journal-scope.ts
@@ -1868,7 +1869,6 @@ src/core/store-migration/migration-records.ts
 src/core/store-migration/move-into-vault.ts
 src/core/store-migration/outcome.ts
 src/core/store-migration/owner-only-copy.ts
-src/core/store-migration/process-identity.ts
 src/core/store-migration/quiesce.ts
 src/core/store-migration/removal-marker.ts
 src/core/store-migration/removal.ts
@@ -1911,6 +1911,7 @@ src/core/store/fresh-switch.ts
 src/core/store/gc-hint.ts
 src/core/store/held-ledger.ts
 src/core/store/hlc.ts
+src/core/store/holder-liveness.ts
 src/core/store/lane-authority.ts
 src/core/store/lane-dual-moves.ts
 src/core/store/lane-entry-store.ts

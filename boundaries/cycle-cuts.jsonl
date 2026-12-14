@@ -464,7 +464,7 @@
 {"level":"module","set":"value","from":"src/core/decision-model/transport.ts","to":"src/core/search/embeddings/http-util.ts"}
 {"level":"module","set":"value","from":"src/core/egress/guard.ts","to":"src/core/secret-ref.ts"}
 {"level":"module","set":"value","from":"src/core/migration-gate.ts","to":"src/core/platform-dirs.ts"}
-{"level":"module","set":"value","from":"src/core/migration-gate.ts","to":"src/core/store-migration/holder-liveness.ts"}
+{"level":"module","set":"value","from":"src/core/migration-gate.ts","to":"src/core/runtime/process-alive.ts"}
 {"level":"module","set":"value","from":"src/core/path-safety.ts","to":"src/core/brain/path-constants.ts"}
 {"level":"module","set":"value","from":"src/core/path-safety.ts","to":"src/core/vault-unexaminable.ts"}
 {"level":"module","set":"value","from":"src/core/pulse/ask-verdict.ts","to":"src/core/config.ts"}
@@ -568,8 +568,8 @@
 {"level":"module","set":"value","from":"src/core/store/partition-leave.ts","to":"src/core/board/quiet-notice-day.ts"}
 {"level":"module","set":"value","from":"src/core/store/partition-leave.ts","to":"src/core/board/session-paths.ts"}
 {"level":"module","set":"value","from":"src/core/store/partition-leave.ts","to":"src/core/brain/compiled-digest-path.ts"}
-{"level":"module","set":"value","from":"src/core/store/process-lock.ts","to":"src/core/store-migration/holder-liveness.ts"}
-{"level":"module","set":"value","from":"src/core/store/process-lock.ts","to":"src/core/store-migration/process-identity.ts"}
+{"level":"module","set":"value","from":"src/core/store/process-lock.ts","to":"src/core/runtime/process-alive.ts"}
+{"level":"module","set":"value","from":"src/core/store/process-lock.ts","to":"src/core/runtime/process-identity.ts"}
 {"level":"module","set":"value","from":"src/core/store/read/preferences.ts","to":"src/core/brain/preference.ts"}
 {"level":"module","set":"value","from":"src/core/store/reader.ts","to":"src/core/config.ts"}
 {"level":"module","set":"value","from":"src/core/store/reference-privacy.ts","to":"src/core/brain/temporal/period-common.ts"}

@@ -60,7 +60,7 @@ import {
   writeOutdatedServerMark,
 } from "../../../src/core/pulse/outdated-marks.ts";
 import type { PulseWebBoard } from "../../../src/core/pulse/web-page.ts";
-import { processStartIdentity } from "../../../src/core/store-migration/process-identity.ts";
+import { processStartIdentity } from "../../../src/core/runtime/process-identity.ts";
 
 const mkTemp = tempDirs();
 const stores: TestStore[] = [];

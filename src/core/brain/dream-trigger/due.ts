@@ -38,7 +38,7 @@ import { o2bCommand, spawnSelfDetached } from "../../maintenance/o2b-command.ts"
 import { beginWorkerLogAttempt, workerLogAttemptHeader } from "../../store-migration/worker-log.ts";
 import { isLockContention } from "../../store/local-lock.ts";
 import { processLockHeld } from "../../store/process-lock.ts";
-import { processAlive } from "../../store-migration/holder-liveness.ts";
+import { processAlive } from "../../runtime/process-alive.ts";
 import type { StoreHandle } from "../../store/store-open.ts";
 import type { ConfigDiscovery } from "../../types.ts";
 import { openDreamOwnerStore } from "../dream-owner/gate.ts";

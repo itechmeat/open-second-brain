@@ -67,7 +67,7 @@ import {
   outdatedServerMarkExists,
   writeOutdatedServerMark,
 } from "../core/pulse/outdated-marks.ts";
-import { processStartIdentity } from "../core/store-migration/process-identity.ts";
+import { processStartIdentity } from "../core/runtime/process-identity.ts";
 import { hasLegacyTree, storeOnlyAnswer } from "../core/store/store-only.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../core/version.ts";
 import { INVALID_PARAMS, MCPError } from "./protocol.ts";

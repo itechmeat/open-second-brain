@@ -35,7 +35,7 @@ import {
 } from "../../../src/core/store-migration/auto-state.ts";
 import { AUTO_LEGACY_REMOVAL_FLAG } from "../../../src/core/store-migration/auto-removal.ts";
 import { runAutoStoreMigration } from "../../../src/core/store-migration/auto-worker.ts";
-import * as processIdentity from "../../../src/core/store-migration/process-identity.ts";
+import * as processIdentity from "../../../src/core/runtime/process-identity.ts";
 import * as o2bCommand from "../../../src/core/maintenance/o2b-command.ts";
 
 const DEVICE = "dev-a";
