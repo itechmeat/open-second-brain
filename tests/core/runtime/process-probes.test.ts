@@ -12,9 +12,17 @@ import { describe, expect, test } from "bun:test";
 import { processAlive } from "../../../src/core/runtime/process-alive.ts";
 import { processStartIdentity } from "../../../src/core/runtime/process-identity.ts";
 
+/**
+ * A child that runs no code of its own, so the test selector can bound the
+ * launch: an inline script (`-e`) would make this file reach every change.
+ */
+const EXITING_CHILD = [process.execPath, "--version"];
+/** A child that stays alive long enough to be looked at, then is killed. */
+const LINGERING_CHILD = ["sleep", "30"];
+
 /** The pid of a process that has already exited. */
 function exitedPid(): number {
-  return Bun.spawnSync([process.execPath, "-e", ""]).pid;
+  return Bun.spawnSync(EXITING_CHILD, { stdout: "ignore" }).pid;
 }
 
 describe("processAlive", () => {
@@ -50,7 +58,7 @@ describe("processStartIdentity", () => {
   test.skipIf(process.platform !== "linux")(
     "a running child reads an identity of its own, and none once it has exited",
     async () => {
-      const child = Bun.spawn([process.execPath, "-e", "setTimeout(() => {}, 30000)"], {
+      const child = Bun.spawn(LINGERING_CHILD, {
         stdout: "ignore",
         stderr: "ignore",
       });
