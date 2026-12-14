@@ -49,6 +49,16 @@
  * the three liveness pairs absent, and bounds what OpenClaw reaches at run
  * time and what its Node bundle loads, in any form, and uses to the
  * inventories of Decision 2.
+ *
+ * The storage part (Part 3, Decisions 2 and 4) holds the sets `unit` and
+ * `rest`: no file storage owns imports a domain module, in any import
+ * form, under the corrected ownership of Decision 2, except the pairs
+ * that wait for a prerequisite the merged base lacks, each listed with its
+ * reason. A validated relocation shim's own forward is listed apart, an
+ * import of a shim is judged at the file it forwards to, and a storage
+ * file that forwards a domain operation is rejected where it forwards.
+ * The original mapping is kept beside the corrected one, so a correction
+ * cannot hide a pair it does not name.
  */
 
 import { describe, expect, test } from "bun:test";
@@ -3315,5 +3325,385 @@ describe("the OpenClaw reach on the source tree and in the bundle", () => {
       loaders: OPENCLAW_BUNDLE_CHILD_PROCESS,
       users: OPENCLAW_BUNDLE_CHILD_PROCESS,
     });
+  });
+});
+
+// ----- Storage operations (decouple-storage-and-diagnostics, Part 3, Decisions 2 and 4) ---
+
+/** The planned storage owner of the catalogue. */
+const STORAGE_OWNER = "core/store";
+
+/**
+ * The explicit ownership corrections of Decision 2, by path: the original
+ * owner, `core/store`, and the corrected one. Every other owner is frozen
+ * for the comparison.
+ */
+const STORAGE_OWNERSHIP_CORRECTIONS: ReadonlyArray<{
+  readonly path: string;
+  readonly original: string;
+  readonly corrected: string;
+}> = [
+  { path: "src/core/brain/init-store.ts", original: STORAGE_OWNER, corrected: "core/upkeep" },
+  {
+    path: "src/core/brain/payload-inventory.ts",
+    original: STORAGE_OWNER,
+    corrected: "core/upkeep",
+  },
+  { path: "src/core/brain/shared-namespace.ts", original: STORAGE_OWNER, corrected: "core/rules" },
+  {
+    path: "src/core/brain/store-record-visibility.ts",
+    original: STORAGE_OWNER,
+    corrected: "core/brain/notes",
+  },
+];
+
+/**
+ * The storage-to-domain pairs that wait for a prerequisite the merged base
+ * lacks. Until it lands each must remain exactly as listed: a new pair
+ * fails, and so does a listed one that left without its entry being
+ * removed here.
+ *
+ *  - The append path's requirement gate: storage reads the requirements
+ *    and owns the refusal only once the version comparison lies in kernel
+ *    `core/text/semver.ts`, a move `relocate-serving-and-migration`
+ *    withheld because the `core/text` door exposes `nearestName` and
+ *    `normalizeForDedup` alone. Importing the host comparison from storage
+ *    instead would add a host pair outside the recorded residue.
+ *  - The purge of a lost board page: `leavePartition` takes the board's
+ *    cleanup as a required operation, but `purgeLostBoardHtml` is also
+ *    called by the dream owner gate, and `core/dream` cannot supply the
+ *    board's cleanup (`core/board` imports `core/dream`, so the import
+ *    would close a module cycle) without threading it through every caller
+ *    of the gate.
+ */
+const PENDING_STORAGE_PAIRS: ReadonlyArray<Pair> = [
+  { from: "src/core/store/appender.ts", to: "src/core/repairs/requirement-gate.ts" },
+  { from: "src/core/store/partition-leave.ts", to: "src/core/board/session-paths.ts" },
+];
+
+/** Whether `pair` is one of {@link PENDING_STORAGE_PAIRS}. */
+function isPendingStoragePair(pair: Pair): boolean {
+  return PENDING_STORAGE_PAIRS.some((listed) => samePair(listed, pair));
+}
+
+/**
+ * Files no module claims that storage imports on the base of Part 3,
+ * reported apart: a new destination must be claimed before storage may
+ * import it.
+ */
+const UNCLAIMED_STORAGE_TARGETS: ReadonlyArray<Pair> = [
+  { from: "src/core/brain/log-events-at-reach.ts", to: "src/core/brain/artifact-ref-view.ts" },
+  { from: "src/core/brain/payload-registry.ts", to: "src/core/short-name.ts" },
+  { from: "src/core/state/surfaces.ts", to: "src/core/brain/audit-dirs.ts" },
+  { from: "src/core/store/reference-privacy.ts", to: "src/core/brain/artifact-ref-resolve.ts" },
+];
+
+/** A storage pair the rule rejects, in the form a failure is read in. */
+interface StorageRejected extends Pair {
+  /** The file the import resolves to after following a validated shim. */
+  readonly effective: string;
+  readonly targetOwner: string;
+  readonly kinds: ReadonlyArray<EdgeKind>;
+}
+
+interface StorageReport {
+  /** Pairs from the unit `core/store` to a domain module. */
+  readonly unit: ReadonlyArray<StorageRejected>;
+  /** Pairs from the other files storage owns to a domain module. */
+  readonly rest: ReadonlyArray<StorageRejected>;
+  /** Imports of files no module claims, from files storage owns. */
+  readonly unclaimed: ReadonlyArray<Pair>;
+  /** The forwarding edges of validated shims storage owns, listed apart. */
+  readonly shimForwards: ReadonlyArray<Pair>;
+}
+
+/**
+ * The storage rule over `tree` (Decision 4, sets `unit` and `rest`): every
+ * edge from a file storage owns to a file of a domain module, after
+ * following a validated shim, is a pair; a shim's own forwarding edge is
+ * listed apart. `ownerOf` overrides the tree's owners, for the original
+ * mapping.
+ */
+function storageDirections(
+  tree: DoctorTree,
+  ownerOf: (path: string) => string | undefined = tree.ownerOf,
+): StorageReport {
+  const unit: StorageRejected[] = [];
+  const rest: StorageRejected[] = [];
+  const unclaimed: Pair[] = [];
+  const shimForwards: Pair[] = [];
+  for (const edge of tree.graph.edges) {
+    if (edge.external || ownerOf(edge.from) !== STORAGE_OWNER) continue;
+    if (tree.shims.has(edge.from)) {
+      shimForwards.push({ from: edge.from, to: edge.to });
+      continue;
+    }
+    const effective = tree.shims.get(edge.to) ?? edge.to;
+    const targetOwner = ownerOf(effective);
+    if (targetOwner === undefined) {
+      if (effective.startsWith(SOURCE_PREFIX)) unclaimed.push({ from: edge.from, to: effective });
+      continue;
+    }
+    if (tree.layerOf(targetOwner) !== "domain") continue;
+    const pair = { from: edge.from, to: edge.to, effective, targetOwner, kinds: edge.kinds };
+    (edge.from.startsWith("src/core/store/") ? unit : rest).push(pair);
+  }
+  return { unit, rest, unclaimed, shimForwards };
+}
+
+/** The owner of every file under the original mapping of Decision 2. */
+function originalStorageOwners(tree: DoctorTree): (path: string) => string | undefined {
+  return (path) =>
+    STORAGE_OWNERSHIP_CORRECTIONS.find((correction) => correction.path === path)?.original ??
+    tree.ownerOf(path);
+}
+
+/** The pairs of a report by importer and effective target, sorted. */
+function storagePairs(pairs: ReadonlyArray<StorageRejected>): Pair[] {
+  return pairs.map(({ from, effective }) => ({ from, to: effective })).toSorted(byImporter);
+}
+
+const STORAGE_CATALOGUE = catalogue(
+  { name: "core/text", layer: "kernel", groups: ["core/brain/wikilink.ts"] },
+  {
+    name: STORAGE_OWNER,
+    layer: "storage",
+    units: ["core/store", "core/state"],
+    groups: ["core/brain/log*.ts", "core/brain/payload-json.ts"],
+  },
+  {
+    name: "core/rules",
+    layer: "domain",
+    units: ["core/brain/lifecycle"],
+    groups: ["core/brain/signal*.ts"],
+  },
+  { name: "core/topics", layer: "domain", units: ["core/topics"] },
+  { name: "core/upkeep", layer: "domain", groups: ["core/brain/init-store.ts"] },
+  { name: "core/machine", layer: "host", units: ["core/runtime"] },
+);
+
+/** Storage that imports kernel and storage code only, and domain code that imports storage. */
+const STORAGE_FILES: Record<string, string> = {
+  "docs/module-catalogue.json": STORAGE_CATALOGUE,
+  "src/core/brain/wikilink.ts": `export const extractId = (s: string) => s;\n`,
+  "src/core/store/records.ts": `import { extractId } from "../brain/wikilink.ts";\nexport const read = extractId;\n`,
+  "src/core/state/layout.ts": `import { read } from "../store/records.ts";\nexport const layout = read;\n`,
+  "src/core/brain/log.ts": `import { read } from "../store/records.ts";\nexport const log = read;\n`,
+  "src/core/topics/fold.ts":
+    `import { read } from "../store/records.ts";\n` +
+    `export const foldTopics = read;\nexport type TopicFold = { readonly n: number };\n`,
+  "src/core/topics/index.ts": `export { foldTopics } from "./fold.ts";\n`,
+  "src/core/brain/signal.ts": `export const writeSignal = 1;\n`,
+  "src/core/brain/lifecycle/expire.ts": `export const expire = 1;\n`,
+  "src/core/brain/init-store.ts": `import { read } from "../store/records.ts";\nexport const init = read;\n`,
+  "src/core/runtime/probe.ts": `export const probe = 1;\n`,
+};
+
+function storageTreeOf(changes: Record<string, string>): DoctorTree {
+  const root = mkTemp(BOUNDARIES_TEMP_PREFIX);
+  writeBoundariesTree(root, { ...STORAGE_FILES, ...changes });
+  return doctorTree(root);
+}
+
+const NO_STORAGE_PAIR: StorageReport = { unit: [], rest: [], unclaimed: [], shimForwards: [] };
+
+describe("the storage rule on synthetic trees", () => {
+  test("storage importing kernel and storage code, and domain code importing storage, pass", () => {
+    const tree = storageTreeOf({});
+    expect(tree.graph.errors).toEqual([]);
+    expect(storageDirections(tree)).toEqual(NO_STORAGE_PAIR);
+  });
+
+  test.each<[string, string, ReadonlyArray<EdgeKind>]>([
+    [
+      "a value import",
+      `import { foldTopics } from "../topics/fold.ts";\nexport const x = foldTopics;`,
+      ["value"],
+    ],
+    ["a side-effect import", `import "../topics/fold.ts";\nexport const x = 1;`, ["value"]],
+    ["a re-export", `export { foldTopics } from "../topics/fold.ts";`, ["value"]],
+    [
+      "a literal dynamic import",
+      `export const load = () => import("../topics/fold.ts");`,
+      ["dynamic"],
+    ],
+    [
+      "a whole type import",
+      `import type { TopicFold } from "../topics/fold.ts";\nexport type X = TopicFold;`,
+      ["type"],
+    ],
+    ["a type-position import", `export type X = import("../topics/fold.ts").TopicFold;`, ["type"]],
+  ])(
+    "a domain import from the unit through %s is a unit pair with its kinds",
+    (_form, text, kinds) => {
+      const report = storageDirections(storageTreeOf({ "src/core/store/digest.ts": `${text}\n` }));
+      expect(report.unit.map(({ from, to, kinds: found }) => ({ from, to, kinds: found }))).toEqual(
+        [{ from: "src/core/store/digest.ts", to: "src/core/topics/fold.ts", kinds }],
+      );
+      expect(report.rest).toEqual([]);
+    },
+  );
+
+  test("a claimed flat-root storage file and another storage unit importing domain code are rest pairs", () => {
+    const report = storageDirections(
+      storageTreeOf({
+        "src/core/brain/log.ts":
+          `import { read } from "../store/records.ts";\nimport { writeSignal } from "./signal.ts";\n` +
+          `export const log = [read, writeSignal];\n`,
+        "src/core/state/layout.ts": `import { expire } from "../brain/lifecycle/expire.ts";\nexport const layout = expire;\n`,
+      }),
+    );
+    expect(report.unit).toEqual([]);
+    expect(storagePairs(report.rest)).toEqual([
+      { from: "src/core/brain/log.ts", to: "src/core/brain/signal.ts" },
+      { from: "src/core/state/layout.ts", to: "src/core/brain/lifecycle/expire.ts" },
+    ]);
+  });
+
+  test("an import of a domain module's door is a pair with the door's owner", () => {
+    const report = storageDirections(
+      storageTreeOf({
+        "src/core/store/status.ts": `import { foldTopics } from "../topics/index.ts";\nexport const s = foldTopics;\n`,
+      }),
+    );
+    expect(report.unit.map(({ to, targetOwner }) => ({ to, targetOwner }))).toEqual([
+      { to: "src/core/topics/index.ts", targetOwner: "core/topics" },
+    ]);
+  });
+
+  test("a storage file forwarding a domain operation is rejected at the forwarding file", () => {
+    const report = storageDirections(
+      storageTreeOf({
+        "src/core/store/forward.ts": `export { foldTopics } from "../topics/fold.ts";\n`,
+        "src/core/store/user.ts": `import { foldTopics } from "./forward.ts";\nexport const u = foldTopics;\n`,
+      }),
+    );
+    expect(storagePairs(report.unit)).toEqual([
+      { from: "src/core/store/forward.ts", to: "src/core/topics/fold.ts" },
+    ]);
+  });
+
+  test("a validated shim's forward is listed apart, and its importer is judged at the target", () => {
+    const tree = storageTreeOf({
+      "src/core/state/old-fold.ts": shim("../topics/fold.ts"),
+      "src/core/store/reader.ts": `import { foldTopics } from "../state/old-fold.ts";\nexport const r = foldTopics;\n`,
+    });
+    expect(tree.shims.get("src/core/state/old-fold.ts")).toBe("src/core/topics/fold.ts");
+    const report = storageDirections(tree);
+    expect(report.shimForwards).toEqual([
+      { from: "src/core/state/old-fold.ts", to: "src/core/topics/fold.ts" },
+    ]);
+    expect(report.unit.map(({ from, to, effective }) => ({ from, to, effective }))).toEqual([
+      {
+        from: "src/core/store/reader.ts",
+        to: "src/core/state/old-fold.ts",
+        effective: "src/core/topics/fold.ts",
+      },
+    ]);
+  });
+
+  test("an unclaimed destination is reported apart, and a host import is no pair of this rule", () => {
+    const report = storageDirections(
+      storageTreeOf({
+        "src/core/loose.ts": `export const loose = 1;\n`,
+        "src/core/store/records.ts":
+          `import { extractId } from "../brain/wikilink.ts";\nimport { loose } from "../loose.ts";\n` +
+          `import { probe } from "../runtime/probe.ts";\nexport const read = [extractId, loose, probe];\n`,
+      }),
+    );
+    expect(report.unclaimed).toEqual([
+      { from: "src/core/store/records.ts", to: "src/core/loose.ts" },
+    ]);
+    expect(report.unit).toEqual([]);
+  });
+
+  test("a corrected owner takes its pair out of storage, and the original mapping still shows it", () => {
+    const tree = storageTreeOf({
+      "src/core/brain/init-store.ts": `import { foldTopics } from "../topics/fold.ts";\nexport const init = foldTopics;\n`,
+    });
+    expect(storageDirections(tree)).toEqual(NO_STORAGE_PAIR);
+    const original = (path: string): string | undefined =>
+      path === "src/core/brain/init-store.ts" ? STORAGE_OWNER : tree.ownerOf(path);
+    expect(storagePairs(storageDirections(tree, original).rest)).toEqual([
+      { from: "src/core/brain/init-store.ts", to: "src/core/topics/fold.ts" },
+    ]);
+  });
+
+  test("replacing two storage pairs by one new pair still fails, though the total falls", () => {
+    const before = storageDirections(
+      storageTreeOf({
+        "src/core/store/a.ts": `import { foldTopics } from "../topics/fold.ts";\nexport const a = foldTopics;\n`,
+        "src/core/store/b.ts": `import { writeSignal } from "../brain/signal.ts";\nexport const b = writeSignal;\n`,
+      }),
+    );
+    const after = storageDirections(
+      storageTreeOf({
+        "src/core/store/c.ts": `import { expire } from "../brain/lifecycle/expire.ts";\nexport const c = expire;\n`,
+      }),
+    );
+    expect(after.unit.length).toBeLessThan(before.unit.length);
+    expect(storagePairs(after.unit)).toEqual([
+      { from: "src/core/store/c.ts", to: "src/core/brain/lifecycle/expire.ts" },
+    ]);
+  });
+});
+
+describe("the storage operations on the source tree", () => {
+  const tree = sourceDoctorTree;
+  const report = storageDirections(tree);
+
+  test("the catalogue gives the four corrected files their corrected owners", () => {
+    for (const correction of STORAGE_OWNERSHIP_CORRECTIONS) {
+      expect({ path: correction.path, owner: tree.ownerOf(correction.path) }).toEqual({
+        path: correction.path,
+        owner: correction.corrected,
+      });
+    }
+  });
+
+  test("storage imports no domain code under the corrected ownership, the pending pairs aside", () => {
+    expect(
+      [...storagePairs(report.unit), ...storagePairs(report.rest)].toSorted(byImporter),
+    ).toEqual([...PENDING_STORAGE_PAIRS].toSorted(byImporter));
+  });
+
+  test("under the original mapping the only further pairs are those of the four corrected files", () => {
+    const original = storageDirections(tree, originalStorageOwners(tree));
+    const corrected = new Set(STORAGE_OWNERSHIP_CORRECTIONS.map((correction) => correction.path));
+    const further = [...storagePairs(original.unit), ...storagePairs(original.rest)].filter(
+      (pair) => !isPendingStoragePair(pair),
+    );
+    expect(further.filter((pair) => !corrected.has(pair.from))).toEqual([]);
+    expect(further.length).toBeGreaterThan(0);
+  });
+
+  test("the dormant relocation shim of the state migration is listed apart, and nothing imports it", () => {
+    expect(report.shimForwards).toEqual([
+      { from: "src/core/state/migrate.ts", to: "src/core/store-migration/state-migrate.ts" },
+    ]);
+    expect(tree.graph.edges.filter((edge) => edge.to === "src/core/state/migrate.ts")).toEqual([]);
+  });
+
+  test("storage reaches no unclaimed file beyond the recorded ones", () => {
+    expect([...report.unclaimed].toSorted(byImporter)).toEqual(
+      [...UNCLAIMED_STORAGE_TARGETS].toSorted(byImporter),
+    );
+  });
+
+  test("the extracted storage files belong to storage and import no domain code", () => {
+    for (const path of [
+      "src/core/store/freeze-gate.ts",
+      "src/core/store/preference-fields.ts",
+      "src/core/store/repair-records.ts",
+      "src/core/store/setting-grammar.ts",
+      "src/core/store/switch-facts.ts",
+      "src/core/state/layout-names.ts",
+    ]) {
+      expect({ path, owner: tree.ownerOf(path) }).toEqual({ path, owner: STORAGE_OWNER });
+      const domain = tree.graph.edges
+        .filter((edge) => edge.from === path && tree.layerOf(tree.ownerOf(edge.to)) === "domain")
+        .map(({ from, to }) => ({ from, to }));
+      expect(domain).toEqual([]);
+    }
   });
 });
