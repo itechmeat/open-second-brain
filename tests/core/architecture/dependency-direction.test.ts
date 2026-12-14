@@ -3358,23 +3358,29 @@ const STORAGE_OWNERSHIP_CORRECTIONS: ReadonlyArray<{
 ];
 
 /**
- * The storage-to-domain pairs that wait for a prerequisite the merged base
- * lacks. Until it lands each must remain exactly as listed: a new pair
- * fails, and so does a listed one that left without its entry being
- * removed here.
+ * The two temporary storage exceptions of design Decision 2 of
+ * `decouple-storage-and-diagnostics`: storage-to-domain pairs that wait for
+ * a prerequisite the merged base lacks. Until its end condition holds each
+ * must remain exactly as listed: a new pair fails, and so does a listed one
+ * that left without its entry being removed here. The change that meets an
+ * end condition removes the import, its entry and its cycle cut line
+ * together.
  *
  *  - The append path's requirement gate: storage reads the requirements
  *    and owns the refusal only once the version comparison lies in kernel
  *    `core/text/semver.ts`, a move `relocate-serving-and-migration`
  *    withheld because the `core/text` door exposes `nearestName` and
  *    `normalizeForDedup` alone. Importing the host comparison from storage
- *    instead would add a host pair outside the recorded residue.
+ *    instead would add a host pair outside the recorded residue. Ends when
+ *    the kernel text door admits the version comparison, in the change
+ *    `kernel-door-sweep`.
  *  - The purge of a lost board page: `leavePartition` takes the board's
  *    cleanup as a required operation, but `purgeLostBoardHtml` is also
  *    called by the dream owner gate, and `core/dream` cannot supply the
  *    board's cleanup (`core/board` imports `core/dream`, so the import
  *    would close a module cycle) without threading it through every caller
- *    of the gate.
+ *    of the gate. Ends when the cycle between the board and the dream is
+ *    cut, in the change `cut-remaining-cycles`.
  */
 const PENDING_STORAGE_PAIRS: ReadonlyArray<Pair> = [
   { from: "src/core/store/appender.ts", to: "src/core/repairs/requirement-gate.ts" },

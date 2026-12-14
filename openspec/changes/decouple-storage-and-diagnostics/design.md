@@ -84,7 +84,7 @@ A missing contract blocks its dependent tasks. Do not invent a gate format, assu
 
 ## Goals / Non-Goals
 
-Remove the composition faults outside the three bounded temporary `cli->mcp` dynamic imports in Decision 1, planned storage imports of domain code and dependencies of lower code on diagnostic implementations.
+Remove the composition faults outside the three bounded temporary `cli->mcp` dynamic imports in Decision 1, planned storage imports of domain code outside the two temporary storage exceptions in Decision 2 and dependencies of lower code on diagnostic implementations.
 Preserve public entry paths, lazy loading, command and tool behaviour, stored bytes and the order of irreversible effects.
 Leave unrelated cycles, declaration of planned modules, general flat-root reorganisation, final host lock and ACL injection and physical relocation of installation checks to their own changes.
 
@@ -198,7 +198,7 @@ Block the storage cut if the merged base lacks this contract.
 
 Preserve the settling lookup used by `core/brain/freeze-marker.ts` when extracting the mandatory freeze check into storage. Resolve through `machineStateLocation` or `machineStateRoot` before reading `frozen.json`. A peek could miss a pending bare-vault, all-store or backup marker. Each must still block a direct write before any batch record lands, without importing policy or migration.
 
-Use the relocated pure `compareVersions` operation and its parser in kernel `core/text/semver.ts`. Installation and requirement comparisons share that implementation.
+Use the relocated pure `compareVersions` operation and its parser in kernel `core/text/semver.ts`. Installation and requirement comparisons share that implementation. Until the kernel text door admits them, the requirement half of this gate stays in `core/repairs/requirement-gate.ts` as the first temporary storage exception below; the freeze half moves to storage now.
 Storage owns the requirements path, decoding, applicable-kind selection and refusal needed by append. It imports neither `core/install` nor `core/repairs`. Introduce no module-level mutable cache.
 
 Every nonempty `appendRecords` call checks the complete batch before target writes or clock advancement. A missing supplier cannot bypass enforcement because there is no optional supplier. Refuse the entire batch for an applicable blocked kind and preserve `StoreRequirementError`, its message, version ordering, stream and kind exemptions.
@@ -251,6 +251,17 @@ Shrink each limit as access disappears. End the corresponding lock and ACL permi
 The physical storage unit and its other contributors are measured separately. Apart from the two bounded transfers, new storage dependencies may target storage or kernel code only.
 Resolve every required higher operation before its first irreversible effect, including direct callers outside CLI and MCP.
 No new process state, process launch, mutable registration table or general command interface goes into storage.
+
+#### Temporary storage exceptions
+
+Two storage-to-domain pairs need a prerequisite this change cannot provide. Each stays as a temporary exception, listed exactly, with the condition that ends it and the change that removes it. They are the only exceptions to the requirement on storage. No other pair, importer, target or imported name may join them, and no other storage-to-domain pair is tolerated.
+
+| Pair relative to `src/core/` | What it takes | Why it stays | End condition | Removed by |
+| --- | --- | --- | --- | --- |
+| `store/appender.ts` to `repairs/requirement-gate.ts` | `assertKindsAllowed`, the mandatory batch check of append | Storage can own the requirements reader and the refusal only with the pure version comparison in kernel code. `relocate-serving-and-migration` left `compareVersions` and its parser in host `core/install/semver.ts`, because the `core/text` door admits `nearestName` and `normalizeForDedup` alone. Importing the host comparison from storage would add a host pair outside the recorded residue, and a second copy would split the one implementation installation and requirement comparisons share. | The kernel text door admits the version comparison and its parser. | `kernel-door-sweep` |
+| `store/partition-leave.ts` to `board/session-paths.ts` | `clearSessionPaths`, which `purgeLostBoardHtml` calls to drop the board's index of transcript paths | `leavePartition` takes the board's cleanup as a required operation, but the board, the view and the dream owner gate also call `purgeLostBoardHtml`. `core/board` imports `core/dream`, so the gate cannot take the board's cleanup without closing a module cycle, and threading it through every caller of the gate reaches 27 call sites in 20 files. | The cycle between the board and the dream is cut, so the dream owner gate can take the board's cleanup from the board. | `cut-remaining-cycles` |
+
+While an exception lasts, the requirement gate keeps the file semantics and refusal of "Mandatory write gate", and `leavePartition` keeps the order and recovery of its existing removal. `tests/core/architecture/dependency-direction.test.ts` lists both pairs in `PENDING_STORAGE_PAIRS` and requires the storage pairs under corrected ownership to equal that list exactly, so an added pair fails and so does a listed pair that left without its entry. Their module cut lines stay in `boundaries/cycle-cuts.jsonl` until the import goes. The change that meets an end condition removes the import, its entry in `PENDING_STORAGE_PAIRS` and its cut line together, and the requirement on storage then holds without exception. A pending exception does not block the archive of this change.
 
 ### Decision 3. Diagnostics
 
@@ -369,7 +380,7 @@ Classify new destinations before accepting a cut. Check the combined graph again
 | Set | Required final result | Part that closes it |
 | --- | --- | --- |
 | Entry directions | Zero `core->entry` and `openclaw->mcp` pairs. Entry-to-entry pairs must match the active Decision 1 list exactly. Check every import kind and use for each pair. Reject any unlisted pair even if its Y2 record remains. | 2 |
-| `unit`, `rest` | No effective storage-to-domain pair under corrected ownership. Account separately for every validated dormant shim. | 3, after the liveness pairs leave in Part 2 |
+| `unit`, `rest` | No effective storage-to-domain pair under corrected ownership other than the two temporary storage exceptions of Decision 2, listed exactly. Account separately for every validated dormant shim. | 3, after the liveness pairs leave in Part 2 |
 | Storage host observations | Only the existing residue of the set `host` recorded in 0.5 and 0.7, unchanged or smaller, and the documented lock and ACL transfers of Decision 2. Reject an additional pair, observation, caller or unrelated replacement. | 2 |
 | `doctor-core` | No incoming pair from a different core owner. | 1, apart from the four pairs to the ISO time parser, which leave at the rewrite step of its relocation and are asserted absent in Part 3 |
 | `doctor-cli`, `doctor-mcp` and any other entry-to-doctor pairs | Only explicit composition bindings to public check providers and the selected repair operations. | 1, apart from the three entry pairs to the ISO time parser, which leave with the four core pairs |
@@ -469,3 +480,4 @@ An extra eager import can change start-up without changing a snapshot. Retain th
 A catalogue correction can conceal a real dependency. Retain both ownership mappings and account for every original pair. The `core/brain/near-duplicate.ts` correction holds only while that file imports nothing outside `core/text`.
 The full catalogue cut can exceed the file estimate. Report actual scope and the reason for the difference for each part.
 A part can leave the tree between two parts with a set closed by a later part still open. Each part asserts only the sets it closes and keeps earlier assertions, so no intermediate state needs a tolerated list.
+A temporary exception can outlive its condition or hide a new pair. The two storage exceptions of Decision 2 are listed exactly, each names the change that ends it, and the direction test fails on an added pair and on a listed pair that left without its entry.
