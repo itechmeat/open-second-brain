@@ -190,6 +190,26 @@ describe("the listing of one module", () => {
     expect(lines).toContain("later src/core/sessions/index.ts");
   });
 
+  test("a destructured dynamic import names each property it takes, a rest element the whole file", () => {
+    const root = treeOf({
+      "docs/module-catalogue.json": catalogue(
+        { name: "core/d", layer: "domain" },
+        { name: "cli", layer: "composition" },
+      ),
+      "src/core/d/d.ts": `export const open = 1;\nexport const shut = 2;\nexport const other = 3;\n`,
+      "src/cli/h.ts": `export const h = async (): Promise<unknown> => {\n  const { open, shut: close } = await import("../core/d/d.ts");\n  return [open, close];\n};\n`,
+      "src/cli/r.ts": `export const r = async (): Promise<unknown> => {\n  const { ...all } = await import("../core/d/d.ts");\n  return all;\n};\n`,
+    });
+    expect(update(root).code).toBe(0);
+    const result = measure(root, "--module", "core/d");
+    expect(result.code).toBe(0);
+    expect(result.stdout.split("\n").filter((line) => line.startsWith("door "))).toEqual([
+      "door src/core/d/d.ts * value",
+      "door src/core/d/d.ts open value",
+      "door src/core/d/d.ts shut value",
+    ]);
+  });
+
   test("a row whose root does not exist lists its planned files, no file, and their entries", () => {
     const result = measure(ROOT, "--module", "core/ghost");
     expect(result.code).toBe(0);

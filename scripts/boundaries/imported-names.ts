@@ -1,8 +1,11 @@
 /**
  * The names one file takes from the files it imports, statement by
  * statement: a named binding by its exported name, a default import as
- * `default`, and a namespace import, a star re-export or a dynamic import
- * as `*`, which names the whole file. A side-effect import takes none.
+ * `default`, a dynamic import whose awaited value is destructured into a
+ * variable by the property names it takes, and a namespace import, a star
+ * re-export or any other dynamic import as `*`, which names the whole
+ * file. A side-effect import takes none. The source file is parsed with
+ * its parent nodes set.
  */
 
 import ts from "typescript";
@@ -56,6 +59,39 @@ function declarationNames(node: ts.ImportDeclaration | ts.ExportDeclaration): Im
   return names;
 }
 
+/** The nearest ancestor of `node` that is no parenthesised expression. */
+function enclosing(node: ts.Node): ts.Node {
+  let parent = node.parent;
+  while (ts.isParenthesizedExpression(parent)) parent = parent.parent;
+  return parent;
+}
+
+/**
+ * The property names a literal dynamic import takes when its awaited value
+ * initialises an object binding pattern of plain identifier or string
+ * keys, or `null` when its names cannot be determined that way.
+ */
+function destructuredNames(call: ts.CallExpression): string[] | null {
+  const awaited = enclosing(call);
+  if (!ts.isAwaitExpression(awaited)) return null;
+  const declaration = enclosing(awaited);
+  if (!ts.isVariableDeclaration(declaration) || !ts.isObjectBindingPattern(declaration.name)) {
+    return null;
+  }
+  const names: string[] = [];
+  for (const element of declaration.name.elements) {
+    const key = element.propertyName ?? element.name;
+    if (
+      element.dotDotDotToken !== undefined ||
+      !(ts.isIdentifier(key) || ts.isStringLiteral(key))
+    ) {
+      return null;
+    }
+    names.push(key.text);
+  }
+  return names;
+}
+
 /** Every name the file takes, in source order. */
 export function importedNames(sourceFile: ts.SourceFile): ImportedName[] {
   const names: ImportedName[] = [];
@@ -70,7 +106,11 @@ export function importedNames(sourceFile: ts.SourceFile): ImportedName[] {
       }
     } else if (ts.isCallExpression(node) && isDynamicImport(node)) {
       const specifier = literal(node.arguments[0]);
-      if (specifier !== null) names.push({ specifier, name: WHOLE_FILE, type: false });
+      if (specifier !== null) {
+        for (const name of destructuredNames(node) ?? [WHOLE_FILE]) {
+          names.push({ specifier, name, type: false });
+        }
+      }
     }
     ts.forEachChild(node, visit);
   };
