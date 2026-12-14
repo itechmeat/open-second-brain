@@ -5570,6 +5570,49 @@ var init_envelope = __esm(() => {
   BODY_TOO_DEEP_REASON = `body nests deeper than ${STORE_BODY_MAX_DEPTH} levels`;
 });
 
+// src/core/store-engine/location.ts
+import { posix as posix4, win32 as win322 } from "node:path";
+function pathProblem(value, platform) {
+  if (typeof value !== "string" || value === "")
+    return "is not a nonempty string";
+  if (value.includes("\x00"))
+    return "holds a NUL character";
+  const windows = platform === "win32";
+  const components = windows ? value.split(/[\\/]/) : value.split("/");
+  if (components.includes(".."))
+    return "has a raw .. component";
+  if (components.includes("."))
+    return "has a . component";
+  if (windows) {
+    if (/^[A-Za-z]:(?![\\/])/.test(value))
+      return "is relative to a drive's working directory";
+    const unc = /^[\\/]{2}/.test(value);
+    if (unc) {
+      if (!/^[\\/]{2}[^\\/]+[\\/]+[^\\/]+/.test(value))
+        return "is an incomplete UNC path";
+    } else if (!/^[A-Za-z]:[\\/]/.test(value)) {
+      return "is not a fully qualified path";
+    }
+    if (win322.normalize(value) !== value)
+      return "is not in normalised native form";
+    return null;
+  }
+  if (!value.startsWith("/"))
+    return "is not absolute";
+  if (posix4.normalize(value) !== value)
+    return "is not in normalised native form";
+  return null;
+}
+function assertPaths(fields) {
+  for (const field of fields) {
+    const problem = pathProblem(field.value, process.platform);
+    if (problem !== null) {
+      throw new TypeError(`${field.name} ${problem}; the store needs an absolute normalised path`);
+    }
+  }
+}
+var init_location = () => {};
+
 // src/core/store-engine/relocation.ts
 import { readFileSync as readFileSync4 } from "node:fs";
 import { join as join8 } from "node:path";
@@ -5582,7 +5625,7 @@ function isMarker(value) {
   if (typeof value !== "object" || value === null || Array.isArray(value))
     return false;
   const v = value;
-  return isUlid(v["store_id"]) && typeof v["to"] === "string" && v["to"] !== "" && typeof v["device"] === "string" && v["device"] !== "" && typeof v["at"] === "string" && isOffsetMap(v["files"]);
+  return isUlid(v["store_id"]) && pathProblem(v["to"], process.platform) === null && typeof v["device"] === "string" && v["device"] !== "" && typeof v["at"] === "string" && isOffsetMap(v["files"]);
 }
 function readRelocationMarker(root) {
   const path = join8(root, STORE_RELOCATED_FILE);
@@ -5678,6 +5721,7 @@ function relocationUnavailableReason(root, state) {
 var init_relocation = __esm(() => {
   init_constants();
   init_ids();
+  init_location();
 });
 
 // src/core/fs/ignore.ts
@@ -5914,7 +5958,7 @@ var init_errors2 = __esm(() => {
 
 // src/core/store-engine/layout.ts
 import { createHash as createHash3 } from "node:crypto";
-import { join as join10, posix as posix4 } from "node:path";
+import { join as join10, posix as posix5 } from "node:path";
 function isShardFileName(name) {
   return SHARD_FILE_RE.test(name) && !name.includes(".sync-conflict");
 }
@@ -5926,6 +5970,23 @@ function isPartition(value) {
 }
 function partitionDir(root, partition) {
   return join10(root, partition);
+}
+function streamRefProblem(ref) {
+  if (typeof ref !== "object" || ref === null)
+    return "is not an object";
+  const { stream, ledger } = ref;
+  if (typeof stream !== "string")
+    return "needs a stream";
+  if (!STORE_STREAMS.includes(stream)) {
+    return `names ${JSON.stringify(stream)}, which is not a stream of the store`;
+  }
+  if (stream === LEDGER_STREAM && typeof ledger !== "string") {
+    return `needs a ledger name with the ${LEDGER_STREAM} stream`;
+  }
+  if (stream !== LEDGER_STREAM && ledger !== undefined) {
+    return `takes no ledger name with the ${stream} stream`;
+  }
+  return null;
 }
 function streamSegments(ref) {
   if (ref.stream === LEDGER_STREAM) {
@@ -5943,7 +6004,7 @@ function shardRelPath(ref, device, month) {
     throw new Error(`"${device}" is not a valid device id`);
   if (!SHARD_MONTH_RE.test(month))
     throw new Error(`"${month}" is not a YYYY-MM month`);
-  return posix4.join(...streamSegments(ref), device, `${month}.${STORE_SHARD_EXT}`);
+  return posix5.join(...streamSegments(ref), device, `${month}.${STORE_SHARD_EXT}`);
 }
 function blobPath(partitionRoot, sha) {
   if (!SHA256_RE2.test(sha))
@@ -6032,50 +6093,6 @@ var init_identity = __esm(() => {
   init_layout();
   init_safe_fs();
 });
-
-// src/core/store-engine/location.ts
-import { posix as posix5, win32 as win322 } from "node:path";
-function pathProblem(value, platform) {
-  if (typeof value !== "string" || value === "")
-    return "is not a nonempty string";
-  if (value.includes("\x00"))
-    return "holds a NUL character";
-  const windows = platform === "win32";
-  const components = windows ? value.split(/[\\/]/) : value.split("/");
-  if (components.includes(".."))
-    return "has a raw .. component";
-  if (components.includes("."))
-    return "has a . component";
-  if (windows) {
-    if (/^[A-Za-z]:(?![\\/])/.test(value))
-      return "is relative to a drive's working directory";
-    const unc = /^[\\/]{2}/.test(value);
-    if (unc) {
-      if (!/^[\\/]{2}[^\\/]+[\\/]+[^\\/]+/.test(value))
-        return "is an incomplete UNC path";
-    } else if (!/^[A-Za-z]:[\\/]/.test(value)) {
-      return "is not a fully qualified path";
-    }
-    if (win322.normalize(value) !== value)
-      return "is not in normalised native form";
-    return null;
-  }
-  if (!value.startsWith("/"))
-    return "is not absolute";
-  const normal = posix5.normalize(value);
-  if (normal !== value && `${normal}/` !== value)
-    return "is not in normalised native form";
-  return null;
-}
-function assertPaths(fields) {
-  for (const field of fields) {
-    const problem = pathProblem(field.value, process.platform);
-    if (problem !== null) {
-      throw new TypeError(`${field.name} ${problem}; the store needs an absolute normalised path`);
-    }
-  }
-}
-var init_location = () => {};
 
 // src/core/store-engine/atomic.ts
 import { randomBytes as randomBytes3 } from "node:crypto";
@@ -7155,9 +7172,9 @@ function listIn(partitionRoot, ref) {
   return out.toSorted((a, b) => compareKeys2(a.rel, b.rel));
 }
 function assertRef(ref) {
-  if (typeof ref !== "object" || ref === null || typeof ref.stream !== "string") {
-    throw new TypeError("a stream reference needs a stream");
-  }
+  const problem = streamRefProblem(ref);
+  if (problem !== null)
+    throw new TypeError(`a stream reference ${problem}`);
 }
 function assertRange(options) {
   for (const name of ["offset", "until"]) {
