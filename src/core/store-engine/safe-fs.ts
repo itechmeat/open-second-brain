@@ -20,7 +20,7 @@ import {
   realpathSync,
   type Stats,
 } from "node:fs";
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep } from "node:path";
 
 import { sameDevIno } from "../fs/index.ts";
 import { STORE_VAULT_DIR } from "../store/constants.ts";
@@ -46,6 +46,18 @@ function hasVaultStoreName(path: string): boolean {
   return process.platform === "win32" || process.platform === "darwin"
     ? name.toLowerCase() === STORE_VAULT_DIR
     : name === STORE_VAULT_DIR;
+}
+
+/** The separators that end a path on this platform. */
+const TRAILING_SEPARATORS = process.platform === "win32" ? /[\\/]+$/ : /\/+$/;
+
+/**
+ * `path` without the separators that end it, unless it is a file system
+ * root: `lstat` of a name that ends in a separator follows a link to its
+ * directory, so a linked folder named that way would pass for a real one.
+ */
+function withoutTrailingSeparators(path: string): string {
+  return path.length > parse(path).root.length ? path.replace(TRAILING_SEPARATORS, "") : path;
 }
 
 /** Most links a root configured as an alias is followed through, one by one. */
@@ -75,7 +87,11 @@ function aliasHops(root: string): string[] {
  * sync, so a link is no choice of this machine's user. Empty for any other
  * root.
  */
-export function vaultStoreFolders(root: string, partitionFolders: ReadonlyArray<string>): string[] {
+export function vaultStoreFolders(
+  given: string,
+  partitionFolders: ReadonlyArray<string>,
+): string[] {
+  const root = withoutTrailingSeparators(given);
   if (hasVaultStoreName(root)) return [root, ...partitionFolders];
   const reserved = aliasHops(root).find(hasVaultStoreName);
   if (reserved !== undefined) return [reserved, ...partitionFolders];

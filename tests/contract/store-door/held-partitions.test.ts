@@ -215,6 +215,28 @@ describe.skipIf(process.platform === "win32")(
         LinkedVaultStoreFolderError,
       );
     });
+
+    test("is refused when named with a trailing separator, through an alias or a relocation", () => {
+      const base = mkTemp("o2b-door-linked-trailing-");
+      const real = join(base, "elsewhere");
+      makeStore(real, STORE_A);
+      const vault = join(base, "vault");
+      mkdirSync(vault);
+      const reserved = join(vault, ".open-second-brain-store");
+      symlinkSync(real, reserved);
+      const alias = join(base, "alias");
+      symlinkSync(reserved, alias);
+      const old = join(base, "old");
+      makeStore(old, STORE_A);
+      marker(old, `${reserved}${sep}`);
+      const storesStateDir = join(base, "state", "stores");
+      for (const root of [`${reserved}${sep}`, `${alias}${sep}`, old]) {
+        expect(() => inspectStore({ root, storesStateDir })).toThrow(LinkedVaultStoreFolderError);
+        expect(() => openStoreReadOnly(readContext({ root, storesStateDir }))).toThrow(
+          LinkedVaultStoreFolderError,
+        );
+      }
+    });
   },
 );
 
