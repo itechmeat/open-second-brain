@@ -87,7 +87,7 @@ For every behaviour: write the failing test first, run it and see it fail, then 
 - [x] 8.1 Run every row of the acceptance table of `design.md` with its known violation in a disposable copy, and record the outputs under `$T/head/`.
 - [x] 8.2 Run the local gate of `openspec/project.md`. Run `bun run catalog:check` and `bun run sync-plugin-mirrors:check`. The guards of the documents run as well: `bun test tests/core/no-named-language.test.ts tests/core/english-only.test.ts`, and the other relocation tests, `bun test tests/scripts/relocation-*.test.ts`.
 - [x] 8.3 Confirm with `git status --short` that only the paths of rule 5 changed, and count the changed files against the estimate of `proposal.md`.
-- [ ] 8.4 Archive the change with `openspec archive pilot-review --yes` and confirm that `openspec/specs/module-graduation/spec.md` exists and that the three modified specs read as the deltas state.
+- [x] 8.4 Archive the change with `openspec archive pilot-review --yes` and confirm that `openspec/specs/module-graduation/spec.md` exists and that the three modified specs read as the deltas state.
 - [ ] 8.5 After CI, read the duration of each new test file on both platforms. A file above 5000 ms on a platform folds that run once with `.github/scripts/<platform>-timings.sh <run-id>` and commits the run file, as `CLAUDE.md` states.
 
 ## Follow-ups in the written changes
