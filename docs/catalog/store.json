@@ -43,9 +43,14 @@
       "docs": [
         "docs/brain-store.md#the-pieces",
         "docs/brain-store.md#syncing",
-        "src/core/store/FORMAT.md"
+        "src/core/store/FORMAT.md",
+        "docs/modules/core/store-engine.md"
       ],
-      "code": ["src/core/store/", "src/core/search/brain-store/changes.ts"],
+      "code": [
+        "src/core/store-engine/index.ts",
+        "src/core/store/",
+        "src/core/search/brain-store/changes.ts"
+      ],
       "keywords": [
         "local-first sync",
         "append-only log",

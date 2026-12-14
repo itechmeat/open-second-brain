@@ -66,6 +66,15 @@ source tree itself is divided into modules, and the source layers with
 their import directions, are in
 [`module-conventions.md`](module-conventions.md).
 
+The brain store's protocol has one door, the storage module
+`core/store-engine` (`src/core/store-engine/index.ts`): location checks,
+identity inspection, the read-only open, shard listing and reads, reads
+by path, receive floors and the verified-prefix memory, each given its
+store, state directory and resources explicitly. Its promises are in
+[`modules/core/store-engine.md`](modules/core/store-engine.md); the older
+store files that still hold other subjects, and who takes each, are listed
+in [`module-store-remainder.md`](module-store-remainder.md).
+
 ## Core responsibilities
 
 The core (`src/core/`) provides deterministic operations for:

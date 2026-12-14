@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 8633356 bytes
-# Maximum unpacked size: 29289534 bytes
+# Maximum packed size: 8675751 bytes
+# Maximum unpacked size: 29438271 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -1837,6 +1837,30 @@ src/core/state/machine-state.ts
 src/core/state/migrate.ts
 src/core/state/state-moves.ts
 src/core/state/surfaces.ts
+src/core/store-engine/atomic.ts
+src/core/store-engine/blob-read.ts
+src/core/store-engine/envelope.ts
+src/core/store-engine/errors.ts
+src/core/store-engine/hlc.ts
+src/core/store-engine/identity.ts
+src/core/store-engine/ids.ts
+src/core/store-engine/index.ts
+src/core/store-engine/layout.ts
+src/core/store-engine/location.ts
+src/core/store-engine/module.json
+src/core/store-engine/open.ts
+src/core/store-engine/prefix-format.ts
+src/core/store-engine/prefix-trust.ts
+src/core/store-engine/prepare.ts
+src/core/store-engine/quarantine-read.ts
+src/core/store-engine/reads.ts
+src/core/store-engine/relocation.ts
+src/core/store-engine/resources.ts
+src/core/store-engine/retirement.ts
+src/core/store-engine/safe-fs.ts
+src/core/store-engine/scan.ts
+src/core/store-engine/torn-line.ts
+src/core/store-engine/types.ts
 src/core/store-migration/auto-claimed-writes.ts
 src/core/store-migration/auto-probe.ts
 src/core/store-migration/auto-removal.ts
@@ -1914,6 +1938,7 @@ src/core/store/fold-setting-lists.ts
 src/core/store/fold-settings.ts
 src/core/store/fold-signals.ts
 src/core/store/fold.ts
+src/core/store/format-doc-text.ts
 src/core/store/format-doc.ts
 src/core/store/freeze-gate.ts
 src/core/store/fresh-switch.ts
