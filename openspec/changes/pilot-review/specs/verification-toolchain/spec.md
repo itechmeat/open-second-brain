@@ -4,7 +4,7 @@
 
 ### Requirement: The rules of protocol verification are a tracked page
 
-A page under `docs/` SHALL state: what a model must cover, when a property is acceptable, how a seeded fault is staged, how a trace is replayed and rederived, the three result words and what makes a result inconclusive, which changes weaken a check and are stated as contract changes, the time budget of the verification job, when tier 2 evidence must land, and the layout of a protocol folder. The page SHALL be linked from the documentation index.
+A page under `docs/` SHALL state: what a model must cover, when a property is acceptable, how a seeded fault is staged before and after the module is declared, how a trace is replayed and rederived, the three result words and what makes a result inconclusive, which changes weaken a check and are stated as contract changes, the time budget of the verification job, when tier 2 evidence must land, and the layout of a protocol folder. The page SHALL be linked from the documentation index.
 
 #### Scenario: A model that forbids the bad step by assumption
 
@@ -13,8 +13,8 @@ A page under `docs/` SHALL state: what a model must cover, when a property is ac
 
 #### Scenario: The checks outgrow the job
 
-- **WHEN** the warm time of the model checks, their self-test and the trace rederivation exceeds half of the verification job's timeout
-- **THEN** the page makes the result inconclusive and lists the escalations, each stated as a contract change, and never permits a lower bound to fit the time
+- **WHEN** the warm time of the model checks, their self-test and the trace rederivation exceeds half of the verification job's timeout in force
+- **THEN** the page makes the acceptance of the change that adds or alters the checks fail, lists the three escalations of the pulse verification pilot, each stated as a contract change, and never permits a lower bound to fit the time
 
 #### Scenario: A guided run that stops early
 
@@ -29,4 +29,14 @@ A page under `docs/` SHALL state: what a model must cover, when a property is ac
 #### Scenario: The replay of a declared module
 
 - **WHEN** the module that owns a modelled protocol is declared
-- **THEN** the page requires its replay to reach the code only through the module's door
+- **THEN** the page requires its replay to reach the code only through the module's door, with the names the replay needs on that door
+
+#### Scenario: A seeded fault in a declared module
+
+- **WHEN** a seeded fault patches a file of a declared module
+- **THEN** the page requires the fault to run in a disposable copy of the tracked tree, since the replay reaches the patched file only through the door
+
+#### Scenario: When tier 2 evidence lands
+
+- **WHEN** a tier 2 module is declared
+- **THEN** the page requires its model, checks and replay to be complete no later than the declaring pull request, which moves the replay to the door
