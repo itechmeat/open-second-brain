@@ -3365,6 +3365,9 @@ interface NamedPair extends Pair {
 /** The mark a type-only imported name carries in {@link NamedPair.names}. */
 const TYPE_NAME_MARK = "type ";
 
+/** The entry {@link NamedPair.names} holds when the importer forwards the target. */
+const FORWARDS_MARK = `(${RE_EXPORT})`;
+
 /**
  * The two temporary storage exceptions of design Decision 2 of
  * `decouple-storage-and-diagnostics`: storage-to-domain pairs that wait for
@@ -3427,6 +3430,7 @@ interface StorageRejected extends Pair {
   readonly effective: string;
   readonly targetOwner: string;
   readonly kinds: ReadonlyArray<EdgeKind>;
+  readonly forms: ReadonlyArray<ImportForm>;
 }
 
 interface StorageReport {
@@ -3468,7 +3472,14 @@ function storageDirections(
       continue;
     }
     if (tree.layerOf(targetOwner) !== "domain") continue;
-    const pair = { from: edge.from, to: edge.to, effective, targetOwner, kinds: edge.kinds };
+    const pair = {
+      from: edge.from,
+      to: edge.to,
+      effective,
+      targetOwner,
+      kinds: edge.kinds,
+      forms: edge.forms,
+    };
     (edge.from.startsWith("src/core/store/") ? unit : rest).push(pair);
   }
   return { unit, rest, unclaimed, shimForwards };
@@ -3488,19 +3499,22 @@ function storagePairs(pairs: ReadonlyArray<StorageRejected>): Pair[] {
 
 /**
  * Every pair of `report` with the names its importer takes from the target,
- * sorted: a type-only name is marked as such, so a pair that also takes a
- * type, a namespace or a side effect differs from a pair that takes the
- * listed value names alone.
+ * sorted: a type-only name is marked as such, and a pair that forwards the
+ * target carries {@link FORWARDS_MARK}, so a pair that also takes a type, a
+ * namespace or a side effect, or re-exports what it takes, differs from a
+ * pair that imports the listed value names alone.
  */
 function storagePairsWithNames(tree: DoctorTree, report: StorageReport): NamedPair[] {
   return [...report.unit, ...report.rest]
-    .map(({ from, to, effective }) => ({
+    .map(({ from, to, effective, forms }) => ({
       from,
       to: effective,
-      names: tree
-        .namesOf(from, to)
-        .map(({ name, typeOnly }) => (typeOnly ? `${TYPE_NAME_MARK}${name}` : name))
-        .toSorted(),
+      names: [
+        ...tree
+          .namesOf(from, to)
+          .map(({ name, typeOnly }) => (typeOnly ? `${TYPE_NAME_MARK}${name}` : name)),
+        ...(forms.includes(RE_EXPORT) ? [FORWARDS_MARK] : []),
+      ].toSorted(),
     }))
     .toSorted(byImporter);
 }
@@ -3713,6 +3727,14 @@ describe("the names a listed storage pair takes", () => {
     ["a re-export of the listed name", `export { foldTopics } from "../topics/fold.ts";\n`],
   ])("the listed pair with %s no longer matches", (_form, extra) => {
     const found = pairsOf(`${LISTED_IMPORT}${extra}`);
+    expect(found.map(({ from, to }) => ({ from, to }))).toEqual([
+      { from: listed.from, to: listed.to },
+    ]);
+    expect(found).not.toEqual([listed]);
+  });
+
+  test("a re-export of the listed name in place of the import no longer matches", () => {
+    const found = pairsOf(`export { foldTopics } from "../topics/fold.ts";\n`);
     expect(found.map(({ from, to }) => ({ from, to }))).toEqual([
       { from: listed.from, to: listed.to },
     ]);
