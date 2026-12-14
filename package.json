@@ -88,6 +88,8 @@
     "boundaries:check": "bun run scripts/module-boundaries.ts --check",
     "boundaries:update": "bun run scripts/module-boundaries.ts --update",
     "boundaries:cycles": "bun run scripts/module-boundaries.ts --cycles",
+    "boundaries:measure": "bun run scripts/module-boundaries.ts --measure",
+    "boundaries:catalogue": "python3 -I scripts/catalogue/measure.py check docs/module-catalogue.json && python3 -I scripts/catalogue/measure.py doc docs/module-catalogue.json docs/module-catalogue.md",
     "check:paths": "bun run scripts/check-hardcoded-paths.ts",
     "check:paths:strict": "bun run scripts/check-hardcoded-paths.ts --strict",
     "check:hermes-scan": "bun run scripts/hermes-plugin-scan.ts",

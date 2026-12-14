@@ -27,9 +27,9 @@ The tools are pinned development dependencies: the Quint model checker, which ru
    3. a negative control in a separate module that reuses the model and fails on that invariant, at the invariant's own bound;
    4. a witness at the same bound, which shows that the restricted situation is reached.
 
-   A property tied to code also has a seeded fault, kept as a patch and applied only to an isolated copy, that makes the property's own check report the named wrong result, and asserted counters for the situations its generator must reach. A temporal property is reported as "no violation up to the bound under the stated fairness assumptions". A model whose transition rule already excludes the step its invariant forbids cannot give a failing control or a reachable witness, so its invariant is not accepted.
+   A property tied to code also has a seeded fault, kept as a patch, that makes the property's own check report the named wrong result, and asserted counters for the situations its generator must reach: each counter reaches at least ten histories per situation with a fixed seed. A fault runs in a disposable copy of the tracked tree, or, for code no declaration holds, in the patched file staged alone, with each relative import rewritten to the exact checkout file it resolves to, a door included when the import names one, and never re-routed. Once the module that holds the code is declared, its faults run in a disposable copy, because the adapter reaches the patched file only through the door. The unpatched staged copy agrees with the checkout on every property and trace, and a missing patch is refused. A temporal property is reported as "no violation up to the bound under the stated fairness assumptions". A model whose transition rule already excludes the step its invariant forbids cannot give a failing control or a reachable witness, so its invariant is not accepted.
 
-5. **How a trace is replayed.** A trace comes from the model's own `init` and `step` and records the action and the choices of every step. An adapter maps each action to calls of the real code and compares the observation after every step. The adapter only projects and translates: it never supplies a default, reorders, normalises, repairs or leaves out a mapped field. A committed trace is re-derived from the current model in CI. Compared values are deterministic state, never generated text.
+5. **How a trace is replayed.** A trace comes from the model's own `init` and `step` and records the action and the choices of every step. An adapter maps each action to calls of the real code and compares the observation after every step. The adapter only projects and translates: it never supplies a default, reorders, normalises, repairs or leaves out a mapped field. A committed trace is re-derived from the current model in CI, on a backend that downloads nothing. A guided run that exports a trace narrows only the selection of choices and the indexing of the schedule, in forms the protocol's `decisions.md` records, and the exporter fails a run that is shorter than its schedule, since the checker may end a guided run early and still exit 0. Compared values are deterministic state, never generated text. Once the module that holds the protocol is declared, the adapter reaches the code only through its door, and the names the adapter, its fault loader and its property tests need are names of the door (step 8 of the [graduation template](module-graduation.md)).
 
 6. **Result words.** Every check ends in exactly one word, always reported with the bound, the assumptions and the tool versions:
    1. `PASS`: the checker exited normally with code 0 and printed its success marker;
@@ -52,13 +52,17 @@ The tools are pinned development dependencies: the Quint model checker, which ru
     1. `source-packet.md`: the sources of rule 2;
     2. `invariants.md`: each invariant, its source and its status;
     3. `decisions.md`: the choices of the model and why;
-    4. `model.qnt` and `controls.qnt`: the model and its negative controls;
+    4. `model.qnt` and `controls.qnt`: the model and its negative controls; or, when one model file cannot be checked within the budget of rule 13, one file per invariant under `rows/`, each holding the invariant's model, control and witness, with the shared definitions in files beside them;
     5. `checks.json`: the checks the runner runs;
     6. `mapping.md`: how each action maps to calls of the code;
     7. `faults/`: the seeded faults, as patches;
     8. `traces/`: the committed traces.
 
-    Its property and conformance tests live in `tests/verification/<protocol>/`. The command `bun run verify:models` runs every listed check; `verification/README.md` describes `checks.json` and the local setup.
+    Its property and conformance tests live in `tests/verification/<protocol>/`. In the layout of one file per invariant, `checks.json` names the file of every check, and a test holds the row files identical apart from the names and the rule the control weakens; `verification/pulse/` is the example, with `tests/verification/pulse/machines.test.ts`. The command `bun run verify:models` runs every listed check; `verification/README.md` describes `checks.json` and the local setup.
+
+13. **Budget.** The warm time of the model checks (the sum of `durationMs` over the checks `bun run verify:models --json` reports), their self-test and the trace rederivation stays within half of the timeout of the verification job in force. The change that adds or alters checks records that sum, on the developer machine and on the run of its pull request, and an overrun fails its acceptance. The escalations are the three of the change `pulse-verification-pilot`, each a contract change under rule 7: a job timeout of at least twice the measured time, bounded concurrency of the runner, and reuse of the checker server. A bound is never lowered to fit the time.
+
+14. **Landing.** The evidence of a tier 2 module, its model, checks and replay, is complete no later than the pull request that declares the module. It may land earlier against the code where it lies, and the declaring pull request moves the adapter to the door.
 
 ## The sample
 

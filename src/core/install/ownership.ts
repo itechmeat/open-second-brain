@@ -673,6 +673,13 @@ export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Ma
       "the product",
   ],
   [
+    "scripts/boundaries/revision-tree.ts",
+    "a repository check run by CI and by maintainers: it writes the tracked files of a git " +
+      "revision into one temp-rooted scratch directory for a measurement of that revision and " +
+      "removes that directory on every exit path; it never runs on a user's machine as part " +
+      "of the product",
+  ],
+  [
     "src/core/discipline/legacy-jobs.ts",
     "it resolves the old job-file location only to read and identify entries left by a removed " +
       "installer; it changes no Hermes scheduler state and writes no path outside the vault",

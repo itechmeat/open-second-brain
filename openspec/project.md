@@ -15,7 +15,17 @@ the author; implementation starts only on the review's "Ready for
 implementation: yes". Each change maps to one pull request. Before the
 pull request of a change is pushed, the change is archived (`openspec archive <change> --yes`) and the archive and
 the updated `openspec/specs/` ship in that pull request, so
-`openspec/specs/` always describes main. The multi-phase change
+`openspec/specs/` always describes main. One exception: a change may
+span several pull requests, its parts, when its design names every part
+with its own acceptance, its `tasks.md` has one section per part, no
+part leaves a requirement of `openspec/specs/` false, and the last part
+archives the change; its delta becomes true only in that last part. An
+earlier part is pushed without an archive, and the archive sentence
+above binds the last part. A part whose edit would make an existing
+requirement false on its own, such as a name added to a door whose
+inventory a specification pins, carries that edit as a change of its
+own, with its delta, archived in that part; such a carried change is
+one change in one pull request. The multi-phase change
 `brain-store-and-topics` predates these rules: it keeps the schema it was
 written with and is archived once all its phases are released; its
 remaining tasks move into changes of their own.

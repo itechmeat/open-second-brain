@@ -292,13 +292,16 @@ export function runCommand(options: RunOptions): RunResult {
     const moved = outcome.rows
       .filter((row) => row.state === "moved")
       .map((row) => ({ from: row.from, to: row.to }));
-    const remaining = remainingImporters(buildGraph(options.root), moved);
-    if (remaining.size > 0) {
-      const failed = [...remaining].map(([from, list]) => ({
-        from,
-        code: "still-imported" as const,
-        detail: list.join(", "),
-      }));
+    // An importer the run kept on the shim stays; any other remaining importer fails the check.
+    const failed: Refusal[] = [];
+    for (const [from, list] of remainingImporters(buildGraph(options.root), moved)) {
+      const kept = outcome.log.kept.get(from);
+      const unkept = list.filter((importer) => kept?.has(importer) !== true);
+      if (unkept.length > 0) {
+        failed.push({ from, code: "still-imported", detail: unkept.join(", ") });
+      }
+    }
+    if (failed.length > 0) {
       return { exitCode: EXIT_REFUSED, report: { ...report, refusals: failed } };
     }
   }

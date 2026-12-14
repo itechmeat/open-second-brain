@@ -37,6 +37,7 @@ function variant(files: Record<string, string>): string {
 }
 
 const FS_JSON = "src/core/fs/module.json";
+const ANY_CLAIMS = "a module claims this file and the import uses its door";
 
 describe("the starting tree", () => {
   test("case 1: F passes after the update and records both modules", () => {
@@ -226,21 +227,41 @@ function reportJson(root: string): ModuleReport {
 describe("the report and Windows", () => {
   test("case 24: the report of F counts its modules, one schema above the gate", () => {
     const report = reportJson(RECORDED_F);
-    expect(report.schema).toBe(4);
-    expect(report.modules).toEqual({ declared: 2, exceptions: 0, shims: 0 });
+    expect(report.schema).toBe(5);
+    expect(report.modules).toEqual({
+      declared: 2,
+      exceptions: 0,
+      shims: 0,
+      levels: {
+        "core/fs": { level: "declared", unmet: { "5": 1 } },
+        "core/sessions": { level: "declared", unmet: { "5": 1 } },
+      },
+      graduated: 0,
+      invalid: 0,
+    });
     const excepted = variant({
       [FS_JSON]: declaration("kernel", [], {
-        exceptions: [{ imports: "core/flat.ts", until: "flat is claimed" }],
+        exceptions: [{ imports: "core/flat.ts", until: ANY_CLAIMS }],
       }),
       "src/core/fs/read.ts": `import { flat } from "../flat.ts";\nexport function read(): number {\n  return flat;\n}\n`,
     });
-    expect(reportJson(excepted).modules).toEqual({ declared: 2, exceptions: 1, shims: 0 });
+    expect(reportJson(excepted).modules).toEqual({
+      declared: 2,
+      exceptions: 1,
+      shims: 0,
+      levels: {
+        "core/fs": { level: "declared", unmet: { "2": 1, "5": 1 } },
+        "core/sessions": { level: "declared", unmet: { "5": 1 } },
+      },
+      graduated: 0,
+      invalid: 0,
+    });
   });
 
   test("case 25: an exception written with a backslash names no file", () => {
     const root = variant({
       [FS_JSON]: declaration("kernel", [], {
-        exceptions: [{ imports: "core\\flat.ts", until: "flat is claimed" }],
+        exceptions: [{ imports: "core\\flat.ts", until: ANY_CLAIMS }],
       }),
       "src/core/fs/read.ts": `import { flat } from "../flat.ts";\nexport function read(): number {\n  return flat;\n}\n`,
     });
