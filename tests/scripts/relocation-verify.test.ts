@@ -27,6 +27,10 @@ const MOVES: DirectPlan = {
   manual: [],
 };
 
+const MOVES_TO: ReadonlyMap<string, string> = new Map(
+  [...MOVES.moves, ...MOVES.resources].map((move) => [move.from, move.to]),
+);
+
 function git(root: string, args: ReadonlyArray<string>): void {
   const proc = Bun.spawnSync(["git", ...args], {
     cwd: root,
@@ -230,6 +234,20 @@ describe("verify negative controls", () => {
     const result = verify(root);
     expect(result.exitCode).toBe(1);
     expect(codes(result)).toContain("stale");
+  });
+
+  test("a file left at the old path of a move or of a resource", () => {
+    for (const [path, code] of [
+      [A, "moved"],
+      ["src/core/old/data.txt", "resource"],
+    ] as const) {
+      const root = repo(baseTree());
+      direct(root);
+      write(root, path, readFileSync(join(root, ...MOVES_TO.get(path)!.split("/")), "utf8"));
+      const result = verify(root);
+      expect(result.exitCode).toBe(1);
+      expect(codes(result)).toContain(code);
+    }
   });
 
   test("a packaged resource that disappears", () => {

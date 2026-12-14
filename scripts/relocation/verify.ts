@@ -30,8 +30,10 @@ import {
   EXIT_OK,
   EXIT_REFUSED,
   type DirectPlan,
+  type Move,
   type Refusal,
   type Report,
+  type ResourceMove,
 } from "./types.ts";
 import { textOf, sameBytes } from "./workspace.ts";
 import {
@@ -342,11 +344,17 @@ function compareTrees(
     findings.push({ from, code, detail });
   };
   const handled = new Set<string>();
+  const leftAtOldPath = (code: Refusal["code"], move: Move | ResourceMove): void => {
+    if (!headValues.has(move.from) && readBytes(headRoot, move.from) !== null) {
+      finding(code, move.from, `${move.from} still stands after its move to ${move.to}`);
+    }
+  };
   for (const move of plan.moves) {
     const manual = manualSet.has(move.from) || manualSet.has(move.to);
     count(manual ? "manual" : "moved");
     handled.add(move.from);
     handled.add(move.to);
+    leftAtOldPath("moved", move);
     const baseBytes = readBytes(baseDir, move.from);
     const headBytes = readBytes(headRoot, move.to);
     if (baseBytes === null || headBytes === null) {
@@ -372,6 +380,7 @@ function compareTrees(
     count("resource");
     handled.add(resource.from);
     handled.add(resource.to);
+    leftAtOldPath("resource", resource);
     const baseBytes = readBytes(baseDir, resource.from);
     const headBytes = readBytes(headRoot, resource.to);
     if (baseBytes === null || headBytes === null) {
