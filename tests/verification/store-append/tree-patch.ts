@@ -103,12 +103,21 @@ export function sourceClosure(root: string, entries: ReadonlyArray<string>): str
 interface Hunk {
   readonly oldStart: number;
   readonly lines: ReadonlyArray<string>;
+  /** A `\ No newline at end of file` marker followed the hunk's last old line. */
+  readonly oldNoEol: boolean;
+  /** The marker followed the hunk's last new line. */
+  readonly newNoEol: boolean;
 }
 
 /** One file of a patch and its hunks. */
 export interface FilePatch {
   readonly path: string;
   readonly hunks: ReadonlyArray<Hunk>;
+}
+
+/** A line that starts the next file of a multi-file diff (`git diff` writes them before its headers). */
+function fileMetadata(line: string): boolean {
+  return line.startsWith("diff ") || line.startsWith("index ");
 }
 
 /** The files and hunks of a unified diff, every path and count checked. */
@@ -120,7 +129,7 @@ export function parseUnifiedDiff(text: string): FilePatch[] {
   while (i < lines.length) {
     const line = lines[i]!;
     if (!line.startsWith("--- ")) {
-      if (line.startsWith("diff ") || line.startsWith("index ")) {
+      if (fileMetadata(line)) {
         i += 1;
         continue;
       }
@@ -139,7 +148,7 @@ export function parseUnifiedDiff(text: string): FilePatch[] {
     if (neu.slice(2) !== path) throw new PatchError(`the headers name ${path} and ${neu.slice(2)}`);
     i += 2;
     const hunks: Hunk[] = [];
-    while (i < lines.length && !lines[i]!.startsWith("--- ")) {
+    while (i < lines.length && !lines[i]!.startsWith("--- ") && !fileMetadata(lines[i]!)) {
       const head = HUNK.exec(lines[i]!);
       if (head === null) throw new PatchError(`an unexpected patch line: ${lines[i]}`);
       const oldCount = head[2] === undefined ? 1 : Number(head[2]);
@@ -148,10 +157,21 @@ export function parseUnifiedDiff(text: string): FilePatch[] {
       i += 1;
       let olds = 0;
       let news = 0;
+      let oldNoEol = false;
+      let newNoEol = false;
+      // A marker names the side of the line before it: a context line ends both files.
+      const marker = (): void => {
+        const kind = body.at(-1)?.[0];
+        if (kind === undefined)
+          throw new PatchError(`the hunk at line ${head[1]} of ${path} starts with a marker`);
+        if (kind !== "+") oldNoEol = true;
+        if (kind !== "-") newNoEol = true;
+        i += 1;
+      };
       while (i < lines.length && (olds < oldCount || news < newCount)) {
         const l = lines[i]!;
         if (l.startsWith("\\")) {
-          i += 1;
+          marker();
           continue;
         }
         const kind = l[0];
@@ -163,7 +183,7 @@ export function parseUnifiedDiff(text: string): FilePatch[] {
         body.push(l);
         i += 1;
       }
-      while (i < lines.length && lines[i]!.startsWith("\\")) i += 1;
+      while (i < lines.length && lines[i]!.startsWith("\\")) marker();
       if (olds !== oldCount || news !== newCount) {
         throw new PatchError(`the hunk at line ${head[1]} of ${path} does not match its counts`);
       }
@@ -173,7 +193,7 @@ export function parseUnifiedDiff(text: string): FilePatch[] {
         const end = previous.oldStart + previous.lines.filter((l) => !l.startsWith("+")).length;
         if (start < end) throw new PatchError(`the hunks of ${path} overlap or are out of order`);
       }
-      hunks.push({ oldStart: start, lines: body });
+      hunks.push({ oldStart: start, lines: body, oldNoEol, newNoEol });
     }
     if (hunks.length === 0) throw new PatchError(`the patch of ${path} has no hunk`);
     if (files.some((f) => f.path === path)) throw new PatchError(`${path} is patched twice`);
@@ -186,7 +206,14 @@ export function parseUnifiedDiff(text: string): FilePatch[] {
 /** `original` with the hunks applied; each hunk's context must stand exactly at its line. */
 export function applyHunks(original: string, file: FilePatch): string {
   const eol = original.includes("\r\n") ? "\r\n" : "\n";
-  const lines = original.split(eol);
+  // The lines without the final newline, which the markers decide apart.
+  const endsWithEol = original === "" || original.endsWith(eol);
+  const lines = original === "" ? [] : original.split(eol);
+  if (original.endsWith(eol)) lines.pop();
+  const oldNoEol = file.hunks.some((h) => h.oldNoEol);
+  if (oldNoEol && endsWithEol) {
+    throw new PatchError(`the patch of ${file.path} does not match the end of the file`);
+  }
   let shift = 0;
   for (const hunk of file.hunks) {
     const before = hunk.lines.filter((l) => !l.startsWith("+")).map((l) => l.slice(1));
@@ -202,7 +229,11 @@ export function applyHunks(original: string, file: FilePatch): string {
     lines.splice(at, before.length, ...after);
     shift += after.length - before.length;
   }
-  return lines.join(eol);
+  // The new file ends without a newline only where a marker says so; a
+  // patch that marks only the old end gives the new file one.
+  const newNoEol = file.hunks.some((h) => h.newNoEol);
+  const newEndsWithEol = newNoEol ? false : oldNoEol ? true : endsWithEol;
+  return lines.join(eol) + (newEndsWithEol && lines.length > 0 ? eol : "");
 }
 
 /** A staged copy: its root and the repository paths it holds. */

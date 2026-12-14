@@ -46,7 +46,6 @@ const IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 const MARKUP = /[`[\]<>\\*]/;
 const FORWARDER_HEAD = /^\/\/ relocation-shim: remove when \S.*$/;
 const FORWARDER_STAR = /^export \* from "([^"]+)";$/;
-const IMPORT_SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)["']([^"']+)["']/g;
 /** The top directories whose TypeScript files may import a source file. */
 const IMPORTER_ROOTS: ReadonlyArray<string> = ["src", "tests", "scripts", "hooks", "plugins"];
 
@@ -428,8 +427,9 @@ export function incomingImports(root: string, targets: ReadonlyArray<string>): s
       if (wanted.has(file)) continue;
       const text = readFileSync(join(root, ...file.split("/")), "utf8");
       if (!stems.some((stem) => text.includes(stem))) continue;
-      for (const match of text.matchAll(IMPORT_SPECIFIER)) {
-        const specifier = match[1]!;
+      // The compiler's scanner reads only real import and re-export forms,
+      // never text in a comment or a string.
+      for (const { fileName: specifier } of ts.preProcessFile(text, true, true).importedFiles) {
         if (!specifier.startsWith(".")) continue;
         const target = resolve(root, dirname(file), specifier)
           .slice(resolve(root).length + 1)

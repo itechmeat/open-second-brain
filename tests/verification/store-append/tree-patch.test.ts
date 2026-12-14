@@ -226,6 +226,14 @@ describe("a patch is refused before anything runs, and the copy is gone", () => 
   });
 });
 
+/** A one-hunk patch of `x.ts` replacing its first line, with `body` as the hunk's lines. */
+function onePatch(...body: string[]) {
+  return parseUnifiedDiff(
+    ["--- a/x.ts", "+++ b/x.ts", "@@ -1,1 +1,1 @@", ...body, ""].join("\n"),
+  )[0]!;
+}
+const NO_EOL = "\\ No newline at end of file";
+
 describe("hunks", () => {
   test("keep the file's own CRLF line endings", () => {
     const [file] = parseUnifiedDiff(
@@ -251,5 +259,43 @@ describe("hunks", () => {
         ].join("\n"),
       ),
     ).toThrow(/overlap/);
+  });
+
+  test("read a multi-file diff with the metadata git writes before each file", () => {
+    const files = parseUnifiedDiff(
+      [
+        "diff --git a/x.ts b/x.ts",
+        "index 1111111..2222222 100644",
+        "--- a/x.ts",
+        "+++ b/x.ts",
+        "@@ -1,1 +1,1 @@",
+        "-a",
+        "+A",
+        "diff --git a/y.ts b/y.ts",
+        "index 3333333..4444444 100644",
+        "--- a/y.ts",
+        "+++ b/y.ts",
+        "@@ -1,1 +1,1 @@",
+        "-b",
+        "+B",
+        "",
+      ].join("\n"),
+    );
+    expect(files.map((f) => f.path)).toEqual(["x.ts", "y.ts"]);
+    expect(applyHunks("a\n", files[0]!)).toBe("A\n");
+    expect(applyHunks("b\n", files[1]!)).toBe("B\n");
+    expect(() =>
+      parseUnifiedDiff(
+        ["--- a/x.ts", "+++ b/x.ts", "@@ -1,1 +1,1 @@", "-a", "+A", "junk", ""].join("\n"),
+      ),
+    ).toThrow(/unexpected patch line/);
+  });
+
+  test("follow the markers of a missing newline at the end of either file", () => {
+    expect(applyHunks("a\n", onePatch("-a", "+b", NO_EOL))).toBe("b");
+    expect(applyHunks("a", onePatch("-a", NO_EOL, "+b"))).toBe("b\n");
+    expect(applyHunks("a", onePatch("-a", NO_EOL, "+b", NO_EOL))).toBe("b");
+    expect(applyHunks("a\n", onePatch("-a", "+b"))).toBe("b\n");
+    expect(() => applyHunks("a\n", onePatch("-a", NO_EOL, "+b"))).toThrow(/end of the file/);
   });
 });

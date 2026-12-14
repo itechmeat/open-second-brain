@@ -17,6 +17,7 @@ import {
   PROTOCOL_DIR,
   readManifest,
   TRACES_DIR,
+  TraceError,
 } from "./traces.ts";
 
 const mkTemp = tempDirs();
@@ -62,6 +63,24 @@ describe("a changed model invalidates a kept trace", () => {
       const dir = modelCopy("local: disk.visible, peeked: true", "local: ZERO, peeked: true");
       const fresh = parseItf(await deriveTrace(entry, dir), "fresh");
       expect(() => assertSameTrace(kept, fresh, FILE)).not.toThrow();
+    },
+    DERIVE_TEST_TIMEOUT_MS,
+  );
+});
+
+describe("a derivation that misses its witness", () => {
+  test(
+    "is refused, so nothing is written for it",
+    async () => {
+      const entry = readManifest().find((e) => e.file === "pendingBody-witness.itf.json")!;
+      // Two steps cannot reach the missing-body read the witness shows.
+      const short = { ...entry, maxSteps: 2 };
+      const refusal = await deriveTrace(short).then(
+        () => null,
+        (error: unknown) => error,
+      );
+      expect(refusal).toBeInstanceOf(TraceError);
+      expect((refusal as Error).message).toMatch(/not with a reached witness/);
     },
     DERIVE_TEST_TIMEOUT_MS,
   );

@@ -13,6 +13,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { readProtocol, type Check } from "../../../scripts/verification/checks.ts";
 import { QUINT_CLI } from "../../../scripts/verify-models.ts";
 import { checkerEnv } from "../../../scripts/verification/runner.ts";
 import { NON_SEMANTIC_META } from "./itf.ts";
@@ -43,6 +44,8 @@ export const RESERVED_OPTIONS: ReadonlySet<string> = new Set([
 ]);
 /** The backend every trace is derived on, on every platform. */
 export const PINNED_BACKEND = "--backend=typescript";
+/** The exit code of a `quint run` that reached the invariant it was asked to break. */
+const WITNESS_EXIT = 1;
 /** How long one derivation may run. */
 export const DERIVE_TIMEOUT_MS = 60_000;
 /**
@@ -76,10 +79,46 @@ function optionName(arg: string): string | null {
   return match === null ? null : match[1]!;
 }
 
-/** Validate a parsed manifest; `present` is the list of ITF files in the traces folder. */
+/** The checks of the store append protocol, as `checks.json` lists them. */
+export function protocolChecks(): ReadonlyArray<Check> {
+  return readProtocol(REPO_ROOT, PROTOCOL_PATH.split("/")[1]!).checks;
+}
+
+/**
+ * The witness check a trace file is kept for: its name without the suffix
+ * is the check's id. The entry's model, module, invariant and bound are
+ * that check's, so a copied entry cannot keep another check's run under
+ * the file's name; the seed and the other options stay the entry's own.
+ */
+function assertWitnessOf(at: string, entry: ManifestEntry, checks: ReadonlyArray<Check>): void {
+  const id = entry.file.slice(0, -TRACE_SUFFIX.length);
+  const check = checks.find((c) => c.id === id);
+  if (check === undefined || check.kind !== "witness") {
+    throw new TraceError(`${at}: ${entry.file} names no witness check of ${PROTOCOL_PATH}`);
+  }
+  if (entry.model !== `${PROTOCOL_PATH}/${check.file}`) {
+    throw new TraceError(`${at}: the model is not the one of the check ${id}`);
+  }
+  if (entry.main !== check.main) {
+    throw new TraceError(`${at}: main is not the module of the check ${id}`);
+  }
+  if (entry.maxSteps !== check.maxSteps) {
+    throw new TraceError(`${at}: maxSteps is not the bound of the check ${id}`);
+  }
+  const invariants = entry.args.filter((a) => optionName(a) === "--invariant");
+  if (invariants.length !== 1 || invariants[0] !== `--invariant=${check.name}`) {
+    throw new TraceError(`${at}: the invariant is not the one of the check ${id}`);
+  }
+}
+
+/**
+ * Validate a parsed manifest; `present` is the list of ITF files in the
+ * traces folder and `checks` the protocol's checks (`checks.json`).
+ */
 export function validateManifest(
   value: unknown,
   present: ReadonlyArray<string>,
+  checks: ReadonlyArray<Check> = protocolChecks(),
 ): ReadonlyArray<ManifestEntry> {
   if (!Array.isArray(value)) throw new TraceError("the manifest is not an array");
   const entries: ManifestEntry[] = [];
@@ -125,14 +164,16 @@ export function validateManifest(
       throw new TraceError(`${at}: the backend is not pinned to ${PINNED_BACKEND}`);
     }
     if (!seen.has("--max-samples")) throw new TraceError(`${at}: no sample count`);
-    entries.push({
+    const entry: ManifestEntry = {
       file: e["file"],
       model: e["model"],
       main: e["main"],
       seed: e["seed"],
       maxSteps: steps,
       args: args as string[],
-    });
+    };
+    assertWitnessOf(at, entry, checks);
+    entries.push(entry);
   });
   const files = entries.map((e) => e.file);
   for (let i = 1; i < files.length; i += 1) {
@@ -208,9 +249,11 @@ export function runArguments(entry: ManifestEntry, modelDir: string, itfPath: st
 /**
  * The ITF text of a fresh derivation of `entry`, from the model in
  * `modelDir` (the protocol folder unless a probe gives a copy), written to
- * a temporary directory that is removed on every outcome. A run that ends
- * in a violation exits 1 by design (a witness search); any other exit, a
- * timeout or a missing output is a refusal.
+ * a temporary directory that is removed on every outcome. A kept trace is
+ * a run to its witness: the run must reach it, exiting 1 by design with a
+ * trace whose status is `violation`. A run that ends `ok` without reaching
+ * it, any other exit, a timeout or a missing output is a refusal, so the
+ * `--write` command never replaces a kept witness with a run that missed it.
  */
 export async function deriveTrace(
   entry: ManifestEntry,
@@ -242,11 +285,23 @@ export async function deriveTrace(
     } finally {
       clearTimeout(timer);
     }
-    if (proc.signalCode !== null || (code !== 0 && code !== 1)) {
-      throw new TraceError(`${entry.file}: quint run ended with ${String(code)}: ${output}`);
+    if (proc.signalCode !== null || code !== WITNESS_EXIT) {
+      throw new TraceError(
+        `${entry.file}: quint run ended with ${String(code)}, not with a reached witness: ${output}`,
+      );
     }
     if (!existsSync(itfPath)) throw new TraceError(`${entry.file}: quint run wrote no trace`);
-    return readFileSync(itfPath, "utf8");
+    const text = readFileSync(itfPath, "utf8");
+    let status: unknown;
+    try {
+      status = (JSON.parse(text) as { "#meta"?: { status?: unknown } })["#meta"]?.status;
+    } catch (error) {
+      throw new TraceError(`${entry.file}: the trace is not JSON (${(error as Error).message})`);
+    }
+    if (status !== "violation") {
+      throw new TraceError(`${entry.file}: the trace ends with ${String(status)}, not a violation`);
+    }
+    return text;
   } finally {
     rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }

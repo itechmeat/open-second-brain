@@ -22,6 +22,7 @@ import {
 
 const KEPT = JSON.parse(readFileSync(join(TRACES_DIR, MANIFEST_FILE), "utf8")) as ManifestEntry[];
 const FILES = keptFiles();
+const TAKEOVER = KEPT.findIndex((e) => e.file === "concurrentStamps-takeover.itf.json");
 
 /** The kept manifest with entry `index` replaced by `change` of it. */
 function withEntry(index: number, change: (e: Record<string, unknown>) => Record<string, unknown>) {
@@ -109,6 +110,40 @@ describe("a manifest is refused", () => {
       })),
       /no sample count/,
     ],
+    [
+      "that keeps another check's run under the takeover file",
+      withEntry(TAKEOVER, (e) => ({
+        ...e,
+        seed: "3",
+        args: (e["args"] as string[]).map((a) =>
+          a.startsWith("--invariant=") ? "--invariant=concurrentStampsUnreached" : a,
+        ),
+      })),
+      /invariant is not the one of the check concurrentStamps-takeover/,
+    ],
+    [
+      "with a module other than its check's",
+      withEntry(TAKEOVER, (e) => ({ ...e, main: "replyOrderModel" })),
+      /main is not the module/,
+    ],
+    [
+      "with a bound other than its check's",
+      withEntry(TAKEOVER, (e) => ({ ...e, maxSteps: 9 })),
+      /maxSteps is not the bound/,
+    ],
+    [
+      "with a model other than its check's",
+      withEntry(TAKEOVER, (e) => ({ ...e, model: "verification/store-append/controls.qnt" })),
+      /model is not the one of the check/,
+    ],
+    [
+      "without an invariant",
+      withEntry(TAKEOVER, (e) => ({
+        ...e,
+        args: (e["args"] as string[]).filter((a) => !a.startsWith("--invariant=")),
+      })),
+      /invariant is not the one/,
+    ],
     ["with an entry listed twice", [KEPT[0], ...KEPT], /not sorted by file, or lists/],
     ["out of order", [...KEPT].toReversed(), /not sorted by file/],
   ];
@@ -117,6 +152,29 @@ describe("a manifest is refused", () => {
       expect(() => validateManifest(value, FILES)).toThrow(message);
     });
   }
+
+  test("whose file names no witness check of the protocol", () => {
+    const renamed = KEPT.map((e) =>
+      e.file === "unheldBatch-witness.itf.json" ? { ...e, file: "unheldBatch-extra.itf.json" } : e,
+    );
+    expect(() =>
+      validateManifest(
+        renamed,
+        renamed.map((e) => e.file),
+      ),
+    ).toThrow(/names no witness check/);
+    const control = KEPT.map((e) =>
+      e.file === "unheldBatch-witness.itf.json"
+        ? { ...e, file: "unheldBatch-control.itf.json" }
+        : e,
+    );
+    expect(() =>
+      validateManifest(
+        control,
+        control.map((e) => e.file),
+      ),
+    ).toThrow(/names no witness check/);
+  });
 
   test("that lists a file the folder does not keep, or misses one it keeps", () => {
     expect(() => validateManifest(KEPT, FILES.slice(1))).toThrow(/listed but missing/);

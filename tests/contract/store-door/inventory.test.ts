@@ -479,6 +479,22 @@ describe("the check on synthetic copies", () => {
     ]);
   });
 
+  test("import text in a comment or a string is no import", () => {
+    const copy = tree((root) =>
+      write(
+        root,
+        "src/core/other/user.ts",
+        [
+          '// import "../store/old.ts";',
+          '/* export * from "../store/old.ts"; */',
+          "export const s = 'import { WHOLE_VALUE } from \"../store/old.ts\"';",
+          "",
+        ].join("\n"),
+      ),
+    );
+    expect(incomingImports(copy.root, copy.facts.feeds.forwarders)).toEqual([]);
+  });
+
   test("the rows a tree still needs are printed for a refresh", () => {
     const copy = tree((root) => {
       write(root, "src/core/store/fresh.ts", "export const f = 1;\n");
