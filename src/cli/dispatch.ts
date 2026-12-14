@@ -1799,6 +1799,19 @@ function cmdCompletions(argv: ReadonlyArray<string>): number {
 }
 
 /**
+ * Run one nested command line in this process, for the setup wizard's
+ * `init`, `brain init` and `install` steps: the entry point has already
+ * claimed the origin channel, so the line goes straight to the dispatcher.
+ */
+function runCommandLine(argv: string[]): Promise<number> {
+  const [command, ...rest] = argv;
+  if (command === undefined) {
+    throw new TypeError("runCommandLine requires a command line that names a command");
+  }
+  return dispatchCommand(command, rest);
+}
+
+/**
  * Route one command line to its handler, and map the refusals the handlers
  * throw onto what the shell sees: a usage error (`CliError`) is `error:
  * <message>` and exit 2, and a machine that cannot answer is exit 1.
@@ -1806,24 +1819,20 @@ function cmdCompletions(argv: ReadonlyArray<string>): number {
  * A handler that lives in another file is imported in its own `case`, so
  * the command loads that file's graph and none of its siblings'.
  */
-export async function dispatchCommand(
-  command: string,
-  rest: string[],
-  runMain: (command: string[]) => Promise<number>,
-): Promise<number> {
+export async function dispatchCommand(command: string, rest: string[]): Promise<number> {
   try {
     switch (command) {
       case "status":
         return await cmdStatus(rest);
       case "init":
-        return await cmdInit(rest, runMain);
+        return await cmdInit(rest, runCommandLine);
       case "setup":
         return await (
           await import("./setup.ts")
         ).cmdSetup(rest, {
-          cmdInit: (argv) => cmdInit(argv, runMain),
+          cmdInit: (argv) => cmdInit(argv, runCommandLine),
           runMcpProbe,
-          runMain,
+          runMain: runCommandLine,
         });
       case "doctor":
         return await cmdDoctor(rest);

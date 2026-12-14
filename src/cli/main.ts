@@ -150,7 +150,7 @@ export async function main(argv: ReadonlyArray<string>): Promise<number> {
   if (command === VERSION_COMMAND) return await runVersion(rest);
 
   const { dispatchCommand } = await import("./dispatch.ts");
-  const run = () => dispatchCommand(command, rest, (cmd) => main(cmd));
+  const run = () => dispatchCommand(command, rest);
   if (wantsJsonFlag(rest) && !ownsInternalJson(command, rest)) {
     return await withJsonFallback(command, run);
   }
