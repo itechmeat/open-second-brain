@@ -43,7 +43,8 @@ const VALUE_FLAGS = [
 type ValueFlag = (typeof VALUE_FLAGS)[number];
 const JSON_FLAG = "--json";
 const OPTION_PREFIX = "--";
-const COUNT = /^\d+$/;
+/** The exact change of the declared count, which a removed declaration makes negative. */
+const COUNT_CHANGE = /^-?\d+$/;
 
 /** What each form allows besides the flag that names it. */
 const ALLOWED: Readonly<Record<"listing" | "save" | "compare", ReadonlySet<string>>> = {
@@ -87,7 +88,7 @@ function parse(argv: ReadonlyArray<string>): Parsed | null {
   const allowed = ALLOWED[form];
   if ([...seen].some((flag) => flag !== MEASURE_FLAG && !allowed.has(flag))) return null;
   const declared = values.get("--declared");
-  if (declared !== undefined && !COUNT.test(declared)) return null;
+  if (declared !== undefined && !COUNT_CHANGE.test(declared)) return null;
   return { form, values, json: seen.has(JSON_FLAG) };
 }
 

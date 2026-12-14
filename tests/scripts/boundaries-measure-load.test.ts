@@ -394,6 +394,20 @@ describe("the declared figure", () => {
     expect(findingLines(result.lines)).toEqual(["declared changed by 1, expected 0"]);
     expect(comparedTrees(CYCLE_TREE, declare, "--declared", "1").code).toBe(0);
   });
+
+  test("one declared module fewer passes with a negative --declared, a fraction is a usage error", () => {
+    const declaredTree = {
+      ...CYCLE_TREE,
+      "src/core/low/module.json": declaration("domain"),
+      "src/core/low/index.ts": `export { l } from "./l.ts";\n`,
+    };
+    const undeclare = (head: string): void => remove(head, "src/core/low/module.json");
+    const result = comparedTrees(declaredTree, undeclare);
+    expect(result.code).toBe(1);
+    expect(findingLines(result.lines)).toEqual(["declared changed by -1, expected 0"]);
+    expect(comparedTrees(declaredTree, undeclare, "--declared", "-1").code).toBe(0);
+    expect(comparedTrees(declaredTree, undeclare, "--declared", "-1.5").code).toBe(2);
+  });
 });
 
 describe("the cycle figures", () => {
