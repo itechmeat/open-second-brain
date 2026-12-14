@@ -148,25 +148,22 @@ describe("the contract pages under docs/modules", () => {
   });
 });
 
+/** A synthetic page of `core/x` of a tier, with numbered promises and more lines. */
+const page = (tier: number, promises: number, more: ReadonlyArray<string> = []): string =>
+  [
+    "# Module `core/x`",
+    "",
+    STATE,
+    "",
+    "No state.",
+    ...(tier === 0
+      ? []
+      : ["", PROMISES, "", ...Array.from({ length: promises }, (_, i) => `${i + 1}. A promise.`)]),
+    ...more,
+  ].join("\n");
+
 describe("the defects the shape test names", () => {
   const PAGE = "docs/modules/core/x.md";
-  const page = (tier: number, promises: number, more: ReadonlyArray<string> = []): string =>
-    [
-      "# Module `core/x`",
-      "",
-      STATE,
-      "",
-      "No state.",
-      ...(tier === 0
-        ? []
-        : [
-            "",
-            PROMISES,
-            "",
-            ...Array.from({ length: promises }, (_, i) => `${i + 1}. A promise.`),
-          ]),
-      ...more,
-    ].join("\n");
 
   test("a valid page of each tier", () => {
     expect(pageDefects(PAGE, "core/x", page(0, 0), 0, KINDS)).toEqual([]);
