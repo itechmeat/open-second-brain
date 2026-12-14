@@ -49,7 +49,7 @@
 
 import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join, posix, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import ts from "typescript";
 
 import { readCatalogue } from "../../../scripts/boundaries/catalogue.ts";
@@ -72,6 +72,7 @@ import {
 } from "../../../scripts/boundaries/units.ts";
 import { catalogue, shim } from "../../helpers/boundaries-modules-fixture.ts";
 import { BOUNDARIES_TEMP_PREFIX, writeBoundariesTree } from "../../helpers/boundaries-tree.ts";
+import { dynamicImportSites, specifierTarget } from "../../helpers/load-reach.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 
 const ROOT = resolve(import.meta.dir, "..", "..", "..");
@@ -745,16 +746,6 @@ interface ImportedName {
   readonly target: string;
   readonly name: string;
   readonly typeOnly: boolean;
-}
-
-/**
- * The repository path a relative specifier of `from` names, with Windows
- * separators read as forward slashes, or `null` for a package.
- */
-function specifierTarget(from: string, specifier: string): string | null {
-  const spelled = specifier.replaceAll("\\", "/");
-  if (!spelled.startsWith("./") && !spelled.startsWith("../")) return null;
-  return posix.normalize(posix.join(posix.dirname(from), spelled));
 }
 
 /**
@@ -1497,22 +1488,10 @@ describe("the doctor rule on the source tree", () => {
 
 /** One literal dynamic import: its pair, whether it runs at load, and what it takes. */
 interface DynamicUse extends Pair {
-  /** No function encloses it, so it runs when its file loads. */
+  /** No deferring function encloses it, so it runs when its file loads. */
   readonly eager: boolean;
   /** The names it takes, or `null` when its result is used in a way no name can be read from. */
   readonly names: ReadonlyArray<string> | null;
-}
-
-function isFunctionLike(node: ts.Node): boolean {
-  return (
-    ts.isFunctionDeclaration(node) ||
-    ts.isFunctionExpression(node) ||
-    ts.isArrowFunction(node) ||
-    ts.isMethodDeclaration(node) ||
-    ts.isConstructorDeclaration(node) ||
-    ts.isGetAccessorDeclaration(node) ||
-    ts.isSetAccessorDeclaration(node)
-  );
 }
 
 /** What a dynamic import call takes: the names it destructures or reads, else `null`. */
@@ -1542,24 +1521,12 @@ function takenNames(call: ts.CallExpression): ReadonlyArray<string> | null {
   return null;
 }
 
-/** Every literal dynamic import of the file at `path`, with whether it is eager and what it takes. */
+/** Every literal dynamic import of a source file at `path`, with whether it is eager and what it takes. */
 function dynamicUses(path: string, source: ts.SourceFile): DynamicUse[] {
-  const out: DynamicUse[] = [];
-  const visit = (node: ts.Node, inFunction: boolean): void => {
-    if (
-      ts.isCallExpression(node) &&
-      node.expression.kind === ts.SyntaxKind.ImportKeyword &&
-      node.arguments.length > 0 &&
-      ts.isStringLiteralLike(node.arguments[0]!)
-    ) {
-      const to = specifierTarget(path, node.arguments[0].text);
-      if (to !== null) out.push({ from: path, to, eager: !inFunction, names: takenNames(node) });
-    }
-    const inner = inFunction || isFunctionLike(node);
-    ts.forEachChild(node, (child) => visit(child, inner));
-  };
-  visit(source, false);
-  return out;
+  return dynamicImportSites(source).flatMap((site) => {
+    const to = specifierTarget(path, site.specifier);
+    return to === null ? [] : [{ from: path, to, eager: site.eager, names: takenNames(site.call) }];
+  });
 }
 
 /** The entry rule of Part 2: the direction report and the checks of each listed import. */
@@ -1701,6 +1668,25 @@ describe("the entry verdict on synthetic trees", () => {
   test("a listed import that runs when dispatch loads is an eager load", () => {
     const eager = `const { MCPServer } = await import("../mcp/server.ts");\nexport const s = MCPServer;\n`;
     expect(entryVerdictOf({ [DISPATCH]: eager }, SERVER_ONLY)).toEqual({
+      ...CLEAN_ENTRIES,
+      eager: [{ from: DISPATCH, to: "src/mcp/server.ts" }],
+    });
+  });
+
+  test.each([
+    [
+      "an async function expression",
+      `const server = (async function () {\n` +
+        `  const { MCPServer } = await import("../mcp/server.ts");\n  return MCPServer;\n})();\n` +
+        `export async function call() {\n  return await server;\n}\n`,
+    ],
+    [
+      "an arrow function",
+      `const server = (async () => (await import("../mcp/server.ts")).MCPServer)();\n` +
+        `export async function call() {\n  return await server;\n}\n`,
+    ],
+  ])("a listed import inside %s invoked when dispatch loads is an eager load", (_form, text) => {
+    expect(entryVerdictOf({ [DISPATCH]: text }, SERVER_ONLY)).toEqual({
       ...CLEAN_ENTRIES,
       eager: [{ from: DISPATCH, to: "src/mcp/server.ts" }],
     });
