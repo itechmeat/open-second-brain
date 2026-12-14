@@ -63,4 +63,12 @@ describe("openclaw bundle", () => {
     const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
     expect(pkg.openclaw.extensions).toEqual(["./openclaw/index.js"]);
   });
+
+  test("carries the version from package.json, not its maintainer scripts", () => {
+    const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
+    const scripts: ReadonlyArray<string> = Object.values(pkg.scripts);
+    expect(scripts.length).toBeGreaterThan(0);
+    expect(scripts.filter((command) => bundleText.includes(command))).toEqual([]);
+    expect(bundleText).toContain(JSON.stringify(pkg.version));
+  });
 });
