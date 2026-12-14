@@ -69,7 +69,7 @@ const BAD: ReadonlyArray<string> = [
   "relative/store",
   windows ? "C:\\a\\..\\b" : "/a/../b",
   windows ? "C:\\a\\.\\b" : "/a/./b",
-  ...(windows ? ["C:foo", "\\foo", "\\\\server", "\\\\server\\"] : ["//a//b"]),
+  ...(windows ? ["C:foo", "\\foo", "\\\\server", "\\\\server\\"] : ["//a//b", "//", "/a//"]),
 ];
 
 describe("a location is checked before any disk access", () => {

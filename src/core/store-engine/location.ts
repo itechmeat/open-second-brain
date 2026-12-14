@@ -43,8 +43,8 @@ export function pathProblem(value: unknown, platform: NodeJS.Platform): string |
     return null;
   }
   if (!value.startsWith("/")) return "is not absolute";
-  const normal = posix.normalize(value);
-  if (normal !== value && `${normal}/` !== value) return "is not in normalised native form";
+  // `posix.normalize` keeps one trailing separator and collapses repeated ones.
+  if (posix.normalize(value) !== value) return "is not in normalised native form";
   return null;
 }
 
