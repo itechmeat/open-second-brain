@@ -1,14 +1,15 @@
 /**
- * The freeze on a switched (store-only) machine, at the store door
- * (review B2, M1): the audit lane keeps writing because the freeze must
+ * The freeze on a switched (store-only) machine, at the store door: the
+ * audit lane keeps writing because the freeze must
  * not silence its own record, content writes through the door refuse,
  * and the migration `settings` stream stays exempt at the door as the
  * legacy appender never froze it (its content writers keep their vault
  * freeze check above the door), and so do the view records of the `log`
  * stream, which the view writer appended while frozen before the door
- * existed. The admission lookup itself moves no file: a freeze marker
- * still only in the migration backup refuses an append and is not
- * restored from inside it.
+ * existed. A replaced version that carries human edits is one batch with
+ * them, so the freeze refuses it whole and nothing of it is lost. The
+ * admission lookup itself moves no file: a freeze marker still only in the
+ * migration backup refuses an append and is not restored from inside it.
  */
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
@@ -37,10 +38,13 @@ import { appendRecord } from "../../../../src/core/store/appender.ts";
 import { LOG_EVENT_KIND } from "../../../../src/core/store/constants.ts";
 import { VIEW_LOG_STORE_WRITES } from "../../../../src/core/store/freeze-gate.ts";
 import {
+  VIEW_CORRECTION_KIND,
   VIEW_PASS_KIND,
   VIEW_RENDER_KIND,
   VIEW_REPLACED_KIND,
 } from "../../../../src/core/view/constants.ts";
+import type { EditRecord } from "../../../../src/core/view/edit-record.ts";
+import { ingestVersion } from "../../../../src/core/view/view-records.ts";
 import { migrationDir } from "../../../../src/core/store-migration/journal.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
@@ -138,7 +142,7 @@ describe("the audit lane on a frozen switched machine", () => {
       partitionRecords(e.storeRoot, "shared").filter((r) => r.kind === "note-set"),
     ).toHaveLength(0);
     // The migration settings stream is exempt at the door (legacy
-    // semantics, recorded as a deviation in the change review): its
+    // semantics, recorded as a deviation of the store-door change): its
     // content writers keep their own vault freeze check above the door.
     const settings = appendRecord(store, {
       partition: "shared",
@@ -232,5 +236,68 @@ describe("the view records of the log stream on a frozen switched machine", () =
         body: { text: "held" },
       }),
     ).toThrow(VaultFrozenError);
+  });
+});
+
+function countOf(e: StoreEnv, kind: string): number {
+  return partitionRecords(e.storeRoot, "shared").filter((r) => r.kind === kind).length;
+}
+
+describe("a replaced version and its human edits on a frozen switched machine", () => {
+  const correction: EditRecord = {
+    stream: "events",
+    kind: VIEW_CORRECTION_KIND,
+    body: { page: "Brain/Index.md", line: "old wording", text: "new wording" },
+  };
+  const options = { agent: "o2b-view", vault: null };
+
+  test("a version with an edit is refused whole: neither its view-replaced nor its correction is written", () => {
+    const e = switchedFrozen();
+    expect(() =>
+      ingestVersion(
+        descriptor(e),
+        "Brain/Index.md",
+        "edited page\n",
+        "edit",
+        { read: [correction] },
+        options,
+      ),
+    ).toThrow(VaultFrozenError);
+    expect(countOf(e, VIEW_REPLACED_KIND)).toBe(0);
+    expect(countOf(e, VIEW_CORRECTION_KIND)).toBe(0);
+  });
+
+  test("after the freeze lifts, the same version writes its view-replaced and its correction", () => {
+    const e = switchedFrozen();
+    const ingest = () =>
+      ingestVersion(
+        descriptor(e),
+        "Brain/Index.md",
+        "edited page\n",
+        "edit",
+        { read: [correction] },
+        options,
+      );
+    expect(ingest).toThrow(VaultFrozenError);
+    expect(unfreezeVault(e.vault, { agent: "@operator" }).changed).toBe(true);
+    expect(ingest()).toEqual({ partition: "shared", records: 1 });
+    expect(countOf(e, VIEW_REPLACED_KIND)).toBe(1);
+    expect(countOf(e, VIEW_CORRECTION_KIND)).toBe(1);
+  });
+
+  test("a version without edits is still a lone view-replaced written while frozen", () => {
+    const e = switchedFrozen();
+    const store = descriptor(e);
+    expect(
+      ingestVersion(store, "board.md", "kept page\n", "edit", { kept: true }, options),
+    ).toEqual({ partition: "shared", records: 0 });
+    expect(
+      ingestVersion(store, "Brain/Index.md", "read page\n", "edit", { read: [] }, options),
+    ).toEqual({ partition: "shared", records: 0 });
+    const replaced = partitionRecords(e.storeRoot, "shared").filter(
+      (r) => r.kind === VIEW_REPLACED_KIND,
+    );
+    expect(replaced.map((r) => r.body["page"])).toEqual(["board.md", "Brain/Index.md"]);
+    expect(replaced[0]?.body["recovery_only"]).toBe(true);
   });
 });

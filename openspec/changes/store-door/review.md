@@ -233,16 +233,16 @@ request was opened.
   and the Windows measurements remain CI-only.
 - An engine handle anchors its appends at the root the open settled
   on, following one further relocation from there, as the legacy writer
-  anchored at the descriptor root. An earlier draft of this paragraph
-  claimed the legacy adapter kept a separate legacy anchor; it did not,
-  and the handed-root anchor spun forever for a handle opened through a
-  redirect. The fix round anchors at the settled root in both
-  `settleTarget` and `targetStands` and bounds re-settlement per batch,
+  anchored at the descriptor root. The legacy adapter keeps no separate
+  legacy anchor, and an anchor at the handed root spun forever for a
+  handle opened through a redirect. Appends anchor at the settled root
+  in both `settleTarget` and `targetStands`, and re-settlement is
+  bounded per batch,
   with regression tests in `tests/core/store/relocation-redirect.test.ts`
   and `tests/contract/store-door/writes-relocation.test.ts`.
 - Deviation (settings exemption, Decision 3): the migration
-  `settings` stream is exempt from the door freeze. The first option
-  of the fix review is taken: the legacy semantics stay, because the
+  `settings` stream is exempt from the door freeze. The legacy
+  semantics stay, because the
   legacy appender froze nothing, and the freeze of content writers
   stays above the door, where every legacy content writer already
   passes its vault freeze check. Against Decision 3 this is a stated
@@ -286,14 +286,14 @@ request was opened.
   same: a static import of the content-write gate closed a module
   cycle through the state layout, and the leaves carry exactly the
   names the cycle needed apart, with no behaviour change.
-- Deviation (fix round door exports): one implementation per
+- Deviation (door exports for the legacy adapters): one implementation per
   responsibility is now reached through the door, so the door gained
   four values beyond Decision 2's table: `buildRecord` and
   `initPreflight` and `createFileOnce` and `writeBlob`, exported for
   the legacy adapters (`envelope.ts`, `store-init.ts`, `blobs.ts`)
   that delegate to them. No existing signature changed; the surface
   pin in `tests/contract/store-door/surface.test.ts` records the
-  additions. Fix-round test files outside the original allowlist:
+  additions. Test files outside the original allowlist:
   `tests/contract/store-door/writes-relocation.test.ts`,
   `tests/core/brain/store-only/freeze-audit-lane.test.ts`,
   `tests/verification/store-append/fault-check-legacy.ts` and
@@ -314,7 +314,7 @@ request was opened.
   test in `tests/contract/store-door/writes-relocation.test.ts` also
   requires an fsync of the clock's directory after the replace.
 
-#### Second fix round
+#### Merge with main and legacy behaviour kept
 
 - Merge with `origin/main` (a merge commit, no rebase). The two
   generated files that conflicted, `package-files.txt` and
@@ -325,10 +325,10 @@ request was opened.
   required on `main` (so a reserved Windows device name is refused at
   the writable open again), and the freeze regression test passes the
   `deviceId` that `freezeVault` now requires.
-- Label rule (deviation removed): an earlier fix draft let the shared
-  record builder (`src/core/store-engine/record-build.ts`) refuse
-  labels with surrounding whitespace or any control character, with new
-  messages, although the reader and `isRecordLabel` accept them, so
+- Label rule (deviation removed): the shared record builder
+  (`src/core/store-engine/record-build.ts`) had refused labels with
+  surrounding whitespace or any control character, with new messages,
+  although the reader and `isRecordLabel` accept them, so
   audit rows and migrated rows whose actor carries such a character
   would have thrown. The builder now decides by the reader's own
   `isRecordLabel` (a non-empty string after trimming, at most 200
@@ -337,8 +337,8 @@ request was opened.
   through the door and the legacy appender, every label of a corpus the
   rule accepts, and requires both builders to refuse the rest with the
   legacy messages.
-- Freeze settlement (Decision 3): an earlier fix draft switched
-  `assertStoreContentWrite` itself to a peek, so the content writers
+- Freeze settlement (Decision 3): `assertStoreContentWrite` itself had
+  been switched to a peek, so the content writers
   above the door (settings commits, schema mutations, lifecycle writes,
   lane page writes) no longer settled a pending freeze marker, and the
   paragraph that said the settling read above the door was unchanged
@@ -350,8 +350,8 @@ request was opened.
   of settling steps in `src/core/state/machine-state.ts`
   (`settleSteps`), which `machineStateLocation` executes and
   `pendingStateSources` only reads, through the peeked layout
-  (`peekStateLayout` in `src/core/state/layout.ts`). The same draft also
-  let the peeked read fill the resolved-path cache that the settling
+  (`peekStateLayout` in `src/core/state/layout.ts`). The peeked read had
+  also filled the resolved-path cache that the settling
   read takes as already settled, so a door append made a later settling
   read in that process skip settlement; the peeked read now keeps its
   own cache and the marker stamps are keyed by path. The door has no
@@ -363,8 +363,8 @@ request was opened.
   then settled and refused above the door; each above-door caller
   refused with the marker restored) and the door case in
   `freeze-audit-lane.test.ts`, which now requires a refusal.
-- View records while frozen (legacy semantics kept): the earlier fix
-  draft narrowed the door exemption to the audit list, so the view
+- View records while frozen (legacy semantics kept): the door exemption
+  had been narrowed to the audit list, so the view
   writer's `view-render`, `view-pass` and `view-replaced` records in
   the `log` stream were refused on a frozen store-only machine, and the
   paragraph that called the exemption "exactly this list" and the
@@ -376,14 +376,29 @@ request was opened.
   has no freeze check of its own. The only other kind written to the
   `log` stream under `src/` is `log-event`, which the audit list holds. A test pins the list to the view's constants and
   writes each kind while frozen.
-- Declared behaviour (view edit records while frozen): the records a
-  view pass reads out of a human edit (`ingestVersion`, appended after
-  its `view-replaced` record, in their own streams, such as
-  `view-correction` and `view-addition` in `events`) are content and
-  are refused at the door while frozen; the base wrote them. A frozen
-  pass that ingests an edit therefore lands the `view-replaced` record
-  and then refuses the first edit record. This is not changed in this
-  round and is recorded here as open.
+- Deviation (view edit records while frozen): `ingestVersion` in
+  `src/core/view/view-records.ts` writes a replaced version's
+  `view-replaced` record and the human records read out of it (such as
+  `view-correction` and `view-addition` in `events`, or topic records in
+  `topics`) as one batch through `appendRecords`, in that order. The
+  admission judges the whole batch before any stamp is reserved, and
+  the human records are content, so on a frozen store-only machine a
+  version that carries an edit is refused with `VaultFrozenError` and
+  writes no record. The base wrote all of them while frozen, because
+  the legacy appender froze nothing. The version's blob is written
+  before the batch, as on the base, and stays unnamed by any record
+  after a refusal. The page and any conflict copy keep the edit and no
+  record marks the version as read, so the first pass after the freeze
+  lifts reads the same bytes as an edit and writes the whole batch. A
+  version without edits (kept for recovery only, or read into no
+  record) is a lone `view-replaced` and is still written while frozen,
+  as on the base. On an unfrozen machine the records, their shards,
+  order, stamps and id order are those the separate appends wrote
+  before. The cases under "a replaced version and its human edits on a
+  frozen switched machine" in
+  `tests/core/brain/store-only/freeze-audit-lane.test.ts` pin the
+  refusal, the write after the freeze lifts and the lone exempt
+  `view-replaced`.
 - Stream reads at a relocated root (deviation removed): the legacy
   `readStreamRecords` delegated to the engine through a read-only open
   that follows one relocation, so a process holding a pre-relocation
@@ -409,15 +424,16 @@ request was opened.
   the host lock the composition binds (`withLocalLock`,
   `processLockHeld`, `waitForRelocation`) instead of a mkdir lock of
   their own.
-- Paths outside the allowlist, beyond those named above: the earlier
-  rounds edited `src/core/store/freeze-gate.ts` and
+- Paths outside the allowlist, beyond those named above: the changes
+  before the merge with main edited `src/core/store/freeze-gate.ts` and
   `src/core/store/content-write-gates.ts` (the freeze check of the
   admission), `src/core/brain/freeze-marker.ts` (re-exports of the new
   freeze names), `src/core/board/write.ts` (a comment that named the
   deleted `tickClockMany`), `tests/core/architecture/module-cycles.test.ts`
   (a cut that no longer exists), and `tests/core/store/hlc.test.ts` and
   `tests/core/store/background-lock-wait.test.ts` (their tick driver
-  after `tickClock` and `tickClockMany` were deleted). This round adds
+  after `tickClock` and `tickClockMany` were deleted). The merge with
+  main and the kept legacy behaviour add
   `src/core/state/machine-state.ts` and `src/core/state/layout.ts`
   (the shared settling steps), and the new test files
   `tests/core/architecture/store-admission-census.test.ts`,
@@ -429,7 +445,7 @@ request was opened.
 
 ### Archive
 
-The archive step was taken back in the fix round: the change moved
+The archive step was taken back: the change moved
 from `openspec/changes/archive/2026-12-14-store-door/` back to
 `openspec/changes/store-door/`, the `openspec/specs/store-door/spec.md`
 the archive step created was removed, and boxes 10.2, 11.1 and 11.2

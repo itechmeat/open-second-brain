@@ -39,7 +39,12 @@ import {
 import { join } from "node:path";
 
 import { sha256Hex } from "../integrity/digest.ts";
-import { appendRecord, PartitionUnavailableError } from "../store/appender.ts";
+import {
+  appendRecord,
+  appendRecords,
+  PartitionUnavailableError,
+  type AppendInput,
+} from "../store/appender.ts";
 import { writeBlob } from "../store/blobs.ts";
 import { STORE_TMP_DIR, type StorePartition } from "../store/constants.ts";
 import { canonicalBodyText, compareRecords, type StoreRecord } from "../store/envelope.ts";
@@ -231,8 +236,13 @@ export function ingestVersion(
       canonicalBodyText({ page, text }),
       tempDir(store),
     );
-    appendRecord(
-      store,
+    // The replaced version and its human records are one batch: the
+    // admission judges them together, so a frozen machine writes none of
+    // them (the edit stays on the page for the first pass after the
+    // freeze lifts) and an unfrozen one writes all, in this order. A
+    // version with no edits is a lone `view-replaced`, exempt from the
+    // freeze as before.
+    const inputs: AppendInput[] = [
       {
         partition,
         stream: "log",
@@ -254,22 +264,16 @@ export function ingestVersion(
             : {}),
         },
       },
-      now,
-    );
-    for (const edit of edits) {
-      appendRecord(
-        store,
-        {
-          partition,
-          stream: edit.stream,
-          kind: edit.kind,
-          agent: options.agent,
-          ...(edit.topic !== undefined ? { topic: edit.topic } : {}),
-          body: edit.body,
-        },
-        now,
-      );
-    }
+      ...edits.map((edit): AppendInput => ({
+        partition,
+        stream: edit.stream,
+        kind: edit.kind,
+        agent: options.agent,
+        ...(edit.topic !== undefined ? { topic: edit.topic } : {}),
+        body: edit.body,
+      })),
+    ];
+    appendRecords(store, inputs, now);
     return { partition, records: edits.length };
   });
 }
