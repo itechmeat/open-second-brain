@@ -433,6 +433,18 @@ export function routeExtractedFacts(vault: string, input: RouteFactsInput): Rout
   if (input.facts.length === 0) {
     return { created: 0, withheld: 0, deduped: 0, durabilityRejected: 0, ambientWithheld: 0 };
   }
+  // The write-approval toggle below is resolved from the caller's config
+  // path and environment and its resolution failure is tolerated, so a
+  // missing host input is refused here, before any write, instead of
+  // being read as "approval off".
+  if (input.writeApprovalEnabled === undefined && !input.dryRun) {
+    if (typeof input.configPath !== "string" || input.configPath === "") {
+      throw new TypeError("routeExtractedFacts requires a config path from the caller");
+    }
+    if (typeof input.env !== "object" || input.env === null) {
+      throw new TypeError("routeExtractedFacts requires an environment from the caller");
+    }
+  }
   let created = 0;
   let withheld = 0;
   let deduped = 0;

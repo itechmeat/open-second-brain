@@ -129,6 +129,28 @@ describe("routeExtractedFacts staging decision", () => {
     const pendingDoc = readFileSync(join(brainDirs(vault).pending, pendingName), "utf8");
     expect(pendingDoc).toBe(inboxDoc);
   });
+
+  test("a missing config path or environment refuses before any write", () => {
+    const base = {
+      facts: [URL_FACT],
+      agent: "claude-dev-agent",
+      now: NOW,
+      sessionRef: "s#1",
+      dedup: new Map<string, DedupIndexEntry>(),
+    };
+    expect(() => routeExtractedFacts(vault, { ...base, configPath: "", env: process.env })).toThrow(
+      TypeError,
+    );
+    expect(() =>
+      routeExtractedFacts(vault, {
+        ...base,
+        configPath: defaultConfigPath(),
+        env: undefined as unknown as Readonly<Record<string, string | undefined>>,
+      }),
+    ).toThrow(TypeError);
+    expect(names(brainDirs(vault).inbox)).toEqual([]);
+    expect(names(brainDirs(vault).pending)).toEqual([]);
+  });
 });
 
 describe("stagePendingSignal", () => {
