@@ -319,6 +319,25 @@ describe("verify classes for hand and generated files", () => {
     );
   });
 
+  test("a moved file listed as manual is classed manual with its diff", () => {
+    const plan: DirectPlan = {
+      ...MOVES,
+      located: [{ file: A, reads: ["src/core/old/data.txt"], adjusts: true }],
+      manual: [{ file: A, reason: "adjusts its relative lookup" }],
+    };
+    const root = repo({ ...baseTree(), [A]: `export const LOOKUP = "./data.txt";\n` });
+    direct(root, plan);
+    write(root, A_NEW, `export const LOOKUP = "../new/data.txt";\n`);
+    const result = verify(root, plan);
+    expect(codes(result)).toEqual([]);
+    expect(result.exitCode).toBe(0);
+    expect(classCount(result, "manual")).toBe(1);
+    expect(classCount(result, "moved")).toBe(0);
+    expect(result.report.manualDiffs?.join("\n") ?? "").toContain(
+      `+export const LOOKUP = "../new/data.txt";`,
+    );
+  });
+
   test("a regenerated record is classed without a finding", () => {
     const root = repo({ ...baseTree(), "boundaries/recorded.txt": "rule B1\n" });
     direct(root);

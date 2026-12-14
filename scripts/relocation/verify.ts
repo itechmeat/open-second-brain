@@ -343,7 +343,8 @@ function compareTrees(
   };
   const handled = new Set<string>();
   for (const move of plan.moves) {
-    count("moved");
+    const manual = manualSet.has(move.from) || manualSet.has(move.to);
+    count(manual ? "manual" : "moved");
     handled.add(move.from);
     handled.add(move.to);
     const baseBytes = readBytes(baseDir, move.from);
@@ -354,6 +355,10 @@ function compareTrees(
     }
     const baseText = textOf(baseBytes);
     const headText = textOf(headBytes);
+    if (manual) {
+      manualDiffs.push(lineDiff(move.to, baseText ?? "", headText ?? ""));
+      continue;
+    }
     if (baseText === null || headText === null) {
       if (!sameBytes(baseBytes, headBytes))
         finding("moved", move.to, `${move.to} differs in bytes`);

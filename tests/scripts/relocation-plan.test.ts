@@ -433,6 +433,31 @@ describe("a direct plan holds its byte form", () => {
   });
 });
 
+describe("a located entry that adjusts its lookup", () => {
+  test("is plan-invalid with exit 2 unless manual lists its file", () => {
+    const root = tree({ [A]: BODY });
+    const before = snapshotTree(root);
+    const result = relocate(
+      [
+        "direct",
+        "--plan",
+        planFile({
+          moves: [{ from: A, to: A_NEW }],
+          resources: [],
+          located: [{ file: A, reads: ["src/core/old/data.txt"], adjusts: true }],
+          manual: [],
+        }),
+        "--root",
+        root,
+      ],
+      root,
+    );
+    expect(result.exitCode).toBe(2);
+    expect(result.report.refusals.map((r) => r.code)).toEqual(["plan-invalid"]);
+    expectNoWrites(root, before);
+  });
+});
+
 test("a directory created for the fixture is not a plan input", () => {
   const root = tree({ [A]: BODY });
   mkdirSync(join(root, "src", "core", "moved"), { recursive: true });

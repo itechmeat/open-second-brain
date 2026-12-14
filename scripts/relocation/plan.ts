@@ -218,6 +218,11 @@ export function validateDirectPlan(
   }
   if (!isSortedBy(parsedManual, (entry) => entry.file))
     return { error: "manual is not sorted by file" };
+  const manualFiles = new Set(parsedManual.map((entry) => entry.file));
+  const unlisted = parsedLocated.find((entry) => entry.adjusts && !manualFiles.has(entry.file));
+  if (unlisted !== undefined) {
+    return { error: `${unlisted.file} adjusts its lookup and is not listed under manual` };
+  }
   const conflict = destinationConflict([
     ...parsedMoves.map((move) => move.to),
     ...parsedResources.map((move) => move.to),
