@@ -73,7 +73,7 @@ import {
   SEARCH_INDEX_CORRUPT_CODE,
   SEARCH_INDEX_SCAN_INCOMPLETE_CODE,
   SEARCH_INDEX_MISSING_CODE,
-} from "../../../core/brain/diagnostics.ts";
+} from "../../../core/brain/policy/signals/codes.ts";
 import { nextCommandField } from "../../../core/brain/next-step.ts";
 import { formatStampMismatch } from "../../../core/integrity/stamp.ts";
 import {

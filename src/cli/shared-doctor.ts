@@ -13,20 +13,20 @@
  * doctor is bundled into the OpenClaw artifact.
  */
 
-import { accessSync, constants, existsSync, readdirSync } from "node:fs";
-import { join, resolve } from "node:path";
-
-import type { CheckResult } from "../core/types.ts";
-import { compareVersions } from "../core/install/semver.ts";
-import { SERVER_VERSION } from "../mcp/protocol.ts";
-import { handedOverProcesses } from "../mcp/shared/handed-over.ts";
 import {
   HANDED_OVER_SOCKET_NAME,
   pathsBeside,
   SHARED_SERVER_SWITCH_ENV,
   sharedPaths,
   sharedSocketDir,
-} from "../mcp/shared/protocol.ts";
+} from "../core/serving/index.ts";
+import { accessSync, constants, existsSync, readdirSync } from "node:fs";
+import { join, resolve } from "node:path";
+
+import type { CheckResult } from "../core/types.ts";
+import { compareVersions } from "../core/install/semver.ts";
+import { OPEN_SECOND_BRAIN_VERSION } from "../core/version.ts";
+import { handedOverProcesses } from "../mcp/shared/handed-over.ts";
 import { control, privateFolder, SHARED_CODE_ROOT } from "./mcp-shared.ts";
 
 /** The forwarder binary of this platform in `root`, or `null` for a platform with none. */
@@ -86,7 +86,7 @@ export async function checkSharedMcp(input: SharedDoctorInput): Promise<CheckRes
   const parts = [`mode: ${mode.words}`];
   const paths = sharedPaths({
     root,
-    version: SERVER_VERSION,
+    version: OPEN_SECOND_BRAIN_VERSION,
     argv: ["--config", input.configPath],
     cwd: "/",
     env: input.env,
@@ -114,12 +114,12 @@ export async function checkSharedMcp(input: SharedDoctorInput): Promise<CheckRes
     serving.add(found.stem);
     const aside = found.status;
     if (aside.root !== root || resolve(aside.config) !== resolve(input.configPath)) continue;
-    const order = compareVersions(aside.version, SERVER_VERSION);
+    const order = compareVersions(aside.version, OPEN_SECOND_BRAIN_VERSION);
     parts.push(
       `pid ${String(aside.pid)} (${aside.version}) handed over and still serves ` +
         `${aside.connections.length} session(s)` +
         (order !== null && order < 0
-          ? `: a restart of those sessions runs ${SERVER_VERSION}`
+          ? `: a restart of those sessions runs ${OPEN_SECOND_BRAIN_VERSION}`
           : " until they end"),
     );
   }

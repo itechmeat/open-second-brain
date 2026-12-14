@@ -15,7 +15,7 @@ import {
   launcherScriptBody,
   POINTER_MAX_BYTES,
   pointerProblem,
-} from "../../src/cli/launcher-layout.ts";
+} from "../../src/core/install/launcher-layout.ts";
 import { makeLauncherMachine } from "../helpers/installed-cache.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 

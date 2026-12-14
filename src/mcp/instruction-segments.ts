@@ -89,9 +89,10 @@
  * each part ends.
  */
 
+import { TOOL_SCOPE, type ToolScope } from "../core/serving/index.ts";
 import { CAPABILITY_DIAGNOSTIC_TOOL } from "./capabilities.ts";
 import { PULSE_CORE_TEXT, PULSE_GUARDS_TEXT, PULSE_TAIL_TEXT } from "./pulse-instructions.ts";
-import { TOOL_SCOPE, type ToolCapabilityReport, type ToolScope } from "./tool-contract.ts";
+import { type ToolCapabilityReport } from "./tool-contract.ts";
 
 /** One run of instruction text and the tools whose availability it assumes. */
 export interface InstructionSegment {

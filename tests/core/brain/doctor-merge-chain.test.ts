@@ -34,7 +34,7 @@ import {
   MERGE_CHAIN_DANGLING_CODE,
   mergeChainDanglingCheck,
 } from "../../../src/core/brain/doctor/merge-chain-check.ts";
-import { DIAGNOSTIC_SIGNALS } from "../../../src/core/brain/diagnostics.ts";
+import { DIAGNOSTIC_SIGNALS } from "../../../src/core/brain/policy/signals/registry.ts";
 import { DOCTOR_EXIT_EXCLUSIONS, doctorExitReason } from "../../../src/core/brain/doctor-exits.ts";
 import { resolveNextStep } from "../../../src/core/brain/next-step.ts";
 import type { DoctorUncertainEntry } from "../../../src/core/brain/doctor/report.ts";

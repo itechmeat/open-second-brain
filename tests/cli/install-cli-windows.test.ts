@@ -16,9 +16,9 @@ import { join } from "node:path";
 import {
   installCliWindows,
   launcherBody,
-  launcherTarget,
   uninstallCliWindows,
 } from "../../src/cli/install-cli-windows.ts";
+import { launcherTarget } from "../../src/core/install/launcher-entry-state.ts";
 import { installCli, uninstallCli } from "../../src/cli/install-cli.ts";
 import { keepLauncher } from "../../src/cli/launcher.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";

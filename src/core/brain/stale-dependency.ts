@@ -73,7 +73,7 @@ import {
   type StaleDependencyCitation,
   type StaleDependencyRow,
   type StaleDependencyState,
-} from "./doctor/stale-dependency-check.ts";
+} from "./hygiene/stale-dependency-join.ts";
 import { readLifecycleState } from "./lifecycle/tombstone-read.ts";
 import { boundaryToMs, VALID_UNTIL_KEY } from "./lifecycle/validity.ts";
 import { brainDirs } from "./paths.ts";

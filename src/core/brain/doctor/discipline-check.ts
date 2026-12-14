@@ -9,7 +9,7 @@ import * as disciplineReport from "../../discipline/report.ts";
 import { yesterdayWindow } from "../../discipline/window.ts";
 import { acquireProcessLock } from "../../store/process-lock.ts";
 import { storesStateDir } from "../../store/store-paths.ts";
-import { vaultKey } from "../../state/machine-state.ts";
+import { vaultKey } from "../../state/layout.ts";
 import { shellQuote } from "../../shell-quote.ts";
 import type { DoctorFindings, StoreSideCheckContext, StoreSideDoctorCheck } from "./check.ts";
 import { withholdsPrivate } from "./store-check.ts";

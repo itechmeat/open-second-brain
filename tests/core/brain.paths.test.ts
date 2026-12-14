@@ -25,7 +25,7 @@ import {
   validateRunId,
   validateSlug,
 } from "../../src/core/brain/paths.ts";
-import { freshVaultStateRoot } from "../../src/core/state/machine-state.ts";
+import { freshVaultStateRoot } from "../../src/core/state/layout.ts";
 
 let tmp: string;
 

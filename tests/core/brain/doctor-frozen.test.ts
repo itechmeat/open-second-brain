@@ -13,7 +13,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { DIAGNOSTIC_SIGNALS } from "../../../src/core/brain/diagnostics.ts";
+import { DIAGNOSTIC_SIGNALS } from "../../../src/core/brain/policy/signals/registry.ts";
 import { runDoctor } from "../../../src/core/brain/doctor.ts";
 import { VAULT_FROZEN_CODE } from "../../../src/core/brain/doctor/frozen-check.ts";
 import { freezeVault, unfreezeVault } from "../../../src/core/brain/freeze.ts";

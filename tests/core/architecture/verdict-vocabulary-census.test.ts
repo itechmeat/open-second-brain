@@ -102,6 +102,7 @@
  * matching fails by name instead of reporting a smaller population.
  */
 
+import { isToolScope, TOOL_SCOPE, TOOL_SCOPES } from "../../../src/core/serving/index.ts";
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -159,7 +160,7 @@ import {
   STALE_DEPENDENCY_CONSUMERS,
   STALE_DEPENDENCY_STATE,
   STALE_DEPENDENCY_STATES,
-} from "../../../src/core/brain/doctor/stale-dependency-check.ts";
+} from "../../../src/core/brain/hygiene/stale-dependency-join.ts";
 import {
   isSnapshotStoreExclusionReason,
   SNAPSHOT_STORE_EXCLUSION,
@@ -175,7 +176,6 @@ import {
 } from "../../../src/core/brain/snapshot.ts";
 import { GATE_MODE, GATE_MODES, isGateMode } from "../../../src/core/integrity/stamp.ts";
 import { REVIEW_LANE, REVIEW_LANES, isReviewLane } from "../../../src/core/brain/write-gate.ts";
-import { isToolScope, TOOL_SCOPE, TOOL_SCOPES } from "../../../src/mcp/tool-contract.ts";
 import {
   isRuntimeTarget,
   KNOWN_RUNTIME_TARGETS,

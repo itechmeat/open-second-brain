@@ -55,12 +55,12 @@ import { dispatchByView } from "./brain/shared.ts";
 import { INVALID_PARAMS, MCPError } from "./protocol.ts";
 import type { ServerContext, ToolDefinition } from "./tool-contract.ts";
 import {
-  VAULT_PATH_OUTPUT_SCHEMA,
   type HostPathPolicySource,
   foldHostHome,
   hostPathReference,
   vaultPathField,
-} from "./vault-path-field.ts";
+} from "../core/runtime/vault-path-field.ts";
+import { VAULT_PATH_OUTPUT_SCHEMA } from "./vault-path-field.ts";
 
 /** The tool name, shared with the tests and the registry guard. */
 export const WIRING_TOOL_NAME = "second_brain_wiring";

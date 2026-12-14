@@ -14,13 +14,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import {
-  applyRepair,
-  DIAGNOSTIC_SIGNALS,
-  planRepair,
-  REPAIR_CODE,
-  resolveSignal,
-} from "../../src/core/brain/diagnostics.ts";
+import { applyRepair, planRepair } from "../../src/core/brain/diagnostics.ts";
+import { DIAGNOSTIC_SIGNALS, resolveSignal } from "../../src/core/brain/policy/signals/registry.ts";
+import { REPAIR_CODE } from "../../src/core/brain/policy/signals/codes.ts";
 import { brainConfigPath, brainDirs, dreamWorkrunPath } from "../../src/core/brain/paths.ts";
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../../src/core/brain/config-template.ts";
 import { writePreference } from "../../src/core/brain/preference.ts";

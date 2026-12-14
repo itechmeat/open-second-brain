@@ -578,7 +578,7 @@ export function spawnPulseWatch(
  * the runtime's repeating heap timer off (`SHARED_GC_TIMER_ENV`) and the
  * stand-in mark (`SHARED_STAND_IN_ENV`): a start of the service itself (its
  * unit, or a start by hand) takes the place of a detached one, never the
- * other way round (`src/mcp/shared/protocol.ts`).
+ * other way round (`src/core/serving/shared-socket.ts`).
  */
 export function pulseWatchSpawnEnv(
   env: Readonly<Record<string, string | undefined>>,

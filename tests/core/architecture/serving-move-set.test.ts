@@ -1,0 +1,84 @@
+/**
+ * The files the next change moves below the entry units (OpenSpec change
+ * `decouple-store-and-diagnostics`, Decision 1, "In-place preparation"):
+ * the nine files of `src/mcp/shared/` with the HTTP and stdio transports,
+ * the drain register and the token source. Their transports receive the
+ * server operations from their caller, so the set carries no dependency on
+ * an entry file outside itself, type imports and re-exports included;
+ * imports within the set are allowed. The profiles are not in the set:
+ * their windows come from the MCP tool registrations, so they stay with
+ * them.
+ */
+import { describe, expect, test } from "bun:test";
+import { readdirSync } from "node:fs";
+import { join, resolve } from "node:path";
+
+import { buildGraph } from "../../../scripts/boundaries/graph.ts";
+
+const ROOT = resolve(import.meta.dir, "..", "..", "..");
+const SHARED_DIR = "src/mcp/shared";
+const SOURCE_SUFFIX = ".ts";
+const SHARED_FILES = 9;
+/** The files the next change moves besides `src/mcp/shared/`. */
+const MOVED_BESIDE_SHARED: ReadonlyArray<string> = [
+  "src/mcp/http.ts",
+  "src/mcp/stdio.ts",
+  "src/mcp/drain.ts",
+  "src/mcp/token-source.ts",
+];
+const ENTRY_RE = /^src\/(cli|mcp|openclaw)\//;
+const DOOR = "src/core/serving/index.ts";
+/** What the door must never load (design, Decision 1, "In-place preparation"). */
+const HEAVY_EXTERNALS: ReadonlyArray<string> = ["node:http", "node:net", "bun:ffi"];
+const RUNTIME_KINDS: ReadonlySet<string> = new Set(["value", "dynamic"]);
+
+function moveSet(): ReadonlySet<string> {
+  const shared = readdirSync(join(ROOT, SHARED_DIR))
+    .filter((name) => name.endsWith(SOURCE_SUFFIX))
+    .map((name) => `${SHARED_DIR}/${name}`);
+  return new Set([...shared, ...MOVED_BESIDE_SHARED]);
+}
+
+describe("the projected move set", () => {
+  const set = moveSet();
+  const graph = buildGraph(ROOT);
+
+  test("holds the nine shared files and the four named beside them", () => {
+    expect(set.size).toBe(SHARED_FILES + MOVED_BESIDE_SHARED.length);
+  });
+
+  test("imports no entry file outside the set, in any form", () => {
+    const leaving = graph.edges
+      .filter((edge) => set.has(edge.from) && !edge.external)
+      .filter((edge) => ENTRY_RE.test(edge.to) && !set.has(edge.to))
+      .map(({ from, to, kinds }) => ({ from, to, kinds }));
+    expect(leaving).toEqual([]);
+  });
+});
+
+describe("the serving door", () => {
+  const graph = buildGraph(ROOT);
+
+  /** Every file and external module the door loads at run time. */
+  function runtimeReach(): Set<string> {
+    const seen = new Set<string>();
+    const queue = [DOOR];
+    while (queue.length > 0) {
+      const next = queue.pop()!;
+      for (const edge of graph.edges) {
+        if (edge.from !== next || seen.has(edge.to)) continue;
+        if (!edge.kinds.some((kind) => RUNTIME_KINDS.has(kind))) continue;
+        seen.add(edge.to);
+        if (!edge.external) queue.push(edge.to);
+      }
+    }
+    return seen;
+  }
+
+  test("loads lightweight facts only: no entry file, no listener, no FFI", () => {
+    const reach = runtimeReach();
+    expect(reach.size).toBeGreaterThan(0);
+    expect([...reach].filter((to) => ENTRY_RE.test(to))).toEqual([]);
+    expect(HEAVY_EXTERNALS.filter((name) => reach.has(name))).toEqual([]);
+  });
+});

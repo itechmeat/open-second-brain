@@ -22,11 +22,11 @@ import { listContinuityRecords } from "../../../../src/core/brain/continuity/sto
 import { emitContextReceipt } from "../../../../src/core/brain/context-receipts.ts";
 import type { DoctorCheckContext } from "../../../../src/core/brain/doctor/check.ts";
 import {
-  RECEIPT_CONTENT_DRIFT_CODE,
   RECEIPT_CONTENT_DRIFT_SINCE_DAYS,
   RECEIPT_CONTENT_DRIFT_WINDOW,
   receiptContentDriftCheck,
 } from "../../../../src/core/brain/doctor/receipt-content-drift-check.ts";
+import { RECEIPT_CONTENT_DRIFT_CODE } from "../../../../src/core/brain/policy/signals/check-codes.ts";
 import type { DoctorUncertainEntry } from "../../../../src/core/brain/doctor/report.ts";
 import type { DoctorIssue } from "../../../../src/core/brain/types.ts";
 

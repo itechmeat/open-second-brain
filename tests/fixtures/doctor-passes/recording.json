@@ -1,0 +1,623 @@
+{
+  "full": [
+    {
+      "name": "configCheck",
+      "module": "src/core/brain/doctor/config-checks.ts",
+      "failSoft": false
+    },
+    {
+      "name": "vaultIgnoreCheck",
+      "module": "src/core/brain/doctor/config-checks.ts",
+      "failSoft": false
+    },
+    {
+      "name": "signalCheck",
+      "module": "src/core/brain/doctor/record-checks.ts",
+      "failSoft": false
+    },
+    {
+      "name": "preferenceCheck",
+      "module": "src/core/brain/doctor/record-checks.ts",
+      "failSoft": false
+    },
+    {
+      "name": "retiredCheck",
+      "module": "src/core/brain/doctor/record-checks.ts",
+      "failSoft": false
+    },
+    {
+      "name": "tierDriftCheck",
+      "module": "src/core/brain/doctor/store-integrity.ts",
+      "failSoft": false
+    },
+    {
+      "name": "freshenFailureCheck",
+      "module": "src/core/brain/doctor/store-integrity.ts",
+      "failSoft": false
+    },
+    {
+      "name": "duplicateIdCheck",
+      "module": "src/core/brain/doctor/record-checks.ts",
+      "failSoft": false
+    },
+    {
+      "name": "logShardCheck",
+      "module": "src/core/brain/doctor/log-checks.ts",
+      "failSoft": false
+    },
+    {
+      "name": "brokenBacklinkCheck",
+      "module": "src/core/brain/doctor/link-checks.ts",
+      "failSoft": false
+    },
+    {
+      "name": "mergeChainDanglingCheck",
+      "module": "src/core/brain/doctor/merge-chain-check.ts",
+      "failSoft": false
+    },
+    {
+      "name": "staleDependencyCheck",
+      "module": "src/core/brain/doctor.ts",
+      "failSoft": true
+    },
+    {
+      "name": "removedToolReferenceCheck",
+      "module": "src/core/brain/doctor/removed-tool-checks.ts",
+      "failSoft": true
+    },
+    {
+      "name": "duplicatePreferenceCheck",
+      "module": "src/core/brain/doctor/preference-hygiene.ts",
+      "failSoft": true
+    },
+    {
+      "name": "topicKeyCollisionCheck",
+      "module": "src/core/brain/doctor/preference-hygiene.ts",
+      "failSoft": true
+    },
+    {
+      "name": "lowEvidenceConfirmedCheck",
+      "module": "src/core/brain/doctor/preference-hygiene.ts",
+      "failSoft": true
+    },
+    {
+      "name": "pinnedWithoutRecentEvidenceCheck",
+      "module": "src/core/brain/doctor/preference-hygiene.ts",
+      "failSoft": true
+    },
+    {
+      "name": "contentHashDriftCheck",
+      "module": "src/core/brain/doctor/preference-hygiene.ts",
+      "failSoft": true
+    },
+    {
+      "name": "danglingWorkrunCheck",
+      "module": "src/core/brain/doctor/store-integrity.ts",
+      "failSoft": true
+    },
+    {
+      "name": "activeBudgetPressureCheck",
+      "module": "src/core/brain/doctor/active-budget-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "evidenceRangeCheck",
+      "module": "src/core/brain/doctor/log-checks.ts",
+      "failSoft": true
+    },
+    {
+      "name": "orphanEvidenceCheck",
+      "module": "src/core/brain/doctor/log-checks.ts",
+      "failSoft": true
+    },
+    {
+      "name": "orphanSessionCheck",
+      "module": "src/core/brain/doctor/orphan-session-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "sessionIdentityCheck",
+      "module": "src/core/brain/doctor/session-identity-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "entityRegistryCheck",
+      "module": "src/core/brain/doctor/entity-checks.ts",
+      "failSoft": true
+    },
+    {
+      "name": "capturePatternCheck",
+      "module": "src/core/brain/doctor/config-checks.ts",
+      "failSoft": true
+    },
+    {
+      "name": "syncConflictLogCheck",
+      "module": "src/core/brain/doctor/store-integrity.ts",
+      "failSoft": true
+    },
+    {
+      "name": "frozenVaultCheck",
+      "module": "src/core/brain/doctor/frozen-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "secretsSyncExposureCheck",
+      "module": "src/core/brain/doctor/secrets-sync-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "mcpTokenAgentCheck",
+      "module": "src/core/brain/doctor/mcp-token-agent-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "gitTrackedStateCheck",
+      "module": "src/core/brain/doctor/git-tracked-state-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "inboxArchivableCheck",
+      "module": "src/core/brain/doctor/inbox-archive-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "privacyMarkerCheck",
+      "module": "src/core/brain/doctor/privacy-marker-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "deliveryProvenanceCheck",
+      "module": "src/core/brain/doctor/delivery-provenance-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "plantedRowsCheck",
+      "module": "src/core/brain/doctor/planted-rows-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "logChainCheck",
+      "module": "src/core/brain/doctor/log-chain-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "lessonsBlockCheck",
+      "module": "src/core/brain/doctor/lessons-block-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "attestationCheck",
+      "module": "src/core/brain/doctor/attestation-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "symlinkEscapeCheck",
+      "module": "src/core/brain/doctor/store-integrity.ts",
+      "failSoft": true
+    },
+    {
+      "name": "frontmatterUncertaintyProbe",
+      "module": "src/core/brain/doctor/uncertainty-probes.ts",
+      "failSoft": true
+    },
+    {
+      "name": "lineageLedgerProbe",
+      "module": "src/core/brain/doctor/uncertainty-probes.ts",
+      "failSoft": true
+    },
+    {
+      "name": "vaultMarkerProbe",
+      "module": "src/core/brain/doctor/uncertainty-probes.ts",
+      "failSoft": true
+    },
+    {
+      "name": "staleLockProbe",
+      "module": "src/core/brain/doctor/uncertainty-probes.ts",
+      "failSoft": true
+    },
+    {
+      "name": "recallChannelCoverageCheck",
+      "module": "src/core/brain/doctor/recall-channel-coverage.ts",
+      "failSoft": true
+    },
+    {
+      "name": "recoveryPointLivenessCheck",
+      "module": "src/core/brain/doctor/recovery-point-liveness.ts",
+      "failSoft": true
+    },
+    {
+      "name": "storageCapacityCheck",
+      "module": "src/core/brain/doctor/storage-capacity.ts",
+      "failSoft": true
+    },
+    {
+      "name": "receiptLedgerCheck",
+      "module": "src/core/brain/doctor/receipt-ledger.ts",
+      "failSoft": true
+    },
+    {
+      "name": "receiptContentDriftCheck",
+      "module": "src/core/brain/doctor/receipt-content-drift-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "embeddingSunsetCheck",
+      "module": "src/core/brain/doctor/embedding-sunset-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "embeddingsHealthCheck",
+      "module": "src/core/brain/doctor/embeddings-health-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "chunkHoldsCheck",
+      "module": "src/core/brain/doctor/chunk-holds-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "rerankHealthCheck",
+      "module": "src/core/brain/doctor/rerank-health-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "payloadRegistryCheck",
+      "module": "src/core/brain/doctor/payload-checks.ts",
+      "failSoft": true
+    },
+    {
+      "name": "permissionsDocumentCheck",
+      "module": "src/core/brain/doctor/permissions-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "permissionsLegacyOnlyCheck",
+      "module": "src/core/brain/doctor/permissions-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "storeCheck",
+      "module": "src/core/brain/doctor/store-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "viewWriterCheck",
+      "module": "src/core/brain/doctor/view-writer-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "ruleSubjectsCheck",
+      "module": "src/core/brain/doctor/rule-subjects-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "repairsCheck",
+      "module": "src/core/brain/doctor/repairs-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "dreamOwnerCheck",
+      "module": "src/core/brain/doctor/dream-owner-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "dreamQueueCheck",
+      "module": "src/core/brain/doctor/dream-queue-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "dreamReplayCheck",
+      "module": "src/core/brain/doctor/dream-replay-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "dreamTriggerCheck",
+      "module": "src/core/brain/doctor/dream-trigger-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "deviceStateCheck",
+      "module": "src/core/brain/doctor/device-state-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "migrationCheck",
+      "module": "src/core/brain/doctor/migration-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "adoptConflictsCheck",
+      "module": "src/core/brain/doctor/adopt-conflicts-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "laneIdMisfiledCheck",
+      "module": "src/core/brain/doctor/lane-id-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "laneFolderCollisionCheck",
+      "module": "src/core/brain/doctor/lane-id-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "denyConsultedLanesCheck",
+      "module": "src/core/brain/doctor/store-integrity.ts",
+      "failSoft": true
+    },
+    {
+      "name": "boardCheck",
+      "module": "src/core/brain/doctor/board-check.ts",
+      "failSoft": true
+    }
+  ],
+  "archivedTree": [
+    {
+      "name": "signalCheck",
+      "module": "src/core/brain/doctor/record-checks.ts",
+      "failSoft": false
+    },
+    {
+      "name": "preferenceCheck",
+      "module": "src/core/brain/doctor/record-checks.ts",
+      "failSoft": false
+    },
+    {
+      "name": "retiredCheck",
+      "module": "src/core/brain/doctor/record-checks.ts",
+      "failSoft": false
+    },
+    {
+      "name": "duplicateIdCheck",
+      "module": "src/core/brain/doctor/record-checks.ts",
+      "failSoft": false
+    },
+    {
+      "name": "configCheck",
+      "module": "src/core/brain/doctor/config-checks.ts",
+      "failSoft": false
+    },
+    {
+      "name": "frozenVaultCheck",
+      "module": "src/core/brain/doctor/frozen-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "secretsSyncExposureCheck",
+      "module": "src/core/brain/doctor/secrets-sync-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "gitTrackedStateCheck",
+      "module": "src/core/brain/doctor/git-tracked-state-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "symlinkEscapeCheck",
+      "module": "src/core/brain/doctor/store-integrity.ts",
+      "failSoft": true
+    },
+    {
+      "name": "permissionsDocumentCheck",
+      "module": "src/core/brain/doctor/permissions-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "permissionsLegacyOnlyCheck",
+      "module": "src/core/brain/doctor/permissions-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "storageCapacityCheck",
+      "module": "src/core/brain/doctor/storage-capacity.ts",
+      "failSoft": true
+    },
+    {
+      "name": "lessonsBlockCheck",
+      "module": "src/core/brain/doctor/lessons-block-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "embeddingSunsetCheck",
+      "module": "src/core/brain/doctor/embedding-sunset-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "embeddingsHealthCheck",
+      "module": "src/core/brain/doctor/embeddings-health-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "chunkHoldsCheck",
+      "module": "src/core/brain/doctor/chunk-holds-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "rerankHealthCheck",
+      "module": "src/core/brain/doctor/rerank-health-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "denyConsultedLanesCheck",
+      "module": "src/core/brain/doctor/store-integrity.ts",
+      "failSoft": true
+    },
+    {
+      "name": "storeCheck",
+      "module": "src/core/brain/doctor/store-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "viewWriterCheck",
+      "module": "src/core/brain/doctor/view-writer-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "dreamOwnerCheck",
+      "module": "src/core/brain/doctor/dream-owner-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "dreamQueueCheck",
+      "module": "src/core/brain/doctor/dream-queue-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "dreamReplayCheck",
+      "module": "src/core/brain/doctor/dream-replay-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "dreamTriggerCheck",
+      "module": "src/core/brain/doctor/dream-trigger-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "deviceStateCheck",
+      "module": "src/core/brain/doctor/device-state-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "adoptConflictsCheck",
+      "module": "src/core/brain/doctor/adopt-conflicts-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "laneIdMisfiledCheck",
+      "module": "src/core/brain/doctor/lane-id-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "legacyLocalFilesCheck",
+      "module": "src/core/brain/doctor/migration-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "disciplineDoctorCheck",
+      "module": "src/core/brain/doctor/discipline-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "legacyDisciplineJobsCheck",
+      "module": "src/core/brain/doctor/discipline-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "reviewObligationSharedCheck",
+      "module": "src/core/brain/doctor/review-obligation-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "boardCheck",
+      "module": "src/core/brain/doctor/board-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "ruleSubjectsCheck",
+      "module": "src/core/brain/doctor/rule-subjects-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "repairsCheck",
+      "module": "src/core/brain/doctor/repairs-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "mcpTokenAgentCheck",
+      "module": "src/core/brain/doctor/mcp-token-agent-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "migrationCheck",
+      "module": "src/core/brain/doctor/migration-check.ts",
+      "failSoft": true
+    }
+  ],
+  "storeOnly": [
+    {
+      "name": "storeCheck",
+      "module": "src/core/brain/doctor/store-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "viewWriterCheck",
+      "module": "src/core/brain/doctor/view-writer-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "dreamOwnerCheck",
+      "module": "src/core/brain/doctor/dream-owner-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "dreamQueueCheck",
+      "module": "src/core/brain/doctor/dream-queue-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "dreamReplayCheck",
+      "module": "src/core/brain/doctor/dream-replay-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "dreamTriggerCheck",
+      "module": "src/core/brain/doctor/dream-trigger-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "deviceStateCheck",
+      "module": "src/core/brain/doctor/device-state-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "adoptConflictsCheck",
+      "module": "src/core/brain/doctor/adopt-conflicts-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "laneIdMisfiledCheck",
+      "module": "src/core/brain/doctor/lane-id-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "legacyLocalFilesCheck",
+      "module": "src/core/brain/doctor/migration-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "disciplineDoctorCheck",
+      "module": "src/core/brain/doctor/discipline-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "legacyDisciplineJobsCheck",
+      "module": "src/core/brain/doctor/discipline-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "reviewObligationSharedCheck",
+      "module": "src/core/brain/doctor/review-obligation-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "boardCheck",
+      "module": "src/core/brain/doctor/board-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "ruleSubjectsCheck",
+      "module": "src/core/brain/doctor/rule-subjects-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "repairsCheck",
+      "module": "src/core/brain/doctor/repairs-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "mcpTokenAgentCheck",
+      "module": "src/core/brain/doctor/mcp-token-agent-check.ts",
+      "failSoft": true
+    }
+  ]
+}

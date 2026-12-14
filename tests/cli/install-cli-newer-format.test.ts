@@ -12,7 +12,7 @@ import { existsSync, lstatSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { installCli, renderInstallResult, uninstallCli } from "../../src/cli/install-cli.ts";
-import { CLI_NAMES, LAUNCHER_FORMAT } from "../../src/cli/launcher-layout.ts";
+import { CLI_NAMES, LAUNCHER_FORMAT } from "../../src/core/install/launcher-layout.ts";
 import {
   makeLauncherMachine,
   userEntry,

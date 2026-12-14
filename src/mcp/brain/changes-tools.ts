@@ -1,7 +1,8 @@
 /**
  * `brain_changes`: the change probe over the brain store (design D5, task
  * 1.9). One builder serves both front doors, this tool and
- * `o2b brain changes --since <watermark>`; see
+ * `o2b brain changes --since <watermark>`:
+ * `../../core/search/brain-store/changes-probe.ts`; see
  * `../../core/search/brain-store/changes.ts` for the watermark contract.
  *
  * It is a cheap poll for agents and hooks: an index query after catch-up,
@@ -10,15 +11,9 @@
  * same rule search applies to them (`isPathReadableAtReach`).
  */
 
-import {
-  brainChanges,
-  CHANGES_DEFAULT_LIMIT,
-  CHANGES_MAX_LIMIT,
-  type BrainChanges,
-} from "../../core/search/brain-store/changes.ts";
-import { resolveSearchConfig } from "../../core/search/index.ts";
+import { CHANGES_DEFAULT_LIMIT, CHANGES_MAX_LIMIT } from "../../core/search/brain-store/changes.ts";
+import { buildBrainChanges } from "../../core/search/brain-store/changes-probe.ts";
 import { SearchError } from "../../core/search/types.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../../core/graph/transport-reach.ts";
 import { coerceInt, coerceStr } from "../coerce.ts";
 import { INVALID_PARAMS, MCPError } from "../protocol.ts";
 import {
@@ -27,47 +22,6 @@ import {
   type ServerContext,
   type ToolDefinition,
 } from "../tool-contract.ts";
-
-/** The reason a probe below local reach names. */
-export const CHANGES_REACH_REASON = "reach" as const;
-
-/** The answer a caller below local reach receives. */
-export interface BrainChangesRefusal {
-  readonly measured: false;
-  readonly reason: typeof CHANGES_REACH_REASON;
-  readonly detail: string;
-}
-
-export type BrainChangesView = (BrainChanges & { readonly measured: true }) | BrainChangesRefusal;
-
-export interface BuildBrainChangesOptions {
-  /** The vault, or `null` with none: the index is then keyed by the store id (D14). */
-  readonly vault: string | null;
-  readonly reach: TransportReach;
-  readonly configPath?: string;
-  readonly since?: string;
-  readonly limit?: number;
-}
-
-/** Run the probe, or name the reach refusal. Throws `SearchError` for bad input. */
-export async function buildBrainChanges(opts: BuildBrainChangesOptions): Promise<BrainChangesView> {
-  if (opts.reach !== TRANSPORT_REACH.local) {
-    return {
-      measured: false,
-      reason: CHANGES_REACH_REASON,
-      detail: "brain store records are reported at local reach only",
-    };
-  }
-  const config = resolveSearchConfig({
-    vault: opts.vault,
-    ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
-  });
-  const changes = await brainChanges(config, {
-    ...(opts.since !== undefined ? { since: opts.since } : {}),
-    ...(opts.limit !== undefined ? { limit: opts.limit } : {}),
-  });
-  return { measured: true, ...changes };
-}
 
 async function toolBrainChanges(
   ctx: ServerContext,

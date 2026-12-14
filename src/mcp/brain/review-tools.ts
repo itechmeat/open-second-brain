@@ -21,7 +21,7 @@ import { brainArtifactSlug } from "../../core/brain/wikilink.ts";
 import { OPERATION } from "../../core/brain/safeguard.ts";
 import type { ProgressSink } from "../../core/brain/progress.ts";
 import { contextReach, type ServerContext, type ToolDefinition } from "../tool-contract.ts";
-import { vaultPathField } from "../vault-path-field.ts";
+import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { coerceIsoDate } from "../coerce.ts";
 import { toolSafeguard } from "./shared.ts";

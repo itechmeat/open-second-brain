@@ -85,7 +85,7 @@ import {
   selfHealUpgradeCooldownMs,
 } from "../maintenance/self-heal-upgrade-state.ts";
 import { processDirsEnv } from "../platform-dirs.ts";
-import { vaultKey } from "../state/machine-state.ts";
+import { vaultKey } from "../state/layout.ts";
 import { isLockContention, withLocalLock } from "../store/local-lock.ts";
 import { storesStateDir } from "../store/store-paths.ts";
 import { holderLiveness, processAlive } from "./holder-liveness.ts";

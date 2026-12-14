@@ -11,6 +11,7 @@
  * and their instructions stay byte-identical to each other.
  */
 
+import { TOOL_SCOPE, type ToolScope } from "../../src/core/serving/index.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -23,9 +24,9 @@ import { mintAgentToken } from "../../src/core/brain/secrets/token-store.ts";
 import { writePreference } from "../../src/core/brain/preference.ts";
 import { BRAIN_PREFERENCE_STATUS } from "../../src/core/brain/types.ts";
 import { JSONRPC_VERSION, PROTOCOL_VERSION } from "../../src/mcp/protocol.ts";
-import { TOOL_SCOPE, type ToolScope } from "../../src/mcp/tool-contract.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
 import { plantAgentToken } from "../helpers/mcp-tokens.ts";
+import { MCP_ASSEMBLY } from "../../src/mcp/server.ts";
 
 const CONFIG_AGENT = "operator";
 const TOKEN_AGENT = "bob";
@@ -77,6 +78,7 @@ async function postJson(body: unknown, key?: string): Promise<Record<string, any
 
 async function start(scope: ToolScope, apiKey?: string): Promise<void> {
   handle = await startHttp(
+    MCP_ASSEMBLY,
     { vault },
     { host: "127.0.0.1", port: 0, ...(apiKey !== undefined ? { apiKey } : {}) },
     { scope },
@@ -90,7 +92,12 @@ async function httpInstructions(key?: string): Promise<string> {
 }
 
 async function stdioInstructions(scope: ToolScope): Promise<string> {
-  const out = await serveStdioFromString({ vault }, `${JSON.stringify(INITIALIZE)}\n`, { scope });
+  const out = await serveStdioFromString(
+    MCP_ASSEMBLY,
+    { vault },
+    `${JSON.stringify(INITIALIZE)}\n`,
+    { scope },
+  );
   const frame = JSON.parse(out.trim().split("\n")[0]!) as Record<string, any>;
   return frame.result.instructions as string;
 }

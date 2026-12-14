@@ -18,7 +18,7 @@ import {
   launcherScriptBody,
   launcherUnsafeLine,
   readLauncherFormat,
-} from "../../src/cli/launcher-layout.ts";
+} from "../../src/core/install/launcher-layout.ts";
 import { RUNNING_AS_ROOT } from "../helpers/platform.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 import { makeLauncherMachine } from "../helpers/installed-cache.ts";

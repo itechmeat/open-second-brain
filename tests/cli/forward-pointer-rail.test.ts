@@ -53,7 +53,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 
-import { DIAGNOSTIC_SIGNALS } from "../../src/core/brain/diagnostics.ts";
+import { DIAGNOSTIC_SIGNALS } from "../../src/core/brain/policy/signals/registry.ts";
 import { resolveNextStep } from "../../src/core/brain/next-step.ts";
 import { bootstrapBrain } from "../../src/core/brain/init.ts";
 import { runCli } from "../helpers/run-cli.ts";

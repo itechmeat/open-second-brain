@@ -8,6 +8,7 @@
  * trusting read verified. It is off again once `buildInstructions`
  * returns, so no tool call runs under it.
  */
+import { TOOL_SCOPE } from "../../src/core/serving/index.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
@@ -24,7 +25,6 @@ import { storeLogDays, withWholeLogReadPass } from "../../src/core/brain/log-day
 import { evaluateToolCapabilities } from "../../src/mcp/capabilities.ts";
 import { buildInstructions } from "../../src/mcp/instructions.ts";
 import { buildToolTable } from "../../src/mcp/tools.ts";
-import { TOOL_SCOPE } from "../../src/mcp/tool-contract.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 import { switchDevice } from "../core/brain/store-only/fixtures.ts";
 

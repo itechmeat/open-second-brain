@@ -14,10 +14,10 @@ import {
   ADOPT_CONFLICTS_CODE,
   adoptConflictsCheck,
 } from "../../../src/core/brain/doctor/adopt-conflicts-check.ts";
+import { freshVaultStateRoot } from "../../../src/core/state/layout.ts";
 import {
   adoptConflictFolders,
   forgetMachineStateCache,
-  freshVaultStateRoot,
   machineStatePath,
   machineStateRoot,
 } from "../../../src/core/state/machine-state.ts";

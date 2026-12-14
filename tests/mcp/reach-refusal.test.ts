@@ -33,6 +33,7 @@ import { MCPServer } from "../../src/mcp/server.ts";
 import { STDIO_TRANSPORT_REACH, serveStdio } from "../../src/mcp/stdio.ts";
 import { contextReach } from "../../src/mcp/tool-contract.ts";
 import type { ToolDefinition } from "../../src/mcp/tool-contract.ts";
+import { MCP_ASSEMBLY } from "../../src/mcp/server.ts";
 
 let vault: string;
 
@@ -70,6 +71,7 @@ describe("each transport mints its own reach", () => {
     stdout.resume();
     let minted: string | undefined;
     const loop = serveStdio(
+      MCP_ASSEMBLY,
       { vault },
       {
         stdin,
@@ -95,7 +97,7 @@ describe("each transport mints its own reach", () => {
   });
 
   test("a live loopback bind reports the reach it minted", async () => {
-    const handle = await startHttp({ vault }, { host: "127.0.0.1", port: 0 });
+    const handle = await startHttp(MCP_ASSEMBLY, { vault }, { host: "127.0.0.1", port: 0 });
     try {
       expect(handle.reach).toBe(TRANSPORT_REACH.local);
     } finally {
@@ -109,6 +111,7 @@ describe("each transport mints its own reach", () => {
     stdout.resume();
     let minted: string | undefined;
     const loop = serveStdio(
+      MCP_ASSEMBLY,
       { vault },
       {
         stdin,

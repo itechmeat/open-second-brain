@@ -28,6 +28,7 @@ import { MCPServer } from "../../src/mcp/server.ts";
 import { serveStdioFromString } from "../../src/mcp/stdio.ts";
 import { TOOL_ERROR_META_KEY, TOOL_ERROR_SCHEMA } from "../../src/mcp/tool-error-codes.ts";
 import { readRpcErrorCode, readToolErrorCode } from "../helpers/tool-error-envelope.ts";
+import { MCP_ASSEMBLY } from "../../src/mcp/server.ts";
 
 type JsonObject = Record<string, any>;
 
@@ -212,7 +213,7 @@ describe("channel A: error.data.code on every JSON-RPC error", () => {
   });
 
   test("a stdio parse error answers parse_error", async () => {
-    const out = await serveStdioFromString({ vault: tmp }, "{not json}\n");
+    const out = await serveStdioFromString(MCP_ASSEMBLY, { vault: tmp }, "{not json}\n");
     const res = JSON.parse(out.trim()) as JsonObject;
     expect(res["error"]["code"]).toBe(-32700);
     expect(res["error"]["data"]).toEqual({ code: "parse_error" });

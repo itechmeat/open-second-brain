@@ -23,10 +23,11 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
-import { launcherBody, launcherTarget } from "../../src/cli/install-cli-windows.ts";
+import { launcherBody } from "../../src/cli/install-cli-windows.ts";
+import { launcherTarget } from "../../src/core/install/launcher-entry-state.ts";
 import { installCli, uninstallCli } from "../../src/cli/install-cli.ts";
 import { linkEntryToLauncher, PublicationRefused } from "../../src/cli/launcher-entries.ts";
-import { CLI_NAMES, launcherScriptBody } from "../../src/cli/launcher-layout.ts";
+import { CLI_NAMES, launcherScriptBody } from "../../src/core/install/launcher-layout.ts";
 import { takeLauncherLock, type LauncherLock } from "../../src/cli/launcher-lock.ts";
 import {
   keepLauncher,

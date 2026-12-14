@@ -66,16 +66,7 @@ import {
 } from "./page-meta/lifecycle.ts";
 import { MergeChainError, resolveCanonicalId } from "./page-meta/page-id.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
-
-/**
- * The two structural repairs this pass performs, spelled once. They are
- * also the codes the applier capability table publishes for this module,
- * and the capability test binds the two together.
- */
-export const LINT_CONSOLIDATE_KIND = Object.freeze({
-  mergedLink: "fix-merged-link",
-  staleStableDemotion: "demote-stale-stable",
-} as const);
+import { LINT_CONSOLIDATE_KIND } from "./policy/signals/lint-kinds.ts";
 
 export interface LintFix {
   readonly kind: typeof LINT_CONSOLIDATE_KIND.mergedLink;

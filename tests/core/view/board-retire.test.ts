@@ -11,7 +11,7 @@ import { join } from "node:path";
 import * as projection from "../../../src/core/board/projection.ts";
 import { runDoctor } from "../../../src/core/brain/doctor.ts";
 import { BOARD_NAME_TAKEN_CODE } from "../../../src/core/brain/doctor/board-check.ts";
-import { DIAGNOSTIC_SIGNALS } from "../../../src/core/brain/diagnostics.ts";
+import { DIAGNOSTIC_SIGNALS } from "../../../src/core/brain/policy/signals/registry.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { catchUp } from "../../../src/core/view/catch-up.ts";

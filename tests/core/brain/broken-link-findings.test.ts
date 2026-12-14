@@ -18,7 +18,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../../src/mcp/index.ts";
-import { DIAGNOSTIC_SIGNALS } from "../../../src/core/brain/diagnostics.ts";
+import { DIAGNOSTIC_SIGNALS } from "../../../src/core/brain/policy/signals/registry.ts";
 import { runDoctor } from "../../../src/core/brain/doctor.ts";
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";
 import { writePreference } from "../../../src/core/brain/preference.ts";

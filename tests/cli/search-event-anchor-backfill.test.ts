@@ -24,7 +24,7 @@ import { chmodSync, mkdirSync, readFileSync, readdirSync, utimesSync } from "nod
 import { join } from "node:path";
 
 import { bootstrapBrain } from "../../src/core/brain/init.ts";
-import { DIAGNOSTIC_SIGNALS } from "../../src/core/brain/diagnostics.ts";
+import { DIAGNOSTIC_SIGNALS } from "../../src/core/brain/policy/signals/registry.ts";
 import { indexVault } from "../../src/core/search/indexer.ts";
 import { createTempVault, makeConfig, writeMd } from "../helpers/search-fixtures.ts";
 import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";

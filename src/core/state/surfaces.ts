@@ -98,7 +98,7 @@ import {
   RECURRENCE_LEDGER_STEM,
 } from "../brain/paths.ts";
 import { CONFIG_ORIGIN, resolveWithOrigin, type ConfigOrigin } from "../validate.ts";
-import { peekMachineStateLocation } from "./machine-state.ts";
+import { peekMachineStateLocation } from "./layout.ts";
 
 // ----- Vocabularies ---------------------------------------------------------
 

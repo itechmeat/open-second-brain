@@ -12,7 +12,7 @@ import { normaliseWikilinkTarget } from "../../core/brain/wikilink.ts";
 import { INVALID_PARAMS, MCPError } from "../protocol.ts";
 import { contextReach } from "../tool-contract.ts";
 import type { ServerContext } from "../tool-contract.ts";
-import { vaultPathField } from "../vault-path-field.ts";
+import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
 import { reachView } from "../../core/brain/reach-view.ts";
 import { pageSlice } from "../../core/brain/offset-cursor.ts";
 import { BRAIN_PREFERENCES_REL, BRAIN_RETIRED_REL } from "../../core/brain/path-constants.ts";

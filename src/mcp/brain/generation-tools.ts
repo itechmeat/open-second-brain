@@ -32,7 +32,7 @@ import type { ContinuitySourceRef } from "../../core/brain/continuity/types.ts";
 import { pageSlice } from "../../core/brain/offset-cursor.ts";
 import { INVALID_PARAMS, MCPError } from "../protocol.ts";
 import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
-import { vaultPathField } from "../vault-path-field.ts";
+import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { coercePositiveInteger, optionalStringArg, requiredStringArg } from "./shared.ts";
 import { cursorOffsetArg, CURSOR_SCHEMA } from "./pagination.ts";

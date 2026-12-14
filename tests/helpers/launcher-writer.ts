@@ -13,7 +13,7 @@
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { launcherDir } from "../../src/cli/launcher-layout.ts";
+import { launcherDir } from "../../src/core/install/launcher-layout.ts";
 import { launcherLockPaths } from "../../src/cli/launcher-lock.ts";
 import { keepLauncher, type LauncherTrigger } from "../../src/cli/launcher.ts";
 

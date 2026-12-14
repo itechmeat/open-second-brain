@@ -343,7 +343,7 @@ export const SMOKE_REGISTRIES_FLAG = "--registries";
 
 const REGISTRY_TOOLS = "registry:tools";
 const REGISTRY_COMMANDS = "registry:commands";
-const TOOL_CONTRACT_MODULE = "src/mcp/tool-contract.ts";
+const TOOL_SCOPES_MODULE = "src/core/serving/index.ts";
 const TOOLS_MODULE = "src/mcp/tools.ts";
 const COMMAND_MANIFEST_MODULE = "src/cli/command-manifest.ts";
 
@@ -407,9 +407,9 @@ async function runChild(root: string, registries: boolean): Promise<never> {
     let scopes: unknown[] = [];
     let buildToolTable: ((scope: unknown) => unknown) | null = null;
     try {
-      const contract = await load(TOOL_CONTRACT_MODULE);
+      const contract = await load(TOOL_SCOPES_MODULE);
       const table = await load(TOOLS_MODULE);
-      scopes = [...(exported(contract, TOOL_CONTRACT_MODULE, "TOOL_SCOPES") as unknown[])];
+      scopes = [...(exported(contract, TOOL_SCOPES_MODULE, "TOOL_SCOPES") as unknown[])];
       buildToolTable = exported(table, TOOLS_MODULE, "buildToolTable") as (
         scope: unknown,
       ) => unknown;

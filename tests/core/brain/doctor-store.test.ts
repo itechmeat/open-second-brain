@@ -57,11 +57,11 @@ import { ensureStore } from "../store/fixtures/temp-store.ts";
 import { switchDevice } from "./store-only/fixtures.ts";
 import {
   STORE_SHARD_BLOB_PENDING_CODE,
-  STORE_SHARD_CORRUPT_LINE_CODE,
   STORE_SHARD_LINE_TOO_LONG_CODE,
   STORE_SHARD_NEWER_FORMAT_CODE,
   storeGapFindings,
 } from "../../../src/core/brain/doctor/store-gap-check.ts";
+import { STORE_SHARD_CORRUPT_LINE_CODE } from "../../../src/core/brain/policy/signals/check-codes.ts";
 import type { DoctorFindings } from "../../../src/core/brain/doctor/check.ts";
 import { addQuarantine } from "../../../src/core/store/shard-quarantine-write.ts";
 import {

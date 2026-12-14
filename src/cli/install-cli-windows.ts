@@ -24,13 +24,14 @@
 import { existsSync, mkdirSync, unlinkSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 
-import { readRegularHead } from "../core/board/regular-file.ts";
 import { atomicWriteFileSync } from "../core/fs-atomic.ts";
-import { within } from "./launcher-layout.ts";
+import {
+  LAUNCHER_MARKER,
+  launcherTarget,
+  launcherText,
+} from "../core/install/launcher-entry-state.ts";
+import { within } from "../core/install/launcher-layout.ts";
 import type { InstallResult, UninstallResult } from "../core/types.ts";
-
-/** The first words of the ownership marker line. */
-export const LAUNCHER_MARKER = "rem open-second-brain launcher -> ";
 
 /** File name of the launcher for CLI name `name`. */
 export function launcherFileName(name: string): string {
@@ -52,37 +53,6 @@ export function launcherBody(target: string): string {
     `"${target.replaceAll("%", "%%")}" %*`,
     "",
   ].join("\r\n");
-}
-
-/** The largest `.cmd` launcher read back: the ones this tool writes are a few hundred bytes. */
-const LAUNCHER_CMD_MAX_BYTES = 64 * 1024;
-
-/**
- * The text of `file` when it is a regular file (a link followed only to
- * one) of at most {@link LAUNCHER_CMD_MAX_BYTES}, opened without waiting;
- * `null` otherwise. The session start reads the entries of the bin folder
- * in a hook, so a FIFO or a flood at an entry's name is no launcher of
- * ours and is never waited on or read whole.
- */
-function launcherText(file: string): string | null {
-  const text = readRegularHead(file, LAUNCHER_CMD_MAX_BYTES + 1, LAUNCHER_CMD_MAX_BYTES + 1);
-  return text === null || Buffer.byteLength(text) > LAUNCHER_CMD_MAX_BYTES ? null : text;
-}
-
-/**
- * The target a launcher this tool wrote points at, or `null` when `file`
- * is absent, unreadable, no regular file under the cap, or not one of ours.
- */
-export function launcherTarget(file: string): string | null {
-  const text = launcherText(file);
-  if (text === null) return null;
-  for (const line of text.split(/\r?\n/)) {
-    if (line.startsWith(LAUNCHER_MARKER)) {
-      const target = line.slice(LAUNCHER_MARKER.length).trim();
-      return target.length > 0 ? target : null;
-    }
-  }
-  return null;
 }
 
 /**

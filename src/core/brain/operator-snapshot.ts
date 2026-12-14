@@ -23,7 +23,7 @@ import { withVerifiedOnceAsync } from "../store/verified-prefixes.ts";
 import { isWriterLockHeld } from "../search/store/writer-lock.ts";
 import { FREEZE_NEXT_COMMAND, readFreezeMarker, type FreezeMarker } from "./freeze-marker.ts";
 import { runDoctor } from "./doctor.ts";
-import { resolveSignal } from "./diagnostics.ts";
+import { resolveSignal } from "./policy/signals/registry.ts";
 import {
   describeSelfHealUpgradeFailure,
   readSelfHealUpgradeFailure,

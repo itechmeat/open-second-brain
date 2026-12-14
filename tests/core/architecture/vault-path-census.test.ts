@@ -3,7 +3,7 @@
  *
  * ## The defect
  *
- * `src/mcp/vault-path-field.ts` states the contract: an MCP response
+ * `src/core/runtime/vault-path-field.ts` states the contract: an MCP response
  * lands in model context, so `vault_path` is the opaque store reference
  * `vault://<hex>` unless the operator has switched `expose_host_paths`
  * on, and a config that cannot be read makes the field report its reason
@@ -66,9 +66,11 @@
  *     this population for one reason only: the scan is rooted at
  *     {@link TOOL_SURFACE_ROOT}, and that file is not under it. The
  *     earlier wording here said OpenClaw "cannot import from `src/mcp/`
- *     by construction", and this branch falsified it - `src/openclaw/
- *     index.ts:23` imports {@link VAULT_PATH_PRODUCER} from exactly
- *     there, which is what makes its three emissions correct.
+ *     by construction", and a later branch falsified it by importing the
+ *     producer from there. Neither entry unit imports the other now:
+ *     `src/openclaw/index.ts` imports {@link VAULT_PATH_PRODUCER} from
+ *     `src/core/runtime/vault-path-field.ts`, the same producer every MCP
+ *     site calls, which is what makes its three emissions correct.
  *
  *     Those three are covered, by the second `describe` below rather than
  *     by a widened root: it runs the same scanner over that one file and
@@ -339,9 +341,12 @@ describe("vault_path emission census (OpenClaw runtime)", () => {
 
   test("it reaches the producer by importing it, which is why it can", () => {
     // The docblock above used to give "cannot import from `src/mcp/` by
-    // construction" as the exclusion reason. This is the line that
-    // falsified it, asserted so the reason cannot be restated.
+    // construction" as the exclusion reason. The plugin reaches the same
+    // producer below both entry units; this line is asserted so the
+    // reason cannot be restated.
     const source = readFileSync(resolve(ROOT, OPENCLAW_ENTRY), "utf8");
-    expect(source).toContain(`import { ${VAULT_PATH_PRODUCER} } from "../mcp/vault-path-field.ts"`);
+    expect(source).toContain(
+      `import { ${VAULT_PATH_PRODUCER} } from "../core/runtime/vault-path-field.ts"`,
+    );
   });
 });

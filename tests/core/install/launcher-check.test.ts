@@ -13,7 +13,7 @@ import { join } from "node:path";
 
 import { doctor, type DoctorOptions } from "../../../src/core/doctor.ts";
 import { checkLauncher } from "../../../src/core/install/launcher-check.ts";
-import { launcherScriptBody } from "../../../src/cli/launcher-layout.ts";
+import { launcherScriptBody } from "../../../src/core/install/launcher-layout.ts";
 import {
   CLI_NAMES,
   makeLauncherMachine,
@@ -83,6 +83,18 @@ describe("cli_launcher", () => {
     expect(result.ok).toBe(false);
     expect(result.message).toContain(machine.rootOf("2.3.0"));
     expect(result.message).toContain("scripts folder holds no o2b");
+  });
+
+  test("not ok, naming the folder, when the pointer holds text the launcher refuses", () => {
+    const installed = machine.folder("2.3.1");
+    machine.record([{ scope: "user", installPath: installed, version: "2.3.1" }]);
+    launcherInstalled(installed);
+    writeFileSync(join(machine.launcherDir, "pointer"), `relative/root\n`);
+    const result = check(installed);
+    expect(result.ok).toBe(false);
+    expect(result.message).toContain(machine.launcherDir);
+    expect(result.message).toContain("has no pointer the launcher can use");
+    expect(result.fix).toBe("o2b install-cli");
   });
 
   test("not ok, naming both versions, when the pointer names another version than the record installs", () => {

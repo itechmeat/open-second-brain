@@ -24,8 +24,6 @@ import {
 } from "./ingest-source-tools.ts";
 import { toolBrainIngestBatchPlan } from "./ingest-batch-tools.ts";
 
-export { serializeBatchPlan } from "./ingest-batch-tools.ts";
-
 export const INGEST_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
   {
     name: TOOL,

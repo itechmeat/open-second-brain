@@ -34,15 +34,15 @@ import { join } from "node:path";
 
 import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
-import { DIAGNOSTIC_SIGNALS } from "../../../../src/core/brain/diagnostics.ts";
+import { DIAGNOSTIC_SIGNALS } from "../../../../src/core/brain/policy/signals/registry.ts";
 import {
   differsOnlyByQuoteVariant,
   entityIdentityKey,
   foldQuoteVariants,
   normalizeEntityName,
   QUOTE_VARIANT_FOLD_TARGET,
-  ENTITY_QUOTE_VARIANT_COLLISION_CODE,
 } from "../../../../src/core/brain/entities/canonical.ts";
+import { ENTITY_QUOTE_VARIANT_COLLISION_CODE } from "../../../../src/core/brain/policy/signals/check-codes.ts";
 import { archiveEntity, upsertEntity } from "../../../../src/core/brain/entities/registry.ts";
 import {
   caselessLetters,

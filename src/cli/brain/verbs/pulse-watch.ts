@@ -23,6 +23,11 @@
  * cannot write: its unit does not restart on it), the others with exit 1.
  */
 
+import {
+  SHARED_GC_TIMER_ENV,
+  SHARED_SERVER_SWITCH_ENV,
+  SHARED_STAND_IN_ENV,
+} from "../../../core/serving/index.ts";
 import { discoverConfig, defaultConfigPath } from "../../../core/config.ts";
 import { noDesktopReason } from "../../../core/board/desktop.ts";
 import { boardMachineSettings } from "../../../core/board/machine-settings.ts";
@@ -37,11 +42,6 @@ import {
 } from "../../../core/pulse/watch.ts";
 import { PULSE_WATCH_CONFIG_EXIT } from "../../../core/pulse/watch-unit.ts";
 import { runningPulseWatch } from "../../../core/pulse/watch-state.ts";
-import {
-  SHARED_GC_TIMER_ENV,
-  SHARED_SERVER_SWITCH_ENV,
-  SHARED_STAND_IN_ENV,
-} from "../../../mcp/shared/protocol.ts";
 import { readPulseWebSettings } from "../../../core/pulse/web-settings.ts";
 import type { FlagsSchema } from "../../argparse.ts";
 import { CliError, fail, ok, okJson, parse, usageError } from "../helpers.ts";

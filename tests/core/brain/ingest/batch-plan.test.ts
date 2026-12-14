@@ -27,7 +27,7 @@ import {
 import { DEFAULT_INGESTIBLE_EXTENSIONS } from "../../../../src/core/brain/ingest/source-formats.ts";
 import { recordCompleted } from "../../../../src/core/brain/ingest/checkpoint.ts";
 import { SKIPPED_PAGE_REASON } from "../../../../src/core/brain/ingest/extractable-gate.ts";
-import { serializeBatchPlan } from "../../../../src/mcp/brain/ingest-tools.ts";
+import { serializeBatchPlan } from "../../../../src/core/brain/ingest/batch-plan-wire.ts";
 
 let vault: string;
 let configHome: string;

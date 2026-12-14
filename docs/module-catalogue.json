@@ -714,7 +714,8 @@
         "core/brain/today-dashboard.ts",
         "core/brain/operator-snapshot.ts",
         "core/brain/attention-flows.ts",
-        "core/brain/handoff.ts"
+        "core/brain/handoff.ts",
+        "core/brain/status.ts"
       ],
       "hypothesis": true,
       "allow": [
@@ -749,7 +750,7 @@
       "layer": "domain",
       "tier": 1,
       "units": ["core/brain/doctor", "core/brain/health"],
-      "groups": ["core/brain/doctor*.ts", "core/brain/diagnostics.ts", "core/brain/status.ts"],
+      "groups": ["core/brain/doctor*.ts", "core/brain/diagnostics.ts"],
       "hypothesis": true,
       "allow": [
         "core/audit",
@@ -884,6 +885,7 @@
       "groups": ["core/brain/pretool-*.ts", "core/brain/init.ts", "core/doctor*.ts"],
       "hypothesis": false,
       "allow": [
+        "core/board",
         "core/brain/notes",
         "core/brain/policy",
         "core/brain/secrets",
@@ -927,14 +929,13 @@
       "name": "core/serving",
       "layer": "host",
       "tier": 1,
-      "hypothesis": true,
-      "units": [],
+      "hypothesis": false,
+      "units": ["core/serving"],
       "groups": [],
-      "allow": [],
+      "allow": ["core/graph"],
       "intended": [
         "core/brain/secrets",
         "core/delivery",
-        "core/graph",
         "core/install",
         "core/machine",
         "core/paths",
@@ -977,6 +978,7 @@
         "core/repairs",
         "core/rules",
         "core/search",
+        "core/serving",
         "core/snapshots",
         "core/sources",
         "core/store",
@@ -987,7 +989,7 @@
         "core/upkeep",
         "core/view"
       ],
-      "intended": ["core/pages", "core/serving"]
+      "intended": ["core/pages"]
     },
     {
       "name": "mcp",
@@ -1023,6 +1025,7 @@
         "core/repairs",
         "core/rules",
         "core/search",
+        "core/serving",
         "core/sources",
         "core/store",
         "core/store-migration",
@@ -1032,7 +1035,7 @@
         "core/upkeep",
         "core/view"
       ],
-      "intended": ["core/pages", "core/serving"]
+      "intended": ["core/pages"]
     },
     {
       "name": "openclaw",

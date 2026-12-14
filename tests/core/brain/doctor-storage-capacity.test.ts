@@ -29,8 +29,8 @@ import {
   STORAGE_CAPACITY_CRITICAL_CODE,
   STORAGE_CAPACITY_UNMEASURED_CODE,
   STORAGE_CAPACITY_WARN_CODE,
-} from "../../../src/core/brain/doctor/storage-capacity.ts";
-import { DIAGNOSTIC_SIGNALS } from "../../../src/core/brain/diagnostics.ts";
+} from "../../../src/core/brain/policy/signals/check-codes.ts";
+import { DIAGNOSTIC_SIGNALS } from "../../../src/core/brain/policy/signals/registry.ts";
 import { brainConfigPath } from "../../../src/core/brain/paths.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";

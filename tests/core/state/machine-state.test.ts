@@ -10,10 +10,9 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { join } from "node:path";
 
 import { VaultEscapeError } from "../../../src/core/path-safety.ts";
+import { deviceLocalStateRoot, freshVaultStateRoot } from "../../../src/core/state/layout.ts";
 import {
-  deviceLocalStateRoot,
   forgetMachineStateCache,
-  freshVaultStateRoot,
   isMachineStateRelocated,
   machineStatePath,
   machineStateRoot,

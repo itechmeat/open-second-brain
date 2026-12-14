@@ -3814,7 +3814,7 @@ format characters), when it contains NUL, or when it exceeds the cap.
   `expose_host_paths: true` (or `OPEN_SECOND_BRAIN_EXPOSE_HOST_PATHS=true`)
   to restore the raw path. Until v1.49.0 only three sites honoured that
   rule and every other `vault_path` returned the raw host path; the field
-  now comes from one function (`src/mcp/vault-path-field.ts`) at every
+  now comes from one function (`src/core/runtime/vault-path-field.ts`) at every
   emitting site, and `tests/core/architecture/vault-path-census.test.ts`
   enumerates those sites from the source so a new one cannot opt out. On
   a device config that cannot be read the field carries

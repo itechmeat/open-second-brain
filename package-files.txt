@@ -576,6 +576,7 @@ src/core/brain/context-transforms.ts
 src/core/brain/continuity/emit.ts
 src/core/brain/continuity/export-atif.ts
 src/core/brain/continuity/export-atof.ts
+src/core/brain/continuity/operator-rule-receipts.ts
 src/core/brain/continuity/promote-host-memory.ts
 src/core/brain/continuity/read-model.ts
 src/core/brain/continuity/redaction.ts
@@ -833,6 +834,7 @@ src/core/brain/hygiene/members-at-reach.ts
 src/core/brain/hygiene/plan.ts
 src/core/brain/hygiene/resolve-conflicts.ts
 src/core/brain/hygiene/scan.ts
+src/core/brain/hygiene/stale-dependency-join.ts
 src/core/brain/hygiene/types.ts
 src/core/brain/idea-discovery.ts
 src/core/brain/idea-lineage.ts
@@ -841,6 +843,7 @@ src/core/brain/idempotency-reach.ts
 src/core/brain/import-census.ts
 src/core/brain/import-claude-memory.ts
 src/core/brain/index.ts
+src/core/brain/ingest/batch-plan-wire.ts
 src/core/brain/ingest/batch-plan.ts
 src/core/brain/ingest/checkpoint.ts
 src/core/brain/ingest/content-manifest.ts
@@ -995,6 +998,7 @@ src/core/brain/pending/staged-reach.ts
 src/core/brain/permissions/document-source.ts
 src/core/brain/permissions/document.ts
 src/core/brain/permissions/ledger.ts
+src/core/brain/permissions/legacy-conflict.ts
 src/core/brain/permissions/resolve.ts
 src/core/brain/pin.ts
 src/core/brain/pinned.ts
@@ -1041,6 +1045,16 @@ src/core/brain/policy/settings-source.ts
 src/core/brain/policy/settings-store-commit.ts
 src/core/brain/policy/settings-write.ts
 src/core/brain/policy/settings-yaml-edit.ts
+src/core/brain/policy/signals/check-codes.ts
+src/core/brain/policy/signals/codes.ts
+src/core/brain/policy/signals/consent.ts
+src/core/brain/policy/signals/lint-kinds.ts
+src/core/brain/policy/signals/naming.ts
+src/core/brain/policy/signals/registry.ts
+src/core/brain/policy/signals/signal.ts
+src/core/brain/policy/signals/table-exits.ts
+src/core/brain/policy/signals/table-repair-and-doctor.ts
+src/core/brain/policy/signals/table-states.ts
 src/core/brain/policy/validate.ts
 src/core/brain/portability/bundle.ts
 src/core/brain/portability/codec.ts
@@ -1220,6 +1234,7 @@ src/core/brain/storage/capacity-error.ts
 src/core/brain/storage/forecast.ts
 src/core/brain/storage/gate-config.ts
 src/core/brain/storage/gate.ts
+src/core/brain/storage/report.ts
 src/core/brain/storage/usage.ts
 src/core/brain/store-record-visibility.ts
 src/core/brain/surprisal.ts
@@ -1280,6 +1295,7 @@ src/core/brain/trust/role.ts
 src/core/brain/trust/self-approval-guardrail.ts
 src/core/brain/trust/untrusted-provenance.ts
 src/core/brain/truth/aggregate.ts
+src/core/brain/truth/claim-events-report.ts
 src/core/brain/truth/claim-provenance.ts
 src/core/brain/truth/collision.ts
 src/core/brain/truth/conflicts.ts
@@ -1435,6 +1451,8 @@ src/core/install/integrations.ts
 src/core/install/json-merge.ts
 src/core/install/jsonc.ts
 src/core/install/launcher-check.ts
+src/core/install/launcher-entry-state.ts
+src/core/install/launcher-layout.ts
 src/core/install/managed-block.ts
 src/core/install/manifest.ts
 src/core/install/opencode-plugin-asset.ts
@@ -1583,6 +1601,7 @@ src/core/runtime/collect-garbage.ts
 src/core/runtime/connection-context.ts
 src/core/runtime/host-facts.ts
 src/core/runtime/session-only-env.ts
+src/core/runtime/vault-path-field.ts
 src/core/scope-key.ts
 src/core/search/activation/decay.ts
 src/core/search/activation/store.ts
@@ -1590,6 +1609,7 @@ src/core/search/activation/types.ts
 src/core/search/authored-at.ts
 src/core/search/benchmark.ts
 src/core/search/brain-store/catch-up.ts
+src/core/search/brain-store/changes-probe.ts
 src/core/search/brain-store/changes.ts
 src/core/search/brain-store/constants.ts
 src/core/search/brain-store/entity-filter.ts
@@ -1768,10 +1788,18 @@ src/core/search/watch-runner.ts
 src/core/search/with-timeout.ts
 src/core/secret-ref.ts
 src/core/secret-resolver.ts
+src/core/serving/drain-state.ts
+src/core/serving/index.ts
+src/core/serving/json-rpc.ts
+src/core/serving/scopes.ts
+src/core/serving/serving-types.ts
+src/core/serving/shared-socket.ts
+src/core/serving/transport-contract.ts
 src/core/shell-quote.ts
 src/core/short-name.ts
 src/core/sqlite-close.ts
 src/core/sqlite-file-set.ts
+src/core/state/layout.ts
 src/core/state/machine-state.ts
 src/core/state/migrate.ts
 src/core/state/state-moves.ts

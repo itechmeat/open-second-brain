@@ -52,11 +52,10 @@ import { partitionDir } from "../../store/store-paths.ts";
 import type { StoreInspection } from "../../store/store-open.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorFindings } from "./check.ts";
+import { STORE_SHARD_CORRUPT_LINE_CODE } from "../policy/signals/check-codes.ts";
 
 /** One shard of a held partition could not be read; the rest were checked. */
 export const STORE_SHARD_UNREADABLE_CODE = "store-shard-unreadable";
-/** A bad line in the middle of a held shard. */
-export const STORE_SHARD_CORRUPT_LINE_CODE = "store-shard-corrupt-line";
 /** A record of a newer format in a held shard. */
 export const STORE_SHARD_NEWER_FORMAT_CODE = "store-shard-newer-format";
 /** A record whose body blob has not arrived. */

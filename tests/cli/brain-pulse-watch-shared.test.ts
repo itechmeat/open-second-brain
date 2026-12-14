@@ -7,6 +7,7 @@
  * socket and no service. Real processes, started and ended by their pids;
  * the socket folder is the test's own.
  */
+import { sharedPaths } from "../../src/core/serving/index.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -16,7 +17,6 @@ import type { PulseCaller } from "../../src/core/pulse/handler.ts";
 import { pulseWatchFiles } from "../../src/core/pulse/watch.ts";
 import { runningPulseWatch } from "../../src/core/pulse/watch-state.ts";
 import { SERVER_VERSION } from "../../src/mcp/protocol.ts";
-import { sharedPaths } from "../../src/mcp/shared/protocol.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { helloFor, openShared } from "../helpers/shared-client.ts";

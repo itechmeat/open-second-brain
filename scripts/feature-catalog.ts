@@ -27,6 +27,7 @@
  *     are evidence, not a manifest.
  */
 
+import type { ToolScope } from "../src/core/serving/index.ts";
 import {
   existsSync,
   readdirSync,
@@ -63,7 +64,7 @@ import { firstLine, surfaceGroup } from "../src/core/surface/descriptor.ts";
 import { evaluateToolCapabilities } from "../src/mcp/capabilities.ts";
 import { TOOL_SURFACE_PROFILES, resolveToolSurface } from "../src/mcp/profiles.ts";
 import { listResourceTemplates, listResources } from "../src/mcp/resources.ts";
-import type { ToolDefinition, ToolScope } from "../src/mcp/tool-contract.ts";
+import type { ToolDefinition } from "../src/mcp/tool-contract.ts";
 import { buildToolTable } from "../src/mcp/tools.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");

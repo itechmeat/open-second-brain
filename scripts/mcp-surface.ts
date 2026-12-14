@@ -18,11 +18,12 @@
  *   bun run scripts/mcp-surface.ts --check  # compare only, exit 1 on a difference
  */
 
+import type { ToolScope } from "../src/core/serving/index.ts";
 import { evaluateToolCapabilities } from "../src/mcp/capabilities.ts";
 import { TOOL_SURFACE_PROFILES, resolveToolSurface } from "../src/mcp/profiles.ts";
 import { SERVER_NAME } from "../src/mcp/protocol.ts";
 import { listResourceTemplates, listResources } from "../src/mcp/resources.ts";
-import { TOOL_KIND, type ToolDefinition, type ToolScope } from "../src/mcp/tool-contract.ts";
+import { TOOL_KIND, type ToolDefinition } from "../src/mcp/tool-contract.ts";
 import { buildToolTable } from "../src/mcp/tools.ts";
 import {
   PROCESS_SINKS,

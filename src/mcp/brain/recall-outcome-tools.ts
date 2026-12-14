@@ -20,7 +20,7 @@ import { resolveContextPackOutcomeEnabled } from "../../core/config.ts";
 import { aggregateQueryDemand, serializeQueryDemandReport } from "../../core/brain/query-demand.ts";
 import { INVALID_PARAMS, MCPError } from "../protocol.ts";
 import type { ServerContext } from "../tool-contract.ts";
-import { vaultPathField } from "../vault-path-field.ts";
+import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
 import { coercePositiveInteger, optionalStringArg, requiredStringArg } from "./shared.ts";
 import { unknownOperationError } from "../coerce.ts";
 import { coerceNonNegativeInteger, coerceNonNegativeTokenValue } from "./recall-coerce-tools.ts";

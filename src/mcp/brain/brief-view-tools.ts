@@ -45,7 +45,8 @@ import {
 import { buildOperatorSummary } from "../../core/brain/trust/operator-summary.ts";
 import type { VerificationDeltaEntry } from "../../core/brain/trust/compute-verification-delta.ts";
 import { everyArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
-import { doctorIssueRefs, type DoctorIssueNaming } from "../../core/brain/diagnostics.ts";
+import { doctorIssueRefs } from "../../core/brain/diagnostics.ts";
+import { type DoctorIssueNaming } from "../../core/brain/policy/signals/naming.ts";
 import type { ActionItem } from "../../core/brain/maintenance/action-scorer.ts";
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import { reachView } from "../../core/brain/reach-view.ts";
@@ -56,7 +57,7 @@ import { INVALID_PARAMS, MCPError } from "../protocol.ts";
 import { contextReach, type ServerContext } from "../tool-contract.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { eventAtReach, eventsAtReach, recordRefs, requestRefView } from "./reach-events.ts";
-import { vaultPathField } from "../vault-path-field.ts";
+import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
 import { coerceAgentScope, coerceIsoDate, coerceFormat } from "../coerce.ts";
 import {
   coerceIsoTimestampOrDate,

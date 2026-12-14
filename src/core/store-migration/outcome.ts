@@ -19,7 +19,7 @@
 
 import { readMigrationGateState } from "../migration-gate.ts";
 import { deviceSwitchedHere } from "../store/store-only.ts";
-import { legacyPermissionsConflict } from "../brain/doctor/permissions-check.ts";
+import { legacyPermissionsConflict } from "../brain/permissions/legacy-conflict.ts";
 import { storedPermissionsText } from "../brain/permissions/document-source.ts";
 import { readVaultIdentity } from "../brain/vault-identity.ts";
 import { bindVaultToStore, vaultBindingStatus } from "../vault-adapter/vault-binding.ts";

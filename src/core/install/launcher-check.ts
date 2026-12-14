@@ -33,9 +33,10 @@ import {
   POINTER_NAME,
   readLauncherFormat,
   samePath,
-} from "../../cli/launcher-layout.ts";
-import { entryState } from "../../cli/launcher-entries.ts";
-import { pointerWorks, readPointer } from "../../cli/launcher.ts";
+  pointerWorks,
+  readPointer,
+} from "./launcher-layout.ts";
+import { entryState } from "./launcher-entry-state.ts";
 
 export const LAUNCHER_CHECK_NAME = "cli_launcher";
 
