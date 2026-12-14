@@ -1,8 +1,10 @@
 /**
  * Public MCP barrel: re-exports the MCP-owned API that callers (CLI, tests,
- * OpenClaw plugin) consume. It forwards nothing another unit owns: the HTTP
- * and stdio transports belong to the serving unit (`src/core/serving/`),
- * which its own door and lazy operations expose.
+ * OpenClaw plugin) consume. It no longer forwards the HTTP and stdio
+ * transports: they belong to the serving unit (`src/core/serving/`), which
+ * its own door and lazy operations expose. It still forwards the JSON-RPC
+ * facts of the serving unit and `PLACEHOLDER_AGENT_VALUES` of
+ * `core/agent-identity.ts`, the pending forwards the direction test lists.
  */
 
 export {
