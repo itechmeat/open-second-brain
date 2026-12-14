@@ -2,19 +2,36 @@
  * What loading a module evaluates, read from its source: its static value
  * imports and every literal dynamic import that runs when a file loads,
  * followed through each source file reached. A dynamic import inside a
- * function runs only when that function is called. Code that runs when the
+ * function runs only when that function is called. Code that runs when a
  * file loads runs every function it calls, constructs or tags, directly or
- * through `call` or `apply`: one written in place, or one the file declares
- * under the name called, a function declaration, a class, or a variable
- * bound to a function, a class or another such name. Those functions run
- * too, and so on to a fixpoint. A function handed to another function, a
- * callback, counts as deferred: when that callee calls it is not read.
+ * through `call` or `apply`, and constructing a class runs the constructors
+ * of its bases as well. The callee is followed to its declaration: a
+ * function or class written in place; a name declared in scope as a
+ * function, a class, or a variable bound to one, to an object literal or to
+ * another such name; a name imported from another source file, by name, as
+ * a default or as a namespace, through every re-export and alias; and a
+ * member, with a literal key, of a namespace, of an object literal or a
+ * static member of a class. Those functions run too, in their own files,
+ * and so on to a fixpoint across files.
+ *
+ * A function reached any other way is not read: a callback handed to
+ * another function, whose callee decides when it runs; a member of a value
+ * computed at run time, such as an instance, the result of a call or
+ * `this`; a member under a computed key or behind an accessor; and a
+ * function of a package or of any module without a parsed source.
  */
-import { posix } from "node:path";
-
 import ts from "typescript";
 
 import type { ModuleGraph } from "../../scripts/boundaries/types.ts";
+import {
+  DEFAULT_EXPORT,
+  exportedBinding,
+  importedBinding,
+  isDefaultDeclaration,
+  type ModuleBinding,
+  specifierTarget,
+  WHOLE_MODULE,
+} from "./module-bindings.ts";
 
 /** One literal dynamic import of a file. */
 export interface DynamicImportSite {
@@ -29,15 +46,16 @@ export interface DynamicImportSite {
 /** The methods that call a function where they are written. */
 const INVOKING_METHODS: ReadonlySet<string> = new Set(["call", "apply"]);
 
-/**
- * The repository path a relative specifier of `from` names, with Windows
- * separators read as forward slashes, or `null` for a package.
- */
-export function specifierTarget(from: string, specifier: string): string | null {
-  const spelled = specifier.replaceAll("\\", "/");
-  if (!spelled.startsWith("./") && !spelled.startsWith("../")) return null;
-  return posix.normalize(posix.join(posix.dirname(from), spelled));
+/** A namespace import: the exports of the module at `path`. */
+class Namespace {
+  constructor(readonly path: string) {}
 }
+
+/**
+ * What an expression stands for where it is written: a function, a class,
+ * an object literal or a namespace, or `null` for any other value.
+ */
+type Value = ts.Node | Namespace | null;
 
 function isFunctionLike(node: ts.Node): boolean {
   return (
@@ -49,6 +67,10 @@ function isFunctionLike(node: ts.Node): boolean {
     ts.isGetAccessorDeclaration(node) ||
     ts.isSetAccessorDeclaration(node)
   );
+}
+
+function isClassLike(node: ts.Node): node is ts.ClassLikeDeclaration {
+  return ts.isClassDeclaration(node) || ts.isClassExpression(node);
 }
 
 /** `node` without the parentheses and the type assertions around it. */
@@ -70,6 +92,14 @@ function constructorOf(node: ts.ClassLikeDeclaration): ts.Node | null {
   return node.members.find((member) => ts.isConstructorDeclaration(member)) ?? null;
 }
 
+/** The class `node` extends, as written, or `null` when it extends none. */
+function baseOf(node: ts.ClassLikeDeclaration): ts.Expression | null {
+  const clause = node.heritageClauses?.find(
+    (candidate) => candidate.token === ts.SyntaxKind.ExtendsKeyword,
+  );
+  return clause?.types[0]?.expression ?? null;
+}
+
 /** Whether `scope`, a function, declares a parameter called `name`. */
 function hasParameter(scope: ts.Node, name: string): boolean {
   return (scope as ts.SignatureDeclaration).parameters.some(
@@ -88,98 +118,18 @@ function scopeStatements(scope: ts.Node): ReadonlyArray<ts.Statement> | null {
     : null;
 }
 
-/**
- * The function or class `name` refers to where it is written, following
- * variables bound to another name, or `null` when the file does not
- * declare it as one: an import, a parameter or any other value.
- */
-function declarationOf(name: ts.Identifier, seen: Set<ts.Node> = new Set()): ts.Node | null {
-  for (let scope: ts.Node = name.parent; !ts.isSourceFile(scope); scope = scope.parent) {
-    if (isFunctionLike(scope) && hasParameter(scope, name.text)) return null;
-    const found = declaredIn(scopeStatements(scope), name.text, seen);
-    if (found !== undefined) return found;
+/** The literal text of a member name, or `null` for a computed one. */
+function memberName(name: ts.PropertyName): string | null {
+  if (ts.isComputedPropertyName(name)) {
+    return ts.isStringLiteralLike(name.expression) ? name.expression.text : null;
   }
-  return declaredIn(name.getSourceFile().statements, name.text, seen) ?? null;
+  return name.text;
 }
 
-/**
- * What `statements` declare under `name`: the function or class, `null`
- * for any other value, or `undefined` when they declare no such name.
- */
-function declaredIn(
-  statements: ReadonlyArray<ts.Statement> | null,
-  name: string,
-  seen: Set<ts.Node>,
-): ts.Node | null | undefined {
-  for (const statement of statements ?? []) {
-    if (
-      (ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) &&
-      statement.name?.text === name
-    ) {
-      return statement;
-    }
-    if (!ts.isVariableStatement(statement)) continue;
-    for (const declaration of statement.declarationList.declarations) {
-      if (!ts.isIdentifier(declaration.name) || declaration.name.text !== name) continue;
-      const value = declaration.initializer && unwrapped(declaration.initializer);
-      if (value === undefined) return null;
-      if (ts.isFunctionExpression(value) || ts.isArrowFunction(value)) return value;
-      if (ts.isClassExpression(value)) return value;
-      if (!ts.isIdentifier(value) || seen.has(declaration)) return null;
-      seen.add(declaration);
-      return declarationOf(value, seen);
-    }
-  }
-  return undefined;
-}
-
-/** The function `node` runs where it is written, when the file declares it, else `null`. */
-function invokedFunction(
-  node: ts.CallExpression | ts.NewExpression | ts.TaggedTemplateExpression,
-): ts.Node | null {
-  let callee = unwrapped(ts.isTaggedTemplateExpression(node) ? node.tag : node.expression);
-  if (
-    ts.isCallExpression(node) &&
-    ts.isPropertyAccessExpression(callee) &&
-    INVOKING_METHODS.has(callee.name.text)
-  ) {
-    callee = unwrapped(callee.expression);
-  }
-  const target = ts.isIdentifier(callee) ? declarationOf(callee) : callee;
-  if (target === null) return null;
-  if (ts.isClassDeclaration(target) || ts.isClassExpression(target)) return constructorOf(target);
-  return isFunctionLike(target) ? target : null;
-}
-
-/**
- * The literal dynamic imports of `source` that run when it loads: those in
- * code that runs at load, outside every function, and in every function
- * that code runs, followed to a fixpoint.
- */
-function importsAtLoad(source: ts.SourceFile): Set<ts.CallExpression> {
-  const found = new Set<ts.CallExpression>();
-  const running = new Set<ts.Node>([source]);
-  const queue: ts.Node[] = [source];
-  while (queue.length > 0) {
-    const visit = (node: ts.Node): void => {
-      if (isLiteralDynamicImport(node)) found.add(node);
-      if (
-        ts.isCallExpression(node) ||
-        ts.isNewExpression(node) ||
-        ts.isTaggedTemplateExpression(node)
-      ) {
-        const fn = invokedFunction(node);
-        if (fn !== null && !running.has(fn)) {
-          running.add(fn);
-          queue.push(fn);
-        }
-      }
-      // A function's body runs only once it is invoked.
-      if (!isFunctionLike(node)) ts.forEachChild(node, visit);
-    };
-    ts.forEachChild(queue.shift()!, visit);
-  }
-  return found;
+function isStatic(member: ts.ClassElement): boolean {
+  return (ts.getModifiers(member as ts.HasModifiers) ?? []).some(
+    (modifier) => modifier.kind === ts.SyntaxKind.StaticKeyword,
+  );
 }
 
 function isLiteralDynamicImport(node: ts.Node): node is ts.CallExpression {
@@ -191,14 +141,222 @@ function isLiteralDynamicImport(node: ts.Node): node is ts.CallExpression {
   );
 }
 
-/** Every literal dynamic import of `source`, with whether it runs when the file loads. */
-export function dynamicImportSites(source: ts.SourceFile): DynamicImportSite[] {
-  const atLoad = importsAtLoad(source);
+function specifierOf(call: ts.CallExpression): string {
+  return (call.arguments[0] as ts.StringLiteralLike).text;
+}
+
+/**
+ * Reads load-time code across the files `sourceOf` gives: every function
+ * it runs, in any file, to a fixpoint, and the literal dynamic imports that
+ * run on the way.
+ */
+class LoadTimeReader {
+  private readonly sources = new Map<string, ts.SourceFile | null>();
+  private readonly paths = new Map<ts.SourceFile, string>();
+  private readonly running = new Set<ts.Node>();
+  private readonly queue: ts.Node[] = [];
+
+  constructor(private readonly sourceOf: (path: string) => ts.SourceFile | null) {}
+
+  /** The parsed source of the file at `path`, read once, so that every node keeps its file. */
+  source(path: string): ts.SourceFile | null {
+    if (!this.sources.has(path)) {
+      const source = this.sourceOf(path);
+      this.sources.set(path, source);
+      if (source !== null) this.paths.set(source, path);
+    }
+    return this.sources.get(path)!;
+  }
+
+  /** The repository path of the file that holds `node`. */
+  pathOf(node: ts.Node): string {
+    const file = node.getSourceFile();
+    const path = this.paths.get(file);
+    if (path === undefined) throw new Error(`load reach: no path for ${file.fileName}`);
+    return path;
+  }
+
+  /** Marks `code` as run when its file loads. */
+  run(code: ts.Node): void {
+    if (this.running.has(code)) return;
+    this.running.add(code);
+    this.queue.push(code);
+  }
+
+  /** Reads all code marked to run and what it runs, and returns the dynamic imports that run in it. */
+  drain(): ts.CallExpression[] {
+    const found: ts.CallExpression[] = [];
+    const visit = (node: ts.Node): void => {
+      if (isLiteralDynamicImport(node)) found.push(node);
+      if (
+        ts.isCallExpression(node) ||
+        ts.isNewExpression(node) ||
+        ts.isTaggedTemplateExpression(node)
+      ) {
+        for (const fn of this.invoked(node)) this.run(fn);
+      }
+      // A function's body runs only once it is invoked.
+      if (!isFunctionLike(node)) ts.forEachChild(node, visit);
+    };
+    while (this.queue.length > 0) ts.forEachChild(this.queue.shift()!, visit);
+    return found;
+  }
+
+  /** The functions `node` runs where it is written. */
+  private invoked(
+    node: ts.CallExpression | ts.NewExpression | ts.TaggedTemplateExpression,
+  ): ts.Node[] {
+    let callee = unwrapped(ts.isTaggedTemplateExpression(node) ? node.tag : node.expression);
+    if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(callee) &&
+      INVOKING_METHODS.has(callee.name.text)
+    ) {
+      callee = unwrapped(callee.expression);
+    }
+    return this.runs(this.valueOf(callee, new Set()), new Set());
+  }
+
+  /** What running `value` runs: a function itself, a class its constructor and those of its bases. */
+  private runs(value: Value, seen: Set<ts.Node>): ts.Node[] {
+    if (value === null || value instanceof Namespace) return [];
+    if (isFunctionLike(value)) return [value];
+    if (!isClassLike(value) || seen.has(value)) return [];
+    seen.add(value);
+    const own = constructorOf(value);
+    const base = baseOf(value);
+    return [
+      ...(own === null ? [] : [own]),
+      ...(base === null ? [] : this.runs(this.valueOf(base, new Set()), seen)),
+    ];
+  }
+
+  /** What `expression` stands for where it is written. */
+  private valueOf(expression: ts.Expression, seen: Set<ts.Node>): Value {
+    const inner = unwrapped(expression);
+    if (ts.isIdentifier(inner)) return this.nameValue(inner, seen);
+    if (ts.isPropertyAccessExpression(inner)) {
+      return this.memberOf(this.valueOf(inner.expression, seen), inner.name.text, seen);
+    }
+    if (ts.isElementAccessExpression(inner) && ts.isStringLiteralLike(inner.argumentExpression)) {
+      return this.memberOf(
+        this.valueOf(inner.expression, seen),
+        inner.argumentExpression.text,
+        seen,
+      );
+    }
+    return isFunctionLike(inner) || isClassLike(inner) || ts.isObjectLiteralExpression(inner)
+      ? inner
+      : null;
+  }
+
+  /** What `name` refers to where it is written: a declaration in scope, else its import. */
+  private nameValue(name: ts.Identifier, seen: Set<ts.Node>): Value {
+    for (let scope: ts.Node = name.parent; !ts.isSourceFile(scope); scope = scope.parent) {
+      if (isFunctionLike(scope) && hasParameter(scope, name.text)) return null;
+      const found = this.declaredIn(scopeStatements(scope), name.text, seen);
+      if (found !== undefined) return found;
+    }
+    const source = name.getSourceFile();
+    const found = this.declaredIn(source.statements, name.text, seen);
+    if (found !== undefined) return found;
+    const imported = importedBinding(this.pathOf(name), source, name.text);
+    return imported === null ? null : this.bindingValue(imported, seen);
+  }
+
+  /**
+   * What `statements` declare under `name`: the value it is bound to, or
+   * `undefined` when they declare no such name.
+   */
+  private declaredIn(
+    statements: ReadonlyArray<ts.Statement> | null,
+    name: string,
+    seen: Set<ts.Node>,
+  ): Value | undefined {
+    for (const statement of statements ?? []) {
+      if (
+        ((ts.isFunctionDeclaration(statement) && statement.body !== undefined) ||
+          ts.isClassDeclaration(statement)) &&
+        statement.name?.text === name
+      ) {
+        return statement;
+      }
+      if (!ts.isVariableStatement(statement)) continue;
+      for (const declaration of statement.declarationList.declarations) {
+        if (!ts.isIdentifier(declaration.name) || declaration.name.text !== name) continue;
+        if (declaration.initializer === undefined || seen.has(declaration)) return null;
+        seen.add(declaration);
+        return this.valueOf(declaration.initializer, seen);
+      }
+    }
+    return undefined;
+  }
+
+  /** What a module binding stands for: its declaration, in the file that declares it. */
+  private bindingValue(binding: ModuleBinding, seen: Set<ts.Node>): Value {
+    if (binding.name === WHOLE_MODULE) return new Namespace(binding.path);
+    const declared = exportedBinding(binding.path, binding.name, (path) => this.source(path));
+    if (declared === null) return null;
+    if (declared.name === WHOLE_MODULE) return new Namespace(declared.path);
+    const source = this.source(declared.path);
+    if (source === null) return null;
+    if (declared.name !== DEFAULT_EXPORT) {
+      return this.declaredIn(source.statements, declared.name, seen) ?? null;
+    }
+    for (const statement of source.statements) {
+      if (isDefaultDeclaration(statement)) return statement;
+      if (ts.isExportAssignment(statement) && statement.isExportEquals !== true) {
+        return this.valueOf(statement.expression, seen);
+      }
+    }
+    return null;
+  }
+
+  /** What the member `name` of `value` stands for. */
+  private memberOf(value: Value, name: string, seen: Set<ts.Node>): Value {
+    if (value instanceof Namespace) return this.bindingValue({ path: value.path, name }, seen);
+    if (value === null) return null;
+    if (ts.isObjectLiteralExpression(value)) {
+      const property = value.properties.findLast(
+        (candidate) => candidate.name !== undefined && memberName(candidate.name) === name,
+      );
+      if (property === undefined) return null;
+      if (ts.isPropertyAssignment(property)) return this.valueOf(property.initializer, seen);
+      if (ts.isShorthandPropertyAssignment(property)) return this.nameValue(property.name, seen);
+      return ts.isMethodDeclaration(property) ? property : null;
+    }
+    if (!isClassLike(value)) return null;
+    const member = value.members.findLast(
+      (candidate) =>
+        isStatic(candidate) && candidate.name !== undefined && memberName(candidate.name) === name,
+    );
+    if (member === undefined) return null;
+    if (ts.isPropertyDeclaration(member)) {
+      return member.initializer === undefined ? null : this.valueOf(member.initializer, seen);
+    }
+    return ts.isMethodDeclaration(member) ? member : null;
+  }
+}
+
+/**
+ * Every literal dynamic import of the file at `path`, with whether it runs
+ * when that file loads: in its own load-time code or in any function that
+ * code runs, in any file. The load-time code of the files it imports is
+ * {@link loadReach}'s to read.
+ */
+export function dynamicImportSites(
+  path: string,
+  sourceOf: (path: string) => ts.SourceFile | null,
+): DynamicImportSite[] {
+  const reader = new LoadTimeReader(sourceOf);
+  const source = reader.source(path);
+  if (source === null) throw new Error(`load reach: no parsed source for ${path}`);
+  reader.run(source);
+  const atLoad = new Set(reader.drain());
   const out: DynamicImportSite[] = [];
   const visit = (node: ts.Node): void => {
     if (isLiteralDynamicImport(node)) {
-      const specifier = (node.arguments[0] as ts.StringLiteralLike).text;
-      out.push({ specifier, eager: atLoad.has(node), call: node });
+      out.push({ specifier: specifierOf(node), eager: atLoad.has(node), call: node });
     }
     ts.forEachChild(node, visit);
   };
@@ -208,8 +366,8 @@ export function dynamicImportSites(source: ts.SourceFile): DynamicImportSite[] {
 
 /**
  * Every file and external target that loading `start` evaluates: the
- * static value imports and the eager literal dynamic imports of each
- * source file reached, through any source file. A source file whose
+ * static value imports and the literal dynamic imports that run when a
+ * source file reached loads, through any source file. A source file whose
  * source `sourceOf` cannot give is an error, never a silent stop.
  */
 export function loadReach(
@@ -218,6 +376,7 @@ export function loadReach(
   sourceOf: (path: string) => ts.SourceFile | null,
 ): Set<string> {
   const files = new Set(graph.files.map((file) => file.path));
+  const reader = new LoadTimeReader(sourceOf);
   const reached = new Set([start]);
   const queue = [start];
   const reach = (to: string, external: boolean): void => {
@@ -230,12 +389,13 @@ export function loadReach(
     for (const edge of graph.edges) {
       if (edge.from === path && edge.kinds.includes("value")) reach(edge.to, edge.external);
     }
-    const source = sourceOf(path);
+    const source = reader.source(path);
     if (source === null) throw new Error(`load reach: no parsed source for ${path}`);
-    for (const site of dynamicImportSites(source)) {
-      if (!site.eager) continue;
-      const target = specifierTarget(path, site.specifier);
-      if (target === null) reach(site.specifier, true);
+    reader.run(source);
+    for (const call of reader.drain()) {
+      const specifier = specifierOf(call);
+      const target = specifierTarget(reader.pathOf(call), specifier);
+      if (target === null) reach(specifier, true);
       else reach(target, !files.has(target));
     }
   }

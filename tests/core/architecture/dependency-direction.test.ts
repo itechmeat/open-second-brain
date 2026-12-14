@@ -76,7 +76,13 @@ import {
 } from "../../../scripts/boundaries/units.ts";
 import { catalogue, shim } from "../../helpers/boundaries-modules-fixture.ts";
 import { BOUNDARIES_TEMP_PREFIX, writeBoundariesTree } from "../../helpers/boundaries-tree.ts";
-import { dynamicImportSites, loadReach, specifierTarget } from "../../helpers/load-reach.ts";
+import { dynamicImportSites, loadReach } from "../../helpers/load-reach.ts";
+import {
+  exportedBinding,
+  moduleTarget,
+  specifierTarget,
+  WHOLE_MODULE,
+} from "../../helpers/module-bindings.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 
 const ROOT = resolve(import.meta.dir, "..", "..", "..");
@@ -738,8 +744,6 @@ const OWNERSHIP_CORRECTIONS: ReadonlyArray<{
   { path: "src/core/brain/near-duplicate.ts", original: "core/search", corrected: "core/text" },
 ];
 
-/** The name an import declaration takes when it binds no name of its own. */
-const WHOLE_MODULE = "*";
 const SIDE_EFFECT = "(side effect)";
 
 /** The import form of an export declaration with a specifier, which forwards the target. */
@@ -1525,9 +1529,9 @@ function takenNames(call: ts.CallExpression): ReadonlyArray<string> | null {
   return null;
 }
 
-/** Every literal dynamic import of a source file at `path`, with whether it is eager and what it takes. */
-function dynamicUses(path: string, source: ts.SourceFile): DynamicUse[] {
-  return dynamicImportSites(source).flatMap((site) => {
+/** Every literal dynamic import of the source file at `path`, with whether it is eager and what it takes. */
+function dynamicUses(path: string, sourceOf: (path: string) => ts.SourceFile | null): DynamicUse[] {
+  return dynamicImportSites(path, sourceOf).flatMap((site) => {
     const to = specifierTarget(path, site.specifier);
     return to === null ? [] : [{ from: path, to, eager: site.eager, names: takenNames(site.call) }];
   });
@@ -1575,8 +1579,7 @@ function entryVerdict(
   const eager: Pair[] = [];
   const misused: Array<Pair & { readonly names: ReadonlyArray<string> | null }> = [];
   for (const pair of present) {
-    const source = sourceOf(pair.from);
-    const uses = source === null ? [] : dynamicUses(pair.from, source);
+    const uses = sourceOf(pair.from) === null ? [] : dynamicUses(pair.from, sourceOf);
     for (const use of uses.filter((candidate) => candidate.to === pair.to)) {
       if (use.eager) eager.push({ from: use.from, to: use.to });
       if (use.names === null || use.names.some((name) => !pair.names.includes(name))) {
@@ -1709,8 +1712,31 @@ describe("the entry verdict on synthetic trees", () => {
         `const server = warm();\n` +
         `export async function call() {\n  return await server;\n}\n`,
     ],
+    [
+      "a method of a local object",
+      `const loaders = {\n  async server() {\n    return (await import("../mcp/server.ts")).MCPServer;\n  },\n};\n` +
+        `const server = loaders.server();\n` +
+        `export async function call() {\n  return await server;\n}\n`,
+    ],
   ])("a listed import inside %s invoked when dispatch loads is an eager load", (_form, text) => {
     expect(entryVerdictOf({ [DISPATCH]: text }, SERVER_ONLY)).toEqual({
+      ...CLEAN_ENTRIES,
+      eager: [{ from: DISPATCH, to: "src/mcp/server.ts" }],
+    });
+  });
+
+  test("a listed import inside a function that another file's function runs when dispatch loads is an eager load", () => {
+    const files = {
+      [DISPATCH]:
+        `import { warm } from "./warm.ts";\n` +
+        `export async function loadMcpServer() {\n  return (await import("../mcp/server.ts")).MCPServer;\n}\n` +
+        `const server = warm();\n` +
+        `export async function call() {\n  return await server;\n}\n`,
+      "src/cli/warm.ts":
+        `import { loadMcpServer } from "./dispatch.ts";\n` +
+        `export function warm() {\n  return loadMcpServer();\n}\n`,
+    };
+    expect(entryVerdictOf(files, SERVER_ONLY)).toEqual({
       ...CLEAN_ENTRIES,
       eager: [{ from: DISPATCH, to: "src/mcp/server.ts" }],
     });
@@ -1798,7 +1824,7 @@ describe("the entry units on the source tree", () => {
       "src/cli/dispatch.ts -> src/mcp/server.ts",
     ]);
     expect(DECISION_ONE_PAIRS.every((pair) => pair.removeWhen.length > 0)).toBe(true);
-    const uses = dynamicUses(DISPATCH, tree.sourceOf(DISPATCH)!).filter((use) =>
+    const uses = dynamicUses(DISPATCH, tree.sourceOf).filter((use) =>
       DECISION_ONE_PAIRS.some((pair) => pair.to === use.to),
     );
     expect(uses.map(({ to, names }) => `${to} ${(names ?? []).join(",")}`).toSorted()).toEqual([
@@ -1900,103 +1926,6 @@ interface Forward {
 /** Where a name is declared that no file in reach declares. */
 const UNRESOLVED = "(unresolved)";
 
-/** The file or package a module specifier of `path` names, or `null` when there is none. */
-function moduleTarget(path: string, specifier: ts.Expression | undefined): string | null {
-  if (specifier === undefined || !ts.isStringLiteralLike(specifier)) return null;
-  return specifierTarget(path, specifier.text) ?? specifier.text;
-}
-
-/** Whether `statement` declares `name` with an export modifier. */
-function declaresExported(statement: ts.Statement, name: string): boolean {
-  const modifiers = ts.canHaveModifiers(statement) ? (ts.getModifiers(statement) ?? []) : [];
-  if (!modifiers.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)) return false;
-  if (ts.isVariableStatement(statement)) {
-    return statement.declarationList.declarations.some(
-      (declaration) => ts.isIdentifier(declaration.name) && declaration.name.text === name,
-    );
-  }
-  return (
-    (ts.isFunctionDeclaration(statement) ||
-      ts.isClassDeclaration(statement) ||
-      ts.isInterfaceDeclaration(statement) ||
-      ts.isTypeAliasDeclaration(statement) ||
-      ts.isEnumDeclaration(statement)) &&
-    statement.name?.text === name
-  );
-}
-
-/** The module and the name a local binding of `source` is imported as, or `null` for a local declaration. */
-function importedBinding(
-  path: string,
-  source: ts.SourceFile,
-  local: string,
-): { readonly from: string; readonly name: string } | null {
-  for (const statement of source.statements) {
-    if (!ts.isImportDeclaration(statement) || statement.importClause === undefined) continue;
-    const from = moduleTarget(path, statement.moduleSpecifier);
-    if (from === null) continue;
-    const clause = statement.importClause;
-    if (clause.name?.text === local) return { from, name: "default" };
-    const bindings = clause.namedBindings;
-    if (bindings === undefined) continue;
-    if (ts.isNamespaceImport(bindings)) {
-      if (bindings.name.text === local) return { from, name: WHOLE_MODULE };
-      continue;
-    }
-    const element = bindings.elements.find((candidate) => candidate.name.text === local);
-    if (element !== undefined) return { from, name: (element.propertyName ?? element.name).text };
-  }
-  return null;
-}
-
-/**
- * The file or package that declares what `path` exports as `name`,
- * followed through every re-export, imported binding, alias and
- * `export *`, or `null` when nothing in reach declares it.
- */
-function exportedDeclaration(
-  path: string,
-  name: string,
-  sourceOf: (path: string) => ts.SourceFile | null,
-  seen: Set<string>,
-): string | null {
-  const key = JSON.stringify([path, name]);
-  if (seen.has(key)) return null;
-  seen.add(key);
-  const source = sourceOf(path);
-  // A package, or a file outside the parsed sources, declares what it exports.
-  if (source === null) return path;
-  const stars: string[] = [];
-  for (const statement of source.statements) {
-    if (declaresExported(statement, name)) return path;
-    if (!ts.isExportDeclaration(statement)) continue;
-    const from = moduleTarget(path, statement.moduleSpecifier);
-    const clause = statement.exportClause;
-    if (clause === undefined) {
-      if (from !== null) stars.push(from);
-      continue;
-    }
-    if (ts.isNamespaceExport(clause)) {
-      if (clause.name.text === name) return from ?? path;
-      continue;
-    }
-    const element = clause.elements.find((candidate) => candidate.name.text === name);
-    if (element === undefined) continue;
-    const original = (element.propertyName ?? element.name).text;
-    if (from !== null) return exportedDeclaration(from, original, sourceOf, seen);
-    const imported = importedBinding(path, source, original);
-    if (imported === null) return path;
-    return imported.name === WHOLE_MODULE
-      ? imported.from
-      : exportedDeclaration(imported.from, imported.name, sourceOf, seen);
-  }
-  for (const star of stars) {
-    const found = exportedDeclaration(star, name, sourceOf, seen);
-    if (found !== null) return found;
-  }
-  return null;
-}
-
 /**
  * The names `door` exports that a file outside `unitDir` declares, each
  * resolved to its declaration through every hop, so that an intermediate
@@ -2016,7 +1945,7 @@ function forwardsOutside(
     if (clause === undefined || !ts.isNamedExports(clause)) continue;
     for (const element of clause.elements) {
       const name = element.name.text;
-      const declaredIn = exportedDeclaration(door, name, sourceOf, new Set()) ?? UNRESOLVED;
+      const declaredIn = exportedBinding(door, name, sourceOf)?.path ?? UNRESOLVED;
       if (!declaredIn.startsWith(unitDir)) out.push({ name, declaredIn });
     }
   }
@@ -2062,7 +1991,7 @@ describe("the serving door on the source tree", () => {
 
   test("each lazy operation is a literal dynamic import inside a function, and the leaves import nothing statically", () => {
     for (const leaf of SERVING_LEAVES) {
-      const uses = dynamicUses(leaf, tree.sourceOf(leaf)!);
+      const uses = dynamicUses(leaf, tree.sourceOf);
       expect(uses.length).toBeGreaterThan(0);
       expect(uses.filter((use) => use.eager)).toEqual([]);
       expect(
@@ -2183,6 +2112,67 @@ describe("the door rules on synthetic trees", () => {
       "src/core/serving/light.ts": light,
     });
     expect(loadReach(tree.graph, SERVING_DOOR, tree.sourceOf).has("node:net")).toBe(true);
+  });
+
+  test.each([
+    ["a function called by name", `import { warmNet } from "./warm.ts";\nwarmNet();\n`],
+    ["a function under an alias", `import { warmNet as heat } from "./warm.ts";\nheat();\n`],
+    [
+      "a function bound to a local name",
+      `import { warmNet } from "./warm.ts";\nconst heat = warmNet;\nheat();\n`,
+    ],
+    ["a function through a re-export", `import { heat } from "./relay.ts";\nheat();\n`],
+    ["a default export", `import warm from "./warm.ts";\nwarm();\n`],
+    ["a member of a namespace import", `import * as warm from "./warm.ts";\nwarm.warmNet();\n`],
+    ["a method of an exported object", `import { warmer } from "./warm.ts";\nwarmer.net();\n`],
+    ["a class constructed by name", `import { Warm } from "./warm.ts";\nvoid new Warm();\n`],
+  ])(
+    "a dynamic import in a function another reached file exports, run at load, is found: %s",
+    (_form, call) => {
+      const tree = sourcedGraphOf({
+        "src/core/serving/index.ts": `export { light } from "./light.ts";\n`,
+        "src/core/serving/light.ts": `${call}export const light = 1;\n`,
+        "src/core/serving/relay.ts": `export { warmNet as heat } from "./warm.ts";\n`,
+        "src/core/serving/warm.ts":
+          `export function warmNet(): void {\n  void import("node:net");\n}\n` +
+          `export default warmNet;\nexport const warmer = { net: warmNet };\n` +
+          `export class Warm {\n  constructor() {\n    warmNet();\n  }\n}\n`,
+      });
+      expect(loadReach(tree.graph, SERVING_DOOR, tree.sourceOf).has("node:net")).toBe(true);
+    },
+  );
+
+  test.each([
+    [
+      "a method of a local object",
+      `const warm = { net(): void { void import("node:net"); } };\nwarm.net();\n`,
+    ],
+    [
+      "a static method of a local class",
+      `class Warm {\n  static net(): void {\n    void import("node:net");\n  }\n}\nWarm.net();\n`,
+    ],
+  ])("a dynamic import in a method called at load is found: %s", (_form, light) => {
+    const tree = sourcedGraphOf({
+      "src/core/serving/index.ts": `export { light } from "./light.ts";\n`,
+      "src/core/serving/light.ts": `${light}export const light = 1;\n`,
+    });
+    expect(loadReach(tree.graph, SERVING_DOOR, tree.sourceOf).has("node:net")).toBe(true);
+  });
+
+  test("a function another reached file exports, called only inside a function, is not run at load", () => {
+    const tree = sourcedGraphOf({
+      "src/core/serving/index.ts": `export { light } from "./light.ts";\n`,
+      "src/core/serving/light.ts":
+        `import { warmNet } from "./warm.ts";\nimport * as warm from "./warm.ts";\n` +
+        `export const light = (): void => {\n  warmNet();\n  warm.warmNet();\n};\n`,
+      "src/core/serving/warm.ts": `export function warmNet(): void {\n  void import("node:net");\n}\n`,
+    });
+    const reached = loadReach(tree.graph, SERVING_DOOR, tree.sourceOf);
+    // The walk reached the exporting file: a blind walk fails here.
+    expect([reached.has("src/core/serving/warm.ts"), reached.has("node:net")]).toEqual([
+      true,
+      false,
+    ]);
   });
 
   test("a forward through a second hop, an imported binding or an alias is resolved to its declaration", () => {
