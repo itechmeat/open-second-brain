@@ -1,0 +1,860 @@
+[
+  {
+    "name": "valid inline",
+    "input": {
+      "v": 1,
+      "id": "01HZX5K6V3N1A2B3C4D5E6F7G8",
+      "hlc": "1700000000000.0",
+      "device": "laptop-1",
+      "agent": "agent",
+      "kind": "note-set",
+      "scope": null,
+      "topic": null,
+      "sum": "e4db4053eb8124c3144499179f68a7bc64270ab28c249e67e30bdecb3eb5d2ab",
+      "body": {
+        "text": "a short note",
+        "n": 3,
+        "nested": {
+          "b": 1,
+          "a": [1, 2]
+        }
+      }
+    },
+    "verdict": {
+      "ok": true
+    }
+  },
+  {
+    "name": "valid with scope and topic",
+    "input": {
+      "v": 1,
+      "id": "01HZX5K6V3N1A2B3C4D5E6F7G8",
+      "hlc": "1700000000000.0",
+      "device": "laptop-1",
+      "agent": "agent",
+      "kind": "note-set",
+      "scope": "project",
+      "topic": "01HZX5K6V3N1A2B3C4D5E6F7G9",
+      "sum": "e4db4053eb8124c3144499179f68a7bc64270ab28c249e67e30bdecb3eb5d2ab",
+      "body": {
+        "text": "a short note",
+        "n": 3,
+        "nested": {
+          "b": 1,
+          "a": [1, 2]
+        }
+      }
+    },
+    "verdict": {
+      "ok": true
+    }
+  },
+  {
+    "name": "valid blob reference",
+    "input": {
+      "v": 1,
+      "id": "01HZX5K6V3N1A2B3C4D5E6F7G8",
+      "hlc": "1700000000000.0",
+      "device": "laptop-1",
+      "agent": "agent",
+      "kind": "note-set",
+      "scope": null,
+      "topic": null,
+      "sum": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "body": {
+        "$blob": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "bytes": 120
+      }
+    },
+    "verdict": {
+      "ok": true
+    }
+  },
+  {
+    "name": "blob reference not matching sum",
+    "input": {
+      "v": 1,
+      "id": "01HZX5K6V3N1A2B3C4D5E6F7G8",
+      "hlc": "1700000000000.0",
+      "device": "laptop-1",
+      "agent": "agent",
+      "kind": "note-set",
+      "scope": null,
+      "topic": null,
+      "sum": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "body": {
+        "$blob": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "bytes": 120
+      }
+    },
+    "verdict": {
+      "ok": false,
+      "reason": "checksum mismatch: blob reference does not match sum"
+    }
+  },
+  {
+    "name": "not an object",
+    "input": [1, 2],
+    "verdict": {
+      "ok": false,
+      "reason": "line is not a JSON object"
+    }
+  },
+  {
+    "name": "null",
+    "input": null,
+    "verdict": {
+      "ok": false,
+      "reason": "line is not a JSON object"
+    }
+  },
+  {
+    "name": "string",
+    "input": "x",
+    "verdict": {
+      "ok": false,
+      "reason": "line is not a JSON object"
+    }
+  },
+  {
+    "name": "missing v",
+    "input": {
+      "id": "01HZX5K6V3N1A2B3C4D5E6F7G8",
+      "hlc": "1700000000000.0",
+      "device": "laptop-1",
+      "agent": "agent",
+      "kind": "note-set",
+      "scope": null,
+      "topic": null,
+      "sum": "e4db4053eb8124c3144499179f68a7bc64270ab28c249e67e30bdecb3eb5d2ab",
+      "body": {
+        "text": "a short note",
+        "n": 3,
+        "nested": {
+          "b": 1,
+          "a": [1, 2]
+        }
+      }
+    },
+    "verdict": {
+      "ok": false,
+      "reason": "missing field \"v\""
+    }
+  },
+  {
+    "name": "missing body",
+    "input": {
+      "v": 1,
+      "id": "01HZX5K6V3N1A2B3C4D5E6F7G8",
+      "hlc": "1700000000000.0",
+      "device": "laptop-1",
+      "agent": "agent",
+      "kind": "note-set",
+      "scope": null,
+      "topic": null,
+      "sum": "e4db4053eb8124c3144499179f68a7bc64270ab28c249e67e30bdecb3eb5d2ab"
+    },
+    "verdict": {
+      "ok": false,
+      "reason": "missing field \"body\""
+    }
+  },
+  {
+    "name": "version zero",
+    "input": {
+      "v": 0,
+      "id": "01HZX5K6V3N1A2B3C4D5E6F7G8",
+      "hlc": "1700000000000.0",
+      "device": "laptop-1",
+      "agent": "agent",
+      "kind": "note-set",
+      "scope": null,
+      "topic": null,
+      "sum": "e4db4053eb8124c3144499179f68a7bc64270ab28c249e67e30bdecb3eb5d2ab",
+      "body": {
+        "text": "a short note",
+        "n": 3,
+        "nested": {
+          "b": 1,
+          "a": [1, 2]
+        }
+      }
+    },
+    "verdict": {
+      "ok": false,
+      "reason": "invalid version"
+    }
+  },
+  {
+    "name": "version not integer",
+    "input": {
+      "v": 1.5,
+      "id": "01HZX5K6V3N1A2B3C4D5E6F7G8",
+      "hlc": "1700000000000.0",
+      "device": "laptop-1",
+      "agent": "agent",
+      "kind": "note-set",
+      "scope": null,
+      "topic": null,
+      "sum": "e4db4053eb8124c3144499179f68a7bc64270ab28c249e67e30bdecb3eb5d2ab",
+      "body": {
+        "text": "a short note",
+        "n": 3,
+        "nested": {
+          "b": 1,
+          "a": [1, 2]
+        }
+      }
+    },
+    "verdict": {
+      "ok": false,
+      "reason": "invalid version"
+    }
+  },
+  {
+    "name": "unknown version",
+    "input": {
+      "v": 2,
+      "id": "01HZX5K6V3N1A2B3C4D5E6F7G8",
+      "hlc": "1700000000000.0",
+      "device": "laptop-1",
+      "agent": "agent",
+      "kind": "note-set",
+      "scope": null,
+      "topic": null,
+      "sum": "e4db4053eb8124c3144499179f68a7bc64270ab28c249e67e30bdecb3eb5d2ab",
+      "body": {
+        "text": "a short note",
+        "n": 3,
+        "nested": {
+          "b": 1,
+          "a": [1, 2]
+        }
+      }
+    },
+    "verdict": {
+      "ok": false,
+      "reason": "unknown format version 2",
+      "unknownVersion": 2
+    }
+  },
+  {
+    "name": "invalid id",
+    "input": {
+      "v": 1,
+      "id": "not-a-ulid",
+      "hlc": "1700000000000.0",
+      "device": "laptop-1",
+      "agent": "agent",
+      "kind": "note-set",
+      "scope": null,
+      "topic": null,
+      "sum": "e4db4053eb8124c3144499179f68a7bc64270ab28c249e67e30bdecb3eb5d2ab",
+      "body": {
+        "text": "a short note",
+        "n": 3,
+        "nested": {
+          "b": 1,
+          "a": [1, 2]
+        }
+      }
+    },
+    "verdict": {
+      "ok": false,
+      "reason": "invalid id"
+    }
+  },
+  {
+    "name": "lowercase id",
+    "input": {
+      "v": 1,
+      "id": "01hzx5k6v3n1a2b3c4d5e6f7g8",
+      "hlc": "1700000000000.0",
+      "device": "laptop-1",
+      "agent": "agent",
+      "kind": "note-set",
+      "scope": null,
+      "topic": null,
+      "sum": "e4db4053eb8124c3144499179f68a7bc64270ab28c249e67e30bdecb3eb5d2ab",
+      "body": {
+        "text": "a short note",
+        "n": 3,
+        "nested": {
+          "b": 1,
+          "a": [1, 2]
+        }
+      }
+    },
+    "verdict": {
+      "ok": false,
+      "reason": "invalid id"
+    }
+  },
+  {
+    "name": "invalid hlc",
+    "input": {
+      "v": 1,
+      "id": "01HZX5K6V3N1A2B3C4D5E6F7G8",
+      "hlc": "17.x",
+      "device": "laptop-1",
+      "agent": "agent",
+      "kind": "note-set",
+      "scope": null,
+      "topic": null,
+      "sum": "e4db4053eb8124c3144499179f68a7bc64270ab28c249e67e30bdecb3eb5d2ab",
+      "body": {
+        "text": "a short note",
+        "n": 3,
+        "nested": {
+          "b": 1,
+          "a": [1, 2]
+        }
+      }
+    },
+    "verdict": {
+      "ok": false,
+      "reason": "invalid hlc"
+    }
+  },
+  {
+    "name": "hlc not string",
+    "input": {
+      "v": 1,
+      "id": "01HZX5K6V3N1A2B3C4D5E6F7G8",
+      "hlc": 5,
+      "device": "laptop-1",
+      "agent": "agent",
+      "kind": "note-set",
+      "scope": null,
+      "topic": null,
+      "sum": "e4db4053eb8124c3144499179f68a7bc64270ab28c249e67e30bdecb3eb5d2ab",
+      "body": {
+        "text": "a short note",
+        "n": 3,
+        "nested": {
+          "b": 1,
+          "a": [1, 2]
+        }
+      }
+    },
+    "verdict": {
+      "ok": false,
+      "reason": "invalid hlc"
+    }
+  },
+  {
+    "name": "invalid device",
+    "input": {
+      "v": 1,
+      "id": "01HZX5K6V3N1A2B3C4D5E6F7G8",
+      "hlc": "1700000000000.0",
+      "device": "Laptop",
+      "agent": "agent",
+      "kind": "note-set",
+      "scope": null,
+      "topic": null,
+      "sum": "e4db4053eb8124c3144499179f68a7bc64270ab28c249e67e30bdecb3eb5d2ab",
+      "body": {
+        "text": "a short note",
+        "n": 3,
+        "nested": {
+          "b": 1,
+          "a": [1, 2]
+        }
+      }
+    },
+    "verdict": {
+      "ok": false,
+      "reason": "invalid device"
+    }
+  },
+  {
+    "name": "sync-conflict device",
+    "input": {
+      "v": 1,
+      "id": "01HZX5K6V3N1A2B3C4D5E6F7G8",
+      "hlc": "1700000000000.0",
+      "device": "sync-conflict-x",
+      "agent": "agent",
+      "kind": "note-set",
+      "scope": null,
+      "topic": null,
+      "sum": "e4db4053eb8124c3144499179f68a7bc64270ab28c249e67e30bdecb3eb5d2ab",
+      "body": {
+        "text": "a short note",
+        "n": 3,
+        "nested": {
+          "b": 1,
+          "a": [1, 2]
+        }
+      }
+    },
+    "verdict": {
+      "ok": false,
+      "reason": "invalid device"
+    }
+  },
+  {
+    "name": "long device",
+    "input": {
+      "v": 1,
+      "id": "01HZX5K6V3N1A2B3C4D5E6F7G8",
+      "hlc": "1700000000000.0",
+      "device": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "agent": "agent",
+      "kind": "note-set",
+      "scope": null,
+      "topic": null,
+      "sum": "e4db4053eb8124c3144499179f68a7bc64270ab28c249e67e30bdecb3eb5d2ab",
+      "body": {
+        "text": "a short note",
+        "n": 3,
+        "nested": {
+          "b": 1,
+          "a": [1, 2]
+        }
+      }
+    },
+    "verdict": {
+      "ok": false,
+      "reason": "invalid device"
+    }
+  },
+  {
+    "name": "empty agent",
+    "input": {
+      "v": 1,
+      "id": "01HZX5K6V3N1A2B3C4D5E6F7G8",
+      "hlc": "1700000000000.0",
+      "device": "laptop-1",
+      "agent": " ",
+      "kind": "note-set",
+      "scope": null,
+      "topic": null,
+      "sum": "e4db4053eb8124c3144499179f68a7bc64270ab28c249e67e30bdecb3eb5d2ab",
+      "body": {
+        "text": "a short note",
+        "n": 3,
+        "nested": {
+          "b": 1,
+          "a": [1, 2]
+        }
+      }
+    },
+    "verdict": {
+      "ok": false,
+      "reason": "invalid agent"
+    }
+  },
+  {
+    "name": "two-line agent",
+    "input": {
+      "v": 1,
+      "id": "01HZX5K6V3N1A2B3C4D5E6F7G8",
+      "hlc": "1700000000000.0",
+      "device": "laptop-1",
+      "agent": "a\nb",
+      "kind": "note-set",
+      "scope": null,
+      "topic": null,
+      "sum": "e4db4053eb8124c3144499179f68a7bc64270ab28c249e67e30bdecb3eb5d2ab",
+      "body": {
+        "text": "a short note",
+        "n": 3,
+        "nested": {
+          "b": 1,
+          "a": [1, 2]
+        }
+      }
+    },
+    "verdict": {
+      "ok": false,
+      "reason": "invalid agent"
+    }
+  },
+  {
+    "name": "long agent",
+    "input": {
+      "v": 1,
+      "id": "01HZX5K6V3N1A2B3C4D5E6F7G8",
+      "hlc": "1700000000000.0",
+      "device": "laptop-1",
+      "agent": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "kind": "note-set",
+      "scope": null,
+      "topic": null,
+      "sum": "e4db4053eb8124c3144499179f68a7bc64270ab28c249e67e30bdecb3eb5d2ab",
+      "body": {
+        "text": "a short note",
+        "n": 3,
+        "nested": {
+          "b": 1,
+          "a": [1, 2]
+        }
+      }
+    },
+    "verdict": {
+      "ok": false,
+      "reason": "invalid agent"
+    }
+  },
+  {
+    "name": "invalid kind",
+    "input": {
+      "v": 1,
+      "id": "01HZX5K6V3N1A2B3C4D5E6F7G8",
+      "hlc": "1700000000000.0",
+      "device": "laptop-1",
+      "agent": "agent",
+      "kind": "Note",
+      "scope": null,
+      "topic": null,
+      "sum": "e4db4053eb8124c3144499179f68a7bc64270ab28c249e67e30bdecb3eb5d2ab",
+      "body": {
+        "text": "a short note",
+        "n": 3,
+        "nested": {
+          "b": 1,
+          "a": [1, 2]
+        }
+      }
+    },
+    "verdict": {
+      "ok": false,
+      "reason": "invalid kind"
+    }
+  },
+  {
+    "name": "empty scope",
+    "input": {
+      "v": 1,
+      "id": "01HZX5K6V3N1A2B3C4D5E6F7G8",
+      "hlc": "1700000000000.0",
+      "device": "laptop-1",
+      "agent": "agent",
+      "kind": "note-set",
+      "scope": "",
+      "topic": null,
+      "sum": "e4db4053eb8124c3144499179f68a7bc64270ab28c249e67e30bdecb3eb5d2ab",
+      "body": {
+        "text": "a short note",
+        "n": 3,
+        "nested": {
+          "b": 1,
+          "a": [1, 2]
+        }
+      }
+    },
+    "verdict": {
+      "ok": false,
+      "reason": "invalid scope"
+    }
+  },
+  {
+    "name": "invalid topic",
+    "input": {
+      "v": 1,
+      "id": "01HZX5K6V3N1A2B3C4D5E6F7G8",
+      "hlc": "1700000000000.0",
+      "device": "laptop-1",
+      "agent": "agent",
+      "kind": "note-set",
+      "scope": null,
+      "topic": "x",
+      "sum": "e4db4053eb8124c3144499179f68a7bc64270ab28c249e67e30bdecb3eb5d2ab",
+      "body": {
+        "text": "a short note",
+        "n": 3,
+        "nested": {
+          "b": 1,
+          "a": [1, 2]
+        }
+      }
+    },
+    "verdict": {
+      "ok": false,
+      "reason": "invalid topic"
+    }
+  },
+  {
+    "name": "invalid sum",
+    "input": {
+      "v": 1,
+      "id": "01HZX5K6V3N1A2B3C4D5E6F7G8",
+      "hlc": "1700000000000.0",
+      "device": "laptop-1",
+      "agent": "agent",
+      "kind": "note-set",
+      "scope": null,
+      "topic": null,
+      "sum": "abc",
+      "body": {
+        "text": "a short note",
+        "n": 3,
+        "nested": {
+          "b": 1,
+          "a": [1, 2]
+        }
+      }
+    },
+    "verdict": {
+      "ok": false,
+      "reason": "invalid sum"
+    }
+  },
+  {
+    "name": "body array",
+    "input": {
+      "v": 1,
+      "id": "01HZX5K6V3N1A2B3C4D5E6F7G8",
+      "hlc": "1700000000000.0",
+      "device": "laptop-1",
+      "agent": "agent",
+      "kind": "note-set",
+      "scope": null,
+      "topic": null,
+      "sum": "e4db4053eb8124c3144499179f68a7bc64270ab28c249e67e30bdecb3eb5d2ab",
+      "body": []
+    },
+    "verdict": {
+      "ok": false,
+      "reason": "invalid body"
+    }
+  },
+  {
+    "name": "body too deep",
+    "input": {
+      "v": 1,
+      "id": "01HZX5K6V3N1A2B3C4D5E6F7G8",
+      "hlc": "1700000000000.0",
+      "device": "laptop-1",
+      "agent": "agent",
+      "kind": "note-set",
+      "scope": null,
+      "topic": null,
+      "sum": "e4db4053eb8124c3144499179f68a7bc64270ab28c249e67e30bdecb3eb5d2ab",
+      "body": {
+        "k": {
+          "k": {
+            "k": {
+              "k": {
+                "k": {
+                  "k": {
+                    "k": {
+                      "k": {
+                        "k": {
+                          "k": {
+                            "k": {
+                              "k": {
+                                "k": {
+                                  "k": {
+                                    "k": {
+                                      "k": {
+                                        "k": {
+                                          "k": {
+                                            "k": {
+                                              "k": {
+                                                "k": {
+                                                  "k": {
+                                                    "k": {
+                                                      "k": {
+                                                        "k": {
+                                                          "k": {
+                                                            "k": {
+                                                              "k": {
+                                                                "k": {
+                                                                  "k": {
+                                                                    "k": {
+                                                                      "k": {
+                                                                        "k": {
+                                                                          "k": {
+                                                                            "k": {
+                                                                              "k": {
+                                                                                "k": {
+                                                                                  "k": {
+                                                                                    "k": {
+                                                                                      "k": {
+                                                                                        "k": {
+                                                                                          "k": {
+                                                                                            "k": {
+                                                                                              "k": {
+                                                                                                "k": {
+                                                                                                  "k": {
+                                                                                                    "k": {
+                                                                                                      "k": {
+                                                                                                        "k": {
+                                                                                                          "k": {
+                                                                                                            "k": {
+                                                                                                              "k": {
+                                                                                                                "k": {
+                                                                                                                  "k": {
+                                                                                                                    "k": {
+                                                                                                                      "k": {
+                                                                                                                        "k": {
+                                                                                                                          "k": {
+                                                                                                                            "k": {
+                                                                                                                              "k": {
+                                                                                                                                "k": {
+                                                                                                                                  "k": {
+                                                                                                                                    "k": {
+                                                                                                                                      "k": {
+                                                                                                                                        "k": {
+                                                                                                                                          "k": {
+                                                                                                                                            "k": {
+                                                                                                                                              "k": {
+                                                                                                                                                "k": {
+                                                                                                                                                  "k": {}
+                                                                                                                                                }
+                                                                                                                                              }
+                                                                                                                                            }
+                                                                                                                                          }
+                                                                                                                                        }
+                                                                                                                                      }
+                                                                                                                                    }
+                                                                                                                                  }
+                                                                                                                                }
+                                                                                                                              }
+                                                                                                                            }
+                                                                                                                          }
+                                                                                                                        }
+                                                                                                                      }
+                                                                                                                    }
+                                                                                                                  }
+                                                                                                                }
+                                                                                                              }
+                                                                                                            }
+                                                                                                          }
+                                                                                                        }
+                                                                                                      }
+                                                                                                    }
+                                                                                                  }
+                                                                                                }
+                                                                                              }
+                                                                                            }
+                                                                                          }
+                                                                                        }
+                                                                                      }
+                                                                                    }
+                                                                                  }
+                                                                                }
+                                                                              }
+                                                                            }
+                                                                          }
+                                                                        }
+                                                                      }
+                                                                    }
+                                                                  }
+                                                                }
+                                                              }
+                                                            }
+                                                          }
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "verdict": {
+      "ok": false,
+      "reason": "body nests deeper than 64 levels"
+    }
+  },
+  {
+    "name": "checksum mismatch",
+    "input": {
+      "v": 1,
+      "id": "01HZX5K6V3N1A2B3C4D5E6F7G8",
+      "hlc": "1700000000000.0",
+      "device": "laptop-1",
+      "agent": "agent",
+      "kind": "note-set",
+      "scope": null,
+      "topic": null,
+      "sum": "0000000000000000000000000000000000000000000000000000000000000000",
+      "body": {
+        "text": "a short note",
+        "n": 3,
+        "nested": {
+          "b": 1,
+          "a": [1, 2]
+        }
+      }
+    },
+    "verdict": {
+      "ok": false,
+      "reason": "checksum mismatch"
+    }
+  },
+  {
+    "name": "reordered body keys",
+    "input": {
+      "v": 1,
+      "id": "01HZX5K6V3N1A2B3C4D5E6F7G8",
+      "hlc": "1700000000000.0",
+      "device": "laptop-1",
+      "agent": "agent",
+      "kind": "note-set",
+      "scope": null,
+      "topic": null,
+      "sum": "e4db4053eb8124c3144499179f68a7bc64270ab28c249e67e30bdecb3eb5d2ab",
+      "body": {
+        "nested": {
+          "a": [1, 2],
+          "b": 1
+        },
+        "n": 3,
+        "text": "a short note"
+      }
+    },
+    "verdict": {
+      "ok": true
+    }
+  },
+  {
+    "name": "extra field",
+    "input": {
+      "v": 1,
+      "id": "01HZX5K6V3N1A2B3C4D5E6F7G8",
+      "hlc": "1700000000000.0",
+      "device": "laptop-1",
+      "agent": "agent",
+      "kind": "note-set",
+      "scope": null,
+      "topic": null,
+      "sum": "e4db4053eb8124c3144499179f68a7bc64270ab28c249e67e30bdecb3eb5d2ab",
+      "body": {
+        "text": "a short note",
+        "n": 3,
+        "nested": {
+          "b": 1,
+          "a": [1, 2]
+        }
+      },
+      "extra": true
+    },
+    "verdict": {
+      "ok": true
+    }
+  }
+]

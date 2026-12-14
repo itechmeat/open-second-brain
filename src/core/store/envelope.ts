@@ -19,6 +19,10 @@
  * `{ "$blob": <sha256>, "bytes": <n> }` whose hash equals `sum`: the blob
  * file is named by the hash of its content, and its content is the
  * canonical JSON of the body. See `blobs.ts`.
+ *
+ * The verification rules, the record shape and the fold order live in the
+ * store engine (`src/core/store-engine/`) and are re-exported here by
+ * name; this file keeps the writer's side: building a record from input.
  */
 
 import { isValidDeviceId } from "../config.ts";
@@ -26,29 +30,18 @@ import { canonicalJson, sha256Hex } from "../integrity/digest.ts";
 import {
   BLOB_REF_BYTES_KEY,
   BLOB_REF_KEY,
-  ENVELOPE_FIELDS,
   STORE_BODY_MAX_DEPTH,
   STORE_FORMAT_VERSION,
 } from "./constants.ts";
-import { compareHlc, formatHlc, parseHlc, type Hlc } from "./hlc.ts";
-import { isUlid, newUlid } from "./ulid.ts";
-
-/** A JSON object body. */
-export type RecordBody = { readonly [key: string]: unknown };
-
-/** One stored record, exactly as it appears on a line. */
-export interface StoreRecord {
-  readonly v: number;
-  readonly id: string;
-  readonly hlc: string;
-  readonly device: string;
-  readonly agent: string;
-  readonly kind: string;
-  readonly scope: string | null;
-  readonly topic: string | null;
-  readonly sum: string;
-  readonly body: RecordBody;
-}
+import {
+  EnvelopeError,
+  type Hlc,
+  type RecordBody,
+  type StoreRecord,
+  formatHlc,
+  isUlid,
+} from "../store-engine/index.ts";
+import { newUlid } from "./ulid.ts";
 
 /** What a writer supplies; the id, version and checksum are derived. */
 export interface RecordInput {
@@ -63,18 +56,9 @@ export interface RecordInput {
   readonly id?: string;
 }
 
-/** A refusal to build a record from invalid input. */
-export class EnvelopeError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "EnvelopeError";
-  }
-}
-
 /** Record kinds: lowercase words joined by hyphens. */
 export const RECORD_KIND_RE = /^[a-z][a-z0-9-]{0,63}$/;
 const MAX_LABEL_LENGTH = 200;
-const SHA256_RE = /^[0-9a-f]{64}$/;
 
 /** Canonical JSON text of a body: what `sum` hashes and what a blob holds. */
 export function canonicalBodyText(body: RecordBody): string {
@@ -194,68 +178,10 @@ export function buildRecord(input: RecordInput): StoreRecord {
   };
 }
 
-/**
- * The version of the rules {@link verifyEnvelope} judges a line by: the
- * fields and their shapes, the checksum over the body's canonical JSON
- * (`integrity/digest.ts`), and the helpers they call. A memory of lines
- * found valid (`verified-prefixes.ts`) is kept across releases under this
- * version and the store format version, and only under them, so bump it
- * with any change that could judge a line differently.
- * `tests/core/store/envelope-rules-pin.test.ts` pins the source of every
- * part of the check and fails until it is bumped.
- */
-export const ENVELOPE_RULES_VERSION = 1;
-
-/** Outcome of {@link verifyEnvelope}. */
-export type EnvelopeCheck =
-  | { readonly ok: true; readonly record: StoreRecord }
-  | { readonly ok: false; readonly reason: string; readonly unknownVersion?: number };
-
-const fail = (reason: string): EnvelopeCheck => ({ ok: false, reason });
-
-/**
- * Verify a parsed line: every field present with the right shape, a
- * known version, and a checksum that matches the body (for a blob
- * reference, a reference whose hash equals `sum`; the blob itself is
- * checked when it is read). A version newer than this build understands
- * is reported with `unknownVersion` so the caller can skip it apart from
- * corruption.
- */
-export function verifyEnvelope(value: unknown): EnvelopeCheck {
-  if (!isPlainObject(value)) return fail("line is not a JSON object");
-  for (const field of ENVELOPE_FIELDS) {
-    if (!(field in value)) return fail(`missing field "${field}"`);
-  }
-  const v = value["v"];
-  if (typeof v !== "number" || !Number.isSafeInteger(v) || v < 1) return fail("invalid version");
-  if (v !== STORE_FORMAT_VERSION) {
-    return { ok: false, reason: `unknown format version ${v}`, unknownVersion: v };
-  }
-  const { id, hlc, device, agent, kind, scope, topic, sum, body } = value;
-  if (!isUlid(id)) return fail("invalid id");
-  if (typeof hlc !== "string" || parseHlc(hlc) === null) return fail("invalid hlc");
-  if (typeof device !== "string" || !isValidDeviceId(device)) return fail("invalid device");
-  if (labelProblem(agent) !== null) return fail("invalid agent");
-  if (typeof kind !== "string" || !RECORD_KIND_RE.test(kind)) return fail("invalid kind");
-  if (scope !== null && labelProblem(scope) !== null) return fail("invalid scope");
-  if (topic !== null && !isUlid(topic)) return fail("invalid topic");
-  if (typeof sum !== "string" || !SHA256_RE.test(sum)) return fail("invalid sum");
-  if (!isPlainObject(body)) return fail("invalid body");
-  if (bodyTooDeep(body)) return fail(BODY_TOO_DEEP_REASON);
-  if (isBlobRef(body)) {
-    if (body[BLOB_REF_KEY] !== sum)
-      return fail("checksum mismatch: blob reference does not match sum");
-  } else if (bodyChecksum(body) !== sum) {
-    return fail("checksum mismatch");
-  }
-  return { ok: true, record: value as unknown as StoreRecord };
-}
-
-/** Fold order (design D3): hlc, then device id, then record id. */
-export function compareRecords(a: StoreRecord, b: StoreRecord): number {
-  const byClock = compareHlc(parseHlc(a.hlc)!, parseHlc(b.hlc)!);
-  if (byClock !== 0) return byClock;
-  if (a.device !== b.device) return a.device < b.device ? -1 : 1;
-  if (a.id !== b.id) return a.id < b.id ? -1 : 1;
-  return 0;
-}
+export {
+  compareRecords,
+  ENVELOPE_RULES_VERSION,
+  EnvelopeError,
+  verifyEnvelope,
+} from "../store-engine/index.ts";
+export type { EnvelopeCheck, RecordBody, StoreRecord } from "../store-engine/index.ts";

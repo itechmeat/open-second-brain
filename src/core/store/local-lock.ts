@@ -52,6 +52,10 @@ import {
   lockWaitAllowanceNote,
   spendLockWait,
 } from "../lock-wait-allowance.ts";
+import { LockBusyError } from "../store-engine/index.ts";
+
+/** The store engine's error class, re-exported by name so both interfaces share one constructor. */
+export { LockBusyError };
 
 /** Age after which a lock directory counts as abandoned by a crashed holder. */
 export const STORE_LOCK_STALE_MS = 60_000;
@@ -164,23 +168,6 @@ export function storeLockWaitMs(): number {
       ? configured
       : Math.max(configured, background.budgetMs ?? BACKGROUND_LOCK_WAIT_MS);
   return cap === null ? wait : Math.min(wait, cap);
-}
-
-/**
- * A store lock that stayed held past its wait. `holder` names who holds
- * it when the lock records that (`null` when it does not).
- */
-export class LockBusyError extends Error {
-  readonly code = "ELOCKED";
-  readonly path: string;
-  readonly holder: string | null;
-
-  constructor(message: string, path: string, holder: string | null, cause: unknown) {
-    super(message, { cause });
-    this.name = "LockBusyError";
-    this.path = path;
-    this.holder = holder;
-  }
 }
 
 /** Whether `err` is a store lock that stayed busy past its wait. */

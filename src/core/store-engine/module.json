@@ -1,0 +1,12 @@
+{
+  "layer": "storage",
+  "tier": 2,
+  "allow": ["core/fs", "core/integrity"],
+  "forbidExternal": ["node:child_process"],
+  "exceptions": [
+    {
+      "imports": "core/store/constants.ts",
+      "until": "this file is claimed into this module"
+    }
+  ]
+}

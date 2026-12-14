@@ -21,7 +21,6 @@ import { INDEX_REVISION_STATE_KEY } from "../../../src/core/search/store/state.t
 import type { ResolvedSearchConfig } from "../../../src/core/search/types.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
-import * as blobs from "../../../src/core/store/blobs.ts";
 import { buildRecord, type StoreRecord } from "../../../src/core/store/envelope.ts";
 import { blobPath, partitionDir, shardPath } from "../../../src/core/store/store-paths.ts";
 import {
@@ -277,15 +276,23 @@ describe("catch-up races", () => {
     const bytes = fs.readFileSync(blob);
     fs.rmSync(blob);
     // The sync tool delivers the blob right after the pass's last look for
-    // it (the shard read looks first, the pending-body loop last).
-    const original = blobs.readBlob;
+    // it (the shard read looks first, the pending-body loop last). Every
+    // blob read looks at the path before it opens it, so the looks are
+    // counted at the file system.
+    const realLstat = fs.lstatSync;
     let looks = 0;
-    const read = spyOn(blobs, "readBlob").mockImplementation((root, sha) => {
-      const answer = original(root, sha);
-      looks += 1;
-      if (looks === 2) fs.writeFileSync(blob, bytes);
-      return answer;
-    });
+    const read = spyOn(fs, "lstatSync").mockImplementation(((
+      ...args: Parameters<typeof realLstat>
+    ) => {
+      try {
+        return realLstat(...args);
+      } finally {
+        if (String(args[0]) === blob) {
+          looks += 1;
+          if (looks === 2) fs.writeFileSync(blob, bytes);
+        }
+      }
+    }) as typeof realLstat);
     try {
       expect((await catchUpBrainStore(config)).completed).toBe(0);
     } finally {

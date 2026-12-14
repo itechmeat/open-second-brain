@@ -60,10 +60,15 @@ function standIn(answer: (call: CheckerCall, index: number) => Behaviour) {
   return { calls, checker };
 }
 
-/** The behaviour a correct sample and a correct pulse protocol have. */
+/**
+ * The behaviour a correct sample, a correct pulse protocol and a correct
+ * store append model have. The store's out-of-assumption control
+ * `concurrentStampsStale` is named apart from its single-rule controls.
+ */
 const EXPECTED_WORDS = (call: CheckerCall): Behaviour =>
   call.name === "neverHeld" ||
   call.main === "unguardedClaim" ||
+  call.main === "concurrentStampsStale" ||
   call.main.endsWith(CONTROL_MODULE_SUFFIX) ||
   call.name.endsWith(WITNESS_NAME_SUFFIX)
     ? "FAIL"
@@ -378,6 +383,54 @@ const SAMPLE_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
   ["sample", "one-holder-witness", "witness", "neverHeld", 6, "FAIL", "FAIL"],
 ];
 
+/** The protocol of the store append model. */
+const STORE_APPEND_PROTOCOL = "store-append";
+
+/** The store append checks (`verification/store-append/checks.json`) as the runner reports them. */
+const STORE_APPEND_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
+  ["store-append", "unheldBatch", "invariant", "unheldBatch", 7, "PASS", "PASS"],
+  ["store-append", "unheldBatch-control", "control", "unheldBatch", 7, "FAIL", "FAIL"],
+  ["store-append", "unheldBatch-witness", "witness", "unheldBatchUnreached", 7, "FAIL", "FAIL"],
+  ["store-append", "restartStamps", "invariant", "restartStamps", 9, "PASS", "PASS"],
+  ["store-append", "restartStamps-control", "control", "restartStamps", 9, "FAIL", "FAIL"],
+  ["store-append", "restartStamps-witness", "witness", "restartStampsUnreached", 9, "FAIL", "FAIL"],
+  ["store-append", "concurrentStamps", "invariant", "concurrentStamps", 10, "PASS", "PASS"],
+  ["store-append", "concurrentStamps-control", "control", "concurrentStamps", 10, "FAIL", "FAIL"],
+  [
+    "store-append",
+    "concurrentStamps-assumption",
+    "control",
+    "concurrentStamps",
+    10,
+    "FAIL",
+    "FAIL",
+  ],
+  [
+    "store-append",
+    "concurrentStamps-witness",
+    "witness",
+    "concurrentStampsUnreached",
+    10,
+    "FAIL",
+    "FAIL",
+  ],
+  [
+    "store-append",
+    "concurrentStamps-takeover",
+    "witness",
+    "shardTakeoverUnreached",
+    10,
+    "FAIL",
+    "FAIL",
+  ],
+  ["store-append", "replyOrder", "invariant", "replyOrder", 7, "PASS", "PASS"],
+  ["store-append", "replyOrder-control", "control", "replyOrder", 7, "FAIL", "FAIL"],
+  ["store-append", "replyOrder-witness", "witness", "replyOrderUnreached", 7, "FAIL", "FAIL"],
+  ["store-append", "pendingBody", "invariant", "pendingBody", 5, "PASS", "PASS"],
+  ["store-append", "pendingBody-control", "control", "pendingBody", 5, "FAIL", "FAIL"],
+  ["store-append", "pendingBody-witness", "witness", "pendingBodyUnreached", 5, "FAIL", "FAIL"],
+];
+
 /** The pulse matrix (`tests/verification/pulse/matrix.ts`) as the runner reports it when every word is expected. */
 const PULSE_MATRIX_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = pulseMatrixChecks().map(
   (c) => [c.protocol, c.id, c.kind, c.name, c.maxSteps, c.expected, c.expected],
@@ -405,7 +458,10 @@ function discoveryMismatch(
   only: string | null,
   rows: ReadonlyArray<ReadonlyArray<string | number>>,
 ): string | null {
-  const expected = only === SAMPLE_PROTOCOL ? SAMPLE_ROWS : [...PULSE_MATRIX_ROWS, ...SAMPLE_ROWS];
+  const expected =
+    only === SAMPLE_PROTOCOL
+      ? SAMPLE_ROWS
+      : [...PULSE_MATRIX_ROWS, ...SAMPLE_ROWS, ...STORE_APPEND_ROWS];
   const actual = JSON.stringify(rows);
   return actual === JSON.stringify(expected)
     ? null
@@ -419,7 +475,7 @@ describe("the real sample", () => {
       readFileSync(join(REPO_ROOT, "verification", "sample", name), "utf8"),
     ]);
 
-  test("all protocols give every pulse triple then the sample, --only sample the sample alone", async () => {
+  test("all protocols give every pulse triple, the sample, then the store append checks, --only sample the sample alone", async () => {
     for (const only of [null, SAMPLE_PROTOCOL] as const) {
       const result = await run(only === null ? [] : ["--only", only], REPO_ROOT);
       expect(result.exitCode).toBe(0);
@@ -434,6 +490,8 @@ describe("the real sample", () => {
     expect(discoveryMismatch(null, all)).toBeNull();
     const withoutPulse = all.filter((row) => row[0] !== PULSE_PROTOCOL);
     expect(discoveryMismatch(null, withoutPulse)).toContain("expected");
+    const withoutStore = all.filter((row) => row[0] !== STORE_APPEND_PROTOCOL);
+    expect(discoveryMismatch(null, withoutStore)).toContain("expected");
     const unexpectedWord = all.map((row, index) =>
       index === 0 ? [...row.slice(0, 6), "FAIL"] : row,
     );

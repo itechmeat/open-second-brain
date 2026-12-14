@@ -6,7 +6,7 @@
  *    `package.json` as the process imports it (a release that changed
  *    nothing else);
  *  - `O2B_FIXTURE_RULES_VERSION` replaces the value of
- *    `ENVELOPE_RULES_VERSION` in `src/core/store/envelope.ts` (a build
+ *    `ENVELOPE_RULES_VERSION` in `src/core/store-engine/envelope.ts` (a build
  *    whose envelope check judges lines by other rules).
  *
  * Nothing on disk changes; each replacement fails loudly when its target
@@ -41,7 +41,7 @@ plugin({
       });
     }
     if (rulesVersion !== undefined) {
-      build.onLoad({ filter: only("src", "core", "store", "envelope.ts") }, (args) => {
+      build.onLoad({ filter: only("src", "core", "store-engine", "envelope.ts") }, (args) => {
         const source = readFileSync(args.path, "utf8");
         const rule = /export const ENVELOPE_RULES_VERSION = \d+;/;
         if (!rule.test(source)) throw new Error(`no ENVELOPE_RULES_VERSION in ${args.path}`);
