@@ -5,7 +5,11 @@
  * holds the archived tree, and the store-side pass of a store-only vault.
  * Each is read from the list literals of `src/core/brain/doctor.ts` and
  * `src/core/brain/doctor/store-side-pass.ts`, and each check is resolved
- * to the object the pass runs, through the import that names it.
+ * to the object the pass runs, through the import that names it. The
+ * installation and machine checks a pass destructures from its
+ * registration are resolved through the imports of
+ * `src/core/brain/doctor/installation-checks.ts`, which assembles the one
+ * the passes run by default.
  */
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -13,6 +17,14 @@ import { dirname, join, resolve } from "node:path";
 const ROOT = resolve(import.meta.dir, "..", "..");
 export const DOCTOR_SOURCE = join(ROOT, "src", "core", "brain", "doctor.ts");
 export const STORE_SIDE_SOURCE = join(ROOT, "src", "core", "brain", "doctor", "store-side-pass.ts");
+export const INSTALLATION_SOURCE = join(
+  ROOT,
+  "src",
+  "core",
+  "brain",
+  "doctor",
+  "installation-checks.ts",
+);
 
 /** The list literals a pass is assembled from, by their constant names. */
 const FULL_LIST = "DOCTOR_CHECKS";
@@ -80,8 +92,15 @@ function resolveChecks(
 export function doctorPasses(): DoctorPasses {
   const doctor = readFileSync(DOCTOR_SOURCE, "utf8");
   const storeSide = readFileSync(STORE_SIDE_SOURCE, "utf8");
-  const doctorImports = importsOf(doctor, DOCTOR_SOURCE);
-  const storeSideImports = importsOf(storeSide, STORE_SIDE_SOURCE);
+  const installationImports = importsOf(
+    readFileSync(INSTALLATION_SOURCE, "utf8"),
+    INSTALLATION_SOURCE,
+  );
+  const doctorImports = new Map([...installationImports, ...importsOf(doctor, DOCTOR_SOURCE)]);
+  const storeSideImports = new Map([
+    ...installationImports,
+    ...importsOf(storeSide, STORE_SIDE_SOURCE),
+  ]);
   const storeOnly = resolveChecks(
     listMembers(storeSide, STORE_SIDE_LIST),
     storeSideImports,

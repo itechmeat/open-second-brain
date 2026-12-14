@@ -642,6 +642,7 @@ src/core/brain/doctor/entity-checks.ts
 src/core/brain/doctor/frozen-check.ts
 src/core/brain/doctor/git-tracked-state-check.ts
 src/core/brain/doctor/inbox-archive-check.ts
+src/core/brain/doctor/installation-checks.ts
 src/core/brain/doctor/lane-id-check.ts
 src/core/brain/doctor/lessons-block-check.ts
 src/core/brain/doctor/link-checks.ts

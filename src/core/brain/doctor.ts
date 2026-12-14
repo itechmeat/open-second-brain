@@ -8,7 +8,7 @@
  *
  * The checks themselves have nothing to do with one another, so each
  * lives in its own module under `doctor/` and this file is the registry:
- * it resolves the one context they read, runs {@link DOCTOR_CHECKS} in
+ * it resolves the one context they read, runs {@link doctorChecks} in
  * order, and assembles the report. A new check joins the pass by being
  * added to that array - the order of the array is the order findings are
  * reported in, which several tests assert on.
@@ -50,7 +50,13 @@ import { lookAtDirectory } from "../vault-unexaminable.ts";
 import { BRAIN_ROOT_REL } from "./path-constants.ts";
 
 import { activeBudgetPressureCheck } from "./doctor/active-budget-check.ts";
-import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./doctor/check.ts";
+import type {
+  DoctorCheck,
+  DoctorCheckContext,
+  DoctorFindings,
+  InstallationChecks,
+} from "./doctor/check.ts";
+import { installationChecks } from "./doctor/installation-checks.ts";
 import { inboxArchivableCheck } from "./doctor/inbox-archive-check.ts";
 import { privacyMarkerCheck } from "./doctor/privacy-marker-check.ts";
 import { deliveryProvenanceCheck } from "./doctor/delivery-provenance-check.ts";
@@ -64,7 +70,6 @@ import {
   permissionsDocumentCheck,
   permissionsLegacyOnlyCheck,
 } from "./doctor/permissions-check.ts";
-import { sessionIdentityCheck } from "./doctor/session-identity-check.ts";
 import { evidenceRangeCheck, logShardCheck, orphanEvidenceCheck } from "./doctor/log-checks.ts";
 import {
   contentHashDriftCheck,
@@ -101,7 +106,7 @@ import { laneFolderCollisionCheck, laneIdMisfiledCheck } from "./doctor/lane-id-
 import { migrationCheck } from "./doctor/migration-check.ts";
 import { boardCheck } from "./doctor/board-check.ts";
 import { storeCheck } from "./doctor/store-check.ts";
-import { runStoreSideDoctor, STORE_SIDE_CHECKS } from "./doctor/store-side-pass.ts";
+import { runStoreSideDoctor, storeSideChecks } from "./doctor/store-side-pass.ts";
 import { configuredStore } from "../store/read/store-entities.ts";
 import { withVerifiedOnce } from "../store/verified-prefixes.ts";
 import { configuredVaultMissing, storeOnlyMode } from "../store/store-only.ts";
@@ -117,7 +122,6 @@ import { dreamReplayCheck } from "./doctor/dream-replay-check.ts";
 import { gitTrackedStateCheck } from "./doctor/git-tracked-state-check.ts";
 import { secretsSyncExposureCheck } from "./doctor/secrets-sync-check.ts";
 import { logChainCheck } from "./doctor/log-chain-check.ts";
-import { lessonsBlockCheck } from "./doctor/lessons-block-check.ts";
 import { mcpTokenAgentCheck } from "./doctor/mcp-token-agent-check.ts";
 import { attestationCheck } from "./doctor/attestation-check.ts";
 import { checkSemanticHealth } from "./doctor/semantic-health-check.ts";
@@ -132,7 +136,6 @@ import {
 import {
   frontmatterUncertaintyProbe,
   lineageLedgerProbe,
-  staleLockProbe,
   vaultMarkerProbe,
 } from "./doctor/uncertainty-probes.ts";
 import type { DoctorUncertainEntry, RunDoctorOptions, RunDoctorResult } from "./doctor/report.ts";
@@ -206,121 +209,126 @@ const staleDependencyCheck: DoctorCheck = {
 };
 
 /**
- * Every check the pass runs, in report order.
+ * Every check the pass runs, in report order, with the installation and
+ * machine checks of `installation` at their positions.
  *
  * The order is part of the contract: findings are reported in discovery
  * order and the id index the record checks fill is what
  * {@link duplicateIdCheck} reads, so it has to follow them.
  */
-const DOCTOR_CHECKS: ReadonlyArray<DoctorCheck> = Object.freeze([
-  configCheck,
-  vaultIgnoreCheck,
-  signalCheck,
-  preferenceCheck,
-  retiredCheck,
-  tierDriftCheck,
-  freshenFailureCheck,
-  duplicateIdCheck,
-  logShardCheck,
-  brokenBacklinkCheck,
-  mergeChainDanglingCheck,
-  // The one check whose collector is supplied rather than imported: its
-  // pure kernel is the leaf both halves share, so this registry - which
-  // already reaches every check module and the store beneath them - is
-  // where the two meet without closing a loop.
-  staleDependencyCheck,
-  removedToolReferenceCheck,
-  duplicatePreferenceCheck,
-  topicKeyCollisionCheck,
-  lowEvidenceConfirmedCheck,
-  pinnedWithoutRecentEvidenceCheck,
-  contentHashDriftCheck,
-  danglingWorkrunCheck,
-  activeBudgetPressureCheck,
-  evidenceRangeCheck,
-  orphanEvidenceCheck,
-  orphanSessionCheck,
-  // The blank-identity count reads the same ledger the orphan check's
-  // resolution half reads, so the two session-identity checks report
-  // adjacently.
-  sessionIdentityCheck,
-  entityRegistryCheck,
-  capturePatternCheck,
-  syncConflictLogCheck,
-  frozenVaultCheck,
-  secretsSyncExposureCheck,
-  // The names of the HTTP MCP callers, beside the key material above:
-  // a token under a placeholder agent name records its calls as nobody's.
-  mcpTokenAgentCheck,
-  // The git-side twin of the sync-exposure check above: derived state
-  // the vault scope ignores but git still carries (t_206562ae).
-  gitTrackedStateCheck,
-  inboxArchivableCheck,
-  privacyMarkerCheck,
-  // The delivery-trust wave's observable: how many delivered pages the fail-closed
-  // fence covers for lack of any derivable provenance stamp (t_1af24938).
-  deliveryProvenanceCheck,
-  // The write-time twin of the privacy-marker count: third-party text
-  // that planted live structure (t_c2ac4fc8), audited with the same
-  // grammar the neutralizer escapes with.
-  plantedRowsCheck,
-  logChainCheck,
-  // The lessons-block readiness check (t_1e952e43): the managed lessons
-  // blocks of the agent rules files graded against the same derivation
-  // a refresh would render. Fail-soft, read-only, operator-scope only.
-  lessonsBlockCheck,
-  // The lessons-block readiness check (t_1e952e43): the managed lessons
-  // blocks of the agent rules files graded against the same derivation
-  // a refresh would render. Fail-soft, read-only, operator-scope only.
-  // The attestation liveness check (delivery trust, t_3bdb82b0): a stale,
-  // unkeyed or diverged newest attestation, one warning under one code.
-  attestationCheck,
-  symlinkEscapeCheck,
-  frontmatterUncertaintyProbe,
-  lineageLedgerProbe,
-  vaultMarkerProbe,
-  staleLockProbe,
-  recallChannelCoverageCheck,
-  recoveryPointLivenessCheck,
-  storageCapacityCheck,
-  receiptLedgerCheck,
-  receiptContentDriftCheck,
-  embeddingSunsetCheck,
-  embeddingsHealthCheck,
-  chunkHoldsCheck,
-  rerankHealthCheck,
-  payloadRegistryCheck,
-  permissionsDocumentCheck,
-  permissionsLegacyOnlyCheck,
-  // The brain store section (task 1.11): silent unless the store is in use.
-  storeCheck,
-  // The human view writer (task 2.7): silent unless the store is in use.
-  viewWriterCheck,
-  // Whom the rules are about (change about-me): silent without a store.
-  ruleSubjectsCheck,
-  // The content repairs: silent without a store or a pass.
-  repairsCheck,
-  // The dream owner (agent-neutral dream): silent unless the role is enforced.
-  dreamOwnerCheck,
-  // The dream work queue: silent unless the brain is served from the store.
-  dreamQueueCheck,
-  // The dream replay: silent unless the brain is served from the store.
-  dreamReplayCheck,
-  // The dream day (dream-session-trigger): silent unless a dream owner is bound.
-  dreamTriggerCheck,
-  // The store migration (task 2.12): another device's entries in this
-  // machine's device-local state, and a migration this machine has not run.
-  deviceStateCheck,
-  migrationCheck,
-  // Machine state a switch kept aside (task 2.10).
-  adoptConflictsCheck,
-  // Lane ids an earlier release filed under another path (task 3.9).
-  laneIdMisfiledCheck,
-  laneFolderCollisionCheck,
-  denyConsultedLanesCheck,
-  // The task board's capture health (task-board WP10): silent below local reach.
-  boardCheck,
-]);
+function doctorChecks(installation: InstallationChecks): ReadonlyArray<DoctorCheck> {
+  const { sessionIdentityCheck, lessonsBlockCheck, staleLockProbe } = installation;
+  const DOCTOR_CHECKS: ReadonlyArray<DoctorCheck> = Object.freeze([
+    configCheck,
+    vaultIgnoreCheck,
+    signalCheck,
+    preferenceCheck,
+    retiredCheck,
+    tierDriftCheck,
+    freshenFailureCheck,
+    duplicateIdCheck,
+    logShardCheck,
+    brokenBacklinkCheck,
+    mergeChainDanglingCheck,
+    // The one check whose collector is supplied rather than imported: its
+    // pure kernel is the leaf both halves share, so this registry - which
+    // already reaches every check module and the store beneath them - is
+    // where the two meet without closing a loop.
+    staleDependencyCheck,
+    removedToolReferenceCheck,
+    duplicatePreferenceCheck,
+    topicKeyCollisionCheck,
+    lowEvidenceConfirmedCheck,
+    pinnedWithoutRecentEvidenceCheck,
+    contentHashDriftCheck,
+    danglingWorkrunCheck,
+    activeBudgetPressureCheck,
+    evidenceRangeCheck,
+    orphanEvidenceCheck,
+    orphanSessionCheck,
+    // The blank-identity count reads the same ledger the orphan check's
+    // resolution half reads, so the two session-identity checks report
+    // adjacently.
+    sessionIdentityCheck,
+    entityRegistryCheck,
+    capturePatternCheck,
+    syncConflictLogCheck,
+    frozenVaultCheck,
+    secretsSyncExposureCheck,
+    // The names of the HTTP MCP callers, beside the key material above:
+    // a token under a placeholder agent name records its calls as nobody's.
+    mcpTokenAgentCheck,
+    // The git-side twin of the sync-exposure check above: derived state
+    // the vault scope ignores but git still carries (t_206562ae).
+    gitTrackedStateCheck,
+    inboxArchivableCheck,
+    privacyMarkerCheck,
+    // The delivery-trust wave's observable: how many delivered pages the fail-closed
+    // fence covers for lack of any derivable provenance stamp (t_1af24938).
+    deliveryProvenanceCheck,
+    // The write-time twin of the privacy-marker count: third-party text
+    // that planted live structure (t_c2ac4fc8), audited with the same
+    // grammar the neutralizer escapes with.
+    plantedRowsCheck,
+    logChainCheck,
+    // The lessons-block readiness check (t_1e952e43): the managed lessons
+    // blocks of the agent rules files graded against the same derivation
+    // a refresh would render. Fail-soft, read-only, operator-scope only.
+    lessonsBlockCheck,
+    // The lessons-block readiness check (t_1e952e43): the managed lessons
+    // blocks of the agent rules files graded against the same derivation
+    // a refresh would render. Fail-soft, read-only, operator-scope only.
+    // The attestation liveness check (delivery trust, t_3bdb82b0): a stale,
+    // unkeyed or diverged newest attestation, one warning under one code.
+    attestationCheck,
+    symlinkEscapeCheck,
+    frontmatterUncertaintyProbe,
+    lineageLedgerProbe,
+    vaultMarkerProbe,
+    staleLockProbe,
+    recallChannelCoverageCheck,
+    recoveryPointLivenessCheck,
+    storageCapacityCheck,
+    receiptLedgerCheck,
+    receiptContentDriftCheck,
+    embeddingSunsetCheck,
+    embeddingsHealthCheck,
+    chunkHoldsCheck,
+    rerankHealthCheck,
+    payloadRegistryCheck,
+    permissionsDocumentCheck,
+    permissionsLegacyOnlyCheck,
+    // The brain store section (task 1.11): silent unless the store is in use.
+    storeCheck,
+    // The human view writer (task 2.7): silent unless the store is in use.
+    viewWriterCheck,
+    // Whom the rules are about (change about-me): silent without a store.
+    ruleSubjectsCheck,
+    // The content repairs: silent without a store or a pass.
+    repairsCheck,
+    // The dream owner (agent-neutral dream): silent unless the role is enforced.
+    dreamOwnerCheck,
+    // The dream work queue: silent unless the brain is served from the store.
+    dreamQueueCheck,
+    // The dream replay: silent unless the brain is served from the store.
+    dreamReplayCheck,
+    // The dream day (dream-session-trigger): silent unless a dream owner is bound.
+    dreamTriggerCheck,
+    // The store migration (task 2.12): another device's entries in this
+    // machine's device-local state, and a migration this machine has not run.
+    deviceStateCheck,
+    migrationCheck,
+    // Machine state a switch kept aside (task 2.10).
+    adoptConflictsCheck,
+    // Lane ids an earlier release filed under another path (task 3.9).
+    laneIdMisfiledCheck,
+    laneFolderCollisionCheck,
+    denyConsultedLanesCheck,
+    // The task board's capture health (task-board WP10): silent below local reach.
+    boardCheck,
+  ]);
+  return DOCTOR_CHECKS;
+}
 
 // ----- Entry point ----------------------------------------------------------
 
@@ -554,7 +562,7 @@ function runDoctorPass(vault: string | null, opts: RunDoctorOptions): RunDoctorR
     uncertain: uncertainStream(uncertainAdmission(vault, opts.readable)),
   };
   const ctx = resolveContext(vault, opts, findings.uncertain);
-  for (const check of DOCTOR_CHECKS) {
+  for (const check of doctorChecks(opts.installationChecks ?? installationChecks())) {
     if (!check.failSoft) {
       check.run(ctx, findings);
       continue;
@@ -670,24 +678,28 @@ const STORE_RECORD_CHECKS: ReadonlyArray<DoctorCheck> = Object.freeze([
  * migration already kept aside) or cost hundreds of milliseconds and are
  * not run after the removal either.
  */
-const ARCHIVE_VAULT_CHECKS: ReadonlyArray<DoctorCheck> = Object.freeze([
-  // The settings in force (the store's on a switched machine, with the
-  // machine config): an invalid value is active configuration, not the tree.
-  configCheck,
-  frozenVaultCheck,
-  secretsSyncExposureCheck,
-  gitTrackedStateCheck,
-  symlinkEscapeCheck,
-  permissionsDocumentCheck,
-  permissionsLegacyOnlyCheck,
-  storageCapacityCheck,
-  lessonsBlockCheck,
-  embeddingSunsetCheck,
-  embeddingsHealthCheck,
-  chunkHoldsCheck,
-  rerankHealthCheck,
-  denyConsultedLanesCheck,
-]);
+function archiveVaultChecks(installation: InstallationChecks): ReadonlyArray<DoctorCheck> {
+  const { lessonsBlockCheck } = installation;
+  const ARCHIVE_VAULT_CHECKS: ReadonlyArray<DoctorCheck> = Object.freeze([
+    // The settings in force (the store's on a switched machine, with the
+    // machine config): an invalid value is active configuration, not the tree.
+    configCheck,
+    frozenVaultCheck,
+    secretsSyncExposureCheck,
+    gitTrackedStateCheck,
+    symlinkEscapeCheck,
+    permissionsDocumentCheck,
+    permissionsLegacyOnlyCheck,
+    storageCapacityCheck,
+    lessonsBlockCheck,
+    embeddingSunsetCheck,
+    embeddingsHealthCheck,
+    chunkHoldsCheck,
+    rerankHealthCheck,
+    denyConsultedLanesCheck,
+  ]);
+  return ARCHIVE_VAULT_CHECKS;
+}
 
 /**
  * The pass of a switched machine whose vault still holds the legacy tree
@@ -736,6 +748,9 @@ function runArchivedTreePass(vault: string, opts: RunDoctorOptions): RunDoctorRe
     // No check of this pass reads the log.
     logs: [],
   };
+  const installation = opts.installationChecks ?? installationChecks();
+  const ARCHIVE_VAULT_CHECKS = archiveVaultChecks(installation);
+  const STORE_SIDE_CHECKS = storeSideChecks(installation);
   const checks = [
     ...STORE_RECORD_CHECKS,
     ...ARCHIVE_VAULT_CHECKS,

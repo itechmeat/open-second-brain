@@ -10,10 +10,10 @@
  */
 
 import type { TransportReach } from "../../graph/transport-reach.ts";
+import type { UncertainEntry } from "../../integrity/index.ts";
 import type { BrainConfig, DoctorIssue } from "../types.ts";
 import type { LogRecord, UnreadableLogDay } from "../notes/record-reads.ts";
 import type { PreferenceRecord } from "./records.ts";
-import type { DoctorUncertainEntry } from "./report.ts";
 
 /**
  * Everything the checks read, resolved once per pass.
@@ -97,7 +97,7 @@ export interface DoctorCheckContext {
  */
 export interface DoctorFindings {
   readonly issues: DoctorIssue[];
-  readonly uncertain: DoctorUncertainEntry[];
+  readonly uncertain: UncertainEntry[];
 }
 
 /**
@@ -131,4 +131,25 @@ export interface DoctorCheck {
    */
   readonly failSoft: boolean;
   run(ctx: DoctorCheckContext, out: DoctorFindings): void;
+}
+
+/**
+ * The installation and machine checks of the passes (module catalogue,
+ * Hypothesis 15): checks of the host this process runs on rather than of
+ * a vault. They are registered when a pass is assembled, each at its
+ * established position in every pass that runs it, so the host can supply
+ * them on its own; their files stay under `doctor/` until they move to
+ * `core/install`.
+ */
+export interface InstallationChecks {
+  /** The count of records that name no session, beside the orphan check (full pass). */
+  readonly sessionIdentityCheck: DoctorCheck;
+  /** The lessons blocks written into the agent rules files (full and archived-tree passes). */
+  readonly lessonsBlockCheck: DoctorCheck;
+  /** The stale lock probe, which knows the automatic upgrade's own lock (full pass). */
+  readonly staleLockProbe: DoctorCheck;
+  /** The discipline window (store-side checks). */
+  readonly disciplineDoctorCheck: StoreSideDoctorCheck;
+  /** The discipline jobs an earlier release left behind (store-side checks). */
+  readonly legacyDisciplineJobsCheck: StoreSideDoctorCheck;
 }

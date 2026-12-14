@@ -73,6 +73,12 @@ export interface RunDoctorOptions {
    * instruction-file-ceiling check.
    */
   readonly guardrails?: import("../types.ts").ResolvedBrainGuardrailConfig;
+  /**
+   * The installation and machine checks the host supplies (module
+   * catalogue, Hypothesis 15), each run at its established position.
+   * Omitted, the ones this installation ships, assembled for this pass.
+   */
+  readonly installationChecks?: import("./check.ts").InstallationChecks;
 }
 
 /**
