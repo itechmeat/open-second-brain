@@ -105,7 +105,7 @@
     },
     {
       "imports": "core/brain/sync-lockfile.ts",
-      "until": "core/store claims this file and the import uses its door"
+      "until": "core/store-engine claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/trust/assess-rule-quality.ts",
@@ -133,7 +133,7 @@
     },
     {
       "imports": "core/state/machine-state.ts",
-      "until": "core/store claims this file and the import uses its door"
+      "until": "core/store-engine claims this file and the import uses its door"
     },
     {
       "imports": "core/surface/skill-offer.ts",
