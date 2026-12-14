@@ -104,10 +104,8 @@
         "core/brain/log*.ts",
         "core/brain/idempotency-*.ts",
         "core/brain/sync-lockfile.ts",
-        "core/brain/shared-namespace.ts",
-        "core/brain/store-record-visibility.ts",
-        "core/brain/init-store.ts",
-        "core/brain/payload-*.ts",
+        "core/brain/payload-json.ts",
+        "core/brain/payload-registry.ts",
         "core/brain/vault-seed.ts"
       ],
       "hypothesis": true,
@@ -256,7 +254,8 @@
         "core/brain/confidence.ts",
         "core/brain/most-applied.ts",
         "core/brain/extract-signals*.ts",
-        "core/brain/retention.ts"
+        "core/brain/retention.ts",
+        "core/brain/shared-namespace.ts"
       ],
       "hypothesis": true,
       "allow": [
@@ -296,7 +295,8 @@
         "core/brain/marker-*.ts",
         "core/brain/frontmatter-tiers.ts",
         "core/brain/memory-page*.ts",
-        "core/brain/templates.ts"
+        "core/brain/templates.ts",
+        "core/brain/store-record-visibility.ts"
       ],
       "hypothesis": false,
       "allow": [
@@ -654,7 +654,9 @@
         "core/brain/watchdog.ts",
         "core/brain/health-baseline.ts",
         "core/brain/vitals.ts",
-        "core/brain/dead-letter*.ts"
+        "core/brain/dead-letter*.ts",
+        "core/brain/init-store.ts",
+        "core/brain/payload-inventory.ts"
       ],
       "hypothesis": false,
       "allow": [
@@ -674,10 +676,12 @@
         "core/paths",
         "core/rules",
         "core/search",
+        "core/snapshots",
         "core/sources",
         "core/store",
         "core/text",
-        "core/topics"
+        "core/topics",
+        "core/view"
       ]
     },
     {
@@ -693,7 +697,7 @@
       "name": "core/delivery",
       "layer": "domain",
       "tier": 1,
-      "units": ["core/agent-context", "core/brain/temporal", "core/brain/render"],
+      "units": ["core/agent-context", "core/brain/temporal", "core/brain/render", "core/delivery"],
       "groups": [
         "core/brain/context-*.ts",
         "core/brain/recall-inject*.ts",
@@ -739,10 +743,12 @@
         "core/search",
         "core/sources",
         "core/store",
+        "core/store-migration",
         "core/surface",
         "core/text",
         "core/topics",
-        "core/upkeep"
+        "core/upkeep",
+        "core/view"
       ]
     },
     {
@@ -900,7 +906,8 @@
         "core/search",
         "core/sources",
         "core/store",
-        "core/text"
+        "core/text",
+        "core/upkeep"
       ]
     },
     {
