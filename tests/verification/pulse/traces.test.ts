@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import { DELIVER, NO_RECORD, SCHEDULES, type Schedule } from "./schedules.ts";
 import {
+  EXPORT_CONCURRENCY,
   KEPT_DIR,
   TRACE_EXTENSION,
   exportTraces,
@@ -82,6 +83,8 @@ function standIn(departure: (run: QuintRun) => Departure = () => "none", seed = 
 }
 
 const SOME = SCHEDULES.slice(0, 4);
+/** How long a held stand-in run waits before it exports, so a sibling's failure settles first. */
+const HOLD_MS = 50;
 
 describe("the trace export", () => {
   test("the guided run is asked for on the TypeScript backend with one sample of exactly the schedule's steps", async () => {
@@ -142,6 +145,31 @@ describe("the trace export", () => {
       for (const run of runs) expect(existsSync(run.cwd)).toBe(false);
     });
   }
+
+  test("a failed run stops new runs and waits for the active ones before removing the work directory", async () => {
+    const schedules = SCHEDULES.slice(0, EXPORT_CONCURRENCY + 2);
+    const failing = schedules[0]!.name;
+    const { exporter } = standIn((run) => (run.schedule.name === failing ? "exit" : "none"));
+    const started: QuintRun[] = [];
+    const finished: Array<{ readonly name: string; readonly kept: boolean }> = [];
+    const held: Exporter = async (run) => {
+      started.push(run);
+      if (run.schedule.name !== failing) await Bun.sleep(HOLD_MS);
+      const kept = existsSync(run.cwd);
+      const outcome = kept ? await exporter(run) : { exitCode: 1, stdout: "", stderr: "gone" };
+      finished.push({ name: run.schedule.name, kept });
+      return outcome;
+    };
+    await expect(exportTraces(schedules, held)).rejects.toThrow(
+      `trace ${failing}: the guided run exited 1`,
+    );
+    expect(started.map((run) => run.schedule.name)).toEqual(
+      schedules.slice(0, EXPORT_CONCURRENCY).map((s) => s.name),
+    );
+    expect(finished).toHaveLength(EXPORT_CONCURRENCY);
+    expect(finished.every((run) => run.kept)).toBe(true);
+    for (const run of started) expect(existsSync(run.cwd)).toBe(false);
+  });
 
   test("refuses an inventory that lists a name twice, before any run", async () => {
     const { runs, exporter } = standIn();

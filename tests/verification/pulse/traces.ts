@@ -307,7 +307,12 @@ export async function exportSchedule(
   return traceOfRun(schedule, readFileSync(itfPath, "utf8"));
 }
 
-/** Every trace of `schedules`, in their order, `EXPORT_CONCURRENCY` runs at a time; the work directory is removed on every exit. */
+/**
+ * Every trace of `schedules`, in their order, `EXPORT_CONCURRENCY` runs at a
+ * time. After the first failed run no new run starts, the active ones
+ * finish, and that first failure is thrown; the work directory is removed
+ * on every exit, only once no run uses it.
+ */
 export async function exportTraces(
   schedules: ReadonlyArray<Schedule>,
   exporter: Exporter,
@@ -318,18 +323,24 @@ export async function exportTraces(
   const workRoot = mkdtempSync(join(tmpdir(), "o2b-pulse-traces-"));
   try {
     const out: Trace[] = Array.from({ length: schedules.length });
+    const failures: unknown[] = [];
     let next = 0;
     const worker = async (): Promise<void> => {
-      while (next < schedules.length) {
+      while (failures.length === 0 && next < schedules.length) {
         const index = next;
         next += 1;
-        // oxlint-disable-next-line no-await-in-loop -- each worker runs its runs one at a time.
-        out[index] = await exportSchedule(schedules[index]!, exporter, modelDir, workRoot);
+        try {
+          // oxlint-disable-next-line no-await-in-loop -- each worker runs its runs one at a time.
+          out[index] = await exportSchedule(schedules[index]!, exporter, modelDir, workRoot);
+        } catch (error) {
+          failures.push(error);
+        }
       }
     };
     await Promise.all(
       Array.from({ length: Math.min(EXPORT_CONCURRENCY, schedules.length) }, worker),
     );
+    if (failures.length > 0) throw failures[0];
     return out;
   } finally {
     rmSync(workRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
