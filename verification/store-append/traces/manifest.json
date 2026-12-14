@@ -1,0 +1,82 @@
+[
+  {
+    "file": "concurrentStamps-takeover.itf.json",
+    "model": "verification/store-append/model.qnt",
+    "main": "concurrentStampsModel",
+    "seed": "2",
+    "maxSteps": 10,
+    "args": [
+      "--backend=typescript",
+      "--max-samples=1000",
+      "--mbt",
+      "--invariant=shardTakeoverUnreached"
+    ]
+  },
+  {
+    "file": "concurrentStamps-witness.itf.json",
+    "model": "verification/store-append/model.qnt",
+    "main": "concurrentStampsModel",
+    "seed": "3",
+    "maxSteps": 10,
+    "args": [
+      "--backend=typescript",
+      "--max-samples=1000",
+      "--mbt",
+      "--invariant=concurrentStampsUnreached"
+    ]
+  },
+  {
+    "file": "pendingBody-witness.itf.json",
+    "model": "verification/store-append/model.qnt",
+    "main": "pendingBodyModel",
+    "seed": "1",
+    "maxSteps": 5,
+    "args": [
+      "--backend=typescript",
+      "--max-samples=1000",
+      "--mbt",
+      "--invariant=pendingBodyUnreached"
+    ]
+  },
+  {
+    "file": "replyOrder-witness.itf.json",
+    "model": "verification/store-append/model.qnt",
+    "main": "replyOrderModel",
+    "seed": "1",
+    "maxSteps": 7,
+    "args": [
+      "--backend=typescript",
+      "--max-samples=3000",
+      "--mbt",
+      "--invariant=replyOrderUnreached",
+      "--step=traceStep"
+    ]
+  },
+  {
+    "file": "restartStamps-witness.itf.json",
+    "model": "verification/store-append/model.qnt",
+    "main": "restartStampsModel",
+    "seed": "1",
+    "maxSteps": 9,
+    "args": [
+      "--backend=typescript",
+      "--max-samples=1000",
+      "--mbt",
+      "--invariant=restartStampsUnreached",
+      "--step=traceStep"
+    ]
+  },
+  {
+    "file": "unheldBatch-witness.itf.json",
+    "model": "verification/store-append/model.qnt",
+    "main": "unheldBatchModel",
+    "seed": "1",
+    "maxSteps": 7,
+    "args": [
+      "--backend=typescript",
+      "--max-samples=1000",
+      "--mbt",
+      "--invariant=unheldBatchUnreached"
+    ]
+  }
+]

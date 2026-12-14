@@ -3,6 +3,7 @@ module core/brain/sessions
 module core/fs
 module core/integrity
 module core/paths
+module core/store-engine
 module core/text
 rule C2
 rule C3

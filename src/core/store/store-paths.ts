@@ -27,9 +27,9 @@
 
 import { existsSync, lstatSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, posix, win32 } from "node:path";
+import { isAbsolute, join, normalize, posix, resolve, win32 } from "node:path";
 
-import { defaultConfigPath, discoverConfig, isValidDeviceId, resolveVault } from "../config.ts";
+import { defaultConfigPath, discoverConfig, resolveVault } from "../config.ts";
 import {
   APP_DIR_NAME,
   dataBaseDir,
@@ -39,7 +39,6 @@ import {
 } from "../platform-dirs.ts";
 import {
   DUAL_WRITE_STATUS_FILE,
-  LEDGER_STREAM,
   STORE_IDENTITY_FILE,
   STORE_PARTITIONS,
   STORE_RELOCATED_FILE,
@@ -49,11 +48,10 @@ import {
   STORE_LOCKS_DIR,
   STORE_ROOT_CONFIG_KEY,
   STORE_ROOT_ENV,
-  STORE_SHARD_EXT,
   STORE_STATE_DIR,
   type StorePartition,
-  type StoreStream,
 } from "./constants.ts";
+import { shardRelPath, type StreamRef } from "../store-engine/index.ts";
 import { readRelocationMarker, storeIdsAt } from "./relocation-target.ts";
 import { isUlid } from "./ulid.ts";
 
@@ -457,16 +455,29 @@ export function dualWriteStatusPath(source: PlatformDirsEnv = processDirsEnv()):
   return pathsFor(source.platform).join(storesStateDir(source), DUAL_WRITE_STATUS_FILE);
 }
 
+/**
+ * `path` in the form the store engine's door accepts (an absolute,
+ * normalised, native path): unchanged when it already has that form, else
+ * resolved against the working directory as the legacy callers always
+ * were. Only the legacy adapters use it; a caller of the door supplies
+ * such paths itself.
+ */
+export function nativeStorePath(path: string): string {
+  const fullyQualified =
+    process.platform !== "win32" || /^(?:[A-Za-z]:\\|\\\\[^\\]+\\[^\\]+)/.test(path);
+  const plain = !path.split(/[\\/]/).some((part) => part === "." || part === "..");
+  return isAbsolute(path) && normalize(path) === path && fullyQualified && plain
+    ? path
+    : resolve(path);
+}
+
 /** Directory of one partition. */
 export function partitionDir(root: string, partition: StorePartition): string {
   return join(root, partition);
 }
 
-/** A stream, with the ledger name the `ledgers` stream needs. */
-export interface StreamRef {
-  readonly stream: StoreStream;
-  readonly ledger?: string;
-}
+/** A stream, with the ledger name the `ledgers` stream needs: the store engine's shape. */
+export type { StreamRef };
 
 /** Ledger names: lowercase words joined by hyphens. */
 export const LEDGER_NAME_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -479,26 +490,11 @@ export function shardMonth(physicalMs: number): string {
   return new Date(physicalMs).toISOString().slice(0, 7);
 }
 
-function streamSegments(ref: StreamRef): string[] {
-  if (ref.stream === LEDGER_STREAM) {
-    if (ref.ledger === undefined || !LEDGER_NAME_RE.test(ref.ledger)) {
-      throw new Error(`the ${LEDGER_STREAM} stream needs a ledger name matching ${LEDGER_NAME_RE}`);
-    }
-    return [ref.stream, ref.ledger];
-  }
-  if (ref.ledger !== undefined) throw new Error(`stream ${ref.stream} takes no ledger name`);
-  return [ref.stream];
-}
-
 /**
  * The shard path relative to its partition, always with `/` separators:
- * the form records (the `compacted` marker) use to name a shard.
+ * the store engine's rule, re-exported by name.
  */
-export function shardRelPath(ref: StreamRef, device: string, month: string): string {
-  if (!isValidDeviceId(device)) throw new Error(`"${device}" is not a valid device id`);
-  if (!SHARD_MONTH_RE.test(month)) throw new Error(`"${month}" is not a YYYY-MM month`);
-  return posix.join(...streamSegments(ref), device, `${month}.${STORE_SHARD_EXT}`);
-}
+export { shardRelPath };
 
 /** Absolute shard path: `<root>/<partition>/<stream>[/<ledger>]/<device>/<YYYY-MM>.jsonl`. */
 export function shardPath(

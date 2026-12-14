@@ -257,7 +257,6 @@ const EXCEPTIONS: ReadonlyArray<ExceptionRecord> = [
   storage("src/core/state/layout.ts", PLATFORM_DIRS, "remainder-owner", "unlisted"),
   storage("src/core/state/state-moves.ts", "src/core/runtime/owner-acl.ts", "acl-injected"),
   storage("src/core/store/content-write-gates.ts", PLATFORM_DIRS, "engine-adopted"),
-  storage("src/core/store/device-retirement.ts", CONFIG, "engine-adopted"),
   storage("src/core/store/device-roster.ts", CONFIG, "engine-adopted"),
   storage("src/core/store/device-state-scan.ts", CONFIG, "engine-adopted"),
   storage("src/core/store/dual-write.ts", CONFIG, "engine-adopted"),
@@ -269,7 +268,6 @@ const EXCEPTIONS: ReadonlyArray<ExceptionRecord> = [
   storage("src/core/store/migration-availability.ts", CONFIG, "engine-adopted"),
   storage("src/core/store/process-lock.ts", PROCESS_ALIVE, "lock-injected"),
   storage("src/core/store/process-lock.ts", PROCESS_IDENTITY, "lock-injected"),
-  storage("src/core/store/reader.ts", CONFIG, "engine-adopted"),
   storage("src/core/store/reference-privacy.ts", PLATFORM_DIRS, "engine-adopted"),
   storage("src/core/store/seen-shards.ts", PLATFORM_DIRS, "engine-adopted"),
   storage("src/core/store/shard-list.ts", CONFIG, "engine-adopted"),
@@ -287,7 +285,6 @@ const EXCEPTIONS: ReadonlyArray<ExceptionRecord> = [
   storage("src/core/store/store-write.ts", CONFIG, "engine-adopted"),
   storage("src/core/store/store-write.ts", PLATFORM_DIRS, "engine-adopted"),
   storage("src/core/store/vault-of-store.ts", PLATFORM_DIRS, "engine-adopted"),
-  storage("src/core/store/verified-prefixes.ts", PLATFORM_DIRS, "engine-adopted"),
   storage("src/core/vault-adapter/vault-binding.ts", CONFIG, "remainder-owner"),
   storage("src/core/vault-adapter/vault-binding.ts", PLATFORM_DIRS, "remainder-owner"),
 ];

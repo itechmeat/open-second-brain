@@ -2253,8 +2253,15 @@ interface HostPair extends Pair {
 }
 
 /**
+ * The planned storage owner of the catalogue: the row whose working name
+ * `core/store` the store door fixed as `core/store-engine`, keeping its
+ * old feeds.
+ */
+const STORAGE_OWNER = "core/store-engine";
+
+/**
  * The storage host residue on the base of Part 2, recorded by importer,
- * target and imported names: every pair from a file `core/store` owns to
+ * target and imported names: every pair from a file `STORAGE_OWNER` owns to
  * a file of a host module (the set `host` of the design measurement),
  * without the two transfers below. Written relative to `src/`. It may
  * shrink and never grow.
@@ -2666,7 +2673,7 @@ function hostUnderSource<T extends HostPair>(pair: T): T {
 }
 
 /**
- * The storage host rule over `tree`: every pair from a file `core/store`
+ * The storage host rule over `tree`: every pair from a file `STORAGE_OWNER`
  * owns to a file of a host module, after following a validated shim, is
  * one of `residue` or `transfers` and takes only the names recorded for it.
  */
@@ -2681,7 +2688,7 @@ function storageHostVerdict(
   for (const edge of tree.graph.edges) {
     if (edge.external || tree.shims.has(edge.from)) continue;
     const effective = tree.shims.get(edge.to) ?? edge.to;
-    if (tree.ownerOf(edge.from) !== "core/store") continue;
+    if (tree.ownerOf(edge.from) !== STORAGE_OWNER) continue;
     if (tree.layerOf(tree.ownerOf(effective)) !== "host") continue;
     const names = [
       ...new Set(tree.namesOf(edge.from, edge.to).map((name) => name.name)),
@@ -2712,7 +2719,7 @@ function storageHostVerdict(
 
 const HOST_CATALOGUE = catalogue(
   {
-    name: "core/store",
+    name: STORAGE_OWNER,
     layer: "storage",
     units: ["core/store", "core/state"],
     groups: ["core/migration-gate.ts"],
@@ -2990,7 +2997,7 @@ describe("the host side of storage on the source tree", () => {
         (edge) =>
           (edge.to === "src/core/runtime/process-alive.ts" ||
             edge.to === "src/core/runtime/process-identity.ts") &&
-          tree.ownerOf(edge.from) === "core/store",
+          tree.ownerOf(edge.from) === STORAGE_OWNER,
       )
       .map((edge) => edge.from);
     expect([...new Set(probeImporters)].toSorted()).toEqual([
@@ -3330,12 +3337,9 @@ describe("the OpenClaw reach on the source tree and in the bundle", () => {
 
 // ----- Storage operations (decouple-storage-and-diagnostics, Part 3, Decisions 2 and 4) ---
 
-/** The planned storage owner of the catalogue. */
-const STORAGE_OWNER = "core/store";
-
 /**
  * The explicit ownership corrections of Decision 2, by path: the original
- * owner, `core/store`, and the corrected one. Every other owner is frozen
+ * owner, `STORAGE_OWNER`, and the corrected one. Every other owner is frozen
  * for the comparison.
  */
 const STORAGE_OWNERSHIP_CORRECTIONS: ReadonlyArray<{

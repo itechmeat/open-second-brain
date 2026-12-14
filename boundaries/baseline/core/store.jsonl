@@ -5,7 +5,6 @@
 {"rule":"C2","file":"src/core/store/test-isolation.ts","count":3}
 {"rule":"D1","file":"src/core/store/blobs.ts","target":"src/core/integrity/digest.ts"}
 {"rule":"D1","file":"src/core/store/envelope.ts","target":"src/core/integrity/digest.ts"}
-{"rule":"D1","file":"src/core/store/fold.ts","target":"src/core/integrity/digest.ts"}
 {"rule":"D1","file":"src/core/store/lane-entry-store.ts","target":"src/core/integrity/digest.ts"}
 {"rule":"D1","file":"src/core/store/lane-raw.ts","target":"src/core/integrity/digest.ts"}
 {"rule":"D1","file":"src/core/store/private-page.ts","target":"src/core/integrity/degradation.ts"}
@@ -21,5 +20,3 @@
 {"rule":"R4","file":"src/core/store/safe-fs.ts","target":"src/core/fs-identity.ts"}
 {"rule":"R4","file":"src/core/store/seen-shards.ts","target":"src/core/fs-stamp.ts"}
 {"rule":"R4","file":"src/core/store/shard-quarantine.ts","target":"src/core/fs-stamp.ts"}
-{"rule":"R4","file":"src/core/store/verified-prefixes.ts","target":"src/core/fs-identity.ts"}
-{"rule":"R4","file":"src/core/store/verified-prefixes.ts","target":"src/core/fs-stamp.ts"}

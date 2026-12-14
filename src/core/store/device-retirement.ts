@@ -10,29 +10,12 @@
  * without importing each other.
  */
 
-import { isValidDeviceId } from "../config.ts";
+import { latestRetirements } from "../store-engine/index.ts";
 import { compareCodeUnits } from "./compare.ts";
-import { AUTHORITY_FIELD, DEVICE_RETIRE_KIND } from "./constants.ts";
 import { compareRecords, type StoreRecord } from "./envelope.ts";
 
-function isRetire(record: StoreRecord): boolean {
-  const device = record.body["device"];
-  return (
-    record.kind === DEVICE_RETIRE_KIND &&
-    record.body[AUTHORITY_FIELD] === "human" &&
-    typeof device === "string" &&
-    isValidDeviceId(device)
-  );
-}
-
-/** The latest human retirement of each device, in fold order. */
-export function latestRetirements(records: ReadonlyArray<StoreRecord>): Map<string, StoreRecord> {
-  const out = new Map<string, StoreRecord>();
-  for (const record of records.filter(isRetire).toSorted(compareRecords)) {
-    out.set(record.body["device"] as string, record);
-  }
-  return out;
-}
+/** The latest human retirement of each device, in fold order: the store engine's rule. */
+export { latestRetirements };
 
 /** The last record each device wrote, in fold order. */
 export function lastRecords(records: ReadonlyArray<StoreRecord>): Map<string, StoreRecord> {

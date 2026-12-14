@@ -43,31 +43,16 @@ import {
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import { STORE_VAULT_DIR } from "./constants.ts";
+import { StoreUnsafePathError } from "../store-engine/index.ts";
+
+/** The store engine's error class, re-exported by name so both interfaces share one constructor. */
+export { StoreUnsafePathError };
 
 /** Mode of every directory the store creates: the owner only. */
 export const STORE_DIR_MODE = 0o700;
 
 /** Mode of every file the store creates: the owner only. */
 export const STORE_FILE_MODE = 0o600;
-
-/** A path inside a partition that the store refuses to write through. */
-export class StoreUnsafePathError extends Error {
-  readonly path: string;
-
-  constructor(
-    path: string,
-    why: string,
-    remedy = "remove it and let the store create the path again",
-  ) {
-    super(
-      `refusing to write through ${path} in the brain store: it ${why}. ` +
-        `Something other than Open Second Brain put it there (a sync peer, a restore, a manual ` +
-        `edit); ${remedy}`,
-    );
-    this.name = "StoreUnsafePathError";
-    this.path = path;
-  }
-}
 
 function errnoCode(err: unknown): string | undefined {
   return (err as NodeJS.ErrnoException | null)?.code;

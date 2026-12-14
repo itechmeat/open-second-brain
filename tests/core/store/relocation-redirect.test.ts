@@ -6,6 +6,7 @@
  * are stamped after what the process read at either root.
  */
 import { afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
+import * as fs from "node:fs";
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
@@ -104,8 +105,49 @@ describe("a write through a handle opened before the move", () => {
   });
 });
 
+/**
+ * Replace the destination right after the open checked it: when the open
+ * looks for an onward relocation marker in the destination, the step after
+ * its check of the destination's identity and before its own read of it.
+ * A `node:fs` spy, so it fires for the legacy open and for the store
+ * engine's inspection alike.
+ */
+function replaceAfterCheck(destination: string): {
+  readonly fired: () => boolean;
+  restore(): void;
+} {
+  const real = fs.readFileSync;
+  const onward = resolve(destination, "relocated.json");
+  let replaced = false;
+  const spy = spyOn(fs, "readFileSync").mockImplementation(((
+    path: fs.PathOrFileDescriptor,
+    ...rest: unknown[]
+  ) => {
+    if (!replaced && typeof path === "string" && resolve(path) === onward) {
+      replaced = true;
+      replaceDestination(destination);
+    }
+    return (real as (...args: unknown[]) => unknown)(path, ...rest);
+  }) as typeof fs.readFileSync);
+  return { fired: () => replaced, restore: () => spy.mockRestore() };
+}
+
 describe("an open of the old root", () => {
-  for (const how of ["openStore", "inspectStore"] as const) {
+  test("inspectStore: a destination replaced after its check is not taken for the store", () => {
+    machine = machineOnOldDefault();
+    const { a } = machine;
+    staleHandle(a);
+    expect(relocateStore().kind).toBe("relocated");
+    const replacing = replaceAfterCheck(a.vaultStore);
+    try {
+      expect(() => inspectStore(a.externalStore)).toThrow(RelocatedStoreUnavailableError);
+    } finally {
+      replacing.restore();
+    }
+    expect(replacing.fired()).toBe(true);
+  });
+
+  for (const how of ["openStore"] as const) {
     test(`${how}: a destination replaced after its check is not taken for the store`, () => {
       machine = machineOnOldDefault();
       const { a } = machine;
@@ -122,11 +164,9 @@ describe("an open of the old root", () => {
         return state;
       });
       try {
-        const open = () =>
-          how === "openStore"
-            ? openStore({ root: a.externalStore, device: "dev-a" })
-            : inspectStore(a.externalStore);
-        expect(open).toThrow(RelocatedStoreUnavailableError);
+        expect(() => openStore({ root: a.externalStore, device: "dev-a" })).toThrow(
+          RelocatedStoreUnavailableError,
+        );
       } finally {
         spy.mockRestore();
       }

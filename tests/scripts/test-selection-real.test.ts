@@ -40,6 +40,15 @@ const IDENTITY = [
 const MOVED_FROM = "src/mcp/brain";
 const MOVED_TO = "src/brain-tools";
 const BASELINE = "docs/boundaries/baseline.json";
+/**
+ * The strict upper bound of an isolated test edit, as a share of the
+ * inventory. Such an edit also selects every test whose reach the selector
+ * cannot bound for a test change: tests that read the whole tree, and the
+ * protocol verification tests, which launch the pinned Quint from an
+ * installed package the selector cannot read. Each protocol of tier 2 adds
+ * such tests, so the share stands above that floor with room for a few more.
+ */
+const TEST_EDIT_BELOW: readonly [number, number] = [11, 100];
 /** Readers of `docs/` that a document change beside code reaches, whichever document it is. */
 const DOCS_READERS = [
   "tests/docs/behaviour-break-disclosure.test.ts",
@@ -285,7 +294,7 @@ CASES.push(
   [
     "M tests/core/math.test.ts",
     () => selectRecords(["tests/core/math.test.ts"]),
-    affected(() => ["tests/core/math.test.ts"], { below: [1, 10], python: false }),
+    affected(() => ["tests/core/math.test.ts"], { below: TEST_EDIT_BELOW, python: false }),
   ],
   [
     "M src/core/identity-reminder.ts",
@@ -523,17 +532,18 @@ describe("negative controls against the same assertions", () => {
   });
 
   test("a count at either stated limit fails", () => {
-    const tenth = Math.ceil(inventory.length / 10);
+    const [num, den] = TEST_EDIT_BELOW;
+    const limit = Math.ceil((inventory.length * num) / den);
     const math = expectationOf("M tests/core/math.test.ts");
-    const atTenth = {
+    const atLimit = {
       ...real("M tests/core/math.test.ts"),
       selected: [
         "tests/core/math.test.ts",
-        ...inventory.filter((p) => p !== "tests/core/math.test.ts").slice(0, tenth - 1),
+        ...inventory.filter((p) => p !== "tests/core/math.test.ts").slice(0, limit - 1),
       ],
     };
-    expect(atTenth.selected.length * 10).toBeGreaterThanOrEqual(inventory.length);
-    expect(violations(math, atTenth)).not.toEqual([]);
+    expect(atLimit.selected.length * den).toBeGreaterThanOrEqual(inventory.length * num);
+    expect(violations(math, atLimit)).not.toEqual([]);
     const sixty = Math.ceil((inventory.length * 60) / 100);
     const source = expectationOf("M src/core/identity-reminder.ts");
     const base = real("M src/core/identity-reminder.ts");

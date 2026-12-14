@@ -8,37 +8,21 @@
  * declares none), so an older release running on one machine never
  * downgrades the description that travels with the data, and two releases
  * that ship the same version with different prose never rewrite each
- * other's copy on every open (sync churn, conflict copies).
+ * other's copy on every open (sync churn, conflict copies). The shipped
+ * text and the version marker are read by `format-doc-text.ts`.
  */
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 
 import { atomicWriteText } from "../fs-atomic.ts";
 import { STORE_FORMAT_FILE } from "./constants.ts";
-
-const VERSION_MARKER_RE = /^<!-- open-second-brain-store-format: (\d+) -->/;
+import { formatDocVersion, shippedFormatDoc } from "./format-doc-text.ts";
 
 /** File mode of the format document: readable by every tool that opens the store. */
 const FORMAT_DOC_MODE = 0o644;
 
-let shipped: string | undefined;
-
-/** The format document this release ships. */
-export function shippedFormatDoc(): string {
-  shipped ??= readFileSync(
-    join(fileURLToPath(new URL(".", import.meta.url)), STORE_FORMAT_FILE),
-    "utf8",
-  );
-  return shipped;
-}
-
-/** The format version a document declares on its first line, or `null` when it declares none. */
-export function formatDocVersion(text: string): number | null {
-  const match = VERSION_MARKER_RE.exec(text);
-  return match === null ? null : Number(match[1]);
-}
+export { formatDocVersion, shippedFormatDoc };
 
 /**
  * Write the shipped format document into `dir` unless a copy of the same

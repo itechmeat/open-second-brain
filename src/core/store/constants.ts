@@ -109,6 +109,9 @@ export const STORE_BODY_MAX_DEPTH = 64;
  */
 export const STORE_BLOB_MAX_BYTES = 64 * 1024 * 1024;
 
+/** Records or rows a long read handles between two hints to the garbage collector. */
+export const GC_HINT_EVERY = 32_768;
+
 /** Machine-config key that sets the store root. */
 export const STORE_ROOT_CONFIG_KEY = "store_root";
 
