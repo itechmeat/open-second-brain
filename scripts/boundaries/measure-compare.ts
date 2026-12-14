@@ -8,7 +8,9 @@
  * saved path targets it, or when the move plan given maps one to the
  * other; every saved path is read at the path that succeeds it, in the
  * load listing, the graph and the cut list alike, before the tree's
- * catalogue assigns owners to the saved files.
+ * catalogue assigns owners to the saved files. A saved load point is
+ * also read at its own path, where a dynamic importer that stays on the
+ * shim still loads it.
  */
 
 import { readFileSync } from "node:fs";
@@ -267,10 +269,12 @@ export function compareMeasurement(
 
   const base = new Map<string, { files: Set<string>; dynamic: Set<string> }>();
   for (const [point, set] of saved.points) {
-    const entry = base.get(succ(point)) ?? { files: new Set<string>(), dynamic: new Set<string>() };
-    for (const file of set.files) entry.files.add(file).add(succ(file));
-    for (const importer of set.dynamicImporters) entry.dynamic.add(succ(importer));
-    base.set(succ(point), entry);
+    for (const at of new Set([point, succ(point)])) {
+      const entry = base.get(at) ?? { files: new Set<string>(), dynamic: new Set<string>() };
+      for (const file of set.files) entry.files.add(file).add(succ(file));
+      for (const importer of set.dynamicImporters) entry.dynamic.add(succ(importer));
+      base.set(at, entry);
+    }
   }
 
   const lines: string[] = [];
@@ -305,7 +309,9 @@ export function compareMeasurement(
       for (const path of listed) surplus.push(`surplus ${point} ${path}`);
     }
   }
-  const removed = [...saved.points.keys()].filter((point) => !loads.has(succ(point))).length;
+  const removed = [...saved.points.keys()].filter(
+    (point) => !loads.has(point) && !loads.has(succ(point)),
+  ).length;
 
   const catalogue = inputs.catalogue!;
   const head = cycleFigures(inputs.graph, catalogue, inputs.cuts!.tree.entries);

@@ -174,6 +174,27 @@ describe("moved files", () => {
     expect(planned.code).toBe(0);
     expect(lines(planned.stdout).at(-1)).toBe("load points 7 added 0 removed 0 findings 0");
   });
+
+  test("a load point moved with a shim its importer stays on is compared at the shim", () => {
+    const B = "src/core/b/b.ts";
+    const B2 = "src/core/b2/b.ts";
+    const E = "src/core/extra/e.ts";
+    const relocated = { [B2]: `export const b = 1;\n`, [B]: shim("../b2/b.ts") };
+    const clean = compared(BASE, relocated);
+    expect(clean.code).toBe(0);
+    expect(lines(clean.stdout).filter((line) => line.startsWith("route "))).toEqual([]);
+    expect(lines(clean.stdout).at(-1)).toBe("load points 7 added 0 removed 0 findings 0");
+    const grown = compared(BASE, {
+      ...relocated,
+      [B2]: `import { e } from "../extra/e.ts";\nexport const b = e;\n`,
+      [E]: `export const e = 1;\n`,
+    });
+    expect(grown.code).toBe(1);
+    expect(lines(grown.stdout).filter((line) => line.startsWith("added "))).toEqual([
+      `added ${B} ${E}`,
+    ]);
+    expect(lines(grown.stdout).at(-1)).toBe("load points 7 added 0 removed 0 findings 1");
+  });
 });
 
 describe("the accept file", () => {
