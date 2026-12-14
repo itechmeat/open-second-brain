@@ -45,6 +45,47 @@ Two further reports checked the resolutions above against the specification and 
 
 One report also noted that it could not see the inputs of the first round and so left their original severities unverified. That needs no change here. No finding this round touches the split of Decision 7: the estimates stay about 110 to 125, 90 to 110 and 75 to 110 changed files, and each part measures its scope again at its start.
 
+## Part 1 implementation
+
+Part 1 was implemented on top of the finished branch of `relocate-serving-and-migration`, before that change merged. Its measurements compare with that branch, not with `main`.
+
+### Findings
+
+| Finding | Disposition |
+| --- | --- |
+| 30. The ISO time parser was not relocated | Open. The design reads `parseIsoUtc` and `isValidIsoInstant` from the kernel file `core/text/iso-time.ts`, but the prerequisite change withheld that move: the `core/text` door exposes only `nearestName` and `normalizeForDedup`, and a whole-file relocation is no part of this change. Seven pairs to `core/brain/health/iso-time.ts` remain: four from core (`core/brain/health-baseline.ts`, both policy blocks, `core/search/embeddings/sunset.ts`), two from the command line and one from MCP, and operational status still loads that one pure file through the embedding policy. The permanent assertion holds them as an exact pending list, so a new pair fails and a removed one must leave the list. The `doctor-core` acceptance of Part 1 and tasks 4.5a, 4.5b and 4.7 wait for a kernel door change for `core/text` and the relocation in a change of their own. |
+| 31. The `core/integrity` door grows | Open. Decision 3 exports the sweep reads and the uncertainty stream from `core/integrity/index.ts`. The contract test of the kernel doors names the twelve values and four types beside the existing inventory, but `openspec/specs/kernel-doors/spec.md` still lists the exact inventory without them, and this change carries no delta for that capability. A delta for `kernel-doors` belongs to this change before it is archived. |
+| 32. The name of the moved entry shape | Settled. The design moves the entry shape of `DoctorUncertainEntry` without naming it. It is `UncertainEntry` in `core/integrity/swept-read.ts`; `doctor/report.ts` keeps `DoctorUncertainEntry` as an alias of it. |
+| 33. The binding files of task 0.7 | Settled. The command line binds the doctor provider in `cli/brain/verbs/doctor.ts`, `health.ts`, `status.ts`, `summary.ts`, `trigger.ts`, `explorer.ts` and `vitals.ts`, and MCP in `mcp/brain/health-tools.ts`, `brief-tools.ts` and `workspace-tools.ts`, each with the names the permanent assertion lists. `brief-view-tools.ts` may hold no doctor pair after task 4.5k, so the operator summary takes the doctor pass from the brief dispatcher of `brief-tools.ts`. The repair driver is bound only in the doctor verb (`applyRepair`, `RepairOutcome`) and in `health-tools.ts` (`applyRepair`). |
+| 34. The six installation and machine checks | Settled. Hypothesis 15 counts six host imports; they belong to five check objects: the session identity check, the lessons block check, the stale lock probe and the two discipline checks. One registration of the five is supplied per assembled pass. |
+| 35. `lessonsBlockStates` has no outside consumer | Settled. No product file outside the doctor imports it on this base, so readiness needs no composition-supplied operation; its own tests cover order, approval filtering and a damaged ledger. |
+| 36. A measured dependency of `core/brain/link-graph` | Settled. The session reference predicates and orphan repair read the sweep reads through the `core/integrity` door, which the row now measures in both catalogue forms. |
+| 37. The size ceilings of `package-files.txt` | Settled. The write mode of the manifest script recomputes the size ceilings; the existing ceilings are kept, as task 5.7 requires, and only the path list changes. |
+| 38. Device-local state during a read-only pass | Settled. A doctor pass leaves every file of the vault and the store unchanged; storage still settles device-local state on an ordinary read (the index location, a restored local copy), which is no effect of the pass. |
+
+### Summary of Part 1
+
+The design measurement on the base of this part gave `doctor-core` 19 pairs, `doctor-cli` 10, `doctor-mcp` 7 and `signals` 3. After the part `doctor-core` holds the four pending ISO time pairs, `signals` holds the two permitted repair bindings, and every other `doctor-cli` and `doctor-mcp` pair is a named composition binding, besides the three pending ISO time pairs of the entries. The sets `unit`, `rest` and `host` and the three `cli->mcp` direction faults are unchanged.
+
+| Handed-over row | Destination | Retired cut line |
+| --- | --- | --- |
+| `link-graph/orphan-repair.ts` to `doctor/orphan-session-check.ts`, with its two type-only companions | `link-graph/session-refs.ts`, the sweep reads in `core/integrity` | The value line and both `all` lines |
+| `page-lint.ts` to `doctor/records.ts` | `notes/record-reads.ts` | Yes |
+| `stale-dependency.ts` to `doctor/records.ts` | `notes/record-reads.ts` | Yes |
+| `observed-use.ts` to `health/contradiction.ts` | `policy/stance.ts` | Yes |
+| `tensions.ts` to `health/contradiction.ts` | `policy/stance.ts` | Yes |
+| `write-advisory.ts` to `health/contradiction.ts` | `write-advisory.ts` itself | Yes, with the line from `retire-siblings.ts` to `near-duplicate.ts` |
+| `mcp/brain/brief-view-tools.ts` to `diagnostics.ts` | `render/finding-refs.ts` | None existed |
+
+The design measurement prints none of the nine pairs, `HANDED_OVER_PAIRS` holds them and finds none, and the cycle report proposes none of them. `core/brain/near-duplicate.ts` belongs to `core/search` under the original mapping and to `core/text` under the corrected one; it imports only `core/brain/similarity.ts`, and the pairs from `write-advisory.ts` and `retire-siblings.ts` to it now follow the plan. The naming guard carries its entry to `policy/stance.ts` with rule, count 32 and reason unchanged; in a temporary clone it reported the 32 hits of the new file once the entry was removed, failed on a reported line copied into `health/contradiction.ts` and into another source file, and failed its count when one line was removed. A misspelt sweep code failed the type check with one error on the return of `sweptPathWarning`.
+
+The baseline lost one D1 record (`doctor/unreadable-path.ts` to `integrity/degradation.ts`) and the cut list sixteen lines: the nine named lines and seven cuts of the other doctor consumers. A second update changes nothing, the cycle report has no new proposal and the same ten unlisted cuts, and `cuts.listed` fell from 653 to 637. The catalogue aid passes both forms and rejects a wrong dependency list and a wrong document row on temporary copies. The feature index was rebuilt for the tension feature's code path, the package list gained six source files and lost one, and the OpenClaw bundle rebuilt with Bun 1.4.4 is byte-identical.
+
+The part changes 113 files outside `openspec/` and the two bookkeeping files, inside the estimate of about 110 to 125.
+
+Not yet run for this part: preconditions 0.1 and 0.6 (the prerequisite has not merged, and the contract and released-upgrade suites were outside the checks of this implementation), the existing gate and cycle negative tests of task 1.4, the whole `tests/core/decision-model` directory of task 4.5i beyond its three files that import a moved name, the missing-vault tests of task 4.3, the existing pack negative tests of step 5.7 and the full gate of section 6.
+
 ## Verdict
 
-Ready for implementation: no. `relocate-serving-and-migration` has not merged, and the preconditions of each part remain pending.
+Part 1 is implemented and not yet ready to merge: `relocate-serving-and-migration` has not merged, findings 30 and 31 are open, and the gate of section 6 has not run on this part. Parts 2 and 3 have not started.
+
