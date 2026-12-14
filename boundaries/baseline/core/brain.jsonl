@@ -29,7 +29,6 @@
 {"rule":"D1","file":"src/core/brain/export-transcripts.ts","target":"src/core/brain/sessions/registry.ts"}
 {"rule":"D1","file":"src/core/brain/export-transcripts.ts","target":"src/core/brain/sessions/session-files.ts"}
 {"rule":"D1","file":"src/core/brain/export-transcripts.ts","target":"src/core/brain/sessions/types.ts"}
-{"rule":"D1","file":"src/core/brain/freeze-marker.ts","target":"src/core/integrity/degradation.ts"}
 {"rule":"D1","file":"src/core/brain/freshness.ts","target":"src/core/integrity/digest.ts"}
 {"rule":"D1","file":"src/core/brain/generation-reports.ts","target":"src/core/integrity/digest.ts"}
 {"rule":"D1","file":"src/core/brain/handoff.ts","target":"src/core/brain/sessions/types.ts"}
@@ -446,7 +445,6 @@
 {"rule":"R4","file":"src/core/brain/export.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/core/brain/extract-signals.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/core/brain/fact-extract.ts","target":"src/core/brain/time.ts"}
-{"rule":"R4","file":"src/core/brain/freeze-marker.ts","target":"src/core/fs-stamp.ts"}
 {"rule":"R4","file":"src/core/brain/freeze.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/core/brain/handoff.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/core/brain/idea-discovery.ts","target":"src/core/brain/time.ts"}

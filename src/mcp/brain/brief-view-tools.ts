@@ -30,7 +30,7 @@ import {
 import { selectEvents } from "../../core/brain/temporal/select-events.ts";
 import type { TimelineIndex } from "../../core/brain/temporal/types.ts";
 import { type ArtifactRef, type ArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
-import { PREF_ID_PREFIX } from "../../core/brain/dream-plan.ts";
+import { PREF_ID_PREFIX } from "../../core/brain/wikilink.ts";
 import { buildTodayDashboard } from "../../core/brain/today-dashboard.ts";
 import { buildDailyBrief } from "../../core/brain/temporal/daily-brief.ts";
 import { buildWeeklySynthesis, weeklyBoard } from "../../core/brain/temporal/weekly-brief.ts";

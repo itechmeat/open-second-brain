@@ -29,10 +29,8 @@ import { applySelfApprovalGuardrail } from "./trust/self-approval-guardrail.ts";
 import {
   emptyPlan,
   filterWithinWindow,
-  PREF_ID_PREFIX,
   preferenceSlug,
   recordSignalMove,
-  RETIRED_ID_PREFIX,
   topicKey,
   type PlanState,
   type PreferenceRecord,
@@ -40,6 +38,7 @@ import {
   type ScanResult,
   type SignalRecord,
 } from "./dream-plan.ts";
+import { PREF_ID_PREFIX, RETIRED_ID_PREFIX } from "./wikilink.ts";
 import type { DreamWarning } from "./dream-types.ts";
 import { resolveGuardrails } from "./policy.ts";
 import { isPinned } from "./pin.ts";

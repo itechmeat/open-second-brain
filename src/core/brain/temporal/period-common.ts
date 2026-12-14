@@ -6,12 +6,9 @@
  * pointer deduplication.
  */
 
-import { parseWikilink } from "./../wikilink.ts";
+import { extractId } from "./../wikilink.ts";
 import { BRAIN_APPLY_RESULT, BRAIN_LOG_EVENT_KIND, type BrainLogEventKind } from "./../types.ts";
 import type { TemporalEvent } from "./types.ts";
-
-const LINK_REASON_RE = /\(([^)]+)\)\s*$/;
-const ID_PREFIX_RE = /^(pref|ret)-[A-Za-z0-9-]+$/;
 
 /** Status transition entry shared by daily / weekly briefs. */
 export interface PeriodStatusTransition {
@@ -115,15 +112,4 @@ export function collectSourcePointers(events: ReadonlyArray<TemporalEvent>): str
     out.push(ev.artifact);
   }
   return out;
-}
-
-/**
- * Pull a pref / ret id out of a wikilink body that may carry an alias
- * and / or a trailing `(reason)` decoration. Returns `undefined` when
- * the body doesn't look like a documented id.
- */
-export function extractId(linkOrId: string): string | undefined {
-  const stripped = linkOrId.replace(LINK_REASON_RE, "").trim();
-  const target = parseWikilink(stripped) ?? stripped;
-  return ID_PREFIX_RE.test(target) ? target : undefined;
 }

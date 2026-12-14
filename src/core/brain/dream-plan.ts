@@ -13,6 +13,7 @@
 
 import { foldQuoteVariantsByClass, normalizeEntityShape } from "./entities/canonical.ts";
 import type { BrainPreference, BrainRetiredReason, BrainSignal, BrainSignalSign } from "./types.ts";
+import { PREF_ID_PREFIX } from "./wikilink.ts";
 
 /**
  * The key one topic owns in the consolidation pass.
@@ -77,12 +78,6 @@ export interface TopicKeyContention {
   /** The ids of every claiming preference, in code-unit order. */
   readonly prefIds: ReadonlyArray<string>;
 }
-
-/** Id prefix the preference writer stamps on every live rule. */
-export const PREF_ID_PREFIX = "pref-";
-
-/** Id prefix a preference carries once it has moved into `retired/`. */
-export const RETIRED_ID_PREFIX = "ret-";
 
 /**
  * The filename slug behind a preference id.

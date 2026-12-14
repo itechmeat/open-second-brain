@@ -390,6 +390,30 @@ export function parseWikilink(value: string): string | null {
 }
 
 /**
+ * Id prefix the preference writer stamps on every live rule: the
+ * persisted identifier every reader of a record id spells it with.
+ */
+export const PREF_ID_PREFIX = "pref-";
+
+/** Id prefix a preference carries once it has moved into `retired/`. */
+export const RETIRED_ID_PREFIX = "ret-";
+
+const LINK_REASON_RE = /\(([^)]+)\)\s*$/;
+const ID_PREFIX_RE = /^(pref|ret)-[A-Za-z0-9-]+$/;
+
+/**
+ * Pull a pref / ret id out of a wikilink body that may carry an alias
+ * and / or a trailing `(reason)` decoration. Returns `undefined` when
+ * the body doesn't look like a documented id. The one reference identity
+ * storage, the log readers and the briefs share.
+ */
+export function extractId(linkOrId: string): string | undefined {
+  const stripped = linkOrId.replace(LINK_REASON_RE, "").trim();
+  const target = parseWikilink(stripped) ?? stripped;
+  return ID_PREFIX_RE.test(target) ? target : undefined;
+}
+
+/**
  * Inclusive 1-based line range extracted from an artifact wikilink
  * (`[[file:120-145]]` → `{start: 120, end: 145}`). Single-line form
  * (`[[file:120]]`) returns `{start: 120, end: 120}`.

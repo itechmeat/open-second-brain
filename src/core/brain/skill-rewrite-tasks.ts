@@ -34,14 +34,8 @@
 import { posix } from "node:path";
 
 import { canonicalJson, sha256Hex } from "../integrity/digest.ts";
+import { SKILL_BENCHMARKS_DIR } from "../state/layout-names.ts";
 import { BRAIN_ROOT_REL } from "./path-constants.ts";
-
-/**
- * The benchmark directory under `Brain/`, one skill-document folder per
- * skill. A constant, not a literal scattered through callers: the state
- * surface row, the paths builder and the CLI all name it from here.
- */
-export const SKILL_BENCHMARKS_DIR = "skill-benchmarks";
 
 /** The vault-relative benchmark root: `Brain/skill-benchmarks`. */
 export const SKILL_BENCHMARKS_ROOT_REL = posix.join(BRAIN_ROOT_REL, SKILL_BENCHMARKS_DIR);
