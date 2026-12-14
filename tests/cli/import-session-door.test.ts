@@ -23,6 +23,8 @@ const mkTemp = tempDirs();
 const LOG = resolve(import.meta.dir, "..", "fixtures", "sessions", "claude-minimal.jsonl");
 const AGENT = "import-session-door";
 const NOW = new Date("2026-08-16T12:34:56.789Z");
+/** A role filter exported in the shell would filter the command but not the direct call. */
+const CAPTURE_ROLES_ENV = "OPEN_SECOND_BRAIN_SESSION_CAPTURE_ROLES";
 
 /** The fields the command's JSON report carries for each file, besides its path. */
 const REPORTED = [
@@ -67,17 +69,10 @@ function pick(record: Readonly<Record<string, unknown>>): Record<string, unknown
 test("a dry run through the command reports the door's counters and writes nothing", async () => {
   const vault = freshVault();
   const before = snapshot(vault);
-  const run = await runCli([
-    "brain",
-    "import-session",
-    LOG,
-    "--vault",
-    vault,
-    "--agent",
-    AGENT,
-    "--dry-run",
-    "--json",
-  ]);
+  const run = await runCli(
+    ["brain", "import-session", LOG, "--vault", vault, "--agent", AGENT, "--dry-run", "--json"],
+    { env: { [CAPTURE_ROLES_ENV]: "" } },
+  );
   expect([run.returncode, run.stderr]).toEqual([0, ""]);
   expect(snapshot(vault)).toEqual(before);
 
