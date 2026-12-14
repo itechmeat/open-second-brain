@@ -23,7 +23,7 @@ import {
   deviceSwitchedBody,
   isDeviceSwitched,
   MIGRATION_STREAM,
-} from "../store-migration/migration-records.ts";
+} from "./switch-facts.ts";
 import { appendRecord } from "./appender.ts";
 import { holdsLegacyBrain } from "./legacy-tree.ts";
 import { recordSwitchMarker } from "./store-only.ts";

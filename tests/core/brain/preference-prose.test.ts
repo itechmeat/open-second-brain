@@ -44,7 +44,7 @@ afterEach(() => {
 
 function proseAnswers(mode: "legacy" | "switched") {
   return withMemoryFixture(mode, (e) => ({
-    text: readPreferences({ vault: e.vault })
+    text: readPreferences({ vault: e.vault }, preferencePageProse)
       .filter((p) => p.fields["text"] !== undefined)
       .map((p) => [p.id, p.fields["text"]]),
     // The signal as this machine minted it: a switched one tags the id.

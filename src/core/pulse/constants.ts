@@ -4,9 +4,12 @@
  * refusal reasons of a board call, the text limits, the retention and
  * stale times, and the device-local files and locks of the board.
  *
- * A leaf: it imports nothing, so every pulse module and the view's
+ * A leaf: it imports only the line breaks of the store's settings grammar
+ * (`../store/setting-grammar.ts`), so every pulse module and the view's
  * page writer can share it without an import cycle.
  */
+
+import { PULSE_LINE_BREAK_CHARS } from "../store/setting-grammar.ts";
 
 /** The store stream of the board, written in `shared` only. */
 export const PULSE_STREAM = "pulse";
@@ -240,7 +243,7 @@ export const PULSE_KEY_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
  * the page's renderer, the prompt hook), so no text of an item ever
  * stands on a line of its own.
  */
-export const PULSE_LINE_BREAK_CHARS = "\\n\\v\\f\\r\\u0085\\u2028\\u2029";
+export { PULSE_LINE_BREAK_CHARS };
 
 /** A line break of the board's one rule. */
 export const PULSE_LINE_BREAK_RE = new RegExp(`[${PULSE_LINE_BREAK_CHARS}]`, "u");

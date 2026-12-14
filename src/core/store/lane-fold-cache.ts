@@ -50,11 +50,7 @@ import {
   type LaneEntryValue,
 } from "./lane-records.ts";
 import { readStreamRecords } from "./read/stream-read.ts";
-import {
-  CONTENT_QUARANTINE_KIND,
-  quarantinedTargets,
-  REPAIR_UNDO_KIND,
-} from "../repairs/records.ts";
+import { CONTENT_QUARANTINE_KIND, quarantinedTargets, REPAIR_UNDO_KIND } from "./repair-records.ts";
 import { quarantineStamp } from "./shard-quarantine.ts";
 import { protectionStore, StoreUnavailableError } from "./read/protection-store.ts";
 import { listShards } from "./shard-list.ts";

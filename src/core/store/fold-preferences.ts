@@ -62,7 +62,7 @@ import {
   type Authority,
   type EvidenceResult,
 } from "./constants.ts";
-import { repairOf, withoutVoidedRepairs } from "../repairs/records.ts";
+import { repairOf, withoutVoidedRepairs } from "./repair-records.ts";
 import { compareRecords, type StoreRecord } from "./envelope.ts";
 import { compareHlc, parseHlc, type Hlc } from "./hlc.ts";
 import {

@@ -13,29 +13,7 @@ import { countersAtReach, type StorePreference } from "../store/read/store-entit
 import type { FrontmatterMap } from "../types.ts";
 import { formatFrontmatter, parseFrontmatterText } from "../vault.ts";
 import { isRetiredEntry } from "./preference-store.ts";
-
-/**
- * Group C — derived fields that get a `_` prefix in the on-disk
- * shape (dream-rewritten state, see §24). Parser accepts both
- * `name` and `_name`; writer always emits `_name`. Listed once so
- * both `parsePreference`, `parseRetired`, and the migration helper
- * share the same list — a follow-up adding a derived field updates
- * exactly this constant.
- */
-export const DERIVED_FIELDS: ReadonlyArray<string> = Object.freeze([
-  "status",
-  "confirmed_at",
-  "last_evidence_at",
-  "applied_count",
-  "violated_count",
-  "confidence",
-  "confidence_value",
-  "evidenced_by",
-  "contradicted_by",
-  "lifecycle",
-  "revision",
-  "content_hash",
-]);
+import { DERIVED_FIELDS } from "../store/preference-fields.ts";
 
 const DERIVED_FIELD_SET: ReadonlySet<string> = new Set(DERIVED_FIELDS);
 

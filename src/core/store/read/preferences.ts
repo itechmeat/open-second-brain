@@ -32,15 +32,30 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { BRAIN_PREFERENCES_REL, BRAIN_RETIRED_REL } from "../../brain/path-constants.ts";
-import { preferencePageProse, storeFieldsOf } from "../../brain/preference.ts";
+import type { FrontmatterMap } from "../../types.ts";
 import { parseFrontmatter } from "../../vault.ts";
 import { PREFERENCE_COUNTER_FIELDS } from "../constants.ts";
 import { preferenceFields } from "../dual-write-records.ts";
 import type { PreferenceCounters } from "../fold-preferences.ts";
+import { storeFieldsOf } from "../preference-fields.ts";
 import { isPrivatePageFile } from "../private-page.ts";
 import type { StoreInspection } from "../store-open.ts";
 import { readSource, type ReadContext } from "./read-context.ts";
 import { countersAtReach, readEntitiesOf } from "./store-entities.ts";
+
+/**
+ * The prose a preference page body carries beyond its fields, `null` when
+ * the fields alone render it: the preference feature's own reading of a
+ * page, which the caller supplies (design Decision 2 of the change
+ * `decouple-storage-and-diagnostics`). Storage reads the page and its
+ * fields; only the legacy side reads a page body at all. A required
+ * operation, never a default, so no reader can leave it out.
+ */
+export type PreferencePageProse = (
+  meta: FrontmatterMap,
+  body: string,
+  retired: boolean,
+) => string | null;
 
 /** One preference as the facades return it. */
 export interface PreferenceEntry {
@@ -97,12 +112,17 @@ function countOf(value: unknown): number {
   return Number.isInteger(n) && n >= 0 ? n : 0;
 }
 
-function legacyEntry(path: string, slug: string, retired: boolean): PreferenceEntry {
+function legacyEntry(
+  path: string,
+  slug: string,
+  retired: boolean,
+  pageProse: PreferencePageProse,
+): PreferenceEntry {
   const [meta, body] = parseFrontmatter(path);
   const named = storeFieldsOf(meta as Record<string, unknown>);
   // The page body's prose is the store's `text` field (FORMAT.md,
   // "Preferences"); a body the fields alone render carries none.
-  const prose = preferencePageProse(meta, body, retired);
+  const prose = pageProse(meta, body, retired);
   const fields = viewFields(prose === null ? named : { ...named, text: prose });
   const counters = Object.fromEntries(
     PREFERENCE_COUNTER_FIELDS.map((name) => [name, countOf(named[name])]),
@@ -122,6 +142,7 @@ function legacyEntries(
   rel: string,
   prefix: string,
   retired: boolean,
+  pageProse: PreferencePageProse,
 ): PreferenceEntry[] {
   const dir = join(vault, ...rel.split("/"));
   let names: string[];
@@ -133,7 +154,7 @@ function legacyEntries(
     return [];
   }
   return names.map((name) =>
-    legacyEntry(join(dir, name), name.slice(prefix.length, -PAGE_EXT.length), retired),
+    legacyEntry(join(dir, name), name.slice(prefix.length, -PAGE_EXT.length), retired, pageProse),
   );
 }
 
@@ -160,23 +181,37 @@ function byId(a: PreferenceEntry, b: PreferenceEntry): number {
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
-function read(context: ReadContext, retired: boolean): PreferenceEntry[] {
+function read(
+  context: ReadContext,
+  retired: boolean,
+  pageProse: PreferencePageProse,
+): PreferenceEntry[] {
   const source = readSource(context);
   if (source.kind === "store") {
     return source.store === null ? [] : storeEntries(source.store, retired).toSorted(byId);
   }
   const entries = retired
-    ? legacyEntries(source.vault, BRAIN_RETIRED_REL, RETIRED_PREFIX, true)
-    : legacyEntries(source.vault, BRAIN_PREFERENCES_REL, PREFERENCE_PREFIX, false);
+    ? legacyEntries(source.vault, BRAIN_RETIRED_REL, RETIRED_PREFIX, true, pageProse)
+    : legacyEntries(source.vault, BRAIN_PREFERENCES_REL, PREFERENCE_PREFIX, false, pageProse);
   return entries.toSorted(byId);
 }
 
-/** Every active (not retired) preference, sorted by id. */
-export function readPreferences(context: ReadContext = {}): PreferenceEntry[] {
-  return read(context, false);
+/**
+ * Every active (not retired) preference, sorted by id. `pageProse` reads
+ * the prose of a legacy page (`preferencePageProse` of the preference
+ * feature).
+ */
+export function readPreferences(
+  context: ReadContext,
+  pageProse: PreferencePageProse,
+): PreferenceEntry[] {
+  return read(context, false, pageProse);
 }
 
-/** Every retired preference, sorted by id. */
-export function readRetired(context: ReadContext = {}): PreferenceEntry[] {
-  return read(context, true);
+/** Every retired preference, sorted by id, `pageProse` as {@link readPreferences}. */
+export function readRetired(
+  context: ReadContext,
+  pageProse: PreferencePageProse,
+): PreferenceEntry[] {
+  return read(context, true, pageProse);
 }

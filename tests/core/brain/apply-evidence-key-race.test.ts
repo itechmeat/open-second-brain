@@ -13,6 +13,7 @@ import { join } from "node:path";
 
 import { writePreference } from "../../../src/core/brain/preference.ts";
 import { readPreferences } from "../../../src/core/store/read/preferences.ts";
+import { preferencePageProse } from "../../../src/core/brain/preference-body.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { switchDevice } from "./store-only/fixtures.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
@@ -82,7 +83,9 @@ test(
       }),
     );
     expect(failures).toEqual([]);
-    const race = readPreferences({ vault: env.vault }).find((p) => p.id === "pref-race");
+    const race = readPreferences({ vault: env.vault }, preferencePageProse).find(
+      (p) => p.id === "pref-race",
+    );
     expect(race?.counters.applied_count).toBe(KEYS);
   },
   SPAWN_TIMEOUT_MS,
