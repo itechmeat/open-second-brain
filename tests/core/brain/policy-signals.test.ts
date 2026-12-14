@@ -42,11 +42,13 @@ describe("the diagnostic facts below the repair driver", () => {
       .filter((from) => !from.startsWith(SIGNALS_DIR))
       .toSorted();
     expect(readers).toEqual([
+      "src/cli/store-path.ts",
       "src/core/brain/doctor/attestation-check.ts",
       "src/core/brain/doctor/entity-checks.ts",
       "src/core/brain/doctor/git-tracked-state-check.ts",
       "src/core/brain/doctor/receipt-content-drift-check.ts",
       "src/core/brain/doctor/storage-capacity.ts",
+      "src/core/brain/doctor/store-check.ts",
       "src/core/brain/doctor/store-gap-check.ts",
       "src/core/brain/entities/canonical.ts",
       "src/mcp/brain/ingest-source-tools.ts",
