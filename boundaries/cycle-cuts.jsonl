@@ -452,8 +452,6 @@
 {"level":"module","set":"value","from":"src/core/egress/guard.ts","to":"src/core/secret-ref.ts"}
 {"level":"module","set":"value","from":"src/core/migration-gate.ts","to":"src/core/platform-dirs.ts"}
 {"level":"module","set":"value","from":"src/core/migration-gate.ts","to":"src/core/runtime/process-alive.ts"}
-{"level":"module","set":"value","from":"src/core/path-safety.ts","to":"src/core/brain/path-constants.ts"}
-{"level":"module","set":"value","from":"src/core/path-safety.ts","to":"src/core/vault-unexaminable.ts"}
 {"level":"module","set":"value","from":"src/core/pulse/ask-verdict.ts","to":"src/core/config.ts"}
 {"level":"module","set":"value","from":"src/core/pulse/handler.ts","to":"src/core/config.ts"}
 {"level":"module","set":"value","from":"src/core/pulse/identity.ts","to":"src/core/agent-context/session-identity.ts"}
