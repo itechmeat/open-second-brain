@@ -1857,6 +1857,139 @@ function doorFaults(path: string, source: ts.SourceFile, unitDir: string): strin
   return faults;
 }
 
+/** A name a door exports, with the file or package that declares it. */
+interface Forward {
+  readonly name: string;
+  /** The declaring file or package, or {@link UNRESOLVED}. */
+  readonly declaredIn: string;
+}
+
+/** Where a name is declared that no file in reach declares. */
+const UNRESOLVED = "(unresolved)";
+
+/** The file or package a module specifier of `path` names, or `null` when there is none. */
+function moduleTarget(path: string, specifier: ts.Expression | undefined): string | null {
+  if (specifier === undefined || !ts.isStringLiteralLike(specifier)) return null;
+  return specifierTarget(path, specifier.text) ?? specifier.text;
+}
+
+/** Whether `statement` declares `name` with an export modifier. */
+function declaresExported(statement: ts.Statement, name: string): boolean {
+  const modifiers = ts.canHaveModifiers(statement) ? (ts.getModifiers(statement) ?? []) : [];
+  if (!modifiers.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)) return false;
+  if (ts.isVariableStatement(statement)) {
+    return statement.declarationList.declarations.some(
+      (declaration) => ts.isIdentifier(declaration.name) && declaration.name.text === name,
+    );
+  }
+  return (
+    (ts.isFunctionDeclaration(statement) ||
+      ts.isClassDeclaration(statement) ||
+      ts.isInterfaceDeclaration(statement) ||
+      ts.isTypeAliasDeclaration(statement) ||
+      ts.isEnumDeclaration(statement)) &&
+    statement.name?.text === name
+  );
+}
+
+/** The module and the name a local binding of `source` is imported as, or `null` for a local declaration. */
+function importedBinding(
+  path: string,
+  source: ts.SourceFile,
+  local: string,
+): { readonly from: string; readonly name: string } | null {
+  for (const statement of source.statements) {
+    if (!ts.isImportDeclaration(statement) || statement.importClause === undefined) continue;
+    const from = moduleTarget(path, statement.moduleSpecifier);
+    if (from === null) continue;
+    const clause = statement.importClause;
+    if (clause.name?.text === local) return { from, name: "default" };
+    const bindings = clause.namedBindings;
+    if (bindings === undefined) continue;
+    if (ts.isNamespaceImport(bindings)) {
+      if (bindings.name.text === local) return { from, name: WHOLE_MODULE };
+      continue;
+    }
+    const element = bindings.elements.find((candidate) => candidate.name.text === local);
+    if (element !== undefined) return { from, name: (element.propertyName ?? element.name).text };
+  }
+  return null;
+}
+
+/**
+ * The file or package that declares what `path` exports as `name`,
+ * followed through every re-export, imported binding, alias and
+ * `export *`, or `null` when nothing in reach declares it.
+ */
+function exportedDeclaration(
+  path: string,
+  name: string,
+  sourceOf: (path: string) => ts.SourceFile | null,
+  seen: Set<string>,
+): string | null {
+  const key = JSON.stringify([path, name]);
+  if (seen.has(key)) return null;
+  seen.add(key);
+  const source = sourceOf(path);
+  // A package, or a file outside the parsed sources, declares what it exports.
+  if (source === null) return path;
+  const stars: string[] = [];
+  for (const statement of source.statements) {
+    if (declaresExported(statement, name)) return path;
+    if (!ts.isExportDeclaration(statement)) continue;
+    const from = moduleTarget(path, statement.moduleSpecifier);
+    const clause = statement.exportClause;
+    if (clause === undefined) {
+      if (from !== null) stars.push(from);
+      continue;
+    }
+    if (ts.isNamespaceExport(clause)) {
+      if (clause.name.text === name) return from ?? path;
+      continue;
+    }
+    const element = clause.elements.find((candidate) => candidate.name.text === name);
+    if (element === undefined) continue;
+    const original = (element.propertyName ?? element.name).text;
+    if (from !== null) return exportedDeclaration(from, original, sourceOf, seen);
+    const imported = importedBinding(path, source, original);
+    if (imported === null) return path;
+    return imported.name === WHOLE_MODULE
+      ? imported.from
+      : exportedDeclaration(imported.from, imported.name, sourceOf, seen);
+  }
+  for (const star of stars) {
+    const found = exportedDeclaration(star, name, sourceOf, seen);
+    if (found !== null) return found;
+  }
+  return null;
+}
+
+/**
+ * The names `door` exports that a file outside `unitDir` declares, each
+ * resolved to its declaration through every hop, so that an intermediate
+ * file of the unit or an alias cannot disguise forwarding.
+ */
+function forwardsOutside(
+  door: string,
+  sourceOf: (path: string) => ts.SourceFile | null,
+  unitDir: string,
+): Forward[] {
+  const source = sourceOf(door);
+  if (source === null) throw new Error(`no parsed source for the door ${door}`);
+  const out: Forward[] = [];
+  for (const statement of source.statements) {
+    if (!ts.isExportDeclaration(statement)) continue;
+    const clause = statement.exportClause;
+    if (clause === undefined || !ts.isNamedExports(clause)) continue;
+    for (const element of clause.elements) {
+      const name = element.name.text;
+      const declaredIn = exportedDeclaration(door, name, sourceOf, new Set()) ?? UNRESOLVED;
+      if (!declaredIn.startsWith(unitDir)) out.push({ name, declaredIn });
+    }
+  }
+  return out.toSorted((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+}
+
 describe("the serving door on the source tree", () => {
   const tree = sourceDoctorTree;
   const graph = tree.graph;
@@ -1905,11 +2038,44 @@ describe("the serving door on the source tree", () => {
     }
   });
 
-  test("the MCP door forwards nothing another unit owns", () => {
-    const door = "src/mcp/index.ts";
-    expect(doorFaults(door, tree.sourceOf(door)!, "src/mcp/")).toEqual([]);
+  test("the serving door forwards nothing another unit declares, through any number of hops", () => {
+    expect(forwardsOutside(SERVING_DOOR, tree.sourceOf, SERVING_DIR)).toEqual([]);
+  });
+
+  test("the MCP door re-exports files of MCP, and forwards only the pending JSON-RPC facts through them", () => {
+    expect(doorFaults(MCP_DOOR, tree.sourceOf(MCP_DOOR)!, MCP_DIR)).toEqual([]);
+    expect(forwardsOutside(MCP_DOOR, tree.sourceOf, MCP_DIR)).toEqual([
+      ...MCP_DOOR_PENDING_FORWARDS,
+    ]);
   });
 });
+
+const MCP_DIR = "src/mcp/";
+const MCP_DOOR = "src/mcp/index.ts";
+
+/** Where the serving unit declares the JSON-RPC facts. */
+const JSON_RPC_FACTS = "src/core/serving/json-rpc.ts";
+
+/**
+ * The names the MCP door still forwards from another unit, as `main`
+ * forwarded them before the change (finding 39 of the change's review,
+ * task 2.3): the JSON-RPC facts of the serving unit, which reach the door
+ * through `src/mcp/protocol.ts` and `src/mcp/server.ts`, and the agent
+ * placeholder values of `core/agent-identity.ts`, which reach it through
+ * `src/mcp/tools.ts`. The list may shrink and never grow.
+ */
+const MCP_DOOR_PENDING_FORWARDS: ReadonlyArray<Forward> = [
+  { name: "INTERNAL_ERROR", declaredIn: JSON_RPC_FACTS },
+  { name: "INVALID_PARAMS", declaredIn: JSON_RPC_FACTS },
+  { name: "INVALID_REQUEST", declaredIn: JSON_RPC_FACTS },
+  { name: "JSONRPC_VERSION", declaredIn: JSON_RPC_FACTS },
+  { name: "JsonRpcNotification", declaredIn: JSON_RPC_FACTS },
+  { name: "JsonRpcRequest", declaredIn: JSON_RPC_FACTS },
+  { name: "JsonRpcResponse", declaredIn: JSON_RPC_FACTS },
+  { name: "METHOD_NOT_FOUND", declaredIn: JSON_RPC_FACTS },
+  { name: "PARSE_ERROR", declaredIn: JSON_RPC_FACTS },
+  { name: "PLACEHOLDER_AGENT_VALUES", declaredIn: "src/core/agent-identity.ts" },
+];
 
 /** The parsed source of `text`, as the file at `path`. */
 function parse(path: string, text: string): ts.SourceFile {
@@ -1972,6 +2138,27 @@ describe("the door rules on synthetic trees", () => {
       "src/core/serving/light.ts": light,
     });
     expect(loadReach(tree.graph, SERVING_DOOR, tree.sourceOf).has("node:net")).toBe(true);
+  });
+
+  test("a forward through a second hop, an imported binding or an alias is resolved to its declaration", () => {
+    const files: Record<string, string> = {
+      [MCP_DOOR]: `export { own, alias as renamed, hop, bound } from "./a.ts";\n`,
+      "src/mcp/a.ts":
+        `export const own = 1;\nconst local = 2;\nexport { local as alias };\n` +
+        `export { hop } from "./b.ts";\nimport { x as bound } from "../core/x.ts";\nexport { bound };\n`,
+      "src/mcp/b.ts": `export { hop } from "../core/serving/index.ts";\n`,
+      [SERVING_DOOR]: `export { hop } from "./hop.ts";\n`,
+      "src/core/serving/hop.ts": `export const hop = 1;\n`,
+      "src/core/x.ts": `export function x() {}\n`,
+    };
+    const sourceOf = (path: string): ts.SourceFile | null =>
+      path in files ? parse(path, files[path]!) : null;
+    // The first hop stays inside MCP, so the shape of the door alone passes.
+    expect(doorFaults(MCP_DOOR, sourceOf(MCP_DOOR)!, MCP_DIR)).toEqual([]);
+    expect(forwardsOutside(MCP_DOOR, sourceOf, MCP_DIR)).toEqual([
+      { name: "bound", declaredIn: "src/core/x.ts" },
+      { name: "hop", declaredIn: "src/core/serving/hop.ts" },
+    ]);
   });
 });
 
