@@ -49,14 +49,15 @@ function ruleKinds(text: string): Map<string, string> {
   return kinds;
 }
 
-/** The lines of each `## ` section of a page, by heading. */
+/** The lines of each `## ` section of a page, by heading, those of a repeated heading together. */
 function sections(lines: ReadonlyArray<string>): Map<string, string[]> {
   const found = new Map<string, string[]>();
   let current: string[] | null = null;
   for (const line of lines) {
     if (line.startsWith("## ")) {
-      current = [];
-      found.set(line.trim(), current);
+      const heading = line.trim();
+      current = found.get(heading) ?? [];
+      found.set(heading, current);
     } else if (current !== null && line.trim() !== "") {
       current.push(line);
     }
@@ -199,6 +200,27 @@ describe("the defects the shape test names", () => {
     ];
     expect(pageDefects(PAGE, "core/x", page(0, 0, lines), 0, KINDS)).toEqual([
       `${PAGE}: "- S1 the memo" does not read "- <rule id> <subject>: until <condition>"`,
+      `${PAGE}: "- C2 the read of process.env: until it is cut" names no Review rule`,
+    ]);
+  });
+
+  test("a violation split across two headings of the same name", () => {
+    const more = [
+      "",
+      PROMISES,
+      "",
+      ...Array.from({ length: 4 }, (_, i) => `${i + 5}. A promise.`),
+      "",
+      EXCEPTIONS,
+      "",
+      "- C2 the read of process.env: until it is cut",
+      "",
+      EXCEPTIONS,
+      "",
+      "- S1 the memo: until a handle holds it",
+    ];
+    expect(pageDefects(PAGE, "core/x", page(1, 4, more), 1, KINDS)).toEqual([
+      `${PAGE}: 8 numbered promises for tier 1, not 3 to 7`,
       `${PAGE}: "- C2 the read of process.env: until it is cut" names no Review rule`,
     ]);
   });
