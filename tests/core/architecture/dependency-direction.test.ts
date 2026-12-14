@@ -34,10 +34,21 @@
  * pair, and an import of a relocation shim is judged by the owner of the
  * file the shim forwards to. The pairs to the repair driver are reported
  * raw, and only the bindings of its two public operations may remain.
+ *
+ * The entry and host part (Part 2 of the same change, Decisions 1, 2 and
+ * 4) closes the entry directions: no rejected pair remains at all, each
+ * listed dynamic import keeps its original Y2 record and is used only
+ * inside a function, for its permitted operations, and no other Y2 record
+ * is left. It holds the serving door to D1, D3 and D4 and keeps its static
+ * reach free of the transports and their heavy dependencies. It bounds
+ * what storage reaches of host code to the residue recorded on the base of
+ * the part and the two transfers of Decision 2, holds the three liveness
+ * pairs absent, and bounds what OpenClaw reaches at run time and what its
+ * Node bundle imports to the inventories of Decision 2.
  */
 
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, posix, resolve } from "node:path";
 import ts from "typescript";
 
@@ -75,26 +86,35 @@ interface Pair {
   readonly to: string;
 }
 
+/** A listed dynamic import: its pair, the operations it may load and its removal condition. */
+interface DecisionOnePair extends Pair {
+  readonly names: ReadonlyArray<string>;
+  readonly removeWhen: string;
+}
+
 /**
  * The existing literal dynamic imports Decision 1 may leave, each with the
- * condition under which it is removed (design, "Temporary entry
- * dependencies").
+ * operations it loads and the condition under which it is removed (design,
+ * "Temporary entry dependencies").
  */
-const DECISION_ONE_PAIRS: ReadonlyArray<Pair & { readonly removeWhen: string }> = [
+const DECISION_ONE_PAIRS: ReadonlyArray<DecisionOnePair> = [
   {
     from: DISPATCH,
     to: "src/mcp/dream-executor.ts",
+    names: ["DREAM_EXECUTOR_PROFILE", "serveDreamExecutor"],
     removeWhen: "the profile and live-run executor are supplied at the same flag check",
   },
   {
     from: DISPATCH,
     to: "src/mcp/tools.ts",
+    names: ["evaluateToolSurface"],
     removeWhen:
       "the selected surface can be probed in process after vault resolution without loading a server or transport",
   },
   {
     from: DISPATCH,
     to: "src/mcp/server.ts",
+    names: ["MCP_ASSEMBLY", "MCPServer"],
     removeWhen:
       "the server factory and call operations are supplied at the same points, including held watch and bootstrap starts",
   },
@@ -240,17 +260,30 @@ function graphOf(files: Record<string, string>): ModuleGraph {
 
 /** A tree with the three targets of Decision 1 and a plain MCP file. */
 const MCP_TARGETS: Record<string, string> = {
-  "src/mcp/dream-executor.ts": "export const runDream = 1;",
-  "src/mcp/tools.ts": "export const tools = 1; export type Tool = 1;",
-  "src/mcp/server.ts": "export const server = 1;",
+  "src/mcp/dream-executor.ts":
+    "export const runDream = 1; export const DREAM_EXECUTOR_PROFILE = 1; export const serveDreamExecutor = 1;",
+  "src/mcp/tools.ts":
+    "export const tools = 1; export type Tool = 1; export const evaluateToolSurface = 1;",
+  "src/mcp/server.ts":
+    "export const server = 1; export const MCP_ASSEMBLY = 1; export const MCPServer = 1;",
   "src/mcp/plain.ts": "export const plain = 1; export type Plain = 1;",
   "src/cli/c.ts": "export const c = 1; export type C = 1;",
 };
 
+/** The three listed dynamic imports, each inside a function and taking its permitted operations. */
 const DYNAMIC_DISPATCH =
-  `const executor = await import("../mcp/dream-executor.ts");\n` +
-  `const tools = await import("../mcp/tools.ts");\n` +
-  `const server = await import("../mcp/server.ts");\n`;
+  `export async function executor() {\n` +
+  `  const { DREAM_EXECUTOR_PROFILE, serveDreamExecutor } = await import("../mcp/dream-executor.ts");\n` +
+  `  return [DREAM_EXECUTOR_PROFILE, serveDreamExecutor];\n}\n` +
+  `export async function surface() {\n` +
+  `  const { evaluateToolSurface } = await import("../mcp/tools.ts");\n` +
+  `  return evaluateToolSurface;\n}\n` +
+  `export async function assembly() {\n` +
+  `  const { MCP_ASSEMBLY } = await import("../mcp/server.ts");\n` +
+  `  return MCP_ASSEMBLY;\n}\n` +
+  `export async function call() {\n` +
+  `  const { MCPServer } = await import("../mcp/server.ts");\n` +
+  `  return MCPServer;\n}\n`;
 
 describe("the direction rule on synthetic trees", () => {
   const ALL_PERMITTED = DECISION_ONE_PAIRS.map(({ from, to }) => ({ from, to }));
@@ -805,16 +838,24 @@ interface DoctorTree {
   readonly shims: ReadonlyMap<string, string>;
   /** The names `from` imports from `to`. */
   readonly namesOf: (from: string, to: string) => ReadonlyArray<ImportedName>;
+  /** The layer of a planned module of the catalogue. */
+  readonly layerOf: (module: string | undefined) => string | undefined;
+  /** The parsed source of a file under `src/`, if the graph read it. */
+  readonly sourceOf: (path: string) => ts.SourceFile | null;
 }
 
 /** Read the tree below `root`: its graph, its catalogue owners, its shims and its imported names. */
 function doctorTree(root: string): DoctorTree {
   const collector = new SourceFactsCollector();
   const declarations = new Map<string, ImportedName[]>();
+  const sources = new Map<string, ts.SourceFile>();
   const graph = buildGraph(root, {
     visit: (path, source, text) => {
       collector.visit(path, source, text);
-      if (path.startsWith(SOURCE_PREFIX)) declarations.set(path, importedNames(path, source));
+      if (path.startsWith(SOURCE_PREFIX)) {
+        declarations.set(path, importedNames(path, source));
+        sources.set(path, source);
+      }
     },
   });
   const read = readCatalogue(root);
@@ -823,11 +864,16 @@ function doctorTree(root: string): DoctorTree {
   const findings: Finding[] = [];
   const shims = validateShims(root, graph, collector.facts, null, findings);
   if (findings.length > 0) throw new Error(`malformed shims: ${JSON.stringify(findings)}`);
+  const layers = new Map<string, string>(
+    read.catalogue.modules.map((module) => [module.name, module.layer]),
+  );
   return {
     graph,
     ownerOf: (path) => moduleOf.get(path),
     shims,
     namesOf: (from, to) => (declarations.get(from) ?? []).filter((name) => name.target === to),
+    layerOf: (module) => (module === undefined ? undefined : layers.get(module)),
+    sourceOf: (path) => sources.get(path) ?? null,
   };
 }
 
@@ -1444,5 +1490,1100 @@ describe("the doctor rule on the source tree", () => {
       ["core/brain/notes", "core/text"],
       ["core/rules", "core/text"],
     ]);
+  });
+});
+
+// ----- Entry units and the host side of storage (decouple-storage-and-diagnostics, Part 2) ---
+
+/** One literal dynamic import: its pair, whether it runs at load, and what it takes. */
+interface DynamicUse extends Pair {
+  /** No function encloses it, so it runs when its file loads. */
+  readonly eager: boolean;
+  /** The names it takes, or `null` when its result is used in a way no name can be read from. */
+  readonly names: ReadonlyArray<string> | null;
+}
+
+function isFunctionLike(node: ts.Node): boolean {
+  return (
+    ts.isFunctionDeclaration(node) ||
+    ts.isFunctionExpression(node) ||
+    ts.isArrowFunction(node) ||
+    ts.isMethodDeclaration(node) ||
+    ts.isConstructorDeclaration(node) ||
+    ts.isGetAccessorDeclaration(node) ||
+    ts.isSetAccessorDeclaration(node)
+  );
+}
+
+/** What a dynamic import call takes: the names it destructures or reads, else `null`. */
+function takenNames(call: ts.CallExpression): ReadonlyArray<string> | null {
+  let node: ts.Node = call;
+  while (ts.isParenthesizedExpression(node.parent) || ts.isAwaitExpression(node.parent)) {
+    node = node.parent;
+  }
+  const parent = node.parent;
+  if (
+    ts.isVariableDeclaration(parent) &&
+    parent.initializer === node &&
+    ts.isObjectBindingPattern(parent.name)
+  ) {
+    const names: string[] = [];
+    for (const element of parent.name.elements) {
+      const key = element.propertyName ?? element.name;
+      if (element.dotDotDotToken !== undefined || !ts.isIdentifier(key)) return null;
+      names.push(key.text);
+    }
+    return names;
+  }
+  if (ts.isPropertyAccessExpression(parent) && parent.expression === node) {
+    const name = parent.name.text;
+    return name === "then" || name === "catch" || name === "finally" ? null : [name];
+  }
+  return null;
+}
+
+/** Every literal dynamic import of the file at `path`, with whether it is eager and what it takes. */
+function dynamicUses(path: string, source: ts.SourceFile): DynamicUse[] {
+  const out: DynamicUse[] = [];
+  const visit = (node: ts.Node, inFunction: boolean): void => {
+    if (
+      ts.isCallExpression(node) &&
+      node.expression.kind === ts.SyntaxKind.ImportKeyword &&
+      node.arguments.length > 0 &&
+      ts.isStringLiteralLike(node.arguments[0]!)
+    ) {
+      const to = specifierTarget(path, node.arguments[0].text);
+      if (to !== null) out.push({ from: path, to, eager: !inFunction, names: takenNames(node) });
+    }
+    const inner = inFunction || isFunctionLike(node);
+    ts.forEachChild(node, (child) => visit(child, inner));
+  };
+  visit(source, false);
+  return out;
+}
+
+/** The entry rule of Part 2: the direction report and the checks of each listed import. */
+interface EntryVerdict {
+  readonly rejected: ReadonlyArray<Rejected>;
+  readonly unused: ReadonlyArray<Pair>;
+  /** Listed dynamic imports that run when their file loads. */
+  readonly eager: ReadonlyArray<Pair>;
+  /** Listed dynamic imports that take more than their permitted operations, or no readable name. */
+  readonly misused: ReadonlyArray<Pair & { readonly names: ReadonlyArray<string> | null }>;
+  /** Listed pairs still present without their original Y2 record. */
+  readonly unrecorded: ReadonlyArray<Pair>;
+  /** Y2 records of no listed pair still present: each must leave the baseline. */
+  readonly staleRecords: ReadonlyArray<Pair>;
+}
+
+const CLEAN_ENTRIES: EntryVerdict = {
+  rejected: [],
+  unused: [],
+  eager: [],
+  misused: [],
+  unrecorded: [],
+  staleRecords: [],
+};
+
+/**
+ * The entry rule over `graph`: no rejected pair, every listed pair present
+ * imported only inside a function and only for its operations, its Y2
+ * record kept, and no Y2 record left for a pair the list does not hold.
+ */
+function entryVerdict(
+  graph: ModuleGraph,
+  sourceOf: (path: string) => ts.SourceFile | null,
+  permitted: ReadonlyArray<DecisionOnePair>,
+  y2: ReadonlyArray<Pair>,
+): EntryVerdict {
+  const report = entryDirections(
+    graph,
+    permitted.map(({ from, to }) => ({ from, to })),
+  );
+  const present = permitted.filter((pair) => !report.unused.some((gone) => samePair(gone, pair)));
+  const eager: Pair[] = [];
+  const misused: Array<Pair & { readonly names: ReadonlyArray<string> | null }> = [];
+  for (const pair of present) {
+    const source = sourceOf(pair.from);
+    const uses = source === null ? [] : dynamicUses(pair.from, source);
+    for (const use of uses.filter((candidate) => candidate.to === pair.to)) {
+      if (use.eager) eager.push({ from: use.from, to: use.to });
+      if (use.names === null || use.names.some((name) => !pair.names.includes(name))) {
+        misused.push({ from: use.from, to: use.to, names: use.names });
+      }
+    }
+  }
+  return {
+    rejected: report.rejected,
+    unused: report.unused,
+    eager,
+    misused,
+    unrecorded: present
+      .filter((pair) => !y2.some((record) => samePair(record, pair)))
+      .map(({ from, to }) => ({ from, to })),
+    staleRecords: y2.filter((record) => !present.some((pair) => samePair(pair, record))),
+  };
+}
+
+/** The Y2 records of every partition of the baseline. */
+function recordedY2Pairs(root: string): ReadonlyArray<Pair> {
+  const out: Pair[] = [];
+  const dir = join(root, "boundaries", "baseline");
+  for (const entry of readdirSync(dir, { recursive: true }) as string[]) {
+    if (!entry.endsWith(".jsonl")) continue;
+    for (const line of readFileSync(join(dir, entry), "utf8").split("\n")) {
+      if (line.trim() === "") continue;
+      const record = JSON.parse(line) as { rule: string; file?: string; target?: string };
+      if (record.rule === "Y2" && record.file !== undefined && record.target !== undefined) {
+        out.push({ from: record.file, to: record.target });
+      }
+    }
+  }
+  return out.toSorted(byPair);
+}
+
+/** Pairs in the order of their importer, then their target. */
+function byPair(a: Pair, b: Pair): number {
+  return byImporter(a, b) || (a.to < b.to ? -1 : a.to > b.to ? 1 : 0);
+}
+
+/** The entry verdict of a synthetic tree: the Decision 1 targets beside `files`. */
+function entryVerdictOf(
+  files: Record<string, string>,
+  permitted: ReadonlyArray<DecisionOnePair> = DECISION_ONE_PAIRS,
+  y2: ReadonlyArray<Pair> = permitted.map(({ from, to }) => ({ from, to })),
+): EntryVerdict {
+  const all = { ...MCP_TARGETS, ...files };
+  return entryVerdict(
+    graphOf(all),
+    (path) =>
+      path in all ? ts.createSourceFile(path, all[path]!, ts.ScriptTarget.Latest, true) : null,
+    permitted,
+    y2,
+  );
+}
+
+describe("the entry verdict on synthetic trees", () => {
+  const SERVER_ONLY = DECISION_ONE_PAIRS.filter((pair) => pair.to === "src/mcp/server.ts");
+
+  test("the three live exceptions, a smaller live subset and the empty set pass", () => {
+    expect(entryVerdictOf({ [DISPATCH]: DYNAMIC_DISPATCH })).toEqual(CLEAN_ENTRIES);
+    const serverOnly =
+      `export async function call() {\n` +
+      `  const { MCPServer } = await import("../mcp/server.ts");\n  return MCPServer;\n}\n`;
+    expect(entryVerdictOf({ [DISPATCH]: serverOnly }, SERVER_ONLY)).toEqual(CLEAN_ENTRIES);
+    expect(entryVerdictOf({ [DISPATCH]: "export const d = 1;" }, [])).toEqual(CLEAN_ENTRIES);
+  });
+
+  test.each([
+    ["a value import", `import { plain } from "../mcp/plain.ts";`],
+    ["a whole type import", `import type { Plain } from "../mcp/plain.ts";`],
+    ["a type-position import", `import { type Plain } from "../mcp/plain.ts";`],
+    ["a side-effect import", `import "../mcp/plain.ts";`],
+    ["a re-export", `export { plain } from "../mcp/plain.ts";`],
+    ["a literal dynamic import", `export const load = () => import("../mcp/plain.ts");`],
+  ])("an entry file reaching another entry unit through %s is rejected", (_form, text) => {
+    const fromCli = entryVerdictOf({ "src/cli/x.ts": text }, []);
+    expect(fromCli.rejected.map(({ from, to }) => ({ from, to }))).toEqual([
+      { from: "src/cli/x.ts", to: "src/mcp/plain.ts" },
+    ]);
+    const fromOpenClaw = entryVerdictOf({ "src/openclaw/x.ts": text }, []);
+    expect(fromOpenClaw.rejected.map(({ from, to }) => ({ from, to }))).toEqual([
+      { from: "src/openclaw/x.ts", to: "src/mcp/plain.ts" },
+    ]);
+    const toCli = text.replace("../mcp/plain.ts", "../cli/c.ts").replace(/Plain|plain/g, "C");
+    const fromMcp = entryVerdictOf({ "src/mcp/x.ts": toCli }, []);
+    expect(fromMcp.rejected.map(({ from, to }) => ({ from, to }))).toEqual([
+      { from: "src/mcp/x.ts", to: "src/cli/c.ts" },
+    ]);
+  });
+
+  test("a listed import that runs when dispatch loads is an eager load", () => {
+    const eager = `const { MCPServer } = await import("../mcp/server.ts");\nexport const s = MCPServer;\n`;
+    expect(entryVerdictOf({ [DISPATCH]: eager }, SERVER_ONLY)).toEqual({
+      ...CLEAN_ENTRIES,
+      eager: [{ from: DISPATCH, to: "src/mcp/server.ts" }],
+    });
+  });
+
+  test("a listed import taking another operation, or the whole module, is rejected", () => {
+    const more =
+      `export async function call() {\n` +
+      `  const { MCPServer, server } = await import("../mcp/server.ts");\n` +
+      `  return [MCPServer, server];\n}\n`;
+    expect(entryVerdictOf({ [DISPATCH]: more }, SERVER_ONLY).misused).toEqual([
+      { from: DISPATCH, to: "src/mcp/server.ts", names: ["MCPServer", "server"] },
+    ]);
+    const whole = `export async function call() {\n  return await import("../mcp/server.ts");\n}\n`;
+    expect(entryVerdictOf({ [DISPATCH]: whole }, SERVER_ONLY).misused).toEqual([
+      { from: DISPATCH, to: "src/mcp/server.ts", names: null },
+    ]);
+    const read =
+      `export async function call() {\n` +
+      `  return (await import("../mcp/server.ts")).MCPServer;\n}\n`;
+    expect(entryVerdictOf({ [DISPATCH]: read }, SERVER_ONLY)).toEqual(CLEAN_ENTRIES);
+  });
+
+  test("an unlisted pair is rejected even with its original Y2 record, which is then stale", () => {
+    const plain =
+      `export async function p() {\n` +
+      `  const { plain } = await import("../mcp/plain.ts");\n  return plain;\n}\n`;
+    const record = { from: DISPATCH, to: "src/mcp/plain.ts" };
+    const verdict = entryVerdictOf({ [DISPATCH]: plain }, [], [record]);
+    expect(verdict.rejected.map(({ from, to }) => ({ from, to }))).toEqual([record]);
+    expect(verdict.staleRecords).toEqual([record]);
+  });
+
+  test("a listed pair without its original Y2 record is reported", () => {
+    const verdict = entryVerdictOf({ [DISPATCH]: DYNAMIC_DISPATCH }, DECISION_ONE_PAIRS, []);
+    expect(verdict.unrecorded).toEqual([
+      { from: DISPATCH, to: "src/mcp/dream-executor.ts" },
+      { from: DISPATCH, to: "src/mcp/tools.ts" },
+      { from: DISPATCH, to: "src/mcp/server.ts" },
+    ]);
+  });
+
+  test("a list entry with no import left, and its record, must both leave", () => {
+    const verdict = entryVerdictOf({ [DISPATCH]: "export const d = 1;" });
+    expect(verdict.unused).toHaveLength(3);
+    expect(verdict.staleRecords).toHaveLength(3);
+  });
+
+  test("a static or type import beside a permitted dynamic import is rejected", () => {
+    const verdict = entryVerdictOf({
+      [DISPATCH]: `${DYNAMIC_DISPATCH}import type { Tool } from "../mcp/tools.ts";\n`,
+    });
+    expect(verdict.rejected.map(({ from, to }) => ({ from, to }))).toEqual([
+      { from: DISPATCH, to: "src/mcp/tools.ts" },
+    ]);
+  });
+});
+
+describe("the entry units on the source tree", () => {
+  const tree = sourceDoctorTree;
+  const verdict = entryVerdict(
+    tree.graph,
+    tree.sourceOf,
+    DECISION_ONE_PAIRS,
+    recordedY2Pairs(ROOT),
+  );
+
+  test("no rejected pair remains, and each live exception is lazy, used for its operations and recorded", () => {
+    expect(verdict).toEqual(CLEAN_ENTRIES);
+  });
+
+  test("the live exceptions are exactly the three listed imports of dispatch, each with its removal condition", () => {
+    expect(DECISION_ONE_PAIRS.map(({ from, to }) => `${from} -> ${to}`)).toEqual([
+      "src/cli/dispatch.ts -> src/mcp/dream-executor.ts",
+      "src/cli/dispatch.ts -> src/mcp/tools.ts",
+      "src/cli/dispatch.ts -> src/mcp/server.ts",
+    ]);
+    expect(DECISION_ONE_PAIRS.every((pair) => pair.removeWhen.length > 0)).toBe(true);
+    const uses = dynamicUses(DISPATCH, tree.sourceOf(DISPATCH)!).filter((use) =>
+      DECISION_ONE_PAIRS.some((pair) => pair.to === use.to),
+    );
+    expect(uses.map(({ to, names }) => `${to} ${(names ?? []).join(",")}`).toSorted()).toEqual([
+      "src/mcp/dream-executor.ts DREAM_EXECUTOR_PROFILE,serveDreamExecutor",
+      "src/mcp/server.ts MCPServer",
+      "src/mcp/server.ts MCP_ASSEMBLY",
+      "src/mcp/tools.ts evaluateToolSurface",
+    ]);
+  });
+
+  test("the Y2 records left in the baseline are those of the three live exceptions alone", () => {
+    expect(recordedY2Pairs(ROOT)).toEqual(
+      DECISION_ONE_PAIRS.map(({ from, to }) => ({ from, to })).toSorted(byPair),
+    );
+  });
+});
+
+// ----- The serving door (Decision 1, "Imports and start-up cost") ---
+
+const SERVING_DIR = "src/core/serving/";
+const SERVING_DOOR = "src/core/serving/index.ts";
+
+/** The internal leaf files that hold the lazy operations the door re-exports. */
+const SERVING_LEAVES: ReadonlyArray<string> = [
+  "src/core/serving/load-transports.ts",
+  "src/core/serving/shared/load-shared.ts",
+];
+
+/**
+ * What the serving door may not reach by static run-time imports: the
+ * transports and the drain, the token lookup, the shared control, lock,
+ * C library, listener, descriptor channel and watch module, the
+ * configuration, the install environment, the token store, the pulse
+ * watch, and the built-ins they load.
+ */
+const SERVING_HEAVY: ReadonlyArray<string> = [
+  "src/core/serving/http.ts",
+  "src/core/serving/stdio.ts",
+  "src/core/serving/drain.ts",
+  "src/core/serving/token-source.ts",
+  "src/core/serving/shared/control.ts",
+  "src/core/serving/shared/fd-channel.ts",
+  "src/core/serving/shared/handed-over.ts",
+  "src/core/serving/shared/libc.ts",
+  "src/core/serving/shared/lock.ts",
+  "src/core/serving/shared/server.ts",
+  "src/core/serving/shared/watch-module.ts",
+  "src/core/config.ts",
+  "src/core/install/env.ts",
+  "src/core/brain/secrets/token-store.ts",
+  "src/core/pulse/watch.ts",
+  "node:http",
+  "node:net",
+  "node:readline",
+  "bun:ffi",
+];
+
+/** Every file and external target `start` reaches by static value imports, through any source file. */
+function staticReach(graph: ModuleGraph, start: string): Set<string> {
+  const reached = new Set([start]);
+  const queue = [start];
+  while (queue.length > 0) {
+    const path = queue.shift()!;
+    for (const edge of graph.edges) {
+      if (edge.from !== path || !edge.kinds.includes("value") || reached.has(edge.to)) continue;
+      reached.add(edge.to);
+      if (!edge.external) queue.push(edge.to);
+    }
+  }
+  return reached;
+}
+
+/** The statements of a door that are not a named re-export of a file of its own unit. */
+function doorFaults(path: string, source: ts.SourceFile, unitDir: string): string[] {
+  const faults: string[] = [];
+  for (const statement of source.statements) {
+    const specifier =
+      ts.isExportDeclaration(statement) &&
+      statement.moduleSpecifier !== undefined &&
+      ts.isStringLiteralLike(statement.moduleSpecifier)
+        ? statement.moduleSpecifier.text
+        : null;
+    const target = specifier === null ? null : specifierTarget(path, specifier);
+    const named =
+      ts.isExportDeclaration(statement) &&
+      statement.exportClause !== undefined &&
+      ts.isNamedExports(statement.exportClause);
+    if (target === null || !named || !target.startsWith(unitDir)) {
+      faults.push(statement.getText(source).split("\n")[0]!);
+    }
+  }
+  return faults;
+}
+
+describe("the serving door on the source tree", () => {
+  const tree = sourceDoctorTree;
+  const graph = tree.graph;
+
+  test("the door holds only named re-exports of files of its own unit, none a shim", () => {
+    expect(doorFaults(SERVING_DOOR, tree.sourceOf(SERVING_DOOR)!, SERVING_DIR)).toEqual([]);
+    const targets = graph.edges.filter((edge) => edge.from === SERVING_DOOR).map((edge) => edge.to);
+    expect(targets.filter((target) => tree.shims.has(target))).toEqual([]);
+  });
+
+  test("no file of the unit imports its own door", () => {
+    expect(
+      graph.edges
+        .filter((edge) => edge.from.startsWith(SERVING_DIR) && edge.to === SERVING_DOOR)
+        .map((edge) => edge.from),
+    ).toEqual([]);
+  });
+
+  test("every source file outside the unit, a relocation shim aside, imports it through the door", () => {
+    const deep = graph.edges.filter(
+      (edge) =>
+        !edge.external &&
+        !edge.from.startsWith(SERVING_DIR) &&
+        edge.to.startsWith(SERVING_DIR) &&
+        edge.to !== SERVING_DOOR &&
+        !tree.shims.has(edge.from),
+    );
+    expect(deep.map(({ from, to }) => ({ from, to }))).toEqual([]);
+  });
+
+  test("the door reaches no transport and none of their heavy dependencies by a static import", () => {
+    const reached = staticReach(graph, SERVING_DOOR);
+    // The walk saw the door's own targets: a blind walk fails here.
+    expect(reached.has("src/core/serving/shared-socket.ts")).toBe(true);
+    expect(SERVING_HEAVY.filter((heavy) => reached.has(heavy))).toEqual([]);
+  });
+
+  test("each lazy operation is a literal dynamic import inside a function, and the leaves import nothing statically", () => {
+    for (const leaf of SERVING_LEAVES) {
+      const uses = dynamicUses(leaf, tree.sourceOf(leaf)!);
+      expect(uses.length).toBeGreaterThan(0);
+      expect(uses.filter((use) => use.eager)).toEqual([]);
+      expect(
+        graph.edges.filter((edge) => edge.from === leaf && edge.kinds.includes("value")),
+      ).toEqual([]);
+    }
+  });
+
+  test("the MCP door forwards nothing another unit owns", () => {
+    const door = "src/mcp/index.ts";
+    expect(doorFaults(door, tree.sourceOf(door)!, "src/mcp/")).toEqual([]);
+  });
+});
+
+/** The parsed source of `text`, as the file at `path`. */
+function parse(path: string, text: string): ts.SourceFile {
+  return ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
+}
+
+describe("the door rules on synthetic trees", () => {
+  test("a named re-export of an own file passes; a local declaration, an export star or another unit's file fails", () => {
+    const good = `export { a } from "./a.ts";\nexport type { B } from "./b.ts";\n`;
+    expect(doorFaults(SERVING_DOOR, parse(SERVING_DOOR, good), SERVING_DIR)).toEqual([]);
+    const bad =
+      `export const local = 1;\nexport * from "./a.ts";\n` +
+      `export { c } from "../config.ts";\nexport { h } from "./http.ts";\n`;
+    expect(doorFaults(SERVING_DOOR, parse(SERVING_DOOR, bad), SERVING_DIR)).toEqual([
+      "export const local = 1;",
+      `export * from "./a.ts";`,
+      `export { c } from "../config.ts";`,
+    ]);
+  });
+
+  test("a static path to a heavy file through a light one is found; a dynamic or type import is not followed", () => {
+    const lazy = graphOf({
+      "src/core/serving/index.ts": `export { light } from "./light.ts";\n`,
+      "src/core/serving/light.ts":
+        `import type { H } from "./http.ts";\n` +
+        `export const light = async () => (await import("./http.ts")).h;\nexport type L = H;\n`,
+      "src/core/serving/http.ts": `import "node:http";\nexport const h = 1;\nexport type H = 1;\n`,
+    });
+    expect(staticReach(lazy, SERVING_DOOR).has("src/core/serving/http.ts")).toBe(false);
+    const eager = graphOf({
+      "src/core/serving/index.ts": `export { light } from "./light.ts";\n`,
+      "src/core/serving/light.ts": `import { h } from "./http.ts";\nexport const light = h;\n`,
+      "src/core/serving/http.ts": `import "node:http";\nexport const h = 1;\n`,
+    });
+    const reached = staticReach(eager, SERVING_DOOR);
+    expect([reached.has("src/core/serving/http.ts"), reached.has("node:http")]).toEqual([
+      true,
+      true,
+    ]);
+  });
+});
+
+// ----- The host side of storage (Decision 2, "Liveness and temporary host dependencies") ---
+
+/** A storage import of host code: its pair and the names it takes. */
+interface HostPair extends Pair {
+  readonly names: ReadonlyArray<string>;
+}
+
+/**
+ * The storage host residue on the base of Part 2, recorded by importer,
+ * target and imported names: every pair from a file `core/store` owns to
+ * a file of a host module (the set `host` of the design measurement),
+ * without the two transfers below. Written relative to `src/`. It may
+ * shrink and never grow.
+ */
+const HOST_RESIDUE: ReadonlyArray<HostPair> = [
+  {
+    from: "core/brain/idempotency-ledger.ts",
+    to: "core/platform-dirs.ts",
+    names: ["processDirsEnv"],
+  },
+  {
+    from: "core/brain/init-store.ts",
+    to: "core/config.ts",
+    names: [
+      "isUsableLocalDeviceId",
+      "readDeviceId",
+      "resolveAgentName",
+      "resolveDeviceId",
+      "resolveVault",
+    ],
+  },
+  { from: "core/brain/ledger-shards.ts", to: "core/config.ts", names: ["resolveDeviceId"] },
+  { from: "core/brain/log.ts", to: "core/config.ts", names: ["isValidDeviceId"] },
+  {
+    from: "core/brain/shared-namespace.ts",
+    to: "core/config.ts",
+    names: ["resolveSharedNamespace"],
+  },
+  {
+    from: "core/migration-gate.ts",
+    to: "core/platform-dirs.ts",
+    names: ["PlatformDirsEnv", "processDirsEnv", "stateRootDir"],
+  },
+  { from: "core/reliability/audit.ts", to: "core/config.ts", names: ["resolveVault"] },
+  {
+    from: "core/reliability/command-bridge.ts",
+    to: "core/runtime/connection-context.ts",
+    names: ["callerSpawnCwd"],
+  },
+  {
+    from: "core/state/layout.ts",
+    to: "core/platform-dirs.ts",
+    names: ["noVaultRoot", "processDirsEnv"],
+  },
+  {
+    from: "core/store/content-write-gates.ts",
+    to: "core/platform-dirs.ts",
+    names: ["noVaultRoot"],
+  },
+  { from: "core/store/device-retirement.ts", to: "core/config.ts", names: ["isValidDeviceId"] },
+  { from: "core/store/device-roster.ts", to: "core/config.ts", names: ["isValidDeviceId"] },
+  { from: "core/store/device-state-scan.ts", to: "core/config.ts", names: ["isValidDeviceId"] },
+  {
+    from: "core/store/dual-write.ts",
+    to: "core/config.ts",
+    names: ["resolveAgentName", "resolveStoreDualWrite"],
+  },
+  { from: "core/store/envelope.ts", to: "core/config.ts", names: ["isValidDeviceId"] },
+  {
+    from: "core/store/fresh-switch.ts",
+    to: "core/config.ts",
+    names: ["readDeviceId", "resolveAgentName"],
+  },
+  {
+    from: "core/store/held-ledger.ts",
+    to: "core/platform-dirs.ts",
+    names: ["PlatformDirsEnv", "processDirsEnv"],
+  },
+  {
+    from: "core/store/lane-fold-cache.ts",
+    to: "core/platform-dirs.ts",
+    names: ["processDirsEnv", "stateRootDir"],
+  },
+  { from: "core/store/lane-pages.ts", to: "core/platform-dirs.ts", names: ["noVaultRoot"] },
+  { from: "core/store/migration-availability.ts", to: "core/config.ts", names: ["readDeviceId"] },
+  { from: "core/store/reader.ts", to: "core/config.ts", names: ["isValidDeviceId"] },
+  { from: "core/store/reference-privacy.ts", to: "core/platform-dirs.ts", names: ["noVaultRoot"] },
+  { from: "core/store/seen-shards.ts", to: "core/platform-dirs.ts", names: ["processDirsEnv"] },
+  {
+    from: "core/store/shard-list.ts",
+    to: "core/config.ts",
+    names: ["isValidDeviceId", "isWindowsReservedDeviceId"],
+  },
+  { from: "core/store/store-identity.ts", to: "core/platform-dirs.ts", names: ["processDirsEnv"] },
+  {
+    from: "core/store/store-location.ts",
+    to: "core/config.ts",
+    names: ["defaultConfigPath", "discoverConfig", "resolveVault"],
+  },
+  {
+    from: "core/store/store-only.ts",
+    to: "core/config.ts",
+    names: ["readDeviceId", "resolveVault"],
+  },
+  { from: "core/store/store-only.ts", to: "core/platform-dirs.ts", names: ["processDirsEnv"] },
+  { from: "core/store/store-open.ts", to: "core/config.ts", names: ["isUsableLocalDeviceId"] },
+  {
+    from: "core/store/store-open.ts",
+    to: "core/platform-dirs.ts",
+    names: ["PlatformDirsEnv", "processDirsEnv"],
+  },
+  {
+    from: "core/store/store-paths.ts",
+    to: "core/config.ts",
+    names: ["defaultConfigPath", "discoverConfig", "isValidDeviceId", "resolveVault"],
+  },
+  {
+    from: "core/store/store-paths.ts",
+    to: "core/platform-dirs.ts",
+    names: ["APP_DIR_NAME", "PlatformDirsEnv", "dataBaseDir", "processDirsEnv", "stateBaseDir"],
+  },
+  {
+    from: "core/store/store-relocation.ts",
+    to: "core/config.ts",
+    names: ["readDeviceId", "resolveVault"],
+  },
+  {
+    from: "core/store/store-relocation.ts",
+    to: "core/platform-dirs.ts",
+    names: ["processDirsEnv"],
+  },
+  {
+    from: "core/store/store-status.ts",
+    to: "core/config.ts",
+    names: ["ConfigReadError", "readDeviceId"],
+  },
+  { from: "core/store/store-write.ts", to: "core/config.ts", names: ["resolveDeviceId"] },
+  {
+    from: "core/store/store-write.ts",
+    to: "core/platform-dirs.ts",
+    names: ["noVaultRoot", "processDirsEnv"],
+  },
+  { from: "core/store/vault-of-store.ts", to: "core/platform-dirs.ts", names: ["noVaultRoot"] },
+  {
+    from: "core/store/verified-prefixes.ts",
+    to: "core/platform-dirs.ts",
+    names: ["processDirsEnv"],
+  },
+  { from: "core/vault-adapter/vault-binding.ts", to: "core/config.ts", names: ["readDeviceId"] },
+  {
+    from: "core/vault-adapter/vault-binding.ts",
+    to: "core/platform-dirs.ts",
+    names: ["processDirsEnv"],
+  },
+];
+
+/**
+ * The two bounded transfers of Decision 2: the process lock and the
+ * migration gate supply the existing signal and start-identity probes to
+ * the storage decisions, and the protected publication of state takes the
+ * owner protection. Each ends when its host operation is injected, before
+ * `core/store` is declared.
+ */
+const HOST_TRANSFERS: ReadonlyArray<HostPair & { readonly purpose: "lock" | "acl" }> = [
+  {
+    from: "core/store/process-lock.ts",
+    to: "core/runtime/process-alive.ts",
+    names: ["processAlive"],
+    purpose: "lock",
+  },
+  {
+    from: "core/store/process-lock.ts",
+    to: "core/runtime/process-identity.ts",
+    names: ["processStartIdentity"],
+    purpose: "lock",
+  },
+  {
+    from: "core/migration-gate.ts",
+    to: "core/runtime/process-alive.ts",
+    names: ["processAlive"],
+    purpose: "lock",
+  },
+  {
+    from: "core/migration-gate.ts",
+    to: "core/runtime/process-identity.ts",
+    names: ["processStartIdentity"],
+    purpose: "lock",
+  },
+  {
+    from: "core/state/state-moves.ts",
+    to: "core/runtime/owner-acl.ts",
+    names: ["restrictToOwner"],
+    purpose: "acl",
+  },
+];
+
+/**
+ * The three liveness pairs Part 2 removes (design Decision 2), written
+ * relative to `src/` like {@link RETIRED_PAIRS}, and the two files whose
+ * split removed them.
+ */
+const LIVENESS_PAIRS: ReadonlyArray<Pair> = [
+  { from: "core/store/process-lock.ts", to: "core/store-migration/holder-liveness.ts" },
+  { from: "core/store/process-lock.ts", to: "core/store-migration/process-identity.ts" },
+  { from: "core/migration-gate.ts", to: "core/store-migration/holder-liveness.ts" },
+];
+const SPLIT_LIVENESS_FILES: ReadonlyArray<string> = [
+  "src/core/store-migration/holder-liveness.ts",
+  "src/core/store-migration/process-identity.ts",
+];
+
+interface HostVerdict {
+  /** Storage pairs to host code outside the record, or taking a name the record does not hold. */
+  readonly extra: ReadonlyArray<HostPair>;
+  /** Transfers no import uses any more: each must leave the list. */
+  readonly unusedTransfers: ReadonlyArray<Pair>;
+}
+
+/** `pair` with both paths taken from below `src/` to the repository root. */
+function hostUnderSource<T extends HostPair>(pair: T): T {
+  return { ...pair, ...underSource(pair) };
+}
+
+/**
+ * The storage host rule over `tree`: every pair from a file `core/store`
+ * owns to a file of a host module, after following a validated shim, is
+ * one of `residue` or `transfers` and takes only the names recorded for it.
+ */
+function storageHostVerdict(
+  tree: DoctorTree,
+  residue: ReadonlyArray<HostPair>,
+  transfers: ReadonlyArray<HostPair>,
+): HostVerdict {
+  const allowed = [...residue, ...transfers].map(hostUnderSource);
+  const extra: HostPair[] = [];
+  const used: Pair[] = [];
+  for (const edge of tree.graph.edges) {
+    if (edge.external || tree.shims.has(edge.from)) continue;
+    const effective = tree.shims.get(edge.to) ?? edge.to;
+    if (tree.ownerOf(edge.from) !== "core/store") continue;
+    if (tree.layerOf(tree.ownerOf(effective)) !== "host") continue;
+    const names = [
+      ...new Set(tree.namesOf(edge.from, edge.to).map((name) => name.name)),
+    ].toSorted();
+    const record = allowed.find((pair) => pair.from === edge.from && pair.to === effective);
+    if (record === undefined || names.some((name) => !record.names.includes(name))) {
+      extra.push({ from: edge.from, to: effective, names });
+      continue;
+    }
+    used.push({ from: edge.from, to: effective });
+  }
+  const unusedTransfers = transfers
+    .map(hostUnderSource)
+    .filter((pair) => !used.some((seen) => samePair(seen, pair)))
+    .map(({ from, to }) => ({ from, to }));
+  return { extra, unusedTransfers };
+}
+
+const HOST_CATALOGUE = catalogue(
+  {
+    name: "core/store",
+    layer: "storage",
+    units: ["core/store", "core/state"],
+    groups: ["core/migration-gate.ts"],
+  },
+  { name: "core/pulse", layer: "domain", units: ["core/pulse"] },
+  { name: "core/machine", layer: "host", units: ["core/runtime"], groups: ["core/config.ts"] },
+);
+
+/** A storage tree with a recorded residue, the lock and ACL transfers and a domain caller. */
+const HOST_FILES: Record<string, string> = {
+  "docs/module-catalogue.json": HOST_CATALOGUE,
+  "src/core/config.ts": `export const isValidDeviceId = 1;\nexport const resolveDeviceId = 1;\n`,
+  "src/core/runtime/process-alive.ts": `export const processAlive = 1;\n`,
+  "src/core/runtime/process-identity.ts": `export const processStartIdentity = 1;\n`,
+  "src/core/runtime/owner-acl.ts": `export const restrictToOwner = 1;\n`,
+  "src/core/store/reader.ts": `import { isValidDeviceId } from "../config.ts";\nexport const r = isValidDeviceId;\n`,
+  "src/core/store/writer.ts": `import { resolveDeviceId } from "../config.ts";\nexport const w = resolveDeviceId;\n`,
+  "src/core/store/process-lock.ts":
+    `import { processAlive } from "../runtime/process-alive.ts";\n` +
+    `import { processStartIdentity } from "../runtime/process-identity.ts";\n` +
+    `export const l = [processAlive, processStartIdentity];\n`,
+  "src/core/state/state-moves.ts":
+    `import { restrictToOwner } from "../runtime/owner-acl.ts";\n` +
+    `export const m = restrictToOwner;\n`,
+  "src/core/pulse/trigger.ts":
+    `import { processAlive } from "../runtime/process-alive.ts";\n` +
+    `export const t = processAlive;\n`,
+};
+
+const SYNTHETIC_RESIDUE: ReadonlyArray<HostPair> = [
+  { from: "core/store/reader.ts", to: "core/config.ts", names: ["isValidDeviceId"] },
+  { from: "core/store/writer.ts", to: "core/config.ts", names: ["resolveDeviceId"] },
+];
+const SYNTHETIC_TRANSFERS: ReadonlyArray<HostPair> = [
+  {
+    from: "core/store/process-lock.ts",
+    to: "core/runtime/process-alive.ts",
+    names: ["processAlive"],
+  },
+  {
+    from: "core/store/process-lock.ts",
+    to: "core/runtime/process-identity.ts",
+    names: ["processStartIdentity"],
+  },
+  {
+    from: "core/state/state-moves.ts",
+    to: "core/runtime/owner-acl.ts",
+    names: ["restrictToOwner"],
+  },
+];
+
+function hostTreeOf(changes: Record<string, string>): DoctorTree {
+  const root = mkTemp(BOUNDARIES_TEMP_PREFIX);
+  writeBoundariesTree(root, { ...HOST_FILES, ...changes });
+  return doctorTree(root);
+}
+
+const NO_HOST_FAULT: HostVerdict = { extra: [], unusedTransfers: [] };
+
+describe("the storage host rule on synthetic trees", () => {
+  test("the recorded residue and the two transfers pass, and so does a residue one pair smaller", () => {
+    expect(storageHostVerdict(hostTreeOf({}), SYNTHETIC_RESIDUE, SYNTHETIC_TRANSFERS)).toEqual(
+      NO_HOST_FAULT,
+    );
+    const smaller = hostTreeOf({ "src/core/store/writer.ts": `export const w = 1;\n` });
+    expect(storageHostVerdict(smaller, SYNTHETIC_RESIDUE, SYNTHETIC_TRANSFERS)).toEqual(
+      NO_HOST_FAULT,
+    );
+  });
+
+  test("an additional host pair from storage fails, though a domain caller of the same probe passes", () => {
+    const tree = hostTreeOf({
+      "src/core/store/appender.ts":
+        `import { processAlive } from "../runtime/process-alive.ts";\n` +
+        `export const a = processAlive;\n`,
+    });
+    expect(storageHostVerdict(tree, SYNTHETIC_RESIDUE, SYNTHETIC_TRANSFERS).extra).toEqual([
+      {
+        from: "src/core/store/appender.ts",
+        to: "src/core/runtime/process-alive.ts",
+        names: ["processAlive"],
+      },
+    ]);
+  });
+
+  test("a recorded pair taking another observation fails", () => {
+    const tree = hostTreeOf({
+      "src/core/store/reader.ts":
+        `import { isValidDeviceId, resolveDeviceId } from "../config.ts";\n` +
+        `export const r = [isValidDeviceId, resolveDeviceId];\n`,
+    });
+    expect(storageHostVerdict(tree, SYNTHETIC_RESIDUE, SYNTHETIC_TRANSFERS).extra).toEqual([
+      {
+        from: "src/core/store/reader.ts",
+        to: "src/core/config.ts",
+        names: ["isValidDeviceId", "resolveDeviceId"],
+      },
+    ]);
+  });
+
+  test("a transfer caller reaching another host file fails", () => {
+    const tree = hostTreeOf({
+      "src/core/store/process-lock.ts":
+        `import { processAlive } from "../runtime/process-alive.ts";\n` +
+        `import { processStartIdentity } from "../runtime/process-identity.ts";\n` +
+        `import { restrictToOwner } from "../runtime/owner-acl.ts";\n` +
+        `export const l = [processAlive, processStartIdentity, restrictToOwner];\n`,
+    });
+    expect(storageHostVerdict(tree, SYNTHETIC_RESIDUE, SYNTHETIC_TRANSFERS).extra).toEqual([
+      {
+        from: "src/core/store/process-lock.ts",
+        to: "src/core/runtime/owner-acl.ts",
+        names: ["restrictToOwner"],
+      },
+    ]);
+  });
+
+  test("a transfer that host injection retired must leave the list", () => {
+    const injected = hostTreeOf({ "src/core/state/state-moves.ts": `export const m = 1;\n` });
+    expect(
+      storageHostVerdict(injected, SYNTHETIC_RESIDUE, SYNTHETIC_TRANSFERS).unusedTransfers,
+    ).toEqual([{ from: "src/core/state/state-moves.ts", to: "src/core/runtime/owner-acl.ts" }]);
+  });
+
+  test("a host import through a forwarding file of storage is found at the forwarding file", () => {
+    const tree = hostTreeOf({
+      "src/core/store/forward.ts": `export { resolveDeviceId } from "../config.ts";\n`,
+      "src/core/store/user.ts": `import { resolveDeviceId } from "./forward.ts";\nexport const u = resolveDeviceId;\n`,
+    });
+    expect(storageHostVerdict(tree, SYNTHETIC_RESIDUE, SYNTHETIC_TRANSFERS).extra).toEqual([
+      { from: "src/core/store/forward.ts", to: "src/core/config.ts", names: ["resolveDeviceId"] },
+    ]);
+  });
+});
+
+describe("the host side of storage on the source tree", () => {
+  const tree = sourceDoctorTree;
+
+  test("storage reaches host code only through the recorded residue and the two transfers", () => {
+    expect(storageHostVerdict(tree, HOST_RESIDUE, HOST_TRANSFERS)).toEqual(NO_HOST_FAULT);
+  });
+
+  test("the residue holds the forty-one pairs recorded on the base of the part, all to core/machine", () => {
+    expect(HOST_RESIDUE).toHaveLength(41);
+    expect(
+      HOST_RESIDUE.filter((pair) => tree.ownerOf(underSource(pair).to) !== "core/machine"),
+    ).toEqual([]);
+  });
+
+  test("none of the three liveness pairs is back, and both split files are gone with no importer", () => {
+    expect(retiredPairsPresent(tree.graph, LIVENESS_PAIRS)).toEqual([]);
+    for (const path of SPLIT_LIVENESS_FILES) {
+      expect(existsSync(join(ROOT, path))).toBe(false);
+      expect(tree.graph.edges.filter((edge) => edge.to === path)).toEqual([]);
+    }
+  });
+
+  test("the storage liveness rule imports nothing, and only the transfers supply its probes from storage", () => {
+    const decision = "src/core/store/holder-liveness.ts";
+    expect(tree.graph.edges.filter((edge) => edge.from === decision)).toEqual([]);
+    const probeImporters = tree.graph.edges
+      .filter(
+        (edge) =>
+          (edge.to === "src/core/runtime/process-alive.ts" ||
+            edge.to === "src/core/runtime/process-identity.ts") &&
+          tree.ownerOf(edge.from) === "core/store",
+      )
+      .map((edge) => edge.from);
+    expect([...new Set(probeImporters)].toSorted()).toEqual([
+      "src/core/migration-gate.ts",
+      "src/core/store/process-lock.ts",
+    ]);
+  });
+});
+
+// ----- What OpenClaw reaches (Decision 2, "OpenClaw reach") ---
+
+const OPENCLAW_DIR = "src/openclaw/";
+const CHILD_PROCESS = "node:child_process";
+
+/** The child-process sources OpenClaw reaches at run time, each with its callers in that reach. */
+const OPENCLAW_M3_CHILD_PROCESS: Readonly<Record<string, ReadonlyArray<string>>> = {
+  "src/core/reliability/command-bridge.ts": ["src/core/brain/skill-rewrite.ts"],
+  "src/core/runtime/owner-acl.ts": ["src/core/brain/secrets/envelope.ts"],
+};
+
+/** The modules of the Node bundle that import the child-process built-in. */
+const OPENCLAW_BUNDLE_CHILD_PROCESS: ReadonlyArray<string> = [
+  "src/core/runtime/owner-acl.ts",
+  "src/core/runtime/process-identity.ts",
+];
+
+interface OpenClawReach {
+  /** Serving files reached. */
+  readonly serving: ReadonlyArray<string>;
+  /** Files that import `bun:ffi` at run time. */
+  readonly ffi: ReadonlyArray<string>;
+  /** Each child-process source reached, with its callers inside the reach. */
+  readonly childProcess: Readonly<Record<string, ReadonlyArray<string>>>;
+}
+
+function isRunTime(edge: ImportEdge): boolean {
+  return edge.kinds.some((kind) => kind !== "type");
+}
+
+/**
+ * What the OpenClaw sources reach by run-time edges (value and dynamic),
+ * through any source file, re-exports and shims included, as rule M3
+ * follows them.
+ */
+function openClawReach(graph: ModuleGraph): OpenClawReach {
+  const starts = graph.files
+    .map((file) => file.path)
+    .filter((path) => path.startsWith(OPENCLAW_DIR));
+  const reached = new Set(starts);
+  const queue = [...starts];
+  while (queue.length > 0) {
+    const path = queue.shift()!;
+    for (const edge of graph.edges) {
+      if (edge.from !== path || edge.external || !isRunTime(edge) || reached.has(edge.to)) continue;
+      reached.add(edge.to);
+      queue.push(edge.to);
+    }
+  }
+  const externals = graph.edges.filter(
+    (edge) => edge.external && reached.has(edge.from) && isRunTime(edge),
+  );
+  const childProcess: Record<string, string[]> = {};
+  for (const edge of externals) {
+    if (edge.to !== CHILD_PROCESS && edge.to !== "child_process") continue;
+    childProcess[edge.from] = graph.edges
+      .filter((caller) => caller.to === edge.from && reached.has(caller.from) && isRunTime(caller))
+      .map((caller) => caller.from)
+      .toSorted();
+  }
+  return {
+    serving: [...reached].filter((path) => path.startsWith(SERVING_DIR)).toSorted(),
+    ffi: externals.filter((edge) => edge.to === "bun:ffi").map((edge) => edge.from),
+    childProcess,
+  };
+}
+
+/** The modules of a Bun bundle that import `specifier`, by the source comment that opens each module. */
+function bundleImporters(text: string, specifier: string): string[] {
+  const out: string[] = [];
+  let module = "";
+  for (const line of text.split("\n")) {
+    const opened = /^\/\/ (src\/\S+\.ts)$/.exec(line);
+    if (opened !== null) module = opened[1]!;
+    if (/^import .* from "([^"]+)";$/.exec(line)?.[1] === specifier) out.push(module);
+  }
+  return out.toSorted();
+}
+
+/** The source modules a Bun bundle holds, by the comment that opens each. */
+function bundleModules(text: string): string[] {
+  return [...text.matchAll(/^\/\/ (src\/\S+\.ts)$/gm)].map((match) => match[1]!);
+}
+
+describe("the OpenClaw reach on synthetic trees", () => {
+  const BASE: Record<string, string> = {
+    "src/openclaw/index.ts": `import { field } from "../core/runtime/field.ts";\nexport const plugin = field;\n`,
+    "src/core/runtime/field.ts": `import { protect } from "./acl.ts";\nexport const field = protect;\n`,
+    "src/core/runtime/acl.ts": `import { spawnSync } from "node:child_process";\nexport const protect = spawnSync;\n`,
+    "src/core/runtime/identity.ts": `import { spawnSync } from "node:child_process";\nexport const id = spawnSync;\n`,
+    "src/core/serving/index.ts": `export { s } from "./s.ts";\n`,
+    "src/core/serving/s.ts": `export const s = 1;\n`,
+  };
+  const INVENTORY = { "src/core/runtime/acl.ts": ["src/core/runtime/field.ts"] };
+
+  test("the recorded child-process source and its caller pass, and an unreached one is no part of the reach", () => {
+    expect(openClawReach(graphOf(BASE))).toEqual({
+      serving: [],
+      ffi: [],
+      childProcess: INVENTORY,
+    });
+  });
+
+  test("an extra child-process source, an extra caller, bun:ffi and a serving path through a re-export are each found", () => {
+    const reach = openClawReach(
+      graphOf({
+        ...BASE,
+        "src/openclaw/index.ts":
+          `import { field } from "../core/runtime/field.ts";\n` +
+          `import { id } from "../core/runtime/identity.ts";\n` +
+          `import { again } from "../core/runtime/again.ts";\n` +
+          `import { s } from "../core/runtime/forward.ts";\n` +
+          `import { f } from "../core/runtime/ffi.ts";\n` +
+          `export const plugin = [field, id, again, s, f];\n`,
+        "src/core/runtime/again.ts": `import { protect } from "./acl.ts";\nexport const again = protect;\n`,
+        "src/core/runtime/forward.ts": `export { s } from "../serving/index.ts";\n`,
+        "src/core/runtime/ffi.ts": `import { dlopen } from "bun:ffi";\nexport const f = dlopen;\n`,
+      }),
+    );
+    expect(reach).toEqual({
+      serving: ["src/core/serving/index.ts", "src/core/serving/s.ts"],
+      ffi: ["src/core/runtime/ffi.ts"],
+      childProcess: {
+        "src/core/runtime/acl.ts": ["src/core/runtime/again.ts", "src/core/runtime/field.ts"],
+        "src/core/runtime/identity.ts": ["src/openclaw/index.ts"],
+      },
+    });
+  });
+
+  test("a type-only path is not followed, a dynamic one is", () => {
+    const typed = openClawReach(
+      graphOf({
+        ...BASE,
+        "src/openclaw/index.ts": `import type { S } from "../core/serving/index.ts";\nexport type P = S;\n`,
+      }),
+    );
+    expect(typed.serving).toEqual([]);
+    const dynamic = openClawReach(
+      graphOf({
+        ...BASE,
+        "src/openclaw/index.ts": `export const load = () => import("../core/serving/index.ts");\n`,
+      }),
+    );
+    expect(dynamic.serving).toEqual(["src/core/serving/index.ts", "src/core/serving/s.ts"]);
+  });
+
+  test("the bundle reader attributes each built-in import to the module that holds it", () => {
+    const text =
+      `// src/core/runtime/owner-acl.ts\n` +
+      `import { spawnSync } from "node:child_process";\nvar a = 1;\n` +
+      `// src/core/serving/index.ts\nvar s = 1;\n` +
+      `// src/core/reliability/command-bridge.ts\n` +
+      `import { spawnSync as spawnSync2 } from "node:child_process";\n`;
+    expect(bundleImporters(text, CHILD_PROCESS)).toEqual([
+      "src/core/reliability/command-bridge.ts",
+      "src/core/runtime/owner-acl.ts",
+    ]);
+    expect(bundleModules(text).filter((module) => module.startsWith(SERVING_DIR))).toEqual([
+      "src/core/serving/index.ts",
+    ]);
+  });
+});
+
+describe("the OpenClaw reach on the source tree and in the bundle", () => {
+  test("its run-time reach holds no serving file and no bun:ffi, and child processes only through the inventory", () => {
+    expect(openClawReach(sourceDoctorTree.graph)).toEqual({
+      serving: [],
+      ffi: [],
+      childProcess: OPENCLAW_M3_CHILD_PROCESS,
+    });
+  });
+
+  test("the rebuilt Node bundle holds no serving module and no bun:ffi, and child processes only through the inventory", () => {
+    const text = readFileSync(join(ROOT, "openclaw", "index.js"), "utf8");
+    const modules = bundleModules(text);
+    // The reader saw the bundle's modules at all: a blind read fails here.
+    expect(modules).toContain("src/core/runtime/owner-acl.ts");
+    expect(modules.filter((module) => module.startsWith(SERVING_DIR))).toEqual([]);
+    expect(bundleImporters(text, "bun:ffi")).toEqual([]);
+    expect(bundleImporters(text, CHILD_PROCESS)).toEqual([...OPENCLAW_BUNDLE_CHILD_PROCESS]);
   });
 });
