@@ -11,7 +11,7 @@ The module conventions of Open Second Brain relocate a file in three steps: a mo
 - Extend `scripts/relocate.ts` with three commands. `derive` computes a move plan from a rules file and the module catalogue on the tree it runs on. `direct` applies a plan without shims: moved files, packaged resources, importers under `src/`, `tests/`, `scripts/`, `hooks/` and `plugins/`, literal `require()` calls, mock paths and the other references of R5. `verify` proves, against a base revision, that every changed file is explained by the plan. The existing commands keep their behaviour.
 - Let `bun run boundaries:update` and `bun run boundaries:check` take a move plan, so that a tolerance follows a moved file only through its mapped predecessor. The comparison of `bun run boundaries:measure` already takes a shim plan; it learns the direct plan and gains an exact mode that compares a relocation by equality of mapped load sets.
 - Record the warm time of the model checks on a developer machine and on a CI run, and, when the expected sum over the protocols of the phase exceeds the budget of one job, restructure the `verification` job of `.github/workflows/ci.yml` into one leg per protocol folder with an aggregate result under the same name, and restate rule 13 of `docs/verification.md` per leg. This is a contract change under rule 7 of that page, stated as such.
-- Update the relocation paragraph of `CLAUDE.md`, and add the tests of the new commands and of the two pages.
+- Restate the relocation paragraph of `CLAUDE.md`, and add the tests of the new commands and of the two pages.
 
 No product behaviour changes. No file under `src/` is touched in this change.
 
