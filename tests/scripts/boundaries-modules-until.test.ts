@@ -34,7 +34,7 @@ const FORMS = [CLAIMED, STORE_CLAIMS, REMOVED, ANY_CLAIMS] as const;
 const CATALOGUE = catalogue(
   FS_ROW,
   { name: "core/early", layer: "host" },
-  { name: "core/store", layer: "storage", groups: ["flatshim.ts"] },
+  { name: "core/store", layer: "storage", groups: ["core/flatshim.ts"] },
   { ...SESSIONS_ROW, units: ["core/claimed"] },
   { name: "core/web", layer: "host" },
 );
