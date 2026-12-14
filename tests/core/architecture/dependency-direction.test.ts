@@ -38,13 +38,17 @@
  * The entry and host part (Part 2 of the same change, Decisions 1, 2 and
  * 4) closes the entry directions: no rejected pair remains at all, each
  * listed dynamic import keeps its original Y2 record and is used only
- * inside a function, for its permitted operations, and no other Y2 record
- * is left. It holds the serving door to D1, D3 and D4 and keeps its static
- * reach free of the transports and their heavy dependencies. It bounds
- * what storage reaches of host code to the residue recorded on the base of
- * the part and the two transfers of Decision 2, holds the three liveness
- * pairs absent, and bounds what OpenClaw reaches at run time and what its
- * Node bundle imports to the inventories of Decision 2.
+ * inside a function that does not run when its file loads, for its
+ * permitted operations, and no other Y2 record is left. It holds the
+ * serving door to D1, D3 and D4, keeps what loading it evaluates (static
+ * imports and dynamic imports that run at load) free of the transports and
+ * their heavy dependencies, and resolves every name either door exports
+ * to its declaration through every hop. It bounds what storage reaches of
+ * host code to the residue recorded on the base of the part and the two
+ * transfers of Decision 2, each transfer to its recorded use sites, holds
+ * the three liveness pairs absent, and bounds what OpenClaw reaches at run
+ * time and what its Node bundle loads, in any form, and uses to the
+ * inventories of Decision 2.
  */
 
 import { describe, expect, test } from "bun:test";
@@ -2753,7 +2757,7 @@ const OPENCLAW_M3_CHILD_PROCESS: Readonly<Record<string, ReadonlyArray<string>>>
   "src/core/runtime/owner-acl.ts": ["src/core/brain/secrets/envelope.ts"],
 };
 
-/** The modules of the Node bundle that import the child-process built-in. */
+/** The modules of the Node bundle that load the child-process built-in, and the only ones using what it binds. */
 const OPENCLAW_BUNDLE_CHILD_PROCESS: ReadonlyArray<string> = [
   "src/core/runtime/owner-acl.ts",
   "src/core/runtime/process-identity.ts",
@@ -2809,21 +2813,118 @@ function openClawReach(graph: ModuleGraph): OpenClawReach {
   };
 }
 
-/** The modules of a Bun bundle that import `specifier`, by the source comment that opens each module. */
-function bundleImporters(text: string, specifier: string): string[] {
-  const out: string[] = [];
-  let module = "";
-  for (const line of text.split("\n")) {
-    const opened = /^\/\/ (src\/\S+\.ts)$/.exec(line);
-    if (opened !== null) module = opened[1]!;
-    if (/^import .* from "([^"]+)";$/.exec(line)?.[1] === specifier) out.push(module);
-  }
-  return out.toSorted();
+/** The comment line that opens each module of a Bun bundle, naming its path. */
+const BUNDLE_MODULE_RE = /^\/\/ (\S+\.(?:[cm]?[jt]s|json))$/gm;
+/** The module of the code a bundle holds before its first module comment. */
+const BUNDLE_PRELUDE = "(bundle prelude)";
+/** The functions a Bun bundle loads a CommonJS module or a built-in through. */
+const BUNDLE_REQUIRES: ReadonlySet<string> = new Set(["require", "__require"]);
+/** The scheme a built-in may be spelled with. */
+const NODE_SCHEME = "node:";
+
+/** A parsed Bun bundle and the offset at which each of its modules opens. */
+interface Bundle {
+  readonly source: ts.SourceFile;
+  readonly modules: ReadonlyArray<{ readonly at: number; readonly path: string }>;
 }
 
-/** The source modules a Bun bundle holds, by the comment that opens each. */
-function bundleModules(text: string): string[] {
-  return [...text.matchAll(/^\/\/ (src\/\S+\.ts)$/gm)].map((match) => match[1]!);
+/** What a bundle does with one module specifier. */
+interface BundleUse {
+  /** The modules that load it, in any import or require form. */
+  readonly loaders: ReadonlyArray<string>;
+  /** The modules that use a binding the bundle took from it. */
+  readonly users: ReadonlyArray<string>;
+}
+
+function readBundle(text: string): Bundle {
+  return {
+    source: ts.createSourceFile("bundle.js", text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS),
+    modules: [...text.matchAll(BUNDLE_MODULE_RE)].map((match) => ({
+      at: match.index,
+      path: match[1]!,
+    })),
+  };
+}
+
+/** The modules a bundle holds, by the comment that opens each. */
+function bundleModules(bundle: Bundle): string[] {
+  return bundle.modules.map((module) => module.path);
+}
+
+/** A specifier without the scheme a built-in may be spelled with. */
+function bareSpecifier(specifier: string): string {
+  return specifier.startsWith(NODE_SCHEME) ? specifier.slice(NODE_SCHEME.length) : specifier;
+}
+
+/** The names a binding pattern or name declares. */
+function boundNames(name: ts.BindingName): string[] {
+  if (ts.isIdentifier(name)) return [name.text];
+  return name.elements.flatMap((element) =>
+    ts.isOmittedExpression(element) ? [] : boundNames(element.name),
+  );
+}
+
+/**
+ * Which modules of `bundle` load `specifier` (a static, side-effect or
+ * dynamic import, a re-export, or a require, with or without the `node:`
+ * scheme, over any number of lines), and which modules use a binding the
+ * bundle took from it, so that a caller outside the module that imported a
+ * binding is found as well.
+ */
+function bundleUse(bundle: Bundle, specifier: string): BundleUse {
+  const moduleAt = (node: ts.Node): string =>
+    bundle.modules.findLast((module) => module.at <= node.getStart(bundle.source))?.path ??
+    BUNDLE_PRELUDE;
+  const wanted = bareSpecifier(specifier);
+  const names = (node: ts.Node | undefined): boolean =>
+    node !== undefined && ts.isStringLiteralLike(node) && bareSpecifier(node.text) === wanted;
+  const loaders = new Set<string>();
+  const bindings = new Set<string>();
+  const declarations = new Set<ts.Node>();
+  const take = (name: ts.BindingName): void => {
+    for (const bound of boundNames(name)) bindings.add(bound);
+  };
+  const visit = (node: ts.Node): void => {
+    if (
+      (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+      names(node.moduleSpecifier)
+    ) {
+      loaders.add(moduleAt(node));
+      if (ts.isImportDeclaration(node)) declarations.add(node);
+      const clause = ts.isImportDeclaration(node) ? node.importClause : undefined;
+      if (clause?.name !== undefined) bindings.add(clause.name.text);
+      const named = clause?.namedBindings;
+      if (named !== undefined && ts.isNamespaceImport(named)) bindings.add(named.name.text);
+      else if (named !== undefined)
+        for (const element of named.elements) bindings.add(element.name.text);
+    }
+    if (ts.isCallExpression(node) && names(node.arguments[0])) {
+      const callee = node.expression;
+      const loads =
+        callee.kind === ts.SyntaxKind.ImportKeyword ||
+        (ts.isIdentifier(callee) && BUNDLE_REQUIRES.has(callee.text));
+      if (loads) {
+        loaders.add(moduleAt(node));
+        const holder = node.parent;
+        if (ts.isVariableDeclaration(holder) && holder.initializer === node) {
+          declarations.add(holder.name);
+          take(holder.name);
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(bundle.source);
+  const users = new Set<string>();
+  const findUses = (node: ts.Node): void => {
+    if (declarations.has(node)) return;
+    if (ts.isIdentifier(node) && bindings.has(node.text) && isBindingReference(node)) {
+      users.add(moduleAt(node));
+    }
+    ts.forEachChild(node, findUses);
+  };
+  findUses(bundle.source);
+  return { loaders: [...loaders].toSorted(), users: [...users].toSorted() };
 }
 
 describe("the OpenClaw reach on synthetic trees", () => {
@@ -2888,20 +2989,61 @@ describe("the OpenClaw reach on synthetic trees", () => {
     expect(dynamic.serving).toEqual(["src/core/serving/index.ts", "src/core/serving/s.ts"]);
   });
 
-  test("the bundle reader attributes each built-in import to the module that holds it", () => {
-    const text =
-      `// src/core/runtime/owner-acl.ts\n` +
-      `import { spawnSync } from "node:child_process";\nvar a = 1;\n` +
-      `// src/core/serving/index.ts\nvar s = 1;\n` +
-      `// src/core/reliability/command-bridge.ts\n` +
-      `import { spawnSync as spawnSync2 } from "node:child_process";\n`;
-    expect(bundleImporters(text, CHILD_PROCESS)).toEqual([
-      "src/core/reliability/command-bridge.ts",
-      "src/core/runtime/owner-acl.ts",
-    ]);
-    expect(bundleModules(text).filter((module) => module.startsWith(SERVING_DIR))).toEqual([
+  /** Two modules that each import the child-process built-in and call what they imported. */
+  const BUNDLE =
+    `import { createRequire } from "node:module";\n` +
+    `var __require = createRequire(import.meta.url);\n` +
+    `// src/core/runtime/owner-acl.ts\n` +
+    `import { spawnSync } from "node:child_process";\nvar a = spawnSync("a");\n` +
+    `// src/core/serving/index.ts\nvar s = 1;\n` +
+    `// src/core/reliability/command-bridge.ts\n` +
+    `import {\n  spawnSync as spawnSync2,\n  execFileSync\n} from "node:child_process";\n` +
+    `var b = spawnSync2("b");\n`;
+  const BUNDLE_CALLERS = [
+    "src/core/reliability/command-bridge.ts",
+    "src/core/runtime/owner-acl.ts",
+  ];
+
+  test("the bundle reader attributes each built-in import, over several lines too, to the module that holds it", () => {
+    const bundle = readBundle(BUNDLE);
+    expect(bundleUse(bundle, CHILD_PROCESS)).toEqual({
+      loaders: BUNDLE_CALLERS,
+      users: BUNDLE_CALLERS,
+    });
+    expect(bundleModules(bundle).filter((module) => module.startsWith(SERVING_DIR))).toEqual([
       "src/core/serving/index.ts",
     ]);
+  });
+
+  test("another module calling an imported binding is a user, though a member or a key of the same name is not", () => {
+    const bundle = readBundle(
+      `${BUNDLE}// src/core/extra.ts\n` +
+        `var c = spawnSync("c");\nvar d = Bun.spawnSync({});\nvar o = { spawnSync: 1 };\n`,
+    );
+    expect(bundleUse(bundle, CHILD_PROCESS)).toEqual({
+      loaders: BUNDLE_CALLERS,
+      users: ["src/core/extra.ts", ...BUNDLE_CALLERS],
+    });
+  });
+
+  test.each([
+    ["a dynamic import", `var f = () => import("bun:ffi");\n`],
+    ["a side-effect import", `import "bun:ffi";\n`],
+    ["a require", `var ffi = __require("bun:ffi");\nvar g = ffi.dlopen;\n`],
+  ])("a module loading bun:ffi through %s is found", (_form, code) => {
+    const bundle = readBundle(`${BUNDLE}// src/core/ffi.ts\n${code}`);
+    expect(bundleUse(bundle, "bun:ffi").loaders).toEqual(["src/core/ffi.ts"]);
+  });
+
+  test("a require of a built-in without its scheme is found, and so are the uses of what it binds", () => {
+    const bundle = readBundle(
+      `${BUNDLE}// node_modules/x/index.js\n` +
+        `var cp = __require("child_process");\nvar e = cp.spawn("e");\n`,
+    );
+    expect(bundleUse(bundle, CHILD_PROCESS)).toEqual({
+      loaders: ["node_modules/x/index.js", ...BUNDLE_CALLERS],
+      users: ["node_modules/x/index.js", ...BUNDLE_CALLERS],
+    });
   });
 });
 
@@ -2915,12 +3057,15 @@ describe("the OpenClaw reach on the source tree and in the bundle", () => {
   });
 
   test("the rebuilt Node bundle holds no serving module and no bun:ffi, and child processes only through the inventory", () => {
-    const text = readFileSync(join(ROOT, "openclaw", "index.js"), "utf8");
-    const modules = bundleModules(text);
+    const bundle = readBundle(readFileSync(join(ROOT, "openclaw", "index.js"), "utf8"));
+    const modules = bundleModules(bundle);
     // The reader saw the bundle's modules at all: a blind read fails here.
     expect(modules).toContain("src/core/runtime/owner-acl.ts");
     expect(modules.filter((module) => module.startsWith(SERVING_DIR))).toEqual([]);
-    expect(bundleImporters(text, "bun:ffi")).toEqual([]);
-    expect(bundleImporters(text, CHILD_PROCESS)).toEqual([...OPENCLAW_BUNDLE_CHILD_PROCESS]);
+    expect(bundleUse(bundle, "bun:ffi")).toEqual({ loaders: [], users: [] });
+    expect(bundleUse(bundle, CHILD_PROCESS)).toEqual({
+      loaders: OPENCLAW_BUNDLE_CHILD_PROCESS,
+      users: OPENCLAW_BUNDLE_CHILD_PROCESS,
+    });
   });
 });
