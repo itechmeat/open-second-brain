@@ -8,6 +8,7 @@ import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join, resolve } from "node:path";
 
+import { GC_HINT_EVERY } from "../../../src/core/store/constants.ts";
 import { bodyChecksum } from "../../../src/core/store/envelope.ts";
 import {
   openStoreReadOnly,
@@ -175,6 +176,21 @@ function permutations<T>(items: ReadonlyArray<T>, limit: number): T[][] {
   walk([...items], []);
   return out;
 }
+
+describe("a handle read hints the collector", () => {
+  test("once per scan for every GC_HINT_EVERY records it hands on", () => {
+    const one = line({ device: "dev-a", physical: JAN, id: 1 });
+    const { where } = storeWith(one.repeat(GC_HINT_EVERY + 1));
+    let hints = 0;
+    const handle = openStoreReadOnly({ ...readContext(where), onGcHint: () => (hints += 1) });
+    let handed = 0;
+    scanShard(handle, "shared", REL, {}, () => (handed += 1));
+    expect([handed, hints]).toEqual([GC_HINT_EVERY + 1, 1]);
+    expect(readShard(handle, "shared", REL).records).toHaveLength(GC_HINT_EVERY + 1);
+    expect(hints).toBe(2);
+    handle.close();
+  });
+});
 
 describe("preparation converges whatever the delivery order", () => {
   const base = record({ device: "dev-a", physical: JAN, id: 30, body: { n: 1 } });

@@ -125,6 +125,7 @@ export interface HandleState {
   readonly resources: StoreResources;
   readonly prefixTrust: PrefixTrustMode;
   readonly now: () => number;
+  readonly onGcHint: (() => void) | undefined;
 }
 
 class Handle {
@@ -204,6 +205,7 @@ export function openStoreReadOnly(context: ReadOnlyStoreContext): ReadOnlyStoreH
     resources: context.resources,
     prefixTrust: context.prefixTrust,
     now: context.now,
+    onGcHint: context.onGcHint,
   });
   return handle as unknown as ReadOnlyStoreHandle;
 }

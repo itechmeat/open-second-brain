@@ -10,8 +10,7 @@
  * changes.
  */
 
-/** Records or rows a long read handles between two hints. */
-export const GC_HINT_EVERY = 32_768;
+import { GC_HINT_EVERY } from "./constants.ts";
 
 let counted = 0;
 

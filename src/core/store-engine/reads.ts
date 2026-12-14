@@ -19,6 +19,7 @@
 import { readdirSync, type Dirent } from "node:fs";
 import { join, posix } from "node:path";
 
+import { GC_HINT_EVERY } from "../store/constants.ts";
 import { PartitionUnavailableError } from "./errors.ts";
 import { parseHlc, compareHlc, type Hlc } from "./hlc.ts";
 import {
@@ -206,7 +207,7 @@ function handleScan(
   partition: StorePartition,
   rel: string,
   options: ReadShardOptions | undefined,
-): { path: string; scan: ScanOptions; raise: (record: ReadRecord) => void } {
+): { path: string; scan: ScanOptions; receive: (record: ReadRecord) => void } {
   const live = liveHandle(handle);
   const dir = heldPartition(live.handle, partition);
   if (!isShardKey(rel)) throw new TypeError(`"${String(rel)}" is not a shard key of a partition`);
@@ -218,7 +219,9 @@ function handleScan(
     storesStateDir: live.handle.storesStateDir,
     storeId: live.handle.storeId,
   });
+  const onGcHint = live.handle.onGcHint;
   let newest: Hlc | null = null;
+  let handed = 0;
   return {
     path: join(dir, ...rel.split("/")),
     scan: {
@@ -232,12 +235,15 @@ function handleScan(
     },
     // Reading is receiving: the stamp raises the floor before the record
     // is handed on, so a write the caller makes for it orders after it.
-    raise: (record) => {
+    receive: (record) => {
       const clock = parseHlc(record.record.hlc);
       if (clock !== null && (newest === null || compareHlc(clock, newest) > 0)) {
         newest = clock;
         raiseFloor(state, key, clock);
       }
+      // Each record handed on is garbage once the caller lets it go.
+      handed += 1;
+      if (onGcHint !== undefined && handed % GC_HINT_EVERY === 0) onGcHint();
     },
   };
 }
@@ -253,7 +259,7 @@ export function scanShard(
   const read = handleScan(handle, partition, rel, options);
   if (typeof onRecord !== "function") throw new TypeError("onRecord must be a function");
   return scanFile(read.path, read.scan, (record) => {
-    read.raise(record);
+    read.receive(record);
     onRecord(record);
   });
 }
@@ -268,7 +274,7 @@ export function readShard(
   const read = handleScan(handle, partition, rel, options);
   return collect((onRecord) =>
     scanFile(read.path, read.scan, (record) => {
-      read.raise(record);
+      read.receive(record);
       onRecord(record);
     }),
   );
