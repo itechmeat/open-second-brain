@@ -98,7 +98,7 @@ unchanged. The declaration `const guided: bool` and the instance bindings
 one of three forms, which `tests/verification/pulse/guided.test.ts`
 checks:
 
-1. a choice domain `<domain>.filter(c => not(guided) or c == <scheduled choice>)`;
+1. a choice `nondet <name> = <domain>.filter(c => not(guided) or c == <scheduled choice>).oneOf()`, the whole line;
 2. a branch conjunct `not(guided) or SCHEDULE[idx].act == "<name>"`;
 3. the index update `idx' = if (guided) idx + 1 else idx`.
 

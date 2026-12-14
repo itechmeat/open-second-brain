@@ -60,10 +60,11 @@ describe("the guided forms", () => {
     expect(guidedProblems("fragment.qnt", text)).toEqual([]);
   });
 
-  test("a domain narrowed any other way, a foreign branch name and a second use are refused", () => {
+  test("a domain narrowed any other way, a guarded domain outside a choice, a foreign branch name and a second use are refused", () => {
     const refused = [
       "    nondet x = if (guided) Set(SCHEDULE[idx].record) else S.alphabet",
       "    nondet x = S.alphabet.filter(c => not(guided) or c == FIXED).oneOf()",
+      "      S.readers.filter(c => not(guided) or c == INITIAL).size() == 0,",
       '      not(guided) or SCHEDULE[idx].act == "restart",',
       "      ok' = guided and not(guided),",
       "      val guarded = guided",

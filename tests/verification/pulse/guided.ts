@@ -19,7 +19,9 @@ const FORMS: ReadonlyArray<{ readonly name: string; readonly pattern: RegExp }> 
   { name: "binding", pattern: /\bguided = (?:true|false)\b/ },
   {
     name: "domain",
-    pattern: new RegExp(String.raw`\.filter\(c => not\(guided\) or c == ${SCHEDULED_CHOICE}\)`),
+    pattern: new RegExp(
+      String.raw`^\s*nondet \w+ = [\w.]+\.filter\(c => not\(guided\) or c == ${SCHEDULED_CHOICE}\)\.oneOf\(\)$`,
+    ),
   },
   { name: "branch", pattern: /^\s*not\(guided\) or SCHEDULE\[idx\]\.act == "(\w+)",$/ },
   { name: "index", pattern: /^\s*idx' = if \(guided\) idx \+ 1 else idx,?$/ },
