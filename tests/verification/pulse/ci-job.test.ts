@@ -9,11 +9,15 @@
  * Apalache cache and the timeout of the single job it replaces.
  */
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const REPO_ROOT = join(import.meta.dir, "..", "..", "..");
 const WORKFLOW = join(REPO_ROOT, ".github", "workflows", "ci.yml");
+const VERIFICATION_DIR = join(REPO_ROOT, "verification");
+const TESTS_DIR = join(REPO_ROOT, "tests", "verification");
+const TRACES_SCRIPT = "traces.ts";
+const CHECK_ARGUMENT = "--check";
 
 const AGGREGATE = "verification";
 const PLAN = "verification-plan";
@@ -131,6 +135,19 @@ function legProblems(workflow: string): string[] {
   return problems;
 }
 
+/**
+ * The protocols of `verification/` whose kept traces the protocol leg
+ * rederives: each holds a checks.json and has a traces script, which must
+ * take `--check` (the leg runs it with that argument alone).
+ */
+function traceScriptsWithoutCheck(): string[] {
+  return readdirSync(VERIFICATION_DIR)
+    .filter((name) => existsSync(join(VERIFICATION_DIR, name, "checks.json")))
+    .map((name) => join(TESTS_DIR, name, TRACES_SCRIPT))
+    .filter((path) => existsSync(path))
+    .filter((path) => !readFileSync(path, "utf8").includes(`"${CHECK_ARGUMENT}"`));
+}
+
 describe("the verification jobs", () => {
   const workflow = readFileSync(WORKFLOW, "utf8");
 
@@ -171,5 +188,11 @@ describe("the verification jobs", () => {
       expect(changed).not.toBe(workflow);
       expect(legProblems(changed)).not.toEqual([]);
     }
+  });
+});
+
+describe("the trace rederivation of the protocol legs", () => {
+  test("every protocol that keeps a traces script takes --check", () => {
+    expect(traceScriptsWithoutCheck()).toEqual([]);
   });
 });

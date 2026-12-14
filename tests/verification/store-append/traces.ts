@@ -16,7 +16,7 @@ import { join } from "node:path";
 import { readProtocol, type Check } from "../../../scripts/verification/checks.ts";
 import { QUINT_CLI } from "../../../scripts/verify-models.ts";
 import { checkerEnv } from "../../../scripts/verification/runner.ts";
-import { NON_SEMANTIC_META } from "./itf.ts";
+import { assertSameTrace, NON_SEMANTIC_META, parseItf } from "./itf.ts";
 
 export const REPO_ROOT = join(import.meta.dir, "..", "..", "..");
 /** The protocol folder, as a repository path and as a native path. */
@@ -307,19 +307,67 @@ export async function deriveTrace(
   }
 }
 
+/** The two modes of the command line, `--write` and `--check`. */
+export const WRITE_MODE = "--write";
+export const CHECK_MODE = "--check";
+export type TraceMode = typeof WRITE_MODE | typeof CHECK_MODE;
+export const TRACES_USAGE = `usage: bun tests/verification/store-append/traces.ts ${WRITE_MODE} | ${CHECK_MODE}`;
+
+/** The mode the arguments name; anything but one of the two modes is a usage error. */
+export function traceMode(argv: ReadonlyArray<string>): TraceMode {
+  const [mode, ...rest] = argv;
+  if (rest.length === 0 && (mode === WRITE_MODE || mode === CHECK_MODE)) return mode;
+  throw new TraceError(TRACES_USAGE);
+}
+
+/**
+ * Re-derive every kept trace of the manifest and compare it with the kept
+ * file as data; the text of each difference or refusal, empty when every
+ * kept trace re-derives to itself. It writes nothing.
+ */
+export async function checkKeptTraces(): Promise<string[]> {
+  const entries = readManifest();
+  const fresh = await Promise.allSettled(entries.map((entry) => deriveTrace(entry)));
+  const problems: string[] = [];
+  entries.forEach((entry, index) => {
+    const outcome = fresh[index]!;
+    try {
+      if (outcome.status === "rejected") throw outcome.reason;
+      const kept = parseItf(readFileSync(join(TRACES_DIR, entry.file), "utf8"), entry.file);
+      assertSameTrace(kept, parseItf(outcome.value, "fresh"), entry.file);
+    } catch (error) {
+      problems.push((error as Error).message);
+    }
+  });
+  return problems;
+}
+
 /**
  *   bun tests/verification/store-append/traces.ts --write   rewrite every kept trace from its entry
+ *   bun tests/verification/store-append/traces.ts --check   rederive every kept trace and compare it
  *
- * Only for a change of the model or of the manifest; a kept trace is never
- * edited by hand. The text is written as indented JSON, which the
- * repository's formatter then lays out, without the non-semantic `#meta`
- * keys of the run (its time and the machine's path to the model); the
- * comparison reads data and leaves both out, so neither matters.
+ * `--write` is only for a change of the model or of the manifest; a kept
+ * trace is never edited by hand. The text is written as indented JSON,
+ * which the repository's formatter then lays out, without the
+ * non-semantic `#meta` keys of the run (its time and the machine's path
+ * to the model); the comparison reads data and leaves both out, so
+ * neither matters. `--check` writes nothing and exits 1 on any
+ * difference, as the protocol leg of the CI verification runs it.
  */
 if (import.meta.main) {
-  if (process.argv.slice(2).join(" ") !== "--write") {
-    console.error("usage: bun tests/verification/store-append/traces.ts --write");
+  let mode: TraceMode;
+  try {
+    mode = traceMode(process.argv.slice(2));
+  } catch (error) {
+    console.error((error as Error).message);
     process.exit(2);
+  }
+  if (mode === CHECK_MODE) {
+    const problems = await checkKeptTraces();
+    for (const problem of problems) console.error(problem);
+    if (problems.length > 0) process.exit(1);
+    console.log(`every kept trace of ${PROTOCOL_PATH} re-derives to itself`);
+    process.exit(0);
   }
   const listed = JSON.parse(
     readFileSync(join(TRACES_DIR, MANIFEST_FILE), "utf8"),
