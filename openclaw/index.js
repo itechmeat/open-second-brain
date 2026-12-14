@@ -8143,7 +8143,7 @@ function legacyFloorStore(storeRoot) {
     return null;
   return {
     root,
-    storesStateDir: nativeStorePath(storesStateDir(processDirsEnv())),
+    storesStateDir: nativeStorePath(storesStateDir()),
     storeId: ids[0]
   };
 }
@@ -8154,7 +8154,6 @@ function observedClockFloor2(storeRoot) {
 var legacyResources;
 var init_clock_floor = __esm(() => {
   init_store_engine();
-  init_platform_dirs();
   init_relocation_target();
   init_store_paths();
   legacyResources = createStoreResources();
@@ -8183,7 +8182,7 @@ function fileOptions(options) {
     ...options.offset !== undefined ? { offset: options.offset } : {},
     ...options.until !== undefined ? { until: options.until } : {},
     ...options.partitionRoot !== undefined ? { partitionRoot: nativeStorePath(options.partitionRoot) } : {},
-    storesStateDir: nativeStorePath(storesStateDir(processDirsEnv())),
+    storesStateDir: nativeStorePath(storesStateDir()),
     ...trust !== undefined ? { trust } : {}
   };
 }
@@ -8246,7 +8245,6 @@ function replacedShards(compactions) {
 }
 var init_reader = __esm(() => {
   init_store_engine();
-  init_platform_dirs();
   init_constants();
   init_blobs();
   init_clock_floor();
