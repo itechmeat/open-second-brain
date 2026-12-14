@@ -34,7 +34,10 @@ const HEX = /[0-9a-fA-F]/;
  * anything that is not a prefix of an object answer `false`.
  */
 export function isTornObjectPrefix(text: string): boolean {
-  const trimmed = text.trimStart();
+  // Only JSON whitespace may stand before the object, never other Unicode spaces.
+  let start = 0;
+  while (start < text.length && WHITESPACE.has(text[start]!)) start += 1;
+  const trimmed = text.slice(start);
   if (!trimmed.startsWith("{")) return false;
   const stack: Array<"o" | "a"> = [];
   let expect = "value" as Expect;
@@ -132,7 +135,11 @@ export function isTornObjectPrefix(text: string): boolean {
       let j = i;
       while (j < trimmed.length && NUMBER_CHARS.test(trimmed[j]!)) j += 1;
       const run = trimmed.slice(i, j);
-      if (j === trimmed.length) return /^-?(\d+(\.\d*)?([eE][+-]?\d*)?)?$/.test(run);
+      // Cut short, the run must still be a prefix of a JSON number: no
+      // leading zero, digits before an exponent that follows a point.
+      if (j === trimmed.length) {
+        return /^-?((0|[1-9]\d*)(\.\d*|(\.\d+)?[eE][+-]?\d*)?)?$/.test(run);
+      }
       if (!/^-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?$/.test(run)) return false;
       i = j;
       afterValue();

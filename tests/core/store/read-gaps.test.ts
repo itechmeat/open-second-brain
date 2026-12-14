@@ -129,4 +129,20 @@ describe("isTornObjectPrefix", () => {
       expect(isTornObjectPrefix(text)).toBe(false);
     }
   });
+
+  test("only JSON whitespace may lead the object", () => {
+    expect(isTornObjectPrefix(' \t\r\n{"a":')).toBe(true);
+    // A no-break space is no JSON whitespace: the line breaks the grammar.
+    expect(isTornObjectPrefix('\u00a0{"a":')).toBe(false);
+    expect(isTornObjectPrefix('\u2003{"a":')).toBe(false);
+  });
+
+  test("a number cut at the end must still be a prefix of a JSON number", () => {
+    for (const cut of ["0", "-", "-0", "0.", "1.5", "1e", "1e+", "1.5E-", "12"]) {
+      expect(isTornObjectPrefix(`{"x":${cut}`)).toBe(true);
+    }
+    for (const cut of ["01", "-01", "00", "1.e", "1.e5", "0.e+"]) {
+      expect(isTornObjectPrefix(`{"x":${cut}`)).toBe(false);
+    }
+  });
 });

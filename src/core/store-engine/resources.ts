@@ -110,10 +110,16 @@ function assertClock(clock: unknown): asserts clock is Hlc {
   }
 }
 
-/** Raise the receive floor `state` holds for `store` to at least `clock`. */
+/**
+ * Raise the receive floor `state` holds for `store` to at least `clock`.
+ * The floor keeps a frozen copy, never the caller's object, so a caller
+ * that changes its stamp later cannot lower it, and the floor handed out
+ * cannot be changed.
+ */
 export function raiseFloor(state: ResourceState, key: string, clock: Hlc): void {
   const known = state.floors.get(key);
-  state.floors.set(key, known === undefined ? clock : maxHlc(known, clock));
+  const copy = Object.freeze({ physical: clock.physical, counter: clock.counter });
+  state.floors.set(key, known === undefined ? copy : maxHlc(known, copy));
 }
 
 /** The floor key of `store`, checked. */

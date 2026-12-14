@@ -57,7 +57,7 @@ import {
 } from "../store-engine/index.ts";
 import { BLOB_REF_KEY } from "./constants.ts";
 import { readBlob } from "./blobs.ts";
-import { legacyFloorStore, legacyStoreResources } from "./clock-floor.ts";
+import { legacyFloorStore, legacyStoreResources, noteRootClock } from "./clock-floor.ts";
 import { BODY_TOO_DEEP_REASON, bodyChecksum, bodyTooDeep } from "./envelope.ts";
 import { nativeStorePath, storesStateDir } from "./store-paths.ts";
 import { legacyPrefixTrust } from "./verified-prefixes.ts";
@@ -154,16 +154,22 @@ function receiving(
   onRecord: (record: ReadRecord) => void,
 ): (record: ReadRecord) => void {
   if (partitionRoot === undefined) return onRecord;
-  let store: ReturnType<typeof legacyFloorStore> | undefined;
+  const root = dirname(nativeStorePath(partitionRoot));
+  let store: ReturnType<typeof legacyFloorStore> = null;
   let newest: Hlc | null = null;
   return (record) => {
     const clock = parseHlc(record.record.hlc);
-    if (clock !== null && (newest === null || compareHlc(clock, newest) > 0)) {
+    const newer = clock !== null && (newest === null || compareHlc(clock, newest) > 0);
+    if (newer) {
       newest = clock;
-      // Looked up once per scan: `null` (no single store id) is a result too.
-      if (store === undefined) store = legacyFloorStore(dirname(nativeStorePath(partitionRoot)));
-      if (store !== null) noteEngineFloor(legacyStoreResources(), store, clock);
+      noteRootClock(root, clock);
     }
+    if (store === null && newest !== null) {
+      // Looked up until the root names one store id, so a record read after
+      // its identity appears raises that store's floor before it is handed on.
+      store = legacyFloorStore(root);
+      if (store !== null) noteEngineFloor(legacyStoreResources(), store, newest);
+    } else if (newer && store !== null) noteEngineFloor(legacyStoreResources(), store, clock);
     onRecord(record);
   };
 }

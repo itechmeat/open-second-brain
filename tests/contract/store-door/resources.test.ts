@@ -7,20 +7,35 @@
  * default resource object with any handle given it.
  */
 import { afterEach, describe, expect, test } from "bun:test";
-import { appendFileSync, cpSync, existsSync, readdirSync, readFileSync } from "node:fs";
+import {
+  appendFileSync,
+  cpSync,
+  existsSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 
 import { appendRecord } from "../../../src/core/store/appender.ts";
-import { legacyFloorStore, legacyStoreResources } from "../../../src/core/store/clock-floor.ts";
+import {
+  legacyFloorStore,
+  legacyStoreResources,
+  observedClockFloor as legacyFloor,
+} from "../../../src/core/store/clock-floor.ts";
 import { compareHlc } from "../../../src/core/store/hlc.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
-import { readShard as legacyReadShard } from "../../../src/core/store/reader.ts";
+import {
+  readShard as legacyReadShard,
+  scanShard as legacyScanShard,
+} from "../../../src/core/store/reader.ts";
 import { verifiedPrefixStats as legacyStats } from "../../../src/core/store/verified-prefixes.ts";
 import {
   createStoreResources,
   flushVerifiedPrefixes,
   listShards,
+  noteObservedClock,
   observedClockFloor,
   openStoreReadOnly,
   parseHlc,
@@ -281,5 +296,77 @@ describe("a legacy reader keeps the receive rule", () => {
     };
     expect(appended(true)).toBeGreaterThan(0);
     expect(appended(false)).toBeLessThan(0);
+  });
+});
+
+describe("a floor is the resource object's own", () => {
+  test("a caller that changes its stamp afterwards lowers nothing, and the floor handed out is fixed", () => {
+    const a = storeOf(STORE_A, [], 0);
+    const store = { ...a, storeId: STORE_A };
+    const resources = createStoreResources();
+    const clock = { physical: JAN, counter: 7 };
+    noteObservedClock(resources, store, clock);
+    clock.counter = 0;
+    expect(observedClockFloor(resources, store)).toEqual({
+      physical: JAN,
+      counter: 7,
+    });
+    const floor = observedClockFloor(resources, store) as {
+      physical: number;
+      counter: number;
+    };
+    expect(() => {
+      floor.counter = 0;
+    }).toThrow(TypeError);
+    expect(observedClockFloor(resources, store)).toEqual({
+      physical: JAN,
+      counter: 7,
+    });
+    noteObservedClock(resources, store, { physical: JAN - 1, counter: 9 });
+    expect(observedClockFloor(resources, store)).toEqual({
+      physical: JAN,
+      counter: 7,
+    });
+    resources.close();
+  });
+});
+
+describe("a legacy floor survives an identity that cannot be read", () => {
+  test("a store identity made unreadable after the read keeps the floor of the root", () => {
+    const peer = JAN + 7_200_000;
+    const a = storeOf(STORE_A, [peer], 400);
+    process.env["XDG_STATE_HOME"] = join(a.storesStateDir, "..");
+    legacyReadShard(join(a.root, "shared", ...REL.split("/")), {
+      partitionRoot: join(a.root, "shared"),
+    });
+    expect(legacyFloor(a.root)?.physical).toBe(peer);
+    writeFileSync(join(a.root, "shared", "store.json"), "{ not json");
+    expect(legacyFloorStore(a.root)).toBeNull();
+    expect(legacyFloor(a.root)?.physical).toBe(peer);
+  });
+
+  test("a record read after the identity appears in a scan raises the store's floor first", () => {
+    const peer = JAN + 10_800_000;
+    const a = storeOf(STORE_A, [peer, JAN], 500);
+    process.env["XDG_STATE_HOME"] = join(a.storesStateDir, "..");
+    const identity = join(a.root, "shared", "store.json");
+    const text = readFileSync(identity, "utf8");
+    writeFileSync(identity, "{ not json");
+    const seen: Array<number | null> = [];
+    legacyScanShard(
+      join(a.root, "shared", ...REL.split("/")),
+      { partitionRoot: join(a.root, "shared") },
+      () => {
+        const store = legacyFloorStore(a.root);
+        seen.push(
+          store === null
+            ? null
+            : (observedClockFloor(legacyStoreResources(), store)?.physical ?? -1),
+        );
+        // The identity is written back between the first record and the second.
+        writeFileSync(identity, text);
+      },
+    );
+    expect(seen).toEqual([null, peer]);
   });
 });
