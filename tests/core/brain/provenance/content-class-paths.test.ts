@@ -40,6 +40,7 @@ import {
   ORIGIN_CHANNEL,
   setOriginChannel,
 } from "../../../../src/core/origin-channel.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 const CLAUDE = resolve("tests/fixtures/sessions/claude-minimal.jsonl");
 
@@ -118,7 +119,11 @@ function ingestLocalSource() {
       summary: "Agent-written summary prose.",
       extraction: { entities: [{ category: "concept", name: "Bolts" }], relations: [] },
     },
-    { agent: "claude", now: new Date("2026-06-13T12:00:00Z") },
+    {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: new Date("2026-06-13T12:00:00Z"),
+    },
   );
 }
 
@@ -141,7 +146,11 @@ describe("ingest stamps the class", () => {
         summary: "Rewritten summary prose.",
         extraction: { entities: [{ category: "concept", name: "Bolts" }], relations: [] },
       },
-      { agent: "claude", now: new Date("2026-06-14T12:00:00Z") },
+      {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        agent: "claude",
+        now: new Date("2026-06-14T12:00:00Z"),
+      },
     );
     expect(second.summaryPath).toBe(first.summaryPath);
     const text = readFileSync(join(vault, second.summaryPath), "utf8");

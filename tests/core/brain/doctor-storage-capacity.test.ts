@@ -34,6 +34,7 @@ import { DIAGNOSTIC_SIGNALS } from "../../../src/core/brain/policy/signals/regis
 import { brainConfigPath } from "../../../src/core/brain/paths.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let vault: string;
 
@@ -66,7 +67,9 @@ function writePage(totalBytes: number): void {
 describe("storageCapacityCheck", () => {
   test("an unbounded vault is silent - no cap, nothing to report", () => {
     writePage(50_000);
-    const result = runDoctor(vault);
+    const result = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(result.warnings.filter((i) => i.code === STORAGE_CAPACITY_WARN_CODE)).toEqual([]);
     expect(result.errors.filter((i) => i.code === STORAGE_CAPACITY_CRITICAL_CODE)).toEqual([]);
   });
@@ -74,7 +77,9 @@ describe("storageCapacityCheck", () => {
   test("usage inside the warn band is silent", () => {
     configureCap(1_000_000);
     writePage(10_000);
-    const result = runDoctor(vault);
+    const result = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(result.warnings.filter((i) => i.code === STORAGE_CAPACITY_WARN_CODE)).toEqual([]);
     expect(result.errors.filter((i) => i.code === STORAGE_CAPACITY_CRITICAL_CODE)).toEqual([]);
   });
@@ -82,7 +87,9 @@ describe("storageCapacityCheck", () => {
   test("usage past the warn band warns", () => {
     configureCap(10_000);
     writePage(9_000);
-    const result = runDoctor(vault);
+    const result = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     const warns = result.warnings.filter((i) => i.code === STORAGE_CAPACITY_WARN_CODE);
     expect(warns).toHaveLength(1);
     expect(warns[0]!.message).toContain("storage");
@@ -91,7 +98,9 @@ describe("storageCapacityCheck", () => {
   test("usage past the critical band is an error", () => {
     configureCap(10_000);
     writePage(20_000);
-    const result = runDoctor(vault);
+    const result = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     const errors = result.errors.filter((i) => i.code === STORAGE_CAPACITY_CRITICAL_CODE);
     expect(errors).toHaveLength(1);
     // The measured fact travels in the message.
@@ -101,7 +110,10 @@ describe("storageCapacityCheck", () => {
   test("below local reach the reading is not reported - the reach is named instead", () => {
     configureCap(10_000);
     writePage(20_000);
-    const result = runDoctor(vault, { reach: TRANSPORT_REACH.remote });
+    const result = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      reach: TRANSPORT_REACH.remote,
+    });
     // Neither tier issue is emitted: each would carry the whole-vault
     // census in its message prose.
     expect(result.errors.filter((i) => i.code === STORAGE_CAPACITY_CRITICAL_CODE)).toEqual([]);
@@ -118,7 +130,10 @@ describe("storageCapacityCheck", () => {
     configureCap(10_000);
     writePage(20_000);
     for (const reach of [TRANSPORT_REACH.local, undefined]) {
-      const result = runDoctor(vault, reach === undefined ? {} : { reach });
+      const result = runDoctor(vault, {
+        ...(reach === undefined ? {} : { reach }),
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      });
       expect(result.errors.some((i) => i.code === STORAGE_CAPACITY_CRITICAL_CODE)).toBe(true);
     }
   });
@@ -138,7 +153,10 @@ describe("storageCapacityCheck", () => {
     // usage crosses the critical band only if that path was used.
     const dbPath = join(vault, "elsewhere.sqlite");
     writeFileSync(dbPath, Buffer.alloc(20_000, 0x78), "utf8");
-    const result = runDoctor(vault, { dbPath });
+    const result = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      dbPath,
+    });
     expect(
       result.errors.some((i) => i.code === STORAGE_CAPACITY_CRITICAL_CODE),
       "the named store should be the one measured",
@@ -153,7 +171,9 @@ describe("storageCapacityCheck", () => {
       mkdirSync(join(vault, "Brain", ".artifacts"), { recursive: true });
       chmodSync(join(vault, "Brain", ".artifacts"), 0o000);
       try {
-        const result = runDoctor(vault);
+        const result = runDoctor(vault, {
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        });
         expect(result.warnings.filter((i) => i.code === STORAGE_CAPACITY_WARN_CODE)).toEqual([]);
         const unmeasured = (result.uncertain ?? []).filter(
           (e) => e.code === STORAGE_CAPACITY_UNMEASURED_CODE,

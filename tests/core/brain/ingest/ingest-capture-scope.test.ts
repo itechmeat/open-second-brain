@@ -38,6 +38,7 @@ import {
 } from "../../../../src/core/brain/provenance/capture-scope.ts";
 import { redactRawOutput } from "../../../../src/core/redactor.ts";
 import { parseFrontmatter } from "../../../../src/core/vault.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let vault: string;
 let configHome: string;
@@ -92,7 +93,11 @@ describe("ingestSource capture scope", () => {
     mkdirSync(join(vault, "Articles"), { recursive: true });
     writeFileSync(join(vault, LOCAL_SOURCE), "bytes\n", "utf8");
 
-    const result = ingestSource(vault, input(LOCAL_SOURCE), { agent: "claude", now: NOW });
+    const result = ingestSource(vault, input(LOCAL_SOURCE), {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+    });
 
     expect(result.captureScope).toBe(CAPTURE_SCOPE.fullLocal);
     // The trusted-local page changed deliberately with the archive lane: it
@@ -109,7 +114,11 @@ describe("ingestSource capture scope", () => {
   });
 
   test("a URL source stamps capture_scope: url-only and reports it", () => {
-    const result = ingestSource(vault, input(URL_SOURCE), { agent: "claude", now: NOW });
+    const result = ingestSource(vault, input(URL_SOURCE), {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+    });
 
     expect(result.captureScope).toBe(CAPTURE_SCOPE.urlOnly);
     const [meta] = parseFrontmatter(join(vault, result.summaryPath));
@@ -117,12 +126,20 @@ describe("ingestSource capture scope", () => {
   });
 
   test("re-ingesting an unchanged URL source is inert", () => {
-    const first = ingestSource(vault, bareInput(URL_SOURCE), { agent: "claude", now: NOW });
+    const first = ingestSource(vault, bareInput(URL_SOURCE), {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+    });
     const abs = join(vault, first.summaryPath);
     const bytes = readFileSync(abs, "utf8");
     const mtime = statSync(abs).mtimeMs;
 
-    const second = ingestSource(vault, bareInput(URL_SOURCE), { agent: "claude", now: NOW });
+    const second = ingestSource(vault, bareInput(URL_SOURCE), {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+    });
 
     expect(second.captureScope).toBe(CAPTURE_SCOPE.urlOnly);
     expect(second.created).toBe(false);
@@ -131,8 +148,16 @@ describe("ingestSource capture scope", () => {
   });
 
   test("a later re-ingest keeps the stamp beside the bumped updated_at", () => {
-    ingestSource(vault, input(URL_SOURCE), { agent: "claude", now: NOW });
-    const again = ingestSource(vault, input(URL_SOURCE), { agent: "claude", now: LATER });
+    ingestSource(vault, input(URL_SOURCE), {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+    });
+    const again = ingestSource(vault, input(URL_SOURCE), {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: LATER,
+    });
     const [meta] = parseFrontmatter(join(vault, again.summaryPath));
     expect(meta[CAPTURE_SCOPE_KEY]).toBe(CAPTURE_SCOPE.urlOnly);
   });
@@ -154,7 +179,11 @@ function seedSource(vaultDir: string, rel: string, contents: string): void {
 describe("ingestSource durable archive stamp", () => {
   test("the stamp names an entry that verifies, with the archived byte count", () => {
     seedSource(vault, LOCAL_SOURCE, "bytes\n");
-    const result = ingestSource(vault, input(LOCAL_SOURCE), { agent: "claude", now: NOW });
+    const result = ingestSource(vault, input(LOCAL_SOURCE), {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+    });
 
     expect(result.sourceArchiveHash).toBe(EXPECTED_LOCAL_STAMP);
     expect(result.sourceArchiveBytes).toBe(Buffer.byteLength("bytes\n", "utf8"));
@@ -172,8 +201,16 @@ describe("ingestSource durable archive stamp", () => {
   test("identical source bytes stamp one shared entry - the address is the dedup", () => {
     seedSource(vault, "Articles/a.md", "twin bytes\n");
     seedSource(vault, "Articles/b.md", "twin bytes\n");
-    const a = ingestSource(vault, input("Articles/a.md"), { agent: "claude", now: NOW });
-    const b = ingestSource(vault, input("Articles/b.md"), { agent: "claude", now: LATER });
+    const a = ingestSource(vault, input("Articles/a.md"), {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+    });
+    const b = ingestSource(vault, input("Articles/b.md"), {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: LATER,
+    });
 
     expect(b.sourceArchiveHash).toBe(a.sourceArchiveHash);
     expect(readdirSync(archivesDir(vault))).toEqual([`${a.sourceArchiveHash}.txt`]);
@@ -182,7 +219,11 @@ describe("ingestSource durable archive stamp", () => {
   test("a credential-shaped source never lands unredacted in the archive", () => {
     const contents = "runbook\napi_key: c3VwZXItbm90LWEtbGVha18xMjM0\nend\n";
     seedSource(vault, LOCAL_SOURCE, contents);
-    const result = ingestSource(vault, input(LOCAL_SOURCE), { agent: "claude", now: NOW });
+    const result = ingestSource(vault, input(LOCAL_SOURCE), {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+    });
 
     const entry = readFileSync(
       join(vault, "Brain", ".archives", `${result.sourceArchiveHash}.txt`),
@@ -193,7 +234,11 @@ describe("ingestSource durable archive stamp", () => {
 
   test("an oversized source skips capture with the named refusal and an unstamped page", () => {
     seedSource(vault, LOCAL_SOURCE, "x".repeat(ARCHIVE_MAX_BYTES + 1));
-    const result = ingestSource(vault, input(LOCAL_SOURCE), { agent: "claude", now: NOW });
+    const result = ingestSource(vault, input(LOCAL_SOURCE), {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+    });
 
     // The ingest itself succeeded - only the capture was refused.
     expect(result.created).toBe(true);
@@ -213,7 +258,11 @@ describe("ingestSource durable archive stamp", () => {
     // uses). Task C3's write-failure arm.
     writeFileSync(archivesDir(vault), "not a directory\n");
 
-    const result = ingestSource(vault, input(LOCAL_SOURCE), { agent: "claude", now: NOW });
+    const result = ingestSource(vault, input(LOCAL_SOURCE), {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+    });
 
     // The design contract: an archive failure never fails an ingest that
     // already committed its knowledge - the page lands, unstamped.
@@ -232,7 +281,11 @@ describe("ingestSource durable archive stamp", () => {
 
   test("a source withheld from remote readers is never archived, though it stays full-local", () => {
     seedSource(vault, "Notes/private.md", "---\nvisibility: private\n---\nThe code is ZX8.\n");
-    const result = ingestSource(vault, input("Notes/private.md"), { agent: "claude", now: NOW });
+    const result = ingestSource(vault, input("Notes/private.md"), {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+    });
 
     expect(result.captureScope).toBe(CAPTURE_SCOPE.fullLocal);
     expect(result.sourceArchiveHash).toBeUndefined();
@@ -243,7 +296,11 @@ describe("ingestSource durable archive stamp", () => {
   });
 
   test("a URL source is unarchived and carries no refusal", () => {
-    const result = ingestSource(vault, input(URL_SOURCE), { agent: "claude", now: NOW });
+    const result = ingestSource(vault, input(URL_SOURCE), {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+    });
 
     expect(result.captureScope).toBe(CAPTURE_SCOPE.urlOnly);
     expect(result.sourceArchiveHash).toBeUndefined();

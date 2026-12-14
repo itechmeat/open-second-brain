@@ -37,6 +37,7 @@ import {
 import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import { setSilenceDays } from "./fixtures/silence.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -147,16 +148,20 @@ describe("a machine whose tree left by sync", () => {
   test("the doctor names the leftover device-local folder, its size and the command", () => {
     const { b } = treeLeftOnBoth();
 
-    const found = (runDoctor(b.vault).uncertain ?? []).find(
-      (u) => u.code === LEGACY_LOCAL_FILES_LEFT_CODE,
-    );
+    const found = (
+      runDoctor(b.vault, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess })
+        .uncertain ?? []
+    ).find((u) => u.code === LEGACY_LOCAL_FILES_LEFT_CODE);
     expect(found?.message).toContain(".open-second-brain/brain.sqlite (300 KB)");
     expect(found?.message).toContain(".open-second-brain/inject-cache");
     expect(found?.message).toContain("o2b brain migrate-store --remove-legacy");
     // A caller below local reach gets the count and the size, no names.
-    const withheld = (runDoctor(b.vault, { withholdsPrivate: true }).uncertain ?? []).find(
-      (u) => u.code === LEGACY_LOCAL_FILES_LEFT_CODE,
-    );
+    const withheld = (
+      runDoctor(b.vault, {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        withholdsPrivate: true,
+      }).uncertain ?? []
+    ).find((u) => u.code === LEGACY_LOCAL_FILES_LEFT_CODE);
     expect(withheld?.message).toContain("2 entries");
     expect(withheld?.message).not.toContain("brain.sqlite");
     expect(withheld?.message).not.toContain("inject-cache");
@@ -183,9 +188,12 @@ describe("a machine whose tree left by sync", () => {
     const text = removedLines(removed).join("\n");
     expect(text).toContain("switched: dev-a, dev-b");
     expect(text).toContain("retired by hand: dev-c");
-    expect((runDoctor(b.vault).uncertain ?? []).map((u) => u.code)).not.toContain(
-      LEGACY_LOCAL_FILES_LEFT_CODE,
-    );
+    expect(
+      (
+        runDoctor(b.vault, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess })
+          .uncertain ?? []
+      ).map((u) => u.code),
+    ).not.toContain(LEGACY_LOCAL_FILES_LEFT_CODE);
   });
 
   test("a later machine names the devices retired by silence, as the machine that removed the tree did", () => {

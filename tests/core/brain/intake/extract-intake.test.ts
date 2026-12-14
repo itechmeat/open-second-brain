@@ -32,6 +32,7 @@ import {
   MarkdownNeutralizeModeError,
 } from "../../../../src/core/brain/text/neutralize-markdown.ts";
 import type { Provenance } from "../../../../src/core/brain/provenance/provenance.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let vault: string;
 let configHome: string;
@@ -58,7 +59,12 @@ function citing(rel: string): Provenance {
 }
 
 function opts(agent: string, rel = DEFAULT_SOURCE): IntakeOptions {
-  return { agent, now: NOW, provenance: citing(rel) };
+  return {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    agent,
+    now: NOW,
+    provenance: citing(rel),
+  };
 }
 
 beforeEach(() => {
@@ -84,7 +90,10 @@ const SAMPLE: ExtractionIntake = {
 
 describe("intakeExtraction - happy path", () => {
   test("creates the extracted entities and reports their ids", () => {
-    const res = intakeExtraction(vault, SAMPLE, opts("ingest-agent"));
+    const res = intakeExtraction(vault, SAMPLE, {
+      ...opts("ingest-agent"),
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(res.entitiesCreated).toHaveLength(2);
     expect(res.entitiesUpdated).toHaveLength(0);
     expect(listEntities(vault, { category: "concept" })).toHaveLength(2);
@@ -93,7 +102,10 @@ describe("intakeExtraction - happy path", () => {
   });
 
   test("applies the typed relations onto the from-entity", () => {
-    const res = intakeExtraction(vault, SAMPLE, opts("ingest-agent"));
+    const res = intakeExtraction(vault, SAMPLE, {
+      ...opts("ingest-agent"),
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(res.relationsApplied).toBe(1);
     const restaking = getEntity(vault, { category: "concept", query: "Restaking" });
     const related = restaking?.relations.find((r) => r.relation === "related");
@@ -101,7 +113,10 @@ describe("intakeExtraction - happy path", () => {
   });
 
   test("stamps the provenance Sources section into a newly created entity body", () => {
-    intakeExtraction(vault, SAMPLE, opts("ingest-agent"));
+    intakeExtraction(vault, SAMPLE, {
+      ...opts("ingest-agent"),
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     const restaking = getEntity(vault, { category: "concept", query: "Restaking" });
     expect(restaking?.body).toContain("## Sources");
     expect(restaking?.body).toContain("[[Articles/restaking-primer.md]]");
@@ -110,8 +125,14 @@ describe("intakeExtraction - happy path", () => {
 
 describe("intakeExtraction - idempotency", () => {
   test("a second identical intake creates nothing new and does not duplicate", () => {
-    intakeExtraction(vault, SAMPLE, opts("ingest-agent"));
-    const second = intakeExtraction(vault, SAMPLE, opts("ingest-agent"));
+    intakeExtraction(vault, SAMPLE, {
+      ...opts("ingest-agent"),
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
+    const second = intakeExtraction(vault, SAMPLE, {
+      ...opts("ingest-agent"),
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(second.entitiesCreated).toHaveLength(0);
     expect(second.entitiesUpdated).toHaveLength(2);
     expect(listEntities(vault, { category: "concept" })).toHaveLength(2);
@@ -121,8 +142,14 @@ describe("intakeExtraction - idempotency", () => {
   });
 
   test("does not clobber an existing entity body on update", () => {
-    intakeExtraction(vault, SAMPLE, opts("ingest-agent", "Articles/a.md"));
-    intakeExtraction(vault, SAMPLE, opts("ingest-agent", "Articles/b.md"));
+    intakeExtraction(vault, SAMPLE, {
+      ...opts("ingest-agent", "Articles/a.md"),
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
+    intakeExtraction(vault, SAMPLE, {
+      ...opts("ingest-agent", "Articles/b.md"),
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     const restaking = getEntity(vault, { category: "concept", query: "Restaking" });
     // First source is preserved; the update did not overwrite the body.
     expect(restaking?.body).toContain("[[Articles/a.md]]");
@@ -132,7 +159,12 @@ describe("intakeExtraction - idempotency", () => {
 describe("intakeExtraction - validation refuses malformed payloads with no partial write", () => {
   test("rejects an empty entity name", () => {
     const bad: ExtractionIntake = { entities: [{ category: "concept", name: "  " }] };
-    expect(() => intakeExtraction(vault, bad, opts("a"))).toThrow(IntakeValidationError);
+    expect(() =>
+      intakeExtraction(vault, bad, {
+        ...opts("a"),
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      }),
+    ).toThrow(IntakeValidationError);
     expect(listEntities(vault)).toHaveLength(0);
   });
 
@@ -144,7 +176,12 @@ describe("intakeExtraction - validation refuses malformed payloads with no parti
       ],
       relations: [{ from: "A", relation: "causes", to: "B" }],
     };
-    expect(() => intakeExtraction(vault, bad, opts("a"))).toThrow(IntakeValidationError);
+    expect(() =>
+      intakeExtraction(vault, bad, {
+        ...opts("a"),
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      }),
+    ).toThrow(IntakeValidationError);
     expect(listEntities(vault)).toHaveLength(0);
   });
 
@@ -153,7 +190,12 @@ describe("intakeExtraction - validation refuses malformed payloads with no parti
       entities: [{ category: "concept", name: "A" }],
       relations: [{ from: "A", relation: "related", to: "Ghost" }],
     };
-    expect(() => intakeExtraction(vault, bad, opts("a"))).toThrow(IntakeValidationError);
+    expect(() =>
+      intakeExtraction(vault, bad, {
+        ...opts("a"),
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      }),
+    ).toThrow(IntakeValidationError);
     expect(listEntities(vault)).toHaveLength(0);
   });
 
@@ -162,13 +204,23 @@ describe("intakeExtraction - validation refuses malformed payloads with no parti
       entities: [{ category: "concept", name: "A" }],
       relations: [{ from: "A", relation: "related", to: "A" }],
     };
-    expect(() => intakeExtraction(vault, bad, opts("a"))).toThrow(IntakeValidationError);
+    expect(() =>
+      intakeExtraction(vault, bad, {
+        ...opts("a"),
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      }),
+    ).toThrow(IntakeValidationError);
     expect(listEntities(vault)).toHaveLength(0);
   });
 
   test("rejects an invalid entity category", () => {
     const bad: ExtractionIntake = { entities: [{ category: "Has Space", name: "A" }] };
-    expect(() => intakeExtraction(vault, bad, opts("a"))).toThrow(IntakeValidationError);
+    expect(() =>
+      intakeExtraction(vault, bad, {
+        ...opts("a"),
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      }),
+    ).toThrow(IntakeValidationError);
     expect(listEntities(vault)).toHaveLength(0);
   });
 });
@@ -183,6 +235,7 @@ describe("intakeExtraction - validation refuses malformed payloads with no parti
 /** Provenance citing a URL: no vault bytes, so the intake classifies untrusted. */
 function untrustedOpts(agent: string): IntakeOptions {
   return {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     agent,
     now: NOW,
     provenance: { level: "stated", sources: ["[[https://example.test/w]]"], premises: [] },
@@ -219,7 +272,10 @@ describe("intakeExtraction - markdown neutralization on the untrusted lane", () 
           entities: [{ category: "person", name: PLANTED_NAME, aliases: ["Alice [[evil]]"] }],
           relations: [],
         },
-        untrustedOpts("claude"),
+        {
+          ...untrustedOpts("claude"),
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        },
       );
       const id = res.entitiesCreated[0]!;
       const page = entityPage(id);
@@ -245,7 +301,10 @@ describe("intakeExtraction - markdown neutralization on the untrusted lane", () 
     const res = intakeExtraction(
       vault,
       { entities: [{ category: "person", name: PLANTED_NAME }], relations: [] },
-      untrustedOpts("claude"),
+      {
+        ...untrustedOpts("claude"),
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      },
     );
     const id = res.entitiesCreated[0]!;
     const page = entityPage(id);
@@ -263,7 +322,10 @@ describe("intakeExtraction - markdown neutralization on the untrusted lane", () 
       const res = intakeExtraction(
         vault,
         { entities: [{ category: "person", name: PLANTED_NAME }], relations: [] },
-        untrustedOpts("claude"),
+        {
+          ...untrustedOpts("claude"),
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        },
       );
       const page = entityPage(res.entitiesCreated[0]!);
       expect(page.body).toContain(`# ${PLANTED_NAME}`);
@@ -275,7 +337,7 @@ describe("intakeExtraction - markdown neutralization on the untrusted lane", () 
       const res = intakeExtraction(
         vault,
         { entities: [{ category: "person", name: PLANTED_NAME }], relations: [] },
-        opts("claude"),
+        { ...opts("claude"), readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess },
       );
       const page = entityPage(res.entitiesCreated[0]!);
       // Neutralization keys off provenance: a vault file the caller may
@@ -292,7 +354,10 @@ describe("intakeExtraction - markdown neutralization on the untrusted lane", () 
         intakeExtraction(
           vault,
           { entities: [{ category: "person", name: "Alice" }], relations: [] },
-          untrustedOpts("claude"),
+          {
+            ...untrustedOpts("claude"),
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          },
         ),
       ),
     ).toThrow(MarkdownNeutralizeModeError);

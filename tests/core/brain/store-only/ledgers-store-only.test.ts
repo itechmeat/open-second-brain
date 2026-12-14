@@ -85,6 +85,7 @@ import { StoreWriteError } from "../../../../src/core/store/store-write.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { digestVaultTree } from "../../../helpers/vault-digest.ts";
 import { ledgerRows, partitionRecords, switchDevice } from "./fixtures.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 const TS = "2026-06-01T10:00:00Z";
 const SHA = "a".repeat(40);
@@ -386,7 +387,12 @@ function malformedUpdate(vault: string): void {
   handleCaptureUpdate(
     vault,
     { update_id: 7 },
-    { allowlist: new Set(), agent: "@bot", now: () => new Date(TS) },
+    {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      allowlist: new Set(),
+      agent: "@bot",
+      now: () => new Date(TS),
+    },
   );
 }
 

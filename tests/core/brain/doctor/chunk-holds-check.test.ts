@@ -43,6 +43,7 @@ import { runDoctor } from "../../../../src/core/brain/doctor.ts";
 import type { DoctorIssue } from "../../../../src/core/brain/types.ts";
 import type { ChunkHoldExclusion } from "../../../../src/core/search/store/chunks.ts";
 import { RECOMMENDED_EMBEDDING_MODEL } from "../../../../src/core/search/embeddings/presets.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 const NOW = new Date("2026-06-01T00:00:00.000Z");
 
@@ -194,7 +195,11 @@ describe("the registered instance and its exits", () => {
   });
 
   test("a semantic vault whose index is absent produces no held finding from runDoctor", () => {
-    const result = runDoctor(vault, { now: NOW, configPath });
+    const result = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      now: NOW,
+      configPath,
+    });
     expect(result.warnings.filter((i) => i.code === CHUNK_HOLDS_ACTIVE_CODE)).toEqual([]);
   });
 

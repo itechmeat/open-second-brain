@@ -194,7 +194,7 @@ const ORDER: ReadonlyArray<Row> = [
 ];
 
 /** The owners whose cuts are complete. */
-const FINISHED: ReadonlyArray<Row> = [];
+const FINISHED: ReadonlyArray<Row> = ["core/fs", "core/text"];
 
 const RECORDED = "2026-12-14";
 

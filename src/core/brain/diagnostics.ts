@@ -59,6 +59,7 @@ import { UnclassifiedRepairCodeError, requireMechanicalRepair } from "./applier-
 
 import { collectAllBasenames } from "./notes/record-reads.ts";
 import { runDoctor } from "./doctor.ts";
+import { MARKDOWN_NEUTRALIZE_MODE } from "./text/neutralize-markdown.ts";
 import { scanDanglingWorkruns, WORKRUN_PHASE } from "./dream-workrun.ts";
 import { extractWikilinkRichBodies, parseWikilinkRich } from "./link-graph/parse-wikilink.ts";
 import { appendLogEvent } from "./log.ts";
@@ -610,6 +611,9 @@ function collectDoctorIssues(
     ...(readable !== undefined ? { readable } : {}),
     ...(dbPath !== undefined ? { dbPath } : {}),
     withholdsPrivate,
+    // The repair reads the findings' codes, counts and referenced pages,
+    // never their wording, and the gate mode is read for wording alone.
+    readMarkdownNeutralizeMode: () => MARKDOWN_NEUTRALIZE_MODE.off,
   });
   return [...doctor.errors, ...doctor.warnings];
 }

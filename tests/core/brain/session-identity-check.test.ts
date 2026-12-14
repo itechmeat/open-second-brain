@@ -62,6 +62,7 @@ import type { DoctorUncertainEntry } from "../../../src/core/brain/doctor/report
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";
 import type { DoctorIssue } from "../../../src/core/brain/types.ts";
 import { SOURCE_SCAN_BUDGET_MS } from "../../helpers/source-scan-timeout.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 // A test here reads the whole source tree; see tests/helpers/source-scan-timeout.ts.
 setDefaultTimeout(SOURCE_SCAN_BUDGET_MS);
@@ -214,7 +215,9 @@ describe("blank-session-identity skips the sessionless-by-design kinds", () => {
     expect(uncertain).toEqual([]);
     expect(issues).toEqual([]);
 
-    const result = runDoctor(vault);
+    const result = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(result.warnings).toEqual([]);
   });
 
@@ -243,14 +246,18 @@ describe("blank-session-identity skips the sessionless-by-design kinds", () => {
 describe("blank-session-identity runs in the pass", () => {
   test("runDoctor reports the count with zero config", () => {
     seed({ turn_id: "t1", text: "names no session" });
-    const result = runDoctor(vault);
+    const result = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     const warning = result.warnings.find((issue) => issue.code === SESSION_IDENTITY_CHECK_CODE);
     expect(warning).toBeDefined();
     expect(warning!.message).toContain("1 session_turn");
   });
 
   test("a clean vault stays clean", () => {
-    const result = runDoctor(vault);
+    const result = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(result.warnings.some((issue) => issue.code === SESSION_IDENTITY_CHECK_CODE)).toBe(false);
   });
 });

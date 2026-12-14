@@ -19,6 +19,7 @@ import { runDoctor } from "../../../src/core/brain/doctor.ts";
 import { writeVaultIdentity } from "../../../src/core/brain/vault-identity.ts";
 import { DEGRADATION_CODE } from "../../../src/core/integrity/degradation.ts";
 import { MIGRATION_AVAILABLE_CODE } from "../../../src/core/brain/doctor/migration-check.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let tmp: string;
 let vault: string;
@@ -56,7 +57,9 @@ describe("runDoctor frontmatter notices", () => {
       join(vault, "Brain", "notes", "ok.md"),
       "---\ntitle: Fine\ntopic: ok\ntags:\n  - brain\n  - brain/note\n---\n\nBody.\n",
     );
-    const result = runDoctor(vault);
+    const result = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(uncertainCodes(result.uncertain)).toEqual([MIGRATION_AVAILABLE_CODE]);
   });
 
@@ -65,7 +68,9 @@ describe("runDoctor frontmatter notices", () => {
       join(vault, "Brain", "notes", "odd.md"),
       "---\ntitle: Odd\ntopic: odd\n-foo\n---\n\nBody.\n",
     );
-    const result = runDoctor(vault);
+    const result = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     const entries = result.uncertain ?? [];
     expect(entries.length).toBeGreaterThan(0);
     const hit = entries.find((e) => (e.path ?? "").endsWith("odd.md"));
@@ -79,7 +84,9 @@ describe("runDoctor frontmatter notices", () => {
       join(vault, "Brain", "notes", "odd.md"),
       "---\ntitle: Odd\ntopic: odd\n-foo\n---\n\nBody.\n",
     );
-    const result = runDoctor(vault);
+    const result = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     for (const issue of [...result.warnings, ...result.errors]) {
       expect(issue.code).not.toBe(DEGRADATION_CODE.frontmatterLineDropped);
     }
@@ -90,7 +97,9 @@ describe("runDoctor frontmatter notices", () => {
       join(vault, "Brain", "notes", "block.md"),
       "---\ntitle: Block\ntopic: block\ntags:\n  - brain\n  - brain/signal\n---\n\nBody.\n",
     );
-    const result = runDoctor(vault);
+    const result = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(uncertainCodes(result.uncertain)).toEqual([MIGRATION_AVAILABLE_CODE]);
   });
 
@@ -98,6 +107,8 @@ describe("runDoctor frontmatter notices", () => {
     // A directory where a Markdown file is expected: the walker cannot
     // parse it, and the doctor must still return a result.
     mkdirSync(join(vault, "Brain", "notes", "dir.md"));
-    expect(() => runDoctor(vault)).not.toThrow();
+    expect(() =>
+      runDoctor(vault, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess }),
+    ).not.toThrow();
   });
 });

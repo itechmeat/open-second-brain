@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { runDoctor } from "../../../src/core/brain/doctor.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let vault: string;
 
@@ -26,7 +27,9 @@ afterEach(() => {
 
 describe("runDoctor on a root with no Brain layer", () => {
   test("names the condition instead of reporting clean", () => {
-    const result = runDoctor(vault);
+    const result = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(result.trust_verdict).not.toBe("clean");
     expect(result.warnings.map((w) => w.code)).toContain("brain-root-absent");
     const warning = result.warnings.find((w) => w.code === "brain-root-absent")!;
@@ -35,14 +38,18 @@ describe("runDoctor on a root with no Brain layer", () => {
   });
 
   test("still never throws", () => {
-    expect(() => runDoctor(vault)).not.toThrow();
+    expect(() =>
+      runDoctor(vault, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess }),
+    ).not.toThrow();
   });
 
   test("a root that does have a Brain layer is unaffected", () => {
     mkdirSync(join(vault, "Brain", "preferences"), { recursive: true });
     mkdirSync(join(vault, "Brain", "inbox"), { recursive: true });
     mkdirSync(join(vault, "Brain", "retired"), { recursive: true });
-    const result = runDoctor(vault);
+    const result = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(result.warnings.map((w) => w.code)).not.toContain("brain-root-absent");
   });
 });

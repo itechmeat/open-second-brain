@@ -41,6 +41,7 @@ import { queryDecisionLedger } from "../../../../src/core/brain/permissions/ledg
 import { deleteBySource } from "../../../../src/core/brain/source-cleanup.ts";
 import { readManifest } from "../../../../src/core/brain/ingest/content-manifest.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -111,7 +112,11 @@ function readSummary(summaryPath: string): string {
 describe("ingestSource", () => {
   test("creates entity pages and a summary page that backlinks the source", () => {
     seedSourceFile();
-    const res = ingestSource(vault, INPUT, { agent: "claude", now: NOW });
+    const res = ingestSource(vault, INPUT, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+    });
     expect(res.created).toBe(true);
     expect(res.entitiesCreated).toHaveLength(2);
     expect(listEntities(vault, { category: "concept" })).toHaveLength(2);
@@ -130,7 +135,11 @@ describe("ingestSource", () => {
     upsertEntity(vault, { category: "concept", name: "Validators", agent: "claude", now: NOW });
     seedSourceFile();
 
-    const res = ingestSource(vault, INPUT, { agent: "claude", now: LATER });
+    const res = ingestSource(vault, INPUT, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: LATER,
+    });
     expect(res.entitiesCreated).toHaveLength(1); // Restaking
     expect(res.connections).toHaveLength(1); // Validators
     expect(res.connections[0]).toContain("validators");
@@ -141,8 +150,16 @@ describe("ingestSource", () => {
 
   test("is idempotent on the source path: re-ingest rewrites, does not duplicate", () => {
     seedSourceFile();
-    const first = ingestSource(vault, INPUT, { agent: "claude", now: NOW });
-    const second = ingestSource(vault, INPUT, { agent: "claude", now: LATER });
+    const first = ingestSource(vault, INPUT, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+    });
+    const second = ingestSource(vault, INPUT, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: LATER,
+    });
     expect(second.created).toBe(false);
     expect(second.summaryPath).toBe(first.summaryPath);
     // created_at is preserved from the first ingest; updated_at advanced.
@@ -154,7 +171,11 @@ describe("ingestSource", () => {
 
   test("entity pages cite the source in their body", () => {
     seedSourceFile();
-    const res = ingestSource(vault, INPUT, { agent: "claude", now: NOW });
+    const res = ingestSource(vault, INPUT, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+    });
     expect(res.summaryPath).toBeTruthy();
     const restaking = getEntity(vault, { category: "concept", query: "Restaking" });
     expect(restaking?.body).toContain("[[Articles/restaking-primer.md]]");
@@ -168,7 +189,12 @@ describe("ingestSource", () => {
       ["Articles/restaking-primer.md"],
       computeExtractionContractFingerprint(vault),
     );
-    ingestSource(vault, INPUT, { agent: "claude", now: NOW, planId });
+    ingestSource(vault, INPUT, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+      planId,
+    });
     const cp = readCheckpoint(vault, planId);
     expect(cp?.completed).toEqual(["Articles/restaking-primer.md"]);
   });
@@ -180,7 +206,11 @@ describe("ingestSource", () => {
       ["Articles/restaking-primer.md"],
       computeExtractionContractFingerprint(vault),
     );
-    ingestSource(vault, INPUT, { agent: "claude", now: NOW });
+    ingestSource(vault, INPUT, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+    });
     expect(readCheckpoint(vault, planId)).toBeNull();
   });
 
@@ -191,7 +221,12 @@ describe("ingestSource", () => {
     // `--reconcile` then reported every source as never ingested.
     seedSourceFile();
     expect(() =>
-      ingestSource(vault, INPUT, { agent: "claude", now: NOW, planId: "docs-migration" }),
+      ingestSource(vault, INPUT, {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        agent: "claude",
+        now: NOW,
+        planId: "docs-migration",
+      }),
     ).toThrow(/plan id/);
     // Refused at the boundary: the summary page was not written either.
     expect(existsSync(join(vault, "Brain", "sources"))).toBe(false);
@@ -216,7 +251,12 @@ describe("ingestSource pre-extract pass (P4, t_ef786747)", () => {
 
   test("returns deterministic code-structure seeds when the pass is on", () => {
     writeCode();
-    const res = ingestSource(vault, CODE_INPUT, { agent: "claude", now: NOW, preExtract: true });
+    const res = ingestSource(vault, CODE_INPUT, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+      preExtract: true,
+    });
     expect(res.preExtract?.extracted).toBe(true);
     if (res.preExtract?.extracted) {
       expect(res.preExtract.language).toBe("typescript");
@@ -242,9 +282,18 @@ describe("ingestSource pre-extract pass (P4, t_ef786747)", () => {
         summary: "A dom module.",
         extraction: { entities: [{ category: "concept", name: "Dom" }], relations: [] },
       },
-      { agent: "claude", now: NOW },
+      {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        agent: "claude",
+        now: NOW,
+      },
     );
-    const res = ingestSource(vault, CODE_INPUT, { agent: "claude", now: NOW, preExtract: true });
+    const res = ingestSource(vault, CODE_INPUT, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+      preExtract: true,
+    });
     expect(res.preExtract?.extracted).toBe(true);
     if (res.preExtract?.extracted) {
       expect(res.preExtract.edges[0]).toEqual({
@@ -269,7 +318,12 @@ describe("ingestSource pre-extract pass (P4, t_ef786747)", () => {
       writeCode();
       writeManifestBytes(bytes);
       expect(() =>
-        ingestSource(vault, CODE_INPUT, { agent: "claude", now: NOW, preExtract: true }),
+        ingestSource(vault, CODE_INPUT, {
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          agent: "claude",
+          now: NOW,
+          preExtract: true,
+        }),
       ).toThrow(error);
       // The named manifest error must stop the ingest at the pre-extract read,
       // not get reported as unreadable source bytes while the page is written.
@@ -281,7 +335,12 @@ describe("ingestSource pre-extract pass (P4, t_ef786747)", () => {
     // Deliberately unseeded, so the ingest itself never reaches the manifest
     // update either: a corrupted manifest is then visible only to the pass.
     writeManifestBytes("{ not json");
-    const res = ingestSource(vault, INPUT, { agent: "claude", now: NOW, preExtract: true });
+    const res = ingestSource(vault, INPUT, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+      preExtract: true,
+    });
     expect(res.preExtract?.extracted).toBe(false);
     if (res.preExtract !== undefined && res.preExtract.extracted === false) {
       expect(res.preExtract.reason).toContain("unsupported source extension");
@@ -290,7 +349,12 @@ describe("ingestSource pre-extract pass (P4, t_ef786747)", () => {
 
   test("a code source with no bytes on disk never reads the manifest", () => {
     writeManifestBytes("{ not json");
-    const res = ingestSource(vault, CODE_INPUT, { agent: "claude", now: NOW, preExtract: true });
+    const res = ingestSource(vault, CODE_INPUT, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+      preExtract: true,
+    });
     expect(res.preExtract?.extracted).toBe(false);
     if (res.preExtract !== undefined && res.preExtract.extracted === false) {
       expect(res.preExtract.reason).toContain("no readable file bytes");
@@ -300,6 +364,7 @@ describe("ingestSource pre-extract pass (P4, t_ef786747)", () => {
   test("a code source the caller may not read answers as one with no bytes", () => {
     writeCode();
     const refused = ingestSource(vault, CODE_INPUT, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
       preExtract: true,
@@ -310,6 +375,7 @@ describe("ingestSource pre-extract pass (P4, t_ef786747)", () => {
       reason: `source has no readable file bytes for code-structure pre-extraction: ${CODE_INPUT.sourcePath}`,
     });
     const allowed = ingestSource(vault, CODE_INPUT, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
       preExtract: true,
@@ -324,7 +390,12 @@ describe("ingestSource pre-extract pass (P4, t_ef786747)", () => {
       join(vault, "Code", "widget.ts"),
       `export const big = "${"x".repeat(PRE_EXTRACT_MAX_SOURCE_BYTES)}";\n`,
     );
-    const res = ingestSource(vault, CODE_INPUT, { agent: "claude", now: NOW, preExtract: true });
+    const res = ingestSource(vault, CODE_INPUT, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+      preExtract: true,
+    });
     expect(res.preExtract).toEqual({
       extracted: false,
       reason: `source is larger than ${PRE_EXTRACT_MAX_SOURCE_BYTES} bytes; code-structure pre-extraction skipped: ${CODE_INPUT.sourcePath}`,
@@ -344,6 +415,7 @@ describe("ingestSource pre-extract pass (P4, t_ef786747)", () => {
       const writer = Bun.spawn(["sh", "-c", 'exec 3>"$0"; exec sleep 2', fifo]);
       try {
         const res = ingestSource(vault, CODE_INPUT, {
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           agent: "claude",
           now: NOW,
           preExtract: true,
@@ -364,12 +436,25 @@ describe("ingestSource pre-extract pass (P4, t_ef786747)", () => {
     // reaches a stable state where the entity already exists, so the page no
     // longer changes between runs. Compare that stable off-page against an
     // on-page: the only variable left is the pass, proving it never leaks.
-    ingestSource(vault, CODE_INPUT, { agent: "claude", now: NOW });
-    const off = ingestSource(vault, CODE_INPUT, { agent: "claude", now: NOW });
+    ingestSource(vault, CODE_INPUT, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+    });
+    const off = ingestSource(vault, CODE_INPUT, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+    });
     const offBytes = readSummary(off.summaryPath);
     expect(off.preExtract).toBeUndefined();
 
-    const on = ingestSource(vault, CODE_INPUT, { agent: "claude", now: NOW, preExtract: true });
+    const on = ingestSource(vault, CODE_INPUT, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+      preExtract: true,
+    });
     expect(readSummary(on.summaryPath)).toBe(offBytes);
     expect(on.preExtract?.extracted).toBe(true);
   });
@@ -377,7 +462,12 @@ describe("ingestSource pre-extract pass (P4, t_ef786747)", () => {
   test("a non-code source reports unextracted rather than a fake empty success", () => {
     // Deliberately unseeded: INPUT's source is not materialized on disk, so
     // there is nothing to read (and the ingest quarantines its entities).
-    const res = ingestSource(vault, INPUT, { agent: "claude", now: NOW, preExtract: true });
+    const res = ingestSource(vault, INPUT, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+      preExtract: true,
+    });
     expect(res.preExtract?.extracted).toBe(false);
   });
 
@@ -398,7 +488,12 @@ describe("ingestSource pre-extract pass (P4, t_ef786747)", () => {
           summary: "An outside file.",
           extraction: { entities: [{ category: "concept", name: "Outside" }], relations: [] },
         },
-        { agent: "claude", now: NOW, preExtract: true },
+        {
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          agent: "claude",
+          now: NOW,
+          preExtract: true,
+        },
       );
       expect(res.preExtract?.extracted).toBe(false);
       if (res.preExtract !== undefined && res.preExtract.extracted === false) {
@@ -491,7 +586,11 @@ describe("ingestSource — extraction contract (t_586d5d8b)", () => {
       }),
     );
 
-    const res = ingestSource(vault, INPUT, { agent: "claude", now: NOW });
+    const res = ingestSource(vault, INPUT, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+    });
     expect(res.created).toBe(true);
     expect(readSummary(res.summaryPath)).toContain("kind: brain-source");
 
@@ -531,7 +630,11 @@ describe("ingestSource under the ingest review gate", () => {
 
   test("a first ingest stages the summary page while registration completes", () => {
     seedSourceFile();
-    const res = ingestSource(vault, INPUT, { agent: "claude", now: NOW });
+    const res = ingestSource(vault, INPUT, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+    });
     expect(res.staged).toBe(true);
     expect(res.pendingId).toBeDefined();
     // The publish target is untouched; the bytes sit in the queue.
@@ -556,7 +659,11 @@ describe("ingestSource under the ingest review gate", () => {
 
   test("an apply of the staged page publishes byte-identical bytes", () => {
     seedSourceFile();
-    const res = ingestSource(vault, INPUT, { agent: "claude", now: NOW });
+    const res = ingestSource(vault, INPUT, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+    });
     const stagedBytes = readFileSync(
       join(vault, "Brain/pending/ingest", `${res.pendingId}.md`),
       "utf8",
@@ -568,14 +675,22 @@ describe("ingestSource under the ingest review gate", () => {
 
   test("a re-ingest of an already-published page stays direct", () => {
     seedSourceFile();
-    const first = ingestSource(vault, INPUT, { agent: "claude", now: NOW });
+    const first = ingestSource(vault, INPUT, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+    });
     // A staged ingest queues the summary AND its created entity pages, so
     // "already published" means the operator applied every staged entry.
     applyPendingLane(vault, first.pendingId!);
     for (const entry of listPendingLane(vault, REVIEW_LANE.notes).entries) {
       applyPendingLane(vault, entry.id);
     }
-    const second = ingestSource(vault, INPUT, { agent: "claude", now: LATER });
+    const second = ingestSource(vault, INPUT, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: LATER,
+    });
     expect(second.staged).toBeUndefined();
     expect(existsSync(join(vault, second.summaryPath))).toBe(true);
     // The queue is empty: nothing re-staged behind the published page.
@@ -584,7 +699,11 @@ describe("ingestSource under the ingest review gate", () => {
 
   test("a source cleanup removes the staged page like a published one", () => {
     seedSourceFile();
-    const res = ingestSource(vault, INPUT, { agent: "claude", now: NOW });
+    const res = ingestSource(vault, INPUT, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+    });
     expect(existsSync(join(vault, "Brain/pending/ingest", `${res.pendingId}.md`))).toBe(true);
     const plan = deleteBySource(vault, INPUT.sourcePath, { confirm: true });
     // The staged page is derived solely from this source (its bytes carry
@@ -626,7 +745,11 @@ describe("ingestSource under the ingest review gate", () => {
 
   test("a staged ingest defers a relation into a published page - no dangling link", () => {
     seedPublishedAnchor();
-    const res = ingestSource(vault, ANCHORED_INPUT, { agent: "claude", now: NOW });
+    const res = ingestSource(vault, ANCHORED_INPUT, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+    });
     expect(res.staged).toBe(true);
     // The published Anchor page names no entity that exists only in the queue.
     const anchor = getEntity(vault, { category: "concept", query: "Anchor" });
@@ -640,8 +763,16 @@ describe("ingestSource under the ingest review gate", () => {
 
   test("a re-ingest while the first is still pending dedupes the pending entries", () => {
     seedPublishedAnchor();
-    const first = ingestSource(vault, ANCHORED_INPUT, { agent: "claude", now: NOW });
-    const second = ingestSource(vault, ANCHORED_INPUT, { agent: "claude", now: LATER });
+    const first = ingestSource(vault, ANCHORED_INPUT, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+    });
+    const second = ingestSource(vault, ANCHORED_INPUT, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: LATER,
+    });
     // No duplicate entries: still one summary entry and one entity entry.
     expect(listPendingLane(vault, REVIEW_LANE.ingest).entries).toHaveLength(1);
     expect(listPendingLane(vault, REVIEW_LANE.notes).entries).toHaveLength(1);
@@ -655,7 +786,11 @@ describe("ingestSource under the ingest review gate", () => {
 
   test("after the queue applies, a re-ingest applies the deferred relation", () => {
     seedPublishedAnchor();
-    const first = ingestSource(vault, ANCHORED_INPUT, { agent: "claude", now: NOW });
+    const first = ingestSource(vault, ANCHORED_INPUT, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+    });
     const freshId = first.entitiesCreated[0]!;
     applyPendingLane(vault, first.pendingId!);
     for (const entry of listPendingLane(vault, REVIEW_LANE.notes).entries) {
@@ -663,7 +798,11 @@ describe("ingestSource under the ingest review gate", () => {
     }
     // Both endpoints are published now: the same extraction applies the
     // edge instead of deferring it.
-    const second = ingestSource(vault, ANCHORED_INPUT, { agent: "claude", now: LATER });
+    const second = ingestSource(vault, ANCHORED_INPUT, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: LATER,
+    });
     expect(second.deferredRelations).toBeUndefined();
     expect(second.staged).toBeUndefined();
     const anchor = getEntity(vault, { category: "concept", query: "Anchor" });
@@ -682,9 +821,13 @@ describe("ingestSource under a denying permissions document", () => {
   test("a deny default refuses the ingest before any write", () => {
     seedSourceFile();
     writeFileSync(join(vault, "Brain/_permissions.yaml"), "version: 1\ndefault_action: deny\n");
-    expect(() => ingestSource(vault, INPUT, { agent: "claude", now: NOW })).toThrow(
-      WriteRefusedError,
-    );
+    expect(() =>
+      ingestSource(vault, INPUT, {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        agent: "claude",
+        now: NOW,
+      }),
+    ).toThrow(WriteRefusedError);
     // Nothing was written: not the summary page, not the queue, not the
     // entities, not the manifest.
     expect(listEntities(vault, { category: "concept" })).toHaveLength(0);
@@ -709,7 +852,11 @@ describe("ingestSource under a denying permissions document", () => {
   test("an ask default stages the first publish and records exactly one row", () => {
     seedSourceFile();
     writeFileSync(join(vault, "Brain/_permissions.yaml"), "version: 1\ndefault_action: ask\n");
-    const res = ingestSource(vault, INPUT, { agent: "claude", now: NOW });
+    const res = ingestSource(vault, INPUT, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+    });
     expect(res.staged).toBe(true);
     const rows = queryDecisionLedger(vault, { verdict: "ask" });
     expect(rows).toHaveLength(1);

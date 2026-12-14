@@ -31,10 +31,12 @@ import { LaneEntryWithheldError } from "../../src/core/store/lane-reach-guard.ts
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import { AGENT, REGION } from "./lane-private-partition-reach-writes-fixture.ts";
 import { rawRecords } from "./lane-reach-residuals-owed-fixture.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/markdown-neutralize-mode.ts";
+import { MARKDOWN_MARKER_GRAMMAR } from "../../src/core/brain/inline.ts";
 
 const NOW = new Date("2026-11-20T10:00:00Z");
 const RAW = "# Zqneutral";
-const NEUTRAL = neutralizeMarkdown(RAW).text;
+const NEUTRAL = neutralizeMarkdown(RAW, MARKDOWN_MARKER_GRAMMAR).text;
 
 const lanes: LaneEnv[] = [];
 let savedMode: string | undefined;
@@ -69,6 +71,7 @@ function seeded(alias: string): LaneEnv {
 
 const intake = { entities: [{ category: "people", name: "Zqnewcomer", aliases: [RAW] }] };
 const opts: IntakeOptions = {
+  readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
   agent: AGENT,
   now: NOW,
   // A source outside the vault: the untrusted lane, where the gate neutralizes.
@@ -79,7 +82,10 @@ const opts: IntakeOptions = {
 function attempt(e: LaneEnv, remote: boolean): unknown {
   return withPrivateWithheld(remote, () => {
     try {
-      return intakeExtraction(e.vault, intake, opts);
+      return intakeExtraction(e.vault, intake, {
+        ...opts,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      });
     } catch (err) {
       return err;
     }

@@ -50,6 +50,7 @@ import {
   ObligationError,
 } from "../obligations.ts";
 import { ingestSource } from "../ingest/ingest.ts";
+import type { MarkdownNeutralizeMode } from "../text/neutralize-markdown.ts";
 import { CAPACITY_GATE_DECISION, evaluateIngestAdmission } from "../storage/gate.ts";
 import type { IngestAdmission } from "../storage/gate.ts";
 import { MAINTENANCE_CAPACITY_REMEDY } from "../maintenance/lane.ts";
@@ -122,6 +123,12 @@ export interface DrainOptions {
   readonly now: Date;
   /** The explicit machine-config file the admission census resolves the store from. */
   readonly configPath?: string;
+  /**
+   * Reads the mode of the write-time markdown neutralization gate,
+   * supplied by the entry code (`runtime/markdown-neutralize-mode.ts`) and
+   * forwarded to every source ingest the drain runs, which asks it.
+   */
+  readonly readMarkdownNeutralizeMode: () => MarkdownNeutralizeMode;
 }
 
 /** One item's route decided structurally, before any write. */
@@ -235,7 +242,11 @@ function planSource(
           summary: `Captured source reference: ${url}`,
           extraction: { entities: [] },
         },
-        { agent: opts.agent, now: opts.now },
+        {
+          agent: opts.agent,
+          now: opts.now,
+          readMarkdownNeutralizeMode: opts.readMarkdownNeutralizeMode,
+        },
       ).summaryPath,
   };
 }

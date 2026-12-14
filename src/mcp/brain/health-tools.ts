@@ -6,6 +6,7 @@
  * BRAIN_TOOLS surface.
  */
 
+import { resolveMarkdownNeutralizeModeForProcess } from "../../core/runtime/markdown-neutralize-mode.ts";
 import { resolveSearchConfig } from "../../core/search/index.ts";
 import {
   closedCollectError,
@@ -135,6 +136,7 @@ async function toolBrainDoctor(
 
   const result = runDoctor(vault, {
     strict,
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     dbPath: resolveSearchConfig({ vault: vault, configPath: ctx.configPath ?? undefined }).dbPath,
     // Same reason as the CLI verb: a check that reads a config gate must read
     // the config this server was started against, not whatever default
@@ -316,7 +318,10 @@ async function toolBrainHealth(
   // otherwise name its own words. `undefined` at local reach with the
   // owner gate off, so the operator's report is unchanged.
   const readable = readableAtContextReachOrUndefined(ctx);
-  const result = runDoctor(ctx.vault, readable !== undefined ? { readable } : {});
+  const result = runDoctor(ctx.vault, {
+    ...(readable !== undefined ? { readable } : {}),
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+  });
   const sh = result.semantic_health;
   // Three of the four finding families name preferences by id, and the
   // batch-inflation family names their topics as well
@@ -404,7 +409,11 @@ async function toolBrainStatus(
     reachView(ctx.vault, contextReach(ctx)),
   );
   const snapshot = await buildOperatorSnapshot(ctx.vault, {
-    doctorPass: runDoctor,
+    doctorPass: (target, options) =>
+      runDoctor(target, {
+        ...options,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      }),
     ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),
     // A cited page the caller may not read at its reach answers as an absent one.
     readable: readableAtContextReach(ctx),

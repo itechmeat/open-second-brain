@@ -43,7 +43,6 @@
 {"level":"module","set":"all","from":"src/core/brain/scope-identity.ts","to":"src/core/runtime/host-facts.ts"}
 {"level":"module","set":"all","from":"src/core/brain/signal-archive.ts","to":"src/core/brain/dream-plan.ts"}
 {"level":"module","set":"all","from":"src/core/brain/signal-archive.ts","to":"src/core/brain/dream-types.ts"}
-{"level":"module","set":"all","from":"src/core/brain/text/neutralize-markdown.ts","to":"src/core/types.ts"}
 {"level":"module","set":"all","from":"src/core/brain/trust/compute-trust-verdict.ts","to":"src/core/brain/dream.ts"}
 {"level":"module","set":"all","from":"src/core/brain/trust/compute-verification-delta.ts","to":"src/core/brain/dream.ts"}
 {"level":"module","set":"all","from":"src/core/brain/trust/operator-summary.ts","to":"src/core/brain/dream.ts"}
@@ -401,15 +400,10 @@
 {"level":"module","set":"value","from":"src/core/brain/source-cleanup.ts","to":"src/core/brain/governance/store-unreachable.ts"}
 {"level":"module","set":"value","from":"src/core/brain/source-cleanup.ts","to":"src/core/brain/snapshot-gate.ts"}
 {"level":"module","set":"value","from":"src/core/brain/standing-rules.ts","to":"src/core/store-migration/legacy-kept.ts"}
-{"level":"module","set":"value","from":"src/core/brain/tag-syntax.ts","to":"src/core/vault.ts"}
 {"level":"module","set":"value","from":"src/core/brain/templates.ts","to":"src/core/platform-dirs.ts"}
 {"level":"module","set":"value","from":"src/core/brain/tension-verdicts.ts","to":"src/core/brain/notes/note-walk.ts"}
 {"level":"module","set":"value","from":"src/core/brain/tensions.ts","to":"src/core/brain/notes/note-walk.ts"}
 {"level":"module","set":"value","from":"src/core/brain/tensions.ts","to":"src/core/config.ts"}
-{"level":"module","set":"value","from":"src/core/brain/text/neutralize-markdown.ts","to":"src/core/brain/inline.ts"}
-{"level":"module","set":"value","from":"src/core/brain/text/neutralize-markdown.ts","to":"src/core/brain/source-links.ts"}
-{"level":"module","set":"value","from":"src/core/brain/text/neutralize-markdown.ts","to":"src/core/config.ts"}
-{"level":"module","set":"value","from":"src/core/brain/text/neutralize-markdown.ts","to":"src/core/validate.ts"}
 {"level":"module","set":"value","from":"src/core/brain/token-footprint.ts","to":"src/core/brain/memory-pages.ts"}
 {"level":"module","set":"value","from":"src/core/brain/trust/compute-verification-delta.ts","to":"src/core/brain/memory-pages.ts"}
 {"level":"module","set":"value","from":"src/core/brain/trust/operator-summary.ts","to":"src/core/brain/maintenance/collect.ts"}
@@ -582,7 +576,6 @@
 {"level":"module","set":"value","from":"src/core/topics/review.ts","to":"src/core/view/pages.ts"}
 {"level":"module","set":"value","from":"src/core/vault-adapter/vault-binding.ts","to":"src/core/config.ts"}
 {"level":"module","set":"value","from":"src/core/vault-adapter/vault-binding.ts","to":"src/core/platform-dirs.ts"}
-{"level":"module","set":"value","from":"src/core/vault.ts","to":"src/core/brain/scoped-rule-key.ts"}
 {"level":"module","set":"value","from":"src/core/vault.ts","to":"src/core/graph/privacy-markers.ts"}
 {"level":"module","set":"value","from":"src/core/vault.ts","to":"src/core/graph/transport-reach.ts"}
 {"level":"module","set":"value","from":"src/core/vault.ts","to":"src/core/graph/visibility.ts"}

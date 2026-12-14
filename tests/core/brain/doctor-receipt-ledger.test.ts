@@ -28,6 +28,7 @@ import { bootstrapBrain } from "../../../src/core/brain/init.ts";
 import { compactReceiptLedgers } from "../../../src/core/brain/receipts/compact.ts";
 import { RECEIPT_LEDGER_FAMILY } from "../../../src/core/brain/receipts/types.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 const NOW = new Date("2026-09-25T00:00:00Z");
 
@@ -49,7 +50,10 @@ function continuityLine(kind: string, createdAt: string): string {
 }
 
 function receiptIssues(): Array<{ code: string; message: string; path?: string }> {
-  const doctor = runDoctor(vault, { now: NOW });
+  const doctor = runDoctor(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    now: NOW,
+  });
   return [...doctor.errors, ...doctor.warnings].filter(
     (issue) => issue.code === RECEIPT_LEDGER_GROWTH_CODE,
   );
@@ -129,7 +133,10 @@ describe("receiptLedgerCheck", () => {
     // scan cannot enumerate it.
     rmSync(continuityLogDir(vault), { recursive: true, force: true });
     writeFileSync(continuityLogDir(vault), "not a directory\n", "utf8");
-    const doctor = runDoctor(vault, { now: NOW });
+    const doctor = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      now: NOW,
+    });
     const uncertain = doctor.uncertain ?? [];
     const entry = uncertain.find((e) => e.code === RECEIPT_LEDGER_UNMEASURED_CODE);
     expect(entry).toBeDefined();
@@ -162,7 +169,10 @@ describe("receiptLedgerCheck", () => {
       chmodSync(continuity, 0o000);
       chmodSync(metrics, 0o000);
       try {
-        const doctor = runDoctor(vault, { now: NOW });
+        const doctor = runDoctor(vault, {
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          now: NOW,
+        });
         const unmeasured = (doctor.uncertain ?? []).filter(
           (entry) => entry.code === RECEIPT_LEDGER_UNMEASURED_CODE,
         );

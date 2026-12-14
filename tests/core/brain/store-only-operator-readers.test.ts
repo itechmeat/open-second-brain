@@ -54,6 +54,7 @@ import {
   withMemoryFixtureAsync,
   type MemoryMode,
 } from "./fixtures/memory-twins.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 type Reader = (vault: string) => unknown;
 
@@ -101,7 +102,10 @@ const READERS: ReadonlyArray<readonly [string, Reader]> = [
   [
     "doctor issues",
     (vault) => {
-      const result = runDoctor(vault, { now: FIXTURE_NOW });
+      const result = runDoctor(vault, {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        now: FIXTURE_NOW,
+      });
       return {
         issues: [...result.errors, ...result.warnings]
           .filter((i) => !MODE_CODES.has(i.code) && !FIXTURE_CLOCK_CODES.has(i.code))
@@ -327,7 +331,16 @@ async function snapshotCounts(mode: MemoryMode, seed = true): Promise<unknown> {
   return withMemoryFixtureAsync(
     mode,
     async (env) =>
-      (await buildOperatorSnapshot(env.vault, { doctorPass: runDoctor, now: FIXTURE_NOW })).counts,
+      (
+        await buildOperatorSnapshot(env.vault, {
+          doctorPass: (target, options) =>
+            runDoctor(target, {
+              ...options,
+              readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+            }),
+          now: FIXTURE_NOW,
+        })
+      ).counts,
     { seed },
   );
 }

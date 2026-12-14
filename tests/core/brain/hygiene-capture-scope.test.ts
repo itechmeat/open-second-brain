@@ -40,6 +40,7 @@ import {
 } from "../../../src/core/brain/trust/untrusted-provenance.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { DEFAULT_SCAN_IDS, HYGIENE_DETECTOR_IDS } from "../../../src/core/brain/hygiene/types.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let vault: string;
 let configHome: string;
@@ -179,7 +180,11 @@ describe("detectCaptureScope", () => {
     const ingest = ingestSource(
       vault,
       { sourcePath: URL_A, summary: "S.", extraction: { entities: [], relations: [] } },
-      { agent: "claude", now: NOW },
+      {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        agent: "claude",
+        now: NOW,
+      },
     );
 
     expect(findingsFor(ingest.summaryPath)).toEqual([]);
@@ -198,7 +203,11 @@ describe("detectCaptureScope", () => {
     const distilled = distillSource(
       vault,
       { sourcePath: LOCAL_SOURCE, claims: [{ text: "A claim." }] },
-      { agent: "claude", now: NOW },
+      {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        agent: "claude",
+        now: NOW,
+      },
     );
     expect(findingsFor(distilled.distillationPath)).toEqual([]);
 

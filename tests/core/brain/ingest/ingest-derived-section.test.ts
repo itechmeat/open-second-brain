@@ -31,6 +31,7 @@ import { createHash } from "node:crypto";
 import { IS_WINDOWS } from "../../../helpers/platform.ts";
 import { redactRawOutput } from "../../../../src/core/redactor.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -116,7 +117,11 @@ function frontmatterLines(text: string): string[] {
 /** Ingest the CSV, give its page `pageValue`, then re-ingest with `sourceValue`. */
 function reingestWith(pageValue: string | undefined, sourceValue: string): string[] {
   seed(vault, "Clips/parts.csv", PARTS_CSV);
-  const res = ingestSource(vault, input("Clips/parts.csv"), { agent: "claude", now: NOW });
+  const res = ingestSource(vault, input("Clips/parts.csv"), {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    agent: "claude",
+    now: NOW,
+  });
   const abs = join(vault, res.summaryPath);
   if (pageValue !== undefined) {
     writeFileSync(
@@ -125,14 +130,22 @@ function reingestWith(pageValue: string | undefined, sourceValue: string): strin
     );
   }
   seed(vault, "Clips/parts.csv", `---\nvisibility: ${sourceValue}\n---\n${PARTS_CSV}`);
-  ingestSource(vault, input("Clips/parts.csv"), { agent: "claude", now: LATER });
+  ingestSource(vault, input("Clips/parts.csv"), {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    agent: "claude",
+    now: LATER,
+  });
   return frontmatterLines(readFileSync(abs, "utf8"));
 }
 
 describe("an HTML source in the vault", () => {
   test("gets its format, its content hash and the Parts section last", () => {
     seed(vault, "Clips/page.html", PAGE_HTML);
-    const res = ingestSource(vault, input("Clips/page.html"), { agent: "claude", now: NOW });
+    const res = ingestSource(vault, input("Clips/page.html"), {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+    });
     expect(res.parts).toEqual({ extracted: true, count: 2 });
     expect(res.table).toBeUndefined();
 
@@ -150,7 +163,11 @@ describe("an HTML source in the vault", () => {
   test("invalid UTF-8 names not-utf8, records the hash and writes no section", () => {
     const bytes = new Uint8Array([0x3c, 0x68, 0x31, 0x3e, 0xff, 0xfe]);
     seed(vault, "Clips/broken.html", bytes);
-    const res = ingestSource(vault, input("Clips/broken.html"), { agent: "claude", now: NOW });
+    const res = ingestSource(vault, input("Clips/broken.html"), {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+    });
     expect(res.parts).toEqual({ extracted: false, reason: "not-utf8" });
     const text = page(vault, res.summaryPath);
     expect(frontmatterLines(text)).toContain(`source_content_hash: ${hashBytes(bytes)}`);
@@ -160,6 +177,7 @@ describe("an HTML source in the vault", () => {
   test("an HTML file the caller cannot read answers source-not-local", () => {
     seed(vault, "Clips/page.html", PAGE_HTML);
     const res = ingestSource(vault, input("Clips/page.html"), {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
       readable: () => false,
@@ -175,7 +193,11 @@ describe("an HTML source in the vault", () => {
 describe("a CSV source in the vault", () => {
   test("gets its format, its hash, the five table keys in order and the Table section last", () => {
     seed(vault, "Clips/parts.csv", PARTS_CSV);
-    const res = ingestSource(vault, input("Clips/parts.csv"), { agent: "claude", now: NOW });
+    const res = ingestSource(vault, input("Clips/parts.csv"), {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+    });
     expect(res.table).toEqual({
       rendered: true,
       format: "csv",
@@ -208,19 +230,35 @@ describe("a CSV source in the vault", () => {
     seed(vault, "Clips/parts.csv", PARTS_CSV);
     // The second ingest reaches the stable state (its entity now pre-exists
     // and is listed as a connection); a third with the same bytes is inert.
-    ingestSource(vault, input("Clips/parts.csv"), { agent: "claude", now: NOW });
-    const first = ingestSource(vault, input("Clips/parts.csv"), { agent: "claude", now: NOW });
+    ingestSource(vault, input("Clips/parts.csv"), {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+    });
+    const first = ingestSource(vault, input("Clips/parts.csv"), {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+    });
     const before = page(vault, first.summaryPath);
     const abs = join(vault, first.summaryPath);
     const past = new Date("2020-01-01T00:00:00Z");
     utimesSync(abs, past, past);
-    ingestSource(vault, input("Clips/parts.csv"), { agent: "claude", now: NOW });
+    ingestSource(vault, input("Clips/parts.csv"), {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+    });
     expect(page(vault, first.summaryPath)).toBe(before);
     // Inert means not rewritten at all: the mtime is the one set above.
     expect(statSync(abs).mtimeMs).toBe(past.getTime());
 
     seed(vault, "Clips/parts.csv", `${PARTS_CSV}washer,9\n`);
-    const changed = ingestSource(vault, input("Clips/parts.csv"), { agent: "claude", now: LATER });
+    const changed = ingestSource(vault, input("Clips/parts.csv"), {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: LATER,
+    });
     expect(changed.table).toMatchObject({ rendered: true, rows: 3 });
     expect(page(vault, first.summaryPath)).toContain("washer | 9");
   });
@@ -239,6 +277,7 @@ describe("a CSV source that is not local answers like an absent one", () => {
 
   test("a URL", () => {
     const res = ingestSource(vault, input("https://example.com/export/parts.csv"), {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
     });
@@ -247,7 +286,11 @@ describe("a CSV source that is not local answers like an absent one", () => {
   });
 
   test("an absent file", () => {
-    const res = ingestSource(vault, input("Clips/parts.csv"), { agent: "claude", now: NOW });
+    const res = ingestSource(vault, input("Clips/parts.csv"), {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+    });
     expect(res.table).toEqual(NOT_LOCAL);
     assertNoDerivation(page(vault, res.summaryPath));
   });
@@ -257,7 +300,11 @@ describe("a CSV source that is not local answers like an absent one", () => {
     () => {
       mkdirSync(join(vault, "Clips"), { recursive: true });
       expect(spawnSync("mkfifo", [join(vault, "Clips/parts.csv")]).status).toBe(0);
-      const res = ingestSource(vault, input("Clips/parts.csv"), { agent: "claude", now: NOW });
+      const res = ingestSource(vault, input("Clips/parts.csv"), {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        agent: "claude",
+        now: NOW,
+      });
       expect(res.table).toEqual(NOT_LOCAL);
       assertNoDerivation(page(vault, res.summaryPath));
     },
@@ -266,12 +313,14 @@ describe("a CSV source that is not local answers like an absent one", () => {
   test("a hidden file answers exactly as an absent one: same result, same page", () => {
     seed(vault, "Clips/parts.csv", PARTS_CSV);
     const hidden = ingestSource(vault, input("Clips/parts.csv"), {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
       readable: (rel) => rel !== "Clips/parts.csv",
     });
     const other = makeVault();
     const absent = ingestSource(other, input("Clips/parts.csv"), {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
       readable: (rel) => rel !== "Clips/parts.csv",
@@ -286,7 +335,11 @@ describe("a CSV source that is not local answers like an absent one", () => {
 describe("a text source", () => {
   test("is written byte-identically to before, with no parts or table on the result", () => {
     seed(vault, "Notes/a.md", "# A\n\nBody.\n");
-    const res = ingestSource(vault, input("Notes/a.md"), { agent: "claude", now: NOW });
+    const res = ingestSource(vault, input("Notes/a.md"), {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+    });
     expect("parts" in res).toBe(false);
     expect("table" in res).toBe(false);
     expect(page(vault, res.summaryPath)).toBe(
@@ -324,12 +377,20 @@ describe("a text source", () => {
 describe("visibility on a summary page", () => {
   test("an operator-set visibility survives a re-ingest", () => {
     seed(vault, "Notes/a.md", "# A\n");
-    const res = ingestSource(vault, input("Notes/a.md"), { agent: "claude", now: NOW });
+    const res = ingestSource(vault, input("Notes/a.md"), {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+    });
     const abs = join(vault, res.summaryPath);
     const text = readFileSync(abs, "utf8");
     writeFileSync(abs, text.replace("\n---\n", "\nvisibility: private\n---\n"));
 
-    ingestSource(vault, input("Notes/a.md"), { agent: "claude", now: LATER });
+    ingestSource(vault, input("Notes/a.md"), {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: LATER,
+    });
     const after = readFileSync(abs, "utf8");
     expect(frontmatterLines(after)).toContain("visibility: private");
     expect(after).toContain('updated_at: "2026-06-14T09:00:00Z"');
@@ -337,7 +398,11 @@ describe("visibility on a summary page", () => {
 
   test("a summary page carrying a derived section is at most as visible as its source", () => {
     seed(vault, "Clips/parts.csv", `---\nvisibility: [private]\n---\n${PARTS_CSV}`);
-    const res = ingestSource(vault, input("Clips/parts.csv"), { agent: "claude", now: NOW });
+    const res = ingestSource(vault, input("Clips/parts.csv"), {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+    });
     expect(res.table).toMatchObject({ rendered: true, rows: 2 });
     expect(frontmatterLines(page(vault, res.summaryPath))).toContain("visibility: [private]");
   });
@@ -348,7 +413,11 @@ describe("visibility on a summary page", () => {
     // tokens, and the page carrying the source's rows went out at default
     // visibility - remotely served.
     seed(vault, "Clips/parts.csv", `---\naccess: private\n---\n${PARTS_CSV}`);
-    const res = ingestSource(vault, input("Clips/parts.csv"), { agent: "claude", now: NOW });
+    const res = ingestSource(vault, input("Clips/parts.csv"), {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+    });
     expect(res.table).toMatchObject({ rendered: true, rows: 2 });
     const text = page(vault, res.summaryPath);
     expect(frontmatterLines(text)).toContain("visibility: [private]");
@@ -360,12 +429,20 @@ describe("visibility on a summary page", () => {
 
   test("a source moved to another audience withholds the page rather than widening it", () => {
     seed(vault, "Clips/parts.csv", `---\nvisibility: team-a\n---\n${PARTS_CSV}`);
-    const res = ingestSource(vault, input("Clips/parts.csv"), { agent: "claude", now: NOW });
+    const res = ingestSource(vault, input("Clips/parts.csv"), {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+    });
     const abs = join(vault, res.summaryPath);
     expect(frontmatterLines(readFileSync(abs, "utf8"))).toContain("visibility: [team-a]");
 
     seed(vault, "Clips/parts.csv", `---\nvisibility: team-b\n---\n${PARTS_CSV}`);
-    ingestSource(vault, input("Clips/parts.csv"), { agent: "claude", now: LATER });
+    ingestSource(vault, input("Clips/parts.csv"), {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: LATER,
+    });
     const after = frontmatterLines(readFileSync(abs, "utf8"));
     expect(after).toContain("visibility: [private]");
     expect(after.join("\n")).not.toContain("team-a");
@@ -389,8 +466,16 @@ describe("visibility on a summary page", () => {
 
   test("a page with no visibility gains none", () => {
     seed(vault, "Notes/a.md", "# A\n");
-    const res = ingestSource(vault, input("Notes/a.md"), { agent: "claude", now: NOW });
-    ingestSource(vault, input("Notes/a.md"), { agent: "claude", now: LATER });
+    const res = ingestSource(vault, input("Notes/a.md"), {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+    });
+    ingestSource(vault, input("Notes/a.md"), {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: LATER,
+    });
     expect(page(vault, res.summaryPath)).not.toContain("visibility");
   });
 });

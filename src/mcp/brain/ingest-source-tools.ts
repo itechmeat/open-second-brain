@@ -7,6 +7,7 @@
  * the public INGEST_TOOLS surface.
  */
 
+import { resolveMarkdownNeutralizeModeForProcess } from "../../core/runtime/markdown-neutralize-mode.ts";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { PLAN_ID_LABEL } from "../../core/brain/ingest/checkpoint.ts";
@@ -249,6 +250,7 @@ export async function toolBrainIngestSource(
           ...(ctx.requestIdentity !== undefined ? { subject: ctx.requestIdentity } : {}),
           ...(planId !== undefined ? { planId } : {}),
           ...(preExtract ? { preExtract: true } : {}),
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         },
       );
     } catch (err) {

@@ -39,6 +39,7 @@ import {
   localServer,
   server,
 } from "./lane-private-partition-reach-writes-fixture.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/markdown-neutralize-mode.ts";
 
 const WITHHELD = "this entry cannot be written at this reach";
 const SOURCE = "Notes/zqledger-source.md";
@@ -261,7 +262,11 @@ describe("an ingest on a fold that may miss a record writes no source archive", 
     let answer = "none";
     try {
       withPrivateWithheld(true, () =>
-        ingestSource(e.vault, extraction, { agent: AGENT, now: new Date() }),
+        ingestSource(e.vault, extraction, {
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          agent: AGENT,
+          now: new Date(),
+        }),
       );
     } catch (err) {
       answer = `${(err as Error).name}: ${(err as Error).message}`;
@@ -275,7 +280,11 @@ describe("an ingest on a fold that may miss a record writes no source archive", 
     const e = env("incomplete-local");
     seedPrivateDecision(e);
     dropPrivateEvents(e);
-    const res = ingestSource(e.vault, extraction, { agent: AGENT, now: new Date() });
+    const res = ingestSource(e.vault, extraction, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: AGENT,
+      now: new Date(),
+    });
     expect({
       created: res.created,
       archived: typeof res.sourceArchiveHash === "string",

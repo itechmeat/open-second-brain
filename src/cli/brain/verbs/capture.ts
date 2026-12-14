@@ -20,6 +20,7 @@
  * attributable sender is a record whose provenance nobody can reconstruct.
  */
 
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../core/runtime/markdown-neutralize-mode.ts";
 import {
   CaptureContractError,
   writeCaptureNote,
@@ -137,6 +138,7 @@ export async function cmdBrainCapture(argv: string[]): Promise<number> {
         capturedAt,
       },
       ...(guidance === null ? {} : { guidance }),
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     if (asJson) okJson(renderJson(note));
     else {

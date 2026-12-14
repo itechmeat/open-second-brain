@@ -86,11 +86,12 @@ import {
   type Provenance,
 } from "../provenance/provenance.ts";
 import { isoSecond } from "../time.ts";
+import { MARKDOWN_MARKER_GRAMMAR } from "../inline.ts";
 import {
   MARKDOWN_NEUTRALIZE_MODE,
   neutralizeMarkdown,
   neutralizedMarkersFrontmatter,
-  resolveMarkdownNeutralizeModeForProcess,
+  type MarkdownNeutralizeMode,
   type MarkdownStructureKind,
 } from "../text/neutralize-markdown.ts";
 import {
@@ -192,6 +193,14 @@ export interface DistillSourceOptions {
    * Absent: the caller reads everything (the local CLI).
    */
   readonly readable?: (rel: string) => boolean;
+  /**
+   * Reads the mode of the write-time markdown neutralization gate,
+   * supplied by the entry code (`runtime/markdown-neutralize-mode.ts`) and
+   * asked once, before anything is written: under `enforce` an untrusted
+   * distillation's claim text is written neutralized, and a misconfigured
+   * value throws.
+   */
+  readonly readMarkdownNeutralizeMode: () => MarkdownNeutralizeMode;
 }
 
 export interface DistillSourceResult {
@@ -328,12 +337,13 @@ export function distillSource(
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertLaneWrite(vault);
   // The write-time markdown neutralization gate (t_c2ac4fc8, review M4),
-  // resolved BEFORE ANY WRITE like every seam: a misconfigured mode is a
-  // misconfiguration of the process, not a verdict about this source, and
-  // refusing it after the page exists would half-apply the distillation.
-  // Whether the gate has work to do is decided below (untrusted origin,
-  // enforce only); resolving it here only moves the refusal earlier.
-  const gate = resolveMarkdownNeutralizeModeForProcess();
+  // resolved BEFORE ANY WRITE like every seam, through the reader the
+  // entry code supplies: a misconfigured mode is a misconfiguration of the
+  // process, not a verdict about this source, and refusing it after the
+  // page exists would half-apply the distillation. Whether the gate has
+  // work to do is decided below (untrusted origin, enforce only); resolving
+  // it here only moves the refusal earlier.
+  const gate = opts.readMarkdownNeutralizeMode();
   validate(input);
 
   // The SAME normaliser the trust classifier uses, so the identity this page
@@ -426,7 +436,7 @@ export function distillSource(
   if (origin.trust === INTAKE_TRUST.untrusted && gate === MARKDOWN_NEUTRALIZE_MODE.enforce) {
     const kinds = new Set<MarkdownStructureKind>();
     pageClaims = checked.claims.map((claim) => {
-      const neutral = neutralizeMarkdown(claim.text);
+      const neutral = neutralizeMarkdown(claim.text, MARKDOWN_MARKER_GRAMMAR);
       if (!neutral.changed) return claim;
       for (const kind of neutral.kinds) kinds.add(kind);
       return { ...claim, text: neutral.text };

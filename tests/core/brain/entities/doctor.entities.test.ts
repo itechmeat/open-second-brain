@@ -20,6 +20,7 @@ import {
   writeEntityLexicon,
   __clearEntityLexiconCache,
 } from "../../../../src/core/brain/entities/lexicon.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let vault: string;
 let configHome: string;
@@ -75,7 +76,9 @@ describe("doctor entity-label-malformed - lexicon reasons (recall-quality A3)", 
   test("surfaces a stored common-word run with the existing prune remedy", () => {
     writeEntityNode("people", "ent-people-junk", "The Of And");
     seedLexicon("the of and the Of and.");
-    const doctor = runDoctor(vault);
+    const doctor = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     const lint = doctor.warnings.filter((i) => i.code === "entity-label-malformed");
     expect(lint).toHaveLength(1);
     expect(lint[0]!.severity).toBe("warning");
@@ -88,7 +91,9 @@ describe("doctor entity-label-malformed - lexicon reasons (recall-quality A3)", 
   test("surfaces a stored shouted heading the same way", () => {
     writeEntityNode("projects", "ent-projects-junk", "MEETING NOTES");
     seedLexicon("Atlas kept the weekly meeting notes about the setup.");
-    const doctor = runDoctor(vault);
+    const doctor = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     const lint = doctor.warnings.filter((i) => i.code === "entity-label-malformed");
     expect(lint).toHaveLength(1);
     expect(lint[0]!.message).toContain("shouted-heading");
@@ -98,7 +103,9 @@ describe("doctor entity-label-malformed - lexicon reasons (recall-quality A3)", 
   test("a lexicon-clean store draws no malformed-label warning", () => {
     writeEntityNode("people", "ent-people-ada", "Ada");
     seedLexicon("the of and the Of and. Ada kept the setup.");
-    const doctor = runDoctor(vault);
+    const doctor = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     const codes = [...doctor.warnings, ...doctor.errors].map((i) => i.code);
     expect(codes).not.toContain("entity-label-malformed");
   });

@@ -22,6 +22,7 @@ import { listTriggers } from "../../../../src/core/brain/triggers/store.ts";
 import { scanTriggers } from "../../../../src/core/brain/triggers/scan.ts";
 import type { ClaimEvent } from "../../../../src/core/brain/truth/types.ts";
 import { runDoctor } from "../../../../src/core/brain/doctor.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 const NOW = new Date("2026-06-04T12:00:00Z");
 
@@ -176,14 +177,28 @@ describe("scanTriggers push-mode wiring", () => {
       source: "[[Brain/notes/deal-review.md]]",
     });
 
-    const first = scanTriggers(vault, { doctorPass: runDoctor, now: NOW });
+    const first = scanTriggers(vault, {
+      doctorPass: (target, options) =>
+        runDoctor(target, {
+          ...options,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        }),
+      now: NOW,
+    });
     const collisions = listTriggers(vault, { now: NOW }).filter(
       (t) => t.kind === "agent_collision",
     );
     expect(collisions).toHaveLength(1);
     expect(first.created.length).toBeGreaterThanOrEqual(1);
 
-    const second = scanTriggers(vault, { doctorPass: runDoctor, now: NOW });
+    const second = scanTriggers(vault, {
+      doctorPass: (target, options) =>
+        runDoctor(target, {
+          ...options,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        }),
+      now: NOW,
+    });
     const after = listTriggers(vault, { now: NOW }).filter((t) => t.kind === "agent_collision");
     expect(after).toHaveLength(1);
     expect(
@@ -194,7 +209,14 @@ describe("scanTriggers push-mode wiring", () => {
   });
 
   test("an empty ledger contributes no collision candidates", () => {
-    scanTriggers(vault, { doctorPass: runDoctor, now: NOW });
+    scanTriggers(vault, {
+      doctorPass: (target, options) =>
+        runDoctor(target, {
+          ...options,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        }),
+      now: NOW,
+    });
     expect(listTriggers(vault, { now: NOW }).filter((t) => t.kind === "agent_collision")).toEqual(
       [],
     );

@@ -53,6 +53,7 @@ import {
 } from "./fixtures/legacy-vault.ts";
 import { runStateOf } from "./fixtures/run-state.ts";
 import { moveNeverHeld } from "../../helpers/held-partitions.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 const FAST = { settleMs: 0 } as const;
 const DENY_ALL = "version: 1\ndefault_action: deny\n";
@@ -230,6 +231,7 @@ describe("operator settings of vault B", () => {
     const out: DoctorFindings = { issues: [], uncertain: [] };
     permissionsLegacyOnlyCheck.run(
       {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         vault: vaultB,
         now: new Date("2026-11-08T12:00:00Z"),
         config: undefined,

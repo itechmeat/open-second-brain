@@ -30,6 +30,7 @@ import { writeSignal } from "../../src/core/brain/signal.ts";
 import { runDoctor } from "../../src/core/brain/doctor.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { writeCaptureNote } from "../../src/core/brain/capture/capture-note.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let tmp: string;
 
@@ -62,7 +63,9 @@ afterEach(() => {
 
 describe("clean vault", () => {
   test("brain layer with only the bootstrap config reports zero issues", () => {
-    const res = runDoctor(tmp);
+    const res = runDoctor(tmp, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(res.errors).toEqual([]);
     expect(res.warnings).toEqual([]);
   });
@@ -77,7 +80,9 @@ describe("clean vault", () => {
     // empty; the condition is now a named warning.
     const fresh = mkdtempSync(join(tmpdir(), "o2b-doctor-no-brain-"));
     try {
-      const res = runDoctor(fresh);
+      const res = runDoctor(fresh, {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      });
       expect(res.errors).toEqual([]);
       expect(res.warnings.map((w) => w.code)).toEqual(["brain-root-absent"]);
       expect(res.trust_verdict).not.toBe("clean");
@@ -117,7 +122,9 @@ describe("status-vs-folder mismatch", () => {
       ].join("\n"),
       "utf8",
     );
-    const res = runDoctor(tmp);
+    const res = runDoctor(tmp, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(res.errors).toEqual([]);
     expect(res.warnings.some((w) => w.code === "status-folder-mismatch")).toBe(true);
   });
@@ -134,7 +141,9 @@ describe("broken wikilinks", () => {
       status: "unconfirmed",
       evidenced_by: ["[[sig-never-existed]]"],
     });
-    const res = runDoctor(tmp);
+    const res = runDoctor(tmp, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(res.errors).toEqual([]);
     expect(
       res.warnings.some(
@@ -163,7 +172,9 @@ describe("broken wikilinks", () => {
       status: "unconfirmed",
       evidenced_by: ["[[sig-2026-05-13-alpha]]"],
     });
-    const res = runDoctor(tmp);
+    const res = runDoctor(tmp, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(res.warnings.filter((w) => w.code === "broken-wikilink")).toEqual([]);
   });
 });
@@ -207,7 +218,9 @@ describe("duplicate id", () => {
       ].join("\n"),
       "utf8",
     );
-    const res = runDoctor(tmp);
+    const res = runDoctor(tmp, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(res.errors.some((e) => e.code === "duplicate-id")).toBe(true);
   });
 });
@@ -239,7 +252,9 @@ describe("invalid ISO", () => {
       ].join("\n"),
       "utf8",
     );
-    const res = runDoctor(tmp);
+    const res = runDoctor(tmp, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(res.errors.some((e) => e.code === "iso-invalid")).toBe(true);
   });
 });
@@ -269,7 +284,9 @@ describe("malformed log header", () => {
       ].join("\n"),
       "utf8",
     );
-    const res = runDoctor(tmp);
+    const res = runDoctor(tmp, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(res.warnings.some((w) => w.code === "log-malformed")).toBe(true);
   });
 });
@@ -299,7 +316,9 @@ describe("schema_version", () => {
         "",
       ].join("\n"),
     );
-    const res = runDoctor(tmp);
+    const res = runDoctor(tmp, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(
       res.errors.some((e) => e.code === "schema-version-unknown" || e.code === "config-invalid"),
     ).toBe(true);
@@ -332,7 +351,9 @@ describe("required fields per kind", () => {
       ].join("\n"),
       "utf8",
     );
-    const res = runDoctor(tmp);
+    const res = runDoctor(tmp, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(res.errors.some((e) => e.code === "signal-invalid" && /topic/.test(e.message))).toBe(
       true,
     );
@@ -390,7 +411,9 @@ describe("retired entries", () => {
       ].join("\n"),
       "utf8",
     );
-    const res = runDoctor(tmp);
+    const res = runDoctor(tmp, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(res.errors).toEqual([]);
     expect(res.warnings.filter((w) => w.code === "broken-wikilink")).toEqual([]);
   });
@@ -400,7 +423,9 @@ describe("missing config", () => {
   test("absent _brain.yaml triggers a config-missing error", () => {
     // Remove the config that beforeEach() wrote.
     rmSync(brainConfigPath(tmp));
-    const res = runDoctor(tmp);
+    const res = runDoctor(tmp, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(res.errors.some((e) => e.code === "config-missing")).toBe(true);
   });
 });
@@ -431,7 +456,9 @@ describe("duplicate-preferences lint", () => {
       applied_count: 3,
       scope: "writing",
     });
-    const res = runDoctor(tmp);
+    const res = runDoctor(tmp, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     const dup = res.warnings.find((w) => w.code === "duplicate-preferences");
     expect(dup).toBeDefined();
     expect(dup!.message).toContain("pref-a");
@@ -461,7 +488,9 @@ describe("duplicate-preferences lint", () => {
       evidenced_by: [],
       applied_count: 3,
     });
-    const res = runDoctor(tmp);
+    const res = runDoctor(tmp, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(res.warnings.find((w) => w.code === "duplicate-preferences")).toBeUndefined();
   });
 });
@@ -481,7 +510,10 @@ describe("low-evidence-confirmed lint", () => {
       applied_count: 1, // ≤ low_max_applied (2)
     });
     const now = new Date("2026-05-15T00:00:00Z"); // 40 days past confirmed_at
-    const res = runDoctor(tmp, { now });
+    const res = runDoctor(tmp, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      now,
+    });
     const low = res.warnings.find((w) => w.code === "low-evidence-confirmed");
     expect(low).toBeDefined();
     expect(low!.message).toContain("pref-stagnant");
@@ -500,7 +532,10 @@ describe("low-evidence-confirmed lint", () => {
       applied_count: 1,
     });
     const now = new Date("2026-05-12T00:00:00Z"); // 2 days past confirmed
-    const res = runDoctor(tmp, { now });
+    const res = runDoctor(tmp, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      now,
+    });
     expect(res.warnings.find((w) => w.code === "low-evidence-confirmed")).toBeUndefined();
   });
 });
@@ -520,7 +555,9 @@ describe("pinned-without-recent-evidence lint", () => {
       last_evidence_at: null,
       pinned: true,
     });
-    const res = runDoctor(tmp);
+    const res = runDoctor(tmp, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     const w = res.warnings.find((x) => x.code === "pinned-without-recent-evidence");
     expect(w).toBeDefined();
     expect(w!.message).toContain("pref-pinned-empty");
@@ -542,7 +579,10 @@ describe("pinned-without-recent-evidence lint", () => {
       pinned: true,
     });
     const now = new Date("2026-05-15T00:00:00Z"); // 125 days past last evidence
-    const res = runDoctor(tmp, { now });
+    const res = runDoctor(tmp, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      now,
+    });
     expect(res.warnings.find((w) => w.code === "pinned-without-recent-evidence")).toBeDefined();
   });
 
@@ -561,7 +601,10 @@ describe("pinned-without-recent-evidence lint", () => {
       pinned: false,
     });
     const now = new Date("2026-05-15T00:00:00Z");
-    const res = runDoctor(tmp, { now });
+    const res = runDoctor(tmp, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      now,
+    });
     expect(res.warnings.find((w) => w.code === "pinned-without-recent-evidence")).toBeUndefined();
   });
 });
@@ -589,7 +632,9 @@ tags: [brain, brain/log]
 `,
       "utf8",
     );
-    const res = runDoctor(tmp);
+    const res = runDoctor(tmp, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     const w = res.warnings.find((x) => x.code === "malformed-evidence-range");
     expect(w).toBeDefined();
     expect(w!.message).toContain("120-100");
@@ -622,7 +667,9 @@ tags: [brain, brain/log]
 `,
       "utf8",
     );
-    const res = runDoctor(tmp);
+    const res = runDoctor(tmp, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(res.warnings.find((w) => w.code === "malformed-evidence-range")).toBeUndefined();
   });
 });
@@ -648,7 +695,9 @@ tags: [brain, brain/log]
 `,
       "utf8",
     );
-    const res = runDoctor(tmp);
+    const res = runDoctor(tmp, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     const w = res.warnings.find((x) => x.code === "orphan-evidence");
     expect(w).toBeDefined();
     expect(w!.message).toContain("missing-vault-page");
@@ -668,7 +717,9 @@ describe("broken backlinks", () => {
       evidenced_by: ["[[sig-missing]]"],
     });
 
-    const res = runDoctor(tmp);
+    const res = runDoctor(tmp, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     const broken = res.warnings.filter((w) => w.code === "broken-backlinks");
     expect(broken.length).toBeGreaterThan(0);
     const sigMissing = broken.find((w) => w.message.includes("[[sig-missing]]"));
@@ -695,7 +746,9 @@ describe("broken backlinks", () => {
       status: "unconfirmed",
       evidenced_by: ["[[sig-2026-05-01-present]]"],
     });
-    const res = runDoctor(tmp);
+    const res = runDoctor(tmp, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(res.warnings.filter((w) => w.code === "broken-backlinks")).toHaveLength(0);
   });
 
@@ -713,7 +766,9 @@ describe("broken backlinks", () => {
       status: "unconfirmed",
       evidenced_by: [],
     });
-    const res = runDoctor(tmp);
+    const res = runDoctor(tmp, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(res.warnings.filter((w) => w.code === "broken-backlinks")).toHaveLength(0);
   });
 });
@@ -729,7 +784,9 @@ vault:
     - Notes/does-not-exist
 `,
     );
-    const res = runDoctor(tmp);
+    const res = runDoctor(tmp, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     const missing = res.warnings.find((w) => w.code === "vault-ignore-missing-path");
     expect(missing).toBeDefined();
     expect(missing!.message).toContain("Notes/does-not-exist");
@@ -753,13 +810,17 @@ vault:
     - node_modules
 `,
     );
-    const res = runDoctor(tmp);
+    const res = runDoctor(tmp, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(res.warnings.find((w) => w.code === "vault-ignore-missing-path")).toBeUndefined();
   });
 
   test("does NOT warn when the vault block is absent (defaults source)", () => {
     atomicWriteFileSync(brainConfigPath(tmp), `schema_version: 1\n`);
-    const res = runDoctor(tmp);
+    const res = runDoctor(tmp, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(res.warnings.find((w) => w.code === "vault-ignore-missing-path")).toBeUndefined();
   });
 
@@ -776,7 +837,9 @@ vault:
     - Notes/does-not-exist
 `,
     );
-    const res = runDoctor(tmp);
+    const res = runDoctor(tmp, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     const dead = res.errors.find((e) => e.code === "vault-include-missing-path");
     expect(dead).toBeDefined();
     expect(dead!.message).toContain("Notes/does-not-exist");
@@ -801,7 +864,9 @@ vault:
     - Daily
 `,
     );
-    const res = runDoctor(tmp);
+    const res = runDoctor(tmp, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(res.errors.find((e) => e.code === "vault-include-missing-path")).toBeUndefined();
     expect(res.errors.find((e) => e.code === "vault-include-admits-nothing")).toBeUndefined();
   });
@@ -819,7 +884,9 @@ vault:
     - Nowhere
 `,
     );
-    const res = runDoctor(tmp);
+    const res = runDoctor(tmp, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     const empty = res.errors.find((e) => e.code === "vault-include-admits-nothing");
     expect(empty).toBeDefined();
     expect(empty!.message).toContain("Nowhere");
@@ -836,7 +903,9 @@ vault:
     - Brain
 `,
     );
-    const res = runDoctor(tmp);
+    const res = runDoctor(tmp, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(res.warnings.find((w) => w.code === "vault-ignore-missing-path")).toBeUndefined();
   });
 
@@ -849,7 +918,9 @@ vault:
     - Brain
 `,
     );
-    const res = runDoctor(tmp);
+    const res = runDoctor(tmp, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(res.errors.find((e) => e.code === "vault-include-missing-path")).toBeUndefined();
   });
 });
@@ -884,7 +955,9 @@ describe("corrupted principle frontmatter", () => {
       ].join("\n"),
       "utf8",
     );
-    const res = runDoctor(tmp);
+    const res = runDoctor(tmp, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(res.errors).toEqual([]);
     expect(res.warnings.some((w) => w.code === "principle-corrupted" && w.path === path)).toBe(
       true,
@@ -901,7 +974,9 @@ describe("corrupted principle frontmatter", () => {
       status: "unconfirmed",
       evidenced_by: [],
     });
-    const res = runDoctor(tmp);
+    const res = runDoctor(tmp, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(res.warnings.filter((w) => w.code === "principle-corrupted")).toEqual([]);
   });
 });
@@ -922,10 +997,13 @@ describe("doctor registry order: planted-structure-rows after privacy-marker-uns
     );
     // Planted rows: a capture page carrying live structure.
     writeCaptureNote(tmp, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "quotes [[planted-note]] inline",
       provenance: { source: "telegram", sender: "1", capturedAt: "2026-09-01T08:00:00Z" },
     });
-    const res = runDoctor(tmp);
+    const res = runDoctor(tmp, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     const privacyIndex = res.warnings.findIndex((w) => w.code === "privacy-marker-unstamped");
     const plantedIndex = res.warnings.findIndex((w) => w.code === "planted-structure-rows");
     expect(privacyIndex).toBeGreaterThanOrEqual(0);
@@ -942,7 +1020,9 @@ describe("doctor registry order: planted-structure-rows after privacy-marker-uns
       status: "unconfirmed",
       evidenced_by: [],
     });
-    const res = runDoctor(tmp);
+    const res = runDoctor(tmp, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(res.warnings.filter((w) => w.code === "planted-structure-rows")).toEqual([]);
   });
 });

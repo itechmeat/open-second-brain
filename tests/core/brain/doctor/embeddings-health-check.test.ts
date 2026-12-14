@@ -36,6 +36,7 @@ import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
 import { runDoctor } from "../../../../src/core/brain/doctor.ts";
 import type { DoctorIssue } from "../../../../src/core/brain/types.ts";
 import type { PendingVectorCensus } from "../../../../src/core/search/types.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const NOW = new Date("2026-06-01T00:00:00.000Z");
@@ -288,7 +289,11 @@ describe("no embedding model to compare against is uncertain, never healthy", ()
 
 describe("the check runs from runDoctor itself", () => {
   test("a semantic-enabled vault with no index reports its unrecorded census", () => {
-    const result = runDoctor(vault, { now: NOW, configPath });
+    const result = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      now: NOW,
+      configPath,
+    });
     expect((result.uncertain ?? []).some((e) => e.code === EMBEDDINGS_CENSUS_UNRECORDED_CODE)).toBe(
       true,
     );

@@ -14,6 +14,7 @@ import { join } from "node:path";
 
 import { runDoctor } from "../../../src/core/brain/doctor.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let vault: string;
 
@@ -30,7 +31,9 @@ afterEach(() => {
 });
 
 function removedToolWarnings(): ReadonlyArray<{ code: string; message: string }> {
-  return runDoctor(vault).warnings.filter((w) => w.code === "removed-tool-reference");
+  return runDoctor(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+  }).warnings.filter((w) => w.code === "removed-tool-reference");
 }
 
 describe("removed-tool-reference doctor check", () => {

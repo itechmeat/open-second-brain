@@ -31,6 +31,7 @@ import {
   staleHandle,
   type OldDefaultMachine,
 } from "./fixtures/old-default-store.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -100,7 +101,13 @@ describe("a moved root whose relocation marker cannot be read", () => {
     expect(JSON.stringify(buildStoreStatusBlock({ vault: a.vault, configPath: null }))).toContain(
       STORE_RELOCATED_FILE,
     );
-    expect(JSON.stringify(await runDoctor(a.vault))).toContain(STORE_RELOCATED_FILE);
+    expect(
+      JSON.stringify(
+        await runDoctor(a.vault, {
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        }),
+      ),
+    ).toContain(STORE_RELOCATED_FILE);
   });
 });
 

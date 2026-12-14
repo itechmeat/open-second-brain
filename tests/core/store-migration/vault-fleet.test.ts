@@ -48,6 +48,7 @@ import { openStore } from "../../../src/core/store/store-open.ts";
 import { moveStoreIntoVault } from "../../../src/core/store-migration/move-into-vault.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { makeVaultFleet, type VaultFleet, type VaultMachine } from "./fixtures/vault-fleet.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 // Whole migrations run here; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -326,7 +327,9 @@ describe("a transport that drops hidden folders", () => {
     // The status block and the doctor say it every time.
     const status = JSON.stringify(buildStoreStatusBlock({ vault: b.vault, configPath: null }));
     expect(status).toContain("hidden folders");
-    const report = await runDoctor(b.vault);
+    const report = await runDoctor(b.vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(JSON.stringify(report)).toContain("hidden folders");
 
     // A transport that carries hidden folders ends the wait.

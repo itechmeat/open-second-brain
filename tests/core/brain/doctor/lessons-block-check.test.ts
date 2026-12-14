@@ -49,6 +49,7 @@ import { writePreference } from "../../../../src/core/brain/preference.ts";
 import { writeVaultIdentity } from "../../../../src/core/brain/vault-identity.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../../../src/core/brain/types.ts";
 import { RULES_BLOCK_ID, writeRulesBlock } from "../../../../src/core/install/rules-block.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 const PRINCIPLE = "Always run the full test suite before merging";
 const SCOPE_ENV = "OPEN_SECOND_BRAIN_LESSONS_PROMOTION_SCOPES";
@@ -137,6 +138,7 @@ const NOW = new Date("2026-05-20T00:00:00Z");
 
 function fixtureContext(): DoctorCheckContext {
   return {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     vault,
     now: NOW,
     config: undefined,

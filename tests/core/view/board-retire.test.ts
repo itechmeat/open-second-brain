@@ -23,6 +23,7 @@ import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../../src/mcp/i
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { isFamilyFile, makeBoardBed, type BoardBed } from "./fixtures/board-family.ts";
 import { seedSetting } from "./fixtures/seed.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let bed: BoardBed | undefined;
 let env: StoreEnv | undefined;
@@ -204,7 +205,10 @@ describe("a name already taken", () => {
     writeFileSync(join(view, "board.md"), "mine\n");
     writeFileSync(join(view, "o2b-board.md"), "also mine\n");
     expect(DIAGNOSTIC_SIGNALS.get(BOARD_NAME_TAKEN_CODE)?.nextCommand).toBe("o2b view render");
-    const local = runDoctor(e.vault, { configPath: e.configPath });
+    const local = runDoctor(e.vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      configPath: e.configPath,
+    });
     const all = [...local.warnings, ...local.errors, ...(local.uncertain ?? [])];
     expect(all.filter((f) => f.code === BOARD_NAME_TAKEN_CODE).length).toBe(1);
     const server = new MCPServer(

@@ -34,6 +34,7 @@ import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { brainTreeDigest, ledgerRows, partitionRecords, switchDevice } from "./fixtures.ts";
 import { digestVaultTree } from "../../../helpers/vault-digest.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -332,7 +333,10 @@ describe("doctor on a machine whose fail-open writes did not land", () => {
     appendLogEvent(env.vault, note("lost"), { failOpen: true });
     // The doctor reads a vault with a legacy tree; the counter is device-local.
     mkdirSync(join(env.vault, "Brain"), { recursive: true });
-    const report = runDoctor(env.vault, { now: new Date(TS) });
+    const report = runDoctor(env.vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      now: new Date(TS),
+    });
     const finding = report.warnings.find((i) => i.code === STORE_WRITE_FAIL_OPEN_CODE);
     expect(finding?.message).toContain("fail-open brain store write(s)");
     expect(finding?.message).toContain("o2b store init");

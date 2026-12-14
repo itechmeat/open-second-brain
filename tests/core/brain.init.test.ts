@@ -20,6 +20,7 @@ import { GIT_TRACKED_DERIVED_STATE_CODE } from "../../src/core/brain/policy/sign
 import { DEFAULT_BEGIN_MARKER, DEFAULT_END_MARKER } from "../../src/core/install/managed-block.ts";
 import { cmdBrainInit } from "../../src/cli/brain/verbs/init.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/markdown-neutralize-mode.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -574,7 +575,9 @@ describe("bootstrapBrain — gitignore guard degradation (warn-and-continue)", (
     mkdirSync(join(vault, ".open-second-brain"), { recursive: true });
     writeFileSync(join(vault, ".open-second-brain", "brain.sqlite"), "bytes", "utf8");
 
-    const report = runDoctor(vault);
+    const report = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     const rows = report.warnings.filter((i) => i.code === GIT_TRACKED_DERIVED_STATE_CODE);
     expect(rows).toHaveLength(1);
     expect(rows[0]!.message).toContain(GITIGNORE_GUARD_IGNORE_LINE);

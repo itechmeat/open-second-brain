@@ -25,6 +25,7 @@ import {
   recordAutoMigrationFailure,
   releaseAutoMigrationLock,
 } from "../../../src/core/store-migration/auto-state.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 const AUTO_ENV = "OPEN_SECOND_BRAIN_AUTO_STORE_MIGRATION";
 const ENV_KEYS = [
@@ -73,7 +74,10 @@ afterEach(() => {
 });
 
 function codes(now: Date = NOW) {
-  const result = runDoctor(vault, { now });
+  const result = runDoctor(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    now,
+  });
   return { result, all: [...result.warnings, ...(result.uncertain ?? [])] };
 }
 

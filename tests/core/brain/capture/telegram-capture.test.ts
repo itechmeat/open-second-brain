@@ -30,6 +30,7 @@ import {
 } from "../../../../src/core/brain/capture/capture-note.ts";
 import { captureDecisionLogPath } from "../../../../src/core/brain/paths.ts";
 import { withDeviceId } from "../../../helpers/device-id.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 const NOW = new Date("2026-07-19T12:00:00Z");
 const ALLOW = new Set(["100"]);
@@ -59,7 +60,10 @@ function baseOpts() {
 }
 
 test("an allowlisted text update becomes one capture note through the contract", () => {
-  const res = handleCaptureUpdate(vault, textUpdate(1, "100", "an idea worth keeping"), baseOpts());
+  const res = handleCaptureUpdate(vault, textUpdate(1, "100", "an idea worth keeping"), {
+    ...baseOpts(),
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+  });
   expect(res.decision.result).toBe("captured");
   expect(res.decision.chatId).toBe("100");
   expect(res.reply).toBeNull();
@@ -70,7 +74,10 @@ test("an allowlisted text update becomes one capture note through the contract",
 });
 
 test("a non-allowlisted chat is rejected with a decision and writes no capture", () => {
-  const res = handleCaptureUpdate(vault, textUpdate(2, "999", "hello"), baseOpts());
+  const res = handleCaptureUpdate(vault, textUpdate(2, "999", "hello"), {
+    ...baseOpts(),
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+  });
   expect(res.decision.result).toBe("rejected-chat");
   expect(res.reply).toBeNull();
   expect(listStagedCaptures(vault)).toHaveLength(0);
@@ -80,16 +87,25 @@ test("a malformed update (no text) is a decision, not a throw", () => {
   const res = handleCaptureUpdate(
     vault,
     { update_id: 3, message: { message_id: 3, chat: { id: 100 } } },
-    baseOpts(),
+    { ...baseOpts(), readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess },
   );
   expect(res.decision.result).toBe("malformed");
   expect(listStagedCaptures(vault)).toHaveLength(0);
 });
 
 test("/catchup replies with captures since the last acknowledged one; watermark advances only on commit", () => {
-  handleCaptureUpdate(vault, textUpdate(1, "100", "first thought"), baseOpts());
-  handleCaptureUpdate(vault, textUpdate(2, "100", "second thought"), baseOpts());
-  const res = handleCaptureUpdate(vault, textUpdate(3, "100", CATCHUP_COMMAND), baseOpts());
+  handleCaptureUpdate(vault, textUpdate(1, "100", "first thought"), {
+    ...baseOpts(),
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+  });
+  handleCaptureUpdate(vault, textUpdate(2, "100", "second thought"), {
+    ...baseOpts(),
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+  });
+  const res = handleCaptureUpdate(vault, textUpdate(3, "100", CATCHUP_COMMAND), {
+    ...baseOpts(),
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+  });
   expect(res.decision.result).toBe("catchup");
   expect(res.reply).not.toBeNull();
   expect(res.reply!.chatId).toBe("100");
@@ -102,13 +118,22 @@ test("/catchup replies with captures since the last acknowledged one; watermark 
   expect(readCatchupWatermark(vault)).not.toBeNull();
 
   // A second catchup after commit reports the empty state.
-  const again = handleCaptureUpdate(vault, textUpdate(4, "100", CATCHUP_COMMAND), baseOpts());
+  const again = handleCaptureUpdate(vault, textUpdate(4, "100", CATCHUP_COMMAND), {
+    ...baseOpts(),
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+  });
   expect(again.reply!.text).not.toContain("first thought");
 });
 
 test("runTelegramCapture advances the catchup watermark only after the send succeeds", async () => {
-  handleCaptureUpdate(vault, textUpdate(1, "100", "alpha"), baseOpts());
-  handleCaptureUpdate(vault, textUpdate(2, "100", "beta"), baseOpts());
+  handleCaptureUpdate(vault, textUpdate(1, "100", "alpha"), {
+    ...baseOpts(),
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+  });
+  handleCaptureUpdate(vault, textUpdate(2, "100", "beta"), {
+    ...baseOpts(),
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+  });
   expect(readCatchupWatermark(vault)).toBeNull();
 
   // A failed send must leave the watermark unchanged.
@@ -118,6 +143,7 @@ test("runTelegramCapture advances the catchup watermark only after the send succ
     sendMessage: () => Promise.reject(new Error("network down")),
   };
   const failedRun = await runTelegramCapture(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     transport: failing,
     allowlist: ALLOW,
     agent: "tester",
@@ -134,6 +160,7 @@ test("runTelegramCapture advances the catchup watermark only after the send succ
     sendMessage: () => Promise.resolve(),
   };
   await runTelegramCapture(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     transport: okTransport,
     allowlist: ALLOW,
     agent: "tester",
@@ -154,6 +181,7 @@ test("runTelegramCapture survives a transport throw, logs one decision, and keep
     sendMessage: () => Promise.resolve(),
   };
   const result = await runTelegramCapture(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     transport,
     allowlist: ALLOW,
     agent: "tester",
@@ -183,6 +211,7 @@ test("repeated getUpdates transport failures back off exponentially and a succes
   };
 
   await runTelegramCapture(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     transport,
     allowlist: ALLOW,
     agent: "tester",
@@ -208,6 +237,7 @@ test("the backoff wait is capped and never grows without bound", async () => {
   };
 
   await runTelegramCapture(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     transport,
     allowlist: ALLOW,
     agent: "tester",
@@ -236,6 +266,7 @@ test("a stop request during a transport backoff ends the loop promptly", async (
   };
 
   const result = await runTelegramCapture(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     transport,
     allowlist: ALLOW,
     agent: "tester",
@@ -283,6 +314,7 @@ test("runTelegramCapture polls the injected transport, advances the offset, and 
   };
 
   const result = await runTelegramCapture(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     transport,
     allowlist: ALLOW,
     agent: "tester",
@@ -300,8 +332,14 @@ test("runTelegramCapture polls the injected transport, advances the offset, and 
 });
 
 test("every handled update writes exactly one decision to the ledger", () => {
-  handleCaptureUpdate(vault, textUpdate(1, "100", "keep this"), baseOpts());
-  handleCaptureUpdate(vault, textUpdate(2, "999", "nope"), baseOpts());
+  handleCaptureUpdate(vault, textUpdate(1, "100", "keep this"), {
+    ...baseOpts(),
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+  });
+  handleCaptureUpdate(vault, textUpdate(2, "999", "nope"), {
+    ...baseOpts(),
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+  });
   const log = readFileSync(captureDecisionLogPath(vault), "utf8").trim().split("\n");
   expect(log).toHaveLength(2);
   const kinds = log.map((line) => (JSON.parse(line) as { result: string }).result);
@@ -310,8 +348,18 @@ test("every handled update writes exactly one decision to the ledger", () => {
 });
 
 test("two capture hosts append to their own decision shards (t_774dea61)", () => {
-  withDeviceId("a", () => handleCaptureUpdate(vault, textUpdate(1, "100", "host a"), baseOpts()));
-  withDeviceId("b", () => handleCaptureUpdate(vault, textUpdate(2, "200", "host b"), baseOpts()));
+  withDeviceId("a", () =>
+    handleCaptureUpdate(vault, textUpdate(1, "100", "host a"), {
+      ...baseOpts(),
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    }),
+  );
+  withDeviceId("b", () =>
+    handleCaptureUpdate(vault, textUpdate(2, "200", "host b"), {
+      ...baseOpts(),
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    }),
+  );
   const logDir = join(vault, "Brain", "log");
   expect(existsSync(join(logDir, "capture-decisions.a.jsonl"))).toBe(true);
   expect(existsSync(join(logDir, "capture-decisions.b.jsonl"))).toBe(true);
@@ -327,7 +375,10 @@ test("a pack declaring page_types without brain-capture records the refusal as a
   // capture), never a throw that would kill the run before the offset
   // advances. No capture is written behind it.
   writeFileSync(join(vault, "Brain", "_brain.yaml"), "schema:\n  page_types: [note]\n", "utf8");
-  const res = handleCaptureUpdate(vault, textUpdate(1, "100", "an idea worth keeping"), baseOpts());
+  const res = handleCaptureUpdate(vault, textUpdate(1, "100", "an idea worth keeping"), {
+    ...baseOpts(),
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+  });
   expect(res.decision.result).toBe("refused-contract");
   expect(res.decision.reason).toContain("brain-capture");
   expect(res.decision.reason).toContain("declare it in Brain/_brain.yaml");
@@ -337,7 +388,10 @@ test("a pack declaring page_types without brain-capture records the refusal as a
 
 test("a contract refusal replies with the escaped remedy text", () => {
   writeFileSync(join(vault, "Brain", "_brain.yaml"), "schema:\n  page_types: [note]\n", "utf8");
-  const res = handleCaptureUpdate(vault, textUpdate(1, "100", "an idea worth keeping"), baseOpts());
+  const res = handleCaptureUpdate(vault, textUpdate(1, "100", "an idea worth keeping"), {
+    ...baseOpts(),
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+  });
   expect(res.reply).not.toBeNull();
   expect(res.reply!.chatId).toBe("100");
   expect(res.reply!.text).toContain("capture refused");
@@ -370,6 +424,7 @@ test("the run advances past a refused update and processes the valid one behind 
   };
 
   const result = await runTelegramCapture(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     transport,
     allowlist: ALLOW,
     agent: "tester",
@@ -392,7 +447,10 @@ test("the run advances past a refused update and processes the valid one behind 
 
 test("the refusal decision lands in the decision ledger like every other", () => {
   writeFileSync(join(vault, "Brain", "_brain.yaml"), "schema:\n  page_types: [note]\n", "utf8");
-  handleCaptureUpdate(vault, textUpdate(1, "100", "an idea worth keeping"), baseOpts());
+  handleCaptureUpdate(vault, textUpdate(1, "100", "an idea worth keeping"), {
+    ...baseOpts(),
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+  });
   const log = readFileSync(captureDecisionLogPath(vault), "utf8").trim().split("\n");
   expect(log).toHaveLength(1);
   const row = JSON.parse(log[0]!) as { result: string; reason: string };

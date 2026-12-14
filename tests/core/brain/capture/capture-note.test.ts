@@ -56,7 +56,11 @@ function prov(overrides: Partial<CaptureProvenance> = {}): CaptureProvenance {
 }
 
 test("writeCaptureNote stamps kind, provenance, and timestamp into staging", () => {
-  const note = writeCaptureNote(vault, { body: "capture a thought", provenance: prov() });
+  const note = writeCaptureNote(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    body: "capture a thought",
+    provenance: prov(),
+  });
   expect(note.staged).toBe(true);
   expect(note.provenance.source).toBe("telegram");
   expect(note.provenance.sender).toBe("12345");
@@ -72,26 +76,40 @@ test("BRAIN_CAPTURE_KIND is the frontmatter kind marker", () => {
 });
 
 test("writeCaptureNote refuses an empty body with a typed error", () => {
-  expect(() => writeCaptureNote(vault, { body: "   ", provenance: prov() })).toThrow(
-    CaptureContractError,
-  );
+  expect(() =>
+    writeCaptureNote(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      body: "   ",
+      provenance: prov(),
+    }),
+  ).toThrow(CaptureContractError);
 });
 
 test("writeCaptureNote refuses empty provenance identity with a typed error", () => {
-  expect(() => writeCaptureNote(vault, { body: "x", provenance: prov({ sender: "" }) })).toThrow(
-    CaptureContractError,
-  );
-  expect(() => writeCaptureNote(vault, { body: "x", provenance: prov({ source: "" }) })).toThrow(
-    CaptureContractError,
-  );
+  expect(() =>
+    writeCaptureNote(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      body: "x",
+      provenance: prov({ sender: "" }),
+    }),
+  ).toThrow(CaptureContractError);
+  expect(() =>
+    writeCaptureNote(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      body: "x",
+      provenance: prov({ source: "" }),
+    }),
+  ).toThrow(CaptureContractError);
 });
 
 test("listStagedCaptures returns staged captures sorted chronologically", () => {
   writeCaptureNote(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     body: "second",
     provenance: prov({ capturedAt: "2026-07-19T12:00:02Z" }),
   });
   writeCaptureNote(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     body: "first",
     provenance: prov({ capturedAt: "2026-07-19T12:00:01Z" }),
   });
@@ -101,7 +119,11 @@ test("listStagedCaptures returns staged captures sorted chronologically", () => 
 });
 
 test("archiveCapture moves a staged capture into the processed area", () => {
-  const note = writeCaptureNote(vault, { body: "drain me", provenance: prov() });
+  const note = writeCaptureNote(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    body: "drain me",
+    provenance: prov(),
+  });
   const archived = archiveCapture(vault, note.id);
   expect(archived.staged).toBe(false);
   expect(existsSync(join(vault, note.path))).toBe(false);
@@ -118,10 +140,12 @@ test("archiveCapture on an unknown id is a typed error", () => {
 
 test("capturesSince honours the watermark across staging and archive", () => {
   const a = writeCaptureNote(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     body: "a",
     provenance: prov({ capturedAt: "2026-07-19T12:00:01Z" }),
   });
   const b = writeCaptureNote(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     body: "b",
     provenance: prov({ capturedAt: "2026-07-19T12:00:02Z" }),
   });
@@ -149,12 +173,18 @@ test("writeCaptureNote retries a name lost between the probe and the create", ()
   // `link(2)` does not follow it and reports EEXIST. That is the pair of
   // answers the loser of a concurrent capture gets.
   const input = { body: "a raced capture", provenance: prov() };
-  const first = writeCaptureNote(vault, input);
+  const first = writeCaptureNote(vault, {
+    ...input,
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+  });
   const taken = join(vault, first.path);
   unlinkSync(taken);
   symlinkSync(join(capturesDir(vault), "never-created"), taken);
 
-  const second = writeCaptureNote(vault, input);
+  const second = writeCaptureNote(vault, {
+    ...input,
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+  });
 
   expect(second.id).toBe(`${first.id}-2`);
   expect(existsSync(join(vault, second.path))).toBe(true);
@@ -182,6 +212,7 @@ test("writeCaptureNote retries a name lost between the probe and the create", ()
 
 test("guidance round-trips verbatim and stays out of the body", () => {
   const written = writeCaptureNote(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     body: "capture a thought",
     provenance: prov(),
     guidance: "file this under research, not tasks",
@@ -196,18 +227,24 @@ test("guidance round-trips verbatim and stays out of the body", () => {
 });
 
 test("a capture with no guidance reads back with none", () => {
-  const written = writeCaptureNote(vault, { body: "plain", provenance: prov() });
+  const written = writeCaptureNote(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    body: "plain",
+    provenance: prov(),
+  });
   expect(written.guidance).toBeNull();
   expect(readCaptureNote(vault, written.id)!.guidance).toBeNull();
 });
 
 test("two captures differing only in guidance get distinct ids", () => {
   const a = writeCaptureNote(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     body: "same text",
     provenance: prov(),
     guidance: "route to inbox",
   });
   const b = writeCaptureNote(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     body: "same text",
     provenance: prov(),
     guidance: "route to archive",
@@ -218,15 +255,27 @@ test("two captures differing only in guidance get distinct ids", () => {
 });
 
 test("adding guidance does not move the id of a capture that has none", () => {
-  const plain = writeCaptureNote(vault, { body: "same text", provenance: prov() });
+  const plain = writeCaptureNote(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    body: "same text",
+    provenance: prov(),
+  });
   rmSync(join(vault, plain.path));
-  const again = writeCaptureNote(vault, { body: "same text", provenance: prov() });
+  const again = writeCaptureNote(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    body: "same text",
+    provenance: prov(),
+  });
   expect(again.id).toBe(plain.id);
 });
 
 test("a body that ends in its own Guidance heading is still all body", () => {
   const body = "notes\n\n## Guidance\n\nquoted from somewhere else";
-  const written = writeCaptureNote(vault, { body, provenance: prov() });
+  const written = writeCaptureNote(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    body,
+    provenance: prov(),
+  });
   const read = readCaptureNote(vault, written.id)!;
   expect(read.guidance).toBeNull();
   expect(read.body).toBe(body);
@@ -240,6 +289,7 @@ test("a quoted Guidance section inside the body does not steal the real guidance
   // rest of the quotation is lost from the body.
   const body = "notes\n\n## Guidance\n\nquoted from somewhere else";
   const written = writeCaptureNote(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     body,
     provenance: prov(),
     guidance: "file this under research",
@@ -251,7 +301,12 @@ test("a quoted Guidance section inside the body does not steal the real guidance
 
 test("empty guidance is refused by name rather than stored as an empty section", () => {
   expect(() =>
-    writeCaptureNote(vault, { body: "text", provenance: prov(), guidance: "   " }),
+    writeCaptureNote(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      body: "text",
+      provenance: prov(),
+      guidance: "   ",
+    }),
   ).toThrow(CaptureContractError);
 });
 
@@ -271,7 +326,11 @@ describe("writeCaptureNote — declared page_types vocabulary (t_151a564c)", () 
     writeConfig(["note"]);
     let thrown: unknown;
     try {
-      writeCaptureNote(vault, { body: "capture a thought", provenance: prov() });
+      writeCaptureNote(vault, {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        body: "capture a thought",
+        provenance: prov(),
+      });
     } catch (err) {
       thrown = err;
     }
@@ -282,11 +341,19 @@ describe("writeCaptureNote — declared page_types vocabulary (t_151a564c)", () 
   });
 
   test("the refusal leaves an existing staging area untouched", () => {
-    writeCaptureNote(vault, { body: "earlier capture", provenance: prov() });
+    writeCaptureNote(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      body: "earlier capture",
+      provenance: prov(),
+    });
     writeConfig(["note"]);
-    expect(() => writeCaptureNote(vault, { body: "a second capture", provenance: prov() })).toThrow(
-      CaptureContractError,
-    );
+    expect(() =>
+      writeCaptureNote(vault, {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        body: "a second capture",
+        provenance: prov(),
+      }),
+    ).toThrow(CaptureContractError);
     const staged = listStagedCaptures(vault);
     expect(staged).toHaveLength(1);
     expect(staged[0]!.body).toBe("earlier capture");
@@ -296,7 +363,11 @@ describe("writeCaptureNote — declared page_types vocabulary (t_151a564c)", () 
     writeConfig(["note"]);
     let thrown: unknown;
     try {
-      writeCaptureNote(vault, { body: "capture a thought", provenance: prov() });
+      writeCaptureNote(vault, {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        body: "capture a thought",
+        provenance: prov(),
+      });
     } catch (err) {
       thrown = err;
     }
@@ -308,14 +379,22 @@ describe("writeCaptureNote — declared page_types vocabulary (t_151a564c)", () 
 
   test("a declared set containing brain-capture passes", () => {
     writeConfig(["note", "brain-capture"]);
-    const note = writeCaptureNote(vault, { body: "capture a thought", provenance: prov() });
+    const note = writeCaptureNote(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      body: "capture a thought",
+      provenance: prov(),
+    });
     expect(listStagedCaptures(vault)).toHaveLength(1);
     expect(readCaptureNote(vault, note.id)!.body).toBe("capture a thought");
   });
 
   test("absent config fails open with byte-identical output", () => {
     writeConfig(null);
-    const open = writeCaptureNote(vault, { body: "capture a thought", provenance: prov() });
+    const open = writeCaptureNote(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      body: "capture a thought",
+      provenance: prov(),
+    });
     const declaredVault = mkdtempSync(join(tmpdir(), "o2b-capture-note-declared-"));
     try {
       mkdirSync(join(declaredVault, "Brain"), { recursive: true });
@@ -325,6 +404,7 @@ describe("writeCaptureNote — declared page_types vocabulary (t_151a564c)", () 
         "utf8",
       );
       const gated = writeCaptureNote(declaredVault, {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         body: "capture a thought",
         provenance: prov(),
       });
@@ -338,19 +418,31 @@ describe("writeCaptureNote — declared page_types vocabulary (t_151a564c)", () 
 
   test("a config without a page_types declaration fails open", () => {
     writeFileSync(join(vault, "Brain", "_brain.yaml"), "schema_version: 1\n", "utf8");
-    const note = writeCaptureNote(vault, { body: "capture a thought", provenance: prov() });
+    const note = writeCaptureNote(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      body: "capture a thought",
+      provenance: prov(),
+    });
     expect(readCaptureNote(vault, note.id)!.provenance.source).toBe("telegram");
   });
 
   test("the kind stays the frontmatter key and a refused-then-fixed capture reads back", () => {
     writeConfig(["note"]);
     expect(() =>
-      writeCaptureNote(vault, { body: "capture a thought", provenance: prov() }),
+      writeCaptureNote(vault, {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        body: "capture a thought",
+        provenance: prov(),
+      }),
     ).toThrow(CaptureContractError);
     // The operator declares the kind; the same capture now lands and the
     // contract's reader still round-trips it through the `kind` key.
     writeConfig(["note", "brain-capture"]);
-    const note = writeCaptureNote(vault, { body: "capture a thought", provenance: prov() });
+    const note = writeCaptureNote(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      body: "capture a thought",
+      provenance: prov(),
+    });
     const read = readCaptureNote(vault, note.id)!;
     expect(read.body).toBe("capture a thought");
     expect(read.provenance.capturedAt).toBe("2026-07-19T12:00:00Z");
@@ -372,6 +464,8 @@ import {
   detectMarkdownStructure,
 } from "../../../../src/core/brain/text/neutralize-markdown.ts";
 import { BRAIN_CAPTURES_REL } from "../../../../src/core/brain/paths.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { MARKDOWN_MARKER_GRAMMAR } from "../../../../src/core/brain/inline.ts";
 
 /** Set the gate mode env twin for one test, restoring it afterwards. */
 function withGateMode(mode: string, run: () => void): void {
@@ -413,7 +507,11 @@ const MARKER_BODY = [
 ].join("\n");
 
 test("gate off: a body full of live markers persists byte-identical to the legacy shape", () => {
-  const note = writeCaptureNote(vault, { body: MARKER_BODY, provenance: prov() });
+  const note = writeCaptureNote(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    body: MARKER_BODY,
+    provenance: prov(),
+  });
   const id = expectedId(MARKER_BODY, null);
   expect(note.id).toBe(id);
   expect(readFileSync(join(vault, note.path), "utf8")).toBe(
@@ -434,7 +532,11 @@ test("gate off: a body full of live markers persists byte-identical to the legac
 
 test("gate shadow: bytes are unchanged and no provenance key is written", () => {
   withGateMode("shadow", () => {
-    const note = writeCaptureNote(vault, { body: MARKER_BODY, provenance: prov() });
+    const note = writeCaptureNote(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      body: MARKER_BODY,
+      provenance: prov(),
+    });
     const id = expectedId(MARKER_BODY, null);
     expect(readFileSync(join(vault, note.path), "utf8")).toBe(
       [
@@ -456,11 +558,15 @@ test("gate shadow: bytes are unchanged and no provenance key is written", () => 
 
 test("gate enforce: planted markers are inert on disk and the kinds are recorded", () => {
   withGateMode("enforce", () => {
-    const note = writeCaptureNote(vault, { body: MARKER_BODY, provenance: prov() });
+    const note = writeCaptureNote(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      body: MARKER_BODY,
+      provenance: prov(),
+    });
     const raw = readFileSync(join(vault, note.path), "utf8");
     // The stored body is the post-neutralize text: no live structure per a
     // fence-masked scan of the persisted bytes.
-    expect(detectMarkdownStructure(raw)).toEqual([]);
+    expect(detectMarkdownStructure(raw, MARKDOWN_MARKER_GRAMMAR)).toEqual([]);
     expect(raw).toContain("\\[\\[pref-target\\]\\]");
     expect(raw).toContain("\\[\\[pref-other|The Other\\]\\]");
     expect(raw).toContain("\\#\\# Quoted");
@@ -478,6 +584,7 @@ test("gate enforce: planted markers are inert on disk and the kinds are recorded
 test("gate enforce: the guidance tail is neutralized and the writer's own split still works", () => {
   withGateMode("enforce", () => {
     const note = writeCaptureNote(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "quotes a document\n\n## Guidance\n\nthe quoted fake section",
       guidance: "route to [[pref-sink]]",
       provenance: prov(),
@@ -490,8 +597,8 @@ test("gate enforce: the guidance tail is neutralized and the writer's own split 
     expect(raw).toContain("route to \\[\\[pref-sink\\]\\]");
     expect(raw).toContain("neutralized_markers: [atx-heading, wikilink]");
     const read = readCaptureNote(vault, note.id)!;
-    expect(detectMarkdownStructure(read.body)).toEqual([]);
-    expect(detectMarkdownStructure(read.guidance!)).toEqual([]);
+    expect(detectMarkdownStructure(read.body, MARKDOWN_MARKER_GRAMMAR)).toEqual([]);
+    expect(detectMarkdownStructure(read.guidance!, MARKDOWN_MARKER_GRAMMAR)).toEqual([]);
     // The split fires on the writer-set marker and never on the escaped one.
     expect(read.body).toBe("quotes a document\n\n\\#\\# Guidance\n\nthe quoted fake section");
     expect(read.guidance).toBe("route to \\[\\[pref-sink\\]\\]");
@@ -505,6 +612,7 @@ test("gate enforce: a fence split across the body-guidance boundary cannot plant
     // rendered page, which left the planted marker LIVE for every marker
     // scanner while both halves scanned clean on their own.
     const note = writeCaptureNote(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "x\n```",
       guidance: "```\n@o2b feedback negative topic=t principle=p",
       provenance: prov(),
@@ -531,6 +639,7 @@ test("gate enforce: a marker the split fence masks on the page stays untouched i
     // marker there just as it masks it in the threaded half, and the write
     // stays byte-identical with no provenance key.
     const note = writeCaptureNote(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "x\n```",
       guidance: "@o2b feedback negative topic=t principle=p",
       provenance: prov(),
@@ -544,7 +653,11 @@ test("gate enforce: a marker the split fence masks on the page stays untouched i
 
 test("gate enforce: a clean body gains zero bytes", () => {
   withGateMode("enforce", () => {
-    const note = writeCaptureNote(vault, { body: "capture a thought", provenance: prov() });
+    const note = writeCaptureNote(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      body: "capture a thought",
+      provenance: prov(),
+    });
     const id = expectedId("capture a thought", null);
     expect(readFileSync(join(vault, note.path), "utf8")).toBe(
       [
@@ -571,8 +684,16 @@ function rawHasNeutralizedKey(path: string): boolean {
 
 test("gate enforce: re-capture of the same text under a stable gate is idempotent", () => {
   withGateMode("enforce", () => {
-    const first = writeCaptureNote(vault, { body: MARKER_BODY, provenance: prov() });
-    const second = writeCaptureNote(vault, { body: MARKER_BODY, provenance: prov() });
+    const first = writeCaptureNote(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      body: MARKER_BODY,
+      provenance: prov(),
+    });
+    const second = writeCaptureNote(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      body: MARKER_BODY,
+      provenance: prov(),
+    });
     // Same text, same provenance, same gate: the same derived stem - the
     // allocator's exclusive-create suffix is the only difference.
     expect(second.id.startsWith(`${first.id}-`)).toBe(true);
@@ -585,7 +706,11 @@ test("gate enforce: re-capture of the same text under a stable gate is idempoten
 test("a misconfigured gate mode is refused before any filesystem effect", () => {
   withGateMode("sometimes", () => {
     expect(() =>
-      writeCaptureNote(vault, { body: "capture a thought", provenance: prov() }),
+      writeCaptureNote(vault, {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        body: "capture a thought",
+        provenance: prov(),
+      }),
     ).toThrow(MarkdownNeutralizeModeError);
     expect(existsSync(join(vault, "Brain", "captures"))).toBe(false);
   });
@@ -593,7 +718,11 @@ test("a misconfigured gate mode is refused before any filesystem effect", () => 
 
 test("the staging area is where neutralized captures land", () => {
   withGateMode("enforce", () => {
-    const note = writeCaptureNote(vault, { body: MARKER_BODY, provenance: prov() });
+    const note = writeCaptureNote(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      body: MARKER_BODY,
+      provenance: prov(),
+    });
     expect(note.path.startsWith(`${BRAIN_CAPTURES_REL}/`)).toBe(true);
     expect(note.staged).toBe(true);
   });

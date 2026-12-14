@@ -21,6 +21,7 @@ import {
   BRAIN_SIGNAL_SIGN,
   type BrainSignalSign,
 } from "../../../src/core/brain/types.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 const NOW = new Date("2026-05-27T00:00:00Z");
 let vault: string;
@@ -82,7 +83,10 @@ describe("runDoctor semantic health", () => {
       `[[${neg}]]`,
     ]);
 
-    const result = runDoctor(vault, { now: NOW });
+    const result = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      now: NOW,
+    });
     const codes = result.warnings.map((w) => w.code);
     expect(codes).toContain("contradictory-preferences");
     expect(result.semantic_health?.verdict).toBe("investigate");
@@ -95,7 +99,10 @@ describe("runDoctor semantic health", () => {
       `[[${pos}]]`,
     ]);
 
-    const result = runDoctor(vault, { now: NOW });
+    const result = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      now: NOW,
+    });
     const semanticCodes = result.warnings
       .map((w) => w.code)
       .filter((c) => ["contradictory-preferences", "concept-gap", "stale-claim"].includes(c));
@@ -104,8 +111,18 @@ describe("runDoctor semantic health", () => {
   });
 
   test("does not throw on a vault and always returns a semantic_health report", () => {
-    expect(() => runDoctor(vault, { now: NOW })).not.toThrow();
-    expect(runDoctor(vault, { now: NOW }).semantic_health).toBeDefined();
+    expect(() =>
+      runDoctor(vault, {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        now: NOW,
+      }),
+    ).not.toThrow();
+    expect(
+      runDoctor(vault, {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        now: NOW,
+      }).semantic_health,
+    ).toBeDefined();
   });
 
   test("computeSemanticHealth returns exactly runDoctor's semantic_health report", () => {
@@ -123,7 +140,10 @@ describe("runDoctor semantic health", () => {
     ]);
 
     const standalone = computeSemanticHealth(vault, { now: NOW });
-    const viaDoctor = runDoctor(vault, { now: NOW }).semantic_health;
+    const viaDoctor = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      now: NOW,
+    }).semantic_health;
     expect(standalone).toEqual(viaDoctor);
     expect(standalone?.conceptGaps).toEqual(viaDoctor?.conceptGaps);
   });

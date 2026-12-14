@@ -22,12 +22,13 @@ import {
   detectMarkdownStructure,
   neutralizeMarkdown,
   neutralizeMarkdownWithBound,
-  resolveMarkdownNeutralizeMode,
   type MarkdownStructureKind,
 } from "../../../../src/core/brain/text/neutralize-markdown.ts";
+import { resolveMarkdownNeutralizeMode } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { chunkMarkdown } from "../../../../src/core/search/chunker.ts";
 import { extractWikilinkRichBodies } from "../../../../src/core/brain/link-graph/parse-wikilink.ts";
 import { extractWikilinks } from "../../../../src/core/vault.ts";
+import { MARKDOWN_MARKER_GRAMMAR } from "../../../../src/core/brain/inline.ts";
 
 /** The structure kinds one sample carries, as a set for order-free asserts. */
 function kindsOf(...kinds: MarkdownStructureKind[]): MarkdownStructureKind[] {
@@ -36,25 +37,28 @@ function kindsOf(...kinds: MarkdownStructureKind[]): MarkdownStructureKind[] {
 
 describe("neutralizeMarkdown: wikilinks", () => {
   test("escapes a plain wikilink", () => {
-    const out = neutralizeMarkdown("see [[pref-foo]] now");
+    const out = neutralizeMarkdown("see [[pref-foo]] now", MARKDOWN_MARKER_GRAMMAR);
     expect(out.text).toBe("see \\[\\[pref-foo\\]\\] now");
     expect(out.changed).toBe(true);
     expect(out.kinds).toEqual(kindsOf("wikilink"));
   });
 
   test("escapes an aliased wikilink without touching the alias body", () => {
-    const out = neutralizeMarkdown("[[pref-foo|The Rule]]");
+    const out = neutralizeMarkdown("[[pref-foo|The Rule]]", MARKDOWN_MARKER_GRAMMAR);
     expect(out.text).toBe("\\[\\[pref-foo|The Rule\\]\\]");
     expect(out.kinds).toEqual(kindsOf("wikilink"));
   });
 
   test("escapes every wikilink on a line", () => {
-    const out = neutralizeMarkdown("- [[a]] and [[b|c]]");
+    const out = neutralizeMarkdown("- [[a]] and [[b|c]]", MARKDOWN_MARKER_GRAMMAR);
     expect(out.text).toBe("- \\[\\[a\\]\\] and \\[\\[b|c\\]\\]");
   });
 
   test("leaves lone brackets alone", () => {
-    const out = neutralizeMarkdown("an array literal like arr[0] and a [bracket]");
+    const out = neutralizeMarkdown(
+      "an array literal like arr[0] and a [bracket]",
+      MARKDOWN_MARKER_GRAMMAR,
+    );
     expect(out.changed).toBe(false);
     expect(out.text).toBe("an array literal like arr[0] and a [bracket]");
   });
@@ -66,11 +70,11 @@ describe("neutralizeMarkdown: wikilinks", () => {
     // single-line detection reported nothing and left it planted.
     const src = "see [[pref-evil\nnote]] end";
     expect(extractWikilinks(src)).toEqual(["pref-evil\nnote"]);
-    const out = neutralizeMarkdown(src);
+    const out = neutralizeMarkdown(src, MARKDOWN_MARKER_GRAMMAR);
     expect(out.changed).toBe(true);
     expect(out.kinds).toEqual(kindsOf("wikilink"));
     expect(extractWikilinks(out.text)).toEqual([]);
-    const twice = neutralizeMarkdown(out.text);
+    const twice = neutralizeMarkdown(out.text, MARKDOWN_MARKER_GRAMMAR);
     expect(twice.changed).toBe(false);
     expect(twice.text).toBe(out.text);
   });
@@ -84,25 +88,25 @@ describe("neutralizeMarkdown: wikilinks", () => {
     // even though its opening pair is unescaped.)
     const src = "[[a\\]]";
     expect(extractWikilinks(src)).toEqual([]);
-    const out = neutralizeMarkdown(src);
+    const out = neutralizeMarkdown(src, MARKDOWN_MARKER_GRAMMAR);
     expect(out.changed).toBe(false);
     expect(out.text).toBe(src);
     expect(extractWikilinks(out.text)).toEqual([]);
-    expect(neutralizeMarkdown(out.text).changed).toBe(false);
+    expect(neutralizeMarkdown(out.text, MARKDOWN_MARKER_GRAMMAR).changed).toBe(false);
   });
 });
 
 describe("neutralizeMarkdown: @o2b inline markers", () => {
   test("escapes a valid inline marker at line start", () => {
     const line = '@o2b feedback negative topic=mocking principle="don\'t mock DB"';
-    const out = neutralizeMarkdown(line);
+    const out = neutralizeMarkdown(line, MARKDOWN_MARKER_GRAMMAR);
     expect(out.text).toBe(`\\${line}`);
     expect(out.kinds).toEqual(kindsOf("o2b-inline"));
   });
 
   test("escapes an inline marker indented by spaces", () => {
     const line = "   @o2b feedback negative topic=t principle=p";
-    const out = neutralizeMarkdown(line);
+    const out = neutralizeMarkdown(line, MARKDOWN_MARKER_GRAMMAR);
     expect(out.text).toBe(`   \\${line.trimStart()}`);
     expect(out.kinds).toEqual(kindsOf("o2b-inline"));
   });
@@ -112,30 +116,36 @@ describe("neutralizeMarkdown: @o2b inline markers", () => {
     // `- @o2b ...` row is not a live marker to them; the neutralizer keys
     // off the same grammar and escapes only the wikilink the link readers
     // would actually see.
-    const out = neutralizeMarkdown("- @o2b set note=[[x]] field=a value=b");
+    const out = neutralizeMarkdown(
+      "- @o2b set note=[[x]] field=a value=b",
+      MARKDOWN_MARKER_GRAMMAR,
+    );
     expect(out.text).toBe("- @o2b set note=\\[\\[x\\]\\] field=a value=b");
     expect(out.kinds).toEqual(kindsOf("wikilink"));
   });
 
   test("does not escape the processed sentinel form", () => {
     const line = "@o2b✓ feedback negative topic=t principle=p";
-    const out = neutralizeMarkdown(line);
+    const out = neutralizeMarkdown(line, MARKDOWN_MARKER_GRAMMAR);
     expect(out.changed).toBe(false);
     expect(out.text).toBe(line);
   });
 
   test("does not escape a non-marker word that merely starts with @o2b", () => {
-    const out = neutralizeMarkdown("@o2barbitrary is not a marker");
+    const out = neutralizeMarkdown("@o2barbitrary is not a marker", MARKDOWN_MARKER_GRAMMAR);
     expect(out.changed).toBe(false);
   });
 
   test("does not escape an unknown-kind attempt", () => {
-    const out = neutralizeMarkdown("@o2b wat topic=x principle=y");
+    const out = neutralizeMarkdown("@o2b wat topic=x principle=y", MARKDOWN_MARKER_GRAMMAR);
     expect(out.changed).toBe(false);
   });
 
   test("does not escape a marker mentioned mid-line", () => {
-    const out = neutralizeMarkdown("then I wrote @o2b feedback negative topic=t principle=p");
+    const out = neutralizeMarkdown(
+      "then I wrote @o2b feedback negative topic=t principle=p",
+      MARKDOWN_MARKER_GRAMMAR,
+    );
     expect(out.changed).toBe(false);
   });
 });
@@ -151,7 +161,7 @@ describe("neutralizeMarkdown: o2b fenced blocks", () => {
       "```",
       "",
     ].join("\n");
-    const out = neutralizeMarkdown(src);
+    const out = neutralizeMarkdown(src, MARKDOWN_MARKER_GRAMMAR);
     expect(out.text).toBe(
       [
         "\\`\\`\\`o2b",
@@ -168,21 +178,21 @@ describe("neutralizeMarkdown: o2b fenced blocks", () => {
 
   test("escapes the open fence line of an unterminated o2b block", () => {
     const src = ["```o2b", "kind: feedback", ""].join("\n");
-    const out = neutralizeMarkdown(src);
+    const out = neutralizeMarkdown(src, MARKDOWN_MARKER_GRAMMAR);
     expect(out.text.startsWith("\\`\\`\\`o2b\n")).toBe(true);
     expect(out.kinds).toEqual(kindsOf("o2b-fence"));
   });
 
   test("leaves a non-o2b fence and its content untouched", () => {
     const src = ["```python", 'x = "[[not-a-link]]"', "```", ""].join("\n");
-    const out = neutralizeMarkdown(src);
+    const out = neutralizeMarkdown(src, MARKDOWN_MARKER_GRAMMAR);
     expect(out.changed).toBe(false);
     expect(out.text).toBe(src);
   });
 
   test("leaves content inside inline code untouched", () => {
     const src = "use `[[pref-foo]]` verbatim";
-    const out = neutralizeMarkdown(src);
+    const out = neutralizeMarkdown(src, MARKDOWN_MARKER_GRAMMAR);
     expect(out.changed).toBe(false);
     expect(out.text).toBe(src);
   });
@@ -190,25 +200,27 @@ describe("neutralizeMarkdown: o2b fenced blocks", () => {
 
 describe("neutralizeMarkdown: ATX headings", () => {
   test("escapes a semantic heading", () => {
-    const out = neutralizeMarkdown("## Sources");
+    const out = neutralizeMarkdown("## Sources", MARKDOWN_MARKER_GRAMMAR);
     expect(out.text).toBe("\\#\\# Sources");
     expect(out.kinds).toEqual(kindsOf("atx-heading"));
   });
 
   test("escapes a log heading", () => {
-    const out = neutralizeMarkdown("## 12:34:56Z — reviewed");
+    const out = neutralizeMarkdown("## 12:34:56Z — reviewed", MARKDOWN_MARKER_GRAMMAR);
     expect(out.text).toBe("\\#\\# 12:34:56Z — reviewed");
   });
 
   test("escapes a heading with a deeper hash run", () => {
-    expect(neutralizeMarkdown("#### Parts").text).toBe("\\#\\#\\#\\# Parts");
+    expect(neutralizeMarkdown("#### Parts", MARKDOWN_MARKER_GRAMMAR).text).toBe(
+      "\\#\\#\\#\\# Parts",
+    );
   });
 
   test("escapes an ATX heading at any indentation", () => {
     // Deliberately broader than any single consumer's shape: the heading
     // readers disagree about how much indentation a heading may carry, and
     // the union the detector covers must not under-cut any of them.
-    const out = neutralizeMarkdown("    ## End");
+    const out = neutralizeMarkdown("    ## End", MARKDOWN_MARKER_GRAMMAR);
     expect(out.text).toBe("    \\#\\# End");
     expect(out.kinds).toEqual(kindsOf("atx-heading"));
   });
@@ -219,25 +231,25 @@ describe("neutralizeMarkdown: ATX headings", () => {
     // heading to them; the trailing class must tolerate it. The CRLF
     // itself folds to LF before detection (the line-break normalization)
     // and the fold is recorded in the kinds.
-    const out = neutralizeMarkdown("##\r\nbody\n");
+    const out = neutralizeMarkdown("##\r\nbody\n", MARKDOWN_MARKER_GRAMMAR);
     expect(out.text).toBe("\\#\\#\nbody\n");
     expect(out.kinds).toEqual(kindsOf("atx-heading", "line-break"));
     // The standalone detector still scans unfolded bytes (the doctor's
     // audit runs it on stored pages), so the CR tolerance stays load-bearing there.
-    const detected = detectMarkdownStructure("##\r\nbody\n");
+    const detected = detectMarkdownStructure("##\r\nbody\n", MARKDOWN_MARKER_GRAMMAR);
     expect(detected.map((m) => m.kind)).toEqual(["atx-heading"]);
   });
 
   test("does not escape a hashtag without a space", () => {
-    expect(neutralizeMarkdown("#hashtag").changed).toBe(false);
+    expect(neutralizeMarkdown("#hashtag", MARKDOWN_MARKER_GRAMMAR).changed).toBe(false);
   });
 
   test("does not escape a hash run deeper than six", () => {
-    expect(neutralizeMarkdown("####### seven").changed).toBe(false);
+    expect(neutralizeMarkdown("####### seven", MARKDOWN_MARKER_GRAMMAR).changed).toBe(false);
   });
 
   test("does not escape a hash mid-line", () => {
-    expect(neutralizeMarkdown("issue #42 is open").changed).toBe(false);
+    expect(neutralizeMarkdown("issue #42 is open", MARKDOWN_MARKER_GRAMMAR).changed).toBe(false);
   });
 });
 
@@ -253,29 +265,32 @@ describe("neutralizeMarkdown: unusual line breaks are normalized first", () => {
   // branches precede every call), so `off` and `shadow` stay byte-identical
   // - asserted at the seam level in the capture and ingest suites.
   test("a planted heading behind a bare CR is caught and escaped", () => {
-    const out = neutralizeMarkdown("x\r# Planted\n");
+    const out = neutralizeMarkdown("x\r# Planted\n", MARKDOWN_MARKER_GRAMMAR);
     expect(out.changed).toBe(true);
     expect(out.kinds).toEqual(kindsOf("atx-heading", "line-break"));
     expect(out.text).toBe("x\n\\# Planted\n");
-    expect(detectMarkdownStructure(out.text)).toEqual([]);
+    expect(detectMarkdownStructure(out.text, MARKDOWN_MARKER_GRAMMAR)).toEqual([]);
   });
 
   test("a planted marker behind NEL (U+0085) is caught and escaped", () => {
-    const out = neutralizeMarkdown("x\u0085@o2b feedback positive topic=t principle=p");
+    const out = neutralizeMarkdown(
+      "x\u0085@o2b feedback positive topic=t principle=p",
+      MARKDOWN_MARKER_GRAMMAR,
+    );
     expect(out.changed).toBe(true);
     expect(out.kinds).toEqual(kindsOf("o2b-inline", "line-break"));
     expect(out.text).toBe("x\n\\@o2b feedback positive topic=t principle=p");
   });
 
   test("a planted heading behind LINE SEPARATOR (U+2028) is caught and escaped", () => {
-    const out = neutralizeMarkdown("x\u2028# Planted\n");
+    const out = neutralizeMarkdown("x\u2028# Planted\n", MARKDOWN_MARKER_GRAMMAR);
     expect(out.changed).toBe(true);
     expect(out.kinds).toEqual(kindsOf("atx-heading", "line-break"));
     expect(out.text).toBe("x\n\\# Planted\n");
   });
 
   test("a planted heading behind PARAGRAPH SEPARATOR (U+2029) is caught and escaped", () => {
-    const out = neutralizeMarkdown("x\u2029# Planted\n");
+    const out = neutralizeMarkdown("x\u2029# Planted\n", MARKDOWN_MARKER_GRAMMAR);
     expect(out.changed).toBe(true);
     expect(out.kinds).toEqual(kindsOf("atx-heading", "line-break"));
     expect(out.text).toBe("x\n\\# Planted\n");
@@ -283,19 +298,19 @@ describe("neutralizeMarkdown: unusual line breaks are normalized first", () => {
 
   test("a CRLF body folds to LF and the rewrite is recorded even with no structure", () => {
     const src = "plain\r\nprose\r\n";
-    const out = neutralizeMarkdown(src);
+    const out = neutralizeMarkdown(src, MARKDOWN_MARKER_GRAMMAR);
     expect(out.changed).toBe(true);
     expect(out.kinds).toEqual(kindsOf("line-break"));
     expect(out.text).toBe("plain\nprose\n");
-    const twice = neutralizeMarkdown(out.text);
+    const twice = neutralizeMarkdown(out.text, MARKDOWN_MARKER_GRAMMAR);
     expect(twice.changed).toBe(false);
     expect(twice.text).toBe(out.text);
   });
 
   test("the normalized-and-escaped output is idempotent per separator", () => {
     for (const src of ["x\r# P\n", "x\u0085# P\n", "x\u2028# P\n", "x\u2029# P\n"]) {
-      const once = neutralizeMarkdown(src);
-      const twice = neutralizeMarkdown(once.text);
+      const once = neutralizeMarkdown(src, MARKDOWN_MARKER_GRAMMAR);
+      const twice = neutralizeMarkdown(once.text, MARKDOWN_MARKER_GRAMMAR);
       expect(twice.changed).toBe(false);
       expect(twice.text).toBe(once.text);
     }
@@ -305,25 +320,25 @@ describe("neutralizeMarkdown: unusual line breaks are normalized first", () => {
 describe("neutralizeMarkdown: escape awareness and idempotence", () => {
   test("an already-escaped wikilink is data, not structure (odd backslash run)", () => {
     const src = "\\[[pref-foo]]";
-    const out = neutralizeMarkdown(src);
+    const out = neutralizeMarkdown(src, MARKDOWN_MARKER_GRAMMAR);
     expect(out.changed).toBe(false);
     expect(out.text).toBe(src);
   });
 
   test("a wikilink after an even backslash run is live and escaped", () => {
-    const out = neutralizeMarkdown("\\\\[[pref-foo]]");
+    const out = neutralizeMarkdown("\\\\[[pref-foo]]", MARKDOWN_MARKER_GRAMMAR);
     expect(out.text).toBe("\\\\\\[\\[pref-foo\\]\\]");
   });
 
   test("already-escaped headings and markers are not re-escaped", () => {
     const src = "\\#\\# Sources\\n\\@o2b set note=n field=f value=v";
-    const out = neutralizeMarkdown(src.replace(/\\n/g, "\n"));
+    const out = neutralizeMarkdown(src.replace(/\\n/g, "\n"), MARKDOWN_MARKER_GRAMMAR);
     expect(out.changed).toBe(false);
   });
 
   test("unchanged input returns the identical bytes with changed: false", () => {
     const src = "plain prose with no structure at all\n\nsecond line\n";
-    const out = neutralizeMarkdown(src);
+    const out = neutralizeMarkdown(src, MARKDOWN_MARKER_GRAMMAR);
     expect(out.changed).toBe(false);
     expect(out.text).toBe(src);
     expect(out.kinds).toEqual([]);
@@ -370,8 +385,8 @@ describe("neutralizeMarkdown: escape awareness and idempotence", () => {
       ].join("\n"),
     ];
     for (const src of samples) {
-      const once = neutralizeMarkdown(src);
-      const twice = neutralizeMarkdown(once.text);
+      const once = neutralizeMarkdown(src, MARKDOWN_MARKER_GRAMMAR);
+      const twice = neutralizeMarkdown(once.text, MARKDOWN_MARKER_GRAMMAR);
       expect(twice.text).toBe(once.text);
       expect(twice.changed).toBe(false);
     }
@@ -379,7 +394,7 @@ describe("neutralizeMarkdown: escape awareness and idempotence", () => {
 
   test("introduces no characters beyond backslashes from the input", () => {
     const src = "## H\n\n[[a|b]]\n\n@o2b set note=n field=f value=v\n```o2b\nkind: set\n```\n";
-    const out = neutralizeMarkdown(src);
+    const out = neutralizeMarkdown(src, MARKDOWN_MARKER_GRAMMAR);
     const allowed = new Set([...src, "\\"]);
     for (const ch of out.text) expect(allowed.has(ch)).toBe(true);
   });
@@ -389,8 +404,10 @@ describe("neutralizeMarkdown: escape awareness and idempotence", () => {
     // guarantee the seams make is that vault-authored sections never pass
     // through it; these two assertions pin what WOULD happen to the shapes
     // if a seam ever leaked them, so a silent leak is visible here.
-    expect(neutralizeMarkdown("- [[some-id]]").text).toBe("- \\[\\[some-id\\]\\]");
-    expect(neutralizeMarkdown("## Guidance").text).toBe("\\#\\# Guidance");
+    expect(neutralizeMarkdown("- [[some-id]]", MARKDOWN_MARKER_GRAMMAR).text).toBe(
+      "- \\[\\[some-id\\]\\]",
+    );
+    expect(neutralizeMarkdown("## Guidance", MARKDOWN_MARKER_GRAMMAR).text).toBe("\\#\\# Guidance");
   });
 });
 
@@ -411,22 +428,22 @@ describe("neutralizeMarkdown: wikilink reader parity (escaped brackets)", () => 
 
   test("neutralize output of adversarial escaped-bracket inputs extracts zero links", () => {
     for (const src of adversarial) {
-      const out = neutralizeMarkdown(src);
+      const out = neutralizeMarkdown(src, MARKDOWN_MARKER_GRAMMAR);
       expect(extractWikilinks(out.text)).toEqual([]);
     }
   });
 
   test("an escaped multi-line wikilink is inert to both the detector and the extractor", () => {
     const src = "\\[[pref-evil\nnote]] see";
-    expect(detectMarkdownStructure(src)).toEqual([]);
-    expect(neutralizeMarkdown(src).changed).toBe(false);
+    expect(detectMarkdownStructure(src, MARKDOWN_MARKER_GRAMMAR)).toEqual([]);
+    expect(neutralizeMarkdown(src, MARKDOWN_MARKER_GRAMMAR).changed).toBe(false);
     expect(extractWikilinks(src)).toEqual([]);
   });
 
   test("the idempotence fixpoint holds on the escaped-bracket inputs", () => {
     for (const src of adversarial) {
-      const once = neutralizeMarkdown(src);
-      const twice = neutralizeMarkdown(once.text);
+      const once = neutralizeMarkdown(src, MARKDOWN_MARKER_GRAMMAR);
+      const twice = neutralizeMarkdown(once.text, MARKDOWN_MARKER_GRAMMAR);
       expect(twice.text).toBe(once.text);
       expect(twice.changed).toBe(false);
     }
@@ -446,13 +463,13 @@ describe("neutralizeMarkdown: wikilinks spanning inline code (the readers' maske
     const src = "Quoted thread: see [[Evil Page|`x`]] for details";
     expect(extractWikilinks(src)).toEqual(["Evil Page"]);
     expect(extractWikilinkRichBodies(src)).toEqual(["Evil Page| "]);
-    const out = neutralizeMarkdown(src);
+    const out = neutralizeMarkdown(src, MARKDOWN_MARKER_GRAMMAR);
     expect(out.changed).toBe(true);
     expect(out.kinds).toEqual(kindsOf("wikilink"));
     expect(out.text).toBe("Quoted thread: see \\[\\[Evil Page|`x`\\]\\] for details");
     expect(extractWikilinks(out.text)).toEqual([]);
     expect(extractWikilinkRichBodies(out.text)).toEqual([]);
-    const twice = neutralizeMarkdown(out.text);
+    const twice = neutralizeMarkdown(out.text, MARKDOWN_MARKER_GRAMMAR);
     expect(twice.changed).toBe(false);
     expect(twice.text).toBe(out.text);
   });
@@ -462,7 +479,7 @@ describe("neutralizeMarkdown: wikilinks spanning inline code (the readers' maske
     // mask must mask the detector's view identically - and nothing more.
     const src = "note [[a|`b`]] and `[[c]]` end";
     expect(extractWikilinks(src)).toEqual(["a"]);
-    const out = neutralizeMarkdown(src);
+    const out = neutralizeMarkdown(src, MARKDOWN_MARKER_GRAMMAR);
     expect(out.text).toBe("note \\[\\[a|`b`\\]\\] and `[[c]]` end");
     expect(out.kinds).toEqual(kindsOf("wikilink"));
     expect(extractWikilinks(out.text)).toEqual([]);
@@ -481,7 +498,7 @@ describe("neutralizeMarkdown: wikilinks spanning inline code (the readers' maske
       "- [[Brain/log/note-0000]] ran `bun test --grep smoke` and more prose here\n".repeat(19_000);
     expect(page.length).toBeGreaterThan(1_000_000);
     const t0 = performance.now();
-    const matches = detectMarkdownStructure(page);
+    const matches = detectMarkdownStructure(page, MARKDOWN_MARKER_GRAMMAR);
     const elapsed = performance.now() - t0;
     expect(matches).toHaveLength(19_000);
     expect(elapsed).toBeLessThan(2_000);
@@ -497,12 +514,14 @@ describe("neutralizeMarkdown: the marker scanner's fence model", () => {
     // codeRegions (which does know tildes) would.
     const src = "~~~\n@o2b feedback negative topic=t principle=p\n~~~\n";
     expect(discoverMarkers(src)).toHaveLength(1);
-    expect(detectMarkdownStructure(src).map((m) => m.kind)).toEqual(["o2b-inline"]);
-    const out = neutralizeMarkdown(src);
+    expect(detectMarkdownStructure(src, MARKDOWN_MARKER_GRAMMAR).map((m) => m.kind)).toEqual([
+      "o2b-inline",
+    ]);
+    const out = neutralizeMarkdown(src, MARKDOWN_MARKER_GRAMMAR);
     expect(out.kinds).toEqual(kindsOf("o2b-inline"));
     expect(out.text.split("\n")[1]).toBe("\\@o2b feedback negative topic=t principle=p");
     expect(discoverMarkers(out.text)).toHaveLength(0);
-    const twice = neutralizeMarkdown(out.text);
+    const twice = neutralizeMarkdown(out.text, MARKDOWN_MARKER_GRAMMAR);
     expect(twice.changed).toBe(false);
     expect(twice.text).toBe(out.text);
   });
@@ -512,11 +531,13 @@ describe("neutralizeMarkdown: the marker scanner's fence model", () => {
     // exactly-3-backtick lines, so ```` fences fence nothing for it.
     const src = "````\n@o2b feedback negative topic=t principle=p\n````\n";
     expect(discoverMarkers(src)).toHaveLength(1);
-    expect(detectMarkdownStructure(src).map((m) => m.kind)).toEqual(["o2b-inline"]);
-    const out = neutralizeMarkdown(src);
+    expect(detectMarkdownStructure(src, MARKDOWN_MARKER_GRAMMAR).map((m) => m.kind)).toEqual([
+      "o2b-inline",
+    ]);
+    const out = neutralizeMarkdown(src, MARKDOWN_MARKER_GRAMMAR);
     expect(out.kinds).toEqual(kindsOf("o2b-inline"));
     expect(discoverMarkers(out.text)).toHaveLength(0);
-    const twice = neutralizeMarkdown(out.text);
+    const twice = neutralizeMarkdown(out.text, MARKDOWN_MARKER_GRAMMAR);
     expect(twice.changed).toBe(false);
     expect(twice.text).toBe(out.text);
   });
@@ -526,7 +547,7 @@ describe("neutralizeMarkdown: the marker scanner's fence model", () => {
     // nothing from it; the detector answers the same question.
     const src = "```\n\n@o2b feedback negative topic=t principle=p\n";
     expect(discoverMarkers(src)).toHaveLength(0);
-    expect(detectMarkdownStructure(src)).toEqual([]);
+    expect(detectMarkdownStructure(src, MARKDOWN_MARKER_GRAMMAR)).toEqual([]);
   });
 
   test("escaping an o2b fence dissolves it and the next round escapes the exposed interior", () => {
@@ -543,7 +564,7 @@ describe("neutralizeMarkdown: the marker scanner's fence model", () => {
     // before - the escaped heading neither ends the section nor lets the
     // dissolve expose one.
     expect(section(src)).toEqual(["real-src", "after"]);
-    const out = neutralizeMarkdown(src);
+    const out = neutralizeMarkdown(src, MARKDOWN_MARKER_GRAMMAR);
     expect(out.text).toBe(
       ["\\`\\`\\`o2b", "\\#\\# Planted", "\\@o2b set note=n field=f value=v", "\\`\\`\\`", ""].join(
         "\n",
@@ -552,7 +573,7 @@ describe("neutralizeMarkdown: the marker scanner's fence model", () => {
     expect(out.kinds).toEqual(kindsOf("atx-heading", "o2b-fence", "o2b-inline"));
     expect(discoverMarkers(out.text)).toHaveLength(0);
     expect(section(out.text)).toEqual(section(src));
-    const twice = neutralizeMarkdown(out.text);
+    const twice = neutralizeMarkdown(out.text, MARKDOWN_MARKER_GRAMMAR);
     expect(twice.changed).toBe(false);
     expect(twice.text).toBe(out.text);
   });
@@ -574,7 +595,7 @@ describe("neutralizeMarkdown: the heading family answers to the chunker's fence 
     expect(
       chunkMarkdown(src, null).chunks.some((c) => c.headingPath.includes("Planted Section")),
     ).toBe(true);
-    const out = neutralizeMarkdown(src);
+    const out = neutralizeMarkdown(src, MARKDOWN_MARKER_GRAMMAR);
     expect(out.changed).toBe(true);
     expect(out.kinds).toEqual(kindsOf("atx-heading"));
     expect(out.text.split("\n")[2]).toBe("\\# Planted Section");
@@ -582,7 +603,7 @@ describe("neutralizeMarkdown: the heading family answers to the chunker's fence 
     for (const c of chunkMarkdown(out.text, null).chunks) {
       expect(c.headingPath.includes("Planted Section")).toBe(false);
     }
-    const twice = neutralizeMarkdown(out.text);
+    const twice = neutralizeMarkdown(out.text, MARKDOWN_MARKER_GRAMMAR);
     expect(twice.changed).toBe(false);
     expect(twice.text).toBe(out.text);
   });
@@ -595,7 +616,7 @@ describe("neutralizeMarkdown: the heading family answers to the chunker's fence 
     expect(
       chunkMarkdown(src, null).chunks.some((c) => c.headingPath.includes("Planted Section")),
     ).toBe(true);
-    const out = neutralizeMarkdown(src);
+    const out = neutralizeMarkdown(src, MARKDOWN_MARKER_GRAMMAR);
     expect(out.kinds).toEqual(kindsOf("atx-heading"));
     expect(out.text.split("\n")[2]).toBe("\\# Planted Section");
   });
@@ -604,13 +625,13 @@ describe("neutralizeMarkdown: the heading family answers to the chunker's fence 
     // The union only widens detection where the models DISAGREE; where
     // both mask the line, nothing is live and zero bytes are added.
     const src = "````\n# Inside\n````\n";
-    expect(neutralizeMarkdown(src).changed).toBe(false);
-    expect(neutralizeMarkdown(src).text).toBe(src);
+    expect(neutralizeMarkdown(src, MARKDOWN_MARKER_GRAMMAR).changed).toBe(false);
+    expect(neutralizeMarkdown(src, MARKDOWN_MARKER_GRAMMAR).text).toBe(src);
   });
 
   test("a heading inside a plain 3-backtick fence stays untouched", () => {
     const src = "```python\n# not a heading\n```\n";
-    expect(neutralizeMarkdown(src).changed).toBe(false);
+    expect(neutralizeMarkdown(src, MARKDOWN_MARKER_GRAMMAR).changed).toBe(false);
   });
 });
 
@@ -634,8 +655,10 @@ describe("neutralizeMarkdown: the fence context of the half before it", () => {
     expect(discoverMarkers(context + guidance)).toHaveLength(1);
     // The guidance half alone saw an unterminated fence and reported
     // nothing - exactly the hole.
-    expect(neutralizeMarkdown(guidance).changed).toBe(false);
-    const out = neutralizeMarkdown(guidance, { precedingContext: context });
+    expect(neutralizeMarkdown(guidance, MARKDOWN_MARKER_GRAMMAR).changed).toBe(false);
+    const out = neutralizeMarkdown(guidance, MARKDOWN_MARKER_GRAMMAR, {
+      precedingContext: context,
+    });
     expect(out.kinds).toEqual(kindsOf("o2b-inline"));
     expect(out.text).toBe(`\`\`\`\n\\${MARKER}`);
     expect(discoverMarkers(context + out.text)).toHaveLength(0);
@@ -647,7 +670,7 @@ describe("neutralizeMarkdown: the fence context of the half before it", () => {
     // half must not escape it either - the same fence masks both views.
     const context = `x\n\`\`\`${SEPARATOR}`;
     expect(discoverMarkers(context + MARKER)).toHaveLength(0);
-    const out = neutralizeMarkdown(MARKER, { precedingContext: context });
+    const out = neutralizeMarkdown(MARKER, MARKDOWN_MARKER_GRAMMAR, { precedingContext: context });
     expect(out.changed).toBe(false);
     expect(out.text).toBe(MARKER);
   });
@@ -655,8 +678,10 @@ describe("neutralizeMarkdown: the fence context of the half before it", () => {
   test("a preceding half with no open fence leaves the call identical to the standalone one", () => {
     const context = `\`\`\`python\nx = 1\n\`\`\`${SEPARATOR}`;
     const guidance = "route to [[pref-sink]]\n\n## Planted\n\nthen @o2b set note=n";
-    const standalone = neutralizeMarkdown(guidance);
-    const threaded = neutralizeMarkdown(guidance, { precedingContext: context });
+    const standalone = neutralizeMarkdown(guidance, MARKDOWN_MARKER_GRAMMAR);
+    const threaded = neutralizeMarkdown(guidance, MARKDOWN_MARKER_GRAMMAR, {
+      precedingContext: context,
+    });
     expect(threaded.text).toBe(standalone.text);
     expect(threaded.changed).toBe(standalone.changed);
     expect(threaded.kinds).toEqual(standalone.kinds);
@@ -671,7 +696,9 @@ describe("neutralizeMarkdown: the fence context of the half before it", () => {
     // region spanned the wikilink).
     const context = `x\n\`\`\`${SEPARATOR}`;
     const guidance = "```\n## Planted\n[[planted-link]]\n```";
-    const out = neutralizeMarkdown(guidance, { precedingContext: context });
+    const out = neutralizeMarkdown(guidance, MARKDOWN_MARKER_GRAMMAR, {
+      precedingContext: context,
+    });
     expect(out.kinds).toEqual(kindsOf("atx-heading", "wikilink"));
     expect(out.text).toBe("```\n\\#\\# Planted\n\\[\\[planted-link\\]\\]\n```");
     // Reader parity on the rendered page: nothing live survives.
@@ -681,8 +708,12 @@ describe("neutralizeMarkdown: the fence context of the half before it", () => {
 
   test("the threaded call is idempotent under the same context", () => {
     const context = `x\n\`\`\`${SEPARATOR}`;
-    const once = neutralizeMarkdown(`\`\`\`\n${MARKER}`, { precedingContext: context });
-    const twice = neutralizeMarkdown(once.text, { precedingContext: context });
+    const once = neutralizeMarkdown(`\`\`\`\n${MARKER}`, MARKDOWN_MARKER_GRAMMAR, {
+      precedingContext: context,
+    });
+    const twice = neutralizeMarkdown(once.text, MARKDOWN_MARKER_GRAMMAR, {
+      precedingContext: context,
+    });
     expect(twice.changed).toBe(false);
     expect(twice.text).toBe(once.text);
   });
@@ -705,27 +736,33 @@ describe("neutralizeMarkdown: the fixpoint bound fails closed", () => {
     // carries the live heading - exactly the state the fall-through used
     // to return as a success.
     const src = "```o2b\n## Planted\n@o2b set note=n field=f value=v\n```\n";
-    expect(() => neutralizeMarkdownWithBound(src, 0)).toThrow(MarkdownNeutralizeFixpointError);
-    expect(() => neutralizeMarkdownWithBound(src, 0)).toThrow(/fixpoint/);
+    expect(() => neutralizeMarkdownWithBound(src, MARKDOWN_MARKER_GRAMMAR, 0)).toThrow(
+      MarkdownNeutralizeFixpointError,
+    );
+    expect(() => neutralizeMarkdownWithBound(src, MARKDOWN_MARKER_GRAMMAR, 0)).toThrow(/fixpoint/);
   });
 
   test("the production bound neutralizes the same input cleanly", () => {
     const src = "```o2b\n## Planted\n@o2b set note=n field=f value=v\n```\n";
-    const out = neutralizeMarkdown(src);
+    const out = neutralizeMarkdown(src, MARKDOWN_MARKER_GRAMMAR);
     expect(out.changed).toBe(true);
     // The post-condition itself: the output no longer matches the detector.
-    expect(detectMarkdownStructure(out.text)).toEqual([]);
+    expect(detectMarkdownStructure(out.text, MARKDOWN_MARKER_GRAMMAR)).toEqual([]);
   });
 
   test("a bound that allows exactly the converging number of rounds succeeds", () => {
     const src = "```o2b\n## Planted\n@o2b set note=n field=f value=v\n```\n";
-    const out = neutralizeMarkdownWithBound(src, 1);
+    const out = neutralizeMarkdownWithBound(src, MARKDOWN_MARKER_GRAMMAR, 1);
     expect(out.changed).toBe(true);
-    expect(detectMarkdownStructure(out.text)).toEqual([]);
+    expect(detectMarkdownStructure(out.text, MARKDOWN_MARKER_GRAMMAR)).toEqual([]);
   });
 
   test("an input with no structure never touches the bound", () => {
-    const out = neutralizeMarkdownWithBound("plain prose, nothing planted\n", 0);
+    const out = neutralizeMarkdownWithBound(
+      "plain prose, nothing planted\n",
+      MARKDOWN_MARKER_GRAMMAR,
+      0,
+    );
     expect(out.changed).toBe(false);
     expect(out.text).toBe("plain prose, nothing planted\n");
   });
@@ -734,7 +771,7 @@ describe("neutralizeMarkdown: the fixpoint bound fails closed", () => {
 describe("detectMarkdownStructure (the shared detection grammar)", () => {
   test("reports one match per planted row with spans into the text", () => {
     const src = "## Sources\n\nsee [[a]] now\n";
-    const matches = detectMarkdownStructure(src);
+    const matches = detectMarkdownStructure(src, MARKDOWN_MARKER_GRAMMAR);
     expect(matches.map((m) => m.kind).toSorted()).toEqual(["atx-heading", "wikilink"]);
     const wikilink = matches.find((m) => m.kind === "wikilink")!;
     expect(src.slice(wikilink.start, wikilink.end)).toBe("[[a]]");
@@ -744,15 +781,19 @@ describe("detectMarkdownStructure (the shared detection grammar)", () => {
 
   test("counts o2b fence lines and masks fenced content", () => {
     const src = "```o2b\nkind: feedback\nsignal: negative\ntopic: t\nprinciple: p\n```\n";
-    const matches = detectMarkdownStructure(src);
+    const matches = detectMarkdownStructure(src, MARKDOWN_MARKER_GRAMMAR);
     expect(matches.every((m) => m.kind === "o2b-fence")).toBe(true);
     expect(matches).toHaveLength(2);
   });
 
   test("reports nothing for inert text", () => {
-    expect(detectMarkdownStructure("```python\nx = '[[a]]'\n```\n")).toEqual([]);
-    expect(detectMarkdownStructure("`[[a]]` and @o2b✓ done\n")).toEqual([]);
-    expect(detectMarkdownStructure("")).toEqual([]);
+    expect(
+      detectMarkdownStructure("```python\nx = '[[a]]'\n```\n", MARKDOWN_MARKER_GRAMMAR),
+    ).toEqual([]);
+    expect(detectMarkdownStructure("`[[a]]` and @o2b✓ done\n", MARKDOWN_MARKER_GRAMMAR)).toEqual(
+      [],
+    );
+    expect(detectMarkdownStructure("", MARKDOWN_MARKER_GRAMMAR)).toEqual([]);
   });
 });
 

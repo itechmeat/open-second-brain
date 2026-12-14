@@ -40,6 +40,7 @@ import {
   staleHandle,
   type OldDefaultMachine,
 } from "./fixtures/old-default-store.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -132,7 +133,11 @@ describe("the vault's store folder", () => {
     moveBehindLink(shared, join(a.home, "elsewhere"));
     const status = buildStoreStatusBlock({ vault: a.vault, configPath: null });
     expect(status["error"]).toBe(new LinkedVaultStoreFolderError(shared).message);
-    const doctor = JSON.stringify(await runDoctor(a.vault));
+    const doctor = JSON.stringify(
+      await runDoctor(a.vault, {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      }),
+    );
     expect(doctor).toContain("store-root-invalid");
     expect(doctor).toContain(JSON.stringify(new LinkedVaultStoreFolderError(shared).message));
   });

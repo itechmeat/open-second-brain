@@ -48,6 +48,7 @@ import {
 } from "../../../src/core/brain/doctor/store-integrity.ts";
 import type { DoctorCheckContext, DoctorFindings } from "../../../src/core/brain/doctor/check.ts";
 import { WriteRefusedError, type WriteSubject } from "../../../src/core/brain/write-disposition.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let vault: string;
 let configHome: string;
@@ -71,7 +72,11 @@ function ingestFixture(source: string = SOURCE): void {
         entities: [{ category: "concept", name: source === SOURCE ? "Restaking" : "Slashing" }],
       },
     },
-    { agent: "ingest-agent", now: NOW },
+    {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "ingest-agent",
+      now: NOW,
+    },
   );
 }
 
@@ -268,6 +273,7 @@ describe("the schema-mutation lane owes the same consult", () => {
     const out: DoctorFindings = { issues: [], uncertain: [] };
     denyConsultedLanesCheck.run(
       {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         vault,
         now: NOW,
         config: undefined,
@@ -290,6 +296,7 @@ describe("the schema-mutation lane owes the same consult", () => {
 describe("the doctor reports the covered lanes", () => {
   function context(): DoctorCheckContext {
     return {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       vault,
       now: NOW,
       config: undefined,

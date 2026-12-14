@@ -28,6 +28,7 @@ import { DISTILL_TOOLS } from "../../src/mcp/brain/distill-tools.ts";
 import { NER_TOOLS } from "../../src/mcp/brain/ner-tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/markdown-neutralize-mode.ts";
 
 const PRIVATE_PATH = "Notes/secret.md";
 const ABSENT = "Notes/absent.md";
@@ -111,6 +112,7 @@ describe("the predicate is asked about the resolved identity", () => {
           vault,
           { entities: [{ category: "concept", name: "Codes" }] },
           {
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
             agent: "claude",
             now: NOW,
             provenance: { level: "stated", sources, premises: [] },
@@ -127,7 +129,12 @@ describe("the predicate is asked about the resolved identity", () => {
       const res = distillSource(
         vault,
         { sourcePath: spelling, claims: [{ text: "A claim." }] },
-        { agent: "claude", now: NOW, readable: byString },
+        {
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          agent: "claude",
+          now: NOW,
+          readable: byString,
+        },
       );
       expect(res.trust).toBe(INTAKE_TRUST.untrusted);
     }

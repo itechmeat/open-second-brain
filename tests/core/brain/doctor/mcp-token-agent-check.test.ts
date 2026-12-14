@@ -24,6 +24,7 @@ import {
 import { tokenStorePath } from "../../../../src/core/brain/secrets/store.ts";
 import type { DoctorIssue } from "../../../../src/core/brain/types.ts";
 import { plantAgentToken } from "../../../helpers/mcp-tokens.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let vault: string;
 
@@ -38,7 +39,9 @@ afterEach(() => {
 });
 
 function findings(): ReadonlyArray<DoctorIssue> {
-  const report = runDoctor(vault);
+  const report = runDoctor(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+  });
   return [...report.warnings, ...report.errors].filter(
     (issue) => issue.code === MCP_TOKEN_PLACEHOLDER_AGENT_CODE,
   );

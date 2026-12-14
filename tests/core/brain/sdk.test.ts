@@ -15,6 +15,7 @@ import { bootstrapBrain } from "../../../src/core/brain/init.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { createBrain } from "../../../src/core/brain/sdk.ts";
 import { BANK_BUNDLE_SCHEMA_VERSION } from "../../../src/core/brain/portability/bundle.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let vault: string;
 let configHome: string;
@@ -75,7 +76,11 @@ describe("createBrain", () => {
         summary: "summary x",
         extraction: { entities: [{ category: "concept", name: "Topic" }], relations: [] },
       },
-      { agent: "claude", now: new Date("2026-01-01T00:00:00Z") },
+      {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        agent: "claude",
+        now: new Date("2026-01-01T00:00:00Z"),
+      },
     );
     expect(res.created).toBe(true);
 

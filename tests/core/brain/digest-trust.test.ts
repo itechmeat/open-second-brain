@@ -15,6 +15,7 @@ import { renderDigest } from "../../../src/core/brain/digest.ts";
 import { runDoctor } from "../../../src/core/brain/doctor.ts";
 import type { DreamRunSummary } from "../../../src/core/brain/dream.ts";
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let vault: string;
 
@@ -46,7 +47,9 @@ afterEach(() => {
 
 describe("digest trust integration", () => {
   test("JSON: trust_verdict + counts populate when inputs supplied", () => {
-    const doctor = runDoctor(vault);
+    const doctor = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     const dream = emptyDream({
       uncertain: [{ code: "u", message: "m" }] as DreamRunSummary["uncertain"],
       quarantined: [
@@ -71,7 +74,9 @@ describe("digest trust integration", () => {
   });
 
   test("markdown shows the Trust section when input supplied", () => {
-    const doctor = runDoctor(vault);
+    const doctor = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     const dream = emptyDream();
     const r = renderDigest(vault, {
       format: "markdown",

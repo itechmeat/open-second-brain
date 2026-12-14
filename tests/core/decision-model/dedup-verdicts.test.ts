@@ -31,6 +31,7 @@ import {
   writeConfig,
 } from "../../helpers/advisory-decision-harness.ts";
 import { treeEntries } from "../../helpers/vault-digest.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let server: FakeSystemOne;
 let root: string;
@@ -293,7 +294,9 @@ describe("entity alias candidates in the doctor output", () => {
     entity("Globex LLC");
     entity("Globex Inc");
     await withEntityDedup(async () => {
-      const warnings = runDoctor(vault).warnings;
+      const warnings = runDoctor(vault, {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      }).warnings;
       const candidates = warnings.filter((w) => w.code === "entity-alias-candidate");
       expect(candidates.length).toBeGreaterThanOrEqual(2);
       const provider = new FakeChoiceProvider((id, _o, req) => {
@@ -328,7 +331,9 @@ describe("entity alias candidates in the doctor output", () => {
     entity("Acme LLC");
     makePrivate(entity("Acme Inc"));
     await withEntityDedup(async () => {
-      const warnings = runDoctor(vault).warnings;
+      const warnings = runDoctor(vault, {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      }).warnings;
       expect(warnings.some((w) => w.code === "entity-alias-candidate")).toBe(true);
       const provider = new FakeChoiceProvider(() => ({ choice: "same", p: 0.9 }));
       expect(

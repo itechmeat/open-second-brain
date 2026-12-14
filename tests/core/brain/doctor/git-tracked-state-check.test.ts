@@ -25,6 +25,7 @@ import { GIT_TRACKED_DERIVED_STATE_CODE } from "../../../../src/core/brain/polic
 import { ensureVaultGitignoreEntries } from "../../../../src/core/brain/gitignore-guard.ts";
 import type { DoctorIssue } from "../../../../src/core/brain/types.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -83,7 +84,9 @@ function withStore(): void {
 }
 
 function findingsOf(severity: "error" | "warning"): ReadonlyArray<DoctorIssue> {
-  const report = runDoctor(vault);
+  const report = runDoctor(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+  });
   return (severity === "error" ? report.errors : report.warnings).filter(
     (i) => i.code === GIT_TRACKED_DERIVED_STATE_CODE,
   );
@@ -268,7 +271,7 @@ describe("the git tracked-state doctor check", () => {
     withStore();
     gitRepoWithCommit();
     const storeBefore = readFileSync(join(vault, ".open-second-brain", "brain.sqlite"), "utf8");
-    runDoctor(vault);
+    runDoctor(vault, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess });
     expect(readFileSync(join(vault, ".open-second-brain", "brain.sqlite"), "utf8")).toBe(
       storeBefore,
     );
@@ -304,6 +307,7 @@ describe("the probe underneath the check", () => {
 /** A minimal context: the check reads nothing but `vault`. */
 function probeContext(): Parameters<typeof gitTrackedStateCheck.run>[0] {
   return {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     vault,
     now: new Date(0),
     config: undefined,

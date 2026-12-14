@@ -24,6 +24,7 @@ import {
 } from "../../../../src/core/brain/distill/distill-source.ts";
 import { BRAIN_DISTILLATIONS_REL } from "../../../../src/core/brain/paths.ts";
 import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let vault: string;
 const NOW = new Date("2026-07-10T08:00:00Z");
@@ -53,7 +54,11 @@ function readPage(path: string): string {
 
 describe("distillSource", () => {
   test("writes a distillation page with atomic claims and block-level citations", () => {
-    const res = distillSource(vault, INPUT, { agent: "claude", now: NOW });
+    const res = distillSource(vault, INPUT, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+    });
     expect(res.created).toBe(true);
     expect(res.claimCount).toBe(2);
 
@@ -70,7 +75,11 @@ describe("distillSource", () => {
   });
 
   test("stamps a source_hash equal to sha256 of the source bytes", () => {
-    const res = distillSource(vault, INPUT, { agent: "claude", now: NOW });
+    const res = distillSource(vault, INPUT, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+    });
     const expected = createHash("sha256")
       .update(readFileSync(join(vault, "Articles", "restaking.md")))
       .digest("hex");
@@ -84,6 +93,7 @@ describe("distillSource", () => {
         vault,
         { sourcePath: "Articles/restaking.md", claims: [] },
         {
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           agent: "claude",
           now: NOW,
         },
@@ -93,7 +103,11 @@ describe("distillSource", () => {
       distillSource(
         vault,
         { sourcePath: "Articles/restaking.md", claims: [{ text: "   " }] },
-        { agent: "claude", now: NOW },
+        {
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          agent: "claude",
+          now: NOW,
+        },
       ),
     ).toThrow(DistillValidationError);
   });
@@ -104,7 +118,11 @@ describe("distillSource", () => {
         distillSource(
           vault,
           { sourcePath: "Articles/restaking.md", claims: [{ text: "fine" }, { text }] },
-          { agent: "claude", now: NOW },
+          {
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+            agent: "claude",
+            now: NOW,
+          },
         ),
       ).toThrow(
         new DistillValidationError("claim 1 spans more than one line; a claim is one line"),
@@ -120,7 +138,11 @@ describe("distillSource", () => {
       distillSource(
         vault,
         { sourcePath: "Articles/restaking.md", claims },
-        { agent: "claude", now: NOW },
+        {
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          agent: "claude",
+          now: NOW,
+        },
       ),
     ).toThrow(
       new DistillValidationError(
@@ -132,7 +154,11 @@ describe("distillSource", () => {
       distillSource(
         vault,
         { sourcePath: "Articles/restaking.md", claims: atCap },
-        { agent: "claude", now: NOW },
+        {
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          agent: "claude",
+          now: NOW,
+        },
       ).claimCount,
     ).toBe(DISTILL_CLAIMS_MAX);
   });
@@ -142,16 +168,28 @@ describe("distillSource", () => {
       distillSource(
         vault,
         { sourcePath: "Articles/restaking.md", claims: [{ text: "x", block: "bad id!" }] },
-        { agent: "claude", now: NOW },
+        {
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          agent: "claude",
+          now: NOW,
+        },
       ),
     ).toThrow(/block id/);
   });
 
   test("is idempotent on the source: same input rewrites nothing, changed input rewrites in place", () => {
-    const first = distillSource(vault, INPUT, { agent: "claude", now: NOW });
+    const first = distillSource(vault, INPUT, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+    });
     const before = readPage(first.distillationPath);
 
-    const second = distillSource(vault, INPUT, { agent: "claude", now: LATER });
+    const second = distillSource(vault, INPUT, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: LATER,
+    });
     expect(second.created).toBe(false);
     expect(second.distillationPath).toBe(first.distillationPath);
     // Byte-identical re-run: created_at preserved, no updated_at churn.
@@ -160,7 +198,11 @@ describe("distillSource", () => {
     const changed = distillSource(
       vault,
       { sourcePath: INPUT.sourcePath, claims: [{ text: "A single revised claim." }] },
-      { agent: "claude", now: LATER },
+      {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        agent: "claude",
+        now: LATER,
+      },
     );
     expect(changed.distillationPath).toBe(first.distillationPath);
     const md = readPage(changed.distillationPath);
