@@ -2365,8 +2365,9 @@ const HOST_RESIDUE: ReadonlyArray<HostPair> = [
 
 /**
  * A bounded transfer: its pair, the names it takes and where its importer
- * uses them, as {@link bindingSites} reads them, so that a further call or
- * a forward of an already imported probe is a new use.
+ * uses them, as {@link bindingSites} reads them, the uses of a declaration
+ * that carries them included, so that a further call or a forward of an
+ * already imported probe, directly or through its carrier, is a new use.
  */
 interface HostTransfer extends HostPair {
   readonly sites: ReadonlyArray<string>;
@@ -2374,6 +2375,28 @@ interface HostTransfer extends HostPair {
 
 /** Where the process lock and the migration gate hand both probes to the storage decisions. */
 const PROBES_SITE = "HOLDER_PROBES";
+
+/** Between the site of a carrier and the site of each use of it. */
+const CARRIED_IN = " in ";
+/** Between a site and the callee a reference there is handed to as an argument. */
+const HANDED_TO = " -> ";
+/** The use site of a carrier whose own declaration is exported. */
+const EXPORTED_SITE = "(exported)";
+
+/** The site of a reference handed to `callee` as an argument inside `site`. */
+function handedTo(site: string, callee: string): string {
+  return `${site}${HANDED_TO}${callee}`;
+}
+
+/** The site of a use, at `use`, of the carrier declared at `carrier`. */
+function carriedIn(carrier: string, use: string): string {
+  return `${carrier}${CARRIED_IN}${use}`;
+}
+
+/** The one use of the lock's probes: handed to the storage judgement of a holder. */
+const LOCK_PROBES_USE = carriedIn(PROBES_SITE, handedTo("abandoned", "holderLiveness"));
+/** The one use of the gate's probes: handed to the storage judgement of the gate holder. */
+const GATE_PROBES_USE = carriedIn(PROBES_SITE, handedTo("refusalHolder", "gateHolderLiveness"));
 
 /**
  * The two bounded transfers of Decision 2: the process lock and the
@@ -2388,28 +2411,28 @@ const HOST_TRANSFERS: ReadonlyArray<HostTransfer & { readonly purpose: "lock" | 
     from: "core/store/process-lock.ts",
     to: "core/runtime/process-alive.ts",
     names: ["processAlive"],
-    sites: [PROBES_SITE],
+    sites: [PROBES_SITE, LOCK_PROBES_USE],
     purpose: "lock",
   },
   {
     from: "core/store/process-lock.ts",
     to: "core/runtime/process-identity.ts",
     names: ["processStartIdentity"],
-    sites: [PROBES_SITE, "selfIdentity"],
+    sites: [PROBES_SITE, LOCK_PROBES_USE, "selfIdentity"],
     purpose: "lock",
   },
   {
     from: "core/migration-gate.ts",
     to: "core/runtime/process-alive.ts",
     names: ["processAlive"],
-    sites: [PROBES_SITE],
+    sites: [PROBES_SITE, GATE_PROBES_USE],
     purpose: "lock",
   },
   {
     from: "core/migration-gate.ts",
     to: "core/runtime/process-identity.ts",
     names: ["processStartIdentity"],
-    sites: [PROBES_SITE],
+    sites: [PROBES_SITE, GATE_PROBES_USE],
     purpose: "lock",
   },
   {
@@ -2450,20 +2473,60 @@ const TOP_LEVEL_SITE = "(top level)";
 /** The site of each name a file re-exports from a module. */
 const RE_EXPORT_SITE = "(re-export)";
 
-/** The name of the top-level statement a reference sits in. */
-function siteOf(statement: ts.Statement, source: ts.SourceFile): string {
-  if (ts.isVariableStatement(statement)) {
-    return statement.declarationList.declarations
-      .map((declaration) => declaration.name.getText(source))
-      .join(",");
+/**
+ * A top-level declaration of a file: the site of the references inside
+ * it, the node that holds them, and the name it declares when it carries
+ * a value it may hand on, a class or a variable not bound to a function.
+ */
+interface TopLevel {
+  readonly site: string;
+  readonly node: ts.Node;
+  readonly carrier: ts.Identifier | null;
+  readonly exported: boolean;
+}
+
+/** Whether `declaration` binds a function, which only runs where it is called. */
+function bindsFunction(declaration: ts.VariableDeclaration): boolean {
+  let value = declaration.initializer;
+  while (value !== undefined && (ts.isParenthesizedExpression(value) || ts.isAsExpression(value))) {
+    value = value.expression;
   }
-  if (
-    (ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) &&
-    statement.name !== undefined
-  ) {
-    return statement.name.text;
+  return value !== undefined && (ts.isArrowFunction(value) || ts.isFunctionExpression(value));
+}
+
+/** Whether `statement` carries the `export` modifier. */
+function isExported(statement: ts.Statement): boolean {
+  return (
+    ts.canHaveModifiers(statement) &&
+    (ts.getModifiers(statement) ?? []).some(
+      (modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword,
+    )
+  );
+}
+
+/** The top-level declarations of `source`, its imports aside, one per declared name. */
+function topLevels(source: ts.SourceFile): TopLevel[] {
+  const out: TopLevel[] = [];
+  for (const statement of source.statements) {
+    if (ts.isImportDeclaration(statement)) continue;
+    const exported = isExported(statement);
+    if (ts.isVariableStatement(statement)) {
+      for (const declaration of statement.declarationList.declarations) {
+        const name = declaration.name;
+        const carrier = ts.isIdentifier(name) && !bindsFunction(declaration) ? name : null;
+        out.push({ site: name.getText(source), node: declaration, carrier, exported });
+      }
+    } else if (
+      (ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) &&
+      statement.name !== undefined
+    ) {
+      const carrier = ts.isClassDeclaration(statement) ? statement.name : null;
+      out.push({ site: statement.name.text, node: statement, carrier, exported });
+    } else {
+      out.push({ site: TOP_LEVEL_SITE, node: statement, carrier: null, exported: false });
+    }
   }
-  return TOP_LEVEL_SITE;
+  return out;
 }
 
 /** Whether `node` names a binding, not a property, a member or a qualified part. */
@@ -2480,11 +2543,48 @@ function isBindingReference(node: ts.Identifier): boolean {
   );
 }
 
+/** The site of `reference` inside `site`, naming the callee it is handed to as an argument. */
+function useSite(reference: ts.Identifier, site: string, source: ts.SourceFile): string {
+  let node: ts.Node = reference;
+  while (ts.isParenthesizedExpression(node.parent)) node = node.parent;
+  const call = node.parent;
+  const handed =
+    (ts.isCallExpression(call) || ts.isNewExpression(call)) &&
+    (call.arguments ?? []).some((argument) => argument === node);
+  return handed ? handedTo(site, call.expression.getText(source)) : site;
+}
+
+/** The site of each reference to one of `names` inside `top`, its own declared name aside. */
+function referenceSites(
+  top: TopLevel,
+  names: ReadonlySet<string>,
+  source: ts.SourceFile,
+): string[] {
+  const out: string[] = [];
+  const visit = (node: ts.Node): void => {
+    if (
+      node !== top.carrier &&
+      ts.isIdentifier(node) &&
+      names.has(node.text) &&
+      isBindingReference(node)
+    ) {
+      out.push(useSite(node, top.site, source));
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(top.node);
+  return out;
+}
+
 /**
  * Where the file at `path` uses what it takes from `to`: the top-level
  * declaration that holds each reference to a binding imported from `to`,
- * once per reference, and {@link RE_EXPORT_SITE} once per name it
- * re-exports from `to`, sorted.
+ * once per reference, with the callee when the reference is handed to a
+ * call, and {@link RE_EXPORT_SITE} once per name it re-exports from `to`.
+ * A declaration that carries such a binding, a class or a variable not
+ * bound to a function, has its own uses read the same way, each as
+ * {@link carriedIn} its site, and its export as {@link EXPORTED_SITE},
+ * through any number of carriers. Sorted.
  */
 function bindingSites(path: string, source: ts.SourceFile, to: string): string[] {
   const locals = new Set<string>();
@@ -2505,17 +2605,20 @@ function bindingSites(path: string, source: ts.SourceFile, to: string): string[]
     if (ts.isNamespaceImport(bindings)) locals.add(bindings.name.text);
     else for (const element of bindings.elements) locals.add(element.name.text);
   }
-  for (const statement of source.statements) {
-    if (ts.isImportDeclaration(statement)) continue;
-    const site = siteOf(statement, source);
-    const visit = (node: ts.Node): void => {
-      if (ts.isIdentifier(node) && locals.has(node.text) && isBindingReference(node)) {
-        sites.push(site);
-      }
-      ts.forEachChild(node, visit);
-    };
-    visit(statement);
-  }
+  const tops = topLevels(source);
+  const followed = new Set<ts.Identifier>();
+  const follow = (names: ReadonlySet<string>, prefix: string): void => {
+    for (const top of tops) {
+      const found = referenceSites(top, names, source);
+      sites.push(...found.map((site) => `${prefix}${site}`));
+      if (found.length === 0 || top.carrier === null || followed.has(top.carrier)) continue;
+      followed.add(top.carrier);
+      const carried = `${prefix}${top.site}`;
+      if (top.exported) sites.push(carriedIn(carried, EXPORTED_SITE));
+      follow(new Set([top.carrier.text]), `${carried}${CARRIED_IN}`);
+    }
+  };
+  follow(locals, "");
   return sites.toSorted();
 }
 
@@ -2580,6 +2683,19 @@ const HOST_CATALOGUE = catalogue(
   { name: "core/machine", layer: "host", units: ["core/runtime"], groups: ["core/config.ts"] },
 );
 
+/** The imports of the synthetic process lock. */
+const LOCK_IMPORTS =
+  `import { processAlive } from "../runtime/process-alive.ts";\n` +
+  `import { processStartIdentity } from "../runtime/process-identity.ts";\n`;
+/** Its two probes, held by one carrier. */
+const LOCK_PROBES = `const probes = { alive: processAlive, identity: processStartIdentity };\n`;
+/** Its storage judgement. */
+const LOCK_LIVENESS = `function liveness(pid: number, given: object) {\n  return [pid, given];\n}\n`;
+/** The one place it hands the carrier to the judgement. */
+const LOCK_JUDGE = `export function judge(pid: number) {\n  return liveness(pid, probes);\n}\n`;
+/** Where the synthetic lock uses its carrier. */
+const SYNTHETIC_LOCK_USE = carriedIn("probes", handedTo("judge", "liveness"));
+
 /** A storage tree with a recorded residue, the lock and ACL transfers and a domain caller. */
 const HOST_FILES: Record<string, string> = {
   "docs/module-catalogue.json": HOST_CATALOGUE,
@@ -2589,13 +2705,10 @@ const HOST_FILES: Record<string, string> = {
   "src/core/runtime/owner-acl.ts": `export const restrictToOwner = 1;\n`,
   "src/core/store/reader.ts": `import { isValidDeviceId } from "../config.ts";\nexport const r = isValidDeviceId;\n`,
   "src/core/store/writer.ts": `import { resolveDeviceId } from "../config.ts";\nexport const w = resolveDeviceId;\n`,
-  "src/core/store/process-lock.ts":
-    `import { processAlive } from "../runtime/process-alive.ts";\n` +
-    `import { processStartIdentity } from "../runtime/process-identity.ts";\n` +
-    `export const l = [processAlive, processStartIdentity];\n`,
+  "src/core/store/process-lock.ts": LOCK_IMPORTS + LOCK_PROBES + LOCK_LIVENESS + LOCK_JUDGE,
   "src/core/state/state-moves.ts":
     `import { restrictToOwner } from "../runtime/owner-acl.ts";\n` +
-    `export const m = restrictToOwner;\n`,
+    `export function m() {\n  return restrictToOwner;\n}\n`,
   "src/core/pulse/trigger.ts":
     `import { processAlive } from "../runtime/process-alive.ts";\n` +
     `export const t = processAlive;\n`,
@@ -2610,13 +2723,13 @@ const SYNTHETIC_TRANSFERS: ReadonlyArray<HostTransfer> = [
     from: "core/store/process-lock.ts",
     to: "core/runtime/process-alive.ts",
     names: ["processAlive"],
-    sites: ["l"],
+    sites: ["probes", SYNTHETIC_LOCK_USE],
   },
   {
     from: "core/store/process-lock.ts",
     to: "core/runtime/process-identity.ts",
     names: ["processStartIdentity"],
-    sites: ["l"],
+    sites: ["probes", SYNTHETIC_LOCK_USE],
   },
   {
     from: "core/state/state-moves.ts",
@@ -2695,10 +2808,11 @@ describe("the storage host rule on synthetic trees", () => {
   test("a further observation through an imported probe fails, though its import is unchanged", () => {
     const tree = hostTreeOf({
       "src/core/store/process-lock.ts":
-        `import { processAlive } from "../runtime/process-alive.ts";\n` +
-        `import { processStartIdentity } from "../runtime/process-identity.ts";\n` +
-        `export const l = [processAlive, processStartIdentity];\n` +
-        `export function judge(pid: number) {\n  return processStartIdentity(pid);\n}\n`,
+        LOCK_IMPORTS +
+        LOCK_PROBES +
+        LOCK_LIVENESS +
+        LOCK_JUDGE +
+        `export function query(pid: number) {\n  return processStartIdentity(pid);\n}\n`,
     });
     expect(storageHostVerdict(tree, SYNTHETIC_RESIDUE, SYNTHETIC_TRANSFERS)).toEqual({
       ...NO_HOST_FAULT,
@@ -2706,7 +2820,7 @@ describe("the storage host rule on synthetic trees", () => {
         {
           from: "src/core/store/process-lock.ts",
           to: "src/core/runtime/process-identity.ts",
-          sites: ["judge", "l"],
+          sites: ["probes", SYNTHETIC_LOCK_USE, "query"],
         },
       ],
     });
@@ -2715,19 +2829,80 @@ describe("the storage host rule on synthetic trees", () => {
   test("forwarding an imported probe to another caller fails", () => {
     const tree = hostTreeOf({
       "src/core/store/process-lock.ts":
-        `import { processAlive } from "../runtime/process-alive.ts";\n` +
-        `import { processStartIdentity } from "../runtime/process-identity.ts";\n` +
-        `export const l = [processAlive, processStartIdentity];\n` +
+        LOCK_IMPORTS +
+        LOCK_PROBES +
+        LOCK_LIVENESS +
+        LOCK_JUDGE +
         `export { processAlive as probe };\n`,
     });
     expect(storageHostVerdict(tree, SYNTHETIC_RESIDUE, SYNTHETIC_TRANSFERS).movedUses).toEqual([
       {
         from: "src/core/store/process-lock.ts",
         to: "src/core/runtime/process-alive.ts",
-        sites: [TOP_LEVEL_SITE, "l"],
+        sites: [TOP_LEVEL_SITE, "probes", SYNTHETIC_LOCK_USE],
       },
     ]);
   });
+
+  test.each([
+    [
+      "a call through it from another function",
+      LOCK_PROBES +
+        LOCK_LIVENESS +
+        LOCK_JUDGE +
+        `export function query(pid: number) {\n  return probes.identity(pid);\n}\n`,
+      ["probes", SYNTHETIC_LOCK_USE, carriedIn("probes", "query")],
+    ],
+    [
+      "a further call through it where it is handed over",
+      LOCK_PROBES +
+        LOCK_LIVENESS +
+        `export function judge(pid: number) {\n  probes.identity(pid);\n  return liveness(pid, probes);\n}\n`,
+      ["probes", SYNTHETIC_LOCK_USE, carriedIn("probes", "judge")],
+    ],
+    [
+      "a call through it in place of the hand-over",
+      LOCK_PROBES +
+        LOCK_LIVENESS +
+        `export function judge(pid: number) {\n  return probes.identity(pid);\n}\n`,
+      ["probes", carriedIn("probes", "judge")],
+    ],
+    [
+      "a second carrier of it",
+      LOCK_PROBES +
+        LOCK_LIVENESS +
+        LOCK_JUDGE +
+        `const again = probes;\nexport function query() {\n  return again;\n}\n`,
+      [
+        "probes",
+        SYNTHETIC_LOCK_USE,
+        carriedIn("probes", "again"),
+        carriedIn(carriedIn("probes", "again"), "query"),
+      ],
+    ],
+    [
+      "an export of it by name",
+      LOCK_PROBES + LOCK_LIVENESS + LOCK_JUDGE + `export { probes };\n`,
+      ["probes", SYNTHETIC_LOCK_USE, carriedIn("probes", TOP_LEVEL_SITE)],
+    ],
+    [
+      "an export of its declaration",
+      `export ${LOCK_PROBES}` + LOCK_LIVENESS + LOCK_JUDGE,
+      ["probes", SYNTHETIC_LOCK_USE, carriedIn("probes", EXPORTED_SITE)],
+    ],
+  ])(
+    "a use of the carrier of both probes beyond their hand-over fails: %s",
+    (_form, body, sites) => {
+      const tree = hostTreeOf({ "src/core/store/process-lock.ts": LOCK_IMPORTS + body });
+      expect(storageHostVerdict(tree, SYNTHETIC_RESIDUE, SYNTHETIC_TRANSFERS)).toEqual({
+        ...NO_HOST_FAULT,
+        movedUses: [
+          "src/core/runtime/process-alive.ts",
+          "src/core/runtime/process-identity.ts",
+        ].map((to) => ({ from: "src/core/store/process-lock.ts", to, sites: sites.toSorted() })),
+      });
+    },
+  );
 
   test("a transfer that host injection retired must leave the list", () => {
     const injected = hostTreeOf({ "src/core/state/state-moves.ts": `export const m = 1;\n` });
