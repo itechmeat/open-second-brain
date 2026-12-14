@@ -52,6 +52,8 @@ export const UNDECLARED = "undeclared";
 export const UNASSIGNED = "unassigned";
 
 const HOST_LAYERS: ReadonlySet<Layer> = new Set(["host", "composition"]);
+/** The layer an importer outside `src/` is judged as when it is not `development`. */
+const OUTSIDE_LAYER: Layer = "composition";
 const TESTS_PREFIX = "tests/";
 const SCRIPTS_PREFIX = "scripts/";
 
@@ -219,6 +221,7 @@ function incomingImporters(
   const cut = new Set(
     inputs.cuts!.tree.entries.filter((entry) => members.has(entry.to)).map((entry) => entry.from),
   );
+  const outsideMayImport = PERMITTED[OUTSIDE_LAYER].has(rowOf(catalogue, name)!.layer);
   let shipped: ReadonlySet<string> | null | undefined;
   const classOf = (from: string): ImporterClass | null => {
     if (moduleOf.get(from) === name) return "planned";
@@ -230,7 +233,11 @@ function incomingImporters(
     }
     if (reached.has(from)) return "reachable";
     const owner = moduleOf.get(from);
-    if (cut.has(from) || (owner !== undefined && !mayImport(catalogue, owner, name))) {
+    if (
+      cut.has(from) ||
+      (owner !== undefined && !mayImport(catalogue, owner, name)) ||
+      (!from.startsWith(SOURCE_PREFIX) && !outsideMayImport)
+    ) {
       return "forbidden";
     }
     return "eligible";

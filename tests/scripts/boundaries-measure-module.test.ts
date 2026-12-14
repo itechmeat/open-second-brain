@@ -17,8 +17,9 @@ const ANY_CLAIMS = "a module claims this file and the import uses its door";
  * declared), `core/hostrow` (host), `core/store` (storage),
  * `core/sessions` (domain, declared, fed by `core/feed` and the flat-root
  * group `sess-*.ts`), `core/web` (host), `core/later` and `core/user`
- * (domain), and `core/ghost` (domain, fed by `core/ghostfeed`, whose root
- * does not exist, with a C2 entry). `core/loose` is planned for no module.
+ * (domain), `core/ghost` (domain, fed by `core/ghostfeed`, whose root
+ * does not exist, with a C2 entry) and `cli` (composition, imported by a
+ * hook). `core/loose` is planned for no module.
  */
 const TREE: Readonly<Record<string, string>> = {
   "docs/module-catalogue.json": catalogue(
@@ -36,6 +37,7 @@ const TREE: Readonly<Record<string, string>> = {
     { name: "core/later", layer: "domain" },
     { name: "core/user", layer: "domain" },
     { name: "core/ghost", layer: "domain", units: ["core/ghostfeed"] },
+    { name: "cli", layer: "composition" },
   ),
   "package-files.txt": `# Maximum packed size: 1 bytes\n# Maximum unpacked size: 1 bytes\nhooks/h.ts\n`,
   "src/core/fs/module.json": declaration("kernel"),
@@ -72,9 +74,11 @@ const TREE: Readonly<Record<string, string>> = {
   "src/core/loose/u.ts": `import { open } from "../sessions/open.ts";\nexport const lu = open;\n`,
   "src/core/loose/v.ts": `import { open } from "../sessions/index.ts";\nexport const lv = open;\n`,
   "src/core/ghostfeed/g.ts": `export const g = Number(process.env.G);\n`,
+  "src/cli/c.ts": `export const c = 1;\n`,
   "tests/s.test.ts": `import { secret } from "../src/core/sessions/open.ts";\nexport const t = secret;\n`,
   "scripts/dev.ts": `import { devOnly } from "../src/core/sessions/open.ts";\nexport const d = devOnly;\n`,
   "hooks/h.ts": `import { open } from "../src/core/sessions/open.ts";\nexport const hk = open;\n`,
+  "hooks/hc.ts": `import { c } from "../src/cli/c.ts";\nexport const hc = c;\n`,
 };
 
 /** The cut list line that names the edge of `src/core/loose/u.ts` into the module. */
@@ -183,6 +187,14 @@ describe("the listing of one module", () => {
     expect(result.code).toBe(0);
     expect(result.stdout).toBe(
       "planned src/core/ghostfeed/g.ts\ncarried C2 src/core/ghostfeed/g.ts\nlevel undeclared\n",
+    );
+  });
+
+  test("an importer outside src/ is judged as composition, which may not import composition", () => {
+    const result = measure(ROOT, "--module", "cli");
+    expect(result.code).toBe(0);
+    expect(result.stdout).toBe(
+      "file src/cli/c.ts\nincoming hooks/hc.ts src/cli/c.ts value forbidden\nlevel undeclared\n",
     );
   });
 
