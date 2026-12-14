@@ -53,6 +53,10 @@ function git(root: string, args: ReadonlyArray<string>): void {
 function repo(files: Record<string, string>): string {
   const root = tree({ ...files, "package.json": "{}\n" });
   git(root, ["init", "-q"]);
+  // The base tree verify writes with git checkout-index follows the
+  // repository's configuration; Git for Windows sets core.autocrlf=true
+  // system-wide, which would write CRLF where the fixture wrote LF.
+  git(root, ["config", "core.autocrlf", "false"]);
   git(root, ["add", "-A"]);
   git(root, ["commit", "-qm", "base"]);
   return root;
