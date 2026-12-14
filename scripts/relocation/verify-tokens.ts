@@ -206,9 +206,24 @@ export function lineDiff(path: string, baseText: string, headText: string): stri
   return lines.join("\n");
 }
 
-export function multisetEqual(a: string, b: string): boolean {
+function multisetEqual(a: string, b: string): boolean {
   const left = a.split("\n").toSorted(compareCodeUnits);
   const right = b.split("\n").toSorted(compareCodeUnits);
+  return left.length === right.length && left.every((line, index) => line === right[index]);
+}
+
+/**
+ * Whether `head` is `mapped` with only its keyed entries re-sorted: the
+ * same multiset of lines, and the lines that name none of `keys` in the
+ * same order. A registry ordered by path moves only the entries of the
+ * moved files; any other reordering is a change of the code.
+ */
+export function registryEqual(mapped: string, head: string, keys: ReadonlySet<string>): boolean {
+  if (!multisetEqual(mapped, head)) return false;
+  const unkeyed = (text: string): string[] =>
+    text.split("\n").filter((line) => ![...keys].some((key) => line.includes(key)));
+  const left = unkeyed(mapped);
+  const right = unkeyed(head);
   return left.length === right.length && left.every((line, index) => line === right[index]);
 }
 

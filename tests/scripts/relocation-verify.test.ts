@@ -158,6 +158,16 @@ describe("verify accepts a direct relocation", () => {
     expect(classCount(second, "change")).toBe(1);
   });
 
+  test("a report outside the change folder is no unexplained file on a second run", () => {
+    const root = repo(baseTree());
+    direct(root);
+    const reportPath = join(root, "equivalence.json");
+    expect(verify(root, MOVES, ["--report", reportPath]).exitCode).toBe(0);
+    const second = verify(root, MOVES, ["--report", reportPath]);
+    expect(second.report.refusals).toEqual([]);
+    expect(second.exitCode).toBe(0);
+  });
+
   test("the report as text and as JSON", () => {
     const root = repo(baseTree());
     direct(root);
@@ -282,6 +292,40 @@ describe("verify negative controls", () => {
     const result = verify(root);
     expect(result.exitCode).toBe(1);
     expect(codes(result)).toContain("registry");
+  });
+
+  test("a report that would overwrite the plan file", () => {
+    const root = repo(baseTree());
+    direct(root);
+    const plan = planFile(MOVES);
+    const planText = readFileSync(plan, "utf8");
+    const result = relocate(
+      ["verify", "--plan", plan, "--base", "HEAD", "--root", root, "--report", plan],
+      root,
+    );
+    expect(result.exitCode).toBe(2);
+    expect(codes(result)).toContain("usage");
+    expect(readFileSync(plan, "utf8")).toBe(planText);
+  });
+
+  test("a destination that git ignores", () => {
+    const root = repo({ ...baseTree(), ".gitignore": "src/core/new/data.txt\n" });
+    direct(root);
+    const result = verify(root);
+    expect(result.exitCode).toBe(1);
+    expect(codes(result)).toContain("resource");
+  });
+
+  test("two swapped statements that name no moved path", () => {
+    const root = repo({
+      ...baseTree(),
+      "src/cli/list.ts": "export const xs: number[] = [];\nxs.push(1);\nxs.push(2);\n",
+    });
+    direct(root);
+    write(root, "src/cli/list.ts", "export const xs: number[] = [];\nxs.push(2);\nxs.push(1);\n");
+    const result = verify(root);
+    expect(result.exitCode).toBe(1);
+    expect(codes(result)).toContain("importer");
   });
 
   test("an unexplained file", () => {

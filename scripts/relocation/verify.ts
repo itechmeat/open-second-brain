@@ -9,7 +9,7 @@
  */
 
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
-import { dirname, isAbsolute, join, relative, sep } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import ts from "typescript";
 
 import { readCatalogue, CATALOGUE_PATH } from "../boundaries/catalogue.ts";
@@ -41,7 +41,7 @@ import {
   compareDeclared,
   isSubMultiset,
   lineDiff,
-  multisetEqual,
+  registryEqual,
   specifierSpans,
   tokensEqual,
   type HeadContext,
@@ -356,7 +356,7 @@ function compareTrees(
     handled.add(move.to);
     leftAtOldPath("moved", move);
     const baseBytes = readBytes(baseDir, move.from);
-    const headBytes = readBytes(headRoot, move.to);
+    const headBytes = headInventory.has(move.to) ? readBytes(headRoot, move.to) : null;
     if (baseBytes === null || headBytes === null) {
       finding("moved", move.to, `${move.from} -> ${move.to} is missing on one side`);
       continue;
@@ -382,7 +382,7 @@ function compareTrees(
     handled.add(resource.to);
     leftAtOldPath("resource", resource);
     const baseBytes = readBytes(baseDir, resource.from);
-    const headBytes = readBytes(headRoot, resource.to);
+    const headBytes = headInventory.has(resource.to) ? readBytes(headRoot, resource.to) : null;
     if (baseBytes === null || headBytes === null) {
       finding("resource", resource.to, `${resource.from} -> ${resource.to} is missing on one side`);
     } else if (!sameBytes(baseBytes, headBytes)) {
@@ -400,7 +400,7 @@ function compareTrees(
   let changeSeen = false;
   const union = [...new Set([...baseInventory, ...headInventory])].toSorted(compareCodeUnits);
   for (const path of union) {
-    if (handled.has(path)) continue;
+    if (handled.has(path) || path === selfPath) continue;
     if (isChangePath(path)) {
       changeSeen = true;
       continue;
@@ -452,7 +452,7 @@ function compareTrees(
           count("importer");
         } else if (mappedText(baseText, targetsAll) === headText) {
           count("reference");
-        } else if (multisetEqual(mappedText(baseText, targetsAll), headText)) {
+        } else if (registryEqual(mappedText(baseText, targetsAll), headText, headValues)) {
           count("registry");
         } else {
           count("importer");
@@ -463,7 +463,7 @@ function compareTrees(
       if (isReferenceLocation(path)) {
         const mapped = mappedText(baseText, targetsAll);
         if (mapped === headText) count("reference");
-        else if (multisetEqual(mapped, headText)) count("registry");
+        else if (registryEqual(mapped, headText, headValues)) count("registry");
         else if (isSubMultiset(mapped, headText) || isSubMultiset(headText, mapped)) {
           count("registry");
           finding("registry", path, `${path} lost or gained a line`);
@@ -571,6 +571,30 @@ export function runVerify(options: VerifyOptions): RunResult {
   }
   const plan = read.plan;
   const selfPath = options.reportFile === null ? null : treePath(options.root, options.reportFile);
+  const inputs = new Set([
+    ...plan.moves.flatMap((move) => [move.from, move.to]),
+    ...plan.resources.flatMap((resource) => [resource.from, resource.to]),
+    ...plan.manual.map((entry) => entry.file),
+  ]);
+  if (
+    options.reportFile !== null &&
+    (resolve(options.reportFile) === resolve(options.planFile) ||
+      (selfPath !== null && inputs.has(selfPath)))
+  ) {
+    return {
+      exitCode: EXIT_INPUT,
+      report: {
+        ...emptyReport(plan),
+        refusals: [
+          {
+            from: "",
+            code: "usage",
+            detail: `${options.reportFile} is an input of the verification; name a separate report file`,
+          },
+        ],
+      },
+    };
+  }
   const compared = withRevisionTree(options.root, options.base, (baseDir) => {
     try {
       return compareTrees(baseDir, options.root, plan, selfPath);
