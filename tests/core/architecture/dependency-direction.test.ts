@@ -23,13 +23,30 @@
  * cut of tasks 2.3 and 2.4 of the change, and until it lands each of them
  * must still be one the baseline recorded before the change. A pair
  * without that record is a new one and fails here.
+ *
+ * The diagnostics part (OpenSpec change `decouple-storage-and-diagnostics`,
+ * Part 1, Decisions 3 and 4) adds the rule of the planned doctor owner:
+ * no core file of another owner imports the doctor, in any import form,
+ * and an entry file imports it only through a named composition binding
+ * whose imported names, read from its import declarations, are the
+ * permitted ones. Ownership is the catalogue's, with the doctor's own
+ * files frozen as the design names them, so a reassignment cannot hide a
+ * pair, and an import of a relocation shim is judged by the owner of the
+ * file the shim forwards to. The pairs to the repair driver are reported
+ * raw, and only the bindings of its two public operations may remain.
  */
 
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join, posix, resolve } from "node:path";
+import ts from "typescript";
 
+import { readCatalogue } from "../../../scripts/boundaries/catalogue.ts";
+import type { Finding } from "../../../scripts/boundaries/gate.ts";
 import { buildGraph } from "../../../scripts/boundaries/graph.ts";
+import { plannedModules } from "../../../scripts/boundaries/planned.ts";
+import { validateShims } from "../../../scripts/boundaries/shims.ts";
+import { SourceFactsCollector } from "../../../scripts/boundaries/source-facts.ts";
 import type {
   EdgeKind,
   ImportEdge,
@@ -42,6 +59,7 @@ import {
   sourceUnitLookup,
   unitKind,
 } from "../../../scripts/boundaries/units.ts";
+import { catalogue, shim } from "../../helpers/boundaries-modules-fixture.ts";
 import { BOUNDARIES_TEMP_PREFIX, writeBoundariesTree } from "../../helpers/boundaries-tree.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 
@@ -516,5 +534,855 @@ describe("the direction rule on the source tree", () => {
     expect(remaining.filter((pair) => pair.kinds.length === 0)).toEqual([]);
     const retired = RETIRED_PAIRS.map(underSource);
     expect(remaining.filter((pair) => retired.some((r) => samePair(r, pair)))).toEqual([]);
+  });
+});
+
+// ----- The planned doctor owner (decouple-storage-and-diagnostics, Part 1) ---
+
+/** The planned doctor owner of the catalogue. */
+const DOCTOR_OWNER = "core/brain/doctor";
+
+/** The live repair driver, whose public operations only composition binds. */
+const REPAIR_DRIVER = "src/core/brain/diagnostics.ts";
+
+/**
+ * The names a binding of the repair driver may take: its two public
+ * operations and the types of their options and results.
+ */
+const REPAIR_BINDING_NAMES: ReadonlySet<string> = new Set([
+  "planRepair",
+  "applyRepair",
+  "PlanRepairOptions",
+  "RepairPlan",
+  "ApplyRepairOptions",
+  "RepairOutcome",
+]);
+
+/** The files the design names as the planned doctor owner, frozen against the catalogue. */
+function isPlannedDoctorFile(path: string): boolean {
+  if (path.startsWith("src/core/brain/doctor/") || path.startsWith("src/core/brain/health/")) {
+    return true;
+  }
+  if (path === REPAIR_DRIVER) return true;
+  const rest = path.slice("src/core/brain/".length);
+  return (
+    path.startsWith("src/core/brain/") &&
+    !rest.includes("/") &&
+    rest.startsWith("doctor") &&
+    rest.endsWith(".ts")
+  );
+}
+
+/**
+ * One named composition binding: an entry file that imports the public
+ * check provider or repair operations of one doctor file, and the names
+ * it may import from it, type-only names included.
+ */
+interface Binding extends Pair {
+  readonly names: ReadonlyArray<string>;
+}
+
+/**
+ * The named composition bindings of the doctor on the source tree. Each
+ * file binds the doctor provider beside the command or tool that runs it
+ * and passes narrow operations on; no other entry file imports the
+ * doctor, and no file below the entries does.
+ */
+const DOCTOR_BINDINGS: ReadonlyArray<Binding> = [
+  { from: "src/cli/brain/verbs/doctor.ts", to: "src/core/brain/doctor.ts", names: ["runDoctor"] },
+  {
+    from: "src/cli/brain/verbs/doctor.ts",
+    to: "src/core/brain/doctor-exits.ts",
+    names: ["NO_EXIT_KEY", "noExitReasons"],
+  },
+  {
+    from: "src/cli/brain/verbs/doctor.ts",
+    to: "src/core/brain/doctor/entity-alias-verdicts.ts",
+    names: ["annotateEntityAliasIssues"],
+  },
+  {
+    from: "src/cli/brain/verbs/doctor.ts",
+    to: "src/core/brain/health/remediation.ts",
+    names: ["applyRemediation", "collectDriftedSlugs", "collectWidePermissions", "planRemediation"],
+  },
+  {
+    from: "src/cli/brain/verbs/doctor.ts",
+    to: REPAIR_DRIVER,
+    names: ["applyRepair", "RepairOutcome"],
+  },
+  { from: "src/cli/brain/verbs/explorer.ts", to: "src/core/brain/doctor.ts", names: ["runDoctor"] },
+  { from: "src/cli/brain/verbs/health.ts", to: "src/core/brain/doctor.ts", names: ["runDoctor"] },
+  { from: "src/cli/brain/verbs/status.ts", to: "src/core/brain/doctor.ts", names: ["runDoctor"] },
+  { from: "src/cli/brain/verbs/summary.ts", to: "src/core/brain/doctor.ts", names: ["runDoctor"] },
+  { from: "src/cli/brain/verbs/trigger.ts", to: "src/core/brain/doctor.ts", names: ["runDoctor"] },
+  {
+    from: "src/cli/brain/verbs/vitals.ts",
+    to: "src/core/brain/doctor.ts",
+    names: ["computeSemanticHealth"],
+  },
+  { from: "src/mcp/brain/brief-tools.ts", to: "src/core/brain/doctor.ts", names: ["runDoctor"] },
+  { from: "src/mcp/brain/health-tools.ts", to: "src/core/brain/doctor.ts", names: ["runDoctor"] },
+  {
+    from: "src/mcp/brain/health-tools.ts",
+    to: "src/core/brain/doctor-exits.ts",
+    names: ["NO_EXIT_KEY", "noExitReasons"],
+  },
+  {
+    from: "src/mcp/brain/health-tools.ts",
+    to: "src/core/brain/doctor/entity-alias-verdicts.ts",
+    names: ["annotateEntityAliasIssues"],
+  },
+  {
+    from: "src/mcp/brain/health-tools.ts",
+    to: "src/core/brain/health/reconcile.ts",
+    names: ["foldSemanticHealthVerdict"],
+  },
+  { from: "src/mcp/brain/health-tools.ts", to: REPAIR_DRIVER, names: ["applyRepair"] },
+  {
+    from: "src/mcp/brain/workspace-tools.ts",
+    to: "src/core/brain/doctor.ts",
+    names: ["runDoctor"],
+  },
+];
+
+/**
+ * The pairs to the ISO time parser of `core/brain/health/iso-time.ts`.
+ * The design reads them from the kernel parser `core/text/iso-time.ts`,
+ * which the prerequisite change was to relocate; it withheld that move,
+ * because the `core/text` door exposes only `nearestName` and
+ * `normalizeForDedup`, and a whole-file relocation is no part of this
+ * change. Until the relocation lands each of these pairs must remain
+ * exactly as listed: a new one fails, and so does a listed one that left
+ * without its entry being removed here.
+ */
+const PENDING_ISO_TIME_PAIRS: ReadonlyArray<Pair> = [
+  { from: "src/cli/brain/verbs/health-baseline.ts", to: "src/core/brain/health/iso-time.ts" },
+  { from: "src/cli/brain/verbs/query.ts", to: "src/core/brain/health/iso-time.ts" },
+  { from: "src/core/brain/health-baseline.ts", to: "src/core/brain/health/iso-time.ts" },
+  { from: "src/core/brain/policy/blocks/embeddings.ts", to: "src/core/brain/health/iso-time.ts" },
+  { from: "src/core/brain/policy/blocks/health.ts", to: "src/core/brain/health/iso-time.ts" },
+  { from: "src/core/search/embeddings/sunset.ts", to: "src/core/brain/health/iso-time.ts" },
+  { from: "src/mcp/brain/query-tools.ts", to: "src/core/brain/health/iso-time.ts" },
+];
+
+/**
+ * The seven pairs the first change handed over, with the two type-only
+ * pairs that left with the first of them (design Decision 3, "Rows the
+ * first change handed over"). Written relative to `src/`, like
+ * {@link RETIRED_PAIRS}. The pair from `core/brain/retire-siblings.ts` to
+ * `core/brain/near-duplicate.ts` is not here: its import stays and only
+ * its owner changes.
+ */
+const HANDED_OVER_PAIRS: ReadonlyArray<Pair> = [
+  {
+    from: "core/brain/link-graph/orphan-repair.ts",
+    to: "core/brain/doctor/orphan-session-check.ts",
+  },
+  { from: "core/brain/link-graph/orphan-repair.ts", to: "core/brain/doctor/report.ts" },
+  { from: "core/brain/link-graph/orphan-repair.ts", to: "core/brain/doctor/unreadable-path.ts" },
+  { from: "core/brain/page-lint.ts", to: "core/brain/doctor/records.ts" },
+  { from: "core/brain/stale-dependency.ts", to: "core/brain/doctor/records.ts" },
+  { from: "core/brain/observed-use.ts", to: "core/brain/health/contradiction.ts" },
+  { from: "core/brain/tensions.ts", to: "core/brain/health/contradiction.ts" },
+  { from: "core/brain/write-advisory.ts", to: "core/brain/health/contradiction.ts" },
+  { from: "mcp/brain/brief-view-tools.ts", to: "core/brain/diagnostics.ts" },
+];
+
+/**
+ * The explicit ownership corrections of the design, by path: the
+ * original owner and the corrected one. Every other owner is frozen.
+ */
+const OWNERSHIP_CORRECTIONS: ReadonlyArray<{
+  readonly path: string;
+  readonly original: string;
+  readonly corrected: string;
+}> = [
+  { path: "src/core/brain/near-duplicate.ts", original: "core/search", corrected: "core/text" },
+];
+
+/** The name an import declaration takes when it binds no name of its own. */
+const WHOLE_MODULE = "*";
+const SIDE_EFFECT = "(side effect)";
+
+/** One name a file imports from one target, with whether it is a type-only name. */
+interface ImportedName {
+  readonly target: string;
+  readonly name: string;
+  readonly typeOnly: boolean;
+}
+
+/**
+ * The repository path a relative specifier of `from` names, with Windows
+ * separators read as forward slashes, or `null` for a package.
+ */
+function specifierTarget(from: string, specifier: string): string | null {
+  const spelled = specifier.replaceAll("\\", "/");
+  if (!spelled.startsWith("./") && !spelled.startsWith("../")) return null;
+  return posix.normalize(posix.join(posix.dirname(from), spelled));
+}
+
+/**
+ * Every name the file at `path` imports, read from its import
+ * declarations: named imports and re-exports by their exported name,
+ * type-only names included; a default as `default`; a namespace, an
+ * `export *`, a dynamic import and an unqualified import type as
+ * {@link WHOLE_MODULE}; a side-effect import as {@link SIDE_EFFECT}.
+ */
+function importedNames(path: string, source: ts.SourceFile): ImportedName[] {
+  const out: ImportedName[] = [];
+  const add = (specifier: ts.Expression | undefined, name: string, typeOnly: boolean): void => {
+    if (specifier === undefined || !ts.isStringLiteralLike(specifier)) return;
+    const target = specifierTarget(path, specifier.text);
+    if (target !== null) out.push({ target, name, typeOnly });
+  };
+  const visit = (node: ts.Node): void => {
+    if (ts.isImportDeclaration(node)) {
+      const clause = node.importClause;
+      if (clause === undefined) add(node.moduleSpecifier, SIDE_EFFECT, false);
+      else {
+        if (clause.name !== undefined) add(node.moduleSpecifier, "default", clause.isTypeOnly);
+        const bindings = clause.namedBindings;
+        if (bindings !== undefined && ts.isNamespaceImport(bindings)) {
+          add(node.moduleSpecifier, WHOLE_MODULE, clause.isTypeOnly);
+        } else if (bindings !== undefined) {
+          for (const element of bindings.elements) {
+            const name = (element.propertyName ?? element.name).text;
+            add(node.moduleSpecifier, name, clause.isTypeOnly || element.isTypeOnly);
+          }
+        }
+      }
+    } else if (ts.isExportDeclaration(node) && node.moduleSpecifier !== undefined) {
+      const clause = node.exportClause;
+      if (clause === undefined || ts.isNamespaceExport(clause)) {
+        add(node.moduleSpecifier, WHOLE_MODULE, node.isTypeOnly);
+      } else {
+        for (const element of clause.elements) {
+          const name = (element.propertyName ?? element.name).text;
+          add(node.moduleSpecifier, name, node.isTypeOnly || element.isTypeOnly);
+        }
+      }
+    } else if (
+      ts.isCallExpression(node) &&
+      node.expression.kind === ts.SyntaxKind.ImportKeyword &&
+      node.arguments.length > 0
+    ) {
+      add(node.arguments[0], WHOLE_MODULE, false);
+    } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
+      const qualifier = node.qualifier;
+      const name =
+        qualifier === undefined
+          ? WHOLE_MODULE
+          : ts.isIdentifier(qualifier)
+            ? qualifier.text
+            : leftmostName(qualifier);
+      add(node.argument.literal as ts.Expression, name, true);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return out;
+}
+
+function leftmostName(name: ts.QualifiedName): string {
+  let left: ts.EntityName = name;
+  while (ts.isQualifiedName(left)) left = left.left;
+  return left.text;
+}
+
+/** A source tree read the way the doctor rule needs it. */
+interface DoctorTree {
+  readonly graph: ModuleGraph;
+  /** The planned owner of a source file under the catalogue, if any. */
+  readonly ownerOf: (path: string) => string | undefined;
+  /** Validated relocation shims, each with the file it forwards to. */
+  readonly shims: ReadonlyMap<string, string>;
+  /** The names `from` imports from `to`. */
+  readonly namesOf: (from: string, to: string) => ReadonlyArray<ImportedName>;
+}
+
+/** Read the tree below `root`: its graph, its catalogue owners, its shims and its imported names. */
+function doctorTree(root: string): DoctorTree {
+  const collector = new SourceFactsCollector();
+  const declarations = new Map<string, ImportedName[]>();
+  const graph = buildGraph(root, {
+    visit: (path, source, text) => {
+      collector.visit(path, source, text);
+      if (path.startsWith(SOURCE_PREFIX)) declarations.set(path, importedNames(path, source));
+    },
+  });
+  const read = readCatalogue(root);
+  if ("error" in read) throw new Error(`the catalogue cannot be read: ${read.error}`);
+  const { moduleOf } = plannedModules(graph, read.catalogue);
+  const findings: Finding[] = [];
+  const shims = validateShims(root, graph, collector.facts, null, findings);
+  if (findings.length > 0) throw new Error(`malformed shims: ${JSON.stringify(findings)}`);
+  return {
+    graph,
+    ownerOf: (path) => moduleOf.get(path),
+    shims,
+    namesOf: (from, to) => (declarations.get(from) ?? []).filter((name) => name.target === to),
+  };
+}
+
+/** A pair the doctor rule rejects, in the form a failure is read in. */
+interface DoctorRejected extends Pair {
+  /** The file the import resolves to after following a validated shim. */
+  readonly effective: string;
+  /** The owner of the importer and the effective owner of the target. */
+  readonly importerOwner: string | null;
+  readonly targetOwner: string;
+  readonly kinds: ReadonlyArray<EdgeKind>;
+  /** The names the importer takes from the target that no binding permits. */
+  readonly names: ReadonlyArray<string>;
+}
+
+interface DoctorReport {
+  /** Pairs from a file of another owner into the doctor that no binding permits. */
+  readonly rejected: ReadonlyArray<DoctorRejected>;
+  /** Every pair whose target is the repair driver, raw. */
+  readonly signals: ReadonlyArray<Pair>;
+  /** Pairs to the repair driver other than bindings of its public operations. */
+  readonly forbiddenSignals: ReadonlyArray<Pair>;
+  /** Bindings no import uses any more: each must leave the list. */
+  readonly unusedBindings: ReadonlyArray<Pair>;
+  /**
+   * The forwarding edges of validated shims, listed apart: a shim has no
+   * implementation of its own, and each of its importers is followed to
+   * the file it forwards to and judged there.
+   */
+  readonly shimForwards: ReadonlyArray<Pair>;
+}
+
+/**
+ * The doctor rule over `tree`: every edge from a file whose owner is not
+ * the planned doctor owner to a file the doctor owns, after following a
+ * validated shim, is rejected unless its importer is an entry file and
+ * the pair is a listed binding whose imported names the binding permits.
+ * `ownerOf` overrides the tree's owners, for the original mapping.
+ */
+function doctorDirections(
+  tree: DoctorTree,
+  bindings: ReadonlyArray<Binding>,
+  ownerOf: (path: string) => string | undefined = tree.ownerOf,
+): DoctorReport {
+  const rejected: DoctorRejected[] = [];
+  const signals: Pair[] = [];
+  const forbiddenSignals: Pair[] = [];
+  const used: Pair[] = [];
+  const shimForwards: Pair[] = [];
+  for (const edge of tree.graph.edges) {
+    if (edge.external) continue;
+    if (tree.shims.has(edge.from)) {
+      shimForwards.push({ from: edge.from, to: edge.to });
+      continue;
+    }
+    const effective = tree.shims.get(edge.to) ?? edge.to;
+    if (effective === REPAIR_DRIVER) {
+      signals.push({ from: edge.from, to: edge.to });
+      const names = tree.namesOf(edge.from, edge.to).map((name) => name.name);
+      const repairOnly =
+        names.length > 0 &&
+        names.every((name) => REPAIR_BINDING_NAMES.has(name)) &&
+        bindings.some((binding) => samePair(binding, edge));
+      if (!repairOnly && ownerOf(edge.from) !== DOCTOR_OWNER) {
+        forbiddenSignals.push({ from: edge.from, to: edge.to });
+      }
+    }
+    const targetOwner = ownerOf(effective);
+    const importerOwner = ownerOf(edge.from) ?? null;
+    if (targetOwner !== DOCTOR_OWNER || importerOwner === DOCTOR_OWNER) continue;
+    const names = tree.namesOf(edge.from, edge.to);
+    const binding = bindings.find((candidate) => samePair(candidate, edge));
+    const fromEntry = !isCorePath(edge.from);
+    const extra = names
+      .map((name) => name.name)
+      .filter((name) => binding === undefined || !binding.names.includes(name));
+    if (fromEntry && binding !== undefined && names.length > 0 && extra.length === 0) {
+      used.push({ from: edge.from, to: edge.to });
+      continue;
+    }
+    rejected.push({
+      from: edge.from,
+      to: edge.to,
+      effective,
+      importerOwner,
+      targetOwner,
+      kinds: edge.kinds,
+      names: [...new Set(extra.length > 0 ? extra : names.map((name) => name.name))],
+    });
+  }
+  const unusedBindings = bindings
+    .filter((binding) => !used.some((seen) => samePair(seen, binding)))
+    .map(({ from, to }) => ({ from, to }));
+  return { rejected, signals, forbiddenSignals, unusedBindings, shimForwards };
+}
+
+/**
+ * The owner of every file under the original mapping: the corrected
+ * catalogue with each explicit correction undone.
+ */
+function originalOwners(tree: DoctorTree): (path: string) => string | undefined {
+  return (path) =>
+    OWNERSHIP_CORRECTIONS.find((correction) => correction.path === path)?.original ??
+    tree.ownerOf(path);
+}
+
+/** Files the catalogue gives the doctor that the design does not, and the reverse. */
+function doctorOwnershipDrift(tree: DoctorTree): ReadonlyArray<string> {
+  return tree.graph.files
+    .map((file) => file.path)
+    .filter((path) => (tree.ownerOf(path) === DOCTOR_OWNER) !== isPlannedDoctorFile(path));
+}
+
+/** A small catalogue for synthetic trees: kernel text, policy, delivery, the doctor and the entries. */
+const DOCTOR_CATALOGUE = catalogue(
+  { name: "core/text", layer: "kernel", groups: ["core/brain/similarity.ts"] },
+  { name: "core/brain/policy", layer: "domain", units: ["core/brain/policy"] },
+  { name: "core/rules", layer: "domain", units: ["core/brain/lifecycle"] },
+  {
+    name: "core/delivery",
+    layer: "domain",
+    units: ["core/brain/render"],
+    groups: ["core/brain/digest.ts"],
+  },
+  {
+    name: DOCTOR_OWNER,
+    layer: "domain",
+    units: ["core/brain/doctor", "core/brain/health"],
+    groups: ["core/brain/doctor*.ts", "core/brain/diagnostics.ts"],
+  },
+  { name: "cli", layer: "composition", units: ["cli"] },
+  { name: "mcp", layer: "composition", units: ["mcp"] },
+);
+
+/** A tree with a doctor provider, a check, the repair driver, a lower fact file and two entries. */
+const DOCTOR_FILES: Record<string, string> = {
+  "docs/module-catalogue.json": DOCTOR_CATALOGUE,
+  "src/core/brain/doctor.ts":
+    `import { check } from "./doctor/check.ts";\n` +
+    `import { fact } from "./policy/fact.ts";\n` +
+    `export const runDoctor = () => [check, fact];\n` +
+    `export const privateHelper = 1;\n` +
+    `export type DoctorReport = { readonly n: number };\n`,
+  "src/core/brain/doctor/check.ts": `export const check = 1;\nexport type Finding = 1;\n`,
+  "src/core/brain/diagnostics.ts":
+    `export const applyRepair = 1;\nexport const planRepair = 1;\n` +
+    `export type RepairOutcome = 1;\nexport const doctorIssueRefs = 1;\n`,
+  "src/core/brain/policy/fact.ts": `export const fact = 1;\n`,
+  "src/core/brain/lifecycle/history.ts": `export const history = 1;\n`,
+  "src/core/brain/similarity.ts": `export const jaccard = 1;\n`,
+  "src/cli/verbs/doctor.ts":
+    `import { runDoctor } from "../../core/brain/doctor.ts";\n` +
+    `import { applyRepair, type RepairOutcome } from "../../core/brain/diagnostics.ts";\n` +
+    `export const verb = [runDoctor, applyRepair];\nexport type V = RepairOutcome;\n`,
+  "src/mcp/tools.ts": `export const tools = 1;\n`,
+};
+
+/** The bindings of {@link DOCTOR_FILES}. */
+const SYNTHETIC_BINDINGS: ReadonlyArray<Binding> = [
+  { from: "src/cli/verbs/doctor.ts", to: "src/core/brain/doctor.ts", names: ["runDoctor"] },
+  {
+    from: "src/cli/verbs/doctor.ts",
+    to: "src/core/brain/diagnostics.ts",
+    names: ["applyRepair", "RepairOutcome"],
+  },
+];
+
+function doctorTreeOf(files: Record<string, string>): DoctorTree {
+  const root = mkTemp(BOUNDARIES_TEMP_PREFIX);
+  writeBoundariesTree(root, { ...DOCTOR_FILES, ...files });
+  return doctorTree(root);
+}
+
+/** The rejected pairs of a report, by importer, target, kinds and names. */
+function rejectedPairs(report: DoctorReport): Array<Pair & { kinds: ReadonlyArray<EdgeKind> }> {
+  return report.rejected.map(({ from, to, kinds }) => ({ from, to, kinds }));
+}
+
+describe("the doctor rule on synthetic trees", () => {
+  test("the provider, its check, its lower fact and the two bindings pass", () => {
+    const tree = doctorTreeOf({});
+    expect(tree.graph.errors).toEqual([]);
+    expect(doctorDirections(tree, SYNTHETIC_BINDINGS)).toEqual({
+      rejected: [],
+      signals: [{ from: "src/cli/verbs/doctor.ts", to: "src/core/brain/diagnostics.ts" }],
+      forbiddenSignals: [],
+      unusedBindings: [],
+      shimForwards: [],
+    });
+  });
+
+  test.each<[string, string, ReadonlyArray<EdgeKind>, ReadonlyArray<string>]>([
+    ["a value import", `import { check } from "./doctor/check.ts";`, ["value"], ["check"]],
+    [
+      "a whole type import",
+      `import type { Finding } from "./doctor/check.ts";`,
+      ["type"],
+      ["Finding"],
+    ],
+    [
+      "a type-position import",
+      `import { type Finding } from "./doctor/check.ts";`,
+      ["value"],
+      ["Finding"],
+    ],
+    ["a side-effect import", `import "./doctor/check.ts";`, ["value"], [SIDE_EFFECT]],
+    ["a re-export", `export { check } from "./doctor/check.ts";`, ["value"], ["check"]],
+    [
+      "a literal dynamic import",
+      `export const load = () => import("./doctor/check.ts");`,
+      ["dynamic"],
+      [WHOLE_MODULE],
+    ],
+    [
+      "an import type",
+      `export type R = import("./doctor.ts").DoctorReport;`,
+      ["type"],
+      ["DoctorReport"],
+    ],
+  ])("a feature reaching a doctor internal through %s is rejected", (_form, text, kinds, names) => {
+    const report = doctorDirections(
+      doctorTreeOf({ "src/core/brain/digest.ts": text }),
+      SYNTHETIC_BINDINGS,
+    );
+    expect(report.rejected).toEqual([
+      {
+        from: "src/core/brain/digest.ts",
+        to: text.includes("doctor.ts")
+          ? "src/core/brain/doctor.ts"
+          : "src/core/brain/doctor/check.ts",
+        effective: text.includes("doctor.ts")
+          ? "src/core/brain/doctor.ts"
+          : "src/core/brain/doctor/check.ts",
+        importerOwner: "core/delivery",
+        targetOwner: DOCTOR_OWNER,
+        kinds,
+        names,
+      },
+    ]);
+  });
+
+  test("an unauthorised repair binding from an entry is rejected and reported as a forbidden signal", () => {
+    const report = doctorDirections(
+      doctorTreeOf({
+        "src/mcp/repair.ts": `import { applyRepair } from "../core/brain/diagnostics.ts";\nexport const r = applyRepair;\n`,
+      }),
+      SYNTHETIC_BINDINGS,
+    );
+    expect(rejectedPairs(report)).toEqual([
+      { from: "src/mcp/repair.ts", to: "src/core/brain/diagnostics.ts", kinds: ["value"] },
+    ]);
+    expect(report.forbiddenSignals).toEqual([
+      { from: "src/mcp/repair.ts", to: "src/core/brain/diagnostics.ts" },
+    ]);
+  });
+
+  test("a downward import of the doctor and an import inside it are not pairs of the rule", () => {
+    const report = doctorDirections(
+      doctorTreeOf({
+        "src/core/brain/doctor/lower.ts": `import { history } from "../lifecycle/history.ts";\nexport const lower = history;\n`,
+        "src/core/brain/health/inner.ts": `import { check } from "../doctor/check.ts";\nexport const inner = check;\n`,
+      }),
+      SYNTHETIC_BINDINGS,
+    );
+    expect(report.rejected).toEqual([]);
+  });
+
+  test("an import of a recognised shim is judged by the owner of the file it forwards to", () => {
+    const tree = doctorTreeOf({
+      "src/core/brain/policy/old-check.ts": shim("../doctor/check.ts"),
+      "src/core/brain/digest.ts": `import { check } from "./policy/old-check.ts";\nexport const d = check;\n`,
+      "src/core/brain/health/old-history.ts": shim("../lifecycle/history.ts"),
+      "src/core/brain/render/view.ts": `import { history } from "../health/old-history.ts";\nexport const v = history;\n`,
+    });
+    expect(tree.shims.get("src/core/brain/policy/old-check.ts")).toBe(
+      "src/core/brain/doctor/check.ts",
+    );
+    const report = doctorDirections(tree, SYNTHETIC_BINDINGS);
+    expect(report.rejected.map(({ from, to, effective }) => ({ from, to, effective }))).toEqual([
+      {
+        from: "src/core/brain/digest.ts",
+        to: "src/core/brain/policy/old-check.ts",
+        effective: "src/core/brain/doctor/check.ts",
+      },
+    ]);
+    expect(report.shimForwards).toEqual([
+      { from: "src/core/brain/health/old-history.ts", to: "src/core/brain/lifecycle/history.ts" },
+      { from: "src/core/brain/policy/old-check.ts", to: "src/core/brain/doctor/check.ts" },
+    ]);
+  });
+
+  test("an intermediate forwarding export is rejected at the forwarding file", () => {
+    const report = doctorDirections(
+      doctorTreeOf({
+        "src/core/brain/policy/forward.ts": `export { check } from "../doctor/check.ts";\n`,
+        "src/core/brain/digest.ts": `import { check } from "./policy/forward.ts";\nexport const d = check;\n`,
+      }),
+      SYNTHETIC_BINDINGS,
+    );
+    expect(rejectedPairs(report)).toEqual([
+      {
+        from: "src/core/brain/policy/forward.ts",
+        to: "src/core/brain/doctor/check.ts",
+        kinds: ["value"],
+      },
+    ]);
+  });
+
+  test("a forwarded repair operation from an entry fails the binding", () => {
+    const report = doctorDirections(
+      doctorTreeOf({
+        "src/cli/forward.ts": `export { applyRepair } from "../core/brain/diagnostics.ts";\n`,
+      }),
+      SYNTHETIC_BINDINGS,
+    );
+    expect(report.forbiddenSignals).toEqual([
+      { from: "src/cli/forward.ts", to: "src/core/brain/diagnostics.ts" },
+    ]);
+  });
+
+  test("a wrong-case or missing doctor target is an extraction error, a correct one an edge", () => {
+    const wrong = doctorTreeOf({
+      "src/core/brain/digest.ts": `import { check } from "./doctor/Check.ts";\n`,
+    });
+    expect(wrong.graph.errors.map(({ code, file, detail }) => ({ code, file, detail }))).toEqual([
+      { code: "unresolved", file: "src/core/brain/digest.ts", detail: "./doctor/Check.ts" },
+    ]);
+    const missing = doctorTreeOf({
+      "src/core/brain/digest.ts": `import { check } from "./doctor/absent.ts";\n`,
+    });
+    expect(missing.graph.errors.map(({ code }) => code)).toEqual(["unresolved"]);
+    const right = doctorTreeOf({
+      "src/core/brain/digest.ts": `import { check } from "./doctor/check.ts";\n`,
+    });
+    expect(right.graph.errors).toEqual([]);
+    expect(doctorDirections(right, SYNTHETIC_BINDINGS).rejected).toHaveLength(1);
+  });
+
+  test("a doctor specifier with Windows separators is reported, never read as a package", () => {
+    const tree = doctorTreeOf({
+      "src/core/brain/digest.ts": `import { check } from ".\\\\doctor\\\\check.ts";\n`,
+    });
+    const report = entryDirections(tree.graph, []);
+    expect(report.unresolvedRelative).toEqual([
+      { from: "src/core/brain/digest.ts", to: ".\\doctor\\check.ts" },
+    ]);
+    expect(specifierTarget("src/core/brain/digest.ts", ".\\doctor\\check.ts")).toBe(
+      "src/core/brain/doctor/check.ts",
+    );
+  });
+
+  test("replacing two forbidden doctor pairs by one new pair still fails, though the total falls", () => {
+    const before = doctorDirections(
+      doctorTreeOf({
+        "src/core/brain/digest.ts": `import { check } from "./doctor/check.ts";\n`,
+        "src/core/brain/policy/rule.ts": `import { runDoctor } from "../doctor.ts";\n`,
+      }),
+      SYNTHETIC_BINDINGS,
+    );
+    const after = doctorDirections(
+      doctorTreeOf({
+        "src/core/brain/render/view.ts": `import { check } from "../doctor/check.ts";\n`,
+      }),
+      SYNTHETIC_BINDINGS,
+    );
+    expect(after.rejected.length).toBeLessThan(before.rejected.length);
+    expect(rejectedPairs(after)).toEqual([
+      {
+        from: "src/core/brain/render/view.ts",
+        to: "src/core/brain/doctor/check.ts",
+        kinds: ["value"],
+      },
+    ]);
+  });
+});
+
+describe("the named composition bindings on synthetic trees", () => {
+  test("a binding passes with its permitted names, type-only names included", () => {
+    const tree = doctorTreeOf({});
+    expect(tree.namesOf("src/cli/verbs/doctor.ts", "src/core/brain/diagnostics.ts")).toEqual([
+      { target: "src/core/brain/diagnostics.ts", name: "applyRepair", typeOnly: false },
+      { target: "src/core/brain/diagnostics.ts", name: "RepairOutcome", typeOnly: true },
+    ]);
+    expect(doctorDirections(tree, SYNTHETIC_BINDINGS).rejected).toEqual([]);
+  });
+
+  test("a private symbol of a permitted target fails, though the pair is permitted", () => {
+    const report = doctorDirections(
+      doctorTreeOf({
+        "src/cli/verbs/doctor.ts":
+          `import { runDoctor, privateHelper } from "../../core/brain/doctor.ts";\n` +
+          `import { applyRepair, doctorIssueRefs } from "../../core/brain/diagnostics.ts";\n` +
+          `export const verb = [runDoctor, privateHelper, applyRepair, doctorIssueRefs];\n`,
+      }),
+      SYNTHETIC_BINDINGS,
+    );
+    expect(report.rejected.map(({ to, names }) => ({ to, names }))).toEqual([
+      { to: "src/core/brain/diagnostics.ts", names: ["doctorIssueRefs"] },
+      { to: "src/core/brain/doctor.ts", names: ["privateHelper"] },
+    ]);
+    expect(report.forbiddenSignals).toEqual([
+      { from: "src/cli/verbs/doctor.ts", to: "src/core/brain/diagnostics.ts" },
+    ]);
+  });
+
+  test("a whole-module import of a permitted target fails", () => {
+    const report = doctorDirections(
+      doctorTreeOf({
+        "src/cli/verbs/doctor.ts":
+          `import * as doctor from "../../core/brain/doctor.ts";\n` +
+          `import { applyRepair } from "../../core/brain/diagnostics.ts";\n` +
+          `export const verb = [doctor, applyRepair];\n`,
+      }),
+      SYNTHETIC_BINDINGS,
+    );
+    expect(report.rejected.map(({ to, names }) => ({ to, names }))).toEqual([
+      { to: "src/core/brain/doctor.ts", names: [WHOLE_MODULE] },
+    ]);
+  });
+
+  test("the same names bound from a different importer fail", () => {
+    const report = doctorDirections(
+      doctorTreeOf({
+        "src/mcp/tools.ts": `import { runDoctor } from "../core/brain/doctor.ts";\nexport const tools = runDoctor;\n`,
+      }),
+      SYNTHETIC_BINDINGS,
+    );
+    expect(rejectedPairs(report)).toEqual([
+      { from: "src/mcp/tools.ts", to: "src/core/brain/doctor.ts", kinds: ["value"] },
+    ]);
+  });
+
+  test("a binding no import uses is reported for removal", () => {
+    const report = doctorDirections(
+      doctorTreeOf({ "src/cli/verbs/doctor.ts": "export const v = 1;\n" }),
+      SYNTHETIC_BINDINGS,
+    );
+    expect(report.unusedBindings).toEqual(SYNTHETIC_BINDINGS.map(({ from, to }) => ({ from, to })));
+  });
+
+  test("an unrelated ownership reassignment that hides a pair fails the frozen doctor owner", () => {
+    const files = {
+      "src/core/brain/digest.ts": `import { check } from "./doctor/check.ts";\n`,
+      "docs/module-catalogue.json": catalogue(
+        { name: "core/text", layer: "kernel", groups: ["core/brain/similarity.ts"] },
+        { name: "core/brain/policy", layer: "domain", units: ["core/brain/policy"] },
+        { name: "core/rules", layer: "domain", units: ["core/brain/lifecycle"] },
+        { name: "core/delivery", layer: "domain", units: ["core/brain/render"] },
+        {
+          name: DOCTOR_OWNER,
+          layer: "domain",
+          units: ["core/brain/doctor", "core/brain/health"],
+          groups: ["core/brain/doctor*.ts", "core/brain/diagnostics.ts", "core/brain/digest.ts"],
+        },
+        { name: "cli", layer: "composition", units: ["cli"] },
+        { name: "mcp", layer: "composition", units: ["mcp"] },
+      ),
+    };
+    const tree = doctorTreeOf(files);
+    expect(doctorDirections(tree, SYNTHETIC_BINDINGS).rejected).toEqual([]);
+    expect(doctorOwnershipDrift(tree)).toEqual(["src/core/brain/digest.ts"]);
+    expect(doctorOwnershipDrift(doctorTreeOf({}))).toEqual([]);
+  });
+});
+
+/** Whether a pair is one of {@link PENDING_ISO_TIME_PAIRS}. */
+function pendingIsoTimePair(pair: Pair): boolean {
+  return PENDING_ISO_TIME_PAIRS.some((listed) => samePair(listed, pair));
+}
+
+/** Pairs in the order of their importers. */
+function byImporter(a: Pair, b: Pair): number {
+  return a.from < b.from ? -1 : a.from > b.from ? 1 : 0;
+}
+
+/** The doctor tree of the repository, read once for every test below. */
+const sourceDoctorTree = doctorTree(ROOT);
+
+describe("the doctor rule on the source tree", () => {
+  const report = doctorDirections(sourceDoctorTree, DOCTOR_BINDINGS);
+
+  test("the catalogue gives the doctor exactly the files the design names", () => {
+    expect(doctorOwnershipDrift(sourceDoctorTree)).toEqual([]);
+  });
+
+  test("no file of another owner imports the doctor outside a named binding", () => {
+    expect(report.rejected.filter((pair) => !pendingIsoTimePair(pair))).toEqual([]);
+  });
+
+  test("the pairs to the ISO time parser remain exactly as listed until its relocation", () => {
+    expect(
+      report.rejected
+        .filter(pendingIsoTimePair)
+        .map(({ from, to }) => ({ from, to }))
+        .toSorted(byImporter),
+    ).toEqual(PENDING_ISO_TIME_PAIRS.map(({ from, to }) => ({ from, to })).toSorted(byImporter));
+  });
+
+  test("every binding is used, and no import beside it names anything else", () => {
+    expect(report.unusedBindings).toEqual([]);
+  });
+
+  test("the pairs to the repair driver are the bindings of its public operations alone", () => {
+    expect(report.signals).toEqual([
+      { from: "src/cli/brain/verbs/doctor.ts", to: REPAIR_DRIVER },
+      { from: "src/mcp/brain/health-tools.ts", to: REPAIR_DRIVER },
+    ]);
+    expect(report.forbiddenSignals).toEqual([]);
+    expect(
+      sourceDoctorTree.namesOf("src/mcp/brain/health-tools.ts", REPAIR_DRIVER).map((n) => n.name),
+    ).toEqual(["applyRepair"]);
+  });
+
+  test("the original and the corrected mapping give the doctor rule the same answer", () => {
+    expect(
+      doctorDirections(sourceDoctorTree, DOCTOR_BINDINGS, originalOwners(sourceDoctorTree)),
+    ).toEqual(report);
+  });
+
+  test("no doctor file forwards the repair driver or another owner's implementation", () => {
+    const forwarders = sourceDoctorTree.graph.edges.filter(
+      (edge) =>
+        !edge.external &&
+        isPlannedDoctorFile(edge.from) &&
+        !sourceDoctorTree.shims.has(edge.from) &&
+        edge.forms.includes("re-export") &&
+        (edge.to === REPAIR_DRIVER || sourceDoctorTree.ownerOf(edge.to) !== DOCTOR_OWNER),
+    );
+    expect(forwarders.map(({ from, to }) => ({ from, to }))).toEqual([]);
+  });
+
+  test("the dormant relocation shims among the doctor's files are listed apart, and nothing imports them", () => {
+    const dormant = [...sourceDoctorTree.shims.keys()].filter(isPlannedDoctorFile);
+    expect(dormant).toEqual(["src/core/brain/health/edit-history.ts"]);
+    const importers = sourceDoctorTree.graph.edges.filter(
+      (edge) => !edge.external && dormant.includes(edge.to),
+    );
+    expect(importers.map(({ from, to }) => ({ from, to }))).toEqual([]);
+  });
+
+  test("none of the nine handed-over pairs is back, in any import form", () => {
+    expect(HANDED_OVER_PAIRS).toHaveLength(9);
+    expect(retiredPairsPresent(sourceDoctorTree.graph, HANDED_OVER_PAIRS)).toEqual([]);
+  });
+
+  test("the near-duplicate scorer imports nothing outside core/text, under either mapping", () => {
+    const scorer = "src/core/brain/near-duplicate.ts";
+    const targets = sourceDoctorTree.graph.edges
+      .filter((edge) => !edge.external && edge.from === scorer)
+      .map((edge) => sourceDoctorTree.ownerOf(edge.to));
+    expect(new Set(targets)).toEqual(new Set(["core/text"]));
+    const original = originalOwners(sourceDoctorTree);
+    const importers = ["src/core/brain/write-advisory.ts", "src/core/brain/retire-siblings.ts"];
+    expect(importers.map((path) => [sourceDoctorTree.ownerOf(path), original(scorer)])).toEqual([
+      ["core/brain/notes", "core/search"],
+      ["core/rules", "core/search"],
+    ]);
+    expect(
+      importers.map((path) => [sourceDoctorTree.ownerOf(path), sourceDoctorTree.ownerOf(scorer)]),
+    ).toEqual([
+      ["core/brain/notes", "core/text"],
+      ["core/rules", "core/text"],
+    ]);
   });
 });
