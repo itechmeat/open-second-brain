@@ -11,7 +11,13 @@ import { join } from "node:path";
 
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import { assertSameTrace, parseItf } from "./itf.ts";
-import { deriveTrace, PROTOCOL_DIR, readManifest, TRACES_DIR } from "./traces.ts";
+import {
+  DERIVE_TEST_TIMEOUT_MS,
+  deriveTrace,
+  PROTOCOL_DIR,
+  readManifest,
+  TRACES_DIR,
+} from "./traces.ts";
 
 const mkTemp = tempDirs();
 const FILE = "restartStamps-witness.itf.json";
@@ -34,21 +40,29 @@ describe("a changed model invalidates a kept trace", () => {
   const kept = parseItf(readFileSync(join(TRACES_DIR, FILE), "utf8"), FILE);
   const actions = kept.states.map((s) => s["mbt::actionTaken"]);
 
-  test("a change of an action the trace takes fails at its first step", async () => {
-    expect(actions[2]).toBe("replace");
-    expect(actions.indexOf("replace")).toBe(2);
-    const dir = modelCopy(
-      "wallAt: env.wall, readAt: me.readBy",
-      "wallAt: env.wall + 1, readAt: me.readBy",
-    );
-    const fresh = parseItf(await deriveTrace(entry, dir), "fresh");
-    expect(() => assertSameTrace(kept, fresh, FILE)).toThrow(/state 2 differs/);
-  });
+  test(
+    "a change of an action the trace takes fails at its first step",
+    async () => {
+      expect(actions[2]).toBe("replace");
+      expect(actions.indexOf("replace")).toBe(2);
+      const dir = modelCopy(
+        "wallAt: env.wall, readAt: me.readBy",
+        "wallAt: env.wall + 1, readAt: me.readBy",
+      );
+      const fresh = parseItf(await deriveTrace(entry, dir), "fresh");
+      expect(() => assertSameTrace(kept, fresh, FILE)).toThrow(/state 2 differs/);
+    },
+    DERIVE_TEST_TIMEOUT_MS,
+  );
 
-  test("a change of an action the trace never takes leaves it valid", async () => {
-    expect(actions).not.toContain("peek");
-    const dir = modelCopy("local: disk.visible, peeked: true", "local: ZERO, peeked: true");
-    const fresh = parseItf(await deriveTrace(entry, dir), "fresh");
-    expect(() => assertSameTrace(kept, fresh, FILE)).not.toThrow();
-  });
+  test(
+    "a change of an action the trace never takes leaves it valid",
+    async () => {
+      expect(actions).not.toContain("peek");
+      const dir = modelCopy("local: disk.visible, peeked: true", "local: ZERO, peeked: true");
+      const fresh = parseItf(await deriveTrace(entry, dir), "fresh");
+      expect(() => assertSameTrace(kept, fresh, FILE)).not.toThrow();
+    },
+    DERIVE_TEST_TIMEOUT_MS,
+  );
 });

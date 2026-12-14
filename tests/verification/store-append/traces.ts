@@ -45,6 +45,12 @@ export const RESERVED_OPTIONS: ReadonlySet<string> = new Set([
 export const PINNED_BACKEND = "--backend=typescript";
 /** How long one derivation may run. */
 export const DERIVE_TIMEOUT_MS = 60_000;
+/**
+ * How long a test that awaits derivations may run: past the kill of a
+ * derivation, so a slow run surfaces as its own refusal and its temporary
+ * directory is removed before the test ends.
+ */
+export const DERIVE_TEST_TIMEOUT_MS = DERIVE_TIMEOUT_MS + 15_000;
 
 /** A refusal of the manifest or of a derivation. */
 export class TraceError extends Error {}
