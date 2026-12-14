@@ -1,8 +1,8 @@
 # Review
 
-Two independent reviews of round 1 read the proposal, design, tasks and both spec deltas against the code of `main` and the designs of the five prerequisite changes. Both returned "changes needed". Each finding below was checked against the code before it was settled. Design Decision 7 gives the reasons where the reviews disagreed or the code argued against a stated fix.
+Two rounds of two independent reviews read the proposal, design, tasks and both spec deltas against the code of `main` and the designs of the five prerequisite changes. All four returned "changes needed". Each finding below was checked against the code before it was settled. Design Decision 7 gives the reasons where the reviews disagreed or the code argued against a stated fix.
 
-## First review
+## Round 1, first review
 
 | Finding | Disposition | Changed artifacts |
 | --- | --- | --- |
@@ -15,7 +15,7 @@ Two independent reviews of round 1 read the proposal, design, tasks and both spe
 | 7. Major: three acceptance rows cannot fail | Applied. The load row uses the reach program against the base and concrete violations for start-up, the store engine door and `node:child_process`. The reference program scans `native/`, honours only `dated` rows for `docs/module-catalogue.md` and exits 1 on a hit. The tool row uses behavioural controls that disable each guard on a temporary copy, in the parts that edit the tool. | `design.md` Decisions 5 and 6, `tasks.md` 1.3 |
 | 8. Minor: reason order, and prefix matching of `--within` | Applied. The order starts with `test-inner` and `form`, since an unsupported form has no names to judge. `--within` matches whole path segments. | `design.md` Decision 3, delta `relocation-tool` |
 
-## Second review
+## Round 1, second review
 
 | Finding | Disposition | Changed artifacts |
 | --- | --- | --- |
@@ -32,6 +32,35 @@ Two independent reviews of round 1 read the proposal, design, tasks and both spe
 | 11. Minor: starting facts the prerequisites already contradict | Applied. At most 16 dormant shims remain, `cut-remaining-cycles` adds no move plan, and the two removed sources are absent from the removal set. | `design.md` Decision 1, `proposal.md`, `tasks.md` 6.1 |
 | 12. Minor: a retargeted dormant shim stops the whole `remove` | Applied. A `shim` refusal takes the current target from the shim's second line into the temporary plan and is reported. | `tasks.md` 6.1 |
 
+## Round 2, first review
+
+| Finding | Disposition | Changed artifacts |
+| --- | --- | --- |
+| 1. Major: the register test cannot accept the `open-change` rows and dormant-shim rows that Part E writes | Applied. A row's path is a shim that `validateShims` accepts or a forwarder the command lists; `open-change` carries no count and names its pull request numbers in `Details`; the other counts add up to `Importers`, which may be 0 only with `open-change`; a mixed forwarder has a row while it forwards a name from the door. Negative and positive controls for the `open-change` row. Confirmed in `scripts/boundaries/shims.ts`, which validates a shim whatever module its target lies in. | `design.md` Decisions 4 and 7, delta `forwarding-paths`, `tasks.md` 2.3 and 7.1 |
+| 2. Major: the created-forwarder rule cannot hold for an unfiltered run | Applied. A run with `--from` acts on a created forwarder only when named; an unfiltered run lists it like any other forwarder; idempotence is stated for the same filters. | `design.md` Decisions 3 and 7, delta `relocation-tool` |
+| 3. Major: the static `--from` list breaks once Part E removes the only outside importer of an inner file | Applied. `inner` is every non-door kernel file the first preview lists, whatever its outside importer; a `--from` path of a non-door file that is no candidate, or a path that no longer exists, selects nothing and is reported under `drained`; the out-of-scope comparison drops importers deleted in the part. Confirmed: `src/core/fs/fs-identity.ts` and `src/core/integrity/content-hash.ts` are imported outside their modules only by their kernel shims. | `design.md` Decisions 1, 2, 3, 6 and 7, both deltas, `tasks.md` 6.5 and 9.1 |
+| 4. Minor: the planned-module half of `cycle` is ambiguous inside one planned module | Applied. Only two different planned modules form a module cycle, with a scenario for an importer in the door's planned module. Confirmed in `moduleCycles` of `scripts/boundaries/planned.ts`, and in the `store-door` design, which keeps the old unit in the engine's row. | `design.md` Decisions 3 and 7, delta `relocation-tool` |
+| 5. Minor: the store engine control of the load row cannot fail | Applied as stated: the control imports a file whose absence from the saved base reach is asserted first. The stated cause differs from the code, as Decision 7 records: the reach program on `main` does not list `src/core/store/hlc.ts` under OpenClaw, which loads it through a `require()` call the graph does not follow. | `design.md` Decisions 6 and 7 |
+| 6. Minor: the missing-row check ends with Part E | Applied with one change of source. The permanent register test fails for an existing scope path without a row, reading the scope list from the archived `review.md` only, because the register is empty until Part E while the scope tables exist from Part A. The completeness program and the sentence that no row can go missing later are gone. | `design.md` Decisions 4, 6 and 7, delta `forwarding-paths`, `tasks.md` 2.3, 7.2 and 8.8 |
+| 7. Minor: the `load` guard, the effect test and the reach comparison disagree | Applied. Added files must lie in the door's own module; an import declaration without an import clause has an effect; lines that disappear from the reach must be scope shims and forwarders. | `design.md` Decisions 3 and 6, delta `forwarding-paths` |
+| 8. Minor: the counting unit of the register is undefined | Applied. Each importer file counts once per path, under the first reason in the fixed order among its kept statements, with a scenario. | `design.md` Decision 4, delta `forwarding-paths`, `tasks.md` 7.1 |
+| 9. Minor: "in Part E, none at all" can be read over the whole preview | Applied. Part E requires no statement to retarget whose old target is a scope candidate, whatever the importer. | `design.md` Decision 6 |
+
+## Round 2, second review
+
+| Finding | Disposition | Changed artifacts |
+| --- | --- | --- |
+| 1. Blocker: register paths must be command candidates, which dormant shims and `open-change` paths are not | Applied, as finding 1 of the first review. `open-change` is proven by the merge-result check, since the permanent test runs without network access. | `design.md` Decisions 4 and 7, delta `forwarding-paths`, `tasks.md` 2.3 |
+| 2. Blocker: the recorded `--from` list is refused once an inner file loses its last outside importer | Applied through the command, as finding 3 of the first review, rather than by intersecting the list in the shell; the command alone knows whether a path is a non-door file of a declared module. The demand that each disappearance be explained is kept: each part's report names the retarget or removal behind each `drained` path. | `design.md` Decisions 2, 3 and 7, delta `relocation-tool`, `tasks.md` Environment, 6.5 and 9.1 |
+| 3. Major: later unfiltered runs cannot tell created forwarders from older ones | Applied with the same-filter reading, as finding 2 of the first review. Persistent state was not chosen: the command keeps none, and the `created` rows record each such file. | `design.md` Decisions 3 and 7, delta `relocation-tool` |
+| 4. Major: the declaration check looks only at the importing module, and several edits can orphan an exception together | Applied. Reason `declaration` covers a declared module that reaches the importer and would reach its `forbidExternal` through the door. The command runs the gate's declaration, direction and cycle checks on the combined graph before writing; an exception that the run would leave without an importer keeps its first importer, and any other joint finding stops the run. Both regression scenarios added. Confirmed in `reachFindings` of `scripts/boundaries/allow.ts`. | `design.md` Decisions 3 and 7, delta `relocation-tool`, `tasks.md` 1.2 and 1.3 |
+| 5. Major: bypassing a mixed forwarder can stop an initialization | Applied. Reason `load` tests every file the statement no longer loads, the old target included, and counts a side-effect import as an effect; the reach comparison rejects any other line that disappears. Side-effect and only-forwarder-loads scenarios added. | `design.md` Decisions 3, 6 and 7 and Risks, both deltas |
+| 6. Major: verification rejects the same-module retarget that D4 requires | Applied. The refusal covers D1 edges only, and the scenario of an importer inside the module now passes verification. | `design.md` Decisions 3 and 7, delta `relocation-tool` |
+| 7. Major: a conflicting head can hide an import, and failures are not propagated | Partly applied. Open pull requests are listed with pagination, and a failed listing, fetch, export or graph, an unresolved import included, stops the check. Not applied: stopping on every conflict. Every checked path is drained on `origin/main`, so the head of a conflicting merge can only keep more, and stopping would block the removal on any stale pull request. | `design.md` Decisions 2 and 7, Risks, delta `forwarding-paths`, `tasks.md` 5.2 |
+| 8. Major: external targets are deduplicated, so a second `node:child_process` caller passes | Applied. The reach program prints each external target as a pair with its importer and checks additions and removals, with a control that adds a second caller. Confirmed: on `main` both reaches already list `node:child_process`, through `src/core/reliability/command-bridge.ts` and `src/core/brain/secrets/owner-acl.ts`, so the earlier control could not fail. | `design.md` Decisions 6 and 7, delta `forwarding-paths` |
+| 9. Major: the removal preview runs again after the deletion | Applied. The equality is checked with `--root` on the clean export before removal and the reports are kept; the final tree is checked for absence and the state `removed`. An empty plan is skipped. Confirmed in `classify` of `scripts/relocation/classify.ts` and `validatePlan` of `scripts/relocation/plan.ts`. | `design.md` Decisions 3, 6 and 7, `tasks.md` 6.1 and 6.2 |
+| 10. Major: namespace and other unreadable consumers leave mixed-forwarder drainage ambiguous | Applied. A statement kept as `form` whose old target is the forwarder counts as a request of every forwarded name, in the preview and in the name check of open pull requests, with a namespace-consumer scenario in both deltas. | `design.md` Decisions 2 and 3, both deltas |
+
 ## Verdict
 
-Changes incorporated. Confirmation pending.
+Changes of both rounds incorporated. Confirmation pending.

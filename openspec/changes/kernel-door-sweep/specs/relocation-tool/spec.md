@@ -4,7 +4,7 @@
 
 ### Requirement: The door rewrite fixes its candidates before any edit
 
-The tool SHALL provide a `doors` command without a plan. Before its first edit, it SHALL fix its candidates: validated shims that target a declared module, non-door files of a declared module with an importer outside it, and files outside declared modules that forward a name from a declared door with `export { name } from` or with an import of the name and an `export { name }` of that unshadowed binding.
+The tool SHALL provide a `doors` command without a plan. Before its first edit, it SHALL fix its candidates: validated shims that target a declared module, non-door files of a declared module with an importer outside it, a shim counting as such an importer, and files outside declared modules that forward a name from a declared door with `export { name } from` or with an import of the name and an `export { name }` of that unshadowed binding.
 
 #### Scenario: A named forwarder
 
@@ -17,15 +17,25 @@ The tool SHALL provide a `doors` command without a plan. Before its first edit, 
 - **THEN** the statement targets the door
 - **AND** the file is listed as a mixed forwarder
 
-### Requirement: A forwarder created by the run is no candidate
+#### Scenario: An inner file imported only by its shim
 
-A file that becomes a forwarder through a run of the `doors` command SHALL be reported as a created forwarder. It SHALL be a candidate of no run unless `--from` names it, so that a second run edits nothing.
+- **WHEN** the only importer of a non-door file outside its module is a shim that targets it
+- **THEN** the file is listed as a candidate, and the shim's `export *` statement is unchanged and reported as `form`
+
+### Requirement: A forwarder created by the run stays outside a filtered run
+
+A file that becomes a forwarder through a run of the `doors` command SHALL be reported as a created forwarder. A run with `--from` SHALL act on it only when `--from` names it. A run without `--from` SHALL list it as a candidate like any other forwarder.
 
 #### Scenario: A created forwarder
 
-- **WHEN** an outside file re-exports a name from a shim, and a third file imports that name from the outside file
+- **WHEN** the command runs with `--from` naming a shim, an outside file re-exports a name from that shim, and a third file imports that name from the outside file
 - **THEN** the re-export targets the door, the report lists the outside file as a created forwarder and the third file is unchanged
-- **AND** a second run reports no edited file
+- **AND** a second run with the same `--from` reports no edited file
+
+#### Scenario: An unfiltered run after a created forwarder
+
+- **WHEN** a later run without `--from` reads the tree that holds the created forwarder
+- **THEN** it lists the created forwarder as a candidate and the third file's statement for retargeting
 
 ### Requirement: The door rewrite retargets servable statements
 
@@ -50,11 +60,11 @@ Each eligible statement of an outside importer of a candidate, in either graph l
 #### Scenario: An importer inside the module
 
 - **WHEN** a file of the target module imports the module's own shim and no declaration names that import
-- **THEN** the statement targets the shim's target by its direct relative path, not the door
+- **THEN** the statement targets the shim's target by its direct relative path, not the door, and the verification before writing accepts the edge
 
 ### Requirement: The door rewrite keeps what the door cannot serve
 
-The `doors` command SHALL leave a statement unchanged with a reason: `test-inner` for a test of an inner file; `form` for a default, namespace, side-effect, other dynamic or type-query use and for a destructured dynamic import with a rest element or a computed key; and `withheld` when the door does not forward a requested name under the same name with the requested kind. A statement SHALL never be split, merged or reordered.
+The `doors` command SHALL leave a statement unchanged with a reason: `test-inner` for a test of an inner file; `form` for a default, namespace, side-effect, other dynamic or type-query use, for `export *` and for a destructured dynamic import with a rest element or a computed key; and `withheld` when the door does not forward a requested name under the same name with the requested kind. A statement SHALL never be split, merged or reordered.
 
 #### Scenario: A withheld name
 
@@ -86,19 +96,28 @@ The `doors` command SHALL leave a statement unchanged with a reason: `test-inner
 - **WHEN** a file writes `const { a, ...rest } = await import("...")` with a specifier that resolves to a shim
 - **THEN** the statement is unchanged and reported as `form`
 
-### Requirement: The door rewrite adds no boundary finding, load or cycle
+### Requirement: The door rewrite adds no boundary finding
 
-The `doors` command SHALL leave a statement unchanged with a reason: `declaration` when the importer's declared module would need a change of `allow`, `exceptions` or `forbidExternal`; `boundary` for a direction fault of rule Y2; `load` when the door adds a file outside declared modules, an external other than `node:fs`, `node:path` and `node:crypto`, or skips a forwarder with a top-level effect; and `cycle` when the target module reaches the importer.
+The `doors` command SHALL leave a statement unchanged with a reason: `declaration` when the importer's declared module would need a change of `allow`, `exceptions` or `forbidExternal`, or when another declared module that reaches the importer would reach an entry of its own `forbidExternal` through the door; and `boundary` for a direction fault of rule Y2.
 
 #### Scenario: An importer whose declaration lacks the door
 
 - **WHEN** a file of a declared module imports a shim through an `exceptions` entry, and the shim's target module is missing from that module's `allow`
 - **THEN** the statement is unchanged and reported as `declaration`
 
+#### Scenario: A module that reaches the importer
+
+- **WHEN** an undeclared file imports a shim, a declared module with `forbidExternal` reaches that file by run-time edges, and the door reaches an entry of that `forbidExternal`
+- **THEN** the statement is unchanged and reported as `declaration`
+
 #### Scenario: A direction fault
 
 - **WHEN** a file under `src/core` in an undeclared unit imports a shim whose target lies in a declared entry unit
 - **THEN** the statement is unchanged and reported as `boundary`
+
+### Requirement: The door rewrite changes no load beyond the door's module
+
+The `doors` command SHALL leave a statement unchanged with the reason `load` when the door adds a file outside its own module or an external other than `node:fs`, `node:path` and `node:crypto`, or when the statement would stop loading a file with a top-level effect, a side-effect import included, or an external other than a `node:` built-in.
 
 #### Scenario: A door that loads more
 
@@ -110,10 +129,29 @@ The `doors` command SHALL leave a statement unchanged with a reason: `declaratio
 - **WHEN** a mixed forwarder holds a top-level call and a source imports a forwarded name from it
 - **THEN** the statement is unchanged and reported as `load`
 
+#### Scenario: A mixed forwarder with a side-effect import
+
+- **WHEN** a mixed forwarder holds `import "./setup.ts"` and otherwise no statement with an effect, and a source imports a forwarded name from it
+- **THEN** the statement is unchanged and reported as `load`
+
+#### Scenario: A file that only the forwarder loads
+
+- **WHEN** a mixed forwarder imports a file with a top-level call that the door does not reach, and a source imports a forwarded name from the forwarder
+- **THEN** the statement is unchanged and reported as `load`
+
+### Requirement: The door rewrite closes no cycle
+
+The `doors` command SHALL leave a statement unchanged with the reason `cycle` when a file of the target module reaches the importer over edges of any kind, or when the door's planned module reaches a different planned module of the importer. An edge inside one planned module SHALL NOT count as a module cycle.
+
 #### Scenario: A retarget would close a cycle
 
-- **WHEN** a file of the target module reaches the importer, also by a type-only edge, or the door's planned module reaches the importer's planned module
+- **WHEN** a file of the target module reaches the importer, also by a type-only edge, or the door's planned module reaches the importer's different planned module
 - **THEN** the statement is unchanged and reported as `cycle`
+
+#### Scenario: An importer in the door's planned module
+
+- **WHEN** an importer outside the declared module lies in the door's planned module, and no file of the target module reaches it
+- **THEN** the statement targets the door
 
 ### Requirement: The door rewrite reports one reason in a fixed order
 
@@ -126,21 +164,35 @@ A kept statement SHALL carry the first reason that applies, in this order: `test
 
 ### Requirement: The door rewrite verifies before writing
 
-The `doors` command SHALL compute every edit in memory and rebuild the graph from the result. When a retargeted edge reaches a non-door file of a declared module, it SHALL name the edge, exit 1 and write nothing. With `--dry-run`, it SHALL write nothing.
+The `doors` command SHALL compute every edit in memory, rebuild the graph from the result and run on it the boundary gate's declaration, direction and cycle checks. For a finding the tree before the run lacks, and for a retargeted edge from outside a declared module to one of its non-door files, it SHALL name the finding or edge, exit 1 and write nothing. An edge inside the importer's own module SHALL pass. With `--dry-run`, it SHALL write nothing.
 
 #### Scenario: Verification before writing
 
-- **WHEN** a computed edit would leave a retargeted edge that resolves to a non-door file of a declared module
+- **WHEN** a computed edit would leave a retargeted edge from outside a declared module that resolves to a non-door file of that module
 - **THEN** the command names the edge, exits 1 and every file is unchanged
+
+#### Scenario: A finding of the combined graph
+
+- **WHEN** the retargets of one run together add a finding of the boundary gate that no single retarget adds
+- **THEN** the command names the finding and its statements, exits 1 and every file is unchanged
 
 #### Scenario: A preview
 
 - **WHEN** the command runs with `--dry-run` on a tree with eligible statements
 - **THEN** every file is unchanged and each eligible statement appears with its importer, old target and line
 
+### Requirement: The door rewrite keeps one importer of each exception
+
+When the retargets of one run would together leave an `exceptions` entry without an importer, the `doors` command SHALL keep the statement of its first importer in path and line order under `declaration`, and compute and verify again.
+
+#### Scenario: Two importers of one exception
+
+- **WHEN** two files of one declared module import the same undeclared file through one `exceptions` entry, and one run would retarget both statements
+- **THEN** the statement of the first file in path order is unchanged and reported as `declaration`, and the other statement targets the door
+
 ### Requirement: The door preview lists candidates
 
-The preview SHALL list every candidate with its kind, door, importer count, each forwarded name of a forwarder with its own importer count, the files of the reference set and of `native/` that name its whole path, and whether it is drained. Only shims, pure forwarders and forwarded names can be drained, and a reference SHALL NOT make a candidate undrained.
+The preview SHALL list every candidate with its kind, door, importer count, each forwarded name of a forwarder with its own importer count, the files of the reference set and of `native/` that name its whole path, and whether it is drained. Only shims, pure forwarders and forwarded names can be drained. A reference SHALL NOT make a candidate undrained.
 
 #### Scenario: A drained shim
 
@@ -152,9 +204,18 @@ The preview SHALL list every candidate with its kind, door, importer count, each
 - **WHEN** a file outside the module holds code besides its re-exports from the door
 - **THEN** it is listed as a mixed forwarder, and only its forwarded names can be drained
 
+### Requirement: A forwarded name is drained only when nothing can request it
+
+A forwarded name SHALL be drained only when no statement requests it. A statement kept as `form` whose old target is the forwarder SHALL count as a request of every forwarded name.
+
+#### Scenario: A namespace consumer of a mixed forwarder
+
+- **WHEN** a source imports a mixed forwarder with a namespace import, and no statement requests a forwarded name by name
+- **THEN** no forwarded name of that forwarder is listed as drained
+
 ### Requirement: The door preview lists statements
 
-The preview SHALL list every statement the command would retarget, every kept statement with its reason and names, every mock argument that resolves to a candidate and every created forwarder. A second run without `--dry-run` SHALL edit nothing.
+The preview SHALL list every statement the command would retarget, every kept statement with its reason and names, every mock argument that resolves to a candidate, every created forwarder and every `--from` path that selects no statement. A second run with the same filters and without `--dry-run` SHALL edit nothing.
 
 #### Scenario: A kept statement in the report
 
@@ -163,12 +224,12 @@ The preview SHALL list every statement the command would retarget, every kept st
 
 #### Scenario: A repeated run
 
-- **WHEN** the command runs twice without `--dry-run`
+- **WHEN** the command runs twice with the same filters and without `--dry-run`
 - **THEN** the second run reports no edited file
 
 ### Requirement: The door rewrite takes filters
 
-`--from` SHALL limit the run to statements whose old target is a named candidate, and `--within` SHALL limit it to importers whose path equals a given path or lies below it, matched by whole path segments. Both options SHALL repeat. A `--from` path that is not a candidate SHALL cause a `not-candidate` refusal, exit 1 and no write.
+`--from` SHALL limit the run to statements whose old target is a named candidate, and `--within` SHALL limit it to importers whose path equals a given path or lies below it, matched by whole path segments. Both options SHALL repeat.
 
 #### Scenario: An importer prefix
 
@@ -184,6 +245,15 @@ The preview SHALL list every statement the command would retarget, every kept st
 
 - **WHEN** the command runs with `--from` naming one candidate, and a statement imports another candidate
 - **THEN** that statement is unchanged and not reported as retargeted
+
+### Requirement: A spent filter selects nothing
+
+A `--from` path that is a non-door file of a declared module and no candidate, or a path that no longer exists, SHALL select no statement and SHALL be reported under `drained`. Any other `--from` path that is not a candidate SHALL cause a `not-candidate` refusal, exit 1 and no write.
+
+#### Scenario: A drained path in the filter
+
+- **WHEN** `--from` names a non-door file of a declared module that no file outside its module imports any more, and a removed shim path
+- **THEN** the run selects no statement for either path, lists both under `drained` and exits 0
 
 #### Scenario: A path that is no candidate
 
