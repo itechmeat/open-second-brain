@@ -270,7 +270,7 @@ Preserve supplied findings, bounded reads, preview, unsupported findings, consen
 
 The diagnostic implementation includes the concrete doctor and health checks and the repair driver. The planned doctor owner includes `core/brain/doctor*.ts`, `core/brain/doctor/`, `core/brain/health/` and `core/brain/diagnostics.ts`.
 
-Retain the correction of `core/brain/status.ts` from `core/brain/doctor` to `core/delivery` in both catalogue forms. Follow the embedding policy load to the relocated `core/text/iso-time.ts` and check the complete status path. It imports none of `doctor.ts`, `doctor/`, `health/` or `diagnostics.ts`. It already implements operational status for `brain_context`, `second_brain_status` and `o2b://status`.
+Retain the correction of `core/brain/status.ts` from `core/brain/doctor` to `core/delivery` in both catalogue forms. Follow the embedding policy load to the ISO time parser and check the complete status path. It imports none of `doctor.ts`, `doctor/`, `health/` or `diagnostics.ts`. The prerequisite withheld the relocation of the parser to `core/text/iso-time.ts`: the `core/text` door exposes only `nearestName` and `normalizeForDedup`, a wider door is a change of the `kernel-doors` contract, and a relocation runs the three steps of R3, each in a pull request of its own that holds nothing else (R1). A change of its own carries the door and the relocation. Until its rewrite step lands, `core/brain/health/iso-time.ts` is the one file of the planned doctor owner the status path loads, and the seven pairs to it are held as an exact pending list, as Part 1 of `tasks.md` states. It already implements operational status for `brain_context`, `second_brain_status` and `o2b://status`.
 Keep its implementation in place and preserve the existing exports through `core/brain/index.ts`. Do not duplicate its body to satisfy a stale ownership assignment.
 
 The separate installation doctor in `core/doctor.ts` belongs to `core/install`. Apply Decision 1 to its launcher check.
@@ -371,8 +371,8 @@ Classify new destinations before accepting a cut. Check the combined graph again
 | Entry directions | Zero `core->entry` and `openclaw->mcp` pairs. Entry-to-entry pairs must match the active Decision 1 list exactly. Check every import kind and use for each pair. Reject any unlisted pair even if its Y2 record remains. | 2 |
 | `unit`, `rest` | No effective storage-to-domain pair under corrected ownership. Account separately for every validated dormant shim. | 3, after the liveness pairs leave in Part 2 |
 | Storage host observations | Only the existing residue of the set `host` recorded in 0.5 and 0.7, unchanged or smaller, and the documented lock and ACL transfers of Decision 2. Reject an additional pair, observation, caller or unrelated replacement. | 2 |
-| `doctor-core` | No incoming pair from a different core owner. | 1 |
-| `doctor-cli`, `doctor-mcp` and any other entry-to-doctor pairs | Only explicit composition bindings to public check providers and the selected repair operations. | 1 |
+| `doctor-core` | No incoming pair from a different core owner. | 1, apart from the four pairs to the ISO time parser, which leave at the rewrite step of its relocation and are asserted absent in Part 3 |
+| `doctor-cli`, `doctor-mcp` and any other entry-to-doctor pairs | Only explicit composition bindings to public check providers and the selected repair operations. | 1, apart from the three entry pairs to the ISO time parser, which leave with the four core pairs |
 | `signals` | Report all raw pairs targeting `core/brain/diagnostics.ts`. The forbidden subset excludes only the named composition bindings to `planRepair` and `applyRepair` and must be empty. | 1 |
 
 Each part adds the permanent assertions of the sets it closes and keeps those of earlier parts. Part 3 runs all of them on the final tree.

@@ -68,7 +68,7 @@ Before each part, record the concrete paths its allowlist selects, including bas
 4. Use the installed graph resolver. Normalize separators before comparison and sorting. Preserve case. Exercise both slash forms, drive-qualified temporary roots where supported, case differences and line endings accepted on Windows.
 5. Keep existing test paths where possible. New tests belong under `tests/`. Keep new source files under 700 lines. Do not expand an oversized source file to hold an extracted responsibility.
 6. During each group run affected tests and the relevant graph check. Run the full gate of section 6 in every part.
-7. No second baseline, new exception, new exclusion, snapshot regeneration or widening of fixture tolerances can satisfy this change or any part of it. A part asserts only the sets it closes and keeps the assertions of earlier parts.
+7. No second baseline, new exception, new exclusion, snapshot regeneration or widening of fixture tolerances can satisfy this change or any part of it. A part asserts only the sets it closes and keeps the assertions of earlier parts. The one temporary record is `PENDING_ISO_TIME_PAIRS` of Part 1: it holds exactly the seven pairs to the ISO time parser that wait for its relocation, admits no other pair, loses each pair in the pull request that removes it and must be empty before Part 3 closes.
 
 ## Procedures every part runs
 
@@ -76,7 +76,7 @@ The boxes P1.0, P2.0 and P3.0 run section 0 for their part, and the boxes P1.5 t
 
 ### 0. Preconditions
 
-- 0.1 Confirm `relocate-serving-and-migration` and every earlier part merged, the change name and its active or archived location. Read the current verdict and the ticks of earlier parts. If the part has started, inspect the diff and existing evidence before continuing. A completed archive resumes at archive verification or after CI. Do not recreate the active change.
+- 0.1 Confirm `relocate-serving-and-migration` and every earlier part merged, the change name and its active or archived location. In Part 3 also confirm that the rewrite step of the relocation of the ISO time parser to `core/text/iso-time.ts` merged and that `PENDING_ISO_TIME_PAIRS` is empty. Read the current verdict and the ticks of earlier parts. If the part has started, inspect the diff and existing evidence before continuing. A completed archive resumes at archive verification or after CI. Do not recreate the active change.
 - 0.2 Run `bun install --frozen-lockfile`. Confirm every existing deliverable at an intended new path is partial work of this part or a compatible addition from the base. Resolve conflicting responsibilities before writing there. Preserve unrelated edits.
 - 0.3 Locate the merged boundary check and shrink commands, baseline partitions, host classification, cycle report and cut list, relocation tool, verification commands, in-process harness, upgrade cases and golden fixtures through `package.json`, tracked implementations and specifications. Record exact paths and invocations. Set `O2B_CATALOGUE_AID=openspec/changes/archive/2026-12-13-module-catalogue/measure.py` and verify the file exists.
 - 0.3a Verify the phase 1 graph and policy contracts in design Context. Confirm exact resolved edges, import kinds, shim resolution and host-directory classification. In Parts 2 and 3 also confirm the bounded lock and ACL transfers without new allowances. Require the corresponding host injection first if policy prohibits either transfer.
@@ -127,7 +127,9 @@ Design Decision 3 whole and the diagnostic sets of Decision 4. The requirement o
 
 Work in this order: P1.0, 1.2a, 1.3, 1.4, 1.5a, 4.1, 4.5c to 4.5k, 4.2 to 4.5b, 4.6, 4.7, P1.5, P1.6, P1.7. Task 4.1 verifies the pass recording on the merged base before any extraction.
 
-Acceptance of the part: the design measurement prints no `doctor-core` pair under corrected ownership. Every `doctor-cli` and `doctor-mcp` pair is a named composition binding with its permitted names. The forbidden subset of `signals` is empty. `HANDED_OVER_PAIRS` holds nine pairs and none is present. The nine cut lines are gone. The naming guard passes with the carried entry. The three passes match the recording. The full gate passes.
+Acceptance of the part: the design measurement prints no `doctor-core` pair under corrected ownership apart from the four pairs of `PENDING_ISO_TIME_PAIRS`. Every `doctor-cli` and `doctor-mcp` pair is a named composition binding with its permitted names or one of the three entry pairs of that list. The forbidden subset of `signals` is empty. `HANDED_OVER_PAIRS` holds nine pairs and none is present. The nine cut lines are gone. The naming guard passes with the carried entry. The three passes match the recording. The full gate passes.
+
+The ISO time parser stays at `src/core/brain/health/iso-time.ts` in this part. The prerequisite withheld its relocation to `src/core/text/iso-time.ts`, which design Decision 3 assumed under "Doctor ownership and consumers": the `core/text` door exposes only `nearestName` and `normalizeForDedup`, a wider door is a change of the `kernel-doors` contract, and a relocation runs the three steps of R3, each in a pull request of its own that holds nothing else (R1). A change of its own carries the door and the relocation. Until its rewrite step lands, `PENDING_ISO_TIME_PAIRS` in `tests/core/architecture/dependency-direction.test.ts` holds exactly the seven pairs to that file, four from core, two from the command line and one from MCP: a new pair fails, and a pair that leaves must leave the list in the same pull request. `tests/core/architecture/status-ownership.test.ts` holds that file as the one file of the planned doctor owner operational status loads. Tasks 4.5a, 4.5b and 4.7 accept this state in Part 1, and Part 3 repeats their acceptance with the list empty.
 
 - [ ] P1.0 Run preconditions 0.1 to 0.7 for Part 1. 0.3c does not apply.
 
@@ -219,7 +221,7 @@ Design Decision 2 without the share of Part 2 and the storage sets of Decision 4
 
 Work in this order: P3.0, 1.2c, 3.1, 3.2, 3.3, 3.5, 3.6, 3.7, 3.8, 3.9, P3.5, P3.6, P3.7, then Workflow follow-up.
 
-Acceptance of the part: effective `unit` and `rest` are empty under corrected ownership, with raw dormant shim forwards listed separately. The storage behaviour cases pass. Every assertion of Parts 1 and 2 passes on the final tree. All 75 original pairs reconcile. The full gate passes and the archive verifies.
+Acceptance of the part: effective `unit` and `rest` are empty under corrected ownership, with raw dormant shim forwards listed separately. The storage behaviour cases pass. Every assertion of Parts 1 and 2 passes on the final tree, with `PENDING_ISO_TIME_PAIRS` empty and the acceptance of tasks 4.5a, 4.5b and 4.7 repeated on the relocated parser. All 75 original pairs reconcile. The full gate passes and the archive verifies.
 
 - [ ] P3.0 Run preconditions 0.1 to 0.7 for Part 3, including 0.3c.
 
