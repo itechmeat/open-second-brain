@@ -72,3 +72,81 @@ Report 1 has six findings, report 2 six. Report 1 also checked every blocker and
 ## Verdict
 
 Changes incorporated in both rounds. `openspec validate cut-remaining-cycles --strict` passes.
+
+## Acceptance of the first part of group 1
+
+The first part of group 1 finishes `core/fs` and `core/text`, adds `tests/core/architecture/module-cycles.test.ts` and hands the markdown neutralize mode to its seams through a required reader that entry code supplies. Its base is the branch of `decouple-storage-and-diagnostics`, which has not merged, and `store-door` has not merged either. Every test command below ran on the head of the part in the isolated environment of the `decouple-store-and-diagnostics` design: a fresh home and fresh XDG directories, `CI=true`, a short temporary directory from `mktemp -d -t XXX` and no Open Second Brain variable. No command ran the whole suite at once.
+
+### Measurement
+
+The program of "The measurement" and the two further commands ran on the base and on the head (tasks 0.2 and 8.11).
+
+| Figure | Base | Head |
+| --- | ---: | ---: |
+| Closing edges of `core/fs` | 2 in 1 file | none |
+| Closing edges of `core/text` | 6 in 2 files | none |
+| Closing edges of `core/paths` | 25 in 7 files | 24 in 7 files |
+| Importing files of all closing edges | 247 | 244 |
+| Listed proposals (module, file) | 598 (581, 17) | 589 (572, 17) |
+| Unlisted proposals | 36 | 36 |
+| Cycles over the three edge sets | 10 | 10 |
+| File cycles of the `all` set | 4 | 4 |
+| Flat-root files without an owner | 67 | 67 |
+| `exception` lines | 44 in 35 files, 2 unlisted | 44 in 35 files, 2 unlisted |
+| `shim` lines | 2 | 2 |
+| Residual cycles | 1, of 8 modules | 1, of 8 modules |
+
+Every other line of the program is the same on both trees, so no owner outside the finished set gained a closing edge (acceptance item 4). `core/paths` lost `src/core/vault.ts` to `src/core/brain/scoped-rule-key.ts`, because the scoped rule key now comes from `core/text`. The residual cycle is `core/board`, `core/delivery`, `core/install`, `core/maintenance`, `core/pulse`, `core/repairs`, `core/upkeep` and `core/view`, with `core/board` of group 6 as its lowest member. The two file cycles of the `all` set outside the run-time cycles are the ones "Figures" names.
+
+The assertion records 2 shim and 44 storage exceptions, all dated 2026-12-14, 33 `HELD_BY_SHIMS` pairs and 21 `UNLISTED` pairs, and `FINISHED` holds `core/fs` and `core/text`. No exception was removed. The update removed 9 entries from `boundaries/cycle-cuts.jsonl` and the C2 entry of `src/core/brain/text/neutralize-markdown.ts` from `boundaries/baseline/`.
+
+The forecast of task 0.3 used neither a pilot nor the ratio 3.08. It counted callers by name: `core/fs` and the `core/brain` unit of `core/text` come to about 15 files, and the `core/brain/text` unit cannot be split, because the neutralize mode reaches every caller of its five seams, among them 48 test files that call the seams, 75 that call the doctor pass and 12 that pass it. The part changes 192 files outside this change's documents for 3 importing files, a ratio of 64. Without the reader of the neutralize mode about 15 of them would remain. The next part does not reuse this ratio.
+
+### Acceptance items of Decision 4
+
+1. No `closing` line of `core/fs` or `core/text` on the head.
+2. `bun test tests/core/architecture/module-cycles.test.ts` passes with 18 tests. The control of group 1 names a file of `core/paths`, which this part does not finish, so the control ran from the two owners it finishes, each on a temporary worktree of the head. `export type {} from "../vault.ts";` appended to `src/core/brain/tag-syntax.ts` made the test fail with `closing: module src/core/brain/tag-syntax.ts -> src/core/vault.ts imports against the order from the finished owner core/text`, and `export type {} from "./brain/path-constants.ts";` appended to `src/core/path-safety.ts` made it fail with the same line for `core/fs`. Each raised `jq .unlisted` from 36 to 37.
+3. Two runs of `bun run boundaries:update -- --base origin/main` wrote no file, and `bun run boundaries:check` passes against `origin/main` and against the branch of `decouple-storage-and-diagnostics`. `jq .cuts.listed` fell by 9, the 8 listed closing edges of the two owners and the edge of `core/paths` above, and `jq .unlisted` stayed at 36.
+4. No owner outside the finished set has more closing edges than on the base.
+5. No baseline entry was added or grew.
+6. Section 8 below.
+
+The selector check of Decision 5 ran on a temporary worktree with a committed one-line change to `src/core/brain/doctor/planted-rows-check.ts`: the plan is affected, selects 1524 of 3006 test files and includes `module-cycles.test.ts`. The same check with a one-line change to `src/core/text/slug.ts` gives a full plan of all 3006 files, because the common preload reaches that file, and it also includes the test. The plan of the whole part is full, through `package-files.txt`, `boundaries/cycle-cuts.jsonl` and `openclaw/index.js`.
+
+### Gates of section 8
+
+1. 8.1: the harness passes with 36 tests, and `bun test tests/contract --timeout 60000` with 320 tests and one skip on Linux of a Windows case, after the first fix below. It includes the start-up smoke, the stored golden data and the released stores 2.0.1, 2.2.0, 2.6.1 and 2.6.4, with snapshots and exclusions unchanged. On a temporary worktree of the head, an extra export in `src/core/text/index.ts`, a changed summary of `o2b init` and a changed description of an MCP tool made `kernel-doors.test.ts`, both tests of `cli-surface.test.ts` and `mcp-surface.test.ts` fail.
+2. 8.2: `module-cycles.test.ts`, `import-cycles.test.ts`, `dependency-direction.test.ts` and `tests/scripts` pass with 1510 tests and 18 skips in 62 files.
+3. 8.3: `bunx tsc --noEmit -p .`, `bun run lint`, `bun run fmt:check` and `bun run check:paths` pass. Lint reports the same 1209 warnings on the base and on the head.
+4. 8.4: `bun run sync-plugin-mirrors:check`, `bun run scripts/sync-version.ts --check`, `bun run catalog:check` and `bun run link-ratchet:check` pass.
+5. 8.5: both catalogue aid commands print `RESULT pass`, and no catalogue row changed. On temporary copies, `core/text` removed from the `allow` list of the storage row made `check` fail with `PROBLEM allow of an undeclared row differs from the scan: core/store`, and the tier of the `core/text` row changed to 1 in the document made `doc` fail with ``PROBLEM `core/text` column Tier: expected 0``.
+6. 8.6: `bunx bun@1.4.4` built the bundle in two clean copies of the head with a frozen install. Both builds are identical to each other and to the committed `openclaw/index.js`. The bundle imports `node:child_process` twice, as on the base, and has no `bun:ffi`. Its new modules are files of `core/fs` and `core/text`, and `src/core/brain/scoped-rule-key.ts` left it. The run-time reach of `src/openclaw/` gains only files of `core/fs` and `core/text`, reaches the same external targets as on the base, `node:child_process` only through `src/core/runtime/owner-acl.ts`, and no `core/serving` file. `bun test tests/openclaw/bundle-node.test.ts` passes.
+7. 8.7: `bun run pack:check` verifies 2279 paths, so the source list needed no rewrite. `bun test tests/scripts/registry-install.test.ts --timeout 30000` passes with 5 tests and reached the registry, so nothing was skipped.
+8. 8.8: the Python plugin tests pass with 232 tests and 2 skips of Windows cases, and `test_static_schemas_match_live_tools_list` ran against the server of this checkout. `bun run check:hermes-scan` passes.
+9. 8.9: `bun run scripts/test-mcp-modes.ts --mode shared`, which built the forwarder, failed once on the context census before the second fix below and then passed with 3916 tests and one skip.
+10. 8.10: the store door has not merged, so its inventory, reach and census tests do not exist on this tree and could not run. `openspec validate cut-remaining-cycles --strict` passes. The changed paths fit allowlist items 1, 4 and 5: the moved facts and the files they left, the three importing files `src/core/path-safety.ts`, `src/core/brain/tag-syntax.ts` and `src/core/brain/text/neutralize-markdown.ts`, the callers up to the command line and MCP entry code, their tests, two census and contract tables that follow the moved sites, the records and the regenerated files. No launch route changed, and the part leaves no untracked file.
+11. 8.11: the measurement above.
+
+The lazy-loading evidence of Decision 7 passes: `tests/cli/entry-lazy.test.ts`, the fresh-process traces of `tests/cli/serving-load-trace.test.ts`, `tests/mcp/profiles.test.ts`, `tests/mcp/http*.test.ts`, `tests/mcp/stdio*.test.ts` and `tests/cli/brain-pulse-watch-shared.test.ts` with 133 tests. Both shared-mode commands of that design pass, with 46 and, after the second fix, 108 tests.
+
+Because the plan of the part is full, the rest of the tree ran directory by directory with `bun test --parallel` and passed: `tests/hooks` 2447 tests, `tests/cli` 3106 tests and 13 skips, `tests/mcp` 3916 tests and one skip, the smaller directories with the two top-level files 738 tests and 9 skips, and `tests/core` 28709 tests and 24 skips, apart from the failure named below. The census tests, `tests/core/architecture`, `tests/core/layering.test.ts`, `tests/core/no-named-language.test.ts` and `tests/core/english-only.test.ts` pass in one run with 3891 tests and 4 skips, apart from the failure named below. The test files the part changed pass with 2010 tests on the moved base.
+
+### Fixes made during acceptance
+
+1. `tests/contract/kernel-doors.test.ts` pins the exact exports of each kernel door. Its inventory now names what `core/fs` and `core/text` export since this part: the unexaminable-vault looks and `BRAIN_ROOT_REL`, the slug family, the scoped rule key, the fenced-line mask and the frontmatter types.
+2. `tests/mcp/shared/context-census.test.ts` pins the raw reads of `process.env` per file. The read of the neutralize mode moved with its resolver, so its row now names `src/core/runtime/markdown-neutralize-mode.ts`.
+
+### Failure outside this part
+
+`tests/core/brain/policy-signals.test.ts`, "the check modules and their outside readers take the codes from the lower leaf", fails on the base as well: `src/cli/store-path.ts` and `src/core/brain/doctor/store-check.ts` import `STORE_MISSING_CODE` from `src/core/brain/policy/signals/check-codes.ts`, and the test does not list them as readers. This part changes neither file nor the test.
+
+### Boxes left open
+
+1. 0.1: the store door has not merged, and neither has the base. The part ran on the branch of `decouple-storage-and-diagnostics`.
+2. 0.2 to 0.4 and 8.1 to 8.11: they run in every part and are ticked once every part has merged. This part's evidence is above. 8.10 also waits for the store door.
+3. 1.1: the storage row is not in `FINISHED`. Besides its exceptions it still holds 2 closing edges, `src/core/store/appender.ts` to `src/core/repairs/requirement-gate.ts` and `src/core/store/partition-leave.ts` to `src/core/board/session-paths.ts`, which `decouple-storage-and-diagnostics` keeps as pending pairs with their prerequisites. Recording them as exceptions would add a kind Decision 3 does not allow. Without the store door's inventory, the storage exceptions of configuration and platform directories were split by unit: files of the `core/store` unit are `engine-adopted` and every other file is `remainder-owner`, and no inventory row is named. The two unlisted ones are `src/core/migration-gate.ts` to `src/core/runtime/process-identity.ts` and `src/core/state/layout.ts` to `src/core/platform-dirs.ts`. The 44 storage exceptions are the 40 of the projection and the 4 lock probes it does not model. The other records exceed the design's figures: 21 unlisted pairs against at most 9, and 33 held pairs against the 24 the projection gives once group 4 cuts its edge.
+4. 1.2 and 1.3: not needed for `core/fs` and `core/text`, whose resolver moved to host code whole. They belong to the part that cuts the configuration reads of `core/paths` and `core/brain/policy`.
+5. 1.4: done for `core/fs`, `core/text` and the neutralize resolver. `core/integrity`, `core/paths` and `core/egress` remain, and the owners of `STORE_VAULT_DIR` and `isPathInside` of Decision 6 wait for the store door. The seams take a required reader of the mode rather than a resolved value, so the order of refusals, the inbox drain that asks only when it ingests and the per-capture resolution of the long-running telegram poll stay as they were. The repair planner's own doctor run passes a reader that answers `off`, because it reads findings only by code, count and page, and only the wording of the planted-rows check depends on the mode.
+6. 1.5 and 1.6: later parts.
+7. 1.7: `FINISHED` holds the two finished owners, no residual-cycle edge falls to this group, and the control and the selector check passed. The box stays open until the group is complete.
+8. 1.8: once every part of the group has merged.
