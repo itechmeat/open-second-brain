@@ -21,10 +21,8 @@
  * applied; the fold reports them as rejected so doctor can name them.
  */
 
-import { canonicalJson } from "../integrity/digest.ts";
-import { compareCodeUnits } from "./compare.ts";
 import { AUTHORITIES, AUTHORITY_FIELD, type Authority } from "./constants.ts";
-import { compareRecords, isBlobRef, type StoreRecord } from "./envelope.ts";
+import type { StoreRecord } from "./envelope.ts";
 
 /** The value of a register that a removal record decided. */
 export const TOMBSTONE: unique symbol = Symbol("tombstone");
@@ -37,70 +35,9 @@ export interface RejectedRecord {
   readonly reason: string;
 }
 
-/** Two deliveries that share an id but not their content. */
-export interface IdConflict {
-  readonly id: string;
-  /** Number of distinct versions delivered. */
-  readonly versions: number;
-}
-
-export interface PreparedRecords {
-  /** Unique records in fold order. */
-  readonly records: ReadonlyArray<StoreRecord>;
-  /** Deliveries dropped as exact duplicates of a record already seen. */
-  readonly duplicates: number;
-  /** Ids delivered with different content; one version was kept deterministically. */
-  readonly conflicts: ReadonlyArray<IdConflict>;
-  /** Records whose body is a blob that has not arrived (or not verified) yet. */
-  readonly pending: ReadonlyArray<StoreRecord>;
-}
-
-/**
- * Pick the version of a conflicting id to keep: the smallest in fold
- * order, then by canonical text, so every machine keeps the same one.
- */
-function preferVersion(a: StoreRecord, b: StoreRecord): StoreRecord {
-  const order = compareRecords(a, b);
-  if (order !== 0) return order < 0 ? a : b;
-  return canonicalJson(a) <= canonicalJson(b) ? a : b;
-}
-
-/** Deduplicate by id, hold out pending bodies, and sort in fold order. */
-export function prepareRecords(input: Iterable<StoreRecord>): PreparedRecords {
-  const byId = new Map<string, StoreRecord>();
-  // Canonical texts of every version delivered, kept only for repeated ids.
-  const delivered = new Map<string, Set<string>>();
-  let duplicates = 0;
-  for (const record of input) {
-    const seen = byId.get(record.id);
-    if (seen === undefined) {
-      byId.set(record.id, record);
-      continue;
-    }
-    let texts = delivered.get(record.id);
-    if (texts === undefined) {
-      texts = new Set([canonicalJson(seen)]);
-      delivered.set(record.id, texts);
-    }
-    const text = canonicalJson(record);
-    if (texts.has(text)) {
-      duplicates += 1; // an exact copy of a version already delivered
-      continue;
-    }
-    texts.add(text);
-    byId.set(record.id, preferVersion(seen, record));
-  }
-  const records: StoreRecord[] = [];
-  const pending: StoreRecord[] = [];
-  for (const record of byId.values()) (isBlobRef(record.body) ? pending : records).push(record);
-  records.sort(compareRecords);
-  pending.sort(compareRecords);
-  const conflicts = [...delivered.entries()]
-    .filter(([, texts]) => texts.size > 1)
-    .map(([id, texts]) => ({ id, versions: texts.size }))
-    .toSorted((a, b) => compareCodeUnits(a.id, b.id));
-  return { records, duplicates, conflicts, pending };
-}
+/** Record preparation is the store engine's: re-exported here by name. */
+export { prepareRecords } from "../store-engine/index.ts";
+export type { IdConflict, PreparedRecords } from "../store-engine/index.ts";
 
 /** Rank of an authority: higher beats lower. */
 export function authorityRank(authority: Authority): number {

@@ -530,7 +530,6 @@
 {"level":"module","set":"value","from":"src/core/store-migration/surface-map.ts","to":"src/core/brain/decisions/receipts.ts"}
 {"level":"module","set":"value","from":"src/core/store/appender.ts","to":"src/core/repairs/requirement-gate.ts"}
 {"level":"module","set":"value","from":"src/core/store/content-write-gates.ts","to":"src/core/platform-dirs.ts"}
-{"level":"module","set":"value","from":"src/core/store/device-retirement.ts","to":"src/core/config.ts"}
 {"level":"module","set":"value","from":"src/core/store/device-roster.ts","to":"src/core/config.ts"}
 {"level":"module","set":"value","from":"src/core/store/device-state-scan.ts","to":"src/core/config.ts"}
 {"level":"module","set":"value","from":"src/core/store/dual-write.ts","to":"src/core/config.ts"}
@@ -543,7 +542,6 @@
 {"level":"module","set":"value","from":"src/core/store/partition-leave.ts","to":"src/core/board/session-paths.ts"}
 {"level":"module","set":"value","from":"src/core/store/process-lock.ts","to":"src/core/runtime/process-alive.ts"}
 {"level":"module","set":"value","from":"src/core/store/process-lock.ts","to":"src/core/runtime/process-identity.ts"}
-{"level":"module","set":"value","from":"src/core/store/reader.ts","to":"src/core/config.ts"}
 {"level":"module","set":"value","from":"src/core/store/reference-privacy.ts","to":"src/core/platform-dirs.ts"}
 {"level":"module","set":"value","from":"src/core/store/seen-shards.ts","to":"src/core/platform-dirs.ts"}
 {"level":"module","set":"value","from":"src/core/store/shard-list.ts","to":"src/core/config.ts"}
@@ -561,7 +559,6 @@
 {"level":"module","set":"value","from":"src/core/store/store-write.ts","to":"src/core/config.ts"}
 {"level":"module","set":"value","from":"src/core/store/store-write.ts","to":"src/core/platform-dirs.ts"}
 {"level":"module","set":"value","from":"src/core/store/vault-of-store.ts","to":"src/core/platform-dirs.ts"}
-{"level":"module","set":"value","from":"src/core/store/verified-prefixes.ts","to":"src/core/platform-dirs.ts"}
 {"level":"module","set":"value","from":"src/core/topics/actions.ts","to":"src/core/agent-context/session-identity.ts"}
 {"level":"module","set":"value","from":"src/core/topics/actions.ts","to":"src/core/view/i18n.ts"}
 {"level":"module","set":"value","from":"src/core/topics/actions.ts","to":"src/core/view/page-path.ts"}

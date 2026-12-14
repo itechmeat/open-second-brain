@@ -63,6 +63,10 @@ import {
   shardRelPath,
   type StreamRef,
 } from "./store-paths.ts";
+import { PartitionUnavailableError, RecordTooLargeError } from "../store-engine/index.ts";
+
+/** The store engine's error classes, re-exported by name so both interfaces share one constructor. */
+export { PartitionUnavailableError, RecordTooLargeError };
 
 /** What a writer appends. */
 export interface AppendInput extends StreamRef {
@@ -94,30 +98,6 @@ export interface AppendResult {
   readonly rel: string;
   /** Whether the body was spilled into a blob. */
   readonly spilled: boolean;
-}
-
-/** A write to a partition this machine does not hold. */
-export class PartitionUnavailableError extends Error {
-  readonly partition: StorePartition;
-
-  constructor(partition: StorePartition, root: string) {
-    super(
-      `this machine does not hold the ${partition} partition of the brain store at ${root}; ` +
-        "the record was not written",
-    );
-    this.name = "PartitionUnavailableError";
-    this.partition = partition;
-  }
-}
-
-/** A record that does not fit a line even with its body spilled. */
-export class RecordTooLargeError extends Error {
-  constructor(bytes: number) {
-    super(
-      `a store record line is ${bytes} bytes even with its body in a blob, above the ${STORE_LINE_CAP_BYTES}-byte cap; shorten its agent, scope or kind`,
-    );
-    this.name = "RecordTooLargeError";
-  }
 }
 
 const NEWLINE = 0x0a;

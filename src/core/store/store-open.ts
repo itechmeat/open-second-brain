@@ -31,20 +31,31 @@ import { isUsableLocalDeviceId } from "../config.ts";
 import { STORE_IDENTITY_FILE, STORE_PARTITIONS, type StorePartition } from "./constants.ts";
 import { writeFormatDoc } from "./format-doc.ts";
 import { lostHeldPartitions, recordHeldPartitions } from "./held-ledger.ts";
-import {
-  followRelocation,
-  relocationOf,
-  relocationUnavailableReason,
-  type RelocationRefused,
-} from "./relocation-target.ts";
-import {
-  firstLinkedFolder,
-  VAULT_STORE_LINK_REMEDY,
-  VAULT_STORE_LINK_WHY,
-  vaultStoreFolders,
-} from "./safe-fs.ts";
-import { deviceStateDirFor, partitionDir } from "./store-paths.ts";
+import { followRelocation, relocationOf } from "./relocation-target.ts";
+import { firstLinkedFolder, vaultStoreFolders } from "./safe-fs.ts";
+import { deviceStateDirFor, nativeStorePath, partitionDir, storesStateDir } from "./store-paths.ts";
 import { isUlid } from "./ulid.ts";
+import {
+  HeldPartitionLostError,
+  inspectStore as inspectEngineStore,
+  LinkedVaultStoreFolderError,
+  NoStoreError,
+  RelocatedStoreUnavailableError,
+  StoreIdentityError,
+  StoreOpenError,
+  type StoreInspection,
+} from "../store-engine/index.ts";
+
+/** The store engine's error classes, re-exported by name so both interfaces share one constructor. */
+export {
+  HeldPartitionLostError,
+  LinkedVaultStoreFolderError,
+  NoStoreError,
+  RelocatedStoreUnavailableError,
+  StoreIdentityError,
+  StoreOpenError,
+};
+export type { StoreInspection };
 
 /** An opened store, as one device sees it. */
 export interface StoreHandle {
@@ -65,93 +76,6 @@ export interface OpenStoreOptions {
   readonly device: string;
   /** Platform source for the device-local directory (default: this process). */
   readonly dirs?: PlatformDirsEnv;
-}
-
-/** A store that cannot be opened as asked. */
-export class StoreOpenError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "StoreOpenError";
-  }
-}
-
-/**
- * The store at a root moved (`store-relocation.ts`), and the root it moved
- * to does not hold it now, or its relocation marker cannot be read: the old
- * root is a frozen recovery copy, so the store is not opened at either
- * (`relocation-target.ts`).
- */
-export class RelocatedStoreUnavailableError extends StoreOpenError {
-  constructor(
-    readonly root: string,
-    state: RelocationRefused,
-  ) {
-    super(relocationUnavailableReason(root, state));
-    this.name = "RelocatedStoreUnavailableError";
-  }
-}
-
-/**
- * The store root or a partition folder in a vault's reserved store folder
- * is a link (or a junction): the store is not opened through it.
- */
-export class LinkedVaultStoreFolderError extends StoreOpenError {
-  constructor(readonly path: string) {
-    super(`${path} ${VAULT_STORE_LINK_WHY}. To use the store, ${VAULT_STORE_LINK_REMEDY}`);
-    this.name = "LinkedVaultStoreFolderError";
-  }
-}
-
-/** The root holds no store yet; `o2b store init` creates one. */
-export class NoStoreError extends StoreOpenError {
-  constructor(readonly root: string) {
-    super(
-      `no brain store at ${root}: no partition holds ${STORE_IDENTITY_FILE}; ` +
-        "run `o2b store init` to create one, or let sync deliver it from a machine that has it",
-    );
-    this.name = "NoStoreError";
-  }
-}
-
-/** A partition's identity file exists but holds no valid store id (corrupt, or half written). */
-export class StoreIdentityError extends StoreOpenError {
-  constructor(message: string) {
-    super(message);
-    this.name = "StoreIdentityError";
-  }
-}
-
-/**
- * A partition this machine has held lost its identity file: the store as it
- * shows now would read without that partition's records, so it is not
- * opened at all (design D14, fail closed).
- */
-export class HeldPartitionLostError extends StoreOpenError {
-  constructor(
-    readonly root: string,
-    readonly partitions: ReadonlyArray<StorePartition>,
-  ) {
-    // Leaving `shared` is leaving the store, so the verb refuses it: for a
-    // lost `shared` the only remedy is the restore. With `shared` among the
-    // lost partitions, leaving anything else cannot work either: the leave
-    // reads the store id from `shared/store.json` before it clears anything,
-    // so it refuses with `no-store-id` and changes nothing. Name only the
-    // restores.
-    const leave = partitions.includes("shared")
-      ? ""
-      : `, or run ${partitions
-          .map((p) => `\`o2b store partition leave ${p}\``)
-          .join(" and ")} to stop holding ${partitions.length > 1 ? "them" : "it"} on this machine`;
-    super(
-      `the ${partitions.join(" and ")} partition${partitions.length > 1 ? "s" : ""} of the ` +
-        `brain store at ${root}, which this machine has held, no longer show${
-          partitions.length > 1 ? "" : "s"
-        } ${STORE_IDENTITY_FILE}; its records cannot be read, so the store is not opened. ` +
-        `Restore ${partitions.map((p) => `${p}/${STORE_IDENTITY_FILE}`).join(" and ")} ` +
-        `from sync or a backup${leave}`,
-    );
-    this.name = "HeldPartitionLostError";
-  }
 }
 
 /** The store id in a partition's identity file; `null` when the partition is not held. */
@@ -233,39 +157,25 @@ export function heldPartitionsChecked(root: string): ReturnType<typeof heldParti
   return found;
 }
 
-/** What a read-only look at a store root finds. */
-export interface StoreInspection {
-  readonly root: string;
-  readonly storeId: string;
-  readonly partitions: ReadonlySet<StorePartition>;
-}
-
 /**
  * Look at the store at `root` without creating or refreshing anything:
  * `null` when no partition holds an identity file. Throws
  * {@link StoreOpenError} when the partitions belong to different stores,
  * or a partition this machine has held lost its identity file. For
- * read-only callers (doctor); writers use {@link openStore}.
+ * read-only callers (doctor); writers use {@link openStore}. The store
+ * engine inspects, with this process's stores state directory.
  */
 export function inspectStore(root: string): StoreInspection | null {
-  return inspectAt(root, null);
+  return inspectEngineStore({
+    root: nativeStorePath(root),
+    storesStateDir: nativeStorePath(storesStateDir(processDirsEnv())),
+  });
 }
 
 /** The root a redirect left and the store it expects to find where it goes. */
 interface Redirect {
   readonly from: string;
   readonly storeId: string;
-}
-
-function inspectAt(root: string, redirect: Redirect | null): StoreInspection | null {
-  const { held, storeId } = heldPartitionsChecked(root);
-  expectRedirected(root, storeId, redirect);
-  if (storeId === null) return null;
-  // A root whose store moved into the vault (`store-relocation.ts`) is an
-  // inactive recovery copy: the store is where it moved to.
-  const moved = movedTo(root, storeId, redirect);
-  if (moved !== null) return inspectAt(moved, { from: root, storeId });
-  return { root, storeId, partitions: held };
 }
 
 /**

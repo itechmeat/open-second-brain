@@ -330,9 +330,10 @@ describe("verified prefixes", () => {
   });
 
   test("the reader's chunk is the block the prefix is hashed by", () => {
-    // The reader feeds each chunk whole, so a chunk completes blocks; pinned by the module's text.
+    // The engine's scan feeds each chunk whole, so a chunk completes blocks;
+    // pinned by the text of the file that defines the read chunk, read as data.
     const reader = readFileSync(
-      resolve(HERE, "..", "..", "..", "src", "core", "store", "reader.ts"),
+      resolve(HERE, "..", "..", "..", "src", "core", "store-engine", "scan.ts"),
       "utf8",
     );
     expect(reader).toContain("const READ_CHUNK_BYTES = VERIFIED_PREFIXES_BLOCK_BYTES;");

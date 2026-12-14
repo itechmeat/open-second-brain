@@ -48,6 +48,11 @@ import { recordHeldPartitions } from "./held-ledger.ts";
 import { heldPartitions, readStoreId, StoreIdentityError, StoreOpenError } from "./store-open.ts";
 import { partitionDir } from "./store-paths.ts";
 import { isUlid, newUlid } from "./ulid.ts";
+import { StoreInitRefusal, type StoreInitRefusalReason } from "../store-engine/index.ts";
+
+/** The store engine's error class, re-exported by name so both interfaces share one constructor. */
+export { StoreInitRefusal };
+export type { StoreInitRefusalReason };
 
 export interface InitStoreOptions {
   readonly root: string;
@@ -76,18 +81,6 @@ export interface InitStoreResult {
  * files without an identity file); the partitions are `mixed` (two store
  * ids); an identity file is `corrupt` (it holds no valid store id).
  */
-export type StoreInitRefusalReason = "exists" | "partial" | "mixed" | "corrupt";
-
-/** Init would not run; the message says why and what to do. */
-export class StoreInitRefusal extends Error {
-  constructor(
-    readonly reason: StoreInitRefusalReason,
-    message: string,
-  ) {
-    super(message);
-    this.name = "StoreInitRefusal";
-  }
-}
 
 /**
  * Entries of a partition folder that only a store writes: anything but the

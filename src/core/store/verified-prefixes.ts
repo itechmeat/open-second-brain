@@ -96,104 +96,46 @@
  * this user's own state directory, so whoever can write it can write the
  * store's shards as well. It is not signed, and the state base is not meant
  * to live in a synced folder.
+ *
+ * The memory itself, its proofs and its file format live in the store
+ * engine (`src/core/store-engine/`), held by a resource object. This file
+ * keeps the process mode flags and the old exports over the legacy
+ * default resource object (`clock-floor.ts`), which the hooks' persistent
+ * trust uses, and over a resource object of its own for each outermost
+ * process-local scope, created when the scope opens and closed when it
+ * ends, so a scope's memory never outlives it.
  */
 
-import { createHash, type Hash } from "node:crypto";
-import { type BigIntStats, fstatSync, mkdirSync, readFileSync } from "node:fs";
-import { basename, dirname, join, relative, resolve } from "node:path";
+import {
+  createStoreResources,
+  flushVerifiedPrefixes as flushEngine,
+  verifiedPrefixStats as engineStats,
+  type ShardFileTrust,
+  type StoreResources,
+  type VerifiedPrefixStats,
+} from "../store-engine/index.ts";
+import { legacyStoreResources, renewLegacyStoreResources } from "./clock-floor.ts";
 
-import { atomicWriteText } from "../fs-atomic.ts";
-import { sameDevIno } from "../fs-identity.ts";
-import { stampVouches } from "../fs-stamp.ts";
-import { processDirsEnv } from "../platform-dirs.ts";
-import { STORE_FORMAT_VERSION, STORE_PARTITIONS, type StorePartition } from "./constants.ts";
-import { ENVELOPE_RULES_VERSION } from "./envelope.ts";
-import { readStoreId } from "./store-open.ts";
-import { deviceStateDirFor } from "./store-paths.ts";
-
-/** File name of the memory, before the store-root key. */
-const MEMORY_FILE = "verified-prefixes";
-
-/**
- * Layout of the memory file: what each remembered entry means. A file of
- * another layout is read as empty. `tests/core/store/envelope-rules-pin.test.ts`
- * pins the code that writes and reads an entry and fails until this is
- * raised with any change to it.
- */
-export const VERIFIED_PREFIXES_LAYOUT = 2;
-
-/**
- * The block the prefix is hashed by. The reader reads a shard from byte 0
- * in chunks of this size, so each chunk it feeds completes whole blocks;
- * `tests/core/store/verified-prefixes-mid-read.test.ts` holds the two
- * equal.
- */
-export const VERIFIED_PREFIXES_BLOCK_BYTES = 1 << 20;
-
-/**
- * What the remembered checks were made under: the rules a line is checked
- * by and the store format, not the release, so an update that leaves both
- * as they were keeps the memory. A build that checks by other rules checks
- * every line again. The text never equals the release-keyed one of 2.0.9
- * and 2.0.10 (`<release>/<format>`), so their files are read as empty.
- */
-export const VERIFIED_PREFIXES_VERIFIER = `envelope-rules-${ENVELOPE_RULES_VERSION}/format-${STORE_FORMAT_VERSION}`;
-
-/**
- * Once the reads of this process have checked this many lines since the
- * memory was last written (in one shard or across several), the next
- * shard they remember writes it at once: a check that large (a tenth of a
- * second or more) is worth a write of a few milliseconds, and a hook
- * killed later keeps it.
- */
-export const VERIFIED_PREFIXES_EAGER_LINES = 4096;
-
-interface PrefixEntry {
-  /** Bytes from the shard's start whose every line verified. */
-  readonly size: number;
-  /**
-   * sha256 of each {@link VERIFIED_PREFIXES_BLOCK_BYTES} block of those
-   * bytes from byte 0, the last one partial (ending at `size`):
-   * `Math.ceil(size / VERIFIED_PREFIXES_BLOCK_BYTES)` of them, none for
-   * an empty prefix.
-   */
-  readonly blocks: readonly string[];
-  readonly dev: bigint;
-  readonly ino: bigint;
-  readonly mtimeNs: bigint;
-  readonly ctimeNs: bigint;
-  /** Wall-clock time (ms) taken before the read that verified the bytes. */
-  readonly readAtMs: number;
-}
-
-interface Memory {
-  readonly path: string;
-  readonly entries: Map<string, PrefixEntry>;
-  /** Keys this process changed (set or dropped) since its last flush. */
-  readonly touched: Set<string>;
-}
+export {
+  VERIFIED_PREFIXES_BLOCK_BYTES,
+  VERIFIED_PREFIXES_EAGER_LINES,
+  VERIFIED_PREFIXES_LAYOUT,
+  VERIFIED_PREFIXES_VERIFIER,
+} from "../store-engine/index.ts";
 
 let trusting = false;
 let exitHook = false;
-const memories = new Map<string, Memory>();
-/** Depth of open process-local scopes; the scope memory exists while it is above zero. */
+/** Depth of open process-local scopes; the scope's resource object exists while it is above zero. */
 let scopeDepth = 0;
-/** The memory of the open scope: per memory file, per shard key, `null` while no scope is open. */
-let scopeEntries: Map<string, Map<string, PrefixEntry>> | null = null;
-/** Memory file of each partition root, `null` for one outside a store. */
-const memoryFileOf = new Map<string, { file: string; partition: StorePartition } | null>();
-
-const stats = { trustedLines: 0, verifiedLines: 0, prefixHashes: 0, remembered: 0 };
-/** Lines the reads of this process checked since the memory was last written. */
-let checkedSinceWrite = 0;
-
-/** Whether `raw` is an entry's block list: one hex sha256 per block of a prefix of `size` bytes, no other. */
-function isBlockList(raw: unknown, size: number): raw is readonly string[] {
-  if (!Array.isArray(raw) || raw.length !== Math.ceil(size / VERIFIED_PREFIXES_BLOCK_BYTES)) {
-    return false;
-  }
-  return raw.every((sum) => typeof sum === "string" && /^[0-9a-f]{64}$/.test(sum));
-}
+/** The resource object of the open scope, `null` while no scope is open. */
+let scopeResources: StoreResources | null = null;
+/** The counters of the scopes that have ended since the last reset. */
+const endedScopes: { -readonly [K in keyof VerifiedPrefixStats]: number } = {
+  trustedLines: 0,
+  verifiedLines: 0,
+  prefixHashes: 0,
+  remembered: 0,
+};
 
 /**
  * Counters since the process started: lines whose envelope check was
@@ -201,13 +143,15 @@ function isBlockList(raw: unknown, size: number): raw is readonly string[] {
  * whose hash was compared with the bytes read (hash mode), entries
  * remembered.
  */
-export function verifiedPrefixStats(): {
-  readonly trustedLines: number;
-  readonly verifiedLines: number;
-  readonly prefixHashes: number;
-  readonly remembered: number;
-} {
-  return { ...stats };
+export function verifiedPrefixStats(): VerifiedPrefixStats {
+  const parts = [engineStats(legacyStoreResources()), endedScopes];
+  if (scopeResources !== null) parts.push(engineStats(scopeResources));
+  return {
+    trustedLines: parts.reduce((n, p) => n + p.trustedLines, 0),
+    verifiedLines: parts.reduce((n, p) => n + p.verifiedLines, 0),
+    prefixHashes: parts.reduce((n, p) => n + p.prefixHashes, 0),
+    remembered: parts.reduce((n, p) => n + p.remembered, 0),
+  };
 }
 
 /**
@@ -302,125 +246,32 @@ export async function withVerifiedOnceAsync<T>(fn: () => Promise<T>): Promise<T>
 
 function openScope(): void {
   scopeDepth += 1;
-  if (scopeDepth === 1) scopeEntries = new Map();
-}
-
-/** The entries of the open scope for the shards under one memory file. */
-function scopedMemory(file: string): Map<string, PrefixEntry> {
-  let entries = scopeEntries!.get(file);
-  if (entries === undefined) {
-    entries = new Map();
-    scopeEntries!.set(file, entries);
-  }
-  return entries;
+  if (scopeDepth === 1) scopeResources = createStoreResources();
 }
 
 function closeScope(): void {
   scopeDepth -= 1;
-  if (scopeDepth === 0) scopeEntries = null;
-}
-
-function isPartition(value: string): value is StorePartition {
-  return (STORE_PARTITIONS as ReadonlyArray<string>).includes(value);
-}
-
-function locate(partitionRoot: string): { file: string; partition: StorePartition } | null {
-  const known = memoryFileOf.get(partitionRoot);
-  if (known !== undefined) return known;
-  let found: { file: string; partition: StorePartition } | null = null;
-  const partition = basename(partitionRoot);
-  if (isPartition(partition)) {
-    try {
-      const storeId = readStoreId(partitionRoot);
-      if (storeId !== null) {
-        const storeRoot = resolve(dirname(partitionRoot));
-        const rootKey = createHash("sha256").update(storeRoot).digest("hex").slice(0, 16);
-        const dir = deviceStateDirFor(storeId, processDirsEnv());
-        found = { file: join(dir, `${MEMORY_FILE}-${rootKey}.json`), partition };
-      }
-    } catch {
-      found = null;
-    }
-  }
-  memoryFileOf.set(partitionRoot, found);
-  return found;
-}
-
-function parseEntries(text: string): Map<string, PrefixEntry> {
-  const out = new Map<string, PrefixEntry>();
-  const parsed = JSON.parse(text) as {
-    version?: unknown;
-    verifier?: unknown;
-    shards?: Record<string, unknown>;
-  };
-  if (
-    parsed.version !== VERIFIED_PREFIXES_LAYOUT ||
-    parsed.verifier !== VERIFIED_PREFIXES_VERIFIER ||
-    typeof parsed.shards !== "object" ||
-    parsed.shards === null
-  ) {
-    return out;
-  }
-  for (const [key, raw] of Object.entries(parsed.shards)) {
-    const e = raw as Record<string, unknown>;
-    if (
-      typeof e["size"] !== "number" ||
-      !Number.isSafeInteger(e["size"]) ||
-      e["size"] < 0 ||
-      !isBlockList(e["blocks"], e["size"]) ||
-      typeof e["readAtMs"] !== "number"
-    ) {
-      continue;
-    }
-    try {
-      out.set(key, {
-        size: e["size"],
-        blocks: [...e["blocks"]],
-        dev: BigInt(e["dev"] as string),
-        ino: BigInt(e["ino"] as string),
-        mtimeNs: BigInt(e["mtimeNs"] as string),
-        ctimeNs: BigInt(e["ctimeNs"] as string),
-        readAtMs: e["readAtMs"],
-      });
-    } catch {
-      // An entry that does not parse is not trusted; the shard is read whole.
-    }
-  }
-  return out;
-}
-
-function readEntries(file: string): Map<string, PrefixEntry> {
-  try {
-    return parseEntries(readFileSync(file, "utf8"));
-  } catch {
-    return new Map();
+  if (scopeDepth === 0 && scopeResources !== null) {
+    const ended = engineStats(scopeResources);
+    endedScopes.trustedLines += ended.trustedLines;
+    endedScopes.verifiedLines += ended.verifiedLines;
+    endedScopes.prefixHashes += ended.prefixHashes;
+    endedScopes.remembered += ended.remembered;
+    scopeResources.close();
+    scopeResources = null;
   }
 }
 
-function memoryFor(file: string): Memory {
-  let memory = memories.get(file);
-  if (memory === undefined) {
-    memory = { path: file, entries: readEntries(file), touched: new Set() };
-    memories.set(file, memory);
-  }
-  return memory;
-}
-
-function serialise(entries: ReadonlyMap<string, PrefixEntry>): string {
-  const shards: Record<string, unknown> = {};
-  for (const key of [...entries.keys()].toSorted()) {
-    const e = entries.get(key)!;
-    shards[key] = {
-      size: e.size,
-      blocks: e.blocks,
-      dev: String(e.dev),
-      ino: String(e.ino),
-      mtimeNs: String(e.mtimeNs),
-      ctimeNs: String(e.ctimeNs),
-      readAtMs: e.readAtMs,
-    };
-  }
-  return `${JSON.stringify({ version: VERIFIED_PREFIXES_LAYOUT, verifier: VERIFIED_PREFIXES_VERIFIER, shards })}\n`;
+/**
+ * The trust the legacy shard reads place in remembered verifications: the
+ * persistent memory of the legacy default resource object in a process
+ * that trusts it (a hook), the memory of the open process-local scope, or
+ * none.
+ */
+export function legacyPrefixTrust(): ShardFileTrust | undefined {
+  if (trusting) return { resources: legacyStoreResources(), prefixTrust: "persistent" };
+  if (scopeResources !== null) return { resources: scopeResources, prefixTrust: "once" };
+  return undefined;
 }
 
 /**
@@ -430,270 +281,18 @@ function serialise(entries: ReadonlyMap<string, PrefixEntry>): string {
  * write. Never throws; a write that fails only costs time.
  */
 export function flushVerifiedPrefixes(): void {
-  checkedSinceWrite = 0;
-  for (const memory of memories.values()) {
-    if (memory.touched.size === 0) continue;
-    try {
-      const merged = readEntries(memory.path);
-      for (const key of memory.touched) {
-        const mine = memory.entries.get(key);
-        if (mine === undefined) merged.delete(key);
-        else merged.set(key, mine);
-      }
-      mkdirSync(dirname(memory.path), { recursive: true });
-      atomicWriteText(memory.path, serialise(merged));
-      memory.touched.clear();
-    } catch {
-      // Best-effort: a memory that cannot be written is rebuilt by a later read.
-    }
-  }
+  flushEngine(legacyStoreResources());
 }
 
 /** Forget the loaded memories and the counters (tests that stand for a new process). */
 export function resetVerifiedPrefixesForTests(): void {
   trusting = false;
-  memories.clear();
-  memoryFileOf.clear();
-  stats.trustedLines = 0;
-  stats.verifiedLines = 0;
-  stats.prefixHashes = 0;
-  stats.remembered = 0;
-  checkedSinceWrite = 0;
+  renewLegacyStoreResources();
+  scopeResources?.close();
+  scopeResources = null;
   scopeDepth = 0;
-  scopeEntries = null;
-}
-
-/** Whether `stat` is still the file the entry's stamp vouched for (every field equal). */
-function stampEqual(entry: PrefixEntry, stat: BigIntStats): boolean {
-  return (
-    entry.dev === stat.dev &&
-    entry.ino === stat.ino &&
-    BigInt(entry.size) === stat.size &&
-    entry.mtimeNs === stat.mtimeNs &&
-    entry.ctimeNs === stat.ctimeNs
-  );
-}
-
-/**
- * A trusting read of one shard: what it may skip, proven by the bytes it
- * is fed as it reads them.
- */
-export interface PrefixTrust {
-  /**
-   * The end of the longest run of bytes from 0 proven so far to be the
-   * verified bytes BY THE BUFFERS THAT WERE PARSED. A line that ends at or
-   * before it skips the envelope check. The end never moves back.
-   */
-  confirmedUntil(): number;
-  /**
-   * The bytes of one chunk the read just got from `readSync` at `base`,
-   * called before any line of it is parsed. Feeds must be contiguous from
-   * byte 0. In stamp mode one `fstat` after the bytes are in the buffer
-   * extends the confirmed run over the chunk (capped at the remembered
-   * size) while the stamp that vouched still holds; in hash mode every
-   * remembered block whose bytes are now complete is compared, a match
-   * extends the run to the block's end. A mismatch, a stamp that moved,
-   * bytes out of order or a gap ends the trust for good. Never throws.
-   */
-  feed(base: number, bytes: Buffer): void;
-  /** Counts one line: skipped (trusted) or checked. */
-  count(trusted: boolean): void;
-  /**
-   * After the read: remember the shard as verified up to `nextOffset`
-   * when the read was clean (no diagnostic, nothing held back), every byte
-   * of the file was fed and the file did not change while it was read;
-   * forget the entry when the read was not clean. The entry stores the
-   * block hashes of the bytes this read parsed. A read under a stamp that
-   * vouched to the end keeps the entry as it is (nothing new to remember);
-   * one whose stamp stopped vouching mid-read remembers nothing.
-   */
-  finish(read: {
-    readonly clean: boolean;
-    readonly nextOffset: number;
-    readonly size: number;
-  }): void;
-}
-
-/**
- * The trust a read of the shard open at `fd` from its start may place in
- * the memory, the persistent one of a hook or the one of the open
- * process-local scope; `null` when this process trusts neither (or the
- * shard is outside a store). Never throws.
- */
-export function prefixTrustFor(
-  fd: number,
-  path: string,
-  partitionRoot: string,
-): PrefixTrust | null {
-  if (!trusting && scopeEntries === null) return null;
-  let located: { file: string; partition: StorePartition } | null;
-  let before: BigIntStats;
-  // Before the stat and the read, as the racy-window rule asks (`fs-stamp.ts`).
-  const readAtMs = Date.now();
-  try {
-    located = locate(partitionRoot);
-    if (located === null) return null;
-    before = fstatSync(fd, { bigint: true });
-  } catch {
-    return null;
-  }
-  const key = `${located.partition}/${relative(partitionRoot, path).split("\\").join("/")}`;
-  // A hook trusts the persistent memory; a scope trusts its own, in memory.
-  const persistent = trusting;
-  const memory = persistent ? memoryFor(located.file) : null;
-  const entries = memory === null ? scopedMemory(located.file) : memory.entries;
-  const entry = entries.get(key);
-  const size = Number(before.size);
-  // Stamp mode: the entry stands and each chunk is proven by one `fstat`.
-  // Hash mode: the remembered blocks are compared with the bytes fed.
-  let stamp = false;
-  let compared = false;
-  if (entry !== undefined && size >= entry.size) {
-    if (
-      size === entry.size &&
-      stampVouches(
-        {
-          dev: entry.dev,
-          ino: entry.ino,
-          size: BigInt(entry.size),
-          mtimeNs: entry.mtimeNs,
-          ctimeNs: entry.ctimeNs,
-          readAtMs: entry.readAtMs,
-        },
-        before,
-      )
-    ) {
-      stamp = true;
-    } else {
-      compared = true;
-    }
-  }
-  /** The confirmed end of the verified bytes (a run from 0). */
-  let confirmed = 0;
-  /** The trust ended for good: nothing past `confirmed` is trusted. */
-  let stopped = !stamp && !compared;
-  /** The feeds stopped being contiguous from 0: nothing more is proven or remembered. */
-  let broken = false;
-  /** The first byte not yet fed. */
-  let fed = 0;
-  // Hash mode: the remembered block being confirmed, and its running hash
-  // from the block's start (`null` once every block is confirmed or one
-  // mismatched).
-  let block = 0;
-  let blockHash: Hash | null = compared ? createHash("sha256") : null;
-  // The new entry: the blocks of the whole read, hashed as fed. None in
-  // stamp mode (no hashing there: the entry stands).
-  const blocks: string[] = [];
-  let newHash: Hash | null = stamp ? null : createHash("sha256");
-
-  return {
-    confirmedUntil: () => confirmed,
-    feed(base, bytes) {
-      if (base !== fed || broken) {
-        stopped = true;
-        broken = true;
-        return;
-      }
-      const end = base + bytes.length;
-      fed = end;
-      // The new entry's blocks: the running hash is cut at each block boundary.
-      for (let cursor = 0; newHash !== null && cursor < bytes.length;) {
-        const boundary = (blocks.length + 1) * VERIFIED_PREFIXES_BLOCK_BYTES;
-        const take = Math.min(bytes.length - cursor, boundary - (base + cursor));
-        newHash.update(bytes.subarray(cursor, cursor + take));
-        cursor += take;
-        if (base + cursor === boundary) {
-          blocks.push(newHash.digest("hex"));
-          newHash = createHash("sha256");
-        }
-      }
-      if (stopped) return;
-      if (stamp) {
-        // The bytes are in the buffer: the stamp that vouched must still hold.
-        try {
-          if (stampEqual(entry!, fstatSync(fd, { bigint: true })))
-            confirmed = Math.min(entry!.size, end);
-          else stopped = true;
-        } catch {
-          stopped = true;
-        }
-        return;
-      }
-      // Hash mode: the bytes inside the remembered prefix feed the block
-      // being confirmed, cut at each remembered block's end, so a chunk
-      // that crosses a boundary puts each byte in its own block's hash.
-      // A block is compared as soon as its bytes are complete; the first
-      // mismatch ends the trust for good.
-      for (
-        let cursor = 0;
-        blockHash !== null && cursor < bytes.length && base + cursor < entry!.size;
-      ) {
-        const blockEnd = Math.min((block + 1) * VERIFIED_PREFIXES_BLOCK_BYTES, entry!.size);
-        const take = Math.min(bytes.length - cursor, blockEnd - (base + cursor));
-        blockHash.update(bytes.subarray(cursor, cursor + take));
-        cursor += take;
-        if (base + cursor !== blockEnd) continue;
-        const sum = blockHash.digest("hex");
-        stats.prefixHashes += 1;
-        if (sum !== entry!.blocks[block]) {
-          stopped = true;
-          blockHash = null;
-          return;
-        }
-        confirmed = blockEnd;
-        block += 1;
-        blockHash = block < entry!.blocks.length ? createHash("sha256") : null;
-      }
-    },
-    count(trusted) {
-      if (trusted) stats.trustedLines += 1;
-      else {
-        stats.verifiedLines += 1;
-        if (memory !== null) checkedSinceWrite += 1;
-      }
-    },
-    finish(read) {
-      if (!read.clean) {
-        if (entry !== undefined) {
-          entries.delete(key);
-          memory?.touched.add(key);
-        }
-        return;
-      }
-      // Under a stamp that vouched to the end of the read the entry stands
-      // as it is; one that stopped vouching has nothing to remember.
-      if (stamp) return;
-      if (broken || read.nextOffset !== read.size || fed !== read.size || newHash === null) return;
-      let after: BigIntStats;
-      try {
-        after = fstatSync(fd, { bigint: true });
-      } catch {
-        return;
-      }
-      if (
-        !sameDevIno(before, after) ||
-        after.size !== before.size ||
-        after.mtimeNs !== before.mtimeNs ||
-        after.ctimeNs !== before.ctimeNs ||
-        Number(after.size) !== read.size
-      ) {
-        return;
-      }
-      // The last block is partial unless the size is a whole number of blocks.
-      if (fed % VERIFIED_PREFIXES_BLOCK_BYTES !== 0) blocks.push(newHash.digest("hex"));
-      entries.set(key, {
-        size: read.size,
-        blocks,
-        dev: after.dev,
-        ino: after.ino,
-        mtimeNs: after.mtimeNs,
-        ctimeNs: after.ctimeNs,
-        readAtMs,
-      });
-      if (memory !== null) memory.touched.add(key);
-      stats.remembered += 1;
-      // A large check is written now, so a kill before the pass ends keeps it.
-      if (checkedSinceWrite >= VERIFIED_PREFIXES_EAGER_LINES) flushVerifiedPrefixes();
-    },
-  };
+  endedScopes.trustedLines = 0;
+  endedScopes.verifiedLines = 0;
+  endedScopes.prefixHashes = 0;
+  endedScopes.remembered = 0;
 }

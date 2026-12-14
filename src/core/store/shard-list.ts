@@ -7,13 +7,10 @@
  * shard and is left out, so a reader never folds a half-merged copy.
  */
 
-import { readdirSync, type Dirent } from "node:fs";
-import { join, posix } from "node:path";
-
 import { isValidDeviceId, isWindowsReservedDeviceId } from "../config.ts";
-import { compareCodeUnits } from "./compare.ts";
+import { listShardFiles, type ShardEntry, type StreamRef } from "../store-engine/index.ts";
 import { STORE_SHARD_EXT } from "./constants.ts";
-import { LEDGER_NAME_RE, type StreamRef } from "./store-paths.ts";
+import { nativeStorePath } from "./store-paths.ts";
 
 /** Shard file names: a month, an optional compaction suffix, the extension. */
 export const SHARD_FILE_RE = new RegExp(
@@ -39,22 +36,8 @@ export function isReadableDeviceDir(
   return isValidDeviceId(name) && !(platform === "win32" && isWindowsReservedDeviceId(name));
 }
 
-export interface ShardEntry {
-  readonly device: string;
-  /** Path relative to the partition, `/`-separated. */
-  readonly rel: string;
-  /** Absolute path. */
-  readonly path: string;
-}
-
-function entries(dir: string): Dirent[] {
-  try {
-    return readdirSync(dir, { withFileTypes: true });
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "ENOENT") return [];
-    throw err;
-  }
-}
+/** One shard of a stream: the store engine's shape. */
+export type { ShardEntry } from "../store-engine/index.ts";
 
 /**
  * Every shard of `ref` in the partition at `partitionRoot`, sorted by
@@ -63,23 +46,8 @@ function entries(dir: string): Dirent[] {
  * partition, the reader refuses to read through either (`not-a-file`), and
  * listing them is what lets the doctor report them instead of passing over
  * them in silence. A device folder that is a link is no directory entry
- * here and is skipped.
+ * here and is skipped. The store engine lists (`listShardFiles`).
  */
 export function listShards(partitionRoot: string, ref: StreamRef): ShardEntry[] {
-  const segments = ref.ledger === undefined ? [ref.stream] : [ref.stream, ref.ledger];
-  if (ref.ledger !== undefined && !LEDGER_NAME_RE.test(ref.ledger)) return [];
-  const streamDir = join(partitionRoot, ...segments);
-  const out: ShardEntry[] = [];
-  for (const deviceEntry of entries(streamDir)) {
-    if (!deviceEntry.isDirectory() || !isReadableDeviceDir(deviceEntry.name)) continue;
-    for (const file of entries(join(streamDir, deviceEntry.name))) {
-      if (!(file.isFile() || file.isSymbolicLink()) || !isShardFileName(file.name)) continue;
-      out.push({
-        device: deviceEntry.name,
-        rel: posix.join(...segments, deviceEntry.name, file.name),
-        path: join(streamDir, deviceEntry.name, file.name),
-      });
-    }
-  }
-  return out.toSorted((a, b) => compareCodeUnits(a.rel, b.rel));
+  return listShardFiles(nativeStorePath(partitionRoot), ref);
 }

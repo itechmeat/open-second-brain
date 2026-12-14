@@ -15,7 +15,6 @@ import { createHash, randomBytes } from "node:crypto";
 const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 const TIME_CHARS = 10;
 const RANDOM_CHARS = 16;
-const ULID_RE = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/;
 const MAX_TIME = 2 ** 48 - 1;
 
 let lastTime = -1;
@@ -68,10 +67,8 @@ export function newUlid(nowMs: number = Date.now()): string {
   return encodeTime(lastTime) + lastRandom.map((d) => ALPHABET[d]).join("");
 }
 
-/** Whether `value` is a canonical (uppercase) ULID. */
-export function isUlid(value: unknown): value is string {
-  return typeof value === "string" && ULID_RE.test(value);
-}
+/** Whether `value` is a canonical (uppercase) ULID: the store engine's rule. */
+export { isUlid } from "../store-engine/index.ts";
 
 /** The millisecond time encoded in a ULID. */
 export function ulidTime(id: string): number {
