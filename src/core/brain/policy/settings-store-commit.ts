@@ -78,6 +78,11 @@ export function storeCommit(
   ctx: SettingsCommitContext,
   changes: ReadonlyArray<StoreChange>,
 ): string[] {
+  // A required host input is checked before any record is appended, so a
+  // commit never lands with the dream day check left stale.
+  if (typeof ctx.forgetDreamOwnerCheck !== "function") {
+    throw new TypeError("storeCommit requires ctx.forgetDreamOwnerCheck from the caller");
+  }
   assertStoreContentWrite(ctx.vault);
   const bodies = bodiesOf(ctx, changes);
   // A shared setting is read from `shared` only, so a value that would

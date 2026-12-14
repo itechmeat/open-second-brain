@@ -88,4 +88,19 @@ describe("the settings writer once switched", () => {
       /reset to its default by the operator/,
     );
   });
+
+  test.each([
+    ["dream.auto", true],
+    ["dream.candidate_threshold", 6],
+  ])("a write of %s without the dream day check refuses before any record", (name, value) => {
+    env = makeStoreEnv("o2b-settings-no-dream-check-", {
+      legacyTree: false,
+      configureVault: false,
+    });
+    const { forgetDreamOwnerCheck: _omitted, ...withoutCheck } = human(null);
+    expect(() =>
+      setBrainSetting(withoutCheck as unknown as ReturnType<typeof human>, name, value),
+    ).toThrow(TypeError);
+    expect(getBrainSetting({ vault: null }, name).set).toBe(false);
+  });
 });
