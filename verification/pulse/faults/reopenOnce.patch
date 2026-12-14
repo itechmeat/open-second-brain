@@ -1,0 +1,11 @@
+--- a/src/core/pulse/fold.ts
++++ b/src/core/pulse/fold.ts
+@@ -2345,7 +2345,7 @@
+       const closes = body["closes"] as string;
+       if (roundStatus(round) !== "closed")
+         return { reason: `reopens round ${round.round}, which is not closed`, changesItem: true };
+-      if (round.winner!.ref !== closes)
++      if (!round.closes.some((c) => c.ref === closes))
+         return {
+           reason: `names ${closes}, not the winning close of round ${round.round}`,
+           changesItem: true,

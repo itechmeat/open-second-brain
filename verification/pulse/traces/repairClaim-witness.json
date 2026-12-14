@@ -1,0 +1,385 @@
+{
+  "version": 1,
+  "schedule": "repairClaim-witness",
+  "row": "repairClaim",
+  "property": "repairClaim",
+  "maxSteps": 4,
+  "variant": "only",
+  "inputs": {
+    "PRJ": {
+      "id": "01KC0000000000000000000001",
+      "kind": "pulse-project",
+      "device": "dev-a",
+      "offset": -20000,
+      "body": {
+        "key": "alpha",
+        "id": "01KD0000000000000000000001",
+        "name": "alpha",
+        "letters": "al",
+        "origin": "repository",
+        "authority": "agent"
+      }
+    },
+    "X": {
+      "id": "01KC0000000000000000000002",
+      "kind": "pulse-raise",
+      "device": "dev-a",
+      "offset": -999,
+      "body": {
+        "item": "01KE0000000000000000000001",
+        "project_id": "01KD0000000000000000000001",
+        "claim": {
+          "n": 1
+        },
+        "kind": "question",
+        "summary": "Base",
+        "details": null,
+        "waiting": "continuing",
+        "meanwhile": "Work",
+        "deadline": null,
+        "key": null,
+        "session": null,
+        "text": "Verification record X.",
+        "authority": "agent"
+      }
+    },
+    "Y": {
+      "id": "01KC0000000000000000000003",
+      "kind": "pulse-raise",
+      "device": "dev-b",
+      "offset": -999,
+      "body": {
+        "item": "01KE0000000000000000000002",
+        "project_id": "01KD0000000000000000000001",
+        "claim": {
+          "n": 1
+        },
+        "kind": "question",
+        "summary": "Base",
+        "details": null,
+        "waiting": "continuing",
+        "meanwhile": "Work",
+        "deadline": null,
+        "key": null,
+        "session": null,
+        "text": "Verification record Y.",
+        "authority": "agent"
+      }
+    },
+    "R": {
+      "id": "01KC0000000000000000000017",
+      "kind": "pulse-renumber",
+      "device": "dev-c",
+      "offset": -997,
+      "body": {
+        "item": "01KE0000000000000000000002",
+        "claim": {
+          "n": 2
+        },
+        "authority": "agent"
+      }
+    }
+  },
+  "states": [
+    {
+      "action": "init",
+      "reader": 0,
+      "record": "null",
+      "readers": {
+        "1": {
+          "deliveries": ["PRJ"],
+          "clock": -1,
+          "obs": {
+            "due": [],
+            "rejected": [],
+            "x": {
+              "answers": [],
+              "archiveRecorded": false,
+              "archived": false,
+              "close": "null",
+              "displaced": false,
+              "fields": {
+                "deadline": "null",
+                "details": "null",
+                "kind": "null",
+                "meanwhile": "null",
+                "summary": "null",
+                "waiting": "null"
+              },
+              "number": 0,
+              "present": false,
+              "reopenReason": "null",
+              "round": 0,
+              "state": "null",
+              "stored": {
+                "deadline": "null",
+                "details": "null",
+                "kind": "null",
+                "meanwhile": "null",
+                "summary": "null",
+                "waiting": "null"
+              },
+              "was": 0,
+              "wasUntil": -1000000000
+            },
+            "y": {
+              "answers": [],
+              "archiveRecorded": false,
+              "archived": false,
+              "close": "null",
+              "displaced": false,
+              "fields": {
+                "deadline": "null",
+                "details": "null",
+                "kind": "null",
+                "meanwhile": "null",
+                "summary": "null",
+                "waiting": "null"
+              },
+              "number": 0,
+              "present": false,
+              "reopenReason": "null",
+              "round": 0,
+              "state": "null",
+              "stored": {
+                "deadline": "null",
+                "details": "null",
+                "kind": "null",
+                "meanwhile": "null",
+                "summary": "null",
+                "waiting": "null"
+              },
+              "was": 0,
+              "wasUntil": -1000000000
+            }
+          }
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "reader": 1,
+      "record": "R",
+      "readers": {
+        "1": {
+          "deliveries": ["PRJ", "R"],
+          "clock": -1,
+          "obs": {
+            "due": [],
+            "rejected": ["R"],
+            "x": {
+              "answers": [],
+              "archiveRecorded": false,
+              "archived": false,
+              "close": "null",
+              "displaced": false,
+              "fields": {
+                "deadline": "null",
+                "details": "null",
+                "kind": "null",
+                "meanwhile": "null",
+                "summary": "null",
+                "waiting": "null"
+              },
+              "number": 0,
+              "present": false,
+              "reopenReason": "null",
+              "round": 0,
+              "state": "null",
+              "stored": {
+                "deadline": "null",
+                "details": "null",
+                "kind": "null",
+                "meanwhile": "null",
+                "summary": "null",
+                "waiting": "null"
+              },
+              "was": 0,
+              "wasUntil": -1000000000
+            },
+            "y": {
+              "answers": [],
+              "archiveRecorded": false,
+              "archived": false,
+              "close": "null",
+              "displaced": false,
+              "fields": {
+                "deadline": "null",
+                "details": "null",
+                "kind": "null",
+                "meanwhile": "null",
+                "summary": "null",
+                "waiting": "null"
+              },
+              "number": 0,
+              "present": false,
+              "reopenReason": "null",
+              "round": 0,
+              "state": "null",
+              "stored": {
+                "deadline": "null",
+                "details": "null",
+                "kind": "null",
+                "meanwhile": "null",
+                "summary": "null",
+                "waiting": "null"
+              },
+              "was": 0,
+              "wasUntil": -1000000000
+            }
+          }
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "reader": 1,
+      "record": "Y",
+      "readers": {
+        "1": {
+          "deliveries": ["PRJ", "R", "Y"],
+          "clock": -1,
+          "obs": {
+            "due": [],
+            "rejected": [],
+            "x": {
+              "answers": [],
+              "archiveRecorded": false,
+              "archived": false,
+              "close": "null",
+              "displaced": false,
+              "fields": {
+                "deadline": "null",
+                "details": "null",
+                "kind": "null",
+                "meanwhile": "null",
+                "summary": "null",
+                "waiting": "null"
+              },
+              "number": 0,
+              "present": false,
+              "reopenReason": "null",
+              "round": 0,
+              "state": "null",
+              "stored": {
+                "deadline": "null",
+                "details": "null",
+                "kind": "null",
+                "meanwhile": "null",
+                "summary": "null",
+                "waiting": "null"
+              },
+              "was": 0,
+              "wasUntil": -1000000000
+            },
+            "y": {
+              "answers": [],
+              "archiveRecorded": false,
+              "archived": false,
+              "close": "null",
+              "displaced": false,
+              "fields": {
+                "deadline": "null",
+                "details": "null",
+                "kind": "question",
+                "meanwhile": "Work",
+                "summary": "Base",
+                "waiting": "continuing"
+              },
+              "number": 1,
+              "present": true,
+              "reopenReason": "null",
+              "round": 1,
+              "state": "open",
+              "stored": {
+                "deadline": "null",
+                "details": "null",
+                "kind": "question",
+                "meanwhile": "Work",
+                "summary": "Base",
+                "waiting": "continuing"
+              },
+              "was": 0,
+              "wasUntil": -1000000000
+            }
+          }
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "reader": 1,
+      "record": "X",
+      "readers": {
+        "1": {
+          "deliveries": ["PRJ", "R", "Y", "X"],
+          "clock": -1,
+          "obs": {
+            "due": [],
+            "rejected": [],
+            "x": {
+              "answers": [],
+              "archiveRecorded": false,
+              "archived": false,
+              "close": "null",
+              "displaced": false,
+              "fields": {
+                "deadline": "null",
+                "details": "null",
+                "kind": "question",
+                "meanwhile": "Work",
+                "summary": "Base",
+                "waiting": "continuing"
+              },
+              "number": 1,
+              "present": true,
+              "reopenReason": "null",
+              "round": 1,
+              "state": "open",
+              "stored": {
+                "deadline": "null",
+                "details": "null",
+                "kind": "question",
+                "meanwhile": "Work",
+                "summary": "Base",
+                "waiting": "continuing"
+              },
+              "was": 0,
+              "wasUntil": -1000000000
+            },
+            "y": {
+              "answers": [],
+              "archiveRecorded": false,
+              "archived": false,
+              "close": "null",
+              "displaced": false,
+              "fields": {
+                "deadline": "null",
+                "details": "null",
+                "kind": "question",
+                "meanwhile": "Work",
+                "summary": "Base",
+                "waiting": "continuing"
+              },
+              "number": 2,
+              "present": true,
+              "reopenReason": "null",
+              "round": 1,
+              "state": "open",
+              "stored": {
+                "deadline": "null",
+                "details": "null",
+                "kind": "question",
+                "meanwhile": "Work",
+                "summary": "Base",
+                "waiting": "continuing"
+              },
+              "was": 1,
+              "wasUntil": 604799003
+            }
+          }
+        }
+      }
+    }
+  ]
+}

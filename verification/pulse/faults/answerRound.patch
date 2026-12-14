@@ -1,0 +1,11 @@
+--- a/src/core/pulse/fold.ts
++++ b/src/core/pulse/fold.ts
+@@ -2333,7 +2333,7 @@
+       round.lastAnswerId = record.id;
+       acc.humanAnswers.push({
+         id: record.id,
+-        round: round.round,
++        round: 1,
+         text: body["text"] as string,
+         authority: "human",
+         at: ms,

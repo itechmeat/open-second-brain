@@ -1,0 +1,10 @@
+--- a/src/core/pulse/fold.ts
++++ b/src/core/pulse/fold.ts
+@@ -2316,7 +2316,6 @@
+       // a winner from before that answer, whatever the authorities.
+       const wins =
+         round.winner === null ||
+-        round.winner.seq < round.lastHumanAnswerSeq ||
+         authorityRank(authority) >= authorityRank(round.winner.authority);
+       // A losing close in a closed round cannot bring an archived item back
+       // or restart its retention.

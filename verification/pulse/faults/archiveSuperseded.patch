@@ -1,0 +1,11 @@
+--- a/src/core/pulse/fold.ts
++++ b/src/core/pulse/fold.ts
+@@ -2471,7 +2471,7 @@
+   const effective =
+     close !== null
+       ? round.archives.filter(
+-          (a) => a.seq > round.lastCloseSeq && (a.closes === null || a.closes === close.ref),
++          () => true,
+         )
+       : [];
+   const firstRecord = effective[0] ?? null;

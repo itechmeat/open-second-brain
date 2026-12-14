@@ -1,0 +1,11 @@
+--- a/src/core/pulse/fold.ts
++++ b/src/core/pulse/fold.ts
+@@ -2386,7 +2386,7 @@
+       // at its place was written without a later close of the round and
+       // archives nothing.
+       const closes = (body["closes"] ?? null) as string | null;
+-      if (closes !== null && named.winner!.ref !== closes)
++      if (closes !== null && named.winner!.ref !== closes && false)
+         return {
+           reason: `archives the close ${closes}, not the winning close of round ${named.round}`,
+           changesItem: true,

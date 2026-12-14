@@ -1,0 +1,394 @@
+{
+  "checks": [
+    {
+      "id": "sameBoard",
+      "kind": "invariant",
+      "file": "rows/sameBoard.qnt",
+      "main": "sameBoardModel",
+      "name": "sameBoard",
+      "maxSteps": 5
+    },
+    {
+      "id": "sameBoard-control",
+      "kind": "control",
+      "file": "rows/sameBoard.qnt",
+      "main": "sameBoardControl",
+      "name": "sameBoard",
+      "maxSteps": 5,
+      "guards": "sameBoard"
+    },
+    {
+      "id": "sameBoard-witness",
+      "kind": "witness",
+      "file": "rows/sameBoard.qnt",
+      "main": "sameBoardModel",
+      "name": "sameBoardUnreached",
+      "maxSteps": 5,
+      "guards": "sameBoard"
+    },
+    {
+      "id": "oncePerId",
+      "kind": "invariant",
+      "file": "rows/oncePerId.qnt",
+      "main": "oncePerIdModel",
+      "name": "oncePerId",
+      "maxSteps": 4
+    },
+    {
+      "id": "oncePerId-control",
+      "kind": "control",
+      "file": "rows/oncePerId.qnt",
+      "main": "oncePerIdControl",
+      "name": "oncePerId",
+      "maxSteps": 4,
+      "guards": "oncePerId"
+    },
+    {
+      "id": "oncePerId-witness",
+      "kind": "witness",
+      "file": "rows/oncePerId.qnt",
+      "main": "oncePerIdModel",
+      "name": "oncePerIdUnreached",
+      "maxSteps": 4,
+      "guards": "oncePerId"
+    },
+    {
+      "id": "fieldMerge",
+      "kind": "invariant",
+      "file": "rows/fieldMerge.qnt",
+      "main": "fieldMergeModel",
+      "name": "fieldMerge",
+      "maxSteps": 4
+    },
+    {
+      "id": "fieldMerge-control",
+      "kind": "control",
+      "file": "rows/fieldMerge.qnt",
+      "main": "fieldMergeControl",
+      "name": "fieldMerge",
+      "maxSteps": 4,
+      "guards": "fieldMerge"
+    },
+    {
+      "id": "fieldMerge-witness",
+      "kind": "witness",
+      "file": "rows/fieldMerge.qnt",
+      "main": "fieldMergeModel",
+      "name": "fieldMergeUnreached",
+      "maxSteps": 4,
+      "guards": "fieldMerge"
+    },
+    {
+      "id": "shownShape",
+      "kind": "invariant",
+      "file": "rows/shownShape.qnt",
+      "main": "shownShapeModel",
+      "name": "shownShape",
+      "maxSteps": 4
+    },
+    {
+      "id": "shownShape-control",
+      "kind": "control",
+      "file": "rows/shownShape.qnt",
+      "main": "shownShapeControl",
+      "name": "shownShape",
+      "maxSteps": 4,
+      "guards": "shownShape"
+    },
+    {
+      "id": "shownShape-witness",
+      "kind": "witness",
+      "file": "rows/shownShape.qnt",
+      "main": "shownShapeModel",
+      "name": "shownShapeUnreached",
+      "maxSteps": 4,
+      "guards": "shownShape"
+    },
+    {
+      "id": "closeRank",
+      "kind": "invariant",
+      "file": "rows/closeRank.qnt",
+      "main": "closeRankModel",
+      "name": "closeRank",
+      "maxSteps": 4
+    },
+    {
+      "id": "closeRank-control",
+      "kind": "control",
+      "file": "rows/closeRank.qnt",
+      "main": "closeRankControl",
+      "name": "closeRank",
+      "maxSteps": 4,
+      "guards": "closeRank"
+    },
+    {
+      "id": "closeRank-witness",
+      "kind": "witness",
+      "file": "rows/closeRank.qnt",
+      "main": "closeRankModel",
+      "name": "closeRankUnreached",
+      "maxSteps": 4,
+      "guards": "closeRank"
+    },
+    {
+      "id": "latestSeen",
+      "kind": "invariant",
+      "file": "rows/latestSeen.qnt",
+      "main": "latestSeenModel",
+      "name": "latestSeen",
+      "maxSteps": 4
+    },
+    {
+      "id": "latestSeen-control",
+      "kind": "control",
+      "file": "rows/latestSeen.qnt",
+      "main": "latestSeenControl",
+      "name": "latestSeen",
+      "maxSteps": 4,
+      "guards": "latestSeen"
+    },
+    {
+      "id": "latestSeen-witness",
+      "kind": "witness",
+      "file": "rows/latestSeen.qnt",
+      "main": "latestSeenModel",
+      "name": "latestSeenUnreached",
+      "maxSteps": 4,
+      "guards": "latestSeen"
+    },
+    {
+      "id": "afterAnswer",
+      "kind": "invariant",
+      "file": "rows/afterAnswer.qnt",
+      "main": "afterAnswerModel",
+      "name": "afterAnswer",
+      "maxSteps": 4
+    },
+    {
+      "id": "afterAnswer-control",
+      "kind": "control",
+      "file": "rows/afterAnswer.qnt",
+      "main": "afterAnswerControl",
+      "name": "afterAnswer",
+      "maxSteps": 4,
+      "guards": "afterAnswer"
+    },
+    {
+      "id": "afterAnswer-witness",
+      "kind": "witness",
+      "file": "rows/afterAnswer.qnt",
+      "main": "afterAnswerModel",
+      "name": "afterAnswerUnreached",
+      "maxSteps": 4,
+      "guards": "afterAnswer"
+    },
+    {
+      "id": "reopenOnce",
+      "kind": "invariant",
+      "file": "rows/reopenOnce.qnt",
+      "main": "reopenOnceModel",
+      "name": "reopenOnce",
+      "maxSteps": 4
+    },
+    {
+      "id": "reopenOnce-control",
+      "kind": "control",
+      "file": "rows/reopenOnce.qnt",
+      "main": "reopenOnceControl",
+      "name": "reopenOnce",
+      "maxSteps": 4,
+      "guards": "reopenOnce"
+    },
+    {
+      "id": "reopenOnce-witness",
+      "kind": "witness",
+      "file": "rows/reopenOnce.qnt",
+      "main": "reopenOnceModel",
+      "name": "reopenOnceUnreached",
+      "maxSteps": 4,
+      "guards": "reopenOnce"
+    },
+    {
+      "id": "roundFence",
+      "kind": "invariant",
+      "file": "rows/roundFence.qnt",
+      "main": "roundFenceModel",
+      "name": "roundFence",
+      "maxSteps": 4
+    },
+    {
+      "id": "roundFence-control",
+      "kind": "control",
+      "file": "rows/roundFence.qnt",
+      "main": "roundFenceControl",
+      "name": "roundFence",
+      "maxSteps": 4,
+      "guards": "roundFence"
+    },
+    {
+      "id": "roundFence-witness",
+      "kind": "witness",
+      "file": "rows/roundFence.qnt",
+      "main": "roundFenceModel",
+      "name": "roundFenceUnreached",
+      "maxSteps": 4,
+      "guards": "roundFence"
+    },
+    {
+      "id": "answerRound",
+      "kind": "invariant",
+      "file": "rows/answerRound.qnt",
+      "main": "answerRoundModel",
+      "name": "answerRound",
+      "maxSteps": 4
+    },
+    {
+      "id": "answerRound-control",
+      "kind": "control",
+      "file": "rows/answerRound.qnt",
+      "main": "answerRoundControl",
+      "name": "answerRound",
+      "maxSteps": 4,
+      "guards": "answerRound"
+    },
+    {
+      "id": "answerRound-witness",
+      "kind": "witness",
+      "file": "rows/answerRound.qnt",
+      "main": "answerRoundModel",
+      "name": "answerRoundUnreached",
+      "maxSteps": 4,
+      "guards": "answerRound"
+    },
+    {
+      "id": "retentionDue",
+      "kind": "invariant",
+      "file": "rows/retentionDue.qnt",
+      "main": "retentionDueModel",
+      "name": "retentionDue",
+      "maxSteps": 4
+    },
+    {
+      "id": "retentionDue-control",
+      "kind": "control",
+      "file": "rows/retentionDue.qnt",
+      "main": "retentionDueControl",
+      "name": "retentionDue",
+      "maxSteps": 4,
+      "guards": "retentionDue"
+    },
+    {
+      "id": "retentionDue-witness",
+      "kind": "witness",
+      "file": "rows/retentionDue.qnt",
+      "main": "retentionDueModel",
+      "name": "retentionDueUnreached",
+      "maxSteps": 4,
+      "guards": "retentionDue"
+    },
+    {
+      "id": "archiveWinner",
+      "kind": "invariant",
+      "file": "rows/archiveWinner.qnt",
+      "main": "archiveWinnerModel",
+      "name": "archiveWinner",
+      "maxSteps": 4
+    },
+    {
+      "id": "archiveWinner-control",
+      "kind": "control",
+      "file": "rows/archiveWinner.qnt",
+      "main": "archiveWinnerControl",
+      "name": "archiveWinner",
+      "maxSteps": 4,
+      "guards": "archiveWinner"
+    },
+    {
+      "id": "archiveWinner-witness",
+      "kind": "witness",
+      "file": "rows/archiveWinner.qnt",
+      "main": "archiveWinnerModel",
+      "name": "archiveWinnerUnreached",
+      "maxSteps": 4,
+      "guards": "archiveWinner"
+    },
+    {
+      "id": "archiveSuperseded",
+      "kind": "invariant",
+      "file": "rows/archiveSuperseded.qnt",
+      "main": "archiveSupersededModel",
+      "name": "archiveSuperseded",
+      "maxSteps": 4
+    },
+    {
+      "id": "archiveSuperseded-control",
+      "kind": "control",
+      "file": "rows/archiveSuperseded.qnt",
+      "main": "archiveSupersededControl",
+      "name": "archiveSuperseded",
+      "maxSteps": 4,
+      "guards": "archiveSuperseded"
+    },
+    {
+      "id": "archiveSuperseded-witness",
+      "kind": "witness",
+      "file": "rows/archiveSuperseded.qnt",
+      "main": "archiveSupersededModel",
+      "name": "archiveSupersededUnreached",
+      "maxSteps": 4,
+      "guards": "archiveSuperseded"
+    },
+    {
+      "id": "firstClaim",
+      "kind": "invariant",
+      "file": "rows/firstClaim.qnt",
+      "main": "firstClaimModel",
+      "name": "firstClaim",
+      "maxSteps": 4
+    },
+    {
+      "id": "firstClaim-control",
+      "kind": "control",
+      "file": "rows/firstClaim.qnt",
+      "main": "firstClaimControl",
+      "name": "firstClaim",
+      "maxSteps": 4,
+      "guards": "firstClaim"
+    },
+    {
+      "id": "firstClaim-witness",
+      "kind": "witness",
+      "file": "rows/firstClaim.qnt",
+      "main": "firstClaimModel",
+      "name": "firstClaimUnreached",
+      "maxSteps": 4,
+      "guards": "firstClaim"
+    },
+    {
+      "id": "repairClaim",
+      "kind": "invariant",
+      "file": "rows/repairClaim.qnt",
+      "main": "repairClaimModel",
+      "name": "repairClaim",
+      "maxSteps": 4
+    },
+    {
+      "id": "repairClaim-control",
+      "kind": "control",
+      "file": "rows/repairClaim.qnt",
+      "main": "repairClaimControl",
+      "name": "repairClaim",
+      "maxSteps": 4,
+      "guards": "repairClaim"
+    },
+    {
+      "id": "repairClaim-witness",
+      "kind": "witness",
+      "file": "rows/repairClaim.qnt",
+      "main": "repairClaimModel",
+      "name": "repairClaimUnreached",
+      "maxSteps": 4,
+      "guards": "repairClaim"
+    }
+  ]
+}

@@ -1,0 +1,512 @@
+{
+  "version": 1,
+  "schedule": "reopenOnce-second",
+  "row": "reopenOnce",
+  "property": "reopenOnce",
+  "maxSteps": 4,
+  "variant": "D",
+  "inputs": {
+    "PRJ": {
+      "id": "01KC0000000000000000000001",
+      "kind": "pulse-project",
+      "device": "dev-a",
+      "offset": -20000,
+      "body": {
+        "key": "alpha",
+        "id": "01KD0000000000000000000001",
+        "name": "alpha",
+        "letters": "al",
+        "origin": "repository",
+        "authority": "agent"
+      }
+    },
+    "X": {
+      "id": "01KC0000000000000000000002",
+      "kind": "pulse-raise",
+      "device": "dev-a",
+      "offset": -10000,
+      "body": {
+        "item": "01KE0000000000000000000001",
+        "project_id": "01KD0000000000000000000001",
+        "claim": {
+          "n": 1
+        },
+        "kind": "question",
+        "summary": "Base",
+        "details": null,
+        "waiting": "continuing",
+        "meanwhile": "Work",
+        "deadline": null,
+        "key": null,
+        "session": null,
+        "text": "Verification record X.",
+        "authority": "agent"
+      }
+    },
+    "D": {
+      "id": "01KC0000000000000000000010",
+      "kind": "pulse-transition",
+      "device": "dev-a",
+      "offset": -999,
+      "body": {
+        "item": "01KE0000000000000000000001",
+        "text": "Verification record D.",
+        "authority": "human",
+        "op": "closed",
+        "ref": "01KF0000000000000000000001",
+        "round": 1,
+        "answer": "Done",
+        "keep_until": "2030-01-03",
+        "checkpoint": null,
+        "sees": null
+      }
+    },
+    "F": {
+      "id": "01KC0000000000000000000011",
+      "kind": "pulse-transition",
+      "device": "dev-c",
+      "offset": -998,
+      "body": {
+        "item": "01KE0000000000000000000001",
+        "text": "Verification record F.",
+        "authority": "agent",
+        "op": "withdrawn",
+        "ref": "01KF0000000000000000000002",
+        "round": 1,
+        "answer": "Stop",
+        "keep_until": "2030-01-02",
+        "checkpoint": null,
+        "sees": null
+      }
+    },
+    "L": {
+      "id": "01KC0000000000000000000013",
+      "kind": "pulse-transition",
+      "device": "dev-a",
+      "offset": -997,
+      "body": {
+        "item": "01KE0000000000000000000001",
+        "text": "Verification record L.",
+        "authority": "agent",
+        "op": "reopened",
+        "closes": "01KF0000000000000000000001",
+        "reason": "First",
+        "waiting": null,
+        "meanwhile": null
+      }
+    },
+    "K": {
+      "id": "01KC0000000000000000000014",
+      "kind": "pulse-transition",
+      "device": "dev-b",
+      "offset": -996,
+      "body": {
+        "item": "01KE0000000000000000000001",
+        "text": "Verification record K.",
+        "authority": "agent",
+        "op": "reopened",
+        "closes": "01KF0000000000000000000001",
+        "reason": "Second",
+        "waiting": null,
+        "meanwhile": null
+      }
+    }
+  },
+  "states": [
+    {
+      "action": "init",
+      "reader": 0,
+      "record": "null",
+      "readers": {
+        "1": {
+          "deliveries": ["PRJ", "X"],
+          "clock": -1,
+          "obs": {
+            "due": [],
+            "rejected": [],
+            "x": {
+              "answers": [],
+              "archiveRecorded": false,
+              "archived": false,
+              "close": "null",
+              "displaced": false,
+              "fields": {
+                "deadline": "null",
+                "details": "null",
+                "kind": "question",
+                "meanwhile": "Work",
+                "summary": "Base",
+                "waiting": "continuing"
+              },
+              "number": 1,
+              "present": true,
+              "reopenReason": "null",
+              "round": 1,
+              "state": "open",
+              "stored": {
+                "deadline": "null",
+                "details": "null",
+                "kind": "question",
+                "meanwhile": "Work",
+                "summary": "Base",
+                "waiting": "continuing"
+              },
+              "was": 0,
+              "wasUntil": -1000000000
+            },
+            "y": {
+              "answers": [],
+              "archiveRecorded": false,
+              "archived": false,
+              "close": "null",
+              "displaced": false,
+              "fields": {
+                "deadline": "null",
+                "details": "null",
+                "kind": "null",
+                "meanwhile": "null",
+                "summary": "null",
+                "waiting": "null"
+              },
+              "number": 0,
+              "present": false,
+              "reopenReason": "null",
+              "round": 0,
+              "state": "null",
+              "stored": {
+                "deadline": "null",
+                "details": "null",
+                "kind": "null",
+                "meanwhile": "null",
+                "summary": "null",
+                "waiting": "null"
+              },
+              "was": 0,
+              "wasUntil": -1000000000
+            }
+          }
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "reader": 1,
+      "record": "D",
+      "readers": {
+        "1": {
+          "deliveries": ["PRJ", "X", "D"],
+          "clock": -1,
+          "obs": {
+            "due": [],
+            "rejected": [],
+            "x": {
+              "answers": [
+                {
+                  "id": "D",
+                  "round": 1
+                }
+              ],
+              "archiveRecorded": false,
+              "archived": false,
+              "close": "D",
+              "displaced": false,
+              "fields": {
+                "deadline": "null",
+                "details": "null",
+                "kind": "question",
+                "meanwhile": "Work",
+                "summary": "Base",
+                "waiting": "continuing"
+              },
+              "number": 1,
+              "present": true,
+              "reopenReason": "null",
+              "round": 1,
+              "state": "done",
+              "stored": {
+                "deadline": "null",
+                "details": "null",
+                "kind": "question",
+                "meanwhile": "Work",
+                "summary": "Base",
+                "waiting": "continuing"
+              },
+              "was": 0,
+              "wasUntil": -1000000000
+            },
+            "y": {
+              "answers": [],
+              "archiveRecorded": false,
+              "archived": false,
+              "close": "null",
+              "displaced": false,
+              "fields": {
+                "deadline": "null",
+                "details": "null",
+                "kind": "null",
+                "meanwhile": "null",
+                "summary": "null",
+                "waiting": "null"
+              },
+              "number": 0,
+              "present": false,
+              "reopenReason": "null",
+              "round": 0,
+              "state": "null",
+              "stored": {
+                "deadline": "null",
+                "details": "null",
+                "kind": "null",
+                "meanwhile": "null",
+                "summary": "null",
+                "waiting": "null"
+              },
+              "was": 0,
+              "wasUntil": -1000000000
+            }
+          }
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "reader": 1,
+      "record": "F",
+      "readers": {
+        "1": {
+          "deliveries": ["PRJ", "X", "D", "F"],
+          "clock": -1,
+          "obs": {
+            "due": [],
+            "rejected": [],
+            "x": {
+              "answers": [
+                {
+                  "id": "D",
+                  "round": 1
+                }
+              ],
+              "archiveRecorded": false,
+              "archived": false,
+              "close": "D",
+              "displaced": false,
+              "fields": {
+                "deadline": "null",
+                "details": "null",
+                "kind": "question",
+                "meanwhile": "Work",
+                "summary": "Base",
+                "waiting": "continuing"
+              },
+              "number": 1,
+              "present": true,
+              "reopenReason": "null",
+              "round": 1,
+              "state": "done",
+              "stored": {
+                "deadline": "null",
+                "details": "null",
+                "kind": "question",
+                "meanwhile": "Work",
+                "summary": "Base",
+                "waiting": "continuing"
+              },
+              "was": 0,
+              "wasUntil": -1000000000
+            },
+            "y": {
+              "answers": [],
+              "archiveRecorded": false,
+              "archived": false,
+              "close": "null",
+              "displaced": false,
+              "fields": {
+                "deadline": "null",
+                "details": "null",
+                "kind": "null",
+                "meanwhile": "null",
+                "summary": "null",
+                "waiting": "null"
+              },
+              "number": 0,
+              "present": false,
+              "reopenReason": "null",
+              "round": 0,
+              "state": "null",
+              "stored": {
+                "deadline": "null",
+                "details": "null",
+                "kind": "null",
+                "meanwhile": "null",
+                "summary": "null",
+                "waiting": "null"
+              },
+              "was": 0,
+              "wasUntil": -1000000000
+            }
+          }
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "reader": 1,
+      "record": "L",
+      "readers": {
+        "1": {
+          "deliveries": ["PRJ", "X", "D", "F", "L"],
+          "clock": -1,
+          "obs": {
+            "due": [],
+            "rejected": [],
+            "x": {
+              "answers": [
+                {
+                  "id": "D",
+                  "round": 1
+                }
+              ],
+              "archiveRecorded": false,
+              "archived": false,
+              "close": "null",
+              "displaced": false,
+              "fields": {
+                "deadline": "null",
+                "details": "null",
+                "kind": "question",
+                "meanwhile": "Work",
+                "summary": "Base",
+                "waiting": "continuing"
+              },
+              "number": 1,
+              "present": true,
+              "reopenReason": "First",
+              "round": 2,
+              "state": "open",
+              "stored": {
+                "deadline": "null",
+                "details": "null",
+                "kind": "question",
+                "meanwhile": "Work",
+                "summary": "Base",
+                "waiting": "continuing"
+              },
+              "was": 0,
+              "wasUntil": -1000000000
+            },
+            "y": {
+              "answers": [],
+              "archiveRecorded": false,
+              "archived": false,
+              "close": "null",
+              "displaced": false,
+              "fields": {
+                "deadline": "null",
+                "details": "null",
+                "kind": "null",
+                "meanwhile": "null",
+                "summary": "null",
+                "waiting": "null"
+              },
+              "number": 0,
+              "present": false,
+              "reopenReason": "null",
+              "round": 0,
+              "state": "null",
+              "stored": {
+                "deadline": "null",
+                "details": "null",
+                "kind": "null",
+                "meanwhile": "null",
+                "summary": "null",
+                "waiting": "null"
+              },
+              "was": 0,
+              "wasUntil": -1000000000
+            }
+          }
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "reader": 1,
+      "record": "K",
+      "readers": {
+        "1": {
+          "deliveries": ["PRJ", "X", "D", "F", "L", "K"],
+          "clock": -1,
+          "obs": {
+            "due": [],
+            "rejected": ["K"],
+            "x": {
+              "answers": [
+                {
+                  "id": "D",
+                  "round": 1
+                }
+              ],
+              "archiveRecorded": false,
+              "archived": false,
+              "close": "null",
+              "displaced": false,
+              "fields": {
+                "deadline": "null",
+                "details": "null",
+                "kind": "question",
+                "meanwhile": "Work",
+                "summary": "Base",
+                "waiting": "continuing"
+              },
+              "number": 1,
+              "present": true,
+              "reopenReason": "First",
+              "round": 2,
+              "state": "open",
+              "stored": {
+                "deadline": "null",
+                "details": "null",
+                "kind": "question",
+                "meanwhile": "Work",
+                "summary": "Base",
+                "waiting": "continuing"
+              },
+              "was": 0,
+              "wasUntil": -1000000000
+            },
+            "y": {
+              "answers": [],
+              "archiveRecorded": false,
+              "archived": false,
+              "close": "null",
+              "displaced": false,
+              "fields": {
+                "deadline": "null",
+                "details": "null",
+                "kind": "null",
+                "meanwhile": "null",
+                "summary": "null",
+                "waiting": "null"
+              },
+              "number": 0,
+              "present": false,
+              "reopenReason": "null",
+              "round": 0,
+              "state": "null",
+              "stored": {
+                "deadline": "null",
+                "details": "null",
+                "kind": "null",
+                "meanwhile": "null",
+                "summary": "null",
+                "waiting": "null"
+              },
+              "was": 0,
+              "wasUntil": -1000000000
+            }
+          }
+        }
+      }
+    }
+  ]
+}

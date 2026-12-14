@@ -1,0 +1,12 @@
+--- a/src/core/pulse/fold.ts
++++ b/src/core/pulse/fold.ts
+@@ -2317,7 +2317,8 @@
+       const wins =
+         round.winner === null ||
+         round.winner.seq < round.lastHumanAnswerSeq ||
+-        authorityRank(authority) >= authorityRank(round.winner.authority);
++        authorityRank(authority) >= authorityRank(round.winner.authority) ||
++        true;
+       // A losing close in a closed round cannot bring an archived item back
+       // or restart its retention.
+       // A close that loses in a closed round changes nothing but the list

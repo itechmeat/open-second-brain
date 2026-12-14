@@ -2000,7 +2000,11 @@ jobs:
   verification:
     name: verification
     runs-on: ubuntu-26.04
-    timeout-minutes: 10
+    # More than twice the combined warm time of the model checks, their
+    # self-test and the trace rederivation, with room for a slower runner
+    # (decision 7 of the change pulse-verification-pilot, recorded as a
+    # contract change).
+    timeout-minutes: 30
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -2048,3 +2052,9 @@ jobs:
 
       - name: Self-test of the model checks
         run: bun run verify:models --self-test
+
+      # Rederive every kept pulse trace from the current model on Quint's
+      # TypeScript simulator and compare it with the committed one; it
+      # writes nothing and downloads nothing (change pulse-verification-pilot).
+      - name: Trace rederivation
+        run: bun tests/verification/pulse/traces.ts --check
