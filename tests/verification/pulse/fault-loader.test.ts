@@ -2,14 +2,22 @@
  * The loader of the pulse faults refuses every way a proof could count
  * without the defect it names (task 4.2): a patch whose context is missing
  * or stands twice, one that names another file or leaves the staging
- * directory by a relative path, a drive path or a link, a copy whose
- * import breaks, a proof that runs out of time, a report of another loaded
- * file, and a missing patch in a protocol copy. The checkout's files stay
- * as they were.
+ * directory by a relative path, a drive path or a link, a staged file
+ * that already exists, a copy whose import breaks, a proof that runs out
+ * of time, a report of another loaded file, and a missing patch in a
+ * protocol copy. The checkout's files, and those outside the staging
+ * directory, stay as they were.
  */
 import { describe, expect, test } from "bun:test";
-import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import {
+  linkSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, join } from "node:path";
 
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import {
@@ -83,6 +91,18 @@ describe("the loader of the pulse faults", () => {
     const outside = mkTemp("o2b-pulse-outside-");
     symlinkSync(outside, join(root, "src"), process.platform === "win32" ? "junction" : "dir");
     expect(() => stageFold(root, patchOfRow("closeRank"))).toThrow("would leave");
+    expect(readdirSync(outside)).toEqual([]);
+  });
+
+  test("refuses a staged file that already exists, leaving the file it links to as it was", () => {
+    const root = mkTemp("o2b-pulse-stage-");
+    const target = join(mkTemp("o2b-pulse-outside-"), "fold.ts");
+    writeFileSync(target, "outside\n");
+    const file = join(root, ...FOLD_PATH.split("/"));
+    mkdirSync(dirname(file), { recursive: true });
+    linkSync(target, file);
+    expect(() => stageFold(root, patchOfRow("closeRank"))).toThrow("already exists");
+    expect(readFileSync(target, "utf8")).toBe("outside\n");
   });
 
   test("refuses a patch that changes nothing and one whose import resolves to no checkout file", () => {

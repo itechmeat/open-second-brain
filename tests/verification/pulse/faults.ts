@@ -16,6 +16,7 @@
  */
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -47,11 +48,16 @@ export const PROOF_CONCURRENCY = 4;
 const OLD_HEADER = "--- a/";
 const NEW_HEADER = "+++ b/";
 const HUNK = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
+/** The write flag that creates a file and refuses one that exists, a link included. */
+const EXCLUSIVE_WRITE = "wx";
 /** A relative import specifier of the staged file. */
 const RELATIVE_SPECIFIER = /(\bfrom\s+|\bimport\s*\(\s*)"(\.{1,2}\/[^"]+)"/g;
 
 /** A refusal of a patch, of a staged copy or of a proof. */
 export class FaultError extends Error {}
+
+const leavesRoot = (root: string): FaultError =>
+  new FaultError(`the staged copy would leave ${root}`);
 
 interface Hunk {
   readonly oldStart: number;
@@ -147,16 +153,35 @@ export interface Staged {
   readonly file: string;
 }
 
-/** Stage `fold.ts` under `root` and apply `patch`; refuses a patch that changes nothing or leaves the root. */
+/** The nearest of `path` and its ancestors that exists, links resolved. */
+function nearestExisting(path: string): string {
+  let at = path;
+  while (!existsSync(at)) {
+    const parent = dirname(at);
+    if (parent === at) throw new FaultError(`no ancestor of ${path} exists`);
+    at = parent;
+  }
+  return realpathSync(at);
+}
+
+/**
+ * Stage `fold.ts` under `root` and apply `patch`; refuses a patch that
+ * changes nothing, a directory that leads out of the root before anything
+ * is created, and a staged file that already exists.
+ */
 export function stageFold(root: string, patch: string | null): Staged {
   const file = join(root, ...FOLD_PATH.split("/"));
+  const existing = nearestExisting(dirname(file));
+  if (existing !== realpathSync(root) && !inside(root, existing)) throw leavesRoot(root);
   mkdirSync(dirname(file), { recursive: true });
-  if (!inside(root, dirname(file))) throw new FaultError(`the staged copy would leave ${root}`);
+  if (lstatSync(file, { throwIfNoEntry: false }) !== undefined) {
+    throw new FaultError(`${file} already exists`);
+  }
   const original = readFileSync(CHECKOUT_FOLD, "utf8");
   const patched = patch === null ? original : applyPatch(original, patch);
   if (patch !== null && patched === original) throw new FaultError("the patch changes nothing");
-  writeFileSync(file, rewriteSpecifiers(patched));
-  if (!inside(root, file)) throw new FaultError(`the staged copy would leave ${root}`);
+  writeFileSync(file, rewriteSpecifiers(patched), { flag: EXCLUSIVE_WRITE });
+  if (!inside(root, file)) throw leavesRoot(root);
   return { root, file };
 }
 
