@@ -29,7 +29,7 @@ import { STORE_RELOCATED_FILE, STORE_VAULT_DIR } from "../../../src/core/store/c
 import { foldSignals } from "../../../src/core/store/fold-signals.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
 import { storesStateDir, isPathInside } from "../../../src/core/store/store-paths.ts";
-import { buildStoreStatusBlock } from "../../../src/core/store/store-status.ts";
+import { buildStoreStatusBlock } from "../../../src/core/delivery/store-status.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { deviceSwitchedHere } from "../../../src/core/store/store-only.ts";
 import { inspectStore } from "../../../src/core/store/store-open.ts";

@@ -16,7 +16,7 @@ import {
 } from "../../../src/core/store/constants.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
 import { VIEW_TARGET_CONFIG_KEY, VIEW_TARGET_ENV } from "../../../src/core/view/constants.ts";
-import { describeStoreLocation } from "../../../src/core/store/store-location.ts";
+import { describeStoreLocation } from "../../../src/core/delivery/store-location.ts";
 import { storesStateDir, type StoreRootSource } from "../../../src/core/store/store-paths.ts";
 
 let parent: string;

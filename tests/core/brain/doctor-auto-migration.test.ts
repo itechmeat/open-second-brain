@@ -19,7 +19,7 @@ import {
 import { resetVaultIdentityPins } from "../../../src/core/brain/vault-identity.ts";
 import { DEVICE_ID_ENV } from "../../../src/core/config.ts";
 import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
-import { buildStoreStatusBlock } from "../../../src/core/store/store-status.ts";
+import { buildStoreStatusBlock } from "../../../src/core/delivery/store-status.ts";
 import {
   claimAutoMigrationLock,
   recordAutoMigrationFailure,

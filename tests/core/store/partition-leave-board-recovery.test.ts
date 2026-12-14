@@ -19,6 +19,7 @@ import { dream } from "../../../src/core/brain/dream.ts";
 import { openDreamOwnerStore } from "../../../src/core/brain/dream-owner/gate.ts";
 import { isHeldPartitionMarked } from "../../../src/core/store/held-ledger.ts";
 import { leavePartition, purgeLostBoardHtml } from "../../../src/core/store/partition-leave.ts";
+import { PARTITION_DEPARTURE } from "../../helpers/partition-departure.ts";
 import { recordSessionTranscriptPath } from "../../../src/core/board/session-paths.ts";
 import * as seenShards from "../../../src/core/store/seen-shards.ts";
 import { runAutoViewPass } from "../../../src/core/view/auto-render.ts";
@@ -105,6 +106,7 @@ describe("the page's lock never stops the store's clearing (condition 1)", () =>
   test("leavePartition reports the page it could not remove, after the same clearing a free lock gets", () => {
     const free = readyToLeave("o2b-leave-free-direct-");
     const freeResult = leavePartition({
+      ...PARTITION_DEPARTURE,
       root: free.e.storeRoot,
       partition: "private",
       vault: free.e.vault,
@@ -117,7 +119,12 @@ describe("the page's lock never stops the store's clearing (condition 1)", () =>
     const release = holdLockElsewhere(store);
     let result: ReturnType<typeof leavePartition>;
     try {
-      result = leavePartition({ root: e.storeRoot, partition: "private", vault: e.vault });
+      result = leavePartition({
+        ...PARTITION_DEPARTURE,
+        root: e.storeRoot,
+        partition: "private",
+        vault: e.vault,
+      });
     } finally {
       release();
     }
@@ -137,7 +144,12 @@ describe("a page left while the private partition is not held here goes first (c
       process.env[LOCK_WAIT] = "150";
       const free = holdLockElsewhere(store);
       try {
-        leavePartition({ root: e.storeRoot, partition: "private", vault: e.vault });
+        leavePartition({
+          ...PARTITION_DEPARTURE,
+          root: e.storeRoot,
+          partition: "private",
+          vault: e.vault,
+        });
       } finally {
         free();
       }
@@ -156,7 +168,9 @@ describe("a page left while the private partition is not held here goes first (c
           // The pass reports a store it cannot use its own way.
         }
       } else {
-        expect(leavePartition({ root: e.storeRoot, partition: "private" }).left).toBe(false);
+        expect(
+          leavePartition({ ...PARTITION_DEPARTURE, root: e.storeRoot, partition: "private" }).left,
+        ).toBe(false);
       }
       expect(existsSync(paths.page)).toBe(false);
       expect(existsSync(paths.stamp)).toBe(false);
@@ -192,9 +206,9 @@ describe("an interrupted leave is finished by the next leave or the purge (condi
       throw new Error("the process ended here");
     });
     try {
-      expect(() => leavePartition({ root: e.storeRoot, partition: "private" })).toThrow(
-        "the process ended here",
-      );
+      expect(() =>
+        leavePartition({ ...PARTITION_DEPARTURE, root: e.storeRoot, partition: "private" }),
+      ).toThrow("the process ended here");
     } finally {
       forgets.mockRestore();
     }
@@ -202,7 +216,9 @@ describe("an interrupted leave is finished by the next leave or the purge (condi
     expect(isHeldPartitionMarked(e.storeRoot, "private")).toBe(true);
     // The purge alone has nothing left to do; the next leave finishes.
     expect(purgeLostBoardHtml(e.storeRoot)).toBe(false);
-    expect(leavePartition({ root: e.storeRoot, partition: "private" })).toMatchObject({
+    expect(
+      leavePartition({ ...PARTITION_DEPARTURE, root: e.storeRoot, partition: "private" }),
+    ).toMatchObject({
       left: true,
       cleared: { heldMarker: true },
     });
@@ -215,14 +231,19 @@ describe("an interrupted leave is finished by the next leave or the purge (condi
     (finisher) => {
       const { e, paths } = readyToLeave(`o2b-leave-interrupted-store-first-${finisher}-`);
       const saved = { page: readFileSync(paths.page), stamp: readFileSync(paths.stamp) };
-      expect(leavePartition({ root: e.storeRoot, partition: "private" }).left).toBe(true);
+      expect(
+        leavePartition({ ...PARTITION_DEPARTURE, root: e.storeRoot, partition: "private" }).left,
+      ).toBe(true);
       // The state a leave that cleared the store first and died before the
       // page would leave: the page and its stamp put back as they were.
       writeFileSync(paths.page, saved.page, { mode: 0o600 });
       writeFileSync(paths.stamp, saved.stamp, { mode: 0o600 });
       expect(isHeldPartitionMarked(e.storeRoot, "private")).toBe(false);
       if (finisher === "purge") expect(purgeLostBoardHtml(e.storeRoot)).toBe(true);
-      else expect(leavePartition({ root: e.storeRoot, partition: "private" }).left).toBe(false);
+      else
+        expect(
+          leavePartition({ ...PARTITION_DEPARTURE, root: e.storeRoot, partition: "private" }).left,
+        ).toBe(false);
       expect(existsSync(paths.page)).toBe(false);
       expect(existsSync(paths.stamp)).toBe(false);
     },

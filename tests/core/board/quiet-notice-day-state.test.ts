@@ -36,6 +36,7 @@ import {
 } from "../../../src/core/brain/digest-brief.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
 import { leavePartition } from "../../../src/core/store/partition-leave.ts";
+import { PARTITION_DEPARTURE } from "../../helpers/partition-departure.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { ok } from "./fixtures/actions.ts";
@@ -150,9 +151,14 @@ describe("the day state leaves with the private partition", () => {
     expect(hookRead(e)).toBeNull();
     expect(readFileSync(quietNoticeDayPath(storeId), "utf8")).toBe(utcToday());
     dropPrivateIdentity(e.storeRoot);
-    expect(leavePartition({ root: e.storeRoot, partition: "private", vault: e.vault }).left).toBe(
-      true,
-    );
+    expect(
+      leavePartition({
+        ...PARTITION_DEPARTURE,
+        root: e.storeRoot,
+        partition: "private",
+        vault: e.vault,
+      }).left,
+    ).toBe(true);
     expect(existsSync(quietNoticeDayPath(storeId))).toBe(false);
   });
 });

@@ -52,8 +52,6 @@ import { compareRecords, type StoreRecord } from "./envelope.ts";
 import { foldPinned, pinnedFingerprint } from "./fold-pinned.ts";
 import { foldPreferences, preferencesFingerprint } from "./fold-preferences.ts";
 import { foldSettings, settingsFingerprint } from "./fold-settings.ts";
-import { foldTopics, topicsFingerprint } from "../topics/fold.ts";
-import { isTopicRecordKind } from "../topics/records.ts";
 import { parseHlc } from "./hlc.ts";
 import {
   replacedShards,
@@ -130,6 +128,47 @@ export interface CutEntry {
 
 /** Fold name to sha256. */
 export type FoldHashes = { readonly [F in StateDigestFold]: string };
+
+/**
+ * The topic share of a digest, which the topic owner constructs
+ * (`../topics/digest-contributor.ts`) and every digest operation takes
+ * explicitly (design Decision 2 of the change
+ * `decouple-storage-and-diagnostics`, "Digest and status assembly"):
+ * which records the topic fold reads, and the fingerprint of that fold
+ * over exactly the covered records. Storage keeps the cut, the shard
+ * selection, the canonical hashing and the publication. There is no
+ * registry and no default: a digest without the contribution is refused
+ * before anything is read or published.
+ */
+export interface TopicDigestContributor {
+  /** Whether the topic fold reads a record of `kind`. */
+  readonly isRecordKind: (kind: string) => boolean;
+  /** The fingerprint of the topic fold over exactly `records`. */
+  readonly fingerprint: (records: ReadonlyArray<StoreRecord>) => unknown;
+}
+
+/** A digest operation called without its topic contribution. */
+export class TopicContributionMissingError extends Error {
+  constructor() {
+    super(
+      "a state digest needs the topic contribution (record kinds and fold fingerprint); " +
+        "nothing was read or published",
+    );
+    this.name = "TopicContributionMissingError";
+  }
+}
+
+/** Refuse a missing or malformed topic contribution before any read or publication. */
+function assertTopicContributor(topics: TopicDigestContributor | undefined): void {
+  if (
+    topics === undefined ||
+    topics === null ||
+    typeof topics.isRecordKind !== "function" ||
+    typeof topics.fingerprint !== "function"
+  ) {
+    throw new TopicContributionMissingError();
+  }
+}
 
 /** The fold hashes a parsed digest carries: `topics` is absent in an older release's digest. */
 export type ParsedFoldHashes = Omit<FoldHashes, "topics"> & { readonly topics?: string };
@@ -410,30 +449,41 @@ export function cutHash(cut: ReadonlyArray<CutEntry>): string {
 
 const hash = (value: unknown): string => sha256Hex(canonicalJson(value));
 
-/** The hash of each digested fold, computed from exactly `records`. */
-export function foldHashes(records: ReadonlyArray<StoreRecord>): FoldHashes {
+/**
+ * The hash of each digested fold, computed from exactly `records`; the
+ * topic fold's through `topics`.
+ */
+export function foldHashes(
+  records: ReadonlyArray<StoreRecord>,
+  topics: TopicDigestContributor,
+): FoldHashes {
+  assertTopicContributor(topics);
   return {
     preferences: hash(preferencesFingerprint(foldPreferences(records))),
     pinned: hash(pinnedFingerprint(foldPinned(records))),
     settings: hash(settingsFingerprint(foldSettings(records))),
-    topics: hash(topicsFingerprint(foldTopics(records))),
+    topics: hash(topics.fingerprint(records)),
   };
 }
 
-/** The digest body of a partition as read in `shards`. */
+/** The digest body of a partition as read in `shards`, the topic fold's share through `topics`. */
 export function buildDigestBody(
   partition: StorePartition,
   shards: ReadonlyArray<PartitionShard>,
+  topics: TopicDigestContributor,
 ): DigestBody {
+  assertTopicContributor(topics);
   const cut = computeCut(shards);
   const covered = cutShards(shards).flatMap((shard) => shard.records);
-  return { partition, cut, cut_hash: cutHash(cut), folds: foldHashes(covered) };
+  return { partition, cut, cut_hash: cutHash(cut), folds: foldHashes(covered, topics) };
 }
 
 export interface PublishDigestOptions {
   readonly partition: StorePartition;
   /** Agent identity written on the digest record. */
   readonly agent: string;
+  /** The topic fold's share of the digest, constructed by the topic owner. */
+  readonly topics: TopicDigestContributor;
   readonly now?: WallClock;
   /**
    * Skip publishing when this device's latest digest in the partition has
@@ -448,9 +498,9 @@ export type PublishDigestResult =
   | { readonly published: true; readonly body: DigestBody; readonly append: AppendResult }
   | { readonly published: false; readonly body: DigestBody; readonly reason: "unchanged" };
 
-/** Whether a digested fold (`foldHashes`) reads `record` at all. */
-function isDigestFoldInput(record: StoreRecord): boolean {
-  return DIGEST_FOLD_KINDS.has(record.kind) || isTopicRecordKind(record.kind);
+/** Whether a digested fold (`foldHashes`) reads `record` at all, the topic fold's by `topics`. */
+function isDigestFoldInput(record: StoreRecord, topics: TopicDigestContributor): boolean {
+  return DIGEST_FOLD_KINDS.has(record.kind) || topics.isRecordKind(record.kind);
 }
 
 const DIGEST_FOLD_KINDS: ReadonlySet<string> = new Set([
@@ -474,6 +524,7 @@ const DIGEST_FOLD_KINDS: ReadonlySet<string> = new Set([
 function readDigestInputs(
   partitionRoot: string,
   device: string,
+  topics: TopicDigestContributor,
 ): {
   cut: CutEntry[];
   covered: StoreRecord[];
@@ -503,7 +554,7 @@ function readDigestInputs(
           }
           return;
         }
-        if (!pending && isDigestFoldInput(record)) kept.push(record);
+        if (!pending && isDigestFoldInput(record, topics)) kept.push(record);
       },
       shard: (totals) => {
         const mine = at === totals.rel;
@@ -535,13 +586,18 @@ export function publishStateDigest(
   store: StoreHandle,
   options: PublishDigestOptions,
 ): PublishDigestResult {
+  assertTopicContributor(options.topics);
   const now = options.now ?? (() => Date.now());
-  const read = readDigestInputs(partitionDir(store.root, options.partition), store.device);
+  const read = readDigestInputs(
+    partitionDir(store.root, options.partition),
+    store.device,
+    options.topics,
+  );
   const body: DigestBody = {
     partition: options.partition,
     cut: read.cut,
     cut_hash: cutHash(read.cut),
-    folds: foldHashes(read.covered),
+    folds: foldHashes(read.covered, options.topics),
   };
   const latest = read.latestOwn;
   if (latest !== null) {

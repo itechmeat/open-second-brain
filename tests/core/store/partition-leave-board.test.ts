@@ -27,6 +27,7 @@ import {
   PartitionLeaveRefusal,
   purgeLostBoardHtml,
 } from "../../../src/core/store/partition-leave.ts";
+import { PARTITION_DEPARTURE } from "../../helpers/partition-departure.ts";
 import * as storeOpen from "../../../src/core/store/store-open.ts";
 import { sleepSync } from "../../../src/core/fs-atomic.ts";
 import { runAutoViewPass } from "../../../src/core/view/auto-render.ts";
@@ -126,9 +127,9 @@ describe("the leave removes the page", () => {
     mkdirSync(paths.page);
     writeFileSync(join(paths.page, "keep"), "x");
     dropPrivateIdentity(e.storeRoot);
-    expect(() => leavePartition({ root: e.storeRoot, partition: "private" })).toThrow(
-      expect.objectContaining({ reason: "clear-failed" }),
-    );
+    expect(() =>
+      leavePartition({ ...PARTITION_DEPARTURE, root: e.storeRoot, partition: "private" }),
+    ).toThrow(expect.objectContaining({ reason: "clear-failed" }));
     expect(existsSync(paths.stage)).toBe(false);
     expect(existsSync(paths.page)).toBe(true);
     expect(existsSync(paths.stamp)).toBe(true);
@@ -158,9 +159,9 @@ describe("the leave removes the page", () => {
         return release;
       });
       try {
-        expect(() => leavePartition({ root: e.storeRoot, partition: "private" })).toThrow(
-          expect.objectContaining({ reason: "clear-failed" }),
-        );
+        expect(() =>
+          leavePartition({ ...PARTITION_DEPARTURE, root: e.storeRoot, partition: "private" }),
+        ).toThrow(expect.objectContaining({ reason: "clear-failed" }));
       } finally {
         acquires.mockRestore();
         chmodSync(paths.stage, 0o700);
@@ -196,7 +197,7 @@ describe("a publisher in flight during the leave", () => {
               expect(builds).not.toHaveBeenCalled();
               if (!left) {
                 holder();
-                leavePartition({ root: e.storeRoot, partition: "private" });
+                leavePartition({ ...PARTITION_DEPARTURE, root: e.storeRoot, partition: "private" });
                 left = true;
               }
               sleepSync(ms);
@@ -233,7 +234,9 @@ describe("after the leave (finding 5 of the closure review, design L2)", () => {
         ),
     ).toBe(true);
     dropPrivateIdentity(e.storeRoot);
-    withLockTimersCleared(() => leavePartition({ root: e.storeRoot, partition: "private" }));
+    withLockTimersCleared(() =>
+      leavePartition({ ...PARTITION_DEPARTURE, root: e.storeRoot, partition: "private" }),
+    );
     expect(existsSync(paths.page)).toBe(false);
     expect(heldLedger.isHeldPartitionMarked(e.storeRoot, "private")).toBe(false);
     const builds = spyOn(projection, "buildBoard");
@@ -313,12 +316,14 @@ describe("a lost private partition, with no store handle", () => {
     const { e, paths } = withPrivatePage("o2b-leave-first-");
     // Refused for files left: the purge had already removed the page.
     rmSync(join(e.storeRoot, "private", "store.json"));
-    expect(() => leavePartition({ root: e.storeRoot, partition: "private" })).toThrow(
-      expect.objectContaining({ reason: "files-left" }),
-    );
+    expect(() =>
+      leavePartition({ ...PARTITION_DEPARTURE, root: e.storeRoot, partition: "private" }),
+    ).toThrow(expect.objectContaining({ reason: "files-left" }));
     expect(existsSync(paths.page)).toBe(false);
     rmSync(join(e.storeRoot, "private"), { recursive: true });
-    withLockTimersCleared(() => leavePartition({ root: e.storeRoot, partition: "private" }));
+    withLockTimersCleared(() =>
+      leavePartition({ ...PARTITION_DEPARTURE, root: e.storeRoot, partition: "private" }),
+    );
     // Not marked held any more: { left: false }, the purge read first, no page lock taken.
     // (The purge's removal of the index of transcript paths takes the index's own lock
     // wherever its folder is, a file there or not: review round 2, finding 13.)
@@ -341,7 +346,9 @@ describe("a lost private partition, with no store handle", () => {
       }),
     ];
     try {
-      expect(leavePartition({ root: e.storeRoot, partition: "private" }).left).toBe(false);
+      expect(
+        leavePartition({ ...PARTITION_DEPARTURE, root: e.storeRoot, partition: "private" }).left,
+      ).toBe(false);
       expect(order.slice(0, 2)).toEqual(["purge-read", "marker"]);
       expect(pageLocks).toEqual([]);
     } finally {
@@ -419,9 +426,14 @@ describe("the transcript paths are cleared (session-log-profiles D5)", () => {
     expect(record(e, store)).toBe(true);
     expect(existsSync(indexPath)).toBe(true);
     dropPrivateIdentity(e.storeRoot);
-    expect(leavePartition({ root: e.storeRoot, partition: "private", vault: e.vault }).left).toBe(
-      true,
-    );
+    expect(
+      leavePartition({
+        ...PARTITION_DEPARTURE,
+        root: e.storeRoot,
+        partition: "private",
+        vault: e.vault,
+      }).left,
+    ).toBe(true);
     expect(existsSync(indexPath)).toBe(false);
   });
 
@@ -443,7 +455,12 @@ describe("the transcript paths are cleared (session-log-profiles D5)", () => {
     try {
       let refusal: unknown;
       try {
-        leavePartition({ root: e.storeRoot, partition: "private", vault: e.vault });
+        leavePartition({
+          ...PARTITION_DEPARTURE,
+          root: e.storeRoot,
+          partition: "private",
+          vault: e.vault,
+        });
       } catch (err) {
         refusal = err;
       }
@@ -457,9 +474,14 @@ describe("the transcript paths are cleared (session-log-profiles D5)", () => {
       if (previous === undefined) delete process.env["OPEN_SECOND_BRAIN_LOCK_WAIT_MS"];
       else process.env["OPEN_SECOND_BRAIN_LOCK_WAIT_MS"] = previous;
     }
-    expect(leavePartition({ root: e.storeRoot, partition: "private", vault: e.vault }).left).toBe(
-      true,
-    );
+    expect(
+      leavePartition({
+        ...PARTITION_DEPARTURE,
+        root: e.storeRoot,
+        partition: "private",
+        vault: e.vault,
+      }).left,
+    ).toBe(true);
     expect(existsSync(indexPath)).toBe(false);
     expect(heldLedger.isHeldPartitionMarked(e.storeRoot, "private")).toBe(false);
   });
@@ -511,7 +533,12 @@ describe("the transcript paths are cleared (session-log-profiles D5)", () => {
     try {
       let refusal: unknown;
       try {
-        leavePartition({ root: e.storeRoot, partition: "private", vault: e.vault });
+        leavePartition({
+          ...PARTITION_DEPARTURE,
+          root: e.storeRoot,
+          partition: "private",
+          vault: e.vault,
+        });
       } catch (err) {
         refusal = err;
       }
@@ -529,9 +556,14 @@ describe("the transcript paths are cleared (session-log-profiles D5)", () => {
     // A later pass of the purge removes it, and the leave then goes through.
     purgeLostBoardHtml(e.storeRoot, e.vault);
     expect(existsSync(indexPath)).toBe(false);
-    expect(leavePartition({ root: e.storeRoot, partition: "private", vault: e.vault }).left).toBe(
-      true,
-    );
+    expect(
+      leavePartition({
+        ...PARTITION_DEPARTURE,
+        root: e.storeRoot,
+        partition: "private",
+        vault: e.vault,
+      }).left,
+    ).toBe(true);
   });
 
   test("a hook's write in flight across a leave does not bring the index back: the board is asked again from the disk under the lock", () => {
@@ -545,9 +577,14 @@ describe("the transcript paths are cleared (session-log-profiles D5)", () => {
     // ...then the partition is lost and left before the hook's write takes the lock.
     dropPrivateIdentity(e.storeRoot);
     expect(boardStillHeld(hookStore)).toBe(false);
-    expect(leavePartition({ root: e.storeRoot, partition: "private", vault: e.vault }).left).toBe(
-      true,
-    );
+    expect(
+      leavePartition({
+        ...PARTITION_DEPARTURE,
+        root: e.storeRoot,
+        partition: "private",
+        vault: e.vault,
+      }).left,
+    ).toBe(true);
     expect(existsSync(indexPath)).toBe(false);
     expect(
       recordSessionTranscriptPath(
@@ -588,7 +625,12 @@ describe("a leave against a hook's first write of the index (review round 2, fin
             const answer = boardStillHeld(hookStore);
             dropPrivateIdentity(e.storeRoot);
             try {
-              leave = leavePartition({ root: e.storeRoot, partition: "private", vault: e.vault });
+              leave = leavePartition({
+                ...PARTITION_DEPARTURE,
+                root: e.storeRoot,
+                partition: "private",
+                vault: e.vault,
+              });
             } catch (err) {
               leave = err;
             }
@@ -609,9 +651,14 @@ describe("a leave against a hook's first write of the index (review round 2, fin
     expect(existsSync(indexPath)).toBe(true);
     expect(heldLedger.isHeldPartitionMarked(e.storeRoot, "private")).toBe(true);
     // Run again, the leave removes the index and goes through.
-    expect(leavePartition({ root: e.storeRoot, partition: "private", vault: e.vault }).left).toBe(
-      true,
-    );
+    expect(
+      leavePartition({
+        ...PARTITION_DEPARTURE,
+        root: e.storeRoot,
+        partition: "private",
+        vault: e.vault,
+      }).left,
+    ).toBe(true);
     expect(existsSync(indexPath)).toBe(false);
     expect(heldLedger.isHeldPartitionMarked(e.storeRoot, "private")).toBe(false);
   });

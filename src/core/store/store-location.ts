@@ -1,8 +1,11 @@
 /**
  * A read-only description of where the brain store lives on this machine
- * (design D12, task 2.11): the store root, each partition, the
- * device-local state directory and the human view's target folder, with
- * the setting that put each there and whether each exists. `o2b store path` prints it and `second_brain_status`
+ * (design D12, task 2.11): the store root, each partition and the
+ * device-local state directory, with the setting that put each there and
+ * whether each exists. These are the storage facts; the report `o2b store
+ * path` prints and `second_brain_status` carries adds the human view's
+ * target folder and is assembled in `../delivery/store-location.ts`
+ * (design Decision 2 of the change `decouple-storage-and-diagnostics`). `o2b store path` prints it and `second_brain_status`
  * carries it, so no skill or agent has to know a path by heart.
  *
  * Nothing here creates, refreshes or repairs anything. A store that does
@@ -17,7 +20,6 @@ import { homedir } from "node:os";
 
 import { defaultConfigPath, discoverConfig, resolveVault } from "../config.ts";
 
-import { resolveViewTargetFrom, ViewTargetError } from "../view/target.ts";
 import { STORE_PARTITIONS, type StorePartition } from "./constants.ts";
 import { heldPartitions, readStoreId } from "./store-open.ts";
 import { relocationOf, relocationUnavailableReason } from "./relocation-target.ts";
@@ -54,17 +56,8 @@ export interface DeviceStateLocation {
   readonly exists: boolean;
 }
 
-export interface ViewTargetLocation {
-  /** The folder the human view is rendered into, or `null` when none is configured. */
-  readonly path: string | null;
-  /** `none`: neither the environment nor the machine config names a folder. */
-  readonly origin: "env" | "config" | "default" | "none";
-  readonly exists: boolean;
-  /** Why the view writer cannot use the folder (it lies inside the store), or `null`. */
-  readonly error: string | null;
-}
-
-export interface StoreLocationReport {
+/** Where the store lives, as storage knows it. */
+export interface StoreLocationFacts {
   readonly root: {
     readonly path: string;
     readonly origin: StoreRootOrigin;
@@ -75,12 +68,12 @@ export interface StoreLocationReport {
   readonly storeId: string | null;
   readonly partitions: ReadonlyArray<StorePartitionLocation>;
   readonly deviceStateDir: DeviceStateLocation;
-  readonly viewTarget: ViewTargetLocation;
   /** Why the store cannot be used as it is, or `null`. */
   readonly error: string | null;
 }
 
-function isDirectory(path: string): boolean {
+/** Whether `path` is a directory; `false` for anything that cannot be read. */
+export function isDirectory(path: string): boolean {
   try {
     return statSync(path).isDirectory();
   } catch {
@@ -97,24 +90,8 @@ function holdsIdentity(dir: string): boolean {
   }
 }
 
-function describeViewTarget(source: StoreRootSource, storeRoot: string): ViewTargetLocation {
-  try {
-    const target = resolveViewTargetFrom(source, storeRoot, source.vault);
-    if (target === null) return { path: null, origin: "none", exists: false, error: null };
-    return {
-      path: target.dir,
-      origin: target.origin,
-      exists: isDirectory(target.dir),
-      error: null,
-    };
-  } catch (err) {
-    if (!(err instanceof ViewTargetError)) throw err;
-    return { ...err.target, exists: isDirectory(err.target.path), error: err.message };
-  }
-}
-
 /** Describe the store `source` resolves to. Never throws for a store problem; see the module header. */
-export function describeStoreLocation(source: StoreRootSource): StoreLocationReport {
+export function storeLocationFacts(source: StoreRootSource): StoreLocationFacts {
   let root: { path: string; origin: StoreRootOrigin };
   let error: string | null = null;
   try {
@@ -192,22 +169,23 @@ export function describeStoreLocation(source: StoreRootSource): StoreLocationRep
       origin: stateOrigin,
       exists: isDirectory(statePath),
     },
-    viewTarget: describeViewTarget(source, root.path),
     error,
   };
 }
 
 /**
- * {@link describeStoreLocation} for this process: the environment, the
- * machine config at `configPath` (default: the resolved config path) and
- * the configured vault, the same inputs `resolveConfiguredStoreRoot` reads.
+ * The inputs {@link storeLocationFacts} reads for this process: the
+ * environment, the machine config at `configPath` (default: the resolved
+ * config path) and the vault the caller looks at (`null`: none; absent:
+ * the configured one), the same inputs `resolveConfiguredStoreRoot`
+ * reads.
  */
-export function describeConfiguredStoreLocation(
+export function configuredStoreRootSource(
   configPath?: string,
   vault?: string | null,
-): StoreLocationReport {
+): StoreRootSource {
   const path = configPath ?? defaultConfigPath();
-  return describeStoreLocation({
+  return {
     platform: process.platform,
     home: homedir(),
     env: process.env,
@@ -215,5 +193,13 @@ export function describeConfiguredStoreLocation(
     configPath: path,
     // The vault the caller looks at (`null`: none), else the configured one.
     vault: vault !== undefined ? vault : resolveVault(path),
-  });
+  };
+}
+
+/** {@link storeLocationFacts} for this process ({@link configuredStoreRootSource}). */
+export function configuredStoreLocationFacts(
+  configPath?: string,
+  vault?: string | null,
+): StoreLocationFacts {
+  return storeLocationFacts(configuredStoreRootSource(configPath, vault));
 }

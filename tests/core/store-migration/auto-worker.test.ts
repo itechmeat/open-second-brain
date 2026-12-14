@@ -84,7 +84,7 @@ import {
 } from "../../../src/core/maintenance/ensure-current.ts";
 import { runDoctor } from "../../../src/core/brain/doctor.ts";
 import { MIGRATION_AVAILABLE_CODE } from "../../../src/core/brain/doctor/migration-check.ts";
-import { buildStoreStatusBlock } from "../../../src/core/store/store-status.ts";
+import { buildStoreStatusBlock } from "../../../src/core/delivery/store-status.ts";
 import {
   collectRuntimeNotices,
   renderRuntimeNotices,

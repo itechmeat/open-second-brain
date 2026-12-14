@@ -20,6 +20,7 @@ import {
   publishStateDigest,
   readPartition,
 } from "../../../src/core/store/state-digest.ts";
+import { TOPIC_DIGEST_CONTRIBUTOR } from "../../../src/core/topics/digest-contributor.ts";
 import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
 import { partitionDir } from "../../../src/core/store/store-paths.ts";
 import { makeTempStore, type TempStore } from "./fixtures/temp-store.ts";
@@ -71,8 +72,18 @@ describe("state digests", () => {
     const a = tmp.open("dev-a");
     const b = tmp.open("dev-b");
     seedPreferences(a, b, NOW - 60_000);
-    const fromA = publishStateDigest(a, { partition: "shared", agent: "doctor", now: at(NOW) });
-    const fromB = publishStateDigest(b, { partition: "shared", agent: "doctor", now: at(NOW + 5) });
+    const fromA = publishStateDigest(a, {
+      topics: TOPIC_DIGEST_CONTRIBUTOR,
+      partition: "shared",
+      agent: "doctor",
+      now: at(NOW),
+    });
+    const fromB = publishStateDigest(b, {
+      topics: TOPIC_DIGEST_CONTRIBUTOR,
+      partition: "shared",
+      agent: "doctor",
+      now: at(NOW + 5),
+    });
     expect(fromA.published && fromB.published).toBe(true);
     // B read A's digest before publishing; the digests stream is not in the cut.
     expect(fromB.body.cut).toEqual(fromA.body.cut);
@@ -95,15 +106,22 @@ describe("state digests", () => {
     const a = tmp.open("dev-a");
     write(a, NOW - 1000, "pinned-set", { authority: "human", content: "x" });
     expect(
-      publishStateDigest(a, { partition: "shared", agent: "doctor", now: at(NOW) }).published,
+      publishStateDigest(a, {
+        topics: TOPIC_DIGEST_CONTRIBUTOR,
+        partition: "shared",
+        agent: "doctor",
+        now: at(NOW),
+      }).published,
     ).toBe(true);
     const again = publishStateDigest(a, {
+      topics: TOPIC_DIGEST_CONTRIBUTOR,
       partition: "shared",
       agent: "doctor",
       now: at(NOW + 1000),
     });
     expect(again).toMatchObject({ published: false, reason: "unchanged" });
     const later = publishStateDigest(a, {
+      topics: TOPIC_DIGEST_CONTRIBUTOR,
       partition: "shared",
       agent: "doctor",
       now: at(NOW + 2 * DAY),
@@ -116,7 +134,12 @@ describe("state digests", () => {
     const a = tmp.open("dev-a");
     const b = tmp.open("dev-b");
     seedPreferences(a, b, NOW - 60_000);
-    const good = publishStateDigest(a, { partition: "shared", agent: "doctor", now: at(NOW) });
+    const good = publishStateDigest(a, {
+      topics: TOPIC_DIGEST_CONTRIBUTOR,
+      partition: "shared",
+      agent: "doctor",
+      now: at(NOW),
+    });
     // dev-b runs a release whose preference fold differs: same cut, other hash.
     const wrong = { ...good.body, folds: { ...good.body.folds, preferences: "0".repeat(64) } };
     const bad = appendRecord(
@@ -169,7 +192,12 @@ describe("state digests", () => {
       },
       { now: at(NOW - 30_000) },
     );
-    const good = publishStateDigest(a, { partition: "shared", agent: "doctor", now: at(NOW) });
+    const good = publishStateDigest(a, {
+      topics: TOPIC_DIGEST_CONTRIBUTOR,
+      partition: "shared",
+      agent: "doctor",
+      now: at(NOW),
+    });
     const digest = (store: StoreHandle, body: RecordBody, ms: number) =>
       appendRecord(
         store,
@@ -209,13 +237,24 @@ describe("state digests", () => {
     // The laptop wrote and published two weeks ago, then went offline.
     write(laptop, NOW - 14 * DAY, "pinned-set", { authority: "agent", content: "old" });
     publishStateDigest(laptop, {
+      topics: TOPIC_DIGEST_CONTRIBUTOR,
       partition: "shared",
       agent: "doctor",
       now: at(NOW - 14 * DAY + 10),
     });
     seedPreferences(a, b, NOW - 60_000);
-    publishStateDigest(a, { partition: "shared", agent: "doctor", now: at(NOW) });
-    publishStateDigest(b, { partition: "shared", agent: "doctor", now: at(NOW + 5) });
+    publishStateDigest(a, {
+      topics: TOPIC_DIGEST_CONTRIBUTOR,
+      partition: "shared",
+      agent: "doctor",
+      now: at(NOW),
+    });
+    publishStateDigest(b, {
+      topics: TOPIC_DIGEST_CONTRIBUTOR,
+      partition: "shared",
+      agent: "doctor",
+      now: at(NOW + 5),
+    });
 
     const report = checkStateDigests(a, { now: at(NOW + 10) });
     const shared = report.partitions.find((p) => p.partition === "shared")!;
@@ -244,14 +283,25 @@ describe("state digests", () => {
     expect([...server.partitions]).toEqual(["shared"]);
 
     for (const laptop of [a, b]) {
-      publishStateDigest(laptop, { partition: "shared", agent: "doctor", now: at(NOW) });
-      publishStateDigest(laptop, { partition: "private", agent: "doctor", now: at(NOW) });
+      publishStateDigest(laptop, {
+        topics: TOPIC_DIGEST_CONTRIBUTOR,
+        partition: "shared",
+        agent: "doctor",
+        now: at(NOW),
+      });
+      publishStateDigest(laptop, {
+        topics: TOPIC_DIGEST_CONTRIBUTOR,
+        partition: "private",
+        agent: "doctor",
+        now: at(NOW),
+      });
     }
     // The laptops' shared digests reach the server; the server publishes its own.
     cpSync(join(tmp.root, "shared", "digests"), join(serverRoot, "shared", "digests"), {
       recursive: true,
     });
     const fromServer = publishStateDigest(server, {
+      topics: TOPIC_DIGEST_CONTRIBUTOR,
       partition: "shared",
       agent: "doctor",
       now: at(NOW + 5),
@@ -339,8 +389,12 @@ describe("state digests", () => {
     expect(computeCut(shards)).toEqual([
       { shard: first.rel, count: 2, last: big.record.id, pending: 1 },
     ]);
-    expect(buildDigestBody("shared", shards).cut_hash).not.toBe(
-      buildDigestBody("shared", readPartition(partitionDir(tmp.root, "shared"))).cut_hash,
+    expect(buildDigestBody("shared", shards, TOPIC_DIGEST_CONTRIBUTOR).cut_hash).not.toBe(
+      buildDigestBody(
+        "shared",
+        readPartition(partitionDir(tmp.root, "shared")),
+        TOPIC_DIGEST_CONTRIBUTOR,
+      ).cut_hash,
     );
   });
 
@@ -368,7 +422,7 @@ describe("state digests", () => {
         // A sync tool still copying: the file ends mid-record first.
         if (cutFirst) writeFileSync(target, bytes.subarray(0, Math.floor(bytes.length * 0.6)));
       }
-      const early = buildDigestBody("shared", readPartition(root));
+      const early = buildDigestBody("shared", readPartition(root), TOPIC_DIGEST_CONTRIBUTOR);
       for (const index of order) {
         const shard = source[index]!;
         cpSync(
@@ -376,13 +430,16 @@ describe("state digests", () => {
           join(root, ...shard.rel.split("/")),
         );
       }
-      return { early, final: buildDigestBody("shared", readPartition(root)) };
+      return {
+        early,
+        final: buildDigestBody("shared", readPartition(root), TOPIC_DIGEST_CONTRIBUTOR),
+      };
     };
     const one = deliver("machine-1", [0, 1, 2], true);
     const two = deliver("machine-2", [2, 0, 1], false);
     // Machine 2 had nothing before its copy: an empty cut, not a partial one.
     expect(two.early.cut).toEqual([]);
-    const reference = buildDigestBody("shared", source);
+    const reference = buildDigestBody("shared", source, TOPIC_DIGEST_CONTRIBUTOR);
     expect(one.early.cut_hash).not.toBe(reference.cut_hash);
     expect(one.final).toEqual(reference);
     expect(two.final).toEqual(reference);
@@ -392,6 +449,7 @@ describe("state digests", () => {
     const a = tmp.open("dev-a");
     write(a, NOW, "pinned-set", { authority: "agent", content: "x" });
     const body = publishStateDigest(a, {
+      topics: TOPIC_DIGEST_CONTRIBUTOR,
       partition: "shared",
       agent: "doctor",
       now: at(NOW + 1),

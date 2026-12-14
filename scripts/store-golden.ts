@@ -238,6 +238,7 @@ async function scenario(
   const { appendRecords } = await import("../src/core/store/appender.ts");
   const { STORE_STREAMS } = await import("../src/core/store/constants.ts");
   const { buildDigestBody } = await import("../src/core/store/state-digest.ts");
+  const { TOPIC_DIGEST_CONTRIBUTOR } = await import("../src/core/topics/digest-contributor.ts");
   const { newUlid } = await import("../src/core/store/ulid.ts");
   const { writeSignal } = await import("../src/core/brain/signal.ts");
   const { writePreference } = await import("../src/core/brain/preference.ts");
@@ -312,7 +313,7 @@ async function scenario(
   const store = openStore({ root: places.store, device: GOLDEN_DEVICE });
   const present = streamsWithShards(places.store);
   const fillers = goldenFillers({
-    emptyDigest: { ...buildDigestBody("shared", []) },
+    emptyDigest: { ...buildDigestBody("shared", [], TOPIC_DIGEST_CONTRIBUTOR) },
     mintId: () => newUlid(),
   });
   const filled: string[] = [];

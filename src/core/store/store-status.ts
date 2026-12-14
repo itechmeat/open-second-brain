@@ -1,30 +1,24 @@
 /**
- * The `store` block of `second_brain_status` and `o2b status --json`
- * (design D12, task 2.11): where the brain store is
- * (`store-location.ts`), the device id this machine writes under, whether
- * the dual-write trial is on, how far the search index has caught up with
- * the store, and whether a migration is available.
+ * The storage facts of the `store` block of `second_brain_status` and
+ * `o2b status --json` (design D12, task 2.11): where the brain store is
+ * (`store-location.ts`) and the device id this machine writes under. The
+ * block itself, with the view target, the search index, the migration
+ * and the topic planning, is assembled in `../delivery/store-status.ts`
+ * for both entries (design Decision 2 of the change
+ * `decouple-storage-and-diagnostics`, "Digest and status assembly").
  *
  * Read-only and never throwing for a store or config problem: a value
  * that cannot be resolved carries its reason (`{ error }`), so a broken
- * store degrades this block and never the status call that carries it.
- *
- * Paths are reported as they resolve. The block is part of the status
- * diagnostics, which already name the config file and the index path, and
- * it exists so that no agent needs a path by heart.
+ * store degrades the block and never the status call that carries it.
  */
 
-import { relocationSurface } from "../store-migration/move-into-vault.ts";
 import { ConfigReadError, readDeviceId } from "../config.ts";
-import { readStoreIndexSummary } from "../search/brain-store/index-summary.ts";
-import { resolveSearchConfig } from "../search/index.ts";
-import { isDualWriteEnabled } from "./dual-write.ts";
-import { readTopicPlanOutcome, topicPlanOutcomeAtReach } from "../topics/plan-outcome.ts";
-import { privateWithheld } from "./caller-reach.ts";
-import { migrationAvailability } from "./migration-availability.ts";
-import { autoMigrationReport, autoMigrationReportJson } from "../store-migration/auto-report.ts";
-import { cohortStatusHere } from "../store-migration/cohort-here.ts";
-import { describeConfiguredStoreLocation, type StoreLocationReport } from "./store-location.ts";
+import {
+  configuredStoreRootSource,
+  storeLocationFacts,
+  type StoreLocationFacts,
+} from "./store-location.ts";
+import type { StoreRootSource } from "./store-paths.ts";
 
 export interface StoreStatusSource {
   /** The vault whose index and legacy tree are looked at; `null` when there is none to look at. */
@@ -32,106 +26,18 @@ export interface StoreStatusSource {
   readonly configPath: string | null;
 }
 
+/** The storage facts the block is assembled from, or the config problem that stops it. */
+export type StoreStatusFacts =
+  | { readonly error: string }
+  | {
+      /** The inputs the location was read from, for the view target. */
+      readonly source: StoreRootSource;
+      readonly location: StoreLocationFacts;
+      readonly deviceId: string | null | { readonly error: string };
+    };
+
 function errorOf(err: unknown): { error: string } {
   return { error: err instanceof Error ? err.message : String(err) };
-}
-
-function indexBlock(source: StoreStatusSource): Record<string, unknown> | null {
-  if (source.vault === null) return null;
-  try {
-    const config = resolveSearchConfig({
-      vault: source.vault,
-      configPath: source.configPath ?? undefined,
-    });
-    const summary = readStoreIndexSummary(config.dbPath);
-    return {
-      exists: summary.exists,
-      records_indexed: summary.recordsIndexed,
-      shards_read: summary.shardsRead,
-      last_catch_up_at: summary.lastCatchUpAt,
-      ...(summary.error !== undefined ? { error: summary.error } : {}),
-    };
-  } catch (err) {
-    return errorOf(err);
-  }
-}
-
-/**
- * The relocation part of the migration block (`move-into-vault.ts`): the
- * store outside the vault, late writes waiting in the old root, or a
- * marker that cannot be read, with the command that settles it. Null
- * when there is nothing to say.
- */
-function relocationBlock(configPath: string | undefined): Record<string, unknown> | null {
-  const surface = relocationSurface(configPath);
-  if (surface === null) return null;
-  return {
-    state: surface.code,
-    pending: surface.code === "store_outside_vault",
-    from: surface.from,
-    to: surface.to,
-    command: surface.command,
-    problem: surface.text,
-  };
-}
-
-/**
- * Whether a migration is available (`migration-availability.ts`, the same
- * answer the doctor gives): the legacy tree is in the vault and this
- * device has not recorded its switch, with the commands to run next.
- */
-function migrationBlock(source: StoreStatusSource): Record<string, unknown> {
-  const m = migrationAvailability({
-    vault: source.vault,
-    configPath: source.configPath ?? undefined,
-  });
-  return {
-    available: m.available,
-    legacy_tree_present: m.legacyTreePresent,
-    store_exists: m.storeExists,
-    switched: m.switched,
-    next_commands: m.nextCommands,
-    // The automatic migration's state and what the next start does about
-    // it (change auto-store-migration), from the same probe.
-    automatic:
-      source.vault === null
-        ? null
-        : autoMigrationReportJson(
-            autoMigrationReport({
-              vault: source.vault,
-              configPath: source.configPath ?? undefined,
-              availability: m,
-            }),
-          ),
-    // Each cohort device as switched, pending or retired by silence (change
-    // stale-device-retirement): null unless this machine switched and the
-    // vault still holds the legacy tree.
-    cohort: cohortStatusHere(source.vault, source.configPath ?? undefined, new Date()),
-    // The store's move into the vault (patch 2.0.1): a store outside the
-    // vault, or late writes waiting, with the command a person runs.
-    relocation: relocationBlock(source.configPath ?? undefined),
-    ...(m.error !== null ? { error: m.error } : {}),
-  };
-}
-
-/**
- * What this machine's last topic planning pass found (`topics/plan-outcome.ts`);
- * `null` before the first pass on this machine. A caller
- * below local reach (`privateWithheld`, `caller-reach.ts`) reads the
- * counts a machine that holds only `shared` would compute.
- */
-function topicsBlock(source: StoreStatusSource): Record<string, unknown> | null {
-  const outcome = topicPlanOutcomeAtReach(
-    readTopicPlanOutcome(source.configPath ?? undefined),
-    privateWithheld(),
-  );
-  if (outcome === null) return null;
-  return {
-    last_plan_at: outcome.at,
-    created: outcome.created,
-    unassigned: outcome.unassigned,
-    without_project: outcome.withoutProject,
-  };
 }
 
 function deviceId(configPath: string | null): string | null | { error: string } {
@@ -143,29 +49,17 @@ function deviceId(configPath: string | null): string | null | { error: string } 
   }
 }
 
-/** Build the snake_case `store` status block. */
-export function buildStoreStatusBlock(source: StoreStatusSource): Record<string, unknown> {
-  let location: StoreLocationReport;
+/** Read the storage facts of the `store` block for `source`. */
+export function readStoreStatusFacts(source: StoreStatusSource): StoreStatusFacts {
+  let root: StoreRootSource;
+  let location: StoreLocationFacts;
   try {
     // The vault the rest of the block describes, so the block agrees with itself.
-    location = describeConfiguredStoreLocation(source.configPath ?? undefined, source.vault);
+    root = configuredStoreRootSource(source.configPath ?? undefined, source.vault);
+    location = storeLocationFacts(root);
   } catch (err) {
     if (err instanceof ConfigReadError) return errorOf(err);
     throw err;
   }
-  return {
-    root: location.root,
-    initialized: location.initialized,
-    store_id: location.storeId,
-    partitions: location.partitions,
-    partitions_held: location.partitions.filter((p) => p.held).map((p) => p.name),
-    device_state_dir: location.deviceStateDir,
-    view_target: location.viewTarget,
-    device_id: deviceId(source.configPath),
-    dual_write_enabled: isDualWriteEnabled(source.configPath ?? undefined),
-    index: indexBlock(source),
-    migration: migrationBlock(source),
-    topics: topicsBlock(source),
-    error: location.error,
-  };
+  return { source: root, location, deviceId: deviceId(source.configPath) };
 }

@@ -44,9 +44,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
-import { clearQuietNoticeDay } from "../board/quiet-notice-day.ts";
 import { clearSessionPaths } from "../board/session-paths.ts";
-import { digestCacheRoot } from "../brain/compiled-digest-path.ts";
 import { STORE_IDENTITY_FILE, type StorePartition } from "./constants.ts";
 import { forgetHeldPartition, isHeldPartitionMarked } from "./held-ledger.ts";
 import { acquireDirLock, STORE_LOCK_STALE_MS, storeLockWaitMs } from "./local-lock.ts";
@@ -191,6 +189,30 @@ export class PartitionLeaveRefusal extends Error {
   }
 }
 
+/** The home of the board's index of transcript paths, as the board names it. */
+export interface BoardIndexHome {
+  readonly storeId: string;
+  readonly storeRoot: string;
+  readonly vault: string | null;
+}
+
+/**
+ * The board's share of a partition's departure, which the board owner
+ * supplies (`../board/departure.ts`, design Decision 2 of the change
+ * `decouple-storage-and-diagnostics`): the removal of its index of
+ * transcript paths and of the quiet notice's day state. Each is called at
+ * the point the leave always called it; neither throws.
+ */
+export interface BoardDeparture {
+  /** Remove the board's index of transcript paths: whether none is left. */
+  readonly clearSessionPaths: (
+    home: BoardIndexHome,
+    options?: { readonly lockWaitMs?: number },
+  ) => boolean;
+  /** Remove the quiet notice's day state of the store `storeId`. */
+  readonly clearQuietNoticeDay: (storeId: string) => boolean;
+}
+
 /** What a leave reported: whether it left, and what it cleared. */
 export interface LeavePartitionResult {
   readonly left: boolean;
@@ -218,6 +240,13 @@ export function leavePartition(options: {
   readonly force?: boolean;
   /** The configured vault: no lock of the board's page is taken inside it. */
   readonly vault?: string | null;
+  /** The board's cleanup, supplied by the board owner. */
+  readonly board: BoardDeparture;
+  /**
+   * The folder of every compiled digest cache of the store `storeId`
+   * (`../brain/compiled-digest-path.ts`), which the leave removes.
+   */
+  readonly digestCacheRoot: (storeId: string) => string;
 }): LeavePartitionResult {
   const { root, partition } = options;
   const purged = purgeLostBoardHtml(root, options.vault ?? null);
@@ -315,8 +344,8 @@ export function leavePartition(options: {
     if (boardPage && !pageBusy) removeBoardHtml(stateDir);
     // The quiet notice's day state leaves with the board
     // (quiet-notice-day.ts); never throws.
-    if (partition === "private") clearQuietNoticeDay(storeId);
-    const cacheDir = digestCacheRoot(storeId);
+    if (partition === "private") options.board.clearQuietNoticeDay(storeId);
+    const cacheDir = options.digestCacheRoot(storeId);
     const existed = existsSync(cacheDir);
     rmSync(cacheDir, { recursive: true, force: true });
     digestCaches = existed;
@@ -326,7 +355,10 @@ export function leavePartition(options: {
     // write still in flight is not undone, and a lock that stays busy
     // refuses the leave here, before the held marker goes, so no clean
     // leave is reported while the file stays (review round 1, finding 4).
-    if (partition === "private" && !clearSessionPaths({ storeId, storeRoot: root, vault })) {
+    if (
+      partition === "private" &&
+      !options.board.clearSessionPaths({ storeId, storeRoot: root, vault })
+    ) {
       throw new Error(
         "board/session-paths.json, the index of transcript paths, could not be removed",
       );

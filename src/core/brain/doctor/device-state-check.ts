@@ -18,7 +18,7 @@
 
 import { readDeviceId } from "../../config.ts";
 import { foreignDeviceEntries } from "../../store/device-state-scan.ts";
-import { describeConfiguredStoreLocation } from "../../store/store-location.ts";
+import { configuredStoreLocationFacts } from "../../store/store-location.ts";
 import type { DoctorFindings, StoreSideCheckContext, StoreSideDoctorCheck } from "./check.ts";
 
 /** The device-local state directory holds entries keyed by another device id. */
@@ -29,7 +29,7 @@ const SAMPLE = 3;
 
 function located(ctx: StoreSideCheckContext): { stateDir: string; device: string } | null {
   try {
-    const { deviceStateDir } = describeConfiguredStoreLocation(ctx.configPath);
+    const { deviceStateDir } = configuredStoreLocationFacts(ctx.configPath);
     if (deviceStateDir.scope !== "store" || !deviceStateDir.exists) return null;
     const device = readDeviceId(ctx.configPath);
     return device === null ? null : { stateDir: deviceStateDir.path, device };

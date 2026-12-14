@@ -24,6 +24,7 @@ import {
   publishStateDigest,
   readPartition,
 } from "../../../src/core/store/state-digest.ts";
+import { TOPIC_DIGEST_CONTRIBUTOR } from "../../../src/core/topics/digest-contributor.ts";
 import type { StoreHandle } from "../../../src/core/store/store-open.ts";
 import { partitionDir } from "../../../src/core/store/store-paths.ts";
 import { makeTempStore, type TempStore } from "./fixtures/temp-store.ts";
@@ -76,8 +77,18 @@ describe("partition checks read record by record", () => {
     write(a, NOW - DAY, "note", { text: "x".repeat(40_000) });
     const root = partitionDir(tmp.root, "shared");
     renameSync(join(root, "blobs"), join(tmp.root, "blobs-aside"));
-    publishStateDigest(a, { partition: "shared", agent: "t", now: at(NOW - 3600_000) });
-    publishStateDigest(b, { partition: "shared", agent: "t", now: at(NOW - 1800_000) });
+    publishStateDigest(a, {
+      topics: TOPIC_DIGEST_CONTRIBUTOR,
+      partition: "shared",
+      agent: "t",
+      now: at(NOW - 3600_000),
+    });
+    publishStateDigest(b, {
+      topics: TOPIC_DIGEST_CONTRIBUTOR,
+      partition: "shared",
+      agent: "t",
+      now: at(NOW - 1800_000),
+    });
     // One id delivered with another content: a line copied with its
     // agent changed, as a broken peer would (its checksum covers only
     // the body, so it verifies).
@@ -90,8 +101,13 @@ describe("partition checks read record by record", () => {
 
   test("the published digest is the one built from the whole partition", () => {
     const { a, root } = mixedPartition();
-    const whole = buildDigestBody("shared", readPartition(root));
-    const published = publishStateDigest(a, { partition: "shared", agent: "t", now: at(NOW) });
+    const whole = buildDigestBody("shared", readPartition(root), TOPIC_DIGEST_CONTRIBUTOR);
+    const published = publishStateDigest(a, {
+      topics: TOPIC_DIGEST_CONTRIBUTOR,
+      partition: "shared",
+      agent: "t",
+      now: at(NOW),
+    });
     expect(published.body).toEqual(whole);
   });
 

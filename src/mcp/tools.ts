@@ -36,7 +36,7 @@ import { resolveVaultScope, walkVaultScope } from "../core/vault-scope/index.ts"
 import { cursorOffsetArg, CURSOR_SCHEMA } from "./brain/pagination.ts";
 import { pageSlice } from "../core/brain/offset-cursor.ts";
 import { buildSearchStatusBlock } from "./search-tools.ts";
-import { buildStoreStatusBlock } from "../core/store/store-status.ts";
+import { buildStoreStatusBlock } from "../core/delivery/store-status.ts";
 import { storeStatusForCaller } from "./brain/device-path.ts";
 import { TOOL_HYDRATE_NAME } from "./hydrate-tool.ts";
 import {

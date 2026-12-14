@@ -35,6 +35,7 @@ import * as fsAtomic from "../../../src/core/fs-atomic.ts";
 import * as localLock from "../../../src/core/store/local-lock.ts";
 import { acquireDirLock, withBackgroundLockWait } from "../../../src/core/store/local-lock.ts";
 import { leavePartition } from "../../../src/core/store/partition-leave.ts";
+import { PARTITION_DEPARTURE } from "../../helpers/partition-departure.ts";
 import * as storeOpen from "../../../src/core/store/store-open.ts";
 import { deviceStateDirFor } from "../../../src/core/store/store-paths.ts";
 import { sleepSync } from "../../../src/core/fs-atomic.ts";
@@ -375,7 +376,7 @@ describe("the held partitions, read again under the lock", () => {
     const store = handle(e.storeRoot);
     dropPrivateIdentity(e.storeRoot);
     // The leave verb, as the user runs it.
-    leavePartition({ root: e.storeRoot, partition: "private" });
+    leavePartition({ ...PARTITION_DEPARTURE, root: e.storeRoot, partition: "private" });
     expect(store.partitions.has("private")).toBe(true);
     expect(publishBoardHtml(store, e.vault, writeAlways(S1), {})).toEqual({
       refused: "needs-private",
