@@ -3176,7 +3176,7 @@ var init_format_wikilink = __esm(() => {
 });
 
 // src/core/store/constants.ts
-var STORE_FORMAT_VERSION = 1, STORE_FORMAT_FILE = "FORMAT.md", STORE_IDENTITY_FILE = "store.json", STORE_PARTITIONS, STORE_STREAMS, LEDGER_STREAM = "ledgers", STORE_BLOBS_DIR = "blobs", STORE_SHARD_EXT = "jsonl", ENVELOPE_FIELDS, BLOB_REF_KEY = "$blob", BLOB_REF_BYTES_KEY = "bytes", COMPACTED_KIND = "compacted", STORE_RECORD_KINDS, STORE_LINE_CAP_BYTES, STORE_BODY_MAX_DEPTH = 64, STORE_BLOB_MAX_BYTES, STORE_ROOT_CONFIG_KEY = "store_root", STORE_ROOT_ENV = "OPEN_SECOND_BRAIN_STORE_ROOT", STORE_DEFAULT_DIR = "store", STORE_VAULT_DIR = ".open-second-brain-store", STORE_RELOCATED_FILE = "relocated.json", STORE_STATE_DIR = "stores", STORE_LOCKS_DIR = "locks", STORE_CLOCK_DIR = "clock", SEEN_SHARDS_FILE = "seen-shards.json", AUTHORITY_FIELD = "authority", VAULT_ID_FIELD = "vault_id", AUTHORITIES, PREFERENCE_SET_KIND = "preference-set", PREFERENCE_REMOVE_KIND = "preference-remove", PREFERENCE_EVIDENCE_KIND = "preference-evidence", PINNED_SET_KIND = "pinned-set", PINNED_CLEAR_KIND = "pinned-clear", SETTING_SET_KIND = "setting-set", SETTING_UNSET_KIND = "setting-unset", SETTING_ENTRY_KIND = "setting-entry", DEVICE_RETIRE_KIND = "device-retire", STATE_DIGEST_KIND = "state-digest", FOLD_RECORD_KINDS, EVIDENCE_RESULTS, PREFERENCE_COUNTER_FIELDS, SETTING_TOPIC_MIN_RECORDS = "topics.new_min_records", SETTING_TOPIC_MIN_SESSIONS = "topics.new_min_sessions", SETTING_TOPIC_QUIET_DAYS = "topics.quiet_days", SETTING_TOPIC_MIN_NOTES = "topics.new_min_notes", SETTING_TOPIC_MIN_NOTE_SESSIONS = "topics.new_min_note_sessions", SETTING_TOPIC_MIN_NOTE_DAYS = "topics.new_min_note_days", SETTING_SILENT_DEVICE_DAYS = "migration.silent_device_days", SETTING_DREAM_APPLY_DRAFTS = "dream.apply_drafts", SETTING_DREAM_AUTO = "dream.auto", SETTING_BOARD_CAPTURE = "board.capture", SETTING_BOARD_SESSION_CARDS = "board.session_cards", SETTING_BOARD_VAULT_BOARD = "board.vault_board", SETTING_BOARD_VAULT_NOTES = "board.vault_notes", SETTING_BOARD_VAULT_CAP = "board.vault_cap", SETTING_BOARD_OBLIGATION_LEAD_DAYS = "board.obligation_lead_days", SETTING_BOARD_DUE_SOON_DAYS = "board.due_soon_days", SETTING_BOARD_INBOX_EXPIRY_DAYS = "board.inbox_expiry_days", SETTING_BOARD_QUIET_DAYS = "board.quiet_days", SETTING_BOARD_DONE_WINDOW_DAYS = "board.done_window_days", SETTING_BOARD_TRIGGER_DAILY_CAP = "board.trigger_daily_cap", SETTING_PULSE_TURN_REMINDER = "pulse.turn_reminder", SETTING_PULSE_PROJECT_ORDER = "pulse.project_order", SETTING_PULSE_PROJECT_NAMES = "pulse.project_names", SETTING_VIEW_ABOUT_ME_LIMIT = "view.about_me_limit", SETTING_RULES_STRIKE_LIMIT = "rules.strike_limit", SETTING_REPAIRS_OFF = "repairs.off", PULSE_OWNER_SETTINGS, OWNER_SETTINGS, SETTING_KEYS, STATE_DIGEST_FOLDS, STATE_DIGEST_REQUIRED_FOLDS, DAY_MS, STORE_DUAL_WRITE_CONFIG_KEY = "store_dual_write", STORE_DUAL_WRITE_ENV = "OPEN_SECOND_BRAIN_STORE_DUAL_WRITE", SIGNAL_KIND = "signal", LOG_EVENT_KIND = "log-event", LEDGER_ROW_KIND = "ledger-row", DUAL_WRITE_RECORD_KINDS, DUAL_WRITE_STATUS_FILE = "dual-write.json", STORE_TMP_DIR = "tmp", BLOB_TEMP_PREFIX = ".tmp-";
+var STORE_FORMAT_VERSION = 1, STORE_FORMAT_FILE = "FORMAT.md", STORE_IDENTITY_FILE = "store.json", STORE_PARTITIONS, STORE_STREAMS, LEDGER_STREAM = "ledgers", STORE_BLOBS_DIR = "blobs", STORE_SHARD_EXT = "jsonl", ENVELOPE_FIELDS, BLOB_REF_KEY = "$blob", BLOB_REF_BYTES_KEY = "bytes", COMPACTED_KIND = "compacted", STORE_RECORD_KINDS, STORE_LINE_CAP_BYTES, STORE_BODY_MAX_DEPTH = 64, STORE_BLOB_MAX_BYTES, GC_HINT_EVERY = 32768, STORE_ROOT_CONFIG_KEY = "store_root", STORE_ROOT_ENV = "OPEN_SECOND_BRAIN_STORE_ROOT", STORE_DEFAULT_DIR = "store", STORE_VAULT_DIR = ".open-second-brain-store", STORE_RELOCATED_FILE = "relocated.json", STORE_STATE_DIR = "stores", STORE_LOCKS_DIR = "locks", STORE_CLOCK_DIR = "clock", SEEN_SHARDS_FILE = "seen-shards.json", AUTHORITY_FIELD = "authority", VAULT_ID_FIELD = "vault_id", AUTHORITIES, PREFERENCE_SET_KIND = "preference-set", PREFERENCE_REMOVE_KIND = "preference-remove", PREFERENCE_EVIDENCE_KIND = "preference-evidence", PINNED_SET_KIND = "pinned-set", PINNED_CLEAR_KIND = "pinned-clear", SETTING_SET_KIND = "setting-set", SETTING_UNSET_KIND = "setting-unset", SETTING_ENTRY_KIND = "setting-entry", DEVICE_RETIRE_KIND = "device-retire", STATE_DIGEST_KIND = "state-digest", FOLD_RECORD_KINDS, EVIDENCE_RESULTS, PREFERENCE_COUNTER_FIELDS, SETTING_TOPIC_MIN_RECORDS = "topics.new_min_records", SETTING_TOPIC_MIN_SESSIONS = "topics.new_min_sessions", SETTING_TOPIC_QUIET_DAYS = "topics.quiet_days", SETTING_TOPIC_MIN_NOTES = "topics.new_min_notes", SETTING_TOPIC_MIN_NOTE_SESSIONS = "topics.new_min_note_sessions", SETTING_TOPIC_MIN_NOTE_DAYS = "topics.new_min_note_days", SETTING_SILENT_DEVICE_DAYS = "migration.silent_device_days", SETTING_DREAM_APPLY_DRAFTS = "dream.apply_drafts", SETTING_DREAM_AUTO = "dream.auto", SETTING_BOARD_CAPTURE = "board.capture", SETTING_BOARD_SESSION_CARDS = "board.session_cards", SETTING_BOARD_VAULT_BOARD = "board.vault_board", SETTING_BOARD_VAULT_NOTES = "board.vault_notes", SETTING_BOARD_VAULT_CAP = "board.vault_cap", SETTING_BOARD_OBLIGATION_LEAD_DAYS = "board.obligation_lead_days", SETTING_BOARD_DUE_SOON_DAYS = "board.due_soon_days", SETTING_BOARD_INBOX_EXPIRY_DAYS = "board.inbox_expiry_days", SETTING_BOARD_QUIET_DAYS = "board.quiet_days", SETTING_BOARD_DONE_WINDOW_DAYS = "board.done_window_days", SETTING_BOARD_TRIGGER_DAILY_CAP = "board.trigger_daily_cap", SETTING_PULSE_TURN_REMINDER = "pulse.turn_reminder", SETTING_PULSE_PROJECT_ORDER = "pulse.project_order", SETTING_PULSE_PROJECT_NAMES = "pulse.project_names", SETTING_VIEW_ABOUT_ME_LIMIT = "view.about_me_limit", SETTING_RULES_STRIKE_LIMIT = "rules.strike_limit", SETTING_REPAIRS_OFF = "repairs.off", PULSE_OWNER_SETTINGS, OWNER_SETTINGS, SETTING_KEYS, STATE_DIGEST_FOLDS, STATE_DIGEST_REQUIRED_FOLDS, DAY_MS, STORE_DUAL_WRITE_CONFIG_KEY = "store_dual_write", STORE_DUAL_WRITE_ENV = "OPEN_SECOND_BRAIN_STORE_DUAL_WRITE", SIGNAL_KIND = "signal", LOG_EVENT_KIND = "log-event", LEDGER_ROW_KIND = "ledger-row", DUAL_WRITE_RECORD_KINDS, DUAL_WRITE_STATUS_FILE = "dual-write.json", STORE_TMP_DIR = "tmp", BLOB_TEMP_PREFIX = ".tmp-";
 var init_constants = __esm(() => {
   STORE_PARTITIONS = Object.freeze(["shared", "private"]);
   STORE_STREAMS = Object.freeze([
@@ -5766,7 +5766,7 @@ import {
   readlinkSync,
   realpathSync as realpathSync2
 } from "node:fs";
-import { basename as basename4, dirname as dirname7, isAbsolute as isAbsolute2, join as join9, relative as relative2, resolve as resolve6, sep as sep3 } from "node:path";
+import { basename as basename4, dirname as dirname7, isAbsolute as isAbsolute2, join as join9, parse, relative as relative2, resolve as resolve6, sep as sep3 } from "node:path";
 function errnoCode(err) {
   return err?.code;
 }
@@ -5782,6 +5782,9 @@ function lstatOrNull(path) {
 function hasVaultStoreName(path) {
   const name = basename4(path);
   return process.platform === "win32" || process.platform === "darwin" ? name.toLowerCase() === STORE_VAULT_DIR : name === STORE_VAULT_DIR;
+}
+function withoutTrailingSeparators(path) {
+  return path.length > parse(path).root.length ? path.replace(TRAILING_SEPARATORS, "") : path;
 }
 function aliasHops(root) {
   const hops = [];
@@ -5800,7 +5803,8 @@ function aliasHops(root) {
   }
   return hops;
 }
-function vaultStoreFolders(root, partitionFolders) {
+function vaultStoreFolders(given, partitionFolders) {
+  const root = withoutTrailingSeparators(given);
   if (hasVaultStoreName(root))
     return [root, ...partitionFolders];
   const reserved = aliasHops(root).find(hasVaultStoreName);
@@ -5864,10 +5868,11 @@ function openRegularFileForRead(path, partitionRoot) {
   }
   return keep ? fd : null;
 }
-var ALIAS_HOPS_MAX = 40, VAULT_STORE_LINK_WHY, VAULT_STORE_LINK_REMEDY = "replace the link with a real folder holding the files it leads to, then start again", NO_FOLLOW, NON_BLOCK;
+var TRAILING_SEPARATORS, ALIAS_HOPS_MAX = 40, VAULT_STORE_LINK_WHY, VAULT_STORE_LINK_REMEDY = "replace the link with a real folder holding the files it leads to, then start again", NO_FOLLOW, NON_BLOCK;
 var init_safe_fs = __esm(() => {
   init_fs();
   init_constants();
+  TRAILING_SEPARATORS = process.platform === "win32" ? /[\\/]+$/ : /\/+$/;
   VAULT_STORE_LINK_WHY = "is a link (or a junction), and the vault's brain store folder and its partition folders, " + "which the vault's sync fills, are never opened or written through a link: records would " + "go wherever it leads";
   NO_FOLLOW = constants3.O_NOFOLLOW ?? 0;
   NON_BLOCK = constants3.O_NONBLOCK ?? 0;
@@ -7256,6 +7261,7 @@ function readShardFile(path, options) {
   return collect((onRecord) => scanFile(path, scan, onRecord));
 }
 var init_reads = __esm(() => {
+  init_constants();
   init_errors2();
   init_hlc();
   init_layout();
@@ -8223,7 +8229,8 @@ function receiving(partitionRoot, onRecord) {
     const clock = parseHlc(record.record.hlc);
     if (clock !== null && (newest === null || compareHlc(clock, newest) > 0)) {
       newest = clock;
-      store ??= legacyFloorStore(dirname14(nativeStorePath(partitionRoot)));
+      if (store === undefined)
+        store = legacyFloorStore(dirname14(nativeStorePath(partitionRoot)));
       if (store !== null)
         noteObservedClock(legacyStoreResources(), store, clock);
     }
@@ -9065,7 +9072,10 @@ function gcHintTick() {
   if (counted % GC_HINT_EVERY === 0)
     gcHint();
 }
-var GC_HINT_EVERY = 32768, counted = 0;
+var counted = 0;
+var init_gc_hint = __esm(() => {
+  init_constants();
+});
 
 // src/core/store/hlc.ts
 var init_hlc2 = __esm(() => {
@@ -10463,6 +10473,7 @@ var init_fold_settings = __esm(() => {
 var DIGEST_FOLD_KINDS;
 var init_state_digest = __esm(() => {
   init_digest();
+  init_gc_hint();
   init_appender();
   init_clock_store();
   init_constants();
@@ -10492,6 +10503,7 @@ var HLC_NAME, ESCAPE, COMPACTED_NAME, READ_CHUNK_BYTES2;
 var init_newest_records = __esm(() => {
   init_constants();
   init_envelope2();
+  init_gc_hint();
   init_hlc2();
   init_reader();
   init_safe_fs2();
@@ -10756,6 +10768,7 @@ var init_stream_read = __esm(() => {
   init_constants();
   init_reader();
   init_own_appends();
+  init_gc_hint();
   init_seen_shards();
   init_safe_fs2();
   init_shard_list();
