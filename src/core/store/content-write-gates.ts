@@ -14,7 +14,7 @@
  * no-vault root, so no vault is needed.
  */
 
-import { assertVaultNotFrozen } from "../brain/freeze-marker.ts";
+import { assertVaultNotFrozen } from "./freeze-gate.ts";
 import { noVaultRoot } from "../platform-dirs.ts";
 
 /** Refuse a store-only content write while this machine is frozen (`VaultFrozenError`). */

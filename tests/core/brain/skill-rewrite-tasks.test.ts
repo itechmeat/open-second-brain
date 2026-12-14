@@ -13,8 +13,8 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { SKILL_BENCHMARKS_DIR } from "../../../src/core/state/layout-names.ts";
 import {
-  SKILL_BENCHMARKS_DIR,
   SKILL_BENCHMARKS_ROOT_REL,
   SKILL_BENCH_CHECK,
   SKILL_BENCH_CHECKS,
@@ -457,7 +457,14 @@ describe("the kernel stays a true leaf", () => {
       "utf8",
     );
     const imports = [...text.matchAll(/^import\s[^;]*?from\s*"([^"]+)"/gm)].map((m) => m[1]!);
-    const allowed = new Set(["../integrity/digest.ts", "./path-constants.ts", "node:path"]);
+    // `../state/layout-names.ts` is the storage leaf that names the
+    // benchmark directory the state layout lists; it imports nothing.
+    const allowed = new Set([
+      "../integrity/digest.ts",
+      "../state/layout-names.ts",
+      "./path-constants.ts",
+      "node:path",
+    ]);
     const unexpected = imports.filter((specifier) => !allowed.has(specifier));
     expect(unexpected).toEqual([]);
   });

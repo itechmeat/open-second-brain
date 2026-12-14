@@ -32,7 +32,7 @@ import {
   openStore,
 } from "../../../src/core/store/store-open.ts";
 import { relocateStore } from "../../../src/core/store/store-relocation.ts";
-import { buildStoreStatusBlock } from "../../../src/core/store/store-status.ts";
+import { buildStoreStatusBlock } from "../../../src/core/delivery/store-status.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import {
   EVENT,

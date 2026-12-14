@@ -50,6 +50,7 @@ import { STORE_DUAL_WRITE_ENV, STORE_ROOT_ENV } from "../../../src/core/store/co
 import { bodyChecksum } from "../../../src/core/store/envelope.ts";
 import { readStreamRecords } from "../../../src/core/store/read/stream-read.ts";
 import { publishStateDigest } from "../../../src/core/store/state-digest.ts";
+import { TOPIC_DIGEST_CONTRIBUTOR } from "../../../src/core/topics/digest-contributor.ts";
 import { inspectStore, openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
 import { ensureStore } from "../store/fixtures/temp-store.ts";
@@ -469,7 +470,12 @@ describe("store in use", () => {
       },
       { now: at(NOW - 1000) },
     );
-    publishStateDigest(a, { partition: "shared", agent: "doctor", now: at(NOW) });
+    publishStateDigest(a, {
+      topics: TOPIC_DIGEST_CONTRIBUTOR,
+      partition: "shared",
+      agent: "doctor",
+      now: at(NOW),
+    });
     expect(storeCodes()).toEqual([]);
   });
 
@@ -488,7 +494,12 @@ describe("store in use", () => {
       },
       { now: at(NOW - 1000) },
     );
-    const good = publishStateDigest(a, { partition: "shared", agent: "doctor", now: at(NOW) });
+    const good = publishStateDigest(a, {
+      topics: TOPIC_DIGEST_CONTRIBUTOR,
+      partition: "shared",
+      agent: "doctor",
+      now: at(NOW),
+    });
     appendRecord(
       b,
       {

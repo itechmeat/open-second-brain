@@ -45,7 +45,7 @@ import { atomicWriteFileSync } from "../fs-atomic.ts";
 import {
   DEVICE_SWITCHED_KIND as MIGRATION_DEVICE_SWITCHED_KIND,
   isDeviceSwitched,
-} from "../store-migration/migration-records.ts";
+} from "./switch-facts.ts";
 import { processDirsEnv } from "../platform-dirs.ts";
 import { lookAtDirectory, VaultUnexaminableError } from "../vault-unexaminable.ts";
 import { withLocalLock } from "./local-lock.ts";

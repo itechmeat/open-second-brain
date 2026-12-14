@@ -17,6 +17,7 @@ import { join } from "node:path";
 import { isHeldPartitionMarked } from "../../../src/core/store/held-ledger.ts";
 import * as localLock from "../../../src/core/store/local-lock.ts";
 import { leavePartition, PartitionLeaveRefusal } from "../../../src/core/store/partition-leave.ts";
+import { PARTITION_DEPARTURE } from "../../helpers/partition-departure.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { dropPrivateIdentity, handle } from "../board/fixtures/html-publish.ts";
 import { makeStoreEnv, type StoreEnv } from "./fixtures/store-env.ts";
@@ -58,7 +59,12 @@ describe("a leave of a store that never had a page (ruling 1)", () => {
   test("no board folder is made and no page lock is taken; the result is the parent's", () => {
     const { e, board } = neverHadPage("o2b-leave-no-page-");
     const { value, locks } = pageLocks(() =>
-      leavePartition({ root: e.storeRoot, partition: "private", vault: e.vault }),
+      leavePartition({
+        ...PARTITION_DEPARTURE,
+        root: e.storeRoot,
+        partition: "private",
+        vault: e.vault,
+      }),
     );
     expect(value).toEqual({
       left: true,
@@ -78,7 +84,12 @@ describe("a leave of a store that never had a page (ruling 1)", () => {
       chmodSync(board, 0o500);
       readOnly = board;
       const { value, locks } = pageLocks(() =>
-        leavePartition({ root: e.storeRoot, partition: "private", vault: e.vault }),
+        leavePartition({
+          ...PARTITION_DEPARTURE,
+          root: e.storeRoot,
+          partition: "private",
+          vault: e.vault,
+        }),
       );
       expect(value).toEqual({
         left: true,
@@ -99,7 +110,12 @@ describe("a leave of a store that never had a page (ruling 1)", () => {
       let refusal: unknown = null;
       const { locks } = pageLocks(() => {
         try {
-          return leavePartition({ root: e.storeRoot, partition: "private", vault: e.vault });
+          return leavePartition({
+            ...PARTITION_DEPARTURE,
+            root: e.storeRoot,
+            partition: "private",
+            vault: e.vault,
+          });
         } catch (err) {
           refusal = err;
           return null;

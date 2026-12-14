@@ -1,4 +1,7 @@
 import { BRAIN_LOG_EVENT_KIND } from "./types.ts";
+import { normalizeSchemaToken, splitCompoundSchemaKey } from "../store/setting-grammar.ts";
+
+export { normalizeSchemaToken, splitCompoundSchemaKey };
 
 export const SCHEMA_VOCAB_CATEGORIES = Object.freeze([
   "preference_types",
@@ -43,24 +46,6 @@ export const DEFAULT_SCHEMA_VOCAB: BrainSchemaVocabulary = Object.freeze({
   page_types: Object.freeze(["note"]),
   log_event_kinds: Object.freeze(Object.values(BRAIN_LOG_EVENT_KIND)),
 });
-
-export function normalizeSchemaToken(raw: string): string {
-  return raw.normalize("NFC").trim().toLowerCase();
-}
-
-/**
- * The two halves of a compound `type.field` key (the `attributes` and
- * `frontmatter_tiers` entries), split at its first `.`, or `null` when
- * either half would be empty. `rawKey` is the trimmed text before the
- * entry's `=`; the halves are not normalised. The pack parser and the
- * store's per-entry fold of those lists both split here, so they agree on
- * which entries name one key.
- */
-export function splitCompoundSchemaKey(rawKey: string): readonly [string, string] | null {
-  const dot = rawKey.indexOf(".");
-  if (dot <= 0 || dot === rawKey.length - 1) return null;
-  return [rawKey.slice(0, dot), rawKey.slice(dot + 1)];
-}
 
 export function validateSchemaDeclarations(
   declarations: BrainSchemaDeclarations | undefined | null,

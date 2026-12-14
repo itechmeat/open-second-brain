@@ -12,7 +12,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { dreamAnswered } from "../../helpers/closed-answers.ts";
-import { buildStoreStatusBlock } from "../../../src/core/store/store-status.ts";
+import { buildStoreStatusBlock } from "../../../src/core/delivery/store-status.ts";
 import { readTopicPlanOutcome } from "../../../src/core/topics/plan-outcome.ts";
 import { recordDecision } from "../../../src/core/brain/decisions/record.ts";
 import { appendBrainNote } from "../../../src/core/brain/note.ts";

@@ -31,7 +31,12 @@ import {
   openStore,
   readStoreId,
 } from "../../../src/core/store/store-open.ts";
-import { leavePartition, PartitionLeaveRefusal } from "../../../src/core/store/partition-leave.ts";
+import {
+  leavePartition,
+  PartitionDepartureMissingError,
+  PartitionLeaveRefusal,
+} from "../../../src/core/store/partition-leave.ts";
+import { PARTITION_DEPARTURE } from "../../helpers/partition-departure.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
 import { readStreamRecords } from "../../../src/core/store/read/stream-read.ts";
 import { STORE_CATCH_UP_INTERVAL_ENV } from "../../../src/core/search/brain-store/constants.ts";
@@ -70,7 +75,9 @@ function refusalOf(fn: () => unknown): PartitionLeaveRefusal {
 describe("leaving a partition, the core", () => {
   test("refuses the shared partition", () => {
     const root = storeUnder();
-    const err = refusalOf(() => leavePartition({ root, partition: "shared" }));
+    const err = refusalOf(() =>
+      leavePartition({ ...PARTITION_DEPARTURE, root, partition: "shared" }),
+    );
     expect(err.reason).toBe("shared");
   });
 
@@ -112,7 +119,9 @@ describe("leaving a partition, the core", () => {
 
   test("refuses while private/store.json is present", () => {
     const root = storeUnder();
-    const err = refusalOf(() => leavePartition({ root, partition: "private" }));
+    const err = refusalOf(() =>
+      leavePartition({ ...PARTITION_DEPARTURE, root, partition: "private" }),
+    );
     expect(err.reason).toBe("still-held");
     // The file may have arrived by sync alone: the message must not claim
     // this machine holds the partition.
@@ -134,7 +143,7 @@ describe("leaving a partition, the core", () => {
   test("leaving private turns the machine shared-only", () => {
     const root = storeUnder();
     rmSync(join(root, "private"), { recursive: true, force: true });
-    const result = leavePartition({ root, partition: "private" });
+    const result = leavePartition({ ...PARTITION_DEPARTURE, root, partition: "private" });
     expect(result.left).toBe(true);
     expect(result.cleared.heldMarker).toBe(true);
     const handle = openStore({ root, device: "dev-a" });
@@ -145,8 +154,8 @@ describe("leaving a partition, the core", () => {
   test("nothing to leave changes nothing", () => {
     const root = storeUnder();
     rmSync(join(root, "private"), { recursive: true, force: true });
-    leavePartition({ root, partition: "private" });
-    const second = leavePartition({ root, partition: "private" });
+    leavePartition({ ...PARTITION_DEPARTURE, root, partition: "private" });
+    const second = leavePartition({ ...PARTITION_DEPARTURE, root, partition: "private" });
     expect(second.left).toBe(false);
     expect(second.cleared.heldMarker).toBe(false);
   });
@@ -154,10 +163,17 @@ describe("leaving a partition, the core", () => {
   test("files left refuse without force", () => {
     const root = storeUnder();
     rmSync(join(root, "private", "store.json"));
-    const err = refusalOf(() => leavePartition({ root, partition: "private" }));
+    const err = refusalOf(() =>
+      leavePartition({ ...PARTITION_DEPARTURE, root, partition: "private" }),
+    );
     expect(err.reason).toBe("files-left");
     expect(() => openStore({ root, device: "dev-a" })).toThrow(HeldPartitionLostError);
-    const forced = leavePartition({ root, partition: "private", force: true });
+    const forced = leavePartition({
+      ...PARTITION_DEPARTURE,
+      root,
+      partition: "private",
+      force: true,
+    });
     expect(forced.left).toBe(true);
     const handle = openStore({ root, device: "dev-a" });
     expect(handle.partitions.has("shared")).toBe(true);
@@ -168,7 +184,9 @@ describe("leaving a partition, the core", () => {
     const root = storeUnder();
     rmSync(join(root, "private"), { recursive: true, force: true });
     writeFileSync(join(root, "private"), "a sync conflict landed here\n");
-    const err = refusalOf(() => leavePartition({ root, partition: "private" }));
+    const err = refusalOf(() =>
+      leavePartition({ ...PARTITION_DEPARTURE, root, partition: "private" }),
+    );
     expect(err.reason).toBe("files-left");
     expect(err.message).toContain(join(root, "private"));
     expect(err.message).toContain("ENOTDIR");
@@ -197,7 +215,9 @@ describe("leaving a partition, the core", () => {
       rmSync(join(root, "private"), { recursive: true, force: true });
       chmodSync(ledgerDir, 0o500);
       try {
-        const err = refusalOf(() => leavePartition({ root, partition: "private" }));
+        const err = refusalOf(() =>
+          leavePartition({ ...PARTITION_DEPARTURE, root, partition: "private" }),
+        );
         expect(err.reason).toBe("clear-failed");
         // The marker goes last: a leave it could not clear is still held,
         // and the store still fails closed.
@@ -238,7 +258,9 @@ describe("leaving a partition, the core", () => {
     rmSync(join(root, "private"), { recursive: true, force: true });
     writeFileSync(ledgerFile, bytes);
     const before = readFileSync(ledgerFile);
-    const err = refusalOf(() => leavePartition({ root, partition: "private" }));
+    const err = refusalOf(() =>
+      leavePartition({ ...PARTITION_DEPARTURE, root, partition: "private" }),
+    );
     expect(err.reason).toBe("clear-failed");
     expect(err.message).toContain("seen-shards ledger");
     expect(err.message).toContain(ledgerFile);
@@ -263,7 +285,7 @@ describe("leaving a partition, the core", () => {
     const ledgerDir = deviceStateDirFor(storeId, processDirsEnv());
     rmSync(ledgerDir, { recursive: true, force: true });
     rmSync(join(root, "private"), { recursive: true, force: true });
-    const result = leavePartition({ root, partition: "private" });
+    const result = leavePartition({ ...PARTITION_DEPARTURE, root, partition: "private" });
     expect(result.left).toBe(true);
     expect(result.cleared.heldMarker).toBe(true);
     expect(result.cleared.seenShards).toBe(0);
@@ -286,16 +308,42 @@ describe("leaving a partition, the core", () => {
     mkdirSync(dirname(cacheFile), { recursive: true });
     writeFileSync(cacheFile, "cache text\n");
     rmSync(join(root, "private"), { recursive: true, force: true });
-    const result = leavePartition({ root, partition: "private" });
+    const result = leavePartition({ ...PARTITION_DEPARTURE, root, partition: "private" });
     expect(result.cleared.seenShards).toBeGreaterThanOrEqual(1);
     expect(result.cleared.digestCaches).toBe(true);
     expect(existsSync(cacheFile)).toBe(false);
   });
 
+  test.each<[string, Record<string, unknown>]>([
+    ["the digest cache folder", { digestCacheRoot: undefined }],
+    ["the board's cleanup", { board: undefined }],
+    [
+      "the board's index removal",
+      { board: { ...PARTITION_DEPARTURE.board, clearSessionPaths: undefined } },
+    ],
+    [
+      "the board's day state removal",
+      { board: { ...PARTITION_DEPARTURE.board, clearQuietNoticeDay: undefined } },
+    ],
+  ])("a leave without %s is refused by name before anything is cleared", (_what, missing) => {
+    const root = storeUnder();
+    const storeId = readStoreId(join(root, "shared")) as string;
+    const cacheFile = join(digestCacheRoot(storeId), "k", "active.md");
+    mkdirSync(dirname(cacheFile), { recursive: true });
+    writeFileSync(cacheFile, "cache text\n");
+    rmSync(join(root, "private"), { recursive: true, force: true });
+    const options = { ...PARTITION_DEPARTURE, root, partition: "private", ...missing };
+    expect(() =>
+      leavePartition(options as unknown as Parameters<typeof leavePartition>[0]),
+    ).toThrow(PartitionDepartureMissingError);
+    expect(existsSync(cacheFile)).toBe(true);
+    expect(isHeldPartitionMarked(root, "private")).toBe(true);
+  });
+
   test("a store.json that returns is held again", () => {
     const root = storeUnder();
     rmSync(join(root, "private"), { recursive: true, force: true });
-    leavePartition({ root, partition: "private" });
+    leavePartition({ ...PARTITION_DEPARTURE, root, partition: "private" });
     initStore({ root, partitions: ["shared", "private"] });
     openStore({ root, device: "dev-a" });
     rmSync(join(root, "private", "store.json"));
@@ -333,7 +381,7 @@ describe("leaving a partition, the core", () => {
       // this same process must still stop listing them.
       if (force) rmSync(join(fx.root, "private", "store.json"));
       else rmSync(join(fx.root, "private"), { recursive: true, force: true });
-      leavePartition({ root: fx.root, partition: "private", force });
+      leavePartition({ ...PARTITION_DEPARTURE, root: fx.root, partition: "private", force });
       await catchUpBrainStore(fx.config(), { force: true });
       const after = await search(fx.config(), {
         query: "heron sighting",
@@ -367,7 +415,9 @@ describe("leaving a partition, the core", () => {
     const sharedText = readFileSync(sharedId, "utf8");
     rmSync(join(root, "private"), { recursive: true, force: true });
     writeFileSync(sharedId, "{");
-    const err = refusalOf(() => leavePartition({ root, partition: "private" }));
+    const err = refusalOf(() =>
+      leavePartition({ ...PARTITION_DEPARTURE, root, partition: "private" }),
+    );
     expect(err.reason).toBe("no-store-id");
     expect(err.message).toContain("shared");
     expect(err.message).toContain("store.json");
@@ -380,7 +430,9 @@ describe("leaving a partition, the core", () => {
     expect(isHeldPartitionMarked(root, "private")).toBe(true);
     expect(existsSync(cacheFile)).toBe(true);
     rmSync(sharedId);
-    const again = refusalOf(() => leavePartition({ root, partition: "private" }));
+    const again = refusalOf(() =>
+      leavePartition({ ...PARTITION_DEPARTURE, root, partition: "private" }),
+    );
     expect(again.reason).toBe("no-store-id");
     // A missing file is said to be missing, with the path once.
     expect(again.message).toContain("store.json is missing");
@@ -388,7 +440,7 @@ describe("leaving a partition, the core", () => {
     expect(isHeldPartitionMarked(root, "private")).toBe(true);
     expect(existsSync(cacheFile)).toBe(true);
     writeFileSync(sharedId, sharedText);
-    const result = leavePartition({ root, partition: "private" });
+    const result = leavePartition({ ...PARTITION_DEPARTURE, root, partition: "private" });
     expect(result.left).toBe(true);
     expect(result.cleared.seenShards).toBeGreaterThanOrEqual(1);
     expect(result.cleared.digestCaches).toBe(true);

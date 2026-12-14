@@ -23,6 +23,7 @@ import * as storeOpen from "../../../../src/core/store/store-open.ts";
 import type { BoardReadContext } from "../../../../src/core/board/show-answer.ts";
 import { STORE_LOCK_STALE_MS } from "../../../../src/core/store/local-lock.ts";
 import { leavePartition } from "../../../../src/core/store/partition-leave.ts";
+import { PARTITION_DEPARTURE } from "../../../helpers/partition-departure.ts";
 import { openStore, type StoreHandle } from "../../../../src/core/store/store-open.ts";
 import {
   BOARD_HTML_LOCK_REL,
@@ -104,7 +105,7 @@ export function dropPrivateIdentity(root: string): void {
 export function leaveWhileStalled(store: StoreHandle): void {
   if (existsSync(pagePaths(store).lock)) ageLock(store);
   dropPrivateIdentity(store.root);
-  leavePartition({ root: store.root, partition: "private" });
+  leavePartition({ ...PARTITION_DEPARTURE, root: store.root, partition: "private" });
 }
 
 /**

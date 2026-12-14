@@ -28,6 +28,7 @@ import type { StorageForecastTier } from "../storage/forecast.ts";
 import type { HostPressureUnmeasurableReason } from "./host-pressure.ts";
 import { isCustomLaneTask } from "./custom-task-id.ts";
 import { renameWithRetry } from "../../fs-atomic.ts";
+import { MAINTENANCE_JOURNAL_STEM } from "../../state/layout-names.ts";
 import { readLedgerRows } from "../../store/read/ledger-rows.ts";
 import { isStoreOnly } from "../../store/store-only.ts";
 import { routeWrite } from "../../store/store-write.ts";
@@ -202,9 +203,6 @@ export function journalEntryWithoutCapacityReading(
  * spend whatever door ran it.
  */
 export const MAINTENANCE_SPEND_METRIC = "maintenance_spend";
-
-/** The journal's shard stem: `maintenance-runs[.<deviceId>].jsonl`. */
-export const MAINTENANCE_JOURNAL_STEM = "maintenance-runs";
 
 /** The journal's file-name layout, handed to the shared shard grammar. */
 const JOURNAL_GRAMMAR = jsonlLedgerGrammar(MAINTENANCE_JOURNAL_STEM);

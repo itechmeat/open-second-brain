@@ -36,12 +36,13 @@
  * gives the same list.
  */
 
-import { normalizeSchemaToken, splitCompoundSchemaKey } from "../brain/schema-vocab.ts";
 import {
+  normalizeSchemaToken,
   pulseNameEntryProblem,
   pulseNamesValueProblem,
+  splitCompoundSchemaKey,
   splitPulseNameEntry,
-} from "../pulse/name-rule.ts";
+} from "./setting-grammar.ts";
 import type { StoreRecord } from "./envelope.ts";
 import { recordAuthority, RegisterSet, TOMBSTONE, type RegisterState } from "./fold.ts";
 import {

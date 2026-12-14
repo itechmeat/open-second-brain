@@ -25,13 +25,9 @@
  */
 
 import type { ArtifactRef, ArtifactRefView } from "./artifact-ref-view.ts";
-import { PREF_ID_PREFIX, RETIRED_ID_PREFIX } from "./dream-plan.ts";
+import { extractId, PREF_ID_PREFIX, RETIRED_ID_PREFIX, stripBrainIdPrefix } from "./wikilink.ts";
 import { logEntryArtifactRefs, type BrainLogEntry, type BrainLogEntryPayload } from "./log.ts";
-import { isBrainLogRel } from "./paths.ts";
-import { extractId } from "./temporal/period-common.ts";
-import type { DreamSummarySlots, TemporalEvent } from "./temporal/types.ts";
 import { BRAIN_LOG_EVENT_KIND } from "./types.ts";
-import { stripBrainIdPrefix } from "./wikilink.ts";
 
 /**
  * Every spelling a preference record answers to across its retirement:
@@ -54,8 +50,15 @@ export function transitionReadable(refs: ArtifactRefView, link: string): boolean
 /** The dream body keys that carry transitions, as the dream pass logs them. */
 const DREAM_TRANSITION_KEYS = Object.freeze(["new_unconfirmed", "confirmed", "retired"] as const);
 
-/** The {@link DreamSummarySlots} keys, in the order of {@link DREAM_TRANSITION_KEYS}. */
-const DREAM_SUMMARY_SLOTS = Object.freeze(["newUnconfirmed", "confirmed", "retired"] as const);
+/**
+ * The dream summary slot keys of a temporal event, in the order of
+ * {@link DREAM_TRANSITION_KEYS}.
+ */
+export const DREAM_SUMMARY_SLOTS = Object.freeze([
+  "newUnconfirmed",
+  "confirmed",
+  "retired",
+] as const);
 
 /**
  * Trim transition lists to the readable links. Answers `null` when the
@@ -64,7 +67,7 @@ const DREAM_SUMMARY_SLOTS = Object.freeze(["newUnconfirmed", "confirmed", "retir
  * trimmed lists with every emptied list left out, as a dream that never
  * named the withheld record would have logged it.
  */
-function trimTransitions<K extends string>(
+export function trimTransitions<K extends string>(
   refs: ArtifactRefView,
   lists: ReadonlyArray<readonly [K, ReadonlyArray<string> | undefined]>,
 ): ReadonlyMap<K, ReadonlyArray<string>> | null | "unchanged" {
@@ -80,38 +83,6 @@ function trimTransitions<K extends string>(
   }
   if (kept === total) return "unchanged";
   return kept === 0 ? null : out;
-}
-
-/**
- * The event as a reader behind `refs` may see it, or `null` when it names
- * a record the reader cannot read. See the module docblock for the rule.
- *
- * The page an event was read from is asked too, except a Brain log page:
- * every log event comes from one, and its own verdict below local reach
- * is the reason this per-event rule exists.
- */
-export function eventAtReach(refs: ArtifactRefView, ev: TemporalEvent): TemporalEvent | null {
-  // An event of the store's `private` partition is withheld below local
-  // reach whatever it names, as in `logEntryAtReach`.
-  if (refs.withholdsPrivate === true && ev.fromPrivatePartition === true) return null;
-  if (refs.filtersNothing) return ev;
-  if (!isBrainLogRel(ev.source.path) && !refs.visible(ev.source.path)) return null;
-  if (ev.kind === BRAIN_LOG_EVENT_KIND.applyEvidence) {
-    return refs.row(ev.artifact, ...recordRefs(ev.prefId)) ? ev : null;
-  }
-  if (ev.kind !== BRAIN_LOG_EVENT_KIND.dream) {
-    return refs.row(...recordRefs(ev.prefId)) ? ev : null;
-  }
-  const summary = ev.dreamSummary;
-  if (summary === undefined) return ev;
-  const trimmed = trimTransitions(
-    refs,
-    DREAM_SUMMARY_SLOTS.map((slot) => [slot, summary[slot]] as const),
-  );
-  if (trimmed === "unchanged") return ev;
-  if (trimmed === null) return null;
-  const dreamSummary: DreamSummarySlots = Object.freeze(Object.fromEntries(trimmed));
-  return Object.freeze({ ...ev, dreamSummary });
 }
 
 /**

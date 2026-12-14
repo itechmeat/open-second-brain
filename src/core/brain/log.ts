@@ -53,7 +53,7 @@ import {
   logShardPath,
   validateIsoDate,
 } from "./paths.ts";
-import { WRITE_LANE } from "./freeze-marker.ts";
+import { WRITE_LANE } from "../store/freeze-gate.ts";
 import { isValidDeviceId } from "../config.ts";
 import { listShardedFiles, resolveAppendShardId } from "./ledger-shards.ts";
 import type { DualWriteRecord } from "../store/dual-write.ts";
@@ -65,7 +65,7 @@ import { operationPrivacy, type PrivacyVerdict } from "../store/operation-privac
 import { logRefsNamePrivatePage } from "../store/reference-privacy.ts";
 import { ORIGIN_CHANNEL_FIELD, originChannelStamp } from "../origin-channel.ts";
 import { BRAIN_LOG_EVENT_KIND, BRAIN_LOG_EVENT_KIND_SET, type BrainLogEventKind } from "./types.ts";
-import { PREF_ID_PREFIX } from "./dream-plan.ts";
+import { PREF_ID_PREFIX } from "./wikilink.ts";
 
 /** A topic that can stand as a preference slug: no path separator, no dot run. */
 const RECONCILE_TOPIC_SLUG_RE = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;

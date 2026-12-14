@@ -461,6 +461,7 @@ src/core/board/capture-match.ts
 src/core/board/capture.ts
 src/core/board/check.ts
 src/core/board/constants.ts
+src/core/board/departure.ts
 src/core/board/desktop.ts
 src/core/board/dream-operations.ts
 src/core/board/dream-reads.ts
@@ -1262,6 +1263,7 @@ src/core/brain/temporal/belief-evolution.ts
 src/core/brain/temporal/build-index.ts
 src/core/brain/temporal/citations.ts
 src/core/brain/temporal/daily-brief.ts
+src/core/brain/temporal/event-at-reach.ts
 src/core/brain/temporal/foresight.ts
 src/core/brain/temporal/freshness-trend.ts
 src/core/brain/temporal/period-common.ts
@@ -1272,6 +1274,7 @@ src/core/brain/temporal/weekly-brief.ts
 src/core/brain/tension-verdicts.ts
 src/core/brain/tensions.ts
 src/core/brain/text/neutralize-markdown.ts
+src/core/brain/text/neutralize-untrusted.ts
 src/core/brain/text/normalize.ts
 src/core/brain/text/sanitize-principle.ts
 src/core/brain/text/text-budget.ts
@@ -1385,6 +1388,8 @@ src/core/decision-model/thresholds.ts
 src/core/decision-model/transport.ts
 src/core/decision-model/use-thresholds.ts
 src/core/decision-model/vercel-evaluate.ts
+src/core/delivery/store-location.ts
+src/core/delivery/store-status.ts
 src/core/derived-store-guard.ts
 src/core/diff.ts
 src/core/discipline/activity-git.ts
@@ -1826,6 +1831,7 @@ src/core/shell-quote.ts
 src/core/short-name.ts
 src/core/sqlite-close.ts
 src/core/sqlite-file-set.ts
+src/core/state/layout-names.ts
 src/core/state/layout.ts
 src/core/state/machine-state.ts
 src/core/state/migrate.ts
@@ -1909,6 +1915,7 @@ src/core/store/fold-settings.ts
 src/core/store/fold-signals.ts
 src/core/store/fold.ts
 src/core/store/format-doc.ts
+src/core/store/freeze-gate.ts
 src/core/store/fresh-switch.ts
 src/core/store/gc-hint.ts
 src/core/store/held-ledger.ts
@@ -1933,6 +1940,7 @@ src/core/store/operation-scope.ts
 src/core/store/own-appends.ts
 src/core/store/partition-leave.ts
 src/core/store/partition-view.ts
+src/core/store/preference-fields.ts
 src/core/store/private-page.ts
 src/core/store/private-region.ts
 src/core/store/process-lock.ts
@@ -1955,8 +1963,10 @@ src/core/store/reference-privacy.ts
 src/core/store/relocation-marker.ts
 src/core/store/relocation-target.ts
 src/core/store/removal-backlog.ts
+src/core/store/repair-records.ts
 src/core/store/safe-fs.ts
 src/core/store/seen-shards.ts
+src/core/store/setting-grammar.ts
 src/core/store/shard-list.ts
 src/core/store/shard-quarantine-write.ts
 src/core/store/shard-quarantine.ts
@@ -1973,6 +1983,7 @@ src/core/store/store-privacy.ts
 src/core/store/store-relocation.ts
 src/core/store/store-status.ts
 src/core/store/store-write.ts
+src/core/store/switch-facts.ts
 src/core/store/test-isolation.ts
 src/core/store/torn-line.ts
 src/core/store/ulid.ts
@@ -1999,6 +2010,7 @@ src/core/topics/decide-operations.ts
 src/core/topics/decide-produce.ts
 src/core/topics/decide-questions.ts
 src/core/topics/decision-titles.ts
+src/core/topics/digest-contributor.ts
 src/core/topics/fold.ts
 src/core/topics/held-decisions.ts
 src/core/topics/held-records.ts

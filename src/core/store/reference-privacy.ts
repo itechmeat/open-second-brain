@@ -50,7 +50,7 @@ import {
   retiredPath,
   retiredPathUnder,
 } from "../brain/paths.ts";
-import { extractId } from "../brain/temporal/period-common.ts";
+import { extractId } from "../brain/wikilink.ts";
 import { pathIsInside } from "../path-safety.ts";
 import { noVaultRoot } from "../platform-dirs.ts";
 import { extractWikilinks } from "../vault.ts";

@@ -21,7 +21,7 @@
  */
 
 import { isValidDeviceId } from "../config.ts";
-import { legacyDevices, switchedDevices } from "../store-migration/migration-records.ts";
+import { legacyDevices, switchedDevices } from "./switch-facts.ts";
 import { observeClock, type WallClock } from "./clock-store.ts";
 import {
   AUTHORITY_FIELD,

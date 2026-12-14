@@ -48,7 +48,7 @@
  * as private, the partition that leaks nothing.
  */
 
-import { EXPIRATION_DATE_FIELD } from "../brain/expiration.ts";
+import { EXPIRATION_DATE_FIELD } from "./constants.ts";
 import { ORIGIN_CHANNEL_FIELD } from "../origin-channel.ts";
 import { rowNamesPrivatePage } from "./reference-privacy.ts";
 

@@ -36,7 +36,7 @@
  * set always wins, and after an explicit unset the next seed holds again.
  */
 
-import { isPulseGroupKey, PULSE_NAMES_MAX, pulseNamesValueProblem } from "../pulse/name-rule.ts";
+import { isPulseGroupKey, PULSE_NAMES_MAX, pulseNamesValueProblem } from "./setting-grammar.ts";
 import {
   OWNER_SETTINGS,
   SETTING_PULSE_TURN_REMINDER,

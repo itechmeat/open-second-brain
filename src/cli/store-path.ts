@@ -18,7 +18,7 @@ import { ConfigReadError } from "../core/config.ts";
 import {
   describeConfiguredStoreLocation,
   type StoreLocationReport,
-} from "../core/store/store-location.ts";
+} from "../core/delivery/store-location.ts";
 import { emitNextStep } from "./advisory-rail.ts";
 import { CliError, parseFlags } from "./argparse.ts";
 import { sortedReplacer } from "./helpers.ts";

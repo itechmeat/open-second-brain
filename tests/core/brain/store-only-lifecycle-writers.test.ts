@@ -39,6 +39,7 @@ import { routeSignalState } from "../../../src/core/brain/signal-state.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { SIGNAL_STATE_KIND } from "../../../src/core/store/fold-signals.ts";
 import { readPreferences } from "../../../src/core/store/read/preferences.ts";
+import { preferencePageProse } from "../../../src/core/brain/preference-body.ts";
 import { readSignals } from "../../../src/core/store/read/signals.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import {
@@ -102,7 +103,9 @@ describe("signal lifecycle once switched", () => {
     expect(brainOutsideLog(env.vault)).toEqual(before);
     const [signal] = readSignals({ vault: env.vault });
     expect(signal?.frontmatter["expiration_date"]).toBe("2026-12-31");
-    expect(readPreferences({ vault: env.vault })[0]?.fields["expiration_date"]).toBeNull();
+    expect(
+      readPreferences({ vault: env.vault }, preferencePageProse)[0]?.fields["expiration_date"],
+    ).toBeNull();
   });
 
   test("the authored_at backfill writes the field as a signal-state record", () => {
@@ -177,7 +180,9 @@ describe("preference page writers once switched", () => {
     const before = brainOutsideLog(env.vault);
     mergePreferences(env.vault, "pref-keep", "pref-drop", { bypassEntityGuard: true });
     expect(brainOutsideLog(env.vault)).toEqual(before);
-    expect(readPreferences({ vault: env.vault }).map((p) => p.id)).toEqual(["pref-keep"]);
+    expect(readPreferences({ vault: env.vault }, preferencePageProse).map((p) => p.id)).toEqual([
+      "pref-keep",
+    ]);
     expect(loadPreference(env.vault, "drop")).toBeNull();
   });
 
@@ -205,7 +210,9 @@ describe("preference page writers once switched", () => {
     });
     expect(loadPreference(env.vault, "drop")).not.toBeNull();
     mergePreferences(env.vault, "pref-keep", "pref-drop", { bypassEntityGuard: true });
-    const keep = readPreferences({ vault: env.vault }).find((p) => p.id === "pref-keep");
+    const keep = readPreferences({ vault: env.vault }, preferencePageProse).find(
+      (p) => p.id === "pref-keep",
+    );
     expect(keep?.counters.applied_count).toBe(2);
   });
 
@@ -303,7 +310,7 @@ describe("preference page writers once switched", () => {
     expect(appendEditHistory(env.vault, "imported", [entry])).toBe(0);
     expect(readEditHistory(env.vault, "imported")).toEqual([entry]);
     expect(brainOutsideLog(env.vault)).toEqual(before);
-    const [pref] = readPreferences({ vault: env.vault });
+    const [pref] = readPreferences({ vault: env.vault }, preferencePageProse);
     expect(pref?.fields).toMatchObject({
       principle: "Imported rule",
       pinned: false,
@@ -340,7 +347,9 @@ describe("lint consolidation once switched", () => {
     setMergedInto(env.vault, "pref-b", "pref-c");
     const report = lintConsolidate(env.vault, { apply: true });
     expect(report.fixes.map((f) => [f.from, f.to])).toContainEqual(["pref-b", "pref-c"]);
-    const prose = readPreferences({ vault: env.vault }).find((p) => p.id === "pref-prose");
+    const prose = readPreferences({ vault: env.vault }, preferencePageProse).find(
+      (p) => p.id === "pref-prose",
+    );
     expect(JSON.stringify(prose?.fields)).toContain("[[pref-c]]");
   });
 });

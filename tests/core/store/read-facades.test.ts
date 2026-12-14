@@ -22,6 +22,7 @@ import { openStore } from "../../../src/core/store/store-open.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { readPinned } from "../../../src/core/store/read/pinned.ts";
 import { readPreferences, readRetired } from "../../../src/core/store/read/preferences.ts";
+import { preferencePageProse } from "../../../src/core/brain/preference-body.ts";
 import { readSource, type ReadContext } from "../../../src/core/store/read/read-context.ts";
 import { readSignals, signalPagePath } from "../../../src/core/store/read/signals.ts";
 import { makeStoreEnv, type StoreEnv } from "./fixtures/store-env.ts";
@@ -104,8 +105,8 @@ describe("the read source", () => {
 
 describe("each facade returns the same data from the store as from the legacy files", () => {
   test("preferences", () => {
-    const fromLegacy = readPreferences(legacy());
-    const fromStore = readPreferences(store());
+    const fromLegacy = readPreferences(legacy(), preferencePageProse);
+    const fromStore = readPreferences(store(), preferencePageProse);
     expect(fromLegacy.map((p) => p.id)).toEqual(["pref-alpha", "pref-beta"]);
     const strip = (entries: typeof fromLegacy) => entries.map(({ counters: _c, ...rest }) => rest);
     expect(strip(fromStore)).toEqual(strip(fromLegacy));
@@ -113,13 +114,13 @@ describe("each facade returns the same data from the store as from the legacy fi
   });
 
   test("evidence counters are derived in the fold", () => {
-    const alpha = readPreferences(store()).find((p) => p.id === "pref-alpha")!;
+    const alpha = readPreferences(store(), preferencePageProse).find((p) => p.id === "pref-alpha")!;
     expect(alpha.counters.applied_count).toBe(1);
   });
 
   test("retired preferences", () => {
-    const fromLegacy = readRetired(legacy());
-    const fromStore = readRetired(store());
+    const fromLegacy = readRetired(legacy(), preferencePageProse);
+    const fromStore = readRetired(store(), preferencePageProse);
     expect(fromLegacy.map((p) => p.id)).toEqual(["pref-gamma"]);
     expect(fromStore.map(({ fields: _f, ...rest }) => rest)).toEqual(
       fromLegacy.map(({ fields: _f, ...rest }) => rest),
@@ -168,11 +169,11 @@ describe("a store-only machine with no store reads as empty", () => {
     env.cleanup();
     env = makeStoreEnv("o2b-read-facades-empty-", { legacyTree: false, partitions: [] });
     const ctx: ReadContext = { vault: null };
-    expect(readPreferences(ctx)).toEqual([]);
+    expect(readPreferences(ctx, preferencePageProse)).toEqual([]);
     expect(readSignals(ctx)).toEqual([]);
     expect(readPinned(ctx)).toEqual({ present: false, content: "" });
     expect(readLogEvents({ from: "2026-11-01", to: "2026-11-30" }, ctx)).toEqual([]);
-    expect(readRetired(ctx)).toEqual([]);
+    expect(readRetired(ctx, preferencePageProse)).toEqual([]);
     expect(readLedgerRows("metrics", () => [1], ctx)).toEqual([]);
   });
 });

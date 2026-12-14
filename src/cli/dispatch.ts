@@ -122,7 +122,7 @@ function statusVault(flag: string | undefined, configPath: string | undefined): 
 async function cmdStatus(argv: string[]): Promise<number> {
   // The store block and the advisory rail are this command's alone, and
   // heavy: loaded here, so no other command pays for them.
-  const { buildStoreStatusBlock } = await import("../core/store/store-status.ts");
+  const { buildStoreStatusBlock } = await import("../core/delivery/store-status.ts");
   const { storeStatusLine } = await import("./store-path.ts");
   const { emitNextStep } = await import("./advisory-rail.ts");
   const { nextCommandField } = await import("../core/brain/next-step.ts");

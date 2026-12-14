@@ -24,10 +24,7 @@ import { join } from "node:path";
 
 import { BRAIN_ROOT_REL } from "../brain/path-constants.ts";
 import { readDeviceId } from "../config.ts";
-import {
-  DEVICE_SWITCHED_KIND,
-  DEVICE_UNSWITCHED_KIND,
-} from "../store-migration/migration-records.ts";
+import { DEVICE_SWITCHED_KIND, DEVICE_UNSWITCHED_KIND } from "./switch-facts.ts";
 import { vaultBindingStatus } from "../vault-adapter/vault-binding.ts";
 import { holdsLegacyData } from "./legacy-tree.ts";
 import { deviceSwitchedHere } from "./store-only.ts";

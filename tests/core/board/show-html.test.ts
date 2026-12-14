@@ -17,6 +17,7 @@ import * as projection from "../../../src/core/board/projection.ts";
 import * as renderHtml from "../../../src/core/board/render-html.ts";
 import * as localLock from "../../../src/core/store/local-lock.ts";
 import { leavePartition } from "../../../src/core/store/partition-leave.ts";
+import { PARTITION_DEPARTURE } from "../../helpers/partition-departure.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { dropPrivateIdentity, holdLockElsewhere } from "./fixtures/html-publish.ts";
@@ -250,7 +251,12 @@ describe.skipIf(IS_WINDOWS)("row 13: the HTML page and its reuse window (D11.5)"
       actionTaken: "opened-html",
     });
     dropPrivateIdentity(m.e.storeRoot);
-    leavePartition({ root: m.e.storeRoot, partition: "private", vault: m.e.vault });
+    leavePartition({
+      ...PARTITION_DEPARTURE,
+      root: m.e.storeRoot,
+      partition: "private",
+      vault: m.e.vault,
+    });
     const res = await runCli(
       ["brain", "board", "open", "--board", "project:app", "--surface", "html"],
       {

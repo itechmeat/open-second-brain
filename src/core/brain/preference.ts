@@ -71,7 +71,8 @@ import {
 } from "../vault.ts";
 import { FileAlreadyExistsError } from "../fs-atomic.ts";
 import { routeWrite, storeWrite } from "../store/store-write.ts";
-import { DERIVED_FIELDS, storeEntryMeta } from "./preference-page-meta.ts";
+import { storeEntryMeta } from "./preference-page-meta.ts";
+import { DERIVED_FIELDS, normalizeDerivedKeys, storeFieldsOf } from "../store/preference-fields.ts";
 import { currentEntry, withRuleState, type CheckedRuleEntry } from "./rule-state-place.ts";
 import {
   fieldsUnchanged,
@@ -1310,44 +1311,7 @@ function composePreferenceTags(input: WritePreferenceInput): string[] {
 
 // ----- Parsers --------------------------------------------------------------
 
-export { DERIVED_FIELDS };
-
-/**
- * Rename `_`-prefixed Group C keys (`_status`, `_applied_count`, ...)
- * to their canonical un-prefixed form so every downstream
- * `meta[name]` call site keeps working. Returns a shallow copy of
- * `meta`; original is untouched. Exported because the backlink
- * index and other raw-frontmatter consumers need the same rule.
- */
-export function normalizeDerivedKeys(meta: Record<string, unknown>): Record<string, unknown> {
-  const out: Record<string, unknown> = { ...meta };
-  for (const name of DERIVED_FIELDS) {
-    if (name in out && out[name] !== undefined) {
-      throw new Error(
-        `frontmatter field '${name}' must use the '_'-prefixed shape ('_${name}'); ` +
-          "un-prefixed Group C keys are no longer accepted",
-      );
-    }
-    const prefixed = `_${name}`;
-    if (prefixed in out && out[prefixed] !== undefined) {
-      out[name] = out[prefixed];
-      delete out[prefixed];
-    }
-  }
-  return out;
-}
-
-/**
- * A preference's frontmatter under the field names the brain store folds
- * (dual writes, task 1.11): derived keys lose their on-disk `_` prefix and
- * the textual `"null"` sentinel becomes `null`, so the store holds what
- * the file means rather than how it is spelled.
- */
-export function storeFieldsOf(meta: Record<string, unknown>): Record<string, unknown> {
-  const out = normalizeDerivedKeys(meta);
-  for (const name of DERIVED_FIELDS) if (out[name] === "null") out[name] = null;
-  return out;
-}
+export { DERIVED_FIELDS, normalizeDerivedKeys, storeFieldsOf };
 
 const DERIVED_FIELD_SET: ReadonlySet<string> = new Set(DERIVED_FIELDS);
 

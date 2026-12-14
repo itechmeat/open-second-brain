@@ -11,7 +11,7 @@
  */
 
 import { logRefsNamePrivatePage } from "../../store/reference-privacy.ts";
-import { extractId } from "../temporal/period-common.ts";
+import { extractId } from "../wikilink.ts";
 
 /** The id segments of a cooldown key: `<kind>:<id>:<id-or-action>` gives the ids. */
 export function cooldownKeyIds(key: string): string[] {

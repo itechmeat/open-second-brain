@@ -23,7 +23,7 @@
 import { memoryFolderPages, memoryPageNamed } from "./../memory-pages.ts";
 import { BRAIN_APPLY_RESULT, BRAIN_LOG_EVENT_KIND, type BrainApplyResult } from "./../types.ts";
 import { classifyFreshnessTrend, type FreshnessTrendReport } from "./freshness-trend.ts";
-import { extractId } from "./period-common.ts";
+import { extractId } from "../wikilink.ts";
 import { selectEvents } from "./select-events.ts";
 import type { TemporalEvent, TimelineIndex } from "./types.ts";
 

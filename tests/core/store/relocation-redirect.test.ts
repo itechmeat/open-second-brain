@@ -22,7 +22,7 @@ import { compareHlc, parseHlc } from "../../../src/core/store/hlc.ts";
 import * as localLock from "../../../src/core/store/local-lock.ts";
 import * as relocationTarget from "../../../src/core/store/relocation-target.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
-import { describeConfiguredStoreLocation } from "../../../src/core/store/store-location.ts";
+import { describeConfiguredStoreLocation } from "../../../src/core/delivery/store-location.ts";
 import {
   inspectStore,
   openStore,

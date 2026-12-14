@@ -11,6 +11,8 @@
  * on stdout.
  */
 
+import { BOARD_DEPARTURE } from "../core/board/departure.ts";
+import { digestCacheRoot } from "../core/brain/compiled-digest-path.ts";
 import { ConfigReadError, resolveVault } from "../core/config.ts";
 import { join } from "node:path";
 import {
@@ -138,6 +140,8 @@ function cmdLeave(argv: ReadonlyArray<string>): number {
       partition: partition as StorePartition,
       ...(parsed.flags["force"] === true ? { force: true } : {}),
       vault: resolveVault(configPath),
+      board: BOARD_DEPARTURE,
+      digestCacheRoot,
     });
     process.stdout.write(
       json

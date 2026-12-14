@@ -39,6 +39,7 @@ import { retireSignal, SignalNotFoundError } from "../../../src/core/brain/signa
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { SIGNAL_STATE_KIND } from "../../../src/core/store/fold-signals.ts";
 import { readPreferences, readRetired } from "../../../src/core/store/read/preferences.ts";
+import { preferencePageProse } from "../../../src/core/brain/preference-body.ts";
 import { readSignals } from "../../../src/core/store/read/signals.ts";
 import { withOperationPrivacy } from "../../../src/core/store/operation-scope.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
@@ -190,8 +191,8 @@ describe("preferences once switched", () => {
     });
     expect(brainOutsideLog(env.vault)).toEqual(before);
     expect(loadPreference(env.vault, "tabs")).toBeNull();
-    expect(readPreferences({ vault: env.vault })).toEqual([]);
-    const [retired] = readRetired({ vault: env.vault });
+    expect(readPreferences({ vault: env.vault }, preferencePageProse)).toEqual([]);
+    const [retired] = readRetired({ vault: env.vault }, preferencePageProse);
     expect(retired?.fields).toMatchObject({
       status: "retired",
       retired_reason: "stale-no-evidence",
@@ -223,7 +224,7 @@ describe("preferences once switched", () => {
       result: "applied",
     });
     expect(brainOutsideLog(env.vault)).toEqual(before);
-    const [entry] = readPreferences({ vault: env.vault });
+    const [entry] = readPreferences({ vault: env.vault }, preferencePageProse);
     expect(entry?.fields["pinned"]).toBe(true);
     expect(entry?.counters.applied_count).toBe(1);
   });
@@ -242,7 +243,7 @@ describe("a preference private by its partition alone", () => {
     expect(shared()).toEqual([]);
     expect(setPinned(env.vault, "pref-hush", true, { now: NOW }).changed).toBe(true);
     expect(shared()).toEqual([]);
-    const [entry] = readPreferences({ vault: env.vault });
+    const [entry] = readPreferences({ vault: env.vault }, preferencePageProse);
     expect(entry?.fields["pinned"]).toBe(true);
     expect(entry?.private).toBe(true);
   });

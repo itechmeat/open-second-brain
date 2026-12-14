@@ -17,7 +17,8 @@ import { memoryPageExists } from "../../core/brain/memory-pages.ts";
 import { memoryFromStore, storeMemoryRel } from "../../core/store/read/memory-ids.ts";
 
 import { readerRefView, type ArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
-import { eventAtReach, recordRefs } from "../../core/brain/log-events-at-reach.ts";
+import { recordRefs } from "../../core/brain/log-events-at-reach.ts";
+import { eventAtReach } from "../../core/brain/temporal/event-at-reach.ts";
 import { posixRel } from "../../core/path-safety.ts";
 import {
   BRAIN_ARCHIVED_SIGNALS_REL,

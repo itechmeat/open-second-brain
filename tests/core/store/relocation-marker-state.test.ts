@@ -13,7 +13,7 @@ import { join } from "node:path";
 import { runDoctor } from "../../../src/core/brain/doctor.ts";
 import { ensureBrainStore } from "../../../src/core/brain/init-store.ts";
 import { collectRuntimeNotices } from "../../../src/core/brain/runtime-notices.ts";
-import { buildStoreStatusBlock } from "../../../src/core/store/store-status.ts";
+import { buildStoreStatusBlock } from "../../../src/core/delivery/store-status.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { STORE_RELOCATED_FILE } from "../../../src/core/store/constants.ts";
 import { relocationRunning } from "../../../src/core/store/relocation-marker.ts";

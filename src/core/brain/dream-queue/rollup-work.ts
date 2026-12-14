@@ -31,6 +31,7 @@ import { assertNoteVaultForWrite } from "../../vault-adapter/index.ts";
 import { formatFrontmatter, parseFrontmatterText } from "../../vault.ts";
 import type { StorePartition } from "../../store/constants.ts";
 import { readPreferences } from "../../store/read/preferences.ts";
+import { preferencePageProse } from "../preference-body.ts";
 import {
   lanePagesInStore,
   laneVaultRoot,
@@ -135,10 +136,13 @@ function apply(
 /** The fact ids the store holds now, and which of them are private. */
 function factIndex(context: DreamWorkContext): Map<string, boolean> {
   return new Map(
-    readPreferences({
-      vault: context.vault,
-      ...(context.configPath !== undefined ? { configPath: context.configPath } : {}),
-    }).map((p) => [p.id, p.private]),
+    readPreferences(
+      {
+        vault: context.vault,
+        ...(context.configPath !== undefined ? { configPath: context.configPath } : {}),
+      },
+      preferencePageProse,
+    ).map((p) => [p.id, p.private]),
   );
 }
 

@@ -20,7 +20,7 @@ import {
   LEGACY_DEVICES_PENDING_CODE,
   LEGACY_TREE_CAN_LEAVE_CODE,
 } from "../../../src/core/brain/doctor/migration-check.ts";
-import { buildStoreStatusBlock } from "../../../src/core/store/store-status.ts";
+import { buildStoreStatusBlock } from "../../../src/core/delivery/store-status.ts";
 import { runMigration } from "../../../src/core/store-migration/migrate.ts";
 import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import { setSilenceDays } from "./fixtures/silence.ts";

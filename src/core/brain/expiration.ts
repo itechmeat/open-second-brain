@@ -17,8 +17,10 @@
  *   - a full ISO-8601 timestamp expires at that exact instant.
  */
 
-/** Frontmatter key carrying the caller-supplied expiration. */
-export const EXPIRATION_DATE_FIELD = "expiration_date";
+import { EXPIRATION_DATE_FIELD } from "../store/constants.ts";
+
+/** Frontmatter key carrying the caller-supplied expiration, a field storage names. */
+export { EXPIRATION_DATE_FIELD };
 
 /** `YYYY-MM-DD` with no time component. */
 const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;

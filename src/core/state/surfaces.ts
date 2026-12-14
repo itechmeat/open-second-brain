@@ -88,16 +88,15 @@ import {
   DERIVED_STORE_FILE,
   HOOK_AUDIT_DIR,
 } from "../brain/path-constants.ts";
-import { SKILL_BENCHMARKS_DIR } from "../brain/skill-rewrite-tasks.ts";
 import { WATCHDOG_FALLBACK_AUDIT_DIR } from "../brain/audit-dirs.ts";
 import { JSONL_LEDGER_EXT, jsonlLedgerGrammar, parseShardedName } from "../brain/ledger-shards.ts";
-import { MAINTENANCE_JOURNAL_STEM } from "../brain/maintenance/journal.ts";
 import {
   CAPTURE_DECISION_LEDGER_STEM,
   QUERY_DEMAND_LEDGER_STEM,
   RECURRENCE_LEDGER_STEM,
 } from "../brain/paths.ts";
 import { CONFIG_ORIGIN, resolveWithOrigin, type ConfigOrigin } from "../validate.ts";
+import { MAINTENANCE_JOURNAL_STEM, SKILL_BENCHMARKS_DIR } from "./layout-names.ts";
 import { peekMachineStateLocation } from "./layout.ts";
 
 // ----- Vocabularies ---------------------------------------------------------
@@ -987,7 +986,7 @@ export const STATE_SURFACES: ReadonlyArray<StateSurface> = Object.freeze([
       "refuses, which is exactly what an operator asked for when they wrote it. Deleting it " +
       "by hand is the same act as `o2b brain unfreeze` minus the log event that would have " +
       "recorded who lifted the stop.",
-    sources: ["src/core/brain/freeze-marker.ts"],
+    sources: ["src/core/brain/freeze-marker.ts", "src/core/store/freeze-gate.ts"],
   },
   {
     id: STATE_SURFACE_ID.repairCandidates,

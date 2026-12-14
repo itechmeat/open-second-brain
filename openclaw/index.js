@@ -2880,9 +2880,12 @@ var init_llm_step = __esm(() => {
   ]);
 });
 
+// src/core/state/layout-names.ts
+var SKILL_BENCHMARKS_DIR = "skill-benchmarks";
+
 // src/core/brain/skill-rewrite-tasks.ts
 import { posix as posix3 } from "node:path";
-var SKILL_BENCHMARKS_DIR = "skill-benchmarks", SKILL_BENCHMARKS_ROOT_REL, SKILL_BENCH_TASK_KIND, SKILL_BENCH_TASK_KINDS, SKILL_BENCH_CHECK, SKILL_BENCH_CHECKS, SKILL_BENCH_VALUE_CLASS, SKILL_BENCH_VALUE_CLASSES;
+var SKILL_BENCHMARKS_ROOT_REL, SKILL_BENCH_TASK_KIND, SKILL_BENCH_TASK_KINDS, SKILL_BENCH_CHECK, SKILL_BENCH_CHECKS, SKILL_BENCH_VALUE_CLASS, SKILL_BENCH_VALUE_CLASSES;
 var init_skill_rewrite_tasks = __esm(() => {
   init_digest();
   init_path_constants();
@@ -3011,11 +3014,18 @@ function parseWikilink(value) {
     return null;
   return normaliseWikilinkTarget(m[1]);
 }
-var ANCHORED_WIKILINK_RE, EXACT_WIKILINK_RE, BRAIN_ID_PREFIX_RE;
+function extractId(linkOrId) {
+  const stripped = linkOrId.replace(LINK_REASON_RE, "").trim();
+  const target = parseWikilink(stripped) ?? stripped;
+  return ID_PREFIX_RE.test(target) ? target : undefined;
+}
+var ANCHORED_WIKILINK_RE, EXACT_WIKILINK_RE, BRAIN_ID_PREFIX_RE, LINK_REASON_RE, ID_PREFIX_RE;
 var init_wikilink = __esm(() => {
   ANCHORED_WIKILINK_RE = /^\[\[([^\]]+)\]\]/;
   EXACT_WIKILINK_RE = /^\[\[([^\]]+)\]\]$/;
   BRAIN_ID_PREFIX_RE = /^(?:pref-|ret-)/;
+  LINK_REASON_RE = /\(([^)]+)\)\s*$/;
+  ID_PREFIX_RE = /^(pref|ret)-[A-Za-z0-9-]+$/;
 });
 
 // src/core/brain/link-graph/format-wikilink.ts
@@ -8050,614 +8060,6 @@ var init_seen_shards = __esm(() => {
   SEEN_SHARD_MISSING_REASON = "this machine read the shard before and it is gone now (the store never deletes a shard); " + "its records are unknown until sync delivers it again";
 });
 
-// src/core/record-path.ts
-function recordRelPathProblem(rel) {
-  if (typeof rel !== "string" || rel === "")
-    return "empty path";
-  if (/[\0\r\n]/.test(rel))
-    return "control character in path";
-  if (rel.includes("\\"))
-    return "backslash in path";
-  if (DRIVE_RE.test(rel))
-    return "drive prefix in path";
-  if (rel.startsWith("/"))
-    return "absolute path";
-  for (const segment of rel.split("/")) {
-    if (segment === "")
-      return "empty path segment";
-    if (/^[. ]+$/.test(segment))
-      return "dot segment in path";
-  }
-  return null;
-}
-function isRecordRelPath(rel) {
-  return recordRelPathProblem(rel) === null;
-}
-var DRIVE_RE;
-var init_record_path = __esm(() => {
-  init_path_safety();
-  DRIVE_RE = /^[A-Za-z]:/;
-});
-
-// src/core/brain/scoped-rule-key.ts
-function scopedRuleKey(value) {
-  const folded = value.normalize("NFC").toLowerCase().normalize("NFC").replace(NON_KEY_RUN, "-");
-  const trimmed = stripDashes(capCodeUnits(stripDashes(folded), SCOPED_RULE_KEY_MAX_CHARS));
-  return trimmed === "" ? null : trimmed;
-}
-function capCodeUnits(value, max) {
-  if (value.length <= max)
-    return value;
-  const cut = value.slice(0, max);
-  const last = cut.charCodeAt(cut.length - 1);
-  return last >= 55296 && last <= 56319 ? cut.slice(0, -1) : cut;
-}
-function stripDashes(value) {
-  let start = 0;
-  let end = value.length;
-  while (start < end && value[start] === "-")
-    start += 1;
-  while (end > start && value[end - 1] === "-")
-    end -= 1;
-  return value.slice(start, end);
-}
-var SCOPED_RULE_KEY_MAX_CHARS = 64, NON_KEY_RUN;
-var init_scoped_rule_key = __esm(() => {
-  NON_KEY_RUN = /[^\p{L}\p{M}\p{N}]+/gu;
-});
-
-// src/core/store/private-region.ts
-function textCarriesPrivateRegion(text) {
-  return text.includes(PRIVATE_REGION_PLACEHOLDER) || privateRegionTexts(text).length > 0;
-}
-function valueCarriesPrivateRegion(value) {
-  const strings = rowStrings(value, new Set);
-  return strings === null || strings.texts.some(textCarriesPrivateRegion);
-}
-function rowStrings(row, opaque) {
-  const references = [];
-  const texts = [];
-  const stack = [[row, 0, false]];
-  while (stack.length > 0) {
-    const [value, depth, isOpaque] = stack.pop();
-    if (typeof value === "string") {
-      texts.push(value);
-      if (!isOpaque)
-        references.push(value);
-      continue;
-    }
-    if (value === null || typeof value !== "object")
-      continue;
-    if (depth >= ROW_WALK_MAX_DEPTH)
-      return null;
-    if (Array.isArray(value)) {
-      for (const child of value)
-        stack.push([child, depth + 1, isOpaque]);
-      continue;
-    }
-    for (const [field, child] of Object.entries(value)) {
-      stack.push([child, depth + 1, isOpaque || opaque.has(field)]);
-    }
-  }
-  return { texts, references };
-}
-var ROW_WALK_MAX_DEPTH = 32;
-var init_private_region = __esm(() => {
-  init_redactor();
-});
-
-// src/core/pulse/constants.ts
-var PULSE_SLOT_KIND = "pulse-slot", PULSE_ITEM_KIND = "pulse-item", PULSE_NUMBER_KIND = "pulse-number", PULSE_EDIT_KIND = "pulse-edit", PULSE_STATE_KIND = "pulse-state", PULSE_ANSWER_KIND = "pulse-answer", PULSE_REOPEN_KIND = "pulse-reopen", PULSE_LINES_KIND = "pulse-lines", PULSE_CHECKPOINT_KIND = "pulse-checkpoint", PULSE_ARCHIVE_KIND = "pulse-archive", PULSE_RECORD_KINDS, PULSE_PROJECT_KIND = "pulse-project", PULSE_ADOPT_KIND = "pulse-adopt", PULSE_MOVE_KIND = "pulse-move", PULSE_RENAME_KIND = "pulse-rename", PULSE_RAISE_KIND = "pulse-raise", PULSE_TRANSITION_KIND = "pulse-transition", PULSE_RENUMBER_KIND = "pulse-renumber", PULSE_CHECKPOINT_DECLARED_KIND = "pulse-checkpoint-declared", PULSE_ARCHIVE_2_KIND = "pulse-archive-2", PULSE_LINES_SESSION_KIND = "pulse-lines-session", PULSE_SESSION_END_KIND = "pulse-session-end", PULSE_V2_RECORD_KINDS, PULSE_TRANSITION_OPS, PULSE_PROJECT_ORIGINS, PULSE_LETTERS_PATTERN = "[a-z0-9]{1,3}[a-z]", PULSE_LETTERS_RE, PULSE_ITEM_KINDS, PULSE_WAITING, PULSE_STATES, PULSE_CLOSE_STATES, PULSE_ARCHIVE_REASONS, PULSE_CHANGE_ACTORS, PULSE_AUTHORITIES, PULSE_REFUSAL_REASONS, PULSE_OUTCOMES, PULSE_ACTIONS, PULSE_ANSWER_MAX = 1500, PULSE_TEXT_FILE_MAX_BYTES, PULSE_LINE_BREAK_CHARS = "\\n\\v\\f\\r\\u0085\\u2028\\u2029", PULSE_LINE_BREAK_RE, LINE_BREAK_RUN_RE, PULSE_DEFAULT_KEEP_MS, PULSE_STALE_MS, PULSE_TRIGGER_TEST_BUFFER;
-var init_constants2 = __esm(() => {
-  PULSE_RECORD_KINDS = Object.freeze([
-    PULSE_SLOT_KIND,
-    PULSE_ITEM_KIND,
-    PULSE_NUMBER_KIND,
-    PULSE_EDIT_KIND,
-    PULSE_STATE_KIND,
-    PULSE_ANSWER_KIND,
-    PULSE_REOPEN_KIND,
-    PULSE_LINES_KIND,
-    PULSE_CHECKPOINT_KIND,
-    PULSE_ARCHIVE_KIND
-  ]);
-  PULSE_V2_RECORD_KINDS = Object.freeze([
-    PULSE_PROJECT_KIND,
-    PULSE_ADOPT_KIND,
-    PULSE_RENAME_KIND,
-    PULSE_RAISE_KIND,
-    PULSE_TRANSITION_KIND,
-    PULSE_RENUMBER_KIND,
-    PULSE_MOVE_KIND,
-    PULSE_CHECKPOINT_DECLARED_KIND,
-    PULSE_ARCHIVE_2_KIND,
-    PULSE_LINES_SESSION_KIND,
-    PULSE_SESSION_END_KIND
-  ]);
-  PULSE_TRANSITION_OPS = Object.freeze([
-    "edited",
-    "closed",
-    "withdrawn",
-    "reopened",
-    "answered"
-  ]);
-  PULSE_PROJECT_ORIGINS = Object.freeze(["association", "repository"]);
-  PULSE_LETTERS_RE = new RegExp(`^${PULSE_LETTERS_PATTERN}$`);
-  PULSE_ITEM_KINDS = Object.freeze([
-    "question",
-    "approval",
-    "action",
-    "notice"
-  ]);
-  PULSE_WAITING = Object.freeze(["blocked", "continuing"]);
-  PULSE_STATES = Object.freeze(["open", "answered", "done", "withdrawn"]);
-  PULSE_CLOSE_STATES = Object.freeze(["done", "withdrawn"]);
-  PULSE_ARCHIVE_REASONS = Object.freeze(["retention", "checkpoint"]);
-  PULSE_CHANGE_ACTORS = Object.freeze(["agent", "owner", "product"]);
-  PULSE_AUTHORITIES = Object.freeze(["human", "agent"]);
-  PULSE_REFUSAL_REASONS = Object.freeze([
-    "not-on-store",
-    "child-session",
-    "no-group",
-    "busy",
-    "incomplete-read",
-    "invalid",
-    "unknown-number",
-    "other-project",
-    "not-closed",
-    "closed",
-    "owner-ends-notice"
-  ]);
-  PULSE_OUTCOMES = Object.freeze([
-    "recorded",
-    "updated",
-    "already_recorded",
-    "not-recorded"
-  ]);
-  PULSE_ACTIONS = Object.freeze([
-    "raise",
-    "edit",
-    "close",
-    "withdraw",
-    "reopen",
-    "answer",
-    "rename",
-    "name",
-    "checkpoint"
-  ]);
-  PULSE_TEXT_FILE_MAX_BYTES = PULSE_ANSWER_MAX * 4 + 2;
-  PULSE_LINE_BREAK_RE = new RegExp(`[${PULSE_LINE_BREAK_CHARS}]`, "u");
-  LINE_BREAK_RUN_RE = new RegExp(`[${PULSE_LINE_BREAK_CHARS}]+`, "gu");
-  PULSE_DEFAULT_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
-  PULSE_STALE_MS = 3 * 24 * 60 * 60 * 1000;
-  PULSE_TRIGGER_TEST_BUFFER = 1024 * 1024;
-});
-
-// src/core/pulse/name-rule.ts
-function pulseNameProblem(name) {
-  if (typeof name !== "string")
-    return "a name must be a string";
-  if (name === "")
-    return "a name must not be empty";
-  if (PULSE_LINE_BREAK_RE.test(name))
-    return "a name must be one line: it holds a line break";
-  if (CONTROL_RE.test(name))
-    return "a name must hold no control character";
-  if (BIDI_RE.test(name))
-    return "a name must hold no bidirectional control character";
-  if (EDGE_SPACE_RE.test(name))
-    return "a name must have no white space at either end";
-  if (!VISIBLE_RE.test(name)) {
-    return "a name must hold at least one letter, number, punctuation mark or symbol";
-  }
-  const points = [...name].length;
-  if (points > PULSE_NAME_MAX) {
-    return `a name must be at most ${PULSE_NAME_MAX} code points, not ${points}`;
-  }
-  const marks = name.match(MARK_RE)?.length ?? 0;
-  if (marks > PULSE_NAME_MARKS_MAX) {
-    return `a name must hold at most ${PULSE_NAME_MARKS_MAX} combining marks, not ${marks}`;
-  }
-  return null;
-}
-function splitPulseNameEntry(entry) {
-  const at = entry.indexOf(SEPARATOR);
-  return at < 0 ? { key: entry, name: null } : { key: entry.slice(0, at), name: entry.slice(at + SEPARATOR.length) };
-}
-function pulseNameEntryProblem(entry, present) {
-  if (typeof entry !== "string")
-    return "an entry must be a string";
-  const { key, name } = splitPulseNameEntry(entry);
-  if (!isKey(key)) {
-    return `an entry must start with a project's key (lower case, letters, marks and digits joined by -), not ${JSON.stringify(key)}`;
-  }
-  if (!present)
-    return name === null ? null : "an entry that removes a name is the key alone";
-  if (name === null)
-    return "an entry must be <key> <name>, with one space after the key";
-  return pulseNameProblem(name);
-}
-function pulseNamesValueProblem(value) {
-  if (!Array.isArray(value))
-    return "a list of entries <key> <name>";
-  if (value.length === 0 || value.length > PULSE_NAMES_MAX) {
-    return `a list of 1 to ${PULSE_NAMES_MAX} entries <key> <name>, not ${value.length}`;
-  }
-  const keys = new Set;
-  for (const entry of value) {
-    const problem = pulseNameEntryProblem(entry, true);
-    if (problem !== null)
-      return `a list of entries <key> <name>: ${problem}`;
-    const { key } = splitPulseNameEntry(entry);
-    if (keys.has(key))
-      return `a list of entries <key> <name> that names each key once: ${key} twice`;
-    keys.add(key);
-  }
-  return null;
-}
-var PULSE_NAME_MAX = 64, PULSE_NAME_MARKS_MAX = 16, PULSE_NAMES_MAX = 64, SEPARATOR = " ", CONTROL_RE, BIDI_RE, VISIBLE_RE, MARK_RE, EDGE_SPACE_RE, isPulseGroupKey = (value) => value !== "" && scopedRuleKey(value) === value, isKey;
-var init_name_rule = __esm(() => {
-  init_scoped_rule_key();
-  init_private_region();
-  init_constants2();
-  CONTROL_RE = /\p{Cc}/u;
-  BIDI_RE = /\p{Bidi_Control}/u;
-  VISIBLE_RE = /[\p{L}\p{N}\p{P}\p{S}]/u;
-  MARK_RE = /\p{M}/gu;
-  EDGE_SPACE_RE = /^\p{White_Space}|\p{White_Space}$/u;
-  isKey = isPulseGroupKey;
-});
-
-// src/core/brain/types.ts
-var BRAIN_SIGNAL_SOURCE_TYPE, BRAIN_SIGNAL_SOURCE_TYPES, BRAIN_MEMORY_LAYER, BRAIN_MEMORY_LAYER_VALUES, BRAIN_LOG_EVENT_KIND, BRAIN_COMMITMENT_TIER, BRAIN_COMMITMENT_TIER_VALUES, BRAIN_LOG_EVENT_KIND_SET, BRAIN_SNAPSHOT_REASON, BRAIN_SNAPSHOT_REASONS;
-var init_types = __esm(() => {
-  BRAIN_SIGNAL_SOURCE_TYPE = {
-    live: "live",
-    inline: "inline",
-    session: "session",
-    extracted: "extracted",
-    autoExtract: "auto_extract"
-  };
-  BRAIN_SIGNAL_SOURCE_TYPES = Object.freeze(Object.values(BRAIN_SIGNAL_SOURCE_TYPE));
-  BRAIN_MEMORY_LAYER = {
-    L0: "L0",
-    L1: "L1",
-    L2: "L2",
-    L3: "L3"
-  };
-  BRAIN_MEMORY_LAYER_VALUES = Object.values(BRAIN_MEMORY_LAYER);
-  BRAIN_LOG_EVENT_KIND = {
-    dream: "dream",
-    feedback: "feedback",
-    applyEvidence: "apply-evidence",
-    forceConfirmed: "force-confirmed",
-    reject: "reject",
-    promote: "promote",
-    retire: "retire",
-    notedRedundant: "noted-redundant",
-    skipCorruptedFrontmatter: "skip-corrupted-frontmatter",
-    pin: "pin",
-    unpin: "unpin",
-    rollback: "rollback",
-    snapshot: "snapshot",
-    signalSuppressed: "signal-suppressed",
-    scanInline: "scan-inline",
-    importSession: "import-session",
-    merge: "merge",
-    upgrade: "upgrade",
-    importClaudeMemory: "import-claude-memory",
-    promoteHostMemory: "promote-host-memory",
-    note: "note",
-    sessionLifecycle: "session-lifecycle",
-    reconcile: "reconcile",
-    writeSession: "write-session",
-    entityAnchorSkip: "entity-anchor-skip",
-    attributeWrite: "attribute-write",
-    durabilitySkip: "durability-skip",
-    ambientWithheld: "ambient-withheld",
-    writeConflictAdvisory: "write-conflict-advisory",
-    captureRoutingHint: "capture-routing-hint",
-    signalRetire: "signal-retire",
-    tombstone: "tombstone",
-    temporalReplace: "temporal-replace",
-    chainDecay: "chain-decay",
-    decisionRecord: "decision-record",
-    decisionOutcome: "decision-outcome",
-    decisionRating: "decision-rating",
-    decisionChangeReceipt: "decision-change-receipt",
-    decisionOpen: "decision-open",
-    decisionResolved: "decision-resolved",
-    decisionDiscarded: "decision-discarded",
-    authoredAtBackfill: "authored-at-backfill",
-    tension: "tension",
-    sourceCitation: "source-citation",
-    doctorRepair: "doctor-repair",
-    vectorBackfill: "vector-backfill",
-    eventAnchorBackfill: "event-anchor-backfill",
-    expirationSet: "expiration-set",
-    freeze: "freeze",
-    unfreeze: "unfreeze",
-    writeRefused: "write-refused",
-    noteWrite: "note-write",
-    lessonsApproved: "lessons-approved",
-    lessonsDenied: "lessons-denied",
-    lessonsPromoted: "lessons-promoted",
-    storeMigrationDone: "store-migration-done"
-  };
-  BRAIN_COMMITMENT_TIER = {
-    exploring: "exploring",
-    leaning: "leaning",
-    decided: "decided",
-    locked: "locked"
-  };
-  BRAIN_COMMITMENT_TIER_VALUES = Object.values(BRAIN_COMMITMENT_TIER);
-  BRAIN_LOG_EVENT_KIND_SET = new Set(Object.values(BRAIN_LOG_EVENT_KIND));
-  BRAIN_SNAPSHOT_REASON = Object.freeze({
-    dream: "dream",
-    upgrade: "upgrade",
-    importClaudeMemory: "import-claude-memory",
-    promoteHostMemory: "promote-host-memory",
-    deleteBySource: "delete-by-source",
-    entityPrune: "entity-prune",
-    entityMerge: "entity-merge",
-    noteDelete: "note-delete",
-    noteRevert: "note-revert",
-    knowledgePackUninstall: "knowledge-pack-uninstall",
-    payloadGc: "payload-gc",
-    receiptCompaction: "receipt-compaction",
-    storeMigration: "store-migration",
-    sessionBoundary: "session-boundary",
-    planBoundary: "plan-boundary",
-    decisionBoundary: "decision-boundary",
-    manual: "manual"
-  });
-  BRAIN_SNAPSHOT_REASONS = Object.freeze(Object.values(BRAIN_SNAPSHOT_REASON));
-});
-
-// src/core/brain/schema-vocab.ts
-var SCHEMA_VOCAB_CATEGORIES, DEFAULT_SCHEMA_VOCAB;
-var init_schema_vocab = __esm(() => {
-  init_types();
-  SCHEMA_VOCAB_CATEGORIES = Object.freeze([
-    "preference_types",
-    "signal_types",
-    "page_types",
-    "log_event_kinds"
-  ]);
-  DEFAULT_SCHEMA_VOCAB = Object.freeze({
-    preference_types: Object.freeze(["preference"]),
-    signal_types: Object.freeze(["feedback"]),
-    page_types: Object.freeze(["note"]),
-    log_event_kinds: Object.freeze(Object.values(BRAIN_LOG_EVENT_KIND))
-  });
-});
-
-// src/core/store/fold.ts
-function preferVersion(a, b) {
-  const order = compareRecords(a, b);
-  if (order !== 0)
-    return order < 0 ? a : b;
-  return canonicalJson(a) <= canonicalJson(b) ? a : b;
-}
-function prepareRecords(input) {
-  const byId = new Map;
-  const delivered = new Map;
-  let duplicates = 0;
-  for (const record of input) {
-    const seen = byId.get(record.id);
-    if (seen === undefined) {
-      byId.set(record.id, record);
-      continue;
-    }
-    let texts = delivered.get(record.id);
-    if (texts === undefined) {
-      texts = new Set([canonicalJson(seen)]);
-      delivered.set(record.id, texts);
-    }
-    const text = canonicalJson(record);
-    if (texts.has(text)) {
-      duplicates += 1;
-      continue;
-    }
-    texts.add(text);
-    byId.set(record.id, preferVersion(seen, record));
-  }
-  const records = [];
-  const pending = [];
-  for (const record of byId.values())
-    (isBlobRef(record.body) ? pending : records).push(record);
-  records.sort(compareRecords);
-  pending.sort(compareRecords);
-  const conflicts = [...delivered.entries()].filter(([, texts]) => texts.size > 1).map(([id, texts]) => ({ id, versions: texts.size })).toSorted((a, b) => compareCodeUnits(a.id, b.id));
-  return { records, duplicates, conflicts, pending };
-}
-function authorityRank(authority) {
-  return AUTHORITIES.length - AUTHORITIES.indexOf(authority);
-}
-function isAuthority(value) {
-  return typeof value === "string" && AUTHORITIES.includes(value);
-}
-function recordAuthority(record) {
-  const value = record.body[AUTHORITY_FIELD];
-  return isAuthority(value) ? value : null;
-}
-function beats(next, current) {
-  return authorityRank(next) >= authorityRank(current);
-}
-
-class RegisterSet {
-  #winners = new Map;
-  #history = new Map;
-  offer(key, entry) {
-    const current = this.#winners.get(key);
-    if (current === undefined || beats(entry.authority, current.authority)) {
-      this.#winners.set(key, entry);
-    }
-    const history = this.#history.get(key) ?? [];
-    history.push(entry);
-    this.#history.set(key, history);
-  }
-  get(key) {
-    const winner = this.#winners.get(key);
-    if (winner === undefined)
-      return;
-    const removed = winner.value === TOMBSTONE;
-    return {
-      value: removed ? null : winner.value,
-      removed,
-      winner,
-      history: this.#history.get(key)
-    };
-  }
-  keys() {
-    return [...this.#winners.keys()].toSorted();
-  }
-}
-var TOMBSTONE;
-var init_fold = __esm(() => {
-  init_digest();
-  init_constants();
-  init_envelope();
-  TOMBSTONE = Symbol("tombstone");
-});
-
-// src/core/store/fold-setting-lists.ts
-var KEYED_LIST_SETTINGS, COMPOUND_KEYED_LIST_SETTINGS;
-var init_fold_setting_lists = __esm(() => {
-  init_schema_vocab();
-  init_name_rule();
-  init_fold();
-  init_constants();
-  KEYED_LIST_SETTINGS = new Set([
-    "brain.schema.prefixes",
-    "brain.schema.expert_routing",
-    "brain.schema.attributes",
-    "brain.schema.frontmatter_tiers"
-  ]);
-  COMPOUND_KEYED_LIST_SETTINGS = new Set([
-    "brain.schema.attributes",
-    "brain.schema.frontmatter_tiers"
-  ]);
-});
-
-// src/core/store/fold-settings.ts
-function intRange(min, max) {
-  return (value) => typeof value === "number" && Number.isSafeInteger(value) && value >= min && value <= max;
-}
-function boardSwitch(fallback) {
-  return { valid: (value) => value === "on" || value === "off", expected: "on or off", fallback };
-}
-function boardPositive(fallback) {
-  return { valid: positiveInt, expected: "a positive integer", fallback };
-}
-function isPulseOrderId(id) {
-  if (typeof id !== "string")
-    return false;
-  return id.startsWith(PULSE_OLD_ID_PREFIX) ? isPulseGroupKey(id.slice(PULSE_OLD_ID_PREFIX.length)) : PULSE_PROJECT_ID_RE.test(id);
-}
-function projectOrder(value) {
-  return Array.isArray(value) && value.length > 0 && value.length <= PULSE_PROJECT_ORDER_MAX && value.every(isPulseOrderId) && new Set(value).size === value.length;
-}
-function repairsOffValue(value) {
-  if (typeof value !== "string")
-    return false;
-  const words = value.split(/[\s,]+/u).filter((w) => w !== "");
-  if (words.length === 0)
-    return false;
-  if (words.length === 1 && (words[0] === "none" || words[0] === "all"))
-    return true;
-  return words.every((w) => REPAIR_RULE_ID_RE.test(w) && w !== "none" && w !== "all");
-}
-var positiveInt = (value) => typeof value === "number" && Number.isSafeInteger(value) && value >= 1, SILENT_DEVICE_DAYS_MAX = 3650, silenceDays = (value) => typeof value === "number" && Number.isSafeInteger(value) && value >= 0 && value <= SILENT_DEVICE_DAYS_MAX, PULSE_PROJECT_ORDER_MAX = 64, PULSE_PROJECT_ID_RE, PULSE_OLD_ID_PREFIX = "old:", REPAIR_RULE_ID_RE, SETTING_RULES;
-var init_fold_settings = __esm(() => {
-  init_name_rule();
-  init_constants();
-  init_fold_setting_lists();
-  init_fold();
-  PULSE_PROJECT_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
-  REPAIR_RULE_ID_RE = /^[a-z][a-z0-9-]{1,63}$/;
-  SETTING_RULES = Object.freeze({
-    [SETTING_TOPIC_MIN_RECORDS]: { valid: positiveInt, expected: "a positive integer", fallback: 5 },
-    [SETTING_TOPIC_MIN_SESSIONS]: { valid: positiveInt, expected: "a positive integer", fallback: 2 },
-    [SETTING_TOPIC_QUIET_DAYS]: { valid: positiveInt, expected: "a positive integer", fallback: 30 },
-    [SETTING_TOPIC_MIN_NOTES]: { valid: positiveInt, expected: "a positive integer", fallback: 3 },
-    [SETTING_TOPIC_MIN_NOTE_SESSIONS]: {
-      valid: positiveInt,
-      expected: "a positive integer",
-      fallback: 3
-    },
-    [SETTING_TOPIC_MIN_NOTE_DAYS]: {
-      valid: positiveInt,
-      expected: "a positive integer",
-      fallback: 3
-    },
-    [SETTING_SILENT_DEVICE_DAYS]: {
-      valid: silenceDays,
-      expected: `an integer from 0 (off) to ${SILENT_DEVICE_DAYS_MAX}`,
-      fallback: 30
-    },
-    [SETTING_DREAM_APPLY_DRAFTS]: {
-      valid: (value) => value === "auto" || value === "review",
-      expected: "auto or review",
-      fallback: "auto"
-    },
-    [SETTING_DREAM_AUTO]: {
-      valid: (value) => typeof value === "boolean",
-      expected: "true or false",
-      fallback: true
-    },
-    [SETTING_BOARD_CAPTURE]: boardSwitch("on"),
-    [SETTING_BOARD_SESSION_CARDS]: {
-      valid: intRange(0, 3),
-      expected: "an integer from 0 to 3",
-      fallback: 3
-    },
-    [SETTING_BOARD_VAULT_BOARD]: boardSwitch("off"),
-    [SETTING_BOARD_VAULT_NOTES]: boardSwitch("on"),
-    [SETTING_BOARD_VAULT_CAP]: {
-      valid: intRange(50, 1000),
-      expected: "an integer from 50 to 1000",
-      fallback: 300
-    },
-    [SETTING_BOARD_OBLIGATION_LEAD_DAYS]: boardPositive(7),
-    [SETTING_BOARD_DUE_SOON_DAYS]: boardPositive(3),
-    [SETTING_BOARD_INBOX_EXPIRY_DAYS]: boardPositive(30),
-    [SETTING_BOARD_QUIET_DAYS]: boardPositive(30),
-    [SETTING_BOARD_DONE_WINDOW_DAYS]: boardPositive(14),
-    [SETTING_BOARD_TRIGGER_DAILY_CAP]: boardPositive(3),
-    [SETTING_PULSE_TURN_REMINDER]: {
-      valid: (value) => typeof value === "boolean",
-      expected: "true or false",
-      fallback: true
-    },
-    [SETTING_PULSE_PROJECT_ORDER]: {
-      valid: projectOrder,
-      expected: `a list of 1 to ${PULSE_PROJECT_ORDER_MAX} distinct project ids (letters, digits, - and _), outside for Outside projects, old:<key> for a group 2.2.0 wrote (the key as the board keys a folder)`,
-      fallback: null
-    },
-    [SETTING_PULSE_PROJECT_NAMES]: {
-      valid: (value) => pulseNamesValueProblem(value) === null,
-      expected: `a list of 1 to ${PULSE_NAMES_MAX} entries <key> <name>, each key once`,
-      fallback: null
-    },
-    [SETTING_VIEW_ABOUT_ME_LIMIT]: {
-      valid: intRange(1, 500),
-      expected: "an integer from 1 to 500",
-      fallback: 40
-    },
-    [SETTING_REPAIRS_OFF]: {
-      valid: repairsOffValue,
-      expected: "none, all, or repair rule ids separated by commas or spaces",
-      fallback: "none"
-    },
-    [SETTING_RULES_STRIKE_LIMIT]: {
-      valid: intRange(1, 100),
-      expected: "an integer from 1 to 100",
-      fallback: 3
-    }
-  });
-});
-
 // src/core/store/gc-hint.ts
 function gcHint() {
   const runtime = globalThis.Bun;
@@ -9445,6 +8847,95 @@ var init_appender = __esm(() => {
   writtenBeforeFailure = new WeakMap;
 });
 
+// src/core/store/fold.ts
+function preferVersion(a, b) {
+  const order = compareRecords(a, b);
+  if (order !== 0)
+    return order < 0 ? a : b;
+  return canonicalJson(a) <= canonicalJson(b) ? a : b;
+}
+function prepareRecords(input) {
+  const byId = new Map;
+  const delivered = new Map;
+  let duplicates = 0;
+  for (const record of input) {
+    const seen = byId.get(record.id);
+    if (seen === undefined) {
+      byId.set(record.id, record);
+      continue;
+    }
+    let texts = delivered.get(record.id);
+    if (texts === undefined) {
+      texts = new Set([canonicalJson(seen)]);
+      delivered.set(record.id, texts);
+    }
+    const text = canonicalJson(record);
+    if (texts.has(text)) {
+      duplicates += 1;
+      continue;
+    }
+    texts.add(text);
+    byId.set(record.id, preferVersion(seen, record));
+  }
+  const records = [];
+  const pending = [];
+  for (const record of byId.values())
+    (isBlobRef(record.body) ? pending : records).push(record);
+  records.sort(compareRecords);
+  pending.sort(compareRecords);
+  const conflicts = [...delivered.entries()].filter(([, texts]) => texts.size > 1).map(([id, texts]) => ({ id, versions: texts.size })).toSorted((a, b) => compareCodeUnits(a.id, b.id));
+  return { records, duplicates, conflicts, pending };
+}
+function authorityRank(authority) {
+  return AUTHORITIES.length - AUTHORITIES.indexOf(authority);
+}
+function isAuthority(value) {
+  return typeof value === "string" && AUTHORITIES.includes(value);
+}
+function recordAuthority(record) {
+  const value = record.body[AUTHORITY_FIELD];
+  return isAuthority(value) ? value : null;
+}
+function beats(next, current) {
+  return authorityRank(next) >= authorityRank(current);
+}
+
+class RegisterSet {
+  #winners = new Map;
+  #history = new Map;
+  offer(key, entry) {
+    const current = this.#winners.get(key);
+    if (current === undefined || beats(entry.authority, current.authority)) {
+      this.#winners.set(key, entry);
+    }
+    const history = this.#history.get(key) ?? [];
+    history.push(entry);
+    this.#history.set(key, history);
+  }
+  get(key) {
+    const winner = this.#winners.get(key);
+    if (winner === undefined)
+      return;
+    const removed = winner.value === TOMBSTONE;
+    return {
+      value: removed ? null : winner.value,
+      removed,
+      winner,
+      history: this.#history.get(key)
+    };
+  }
+  keys() {
+    return [...this.#winners.keys()].toSorted();
+  }
+}
+var TOMBSTONE;
+var init_fold = __esm(() => {
+  init_digest();
+  init_constants();
+  init_envelope();
+  TOMBSTONE = Symbol("tombstone");
+});
+
 // src/core/store/fold-pinned.ts
 function rejection(record) {
   if (recordAuthority(record) === null)
@@ -9485,7 +8976,7 @@ var init_fold_pinned = __esm(() => {
   init_fold();
 });
 
-// src/core/repairs/records.ts
+// src/core/store/repair-records.ts
 function isRepairAuthority(value) {
   return typeof value === "string" && REPAIR_AUTHORITIES.includes(value);
 }
@@ -9564,15 +9055,9 @@ function quarantinedTargets(records) {
       out.add(target);
   return out;
 }
-var CONTENT_QUARANTINE_KIND = "content-quarantine", REPAIR_UNDO_KIND = "repair-undo", STORE_REQUIREMENT_KIND = "store-requirement", DEVICE_RELEASE_KIND = "device-release", REPAIR_RECORD_KINDS, PRODUCT_AUTHORITY = "product", REPAIR_AUTHORITIES;
-var init_records = __esm(() => {
+var CONTENT_QUARANTINE_KIND = "content-quarantine", REPAIR_UNDO_KIND = "repair-undo", PRODUCT_AUTHORITY = "product", REPAIR_AUTHORITIES;
+var init_repair_records = __esm(() => {
   init_envelope();
-  REPAIR_RECORD_KINDS = Object.freeze([
-    CONTENT_QUARANTINE_KIND,
-    REPAIR_UNDO_KIND,
-    STORE_REQUIREMENT_KIND,
-    DEVICE_RELEASE_KIND
-  ]);
   REPAIR_AUTHORITIES = ["human", "agent", "model", PRODUCT_AUTHORITY];
 });
 
@@ -9741,7 +9226,7 @@ function foldPreferences(input) {
 var PREFERENCE_FIELD_RE, MAX_ID_LENGTH = 200, COUNTER_OF, COUNTERS, PREFERENCE_STATE_FIELDS, STATE_FIELDS, PRODUCT = "product", STATE_ONLY_FIELD = "state_only", KINDS, fieldKey = (id, field) => `${id}\x00${field}`;
 var init_fold_preferences = __esm(() => {
   init_constants();
-  init_records();
+  init_repair_records();
   init_envelope();
   init_hlc();
   init_fold();
@@ -9767,98 +9252,234 @@ var init_fold_preferences = __esm(() => {
   ]);
 });
 
-// src/core/topics/constants.ts
-var TOPIC_CREATE_KIND = "topic-create", TOPIC_RENAME_KIND = "topic-rename", TOPIC_STATUS_KIND = "topic-status", TOPIC_GOAL_KIND = "topic-goal", TOPIC_DECISION_KIND = "decision", TOPIC_QUESTION_KIND = "open-question", TOPIC_QUESTION_RESOLVED_KIND = "question-resolved", TOPIC_LOG_KIND = "log-entry", TOPIC_MILESTONE_KIND = "milestone", TOPIC_MILESTONE_DONE_KIND = "milestone-done", TOPIC_ASSIGN_KIND = "assign", TOPIC_UNASSIGN_KIND = "unassign", TOPIC_MERGE_KIND = "merge", TOPIC_SPLIT_KIND = "split", TOPIC_LINK_KIND = "link", TOPIC_UNDO_KIND = "undo", TOPIC_RECORD_KINDS, TOPIC_ITEM_KINDS, TOPIC_STATUSES, TOPIC_PROJECT_KIND = "topic-project", TOPIC_DORMANT_KIND = "topic-dormant", TOPIC_REPAIR_KINDS, TOPIC_DORMANT_STATUS = "dormant", TOPIC_OPEN_STATUSES, TOPIC_LOG_CLASSES, TOPIC_EARNED_LOG_CLASSES, TOPIC_PAGE_BUDGET, TOPIC_ROUTE_LIFE;
-var init_constants3 = __esm(() => {
-  TOPIC_RECORD_KINDS = Object.freeze([
-    TOPIC_CREATE_KIND,
-    TOPIC_RENAME_KIND,
-    TOPIC_STATUS_KIND,
-    TOPIC_GOAL_KIND,
-    TOPIC_DECISION_KIND,
-    TOPIC_QUESTION_KIND,
-    TOPIC_QUESTION_RESOLVED_KIND,
-    TOPIC_LOG_KIND,
-    TOPIC_MILESTONE_KIND,
-    TOPIC_MILESTONE_DONE_KIND,
-    TOPIC_ASSIGN_KIND,
-    TOPIC_UNASSIGN_KIND,
-    TOPIC_MERGE_KIND,
-    TOPIC_SPLIT_KIND,
-    TOPIC_LINK_KIND,
-    TOPIC_UNDO_KIND
+// src/core/store/setting-grammar.ts
+function scopedRuleKey(value) {
+  const folded = value.normalize("NFC").toLowerCase().normalize("NFC").replace(NON_KEY_RUN, "-");
+  const trimmed = stripDashes(capCodeUnits(stripDashes(folded), SCOPED_RULE_KEY_MAX_CHARS));
+  return trimmed === "" ? null : trimmed;
+}
+function capCodeUnits(value, max) {
+  if (value.length <= max)
+    return value;
+  const cut = value.slice(0, max);
+  const last = cut.charCodeAt(cut.length - 1);
+  return last >= 55296 && last <= 56319 ? cut.slice(0, -1) : cut;
+}
+function stripDashes(value) {
+  let start = 0;
+  let end = value.length;
+  while (start < end && value[start] === "-")
+    start += 1;
+  while (end > start && value[end - 1] === "-")
+    end -= 1;
+  return value.slice(start, end);
+}
+function pulseNameProblem(name) {
+  if (typeof name !== "string")
+    return "a name must be a string";
+  if (name === "")
+    return "a name must not be empty";
+  if (LINE_BREAK_RE.test(name))
+    return "a name must be one line: it holds a line break";
+  if (CONTROL_RE.test(name))
+    return "a name must hold no control character";
+  if (BIDI_RE.test(name))
+    return "a name must hold no bidirectional control character";
+  if (EDGE_SPACE_RE.test(name))
+    return "a name must have no white space at either end";
+  if (!VISIBLE_RE.test(name)) {
+    return "a name must hold at least one letter, number, punctuation mark or symbol";
+  }
+  const points = [...name].length;
+  if (points > PULSE_NAME_MAX) {
+    return `a name must be at most ${PULSE_NAME_MAX} code points, not ${points}`;
+  }
+  const marks = name.match(MARK_RE)?.length ?? 0;
+  if (marks > PULSE_NAME_MARKS_MAX) {
+    return `a name must hold at most ${PULSE_NAME_MARKS_MAX} combining marks, not ${marks}`;
+  }
+  return null;
+}
+function splitPulseNameEntry(entry) {
+  const at = entry.indexOf(PULSE_NAME_SEPARATOR);
+  return at < 0 ? { key: entry, name: null } : { key: entry.slice(0, at), name: entry.slice(at + PULSE_NAME_SEPARATOR.length) };
+}
+function pulseNameEntryProblem(entry, present) {
+  if (typeof entry !== "string")
+    return "an entry must be a string";
+  const { key, name } = splitPulseNameEntry(entry);
+  if (!isPulseGroupKey(key)) {
+    return `an entry must start with a project's key (lower case, letters, marks and digits joined by -), not ${JSON.stringify(key)}`;
+  }
+  if (!present)
+    return name === null ? null : "an entry that removes a name is the key alone";
+  if (name === null)
+    return "an entry must be <key> <name>, with one space after the key";
+  return pulseNameProblem(name);
+}
+function pulseNamesValueProblem(value) {
+  if (!Array.isArray(value))
+    return "a list of entries <key> <name>";
+  if (value.length === 0 || value.length > PULSE_NAMES_MAX) {
+    return `a list of 1 to ${PULSE_NAMES_MAX} entries <key> <name>, not ${value.length}`;
+  }
+  const keys = new Set;
+  for (const entry of value) {
+    const problem = pulseNameEntryProblem(entry, true);
+    if (problem !== null)
+      return `a list of entries <key> <name>: ${problem}`;
+    const { key } = splitPulseNameEntry(entry);
+    if (keys.has(key))
+      return `a list of entries <key> <name> that names each key once: ${key} twice`;
+    keys.add(key);
+  }
+  return null;
+}
+var SCOPED_RULE_KEY_MAX_CHARS = 64, NON_KEY_RUN, PULSE_LINE_BREAK_CHARS = "\\n\\v\\f\\r\\u0085\\u2028\\u2029", LINE_BREAK_RE, PULSE_NAME_MAX = 64, PULSE_NAME_MARKS_MAX = 16, PULSE_NAMES_MAX = 64, PULSE_NAME_SEPARATOR = " ", CONTROL_RE, BIDI_RE, VISIBLE_RE, MARK_RE, EDGE_SPACE_RE, isPulseGroupKey = (value) => value !== "" && scopedRuleKey(value) === value;
+var init_setting_grammar = __esm(() => {
+  NON_KEY_RUN = /[^\p{L}\p{M}\p{N}]+/gu;
+  LINE_BREAK_RE = new RegExp(`[${PULSE_LINE_BREAK_CHARS}]`, "u");
+  CONTROL_RE = /\p{Cc}/u;
+  BIDI_RE = /\p{Bidi_Control}/u;
+  VISIBLE_RE = /[\p{L}\p{N}\p{P}\p{S}]/u;
+  MARK_RE = /\p{M}/gu;
+  EDGE_SPACE_RE = /^\p{White_Space}|\p{White_Space}$/u;
+});
+
+// src/core/store/fold-setting-lists.ts
+var KEYED_LIST_SETTINGS, COMPOUND_KEYED_LIST_SETTINGS;
+var init_fold_setting_lists = __esm(() => {
+  init_setting_grammar();
+  init_fold();
+  init_constants();
+  KEYED_LIST_SETTINGS = new Set([
+    "brain.schema.prefixes",
+    "brain.schema.expert_routing",
+    "brain.schema.attributes",
+    "brain.schema.frontmatter_tiers"
   ]);
-  TOPIC_ITEM_KINDS = Object.freeze([
-    TOPIC_DECISION_KIND,
-    TOPIC_QUESTION_KIND,
-    TOPIC_LOG_KIND,
-    TOPIC_MILESTONE_KIND
+  COMPOUND_KEYED_LIST_SETTINGS = new Set([
+    "brain.schema.attributes",
+    "brain.schema.frontmatter_tiers"
   ]);
-  TOPIC_STATUSES = Object.freeze([
-    "active",
-    "waiting",
-    "blocked",
-    "on-hold",
-    "done",
-    "closed"
-  ]);
-  TOPIC_REPAIR_KINDS = Object.freeze([TOPIC_PROJECT_KIND, TOPIC_DORMANT_KIND]);
-  TOPIC_OPEN_STATUSES = new Set([
-    "active",
-    "waiting",
-    "blocked",
-    "on-hold",
-    TOPIC_DORMANT_STATUS
-  ]);
-  TOPIC_LOG_CLASSES = Object.freeze([
-    "correction",
-    "decision",
-    "blocker",
-    "reframing",
-    "rejected",
-    "note",
-    "routine"
-  ]);
-  TOPIC_EARNED_LOG_CLASSES = new Set([
-    "correction",
-    "decision",
-    "blocker",
-    "reframing",
-    "rejected",
-    "note"
-  ]);
-  TOPIC_PAGE_BUDGET = Object.freeze({
-    doneMilestones: 10,
-    decisions: 25,
-    log: 15
+});
+
+// src/core/store/fold-settings.ts
+function intRange(min, max) {
+  return (value) => typeof value === "number" && Number.isSafeInteger(value) && value >= min && value <= max;
+}
+function boardSwitch(fallback) {
+  return { valid: (value) => value === "on" || value === "off", expected: "on or off", fallback };
+}
+function boardPositive(fallback) {
+  return { valid: positiveInt, expected: "a positive integer", fallback };
+}
+function isPulseOrderId(id) {
+  if (typeof id !== "string")
+    return false;
+  return id.startsWith(PULSE_OLD_ID_PREFIX) ? isPulseGroupKey(id.slice(PULSE_OLD_ID_PREFIX.length)) : PULSE_PROJECT_ID_RE.test(id);
+}
+function projectOrder(value) {
+  return Array.isArray(value) && value.length > 0 && value.length <= PULSE_PROJECT_ORDER_MAX && value.every(isPulseOrderId) && new Set(value).size === value.length;
+}
+function repairsOffValue(value) {
+  if (typeof value !== "string")
+    return false;
+  const words = value.split(/[\s,]+/u).filter((w) => w !== "");
+  if (words.length === 0)
+    return false;
+  if (words.length === 1 && (words[0] === "none" || words[0] === "all"))
+    return true;
+  return words.every((w) => REPAIR_RULE_ID_RE.test(w) && w !== "none" && w !== "all");
+}
+var positiveInt = (value) => typeof value === "number" && Number.isSafeInteger(value) && value >= 1, SILENT_DEVICE_DAYS_MAX = 3650, silenceDays = (value) => typeof value === "number" && Number.isSafeInteger(value) && value >= 0 && value <= SILENT_DEVICE_DAYS_MAX, PULSE_PROJECT_ORDER_MAX = 64, PULSE_PROJECT_ID_RE, PULSE_OLD_ID_PREFIX = "old:", REPAIR_RULE_ID_RE, SETTING_RULES;
+var init_fold_settings = __esm(() => {
+  init_setting_grammar();
+  init_constants();
+  init_fold_setting_lists();
+  init_fold();
+  PULSE_PROJECT_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+  REPAIR_RULE_ID_RE = /^[a-z][a-z0-9-]{1,63}$/;
+  SETTING_RULES = Object.freeze({
+    [SETTING_TOPIC_MIN_RECORDS]: { valid: positiveInt, expected: "a positive integer", fallback: 5 },
+    [SETTING_TOPIC_MIN_SESSIONS]: { valid: positiveInt, expected: "a positive integer", fallback: 2 },
+    [SETTING_TOPIC_QUIET_DAYS]: { valid: positiveInt, expected: "a positive integer", fallback: 30 },
+    [SETTING_TOPIC_MIN_NOTES]: { valid: positiveInt, expected: "a positive integer", fallback: 3 },
+    [SETTING_TOPIC_MIN_NOTE_SESSIONS]: {
+      valid: positiveInt,
+      expected: "a positive integer",
+      fallback: 3
+    },
+    [SETTING_TOPIC_MIN_NOTE_DAYS]: {
+      valid: positiveInt,
+      expected: "a positive integer",
+      fallback: 3
+    },
+    [SETTING_SILENT_DEVICE_DAYS]: {
+      valid: silenceDays,
+      expected: `an integer from 0 (off) to ${SILENT_DEVICE_DAYS_MAX}`,
+      fallback: 30
+    },
+    [SETTING_DREAM_APPLY_DRAFTS]: {
+      valid: (value) => value === "auto" || value === "review",
+      expected: "auto or review",
+      fallback: "auto"
+    },
+    [SETTING_DREAM_AUTO]: {
+      valid: (value) => typeof value === "boolean",
+      expected: "true or false",
+      fallback: true
+    },
+    [SETTING_BOARD_CAPTURE]: boardSwitch("on"),
+    [SETTING_BOARD_SESSION_CARDS]: {
+      valid: intRange(0, 3),
+      expected: "an integer from 0 to 3",
+      fallback: 3
+    },
+    [SETTING_BOARD_VAULT_BOARD]: boardSwitch("off"),
+    [SETTING_BOARD_VAULT_NOTES]: boardSwitch("on"),
+    [SETTING_BOARD_VAULT_CAP]: {
+      valid: intRange(50, 1000),
+      expected: "an integer from 50 to 1000",
+      fallback: 300
+    },
+    [SETTING_BOARD_OBLIGATION_LEAD_DAYS]: boardPositive(7),
+    [SETTING_BOARD_DUE_SOON_DAYS]: boardPositive(3),
+    [SETTING_BOARD_INBOX_EXPIRY_DAYS]: boardPositive(30),
+    [SETTING_BOARD_QUIET_DAYS]: boardPositive(30),
+    [SETTING_BOARD_DONE_WINDOW_DAYS]: boardPositive(14),
+    [SETTING_BOARD_TRIGGER_DAILY_CAP]: boardPositive(3),
+    [SETTING_PULSE_TURN_REMINDER]: {
+      valid: (value) => typeof value === "boolean",
+      expected: "true or false",
+      fallback: true
+    },
+    [SETTING_PULSE_PROJECT_ORDER]: {
+      valid: projectOrder,
+      expected: `a list of 1 to ${PULSE_PROJECT_ORDER_MAX} distinct project ids (letters, digits, - and _), outside for Outside projects, old:<key> for a group 2.2.0 wrote (the key as the board keys a folder)`,
+      fallback: null
+    },
+    [SETTING_PULSE_PROJECT_NAMES]: {
+      valid: (value) => pulseNamesValueProblem(value) === null,
+      expected: `a list of 1 to ${PULSE_NAMES_MAX} entries <key> <name>, each key once`,
+      fallback: null
+    },
+    [SETTING_VIEW_ABOUT_ME_LIMIT]: {
+      valid: intRange(1, 500),
+      expected: "an integer from 1 to 500",
+      fallback: 40
+    },
+    [SETTING_REPAIRS_OFF]: {
+      valid: repairsOffValue,
+      expected: "none, all, or repair rule ids separated by commas or spaces",
+      fallback: "none"
+    },
+    [SETTING_RULES_STRIKE_LIMIT]: {
+      valid: intRange(1, 100),
+      expected: "an integer from 1 to 100",
+      fallback: 3
+    }
   });
-  TOPIC_ROUTE_LIFE = Object.freeze({ ms: 72 * 60 * 60000, runs: 2 });
-});
-
-// src/core/topics/records.ts
-var init_records2 = __esm(() => {
-  init_scoped_rule_key();
-  init_fold();
-  init_ulid();
-  init_constants3();
-});
-
-// src/core/topics/undo-fold.ts
-var init_undo_fold = __esm(() => {
-  init_fold();
-  init_constants3();
-});
-
-// src/core/topics/fold.ts
-var init_fold2 = __esm(() => {
-  init_envelope();
-  init_fold();
-  init_hlc();
-  init_constants3();
-  init_scoped_rule_key();
-  init_ulid();
-  init_records2();
-  init_undo_fold();
 });
 
 // src/core/store/state-digest.ts
@@ -9872,8 +9493,6 @@ var init_state_digest = __esm(() => {
   init_fold_pinned();
   init_fold_preferences();
   init_fold_settings();
-  init_fold2();
-  init_records2();
   init_hlc();
   init_reader();
   init_seen_shards();
@@ -9889,6 +9508,24 @@ var init_state_digest = __esm(() => {
     SETTING_UNSET_KIND,
     SETTING_ENTRY_KIND
   ]);
+});
+
+// src/core/store/newest-records.ts
+var HLC_NAME, ESCAPE, COMPACTED_NAME, READ_CHUNK_BYTES2;
+var init_newest_records = __esm(() => {
+  init_constants();
+  init_envelope();
+  init_hlc();
+  init_reader();
+  init_safe_fs();
+  init_seen_shards();
+  init_shard_list();
+  init_state_digest();
+  init_store_paths();
+  HLC_NAME = Buffer.from('"hlc"');
+  ESCAPE = Buffer.from("\\u");
+  COMPACTED_NAME = Buffer.from(`"${COMPACTED_KIND}"`);
+  READ_CHUNK_BYTES2 = 1024 * 1024;
 });
 
 // src/core/store/read/stream-read.ts
@@ -10149,25 +9786,7 @@ var init_stream_read = __esm(() => {
   PREFIX_CHUNK_BYTES = 1 << 20;
 });
 
-// src/core/store/newest-records.ts
-var HLC_NAME, ESCAPE, COMPACTED_NAME, READ_CHUNK_BYTES2;
-var init_newest_records = __esm(() => {
-  init_constants();
-  init_envelope();
-  init_hlc();
-  init_reader();
-  init_safe_fs();
-  init_seen_shards();
-  init_shard_list();
-  init_state_digest();
-  init_store_paths();
-  HLC_NAME = Buffer.from('"hlc"');
-  ESCAPE = Buffer.from("\\u");
-  COMPACTED_NAME = Buffer.from(`"${COMPACTED_KIND}"`);
-  READ_CHUNK_BYTES2 = 1024 * 1024;
-});
-
-// src/core/store-migration/migration-records.ts
+// src/core/store/switch-facts.ts
 function sharedSettings(store) {
   if (!store.partitions.has("shared"))
     return [];
@@ -10196,25 +9815,13 @@ function switchedDevices(records) {
 function isDeviceSwitched(store, deviceId) {
   return switchedDevices(sharedSettings(store)).has(deviceId);
 }
-var MIGRATION_COHORT_KIND = "migration-cohort", MIGRATION_DONE_KIND = "migration-done", DEVICE_SWITCHED_KIND = "device-switched", DEVICE_UNSWITCHED_KIND = "device-unswitched", LEGACY_TREE_REMOVED_KIND = "legacy-tree-removed", MIGRATION_RECORD_KINDS, MIGRATION_STREAM = "settings";
-var init_migration_records = __esm(() => {
-  init_record_path();
+var DEVICE_SWITCHED_KIND = "device-switched", DEVICE_UNSWITCHED_KIND = "device-unswitched", MIGRATION_STREAM = "settings";
+var init_switch_facts = __esm(() => {
   init_constants();
   init_device_retirement();
-  init_fold_settings();
-  init_hlc();
   init_envelope();
-  init_state_digest();
-  init_stream_read();
   init_newest_records();
-  init_store_paths();
-  MIGRATION_RECORD_KINDS = Object.freeze([
-    MIGRATION_COHORT_KIND,
-    MIGRATION_DONE_KIND,
-    DEVICE_SWITCHED_KIND,
-    DEVICE_UNSWITCHED_KIND,
-    LEGACY_TREE_REMOVED_KIND
-  ]);
+  init_stream_read();
 });
 
 // src/core/store/store-only.ts
@@ -10353,7 +9960,7 @@ var init_store_only = __esm(() => {
   init_path_constants();
   init_config();
   init_fs_atomic();
-  init_migration_records();
+  init_switch_facts();
   init_platform_dirs();
   init_vault_unexaminable();
   init_local_lock();
@@ -10882,8 +10489,52 @@ var init_stamp = __esm(() => {
   WHITESPACE_RUN_RE2 = /\s+/g;
 });
 
-// src/core/brain/freeze-marker.ts
-import { existsSync as existsSync8, readFileSync as readFileSync19, statSync as statSync15 } from "node:fs";
+// src/core/fs/ignore.ts
+var init_ignore = () => {};
+
+// src/core/fs/git-discovery.ts
+var GIT_ENTRY = ".git", GIT_INFO_EXCLUDE_PATH, GIT_INFO_EXCLUDE_SOURCE, MAX_IGNORE_FILE_BYTES, ABSENT_FILE_CODES;
+var init_git_discovery = __esm(() => {
+  init_ignore();
+  GIT_INFO_EXCLUDE_PATH = [GIT_ENTRY, "info", "exclude"];
+  GIT_INFO_EXCLUDE_SOURCE = GIT_INFO_EXCLUDE_PATH.join("/");
+  MAX_IGNORE_FILE_BYTES = 1024 * 1024;
+  ABSENT_FILE_CODES = new Set(["ENOENT", "ENOTDIR"]);
+});
+
+// src/core/fs/index.ts
+var init_fs = __esm(() => {
+  init_fs_identity();
+  init_fs_stamp();
+  init_git_discovery();
+  init_ignore();
+});
+
+// src/core/integrity/content-hash.ts
+var init_content_hash = () => {};
+
+// src/core/integrity/swept-read.ts
+var SWEEP_ORIGIN, ABSENT_ERRNO;
+var init_swept_read = __esm(() => {
+  init_degradation();
+  SWEEP_ORIGIN = Object.freeze({
+    root: "root",
+    discovered: "discovered"
+  });
+  ABSENT_ERRNO = new Set(["ENOENT"]);
+});
+
+// src/core/integrity/index.ts
+var init_integrity = __esm(() => {
+  init_content_hash();
+  init_degradation();
+  init_digest();
+  init_stamp();
+  init_swept_read();
+});
+
+// src/core/store/freeze-gate.ts
+import { readFileSync as readFileSync19, statSync as statSync15 } from "node:fs";
 import { resolve as resolve16 } from "node:path";
 function markerPathIn(root) {
   return machineStatePathIn(root, BRAIN_INTERNAL_STATE_REL, FROZEN_MARKER_FILE);
@@ -10952,11 +10603,11 @@ function assertVaultNotFrozen(vault) {
   throw new VaultFrozenError(vaultFrozenNotice(vault, marker), marker);
 }
 var FREEZE_MARKER_SCHEMA_VERSION = 1, FROZEN_MARKER_FILE = "frozen.json", SITE = "brain.freeze", FREEZE_NEXT_COMMAND = "o2b brain unfreeze", FREEZE_MARKER_UNREADABLE_REASON = "marker-unreadable", WRITE_LANE, VaultFrozenError, UNREADABLE_MARKER, MARKER_STAMPS, MARKER_PATHS, reloadCount = 0;
-var init_freeze_marker = __esm(() => {
-  init_fs_stamp2();
-  init_machine_state();
-  init_degradation();
+var init_freeze_gate = __esm(() => {
+  init_fs();
+  init_integrity();
   init_path_constants();
+  init_machine_state();
   WRITE_LANE = Object.freeze({
     content: "content",
     audit: "audit"
@@ -10986,6 +10637,13 @@ var init_freeze_marker = __esm(() => {
   });
   MARKER_STAMPS = new Map;
   MARKER_PATHS = new Map;
+});
+
+// src/core/brain/freeze-marker.ts
+var init_freeze_marker = __esm(() => {
+  init_machine_state();
+  init_freeze_gate();
+  init_freeze_gate();
 });
 
 // src/core/migration-gate.ts
@@ -11266,14 +10924,14 @@ var init_migration_gate = __esm(() => {
 });
 
 // src/core/brain/vault-identity.ts
-import { existsSync as existsSync9, readFileSync as readFileSync21, statSync as statSync17 } from "node:fs";
+import { existsSync as existsSync8, readFileSync as readFileSync21, statSync as statSync17 } from "node:fs";
 import { join as join29, resolve as resolve18 } from "node:path";
 function vaultIdentityPath(vault) {
   return ensureInsideVault(join29(vault, BRAIN_ROOT_REL, VAULT_IDENTITY_FILE), vault);
 }
 function readVaultIdentity(vault) {
   const path = vaultIdentityPath(vault);
-  if (!existsSync9(path))
+  if (!existsSync8(path))
     return null;
   try {
     const parsed = JSON.parse(readFileSync21(path, "utf8"));
@@ -11534,6 +11192,11 @@ var init_privacy_markers = __esm(() => {
     "confidential"
   ]);
   PRIVACY_MARKER_KEY_TOKENS = Object.freeze(new Set(PRIVACY_MARKER_KEYS.map((key) => normToken(key))));
+});
+
+// src/core/brain/scoped-rule-key.ts
+var init_scoped_rule_key = __esm(() => {
+  init_setting_grammar();
 });
 
 // src/core/vault.ts
@@ -12491,6 +12154,35 @@ var init_dual_write_records = __esm(() => {
   });
 });
 
+// src/core/record-path.ts
+function recordRelPathProblem(rel) {
+  if (typeof rel !== "string" || rel === "")
+    return "empty path";
+  if (/[\0\r\n]/.test(rel))
+    return "control character in path";
+  if (rel.includes("\\"))
+    return "backslash in path";
+  if (DRIVE_RE.test(rel))
+    return "drive prefix in path";
+  if (rel.startsWith("/"))
+    return "absolute path";
+  for (const segment of rel.split("/")) {
+    if (segment === "")
+      return "empty path segment";
+    if (/^[. ]+$/.test(segment))
+      return "dot segment in path";
+  }
+  return null;
+}
+function isRecordRelPath(rel) {
+  return recordRelPathProblem(rel) === null;
+}
+var DRIVE_RE;
+var init_record_path = __esm(() => {
+  init_path_safety();
+  DRIVE_RE = /^[A-Za-z]:/;
+});
+
 // src/core/store/lane-records.ts
 function isLaneEntryId(value) {
   return typeof value === "string" && value.trim() !== "" && value.length <= LANE_ENTRY_ID_MAX && isRecordRelPath(value);
@@ -12791,7 +12483,7 @@ var init_lane_fold_cache = __esm(() => {
   init_hlc();
   init_lane_records();
   init_stream_read();
-  init_records();
+  init_repair_records();
   init_shard_quarantine();
   init_protection_store();
   init_shard_list();
@@ -12947,7 +12639,7 @@ var init_memory_ids = __esm(() => {
 
 // src/core/brain/artifact-ref-resolve.ts
 import { isAbsolute as isAbsolute4, join as join32 } from "node:path";
-import { existsSync as existsSync10, statSync as statSync20 } from "node:fs";
+import { existsSync as existsSync9, statSync as statSync20 } from "node:fs";
 function laneShaped(bare) {
   if (bare.trim() === "" || /[\r\n]/.test(bare))
     return false;
@@ -13135,7 +12827,7 @@ function artifactPath(vault, id, scope, laneMatch) {
     join32(vault, BRAIN_DECISIONS_REL)
   ]) {
     const abs = join32(dir, `${id}${MARKDOWN_EXT}`);
-    if (existsSync10(abs))
+    if (existsSync9(abs))
       return vaultRelative(abs, vault);
   }
   if (laneMatch !== undefined)
@@ -13205,22 +12897,48 @@ var init_note_path2 = __esm(() => {
   init_note_path();
 });
 
-// src/core/brain/temporal/period-common.ts
-function extractId(linkOrId) {
-  const stripped = linkOrId.replace(LINK_REASON_RE, "").trim();
-  const target = parseWikilink(stripped) ?? stripped;
-  return ID_PREFIX_RE.test(target) ? target : undefined;
+// src/core/store/private-region.ts
+function textCarriesPrivateRegion(text) {
+  return text.includes(PRIVATE_REGION_PLACEHOLDER) || privateRegionTexts(text).length > 0;
 }
-var LINK_REASON_RE, ID_PREFIX_RE;
-var init_period_common = __esm(() => {
-  init_wikilink();
-  init_types();
-  LINK_REASON_RE = /\(([^)]+)\)\s*$/;
-  ID_PREFIX_RE = /^(pref|ret)-[A-Za-z0-9-]+$/;
+function valueCarriesPrivateRegion(value) {
+  const strings = rowStrings(value, new Set);
+  return strings === null || strings.texts.some(textCarriesPrivateRegion);
+}
+function rowStrings(row, opaque) {
+  const references = [];
+  const texts = [];
+  const stack = [[row, 0, false]];
+  while (stack.length > 0) {
+    const [value, depth, isOpaque] = stack.pop();
+    if (typeof value === "string") {
+      texts.push(value);
+      if (!isOpaque)
+        references.push(value);
+      continue;
+    }
+    if (value === null || typeof value !== "object")
+      continue;
+    if (depth >= ROW_WALK_MAX_DEPTH)
+      return null;
+    if (Array.isArray(value)) {
+      for (const child of value)
+        stack.push([child, depth + 1, isOpaque]);
+      continue;
+    }
+    for (const [field, child] of Object.entries(value)) {
+      stack.push([child, depth + 1, isOpaque || opaque.has(field)]);
+    }
+  }
+  return { texts, references };
+}
+var ROW_WALK_MAX_DEPTH = 32;
+var init_private_region = __esm(() => {
+  init_redactor();
 });
 
 // src/core/store/reference-privacy.ts
-import { existsSync as existsSync11, statSync as statSync21 } from "node:fs";
+import { existsSync as existsSync10, statSync as statSync21 } from "node:fs";
 import { resolve as resolve19 } from "node:path";
 function namesAPage(ref) {
   const trimmed = ref.trim();
@@ -13236,7 +12954,7 @@ function preferenceIdIsPrivate(vault, id, fromStore, scope, configPath) {
       preferencePathUnder(scope.dirs(), vault, slug),
       retiredPathUnder(scope.dirs(), vault, slug)
     ];
-    paths = pages.filter((p) => existsSync11(p));
+    paths = pages.filter((p) => existsSync10(p));
   } catch {
     return true;
   }
@@ -13327,7 +13045,7 @@ function refsNamePrivatePage(vault, refs, guessed, fromStore, scope, configPath)
     if (rel === null)
       continue;
     const abs = resolve19(vault, rel);
-    if (!pathIsInside(abs, vault) || existsSync11(abs) && isPrivatePageFile(abs))
+    if (!pathIsInside(abs, vault) || existsSync10(abs) && isPrivatePageFile(abs))
       return true;
   }
   return false;
@@ -13338,7 +13056,7 @@ var init_reference_privacy = __esm(() => {
   init_note_path2();
   init_path_constants();
   init_paths();
-  init_period_common();
+  init_wikilink();
   init_path_safety();
   init_platform_dirs();
   init_vault();
@@ -13351,7 +13069,7 @@ var init_reference_privacy = __esm(() => {
 });
 
 // src/core/vault-adapter/vault-binding.ts
-import { existsSync as existsSync12, mkdirSync as mkdirSync18, readFileSync as readFileSync23, realpathSync as realpathSync5, renameSync as renameSync2, statSync as statSync22 } from "node:fs";
+import { existsSync as existsSync11, mkdirSync as mkdirSync18, readFileSync as readFileSync23, realpathSync as realpathSync5, renameSync as renameSync2, statSync as statSync22 } from "node:fs";
 import { dirname as dirname20, join as join33, resolve as resolve20 } from "node:path";
 function vaultBindingPath() {
   return join33(storesStateDir(processDirsEnv()), VAULT_BINDING_FILE);
@@ -14766,7 +14484,7 @@ import { randomBytes as randomBytes7 } from "node:crypto";
 import {
   chmodSync as chmodSync4,
   closeSync as closeSync15,
-  existsSync as existsSync13,
+  existsSync as existsSync12,
   mkdirSync as mkdirSync22,
   openSync as openSync12,
   readFileSync as readFileSync28,
@@ -14776,7 +14494,7 @@ import {
 import { dirname as dirname24, join as join37 } from "node:path";
 function ensureSyncExclusionMarker(dir) {
   const marker = join37(dir, ".gitignore");
-  if (existsSync13(marker))
+  if (existsSync12(marker))
     return;
   try {
     writeFileSync7(marker, SYNC_EXCLUSION_CONTENT, { encoding: "utf8", flag: "wx", mode: 384 });
@@ -14789,7 +14507,7 @@ function ensureSyncExclusionMarker(dir) {
 }
 function loadOrCreateKey(keyPath) {
   const keyDir = dirname24(keyPath);
-  if (existsSync13(keyPath)) {
+  if (existsSync12(keyPath)) {
     restrictToOwner(keyDir, "directory");
     restrictToOwner(keyPath, "file");
     if (process.platform !== "win32") {
@@ -14899,7 +14617,7 @@ __export(exports_store, {
 });
 import {
   chmodSync as chmodSync6,
-  existsSync as existsSync14,
+  existsSync as existsSync13,
   readdirSync as readdirSync7,
   readFileSync as readFileSync29,
   renameSync as renameSync3,
@@ -14914,7 +14632,7 @@ function secretsDir(vault) {
   return dir;
 }
 function adoptVaultSecrets(legacy, dir) {
-  if (legacy === dir || existsSync14(dir) || !existsSync14(legacy))
+  if (legacy === dir || existsSync13(dir) || !existsSync13(legacy))
     return;
   const names = readdirSync7(legacy).filter((name) => statSync23(join38(legacy, name)).isFile());
   if (names.length === 0)
@@ -14928,7 +14646,7 @@ function adoptVaultSecrets(legacy, dir) {
     try {
       renameSync3(staging, dir);
     } catch (err) {
-      if (!existsSync14(dir))
+      if (!existsSync13(dir))
         throw err;
     }
   } finally {
@@ -15073,7 +14791,7 @@ function resolveSecretReadOnly(vault, name) {
     throw new Error(`unknown secret "${normalized}"`);
   }
   const kp = keyPath(vault);
-  if (!existsSync14(kp))
+  if (!existsSync13(kp))
     throw new SecretStoreKeyfileMissingError(kp);
   const key = loadOrCreateKey(kp);
   return {
@@ -15126,9 +14844,9 @@ function custodyTargets(vault) {
     [secretsDir(vault), "directory"],
     [keyPath(vault), "file"]
   ];
-  if (existsSync14(storePath(vault)))
+  if (existsSync13(storePath(vault)))
     targets.push([storePath(vault), "file"]);
-  if (existsSync14(tokenStorePath(vault)))
+  if (existsSync13(tokenStorePath(vault)))
     targets.push([tokenStorePath(vault), "file"]);
   return targets;
 }
@@ -15143,7 +14861,7 @@ function toMetadata(name, stored) {
 }
 function readStore(vault) {
   const path = storePath(vault);
-  if (!existsSync14(path))
+  if (!existsSync13(path))
     return { version: SECRETS_SCHEMA_VERSION, secrets: {} };
   restrictToOwner(path, "file");
   if (process.platform !== "win32") {
@@ -15405,7 +15123,7 @@ function redactConfigMapping(data, policy = {}) {
 init_config();
 init_secret_ref();
 init_secret_ref();
-import { existsSync as existsSync15 } from "node:fs";
+import { existsSync as existsSync14 } from "node:fs";
 var custodyStoreModule;
 function custodyStore() {
   if (custodyStoreModule === undefined) {
@@ -15458,7 +15176,7 @@ function resolvedSecretLiterals(vault) {
   }
   const heldNames = new Set(held.map((meta) => meta.name));
   const out = [];
-  if (held.length > 0 && existsSync15(store.keyPath(vault))) {
+  if (held.length > 0 && existsSync14(store.keyPath(vault))) {
     for (const meta of held) {
       try {
         out.push(store.resolveSecretReadOnly(vault, meta.name).value);
@@ -15883,7 +15601,7 @@ init_platform_dirs();
 // src/core/install/launcher-layout.ts
 init_platform_dirs();
 init_regular_file();
-import { existsSync as existsSync16, lstatSync as lstatSync11, realpathSync as realpathSync9 } from "node:fs";
+import { existsSync as existsSync15, lstatSync as lstatSync11, realpathSync as realpathSync9 } from "node:fs";
 import { join as join41, relative as relative11, resolve as resolve25 } from "node:path";
 var CLI_NAMES = ["o2b", "o2b-hook", "vault-log"];
 var LAUNCHER_FORMAT = 2;
@@ -16090,13 +15808,13 @@ function readPointer(dir, platform) {
   return text === null ? null : pointerPath(text, platform);
 }
 function pointerWorks(root, platform) {
-  return root !== null && root.length > 0 && existsSync16(scriptOf(root, "o2b", platform));
+  return root !== null && root.length > 0 && existsSync15(scriptOf(root, "o2b", platform));
 }
 
 // src/core/install/launcher-entry-state.ts
 init_regular_file();
 init_platform_dirs();
-import { existsSync as existsSync17, lstatSync as lstatSync12, readlinkSync as readlinkSync2, realpathSync as realpathSync10 } from "node:fs";
+import { existsSync as existsSync16, lstatSync as lstatSync12, readlinkSync as readlinkSync2, realpathSync as realpathSync10 } from "node:fs";
 import { dirname as dirname28, join as join42, resolve as resolve26, sep as sep8 } from "node:path";
 var LAUNCHER_MARKER = "rem open-second-brain launcher -> ";
 var LAUNCHER_CMD_MAX_BYTES = 64 * 1024;
@@ -16136,7 +15854,7 @@ function posixEntryState(link, name, launcherDir) {
   try {
     real = realpathSync10(link);
   } catch {}
-  const dangling = real === null || !existsSync17(real);
+  const dangling = real === null || !existsSync16(real);
   const o2b = looksLikeScript(target, name, "linux");
   const state = (kind) => ({ kind, target, o2b, dangling });
   if (samePath3(target, join42(launcherDir, name)) || within(launcherDir, target) || real !== null && within(realOrResolved(launcherDir), real)) {
@@ -16145,7 +15863,7 @@ function posixEntryState(link, name, launcherDir) {
   return state(o2b && underPluginCache(target) ? "cache-script" : "other");
 }
 function windowsEntryState(file, name, launcherDir) {
-  if (!existsSync17(file))
+  if (!existsSync16(file))
     return ABSENT;
   const target = launcherTarget(file);
   if (target === null)
@@ -16155,7 +15873,7 @@ function windowsEntryState(file, name, launcherDir) {
     kind,
     target,
     o2b,
-    dangling: !existsSync17(target)
+    dangling: !existsSync16(target)
   });
   if (name !== null && samePath3(target, join42(launcherDir, launcherFileName(name, "win32"))) || within(launcherDir, target)) {
     return state("launcher");
@@ -16310,7 +16028,7 @@ init_path_constants();
 init_vault_unexaminable();
 import {
   chmodSync as chmodSync7,
-  existsSync as existsSync19,
+  existsSync as existsSync18,
   fchmodSync,
   lstatSync as lstatSync14,
   mkdirSync as mkdirSync24,
@@ -16326,7 +16044,7 @@ import { dirname as dirname30, join as join45 } from "node:path";
 // src/core/partner/codegraph.ts
 init_config();
 init_fs_utils();
-import { existsSync as existsSync18, readdirSync as readdirSync8, realpathSync as realpathSync11 } from "node:fs";
+import { existsSync as existsSync17, readdirSync as readdirSync8, realpathSync as realpathSync11 } from "node:fs";
 import { dirname as dirname29, join as join44, resolve as resolve27 } from "node:path";
 
 // src/core/project-manifests.ts
@@ -16430,11 +16148,11 @@ function codegraphInitCommand(projectPath) {
 }
 function isCodeProject(dir) {
   try {
-    if (!existsSync18(dir))
+    if (!existsSync17(dir))
       return false;
     if (!isDir(join44(dir, ".git")))
       return false;
-    return CODE_MANIFEST_FILES.some((m) => existsSync18(join44(dir, m)));
+    return CODE_MANIFEST_FILES.some((m) => existsSync17(join44(dir, m)));
   } catch {
     return false;
   }
@@ -16737,11 +16455,11 @@ function checkConfigWriteable(config) {
   let createdForCheck = false;
   try {
     const dir = dirname30(config);
-    const dirExisted = existsSync19(dir);
+    const dirExisted = existsSync18(dir);
     mkdirSync24(dir, { recursive: true, mode: process.platform === "win32" ? undefined : 448 });
     if (!dirExisted && process.platform !== "win32")
       chmodSync7(dir, 448);
-    if (!existsSync19(config))
+    if (!existsSync18(config))
       createdForCheck = true;
     const fd = openSync14(config, "a", 384);
     if (createdForCheck && process.platform !== "win32")

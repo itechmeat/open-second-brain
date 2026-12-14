@@ -26,7 +26,7 @@ import { acquireProcessLock } from "../../../src/core/store/process-lock.ts";
 import { inspectStore } from "../../../src/core/store/store-open.ts";
 import { deviceStateDirFor, shardLockTarget } from "../../../src/core/store/store-paths.ts";
 import * as storeRelocation from "../../../src/core/store/store-relocation.ts";
-import { buildStoreStatusBlock } from "../../../src/core/store/store-status.ts";
+import { buildStoreStatusBlock } from "../../../src/core/delivery/store-status.ts";
 import {
   moveStoreIntoVault,
   readRelocationState,

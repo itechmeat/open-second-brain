@@ -178,6 +178,14 @@ export const AUTHORITY_FIELD = "authority";
 export const VAULT_ID_FIELD = "vault_id";
 
 /**
+ * The field of a preference or signal record carrying the caller-supplied
+ * expiration (`../brain/expiration.ts` reads and judges it). A persisted
+ * field name, so storage owns it: the operation privacy reads it as an
+ * opaque stamp without importing the expiry feature.
+ */
+export const EXPIRATION_DATE_FIELD = "expiration_date";
+
+/**
  * Who decided a mutable-entity record, from the strongest to the weakest:
  * the user, an agent, a decision model. A stronger authority always beats
  * a weaker one; within one authority the later clock wins.
