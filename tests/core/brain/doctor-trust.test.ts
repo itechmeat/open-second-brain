@@ -15,6 +15,7 @@ import type { DreamRunSummary } from "../../../src/core/brain/dream.ts";
 import { brainConfigPath, brainDirs } from "../../../src/core/brain/paths.ts";
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../../../src/core/brain/config-template.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let vault: string;
 
@@ -58,14 +59,18 @@ afterEach(() => {
 
 describe("runDoctor - trust integration", () => {
   test("clean vault: trust_verdict = clean", () => {
-    const result = runDoctor(vault);
+    const result = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(result.trust_verdict).toBe("clean");
     expect(result.instruction_file_warnings ?? []).toEqual([]);
   });
 
   test("long CLAUDE.md surfaces instruction-file warning", () => {
     writeFileSync(join(vault, "CLAUDE.md"), "x\n".repeat(300));
-    const result = runDoctor(vault);
+    const result = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(result.instruction_file_warnings ?? []).toHaveLength(1);
     expect(result.instruction_file_warnings![0]?.path).toBe("CLAUDE.md");
     expect(result.instruction_file_warnings![0]?.lines).toBe(300);
@@ -73,6 +78,7 @@ describe("runDoctor - trust integration", () => {
 
   test("dream summary citing missing pref triggers investigate verdict", () => {
     const result = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       dreamSummary: emptyDream({ confirmed: ["pref-ghost"] }),
     });
     expect(result.verification_delta_summary?.missing_evidence).toBe(1);
@@ -82,6 +88,7 @@ describe("runDoctor - trust integration", () => {
   test("ceiling can be overridden via guardrails option", () => {
     writeFileSync(join(vault, "AGENTS.md"), "y\n".repeat(50));
     const result = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       guardrails: {
         promotion_min_signals: 2,
         promotion_min_distinct_agents: 1,

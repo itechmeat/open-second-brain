@@ -38,6 +38,7 @@ import {
   writeCatchupWatermark,
   type CaptureNote,
 } from "./capture-note.ts";
+import type { MarkdownNeutralizeMode } from "../text/neutralize-markdown.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 
 /** Telegram MarkdownV2 characters that must be escaped in capture replies. */
@@ -166,6 +167,13 @@ export interface HandleUpdateOptions {
   readonly now: () => Date;
   /** Capture channel label; defaults to {@link TELEGRAM_CAPTURE_SOURCE}. */
   readonly source?: string;
+  /**
+   * Reads the mode of the write-time markdown neutralization gate,
+   * supplied by the entry code that starts the poll
+   * (`runtime/markdown-neutralize-mode.ts`) and handed to each capture,
+   * which asks it before it writes: a long poll follows a changed setting.
+   */
+  readonly readMarkdownNeutralizeMode: () => MarkdownNeutralizeMode;
 }
 
 /** Typed startup error raised when no bot token is configured. */
@@ -340,6 +348,7 @@ export function handleCaptureUpdate(
     const note = writeCaptureNote(vault, {
       body: trimmed,
       provenance: { source, sender: chatId, capturedAt: at },
+      readMarkdownNeutralizeMode: opts.readMarkdownNeutralizeMode,
     });
     return finish("captured", "text captured", chatId, note.path, null);
   } catch (err) {
@@ -357,6 +366,8 @@ export interface RunTelegramCaptureOptions {
   readonly agent: string;
   readonly now: () => Date;
   readonly source?: string;
+  /** As {@link HandleUpdateOptions.readMarkdownNeutralizeMode}, handed to every update. */
+  readonly readMarkdownNeutralizeMode: () => MarkdownNeutralizeMode;
   /**
    * Hard cap on poll cycles. Bounds the loop for tests and cron-style
    * single-shot runs; when unset the loop runs until {@link shouldStop}.
@@ -397,6 +408,7 @@ export async function runTelegramCapture(
     agent: opts.agent,
     now: opts.now,
     ...(opts.source !== undefined ? { source: opts.source } : {}),
+    readMarkdownNeutralizeMode: opts.readMarkdownNeutralizeMode,
   };
 
   while (opts.maxCycles === undefined || cycles < opts.maxCycles) {

@@ -6,6 +6,7 @@
  * BRAIN_TOOLS surface.
  */
 
+import { resolveMarkdownNeutralizeModeForProcess } from "../../core/runtime/markdown-neutralize-mode.ts";
 import { resolveAgentName, resolveTriggerCooldownDays } from "../../core/config.ts";
 import { scanTriggers } from "../../core/brain/triggers/scan.ts";
 import {
@@ -223,7 +224,11 @@ function toolBrainTrigger(
     const result = scanTriggers(vault, {
       now,
       cooldownDays,
-      doctorPass: runDoctor,
+      doctorPass: (target, options) =>
+        runDoctor(target, {
+          ...options,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        }),
       ...(readable !== undefined ? { readable } : {}),
     });
     return {

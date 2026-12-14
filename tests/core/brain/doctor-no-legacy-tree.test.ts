@@ -16,6 +16,7 @@ import { initStore } from "../../../src/core/store/store-init.ts";
 import { defaultStoreRoot } from "../../../src/core/store/store-paths.ts";
 import { bindVaultToStore } from "../../../src/core/vault-adapter/vault-binding.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let env: StoreEnv | null = null;
 afterEach(() => {
@@ -50,7 +51,9 @@ function seedRemovedSignal(e: StoreEnv): void {
 describe("doctor without a legacy tree", () => {
   test("no vault and a store: clean", () => {
     env = makeStoreEnv("o2b-doctor-novault-store-", { legacyTree: false, configureVault: false });
-    const result = runDoctor(null);
+    const result = runDoctor(null, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(codes(result)).toEqual([]);
     expect(result.trust_verdict).toBe("clean");
   });
@@ -73,7 +76,11 @@ describe("doctor without a legacy tree", () => {
       body: { authority: "human", signal: "sig-x" },
     });
     // The store check (store-check.ts) ran: its removal backlog finding is here.
-    expect(codes(runDoctor(null))).toEqual(["store-removed-awaiting-compaction"]);
+    expect(
+      codes(
+        runDoctor(null, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess }),
+      ),
+    ).toEqual(["store-removed-awaiting-compaction"]);
   });
 
   test("no vault and no store: the absence is named with the remedy", () => {
@@ -82,7 +89,9 @@ describe("doctor without a legacy tree", () => {
       configureVault: false,
       partitions: [],
     });
-    const result = runDoctor(null);
+    const result = runDoctor(null, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(codes(result)).toEqual(["brain-root-absent"]);
     expect(result.warnings[0]!.message).toContain("o2b init");
     expect(result.warnings[0]!.path).toBe(env.storeRoot);
@@ -91,14 +100,22 @@ describe("doctor without a legacy tree", () => {
   test("a bound vault with no Brain/ and a store: clean", () => {
     env = makeStoreEnv("o2b-doctor-fresh-store-", { legacyTree: false });
     bindVaultToStore(env.vault, { configPath: env.configPath });
-    expect(codes(runDoctor(env.vault))).toEqual([]);
+    expect(
+      codes(
+        runDoctor(env.vault, {
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        }),
+      ),
+    ).toEqual([]);
   });
 
   test("an unbound vault with no Brain/ keeps the root-absent warning despite a store", () => {
     // The Unit J case: a legacy machine whose vault root resolved wrong,
     // with a store that phase 1 dual write created.
     env = makeStoreEnv("o2b-doctor-misresolved-", { legacyTree: false });
-    const result = runDoctor(env.vault);
+    const result = runDoctor(env.vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(codes(result)).toEqual(["brain-root-absent"]);
     expect(result.warnings[0]!.message).toContain("o2b init --vault");
   });
@@ -112,7 +129,13 @@ describe("doctor without a legacy tree", () => {
       agent: "test",
       body: { authority: "human", device: "dev-a" },
     });
-    expect(codes(runDoctor(env.vault))).toEqual([]);
+    expect(
+      codes(
+        runDoctor(env.vault, {
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        }),
+      ),
+    ).toEqual([]);
   });
 
   test("a vault with no Brain/ on a switched machine: the store-side checks still run", () => {
@@ -126,7 +149,13 @@ describe("doctor without a legacy tree", () => {
       body: { authority: "human", device: "dev-a" },
     });
     seedRemovedSignal(env);
-    expect(codes(runDoctor(env.vault))).toEqual(["store-removed-awaiting-compaction"]);
+    expect(
+      codes(
+        runDoctor(env.vault, {
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        }),
+      ),
+    ).toEqual(["store-removed-awaiting-compaction"]);
   });
 
   test("no vault, the default store root and no dual write: the store is still checked", () => {
@@ -142,7 +171,11 @@ describe("doctor without a legacy tree", () => {
     initStore({ root });
     try {
       seedRemovedSignal({ ...env, storeRoot: root });
-      expect(codes(runDoctor(null))).toEqual(["store-removed-awaiting-compaction"]);
+      expect(
+        codes(
+          runDoctor(null, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess }),
+        ),
+      ).toEqual(["store-removed-awaiting-compaction"]);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -150,7 +183,13 @@ describe("doctor without a legacy tree", () => {
 
   test("a vault with no Brain/ and no store keeps the root-absent warning", () => {
     env = makeStoreEnv("o2b-doctor-fresh-none-", { legacyTree: false, partitions: [] });
-    expect(codes(runDoctor(env.vault))).toEqual(["brain-root-absent"]);
+    expect(
+      codes(
+        runDoctor(env.vault, {
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        }),
+      ),
+    ).toEqual(["brain-root-absent"]);
   });
 
   test("a switched machine without _brain.yaml reports no missing config", () => {
@@ -163,7 +202,9 @@ describe("doctor without a legacy tree", () => {
       body: { authority: "human", device: "dev-a" },
     });
     rmSync(brainConfigPath(env.vault));
-    const result = runDoctor(env.vault);
+    const result = runDoctor(env.vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(codes(result)).not.toContain("config-missing");
     expect(codes(result)).not.toContain("config-invalid");
   });
@@ -182,13 +223,32 @@ describe("doctor without a legacy tree", () => {
     delete process.env["O2B_DEVICE_ID"];
     const explicit = join(env.parent, "explicit.yaml");
     writeFileSync(explicit, `vault: ${env.vault}\ndevice_id: dev-a\n`);
-    expect(codes(runDoctor(env.vault))).toContain("config-missing");
-    expect(codes(runDoctor(env.vault, { configPath: explicit }))).not.toContain("config-missing");
+    expect(
+      codes(
+        runDoctor(env.vault, {
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        }),
+      ),
+    ).toContain("config-missing");
+    expect(
+      codes(
+        runDoctor(env.vault, {
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          configPath: explicit,
+        }),
+      ),
+    ).not.toContain("config-missing");
   });
 
   test("an unswitched machine without _brain.yaml still reports it missing", () => {
     env = makeStoreEnv("o2b-doctor-legacy-noconfig-");
     rmSync(join(env.vault, "Brain", "_brain.yaml"));
-    expect(codes(runDoctor(env.vault))).toContain("config-missing");
+    expect(
+      codes(
+        runDoctor(env.vault, {
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        }),
+      ),
+    ).toContain("config-missing");
   });
 });

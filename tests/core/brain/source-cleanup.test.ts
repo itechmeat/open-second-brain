@@ -33,6 +33,7 @@ import { listContinuityRecords } from "../../../src/core/brain/continuity/store.
 import { deleteBySource, searchBySourceFile } from "../../../src/core/brain/source-cleanup.ts";
 import { listSnapshots } from "../../../src/core/brain/snapshot.ts";
 import { extractSnapshotArchive } from "../../helpers/snapshot-archive.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let vault: string;
 
@@ -75,7 +76,11 @@ function seedContaminatedVault(): { signalId: string } {
         entities: [{ category: "concept", name: "BenchWidget" }],
       },
     },
-    { agent: "tester", now: NOW },
+    {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "tester",
+      now: NOW,
+    },
   );
 
   // Ingest an unrelated legit source so isolation is testable.
@@ -86,7 +91,11 @@ function seedContaminatedVault(): { signalId: string } {
       summary: "A legitimate note.",
       extraction: { entities: [{ category: "concept", name: "RealThing" }] },
     },
-    { agent: "tester", now: NOW },
+    {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "tester",
+      now: NOW,
+    },
   );
 
   // A signal that directly cites the contaminated source.

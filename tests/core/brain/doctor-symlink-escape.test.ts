@@ -17,6 +17,7 @@ import { runDoctor } from "../../../src/core/brain/doctor.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let tmp: string;
 let vault: string;
@@ -44,7 +45,9 @@ describe("symlink-escape lint", () => {
     const link = join(brainDirs(vault).inbox, "escape");
     symlinkSync(outside, link);
 
-    const result = runDoctor(vault);
+    const result = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     const escape = [...result.errors, ...result.warnings].find((i) => i.code === "symlink-escape");
     expect(escape).toBeDefined();
     expect(escape!.severity).toBe("error");
@@ -57,13 +60,17 @@ describe("symlink-escape lint", () => {
     const link = join(brainDirs(vault).inbox, "internal");
     symlinkSync(targetInside, link);
 
-    const result = runDoctor(vault);
+    const result = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     const escape = [...result.errors, ...result.warnings].find((i) => i.code === "symlink-escape");
     expect(escape).toBeUndefined();
   });
 
   test("a clean vault with no symlinks reports no symlink-escape", () => {
-    const result = runDoctor(vault);
+    const result = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     const escape = [...result.errors, ...result.warnings].find((i) => i.code === "symlink-escape");
     expect(escape).toBeUndefined();
   });

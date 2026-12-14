@@ -37,6 +37,7 @@ import {
 import { capturesProcessedDir } from "../../../../src/core/brain/paths.ts";
 import { listObligations } from "../../../../src/core/brain/obligations.ts";
 import { capitalised, ideographs, wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 const NOW = new Date("2026-07-19T12:00:00Z");
 /** Two ideographs: a word of a script written without word spaces, with no Latin slug. */
@@ -61,17 +62,31 @@ function prov(seconds: number): CaptureProvenance {
 }
 
 function seed() {
-  writeCaptureNote(vault, { body: "https://example.com/article", provenance: prov(1) });
   writeCaptureNote(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    body: "https://example.com/article",
+    provenance: prov(1),
+  });
+  writeCaptureNote(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     body: `${CAPTURE_OBLIGATION_MARKER}:weekly review the backlog`,
     provenance: prov(2),
   });
-  writeCaptureNote(vault, { body: "a standalone atomic idea", provenance: prov(3) });
+  writeCaptureNote(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    body: "a standalone atomic idea",
+    provenance: prov(3),
+  });
 }
 
 test("dry-run is the default: it classifies every capture and writes nothing", () => {
   seed();
-  const report = drainInbox(vault, { apply: false, agent: "tester", now: NOW });
+  const report = drainInbox(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    apply: false,
+    agent: "tester",
+    now: NOW,
+  });
   expect(report.mode).toBe("dry-run");
   expect(report.items.map((i) => i.classification)).toEqual([
     "source-reference",
@@ -88,7 +103,12 @@ test("dry-run is the default: it classifies every capture and writes nothing", (
 
 test("apply routes each class and archives the processed captures", () => {
   seed();
-  const report = drainInbox(vault, { apply: true, agent: "tester", now: NOW });
+  const report = drainInbox(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    apply: true,
+    agent: "tester",
+    now: NOW,
+  });
   expect(report.mode).toBe("apply");
   expect(report.routed).toBe(3);
   expect(report.items.map((i) => i.action)).toEqual(["ingest-source", "open-obligation", "note"]);
@@ -103,9 +123,19 @@ test("apply routes each class and archives the processed captures", () => {
 
 test("rerun after apply is a no-op via the processed-marker idempotency", () => {
   seed();
-  drainInbox(vault, { apply: true, agent: "tester", now: NOW });
+  drainInbox(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    apply: true,
+    agent: "tester",
+    now: NOW,
+  });
   const obligationsBefore = listObligations(vault, { now: NOW }).length;
-  const rerun = drainInbox(vault, { apply: true, agent: "tester", now: NOW });
+  const rerun = drainInbox(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    apply: true,
+    agent: "tester",
+    now: NOW,
+  });
   expect(rerun.items).toHaveLength(0);
   expect(rerun.routed).toBe(0);
   expect(listObligations(vault, { now: NOW })).toHaveLength(obligationsBefore);
@@ -113,10 +143,28 @@ test("rerun after apply is a no-op via the processed-marker idempotency", () => 
 });
 
 test("an idea whose slug already exists merges instead of forking", () => {
-  writeCaptureNote(vault, { body: "shared idea title", provenance: prov(1) });
-  drainInbox(vault, { apply: true, agent: "tester", now: NOW });
-  writeCaptureNote(vault, { body: "shared idea title", provenance: prov(2) });
-  const report = drainInbox(vault, { apply: true, agent: "tester", now: NOW });
+  writeCaptureNote(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    body: "shared idea title",
+    provenance: prov(1),
+  });
+  drainInbox(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    apply: true,
+    agent: "tester",
+    now: NOW,
+  });
+  writeCaptureNote(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    body: "shared idea title",
+    provenance: prov(2),
+  });
+  const report = drainInbox(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    apply: true,
+    agent: "tester",
+    now: NOW,
+  });
   expect(report.items[0]!.action).toBe("note");
   expect(report.items[0]!.reason.toLowerCase()).toContain("merge");
   // One note file, not two.
@@ -127,8 +175,17 @@ test("an idea whose slug already exists merges instead of forking", () => {
 });
 
 test("an obligation marker without a title is unroutable and left in place", () => {
-  writeCaptureNote(vault, { body: `${CAPTURE_OBLIGATION_MARKER}:weekly   `, provenance: prov(1) });
-  const report = drainInbox(vault, { apply: true, agent: "tester", now: NOW });
+  writeCaptureNote(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    body: `${CAPTURE_OBLIGATION_MARKER}:weekly   `,
+    provenance: prov(1),
+  });
+  const report = drainInbox(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    apply: true,
+    agent: "tester",
+    now: NOW,
+  });
   expect(report.items[0]!.classification).toBe("unroutable");
   expect(report.unroutable).toBe(1);
   expect(report.routed).toBe(0);
@@ -139,14 +196,23 @@ test("an obligation marker without a title is unroutable and left in place", () 
 
 test("a route that succeeds but whose archive fails is a distinct state; a re-run does not duplicate the idea note", () => {
   const body = "an idea that survives a broken archive";
-  writeCaptureNote(vault, { body, provenance: prov(1) });
+  writeCaptureNote(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    body,
+    provenance: prov(1),
+  });
 
   // Plant a FILE where the processed dir must be created, so archiveCapture's
   // mkdir throws AFTER plan.execute() has already written the idea note.
   const processed = capturesProcessedDir(vault);
   writeFileSync(processed, "blocker");
 
-  const first = drainInbox(vault, { apply: true, agent: "tester", now: NOW });
+  const first = drainInbox(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    apply: true,
+    agent: "tester",
+    now: NOW,
+  });
   expect(first.items[0]!.classification).toBe("archive-failed");
   expect(first.archiveFailed).toBe(1);
   expect(first.routed).toBe(0);
@@ -157,7 +223,12 @@ test("a route that succeeds but whose archive fails is a distinct state; a re-ru
 
   // Clear the blocker; the re-run archives without re-appending the idea body.
   rmSync(processed, { force: true });
-  const rerun = drainInbox(vault, { apply: true, agent: "tester", now: NOW });
+  const rerun = drainInbox(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    apply: true,
+    agent: "tester",
+    now: NOW,
+  });
   expect(rerun.routed).toBe(1);
   expect(rerun.archiveFailed).toBe(0);
   expect(listStagedCaptures(vault)).toHaveLength(0);
@@ -186,9 +257,18 @@ describe("the drain's ingest route under a capacity cap", () => {
 
   test("a critical vault refuses the source-reference route by name, in both modes", () => {
     configureCriticalCap();
-    writeCaptureNote(vault, { body: "https://example.com/article", provenance: prov(1) });
+    writeCaptureNote(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      body: "https://example.com/article",
+      provenance: prov(1),
+    });
     for (const apply of [false, true]) {
-      const report = drainInbox(vault, { apply, agent: "tester", now: NOW });
+      const report = drainInbox(vault, {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        apply,
+        agent: "tester",
+        now: NOW,
+      });
       expect(report.items).toHaveLength(1);
       expect(report.items[0]!.action).toBe("skip");
       expect(report.items[0]!.classification).toBe("unroutable");
@@ -209,8 +289,17 @@ describe("the drain's ingest route under a capacity cap", () => {
       "schema_version: 1\n\nstorage:\n  cap_bytes: 10\n  pause_percent: 99\n",
       "utf8",
     );
-    writeCaptureNote(vault, { body: "https://example.com/article", provenance: prov(1) });
-    const report = drainInbox(vault, { apply: true, agent: "tester", now: NOW });
+    writeCaptureNote(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      body: "https://example.com/article",
+      provenance: prov(1),
+    });
+    const report = drainInbox(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      apply: true,
+      agent: "tester",
+      now: NOW,
+    });
     expect(report.items[0]!.classification).toBe("unroutable");
     expect(report.items[0]!.reason).toContain("config_invalid");
     expect(existsSync(join(vault, "Brain", "sources"))).toBe(false);
@@ -223,16 +312,34 @@ describe("the drain's ingest route under a capacity cap", () => {
       "schema_version: 1\n\nmaintenance:\n  host_pressure_percent: not-a-number\n",
       "utf8",
     );
-    writeCaptureNote(vault, { body: "https://example.com/article", provenance: prov(1) });
-    const report = drainInbox(vault, { apply: true, agent: "tester", now: NOW });
+    writeCaptureNote(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      body: "https://example.com/article",
+      provenance: prov(1),
+    });
+    const report = drainInbox(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      apply: true,
+      agent: "tester",
+      now: NOW,
+    });
     expect(report.items[0]!.classification).toBe("source-reference");
     expect(report.routed).toBe(1);
   });
 
   test("the refusal never writes a summary page", () => {
     configureCriticalCap();
-    writeCaptureNote(vault, { body: "https://example.com/article", provenance: prov(1) });
-    drainInbox(vault, { apply: true, agent: "tester", now: NOW });
+    writeCaptureNote(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      body: "https://example.com/article",
+      provenance: prov(1),
+    });
+    drainInbox(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      apply: true,
+      agent: "tester",
+      now: NOW,
+    });
     expect(existsSync(join(vault, "Brain", "sources"))).toBe(false);
   });
 
@@ -241,9 +348,22 @@ describe("the drain's ingest route under a capacity cap", () => {
     // an idea note writes no source bytes, so the capture inbox keeps
     // moving while the wall is closed.
     configureCriticalCap();
-    writeCaptureNote(vault, { body: "https://example.com/article", provenance: prov(1) });
-    writeCaptureNote(vault, { body: "a standalone atomic idea", provenance: prov(2) });
-    const report = drainInbox(vault, { apply: true, agent: "tester", now: NOW });
+    writeCaptureNote(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      body: "https://example.com/article",
+      provenance: prov(1),
+    });
+    writeCaptureNote(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      body: "a standalone atomic idea",
+      provenance: prov(2),
+    });
+    const report = drainInbox(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      apply: true,
+      agent: "tester",
+      now: NOW,
+    });
     expect(report.items.map((i) => i.classification).toSorted()).toEqual(["idea", "unroutable"]);
     expect(report.routed).toBe(1);
     expect(existsSync(join(vault, CAPTURED_NOTES_DIR_REL))).toBe(true);
@@ -252,10 +372,16 @@ describe("the drain's ingest route under a capacity cap", () => {
 
 test("an obligation marker defaults the cadence when none is given", () => {
   writeCaptureNote(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     body: `${CAPTURE_OBLIGATION_MARKER} tidy the desk`,
     provenance: prov(1),
   });
-  const report = drainInbox(vault, { apply: true, agent: "tester", now: NOW });
+  const report = drainInbox(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    apply: true,
+    agent: "tester",
+    now: NOW,
+  });
   expect(report.items[0]!.action).toBe("open-obligation");
   expect(listObligations(vault, { now: NOW }).map((o) => o.title)).toContain("tidy the desk");
 });
@@ -273,13 +399,22 @@ describe("writeIdeaNote — declared page_types vocabulary (t_151a564c)", () => 
   }
 
   function seedIdea(): void {
-    writeCaptureNote(vault, { body: "a standalone atomic idea", provenance: prov(1) });
+    writeCaptureNote(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      body: "a standalone atomic idea",
+      provenance: prov(1),
+    });
   }
 
   test("a pack declaring page_types without captured-idea refuses the route and leaves the capture staged", () => {
     seedIdea();
     writeConfig(["note"]);
-    const report = drainInbox(vault, { apply: true, agent: "tester", now: NOW });
+    const report = drainInbox(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      apply: true,
+      agent: "tester",
+      now: NOW,
+    });
     expect(report.routed).toBe(0);
     expect(report.items).toHaveLength(1);
     const item = report.items[0]!;
@@ -298,7 +433,12 @@ describe("writeIdeaNote — declared page_types vocabulary (t_151a564c)", () => 
     // per item is a report the operator cannot act on.
     seedIdea();
     writeConfig(["note"]);
-    const report = drainInbox(vault, { apply: false, agent: "tester", now: NOW });
+    const report = drainInbox(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      apply: false,
+      agent: "tester",
+      now: NOW,
+    });
     expect(report.mode).toBe("dry-run");
     expect(report.routed).toBe(0);
     expect(report.unroutable).toBe(1);
@@ -316,7 +456,12 @@ describe("writeIdeaNote — declared page_types vocabulary (t_151a564c)", () => 
   test("a declared set containing captured-idea routes as before", () => {
     seedIdea();
     writeConfig(["note", "captured-idea"]);
-    const report = drainInbox(vault, { apply: true, agent: "tester", now: NOW });
+    const report = drainInbox(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      apply: true,
+      agent: "tester",
+      now: NOW,
+    });
     expect(report.routed).toBe(1);
     expect(report.items[0]!.classification).toBe("idea");
     expect(existsSync(join(vault, CAPTURED_NOTES_DIR_REL))).toBe(true);
@@ -325,7 +470,12 @@ describe("writeIdeaNote — declared page_types vocabulary (t_151a564c)", () => 
 
   test("absent config fails open and the idea note is byte-shaped as today", () => {
     seedIdea();
-    const report = drainInbox(vault, { apply: true, agent: "tester", now: NOW });
+    const report = drainInbox(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      apply: true,
+      agent: "tester",
+      now: NOW,
+    });
     expect(report.routed).toBe(1);
     const dir = join(vault, CAPTURED_NOTES_DIR_REL);
     const files = readdirSync(dir);
@@ -341,11 +491,21 @@ test("two ideas that differ only in their words outside the Latin script land in
   // old Latin-only slug `release-checklist`.
   const [a = "", b = "", c = ""] = wordsOutsideLatin(3, 4, "lower");
   writeCaptureNote(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     body: `${capitalised(a)}-${b} release checklist`,
     provenance: prov(1),
   });
-  writeCaptureNote(vault, { body: `${capitalised(c)} release checklist`, provenance: prov(2) });
-  const report = drainInbox(vault, { apply: true, agent: "tester", now: NOW });
+  writeCaptureNote(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    body: `${capitalised(c)} release checklist`,
+    provenance: prov(2),
+  });
+  const report = drainInbox(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    apply: true,
+    agent: "tester",
+    now: NOW,
+  });
   expect(report.items.map((i) => i.reason)).toEqual([
     "atomic idea (create note)",
     "atomic idea (create note)",
@@ -356,9 +516,22 @@ test("two ideas that differ only in their words outside the Latin script land in
 });
 
 test("an idea whose words are a Windows device name never lands in a note named for the device", () => {
-  writeCaptureNote(vault, { body: "COM¹", provenance: prov(1) });
-  writeCaptureNote(vault, { body: "nul", provenance: prov(2) });
-  const report = drainInbox(vault, { apply: true, agent: "tester", now: NOW });
+  writeCaptureNote(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    body: "COM¹",
+    provenance: prov(1),
+  });
+  writeCaptureNote(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    body: "nul",
+    provenance: prov(2),
+  });
+  const report = drainInbox(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    apply: true,
+    agent: "tester",
+    now: NOW,
+  });
   expect(report.items.map((i) => i.reason)).toEqual([
     "atomic idea (create note)",
     "atomic idea (create note)",
@@ -373,15 +546,37 @@ test("an idea whose words are a Windows device name never lands in a note named 
 test("an idea stored under its old Latin-only slug takes the same idea again, a different one gets its own note", () => {
   // Words of caseless letters outside the Latin script beside Latin words.
   const [same = "", other = ""] = wordsOutsideLatin(2, 5, "caseless");
-  writeCaptureNote(vault, { body: `${same} release checklist`, provenance: prov(1) });
-  drainInbox(vault, { apply: true, agent: "tester", now: NOW });
+  writeCaptureNote(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    body: `${same} release checklist`,
+    provenance: prov(1),
+  });
+  drainInbox(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    apply: true,
+    agent: "tester",
+    now: NOW,
+  });
   const dir = join(vault, CAPTURED_NOTES_DIR_REL);
   // An older release named this note by its Latin words only.
   renameSync(join(dir, `${same}-release-checklist.md`), join(dir, "release-checklist.md"));
 
-  writeCaptureNote(vault, { body: `${same} release checklist`, provenance: prov(2) });
-  writeCaptureNote(vault, { body: `${other} release checklist`, provenance: prov(3) });
-  const report = drainInbox(vault, { apply: true, agent: "tester", now: NOW });
+  writeCaptureNote(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    body: `${same} release checklist`,
+    provenance: prov(2),
+  });
+  writeCaptureNote(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    body: `${other} release checklist`,
+    provenance: prov(3),
+  });
+  const report = drainInbox(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    apply: true,
+    agent: "tester",
+    now: NOW,
+  });
   expect(report.items.map((i) => i.reason)).toEqual([
     "atomic idea (merge into existing note)",
     "atomic idea (create note)",
@@ -393,15 +588,33 @@ test("an idea stored under its old Latin-only slug takes the same idea again, a 
 
 test("a replayed multiline idea resolves to the old Latin-only note that holds it and is not appended twice", () => {
   const body = `${IDEOGRAPH_WORD} release\n\nchecklist`;
-  writeCaptureNote(vault, { body, provenance: prov(1) });
-  drainInbox(vault, { apply: true, agent: "tester", now: NOW });
+  writeCaptureNote(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    body,
+    provenance: prov(1),
+  });
+  drainInbox(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    apply: true,
+    agent: "tester",
+    now: NOW,
+  });
   const dir = join(vault, CAPTURED_NOTES_DIR_REL);
   const [created] = readdirSync(dir);
   // An older release named this note by its Latin words only.
   renameSync(join(dir, created!), join(dir, "release-checklist.md"));
 
-  writeCaptureNote(vault, { body, provenance: prov(2) });
-  const report = drainInbox(vault, { apply: true, agent: "tester", now: NOW });
+  writeCaptureNote(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    body,
+    provenance: prov(2),
+  });
+  const report = drainInbox(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    apply: true,
+    agent: "tester",
+    now: NOW,
+  });
   expect(report.items.map((i) => i.reason)).toEqual(["atomic idea (merge into existing note)"]);
   expect(readdirSync(dir)).toEqual(["release-checklist.md"]);
   const text = readFileSync(join(dir, "release-checklist.md"), "utf8");
@@ -410,10 +623,28 @@ test("a replayed multiline idea resolves to the old Latin-only note that holds i
 
 test("a multiline idea replayed into its own note is not appended twice", () => {
   const body = `${IDEOGRAPH_WORD} release\n\nchecklist`;
-  writeCaptureNote(vault, { body, provenance: prov(1) });
-  drainInbox(vault, { apply: true, agent: "tester", now: NOW });
-  writeCaptureNote(vault, { body, provenance: prov(2) });
-  drainInbox(vault, { apply: true, agent: "tester", now: NOW });
+  writeCaptureNote(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    body,
+    provenance: prov(1),
+  });
+  drainInbox(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    apply: true,
+    agent: "tester",
+    now: NOW,
+  });
+  writeCaptureNote(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    body,
+    provenance: prov(2),
+  });
+  drainInbox(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    apply: true,
+    agent: "tester",
+    now: NOW,
+  });
   const dir = join(vault, CAPTURED_NOTES_DIR_REL);
   const names = readdirSync(dir);
   expect(names).toHaveLength(1);
@@ -423,19 +654,31 @@ test("a multiline idea replayed into its own note is not appended twice", () => 
 
 test("an obligation marker whose title an older release stored under the Latin-only slug is not opened twice", () => {
   writeCaptureNote(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     body: `${CAPTURE_OBLIGATION_MARKER} ${MARKED_WORD} release checklist`,
     provenance: prov(1),
   });
-  drainInbox(vault, { apply: true, agent: "tester", now: NOW });
+  drainInbox(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    apply: true,
+    agent: "tester",
+    now: NOW,
+  });
   const [first] = listObligations(vault, { now: NOW });
   const dir = join(vault, "Brain", "obligations");
   renameSync(join(dir, `${first!.slug}.md`), join(dir, "release-checklist.md"));
 
   writeCaptureNote(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     body: `${CAPTURE_OBLIGATION_MARKER} ${MARKED_WORD} release checklist`,
     provenance: prov(2),
   });
-  const report = drainInbox(vault, { apply: true, agent: "tester", now: NOW });
+  const report = drainInbox(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    apply: true,
+    agent: "tester",
+    now: NOW,
+  });
   expect(report.items[0]!.classification).toBe("unroutable");
   expect(report.items[0]!.reason).toContain("obligation already exists: release-checklist");
   expect(listObligations(vault, { now: NOW })).toHaveLength(1);

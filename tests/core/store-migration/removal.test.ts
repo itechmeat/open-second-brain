@@ -57,6 +57,7 @@ import { setSilenceDays } from "./fixtures/silence.ts";
 import { moveNeverHeld } from "../../helpers/held-partitions.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -93,7 +94,9 @@ function retire(machine: Machine, device: string): void {
 }
 
 function doctorWarningCodes(vault: string): string[] {
-  return runDoctor(vault).warnings.map((w) => w.code);
+  return runDoctor(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+  }).warnings.map((w) => w.code);
 }
 
 describe("removing the legacy tree", () => {
@@ -114,7 +117,9 @@ describe("removing the legacy tree", () => {
     });
     expect(existsSync(join(a.vault, "Brain"))).toBe(true);
 
-    const result = runDoctor(a.vault);
+    const result = runDoctor(a.vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     const pending = (result.uncertain ?? []).find((u) => u.code === LEGACY_DEVICES_PENDING_CODE);
     expect(pending?.message).toContain("dev-b, dev-c still write the legacy Brain/ tree");
     expect(result.warnings.map((w) => w.code)).not.toContain(LEGACY_DEVICES_PENDING_CODE);
@@ -133,9 +138,10 @@ describe("removing the legacy tree", () => {
       join(a.vault, "Brain", "log", "2026-11-03.dev-d.jsonl"),
       `${JSON.stringify({ ts: "2026-11-03T10:00:00Z", event_type: "note", text: "late" })}\n`,
     );
-    const pending = (runDoctor(a.vault).uncertain ?? []).find(
-      (u) => u.code === LEGACY_DEVICES_PENDING_CODE,
-    );
+    const pending = (
+      runDoctor(a.vault, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess })
+        .uncertain ?? []
+    ).find((u) => u.code === LEGACY_DEVICES_PENDING_CODE);
     expect(pending?.message).toContain("dev-d");
   });
 
@@ -231,7 +237,9 @@ describe("removing the legacy tree", () => {
       join(a.vault, "Brain", "preferences", "pref-stale.md"),
       '---\nid: pref-stale\nagent: "@stale-agent"\n---\n',
     );
-    const result = runDoctor(a.vault);
+    const result = runDoctor(a.vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     const back = result.warnings.find((w) => w.code === LEGACY_TREE_REAPPEARED_CODE);
     expect(back?.message).toContain("@stale-agent");
   });
@@ -601,11 +609,17 @@ describe("two first machines", () => {
     expect(runMigration(b.vault, FAST).role).toBe("first");
     fleet.syncStore("dev-b", "dev-a");
     a.use();
-    const warning = runDoctor(a.vault).warnings.find((w) => w.code === MIGRATION_DONE_TWICE_CODE);
+    const warning = runDoctor(a.vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    }).warnings.find((w) => w.code === MIGRATION_DONE_TWICE_CODE);
     expect(warning?.message).toContain("dev-a and dev-b");
     fleet.syncStore("dev-a", "dev-b");
     b.use();
-    expect(runDoctor(b.vault).warnings.map((w) => w.code)).toContain(MIGRATION_DONE_TWICE_CODE);
+    expect(
+      runDoctor(b.vault, {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      }).warnings.map((w) => w.code),
+    ).toContain(MIGRATION_DONE_TWICE_CODE);
   });
 
   test("a first migration that was rolled back is no second first machine", () => {
@@ -617,7 +631,11 @@ describe("two first machines", () => {
     fleet.syncStore("dev-a", "dev-b");
     b.use();
     expect(runMigration(b.vault, FAST).ok).toBe(true);
-    expect(runDoctor(b.vault).warnings.map((w) => w.code)).not.toContain(MIGRATION_DONE_TWICE_CODE);
+    expect(
+      runDoctor(b.vault, {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      }).warnings.map((w) => w.code),
+    ).not.toContain(MIGRATION_DONE_TWICE_CODE);
   });
 });
 

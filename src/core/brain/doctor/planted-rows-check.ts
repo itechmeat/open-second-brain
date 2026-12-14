@@ -45,7 +45,6 @@
 import { planPlantedRows } from "../planted-rows.ts";
 import {
   MARKDOWN_NEUTRALIZE_MODE,
-  resolveMarkdownNeutralizeModeForProcess,
   type MarkdownNeutralizeMode,
 } from "../text/neutralize-markdown.ts";
 import type { DoctorIssue } from "../types.ts";
@@ -58,13 +57,14 @@ export const PLANTED_STRUCTURE_ROWS_CODE = "planted-structure-rows";
 const NAMED_PATH_LIMIT = 5;
 
 /**
- * The gate posture the finding's wording reflects. A misconfigured mode
- * value is refused loudly at every write seam; here it degrades to the
- * neutral wording rather than throwing - the doctor never throws.
+ * The gate posture the finding's wording reflects, read through the
+ * reader the pass was handed. A misconfigured mode value is refused loudly
+ * at every write seam; here it degrades to the neutral wording rather than
+ * throwing - the doctor never throws.
  */
-function gateModeForWording(): MarkdownNeutralizeMode {
+function gateModeForWording(ctx: DoctorCheckContext): MarkdownNeutralizeMode {
   try {
-    return resolveMarkdownNeutralizeModeForProcess();
+    return ctx.readMarkdownNeutralizeMode();
   } catch {
     return MARKDOWN_NEUTRALIZE_MODE.off;
   }
@@ -99,7 +99,7 @@ export const plantedRowsCheck: DoctorCheck = {
           "brain-source summaries, untrusted-stamped pages, quarantined entities) and are named first"
         : "";
     const shadow =
-      gateModeForWording() === MARKDOWN_NEUTRALIZE_MODE.shadow
+      gateModeForWording(ctx) === MARKDOWN_NEUTRALIZE_MODE.shadow
         ? " The markdown neutralization gate is in shadow mode: switching it to enforce would " +
           "escape the rows a guarded write seam rewrites - the next capture, untrusted ingest " +
           "(summary prose and entity names) or untrusted distillation (claim text) - while " +

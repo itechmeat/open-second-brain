@@ -4,8 +4,10 @@
  * sibling derived-store directory that the snapshot family has to reach.
  *
  * Single source of truth. Every module that builds a path inside the
- * Brain layer imports these instead of repeating the literal. A future
- * rename ("Brain" → something else) is a one-line change here.
+ * Brain layer imports these instead of repeating the literal. The root's
+ * own name is defined in the kernel file module (`fs/vault-layout.ts`),
+ * whose path-safety check needs it too, and re-exported here; a future
+ * rename ("Brain" → something else) is a one-line change there.
  *
  * A LEAF by construction — it imports nothing from the Brain layer. The
  * builders in `paths.ts` compose absolute paths from these names AND
@@ -18,8 +20,10 @@
 
 import { posix } from "node:path";
 
-/** Vault-relative root of the Brain layer. */
-export const BRAIN_ROOT_REL = "Brain";
+import { BRAIN_ROOT_REL } from "../fs/index.ts";
+
+/** Vault-relative root of the Brain layer, named in the kernel file module. */
+export { BRAIN_ROOT_REL } from "../fs/index.ts";
 
 /** Vault-relative Brain subdirectory names. */
 export const BRAIN_INBOX_REL = posix.join(BRAIN_ROOT_REL, "inbox");

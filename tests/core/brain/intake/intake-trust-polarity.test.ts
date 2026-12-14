@@ -47,6 +47,7 @@ import { INTAKE_TRUST } from "../../../../src/core/brain/trust/untrusted-provena
 import { NER_TOOLS } from "../../../../src/mcp/brain/ner-tools.ts";
 import { MCPError } from "../../../../src/mcp/protocol.ts";
 import type { ServerContext } from "../../../../src/mcp/tool-contract.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let vault: string;
 let configHome: string;
@@ -150,6 +151,7 @@ describe("classifySourceOrigin - a colon in a filename is not a scheme", () => {
 describe("intakeExtraction derives trust from the source it was given", () => {
   test("a cited source outside the vault quarantines even when no trust is declared", () => {
     intakeExtraction(vault, EXTRACTION, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
       provenance: { level: "stated", sources: ["[[evil.com/article]]"], premises: [] },
@@ -161,6 +163,7 @@ describe("intakeExtraction derives trust from the source it was given", () => {
   test("one untrusted source among several makes the whole intake untrusted", () => {
     seed("Articles/primer.md");
     intakeExtraction(vault, EXTRACTION, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
       provenance: {
@@ -179,6 +182,7 @@ describe("intakeExtraction derives trust from the source it was given", () => {
   test("the trust the intake committed under is reported back to its caller", () => {
     seed("Articles/primer.md");
     const res = intakeExtraction(vault, EXTRACTION, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
       provenance: { level: "stated", sources: ["[[Articles/primer.md]]"], premises: [] },

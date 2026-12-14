@@ -1,3 +1,4 @@
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../core/runtime/markdown-neutralize-mode.ts";
 import { join } from "node:path";
 
 import { resolveSearchConfig } from "../../../core/search/index.ts";
@@ -277,6 +278,7 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
   try {
     result = runDoctor(vault, {
       strict: Boolean(flags["strict"]),
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       dbPath: doctorDbPath(vault, config),
       // Checks that read a config gate (the recall-channel coverage check reads
       // whether prompt-side recall injection is enabled) must read the SAME

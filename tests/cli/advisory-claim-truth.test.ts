@@ -28,6 +28,7 @@ import { indexVault } from "../../src/core/search/indexer.ts";
 import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/markdown-neutralize-mode.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -302,6 +303,7 @@ describe("the remaining claims fire only where they hold", () => {
       expect(nothing.stdout).not.toContain(railLine("staged-captures-pending"));
 
       writeCaptureNote(vault, {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         body: "an atomic idea to keep",
         provenance: { source: "telegram", sender: "100", capturedAt: "2026-07-19T12:00:02Z" },
       });

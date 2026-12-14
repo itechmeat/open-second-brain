@@ -17,6 +17,7 @@ import { TIER_DRIFT_CODE } from "../../../src/core/brain/doctor/store-integrity.
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let vault: string;
 let dbPath: string;
@@ -162,9 +163,11 @@ test("the doctor counts only the drift rows on pages the caller may read", async
   writePref("pref-tabs");
   await indexVault(config);
   const driftWarnings = (readable?: (rel: string) => boolean) =>
-    runDoctor(vault, { dbPath, ...(readable !== undefined ? { readable } : {}) }).warnings.filter(
-      (w) => w.code === TIER_DRIFT_CODE,
-    );
+    runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      dbPath,
+      ...(readable !== undefined ? { readable } : {}),
+    }).warnings.filter((w) => w.code === TIER_DRIFT_CODE);
   expect(driftWarnings()).toHaveLength(1);
   expect(driftWarnings((rel) => rel === "Brain/preferences/pref-spaces.md")).toHaveLength(1);
   // A caller that may not read the drifted page is told nothing about it.

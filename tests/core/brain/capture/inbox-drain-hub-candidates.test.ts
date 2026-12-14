@@ -27,6 +27,7 @@ import {
 } from "../../../../src/core/brain/link-graph/hub-candidates.ts";
 import { IDENTITY_STRENGTH } from "../../../../src/core/brain/link-graph/repair-lane.ts";
 import { BRAIN_INTERNAL_STATE_REL } from "../../../../src/core/brain/path-constants.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let vault: string;
 
@@ -73,8 +74,17 @@ function storePath(): string {
 describe("drainInbox hub candidates", () => {
   test("an apply-mode idea route stages a candidate for its unique hub", () => {
     writeHub("Brain/areas/ops.md", "Ops Hub");
-    writeCaptureNote(vault, { body: IDEA_BODY, provenance: prov(1) });
-    const report = drainInbox(vault, { apply: true, agent: "tester", now: NOW });
+    writeCaptureNote(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      body: IDEA_BODY,
+      provenance: prov(1),
+    });
+    const report = drainInbox(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      apply: true,
+      agent: "tester",
+      now: NOW,
+    });
     expect(report.routed).toBe(1);
     const staged = loadStagedHubRecords(vault);
     expect(staged.candidates).toHaveLength(1);
@@ -88,8 +98,17 @@ describe("drainInbox hub candidates", () => {
   });
 
   test("zero hubs stages a skip-no-hub refusal and no candidate", () => {
-    writeCaptureNote(vault, { body: IDEA_BODY, provenance: prov(1) });
-    drainInbox(vault, { apply: true, agent: "tester", now: NOW });
+    writeCaptureNote(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      body: IDEA_BODY,
+      provenance: prov(1),
+    });
+    drainInbox(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      apply: true,
+      agent: "tester",
+      now: NOW,
+    });
     const staged = loadStagedHubRecords(vault);
     expect(staged.candidates).toHaveLength(0);
     expect(staged.refusals).toHaveLength(1);
@@ -101,8 +120,17 @@ describe("drainInbox hub candidates", () => {
   test("multiple hubs stage a skip-ambiguous-hub refusal listing every hub", () => {
     writeHub("Brain/areas/alpha-hub.md", "Alpha Hub");
     writeHub("Brain/areas/beta-hub.md", "Beta Hub");
-    writeCaptureNote(vault, { body: IDEA_BODY, provenance: prov(1) });
-    drainInbox(vault, { apply: true, agent: "tester", now: NOW });
+    writeCaptureNote(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      body: IDEA_BODY,
+      provenance: prov(1),
+    });
+    drainInbox(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      apply: true,
+      agent: "tester",
+      now: NOW,
+    });
     const staged = loadStagedHubRecords(vault);
     expect(staged.candidates).toHaveLength(0);
     expect(staged.refusals).toHaveLength(1);
@@ -116,45 +144,87 @@ describe("drainInbox hub candidates", () => {
     writeHub("Brain/areas/ops.md", "Ops Hub");
     mkdirSync(dirname(storePath()), { recursive: true });
     writeFileSync(storePath(), "not json\n", "utf8");
-    writeCaptureNote(vault, { body: IDEA_BODY, provenance: prov(1) });
-    const report = drainInbox(vault, { apply: true, agent: "tester", now: NOW });
+    writeCaptureNote(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      body: IDEA_BODY,
+      provenance: prov(1),
+    });
+    const report = drainInbox(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      apply: true,
+      agent: "tester",
+      now: NOW,
+    });
     expect(report.routed).toBe(1);
     expect(report.skippedCorrupt).toBe(1);
     expect(loadStagedHubRecords(vault).candidates).toHaveLength(1);
   });
 
   test("obligation and source-reference routes stage nothing", () => {
-    writeCaptureNote(vault, { body: "https://example.com/article", provenance: prov(1) });
     writeCaptureNote(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      body: "https://example.com/article",
+      provenance: prov(1),
+    });
+    writeCaptureNote(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: `${CAPTURE_OBLIGATION_MARKER}:weekly review the backlog`,
       provenance: prov(2),
     });
-    const report = drainInbox(vault, { apply: true, agent: "tester", now: NOW });
+    const report = drainInbox(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      apply: true,
+      agent: "tester",
+      now: NOW,
+    });
     expect(report.routed).toBe(2);
     expect(existsSync(storePath())).toBe(false);
   });
 
   test("a dry-run drain stages nothing", () => {
     writeHub("Brain/areas/ops.md", "Ops Hub");
-    writeCaptureNote(vault, { body: IDEA_BODY, provenance: prov(1) });
-    const report = drainInbox(vault, { apply: false, agent: "tester", now: NOW });
+    writeCaptureNote(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      body: IDEA_BODY,
+      provenance: prov(1),
+    });
+    const report = drainInbox(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      apply: false,
+      agent: "tester",
+      now: NOW,
+    });
     expect(report.mode).toBe("dry-run");
     expect(existsSync(storePath())).toBe(false);
   });
 
   test("re-routing the same capture after a failed archive stages the record once", () => {
     writeHub("Brain/areas/ops.md", "Ops Hub");
-    writeCaptureNote(vault, { body: IDEA_BODY, provenance: prov(1) });
+    writeCaptureNote(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      body: IDEA_BODY,
+      provenance: prov(1),
+    });
 
     // The route succeeds, the hub record is staged, then the archive fails:
     // the capture is still staged, so a rerun re-executes the same route.
     writeFileSync(capturesProcessedDir(vault), "blocker");
-    const first = drainInbox(vault, { apply: true, agent: "tester", now: NOW });
+    const first = drainInbox(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      apply: true,
+      agent: "tester",
+      now: NOW,
+    });
     expect(first.archiveFailed).toBe(1);
     expect(loadStagedHubRecords(vault).candidates).toHaveLength(1);
 
     rmSync(capturesProcessedDir(vault), { force: true });
-    const rerun = drainInbox(vault, { apply: true, agent: "tester", now: NOW });
+    const rerun = drainInbox(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      apply: true,
+      agent: "tester",
+      now: NOW,
+    });
     expect(rerun.routed).toBe(1);
     const staged = loadStagedHubRecords(vault);
     expect(staged.candidates).toHaveLength(1);

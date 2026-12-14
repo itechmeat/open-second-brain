@@ -97,11 +97,12 @@ import {
   stageForReview,
 } from "../pending/pending-lanes.ts";
 import { decideWriteDisposition, type WriteSubject } from "../write-disposition.ts";
+import { MARKDOWN_MARKER_GRAMMAR } from "../inline.ts";
 import {
   MARKDOWN_NEUTRALIZE_MODE,
   neutralizeMarkdown,
   neutralizedMarkersFrontmatter,
-  resolveMarkdownNeutralizeModeForProcess,
+  type MarkdownNeutralizeMode,
 } from "../text/neutralize-markdown.ts";
 import {
   assertLaneWrite,
@@ -172,6 +173,14 @@ export interface IngestSourceOptions {
    * `agent`, then to the config identity.
    */
   readonly subject?: WriteSubject;
+  /**
+   * Reads the mode of the write-time markdown neutralization gate,
+   * supplied by the entry code (`runtime/markdown-neutralize-mode.ts`),
+   * asked before any filesystem effect and forwarded to the intake: under
+   * `enforce` an untrusted source's summary prose and entity names are
+   * written neutralized, and a misconfigured value throws.
+   */
+  readonly readMarkdownNeutralizeMode: () => MarkdownNeutralizeMode;
 }
 
 export interface IngestSourceResult {
@@ -375,16 +384,17 @@ export function ingestSource(
   const target = locate(opts.readable);
   const absPath = sourcePagePath(vault, target.stem);
   const summaryPath = relOf(target.stem);
-  // Write-time marker neutralization gate (t_c2ac4fc8), resolved beside the
-  // disposition and BEFORE ANY FILESYSTEM EFFECT - the capture seam's
-  // contract. A misconfigured mode is a misconfiguration of the process,
-  // not a verdict about this source: refusing it after the intake has
-  // written entity pages or the trusted archive has persisted its bytes
-  // would half-apply an ingest, and it would do so on the TRUSTED lane
-  // too, which never uses the gate at all. Whether the gate has work to do
-  // is decided at the summary write below (untrusted summaries, enforce
-  // only); resolving it here only moves the refusal earlier.
-  const gate = resolveMarkdownNeutralizeModeForProcess();
+  // Write-time marker neutralization gate (t_c2ac4fc8), resolved through
+  // the entry code's reader beside the disposition and BEFORE ANY
+  // FILESYSTEM EFFECT - the capture seam's contract. A misconfigured mode
+  // is a misconfiguration of the process, not a verdict about this source:
+  // refusing it after the intake has written entity pages or the trusted
+  // archive has persisted its bytes would half-apply an ingest, and it
+  // would do so on the TRUSTED lane too, which never uses the gate at all.
+  // Whether the gate has work to do is decided at the summary write below
+  // (untrusted summaries, enforce only); resolving it here only moves the
+  // refusal earlier.
+  const gate = opts.readMarkdownNeutralizeMode();
   // Review disposition (write-side trust, Tasks 9 and 12), decided BEFORE
   // the intake so a refusal lands before ANY write - no entity page, no
   // manifest row, no summary page. With no permissions document the ingest
@@ -416,6 +426,7 @@ export function ingestSource(
     agent: opts.agent,
     now: opts.now,
     provenance,
+    readMarkdownNeutralizeMode: opts.readMarkdownNeutralizeMode,
     ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
     ...(decided.verdict === "stage" ? { disposition: "stage" as const } : {}),
   });
@@ -438,6 +449,7 @@ export function ingestSource(
     agent: opts.agent,
     now: opts.now,
     provenance,
+    readMarkdownNeutralizeMode: opts.readMarkdownNeutralizeMode,
     ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
     ...(disposition.verdict === "stage" ? { disposition: "stage" as const } : {}),
   });
@@ -482,7 +494,7 @@ export function ingestSource(
   let neutralized: FrontmatterMap = {};
   if (trust === INTAKE_TRUST.untrusted) {
     if (gate === MARKDOWN_NEUTRALIZE_MODE.enforce) {
-      const neutralSummary = neutralizeMarkdown(summaryText);
+      const neutralSummary = neutralizeMarkdown(summaryText, MARKDOWN_MARKER_GRAMMAR);
       if (neutralSummary.changed) {
         storedSummary = neutralSummary.text;
         neutralized = neutralizedMarkersFrontmatter(neutralSummary.kinds);

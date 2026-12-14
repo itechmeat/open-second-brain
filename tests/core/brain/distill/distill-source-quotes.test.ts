@@ -35,6 +35,7 @@ import {
 import { hashFile } from "../../../../src/core/brain/ingest/content-manifest.ts";
 import { BRAIN_DISTILLATIONS_REL } from "../../../../src/core/brain/paths.ts";
 import { parseFrontmatter } from "../../../../src/core/vault.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let vault: string;
 const NOW = new Date("2026-07-10T08:00:00Z");
@@ -64,6 +65,7 @@ function distill(
     vault,
     { sourcePath: SOURCE, claims },
     {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: opts.now ?? NOW,
       ...(opts.strictQuotes !== undefined ? { strictQuotes: opts.strictQuotes } : {}),
@@ -187,7 +189,13 @@ const hidden = (claims: ReadonlyArray<DistillClaim>, strictQuotes = false): Dist
   distillSource(
     vault,
     { sourcePath: SOURCE, claims },
-    { agent: "claude", now: NOW, strictQuotes, readable: (rel) => rel !== SOURCE },
+    {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+      strictQuotes,
+      readable: (rel) => rel !== SOURCE,
+    },
   );
 
 /**
@@ -225,7 +233,12 @@ describe("distillSource - a source the caller may not read", () => {
     const res = distillSource(
       vault,
       { sourcePath: SOURCE, claims: [VERBATIM] },
-      { agent: "claude", now: NOW, readable: () => true },
+      {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        agent: "claude",
+        now: NOW,
+        readable: () => true,
+      },
     );
     expect(res.quotes?.verified_in_block).toBe(1);
     expect(res.sourceHash).toBe(hashFile(join(vault, SOURCE)));

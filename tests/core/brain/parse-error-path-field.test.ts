@@ -35,6 +35,7 @@ import {
   parseRetired,
 } from "../../../src/core/brain/preference.ts";
 import type { DoctorIssue } from "../../../src/core/brain/types.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let tmp: string;
 
@@ -279,7 +280,11 @@ describe("what the composed sentence promises, precisely", () => {
 describe("the doctor reports the path once, as a field", () => {
   test("preference-missing-field names the file in `path` and not in `message`", () => {
     const path = seedPreferenceMissingField();
-    const issue = finding(runDoctor(tmp).errors, "preference-missing-field");
+    const issue = finding(
+      runDoctor(tmp, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess })
+        .errors,
+      "preference-missing-field",
+    );
     expect(issue.path).toBe(path);
     expect(issue.message).toBe("preference missing field: created_at");
     expect(issue.message).not.toContain(path);
@@ -287,14 +292,22 @@ describe("the doctor reports the path once, as a field", () => {
 
   test("preference-invalid names the file in `path` and not in `message`", () => {
     const path = seedPreferenceInvalid();
-    const issue = finding(runDoctor(tmp).errors, "preference-invalid");
+    const issue = finding(
+      runDoctor(tmp, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess })
+        .errors,
+      "preference-invalid",
+    );
     expect(issue.path).toBe(path);
     expect(issue.message).not.toContain(path);
   });
 
   test("retired-missing-field names the file in `path` and not in `message`", () => {
     const path = seedRetiredMissingField();
-    const issue = finding(runDoctor(tmp).errors, "retired-missing-field");
+    const issue = finding(
+      runDoctor(tmp, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess })
+        .errors,
+      "retired-missing-field",
+    );
     expect(issue.path).toBe(path);
     expect(issue.message).toBe("preference missing field: retired_at");
     expect(issue.message).not.toContain(path);
@@ -302,14 +315,22 @@ describe("the doctor reports the path once, as a field", () => {
 
   test("retired-invalid names the file in `path` and not in `message`", () => {
     const path = seedRetiredInvalid();
-    const issue = finding(runDoctor(tmp).errors, "retired-invalid");
+    const issue = finding(
+      runDoctor(tmp, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess })
+        .errors,
+      "retired-invalid",
+    );
     expect(issue.path).toBe(path);
     expect(issue.message).not.toContain(path);
   });
 
   test("status-folder-mismatch names the file in `path` and not in `message`", () => {
     const path = seedStatusFolderMismatch();
-    const issue = finding(runDoctor(tmp).warnings, "status-folder-mismatch");
+    const issue = finding(
+      runDoctor(tmp, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess })
+        .warnings,
+      "status-folder-mismatch",
+    );
     expect(issue.path).toBe(path);
     expect(issue.message).not.toContain(path);
     // The structural facts the class carries stay in the sentence: they
@@ -323,7 +344,9 @@ describe("the doctor reports the path once, as a field", () => {
     seedPreferenceInvalid();
     seedRetiredMissingField();
     seedRetiredInvalid();
-    const codes = runDoctor(tmp)
+    const codes = runDoctor(tmp, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    })
       .errors.map((e) => e.code)
       .toSorted();
     expect(codes).toEqual([

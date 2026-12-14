@@ -29,6 +29,7 @@ import {
   writeVaultIdentity,
 } from "../../../src/core/brain/vault-identity.ts";
 import { useUnshardedLegacyLog } from "../../helpers/device-id.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 // The legacy day log and ledgers are read under their un-sharded names.
 useUnshardedLegacyLog();
@@ -52,14 +53,18 @@ afterEach(() => {
 });
 
 function codes(): string[] {
-  return (runDoctor(vault).uncertain ?? []).map((entry) => entry.code);
+  return (
+    runDoctor(vault, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess })
+      .uncertain ?? []
+  ).map((entry) => entry.code);
 }
 
 describe("runDoctor — the vault identity marker", () => {
   test("an unmarked root is reported as uncertainty, naming the root", () => {
-    const entry = (runDoctor(vault).uncertain ?? []).find(
-      (u) => u.code === DEGRADATION_CODE.vaultMarkerAbsent,
-    );
+    const entry = (
+      runDoctor(vault, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess })
+        .uncertain ?? []
+    ).find((u) => u.code === DEGRADATION_CODE.vaultMarkerAbsent);
     expect(entry).toBeDefined();
     expect(entry!.path).toBeDefined();
     expect(entry!.message).toContain("o2b brain init");
@@ -75,12 +80,17 @@ describe("runDoctor — the vault identity marker", () => {
     expect(codes()).toContain(DEGRADATION_CODE.vaultMarkerAbsent);
     // And the doctor still completes: a corrupt marker is a warning
     // condition, not a refusal.
-    expect(runDoctor(vault).errors).toEqual([]);
+    expect(
+      runDoctor(vault, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess })
+        .errors,
+    ).toEqual([]);
   });
 
   test("it never throws the doctor", () => {
     rmSync(join(vault, "Brain", "_brain.yaml"));
-    expect(() => runDoctor(vault)).not.toThrow();
+    expect(() =>
+      runDoctor(vault, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess }),
+    ).not.toThrow();
   });
 });
 
@@ -91,7 +101,10 @@ describe("runDoctor — writer locks left on disk", () => {
     mkdirSync(join(vault, "Brain", "log", "continuity"), { recursive: true });
     const handle = acquireLockSync(target);
     try {
-      const entry = (runDoctor(vault).uncertain ?? []).find((u) => u.code === "stale-lock");
+      const entry = (
+        runDoctor(vault, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess })
+          .uncertain ?? []
+      ).find((u) => u.code === "stale-lock");
       expect(entry).toBeDefined();
       expect(entry!.path).toBe(handle.path);
       expect(entry!.message).toContain("remove the file by hand");
@@ -113,7 +126,10 @@ describe("runDoctor — writer locks left on disk", () => {
     mkdirSync(join(vault, ".open-second-brain"), { recursive: true });
     const handle = acquireLockSync(target);
     try {
-      const entry = (runDoctor(vault).uncertain ?? []).find((u) => u.code === "stale-lock");
+      const entry = (
+        runDoctor(vault, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess })
+          .uncertain ?? []
+      ).find((u) => u.code === "stale-lock");
       expect(entry).toBeDefined();
       expect(entry!.path).toBe(handle.path);
     } finally {
@@ -127,9 +143,10 @@ describe("runDoctor — writer locks left on disk", () => {
     mkdirSync(dirname(lock), { recursive: true });
     const copy = lock.replace(/\.lock$/, ".sync-conflict-20261120-101500-ABCDEFG.lock");
     writeFileSync(copy, JSON.stringify({ token: "t", pid: 1, host: "other", since: "x" }));
-    const entry = (runDoctor(vault).uncertain ?? []).find(
-      (u) => u.code === "stale-lock" && u.path === copy,
-    );
+    const entry = (
+      runDoctor(vault, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess })
+        .uncertain ?? []
+    ).find((u) => u.code === "stale-lock" && u.path === copy);
     expect(entry).toBeDefined();
     expect(entry!.message).toContain("sync-conflict copy of the automatic Brain upgrade's lock");
     expect(entry!.message).toContain("delete the copy");

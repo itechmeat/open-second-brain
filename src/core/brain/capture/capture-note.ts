@@ -71,11 +71,12 @@ import {
   vaultRelative,
 } from "../paths.ts";
 import { declaredPageTypes } from "../schema-pack.ts";
+import { MARKDOWN_MARKER_GRAMMAR } from "../inline.ts";
 import {
   MARKDOWN_NEUTRALIZE_MODE,
   neutralizeMarkdown,
   neutralizedMarkersFrontmatter,
-  resolveMarkdownNeutralizeModeForProcess,
+  type MarkdownNeutralizeMode,
 } from "../text/neutralize-markdown.ts";
 import {
   assertLaneWrite,
@@ -136,6 +137,13 @@ export interface WriteCaptureInput {
    * than stored as an empty section; omit the field to say nothing.
    */
   readonly guidance?: string;
+  /**
+   * Reads the mode of the write-time markdown neutralization gate,
+   * supplied by the entry code (`runtime/markdown-neutralize-mode.ts`) and
+   * asked once, before anything is written: under `enforce` the body and
+   * the guidance are written neutralized, and a misconfigured value throws.
+   */
+  readonly readMarkdownNeutralizeMode: () => MarkdownNeutralizeMode;
 }
 
 /** Typed failure raised by every contract refusal - never a silent skip. */
@@ -296,8 +304,9 @@ export function writeCaptureNote(vault: string, input: WriteCaptureInput): Captu
   // refused capture creates no directory and consumes no allocator name.
   requireDeclaredCaptureKind(vault, BRAIN_CAPTURE_KIND);
 
-  // Write-time marker neutralization (t_c2ac4fc8), resolved before the
-  // id so the hash follows the bytes that will actually be persisted.
+  // Write-time marker neutralization (t_c2ac4fc8), its mode read through
+  // the entry code's reader before the id, so the hash follows the bytes
+  // that will actually be persisted.
   // Only `enforce` writes neutralized bytes; `off` and `shadow` leave
   // the caller's text byte-identical - shadow's preview is the doctor's
   // planted-rows audit, which recomputes the would-be rows from the
@@ -315,16 +324,16 @@ export function writeCaptureNote(vault: string, input: WriteCaptureInput): Captu
   // halves. The context is the exact rendered bytes ahead of the guidance
   // (the neutralized body, the separator, the writer heading), so the
   // half's verdict agrees with the combined page's in both directions.
-  const gate = resolveMarkdownNeutralizeModeForProcess();
+  const gate = input.readMarkdownNeutralizeMode();
   let storedBody = body;
   let storedGuidance = guidance;
   let neutralized: FrontmatterMap = {};
   if (gate === MARKDOWN_NEUTRALIZE_MODE.enforce) {
-    const neutralBody = neutralizeMarkdown(body);
+    const neutralBody = neutralizeMarkdown(body, MARKDOWN_MARKER_GRAMMAR);
     const neutralGuidance =
       guidance === null
         ? null
-        : neutralizeMarkdown(guidance, {
+        : neutralizeMarkdown(guidance, MARKDOWN_MARKER_GRAMMAR, {
             precedingContext: renderedGuidanceContext(neutralBody.text),
           });
     if (neutralBody.changed || (neutralGuidance !== null && neutralGuidance.changed)) {

@@ -29,6 +29,7 @@ import { openStore, type StoreHandle } from "../../../src/core/store/store-open.
 import { defaultStoreRoot } from "../../../src/core/store/store-paths.ts";
 import { ensureStore } from "../store/fixtures/temp-store.ts";
 import { treeSnapshot } from "../../helpers/vault-digest.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 const ENV_KEYS = [
   STORE_DUAL_WRITE_ENV,
@@ -76,7 +77,10 @@ afterEach(() => {
 });
 
 function doctor(): ReturnType<typeof runDoctor> {
-  return runDoctor(vault, { now: new Date(NOW) });
+  return runDoctor(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    now: new Date(NOW),
+  });
 }
 
 function findings(code: string) {
@@ -236,6 +240,7 @@ describe("both checks are read-only", () => {
     append(asDevice("dev-b"), { stream: "events", kind: "note" });
     const before = [storeRoot, join(parent, "state"), vault].map((root) => treeSnapshot(root));
     const ctx: DoctorCheckContext = {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       vault,
       now: new Date(NOW),
       config: undefined,

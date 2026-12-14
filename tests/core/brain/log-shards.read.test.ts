@@ -25,6 +25,7 @@ import {
   logShardPath,
 } from "../../../src/core/brain/paths.ts";
 import { runDoctor } from "../../../src/core/brain/doctor.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let vault: string;
 let configHome: string;
@@ -210,7 +211,9 @@ describe("doctor sync-conflict lint", () => {
   test("flags .sync-conflict-* files under Brain/log", () => {
     mkdirSync(logDir(), { recursive: true });
     writeFileSync(join(logDir(), "2026-06-01.sync-conflict-20260601-120000-ABCDEF.jsonl"), "{}");
-    const issues = runDoctor(vault).warnings.filter((i) => i.code === "sync-conflict-log");
+    const issues = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    }).warnings.filter((i) => i.code === "sync-conflict-log");
     expect(issues).toHaveLength(1);
     expect(issues[0]!.message).toContain("sync-conflict");
   });

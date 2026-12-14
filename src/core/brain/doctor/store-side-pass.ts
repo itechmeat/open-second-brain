@@ -71,7 +71,8 @@ export function storeSideChecks(
  * the store is the brain and the vault pass has nothing to read.
  */
 export function runStoreSideDoctor(
-  opts: RunDoctorOptions = {},
+  // No store-side check words a finding by the neutralization gate.
+  opts: Omit<RunDoctorOptions, "readMarkdownNeutralizeMode"> = {},
   vault: string | null = null,
 ): RunDoctorResult {
   const findings: DoctorFindings = { issues: [], uncertain: [] };

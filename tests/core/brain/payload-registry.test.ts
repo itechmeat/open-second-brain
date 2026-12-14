@@ -45,6 +45,7 @@ import { buildOkfBundle } from "../../../src/core/brain/portability/okf.ts";
 import { importSession } from "../../../src/core/brain/sessions/import.ts";
 import { admitToIndex } from "../../../src/core/vault-scope/index-admission.ts";
 import { listSnapshotArchive } from "../../helpers/snapshot-archive.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let vault: string;
 
@@ -365,7 +366,9 @@ describe("inventory, gc and doctor", () => {
       payload: { session_id: "old", turn_id: "t0", text: "y".repeat(80_000) },
     });
 
-    const issues = runDoctor(vault).warnings;
+    const issues = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    }).warnings;
     const byCode = (code: string) => issues.filter((issue) => issue.code === code);
     expect(
       byCode("payload-orphan")

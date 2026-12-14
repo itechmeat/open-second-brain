@@ -23,6 +23,7 @@ import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { writeSignal } from "../../../src/core/brain/signal.ts";
 import { ARCHIVE_NAME_COLLISION_CODE } from "../../../src/core/brain/signal-archive.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 const NOW = new Date("2026-06-30T12:00:00Z");
 const STALE = "2026-05-01T10:00:00Z";
@@ -73,7 +74,10 @@ function seedLeftovers(): { tombstonedPath: string; corruptPath: string; collidi
 }
 
 function finding(now: Date = NOW) {
-  return runDoctor(vault, { now }).warnings.find((w) => w.code === CODE);
+  return runDoctor(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    now,
+  }).warnings.find((w) => w.code === CODE);
 }
 
 describe("inbox-archivable counts what the pass archives", () => {

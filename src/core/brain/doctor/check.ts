@@ -11,6 +11,7 @@
 
 import type { TransportReach } from "../../graph/transport-reach.ts";
 import type { UncertainEntry } from "../../integrity/index.ts";
+import type { MarkdownNeutralizeMode } from "../text/neutralize-markdown.ts";
 import type { BrainConfig, DoctorIssue } from "../types.ts";
 import type { LogRecord, UnreadableLogDay } from "../notes/record-reads.ts";
 import type { PreferenceRecord } from "./records.ts";
@@ -67,6 +68,12 @@ export interface DoctorCheckContext {
    * as false (the operator's own shell).
    */
   readonly withholdsPrivate?: boolean;
+  /**
+   * Reads the mode of the write-time markdown neutralization gate, as the
+   * pass was handed it (`RunDoctorOptions.readMarkdownNeutralizeMode`);
+   * the planted-rows finding words itself by it.
+   */
+  readonly readMarkdownNeutralizeMode: () => MarkdownNeutralizeMode;
   /** Every valid wikilink target inside `Brain/`, keyed by basename. */
   readonly knownBasenames: ReadonlySet<string>;
   /**

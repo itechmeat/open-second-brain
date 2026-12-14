@@ -10,6 +10,7 @@ import {
 } from "../../../src/core/brain/init.ts";
 import { runDoctor } from "../../../src/core/brain/doctor.ts";
 import { dream } from "../../../src/core/brain/dream.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 const tmpRoots: string[] = [];
 
@@ -208,7 +209,9 @@ describe("bootstrapBrain --starter", () => {
     );
     expect(starterEntries).toHaveLength(18);
 
-    const doctor = runDoctor(vault);
+    const doctor = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(doctor.errors).toEqual([]);
     // The starter must not raise lint warnings — drift would surface as
     // broken-backlinks, low-evidence-confirmed, etc.
@@ -254,7 +257,10 @@ describe("bootstrapBrain --starter", () => {
     // clock in here would rebuild the time bomb this test exists to
     // prove gone: the fixture would age past the freshness window and
     // the assertion would fail on a date rather than on a regression.
-    const doctor = runDoctor(vault, { now });
+    const doctor = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      now,
+    });
     expect(doctor.errors).toEqual([]);
     expect(doctor.warnings).toEqual([]);
   });

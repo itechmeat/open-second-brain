@@ -73,6 +73,7 @@ import { BRAIN_SNAPSHOT_REASON } from "../../../src/core/brain/types.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { maskLogChainDigests } from "../../helpers/vault-digest.ts";
 import { useUnshardedLegacyLog } from "../../helpers/device-id.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 // The legacy day log and ledgers are read under their un-sharded names.
 useUnshardedLegacyLog();
@@ -385,7 +386,11 @@ describe("delete-by-source stops overclaiming its recovery point", () => {
         summary: "Benchmark import summary.",
         extraction: { entities: [{ category: "concept", name: "BenchWidget" }] },
       },
-      { agent: "tester", now: NOW },
+      {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        agent: "tester",
+        now: NOW,
+      },
     );
   }
 

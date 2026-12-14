@@ -5,6 +5,7 @@
  * queue with its anti-nag lifecycle.
  */
 
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../core/runtime/markdown-neutralize-mode.ts";
 import { defaultConfigPath, resolveTriggerCooldownDays } from "../../../core/config.ts";
 import { scanTriggers } from "../../../core/brain/triggers/scan.ts";
 import {
@@ -113,7 +114,15 @@ export async function cmdBrainTrigger(argv: string[]): Promise<number> {
 
     if (action === "scan") {
       const cooldownDays = resolveTriggerCooldownDays(config);
-      const result = scanTriggers(vault, { now, cooldownDays, doctorPass: runDoctor });
+      const result = scanTriggers(vault, {
+        now,
+        cooldownDays,
+        doctorPass: (target, options) =>
+          runDoctor(target, {
+            ...options,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          }),
+      });
       if (json) {
         okJson({
           ok: true,

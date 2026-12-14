@@ -40,7 +40,11 @@ interface Inventory {
 /**
  * The public inventory of the spec delta, one entry per door, with the
  * sweep reads and uncertainty stream `core/integrity` gained in the change
- * `decouple-storage-and-diagnostics` (design Decision 3).
+ * `decouple-storage-and-diagnostics` (design Decision 3), and the facts
+ * `core/fs` and `core/text` gained in the change `cut-remaining-cycles`
+ * (design Decision 2): the unexaminable-vault looks and the Brain root
+ * name, the slug family, the scoped rule key, the fenced-line mask and the
+ * frontmatter types.
  */
 const INVENTORY: Readonly<Record<string, Inventory>> = {
   "core/fs": {
@@ -62,10 +66,39 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "buildRepositoryBaseScope",
       "extendWithDirectoryIgnore",
       "isNestedRepositoryBoundary",
+      "VaultUnexaminableError",
+      "lookAtDirectory",
+      "unexaminablePath",
+      "isUnexaminableLook",
+      "pathPresent",
+      "BRAIN_ROOT_REL",
     ],
-    types: ["FileIdentity", "FileStamp", "IgnoreLayer", "IgnoreWarning", "DiscoveredScope"],
+    types: [
+      "FileIdentity",
+      "FileStamp",
+      "IgnoreLayer",
+      "IgnoreWarning",
+      "DiscoveredScope",
+      "DirectoryLook",
+    ],
   },
-  "core/text": { values: ["nearestName", "normalizeForDedup"], types: [] },
+  "core/text": {
+    values: [
+      "nearestName",
+      "normalizeForDedup",
+      "slugify",
+      "titleSlug",
+      "titleKeySlug",
+      "hasTitleWords",
+      "SLUG_MAX_LEN",
+      "SLUG_FALLBACK_PREFIX",
+      "SLUG_FALLBACK_HASH_LEN",
+      "scopedRuleKey",
+      "SCOPED_RULE_KEY_MAX_CHARS",
+      "fencedLineMask",
+    ],
+    types: ["FrontmatterMap", "FrontmatterValue"],
+  },
   "core/integrity": {
     values: [
       "DIGEST_ALGORITHM",

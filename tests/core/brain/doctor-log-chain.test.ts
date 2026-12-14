@@ -18,6 +18,7 @@ import { runDoctor } from "../../../src/core/brain/doctor.ts";
 import { LOG_CHAIN_BROKEN_CODE } from "../../../src/core/brain/doctor/log-chain-check.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
 import { logJsonlPath, logShardJsonlPath } from "../../../src/core/brain/paths.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 const DATE = "2026-06-02";
 
@@ -61,7 +62,9 @@ function dropLine(path: string, line: number): void {
 describe("the log-chain check", () => {
   test("says nothing about a log nobody edited", async () => {
     appendMany(3);
-    const report = await runDoctor(vault);
+    const report = await runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(report.warnings.filter((i) => i.code === LOG_CHAIN_BROKEN_CODE)).toHaveLength(0);
     expect(report.errors.filter((i) => i.code === LOG_CHAIN_BROKEN_CODE)).toHaveLength(0);
   });
@@ -72,7 +75,9 @@ describe("the log-chain check", () => {
       JSON.stringify({ ts: `${DATE}T09:00:00Z`, kind: "note", payload: { text: "legacy" } }) + "\n",
       "utf8",
     );
-    const report = await runDoctor(vault);
+    const report = await runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(report.warnings.filter((i) => i.code === LOG_CHAIN_BROKEN_CODE)).toHaveLength(0);
   });
 
@@ -80,7 +85,9 @@ describe("the log-chain check", () => {
     appendMany(3);
     dropLine(logJsonlPath(vault, DATE), 2);
 
-    const report = await runDoctor(vault);
+    const report = await runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     const found = report.warnings.filter((i) => i.code === LOG_CHAIN_BROKEN_CODE);
     expect(found).toHaveLength(1);
     expect(found[0]!.severity).toBe("warning");
@@ -95,7 +102,9 @@ describe("the log-chain check", () => {
     dropLine(logShardJsonlPath(vault, DATE, "devalpha"), 2);
     dropLine(logShardJsonlPath(vault, DATE, "devbeta"), 2);
 
-    const report = await runDoctor(vault);
+    const report = await runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     const found = report.warnings.filter((i) => i.code === LOG_CHAIN_BROKEN_CODE);
     expect(found).toHaveLength(2);
     expect(found.map((i) => i.path).toSorted()).toEqual(
@@ -111,7 +120,9 @@ describe("the log-chain check", () => {
     appendMany(3, "devbeta");
     dropLine(logShardJsonlPath(vault, DATE, "devalpha"), 2);
 
-    const report = await runDoctor(vault);
+    const report = await runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     const found = report.warnings.filter((i) => i.code === LOG_CHAIN_BROKEN_CODE);
     expect(found).toHaveLength(1);
     expect(found[0]!.path).toBe(logShardJsonlPath(vault, DATE, "devalpha"));

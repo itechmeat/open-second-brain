@@ -15,6 +15,7 @@ import { join } from "node:path";
 import { computeContentHash } from "../../../src/core/brain/content-hash.ts";
 import { runDoctor } from "../../../src/core/brain/doctor.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let vault: string;
 
@@ -91,7 +92,9 @@ describe("runDoctor content-hash drift detection", () => {
     const principle = "the in-sync principle text";
     const hash = computeContentHash(principle, undefined);
     writeConfirmedPref("clean", { principle, content_hash: hash });
-    const result = runDoctor(vault);
+    const result = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     const drift = result.warnings.filter((i) => i.code === "content-hash-drift");
     expect(drift).toEqual([]);
   });
@@ -104,7 +107,9 @@ describe("runDoctor content-hash drift detection", () => {
       principle,
       content_hash: staleHash,
     });
-    const result = runDoctor(vault);
+    const result = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     const drift = result.warnings.filter((i) => i.code === "content-hash-drift");
     expect(drift).toHaveLength(1);
     expect(drift[0]?.path).toBe(path);
@@ -116,7 +121,9 @@ describe("runDoctor content-hash drift detection", () => {
       principle: "no hash stored at all",
       // content_hash intentionally omitted
     });
-    const result = runDoctor(vault);
+    const result = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     const drift = result.warnings.filter((i) => i.code === "content-hash-drift");
     expect(drift).toEqual([]);
   });
@@ -130,7 +137,9 @@ describe("runDoctor content-hash drift detection", () => {
       scope: "coding",
       content_hash: staleHash,
     });
-    const result = runDoctor(vault);
+    const result = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     const drift = result.warnings.filter((i) => i.code === "content-hash-drift");
     expect(drift).toHaveLength(1);
   });

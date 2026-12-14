@@ -12,6 +12,7 @@
  * the `quote_unverified` wire code.
  */
 
+import { resolveMarkdownNeutralizeModeForProcess } from "../../core/runtime/markdown-neutralize-mode.ts";
 import {
   DISTILL_CLAIMS_MAX,
   distillSource,
@@ -63,7 +64,13 @@ async function toolBrainDistillSource(
         { sourcePath, claims, ...(excerpt !== undefined ? { excerpt } : {}) },
         // The quote check reads the source's bytes on the caller's behalf, so
         // it answers only for a page the caller may read at its reach.
-        { agent, now: new Date(), strictQuotes, readable: readableAtContextReach(ctx) },
+        {
+          agent,
+          now: new Date(),
+          strictQuotes,
+          readable: readableAtContextReach(ctx),
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        },
       );
       return {
         distillation_path: res.distillationPath,

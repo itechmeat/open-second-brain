@@ -41,6 +41,7 @@ import { IS_WINDOWS } from "../../../helpers/platform.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { slugify, titleKeySlug } from "../../../../src/core/vault.ts";
 import { capitalised, wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 const NOW = new Date("2026-07-10T08:00:00Z");
 const LATER = new Date("2026-07-11T09:00:00Z");
@@ -89,7 +90,12 @@ const REWRITE_LANES: readonly RewriteLane[] = [
       const res = ingestSource(
         vault,
         { sourcePath: SOURCE, summary: "A summary.", extraction: { entities: [], relations: [] } },
-        { agent: "claude", now, ...(readable ? { readable } : {}) },
+        {
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          agent: "claude",
+          now,
+          ...(readable ? { readable } : {}),
+        },
       );
       return { path: res.summaryPath, created: res.created };
     },
@@ -100,7 +106,12 @@ const REWRITE_LANES: readonly RewriteLane[] = [
       const res = distillSource(
         vault,
         { sourcePath: SOURCE, claims: [{ text: "Body text." }] },
-        { agent: "claude", now, ...(readable ? { readable } : {}) },
+        {
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          agent: "claude",
+          now,
+          ...(readable ? { readable } : {}),
+        },
       );
       return { path: res.distillationPath, created: res.created };
     },

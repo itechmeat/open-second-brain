@@ -12,7 +12,7 @@
  */
 
 import { isObsidianTagValue } from "../tags.ts";
-import { slugify, titleKeySlug } from "../vault.ts";
+import { slugify, titleKeySlug } from "../text/index.ts";
 
 export { isObsidianTagValue };
 

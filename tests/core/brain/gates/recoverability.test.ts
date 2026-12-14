@@ -59,6 +59,7 @@ import { ingestSource } from "../../../../src/core/brain/ingest/ingest.ts";
 import { brainDirs } from "../../../../src/core/brain/paths.ts";
 import { writeFrontmatterAtomic } from "../../../../src/core/vault.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../../../../src/core/brain/types.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 const NOW = new Date("2026-06-01T00:00:00Z");
 
@@ -306,7 +307,11 @@ describe("the two pre-existing call sites return byte-identical payloads", () =>
         summary: "Benchmark import summary.",
         extraction: { entities: [{ category: "concept", name: "BenchWidget" }] },
       },
-      { agent: "tester", now: NOW },
+      {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        agent: "tester",
+        now: NOW,
+      },
     );
 
     const plan = deleteBySource(vault, "imports/benchmark.md", { confirm: true, now: NOW });

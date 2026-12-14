@@ -20,6 +20,7 @@ import { ingestSource } from "../../../../src/core/brain/ingest/ingest.ts";
 import { planBatches } from "../../../../src/core/brain/ingest/batch-plan.ts";
 import { checkpointPath } from "../../../../src/core/brain/ingest/checkpoint.ts";
 import { reconcilePlan } from "../../../../src/core/brain/ingest/reconcile.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let vault: string;
 let configHome: string;
@@ -56,7 +57,12 @@ function ingest(rel: string, planId: string): void {
       summary: `Summary of ${rel}.`,
       extraction: { entities: [{ category: "concept", name: rel }], relations: [] },
     },
-    { agent: "claude", now: NOW, planId },
+    {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+      planId,
+    },
   );
 }
 

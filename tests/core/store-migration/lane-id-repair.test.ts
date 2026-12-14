@@ -27,6 +27,7 @@ import {
   repairLaneEntryIds,
 } from "../../../src/core/store-migration/lane-id-repair.ts";
 import { makeLaneEnv, type LaneEnv } from "../lanes/fixtures/lane-env.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let lane: LaneEnv | null = null;
 afterEach(() => {
@@ -173,7 +174,9 @@ describe("a pass that could not read every shard", () => {
 });
 
 function misfiled(vault: string) {
-  return runDoctor(vault).warnings.filter((w) => w.code === LANE_ID_MISFILED_CODE);
+  return runDoctor(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+  }).warnings.filter((w) => w.code === LANE_ID_MISFILED_CODE);
 }
 
 describe("a page mis-filed after a finished pass", () => {
@@ -224,9 +227,9 @@ describe("the doctor before a migration", () => {
     for (const folder of ["My Notes", "my-notes", "brain", "Lone Folder"]) {
       mkdirSync(join(lane.vault, "Brain", folder), { recursive: true });
     }
-    const finding = runDoctor(lane.vault).warnings.find(
-      (w) => w.code === LANE_FOLDER_UNIMPORTABLE_CODE,
-    );
+    const finding = runDoctor(lane.vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    }).warnings.find((w) => w.code === LANE_FOLDER_UNIMPORTABLE_CODE);
     expect(finding?.message).toContain("My Notes (lane my-notes, also my-notes)");
     expect(finding?.message).toContain("brain (its name is no lane of its own)");
     expect(finding?.message).not.toContain("Lone Folder");
@@ -313,7 +316,10 @@ describe("the doctor below local reach", () => {
     });
     mkdirSync(join(lane.vault, "Brain", "My Notes"), { recursive: true });
     mkdirSync(join(lane.vault, "Brain", "my-notes"), { recursive: true });
-    const result = runDoctor(lane.vault, { reach: TRANSPORT_REACH.remote });
+    const result = runDoctor(lane.vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      reach: TRANSPORT_REACH.remote,
+    });
     const text = JSON.stringify(result);
     expect(text).toContain("entities/a.json");
     expect(text).not.toContain("secret");
@@ -323,7 +329,11 @@ describe("the doctor below local reach", () => {
     expect(text).not.toContain("My Notes");
     expect((result.uncertain ?? []).map((u) => u.code)).toContain(LANE_FOLDER_UNIMPORTABLE_CODE);
     // Locally both are named.
-    const local = JSON.stringify(runDoctor(lane.vault));
+    const local = JSON.stringify(
+      runDoctor(lane.vault, {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      }),
+    );
     expect(local).toContain("entities/secret.json");
     expect(local).toContain("My Notes");
   });
@@ -404,6 +414,7 @@ describe("the doctor for a caller who may not read a page", () => {
     imported(lane, "a.json", "Brain/entities/a.json.md", { kind: "note" }, "Open.\n");
     imported(lane, "b.json", "Brain/entities/b.json.md", { kind: "note" }, "Hidden.\n");
     const result = runDoctor(lane.vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       readable: (rel) => !rel.startsWith("Brain/entities/b.json"),
     });
     const finding = result.warnings.find((w) => w.code === LANE_ID_MISFILED_CODE);

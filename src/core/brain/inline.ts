@@ -43,6 +43,7 @@
  */
 
 import { spellingsOf } from "../short-name.ts";
+import type { MarkdownMarkerGrammar } from "./text/neutralize-markdown.ts";
 
 /** The marker sigil every writer writes: `@o2b`. */
 export const MARKER_SIGIL = spellingsOf("markerSigil")[0];
@@ -947,3 +948,15 @@ function looksLikeInlineMarkerAttempt(trimmedLine: string): boolean {
   const kind = rest.trimStart().split(/[ \t=]/, 1)[0] ?? "";
   return KNOWN_KINDS.has(kind);
 }
+
+/**
+ * The marker grammar the write-time neutralizer answers to
+ * (`text/neutralize-markdown.ts`): the marker fence info strings and the
+ * inline marker parser above, so "would a scanner parse this" keeps one
+ * answer. Every caller of the neutralizer hands it over.
+ */
+export const MARKDOWN_MARKER_GRAMMAR: MarkdownMarkerGrammar = Object.freeze({
+  isMarkerFenceInfo,
+  isInlineMarker: (line: string, lineNo: number): boolean =>
+    parseInlineMarker(line, lineNo) !== null,
+});

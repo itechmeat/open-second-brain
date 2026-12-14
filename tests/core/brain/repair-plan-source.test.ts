@@ -25,6 +25,7 @@ import { brainConfigPath, brainDirs, dreamWorkrunPath } from "../../../src/core/
 import { writePreference } from "../../../src/core/brain/preference.ts";
 import type { DoctorIssue } from "../../../src/core/brain/types.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let tmp: string;
 
@@ -74,7 +75,9 @@ function seedDeadEvidence(slug: string, target: string): void {
 }
 
 function doctorIssues(): ReadonlyArray<DoctorIssue> {
-  const report = runDoctor(tmp);
+  const report = runDoctor(tmp, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+  });
   return [...report.errors, ...report.warnings];
 }
 

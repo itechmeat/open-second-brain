@@ -33,6 +33,7 @@ import { brainDirs, hookAuditDir, prefAuditDir } from "../../../src/core/brain/p
 import { schemaMutationAuditDir } from "../../../src/core/brain/schema-integrity.ts";
 import { watchdogFallbackAuditDir } from "../../../src/core/brain/watchdog.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let vault: string;
 let configHome: string;
@@ -63,7 +64,9 @@ function plant(dir: string, stem: string): string {
 }
 
 function conflictFindings(): ReadonlyArray<{ message: string; path?: string }> {
-  return runDoctor(vault).warnings.filter((i) => i.code === "sync-conflict-log");
+  return runDoctor(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+  }).warnings.filter((i) => i.code === "sync-conflict-log");
 }
 
 describe("sync-conflict sweep across every ledger directory", () => {

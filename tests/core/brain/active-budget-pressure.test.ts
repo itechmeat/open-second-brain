@@ -23,6 +23,7 @@ import {
 import { budgetActiveBody } from "../../../src/core/brain/active-budget.ts";
 import { runDoctor } from "../../../src/core/brain/doctor.ts";
 import { brainActivePath, brainDirs } from "../../../src/core/brain/paths.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 /** A full rendered active.md body across every known section. */
 function body(): string {
@@ -360,7 +361,9 @@ describe("runDoctor active-budget-pressure check", () => {
     try {
       writeBrainConfig(vault, 100_000);
       writeActive(vault, body());
-      const result = runDoctor(vault);
+      const result = runDoctor(vault, {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      });
       expect(result.warnings.some((w) => w.code === "active-budget-pressure")).toBe(false);
     } finally {
       rmSync(vault, { recursive: true, force: true });
@@ -376,7 +379,9 @@ describe("runDoctor active-budget-pressure check", () => {
       writeActive(vault, bodyText);
       const before = readFileSync(brainActivePath(vault), "utf8");
 
-      const result = runDoctor(vault);
+      const result = runDoctor(vault, {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      });
       const hits = result.warnings.filter((w) => w.code === "active-budget-pressure");
       expect(hits).toHaveLength(1);
       expect(hits[0]!.message).toContain("active.md is at");
@@ -420,7 +425,9 @@ describe("runDoctor active-budget-pressure check", () => {
       writeBrainConfig(vault, 500);
       writeActive(vault, bodyText);
 
-      const result = runDoctor(vault);
+      const result = runDoctor(vault, {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      });
       const hits = result.warnings.filter((w) => w.code === "active-budget-pressure");
       expect(hits).toHaveLength(1);
       expect(hits[0]!.message).toContain("headlines cannot help");
@@ -450,7 +457,9 @@ describe("runDoctor active-budget-pressure check", () => {
       writeBrainConfig(vault, 500);
       writeActive(vault, bodyText);
 
-      const result = runDoctor(vault);
+      const result = runDoctor(vault, {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      });
       const hits = result.warnings.filter((w) => w.code === "active-budget-pressure");
       expect(hits).toHaveLength(1);
       expect(hits[0]!.message).toContain("headlines cannot help");
@@ -465,7 +474,9 @@ describe("runDoctor active-budget-pressure check", () => {
     const vault = makeVault();
     try {
       writeBrainConfig(vault, 500);
-      const result = runDoctor(vault);
+      const result = runDoctor(vault, {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      });
       expect(result.warnings.some((w) => w.code === "active-budget-pressure")).toBe(false);
     } finally {
       rmSync(vault, { recursive: true, force: true });

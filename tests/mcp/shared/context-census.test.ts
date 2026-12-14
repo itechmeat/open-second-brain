@@ -68,7 +68,7 @@ const RAW_ENV_READS: Readonly<Record<string, number>> = {
   "src/core/brain/sessions/discover.ts": 2,
   "src/core/brain/snapshot.ts": 5,
   "src/core/brain/sync-lockfile.ts": 1,
-  "src/core/brain/text/neutralize-markdown.ts": 1,
+  "src/core/runtime/markdown-neutralize-mode.ts": 1,
   "src/core/brain/write-disposition.ts": 3,
   "src/core/brain/write-gate.ts": 1,
   "src/core/config.ts": 30,

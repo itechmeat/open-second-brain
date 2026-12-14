@@ -20,6 +20,7 @@ import {
   buildCaptureBoundary,
   compileCaptureBoundary,
 } from "../../../src/core/brain/capture-boundary.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let vault: string;
 let configHome: string;
@@ -159,7 +160,9 @@ describe("doctor invalid-capture-pattern lint", () => {
   test("an invalid message regex in the vault policy surfaces in doctor", async () => {
     appendBrainConfig(["sessions:", "  ignore_message_patterns:", '    - "([unclosed"'].join("\n"));
     const { runDoctor } = await import("../../../src/core/brain/doctor.ts");
-    const hits = runDoctor(vault).warnings.filter((i) => i.code === "invalid-capture-pattern");
+    const hits = runDoctor(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    }).warnings.filter((i) => i.code === "invalid-capture-pattern");
     expect(hits).toHaveLength(1);
     expect(hits[0]!.message).toContain("([unclosed");
   });

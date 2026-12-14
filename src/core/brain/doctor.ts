@@ -429,7 +429,7 @@ function runDoctorWithoutVault(opts: RunDoctorOptions): RunDoctorResult {
   });
 }
 
-export function runDoctor(vault: string | null, opts: RunDoctorOptions = {}): RunDoctorResult {
+export function runDoctor(vault: string | null, opts: RunDoctorOptions): RunDoctorResult {
   // The doctor writes nothing: a shard gone since this machine read it is
   // reported, and no shard is recorded as seen.
   // One pass verifies each store byte once: a shard the pass reads again
@@ -733,6 +733,7 @@ function runArchivedTreePass(vault: string, opts: RunDoctorOptions): RunDoctorRe
     ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
     ...(opts.reach !== undefined ? { reach: opts.reach } : {}),
     ...(opts.withholdsPrivate === true ? { withholdsPrivate: true } : {}),
+    readMarkdownNeutralizeMode: opts.readMarkdownNeutralizeMode,
     // On a switched vault the link targets are the store's record pages
     // plus two directory listings (the Brain/ root and its log folder, the
     // log days a retirement's `retired_by` names); no walk of the tree.
@@ -890,6 +891,7 @@ function resolveContext(
     ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
     ...(opts.reach !== undefined ? { reach: opts.reach } : {}),
     ...(opts.withholdsPrivate === true ? { withholdsPrivate: true } : {}),
+    readMarkdownNeutralizeMode: opts.readMarkdownNeutralizeMode,
     knownBasenames: collectAllBasenames(vault, {
       site: CONTEXT_SITE,
       consequence:

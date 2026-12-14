@@ -58,6 +58,7 @@ import {
   AUTO_MIGRATION_SURFACE,
   runAutoStoreMigration,
 } from "../../../src/core/store-migration/auto-worker.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 /** A claim token no worker holds. */
 const FOREIGN_CLAIM = "not-the-claim";
@@ -616,7 +617,11 @@ describe("the managed-file upgrade and the migration", () => {
     expect(token).not.toBeNull();
     try {
       const report = autoMigrationReport({ vault, configPath });
-      const uncertain = runDoctor(vault, { configPath }).uncertain ?? [];
+      const uncertain =
+        runDoctor(vault, {
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          configPath,
+        }).uncertain ?? [];
       const available = uncertain.find((u) => u.code === "migration-available");
       const lock = uncertain.find(
         (u) => u.code === "stale-lock" && u.path === selfHealUpgradeLockPath(vault),

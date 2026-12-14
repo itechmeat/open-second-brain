@@ -30,6 +30,7 @@ import { writeCaptureNote } from "../../src/core/brain/capture/capture-note.ts";
 import { writeSignal } from "../../src/core/brain/signal.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/markdown-neutralize-mode.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -166,6 +167,7 @@ describe("each JSON payload carries the exit its human twin prints", () => {
     expect(nothing).not.toHaveProperty(NEXT_COMMAND_KEY);
 
     writeCaptureNote(vault, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "an atomic idea to keep",
       provenance: { source: "telegram", sender: "100", capturedAt: "2026-07-19T12:00:02Z" },
     });

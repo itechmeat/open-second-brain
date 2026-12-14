@@ -97,10 +97,11 @@ import {
 } from "../entities/canonical.ts";
 import { relateEntities, upsertEntity } from "../entities/registry.ts";
 import { renderProvenanceSection, type Provenance } from "../provenance/provenance.ts";
+import { MARKDOWN_MARKER_GRAMMAR } from "../inline.ts";
 import {
   MARKDOWN_NEUTRALIZE_MODE,
   neutralizeMarkdown,
-  resolveMarkdownNeutralizeModeForProcess,
+  type MarkdownNeutralizeMode,
 } from "../text/neutralize-markdown.ts";
 import { INTAKE_TRUST, type IntakeTrust } from "../trust/untrusted-provenance.ts";
 import {
@@ -171,6 +172,14 @@ export interface IntakeOptions {
    * staying published - see the module docblock for the full contract.
    */
   readonly disposition?: "publish" | "stage";
+  /**
+   * Reads the mode of the write-time markdown neutralization gate,
+   * supplied by the entry code (`runtime/markdown-neutralize-mode.ts`) and
+   * asked before any write: under `enforce` an untrusted intake's entity
+   * names and aliases are written neutralized, and a misconfigured value
+   * throws.
+   */
+  readonly readMarkdownNeutralizeMode: () => MarkdownNeutralizeMode;
 }
 
 /** One created entity page this intake staged into review instead of publishing. */
@@ -379,8 +388,8 @@ function remotelyReadable(vault: string): (rel: string) => boolean {
  */
 function entityH1Name(displayName: string, active: boolean): string {
   if (!active) return displayName;
-  if (!neutralizeMarkdown(displayName).changed) return displayName;
-  return neutralizeMarkdown(`# ${displayName}`).text;
+  if (!neutralizeMarkdown(displayName, MARKDOWN_MARKER_GRAMMAR).changed) return displayName;
+  return neutralizeMarkdown(`# ${displayName}`, MARKDOWN_MARKER_GRAMMAR).text;
 }
 
 /** What `intake` would write, for its reach pre-check (`intake-reach.ts`). */
@@ -398,7 +407,9 @@ function intakeReachPlan(
       ...(entity.aliases !== undefined
         ? {
             aliases: neutralizeActive
-              ? entity.aliases.map((alias) => neutralizeMarkdown(alias).text)
+              ? entity.aliases.map(
+                  (alias) => neutralizeMarkdown(alias, MARKDOWN_MARKER_GRAMMAR).text,
+                )
               : entity.aliases,
           }
         : {}),
@@ -428,7 +439,7 @@ export function assertIntakeAtReach(
   opts: IntakeOptions,
 ): void {
   if (!privateWithheld()) return;
-  const gate = resolveMarkdownNeutralizeModeForProcess();
+  const gate = opts.readMarkdownNeutralizeMode();
   const origin = resolveIntakeOrigin(vault, opts.provenance, opts.readable);
   const untrustedOrigin = origin.trust === INTAKE_TRUST.untrusted;
   assertIntakePlanAtReach(
@@ -454,13 +465,13 @@ export function intakeExtraction(
 ): IntakeResult {
   validateIntake(intake);
   // The write-time markdown neutralization gate (t_c2ac4fc8, review M4),
-  // resolved BEFORE ANY WRITE like every seam: a misconfigured mode is a
-  // misconfiguration of the process, not a verdict about this extraction,
-  // and refusing it after the first entity page exists would half-apply
-  // the intake. Whether the gate has work to do is decided per entity
-  // below (untrusted origin, enforce only); resolving it here only moves
-  // the refusal earlier.
-  const gate = resolveMarkdownNeutralizeModeForProcess();
+  // resolved BEFORE ANY WRITE like every seam, through the reader the
+  // entry code supplies: a misconfigured mode is a misconfiguration of the
+  // process, not a verdict about this extraction, and refusing it after
+  // the first entity page exists would half-apply the intake. Whether the
+  // gate has work to do is decided per entity below (untrusted origin,
+  // enforce only); resolving it here only moves the refusal earlier.
+  const gate = opts.readMarkdownNeutralizeMode();
   // Before any write, like the payload validation above: an intake that
   // cannot be classified must not leave half its entities behind.
   const origin = resolveIntakeOrigin(vault, opts.provenance, opts.readable);
@@ -494,7 +505,7 @@ export function intakeExtraction(
   // their structure sigils escaped.
   const laneAliasesOf = (aliases: ReadonlyArray<string> | undefined) =>
     aliases !== undefined && neutralizeActive
-      ? aliases.map((alias) => neutralizeMarkdown(alias).text)
+      ? aliases.map((alias) => neutralizeMarkdown(alias, MARKDOWN_MARKER_GRAMMAR).text)
       : aliases;
   // Below local reach every write of the batch (each entity's identity
   // decision, the open review entry a staged create would meet, the pages it

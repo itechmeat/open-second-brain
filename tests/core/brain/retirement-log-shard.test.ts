@@ -32,6 +32,7 @@ import { parseRetired, writePreference } from "../../../src/core/brain/preferenc
 import { runDoctor } from "../../../src/core/brain/doctor.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { normaliseWikilinkTarget } from "../../../src/core/brain/wikilink.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 const DEVICE_ID = "fixturedev";
 
@@ -101,7 +102,10 @@ function assertProvenanceResolves(retiredBy: string): void {
   const target = normaliseWikilinkTarget(retiredBy);
   expect(existsSync(join(brainDirs(vault).log, `${target}.md`))).toBe(true);
 
-  const doc = runDoctor(vault, { now: new Date("2026-10-22T12:00:00Z") });
+  const doc = runDoctor(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    now: new Date("2026-10-22T12:00:00Z"),
+  });
   const brokenRetiredBy = doc.warnings.filter(
     (w) => w.code === "broken-wikilink" && w.field === "retired_by",
   );

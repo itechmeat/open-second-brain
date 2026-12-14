@@ -35,6 +35,7 @@ import {
   normalizeSourceIdentity,
 } from "../../../../src/core/brain/intake/source-trust.ts";
 import { INTAKE_TRUST } from "../../../../src/core/brain/trust/untrusted-provenance.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let vault: string;
 let configHome: string;
@@ -109,12 +110,20 @@ describe("ingestSource - a bracketed source is the same source", () => {
     const bare = ingestSource(
       vault,
       { ...INPUT, sourcePath: SOURCE },
-      { agent: "claude", now: NOW },
+      {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        agent: "claude",
+        now: NOW,
+      },
     );
     const bracketed = ingestSource(
       vault,
       { ...INPUT, sourcePath: `[[${SOURCE}]]` },
-      { agent: "claude", now: NOW },
+      {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        agent: "claude",
+        now: NOW,
+      },
     );
     expect(bracketed.summaryPath).toBe(bare.summaryPath);
     expect(bracketed.created).toBe(false);

@@ -16,6 +16,7 @@ import { bootstrapBrain } from "../../../src/core/brain/init.ts";
 import { brainConfigPath } from "../../../src/core/brain/paths.ts";
 import { writeSignal } from "../../../src/core/brain/signal.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 const NOW = new Date("2026-06-30T12:00:00Z");
 const CODE = "inbox-archivable";
@@ -44,7 +45,10 @@ function sig(topic: string, createdAt: string): void {
 }
 
 function finding() {
-  return runDoctor(vault, { now: NOW }).warnings.find((w) => w.code === CODE);
+  return runDoctor(vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    now: NOW,
+  }).warnings.find((w) => w.code === CODE);
 }
 
 describe("inbox-archivable", () => {

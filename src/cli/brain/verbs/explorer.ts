@@ -1,3 +1,4 @@
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../core/runtime/markdown-neutralize-mode.ts";
 import { existsSync } from "node:fs";
 import { atomicWriteFileSync } from "../../../core/fs-atomic.ts";
 import {
@@ -122,7 +123,14 @@ export async function cmdBrainExplorer(argv: string[]): Promise<number> {
 
   let server: LiveServerHandle;
   try {
-    server = buildLiveServer(vault, port, { configPath: config, doctorPass: runDoctor });
+    server = buildLiveServer(vault, port, {
+      configPath: config,
+      doctorPass: (target, options) =>
+        runDoctor(target, {
+          ...options,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        }),
+    });
   } catch (err) {
     const msg = (err as Error).message ?? String(err);
     if (/EADDRINUSE|address already in use/i.test(msg))

@@ -75,6 +75,7 @@ import {
   UNTRUSTED_SOURCE_FRONTMATTER_KEY,
 } from "../../../../src/core/brain/trust/untrusted-provenance.ts";
 import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let vault: string;
 let configHome: string;
@@ -100,7 +101,15 @@ function seed(rel: string, contents = SOURCE_BYTES): string {
 }
 
 function distill(sourcePath: string): DistillSourceResult {
-  return distillSource(vault, { sourcePath, claims: CLAIMS }, { agent: "claude", now: NOW });
+  return distillSource(
+    vault,
+    { sourcePath, claims: CLAIMS },
+    {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+    },
+  );
 }
 
 function pageMeta(res: DistillSourceResult): Record<string, unknown> {
@@ -346,7 +355,11 @@ describe("distillSource - claim neutralization on the untrusted lane", () => {
       const res = distillSource(
         vault,
         { sourcePath: URL_SOURCE, claims: [{ text: PLANTED_CLAIM, block: "abc" }] },
-        { agent: "claude", now: NOW },
+        {
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          agent: "claude",
+          now: NOW,
+        },
       );
       const body = pageBody(res);
       // The caller's claim text is escaped; the writer's own block citation
@@ -373,7 +386,11 @@ describe("distillSource - claim neutralization on the untrusted lane", () => {
           claims: [{ text: 'The "sky is blue" [[planted]] today' }],
           excerpt: "The sky is blue today",
         },
-        { agent: "claude", now: NOW },
+        {
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          agent: "claude",
+          now: NOW,
+        },
       );
       // The verified quote is counted against the ORIGINAL text; only the
       // planted link's sigils are escaped on the page.
@@ -389,7 +406,11 @@ describe("distillSource - claim neutralization on the untrusted lane", () => {
     const res = distillSource(
       vault,
       { sourcePath: URL_SOURCE, claims: [{ text: PLANTED_CLAIM, block: "abc" }] },
-      { agent: "claude", now: NOW },
+      {
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        agent: "claude",
+        now: NOW,
+      },
     );
     const body = pageBody(res);
     expect(body).toContain("- The [[planted]] claim ([[https://example.test/claims#^abc]])");
@@ -405,7 +426,11 @@ describe("distillSource - claim neutralization on the untrusted lane", () => {
       const res = distillSource(
         vault,
         { sourcePath: URL_SOURCE, claims: [{ text: PLANTED_CLAIM }] },
-        { agent: "claude", now: NOW },
+        {
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          agent: "claude",
+          now: NOW,
+        },
       );
       expect(pageBody(res)).toContain("- The [[planted]] claim");
       expect(pageMeta(res)["neutralized_markers"]).toBeUndefined();
@@ -418,7 +443,11 @@ describe("distillSource - claim neutralization on the untrusted lane", () => {
       const res = distillSource(
         vault,
         { sourcePath: SOURCE, claims: [{ text: PLANTED_CLAIM }] },
-        { agent: "claude", now: NOW },
+        {
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          agent: "claude",
+          now: NOW,
+        },
       );
       expect(res.trust).toBe(INTAKE_TRUST.trusted);
       // Neutralization keys off provenance: the claims about the operator's
@@ -434,7 +463,11 @@ describe("distillSource - claim neutralization on the untrusted lane", () => {
         distillSource(
           vault,
           { sourcePath: URL_SOURCE, claims: [{ text: "A claim" }] },
-          { agent: "claude", now: NOW },
+          {
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+            agent: "claude",
+            now: NOW,
+          },
         ),
       ),
     ).toThrow(MarkdownNeutralizeModeError);

@@ -37,6 +37,7 @@ import {
   BRAIN_RETIRED_REASON,
 } from "../../../src/core/brain/types.ts";
 import { runDoctor } from "../../../src/core/brain/doctor.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let vault: string;
 
@@ -389,7 +390,13 @@ describe("buildLiveServer JSON routes", () => {
       resultCount: 1,
       topArtifacts: [{ id: "pref-seed" }],
     });
-    const server = buildLiveServer(vault, 0, { doctorPass: runDoctor });
+    const server = buildLiveServer(vault, 0, {
+      doctorPass: (target, options) =>
+        runDoctor(target, {
+          ...options,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        }),
+    });
     try {
       const first = await fetch(new URL("/counts.json", server.url));
       expect(first.ok).toBe(true);
@@ -431,7 +438,14 @@ describe("buildLiveServer JSON routes", () => {
       join(vault, "profiles.json"),
       JSON.stringify({ active: "work", profiles: { work: { vault } } }),
     );
-    const server = buildLiveServer(vault, 0, { doctorPass: runDoctor, configPath });
+    const server = buildLiveServer(vault, 0, {
+      doctorPass: (target, options) =>
+        runDoctor(target, {
+          ...options,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        }),
+      configPath,
+    });
     try {
       const res = await fetch(new URL("/status.json", server.url));
       expect(res.ok).toBe(true);
@@ -448,7 +462,13 @@ describe("buildLiveServer JSON routes", () => {
     }
     // Without the options object no config path reaches the snapshot,
     // so the profile lookup reads as none.
-    const bare = buildLiveServer(vault, 0, { doctorPass: runDoctor });
+    const bare = buildLiveServer(vault, 0, {
+      doctorPass: (target, options) =>
+        runDoctor(target, {
+          ...options,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        }),
+    });
     try {
       const res = await fetch(new URL("/status.json", bare.url));
       const body = JSON.parse(await res.text()) as { activeProfile: string | null };
@@ -459,7 +479,13 @@ describe("buildLiveServer JSON routes", () => {
   });
 
   test("unknown routes still answer 404", async () => {
-    const server = buildLiveServer(vault, 0, { doctorPass: runDoctor });
+    const server = buildLiveServer(vault, 0, {
+      doctorPass: (target, options) =>
+        runDoctor(target, {
+          ...options,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        }),
+    });
     try {
       const res = await fetch(new URL("/nope.json", server.url));
       expect(res.status).toBe(404);
@@ -475,7 +501,13 @@ describe("buildLiveServer JSON routes", () => {
     process.env[REPORT_SNAPSHOTS_ENV] = "true";
     mkdirSync(join(vault, "Brain"), { recursive: true });
     writeFileSync(join(vault, "Brain", "reports"), "not a directory");
-    const server = buildLiveServer(vault, 0, { doctorPass: runDoctor });
+    const server = buildLiveServer(vault, 0, {
+      doctorPass: (target, options) =>
+        runDoctor(target, {
+          ...options,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        }),
+    });
     try {
       const res = await fetch(new URL("/counts.json", server.url));
       expect(res.status).toBe(500);
@@ -492,7 +524,13 @@ describe("buildLiveServer JSON routes", () => {
     // resolves an attacker hostname to 127.0.0.1 and the request arrives
     // carrying that hostname. The server itself must refuse it, on the
     // graph route and the new JSON routes alike.
-    const server = buildLiveServer(vault, 0, { doctorPass: runDoctor });
+    const server = buildLiveServer(vault, 0, {
+      doctorPass: (target, options) =>
+        runDoctor(target, {
+          ...options,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        }),
+    });
     try {
       const refusedOn = async (route: string): Promise<{ status: number; error: string }> => {
         const res = await fetch(new URL(route, server.url), {
@@ -522,7 +560,13 @@ describe("buildLiveServer JSON routes", () => {
     // A web page's blind no-cors GET carries a loopback Host but names its
     // own site in Sec-Fetch-Site and Origin; it must not make the server
     // build the operator snapshot.
-    const server = buildLiveServer(vault, 0, { doctorPass: runDoctor });
+    const server = buildLiveServer(vault, 0, {
+      doctorPass: (target, options) =>
+        runDoctor(target, {
+          ...options,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        }),
+    });
     try {
       const crossSite = await fetch(new URL("/status.json", server.url), {
         headers: { "sec-fetch-site": "cross-site" },
@@ -545,7 +589,13 @@ describe("buildLiveServer JSON routes", () => {
 
   test("a loopback Host name with any port is accepted", async () => {
     writePreference(vault, basePref("hosted"));
-    const server = buildLiveServer(vault, 0, { doctorPass: runDoctor });
+    const server = buildLiveServer(vault, 0, {
+      doctorPass: (target, options) =>
+        runDoctor(target, {
+          ...options,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        }),
+    });
     try {
       const servedWith = async (host: string): Promise<number> => {
         const res = await fetch(new URL("/counts.json", server.url), {

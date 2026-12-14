@@ -25,6 +25,7 @@ import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { ingestSource } from "../../../../src/core/brain/ingest/ingest.ts";
 import { slugify } from "../../../../src/core/vault.ts";
 import { capitalised, ideographs, wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 /** Two words of cased letters outside the Latin script. */
 const [FOLDER = "", WORD = ""] = wordsOutsideLatin(2, 6, "lower");
@@ -68,7 +69,7 @@ function ingest(sourcePath: string, now: Date, withFile = true) {
   return ingestSource(
     vault,
     { sourcePath, summary: "A summary.", extraction: { entities: [], relations: [] } },
-    { agent: "claude", now },
+    { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess, agent: "claude", now },
   );
 }
 
@@ -126,7 +127,12 @@ test("an old-slug summary the caller may not read answers as an absent one", () 
   const withheld = ingestSource(
     vault,
     { sourcePath, summary: "A summary.", extraction: { entities: [], relations: [] } },
-    { agent: "claude", now: LATER, readable: (rel) => rel !== oldRel },
+    {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: LATER,
+      readable: (rel) => rel !== oldRel,
+    },
   );
   // The answer an absent page gets: the new slug's path, created.
   expect(withheld.summaryPath).toBe(first.summaryPath);

@@ -113,6 +113,7 @@ import {
   writeVaultIdentity,
 } from "../../../src/core/brain/vault-identity.ts";
 import type { DegradationNotice } from "../../../src/core/integrity/degradation.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let vault: string;
 let configHome: string;
@@ -649,13 +650,18 @@ describe("the guard fires on Brain write paths", () => {
             sourcePath: "sources/guard.md",
             claims: [{ text: "the guard fires" }],
           },
-          { agent: "test-agent", now: NOW },
+          {
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+            agent: "test-agent",
+            now: NOW,
+          },
         ),
     },
     {
       name: "writeCaptureNote",
       write: (v) =>
         void writeCaptureNote(v, {
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           body: "guarded capture",
           provenance: {
             source: "telegram",
@@ -1020,7 +1026,11 @@ function snapshotVaultTree(vaultRoot: string): Record<string, string> {
 describe("the guard stays off read paths", () => {
   const READS: ReadonlyArray<{ name: string; read: (vault: string) => void }> = [
     { name: "listPending", read: (v) => void listPending(v) },
-    { name: "runDoctor", read: (v) => void runDoctor(v) },
+    {
+      name: "runDoctor",
+      read: (v) =>
+        void runDoctor(v, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess }),
+    },
     { name: "computeBrainStatus", read: (v) => void computeBrainStatus(v) },
     { name: "collectExportRows", read: (v) => void collectExportRows(v) },
   ];

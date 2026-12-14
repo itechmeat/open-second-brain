@@ -33,6 +33,7 @@ import { DAY, humanContext, ok } from "./fixtures/actions.ts";
 import { agentCapture, capture, captured } from "./fixtures/capture.ts";
 import { MARKER, seedSessions } from "./fixtures/capture-health.ts";
 import { writeSource } from "./fixtures/projection.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 const restores: Array<() => void> = [];
 let env: StoreEnv | undefined;
@@ -78,7 +79,10 @@ function setup(prefix: string, isSwitched: boolean, ago: number): StoreEnv {
 
 /** The capture-silent findings of a doctor pass on the vault of `e`. */
 const silentFindings = (e: StoreEnv) => {
-  const result = runDoctor(e.vault, { configPath: e.configPath });
+  const result = runDoctor(e.vault, {
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    configPath: e.configPath,
+  });
   return [...result.warnings, ...result.errors, ...(result.uncertain ?? [])].filter(
     (f) => f.code === BOARD_CAPTURE_SILENT_CODE,
   );

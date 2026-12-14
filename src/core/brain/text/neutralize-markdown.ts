@@ -81,9 +81,12 @@
  * doctor's planted-rows planner counts them - so the finding, its count
  * and what enforce mode would change cannot drift apart.
  *
- * The gate ({@link resolveMarkdownNeutralizeMode}) is pure and defaults
- * to `off`, where the seams do not call this module at all and every
- * write stays byte-identical to before it existed.
+ * The gate's mode is resolved in host code, env over machine config and
+ * `off` by default (`../../runtime/markdown-neutralize-mode.ts`), and
+ * handed to every seam as a required input; at `off` the seams do not
+ * call this module at all and every write stays byte-identical to before
+ * it existed. Of the gate, this file holds only the mode's vocabulary and
+ * refusal, and it reads no process state.
  */
 
 import {
@@ -92,13 +95,24 @@ import {
   precededByOddBackslashRun,
   WIKILINK_TARGET_RE,
 } from "../wikilink.ts";
-import { isMarkerFenceInfo, parseInlineMarker } from "../inline.ts";
-import { fencedLineMask } from "../source-links.ts";
-import { envOrConfig } from "../../validate.ts";
-import type { FrontmatterMap } from "../../types.ts";
-import { discoverConfig } from "../../config.ts";
+import { fencedLineMask, type FrontmatterMap } from "../../text/index.ts";
 
 // ----- The shared detection grammar -----------------------------------------
+
+/**
+ * The o2b marker grammar two of the families answer to: whether a fence
+ * info string opens a marker fence, and whether a line parses as an inline
+ * marker. The grammar is the notes layer's (`../inline.ts`
+ * `MARKDOWN_MARKER_GRAMMAR`, built on the marker parser itself, so "would
+ * a scanner parse this" keeps exactly one answer); every caller hands it
+ * over, so this kernel file names no feature.
+ */
+export interface MarkdownMarkerGrammar {
+  /** Whether `info` is the info string of an o2b marker fence. */
+  readonly isMarkerFenceInfo: (info: string) => boolean;
+  /** Whether `line`, at the 1-based line number `lineNo`, parses as an inline marker. */
+  readonly isInlineMarker: (line: string, lineNo: number) => boolean;
+}
 
 /** The structure families the neutralizer escapes and the auditor counts,
  * plus the line-break token: the enforce-mode walk also folds unusual line
@@ -190,7 +204,10 @@ interface MarkerFenceStructure {
   readonly bodyMasked: boolean[];
 }
 
-function markerFenceStructure(lines: ReadonlyArray<Line>): MarkerFenceStructure {
+function markerFenceStructure(
+  lines: ReadonlyArray<Line>,
+  grammar: MarkdownMarkerGrammar,
+): MarkerFenceStructure {
   const spans: MarkdownStructureMatch[] = [];
   const bodyMasked = Array.from({ length: lines.length }, () => false);
   let i = 0;
@@ -201,7 +218,7 @@ function markerFenceStructure(lines: ReadonlyArray<Line>): MarkerFenceStructure 
       i++;
       continue;
     }
-    const isMarkerFence = isMarkerFenceInfo(open[1] ?? "");
+    const isMarkerFence = grammar.isMarkerFenceInfo(open[1] ?? "");
     if (isMarkerFence) {
       const indent = line.text.length - line.text.trimStart().length;
       spans.push({
@@ -234,8 +251,12 @@ function markerFenceStructure(lines: ReadonlyArray<Line>): MarkerFenceStructure 
 }
 
 /** The sigil span of a line's leading `@` when the line parses as a marker. */
-function inlineMarkerMatch(line: Line, lineNo: number): MarkdownStructureMatch | null {
-  if (parseInlineMarker(line.text, lineNo + 1) === null) return null;
+function inlineMarkerMatch(
+  line: Line,
+  lineNo: number,
+  grammar: MarkdownMarkerGrammar,
+): MarkdownStructureMatch | null {
+  if (!grammar.isInlineMarker(line.text, lineNo + 1)) return null;
   const at = line.text.length - line.text.trimStart().length;
   return {
     kind: MARKDOWN_STRUCTURE_KIND.o2bInline,
@@ -319,9 +340,12 @@ function chunkerCodeBlockMask(lines: ReadonlyArray<Line>): boolean[] {
  * Fence lines for the marker family are boundaries rather than masked
  * content. Pure and linear in the length of the text.
  */
-export function detectMarkdownStructure(text: string): ReadonlyArray<MarkdownStructureMatch> {
+export function detectMarkdownStructure(
+  text: string,
+  grammar: MarkdownMarkerGrammar,
+): ReadonlyArray<MarkdownStructureMatch> {
   const lines = splitLines(text);
-  const fence = markerFenceStructure(lines);
+  const fence = markerFenceStructure(lines, grammar);
   const matches: MarkdownStructureMatch[] = [...fence.spans];
   // The wikilink family keys on the multi-line-tolerant shape its readers
   // run (`vault.ts` extractWikilinks, page-lint) over the same masked view
@@ -354,7 +378,7 @@ export function detectMarkdownStructure(text: string): ReadonlyArray<MarkdownStr
       }
     }
     if (fence.bodyMasked[i]) continue;
-    const marker = inlineMarkerMatch(line, i);
+    const marker = inlineMarkerMatch(line, i, grammar);
     if (marker !== null) matches.push(marker);
   }
   return matches.toSorted((a, b) => a.start - b.start || a.end - b.end);
@@ -421,12 +445,13 @@ function escapeSigils(span: string, kind: MarkdownStructureKind): string {
 function escapeRound(
   context: string,
   text: string,
+  grammar: MarkdownMarkerGrammar,
 ): { text: string; kinds: ReadonlyArray<MarkdownStructureKind> } | null {
   // Detection runs over the exact bytes the page's scanners see before
   // `text`; only spans reaching past the context are this call's business
   // (see {@link NeutralizeMarkdownOptions.precedingContext}).
   const stitched = context + text;
-  const matches = detectMarkdownStructure(stitched).filter((m) => m.end > context.length);
+  const matches = detectMarkdownStructure(stitched, grammar).filter((m) => m.end > context.length);
   if (matches.length === 0) return null;
   let out = "";
   let last = context.length;
@@ -527,9 +552,10 @@ export interface NeutralizeMarkdownOptions {
  */
 export function neutralizeMarkdown(
   text: string,
+  grammar: MarkdownMarkerGrammar,
   options: NeutralizeMarkdownOptions = {},
 ): NeutralizedMarkdown {
-  return neutralizeMarkdownWithBound(text, NEUTRALIZE_FIXPOINT_STEPS, options);
+  return neutralizeMarkdownWithBound(text, grammar, NEUTRALIZE_FIXPOINT_STEPS, options);
 }
 
 /**
@@ -553,6 +579,7 @@ export function neutralizeMarkdown(
  */
 export function neutralizeMarkdownWithBound(
   text: string,
+  grammar: MarkdownMarkerGrammar,
   maxRounds: number,
   options: NeutralizeMarkdownOptions = {},
 ): NeutralizedMarkdown {
@@ -568,7 +595,7 @@ export function neutralizeMarkdownWithBound(
   let kinds = new Set<MarkdownStructureKind>();
   if (folded.changed) kinds.add(MARKDOWN_STRUCTURE_KIND.lineBreak);
   for (let step = 0; step <= maxRounds; step++) {
-    const round = escapeRound(context, current);
+    const round = escapeRound(context, current, grammar);
     if (round === null) break;
     current = round.text;
     for (const kind of round.kinds) kinds.add(kind);
@@ -576,7 +603,7 @@ export function neutralizeMarkdownWithBound(
   if (kinds.size === 0) {
     return { text, changed: false, kinds: UNCHANGED.kinds };
   }
-  const remaining = detectMarkdownStructure(context + current).filter(
+  const remaining = detectMarkdownStructure(context + current, grammar).filter(
     (m) => m.end > context.length,
   );
   if (remaining.length > 0) {
@@ -671,48 +698,4 @@ export class MarkdownNeutralizeModeError extends Error {
     super(message);
     this.name = "MarkdownNeutralizeModeError";
   }
-}
-
-/**
- * Resolve the gate's mode: an explicit mode key wins (env over machine
- * config; an invalid value is a misconfiguration refused with a
- * {@link MarkdownNeutralizeModeError} naming the key actually in force -
- * never silently defaulted); with neither set the default is `off`, the
- * posture every write had before the gate existed. The
- * `resolveSearchTrustGateMode` shape minus the legacy boolean: this gate
- * never had one. Reads only its arguments.
- */
-export function resolveMarkdownNeutralizeMode(input: {
-  readonly env?: NodeJS.ProcessEnv;
-  readonly config?: Readonly<Record<string, string>>;
-}): MarkdownNeutralizeMode {
-  const env = input.env ?? {};
-  const config = input.config ?? {};
-  const raw = envOrConfig(
-    env,
-    config,
-    MARKDOWN_NEUTRALIZE_MODE_ENV,
-    MARKDOWN_NEUTRALIZE_MODE_CONFIG,
-  );
-  if (raw !== null) {
-    if (isMarkdownNeutralizeMode(raw)) return raw;
-    const inForce = env[MARKDOWN_NEUTRALIZE_MODE_ENV]
-      ? MARKDOWN_NEUTRALIZE_MODE_ENV
-      : MARKDOWN_NEUTRALIZE_MODE_CONFIG;
-    throw new MarkdownNeutralizeModeError(
-      `${inForce} must be 'off', 'shadow' or 'enforce', got '${raw}'`,
-    );
-  }
-  return MARKDOWN_NEUTRALIZE_MODE.off;
-}
-
-/**
- * Resolve the gate's mode the way the write seams do: the live process
- * env over the machine config at its default discovery path. The one
- * impure wrapper, so the capture and ingest seams cannot drift about
- * where the inputs come from; tests drive the pure
- * {@link resolveMarkdownNeutralizeMode} instead.
- */
-export function resolveMarkdownNeutralizeModeForProcess(): MarkdownNeutralizeMode {
-  return resolveMarkdownNeutralizeMode({ env: process.env, config: discoverConfig().data });
 }

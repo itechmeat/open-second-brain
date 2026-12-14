@@ -20,8 +20,12 @@ import {
   win32 as pathWin32,
 } from "node:path";
 
-import { BRAIN_ROOT_REL } from "./brain/path-constants.ts";
-import { isUnexaminableLook, lookAtDirectory, unexaminablePath } from "./vault-unexaminable.ts";
+import {
+  BRAIN_ROOT_REL,
+  isUnexaminableLook,
+  lookAtDirectory,
+  unexaminablePath,
+} from "./fs/index.ts";
 
 /** The `code` a {@link VaultEscapeError} carries, beside the errno codes of fs errors. */
 export const VAULT_ESCAPE_CODE = "ESCAPE";
