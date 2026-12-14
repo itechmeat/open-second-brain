@@ -88,7 +88,7 @@ Every timestamp the module writes into a signal, the import ledger or a resume c
 
 ### Requirement: A log's format is decided by its content
 
-The module SHALL choose a session adapter from the head of a log, from a closed set of registered formats. A head that no adapter claims SHALL give no adapter. A request for an unregistered format SHALL fail and name every registered format. No input SHALL fall back to a parser of another format.
+Unless the caller names a format, the module SHALL choose a session adapter from the head of a log, from a closed set of registered formats. A head that no adapter claims SHALL give no adapter. A named format SHALL select that registered adapter without reading the head, and a request for an unregistered format SHALL fail and name every registered format. No input SHALL fall back to a parser of another format.
 
 #### Scenario: Each registered format
 
@@ -97,7 +97,7 @@ The module SHALL choose a session adapter from the head of a log, from a closed 
 
 #### Scenario: An unknown format
 
-- **WHEN** a log of no registered format is imported, or an unregistered format id is requested
+- **WHEN** a log of no registered format is imported without a named format, or an unregistered format id is requested
 - **THEN** the import fails with a session import error and writes nothing, and the lookup names every registered format
 
 ### Requirement: The detection head holds whole lines of a regular file
