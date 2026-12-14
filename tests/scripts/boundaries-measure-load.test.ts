@@ -309,7 +309,29 @@ describe("new load points and dynamic importers", () => {
   });
 });
 
-/** Run git in `root` with its own identity and no configuration of the user. */
+/** The variables that make git read another repository than the directory's own. */
+const REPOSITORY_OVERRIDE_VARIABLES = [
+  "GIT_DIR",
+  "GIT_WORK_TREE",
+  "GIT_COMMON_DIR",
+  "GIT_INDEX_FILE",
+];
+
+/** The parent's environment without the user's git configuration and without {@link REPOSITORY_OVERRIDE_VARIABLES}. */
+function fixtureGitEnv(): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    GIT_CONFIG_GLOBAL: "/dev/null",
+    GIT_CONFIG_NOSYSTEM: "1",
+  };
+  for (const name of REPOSITORY_OVERRIDE_VARIABLES) delete env[name];
+  return env;
+}
+
+/**
+ * Run git in `root` with its own identity, no configuration of the user
+ * and no inherited variable that points it at another repository.
+ */
 function git(root: string, args: ReadonlyArray<string>): void {
   const result = spawnSync(
     "git",
@@ -322,10 +344,7 @@ function git(root: string, args: ReadonlyArray<string>): void {
       "commit.gpgsign=false",
       ...args,
     ],
-    {
-      cwd: root,
-      env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" },
-    },
+    { cwd: root, env: fixtureGitEnv() },
   );
   if (result.status !== 0) throw new Error(`git ${args.join(" ")}: ${result.stderr}`);
 }
