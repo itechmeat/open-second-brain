@@ -31,7 +31,7 @@ import { statSync } from "node:fs";
 import { join } from "node:path";
 
 import { installRecordPathOf, installedVerdict } from "../../src/core/install/installed-version.ts";
-import { sharedOutdatedSessionNotice } from "../../src/mcp/shared/handed-over.ts";
+import { sharedOutdatedSessionNotice } from "../../src/core/serving/shared/handed-over.ts";
 import { installOrigin } from "../../src/core/install/origin.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../../src/core/version.ts";
 import {
@@ -108,7 +108,7 @@ export function sessionStartOutdatedLine(payload: { readonly cwd?: unknown }): s
 /**
  * The line the session start prints for a session whose MCP server is a
  * shared process of an older version that handed over at an update and
- * still serves it (`src/mcp/shared/handed-over.ts`): once per session, when
+ * still serves it (`src/core/serving/shared/handed-over.ts`): once per session, when
  * the hook's own code is current (an outdated hook says so itself). The
  * session is matched by its stamp: `OPEN_SECOND_BRAIN_SESSION_ID`, else the
  * payload's `session_id`. Never throws; `null` when there is nothing to say.

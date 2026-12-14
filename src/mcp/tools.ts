@@ -14,7 +14,12 @@
  * scope filtering.
  */
 
-import { TOOL_SCOPE, TOOL_SCOPES, type ToolScope } from "../core/serving/index.ts";
+import {
+  type RuntimeCapabilityWindow,
+  TOOL_SCOPE,
+  TOOL_SCOPES,
+  type ToolScope,
+} from "../core/serving/index.ts";
 import { callerEnv } from "../core/runtime/connection-context.ts";
 import { ConfigReadError, discoverConfig } from "../core/config.ts";
 import { redactConfigMapping } from "../core/egress/guard.ts";
@@ -34,7 +39,13 @@ import { buildSearchStatusBlock } from "./search-tools.ts";
 import { buildStoreStatusBlock } from "../core/store/store-status.ts";
 import { storeStatusForCaller } from "./brain/device-path.ts";
 import { TOOL_HYDRATE_NAME } from "./hydrate-tool.ts";
-import { composeTools, instantiateTable, writerSet, writerTools } from "./registrations/compose.ts";
+import {
+  composeTools,
+  instantiateTable,
+  windowTools,
+  writerSet,
+  writerTools,
+} from "./registrations/compose.ts";
 import { TOOL_OWNERS } from "./registrations/owners.ts";
 import { normalizeAgentArgument, PLACEHOLDER_AGENT_VALUES } from "../core/agent-identity.ts";
 import { vaultRelative } from "../core/path-safety.ts";
@@ -487,7 +498,8 @@ export { REMOVED_TOOLS };
 // see `docs/plans/2026-05-20-v0.10.10-design.md` §12. Membership is
 // registered with each tool (`writer`).
 const TOOL_REGISTRATIONS = TOOL_OWNERS.flat();
-const WRITER_TOOL_NAMES: ReadonlySet<string> = new Set(writerSet(TOOL_REGISTRATIONS));
+const WRITER_SET: ReadonlyArray<string> = writerSet(TOOL_REGISTRATIONS);
+const WRITER_TOOL_NAMES: ReadonlySet<string> = new Set(WRITER_SET);
 
 // First-pass surface of the two-pass catalog scope (Agent Surface
 // Suite): the always-available diagnostic, the writer set, and the
@@ -614,14 +626,45 @@ export function buildToolTable(scope: ToolScope = TOOL_SCOPE.full): ToolDefiniti
   );
 }
 
+/** A launch named a tool window that no tool registration carries. */
+export class UnknownToolWindowError extends Error {
+  constructor(registeredWindow: string) {
+    super(`no tool registration carries the tool window "${registeredWindow}"`);
+    this.name = "UnknownToolWindowError";
+  }
+}
+
+/**
+ * `window` with its registered window (the one a named profile narrows to,
+ * `core/serving/tool-profiles.ts`) replaced by the tools it allows: the
+ * always-loaded writer set followed by the window's additions, in the
+ * order the tool registrations give them. An explicit allow list keeps its
+ * place and only drops the name. A name no registration carries throws
+ * {@link UnknownToolWindowError} rather than serve the full surface.
+ */
+export function expandToolWindow(
+  window: RuntimeCapabilityWindow | undefined,
+): RuntimeCapabilityWindow | undefined {
+  if (window?.registeredWindow === undefined) return window;
+  const { registeredWindow, ...rest } = window;
+  const additions = windowTools(TOOL_REGISTRATIONS, registeredWindow);
+  if (additions.length === 0) throw new UnknownToolWindowError(registeredWindow);
+  if (rest.allowedTools !== undefined) return rest;
+  return { ...rest, allowedTools: [...WRITER_SET, ...additions] };
+}
+
 /**
  * The tool surface a launch advertises: the table of its scope narrowed by
- * its capability window. One operation for the server and for the probe of
- * `o2b mcp --probe`, so the command line binds the probe through this one
- * import and both count the same tools.
+ * its capability window, a registered window expanded first. One operation
+ * for the server and for the probe of `o2b mcp --probe`, so the command
+ * line binds the probe through this one import and both count the same
+ * tools.
  */
 export function evaluateToolSurface(context: RuntimeCapabilityContext): ToolCapabilityEvaluation {
-  return evaluateToolCapabilities(buildToolTable(context.scope), context);
+  return evaluateToolCapabilities(buildToolTable(context.scope), {
+    ...context,
+    window: expandToolWindow(context.window),
+  });
 }
 
 export function findTool(tools: ReadonlyArray<ToolDefinition>, name: string): ToolDefinition {

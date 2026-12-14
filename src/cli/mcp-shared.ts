@@ -23,7 +23,7 @@ import { fileURLToPath } from "node:url";
 import { defaultConfigPath, resolveMcpSharedIdleExitS } from "../core/config.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../core/version.ts";
 import { parseFlags } from "./argparse.ts";
-import { controlRequest } from "../mcp/shared/control.ts";
+import { controlRequest } from "../core/serving/shared/control.ts";
 
 export { privateFolder };
 
@@ -93,7 +93,7 @@ export async function runSharedProcess(opts: RunSharedOptions): Promise<number> 
     log(`server: ${paths.dir} is not a folder only this user can enter; not serving`);
     return 2;
   }
-  const { takeSharedLock } = await import("../mcp/shared/lock.ts");
+  const { takeSharedLock } = await import("../core/serving/shared/lock.ts");
   let lock = await takeSharedLock(paths.lock);
   if (lock === "held" && opts.takeOver) {
     const answer = await control(paths.socket, { o2b_control: "handover" });
@@ -132,11 +132,11 @@ export async function runSharedProcess(opts: RunSharedOptions): Promise<number> 
     const faults = installMcpFaultGuard();
     try {
       const { loadMcpAssembly, resolveMcpLaunch } = await import("./dispatch.ts");
-      const { startSharedServer } = await import("../mcp/shared/server.ts");
+      const { startSharedServer } = await import("../core/serving/shared/server.ts");
       const { installMcpSignalDrain } = await import("./mcp-drain.ts");
       const { setOriginChannel, ORIGIN_CHANNEL } = await import("../core/origin-channel.ts");
       const { pulseWatchModule, WatchModuleConfigError } =
-        await import("../mcp/shared/watch-module.ts");
+        await import("../core/serving/shared/watch-module.ts");
       setOriginChannel(ORIGIN_CHANNEL.mcpTool);
       const ownEnv = { ...process.env };
       const idleExitS = resolveMcpSharedIdleExitS(configPath, (raw) =>

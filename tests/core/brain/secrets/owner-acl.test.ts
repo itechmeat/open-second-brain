@@ -27,7 +27,7 @@ import {
   parseWhoamiUser,
   restrictToOwner,
   system32Tool,
-} from "../../../../src/core/brain/secrets/owner-acl.ts";
+} from "../../../../src/core/runtime/owner-acl.ts";
 import { loadOrCreateKey } from "../../../../src/core/brain/secrets/crypto.ts";
 import { wrapKeyfile } from "../../../../src/core/brain/secrets/envelope.ts";
 import {

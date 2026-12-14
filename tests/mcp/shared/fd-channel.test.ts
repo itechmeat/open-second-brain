@@ -1,5 +1,5 @@
 /**
- * The descriptor channel (`src/mcp/shared/fd-channel.ts`): a connection the
+ * The descriptor channel (`src/core/serving/shared/fd-channel.ts`): a connection the
  * shared MCP process accepted is served as a plain descriptor, so an idle
  * open session does not wake the process, and it carries bytes exactly as a
  * socket does: large frames under backpressure, a half-close each way, a
@@ -20,8 +20,8 @@ import {
   socketDescriptor,
   takeOverSocket,
   type ConnectionChannel,
-} from "../../../src/mcp/shared/fd-channel.ts";
-import { loadLibc } from "../../../src/mcp/shared/libc.ts";
+} from "../../../src/core/serving/shared/fd-channel.ts";
+import { loadLibc } from "../../../src/core/serving/shared/libc.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 
 const mkTemp = tempDirs();
@@ -65,6 +65,32 @@ function dial(path: string): Promise<Socket> {
     socket.once("connect", () => ready(socket));
     socket.once("error", fail);
   });
+}
+
+/** How often, and how far apart, a child's socket is dialed before it listens. */
+const LISTEN_ATTEMPTS = 200;
+const LISTEN_POLL_MS = 25;
+/** What a dial meets before the child listens: no path yet, or a path from `bind()` before `listen()`. */
+const NOT_YET_LISTENING = new Set(["ENOENT", "ECONNREFUSED"]);
+
+/**
+ * A connection to a child's socket once the child listens. The path exists
+ * from the child's `bind()`, and a dial before its `listen()` is refused, so
+ * readiness is a dial that connects, never the path alone. Any other error,
+ * or the last attempt's, is thrown as it is.
+ */
+async function dialWhenListening(path: string): Promise<Socket> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      // oxlint-disable-next-line no-await-in-loop -- one attempt at a time
+      return await dial(path);
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code ?? "";
+      if (attempt >= LISTEN_ATTEMPTS || !NOT_YET_LISTENING.has(code)) throw error;
+    }
+    // oxlint-disable-next-line no-await-in-loop -- waiting for the child's listen()
+    await Bun.sleep(LISTEN_POLL_MS);
+  }
 }
 
 /** Everything the peer sends until its end of file. */
@@ -306,11 +332,7 @@ async function wakesWith(mode: "descriptor" | "socket"): Promise<number> {
     stderr: "pipe",
   });
   children.push(child);
-  for (let i = 0; i < 200 && !existsSync(path); i += 1) {
-    // oxlint-disable-next-line no-await-in-loop -- waiting for the child's socket
-    await Bun.sleep(25);
-  }
-  const peer = await dial(path);
+  const peer = await dialWhenListening(path);
   const first = await new Promise<string>((done) =>
     peer.once("data", (c: Buffer) => done(c.toString())),
   );

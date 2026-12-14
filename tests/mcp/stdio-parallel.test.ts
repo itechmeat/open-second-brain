@@ -7,7 +7,7 @@
  * {@link STDIO_READ_CONCURRENCY} in flight, and runs every write alone:
  * a write waits for the reads already in flight to settle, and no new
  * line is read while a write is running (writes kept exclusive on the
- * stdio transport; see `src/mcp/stdio.ts`).
+ * stdio transport; see `src/core/serving/stdio.ts`).
  *
  * The fixture is the real `serveStdio` over a real PassThrough pair
  * (the pattern from `progress-token.test.ts`), dispatching against a
@@ -26,8 +26,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
 
-import { serveStdio, STDIO_READ_CONCURRENCY } from "../../src/mcp/stdio.ts";
-import { RequestDrain } from "../../src/mcp/drain.ts";
+import { serveStdio, STDIO_READ_CONCURRENCY } from "../../src/core/serving/stdio.ts";
+import { RequestDrain } from "../../src/core/serving/drain.ts";
 import { MCPServer, type JsonRpcRequest, type JsonRpcResponse } from "../../src/mcp/server.ts";
 import { INTERNAL_ERROR, JSONRPC_VERSION, PROTOCOL_VERSION } from "../../src/mcp/protocol.ts";
 import { bootstrapBrain } from "../../src/core/brain/init.ts";

@@ -1,7 +1,7 @@
 /**
  * SIGTERM and SIGINT reach a running MCP server.
  *
- * `src/mcp/drain.ts` knows how to wait for in-flight requests and knows
+ * `src/core/serving/drain.ts` knows how to wait for in-flight requests and knows
  * nothing about signals; `src/cli/interrupt.ts` owns this project's
  * signal vocabulary - `SIGINT_EXIT = 130`, `SIGTERM_EXIT = 143` - and
  * knows nothing about transports. This module is the ten lines that join

@@ -188,7 +188,7 @@ async function runAsSharedProcess(
     }
   }
   // The shared process's lock is a `flock` through the C library.
-  const { loadLibc } = await import("../../../mcp/shared/libc.ts");
+  const { loadLibc } = await import("../../../core/serving/shared/libc.ts");
   if ((await loadLibc()) === null) return null;
   ok(`pulse watch: runs in the shared MCP process (socket ${paths.socket}); press Ctrl+C to stop`);
   return await runSharedProcess({

@@ -1,0 +1,69 @@
+{
+  "until": "no source file, test or open pull request imports the old path",
+  "moves": [
+    {
+      "from": "src/mcp/shared/lock.ts",
+      "to": "src/core/serving/shared/lock.ts"
+    },
+    {
+      "from": "src/mcp/shared/libc.ts",
+      "to": "src/core/serving/shared/libc.ts"
+    },
+    {
+      "from": "src/mcp/shared/control.ts",
+      "to": "src/core/serving/shared/control.ts"
+    },
+    {
+      "from": "src/mcp/shared/handed-over.ts",
+      "to": "src/core/serving/shared/handed-over.ts"
+    },
+    {
+      "from": "src/mcp/shared/watch-module.ts",
+      "to": "src/core/serving/shared/watch-module.ts"
+    },
+    {
+      "from": "src/mcp/shared/launch.ts",
+      "to": "src/core/serving/shared/launch.ts"
+    },
+    {
+      "from": "src/mcp/shared/server.ts",
+      "to": "src/core/serving/shared/server.ts"
+    },
+    {
+      "from": "src/mcp/shared/fd-channel.ts",
+      "to": "src/core/serving/shared/fd-channel.ts"
+    },
+    {
+      "from": "src/mcp/shared/protocol.ts",
+      "to": "src/core/serving/shared/protocol.ts"
+    },
+    {
+      "from": "src/mcp/token-source.ts",
+      "to": "src/core/serving/token-source.ts"
+    },
+    {
+      "from": "src/mcp/stdio.ts",
+      "to": "src/core/serving/stdio.ts"
+    },
+    {
+      "from": "src/mcp/http.ts",
+      "to": "src/core/serving/http.ts"
+    },
+    {
+      "from": "src/mcp/drain.ts",
+      "to": "src/core/serving/drain.ts"
+    },
+    {
+      "from": "src/core/state/migrate.ts",
+      "to": "src/core/store-migration/state-migrate.ts"
+    },
+    {
+      "from": "src/core/brain/secrets/owner-acl.ts",
+      "to": "src/core/runtime/owner-acl.ts"
+    },
+    {
+      "from": "src/core/brain/health/edit-history.ts",
+      "to": "src/core/brain/lifecycle/edit-history.ts"
+    }
+  ]
+}

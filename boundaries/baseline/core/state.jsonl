@@ -1,2 +1,0 @@
-{"rule":"C2","file":"src/core/state/migrate.ts","count":1}
-{"rule":"D1","file":"src/core/state/migrate.ts","target":"src/core/integrity/digest.ts"}

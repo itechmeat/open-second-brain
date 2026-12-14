@@ -25,7 +25,7 @@ import {
   PROCESS_PRIVATE_ENV,
   PROCESS_WIDE_ENV,
   PROCESS_WIDE_ENV_PREFIXES,
-} from "../../../src/mcp/shared/protocol.ts";
+} from "../../../src/core/serving/shared/protocol.ts";
 import { lexCode } from "../../helpers/source-lexer.ts";
 
 /** Raw `process.env` reads per file (code only, comments and strings excluded). */
@@ -63,7 +63,7 @@ const RAW_ENV_READS: Readonly<Record<string, number>> = {
   "src/core/brain/safeguard.ts": 1,
   "src/core/brain/secrets/envelope.ts": 2,
   "src/core/brain/secrets/exec.ts": 1,
-  "src/core/brain/secrets/owner-acl.ts": 1,
+  "src/core/runtime/owner-acl.ts": 1,
   "src/core/brain/session-lifecycle.ts": 1,
   "src/core/brain/sessions/discover.ts": 2,
   "src/core/brain/snapshot.ts": 5,
@@ -122,8 +122,8 @@ const RAW_ENV_READS: Readonly<Record<string, number>> = {
   // the suite's preload (its entry file, NODE_ENV and the preload's mark).
   "src/core/store/test-isolation.ts": 2,
   "src/core/view/target.ts": 2,
-  "src/mcp/http.ts": 2,
-  "src/mcp/stdio.ts": 1,
+  "src/core/serving/http.ts": 2,
+  "src/core/serving/stdio.ts": 1,
 };
 
 /** Raw `process.cwd()` reads per file: all three are outside the MCP serving path (doctor and install probes run from the CLI). */

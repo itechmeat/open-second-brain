@@ -273,7 +273,7 @@ async function main(): Promise<void> {
     // session start, before the vault is resolved, alone with no vault.
     // When the hook's code is current but the session's shared MCP process
     // is an older one that handed over at an update, that session is told
-    // once instead (`src/mcp/shared/handed-over.ts`).
+    // once instead (`src/core/serving/shared/handed-over.ts`).
     const outdatedLine =
       hookEventName === "SessionStart"
         ? (sessionStartOutdatedLine(payload) ?? (await sessionStartSharedOutdatedLine(payload)))

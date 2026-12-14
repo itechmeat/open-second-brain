@@ -11,8 +11,8 @@ import { describe, expect, test } from "bun:test";
 import { TransportAssemblyMissingError } from "../../src/core/serving/index.ts";
 import * as mcp from "../../src/mcp/index.ts";
 import { MCP_ASSEMBLY } from "../../src/mcp/server.ts";
-import { serveStdioFromString } from "../../src/mcp/stdio.ts";
-import { startHttp } from "../../src/mcp/http.ts";
+import { serveStdioFromString } from "../../src/core/serving/stdio.ts";
+import { startHttp } from "../../src/core/serving/http.ts";
 
 const INITIALIZE = JSON.stringify({
   jsonrpc: "2.0",

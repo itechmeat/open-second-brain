@@ -32,7 +32,7 @@ import { existsSync } from "node:fs";
 import { isPrivatePageFile } from "../store/dual-write-records.ts";
 
 import { computeContentHash } from "./content-hash.ts";
-import { appendEditHistory, type EditHistoryEntry } from "./health/edit-history.ts";
+import { appendEditHistory, type EditHistoryEntry } from "./lifecycle/edit-history.ts";
 import { appendPrefAudit, type PrefAuditSink } from "./pref-audit.ts";
 import { PREF_AUDIT_OP } from "./types.ts";
 import { preferencePathOf, validateSlug } from "./paths.ts";

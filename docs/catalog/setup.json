@@ -192,7 +192,7 @@
         "docs/mcp.md#run-from-the-cli",
         "docs/mcp.md#runtime-capability-window"
       ],
-      "code": ["src/mcp/server.ts", "src/mcp/profiles.ts", "src/mcp/http.ts"],
+      "code": ["src/mcp/server.ts", "src/mcp/profiles.ts", "src/core/serving/http.ts"],
       "keywords": [
         "mcp server",
         "model context protocol",
@@ -278,9 +278,9 @@
         "docs/architecture.md#brain-layer"
       ],
       "code": [
-        "src/mcp/shared/server.ts",
+        "src/core/serving/shared/server.ts",
         "native/forward/o2b-forward.c",
-        "src/mcp/shared/watch-module.ts"
+        "src/core/serving/shared/watch-module.ts"
       ],
       "keywords": [
         "daemon",

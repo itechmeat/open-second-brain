@@ -8,6 +8,15 @@
 /** The tool window of one launch: allowed, disabled and the most tools. */
 export interface RuntimeCapabilityWindow {
   readonly allowedTools?: ReadonlyArray<string>;
+  /**
+   * The name of a window the MCP tool registrations define, which a named
+   * profile narrows to (`./tool-profiles.ts`). Read only when
+   * `allowedTools` is absent: the tool surface replaces it with the
+   * always-loaded writer set followed by the window's additions before the
+   * window is evaluated, and capability evaluation refuses a window that
+   * still carries it unexpanded.
+   */
+  readonly registeredWindow?: string;
   readonly disabledTools?: ReadonlyArray<string>;
   readonly maxTools?: number;
 }
@@ -16,7 +25,7 @@ export interface RuntimeCapabilityWindow {
  * The process-level fault counts a served transport reports on `/health`.
  *
  * Filled by a getter the CLI injects (`ServeHttpOptions.faultCounts` of
- * `src/mcp/http.ts`): the guard that counts them is process-global and
+ * `src/core/serving/http.ts`): the guard that counts them is process-global and
  * lives in `src/cli/mcp-fault-guard.ts`.
  */
 export interface McpFaultCounts {

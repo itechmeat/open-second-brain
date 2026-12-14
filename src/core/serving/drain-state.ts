@@ -1,6 +1,6 @@
 /**
  * What a draining transport reports, shared by the MCP transports that
- * keep the in-flight register (`src/mcp/drain.ts`) and the command line
+ * keep the in-flight register (`src/core/serving/drain.ts`) and the command line
  * that names abandoned requests at shutdown (`src/cli/mcp-drain.ts`): the
  * drain states, the outcome and its one-line description. Counts and
  * results only; no transport, signal or timer.

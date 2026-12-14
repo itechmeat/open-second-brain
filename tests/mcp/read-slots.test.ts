@@ -1,13 +1,17 @@
 /**
  * The process-wide read slots of the shared MCP process (`ReadSlots`,
- * `src/mcp/stdio.ts`): at most the limit taken at once, a waiting read
+ * `src/core/serving/stdio.ts`): at most the limit taken at once, a waiting read
  * gets a released slot in arrival order, and a release given twice frees
  * one slot only.
  */
 
 import { describe, expect, test } from "bun:test";
 
-import { ReadSlots, SHARED_READ_CONCURRENCY, STDIO_READ_CONCURRENCY } from "../../src/mcp/stdio.ts";
+import {
+  ReadSlots,
+  SHARED_READ_CONCURRENCY,
+  STDIO_READ_CONCURRENCY,
+} from "../../src/core/serving/stdio.ts";
 
 describe("read slots", () => {
   test("the shared cap is above one connection's and below two sessions' sum plus one", () => {

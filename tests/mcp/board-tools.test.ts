@@ -45,7 +45,7 @@ import {
   BOARD_TOOLS,
   serializeBoardAnswer,
 } from "../../src/mcp/brain/board-tools.ts";
-import { httpBindReach } from "../../src/mcp/http.ts";
+import { httpBindReach } from "../../src/core/serving/http.ts";
 import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { INVALID_PARAMS, MCPError } from "../../src/mcp/protocol.ts";
 import { auditSchemaCompleteness, auditToolDescriptions } from "../../src/mcp/registry-guard.ts";

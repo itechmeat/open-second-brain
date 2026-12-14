@@ -21,9 +21,15 @@ import { SHARED_CODE_ROOT } from "../../src/cli/mcp-shared.ts";
 import { sharedUpdateStep } from "../../src/cli/shared-update.ts";
 import { SERVER_VERSION } from "../../src/mcp/protocol.ts";
 import type { MCPServer } from "../../src/mcp/server.ts";
-import { takeSharedLock, type SharedLock } from "../../src/mcp/shared/lock.ts";
-import { startSharedServer, type SharedServerHandle } from "../../src/mcp/shared/server.ts";
-import type { SharedWatchModule, WatchModuleState } from "../../src/mcp/shared/watch-module.ts";
+import { takeSharedLock, type SharedLock } from "../../src/core/serving/shared/lock.ts";
+import {
+  startSharedServer,
+  type SharedServerHandle,
+} from "../../src/core/serving/shared/server.ts";
+import type {
+  SharedWatchModule,
+  WatchModuleState,
+} from "../../src/core/serving/shared/watch-module.ts";
 import { helloFor, openShared, type SharedTestClient } from "../helpers/shared-client.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 import { MCP_ASSEMBLY } from "../../src/mcp/server.ts";

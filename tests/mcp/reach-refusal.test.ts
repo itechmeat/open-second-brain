@@ -21,7 +21,7 @@ import { join } from "node:path";
 import { PassThrough } from "node:stream";
 
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
-import { httpBindReach, startHttp } from "../../src/mcp/http.ts";
+import { httpBindReach, startHttp } from "../../src/core/serving/http.ts";
 import { MCPError } from "../../src/mcp/protocol.ts";
 import {
   REACH_REFUSAL,
@@ -30,7 +30,7 @@ import {
   findCallerSuppliedReach,
 } from "../../src/mcp/reach-refusal.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
-import { STDIO_TRANSPORT_REACH, serveStdio } from "../../src/mcp/stdio.ts";
+import { STDIO_TRANSPORT_REACH, serveStdio } from "../../src/core/serving/stdio.ts";
 import { contextReach } from "../../src/mcp/tool-contract.ts";
 import type { ToolDefinition } from "../../src/mcp/tool-contract.ts";
 import { MCP_ASSEMBLY } from "../../src/mcp/server.ts";

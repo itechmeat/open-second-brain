@@ -10574,7 +10574,7 @@ var init_layout = __esm(() => {
   STORE_IDS = new Map;
 });
 
-// src/core/brain/secrets/owner-acl.ts
+// src/core/runtime/owner-acl.ts
 import { spawnSync as spawnSync2 } from "node:child_process";
 import { resolve as resolve15, win32 as win323 } from "node:path";
 function system32Tool(name, env = process.env) {

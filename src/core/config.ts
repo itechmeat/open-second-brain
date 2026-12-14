@@ -2421,7 +2421,7 @@ export const MCP_SHARED_IDLE_EXIT_S = Object.freeze({ fallback: 600, min: 1, max
 export const MCP_SHARED_IDLE_EXIT_ENV = "OPEN_SECOND_BRAIN_MCP_SHARED_IDLE_EXIT_S";
 
 /**
- * How long the shared MCP process (`src/mcp/shared/server.ts`, behind the
+ * How long the shared MCP process (`src/core/serving/shared/server.ts`, behind the
  * `OPEN_SECOND_BRAIN_SHARED_SERVER` switch) stays up with no connection
  * before it exits by itself: the machine config key
  * `mcp_shared_idle_exit_s` (environment twin

@@ -14,7 +14,7 @@ import { join } from "node:path";
 
 import { brainDirs, preferenceHistoryPath } from "../../../src/core/brain/paths.ts";
 import { writePreferenceTxn } from "../../../src/core/brain/preference-txn.ts";
-import { readEditHistory } from "../../../src/core/brain/health/edit-history.ts";
+import { readEditHistory } from "../../../src/core/brain/lifecycle/edit-history.ts";
 import { BRAIN_PREFERENCE_STATUS } from "../../../src/core/brain/types.ts";
 
 let vault: string;

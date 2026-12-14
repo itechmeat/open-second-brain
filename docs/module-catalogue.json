@@ -932,10 +932,10 @@
       "hypothesis": false,
       "units": ["core/serving"],
       "groups": [],
-      "allow": ["core/graph"],
-      "intended": [
+      "allow": [
         "core/brain/secrets",
         "core/delivery",
+        "core/graph",
         "core/install",
         "core/machine",
         "core/paths",

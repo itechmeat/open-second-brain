@@ -25,7 +25,10 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { MIGRATION_MANIFEST_FILE, type MigrationPlan } from "../../src/core/state/migrate.ts";
+import {
+  MIGRATION_MANIFEST_FILE,
+  type MigrationPlan,
+} from "../../src/core/store-migration/state-migrate.ts";
 import { STATE_SURFACE_ID, STATE_SURFACES } from "../../src/core/state/surfaces.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";

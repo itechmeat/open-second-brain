@@ -49,7 +49,7 @@ import {
 } from "node:fs";
 import { basename, dirname, join, relative, sep } from "node:path";
 
-import { restrictToOwner } from "../brain/secrets/owner-acl.ts";
+import { restrictToOwner } from "../runtime/owner-acl.ts";
 
 /** Folder beside an adoption target holding files that met a different live copy. */
 export const ADOPT_CONFLICTS_DIR = "adopt-conflicts";

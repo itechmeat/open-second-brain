@@ -27,7 +27,7 @@ import {
   StateMigrationError,
   type MigrationPlan,
   type RollbackPlan,
-} from "../core/state/migrate.ts";
+} from "../core/store-migration/state-migrate.ts";
 import { inventoryStateSurfaces, renderStateInventory } from "../core/state/surfaces.ts";
 import { parseFlags } from "./argparse.ts";
 import { readSingleLine } from "./brain/rollback-prompt.ts";

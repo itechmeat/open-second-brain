@@ -27,7 +27,7 @@ import { existsSync, readdirSync, unlinkSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { compareVersions } from "../core/install/semver.ts";
-import { handedOverProcesses } from "../mcp/shared/handed-over.ts";
+import { handedOverProcesses } from "../core/serving/shared/handed-over.ts";
 import { control, privateFolder, SHARED_CODE_ROOT } from "./mcp-shared.ts";
 
 /** One shared process the step found, and what it did. */
@@ -81,7 +81,7 @@ export interface SharedUpdateInput {
  * no process takes a lock that is then removed under it.
  */
 async function holdIdleKey(lockPath: string, startPath: string): Promise<(() => void) | null> {
-  const { takeExistingSharedLock } = await import("../mcp/shared/lock.ts");
+  const { takeExistingSharedLock } = await import("../core/serving/shared/lock.ts");
   const lock = await takeExistingSharedLock(lockPath);
   if (lock === "held" || lock === "unavailable") return null;
   const start = await takeExistingSharedLock(startPath);

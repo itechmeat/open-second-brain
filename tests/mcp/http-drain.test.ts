@@ -27,8 +27,8 @@ import { join } from "node:path";
 
 import { installMcpSignalDrain } from "../../src/cli/mcp-drain.ts";
 import { EXIT_TERMINATED } from "../../src/cli/interrupt.ts";
-import { DEFAULT_DRAIN_DEADLINE_MS, resolveDrainDeadlineMs } from "../../src/mcp/drain.ts";
-import { startHttp, type HttpServerHandle } from "../../src/mcp/http.ts";
+import { DEFAULT_DRAIN_DEADLINE_MS, resolveDrainDeadlineMs } from "../../src/core/serving/drain.ts";
+import { startHttp, type HttpServerHandle } from "../../src/core/serving/http.ts";
 import { MCP_ASSEMBLY } from "../../src/mcp/server.ts";
 
 const temps: string[] = [];

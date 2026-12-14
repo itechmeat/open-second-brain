@@ -38,7 +38,7 @@ import {
 import { dirname, join } from "node:path";
 
 import { deviceTokenStorePath } from "../brain/secrets/device-token-path.ts";
-import { restrictToOwner } from "../brain/secrets/owner-acl.ts";
+import { restrictToOwner } from "../runtime/owner-acl.ts";
 import { tokenStorePath } from "../brain/secrets/store.ts";
 import { discoverConfig, privateConfigMode } from "../config.ts";
 import { atomicWriteFileSync, renameWithRetry } from "../fs-atomic.ts";

@@ -16,7 +16,7 @@
  *    socket path from the code root, the version, the machine config file the
  *    session reads (--config, else OPEN_SECOND_BRAIN_CONFIG, else the
  *    XDG_CONFIG_HOME or HOME default) and HOME (64-bit FNV-1a; the TypeScript
- *    twin is src/mcp/shared/protocol.ts, a test holds them equal).
+ *    twin is src/core/serving/shared-socket.ts, a test holds them equal).
  *    The socket folder is $XDG_RUNTIME_DIR/open-second-brain, else
  *    $TMPDIR/open-second-brain-<uid>; it must be a real folder of this user
  *    with mode 0700, or the session runs as a process of its own.
@@ -74,7 +74,7 @@ extern char **environ;
 
 /*
  * Variables that name one session, its agent or its secret, never the shared
- * process (SHARED_SESSION_ONLY_ENV in src/mcp/shared/protocol.ts; a test holds
+ * process (SHARED_SESSION_ONLY_ENV in src/core/runtime/session-only-env.ts; a test holds
  * the two lists equal): removed from the environment the shared process starts
  * with, so the first session's identity is not the process's own.
  */
@@ -263,7 +263,7 @@ static size_t trimmed_len(const char *s) {
 
 /*
  * The machine config this launcher reads, by the plain rules the TypeScript
- * twin `configForKey` (src/mcp/shared/protocol.ts) states: --config, else
+ * twin `configForKey` (src/core/serving/shared-socket.ts) states: --config, else
  * OPEN_SECOND_BRAIN_CONFIG (a leading ~/ against HOME), else
  * $XDG_CONFIG_HOME/open-second-brain/config.yaml, else
  * $HOME/.config/open-second-brain/config.yaml.
@@ -408,7 +408,7 @@ static void start_shared(void) {
   }
   args[i] = NULL;
   /* The runtime's repeating heap timer off (SHARED_GC_TIMER_ENV in
-     src/mcp/shared/protocol.ts): an idle shared process then barely wakes. */
+     src/core/serving/shared-socket.ts): an idle shared process then barely wakes. */
   setenv("BUN_GC_TIMER_DISABLE", "1", 1);
   execvp(g_bun, args);
   _exit(127);

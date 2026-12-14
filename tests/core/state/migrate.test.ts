@@ -54,7 +54,7 @@ import {
   ROLLBACK_REFUSAL,
   StateMigrationError,
   type MigrationPlan,
-} from "../../../src/core/state/migrate.ts";
+} from "../../../src/core/store-migration/state-migrate.ts";
 import { STATE_SURFACE_ID, STATE_SURFACES } from "../../../src/core/state/surfaces.ts";
 import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../../helpers/platform.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";

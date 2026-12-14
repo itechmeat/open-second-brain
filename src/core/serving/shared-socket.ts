@@ -1,6 +1,6 @@
 /**
  * Where the shared MCP process listens and the switches that start it,
- * read alike by the process (`src/mcp/shared/server.ts`), the stdio
+ * read alike by the process (`src/core/serving/shared/server.ts`), the stdio
  * forwarder (`native/forward/o2b-forward.c`, which repeats the key in C)
  * and the command line that starts, inspects, updates and stops it.
  *

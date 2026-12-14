@@ -30,7 +30,10 @@ import { writePreferencePageText } from "../../../src/core/brain/preference-page
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { appendApplyEvidence } from "../../../src/core/brain/apply-evidence.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
-import { appendEditHistory, readEditHistory } from "../../../src/core/brain/health/edit-history.ts";
+import {
+  appendEditHistory,
+  readEditHistory,
+} from "../../../src/core/brain/lifecycle/edit-history.ts";
 import { writeSignal } from "../../../src/core/brain/signal.ts";
 import { routeSignalState } from "../../../src/core/brain/signal-state.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";

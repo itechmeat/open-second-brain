@@ -57,7 +57,7 @@ import {
   wrapKeyfile,
   heldKeyOrRefusal,
 } from "../../brain/secrets/envelope.ts";
-import { restrictToOwner } from "../secrets/owner-acl.ts";
+import { restrictToOwner } from "../../runtime/owner-acl.ts";
 import { resolveNamedSecret } from "../../secret-resolver.ts";
 import { WRITE_LANE } from "../freeze-marker.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";

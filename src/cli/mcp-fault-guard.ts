@@ -36,7 +36,7 @@
  * and the probe, where a crash SHOULD be loud. Only the two served
  * transports of `o2b mcp` install it, and they release it before the verb
  * returns, so the top-level `main().catch` still fails loudly once the
- * server has stopped. `src/mcp/http.ts` reads the counts through a getter
+ * server has stopped. `src/core/serving/http.ts` reads the counts through a getter
  * the CLI injects, so `src/mcp` imports nothing from here.
  *
  * `process.on` rather than `once`: with `once`, a second rejection would

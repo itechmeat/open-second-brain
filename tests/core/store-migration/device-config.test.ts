@@ -18,7 +18,7 @@ import { tokenStorePath } from "../../../src/core/brain/secrets/store.ts";
 import { readBrainSettingsFromStore } from "../../../src/core/brain/policy/settings-source.ts";
 import { runMigration } from "../../../src/core/store-migration/migrate.ts";
 import { rollback } from "../../../src/core/store-migration/outcome.ts";
-import { deviceTokenStorePath, resolveMcpToken } from "../../../src/mcp/token-source.ts";
+import { deviceTokenStorePath, resolveMcpToken } from "../../../src/core/serving/token-source.ts";
 import { makeFleet, type Fleet } from "./fixtures/fleet.ts";
 
 const FAST = { settleMs: 0 } as const;

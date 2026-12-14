@@ -26,7 +26,7 @@ import { join, resolve } from "node:path";
 import type { CheckResult } from "../core/types.ts";
 import { compareVersions } from "../core/install/semver.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../core/version.ts";
-import { handedOverProcesses } from "../mcp/shared/handed-over.ts";
+import { handedOverProcesses } from "../core/serving/shared/handed-over.ts";
 import { control, privateFolder, SHARED_CODE_ROOT } from "./mcp-shared.ts";
 
 /** The forwarder binary of this platform in `root`, or `null` for a platform with none. */
@@ -128,7 +128,7 @@ export async function checkSharedMcp(input: SharedDoctorInput): Promise<CheckRes
   // (`o2b update` clears them), never a fault.
   const stale: string[] = [];
   if (folder) {
-    const { takeExistingSharedLock } = await import("../mcp/shared/lock.ts");
+    const { takeExistingSharedLock } = await import("../core/serving/shared/lock.ts");
     for (const name of readdirSync(dir).toSorted()) {
       const aside = HANDED_OVER_SOCKET_NAME.exec(name);
       if (aside !== null) {

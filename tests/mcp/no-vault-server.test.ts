@@ -23,7 +23,7 @@ import {
   deviceTokenStorePath,
   hasAnyMcpToken,
   resolveMcpToken,
-} from "../../src/mcp/token-source.ts";
+} from "../../src/core/serving/token-source.ts";
 
 let parent: string;
 let configPath: string;

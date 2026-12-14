@@ -25,7 +25,7 @@ import {
   MCPErrorDataArrayError,
 } from "../../src/mcp/protocol.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
-import { serveStdioFromString } from "../../src/mcp/stdio.ts";
+import { serveStdioFromString } from "../../src/core/serving/stdio.ts";
 import { TOOL_ERROR_META_KEY, TOOL_ERROR_SCHEMA } from "../../src/mcp/tool-error-codes.ts";
 import { readRpcErrorCode, readToolErrorCode } from "../helpers/tool-error-envelope.ts";
 import { MCP_ASSEMBLY } from "../../src/mcp/server.ts";

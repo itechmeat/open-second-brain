@@ -30,7 +30,7 @@ import {
 import { dirname, join } from "node:path";
 
 import { heldKeyOrRefusal, isEnvelopeBytes } from "./envelope.ts";
-import { restrictToOwner } from "./owner-acl.ts";
+import { restrictToOwner } from "../../runtime/owner-acl.ts";
 
 /**
  * The per-value cipher is re-exported from the leaf `value-cipher.ts` so

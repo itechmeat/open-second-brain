@@ -15,8 +15,11 @@ import { resolveMcpLaunch } from "../../src/cli/dispatch.ts";
 import { SHARED_CODE_ROOT } from "../../src/cli/mcp-shared.ts";
 import { checkSharedMcp, forwarderBinaryOf } from "../../src/cli/shared-doctor.ts";
 import { SERVER_VERSION } from "../../src/mcp/protocol.ts";
-import { takeSharedLock, type SharedLock } from "../../src/mcp/shared/lock.ts";
-import { startSharedServer, type SharedServerHandle } from "../../src/mcp/shared/server.ts";
+import { takeSharedLock, type SharedLock } from "../../src/core/serving/shared/lock.ts";
+import {
+  startSharedServer,
+  type SharedServerHandle,
+} from "../../src/core/serving/shared/server.ts";
 import { helloFor, openShared } from "../helpers/shared-client.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 import { MCP_ASSEMBLY } from "../../src/mcp/server.ts";

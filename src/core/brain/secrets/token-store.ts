@@ -40,7 +40,7 @@ import { SECRET_CUSTODY_AUDIT_DIR } from "../audit-dirs.ts";
 import { brainDirsForWrite } from "../paths.ts";
 import { isoSecond } from "../time.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
-import { restrictToOwner } from "./owner-acl.ts";
+import { restrictToOwner } from "../../runtime/owner-acl.ts";
 import { withLocalLock } from "../../store/local-lock.ts";
 import { isStoreOnly } from "../../store/store-only.ts";
 import { deviceTokenStorePath } from "./device-token-path.ts";
@@ -343,7 +343,7 @@ export function hasAnyAgentToken(vault: string, configPath?: string): boolean {
 /**
  * {@link hasAnyAgentToken} for the token file at `path`: the per-vault
  * file, or the device-config copy a server with no vault reads (design
- * D14 item 15, `src/mcp/token-source.ts`).
+ * D14 item 15, `src/core/serving/token-source.ts`).
  */
 export function hasAnyAgentTokenAt(path: string): boolean {
   return activeHashIndex(path).size > 0;
