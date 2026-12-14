@@ -18,7 +18,7 @@ const ANY_CLAIMS = "a module claims this file and the import uses its door";
  * `core/sessions` (domain, declared, fed by `core/feed` and the flat-root
  * group `sess-*.ts`), `core/web` (host), `core/later` and `core/user`
  * (domain), and `core/ghost` (domain, fed by `core/ghostfeed`, whose root
- * does not exist). `core/loose` is planned for no module.
+ * does not exist, with a C2 entry). `core/loose` is planned for no module.
  */
 const TREE: Readonly<Record<string, string>> = {
   "docs/module-catalogue.json": catalogue(
@@ -71,7 +71,7 @@ const TREE: Readonly<Record<string, string>> = {
   "src/core/loose/old.ts": shim("./l.ts"),
   "src/core/loose/u.ts": `import { open } from "../sessions/open.ts";\nexport const lu = open;\n`,
   "src/core/loose/v.ts": `import { open } from "../sessions/index.ts";\nexport const lv = open;\n`,
-  "src/core/ghostfeed/g.ts": `export const g = 1;\n`,
+  "src/core/ghostfeed/g.ts": `export const g = Number(process.env.G);\n`,
   "tests/s.test.ts": `import { secret } from "../src/core/sessions/open.ts";\nexport const t = secret;\n`,
   "scripts/dev.ts": `import { devOnly } from "../src/core/sessions/open.ts";\nexport const d = devOnly;\n`,
   "hooks/h.ts": `import { open } from "../src/core/sessions/open.ts";\nexport const hk = open;\n`,
@@ -178,10 +178,12 @@ describe("the listing of one module", () => {
     expect(listing.level).toEqual({ level: "declared", unmet: { "1": 2, "3": 8, "5": 1 } });
   });
 
-  test("a row whose root does not exist lists its planned files and no file", () => {
+  test("a row whose root does not exist lists its planned files, no file, and their entries", () => {
     const result = measure(ROOT, "--module", "core/ghost");
     expect(result.code).toBe(0);
-    expect(result.stdout).toBe("planned src/core/ghostfeed/g.ts\nlevel undeclared\n");
+    expect(result.stdout).toBe(
+      "planned src/core/ghostfeed/g.ts\ncarried C2 src/core/ghostfeed/g.ts\nlevel undeclared\n",
+    );
   });
 
   test("the listing writes nothing", () => {

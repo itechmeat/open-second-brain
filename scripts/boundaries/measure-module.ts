@@ -151,7 +151,7 @@ export function moduleListing(inputs: GateInputs, name: string): ListingResult {
   }
 
   const carried = storeEntries(inputs.store)
-    .filter((entry) => entry.file.startsWith(root))
+    .filter((entry) => entry.file.startsWith(root) || members.has(entry.file))
     .map((entry) =>
       entry.form === "edge"
         ? { rule: entry.rule, file: entry.file, target: entry.target }
