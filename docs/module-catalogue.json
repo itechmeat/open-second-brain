@@ -92,10 +92,16 @@
       "allow": ["core/paths"]
     },
     {
-      "name": "core/store",
+      "name": "core/store-engine",
       "layer": "storage",
       "tier": 2,
-      "units": ["core/store", "core/vault-adapter", "core/reliability", "core/state"],
+      "units": [
+        "core/store-engine",
+        "core/store",
+        "core/vault-adapter",
+        "core/reliability",
+        "core/state"
+      ],
       "groups": [
         "core/derived-store-guard.ts",
         "core/migration-gate.ts",
@@ -109,7 +115,7 @@
         "core/brain/vault-seed.ts"
       ],
       "hypothesis": true,
-      "allow": ["core/egress", "core/fs", "core/graph", "core/integrity", "core/paths", "core/text"]
+      "allow": ["core/fs", "core/integrity"]
     },
     {
       "name": "core/brain/policy",
@@ -134,7 +140,7 @@
         "core/brain/untrusted-source.ts"
       ],
       "hypothesis": false,
-      "allow": ["core/fs", "core/integrity", "core/paths", "core/store", "core/text"]
+      "allow": ["core/fs", "core/integrity", "core/paths", "core/store-engine", "core/text"]
     },
     {
       "name": "core/brain/secrets",
@@ -143,7 +149,14 @@
       "units": ["core/brain/secrets"],
       "groups": ["core/secret-*.ts"],
       "hypothesis": false,
-      "allow": ["core/egress", "core/fs", "core/integrity", "core/paths", "core/store", "core/text"]
+      "allow": [
+        "core/egress",
+        "core/fs",
+        "core/integrity",
+        "core/paths",
+        "core/store-engine",
+        "core/text"
+      ]
     },
     {
       "name": "core/audit",
@@ -176,7 +189,7 @@
         "core/graph",
         "core/integrity",
         "core/paths",
-        "core/store",
+        "core/store-engine",
         "core/text"
       ]
     },
@@ -228,7 +241,7 @@
         "core/graph",
         "core/integrity",
         "core/paths",
-        "core/store",
+        "core/store-engine",
         "core/text"
       ]
     },
@@ -268,7 +281,7 @@
         "core/graph",
         "core/integrity",
         "core/paths",
-        "core/store",
+        "core/store-engine",
         "core/text"
       ]
     },
@@ -309,7 +322,7 @@
         "core/integrity",
         "core/paths",
         "core/rules",
-        "core/store",
+        "core/store-engine",
         "core/text"
       ]
     },
@@ -344,7 +357,7 @@
         "core/integrity",
         "core/paths",
         "core/rules",
-        "core/store",
+        "core/store-engine",
         "core/text"
       ]
     },
@@ -366,7 +379,7 @@
         "core/paths",
         "core/rules",
         "core/sources",
-        "core/store"
+        "core/store-engine"
       ]
     },
     {
@@ -387,7 +400,7 @@
         "core/integrity",
         "core/paths",
         "core/rules",
-        "core/store",
+        "core/store-engine",
         "core/text"
       ]
     },
@@ -422,7 +435,7 @@
         "core/integrity",
         "core/paths",
         "core/rules",
-        "core/store",
+        "core/store-engine",
         "core/text"
       ]
     },
@@ -441,7 +454,7 @@
         "core/paths",
         "core/rules",
         "core/search",
-        "core/store",
+        "core/store-engine",
         "core/text"
       ]
     },
@@ -464,7 +477,7 @@
         "core/rules",
         "core/search",
         "core/snapshots",
-        "core/store",
+        "core/store-engine",
         "core/text"
       ]
     },
@@ -494,7 +507,7 @@
         "core/rules",
         "core/search",
         "core/snapshots",
-        "core/store",
+        "core/store-engine",
         "core/store-migration",
         "core/text"
       ]
@@ -514,7 +527,7 @@
         "core/fs",
         "core/paths",
         "core/rules",
-        "core/store",
+        "core/store-engine",
         "core/store-migration",
         "core/text"
       ]
@@ -546,7 +559,7 @@
         "core/paths",
         "core/rules",
         "core/sources",
-        "core/store",
+        "core/store-engine",
         "core/text"
       ]
     },
@@ -567,7 +580,7 @@
         "core/paths",
         "core/rules",
         "core/sources",
-        "core/store",
+        "core/store-engine",
         "core/topics"
       ]
     },
@@ -588,7 +601,7 @@
         "core/integrity",
         "core/paths",
         "core/rules",
-        "core/store",
+        "core/store-engine",
         "core/text"
       ]
     },
@@ -607,7 +620,7 @@
         "core/paths",
         "core/pulse",
         "core/rules",
-        "core/store",
+        "core/store-engine",
         "core/store-migration",
         "core/text",
         "core/topics"
@@ -630,7 +643,7 @@
         "core/integrity",
         "core/paths",
         "core/search",
-        "core/store",
+        "core/store-engine",
         "core/text"
       ]
     },
@@ -678,7 +691,7 @@
         "core/search",
         "core/snapshots",
         "core/sources",
-        "core/store",
+        "core/store-engine",
         "core/text",
         "core/topics",
         "core/view"
@@ -691,7 +704,7 @@
       "hypothesis": false,
       "units": ["core/repairs"],
       "groups": [],
-      "allow": ["core/fs", "core/paths", "core/rules", "core/store", "core/topics"]
+      "allow": ["core/fs", "core/paths", "core/rules", "core/store-engine", "core/topics"]
     },
     {
       "name": "core/delivery",
@@ -742,7 +755,7 @@
         "core/rules",
         "core/search",
         "core/sources",
-        "core/store",
+        "core/store-engine",
         "core/store-migration",
         "core/surface",
         "core/text",
@@ -779,7 +792,7 @@
         "core/search",
         "core/snapshots",
         "core/sources",
-        "core/store",
+        "core/store-engine",
         "core/store-migration",
         "core/text",
         "core/topics",
@@ -801,7 +814,7 @@
         "core/brain/secrets",
         "core/fs",
         "core/paths",
-        "core/store",
+        "core/store-engine",
         "core/surface",
         "core/text"
       ]
@@ -838,7 +851,7 @@
         "core/search",
         "core/snapshots",
         "core/sources",
-        "core/store",
+        "core/store-engine",
         "core/surface",
         "core/text"
       ]
@@ -862,7 +875,7 @@
         "core/repairs",
         "core/search",
         "core/snapshots",
-        "core/store",
+        "core/store-engine",
         "core/store-migration",
         "core/text"
       ]
@@ -880,7 +893,7 @@
         "core/graph",
         "core/machine",
         "core/paths",
-        "core/store"
+        "core/store-engine"
       ]
     },
     {
@@ -905,7 +918,7 @@
         "core/project-history",
         "core/search",
         "core/sources",
-        "core/store",
+        "core/store-engine",
         "core/text",
         "core/upkeep"
       ]
@@ -927,7 +940,7 @@
         "core/paths",
         "core/pulse",
         "core/rules",
-        "core/store",
+        "core/store-engine",
         "core/store-migration",
         "core/view"
       ]
@@ -988,7 +1001,7 @@
         "core/serving",
         "core/snapshots",
         "core/sources",
-        "core/store",
+        "core/store-engine",
         "core/store-migration",
         "core/surface",
         "core/text",
@@ -1034,7 +1047,7 @@
         "core/search",
         "core/serving",
         "core/sources",
-        "core/store",
+        "core/store-engine",
         "core/surface",
         "core/text",
         "core/topics",

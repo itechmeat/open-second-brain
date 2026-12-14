@@ -1,0 +1,12 @@
+{
+  "layer": "storage",
+  "tier": 2,
+  "allow": ["core/fs", "core/integrity"],
+  "forbidExternal": ["node:child_process"],
+  "exceptions": [
+    {
+      "imports": "core/store/constants.ts",
+      "until": "the format constants are separated from feature keys and owned by the engine"
+    }
+  ]
+}
