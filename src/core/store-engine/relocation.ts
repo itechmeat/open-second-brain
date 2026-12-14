@@ -3,7 +3,11 @@
  * whether the root it names still holds the store. The engine's open
  * follows one move and never a second (`followRelocation`); the legacy
  * `src/core/store/relocation-target.ts` keeps the same reading for the
- * writer and the relocation command.
+ * writer and the relocation command, except that the engine also holds
+ * the destination a marker names to the lexical check of every path the
+ * door is handed (`location.ts`): a relative or unnormalised destination
+ * makes the marker unreadable, so it is never resolved against the
+ * working directory nor bound as a handle's root.
  *
  * A marker is absent, valid, or present and unreadable; an unreadable one
  * is never taken for an absent one, because a relocation that committed
@@ -21,6 +25,7 @@ import {
   type StorePartition,
 } from "../store/constants.ts";
 import { isUlid } from "./ids.ts";
+import { pathProblem } from "./location.ts";
 
 /** What `relocated.json` in the old root says. */
 export interface RelocatedMarker {
@@ -57,8 +62,7 @@ function isMarker(value: unknown): value is RelocatedMarker {
   const v = value as Record<string, unknown>;
   return (
     isUlid(v["store_id"]) &&
-    typeof v["to"] === "string" &&
-    v["to"] !== "" &&
+    pathProblem(v["to"], process.platform) === null &&
     typeof v["device"] === "string" &&
     v["device"] !== "" &&
     typeof v["at"] === "string" &&

@@ -9,7 +9,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 
 import {
   createStoreResources,
@@ -171,6 +171,30 @@ describe("a relocated store", () => {
       expect(() => openStoreReadOnly(readContext({ root, storesStateDir }))).toThrow(
         RelocatedStoreUnavailableError,
       );
+    }
+  });
+  test("a marker whose destination is relative or not normalised is refused", () => {
+    const base = mkTemp("o2b-door-lexical-move-");
+    const storesStateDir = join(base, "state", "stores");
+    const relative = join(base, "relative");
+    const unnormalised = join(base, "unnormalised");
+    makeStore(join(base, "new"), STORE_A);
+    for (const root of [relative, unnormalised]) makeStore(root, STORE_A);
+    marker(relative, "new");
+    marker(unnormalised, `${relative}${sep}..${sep}new`);
+    const cwd = process.cwd();
+    process.chdir(base);
+    try {
+      for (const root of [relative, unnormalised]) {
+        expect(() => inspectStore({ root, storesStateDir })).toThrow(
+          RelocatedStoreUnavailableError,
+        );
+        expect(() => openStoreReadOnly(readContext({ root, storesStateDir }))).toThrow(
+          RelocatedStoreUnavailableError,
+        );
+      }
+    } finally {
+      process.chdir(cwd);
     }
   });
 });
