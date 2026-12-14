@@ -75,7 +75,7 @@ Changes incorporated in both rounds. `openspec validate cut-remaining-cycles --s
 
 ## Acceptance of the first part of group 1
 
-The first part of group 1 finishes `core/fs` and `core/text`, adds `tests/core/architecture/module-cycles.test.ts` and hands the markdown neutralize mode to its seams through a required reader that entry code supplies. Its base is the branch of `decouple-storage-and-diagnostics`, which has not merged, and `store-door` has not merged either. Every test command below ran on the head of the part in the isolated environment of the `decouple-store-and-diagnostics` design: a fresh home and fresh XDG directories, `CI=true`, a short temporary directory from `mktemp -d -t XXX` and no Open Second Brain variable. No command ran the whole suite at once.
+The first part of group 1 finishes `core/fs` and `core/text`, adds `tests/core/architecture/module-cycles.test.ts` and hands the markdown neutralize mode to its seams through a required reader that entry code supplies. It was built on the branch of `decouple-storage-and-diagnostics` and rebased onto `main` once that change merged; `store-door` has not merged. Every test command below ran on the head of the part in the isolated environment of the `decouple-store-and-diagnostics` design: a fresh home and fresh XDG directories, `CI=true`, a short temporary directory from `mktemp -d -t XXX` and no Open Second Brain variable. No command ran the whole suite at once.
 
 ### Measurement
 
@@ -106,7 +106,7 @@ The forecast of task 0.3 used neither a pilot nor the ratio 3.08. It counted cal
 
 1. No `closing` line of `core/fs` or `core/text` on the head.
 2. `bun test tests/core/architecture/module-cycles.test.ts` passes with 18 tests. The control of group 1 names a file of `core/paths`, which this part does not finish, so the control ran from the two owners it finishes, each on a temporary worktree of the head. `export type {} from "../vault.ts";` appended to `src/core/brain/tag-syntax.ts` made the test fail with `closing: module src/core/brain/tag-syntax.ts -> src/core/vault.ts imports against the order from the finished owner core/text`, and `export type {} from "./brain/path-constants.ts";` appended to `src/core/path-safety.ts` made it fail with the same line for `core/fs`. Each raised `jq .unlisted` from 36 to 37.
-3. Two runs of `bun run boundaries:update -- --base origin/main` wrote no file, and `bun run boundaries:check` passes against `origin/main` and against the branch of `decouple-storage-and-diagnostics`. `jq .cuts.listed` fell by 9, the 8 listed closing edges of the two owners and the edge of `core/paths` above, and `jq .unlisted` stayed at 36.
+3. Two runs of `bun run boundaries:update -- --base origin/main` wrote no file, and `bun run boundaries:check` passes against `origin/main`, which holds the merged `decouple-storage-and-diagnostics`. `jq .cuts.listed` fell by 9, the 8 listed closing edges of the two owners and the edge of `core/paths` above, and `jq .unlisted` stayed at 36.
 4. No owner outside the finished set has more closing edges than on the base.
 5. No baseline entry was added or grew.
 6. Section 8 below.
@@ -129,20 +129,16 @@ The selector check of Decision 5 ran on a temporary worktree with a committed on
 
 The lazy-loading evidence of Decision 7 passes: `tests/cli/entry-lazy.test.ts`, the fresh-process traces of `tests/cli/serving-load-trace.test.ts`, `tests/mcp/profiles.test.ts`, `tests/mcp/http*.test.ts`, `tests/mcp/stdio*.test.ts` and `tests/cli/brain-pulse-watch-shared.test.ts` with 133 tests. Both shared-mode commands of that design pass, with 46 and, after the second fix, 108 tests.
 
-Because the plan of the part is full, the rest of the tree ran directory by directory with `bun test --parallel` and passed: `tests/hooks` 2447 tests, `tests/cli` 3106 tests and 13 skips, `tests/mcp` 3916 tests and one skip, the smaller directories with the two top-level files 738 tests and 9 skips, and `tests/core` 28709 tests and 24 skips, apart from the failure named below. The census tests, `tests/core/architecture`, `tests/core/layering.test.ts`, `tests/core/no-named-language.test.ts` and `tests/core/english-only.test.ts` pass in one run with 3891 tests and 4 skips, apart from the failure named below. The test files the part changed pass with 2010 tests on the moved base.
+Because the plan of the part is full, the rest of the tree ran directory by directory with `bun test --parallel` and passed: `tests/hooks` 2447 tests, `tests/cli` 3106 tests and 13 skips, `tests/mcp` 3916 tests and one skip, the smaller directories with the two top-level files 738 tests and 9 skips, and `tests/core` 28709 tests and 24 skips. The census tests, `tests/core/architecture`, `tests/core/layering.test.ts`, `tests/core/no-named-language.test.ts` and `tests/core/english-only.test.ts` pass in one run with 3891 tests and 4 skips. The test files the part changed pass with 2010 tests on the moved base. `tests/core/brain/policy-signals.test.ts` passes with 6 tests on the merged base, whose reader list names `src/cli/store-path.ts` and `src/core/brain/doctor/store-check.ts`.
 
 ### Fixes made during acceptance
 
 1. `tests/contract/kernel-doors.test.ts` pins the exact exports of each kernel door. Its inventory now names what `core/fs` and `core/text` export since this part: the unexaminable-vault looks and `BRAIN_ROOT_REL`, the slug family, the scoped rule key, the fenced-line mask and the frontmatter types.
 2. `tests/mcp/shared/context-census.test.ts` pins the raw reads of `process.env` per file. The read of the neutralize mode moved with its resolver, so its row now names `src/core/runtime/markdown-neutralize-mode.ts`.
 
-### Failure outside this part
-
-`tests/core/brain/policy-signals.test.ts`, "the check modules and their outside readers take the codes from the lower leaf", fails on the base as well: `src/cli/store-path.ts` and `src/core/brain/doctor/store-check.ts` import `STORE_MISSING_CODE` from `src/core/brain/policy/signals/check-codes.ts`, and the test does not list them as readers. This part changes neither file nor the test.
-
 ### Boxes left open
 
-1. 0.1: the store door has not merged, and neither has the base. The part ran on the branch of `decouple-storage-and-diagnostics`.
+1. 0.1: the store door has not merged. `decouple-storage-and-diagnostics` has merged, and the part sits on that base.
 2. 0.2 to 0.4 and 8.1 to 8.11: they run in every part and are ticked once every part has merged. This part's evidence is above. 8.10 also waits for the store door.
 3. 1.1: the storage row is not in `FINISHED`. Besides its exceptions it still holds 2 closing edges, `src/core/store/appender.ts` to `src/core/repairs/requirement-gate.ts` and `src/core/store/partition-leave.ts` to `src/core/board/session-paths.ts`, which `decouple-storage-and-diagnostics` keeps as pending pairs with their prerequisites. Recording them as exceptions would add a kind Decision 3 does not allow. Without the store door's inventory, the storage exceptions of configuration and platform directories were split by unit: files of the `core/store` unit are `engine-adopted` and every other file is `remainder-owner`, and no inventory row is named. The two unlisted ones are `src/core/migration-gate.ts` to `src/core/runtime/process-identity.ts` and `src/core/state/layout.ts` to `src/core/platform-dirs.ts`. The 44 storage exceptions are the 40 of the projection and the 4 lock probes it does not model. The other records exceed the design's figures: 21 unlisted pairs against at most 9, and 33 held pairs against the 24 the projection gives once group 4 cuts its edge.
 4. 1.2 and 1.3: not needed for `core/fs` and `core/text`, whose resolver moved to host code whole. They belong to the part that cuts the configuration reads of `core/paths` and `core/brain/policy`.
