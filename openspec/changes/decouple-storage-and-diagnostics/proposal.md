@@ -17,6 +17,7 @@ Once `relocate-serving-and-migration` merges, Open Second Brain can finish separ
 ### Modified Capabilities
 
 - `dependency-direction` adds the final entry, storage and diagnostic contracts to the earlier guarantees.
+- `kernel-doors` adds the sweep reads and the uncertainty stream to the public inventory of `core/integrity`.
 
 ## Impact
 
