@@ -18,7 +18,7 @@ import {
 } from "../../../../src/core/brain/maintenance/lane.ts";
 import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
 import { createSafeguard, SafeguardAbortError } from "../../../../src/core/brain/safeguard.ts";
-import { MAINTENANCE_CUSTOM_TASKS_ENV } from "../../../../src/core/config.ts";
+import { MAINTENANCE_CUSTOM_TASKS_ENV, defaultConfigPath } from "../../../../src/core/config.ts";
 import { resolveSearchConfig } from "../../../../src/core/search/index.ts";
 
 const NOW = new Date("2026-06-05T03:30:00Z");
@@ -51,6 +51,7 @@ function writeConfig(lines: ReadonlyArray<string>): void {
 
 function build(calls: LaneTask[] = [], signal?: AbortSignal) {
   return buildLaneTasks({
+    env: process.env,
     vault,
     configPath,
     searchConfig: resolveSearchConfig({ vault, configPath }),

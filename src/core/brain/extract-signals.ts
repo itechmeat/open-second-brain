@@ -61,7 +61,8 @@ import {
   type DeadLetterOutcome,
   type DeadLetterPayload,
 } from "./dead-letter.ts";
-import { buildDedupIndex, computeDedupHash, type DedupIndexEntry } from "./dedup-hash.ts";
+import { computeDedupHash, type DedupIndexEntry } from "./dedup-hash.ts";
+import { buildDedupIndex } from "./dedup-telemetry.ts";
 import { classifyDurability, resolveDurabilityDenylist } from "./gates/durability.ts";
 import { buildNeedsLlmStep, type NeedsLlmStep } from "./llm-step.ts";
 import { brainDirsForWrite } from "./paths.ts";
@@ -336,6 +337,13 @@ export interface CommitExtractedSignalsOptions {
   readonly durabilityDenylist?: ReadonlyArray<RegExp>;
   /** Write-approval toggle; resolved from config when omitted. */
   readonly writeApprovalEnabled?: boolean;
+  /**
+   * Config file and environment the write-approval toggle resolves
+   * against when `writeApprovalEnabled` is not injected. Required: this
+   * module resolves no config location and reads no process state.
+   */
+  readonly configPath: string;
+  readonly env: Readonly<Record<string, string | undefined>>;
   /** Shared dedup index; built from the vault when omitted. */
   readonly dedup?: Map<string, DedupIndexEntry>;
   /**
@@ -740,7 +748,8 @@ export function commitExtractedSignals(
   const items = (payload as { items: ReadonlyArray<ExtractedSignalItem> }).items;
   const dedup = opts.dedup ?? buildDedupIndex(vault);
   const denylist = opts.durabilityDenylist ?? resolveDurabilityDenylist();
-  const writeApprovalEnabled = opts.writeApprovalEnabled ?? resolveWriteApprovalEnabled();
+  const writeApprovalEnabled =
+    opts.writeApprovalEnabled ?? resolveWriteApprovalEnabled(opts.configPath, opts.env);
   const targetDir = writeApprovalEnabled ? brainDirsForWrite(vault).pending : undefined;
 
   const written: ExtractedSignalWrite[] = [];

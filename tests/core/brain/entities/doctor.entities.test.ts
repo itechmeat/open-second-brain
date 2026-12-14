@@ -4,6 +4,7 @@
  * `o2b brain entity prune` remedy - no new repair command, no new code.
  */
 
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -77,6 +78,8 @@ describe("doctor entity-label-malformed - lexicon reasons (recall-quality A3)", 
     writeEntityNode("people", "ent-people-junk", "The Of And");
     seedLexicon("the of and the Of and.");
     const doctor = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     const lint = doctor.warnings.filter((i) => i.code === "entity-label-malformed");
@@ -92,6 +95,8 @@ describe("doctor entity-label-malformed - lexicon reasons (recall-quality A3)", 
     writeEntityNode("projects", "ent-projects-junk", "MEETING NOTES");
     seedLexicon("Atlas kept the weekly meeting notes about the setup.");
     const doctor = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     const lint = doctor.warnings.filter((i) => i.code === "entity-label-malformed");
@@ -104,6 +109,8 @@ describe("doctor entity-label-malformed - lexicon reasons (recall-quality A3)", 
     writeEntityNode("people", "ent-people-ada", "Ada");
     seedLexicon("the of and the Of and. Ada kept the setup.");
     const doctor = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     const codes = [...doctor.warnings, ...doctor.errors].map((i) => i.code);

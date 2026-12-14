@@ -10,6 +10,7 @@
  * the same way a real self-hosted provider is.
  */
 
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -370,6 +371,7 @@ describe("the dream front doors ask before a live pass", () => {
     process.env["OPEN_SECOND_BRAIN_CONFIG"] = otherConfig;
     delete process.env["OPEN_SECOND_BRAIN_STORE_ROOT"];
     const tasks = buildLaneTasks({
+      env: process.env,
       vault,
       configPath,
       searchConfig: resolveSearchConfig({ vault, configPath }),
@@ -396,6 +398,7 @@ describe("the dream front doors ask before a live pass", () => {
     const startedAfter: number[] = [];
     const before = server.requests.length;
     const tasks = buildLaneTasks({
+      env: process.env,
       vault,
       configPath,
       searchConfig: resolveSearchConfig({ vault, configPath }),

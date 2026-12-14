@@ -46,7 +46,13 @@ const candidates = (d: DreamEnv): number =>
 
 function capture(d: DreamEnv, value: "on" | "off"): void {
   setBrainSetting(
-    { vault: d.e.vault, configPath: d.e.configPath, authority: "human", agent: "cli" },
+    {
+      forgetDreamOwnerCheck: () => {},
+      vault: d.e.vault,
+      configPath: d.e.configPath,
+      authority: "human",
+      agent: "cli",
+    },
     "board.capture",
     value,
   );

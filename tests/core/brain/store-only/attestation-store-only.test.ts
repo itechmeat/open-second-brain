@@ -6,6 +6,7 @@
  * under the vault changes. Unswitched, the record stays one JSON file per
  * signing run under the vault's derived store, with no store record.
  */
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import {
   mkdirSync,
@@ -156,7 +157,8 @@ function doctorFindings(vault: string, now: Date, configPath?: string): DoctorFi
       now,
       config: undefined,
       dbPath: undefined,
-      configPath,
+      configPath: configPath ?? defaultConfigPath(),
+      env: process.env,
       knownBasenames: new Set(),
       idIndex: new Map(),
       preferences: [],

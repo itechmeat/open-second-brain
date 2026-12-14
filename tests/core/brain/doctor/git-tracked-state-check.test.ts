@@ -10,6 +10,7 @@
  * answer, and it never edits anything.
  */
 
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -85,6 +86,8 @@ function withStore(): void {
 
 function findingsOf(severity: "error" | "warning"): ReadonlyArray<DoctorIssue> {
   const report = runDoctor(vault, {
+    configPath: defaultConfigPath(),
+    env: process.env,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
   });
   return (severity === "error" ? report.errors : report.warnings).filter(
@@ -271,7 +274,11 @@ describe("the git tracked-state doctor check", () => {
     withStore();
     gitRepoWithCommit();
     const storeBefore = readFileSync(join(vault, ".open-second-brain", "brain.sqlite"), "utf8");
-    runDoctor(vault, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess });
+    runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(readFileSync(join(vault, ".open-second-brain", "brain.sqlite"), "utf8")).toBe(
       storeBefore,
     );
@@ -312,7 +319,8 @@ function probeContext(): Parameters<typeof gitTrackedStateCheck.run>[0] {
     now: new Date(0),
     config: undefined,
     dbPath: undefined,
-    configPath: undefined,
+    configPath: defaultConfigPath(),
+    env: process.env,
     knownBasenames: new Set(),
     idIndex: new Map(),
     preferences: [],

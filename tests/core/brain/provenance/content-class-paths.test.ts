@@ -18,6 +18,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -68,7 +69,11 @@ afterEach(() => {
 
 describe("session import stamps the class", () => {
   test("every signal a session replay writes carries content_class", async () => {
-    const res = await importSession(vault, CLAUDE, { agent: "test" });
+    const res = await importSession(vault, CLAUDE, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "test",
+    });
     expect(res.signals_created).toBeGreaterThan(0);
     const inbox = readdirSync(brainDirs(vault).inbox).filter((n) => n.startsWith("sig-"));
     expect(inbox.length).toBe(res.signals_created);
@@ -81,8 +86,16 @@ describe("session import stamps the class", () => {
   });
 
   test("the stamp rides the signal through a re-run dedup unchanged", async () => {
-    await importSession(vault, CLAUDE, { agent: "test" });
-    const second = await importSession(vault, CLAUDE, { agent: "test" });
+    await importSession(vault, CLAUDE, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "test",
+    });
+    const second = await importSession(vault, CLAUDE, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "test",
+    });
     expect(second.signals_created).toBe(0);
     const inbox = readdirSync(brainDirs(vault).inbox).filter((n) => n.startsWith("sig-"));
     for (const name of inbox) {

@@ -4,6 +4,7 @@
  * archives them.
  */
 
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -46,6 +47,8 @@ function sig(topic: string, createdAt: string): void {
 
 function finding() {
   return runDoctor(vault, {
+    configPath: defaultConfigPath(),
+    env: process.env,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     now: NOW,
   }).warnings.find((w) => w.code === CODE);

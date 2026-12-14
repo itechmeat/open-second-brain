@@ -60,7 +60,7 @@ describe("store-only machine", () => {
     env = switched("o2b-setw-store-");
     const before = brainTreeDigest(env.vault);
     const result = setBrainSetting(
-      { vault: env.vault, authority: "human", agent: "tester" },
+      { forgetDreamOwnerCheck: () => {}, vault: env.vault, authority: "human", agent: "tester" },
       "dream.candidate_threshold",
       7,
     );
@@ -86,7 +86,11 @@ describe("store-only machine", () => {
 
   test("works with no vault configured", () => {
     env = makeStoreEnv("o2b-setw-novault-", { legacyTree: false, configureVault: false });
-    setBrainSetting({ vault: null, authority: "human", agent: "t" }, "primary_agent", "claude");
+    setBrainSetting(
+      { forgetDreamOwnerCheck: () => {}, vault: null, authority: "human", agent: "t" },
+      "primary_agent",
+      "claude",
+    );
     expect(loadBrainConfig(null).primary_agent).toBe("claude");
     expect(getBrainSetting({ vault: null }, "primary_agent")).toMatchObject({
       set: true,
@@ -99,8 +103,10 @@ describe("store-only machine", () => {
   test("the same value again writes nothing", () => {
     env = switched("o2b-setw-same-");
     const ctx = { vault: env.vault, authority: "human" as const, agent: "t" };
-    setBrainSetting(ctx, "notes.read_paths", ["Projects/"]);
-    const again = setBrainSetting(ctx, "notes.read_paths", ["Projects/"]);
+    setBrainSetting({ ...ctx, forgetDreamOwnerCheck: () => {} }, "notes.read_paths", ["Projects/"]);
+    const again = setBrainSetting({ ...ctx, forgetDreamOwnerCheck: () => {} }, "notes.read_paths", [
+      "Projects/",
+    ]);
     expect(again.changed).toBe(false);
     expect(settingRecords(env)).toHaveLength(1);
   });
@@ -108,30 +114,47 @@ describe("store-only machine", () => {
   test("unset writes a tombstone and the default comes back", () => {
     env = switched("o2b-setw-unset-");
     const ctx = { vault: env.vault, authority: "human" as const, agent: "t" };
-    setBrainSetting(ctx, "dream.candidate_threshold", 9);
-    const result = unsetBrainSetting(ctx, "dream.candidate_threshold");
+    setBrainSetting({ ...ctx, forgetDreamOwnerCheck: () => {} }, "dream.candidate_threshold", 9);
+    const result = unsetBrainSetting(
+      { ...ctx, forgetDreamOwnerCheck: () => {} },
+      "dream.candidate_threshold",
+    );
     expect(result.changed).toBe(true);
     expect(settingRecords(env).at(-1)!.kind).toBe(SETTING_UNSET_KIND);
     expect(loadBrainConfig(env.vault).dream.candidate_threshold).toBe(
       DEFAULT_BRAIN_CONFIG.dream.candidate_threshold,
     );
-    expect(unsetBrainSetting(ctx, "dream.candidate_threshold").changed).toBe(false);
+    expect(
+      unsetBrainSetting({ ...ctx, forgetDreamOwnerCheck: () => {} }, "dream.candidate_threshold")
+        .changed,
+    ).toBe(false);
   });
 
   test("an agent cannot override or unset a human value; nothing is written", () => {
     env = switched("o2b-setw-auth-");
     setBrainSetting(
-      { vault: env.vault, authority: "human", agent: "u" },
+      { forgetDreamOwnerCheck: () => {}, vault: env.vault, authority: "human", agent: "u" },
       "dream.heal_enrich_enabled",
       true,
     );
     const agent = { vault: env.vault, authority: "agent" as const, agent: "a" };
-    expect(errorOf(() => setBrainSetting(agent, "dream.heal_enrich_enabled", false)).code).toBe(
-      "human_value_in_force",
-    );
-    expect(errorOf(() => unsetBrainSetting(agent, "dream.heal_enrich_enabled")).code).toBe(
-      "human_value_in_force",
-    );
+    expect(
+      errorOf(() =>
+        setBrainSetting(
+          { ...agent, forgetDreamOwnerCheck: () => {} },
+          "dream.heal_enrich_enabled",
+          false,
+        ),
+      ).code,
+    ).toBe("human_value_in_force");
+    expect(
+      errorOf(() =>
+        unsetBrainSetting(
+          { ...agent, forgetDreamOwnerCheck: () => {} },
+          "dream.heal_enrich_enabled",
+        ),
+      ).code,
+    ).toBe("human_value_in_force");
     expect(settingRecords(env)).toHaveLength(1);
   });
 
@@ -146,45 +169,69 @@ describe("store-only machine", () => {
       body: { authority: "human", key: "brain.dream.heal_enrich_enabled", value: true },
     }).path;
     const agent = { vault: env.vault, authority: "agent" as const, agent: "a" };
-    expect(errorOf(() => setBrainSetting(agent, "dream.heal_enrich_enabled", false)).code).toBe(
-      "human_value_in_force",
-    );
+    expect(
+      errorOf(() =>
+        setBrainSetting(
+          { ...agent, forgetDreamOwnerCheck: () => {} },
+          "dream.heal_enrich_enabled",
+          false,
+        ),
+      ).code,
+    ).toBe("human_value_in_force");
     rmSync(shard);
     const before = settingRecords(env).length;
-    expect(errorOf(() => setBrainSetting(agent, "dream.heal_enrich_enabled", false)).code).toBe(
-      "settings_unreadable",
-    );
+    expect(
+      errorOf(() =>
+        setBrainSetting(
+          { ...agent, forgetDreamOwnerCheck: () => {} },
+          "dream.heal_enrich_enabled",
+          false,
+        ),
+      ).code,
+    ).toBe("settings_unreadable");
     expect(settingRecords(env)).toHaveLength(before);
   });
 
   test("an agent cannot change a setting while the switched machine's store cannot be opened", () => {
     env = switched("o2b-setw-nostore-");
     setBrainSetting(
-      { vault: env.vault, authority: "human", agent: "u" },
+      { forgetDreamOwnerCheck: () => {}, vault: env.vault, authority: "human", agent: "u" },
       "dream.heal_enrich_enabled",
       true,
     );
     const agent = { vault: env.vault, authority: "agent" as const, agent: "a" };
-    expect(errorOf(() => setBrainSetting(agent, "dream.heal_enrich_enabled", false)).code).toBe(
-      "human_value_in_force",
-    );
+    expect(
+      errorOf(() =>
+        setBrainSetting(
+          { ...agent, forgetDreamOwnerCheck: () => {} },
+          "dream.heal_enrich_enabled",
+          false,
+        ),
+      ).code,
+    ).toBe("human_value_in_force");
     rmSync(join(env.storeRoot, "shared", "store.json"));
     rmSync(join(env.storeRoot, "private", "store.json"));
-    expect(errorOf(() => setBrainSetting(agent, "dream.heal_enrich_enabled", false)).code).toBe(
-      "settings_unreadable",
-    );
+    expect(
+      errorOf(() =>
+        setBrainSetting(
+          { ...agent, forgetDreamOwnerCheck: () => {} },
+          "dream.heal_enrich_enabled",
+          false,
+        ),
+      ).code,
+    ).toBe("settings_unreadable");
   });
 
   test("an agent value lands with agent authority and a human one replaces it", () => {
     env = switched("o2b-setw-agent-");
     setBrainSetting(
-      { vault: env.vault, authority: "agent", agent: "a" },
+      { forgetDreamOwnerCheck: () => {}, vault: env.vault, authority: "agent", agent: "a" },
       "dream.candidate_threshold",
       4,
     );
     expect(settingRecords(env)[0]!.body["authority"]).toBe("agent");
     setBrainSetting(
-      { vault: env.vault, authority: "human", agent: "u" },
+      { forgetDreamOwnerCheck: () => {}, vault: env.vault, authority: "human", agent: "u" },
       "dream.candidate_threshold",
       6,
     );
@@ -194,12 +241,12 @@ describe("store-only machine", () => {
   test("list names every shared setting that is set, with its authority", () => {
     env = switched("o2b-setw-list-");
     setBrainSetting(
-      { vault: env.vault, authority: "human", agent: "u" },
+      { forgetDreamOwnerCheck: () => {}, vault: env.vault, authority: "human", agent: "u" },
       "primary_agent",
       "claude",
     );
     setBrainSetting(
-      { vault: env.vault, authority: "agent", agent: "a" },
+      { forgetDreamOwnerCheck: () => {}, vault: env.vault, authority: "agent", agent: "a" },
       "guardrails.derived_fact_synthesis",
       true,
     );
@@ -218,7 +265,7 @@ describe("unswitched machine", () => {
     const path = brainConfigPath(env.vault);
     const before = readFileSync(path, "utf8");
     const result = setBrainSetting(
-      { vault: env.vault, authority: "human", agent: "t" },
+      { forgetDreamOwnerCheck: () => {}, vault: env.vault, authority: "human", agent: "t" },
       "dream.candidate_threshold",
       11,
     );
@@ -236,9 +283,12 @@ describe("unswitched machine", () => {
   test("a list value and a new field are written in the file's layout", () => {
     env = makeStoreEnv("o2b-setw-legacy-list-");
     const ctx = { vault: env.vault, authority: "human" as const, agent: "t" };
-    setBrainSetting(ctx, "notes.read_paths", ["Projects/", "Areas/x y"]);
+    setBrainSetting({ ...ctx, forgetDreamOwnerCheck: () => {} }, "notes.read_paths", [
+      "Projects/",
+      "Areas/x y",
+    ]);
     expect(loadBrainConfig(env.vault).notes?.read_paths).toEqual(["Projects/", "Areas/x y"]);
-    setBrainSetting(ctx, "notes.read_paths", ["Only/"]);
+    setBrainSetting({ ...ctx, forgetDreamOwnerCheck: () => {} }, "notes.read_paths", ["Only/"]);
     expect(loadBrainConfig(env.vault).notes?.read_paths).toEqual(["Only/"]);
     expect(getBrainSetting({ vault: env.vault }, "notes.read_paths")).toMatchObject({
       set: true,
@@ -250,12 +300,14 @@ describe("unswitched machine", () => {
   test("unset removes the field and the default comes back", () => {
     env = makeStoreEnv("o2b-setw-legacy-unset-");
     const ctx = { vault: env.vault, authority: "human" as const, agent: "t" };
-    setBrainSetting(ctx, "primary_agent", "claude");
+    setBrainSetting({ ...ctx, forgetDreamOwnerCheck: () => {} }, "primary_agent", "claude");
     expect(loadBrainConfig(env.vault).primary_agent).toBe("claude");
-    expect(unsetBrainSetting(ctx, "primary_agent").changed).toBe(true);
+    expect(
+      unsetBrainSetting({ ...ctx, forgetDreamOwnerCheck: () => {} }, "primary_agent").changed,
+    ).toBe(true);
     expect(loadBrainConfig(env.vault).primary_agent).toBeNull();
-    setBrainSetting(ctx, "dream.candidate_threshold", 12);
-    unsetBrainSetting(ctx, "dream.candidate_threshold");
+    setBrainSetting({ ...ctx, forgetDreamOwnerCheck: () => {} }, "dream.candidate_threshold", 12);
+    unsetBrainSetting({ ...ctx, forgetDreamOwnerCheck: () => {} }, "dream.candidate_threshold");
     expect(loadBrainConfig(env.vault).dream.candidate_threshold).toBe(
       DEFAULT_BRAIN_CONFIG.dream.candidate_threshold,
     );
@@ -267,7 +319,7 @@ describe("unswitched machine", () => {
     const before = readFileSync(path, "utf8");
     const err = errorOf(() =>
       setBrainSetting(
-        { vault: env!.vault, authority: "human", agent: "t" },
+        { forgetDreamOwnerCheck: () => {}, vault: env!.vault, authority: "human", agent: "t" },
         "dream.candidate_threshold",
         -3,
       ),
@@ -280,7 +332,11 @@ describe("unswitched machine", () => {
     env = makeStoreEnv("o2b-setw-legacy-nofile-");
     rmSync(brainConfigPath(env.vault));
     const err = errorOf(() =>
-      setBrainSetting({ vault: env!.vault, authority: "human", agent: "t" }, "primary_agent", "x"),
+      setBrainSetting(
+        { forgetDreamOwnerCheck: () => {}, vault: env!.vault, authority: "human", agent: "t" },
+        "primary_agent",
+        "x",
+      ),
     );
     expect(err.code).toBe("no_settings_file");
   });
@@ -295,7 +351,7 @@ describe("key classification and value validation (both modes)", () => {
       env = make();
       const err = errorOf(() =>
         setBrainSetting(
-          { vault: env!.vault, authority: "human", agent: "t" },
+          { forgetDreamOwnerCheck: () => {}, vault: env!.vault, authority: "human", agent: "t" },
           "snapshots.retention_count",
           3,
         ),
@@ -305,7 +361,7 @@ describe("key classification and value validation (both modes)", () => {
       expect(err.message).toContain("brain_snapshots_retention_count: 3");
       const field = errorOf(() =>
         setBrainSetting(
-          { vault: env!.vault, authority: "human", agent: "t" },
+          { forgetDreamOwnerCheck: () => {}, vault: env!.vault, authority: "human", agent: "t" },
           "decision_model.provider",
           "x",
         ),
@@ -317,30 +373,52 @@ describe("key classification and value validation (both modes)", () => {
     test(`${mode}: unknown keys, schema_version and a whole block are refused`, () => {
       env = make();
       const ctx = { vault: env.vault, authority: "human" as const, agent: "t" };
-      expect(errorOf(() => setBrainSetting(ctx, "nope.field", 1)).code).toBe("unknown_setting");
-      expect(errorOf(() => setBrainSetting(ctx, "dream.no_such_field", 1)).code).toBe(
-        "unknown_setting",
-      );
-      expect(errorOf(() => setBrainSetting(ctx, "schema_version", 2)).code).toBe("not_a_setting");
-      expect(errorOf(() => setBrainSetting(ctx, "dream", 1)).code).toBe("field_required");
+      expect(
+        errorOf(() => setBrainSetting({ ...ctx, forgetDreamOwnerCheck: () => {} }, "nope.field", 1))
+          .code,
+      ).toBe("unknown_setting");
+      expect(
+        errorOf(() =>
+          setBrainSetting({ ...ctx, forgetDreamOwnerCheck: () => {} }, "dream.no_such_field", 1),
+        ).code,
+      ).toBe("unknown_setting");
+      expect(
+        errorOf(() =>
+          setBrainSetting({ ...ctx, forgetDreamOwnerCheck: () => {} }, "schema_version", 2),
+        ).code,
+      ).toBe("not_a_setting");
+      expect(
+        errorOf(() => setBrainSetting({ ...ctx, forgetDreamOwnerCheck: () => {} }, "dream", 1))
+          .code,
+      ).toBe("field_required");
     });
 
     test(`${mode}: a value the validator rejects is refused`, () => {
       env = make();
       const ctx = { vault: env.vault, authority: "human" as const, agent: "t" };
-      expect(errorOf(() => setBrainSetting(ctx, "dream.candidate_threshold", "many")).code).toBe(
-        "invalid_setting_value",
-      );
-      expect(errorOf(() => setBrainSetting(ctx, "notes.read_paths", { a: 1 })).code).toBe(
-        "invalid_setting_value",
-      );
+      expect(
+        errorOf(() =>
+          setBrainSetting(
+            { ...ctx, forgetDreamOwnerCheck: () => {} },
+            "dream.candidate_threshold",
+            "many",
+          ),
+        ).code,
+      ).toBe("invalid_setting_value");
+      expect(
+        errorOf(() =>
+          setBrainSetting({ ...ctx, forgetDreamOwnerCheck: () => {} }, "notes.read_paths", {
+            a: 1,
+          }),
+        ).code,
+      ).toBe("invalid_setting_value");
     });
   }
 
   test("the brain. prefix is accepted and dropped", () => {
     env = switched("o2b-setw-prefix-");
     const r = setBrainSetting(
-      { vault: env.vault, authority: "human", agent: "t" },
+      { forgetDreamOwnerCheck: () => {}, vault: env.vault, authority: "human", agent: "t" },
       "brain.dream.candidate_threshold",
       5,
     );

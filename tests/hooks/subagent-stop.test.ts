@@ -15,6 +15,7 @@
  *     write that never happened.
  */
 
+import { defaultConfigPath } from "../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -121,7 +122,12 @@ describe("SubagentStop capture", () => {
         session_id: "delegation-session",
         agent_id: AGENT_ID,
       },
-      { agent: "claude-vps-agent", now: new Date("2026-06-01T09:00:30Z") },
+      {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "claude-vps-agent",
+        now: new Date("2026-06-01T09:00:30Z"),
+      },
     );
 
     expect(result.event).toBe(SUBAGENT_STOP);
@@ -134,7 +140,12 @@ describe("SubagentStop capture", () => {
     const result = await captureSessionLifecycleEvent(
       vault,
       { hook_event_name: "Stop", session_id: "delegation-session" },
-      { agent: "claude-vps-agent", now: new Date("2026-06-01T09:01:00Z") },
+      {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "claude-vps-agent",
+        now: new Date("2026-06-01T09:01:00Z"),
+      },
     );
     expect(result.agent_id).toBeUndefined();
     expect(logBodies(vault)).not.toContain("-sub-");
@@ -158,7 +169,12 @@ describe("tool_response — carried, not dropped", () => {
         tool_input: feedback,
         tool_response: { is_error: true, content: "write refused" },
       },
-      { agent: "claude-vps-agent", now: new Date("2026-06-01T10:00:00Z") },
+      {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "claude-vps-agent",
+        now: new Date("2026-06-01T10:00:00Z"),
+      },
     );
 
     expect(result.signals_created).toBe(0);
@@ -180,7 +196,12 @@ describe("tool_response — carried, not dropped", () => {
         tool_input: feedback,
         tool_response: { is_error: false },
       },
-      { agent: "claude-vps-agent", now: new Date("2026-06-01T10:00:01Z") },
+      {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "claude-vps-agent",
+        now: new Date("2026-06-01T10:00:01Z"),
+      },
     );
 
     expect(result.signals_created).toBe(1);
@@ -197,7 +218,12 @@ describe("tool_response — carried, not dropped", () => {
         tool_name: "brain_feedback",
         tool_input: { ...feedback, topic: "tool-response-quiet" },
       },
-      { agent: "claude-vps-agent", now: new Date("2026-06-01T10:00:02Z") },
+      {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "claude-vps-agent",
+        now: new Date("2026-06-01T10:00:02Z"),
+      },
     );
 
     expect(result.signals_created).toBe(1);

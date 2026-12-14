@@ -13,6 +13,7 @@
  * verified and that are proven unchanged; nothing is read from or written
  * to disk; outside it, and after it, every line is checked.
  */
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, setDefaultTimeout, setSystemTime, test } from "bun:test";
 import { createHash } from "node:crypto";
 import {
@@ -739,9 +740,13 @@ describe("the process-local scope (withVerifiedOnce)", () => {
     const before = verifiedPrefixStats();
     const reports = withVerifiedOnce(() => [
       runDoctor(env!.vault, {
+        configPath: defaultConfigPath(),
+        env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       }),
       runDoctor(env!.vault, {
+        configPath: defaultConfigPath(),
+        env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       }),
     ]);
@@ -755,10 +760,16 @@ describe("the process-local scope (withVerifiedOnce)", () => {
     // The corrupt shard is never remembered: each of the three passes
     // verified its 10 lines again, inside the scope and out of it.
     expect(inScope.verifiedLines - before.verifiedLines).toBeGreaterThanOrEqual(20);
-    runDoctor(env.vault, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess });
+    runDoctor(env.vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    });
     expect(
       JSON.stringify(
         runDoctor(env.vault, {
+          configPath: defaultConfigPath(),
+          env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),
       ),
@@ -776,6 +787,8 @@ describe("the process-local scope (withVerifiedOnce)", () => {
       await buildOperatorSnapshot(env.vault, {
         doctorPass: (target, options) =>
           runDoctor(target, {
+            configPath: defaultConfigPath(),
+            env: process.env,
             ...options,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           }),
@@ -787,6 +800,8 @@ describe("the process-local scope (withVerifiedOnce)", () => {
     const outside = await buildOperatorSnapshot(env.vault, {
       doctorPass: (target, options) =>
         runDoctor(target, {
+          configPath: defaultConfigPath(),
+          env: process.env,
           ...options,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),
@@ -797,6 +812,8 @@ describe("the process-local scope (withVerifiedOnce)", () => {
       buildOperatorSnapshot(env!.vault, {
         doctorPass: (target, options) =>
           runDoctor(target, {
+            configPath: defaultConfigPath(),
+            env: process.env,
             ...options,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           }),
@@ -808,6 +825,8 @@ describe("the process-local scope (withVerifiedOnce)", () => {
       buildOperatorSnapshot(env!.vault, {
         doctorPass: (target, options) =>
           runDoctor(target, {
+            configPath: defaultConfigPath(),
+            env: process.env,
             ...options,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           }),
@@ -830,6 +849,8 @@ describe("the process-local scope (withVerifiedOnce)", () => {
       await buildOperatorSnapshot(env.vault, {
         doctorPass: (target, options) =>
           runDoctor(target, {
+            configPath: defaultConfigPath(),
+            env: process.env,
             ...options,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           }),
@@ -839,6 +860,8 @@ describe("the process-local scope (withVerifiedOnce)", () => {
       buildOperatorSnapshot(env!.vault, {
         doctorPass: (target, options) =>
           runDoctor(target, {
+            configPath: defaultConfigPath(),
+            env: process.env,
             ...options,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           }),

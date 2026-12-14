@@ -19,6 +19,7 @@
  * refuses.
  */
 
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -196,6 +197,7 @@ describe("the registered instance and its exits", () => {
 
   test("a semantic vault whose index is absent produces no held finding from runDoctor", () => {
     const result = runDoctor(vault, {
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       now: NOW,
       configPath,

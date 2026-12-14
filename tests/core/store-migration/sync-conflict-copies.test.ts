@@ -4,6 +4,7 @@
  * user data in one is silently lost. The fixture holds every kind a real
  * two-machine vault synced by Syncthing held (`fixtures/sync-leftovers.ts`).
  */
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
 import { existsSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
@@ -255,7 +256,8 @@ describe("the migration", () => {
       now: new Date(),
       config: undefined,
       dbPath: undefined,
-      configPath: undefined,
+      configPath: defaultConfigPath(),
+      env: process.env,
       knownBasenames: new Set(),
       idIndex: new Map(),
       preferences: [],
@@ -439,7 +441,8 @@ describe("the migration", () => {
       now: new Date(),
       config: undefined,
       dbPath: undefined,
-      configPath: undefined,
+      configPath: defaultConfigPath(),
+      env: process.env,
       knownBasenames: new Set(),
       idIndex: new Map(),
       preferences: [],

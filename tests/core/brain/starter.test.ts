@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -210,6 +211,8 @@ describe("bootstrapBrain --starter", () => {
     expect(starterEntries).toHaveLength(18);
 
     const doctor = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     expect(doctor.errors).toEqual([]);
@@ -258,6 +261,8 @@ describe("bootstrapBrain --starter", () => {
     // prove gone: the fixture would age past the freshness window and
     // the assertion would fail on a date rather than on a regression.
     const doctor = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       now,
     });

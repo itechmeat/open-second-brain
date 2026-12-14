@@ -7,6 +7,7 @@
  * a held device clock lock in a process whose shared lock wait budget is
  * spent, as in a hook whose budget a busy lock used up.
  */
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
@@ -55,7 +56,12 @@ describe("a refused signal write during the session capture", () => {
         prompt:
           "see https://example.com/some/page\n@o2b feedback positive topic=held principle=refused-marker-write",
       },
-      { agent: "tester", onWriteRefused: (err) => refused.push(err) },
+      {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "tester",
+        onWriteRefused: (err) => refused.push(err),
+      },
     );
     expect(result.event).toBe("UserPromptSubmit");
     expect(result.signals_created).toBe(0);

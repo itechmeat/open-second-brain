@@ -35,7 +35,12 @@ function errorOf(fn: () => unknown): BrainSettingError {
   throw new Error("expected a BrainSettingError");
 }
 
-const human = (vault: string | null) => ({ vault, authority: "human" as const, agent: "t" });
+const human = (vault: string | null) => ({
+  vault,
+  authority: "human" as const,
+  agent: "t",
+  forgetDreamOwnerCheck: () => {},
+});
 
 describe("view.language, retired", () => {
   test("a value an earlier release stored folds without a rejection and lists nothing", () => {

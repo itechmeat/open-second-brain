@@ -23,8 +23,18 @@ afterEach(() => {
   env = null;
 });
 
-const human = (vault: string | null) => ({ vault, authority: "human" as const, agent: "t" });
-const agent = (vault: string | null) => ({ vault, authority: "agent" as const, agent: "t" });
+const human = (vault: string | null) => ({
+  vault,
+  authority: "human" as const,
+  agent: "t",
+  forgetDreamOwnerCheck: () => {},
+});
+const agent = (vault: string | null) => ({
+  vault,
+  authority: "agent" as const,
+  agent: "t",
+  forgetDreamOwnerCheck: () => {},
+});
 
 describe("the settings writer on an unswitched machine", () => {
   test("unsetting a top-level scalar removes the key from _brain.yaml", () => {
@@ -77,5 +87,20 @@ describe("the settings writer once switched", () => {
     expect(() => setBrainSetting(agent(null), "dream.candidate_threshold", 3)).toThrow(
       /reset to its default by the operator/,
     );
+  });
+
+  test.each([
+    ["dream.auto", true],
+    ["dream.candidate_threshold", 6],
+  ])("a write of %s without the dream day check refuses before any record", (name, value) => {
+    env = makeStoreEnv("o2b-settings-no-dream-check-", {
+      legacyTree: false,
+      configureVault: false,
+    });
+    const { forgetDreamOwnerCheck: _omitted, ...withoutCheck } = human(null);
+    expect(() =>
+      setBrainSetting(withoutCheck as unknown as ReturnType<typeof human>, name, value),
+    ).toThrow(TypeError);
+    expect(getBrainSetting({ vault: null }, name).set).toBe(false);
   });
 });

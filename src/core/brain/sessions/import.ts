@@ -63,7 +63,8 @@ import { basename, resolve } from "node:path";
 import { delegatedAgentName } from "../../agent-identity.ts";
 import { readSkillOfferId, SKILL_OFFER_ID_KEY } from "../../surface/skill-offer.ts";
 import { checkpointingEnabled } from "../checkpoint-store.ts";
-import { computeDedupHash, loadDedupIndex, type DedupIndexEntry } from "../dedup-hash.ts";
+import { computeDedupHash, type DedupIndexEntry } from "../dedup-hash.ts";
+import { loadDedupIndex } from "../dedup-telemetry.ts";
 import { censusSessionSignals, type ImportCensus } from "../import-census.ts";
 import { appendContinuityRecord } from "../continuity/store.ts";
 import { discoverMarkersDetailed, isFeedbackMarker } from "../inline.ts";
@@ -105,6 +106,12 @@ import type { SessionLineage } from "../lineage/types.ts";
 export interface ImportSessionOptions {
   /** Agent identity stamped on signals when the turn has no own agent. */
   readonly agent: string;
+  /**
+   * Config file and environment the write-approval toggle resolves
+   * against on a fact write. Required, as above.
+   */
+  readonly configPath: string;
+  readonly env: Readonly<Record<string, string | undefined>>;
   /** Force a specific adapter, bypassing autodetect. */
   readonly format?: SessionAdapterId;
   /** ISO timestamp — process only turns at or after this. */
@@ -694,6 +701,8 @@ export async function importSession(
         now,
         sessionRef: `${sessionKey}#${turn.turnId}`,
         dedup,
+        configPath: opts.configPath,
+        env: opts.env,
         ...(opts.dryRun === true ? { dryRun: true } : {}),
       });
       factsExtracted += routed.created;

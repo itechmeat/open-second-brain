@@ -48,7 +48,7 @@ import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
 import { normalizeAgentArgument } from "../agent-identity.ts";
-import { resolveAgentName } from "../config.ts";
+import { resolveAgentName, defaultConfigPath } from "../config.ts";
 import { renderUnifiedDiff } from "../diff.ts";
 import type { TransportReach } from "../graph/transport-reach.ts";
 import { vaultRelative } from "../path-safety.ts";
@@ -551,6 +551,8 @@ export interface PlanRepairOptions {
    * as they do in `runDoctor`.
    */
   readonly dbPath?: string;
+  /** Environment record the doctor pass resolves its runtime gates against. Required. */
+  readonly env: Readonly<Record<string, string | undefined>>;
 }
 
 /**
@@ -567,8 +569,9 @@ export interface PlanRepairOptions {
  * The remaining classes - the ones no fixer covers - are aggregated from
  * the same findings, each with its next-command hint.
  */
-export function planRepair(vault: string, opts: PlanRepairOptions = {}): RepairPlan {
-  const issues = opts.issues ?? collectDoctorIssues(vault, opts.readable, opts.dbPath, false);
+export function planRepair(vault: string, opts: PlanRepairOptions): RepairPlan {
+  const issues =
+    opts.issues ?? collectDoctorIssues(vault, opts.readable, opts.dbPath, false, opts.env);
 
   const fixes: RepairItem[] = [];
   for (const fixer of FIXERS) {
@@ -606,8 +609,11 @@ function collectDoctorIssues(
   readable: ((rel: string) => boolean) | undefined,
   dbPath: string | undefined,
   withholdsPrivate: boolean,
+  env: Readonly<Record<string, string | undefined>>,
 ): ReadonlyArray<DoctorIssue> {
   const doctor = runDoctor(vault, {
+    configPath: defaultConfigPath(),
+    env,
     ...(readable !== undefined ? { readable } : {}),
     ...(dbPath !== undefined ? { dbPath } : {}),
     withholdsPrivate,
@@ -678,6 +684,8 @@ export interface ApplyRepairOptions {
   readonly agent?: string;
   /** Config path for the agent-name resolver. */
   readonly configPath?: string;
+  /** Environment record the doctor pass resolves its runtime gates against. Required. */
+  readonly env: Readonly<Record<string, string | undefined>>;
   /**
    * Owner scope the repair is bounded by (a-label-is-not-a-boundary,
    * U3). Absent / `null` repairs everything, which is what the CLI and
@@ -753,10 +761,18 @@ export function applyRepair(vault: string, opts: ApplyRepairOptions): RepairOutc
     ? planRepair(vault, {
         ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
         ...(opts.dbPath !== undefined ? { dbPath: opts.dbPath } : {}),
+        env: opts.env,
       })
     : planRepair(vault, {
+        env: opts.env,
         issues: view.keep(
-          collectDoctorIssues(vault, opts.readable, opts.dbPath, view.withholdsPrivate === true),
+          collectDoctorIssues(
+            vault,
+            opts.readable,
+            opts.dbPath,
+            view.withholdsPrivate === true,
+            opts.env,
+          ),
           (i) => doctorIssueRefs(vault, i),
         ),
       });

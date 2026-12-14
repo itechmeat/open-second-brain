@@ -29,6 +29,7 @@
  *     an absence, and so reported a populated vault as an empty one.
  */
 
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   chmodSync,
@@ -97,8 +98,11 @@ function makeUnreadable(path: string): string {
 
 function uncertain(): ReadonlyArray<DoctorUncertainEntry> {
   return (
-    runDoctor(vault, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess })
-      .uncertain ?? []
+    runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    }).uncertain ?? []
   );
 }
 
@@ -141,6 +145,8 @@ describe("the symlink-escape walk", () => {
     symlinkSync(outside, join(brainDirs(vault).preferences, "escape"));
 
     const result = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     expect(result.errors.map((e) => e.code)).toContain("symlink-escape");
@@ -229,6 +235,8 @@ tags: [brain, brain/log]
     );
 
     const result = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     expect(result.warnings.map((w) => w.code)).toContain("orphan-evidence");
@@ -341,6 +349,8 @@ describe("a failure on a parent path component", () => {
       makeUnreadable(vault);
 
       const result = runDoctor(vault, {
+        configPath: defaultConfigPath(),
+        env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       });
       // `brain-root-absent` resolves to `o2b brain init`, which would
@@ -362,6 +372,8 @@ describe("a failure on a parent path component", () => {
     mkdirSync(empty, { recursive: true });
 
     const result = runDoctor(empty, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     expect(result.warnings.map((w) => w.code)).toEqual(["brain-root-absent"]);
@@ -423,11 +435,18 @@ describe("the doctor never dies on an odd path", () => {
     writeFileSync(skills, "not a directory\n", "utf8");
 
     expect(() =>
-      runDoctor(vault, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess }),
+      runDoctor(vault, {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      }),
     ).not.toThrow();
     expect(
-      runDoctor(vault, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess })
-        .trust_verdict,
+      runDoctor(vault, {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      }).trust_verdict,
     ).toBeDefined();
   });
 
@@ -438,9 +457,15 @@ describe("the doctor never dies on an odd path", () => {
       makeUnreadable(brainDirs(vault).brain);
 
       expect(() =>
-        runDoctor(vault, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess }),
+        runDoctor(vault, {
+          configPath: defaultConfigPath(),
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        }),
       ).not.toThrow();
       const result = runDoctor(vault, {
+        configPath: defaultConfigPath(),
+        env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       });
       expect(
@@ -458,7 +483,11 @@ describe("the doctor never dies on an odd path", () => {
       makeUnreadable(prefs);
 
       expect(() =>
-        runDoctor(vault, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess }),
+        runDoctor(vault, {
+          configPath: defaultConfigPath(),
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        }),
       ).not.toThrow();
       expect(skipsFor(prefs).length).toBe(1);
     },
@@ -470,7 +499,11 @@ describe("the doctor never dies on an odd path", () => {
     writeFileSync(log, "not a directory\n", "utf8");
 
     expect(() =>
-      runDoctor(vault, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess }),
+      runDoctor(vault, {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      }),
     ).not.toThrow();
     const entry = skipsFor(log)[0];
     expect(entry).toBeDefined();

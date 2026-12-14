@@ -119,6 +119,8 @@ export async function cmdBrainTrigger(argv: string[]): Promise<number> {
         cooldownDays,
         doctorPass: (target, options) =>
           runDoctor(target, {
+            configPath: defaultConfigPath(),
+            env: process.env,
             ...options,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           }),

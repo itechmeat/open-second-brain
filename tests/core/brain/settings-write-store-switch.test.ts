@@ -74,7 +74,9 @@ describe("a switch of the configuration between the settings read and the append
     ["an owner's pulse setting", "pulse.project_order", ["outside"]],
   ])("set of %s is refused, and neither store gets a record", async (_n, name, value) => {
     await switchAfterTheRead();
-    expect(() => setBrainSetting(OWNER, name, value)).toThrow(STORE_SWITCHED);
+    expect(() =>
+      setBrainSetting({ ...OWNER, forgetDreamOwnerCheck: () => {} }, name, value),
+    ).toThrow(STORE_SWITCHED);
     expect(settingsOf(a.root)).toEqual([]);
     expect(settingsOf(b.root)).toEqual([]);
   });
@@ -83,16 +85,20 @@ describe("a switch of the configuration between the settings read and the append
     ["a brain setting", "notes.read_paths", ["Projects/"]],
     ["an owner's pulse setting", "pulse.project_names", ["my-app My App"]],
   ])("unset of %s is refused, and the value stays in force", async (_n, name, value) => {
-    setBrainSetting(OWNER, name, value);
+    setBrainSetting({ ...OWNER, forgetDreamOwnerCheck: () => {} }, name, value);
     const before = settingsOf(a.root);
     await switchAfterTheRead();
-    expect(() => unsetBrainSetting(OWNER, name)).toThrow(STORE_SWITCHED);
+    expect(() => unsetBrainSetting({ ...OWNER, forgetDreamOwnerCheck: () => {} }, name)).toThrow(
+      STORE_SWITCHED,
+    );
     expect(settingsOf(a.root)).toEqual(before);
     expect(settingsOf(b.root)).toEqual([]);
   });
 
   test("the settings command's unset is refused with the message, and nothing is written", async () => {
-    setBrainSetting(OWNER, "pulse.project_names", ["my-app My App"]);
+    setBrainSetting({ ...OWNER, forgetDreamOwnerCheck: () => {} }, "pulse.project_names", [
+      "my-app My App",
+    ]);
     const before = settingsOf(a.root);
     await switchAfterTheRead();
     const run = await runCli(["brain", "settings", "unset", "pulse.project_names"]);
@@ -103,8 +109,10 @@ describe("a switch of the configuration between the settings read and the append
   });
 
   test("with no switch the write goes on as before", () => {
-    setBrainSetting(OWNER, "pulse.project_order", ["outside"]);
-    unsetBrainSetting(OWNER, "pulse.project_order");
+    setBrainSetting({ ...OWNER, forgetDreamOwnerCheck: () => {} }, "pulse.project_order", [
+      "outside",
+    ]);
+    unsetBrainSetting({ ...OWNER, forgetDreamOwnerCheck: () => {} }, "pulse.project_order");
     expect(settingsOf(a.root).map((r) => r.kind)).toEqual(["setting-set", "setting-unset"]);
     expect(settingsOf(b.root)).toEqual([]);
   });

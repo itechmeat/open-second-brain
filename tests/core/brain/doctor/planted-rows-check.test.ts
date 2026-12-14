@@ -10,6 +10,7 @@
  * report, never mutating and never throwing.
  */
 
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   chmodSync,
@@ -62,6 +63,8 @@ afterEach(() => {
 /** The one planted-structure-rows warning of a run, if any. */
 function plantedWarning(v: string) {
   return runDoctor(v, {
+    configPath: defaultConfigPath(),
+    env: process.env,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
   }).warnings.find((w) => w.code === PLANTED_STRUCTURE_ROWS_CODE);
 }
@@ -74,7 +77,8 @@ function checkContext(v: string, readable?: (rel: string) => boolean): DoctorChe
     now: NOW,
     config: undefined,
     dbPath: undefined,
-    configPath: undefined,
+    configPath: defaultConfigPath(),
+    env: process.env,
     ...(readable !== undefined ? { readable } : {}),
     knownBasenames: new Set<string>(),
     idIndex: new Map<string, string[]>(),

@@ -153,7 +153,13 @@ export function obsidianHere(m: ShowMachine): void {
 /** `board.vault_board` set (as a person sets it). */
 export function vaultBoard(m: ShowMachine, value: "on" | "off"): void {
   setBrainSetting(
-    { vault: m.e.vault, configPath: m.e.configPath, authority: "human", agent: "cli" },
+    {
+      forgetDreamOwnerCheck: () => {},
+      vault: m.e.vault,
+      configPath: m.e.configPath,
+      authority: "human",
+      agent: "cli",
+    },
     "board.vault_board",
     value,
   );

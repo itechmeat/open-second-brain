@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -41,6 +42,7 @@ describe("discipline doctor check", () => {
       import { spyOn } from "bun:test";
       import * as report from "./src/core/discipline/report.ts";
       import { disciplineDoctorCheck } from "./src/core/brain/doctor/discipline-check.ts";
+      import { defaultConfigPath } from "./src/core/config.ts";
       const enabledVault = ${JSON.stringify(enabledVault)};
       const disabledVault = ${JSON.stringify(disabledVault)};
       const unavailableVault = ${JSON.stringify(unavailableVault)};
@@ -55,7 +57,7 @@ describe("discipline doctor check", () => {
       });
       const run = (vault, withholdsPrivate = false) => {
         const findings = { issues: [], uncertain: [] };
-        disciplineDoctorCheck.run({ vault, now, dbPath: undefined, configPath: undefined, withholdsPrivate }, findings);
+        disciplineDoctorCheck.run({ vault, now, dbPath: undefined, configPath: defaultConfigPath(), withholdsPrivate }, findings);
         return findings;
       };
       try {
@@ -130,7 +132,7 @@ describe("legacy discipline jobs check", () => {
             vault: tmp,
             now: new Date(),
             dbPath: undefined,
-            configPath: undefined,
+            configPath: defaultConfigPath(),
             withholdsPrivate,
           },
           findings as never,

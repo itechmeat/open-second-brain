@@ -41,7 +41,7 @@ function rollupBrain(slugs: ReadonlyArray<string> = ["a", "b", "c"]): DreamRepla
   const f = makeDreamReplayFixture();
   opened.push(f);
   const human = { vault: f.vault, authority: "human" as const, agent: "t" };
-  setBrainSetting(human, "rollup.fact_threshold", 3);
+  setBrainSetting({ ...human, forgetDreamOwnerCheck: () => {} }, "rollup.fact_threshold", 3);
   for (const slug of slugs) {
     writePreference(f.vault, {
       slug,

@@ -110,7 +110,13 @@ describe("retry identity (design D6.4.1)", () => {
     const app = sb.repo("app");
     const set = (value: string) =>
       setBrainSetting(
-        { vault: e.vault, configPath: e.configPath, authority: "human", agent: "cli" },
+        {
+          forgetDreamOwnerCheck: () => {},
+          vault: e.vault,
+          configPath: e.configPath,
+          authority: "human",
+          agent: "cli",
+        },
         "board.capture",
         value,
       );

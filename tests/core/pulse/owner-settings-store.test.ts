@@ -90,7 +90,11 @@ describe("a switch of the configuration between the check and the write", () => 
     const id = boardOfA();
     await switchAfterTheCheck();
     const written = withDeviceId(DEVICE, () =>
-      writePulseProjectOrder(handle, [id], { vault: null, agent: "owner" }),
+      writePulseProjectOrder(handle, [id], {
+        forgetDreamOwnerCheck: () => {},
+        vault: null,
+        agent: "owner",
+      }),
     );
     expect(written.kind).toBe("saved");
     expect(settingsOf(a.root).map((r) => r.body["key"])).toEqual(["pulse.project_order"]);
@@ -101,7 +105,11 @@ describe("a switch of the configuration between the check and the write", () => 
     boardOfA();
     await switchAfterTheCheck();
     const written = withDeviceId(DEVICE, () =>
-      writePulseProjectName(handle, "my-app", "My App", { vault: null, agent: "owner" }),
+      writePulseProjectName(handle, "my-app", "My App", {
+        vault: null,
+        agent: "owner",
+        forgetDreamOwnerCheck: () => {},
+      }),
     );
     expect(written.kind).toBe("saved");
     expect(settingsOf(a.root).map((r) => r.body["entry"])).toEqual(["my-app My App"]);

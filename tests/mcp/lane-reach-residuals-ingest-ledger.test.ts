@@ -63,7 +63,7 @@ function env(prefix: string): LaneEnv {
 /** A permissions document that stages every ingest, set by the operator. */
 function askForEveryIngest(e: LaneEnv): void {
   setBrainSetting(
-    { vault: e.vault, authority: "human", agent: "operator" },
+    { forgetDreamOwnerCheck: () => {}, vault: e.vault, authority: "human", agent: "operator" },
     PERMISSIONS_DOCUMENT_SETTING,
     ASK_ALL,
   );

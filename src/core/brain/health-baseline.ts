@@ -23,6 +23,7 @@ import { isValidIsoInstant } from "./health/iso-time.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
 import { brainSettingsFromStore } from "./policy/load.ts";
 import { setBrainSetting, unsetBrainSetting } from "./policy/settings-write.ts";
+import { forgetDreamOwnerCheck } from "./dream-trigger/forget.ts";
 
 /** The shared setting the baseline is on a vault switched to the store. */
 const SILENCE_BEFORE_SETTING = "health.silence_before";
@@ -65,7 +66,12 @@ export async function writeHealthBaseline(
   // shared setting `health.silence_before`, written as the operator's
   // record by the settings writer, as `o2b brain settings set` does.
   if (brainSettingsFromStore(vault)) {
-    const ctx = { vault, authority: "human" as const, agent };
+    const ctx = {
+      vault,
+      authority: "human" as const,
+      agent,
+      forgetDreamOwnerCheck: () => forgetDreamOwnerCheck(undefined),
+    };
     if (value === null) unsetBrainSetting(ctx, SILENCE_BEFORE_SETTING);
     else setBrainSetting(ctx, SILENCE_BEFORE_SETTING, value);
     return;

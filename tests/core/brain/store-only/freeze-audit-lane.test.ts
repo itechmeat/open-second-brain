@@ -55,7 +55,7 @@ function switchedFrozen(): StoreEnv {
   switchDevice(env.storeRoot);
   forgetMachineStateCache();
   resetFreezeMarkerCache();
-  freezeVault(env.vault, { agent: "@operator", reason: "hold the fleet" });
+  freezeVault(env.vault, { agent: "@operator", deviceId: "dev-a", reason: "hold the fleet" });
   return env;
 }
 

@@ -28,7 +28,7 @@
  */
 
 import { existsSync } from "node:fs";
-import { isRegularFile, readRegularText } from "../../board/regular-file.ts";
+import { isRegularFile, readRegularText } from "../../fs/index.ts";
 import type { BrainConfig, BrainInstallConfig, ResolvedBrainIntegrityConfig } from "../types.ts";
 import { parseBrainYaml, type ParsedBlock } from "../yaml-parse.ts";
 import { brainConfigPath } from "../paths.ts";

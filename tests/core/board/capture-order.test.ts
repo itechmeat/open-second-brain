@@ -165,7 +165,13 @@ describe("board.capture: off (design D6.8; the case step 9.0 left for 9.1)", () 
     const existing = one(capture(e.vault, [captured("next-step", "Pay the invoice")]));
     const set = (value: string) =>
       setBrainSetting(
-        { vault: e.vault, configPath: e.configPath, authority: "human", agent: "cli" },
+        {
+          forgetDreamOwnerCheck: () => {},
+          vault: e.vault,
+          configPath: e.configPath,
+          authority: "human",
+          agent: "cli",
+        },
         "board.capture",
         value,
       );

@@ -283,7 +283,10 @@ function assertWriteServices(context: StoreContext): void {
  */
 export function openStore(context: StoreContext): StoreHandle {
   assertLocation(context);
-  if (typeof context.device !== "string" || !isUsableLocalDeviceId(context.device)) {
+  if (
+    typeof context.device !== "string" ||
+    !isUsableLocalDeviceId(context.device, process.platform)
+  ) {
     throw new StoreOpenError(
       `the brain store needs a device id, got "${String(context.device)}"${DEVICE_MESSAGE}`,
     );

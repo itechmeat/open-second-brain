@@ -10,7 +10,7 @@
  */
 
 import { commitExtractedSignals, ExtractSignalsError } from "../../core/brain/extract-signals.ts";
-import { loadDedupIndex } from "../../core/brain/dedup-hash.ts";
+import { loadDedupIndex } from "../../core/brain/dedup-telemetry.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import {
   planExtractSignalsPrefiltered,
@@ -19,13 +19,18 @@ import {
 } from "../../core/brain/extract-signals-prefilter.ts";
 import { ResponseCheckError } from "../../core/brain/response-checks.ts";
 import { ResponseShapeError } from "../../core/brain/response-shape.ts";
-import { resolveAgentName, resolveTokenImpactLedgerEnabled } from "../../core/config.ts";
+import {
+  resolveAgentName,
+  resolveTokenImpactLedgerEnabled,
+  defaultConfigPath,
+} from "../../core/config.ts";
 import { coerceStr } from "../coerce.ts";
 import { INVALID_PARAMS, MCPError } from "../protocol.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { contextReach, type ServerContext, type ToolDefinition } from "../tool-contract.ts";
 import { wrapToolErrors } from "./shared.ts";
 import { toolPath } from "./device-path.ts";
+import { callerEnv } from "../../core/runtime/connection-context.ts";
 
 const TOOL = "brain_extract_signals";
 
@@ -130,6 +135,8 @@ async function toolBrainExtractSignals(
       // Loaded with parallel I/O here, where the tool can await it.
       {
         agent,
+        configPath: ctx.configPath ?? defaultConfigPath(),
+        env: callerEnv(),
         now,
         dedup: await loadDedupIndex(ctx.vault),
         // The answered plan's surveyed hash, when the caller echoes it: a

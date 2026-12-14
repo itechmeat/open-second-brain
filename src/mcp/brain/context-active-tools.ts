@@ -34,7 +34,8 @@ import {
   type ScopedRules,
 } from "../../core/brain/scoped-rules.ts";
 import { projectKeyOf } from "../../core/brain/project-identity.ts";
-import { resolveHostScope } from "../../core/brain/scope-identity.ts";
+import { resolveHostScope, type HostDeviceInput } from "../../core/brain/scope-identity.ts";
+import { ConfigReadError, resolveDeviceId } from "../../core/config.ts";
 import type { BrainConfig } from "../../core/brain/types.ts";
 import {
   regenerateActive,
@@ -480,7 +481,15 @@ export function readScopedBlock(ctx: ServerContext): ScopedRules | null {
   }
   let host: { readonly host: string | null; readonly unreadable: boolean };
   try {
-    host = resolveHostScope(ctx.configPath ?? undefined);
+    const device: HostDeviceInput = (() => {
+      try {
+        return { kind: "resolved", deviceId: resolveDeviceId(ctx.configPath ?? undefined) };
+      } catch (err) {
+        if (err instanceof ConfigReadError) return { kind: "unreadable" };
+        throw err;
+      }
+    })();
+    host = resolveHostScope(device);
   } catch {
     // A device id that cannot be resolved for any other reason (a config
     // home that cannot be created, say) must not take the bootstrap

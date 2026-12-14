@@ -141,7 +141,7 @@ describe("executeRecompile", () => {
     const digest = join(vault, "Brain", "active.md");
     const stale = "---\nkind: brain-active\n---\n\n## Confirmed (1)\n";
     writeFileSync(digest, stale, "utf8");
-    freezeVault(vault, { now: NOW, agent: "tester", reason: "migration" });
+    freezeVault(vault, { now: NOW, agent: "tester", deviceId: "test-device", reason: "migration" });
     const plan = planRecompile(vault, { now: NOW, includeActiveDigest: true });
     expect(plan.entries.map((entry) => entry.kind)).toEqual(["rederive-active"]);
     await executeRecompile(vault, plan, { dryRun: true, now: NOW, agent: "tester" });

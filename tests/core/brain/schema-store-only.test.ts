@@ -177,16 +177,18 @@ describe("the content-write gates on a store-only machine", () => {
     switchDevice(env.storeRoot);
     const vault = env.vault;
     const settings = { vault, authority: "human" as const, agent: "test" };
-    freezeVault(vault, { agent: "@operator", reason: "moving machines" });
+    freezeVault(vault, { agent: "@operator", deviceId: "test-device", reason: "moving machines" });
     try {
       await expect(applySchemaAdminMutations(vault, [ADD_PAPER], { actor: "t" })).rejects.toThrow(
         VaultFrozenError,
       );
-      expect(() => setBrainSetting(settings, "schema.page_types", ["paper"])).toThrow(
-        VaultFrozenError,
-      );
+      expect(() =>
+        setBrainSetting({ ...settings, forgetDreamOwnerCheck: () => {} }, "schema.page_types", [
+          "paper",
+        ]),
+      ).toThrow(VaultFrozenError);
     } finally {
-      unfreezeVault(vault);
+      unfreezeVault(vault, { agent: "agent" });
     }
     expect(schemaRecords(env)).toHaveLength(0);
     expect(schemaAuditRows(env)).toHaveLength(0);

@@ -14,6 +14,7 @@
  * deleting it - which requires something to name it first.
  */
 
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -54,16 +55,22 @@ afterEach(() => {
 
 function codes(): string[] {
   return (
-    runDoctor(vault, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess })
-      .uncertain ?? []
+    runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    }).uncertain ?? []
   ).map((entry) => entry.code);
 }
 
 describe("runDoctor — the vault identity marker", () => {
   test("an unmarked root is reported as uncertainty, naming the root", () => {
     const entry = (
-      runDoctor(vault, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess })
-        .uncertain ?? []
+      runDoctor(vault, {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      }).uncertain ?? []
     ).find((u) => u.code === DEGRADATION_CODE.vaultMarkerAbsent);
     expect(entry).toBeDefined();
     expect(entry!.path).toBeDefined();
@@ -81,15 +88,22 @@ describe("runDoctor — the vault identity marker", () => {
     // And the doctor still completes: a corrupt marker is a warning
     // condition, not a refusal.
     expect(
-      runDoctor(vault, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess })
-        .errors,
+      runDoctor(vault, {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      }).errors,
     ).toEqual([]);
   });
 
   test("it never throws the doctor", () => {
     rmSync(join(vault, "Brain", "_brain.yaml"));
     expect(() =>
-      runDoctor(vault, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess }),
+      runDoctor(vault, {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      }),
     ).not.toThrow();
   });
 });
@@ -102,8 +116,11 @@ describe("runDoctor — writer locks left on disk", () => {
     const handle = acquireLockSync(target);
     try {
       const entry = (
-        runDoctor(vault, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess })
-          .uncertain ?? []
+        runDoctor(vault, {
+          configPath: defaultConfigPath(),
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        }).uncertain ?? []
       ).find((u) => u.code === "stale-lock");
       expect(entry).toBeDefined();
       expect(entry!.path).toBe(handle.path);
@@ -127,8 +144,11 @@ describe("runDoctor — writer locks left on disk", () => {
     const handle = acquireLockSync(target);
     try {
       const entry = (
-        runDoctor(vault, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess })
-          .uncertain ?? []
+        runDoctor(vault, {
+          configPath: defaultConfigPath(),
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        }).uncertain ?? []
       ).find((u) => u.code === "stale-lock");
       expect(entry).toBeDefined();
       expect(entry!.path).toBe(handle.path);
@@ -144,8 +164,11 @@ describe("runDoctor — writer locks left on disk", () => {
     const copy = lock.replace(/\.lock$/, ".sync-conflict-20261120-101500-ABCDEFG.lock");
     writeFileSync(copy, JSON.stringify({ token: "t", pid: 1, host: "other", since: "x" }));
     const entry = (
-      runDoctor(vault, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess })
-        .uncertain ?? []
+      runDoctor(vault, {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      }).uncertain ?? []
     ).find((u) => u.code === "stale-lock" && u.path === copy);
     expect(entry).toBeDefined();
     expect(entry!.message).toContain("sync-conflict copy of the automatic Brain upgrade's lock");

@@ -206,7 +206,12 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
       "attributed to, and the installation_secret that keys every vault://<hex> reference MCP " +
       "tools have already handed out. A vault copied without it keeps every memory and loses " +
       "those references.",
-    sources: ["src/core/config.ts", "src/core/platform-dirs.ts"],
+    sources: [
+      "src/core/config.ts",
+      "src/core/paths/config-file.ts",
+      "src/core/platform-dirs.ts",
+      "src/core/paths/platform-dirs.ts",
+    ],
   },
   {
     id: "vault_profiles",
@@ -388,7 +393,11 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
       "and decision use. It carries hashes, counts and error rates under the eval spec's hash - never " +
       "vault text - and it is validated against the installed spec on every read, so deleting one " +
       "merely puts that use back in shadow until the eval promotes it again.",
-    sources: ["src/core/decision-model/eval/mark.ts", "src/core/platform-dirs.ts"],
+    sources: [
+      "src/core/decision-model/eval/mark.ts",
+      "src/core/platform-dirs.ts",
+      "src/core/paths/platform-dirs.ts",
+    ],
   },
   {
     id: "dream_trigger_records",
@@ -516,6 +525,7 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
     sources: [
       "src/core/store/store-paths.ts",
       "src/core/platform-dirs.ts",
+      "src/core/paths/platform-dirs.ts",
       "src/core/search/brain-store/location.ts",
       "src/core/view/auto-render.ts",
       "src/core/store-migration/auto-state.ts",

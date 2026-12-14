@@ -40,6 +40,7 @@
  *      the run reported success.
  */
 
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   existsSync,
@@ -263,7 +264,11 @@ describe("an interrupted session import resumes at the turn boundary", () => {
   test("turns before the boundary are not re-extracted", async () => {
     const path = standardTranscript();
     const opts = { agent: AGENT, now: NOW };
-    const first = await importSession(vault, path, opts);
+    const first = await importSession(vault, path, {
+      ...opts,
+      configPath: defaultConfigPath(),
+      env: process.env,
+    });
     expect(first.signals_created).toBe(2);
 
     // The early marker's signal is removed, so a resumed run that re-read
@@ -277,7 +282,11 @@ describe("an interrupted session import resumes at the turn boundary", () => {
     const importId = computeSessionImportId(path, opts);
     seedCheckpoint(path, importId, SESSION_CHECKPOINT_TURN_INTERVAL);
 
-    const resumed = await importSession(vault, path, opts);
+    const resumed = await importSession(vault, path, {
+      ...opts,
+      configPath: defaultConfigPath(),
+      env: process.env,
+    });
     expect(resumed.turns_resumed).toBe(SESSION_CHECKPOINT_TURN_INTERVAL);
     expect(resumed.resume_discarded).toBeNull();
     expect(resumed.signals_created).toBe(0);
@@ -293,7 +302,11 @@ describe("an interrupted session import resumes at the turn boundary", () => {
     const importId = computeSessionImportId(path, opts);
     seedCheckpoint(path, importId, SESSION_CHECKPOINT_TURN_INTERVAL);
 
-    const resumed = await importSession(vault, path, opts);
+    const resumed = await importSession(vault, path, {
+      ...opts,
+      configPath: defaultConfigPath(),
+      env: process.env,
+    });
     expect(resumed.turns_scanned).toBe(TURNS);
     expect(resumed.turns_resumed).toBe(SESSION_CHECKPOINT_TURN_INTERVAL);
     expect(resumed.census.outcome).toBe(RECONCILIATION_OUTCOME.complete);
@@ -303,7 +316,11 @@ describe("an interrupted session import resumes at the turn boundary", () => {
     const path = standardTranscript();
     const opts = { agent: AGENT, now: NOW };
     const importId = computeSessionImportId(path, opts);
-    await importSession(vault, path, opts);
+    await importSession(vault, path, {
+      ...opts,
+      configPath: defaultConfigPath(),
+      env: process.env,
+    });
     expect(existsSync(sessionCheckpointPath(vault, importId))).toBe(false);
     expect(readSessionCheckpoint(vault, importId)).toBeNull();
   });
@@ -312,7 +329,11 @@ describe("an interrupted session import resumes at the turn boundary", () => {
     const path = standardTranscript();
     const opts = { agent: AGENT, now: NOW, dryRun: true };
     const importId = computeSessionImportId(path, opts);
-    const result = await importSession(vault, path, opts);
+    const result = await importSession(vault, path, {
+      ...opts,
+      configPath: defaultConfigPath(),
+      env: process.env,
+    });
     expect(result.turns_resumed).toBe(0);
     expect(existsSync(sessionCheckpointPath(vault, importId))).toBe(false);
   });
@@ -335,7 +356,11 @@ describe("an interrupted session import resumes at the turn boundary", () => {
       NOW,
     );
 
-    const result = await importSession(vault, path, opts);
+    const result = await importSession(vault, path, {
+      ...opts,
+      configPath: defaultConfigPath(),
+      env: process.env,
+    });
     expect(result.turns_resumed).toBe(0);
     expect(result.resume_discarded).toBe("head_changed");
     // Nothing was skipped, so both markers are seen and written.
@@ -358,7 +383,11 @@ describe("an interrupted session import resumes at the turn boundary", () => {
       NOW,
     );
 
-    const result = await importSession(vault, path, opts);
+    const result = await importSession(vault, path, {
+      ...opts,
+      configPath: defaultConfigPath(),
+      env: process.env,
+    });
     expect(result.turns_resumed).toBe(0);
     expect(result.resume_discarded).toBe("file_shrank");
   });
@@ -381,7 +410,11 @@ describe("an interrupted session import resumes at the turn boundary", () => {
       turns: 0,
       discarded: SESSION_RESUME_DISCARD.payloadInvalid,
     });
-    const result = await importSession(vault, path, opts);
+    const result = await importSession(vault, path, {
+      ...opts,
+      configPath: defaultConfigPath(),
+      env: process.env,
+    });
     expect(result.turns_resumed).toBe(0);
     expect(result.resume_discarded).toBe(SESSION_RESUME_DISCARD.payloadInvalid);
     // Nothing was skipped, so the whole transcript is imported.
@@ -410,7 +443,11 @@ describe("an interrupted session import resumes at the turn boundary", () => {
     seedCheckpoint(path, importId, SESSION_CHECKPOINT_TURN_INTERVAL);
     process.env["O2B_INGEST_NO_CHECKPOINT"] = "1";
 
-    const result = await importSession(vault, path, opts);
+    const result = await importSession(vault, path, {
+      ...opts,
+      configPath: defaultConfigPath(),
+      env: process.env,
+    });
     expect(result.turns_resumed).toBe(0);
     expect(result.resume_discarded).toBeNull();
     expect(result.signals_created).toBe(2);
@@ -470,7 +507,11 @@ describe("the resume checkpoint hashes the former first line", () => {
       },
       NOW,
     );
-    const result = await importSession(vault, path, opts);
+    const result = await importSession(vault, path, {
+      ...opts,
+      configPath: defaultConfigPath(),
+      env: process.env,
+    });
     expect(result.turns_resumed).toBe(SESSION_CHECKPOINT_TURN_INTERVAL);
     expect(result.resume_discarded).toBeNull();
   });
@@ -492,7 +533,11 @@ describe("the resume checkpoint hashes the former first line", () => {
       },
       NOW,
     );
-    const result = await importSession(vault, path, opts);
+    const result = await importSession(vault, path, {
+      ...opts,
+      configPath: defaultConfigPath(),
+      env: process.env,
+    });
     expect(result.turns_resumed).toBe(SESSION_CHECKPOINT_TURN_INTERVAL);
     expect(result.resume_discarded).toBeNull();
   });
@@ -522,7 +567,11 @@ describe("the resume checkpoint hashes the former first line", () => {
     transcriptWithFirstLine("swap.jsonl", b);
     expect(statSync(path).size).toBeGreaterThanOrEqual(recordedBytes);
     expect(formerHeadHash(path)).not.toBe(computeSessionHeadHash(a));
-    const result = await importSession(vault, path, opts);
+    const result = await importSession(vault, path, {
+      ...opts,
+      configPath: defaultConfigPath(),
+      env: process.env,
+    });
     expect(result.turns_resumed).toBe(0);
     expect(result.resume_discarded).toBe("head_changed");
   });
@@ -535,7 +584,11 @@ describe("a resumed import with recall keeps the recall DAG whole", () => {
     const importId = computeSessionImportId(path, opts);
     seedCheckpoint(path, importId, SESSION_CHECKPOINT_TURN_INTERVAL);
 
-    const resumed = await importSession(vault, path, opts);
+    const resumed = await importSession(vault, path, {
+      ...opts,
+      configPath: defaultConfigPath(),
+      env: process.env,
+    });
     expect(resumed.turns_resumed).toBe(SESSION_CHECKPOINT_TURN_INTERVAL);
     expect(resumed.resume_discarded).toBeNull();
     // `recallTurns` is an in-memory accumulator committed after the loop, so
@@ -564,7 +617,11 @@ describe("a resumed import with recall keeps the recall DAG whole", () => {
     const importId = computeSessionImportId(path, opts);
     seedCheckpoint(path, importId, SESSION_CHECKPOINT_TURN_INTERVAL);
 
-    const resumed = await importSession(vault, path, opts);
+    const resumed = await importSession(vault, path, {
+      ...opts,
+      configPath: defaultConfigPath(),
+      env: process.env,
+    });
     expect(resumed.turns_resumed).toBe(SESSION_CHECKPOINT_TURN_INTERVAL);
     expect(resumed.recall_turns_imported).toBe(0);
     expect(listSessionRawTurns(vault, RECALL_SESSION)).toEqual([]);

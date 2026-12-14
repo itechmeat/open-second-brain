@@ -6,6 +6,7 @@
  * legacy day files plus the dual write; the log reader facade returns the
  * event either way.
  */
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -334,6 +335,8 @@ describe("doctor on a machine whose fail-open writes did not land", () => {
     // The doctor reads a vault with a legacy tree; the counter is device-local.
     mkdirSync(join(env.vault, "Brain"), { recursive: true });
     const report = runDoctor(env.vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       now: new Date(TS),
     });

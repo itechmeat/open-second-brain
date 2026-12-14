@@ -245,6 +245,8 @@ export interface SchemaPackStoreWrite {
   readonly configPath?: string;
   readonly authority: SettingAuthority;
   readonly agent: string;
+  /** Forget the dream day check's cached look; forwarded to the settings write. Required. */
+  readonly forgetDreamOwnerCheck: () => void;
 }
 
 /**
@@ -306,6 +308,7 @@ export function writeSchemaPackToStore(
       vault: ctx.vault,
       authority: ctx.authority,
       agent: ctx.agent,
+      forgetDreamOwnerCheck: ctx.forgetDreamOwnerCheck,
       ...(ctx.configPath !== undefined ? { configPath: ctx.configPath } : {}),
     },
     changes,

@@ -20,7 +20,8 @@
  * a typo in a timeout must never break the operation it guards.
  */
 
-import { discoverConfig } from "../config.ts";
+import { discoverConfigAt } from "../paths/index.ts";
+import type { Safeguard } from "../integrity/index.ts";
 
 /**
  * The operations this repository calls long.
@@ -137,14 +138,9 @@ export function throwIfAborted(signal?: AbortSignal, operation = "operation"): v
   if (signal?.aborted === true) throw new SafeguardAbortError(operation);
 }
 
-export interface Safeguard {
-  /** Throws `SafeguardTimeoutError` when the deadline has passed. */
-  checkpoint(): void;
-  /** The active budget, or null when the deadline is disabled. */
-  readonly timeoutMs: number | null;
-  /** The operation this guard protects (for error reporting). */
-  readonly operation: string;
-}
+// The Safeguard shape is a fact of the kernel integrity module,
+// re-exported here by name so every importer keeps its path.
+export type { Safeguard } from "../integrity/index.ts";
 
 export interface CreateSafeguardOptions {
   readonly operation: SafeguardOperation | string;
@@ -200,17 +196,21 @@ export function createSafeguard(opts: CreateSafeguardOptions): Safeguard {
  */
 export function resolveSafeguardTimeoutMs(
   operation: SafeguardOperation,
-  configPath?: string,
+  configPath: string,
+  env: Readonly<Record<string, string | undefined>>,
 ): number | null {
+  if (typeof configPath !== "string" || configPath === "") {
+    throw new TypeError("resolveSafeguardTimeoutMs requires a config path from the caller");
+  }
   let config: Readonly<Record<string, string>>;
   try {
-    config = discoverConfig(configPath).data;
+    config = discoverConfigAt(configPath).data;
   } catch {
     config = {};
   }
   const perOp = parseSeconds(config[`safeguard_timeout_${operation}_seconds`]);
   if (perOp !== undefined) return perOp === 0 ? null : perOp * 1000;
-  const envGlobal = parseSeconds(process.env["OPEN_SECOND_BRAIN_SAFEGUARD_TIMEOUT"]);
+  const envGlobal = parseSeconds(env["OPEN_SECOND_BRAIN_SAFEGUARD_TIMEOUT"]);
   if (envGlobal !== undefined) return envGlobal === 0 ? null : envGlobal * 1000;
   const global = parseSeconds(config["safeguard_timeout_seconds"]);
   if (global !== undefined) return global === 0 ? null : global * 1000;

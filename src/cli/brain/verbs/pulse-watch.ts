@@ -45,6 +45,7 @@ import { PULSE_WATCH_CONFIG_EXIT } from "../../../core/pulse/watch-unit.ts";
 import { runningPulseWatch } from "../../../core/pulse/watch-state.ts";
 import { readPulseWebSettings } from "../../../core/pulse/web-settings.ts";
 import type { FlagsSchema } from "../../argparse.ts";
+import type { McpSharedOps } from "../../mcp-shared.ts";
 import { CliError, fail, ok, okJson, parse, usageError } from "../helpers.ts";
 
 const JSON_FLAG: FlagsSchema = { json: { type: "boolean" } };
@@ -166,9 +167,10 @@ export function sharedWatchOn(env: Readonly<Record<string, string | undefined>>)
 async function runAsSharedProcess(
   store: NonNullable<ReturnType<typeof openPulseStore>["store"]>,
   configPath: string,
+  loadMcpShared: () => Promise<McpSharedOps>,
 ): Promise<number | null> {
   const { control, ensurePrivateFolder, runSharedProcess, watchServicePaths } =
-    await import("../../mcp-shared.ts");
+    await loadMcpShared();
   const paths = watchServicePaths(configPath);
   if (!ensurePrivateFolder(paths.dir)) return null;
   const running = runningPulseWatch(store);
@@ -203,7 +205,10 @@ async function runAsSharedProcess(
 }
 
 /** `watch`: the service in the foreground until a signal stops it. */
-async function cmdRun(argv: ReadonlyArray<string>): Promise<number> {
+async function cmdRun(
+  argv: ReadonlyArray<string>,
+  loadMcpShared: () => Promise<McpSharedOps>,
+): Promise<number> {
   if (argv.length > 0) return usageError(WATCH_USAGE);
   const configPath = defaultConfigPath();
   const opened = openPulseStore(configPath);
@@ -214,7 +219,7 @@ async function cmdRun(argv: ReadonlyArray<string>): Promise<number> {
     return PULSE_WATCH_CONFIG_EXIT;
   }
   if (sharedWatchOn(process.env)) {
-    const shared = await runAsSharedProcess(opened.store, configPath);
+    const shared = await runAsSharedProcess(opened.store, configPath, loadMcpShared);
     if (shared !== null) return shared;
   }
   // The service of its own: the launcher may have set the shared process's
@@ -264,9 +269,12 @@ async function cmdRun(argv: ReadonlyArray<string>): Promise<number> {
 }
 
 /** `watch` and `watch status`. */
-export async function cmdPulseWatch(argv: ReadonlyArray<string>): Promise<number> {
+export async function cmdPulseWatch(
+  argv: ReadonlyArray<string>,
+  loadMcpShared: () => Promise<McpSharedOps>,
+): Promise<number> {
   if (argv[0] === "status") return cmdStatus(argv.slice(1));
-  return await cmdRun(argv);
+  return await cmdRun(argv, loadMcpShared);
 }
 
 /** The status once the service `open` found or started serves, or `null` past the wait. */

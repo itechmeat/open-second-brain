@@ -101,6 +101,13 @@ export interface BrainSettingsWriteContext extends BrainSettingsReadContext {
   readonly authority: SettingAuthority;
   /** The writing agent's name, stamped on the record. */
   readonly agent: string;
+  /**
+   * Forget the dream day check's cached look at `dream.auto` when a
+   * write changes it. Required, and forwarded to the commit context:
+   * the caller hands over the operation, as on {@link BrainSettingsWriteContext}'s
+   * sibling in the store commit.
+   */
+  readonly forgetDreamOwnerCheck: () => void;
 }
 
 /** Where the settings of this machine live. */

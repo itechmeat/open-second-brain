@@ -8,6 +8,7 @@
  * tell a rehearsal from a session with nothing in it.
  */
 
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -63,6 +64,8 @@ describe("a dry run reports what it would have written", () => {
   test("write_mode names the rehearsal and signals_withheld carries the forecast", async () => {
     const path = writeSessionFile("with-marker.jsonl", [MARKER]);
     const result = await importSession(tmp, path, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "@t",
       dryRun: true,
       now: NOW,
@@ -76,12 +79,19 @@ describe("a dry run reports what it would have written", () => {
 
   test("a real run that found nothing is a different answer, not the same zero", async () => {
     const path = writeSessionFile("no-marker.jsonl", ["just some prose with no marker in it"]);
-    const real = await importSession(tmp, path, { agent: "@t", now: NOW });
+    const real = await importSession(tmp, path, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "@t",
+      now: NOW,
+    });
     expect(real.write_mode).toBe(IMPORT_WRITE_MODE.applied);
     expect(real.signals_created).toBe(0);
     expect(real.signals_withheld).toBe(0);
 
     const rehearsal = await importSession(tmp, writeSessionFile("m2.jsonl", [MARKER]), {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "@t",
       dryRun: true,
       now: NOW,
@@ -94,8 +104,19 @@ describe("a dry run reports what it would have written", () => {
 
   test("the forecast matches what the real run then writes", async () => {
     const path = writeSessionFile("forecast.jsonl", [MARKER]);
-    const rehearsal = await importSession(tmp, path, { agent: "@t", dryRun: true, now: NOW });
-    const applied = await importSession(tmp, path, { agent: "@t", now: NOW });
+    const rehearsal = await importSession(tmp, path, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "@t",
+      dryRun: true,
+      now: NOW,
+    });
+    const applied = await importSession(tmp, path, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "@t",
+      now: NOW,
+    });
     expect(applied.signals_created).toBe(rehearsal.signals_withheld);
     expect(applied.signals_withheld).toBe(0);
     expect(inboxCount()).toBe(1);
@@ -103,7 +124,13 @@ describe("a dry run reports what it would have written", () => {
 
   test("a repeated marker in one dry run is forecast once, not twice", async () => {
     const path = writeSessionFile("repeat.jsonl", [MARKER, MARKER]);
-    const rehearsal = await importSession(tmp, path, { agent: "@t", dryRun: true, now: NOW });
+    const rehearsal = await importSession(tmp, path, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "@t",
+      dryRun: true,
+      now: NOW,
+    });
     expect(rehearsal.signals_withheld).toBe(1);
     expect(rehearsal.signals_deduped).toBe(1);
   });
@@ -116,11 +143,15 @@ describe("extracted facts are forecast the same way", () => {
   test("facts_withheld separates a rehearsal from a session with no facts", async () => {
     const withFacts = writeSessionFile("facts.jsonl", [FACT_TEXT]);
     const rehearsal = await importSession(tmp, withFacts, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "@t",
       dryRun: true,
       now: NOW,
     });
     const empty = await importSession(tmp, writeSessionFile("nofacts.jsonl", ["ok"]), {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "@t",
       dryRun: true,
       now: NOW,

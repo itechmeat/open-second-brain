@@ -13,6 +13,7 @@
  * contract every counting check follows).
  */
 
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -62,7 +63,7 @@ function run(extra: Partial<DoctorCheckContext> = {}): DoctorIssue[] {
       vault,
       now: NOW,
       config: undefined,
-      configPath: undefined,
+      configPath: defaultConfigPath(),
       ...extra,
     } as unknown as DoctorCheckContext,
     { issues, uncertain },

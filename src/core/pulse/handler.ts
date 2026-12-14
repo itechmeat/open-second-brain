@@ -123,6 +123,7 @@ import { replacesHintDue, type ReplacesHintResult } from "./replace-plan.ts";
 import { planName } from "./name-change.ts";
 import { callerProjectLetters, ownerAdoptCommand } from "./owner-command.ts";
 import { pulseNamesWriteLocked, type PulseNameContext } from "./project-names.ts";
+import { forgetDreamOwnerCheck } from "../brain/dream-trigger/forget.ts";
 import { pulseProjectNamesOf } from "./project-name-read.ts";
 import { parseSpelling } from "./resolver.ts";
 import { readPulseSnapshot, readSettingsRecords, refreshPulse } from "./snapshot.ts";
@@ -640,6 +641,7 @@ function writeLocked(
     vault: call.vault ?? null,
     ...(call.configPath !== undefined ? { configPath: call.configPath } : {}),
     agent,
+    forgetDreamOwnerCheck: () => forgetDreamOwnerCheck(call.configPath),
   };
   let nameKey: string | null = null;
   // The hint of design D9.3: the first new notice of the batch, and whether

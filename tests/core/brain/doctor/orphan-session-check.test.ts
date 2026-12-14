@@ -13,6 +13,7 @@
  * the walk could not read is uncertainty rather than a clean bill.
  */
 
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -238,6 +239,8 @@ describe("an unreadable log day is uncertainty, not an orphan", () => {
         locked.push(shard);
       }
       const result = runDoctor(vault, {
+        configPath: defaultConfigPath(),
+        env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       });
       expect((result.warnings ?? []).filter((i) => i.code === ORPHAN_SESSION_REF_CODE)).toEqual([]);
@@ -300,6 +303,8 @@ describe("the check is wired honestly", () => {
     const before = issuesFor();
     expect(before.length).toBe(1);
     const result = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     const orphan = (result.warnings ?? []).filter((i) => i.code === ORPHAN_SESSION_REF_CODE);

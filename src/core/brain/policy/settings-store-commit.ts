@@ -6,7 +6,6 @@
  * cohesion: this is the only part that builds and appends records.
  */
 
-import { forgetDreamOwnerCheck } from "../dream-trigger/forget.ts";
 import {
   AUTHORITY_FIELD,
   SETTING_ENTRY_KIND,
@@ -44,6 +43,13 @@ export interface SettingsCommitContext {
    * one, else the write is refused (`storeWrite`'s `readFrom`).
    */
   readonly readFrom?: StoreIdentity | null;
+  /**
+   * Forget the dream day check's cached look at `dream.auto`, for when a
+   * change in this commit turned it on or off. Required: the caller
+   * (host or entry code) hands over the operation, because the trigger
+   * that owns the cached look sits above this leaf.
+   */
+  readonly forgetDreamOwnerCheck: () => void;
 }
 
 /** One change of a multi-key store write: a value, {@link REMOVE_KEY}, or one list entry. */
@@ -72,6 +78,11 @@ export function storeCommit(
   ctx: SettingsCommitContext,
   changes: ReadonlyArray<StoreChange>,
 ): string[] {
+  // A required host input is checked before any record is appended, so a
+  // commit never lands with the dream day check left stale.
+  if (typeof ctx.forgetDreamOwnerCheck !== "function") {
+    throw new TypeError("storeCommit requires ctx.forgetDreamOwnerCheck from the caller");
+  }
   assertStoreContentWrite(ctx.vault);
   const bodies = bodiesOf(ctx, changes);
   // A shared setting is read from `shared` only, so a value that would
@@ -103,9 +114,11 @@ export function storeCommit(
     ),
   );
   // `dream.auto` turned on or off here: the day check of this machine
-  // looks at it again today instead of trusting its first look.
+  // looks at it again today instead of trusting its first look. The
+  // forgetting itself is the caller's operation (it lives with the dream
+  // trigger, which this leaf must not reach up into).
   if (changes.some((c) => c.target.key === SETTING_DREAM_AUTO)) {
-    forgetDreamOwnerCheck(ctx.configPath);
+    ctx.forgetDreamOwnerCheck();
   }
   return written.map((w) => w.record.id);
 }

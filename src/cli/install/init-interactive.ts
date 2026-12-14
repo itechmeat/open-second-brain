@@ -148,12 +148,12 @@ export function makeStdinReader(stdin: NodeJS.ReadStream = process.stdin): Wizar
   };
 }
 
-export function defaultRunner(): WizardRunner {
+export function defaultRunner(runMain: (command: string[]) => Promise<number>): WizardRunner {
   return async (cmd) => {
-    // Call back into `main()` to avoid spawning a subprocess.
-    // Lazy-import to break the cycle between main.ts and this module.
-    const { main } = await import("../main.ts");
-    const exitCode = await main(cmd);
+    // Call back into the entry point the caller handed over, to avoid
+    // spawning a subprocess. The entry module is loaded by the time a
+    // wizard runs, so the hand-over costs no extra load.
+    const exitCode = await runMain([...cmd]);
     return { exitCode, stdout: "", stderr: "" };
   };
 }
@@ -324,13 +324,16 @@ export async function runWizard(opts: WizardOpts): Promise<WizardResult> {
 
 // ---------- CLI entry ----------
 
-export async function cmdInitInteractive(argv: string[]): Promise<number> {
+export async function cmdInitInteractive(
+  argv: string[],
+  runMain: (command: string[]) => Promise<number>,
+): Promise<number> {
   const parsed = parseFlags(argv, { config: { type: "string" } });
   const opts: WizardOpts = {
     reader: makeStdinReader(process.stdin),
     stdout: process.stdout,
     stderr: process.stderr,
-    runner: defaultRunner(),
+    runner: defaultRunner(runMain),
     ...(parsed.flags["config"]
       ? { configPath: pathResolve(parsed.flags["config"] as string) }
       : {}),

@@ -194,7 +194,14 @@ const ORDER: ReadonlyArray<Row> = [
 ];
 
 /** The owners whose cuts are complete. */
-const FINISHED: ReadonlyArray<Row> = ["core/fs", "core/text"];
+const FINISHED: ReadonlyArray<Row> = [
+  "core/fs",
+  "core/text",
+  "core/integrity",
+  "core/egress",
+  "core/machine",
+  "cli",
+];
 
 const RECORDED = "2026-12-14";
 
@@ -327,6 +334,18 @@ const HELD_BY_SHIMS: ReadonlyArray<PairRecord> = [
   ),
   pair("module", "src/core/store-migration/spill-map.ts", "src/core/runtime/process-alive.ts"),
   pair("module", "src/core/store-migration/surface-map.ts", "src/core/brain/decisions/receipts.ts"),
+  pair("module", "src/core/brain/skill-accept-journal.ts", "src/core/config.ts"),
+  pair("module", "src/core/brain/skill-page-drafts.ts", "src/core/config.ts"),
+  pair("module", "src/core/brain/skill-proposals.ts", "src/core/config.ts"),
+  pair("module", "src/core/search/brain-store/catch-up.ts", "src/core/config.ts"),
+  pair("module", "src/core/search/brain-store/location.ts", "src/core/config.ts"),
+  pair("module", "src/core/search/brain-store/location.ts", "src/core/platform-dirs.ts"),
+  pair("module", "src/core/search/embeddings/configured-provider.ts", "src/core/config.ts"),
+  pair("module", "src/core/search/index.ts", "src/core/config.ts"),
+  pair("module", "src/core/search/paths.ts", "src/core/config.ts"),
+  pair("module", "src/core/search/pipeline/relational-arm.ts", "src/core/config.ts"),
+  pair("module", "src/core/search/pipeline/store-open.ts", "src/core/config.ts"),
+  pair("module", "src/core/search/provider-consent.ts", "src/core/config.ts"),
 ];
 
 /** The proposals the cut list does not hold that are neither exceptions nor held by shims. */

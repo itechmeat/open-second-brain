@@ -11,6 +11,7 @@
  *     `enforce` only on zero regret over a week of shadow evidence.
  */
 
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -84,6 +85,8 @@ function commit(items: unknown[], now: Date, opts: { dedup?: Map<string, DedupIn
     SESSION,
     { items },
     {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "tester",
       now,
       durabilityDenylist: [],

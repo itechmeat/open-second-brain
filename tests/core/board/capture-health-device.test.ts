@@ -18,6 +18,7 @@
  * Each test opens one store environment; the device switch to B is an
  * assignment of `O2B_DEVICE_ID`, which the environment's cleanup restores.
  */
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
 
 import * as healthModule from "../../../src/core/board/capture-health.ts";
@@ -80,6 +81,7 @@ function setup(prefix: string, isSwitched: boolean, ago: number): StoreEnv {
 /** The capture-silent findings of a doctor pass on the vault of `e`. */
 const silentFindings = (e: StoreEnv) => {
   const result = runDoctor(e.vault, {
+    env: process.env,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     configPath: e.configPath,
   });

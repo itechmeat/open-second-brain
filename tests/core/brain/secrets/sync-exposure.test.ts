@@ -7,6 +7,7 @@
  * to add; it never edits `.stignore` itself.
  */
 
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import {
   existsSync,
@@ -68,6 +69,8 @@ function syncthingFolder(root: string, stignore: string | null): void {
 
 async function exposureFindings(): Promise<ReadonlyArray<{ message: string; path?: string }>> {
   const report = await runDoctor(vault, {
+    configPath: defaultConfigPath(),
+    env: process.env,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
   });
   return report.warnings.filter((i) => i.code === SECRETS_SYNC_EXPOSED_CODE);

@@ -7,6 +7,7 @@
  * their notes; `--json` returns the structured envelope for tooling.
  */
 
+import { defaultConfigPath } from "../../../core/config.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../core/runtime/markdown-neutralize-mode.ts";
 import { dream } from "../../../core/brain/dream.ts";
 import {
@@ -53,6 +54,8 @@ export async function cmdBrainSummary(argv: string[]): Promise<number> {
   const summary = buildOperatorSummary(vault, {
     doctorPass: (target, options) =>
       runDoctor(target, {
+        configPath: defaultConfigPath(),
+        env: process.env,
         ...options,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       }),

@@ -31,7 +31,6 @@
 
 import { unlinkSync } from "node:fs";
 
-import { resolveAgentName, resolveDeviceId } from "../config.ts";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import {
   FREEZE_MARKER_SCHEMA_VERSION,
@@ -47,8 +46,17 @@ import { BRAIN_LOG_EVENT_KIND } from "./types.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
 
 export interface FreezeVaultOptions {
-  /** Agent recorded as having set the freeze. Defaults to the config identity. */
-  readonly agent?: string;
+  /**
+   * Agent recorded as having set the freeze. Required: this module
+   * resolves no identity itself, so the caller (host or entry code)
+   * hands over the name it already resolved.
+   */
+  readonly agent: string;
+  /**
+   * Device id recorded as the freeze's origin, or the empty string when
+   * the caller could resolve none. Required for the same reason.
+   */
+  readonly deviceId: string;
   /** Operator's reason. Absent is recorded as the empty string, never guessed. */
   readonly reason?: string;
   /** Wall clock for `frozen_at`; injected so a test can pin the stamp. */
@@ -67,8 +75,8 @@ export interface FreezeVaultResult {
 }
 
 export interface UnfreezeVaultOptions {
-  /** Agent recorded as having lifted the freeze. Defaults to the config identity. */
-  readonly agent?: string;
+  /** Agent recorded as having lifted the freeze. Required, as on the freeze. */
+  readonly agent: string;
   /** Wall clock for the log event's timestamp. */
   readonly now?: Date;
 }
@@ -81,25 +89,6 @@ export interface UnfreezeVaultResult {
 }
 
 /**
- * The device this machine appends under, or the empty string when it
- * cannot be resolved.
- *
- * The same absorption `appendLogEvent` performs for the same reason, and
- * the empty string is the documented shape rather than a value invented
- * to look healthy: a device id that cannot be read must not turn an
- * operator's stop into a failed command, and the field it fills is
- * descriptive - it names which machine set the freeze, and the freeze
- * itself is honoured on every machine regardless.
- */
-function deviceIdOrEmpty(configPath?: string): string {
-  try {
-    return resolveDeviceId(configPath);
-  } catch {
-    return "";
-  }
-}
-
-/**
  * Stop every content writer on every device that syncs this vault.
  *
  * Idempotent: a vault that is already frozen keeps the freeze it has and
@@ -108,18 +97,26 @@ function deviceIdOrEmpty(configPath?: string): string {
  * who stopped the vault first, and a second operator's reason is not
  * more true than the first's.
  */
-export function freezeVault(vault: string, opts: FreezeVaultOptions = {}): FreezeVaultResult {
+export function freezeVault(vault: string, opts: FreezeVaultOptions): FreezeVaultResult {
   assertVaultIdentityForWrite(vault, undefined, WRITE_LANE.audit);
   const path = frozenMarkerPath(vault);
   const existing = readFreezeMarker(vault);
   if (existing !== null) return { changed: false, marker: existing, path };
 
-  const agent = opts.agent ?? resolveAgentName();
+  const agent = opts.agent;
+  if (typeof agent !== "string" || agent.trim() === "") {
+    throw new TypeError("freezeVault requires a non-empty opts.agent from the caller");
+  }
+  if (typeof opts.deviceId !== "string") {
+    throw new TypeError(
+      "freezeVault requires opts.deviceId from the caller (empty string when none resolves)",
+    );
+  }
   const marker: FreezeMarker = Object.freeze({
     schema: FREEZE_MARKER_SCHEMA_VERSION,
     frozen_at: isoSecond(opts.now ?? new Date()),
     by: agent,
-    device_id: deviceIdOrEmpty(),
+    device_id: opts.deviceId,
     reason: opts.reason ?? "",
   });
   atomicWriteFileSync(path, `${JSON.stringify(marker, null, 2)}\n`);
@@ -145,7 +142,7 @@ export function freezeVault(vault: string, opts: FreezeVaultOptions = {}): Freez
  * and would otherwise be unliftable by any command. The event carries
  * what the marker said, so the record of the freeze outlives the file.
  */
-export function unfreezeVault(vault: string, opts: UnfreezeVaultOptions = {}): UnfreezeVaultResult {
+export function unfreezeVault(vault: string, opts: UnfreezeVaultOptions): UnfreezeVaultResult {
   assertVaultIdentityForWrite(vault, undefined, WRITE_LANE.audit);
   // `readFreezeMarker` collapses an unreadable marker onto a freeze, so
   // presence is asked of the filesystem rather than of the parse: the
@@ -153,9 +150,12 @@ export function unfreezeVault(vault: string, opts: UnfreezeVaultOptions = {}): U
   // be able to remove.
   if (!freezeMarkerExists(vault)) return { changed: false, marker: null };
   const marker = readFreezeMarker(vault);
+  const agent = opts.agent;
+  if (typeof agent !== "string" || agent.trim() === "") {
+    throw new TypeError("unfreezeVault requires a non-empty opts.agent from the caller");
+  }
   unlinkSync(frozenMarkerPath(vault));
 
-  const agent = opts.agent ?? resolveAgentName();
   const entry: BrainLogEntry = {
     timestamp: isoSecond(opts.now ?? new Date()),
     eventType: BRAIN_LOG_EVENT_KIND.unfreeze,

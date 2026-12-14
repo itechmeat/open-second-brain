@@ -53,8 +53,18 @@ afterEach(() => {
   env = null;
 });
 
-const human = (vault: string) => ({ vault, authority: "human" as const, agent: "o" });
-const agent = (vault: string) => ({ vault, authority: "agent" as const, agent: "a" });
+const human = (vault: string) => ({
+  vault,
+  authority: "human" as const,
+  agent: "o",
+  forgetDreamOwnerCheck: () => {},
+});
+const agent = (vault: string) => ({
+  vault,
+  authority: "agent" as const,
+  agent: "a",
+  forgetDreamOwnerCheck: () => {},
+});
 
 function writeLegacy(vault: string, text: string): void {
   writeFileSync(join(vault, "Brain", "_permissions.yaml"), text, "utf8");
@@ -301,6 +311,7 @@ function doctorContext(e: StoreEnv): DoctorCheckContext {
     config: undefined,
     dbPath: undefined,
     configPath: e.configPath,
+    env: process.env,
     knownBasenames: new Set(),
     idIndex: new Map(),
     preferences: [],

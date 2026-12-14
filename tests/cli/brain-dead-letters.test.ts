@@ -22,6 +22,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { defaultConfigPath } from "../../src/core/config.ts";
 import {
   existsSync,
   mkdirSync,
@@ -161,7 +162,12 @@ describe("dead-letters list", () => {
 
   test("a resolved row renders no command and names why", async () => {
     const items = [item(), item({ topic: "module-names" })];
-    commitExtractedSignals(vault, SESSION, { items }, { agent: AGENT, now: NOW });
+    commitExtractedSignals(
+      vault,
+      SESSION,
+      { items },
+      { configPath: defaultConfigPath(), env: process.env, agent: AGENT, now: NOW },
+    );
     v2Letter(items, ["items[0]:release-notes-style", "items[1]:module-names"]);
     const r = await run([]);
     expect(r.returncode).toBe(0);
@@ -240,7 +246,7 @@ describe("dead-letters list", () => {
             },
           ],
         },
-        { agent: AGENT, now: NOW },
+        { configPath: defaultConfigPath(), env: process.env, agent: AGENT, now: NOW },
       ),
     ).toThrow(/failed to write extracted signal/);
     expect(listDeadLetters(vault)).toHaveLength(1);
@@ -276,7 +282,7 @@ describe("dead-letters list", () => {
             },
           ],
         },
-        { agent: AGENT, now: NOW },
+        { configPath: defaultConfigPath(), env: process.env, agent: AGENT, now: NOW },
       ),
     ).toThrow(/failed to write extracted signal/);
     const letter = listDeadLetters(vault)[0]!;
@@ -444,7 +450,12 @@ describe("a letter the store refuses to parse is exit 1, never unknown-id", () =
 
 describe("dead-letters recover", () => {
   test("dry-run is the default and previews the per-item verdicts, writing nothing", async () => {
-    commitExtractedSignals(vault, SESSION, { items: [item()] }, { agent: AGENT, now: NOW });
+    commitExtractedSignals(
+      vault,
+      SESSION,
+      { items: [item()] },
+      { configPath: defaultConfigPath(), env: process.env, agent: AGENT, now: NOW },
+    );
     const letter = v2Letter(
       [item(), item({ topic: "module-names" })],
       ["items[0]:release-notes-style", "items[1]:module-names"],
@@ -507,7 +518,12 @@ describe("dead-letters recover", () => {
   });
 
   test("--apply --yes re-runs the payload; already-written items dedup away", async () => {
-    commitExtractedSignals(vault, SESSION, { items: [item()] }, { agent: AGENT, now: NOW });
+    commitExtractedSignals(
+      vault,
+      SESSION,
+      { items: [item()] },
+      { configPath: defaultConfigPath(), env: process.env, agent: AGENT, now: NOW },
+    );
     const letter = v2Letter(
       [item(), item({ topic: "module-names" })],
       ["items[0]:release-notes-style", "items[1]:module-names"],
@@ -659,7 +675,7 @@ describe("dead-letters recover", () => {
           item({ topic: "release-theme", principle: "Lead every release note with the theme." }),
         ],
       },
-      { agent: AGENT, now: NOW },
+      { configPath: defaultConfigPath(), env: process.env, agent: AGENT, now: NOW },
     );
     const letter = v2Letter(
       [item({ topic: "release-theme", principle: "Name the release theme in the heading." })],
@@ -680,7 +696,11 @@ describe("dead-letters recover", () => {
 
   test("a frozen vault refuses the apply and points at unfreeze", async () => {
     const letter = v2Letter([item()], ["items[0]:release-notes-style"]);
-    freezeVault(vault, { agent: "@operator", reason: "migrating the fleet" });
+    freezeVault(vault, {
+      agent: "@operator",
+      deviceId: "test-device",
+      reason: "migrating the fleet",
+    });
     resetFreezeMarkerCache();
     resetVaultIdentityPins();
     const r = await run(["recover", letter.id, "--apply", "--yes", "--json"]);

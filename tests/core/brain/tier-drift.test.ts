@@ -8,6 +8,7 @@
  * legitimately on every pass.
  */
 
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -164,6 +165,8 @@ test("the doctor counts only the drift rows on pages the caller may read", async
   await indexVault(config);
   const driftWarnings = (readable?: (rel: string) => boolean) =>
     runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       dbPath,
       ...(readable !== undefined ? { readable } : {}),

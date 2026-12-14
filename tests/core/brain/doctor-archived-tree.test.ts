@@ -10,6 +10,7 @@
  * already holds: the pass reads the store and says what `--remove-legacy`
  * needs said about the tree, and nothing else about it.
  */
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, expect, setDefaultTimeout, setSystemTime, test } from "bun:test";
 import { appendFileSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -74,6 +75,8 @@ test("the archived tree is not walked or judged; the store and the cohort still 
   });
 
   const result = runDoctor(a.vault, {
+    configPath: defaultConfigPath(),
+    env: process.env,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     now: NOW,
   });
@@ -104,6 +107,8 @@ test("the archived pass names a live token minted under a placeholder agent name
   // until a writer first writes the device copy.
   plantAgentToken(vault, "mcp_token_codex", "codex");
   const result = runDoctor(vault, {
+    configPath: defaultConfigPath(),
+    env: process.env,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
   });
   const found = result.warnings.filter((w) => w.code === MCP_TOKEN_PLACEHOLDER_AGENT_CODE);
@@ -115,6 +120,8 @@ test("the archived pass counts the dream verification and the instruction ceilin
   const vault = archived();
   writeFileSync(join(vault, "CLAUDE.md"), "x\n".repeat(300));
   const result = runDoctor(vault, {
+    configPath: defaultConfigPath(),
+    env: process.env,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     dreamSummary: {
       run_id: "dream-2026-05-25-000000",
@@ -150,6 +157,8 @@ test.skipIf(IS_WINDOWS)(
     mkdirSync(log, { recursive: true });
     writeFileSync(join(log, "2026-05-25.sync-conflict-20260525-101010-ABCDEFG.md"), "# copy\n");
     const result = runDoctor(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     const codes = [...result.errors, ...result.warnings, ...(result.uncertain ?? [])].map(
@@ -166,6 +175,8 @@ test("the archived pass still validates the settings in force", () => {
   // Snapshot retention is a device-local setting of the machine config.
   appendFileSync(config, "brain_snapshots_retention_count: 0\n");
   const result = runDoctor(vault, {
+    configPath: defaultConfigPath(),
+    env: process.env,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
   });
   expect(result.errors.map((e) => e.code)).toContain("config-invalid");

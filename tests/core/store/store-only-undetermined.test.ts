@@ -10,7 +10,7 @@ import { afterEach, expect, test } from "bun:test";
 import { chmodSync, existsSync } from "node:fs";
 import { join } from "node:path";
 
-import { buildDedupIndex } from "../../../src/core/brain/dedup-hash.ts";
+import { buildDedupIndex } from "../../../src/core/brain/dedup-telemetry.ts";
 import { readLaneText, writeLaneText } from "../../../src/core/store/lane-pages.ts";
 import { readSignals } from "../../../src/core/store/read/signals.ts";
 import {

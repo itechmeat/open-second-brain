@@ -7,6 +7,7 @@
  * the O2 diagnostics-signal registry (never hardcoded in the renderer).
  */
 
+import { defaultConfigPath } from "../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -52,6 +53,8 @@ describe("buildOperatorSnapshot", () => {
     const snap = await buildOperatorSnapshot(tmp, {
       doctorPass: (target, options) =>
         runDoctor(target, {
+          configPath: defaultConfigPath(),
+          env: process.env,
           ...options,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),
@@ -76,6 +79,8 @@ describe("buildOperatorSnapshot", () => {
     const snap = await buildOperatorSnapshot(tmp, {
       doctorPass: (target, options) =>
         runDoctor(target, {
+          configPath: defaultConfigPath(),
+          env: process.env,
           ...options,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),
@@ -96,6 +101,8 @@ describe("buildOperatorSnapshot", () => {
     const snap = await buildOperatorSnapshot(tmp, {
       doctorPass: (target, options) =>
         runDoctor(target, {
+          configPath: defaultConfigPath(),
+          env: process.env,
           ...options,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),
@@ -118,6 +125,8 @@ describe("buildOperatorSnapshot", () => {
     const snap = await buildOperatorSnapshot(tmp, {
       doctorPass: (target, options) =>
         runDoctor(target, {
+          configPath: defaultConfigPath(),
+          env: process.env,
           ...options,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),
@@ -151,6 +160,8 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
     const snap = await buildOperatorSnapshot(tmp, {
       doctorPass: (target, options) =>
         runDoctor(target, {
+          configPath: defaultConfigPath(),
+          env: process.env,
           ...options,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),
@@ -168,6 +179,8 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
     const snap = await buildOperatorSnapshot(tmp, {
       doctorPass: (target, options) =>
         runDoctor(target, {
+          configPath: defaultConfigPath(),
+          env: process.env,
           ...options,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),
@@ -186,6 +199,8 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
     const snap = await buildOperatorSnapshot(tmp, {
       doctorPass: (target, options) =>
         runDoctor(target, {
+          configPath: defaultConfigPath(),
+          env: process.env,
           ...options,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),
@@ -203,6 +218,8 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
     const before = await buildOperatorSnapshot(tmp, {
       doctorPass: (target, options) =>
         runDoctor(target, {
+          configPath: defaultConfigPath(),
+          env: process.env,
           ...options,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),
@@ -212,6 +229,8 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
     const held = await buildOperatorSnapshot(tmp, {
       doctorPass: (target, options) =>
         runDoctor(target, {
+          configPath: defaultConfigPath(),
+          env: process.env,
           ...options,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),
@@ -225,6 +244,8 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
     const clear = await buildOperatorSnapshot(tmp, {
       doctorPass: (target, options) =>
         runDoctor(target, {
+          configPath: defaultConfigPath(),
+          env: process.env,
           ...options,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),
@@ -236,6 +257,8 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
     const held = await buildOperatorSnapshot(tmp, {
       doctorPass: (target, options) =>
         runDoctor(target, {
+          configPath: defaultConfigPath(),
+          env: process.env,
           ...options,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),
@@ -258,6 +281,8 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
     const unclear = await buildOperatorSnapshot(tmp, {
       doctorPass: (target, options) =>
         runDoctor(target, {
+          configPath: defaultConfigPath(),
+          env: process.env,
           ...options,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),

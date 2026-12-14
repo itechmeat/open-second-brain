@@ -20,6 +20,7 @@
  * or a refused promotion, 2 on usage errors.
  */
 
+import { defaultConfigPath } from "../../../core/config.ts";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
@@ -176,7 +177,11 @@ export async function cmdBrainHallways(argv: string[]): Promise<number> {
       dismissed,
       safeguard: createSafeguard({
         operation: OPERATION.sessions,
-        timeoutMs: resolveSafeguardTimeoutMs(OPERATION.sessions, config ?? undefined),
+        timeoutMs: resolveSafeguardTimeoutMs(
+          OPERATION.sessions,
+          config ?? defaultConfigPath(),
+          process.env,
+        ),
       }),
       ...(observation?.sink !== undefined ? { onProgress: observation.sink } : {}),
     });
@@ -266,7 +271,11 @@ function promote(
       dismissed,
       safeguard: createSafeguard({
         operation: OPERATION.sessions,
-        timeoutMs: resolveSafeguardTimeoutMs(OPERATION.sessions, args.config ?? undefined),
+        timeoutMs: resolveSafeguardTimeoutMs(
+          OPERATION.sessions,
+          args.config ?? defaultConfigPath(),
+          process.env,
+        ),
       }),
     });
   } catch (exc) {

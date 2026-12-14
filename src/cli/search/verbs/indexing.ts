@@ -6,6 +6,7 @@
  * name once the index covers every document.
  */
 
+import { defaultConfigPath } from "../../../core/config.ts";
 import { setPriority } from "node:os";
 import { dirname } from "node:path";
 
@@ -93,7 +94,11 @@ const SEARCH_COMMAND = "search";
 function reindexSafeguard(flags: SearchVerbFlags): ReturnType<typeof createSafeguard> {
   return createSafeguard({
     operation: SAFEGUARD_OPERATION,
-    timeoutMs: resolveSafeguardTimeoutMs(SAFEGUARD_OPERATION, flagString(flags, "config")),
+    timeoutMs: resolveSafeguardTimeoutMs(
+      SAFEGUARD_OPERATION,
+      flagString(flags, "config") ?? defaultConfigPath(),
+      process.env,
+    ),
   });
 }
 

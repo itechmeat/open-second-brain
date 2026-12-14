@@ -130,7 +130,7 @@ describe("o2b dream run", () => {
   // after the model work and completes.
   for (const catchUp of [false, true]) {
     test(`${catchUp ? "a catch-up pass gets its own timeout" : "an ordinary run's pass gets what the model work left"} after the model work`, async () => {
-      const timeoutMs = resolveSafeguardTimeoutMs(OPERATION.dream, f.configPath)!;
+      const timeoutMs = resolveSafeguardTimeoutMs(OPERATION.dream, f.configPath, process.env)!;
       const front = spyOn(decideAuto, "prepareClosedQuestions").mockImplementation(async () => {
         setSystemTime(Date.now() + timeoutMs + 1000);
         return undefined;

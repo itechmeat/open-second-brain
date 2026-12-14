@@ -14,7 +14,11 @@ import {
   setBrainSetting,
 } from "../../../src/core/brain/policy/settings-write.ts";
 import { pulseRead, pulseWrite } from "../../../src/core/pulse/handler.ts";
-import { orderPulseGroups, writePulseProjectOrder } from "../../../src/core/pulse/project-order.ts";
+import {
+  orderPulseGroups,
+  writePulseProjectOrder,
+  type PulseOrderContext,
+} from "../../../src/core/pulse/project-order.ts";
 import { PULSE_STREAM } from "../../../src/core/pulse/constants.ts";
 import {
   pulseSnapshotPath,
@@ -86,13 +90,14 @@ const settingsCtx = (authority: "human" | "agent") => ({
   vault: null,
   authority,
   agent: "owner",
+  forgetDreamOwnerCheck: () => {},
 });
 
 const namesOf = (
   groups: ReadonlyArray<{ readonly name: string | null; readonly project: string }>,
 ) => groups.map((g) => g.name ?? g.project);
 
-const orderAs = (ids: ReadonlyArray<string>, ctx: { vault: null; agent: string }) =>
+const orderAs = (ids: ReadonlyArray<string>, ctx: PulseOrderContext) =>
   asDevice(() => writePulseProjectOrder(handle, ids, ctx));
 
 const refreshed = () =>
@@ -189,6 +194,7 @@ describe("every reader follows the order", () => {
     orderAs([ids["gamma"]!, "outside", ids["alpha"]!], {
       vault: null,
       agent: "owner",
+      forgetDreamOwnerCheck: () => {},
     });
     const snapshot = refreshed();
     expect(snapshot.project_order).toEqual([ids["gamma"]!, "outside", ids["alpha"]!]);
@@ -220,7 +226,11 @@ describe("every reader follows the order", () => {
     raise("alpha", "first of alpha");
     raise("beta", "first of beta");
     const ids = Object.fromEntries(refreshed().groups.map((x) => [x.name, x.id] as const));
-    orderAs(["outside", ids["beta"]!], { vault: null, agent: "owner" });
+    orderAs(["outside", ids["beta"]!], {
+      vault: null,
+      agent: "owner",
+      forgetDreamOwnerCheck: () => {},
+    });
     const snapshot = refreshed();
     const headings = renderPulsePage(snapshot)
       .split("\n")
@@ -238,6 +248,7 @@ describe("every reader follows the order", () => {
     const written = orderAs(["unknown-id", ids["beta"]!, ids["beta"]!], {
       vault: null,
       agent: "owner",
+      forgetDreamOwnerCheck: () => {},
     });
     expect(written).toEqual({ kind: "saved", order: [ids["beta"]!] });
     raise("delta", "first of delta");
@@ -252,7 +263,9 @@ describe("every reader follows the order", () => {
 
   test("a list that keeps no known id writes nothing", () => {
     threeProjects();
-    expect(orderAs(["unknown-id"], { vault: null, agent: "owner" })).toEqual({
+    expect(
+      orderAs(["unknown-id"], { vault: null, agent: "owner", forgetDreamOwnerCheck: () => {} }),
+    ).toEqual({
       kind: "empty",
     });
     const records = readStreamRecords(store.root, "shared", { stream: "settings" }).records;
@@ -261,7 +274,11 @@ describe("every reader follows the order", () => {
 
   test("this release reads a snapshot file without project_order (the shape 2.3.0 writes) whole, with the default places", () => {
     const ids = threeProjects();
-    orderAs(["outside", ids["gamma"]!], { vault: null, agent: "owner" });
+    orderAs(["outside", ids["gamma"]!], {
+      vault: null,
+      agent: "owner",
+      forgetDreamOwnerCheck: () => {},
+    });
     const written = refreshed();
     expect(written.project_order).toEqual(["outside", ids["gamma"]!]);
     // The same document as 2.3.0 writes it: no `project_order` key.
@@ -283,7 +300,11 @@ describe("every reader follows the order", () => {
   test("frozen copies of the 2.3.0 settings fold and snapshot reader take the new records and snapshot", () => {
     const ids = threeProjects();
     legacyGroup("notes", "dev-old1");
-    orderAs(["old:notes", ids["gamma"]!], { vault: null, agent: "owner" });
+    orderAs(["old:notes", ids["gamma"]!], {
+      vault: null,
+      agent: "owner",
+      forgetDreamOwnerCheck: () => {},
+    });
     const records = readStreamRecords(store.root, "shared", { stream: "settings" }).records;
     // 2.3.0 knows no rule for the key: it keeps the value as it is and rejects nothing.
     const fold = foldSettings230(records);
@@ -345,7 +366,11 @@ describe("a write sees the whole board of its own store (findings 2 and 5)", () 
     const shard = listShards(partitionDir(store.root, "shared"), { stream: PULSE_STREAM })[0]!;
     rmSync(shard.path);
     mkdirSync(shard.path);
-    const written = orderAs([ids["gamma"]!, "outside"], { vault: null, agent: "owner" });
+    const written = orderAs([ids["gamma"]!, "outside"], {
+      vault: null,
+      agent: "owner",
+      forgetDreamOwnerCheck: () => {},
+    });
     expect(written.kind).toBe("incomplete");
     expect(readStreamRecords(store.root, "shared", { stream: "settings" }).records).toEqual([]);
   });
@@ -354,7 +379,11 @@ describe("a write sees the whole board of its own store (findings 2 and 5)", () 
     const ids = threeProjects();
     const other = makeTestStore("o2b-pulse-order-other-");
     try {
-      const written = orderAs([ids["gamma"]!], { vault: null, agent: "owner" });
+      const written = orderAs([ids["gamma"]!], {
+        vault: null,
+        agent: "owner",
+        forgetDreamOwnerCheck: () => {},
+      });
       expect(written.kind).toBe("other-store");
       for (const root of [store.root, other.root]) {
         expect(readStreamRecords(root, "shared", { stream: "settings" }).records).toEqual([]);
@@ -379,6 +408,7 @@ describe("a group written by 2.2.0 and never adopted has a place of its own", ()
     const written = orderAs(["old:notes", "outside", ids["alpha"]!, "old:gone"], {
       vault: null,
       agent: "owner",
+      forgetDreamOwnerCheck: () => {},
     });
     expect(written).toEqual({ kind: "saved", order: ["old:notes", "outside", ids["alpha"]!] });
     const snapshot = refreshed();
@@ -397,7 +427,11 @@ describe("a group written by 2.2.0 and never adopted has a place of its own", ()
   test("adopted later, its place passes to the project it joins when that project has none", () => {
     const ids = threeProjects();
     legacyGroup("notes", "dev-old1");
-    orderAs(["old:notes", ids["beta"]!], { vault: null, agent: "owner" });
+    orderAs(["old:notes", ids["beta"]!], {
+      vault: null,
+      agent: "owner",
+      forgetDreamOwnerCheck: () => {},
+    });
     raise("notes", "first write of the notes project");
     expect(namesOf(refreshed().groups)).toEqual([
       "notes",
@@ -411,7 +445,11 @@ describe("a group written by 2.2.0 and never adopted has a place of its own", ()
   test("adopted into a project that has a place, its own place is dropped", () => {
     const ids = threeProjects();
     legacyGroup("notes", "dev-old1");
-    orderAs(["old:notes", ids["beta"]!, ids["alpha"]!], { vault: null, agent: "owner" });
+    orderAs(["old:notes", ids["beta"]!, ids["alpha"]!], {
+      vault: null,
+      agent: "owner",
+      forgetDreamOwnerCheck: () => {},
+    });
     // A write of project alpha from the folder whose 2.2.0 key is notes adopts the group into alpha.
     const answer = withDeviceId(DEVICE, () =>
       pulseWrite(

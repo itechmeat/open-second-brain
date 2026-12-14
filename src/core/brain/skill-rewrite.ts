@@ -43,6 +43,7 @@
  */
 
 import { sha256Hex } from "../integrity/digest.ts";
+import { SKILL_REWRITE_ROUNDS_DIR } from "../paths/index.ts";
 import { runJsonCommandBridge } from "../reliability/command-bridge.ts";
 import { buildNeedsLlmStep, type NeedsLlmStep } from "./llm-step.ts";
 import {
@@ -73,7 +74,7 @@ export {
 export const SKILL_REWRITE_STEP = "skill-rewrite-task";
 
 /** Subdirectory of the skill's benchmark folder holding round transcripts. */
-export const SKILL_REWRITE_ROUNDS_DIR = "rounds";
+export { SKILL_REWRITE_ROUNDS_DIR } from "../paths/index.ts";
 
 /** Which round an envelope belongs to. The dev rounds are the baseline
  * (incumbent body) and the candidate; `heldout` exists but is never a
@@ -116,35 +117,18 @@ export function isSkillRewriteRoundArm(value: unknown): value is SkillRewriteRou
   );
 }
 
-/** The closed rewrite-mode vocabulary. `gated` is one candidate per
- * round; `iterative` reserves the explicitly opted-in bounded edit loop
- * and is accepted but not implemented yet, so it currently resolves to
- * the same single-candidate behavior. Both are gated before a write. */
-export const SKILL_REWRITE_MODE = Object.freeze({
-  gated: "gated",
-  iterative: "iterative",
-} as const);
-
-export type SkillRewriteMode = (typeof SKILL_REWRITE_MODE)[keyof typeof SKILL_REWRITE_MODE];
-
-/** The mode members, for guard sharing. */
-export const SKILL_REWRITE_MODES: ReadonlyArray<SkillRewriteMode> = Object.freeze(
-  Object.values(SKILL_REWRITE_MODE),
-);
-
-export function isSkillRewriteMode(value: unknown): value is SkillRewriteMode {
-  return (
-    typeof value === "string" && (SKILL_REWRITE_MODES as ReadonlyArray<string>).includes(value)
-  );
-}
-
-/** A gate refusal. Every refusal in this module is this error, by name. */
-export class SkillRewriteError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "SkillRewriteError";
-  }
-}
+// The rewrite-mode vocabulary and its resolver are facts of the kernel
+// paths module (`core/paths/config-values.ts`), re-exported here by name
+// so every importer keeps its path.
+export {
+  isSkillRewriteMode,
+  resolveSkillRewriteMode,
+  SkillRewriteError,
+  SKILL_REWRITE_MODE,
+  SKILL_REWRITE_MODES,
+} from "../paths/index.ts";
+export type { SkillRewriteMode } from "../paths/index.ts";
+import { SkillRewriteError } from "../paths/index.ts";
 
 /** One scored transcript: which dev or held-out task, and which checks failed. */
 export interface RewriteTaskScore {
@@ -559,20 +543,6 @@ export function checkRewriteHeldout(
   return candidate.every((score) => score.passed)
     ? SKILL_REWRITE_VERDICT.promote
     : SKILL_REWRITE_VERDICT.hold;
-}
-
-/**
- * Resolve the rewrite mode. Absent (or blank) resolves to `gated`, the
- * documented default; `gated` and `iterative` pass through; anything
- * else is a named error, never a silent fallback to the default.
- */
-export function resolveSkillRewriteMode(raw: string | undefined): SkillRewriteMode {
-  const value = raw?.trim() ?? "";
-  if (value === "") return SKILL_REWRITE_MODE.gated;
-  if (isSkillRewriteMode(value)) return value;
-  throw new SkillRewriteError(
-    `skill rewrite mode '${value}' is unknown (expected one of ${SKILL_REWRITE_MODES.join(", ")})`,
-  );
 }
 
 // ----- the advisory judge -------------------------------------------------------

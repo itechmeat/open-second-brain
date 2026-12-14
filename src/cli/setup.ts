@@ -25,8 +25,27 @@ import {
 } from "../core/install/types.ts";
 import { CliError, parseFlags } from "./argparse.ts";
 import { INSTALL_EXIT } from "./install/install.ts";
-import { cmdInit, runMcpProbe } from "./dispatch.ts";
 import { cmdInitInteractive } from "./install/init-interactive.ts";
+
+/**
+ * The dispatcher operations the setup verbs call, handed over by the
+ * dispatcher (which holds them statically). Setup runs no part of the
+ * dispatcher itself, so it reaches these operations through this
+ * bundle instead of importing the dispatcher back.
+ */
+export interface SetupHive {
+  readonly cmdInit: (argv: string[]) => Promise<number>;
+  readonly runMcpProbe: (args: {
+    vault: string | undefined;
+    config: string;
+    scope: import("../core/serving/index.ts").ToolScope;
+    serverName: string;
+    json: boolean;
+    capabilityWindow: import("../core/serving/index.ts").RuntimeCapabilityWindow | undefined;
+    hostTarget: import("../core/runtime/host-facts.ts").InstallTargetId | undefined;
+  }) => Promise<number>;
+  readonly runMain: (command: string[]) => Promise<number>;
+}
 
 interface SetupStep {
   readonly name: string;
@@ -191,7 +210,7 @@ async function askConsent(): Promise<boolean> {
   }
 }
 
-export async function cmdSetup(argv: string[]): Promise<number> {
+export async function cmdSetup(argv: string[], hive: SetupHive): Promise<number> {
   const wantsJson = argv.includes("--json");
   let parsed: ReturnType<typeof parseFlags>;
   try {
@@ -215,7 +234,10 @@ export async function cmdSetup(argv: string[]): Promise<number> {
   const target = flags["target"] as string | undefined;
   if (!target) {
     if (process.stdin.isTTY)
-      return cmdInitInteractive(flags["config"] ? ["--config", flags["config"] as string] : []);
+      return cmdInitInteractive(
+        flags["config"] ? ["--config", flags["config"] as string] : [],
+        hive.runMain,
+      );
     return usage("--target is required without an interactive terminal", json);
   }
   const kind = Object.hasOwn(HOST_KINDS, target)
@@ -422,7 +444,7 @@ export async function cmdSetup(argv: string[]): Promise<number> {
       "--config",
       configPath,
     ];
-    const init = await captureStdout(() => cmdInit(initArgs));
+    const init = await captureStdout(() => hive.cmdInit(initArgs));
     steps.push({
       name: "machine and brain",
       outcome: init.value === 0 ? "configured" : "failed",
@@ -493,7 +515,7 @@ export async function cmdSetup(argv: string[]): Promise<number> {
 
   if (exitCode !== INSTALL_EXIT.runtimeError) {
     const probe = await captureStdout(() =>
-      runMcpProbe({
+      hive.runMcpProbe({
         vault: undefined,
         config: configPath,
         scope: "full",

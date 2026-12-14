@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { test, expect, beforeEach, afterEach } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -33,7 +34,7 @@ test("SessionEnd auto-clears that session's scoped focus only", async () => {
   const result = await captureSessionLifecycleEvent(
     vault,
     { hook_event_name: "SessionEnd", session_id: "sess-end-1" },
-    { agent: "test-agent" },
+    { configPath: defaultConfigPath(), env: process.env, agent: "test-agent" },
   );
 
   expect(result.focus_cleared).toBe(true);
@@ -48,7 +49,7 @@ test("non-SessionEnd events never clear focus", async () => {
   const result = await captureSessionLifecycleEvent(
     vault,
     { hook_event_name: "UserPromptSubmit", session_id: "sess-live", prompt: "hello" },
-    { agent: "test-agent" },
+    { configPath: defaultConfigPath(), env: process.env, agent: "test-agent" },
   );
   expect(result.focus_cleared).toBeUndefined();
   expect(readSessionFocus(cfg, NOW, "sess-live")?.query).toBe("mine");

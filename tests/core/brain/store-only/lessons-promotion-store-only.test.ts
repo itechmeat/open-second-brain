@@ -48,7 +48,10 @@ test("promotion reads the store's preferences and judges approvals against them"
   seed(env);
   expect(existsSync(join(env.vault, "Brain"))).toBe(false);
 
-  const inputs = gatherLessonsPromotionInputs(env.vault);
+  const inputs = gatherLessonsPromotionInputs(env.vault, {
+    configPath: env.configPath,
+    env: process.env,
+  });
   expect(inputs.preferences.map((p) => p.id)).toEqual(["pref-otters-first"]);
 
   const pref = inputs.preferences[0]!;

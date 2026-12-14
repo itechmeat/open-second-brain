@@ -21,6 +21,7 @@
  *      MCP reading of the same census cannot drift.
  */
 
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -145,7 +146,12 @@ describe("censusSessionSignals - the sessions lane reads back its dedup hashes",
       marker("census-one", "Keep the first rule"),
       marker("census-two", "Keep the second rule"),
     ]);
-    const result = await importSession(vault, path, { agent: "@t", now: NOW });
+    const result = await importSession(vault, path, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "@t",
+      now: NOW,
+    });
     expect(result.signals_created).toBe(2);
 
     const claimed = [
@@ -163,7 +169,12 @@ describe("censusSessionSignals - the sessions lane reads back its dedup hashes",
       marker("census-one", "Keep the first rule"),
       marker("census-two", "Keep the second rule"),
     ]);
-    await importSession(vault, path, { agent: "@t", now: NOW });
+    await importSession(vault, path, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "@t",
+      now: NOW,
+    });
 
     // The synthetic loss: one signal disappears between the write and the
     // read-back, which is precisely the case a bare counter reports as fine.
@@ -181,7 +192,12 @@ describe("censusSessionSignals - the sessions lane reads back its dedup hashes",
 
   test("the import result carries the census of what it claims to have written", async () => {
     const path = writeSessionFile("s.jsonl", [marker("census-rides", "Ride the result")]);
-    const result = await importSession(vault, path, { agent: "@t", now: NOW });
+    const result = await importSession(vault, path, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "@t",
+      now: NOW,
+    });
     expect(result.census.attempted).toBe(result.signals_created);
     expect(result.census.found).toBe(1);
     expect([...result.census.missing]).toEqual([]);
@@ -190,7 +206,13 @@ describe("censusSessionSignals - the sessions lane reads back its dedup hashes",
 
   test("a dry run claims nothing, so its census is complete over zero", async () => {
     const path = writeSessionFile("s.jsonl", [marker("census-dry", "Rehearse only")]);
-    const result = await importSession(vault, path, { agent: "@t", dryRun: true, now: NOW });
+    const result = await importSession(vault, path, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "@t",
+      dryRun: true,
+      now: NOW,
+    });
     expect(result.signals_created).toBe(0);
     expect(result.census.attempted).toBe(0);
     expect(result.census.outcome).toBe(RECONCILIATION_OUTCOME.complete);

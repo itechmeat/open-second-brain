@@ -13,6 +13,7 @@
  * control on its own store.
  */
 
+import { defaultConfigPath } from "../../src/core/config.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 
@@ -143,6 +144,8 @@ describe("a trigger skipped for a private trigger is not counted", () => {
       scanTriggers(e.vault, {
         doctorPass: (target, options) =>
           runDoctor(target, {
+            configPath: defaultConfigPath(),
+            env: process.env,
             ...options,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           }),

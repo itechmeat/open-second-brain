@@ -11,6 +11,7 @@
  *    size and the command that clears it, and that command (the removal)
  *    clears it although the cohort no longer matters: the tree is gone.
  */
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -149,8 +150,11 @@ describe("a machine whose tree left by sync", () => {
     const { b } = treeLeftOnBoth();
 
     const found = (
-      runDoctor(b.vault, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess })
-        .uncertain ?? []
+      runDoctor(b.vault, {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      }).uncertain ?? []
     ).find((u) => u.code === LEGACY_LOCAL_FILES_LEFT_CODE);
     expect(found?.message).toContain(".open-second-brain/brain.sqlite (300 KB)");
     expect(found?.message).toContain(".open-second-brain/inject-cache");
@@ -158,6 +162,8 @@ describe("a machine whose tree left by sync", () => {
     // A caller below local reach gets the count and the size, no names.
     const withheld = (
       runDoctor(b.vault, {
+        configPath: defaultConfigPath(),
+        env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         withholdsPrivate: true,
       }).uncertain ?? []
@@ -190,8 +196,11 @@ describe("a machine whose tree left by sync", () => {
     expect(text).toContain("retired by hand: dev-c");
     expect(
       (
-        runDoctor(b.vault, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess })
-          .uncertain ?? []
+        runDoctor(b.vault, {
+          configPath: defaultConfigPath(),
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        }).uncertain ?? []
       ).map((u) => u.code),
     ).not.toContain(LEGACY_LOCAL_FILES_LEFT_CODE);
   });

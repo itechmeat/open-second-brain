@@ -20,6 +20,7 @@
  * error.
  */
 
+import { forgetDreamOwnerCheck } from "../../../core/brain/dream-trigger/forget.ts";
 import { defaultConfigPath, resolveAgentName, resolveVault } from "../../../core/config.ts";
 import {
   PULSE_OUTSIDE_GROUP,
@@ -44,6 +45,7 @@ import { pulseNameRefusal } from "../../../core/pulse/name-rule.ts";
 import {
   clearPulseProjectOrder,
   writePulseProjectOrder,
+  type PulseOrderContext,
 } from "../../../core/pulse/project-order.ts";
 import { readSettingsRecords } from "../../../core/pulse/snapshot.ts";
 import type { StoreHandle } from "../../../core/store/store-open.ts";
@@ -135,11 +137,7 @@ function parsed(
 /** The store and the owner's write context of a subcommand. */
 interface Owner {
   readonly store: StoreHandle;
-  readonly ctx: {
-    readonly vault: string | null;
-    readonly configPath: string;
-    readonly agent: string;
-  };
+  readonly ctx: PulseOrderContext;
   /** Print a refusal (exit 1), as JSON with `--json`. */
   readonly refused: (reason: string, message: string) => number;
 }
@@ -156,7 +154,12 @@ function owner(sub: string, json: boolean): Owner | number {
       : fail(`pulse ${sub} refused: ${reason}: ${message}`);
   return {
     store,
-    ctx: { vault: resolveVault(configPath), configPath, agent: resolveAgentName(configPath) },
+    ctx: {
+      vault: resolveVault(configPath),
+      configPath,
+      agent: resolveAgentName(configPath),
+      forgetDreamOwnerCheck: () => forgetDreamOwnerCheck(configPath),
+    },
     refused,
   };
 }

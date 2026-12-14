@@ -1,3 +1,5 @@
+import { sortedDistinctLiterals } from "./egress/literals.ts";
+
 export interface SecretReference {
   readonly raw: string;
   readonly name: string;
@@ -123,27 +125,10 @@ export function listSecretReferences(
   return Object.freeze(out);
 }
 
-/**
- * Dedupe, drop sub-floor entries, and order longest-first. The order is the
- * substitution-safety rule, not cosmetics: when one resolved value contains
- * another, a shorter-first replacement would destroy the longer value's
- * match and leak its head as a fragment, so every caller that substitutes
- * literal values into text goes through this.
- *
- * The minimum length is the over-redaction guard: a one- or two-character
- * resolved value would blank EVERY occurrence of those characters in the
- * surrounding text, destroying the diagnostic it rides on. The trade-off is
- * stated, not hidden: a credential shorter than the floor is NOT scrubbed
- * from egress text - accepted, because real credentials clear the floor and
- * the collateral damage of a short literal dwarfs its leak value.
- */
-export const MIN_REDACTED_LITERAL_LENGTH = 8;
-
-export function sortedDistinctLiterals(values: Iterable<string>): string[] {
-  return [...new Set(values)]
-    .filter((value) => value.length >= MIN_REDACTED_LITERAL_LENGTH)
-    .sort((a, b) => b.length - a.length);
-}
+// The substitution-safety ordering is a fact of the egress module
+// (`core/egress/literals.ts`), imported for the redaction below and
+// re-exported by name so every importer keeps its path.
+export { MIN_REDACTED_LITERAL_LENGTH, sortedDistinctLiterals } from "./egress/literals.ts";
 
 export function redactKnownSecretValues(
   text: string,

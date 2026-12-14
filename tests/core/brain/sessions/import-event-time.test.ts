@@ -15,6 +15,7 @@
  * the read-side (`readBiTemporal`) already parses.
  */
 
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -102,6 +103,8 @@ describe("importSession — per-row event-time (preserveEventTime)", () => {
     );
 
     const res = await importSession(tmp, fixture, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "test",
       now: NOW,
       preserveEventTime: true,
@@ -127,6 +130,8 @@ describe("importSession — per-row event-time (preserveEventTime)", () => {
     );
 
     const res = await importSession(tmp, fixture, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "test",
       now: NOW,
       preserveEventTime: true,
@@ -148,7 +153,12 @@ describe("importSession — per-row event-time (preserveEventTime)", () => {
       }),
     );
 
-    const res = await importSession(tmp, fixture, { agent: "test", now: NOW });
+    const res = await importSession(tmp, fixture, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "test",
+      now: NOW,
+    });
     expect(res.signals_created).toBe(1);
 
     const { file } = onlySignal(tmp);
@@ -163,6 +173,8 @@ describe("importSession — per-row event-time (preserveEventTime)", () => {
     );
 
     const res = await importSession(tmp, fixture, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "test",
       now: NOW,
       preserveEventTime: true,
@@ -186,6 +198,8 @@ describe("importSession — per-row event-time (preserveEventTime)", () => {
     );
 
     const res = await importSession(tmp, fixture, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "test",
       now: NOW,
       preserveEventTime: true,
@@ -209,6 +223,8 @@ describe("importSession — per-row event-time (preserveEventTime)", () => {
     );
 
     const res = await importSession(tmp, fixture, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: "test",
       now: NOW,
       preserveEventTime: true,
@@ -231,7 +247,12 @@ describe("importSession — per-row event-time (preserveEventTime)", () => {
       }),
     );
 
-    const res = await importSession(tmp, fixture, { agent: "test", now: NOW });
+    const res = await importSession(tmp, fixture, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "test",
+      now: NOW,
+    });
     expect(res.signals_created).toBe(1);
 
     const { sig } = onlySignal(tmp);

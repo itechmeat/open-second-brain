@@ -457,14 +457,10 @@ describe("the kernel stays a true leaf", () => {
       "utf8",
     );
     const imports = [...text.matchAll(/^import\s[^;]*?from\s*"([^"]+)"/gm)].map((m) => m[1]!);
-    // `../state/layout-names.ts` is the storage leaf that names the
-    // benchmark directory the state layout lists; it imports nothing.
-    const allowed = new Set([
-      "../integrity/digest.ts",
-      "../state/layout-names.ts",
-      "./path-constants.ts",
-      "node:path",
-    ]);
+    // `../paths/index.ts` is the kernel door that names the benchmark
+    // directory and the skill-name pattern; it re-exports path facts
+    // and imports nothing beyond leaves.
+    const allowed = new Set(["../integrity/digest.ts", "../paths/index.ts", "node:path"]);
     const unexpected = imports.filter((specifier) => !allowed.has(specifier));
     expect(unexpected).toEqual([]);
   });

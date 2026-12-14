@@ -24,7 +24,7 @@
  * declined, not attempted and broken.
  */
 
-import { resolveAgentName } from "../../../core/config.ts";
+import { resolveAgentName, defaultConfigPath } from "../../../core/config.ts";
 import { dream, type DreamGateOverrides } from "../../../core/brain/dream.ts";
 import { CountGuardError, assertExpectedCount } from "../../../core/brain/count-guard.ts";
 import {
@@ -309,7 +309,11 @@ async function brainDream(argv: string[]): Promise<number> {
   const guard = () =>
     createSafeguard({
       operation: OPERATION.dream,
-      timeoutMs: resolveSafeguardTimeoutMs(OPERATION.dream, config ?? undefined),
+      timeoutMs: resolveSafeguardTimeoutMs(
+        OPERATION.dream,
+        config ?? defaultConfigPath(),
+        process.env,
+      ),
     });
 
   if (wantsStep) {
@@ -628,7 +632,7 @@ async function brainDream(argv: string[]): Promise<number> {
   let releaseRunClaim = (): void => {};
   if (!dryRun) {
     try {
-      releaseRunClaim = holdDreamRunClaim(config);
+      releaseRunClaim = holdDreamRunClaim(config, process.env);
     } catch (exc) {
       if (!isLockContention(exc)) throw exc;
       return fail(`dream failed: ${describeErrorChain(exc)}`);

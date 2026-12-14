@@ -9,11 +9,8 @@ import { afterEach, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-import {
-  buildDedupIndex,
-  computeDedupHash,
-  loadDedupIndex,
-} from "../../../../src/core/brain/dedup-hash.ts";
+import { computeDedupHash } from "../../../../src/core/brain/dedup-hash.ts";
+import { buildDedupIndex, loadDedupIndex } from "../../../../src/core/brain/dedup-telemetry.ts";
 import { createSafeguard, SafeguardTimeoutError } from "../../../../src/core/brain/safeguard.ts";
 import { writeSignal } from "../../../../src/core/brain/signal.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";

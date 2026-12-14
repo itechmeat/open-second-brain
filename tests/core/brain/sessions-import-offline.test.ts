@@ -9,6 +9,7 @@
  * provider-credential variable.
  */
 
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -76,7 +77,11 @@ test("importSession completes and never reads provider credentials", async () =>
   // eslint-disable-next-line no-global-assign
   (process as { env: NodeJS.ProcessEnv }).env = spy;
   try {
-    const res = await importSession(tmp, CLAUDE, { agent: "test" });
+    const res = await importSession(tmp, CLAUDE, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "test",
+    });
     expect(res.format).toBe("claude");
     expect(res.signals_created).toBeGreaterThan(0);
   } finally {

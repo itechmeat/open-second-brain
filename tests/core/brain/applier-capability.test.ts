@@ -13,6 +13,7 @@
  * fail on any disagreement in either direction.
  */
 
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -255,7 +256,7 @@ describe("write-guard placement is identical across the three appliers", () => {
   test("a dry run previews against a root the guard would refuse to write", async () => {
     makeVaultIdentityMismatch();
 
-    expect(applyRepair(vault, { dryRun: true }).dryRun).toBe(true);
+    expect(applyRepair(vault, { env: process.env, dryRun: true }).dryRun).toBe(true);
     expect(
       (await applyHygienePlan(vault, emptyHygienePlan, { dryRun: true, agent: "t", now })).dry_run,
     ).toBe(true);
@@ -268,7 +269,9 @@ describe("write-guard placement is identical across the three appliers", () => {
   test("a real apply refuses on the same root", async () => {
     makeVaultIdentityMismatch();
 
-    expect(() => applyRepair(vault, { dryRun: false })).toThrow(VaultIdentityMismatchError);
+    expect(() => applyRepair(vault, { env: process.env, dryRun: false })).toThrow(
+      VaultIdentityMismatchError,
+    );
     await expect(
       applyHygienePlan(vault, emptyHygienePlan, { dryRun: false, agent: "t", now }),
     ).rejects.toThrow(VaultIdentityMismatchError);

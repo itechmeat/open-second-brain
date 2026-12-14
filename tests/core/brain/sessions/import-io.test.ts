@@ -9,6 +9,7 @@
  * `CHMOD_CANNOT_DENY` (root reads through any mode bits, and Windows maps
  * `chmod` onto the read-only attribute).
  */
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -35,7 +36,12 @@ afterEach(() => {
 
 async function importOf(path: string): Promise<unknown> {
   try {
-    return await importSession(vault, path, { agent: "tester", now: new Date() });
+    return await importSession(vault, path, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "tester",
+      now: new Date(),
+    });
   } catch (err) {
     return err;
   }

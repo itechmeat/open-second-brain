@@ -11,6 +11,7 @@
  * attestations at all is silent - there is no expectation to have missed.
  */
 
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import {
   existsSync,
@@ -90,7 +91,8 @@ function fixtureContext(now: Date): DoctorCheckContext {
     now,
     config: undefined,
     dbPath: undefined,
-    configPath: undefined,
+    configPath: defaultConfigPath(),
+    env: process.env,
     knownBasenames: new Set(),
     idIndex: new Map(),
     preferences: [],

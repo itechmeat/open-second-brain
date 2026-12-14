@@ -100,7 +100,7 @@ describe("dream replay: ledgers in the store", () => {
   test("the first replay imports this device's ledger files once, and reads only the store after", () => {
     fx = makeDreamReplayFixture();
     setBrainSetting(
-      { vault: fx.vault, authority: "human", agent: "test" },
+      { forgetDreamOwnerCheck: () => {}, vault: fx.vault, authority: "human", agent: "test" },
       "cross_topic.enabled",
       true,
     );
@@ -135,7 +135,7 @@ describe("dream replay: ledgers in the store", () => {
   test("a replayed pass writes no ledger file", () => {
     fx = makeDreamReplayFixture();
     setBrainSetting(
-      { vault: fx.vault, authority: "human", agent: "test" },
+      { forgetDreamOwnerCheck: () => {}, vault: fx.vault, authority: "human", agent: "test" },
       "cross_topic.enabled",
       true,
     );

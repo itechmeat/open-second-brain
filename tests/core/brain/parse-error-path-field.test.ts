@@ -19,6 +19,7 @@
  * message is exactly the change that could break it.
  */
 
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -281,8 +282,11 @@ describe("the doctor reports the path once, as a field", () => {
   test("preference-missing-field names the file in `path` and not in `message`", () => {
     const path = seedPreferenceMissingField();
     const issue = finding(
-      runDoctor(tmp, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess })
-        .errors,
+      runDoctor(tmp, {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      }).errors,
       "preference-missing-field",
     );
     expect(issue.path).toBe(path);
@@ -293,8 +297,11 @@ describe("the doctor reports the path once, as a field", () => {
   test("preference-invalid names the file in `path` and not in `message`", () => {
     const path = seedPreferenceInvalid();
     const issue = finding(
-      runDoctor(tmp, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess })
-        .errors,
+      runDoctor(tmp, {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      }).errors,
       "preference-invalid",
     );
     expect(issue.path).toBe(path);
@@ -304,8 +311,11 @@ describe("the doctor reports the path once, as a field", () => {
   test("retired-missing-field names the file in `path` and not in `message`", () => {
     const path = seedRetiredMissingField();
     const issue = finding(
-      runDoctor(tmp, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess })
-        .errors,
+      runDoctor(tmp, {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      }).errors,
       "retired-missing-field",
     );
     expect(issue.path).toBe(path);
@@ -316,8 +326,11 @@ describe("the doctor reports the path once, as a field", () => {
   test("retired-invalid names the file in `path` and not in `message`", () => {
     const path = seedRetiredInvalid();
     const issue = finding(
-      runDoctor(tmp, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess })
-        .errors,
+      runDoctor(tmp, {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      }).errors,
       "retired-invalid",
     );
     expect(issue.path).toBe(path);
@@ -327,8 +340,11 @@ describe("the doctor reports the path once, as a field", () => {
   test("status-folder-mismatch names the file in `path` and not in `message`", () => {
     const path = seedStatusFolderMismatch();
     const issue = finding(
-      runDoctor(tmp, { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess })
-        .warnings,
+      runDoctor(tmp, {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      }).warnings,
       "status-folder-mismatch",
     );
     expect(issue.path).toBe(path);
@@ -345,6 +361,8 @@ describe("the doctor reports the path once, as a field", () => {
     seedRetiredMissingField();
     seedRetiredInvalid();
     const codes = runDoctor(tmp, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     })
       .errors.map((e) => e.code)

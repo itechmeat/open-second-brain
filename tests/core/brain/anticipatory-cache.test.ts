@@ -9,6 +9,7 @@
  * or fall back to a live pack, always reporting `cache_state`.
  */
 
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   existsSync,
@@ -417,7 +418,7 @@ describe("hook integration", () => {
         cwd: "/work",
         prompt: "plain prompt with no markers",
       },
-      { agent: "tester", now: T0 },
+      { configPath: defaultConfigPath(), env: process.env, agent: "tester", now: T0 },
     );
     const read = readAnticipatoryContext(vault, { sessionId: "hook-1", now: T0 });
     expect(read.cache_state).toBe("warm");
@@ -432,7 +433,7 @@ describe("hook integration", () => {
         cwd: "/work",
         prompt: "plain prompt",
       },
-      { agent: "tester", now: T0, dryRun: true },
+      { configPath: defaultConfigPath(), env: process.env, agent: "tester", now: T0, dryRun: true },
     );
     const read = readAnticipatoryContext(vault, { sessionId: "hook-2", now: T0 });
     expect(read.cache_state).toBe("miss");

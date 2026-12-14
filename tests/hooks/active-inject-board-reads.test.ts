@@ -154,7 +154,13 @@ describe("the hook reads the board only where something can be shown (lead rulin
     const { e, sb, spawns } = setup("o2b-hook-reads-zero-");
     const app = sb.repo("app");
     setBrainSetting(
-      { vault: e.vault, configPath: e.configPath, authority: "human", agent: "cli" },
+      {
+        forgetDreamOwnerCheck: () => {},
+        vault: e.vault,
+        configPath: e.configPath,
+        authority: "human",
+        agent: "cli",
+      },
       "board.session_cards",
       0,
     );
@@ -255,7 +261,13 @@ describe("the day state also records a day with nothing to ask (lead ruling on t
     const { e, sb, spawns } = setup("o2b-hook-reads-none-zero-");
     const app = sb.repo("app");
     setBrainSetting(
-      { vault: e.vault, configPath: e.configPath, authority: "human", agent: "cli" },
+      {
+        forgetDreamOwnerCheck: () => {},
+        vault: e.vault,
+        configPath: e.configPath,
+        authority: "human",
+        agent: "cli",
+      },
       "board.session_cards",
       0,
     );

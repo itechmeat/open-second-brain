@@ -46,7 +46,8 @@ import { readFileSync } from "node:fs";
 import { relative, sep } from "node:path";
 
 import { emitIngestDedupReport, type IngestDedupSourceCount } from "./dedup-telemetry.ts";
-import { computeDedupHash, loadDedupIndex, type DedupIndexEntry } from "./dedup-hash.ts";
+import { computeDedupHash, type DedupIndexEntry } from "./dedup-hash.ts";
+import { loadDedupIndex } from "./dedup-telemetry.ts";
 import { discoverMarkersDetailed, isFeedbackMarker } from "./inline.ts";
 import { rewriteMarkers, type RewriteOp } from "./inline-rewrite.ts";
 import { previewCaptureMarker, routeCaptureMarker, ROUTED_MARKER_KINDS } from "./marker-routing.ts";

@@ -55,6 +55,7 @@ import {
 } from "../../../core/pulse/trigger-run.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 import { cmdPulseOpen, cmdPulseWatch } from "./pulse-watch.ts";
+import type { McpSharedOps } from "../../mcp-shared.ts";
 import { cmdPulseAdopt, cmdPulseMove, cmdPulseName, cmdPulseOrder } from "./pulse-owner.ts";
 import type { FlagsSchema } from "../../argparse.ts";
 import { CliError, fail, ok, okJson, parse, usageError } from "../helpers.ts";
@@ -361,10 +362,13 @@ function printWrite(sub: string, answer: Extract<PulseWriteAnswer, { status: "ok
   if (answer.board_error !== undefined) process.stderr.write(`warning: ${answer.board_error}\n`);
 }
 
-export async function cmdBrainPulse(argv: string[]): Promise<number> {
+export async function cmdBrainPulse(
+  argv: string[],
+  loadMcpShared: () => Promise<McpSharedOps>,
+): Promise<number> {
   const first = argv[0];
   if (first === "trigger") return await cmdTrigger(argv.slice(1));
-  if (first === "watch") return await cmdPulseWatch(argv.slice(1));
+  if (first === "watch") return await cmdPulseWatch(argv.slice(1), loadMcpShared);
   if (first === "open") return await cmdPulseOpen(argv.slice(1));
   if (first === "order") return cmdPulseOrder(argv.slice(1));
   if (first === "name") return cmdPulseName(argv.slice(1));

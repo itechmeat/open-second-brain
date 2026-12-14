@@ -29,7 +29,11 @@
  *  - `src/core/store-engine/ids.ts`: `ULID_RE` and `isUlid` (a valid `id`
  *    and `topic`), `DEVICE_ID_RE` and `isValidDeviceId` (a valid `device`).
  *    Their declarations are the ones `src/core/store/ulid.ts` and
- *    `src/core/config.ts` held, digest for digest.
+ *    `src/core/paths/config-values.ts` held, digest for digest;
+ *  - `src/core/paths/config-values.ts`: `DEVICE_ID_RE` and
+ *    `isValidDeviceId` (a valid `device`), the host copy re-exported by
+ *    `core/config.ts`, pinned with the same digests as the engine copy
+ *    because the two copies must judge a device id alike.
  *
  * Whole files are pinned for the two modules that are the check; for the
  * shared modules only the declarations the check uses, so an unrelated
@@ -83,6 +87,10 @@ const RULES_PARTS: ReadonlyArray<Part> = [
     file: "src/core/store-engine/ids.ts",
     names: ["ULID_RE", "isUlid", "DEVICE_ID_RE", "isValidDeviceId"],
   },
+  {
+    file: "src/core/paths/config-values.ts",
+    names: ["DEVICE_ID_RE", "isValidDeviceId"],
+  },
 ];
 
 /** What a remembered entry holds and means, and the key the memory is kept under. */
@@ -130,6 +138,10 @@ const PINNED_RULES: { readonly version: number; readonly parts: Record<string, s
     "src/core/store-engine/ids.ts#DEVICE_ID_RE":
       "c5616d309ca4b11d16cb7d882c1c099b57027afe00dbdd8dd8a376db13519aea",
     "src/core/store-engine/ids.ts#isValidDeviceId":
+      "b6c07a054a632ce9a0f0c2139d3ab60a347d4e488f556549dc86371a0462d7ea",
+    "src/core/paths/config-values.ts#DEVICE_ID_RE":
+      "c5616d309ca4b11d16cb7d882c1c099b57027afe00dbdd8dd8a376db13519aea",
+    "src/core/paths/config-values.ts#isValidDeviceId":
       "b6c07a054a632ce9a0f0c2139d3ab60a347d4e488f556549dc86371a0462d7ea",
   },
 };

@@ -13,6 +13,7 @@
  * check a pass runs is wrapped for the run to log its name as a finding
  * first, and the wrapping is undone after each test.
  */
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, setDefaultTimeout, setSystemTime, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
@@ -144,13 +145,13 @@ function storeOnlyVault(): [string, { configPath: string }] {
 }
 
 /** A switched machine whose vault still holds the archived tree. */
-function archivedTreeVault(): [string, Record<string, never>] {
+function archivedTreeVault(): [string, { configPath: string }] {
   setSystemTime(NOW);
   fleet = makeFleet(["dev-a"]);
   const a = fleet.machine("dev-a");
   a.use();
   expect(runMigration(a.vault, { settleMs: 0 }).ok).toBe(true);
-  return [a.vault, {}];
+  return [a.vault, { configPath: defaultConfigPath() }];
 }
 
 const MODES = [
@@ -209,6 +210,7 @@ describe.each(MODES)("%s", (_label, pass, vaultOf) => {
     expect(
       traced(
         runDoctor(vault, {
+          env: process.env,
           ...opts,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),
@@ -232,6 +234,7 @@ describe.each(MODES)("%s", (_label, pass, vaultOf) => {
       out.issues.push({ severity: "warning", code: LATER_CODE, message: later.name });
     });
     const result = runDoctor(vault, {
+      env: process.env,
       ...opts,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
@@ -253,6 +256,7 @@ describe.each(MODES)("%s", (_label, pass, vaultOf) => {
     });
     expect(() =>
       runDoctor(vault, {
+        env: process.env,
         ...opts,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       }),
@@ -323,6 +327,7 @@ describe.each(MODES)("%s, assembled twice", (_label, pass, vaultOf) => {
     try {
       a = traced(
         runDoctor(vaultA, {
+          env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           ...optsA,
           installationChecks: taggedRegistration("a"),
@@ -340,6 +345,7 @@ describe.each(MODES)("%s, assembled twice", (_label, pass, vaultOf) => {
     expect(vaultB).not.toBe(vaultA);
     const b = traced(
       runDoctor(vaultB, {
+        env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         ...optsB,
         installationChecks: taggedRegistration("b"),
@@ -375,6 +381,7 @@ describe.each(MODES)("%s, read only", (_label, _pass, vaultOf) => {
     const before = vaultAndStoreDigest(root);
     expect(Object.keys(before).some((path) => path.startsWith("store/"))).toBe(true);
     runDoctor(vault, {
+      env: process.env,
       ...opts,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });

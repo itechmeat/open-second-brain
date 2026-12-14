@@ -98,7 +98,11 @@ describe("listings, board document, notifications and trigger after a move", () 
 
     const store = openStore({ root: m.root, device: DEVICE });
     withMachine(m, () =>
-      writePulseProjectName(store, "beta-app", "Beta Service", { vault: null, agent: "owner" }),
+      writePulseProjectName(store, "beta-app", "Beta Service", {
+        vault: null,
+        agent: "owner",
+        forgetDreamOwnerCheck: () => {},
+      }),
     );
     const snapBefore = withMachine(m, () => refreshPulse(store, { now: Date.now })).snapshot;
     const webBefore = { ...boardForBrowser(snapBefore, { markdownPage: null }), revision: 1 };

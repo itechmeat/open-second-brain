@@ -1,0 +1,209 @@
+/**
+ * The portable half of the machine configuration: where the config file
+ * lives for a given environment, and reading it at an explicit path.
+ *
+ * Everything here takes its inputs explicitly - the path to read, the
+ * environment record to resolve a default path from - and reads no
+ * process state. The host reader (`core/config.ts`) keeps the
+ * zero-argument forms that resolve against the running process and
+ * delegates here. The absent and present-but-unreadable conditions are
+ * kept apart exactly as the host reader kept them: absent means no
+ * operator settings, present but unreadable is a {@link ConfigReadError}
+ * naming the file.
+ */
+
+import { readFileSync, statSync, type Stats } from "node:fs";
+import { join } from "node:path";
+
+import { APP_DIR_NAME, configBaseDir, type PlatformDirsEnv } from "./platform-dirs.ts";
+
+/**
+ * Platforms whose per-user configuration root this build cannot derive.
+ * Empty since native Windows gained its own layout; kept as a named list
+ * so adding a platform without a layout is a visible decision.
+ */
+const UNSUPPORTED_CONFIG_PLATFORMS: ReadonlyArray<string> = Object.freeze([]);
+
+/**
+ * Raised when the config path cannot be derived on the given platform.
+ */
+export class UnsupportedPlatformError extends Error {
+  readonly platform: string;
+
+  constructor(platform: string) {
+    super(
+      `open-second-brain has no configuration layout for platform '${platform}': ` +
+        "this build does not know where per-user configuration lives there. Set " +
+        "OPEN_SECOND_BRAIN_CONFIG to an explicit config file, or XDG_CONFIG_HOME " +
+        "to a configuration root, to choose the location yourself.",
+    );
+    this.name = "UnsupportedPlatformError";
+    this.platform = platform;
+  }
+}
+
+/**
+ * Raised when the plugin config file is PRESENT but its contents cannot
+ * be obtained: a directory where the file should be, a path that cannot
+ * be stat'ed, a file that cannot be opened, or bytes that are not UTF-8.
+ * Absent means "no operator settings, defaults apply"; every gate
+ * resolved from this file is default-OFF, so absorbing an unreadable
+ * file would turn the operator's flags off silently.
+ */
+export class ConfigReadError extends Error {
+  /** The config file that could not be read. */
+  readonly path: string;
+
+  constructor(path: string, reason: string) {
+    // The remedy rides in the message rather than in each reporting
+    // surface. This error escapes through four channels with nothing in
+    // common - the CLI dispatch, an MCP error envelope, a hook's stderr,
+    // and a subcommand that wraps it in its own prose - and a remedy
+    // rendered per surface would drift between them or be dropped by the
+    // wrappers. Long and instructive matches
+    // {@link UnsupportedPlatformError}, for the same reason: the whole
+    // value of a refusal is telling the operator what to do next.
+    super(
+      `failed to read plugin config ${path}: ${reason}. The file is present, so its ` +
+        "settings are NOT in force and are not read as absent; make it readable " +
+        `(chmod u+r "${path}") or set OPEN_SECOND_BRAIN_CONFIG to a readable config file.`,
+    );
+    this.name = "ConfigReadError";
+    this.path = path;
+  }
+}
+
+/** Injected view of the environment {@link resolveDefaultConfigPath} reads. */
+export type ConfigPathEnv = PlatformDirsEnv;
+
+/** `~` and `~/x` (and `~\x` on Windows) against `home`. */
+export function expandTilde(p: string, platform: string, home: string): string {
+  if (p === "~") return home;
+  if (p.startsWith("~/")) return join(home, p.slice(2));
+  if (platform === "win32" && p.startsWith("~\\")) return join(home, p.slice(2));
+  return p;
+}
+
+/**
+ * Resolve the location of the plugin config file from an injected
+ * environment.
+ *
+ * Order: `OPEN_SECOND_BRAIN_CONFIG`, `XDG_CONFIG_HOME`, then the
+ * platform default: `%LOCALAPPDATA%\open-second-brain\config.yaml` on
+ * Windows, `$HOME/.config/open-second-brain/config.yaml` elsewhere.
+ */
+export function resolveDefaultConfigPath(source: ConfigPathEnv): string {
+  const override = source.env["OPEN_SECOND_BRAIN_CONFIG"];
+  if (override) return expandTilde(override, source.platform, source.home);
+
+  const xdg = source.env["XDG_CONFIG_HOME"];
+  if (xdg) return join(expandTilde(xdg, source.platform, source.home), APP_DIR_NAME, "config.yaml");
+
+  if (UNSUPPORTED_CONFIG_PLATFORMS.includes(source.platform)) {
+    throw new UnsupportedPlatformError(source.platform);
+  }
+  return join(configBaseDir(source), APP_DIR_NAME, "config.yaml");
+}
+
+/**
+ * Parse the simple `key: value` YAML subset used for the plugin config.
+ *
+ * Intentionally not a real YAML parser - keeping this dependency-free
+ * and matching the legacy Python `parse_simple_yaml` exactly so
+ * round-trips are stable. Lines that are not `key: value` are skipped.
+ */
+export function parseSimpleYaml(text: string): Record<string, string> {
+  const data: Record<string, string> = {};
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("#")) continue;
+    const idx = line.indexOf(":");
+    if (idx === -1) continue;
+    const key = line.slice(0, idx).trim();
+    if (!key) continue;
+    let value = line.slice(idx + 1).trim();
+    if (
+      value.length >= 2 &&
+      ((value.startsWith('"') && value.endsWith('"')) ||
+        (value.startsWith("'") && value.endsWith("'")))
+    ) {
+      value = value.slice(1, -1);
+    }
+    data[key] = value;
+  }
+  return data;
+}
+
+/** What {@link discoverConfigAt} found at one explicit path. */
+export interface ConfigFileDiscovery {
+  readonly path: string;
+  readonly exists: boolean;
+  readonly data: Readonly<Record<string, string>>;
+}
+
+/**
+ * Read and parse the config file at `path`, or report it as missing.
+ *
+ * TWO conditions, not one, and they are kept apart on purpose:
+ *
+ *   - ABSENT - nothing at this path: `exists: false` with no data. There
+ *     are no operator settings to contradict, so every resolver falls
+ *     back to its documented default. This is the common case on any
+ *     install that has not run `o2b init`.
+ *   - PRESENT BUT UNREADABLE - a non-regular file (a directory in the
+ *     file's place), a path that cannot be stat'ed, a file that cannot
+ *     be opened, or bytes that are not UTF-8: {@link ConfigReadError}
+ *     names the file instead. The operator's settings exist and are NOT
+ *     the ones in force. Reporting that as absent would turn every
+ *     default-OFF gate resolved from this file back to its default and
+ *     leave the install looking exactly like one that never set a flag.
+ *
+ * The parse itself has no third condition: {@link parseSimpleYaml} skips
+ * whatever it cannot represent (comments, blank lines, nested blocks),
+ * and that tolerance is deliberate. That tolerance is about SHAPE, not
+ * encoding: the decode in `readConfigText` is FATAL, so bytes that are
+ * not UTF-8 are the present-but-unreadable condition rather than a
+ * lossy parse. A lossy decode drops whichever keys the undecodable run
+ * straddles, and merging onto it would persist the operator's file with
+ * every undecodable byte replaced.
+ *
+ * The stat split matters the same way: only ENOENT on this path is an
+ * absence. `throwIfNoEntry: false` suppresses ENOENT alone and still
+ * raises every other errno, so a readable config behind a directory
+ * lacking the execute bit is a named failure, not a silent absent.
+ */
+export function discoverConfigAt(path: string): ConfigFileDiscovery {
+  const stat = statConfigPath(path);
+  if (stat === undefined) {
+    return { path, exists: false, data: {} };
+  }
+  if (!stat.isFile()) {
+    throw new ConfigReadError(path, "path exists but is not a regular file");
+  }
+  return { path, exists: true, data: parseSimpleYaml(readConfigText(path)) };
+}
+
+function statConfigPath(resolved: string): Stats | undefined {
+  try {
+    return statSync(resolved, { throwIfNoEntry: false });
+  } catch (err) {
+    throw new ConfigReadError(resolved, (err as Error).message ?? String(err));
+  }
+}
+
+function readConfigText(resolved: string): string {
+  let bytes: Buffer;
+  try {
+    bytes = readFileSync(resolved);
+  } catch (err) {
+    throw new ConfigReadError(resolved, (err as Error).message ?? String(err));
+  }
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch (err) {
+    throw new ConfigReadError(
+      resolved,
+      `not valid UTF-8: ${(err as Error).message ?? String(err)}`,
+    );
+  }
+}

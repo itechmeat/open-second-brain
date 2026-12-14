@@ -8,6 +8,12 @@
 
 export const SCOPED_RULE_KEY_MAX_CHARS = 64;
 
+/**
+ * Hard cap on a signal `scope` slug; shared with config validation so a
+ * configured `feedback.default_scope` cannot diverge from the write rule.
+ */
+export const SCOPE_MAX_LEN = 128;
+
 const NON_KEY_RUN = /[^\p{L}\p{M}\p{N}]+/gu;
 
 /**

@@ -114,8 +114,8 @@ describe("the identifier grammars equal the host predicates", () => {
     "isWindowsReservedDeviceId",
     "isUsableLocalDeviceId",
   ]) {
-    test(`${name} reads as in src/core/config.ts`, () => {
-      expect(declaration(ENGINE, name)).toBe(declaration("src/core/config.ts", name));
+    test(`${name} reads as in src/core/paths/config-values.ts`, () => {
+      expect(declaration(ENGINE, name)).toBe(declaration("src/core/paths/config-values.ts", name));
     });
   }
 

@@ -107,7 +107,10 @@ test("an operator's unset of the carried-over vault map is not undone by the arc
   // The operator unsets it to go back to the built-in folder names. The
   // archive still holds the old map; the unset is a decision, not a
   // setting that never existed, so the map is not carried over again.
-  unsetBrainSetting({ vault, authority: "human", agent: "operator" }, VAULT_MAP_SETTING);
+  unsetBrainSetting(
+    { forgetDreamOwnerCheck: () => {}, vault, authority: "human", agent: "operator" },
+    VAULT_MAP_SETTING,
+  );
   expect(loadVaultMap(vault)["inbox"]).toBe("inbox");
   expect(loadVaultMap(vault)["projects"]).toBe("projects");
   expect(settingRecords(bench)).toHaveLength(1);

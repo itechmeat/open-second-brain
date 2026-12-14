@@ -29,7 +29,7 @@
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 
-import { discoverConfig } from "../../config.ts";
+import { discoverConfig, defaultConfigPath } from "../../config.ts";
 import { isLockBusy, isLockContention } from "../../store/local-lock.ts";
 import { DreamNotOwnerError, openDreamOwnerStore } from "../dream-owner/gate.ts";
 import { readDreamOwner, withDreamPassLock } from "../dream-owner/owner.ts";
@@ -369,6 +369,7 @@ export function readQueueFacts(
  */
 export function holdDreamRunClaim(
   configPath: string | undefined,
+  env: Readonly<Record<string, string | undefined>>,
   now: () => number = Date.now,
 ): () => void {
   let path: string;
@@ -377,7 +378,7 @@ export function holdDreamRunClaim(
     const storeRoot = configuredTriggerStoreRoot(discoverConfig(configPath));
     if (!dreamTriggerStoreExists(storeRoot)) return NO_RELEASE;
     path = dreamTriggerClaimPath(dreamTriggerRecordPath(storeRoot));
-    grace = runClaimGraceMs(configPath);
+    grace = runClaimGraceMs(configPath, env);
     mkdirSync(dirname(path), { recursive: true });
   } catch {
     return NO_RELEASE;
@@ -422,9 +423,12 @@ function releaseOf(path: string, token: string): () => void {
 }
 
 /** How long a claim made by a day check may wait for its worker (the day check's rule). */
-function runClaimGraceMs(configPath: string | undefined): number {
+function runClaimGraceMs(
+  configPath: string | undefined,
+  env: Readonly<Record<string, string | undefined>>,
+): number {
   const deadline =
-    resolveSafeguardTimeoutMs(OPERATION.dream, configPath) ??
+    resolveSafeguardTimeoutMs(OPERATION.dream, configPath ?? defaultConfigPath(), env) ??
     SAFEGUARD_DEFAULT_TIMEOUT_SECONDS * 1000;
   return deadline + DREAM_TRIGGER_CLAIM_GRACE_MS;
 }

@@ -15,6 +15,8 @@ import { join, relative, resolve } from "node:path";
 import { parseSimpleYaml } from "../../src/core/config.ts";
 import { cursorAdapter } from "../../src/core/install/adapters/cursor.ts";
 import { captureStdout, cmdSetup } from "../../src/cli/setup.ts";
+import { cmdInit, runMcpProbe } from "../../src/cli/dispatch.ts";
+import { main } from "../../src/cli/main.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { sqliteVecLoadable } from "../helpers/sqlite-vec.ts";
@@ -85,7 +87,15 @@ async function runSetupInProcess(args: string[]): Promise<number> {
     if (!(key in savedEnv)) savedEnv[key] = process.env[key];
     process.env[key] = value;
   }
-  return (await captureStdout(() => cmdSetup([...args, "--config", configPath]))).value;
+  return (
+    await captureStdout(() =>
+      cmdSetup([...args, "--config", configPath], {
+        cmdInit: (argv) => cmdInit(argv, (cmd) => main(cmd)),
+        runMcpProbe,
+        runMain: (cmd) => main(cmd),
+      }),
+    )
+  ).value;
 }
 
 function snapshot(path: string): string[] {

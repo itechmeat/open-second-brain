@@ -22,6 +22,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -130,12 +131,20 @@ describe("claude adapter — the sidechain discriminators", () => {
 
 describe("importSession — attribution across the delegation boundary", () => {
   test("--agent is honoured on a parent transcript, not overruled by the adapter", async () => {
-    await importSession(tmp, PARENT_FIXTURE, { agent: OPERATOR_AGENT });
+    await importSession(tmp, PARENT_FIXTURE, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: OPERATOR_AGENT,
+    });
     expect(agentByTopic(tmp)["delegation-parent"]).toBe(OPERATOR_AGENT);
   });
 
   test("a delegated turn is attributed to a derived sub-agent identity", async () => {
-    await importSession(tmp, SUBAGENT_FIXTURE, { agent: OPERATOR_AGENT });
+    await importSession(tmp, SUBAGENT_FIXTURE, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: OPERATOR_AGENT,
+    });
     const worker = agentByTopic(tmp)["delegation-worker"];
     expect(worker).toBe(`${OPERATOR_AGENT}-sub-7f3c21ab`);
     expect(worker).not.toBe(OPERATOR_AGENT);
@@ -143,7 +152,11 @@ describe("importSession — attribution across the delegation boundary", () => {
   });
 
   test("a directory walk keeps the parent and its worker apart", async () => {
-    const result = await importSessionPath(tmp, DELEGATION_DIR, { agent: OPERATOR_AGENT });
+    const result = await importSessionPath(tmp, DELEGATION_DIR, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: OPERATOR_AGENT,
+    });
     const scanned = Object.fromEntries(
       result.files.map((f) => [f.file.endsWith("parent-session.jsonl") ? "parent" : "sub", f]),
     );
@@ -175,6 +188,8 @@ describe("importSession — attribution across the delegation boundary", () => {
         }
         atomicWriteFileSync(join(dirs.brain, "_brain.yaml"), DEFAULT_BRAIN_CONFIG_YAML);
         await importSession(vault, resolve("tests/fixtures/sessions", name), {
+          configPath: defaultConfigPath(),
+          env: process.env,
           agent: OPERATOR_AGENT,
         });
         for (const stamped of Object.values(agentByTopic(vault))) {
@@ -190,6 +205,8 @@ describe("importSession — attribution across the delegation boundary", () => {
 describe("session recall — the continuity payload names both ids", () => {
   test("a delegated turn's session_turn record carries the agent id and the flag", async () => {
     await importSession(tmp, SUBAGENT_FIXTURE, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: OPERATOR_AGENT,
       recall: true,
       recallSessionId: SHARED_SESSION_ID,
@@ -206,6 +223,8 @@ describe("session recall — the continuity payload names both ids", () => {
 
   test("a parent turn's session_turn record carries neither", async () => {
     await importSession(tmp, PARENT_FIXTURE, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       agent: OPERATOR_AGENT,
       recall: true,
       recallSessionId: SHARED_SESSION_ID,

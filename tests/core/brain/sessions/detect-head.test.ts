@@ -12,6 +12,7 @@
  * fixture holds a real path of this machine, an account id or a real
  * transcript.
  */
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -221,7 +222,12 @@ describe("the head reaches the consumer", () => {
     const home = join(tmp, "home2");
     mkdirSync(home, { recursive: true });
     const path = claudeMetadataLog(home, "s-import", "/proj", 1);
-    const result = await importSession(vault, path, { agent: "tester", now: new Date() });
+    const result = await importSession(vault, path, {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "tester",
+      now: new Date(),
+    });
     expect(result.format).toBe("claude");
     expect(result.turns_scanned).toBe(1);
   });
@@ -241,7 +247,7 @@ describe("the head reaches the consumer", () => {
         transcript_path: transcript,
         interrupted: true,
       },
-      { agent: "tester", now: new Date() },
+      { configPath: defaultConfigPath(), env: process.env, agent: "tester", now: new Date() },
     );
     expect(result.transcript_consumed).toBe(true);
   });

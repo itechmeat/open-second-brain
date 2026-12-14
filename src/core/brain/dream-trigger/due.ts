@@ -101,9 +101,12 @@ export function dreamWorkerLogPath(store: StoreHandle): string {
 }
 
 /** How long a claim may stand before its worker counts as lost. */
-export function claimGraceMs(configPath: string): number {
+export function claimGraceMs(
+  configPath: string,
+  env: Readonly<Record<string, string | undefined>>,
+): number {
   const deadline =
-    resolveSafeguardTimeoutMs(OPERATION.dream, configPath) ??
+    resolveSafeguardTimeoutMs(OPERATION.dream, configPath, env) ??
     SAFEGUARD_DEFAULT_TIMEOUT_SECONDS * 1000;
   return deadline + DREAM_TRIGGER_CLAIM_GRACE_MS;
 }
@@ -249,7 +252,7 @@ export function dueDreamDayCheck(input: DueCheckInput): DreamDayCheckResult {
   const command = o2bCommand();
   const token = createClaim(claimPath, nowMs);
   if (token === null) {
-    const grace = claimGraceMs(config.path);
+    const grace = claimGraceMs(config.path, input.env);
     // Judged again under the claim's lock: a claim replaced since, or a
     // worker that took the pass lock since, is not lost.
     let verdict = "standing" as ClaimVerdict;

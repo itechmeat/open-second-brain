@@ -53,7 +53,13 @@ function env(): LaneEnv {
   writeFileSync(join(lane.vault, NOTE), NOTE_TEXT, "utf8");
   const current = readStoreSchemaPack(lane.env.configPath);
   writeSchemaPackToStore(
-    { vault: lane.vault, authority: "human", agent: AGENT, configPath: lane.env.configPath },
+    {
+      forgetDreamOwnerCheck: () => {},
+      vault: lane.vault,
+      authority: "human",
+      agent: AGENT,
+      configPath: lane.env.configPath,
+    },
     ["schema:", "  labels:", "    - status=draft", "    - status=final", "  {}"].join("\n") + "\n",
     renderSchemaBlock(current.source.pack),
     current,

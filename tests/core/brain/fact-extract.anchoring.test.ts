@@ -5,6 +5,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -81,6 +82,8 @@ describe("routeExtractedFacts anchoring with a junk-label node", () => {
     const facts: ExtractedFact[] = [{ family: "quantity", text: "acme shipped 5 units", line: 1 }];
     const dedup = new Map<string, DedupIndexEntry>();
     const result = routeExtractedFacts(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       facts,
       agent: "claude-dev-agent",
       now: NOW,
@@ -115,6 +118,8 @@ describe("routeExtractedFacts anchoring with a junk-label node", () => {
 
     const dedup = new Map<string, DedupIndexEntry>();
     const result = routeExtractedFacts(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       facts: [{ family: "quantity", text: "initech shipped 7 units", line: 1 }],
       agent: "claude-dev-agent",
       now: NOW,
@@ -143,6 +148,8 @@ describe("routeExtractedFacts anchoring with a junk-label node", () => {
     writeEntityNode("orgs", "ent-orgs-globex", "**Globex**");
     const dedup = new Map<string, DedupIndexEntry>();
     routeExtractedFacts(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       facts: [{ family: "quantity", text: "globex raised 10 units", line: 1 }],
       agent: "claude-dev-agent",
       now: NOW,
@@ -167,6 +174,8 @@ describe("routeExtractedFacts separator-tolerant anchoring (F3)", () => {
     writeEntityNode("people", "ent-people-ada-lovelace", "Ada-Lovelace");
     const dedup = new Map<string, DedupIndexEntry>();
     const result = routeExtractedFacts(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       facts: [{ family: "quantity", text: "ada lovelace shipped 5 units", line: 1 }],
       agent: "claude-dev-agent",
       now: NOW,
@@ -185,6 +194,8 @@ describe("routeExtractedFacts separator-tolerant anchoring (F3)", () => {
     writeEntityNode("people", "ent-people-ada-lovelace", "Initech", ["people/ada_lovelace"]);
     const dedup = new Map<string, DedupIndexEntry>();
     const result = routeExtractedFacts(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       facts: [{ family: "quantity", text: "ada lovelace shipped 5 units", line: 1 }],
       agent: "claude-dev-agent",
       now: NOW,
@@ -201,6 +212,8 @@ describe("routeExtractedFacts separator-tolerant anchoring (F3)", () => {
     writeEntityNode("people", "ent-people-ada", "Ada");
     const dedup = new Map<string, DedupIndexEntry>();
     const result = routeExtractedFacts(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       facts: [{ family: "quantity", text: "canada shipped 5 units", line: 1 }],
       agent: "claude-dev-agent",
       now: NOW,
@@ -220,6 +233,8 @@ describe("routeExtractedFacts separator-tolerant anchoring (F3)", () => {
     writeEntityNode("people", "ent-people-ideograph-name", name);
     const dedup = new Map<string, DedupIndexEntry>();
     const result = routeExtractedFacts(vault, {
+      configPath: defaultConfigPath(),
+      env: process.env,
       facts: [{ family: "quantity", text: `${before}${name}${after}`, line: 1 }],
       agent: "claude-dev-agent",
       now: NOW,
