@@ -8,7 +8,7 @@
  * with one, 2 on bad input.
  */
 
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import ts from "typescript";
 
@@ -99,6 +99,29 @@ function readBytes(root: string, path: string): Uint8Array | null {
   } catch {
     return null;
   }
+}
+
+/** Whether anything stands at a path, a dangling link included. */
+function standsAt(root: string, path: string): boolean {
+  try {
+    lstatSync(join(root, ...path.split("/")));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The bytes at a planned endpoint, or null unless a regular file stands
+ * there: a link would be followed to bytes a clean checkout lacks.
+ */
+function endpointBytes(root: string, path: string): Uint8Array | null {
+  try {
+    if (!lstatSync(join(root, ...path.split("/"))).isFile()) return null;
+  } catch {
+    return null;
+  }
+  return readBytes(root, path);
 }
 
 function graphFindings(
@@ -360,7 +383,7 @@ function compareTrees(
   };
   const handled = new Set<string>();
   const leftAtOldPath = (code: Refusal["code"], move: Move | ResourceMove): void => {
-    if (!headValues.has(move.from) && readBytes(headRoot, move.from) !== null) {
+    if (!headValues.has(move.from) && standsAt(headRoot, move.from)) {
       finding(code, move.from, `${move.from} still stands after its move to ${move.to}`);
     }
   };
@@ -370,10 +393,10 @@ function compareTrees(
     handled.add(move.from);
     handled.add(move.to);
     leftAtOldPath("moved", move);
-    const baseBytes = readBytes(baseDir, move.from);
-    const headBytes = headInventory.has(move.to) ? readBytes(headRoot, move.to) : null;
+    const baseBytes = endpointBytes(baseDir, move.from);
+    const headBytes = headInventory.has(move.to) ? endpointBytes(headRoot, move.to) : null;
     if (baseBytes === null || headBytes === null) {
-      finding("moved", move.to, `${move.from} -> ${move.to} is missing on one side`);
+      finding("moved", move.to, `${move.from} -> ${move.to} is no regular file on one side`);
       continue;
     }
     const baseText = textOf(baseBytes);
@@ -396,10 +419,14 @@ function compareTrees(
     handled.add(resource.from);
     handled.add(resource.to);
     leftAtOldPath("resource", resource);
-    const baseBytes = readBytes(baseDir, resource.from);
-    const headBytes = headInventory.has(resource.to) ? readBytes(headRoot, resource.to) : null;
+    const baseBytes = endpointBytes(baseDir, resource.from);
+    const headBytes = headInventory.has(resource.to) ? endpointBytes(headRoot, resource.to) : null;
     if (baseBytes === null || headBytes === null) {
-      finding("resource", resource.to, `${resource.from} -> ${resource.to} is missing on one side`);
+      finding(
+        "resource",
+        resource.to,
+        `${resource.from} -> ${resource.to} is no regular file on one side`,
+      );
     } else if (!sameBytes(baseBytes, headBytes)) {
       finding("resource", resource.to, `${resource.to} differs in bytes from ${resource.from}`);
     }

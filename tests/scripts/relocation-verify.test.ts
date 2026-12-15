@@ -5,7 +5,7 @@
  * catalogue, and the report as text and as JSON.
  */
 import { describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { formatReport, relocate } from "../../scripts/relocate.ts";
@@ -336,6 +336,36 @@ describe("verify negative controls", () => {
     const result = verify(root);
     expect(result.exitCode).toBe(1);
     expect(codes(result)).toContain("resource");
+  });
+
+  // A link needs a privilege Windows does not grant by default.
+  test.skipIf(process.platform === "win32").each([
+    ["a moved file replaced by a link to an ignored copy", A_NEW, "local/a.ts", "moved"],
+    [
+      "a resource replaced by a link to an ignored copy",
+      "src/core/new/data.txt",
+      "local/data.txt",
+      "resource",
+    ],
+    [
+      "a dangling link left at the old path of a resource",
+      "src/core/old/data.txt",
+      "local/none.txt",
+      "resource",
+    ],
+  ])("%s", (_, path, target, code) => {
+    const root = repo({ ...baseTree(), ".gitignore": "local/\n" });
+    direct(root);
+    const at = join(root, ...path.split("/"));
+    if (existsSync(at)) {
+      write(root, target, readFileSync(at, "utf8"));
+      rmSync(at);
+    }
+    mkdirSync(dirname(at), { recursive: true });
+    symlinkSync(join(root, ...target.split("/")), at);
+    const result = verify(root);
+    expect(result.exitCode).toBe(1);
+    expect(result.report.refusals).toContainEqual(expect.objectContaining({ from: path, code }));
   });
 
   test("a registry that lost a line", () => {
