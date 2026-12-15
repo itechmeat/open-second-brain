@@ -391,3 +391,15 @@ export function isBoardHistoryState(value: unknown): value is BoardHistoryState 
     typeof value === "string" && (BOARD_HISTORY_STATES as ReadonlyArray<string>).includes(value)
   );
 }
+
+/** Log stream record kind: one page written by the human view writer. */
+export const VIEW_RENDER_KIND = "view-render";
+
+/** The board family's names in the view folder (change task-board, design D13 "Owned names"). */
+export const VIEW_BOARD_PAGE = "board.md";
+export const VIEW_BOARD_BASE = "board.base";
+export const VIEW_BOARD_CARDS_DIR = "board-cards";
+export const VIEW_BOARD_PROJECTS_DIR = "board-projects";
+export const VIEW_BOARD_PREFIX = "o2b-";
+/** Prefix of the view writer's own short-lived files in the view folder. */
+export const VIEW_TEMP_PREFIX = ".o2b-view-";

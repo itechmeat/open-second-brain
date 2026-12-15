@@ -28,16 +28,6 @@ import {
   readDreamWorkLater,
   type ProduceSpec,
 } from "../brain/dream-queue/queue.ts";
-// The sibling operations a read of the shared queue folds beside these
-// (the board's three, the roll-up summary) register here too. The fold
-// reads an item's traits from the registry and folds an operation this
-// process never registered with the default `cancel` predecessor instead
-// of its own `release`, and a process that reads the queue for its topics
-// alone (`o2b topic`) used to receive these registrations only through
-// the CLI entry's static graph. The entry loads each command's own modules
-// now (design o2b-y3bre), so the registration travels with the reader, as
-// it does for the status view and the dream executors.
-import "../board/dream-operations.ts";
 import "../brain/dream-queue/rollup-work.ts";
 import { dreamWorkInputHash } from "../brain/dream-queue/records.ts";
 import type { DreamWorkState } from "../brain/dream-queue/fold.ts";
@@ -70,7 +60,7 @@ import {
   withoutQuarantinedRead,
   type CatchUpTails,
   type ViewCatchUp,
-} from "../view/catch-up.ts";
+} from "../store/catch-up.ts";
 import { isTopicPlanningInput, topicCandidates, type TopicCandidate } from "./candidates.ts";
 import { TOPIC_ROUTE_LIFE } from "./constants.ts";
 import { DECIDE_ASKS } from "./decide-questions.ts";

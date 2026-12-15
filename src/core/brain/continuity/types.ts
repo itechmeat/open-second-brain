@@ -195,6 +195,16 @@ export function isContinuityRecordKind(value: unknown): value is ContinuityRecor
 
 export type ContinuityPayload = Readonly<Record<string, unknown>>;
 
+/**
+ * The session id a continuity payload names, or `undefined` when it names
+ * no session: the key absent, a non-string value, or the empty string.
+ * Absence stays absence.
+ */
+export function sessionIdOf(payload: ContinuityPayload): string | undefined {
+  const value = payload[CONTINUITY_SESSION_ID_KEY];
+  return typeof value === "string" && value.length > 0 ? value : undefined;
+}
+
 export interface ContinuitySourceRef {
   readonly id: string;
   readonly path?: string;

@@ -26,6 +26,7 @@
  * vault the machine config resolves to.
  */
 
+import "../../core/board/dream-operations.ts";
 import { discoverConfig, resolveVault, defaultConfigPath } from "../../core/config.ts";
 import { dream } from "../../core/brain/dream.ts";
 import { assertDreamOwner, DreamNotOwnerError } from "../../core/brain/dream-owner/gate.ts";

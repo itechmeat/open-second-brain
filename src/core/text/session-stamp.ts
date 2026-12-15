@@ -1,0 +1,80 @@
+/**
+ * The session stamp a writer puts on a record and a reader resolves it by.
+ *
+ * The stamp is the session, not the agent name and device: several
+ * sessions of one agent name on one device are neighbours of each other.
+ * A writer that knows its session stamps the record body with
+ * {@link SESSION_FIELD}: {@link sessionKey} of the session id, never the id
+ * itself. The writer and the neighbour-updates hook resolve the stamp by
+ * one rule, {@link sessionStamp}: {@link SESSION_ENV} when it is set (the
+ * name the launcher gave the session, which the writer and the hook both
+ * inherit from the host's environment), else the host's own session id.
+ */
+
+import { createHash } from "node:crypto";
+
+/** The body field of a topic record that names its writing session. */
+export const SESSION_FIELD = "session";
+
+/** The environment variable any host may set to name the writer's session. */
+export const SESSION_ENV = "OPEN_SECOND_BRAIN_SESSION_ID";
+
+/** Claude Code's session variable in the environment of its MCP servers. */
+export const CLAUDE_CODE_SESSION_ENV = "CLAUDE_CODE_SESSION_ID";
+
+/** Longest session id taken, in characters; a longer one is ignored. */
+const SESSION_ID_MAX = 512;
+
+/**
+ * The stamp of session `id`: the first 32 lowercase hex characters of the
+ * sha256 of the UTF-8 bytes of `open-second-brain-session`, one NUL
+ * (U+0000) and the id (trimmed of surrounding white space by
+ * {@link sessionStamp}).
+ */
+export function sessionKey(id: string): string {
+  return createHash("sha256")
+    .update(`open-second-brain-session\u0000${id}`, "utf8")
+    .digest("hex")
+    .slice(0, 32);
+}
+
+function usable(value: string | undefined): string | null {
+  if (value === undefined) return null;
+  const id = value.trim();
+  return id === "" || id.length > SESSION_ID_MAX ? null : id;
+}
+
+/**
+ * The one rule both sides resolve a session's stamp by: {@link SESSION_ENV}
+ * when it is set, since it is what the launcher named the session and the
+ * writer and the hook inherit it alike; else the host's own session id;
+ * null when neither is usable.
+ */
+export function sessionStamp(input: {
+  readonly env: Readonly<Record<string, string | undefined>>;
+  readonly hostSessionId: string | null | undefined;
+}): string | null {
+  const id = usable(input.env[SESSION_ENV]) ?? usable(input.hostSessionId ?? undefined);
+  return id === null ? null : sessionKey(id);
+}
+
+/**
+ * The stamp of the writer's session, or null when the writer names none:
+ * {@link sessionStamp} with Claude Code's variable as the host's id for a
+ * server started for Claude Code, and no host id otherwise.
+ */
+export function writerSessionKey(input: {
+  readonly env: Readonly<Record<string, string | undefined>>;
+  readonly harness?: string | null;
+}): string | null {
+  return sessionStamp({
+    env: input.env,
+    hostSessionId: input.harness === "claude-code" ? input.env[CLAUDE_CODE_SESSION_ENV] : null,
+  });
+}
+
+/** The session stamp of a record body, or undefined without a well-formed one. */
+export function recordSessionOf(body: Readonly<Record<string, unknown>>): string | undefined {
+  const value = body[SESSION_FIELD];
+  return typeof value === "string" && /^[0-9a-f]{32}$/.test(value) ? value : undefined;
+}

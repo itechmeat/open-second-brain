@@ -98,8 +98,7 @@ import { resolveProjectScope } from "../brain/scope-identity.ts";
 import { isDreamSessionTranscript } from "../brain/sessions/dream-transcript.ts";
 import { readSessionLedger } from "../brain/sessions/discover.ts";
 import { detectAdapterFromHead } from "../brain/sessions/registry.ts";
-import { readSessionDetectHead } from "../brain/sessions/head.ts";
-import { SESSION_ADAPTER_ID } from "../brain/sessions/types.ts";
+import { SESSION_ADAPTER_ID } from "../paths/index.ts";
 import { TRANSPORT_REACH } from "../graph/transport-reach.ts";
 import {
   realPathKeyLookup,
@@ -116,7 +115,7 @@ import { readLedgerRows } from "../store/read/ledger-rows.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { resolveBoardProject } from "./project-resolver.ts";
 import { readBoardFold } from "./read.ts";
-import { hashRegularFile, readRegularHead } from "./regular-file.ts";
+import { hashRegularFile, readRegularHead, readSessionDetectHead } from "./regular-file.ts";
 import { readSessionPaths } from "./session-paths.ts";
 import { destinationRefusal } from "./state-destination.ts";
 

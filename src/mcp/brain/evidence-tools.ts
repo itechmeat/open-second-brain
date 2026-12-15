@@ -6,6 +6,7 @@
  * registry, which preserves the public FEEDBACK_TOOLS surface.
  */
 
+import "../../core/board/dream-operations.ts";
 import { contextRecordOrigin } from "./shared.ts";
 import {
   attachNoteToTopic,

@@ -24,6 +24,7 @@
  * declined, not attempted and broken.
  */
 
+import "../../../core/board/dream-operations.ts";
 import { resolveAgentName, defaultConfigPath } from "../../../core/config.ts";
 import { dream, type DreamGateOverrides } from "../../../core/brain/dream.ts";
 import { CountGuardError, assertExpectedCount } from "../../../core/brain/count-guard.ts";

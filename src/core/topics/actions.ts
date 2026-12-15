@@ -22,9 +22,6 @@ import type { AppendResult } from "../store/appender.ts";
 import type { Authority } from "../store/constants.ts";
 import { sharedSetting } from "./settings.ts";
 import { DELIVERY_TREATMENT, shapeStoredTextForDelivery } from "../brain/delivery-shaping.ts";
-import { VIEW_STRINGS } from "../view/i18n.ts";
-import { isTopicMainPage } from "../view/page-path.ts";
-import { topicPages, type TopicRuleView } from "../view/topic-pages.ts";
 import {
   TOPIC_ASSIGN_KIND,
   TOPIC_GOAL_KIND,
@@ -55,8 +52,9 @@ import { readDecisionEvents, withHeldDecisions } from "./held-decisions.ts";
 import { configuredStore } from "../store/read/store-entities.ts";
 import { createTopicEvent, writeTopicEvents, type TopicEvent } from "./write.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
-import { SESSION_FIELD } from "../agent-context/session-identity.ts";
+import { SESSION_FIELD } from "../text/index.ts";
 import { SETTING_TOPIC_QUIET_DAYS } from "../store/constants.ts";
+import type { TopicRuleView } from "./topic-names.ts";
 
 export const TOPIC_ACTIONS = Object.freeze([
   "list",
@@ -471,25 +469,6 @@ function shownRules(
   return { sources, learned: new Map([[topic.id, distinct.size]]) };
 }
 
-function shownMarkdown(read: TopicRead, topic: TopicState, rules?: TopicRuleView): string {
-  const strings = VIEW_STRINGS;
-  // A local caller sees its private topics too; below local reach the
-  // fold already holds none.
-  const pages = topicPages(read.storeId ?? "", read.fold, strings, {
-    includePrivate: !privateWithheld(),
-    ...(rules !== undefined ? { rules } : {}),
-  });
-  const page = pages.find((p) => p.topic === topic.id && isTopicMainPage(p.page));
-  const text = page === undefined ? "" : `${page.lines.map((l) => l.text).join("\n")}\n`;
-  // Topic text is written by agents: below local reach it is delivered
-  // fenced, as every other stored text that agents wrote.
-  if (!privateWithheld()) return text;
-  return shapeStoredTextForDelivery(text, {
-    treatment: DELIVERY_TREATMENT.fenced,
-    origin: TOPIC_TEXT_ORIGIN,
-  }).text;
-}
-
 function quietDays(configPath?: string): number {
   return sharedSetting(SETTING_TOPIC_QUIET_DAYS, configPath) as number;
 }
@@ -648,6 +627,52 @@ function eventsOf(
   }
 }
 
+/** What the human view needs to render one topic's page for a `show` answer. */
+export interface TopicShowPage {
+  readonly storeId: string;
+  readonly read: TopicRead;
+  readonly topic: TopicState;
+  readonly rules?: TopicRuleView;
+  readonly includePrivate: boolean;
+}
+
+/** A `show` answer and the material of its view page; the caller that wants the page asks the view. */
+export interface TopicShowResult {
+  readonly answer: Record<string, unknown>;
+  readonly page: TopicShowPage;
+}
+
+/** Serve a `show` action without rendering its page; the view renders it from {@link TopicShowResult.page}. */
+export function runTopicShow(
+  input: TopicActionInput,
+  context: TopicActionContext = {},
+): TopicShowResult {
+  const read = readTopics(context.configPath);
+  const topic = visibleTopic(read, need(input, "topic"));
+  const held = heldRecordIds(read.fold, topic.id).length;
+  const derived =
+    held > 0 ? withHeldDecisionsOf(read, context.configPath) : { read, incomplete: false };
+  const shown = derived.read;
+  const shownTopic = shown.fold.topics.get(topic.id) ?? topic;
+  const rules = shownRules(read, shownTopic, context.configPath);
+  const answer: Record<string, unknown> = {
+    action: "show",
+    ...(derived.incomplete ? { decisions_incomplete: true } : {}),
+    topic: topicDetail(shownTopic, held, rules?.sources),
+    ...(input.held === true ? heldListing(read, topic, context.configPath) : {}),
+  };
+  return {
+    answer,
+    page: {
+      storeId: read.storeId ?? "",
+      read: shown,
+      topic: shownTopic,
+      ...(rules !== undefined ? { rules } : {}),
+      includePrivate: !privateWithheld(),
+    },
+  };
+}
+
 /** Run one topic action and return its JSON answer. */
 export function runTopicAction(
   input: TopicActionInput,
@@ -661,21 +686,8 @@ export function runTopicAction(
   switch (input.action) {
     case "list":
       return { action: "list", topics: listJson(read.fold, input.listScope) };
-    case "show": {
-      const topic = visibleTopic(read, need(input, "topic"));
-      const held = heldRecordIds(read.fold, topic.id).length;
-      const derived =
-        held > 0 ? withHeldDecisionsOf(read, context.configPath) : { read, incomplete: false };
-      const shown = derived.read;
-      const rules = shownRules(read, shown.fold.topics.get(topic.id) ?? topic, context.configPath);
-      return {
-        action: "show",
-        ...(derived.incomplete ? { decisions_incomplete: true } : {}),
-        topic: topicDetail(shown.fold.topics.get(topic.id) ?? topic, held, rules?.sources),
-        ...(input.held === true ? heldListing(read, topic, context.configPath) : {}),
-        page: shownMarkdown(shown, topic, rules),
-      };
-    }
+    case "show":
+      return runTopicShow(input, context).answer;
     case "review": {
       // A fold over a partial read may miss topics: no proposal is made from it.
       if (read.unreadable.length > 0) {

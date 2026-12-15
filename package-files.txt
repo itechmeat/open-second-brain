@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 9132407 bytes
-# Maximum unpacked size: 30531124 bytes
+# Maximum packed size: 8779406 bytes
+# Maximum unpacked size: 29830567 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -454,6 +454,7 @@ src/core/board/action-writes.ts
 src/core/board/actions.ts
 src/core/board/board-candidates-operation.ts
 src/core/board/board-item-spec.ts
+src/core/board/board-names.ts
 src/core/board/board-questions-operations.ts
 src/core/board/capture-action.ts
 src/core/board/capture-check.ts
@@ -597,6 +598,7 @@ src/core/brain/dead-weight.ts
 src/core/brain/decisions/brief.ts
 src/core/brain/decisions/design-note-reads.ts
 src/core/brain/decisions/open-store.ts
+src/core/brain/decisions/recall-governor.ts
 src/core/brain/decisions/recall.ts
 src/core/brain/decisions/receipts.ts
 src/core/brain/decisions/record.ts
@@ -1560,6 +1562,7 @@ src/core/paths/context.ts
 src/core/paths/freeze-lane.ts
 src/core/paths/frontmatter-block.ts
 src/core/paths/harness.ts
+src/core/paths/host-ids.ts
 src/core/paths/host-memory-facts.ts
 src/core/paths/index.ts
 src/core/paths/module.json
@@ -2001,6 +2004,7 @@ src/core/store/FORMAT.md
 src/core/store/appender.ts
 src/core/store/blobs.ts
 src/core/store/caller-reach.ts
+src/core/store/catch-up.ts
 src/core/store/clock-floor.ts
 src/core/store/clock-store.ts
 src/core/store/compare.ts
@@ -2113,7 +2117,10 @@ src/core/text/iso-time.ts
 src/core/text/module.json
 src/core/text/nearest-name.ts
 src/core/text/normalize.ts
+src/core/text/plain-text.ts
 src/core/text/scoped-key.ts
+src/core/text/session-scope.ts
+src/core/text/session-stamp.ts
 src/core/text/slug.ts
 src/core/text/tag-value.ts
 src/core/text/tags.ts
@@ -2138,11 +2145,13 @@ src/core/topics/read.ts
 src/core/topics/records.ts
 src/core/topics/review.ts
 src/core/topics/settings.ts
+src/core/topics/topic-names.ts
 src/core/topics/undo-fold.ts
 src/core/topics/verdict-writes.ts
 src/core/topics/verdicts.ts
 src/core/topics/wording-operation.ts
 src/core/topics/write.ts
+src/core/topics/writer-state.ts
 src/core/trust.ts
 src/core/types.ts
 src/core/validate.ts
@@ -2192,6 +2201,7 @@ src/core/view/target.ts
 src/core/view/topic-edits.ts
 src/core/view/topic-held.ts
 src/core/view/topic-pages.ts
+src/core/view/topic-show.ts
 src/core/view/vault-guard.ts
 src/core/view/view-links.ts
 src/core/view/view-records.ts

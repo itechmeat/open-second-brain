@@ -69,7 +69,7 @@ import { TRANSPORT_REACH, type TransportReach } from "../graph/transport-reach.t
 import { privateWithheld } from "../store/caller-reach.ts";
 import { DAY_MS } from "../store/constants.ts";
 import type { StoreHandle } from "../store/store-open.ts";
-import { readViewWriter } from "../view/writer.ts";
+import { readViewWriter } from "../topics/writer-state.ts";
 import { withDreamPassLock } from "../brain/dream-owner/owner.ts";
 import type { DreamBoardOutcome, DreamOptions, DreamRunSummary } from "../brain/dream-types.ts";
 import { readLocal, type LocalRead } from "./action-writes.ts";

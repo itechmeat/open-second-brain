@@ -205,6 +205,8 @@ const FINISHED: ReadonlyArray<Row> = [
   "core/audit",
   "core/decision-model",
   "core/brain/link-graph",
+  "core/topics",
+  "core/commitments",
 ];
 
 const RECORDED = "2026-12-14";

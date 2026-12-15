@@ -620,7 +620,6 @@
       "hypothesis": false,
       "allow": [
         "core/board",
-        "core/egress",
         "core/fs",
         "core/integrity",
         "core/paths",
@@ -1055,6 +1054,7 @@
         "core/install",
         "core/integrity",
         "core/machine",
+        "core/maintenance",
         "core/paths",
         "core/project-history",
         "core/pulse",

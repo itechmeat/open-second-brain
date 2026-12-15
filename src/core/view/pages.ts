@@ -180,17 +180,8 @@ export function isViewInput(record: StoreRecord): boolean {
 const CONFIRMED = "confirmed";
 const RETIRED = "retired";
 
-const WIKILINK_RE = /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g;
-
-/** One line of quoted source text: no newlines, no Obsidian-only links. */
-export function plainText(text: string): string {
-  return text
-    .replaceAll(WIKILINK_RE, (_all, target: string, alias: string | undefined) =>
-      (alias ?? target).trim(),
-    )
-    .replaceAll(/\s+/g, " ")
-    .trim();
-}
+import { plainText } from "../text/index.ts";
+export { plainText } from "../text/index.ts";
 
 /** The id comment line of `page`. */
 export function idLine(storeId: string, page: string): PageLine {

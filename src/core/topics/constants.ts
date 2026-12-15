@@ -168,3 +168,20 @@ export const TOPIC_PAGE_BUDGET = Object.freeze({
  * may group into a new one; it is never asked about again.
  */
 export const TOPIC_ROUTE_LIFE = Object.freeze({ ms: 72 * 60 * 60_000, runs: 2 });
+
+/**
+ * View facts that topic naming and topic planning share with the human
+ * view: the topic page folder and page names and the writer state folder.
+ * Defined here, below the view, so topic naming reads no view module.
+ */
+export const VIEW_TOPICS_DIR = "topics";
+export const VIEW_PAGE_EXT = ".md";
+export const VIEW_TOPIC_ARCHIVE_SUFFIX = "-archive";
+export const VIEW_STATE_DIR = "view";
+export const VIEW_CLAIM_SEEN_FILE = "claim-seen.json";
+export const VIEW_RENDER_LOCK = "render";
+export const VIEW_WRITER_CLAIM_KIND = "view-writer-claim";
+export const VIEW_WRITER_REQUEST_KIND = "view-writer-request";
+export const VIEW_WRITER_RELEASED_KIND = "view-writer-released";
+/** Names Windows reserves for devices, refused with any extension. */
+export const RESERVED_DEVICE_NAME_RE = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i;

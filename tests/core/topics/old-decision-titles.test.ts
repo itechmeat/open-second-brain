@@ -18,6 +18,7 @@ import { logEventRecord } from "../../../src/core/store/dual-write-records.ts";
 import { laneEntryRecord } from "../../../src/core/store/lane-records.ts";
 import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
 import { runTopicAction } from "../../../src/core/topics/actions.ts";
+import { runTopicShowWithPage } from "../../../src/core/view/topic-show.ts";
 import { isTopicPlanningInput, topicCandidates } from "../../../src/core/topics/candidates.ts";
 import { decisionTitlesOfCatchUp } from "../../../src/core/topics/decision-titles.ts";
 import {
@@ -137,11 +138,11 @@ describe.each(["switched", "unswitched"] as const)("old decisions, %s machine", 
       })["topic"],
     );
     for (const e of decisionEvents(a)) runTopicAction({ action: "assign", topic, record: e.id });
-    const page = String(runTopicAction({ action: "show", topic })["page"]);
+    const page = String(runTopicShowWithPage({ action: "show", topic })["page"]);
     expect(decisionLines(page).toSorted()).toEqual(
       OLD_DECISION_LINES.map((l) => `- ${l}`).toSorted(),
     );
-    const held = runTopicAction({ action: "show", topic, held: true })["records"] as Array<
+    const held = runTopicShowWithPage({ action: "show", topic, held: true })["records"] as Array<
       Record<string, unknown>
     >;
     expect(held.map((h) => h["text"]).toSorted()).toEqual([...OLD_DECISION_LINES].toSorted());
@@ -293,10 +294,10 @@ describe.each([
     const { a, topic } = machine();
     for (const withhold of [false, true]) {
       withPrivateWithheld(withhold, () => {
-        const page = String(runTopicAction({ action: "show", topic })["page"]);
-        const held = runTopicAction({ action: "show", topic, held: true })["records"] as Array<
-          Record<string, unknown>
-        >;
+        const page = String(runTopicShowWithPage({ action: "show", topic })["page"]);
+        const held = runTopicShowWithPage({ action: "show", topic, held: true })[
+          "records"
+        ] as Array<Record<string, unknown>>;
         const expected = named ?? `plan x: ${CHOSEN}`;
         expect(decisionLines(page)).toEqual([`- ${expected}`]);
         // Below local reach a text arrives framed as stored, untrusted text.

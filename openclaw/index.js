@@ -413,6 +413,52 @@ var init_harness = __esm(() => {
   ]);
 });
 
+// src/core/paths/host-ids.ts
+var INSTALL_TARGET_ID, INSTALL_TARGET_IDS, PLUGIN_HOST_ID, PLUGIN_HOST_IDS, SETUP_HOST_ID, SETUP_HOST_IDS;
+var init_host_ids = __esm(() => {
+  INSTALL_TARGET_ID = Object.freeze({
+    aider: "aider",
+    codex: "codex",
+    copilotCli: "copilot-cli",
+    cursor: "cursor",
+    geminiCli: "gemini-cli",
+    generic: "generic",
+    grok: "grok",
+    kiro: "kiro",
+    opencode: "opencode",
+    pi: "pi"
+  });
+  INSTALL_TARGET_IDS = Object.freeze([
+    INSTALL_TARGET_ID.aider,
+    INSTALL_TARGET_ID.codex,
+    INSTALL_TARGET_ID.copilotCli,
+    INSTALL_TARGET_ID.cursor,
+    INSTALL_TARGET_ID.geminiCli,
+    INSTALL_TARGET_ID.generic,
+    INSTALL_TARGET_ID.grok,
+    INSTALL_TARGET_ID.kiro,
+    INSTALL_TARGET_ID.opencode,
+    INSTALL_TARGET_ID.pi
+  ]);
+  PLUGIN_HOST_ID = Object.freeze({
+    claudeCode: "claude-code",
+    hermes: "hermes",
+    openclaw: "openclaw",
+    zcode: "zcode"
+  });
+  PLUGIN_HOST_IDS = Object.freeze([
+    PLUGIN_HOST_ID.claudeCode,
+    PLUGIN_HOST_ID.hermes,
+    PLUGIN_HOST_ID.openclaw,
+    PLUGIN_HOST_ID.zcode
+  ]);
+  SETUP_HOST_ID = Object.freeze({ ...INSTALL_TARGET_ID, ...PLUGIN_HOST_ID });
+  SETUP_HOST_IDS = Object.freeze([
+    ...INSTALL_TARGET_IDS,
+    ...PLUGIN_HOST_IDS
+  ]);
+});
+
 // src/core/paths/frontmatter-block.ts
 function blockHoldsKeyLine(block) {
   for (const line of block.split(`
@@ -540,7 +586,7 @@ var init_scoped_rule_axis = __esm(() => {
 });
 
 // src/core/paths/session-adapter.ts
-var SESSION_ADAPTER_ID, SESSION_ADAPTER_IDS;
+var SESSION_ADAPTER_ID, SESSION_ADAPTER_IDS, SESSION_DETECT_HEAD_BYTES;
 var init_session_adapter = __esm(() => {
   SESSION_ADAPTER_ID = Object.freeze({
     claude: "claude",
@@ -556,6 +602,7 @@ var init_session_adapter = __esm(() => {
     SESSION_ADAPTER_ID.opencode,
     SESSION_ADAPTER_ID.grok
   ]);
+  SESSION_DETECT_HEAD_BYTES = 1024 * 1024;
 });
 
 // src/core/fs/fs-identity.ts
@@ -1105,6 +1152,15 @@ var init_slug = __esm(() => {
   init_scoped_key();
 });
 
+// src/core/text/plain-text.ts
+var init_plain_text = () => {};
+
+// src/core/text/session-stamp.ts
+var init_session_stamp = () => {};
+
+// src/core/text/session-scope.ts
+var init_session_scope = () => {};
+
 // src/core/text/tags.ts
 var TAG_VALUE_CLASS = "\\p{L}\\p{N}_\\-/", TAG_VALUE_SOURCE, TAG_VALUE_GUARDS, TAG_RE, TAG_VALUE_RE;
 var init_tags = __esm(() => {
@@ -1126,6 +1182,9 @@ var init_text = __esm(() => {
   init_iso_time();
   init_scoped_key();
   init_slug();
+  init_plain_text();
+  init_session_stamp();
+  init_session_scope();
   init_tags();
   init_tag_value();
 });
@@ -1143,6 +1202,7 @@ var init_paths = __esm(() => {
   init_context();
   init_freeze_lane();
   init_harness();
+  init_host_ids();
   init_frontmatter_block();
   init_note_path();
   init_privacy_markers();
@@ -16475,6 +16535,8 @@ import { existsSync as existsSync15, lstatSync as lstatSync13, realpathSync as r
 import { join as join50, relative as relative14, resolve as resolve29 } from "node:path";
 
 // src/core/board/regular-file.ts
+init_fs();
+init_paths();
 init_fs();
 
 // src/core/install/launcher-layout.ts

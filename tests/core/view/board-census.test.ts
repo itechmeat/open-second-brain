@@ -62,9 +62,12 @@ function importsOf(file: string): string[] {
   );
 }
 
-const FAMILY_MODULES = ["board-names.ts", "board-page.ts", "board-notes.ts", "board-base.ts"].map(
-  (name) => `src/core/view/${name}`,
-);
+const FAMILY_MODULES = [
+  "src/core/board/board-names.ts",
+  ...["board-names.ts", "board-page.ts", "board-notes.ts", "board-base.ts"].map(
+    (name) => `src/core/view/${name}`,
+  ),
+];
 
 /** `node:fs` calls that write, rename or remove. */
 const FS_WRITES =
@@ -85,18 +88,29 @@ describe("the static census", () => {
     expect(writers.filter((file) => file !== "src/core/view/board-family.ts")).toEqual([]);
   });
 
-  test("board-names.ts is imported only by the vault guard, the intake, the family, the doctor's board check and the Obsidian opener", () => {
+  test("board-names.ts is imported only by the vault guard, the intake, the family and the doctor's board check", () => {
     const importers = all.filter((file) =>
       importsOf(file).includes("src/core/view/board-names.ts"),
+    );
+    expect(importers).toEqual(
+      [
+        "src/core/brain/doctor/board-check.ts",
+        "src/core/view/board-family.ts",
+        "src/core/view/vault-guard.ts",
+      ].toSorted(),
+    );
+  });
+
+  test("the board module's board-names.ts is imported only by the board files and the view path", () => {
+    const importers = all.filter((file) =>
+      importsOf(file).includes("src/core/board/board-names.ts"),
     );
     expect(importers).toEqual(
       [
         // Reads the vault board page's names for `open`; never writes (see above).
         "src/core/board/obsidian.ts",
         "src/core/board/provenance.ts",
-        "src/core/brain/doctor/board-check.ts",
-        "src/core/view/board-family.ts",
-        "src/core/view/vault-guard.ts",
+        "src/core/view/board-names.ts",
       ].toSorted(),
     );
   });

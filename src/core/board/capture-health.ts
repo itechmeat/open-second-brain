@@ -44,10 +44,10 @@ import { SESSION_LIFECYCLE_AUDIT_DIR } from "../brain/audit-dirs.ts";
 import { CONTINUITY_GRAMMAR, continuityLogDir } from "../brain/continuity/store.ts";
 import { listShardedFiles } from "../brain/ledger-shards.ts";
 import { brainDirs } from "../brain/paths.ts";
-import { sessionIdOf } from "../brain/session-recall.ts";
-import { SESSION_ADAPTER_IDS } from "../brain/sessions/types.ts";
+import { sessionIdOf } from "../brain/continuity/types.ts";
+import { SESSION_ADAPTER_IDS } from "../paths/index.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../graph/transport-reach.ts";
-import { HOST_KINDS } from "../install/host-kinds.ts";
+import { SETUP_HOST_IDS } from "../paths/index.ts";
 import { AUDIT_WEEK_SHARD_GRAMMAR, isoWeekLabel } from "../reliability/audit.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import { DAY_MS, LEDGER_ROW_KIND, STORE_PARTITIONS } from "../store/constants.ts";
@@ -117,10 +117,7 @@ const CAPTURE_RECORDS: ReadonlySet<string> = new Set([
 ]);
 
 /** The host names the line may print: the installer's hosts and the session adapters. */
-const KNOWN_HOSTS: ReadonlySet<string> = new Set([
-  ...Object.keys(HOST_KINDS),
-  ...SESSION_ADAPTER_IDS,
-]);
+const KNOWN_HOSTS: ReadonlySet<string> = new Set([...SETUP_HOST_IDS, ...SESSION_ADAPTER_IDS]);
 
 /** The kind of a session summary digest's continuity row (`session-summary.ts`). */
 const DIGEST_KIND = "session_summary_digest";

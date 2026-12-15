@@ -44,7 +44,7 @@ import { PRIVATE_REGION_PLACEHOLDER, stripPrivateRegions } from "../redactor.ts"
 import { scopeFromFrontmatter } from "../scope-key.ts";
 import { recordProjectOf } from "../brain/record-origin.ts";
 import { BRAIN_SIGNAL_SOURCE_TYPE } from "../brain/types.ts";
-import { CONTENT_QUARANTINE_KIND, REPAIR_UNDO_KIND } from "../repairs/records.ts";
+import { CONTENT_QUARANTINE_KIND, REPAIR_UNDO_KIND } from "../store/repair-records.ts";
 import { LOG_EVENT_KIND, SIGNAL_KIND, type StoreStream } from "../store/constants.ts";
 import type { StoreRecord } from "../store/envelope.ts";
 import { SIGNAL_REMOVED_KIND } from "../store/fold-signals.ts";
