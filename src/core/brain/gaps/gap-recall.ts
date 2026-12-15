@@ -50,7 +50,11 @@ import { searchAcrossVaults } from "../../search/cross-vault.ts";
 import { coverageOverResults } from "../../search/evidence-verification.ts";
 import { resolveSearchConfig } from "../../search/index.ts";
 import { Store } from "../../search/store.ts";
-import type { BrainSearchResult, ResolvedSearchConfig } from "../../search/types.ts";
+import type {
+  BrainSearchResult,
+  ReindexStartInput,
+  ResolvedSearchConfig,
+} from "../../search/types.ts";
 import type { RecallCandidate } from "../recall-inject.ts";
 import type { GapRecallRetriever } from "./gap-loop.ts";
 import type { OwnerProtection } from "../secrets/owner-protection.ts";
@@ -86,6 +90,9 @@ export const GAP_RECALL_OVERFETCH = 4;
  * task open. That is the fail-safe the gate documents, and it is reached
  * only by an unmeasurable retrieval, never by the ordinary act of dropping
  * a row.
+ *
+ * `backgroundBuild` is the reindex-start input entry code supplies,
+ * handed on to the search.
  */
 export function gapScopedRecallRetriever(
   configPath: string,
@@ -93,6 +100,7 @@ export function gapScopedRecallRetriever(
   protectToOwner: OwnerProtection,
   platformDirsEnv: PlatformDirsEnv,
   limit: number = GAP_RECALL_MAX_ROWS,
+  backgroundBuild?: ReindexStartInput,
 ): GapRecallRetriever {
   const activeVault = resolve(vault);
   return async (topic, admits) => {
@@ -110,6 +118,7 @@ export function gapScopedRecallRetriever(
         limit: Math.max(1, limit) * GAP_RECALL_OVERFETCH,
         protectToOwner,
         platformDirsEnv,
+        ...(backgroundBuild !== undefined ? { backgroundBuild } : {}),
       },
       config,
     );

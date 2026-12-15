@@ -51,6 +51,7 @@ import {
   VAULT_FLAGS,
   requireSearchVault,
 } from "../helpers.ts";
+import { reindexStartInput } from "../../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/platform-dirs.ts";
 import { REPORT_READS } from "../../decision-model-report-reads.ts";
@@ -247,10 +248,15 @@ export async function cmdSearchRerankEval(argv: ReadonlyArray<string>): Promise<
     kind: kindFlag,
     ...(k !== undefined ? { k } : {}),
     ...(decisionModel !== undefined ? { decisionModel } : {}),
+    backgroundBuild: reindexStartInput(),
   });
   const local =
     flagBoolean(flags, "compare-local") && kindFlag !== "local"
-      ? await runRerankEvalGate(cfg, dataset, { kind: "local", ...(k !== undefined ? { k } : {}) })
+      ? await runRerankEvalGate(cfg, dataset, {
+          kind: "local",
+          ...(k !== undefined ? { k } : {}),
+          backgroundBuild: reindexStartInput(),
+        })
       : null;
 
   // The decision-model arm's own records: every call this run made.

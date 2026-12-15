@@ -10,6 +10,7 @@ import { buildCacheKey } from "../../../src/core/search/query-cache.ts";
 import { parseBenchPinnedKnobs } from "../../../src/cli/brain/verbs/bench.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 /** The host inputs entry code supplies: owner protection and the platform directories. */
 const host = () => ({ protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() });
@@ -280,6 +281,38 @@ test("env overrides config which overrides defaults", () => {
   expect(cfg.semantic.baseUrl).toBe("https://config.example/v1");
   expect(cfg.semantic.model).toBe("env-model");
   expect(cfg.semantic.apiKey).toBe("cfg-key");
+});
+
+test("the child resolution of the reindex-start input resolves as the resolver does, env included", async () => {
+  writeFileSync(
+    configPath,
+    [`vault: "${tmp}"`, `search_chunk_size: "500"`, `embedding_model: "config-model"`].join("\n") +
+      "\n",
+  );
+  process.env["OPEN_SECOND_BRAIN_EMBEDDING_MODEL"] = "env-model";
+  process.env["OPEN_SECOND_BRAIN_SEARCH_CHUNK_OVERLAP"] = "40";
+  const child = await hostReindexStartInput().resolveChildConfig({
+    ...host(),
+    vault: tmp,
+    configPath,
+  });
+  expect(child).toEqual(resolveSearchConfig({ ...host(), vault: tmp, configPath }));
+  expect(child.chunkSize).toBe(500);
+  expect(child.chunkOverlap).toBe(40);
+  expect(child.semantic.model).toBe("env-model");
+  expect(child.configPath).toBe(configPath);
+});
+
+test("the child resolution of the reindex-start input throws where the resolver throws", async () => {
+  writeFileSync(configPath, `vault: "${tmp}"\nsearch_chunk_size: "not-a-number"\n`);
+  const failure = await hostReindexStartInput()
+    .resolveChildConfig({ ...host(), vault: tmp, configPath })
+    .then(
+      () => null,
+      (e: unknown) => e,
+    );
+  expect(failure).toBeInstanceOf(SearchError);
+  expect(failure instanceof SearchError ? failure.code : null).toBe("INVALID_INPUT");
 });
 
 test("overrides win over both env and config", () => {

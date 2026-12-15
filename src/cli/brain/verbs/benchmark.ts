@@ -17,6 +17,7 @@ import { isoSecond } from "../../../core/brain/time.ts";
 import { resolveSearchConfig } from "../../../core/search/index.ts";
 import { SearchError } from "../../../core/search/types.ts";
 import { brainVerbContext, fail, ok, okJson, parse } from "../helpers.ts";
+import { reindexStartInput } from "../../helpers.ts";
 import { CLI_TRANSPORT_REACH } from "../../transport-reach.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/platform-dirs.ts";
@@ -68,6 +69,7 @@ export async function cmdBrainBenchmark(argv: string[]): Promise<number> {
       ...(k !== undefined ? { k } : {}),
       expand: flags["expand"] === true,
       transportReach: CLI_TRANSPORT_REACH,
+      backgroundBuild: reindexStartInput(),
     });
     try {
       appendMetric(vault, {

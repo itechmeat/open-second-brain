@@ -1,6 +1,7 @@
 import { resolveSearchConfig } from "../../../core/search/index.ts";
 import { fileContextRecall } from "../../../core/brain/file-recall.ts";
 import { brainVerbContext, parse, usageError } from "../helpers.ts";
+import { reindexStartInput } from "../../helpers.ts";
 import { CLI_TRANSPORT_REACH } from "../../transport-reach.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/platform-dirs.ts";
@@ -43,6 +44,7 @@ export async function cmdBrainFileContext(argv: string[]): Promise<number> {
   });
   const result = await fileContextRecall(searchConfig, {
     transportReach: CLI_TRANSPORT_REACH,
+    backgroundBuild: reindexStartInput(),
     filePath,
     ...(limit !== undefined ? { limit } : {}),
     ...(minBytes !== undefined ? { minBytes } : {}),

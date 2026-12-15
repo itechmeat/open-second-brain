@@ -21,7 +21,12 @@ import { runRecallBenchmark } from "./benchmark.ts";
 import type { RecallBenchmarkDataset, RecallBenchmarkReport } from "./benchmark.ts";
 import { MAINTENANCE_LANE_REACH } from "../graph/transport-reach.ts";
 import type { ResolvedDecisionModelConfig } from "../decision-model/config.ts";
-import { SearchError, type ResolvedRerankConfig, type ResolvedSearchConfig } from "./types.ts";
+import {
+  SearchError,
+  type ReindexStartInput,
+  type ResolvedRerankConfig,
+  type ResolvedSearchConfig,
+} from "./types.ts";
 
 export interface RerankEvalGateOptions {
   /** Rank depth for the benchmark (defaults to the benchmark default). */
@@ -39,6 +44,11 @@ export interface RerankEvalGateOptions {
    * arm would return the heuristic order and measure nothing.
    */
   readonly decisionModel?: ResolvedDecisionModelConfig;
+  /**
+   * The reindex-start input entry code supplies, handed on to both
+   * benchmark runs ({@link RecallBenchmarkOptions.backgroundBuild}).
+   */
+  readonly backgroundBuild?: ReindexStartInput;
 }
 
 /** The rerank-arm minus baseline difference of one metric family. */
@@ -192,9 +202,12 @@ export async function runRerankEvalGate(
   // constant so the claim is the same claim every lane makes.
   const reach = MAINTENANCE_LANE_REACH;
   const decisionModel = kind === "decision-model" ? decisionModelFor(config, opts) : undefined;
+  const backgroundBuild =
+    opts.backgroundBuild !== undefined ? { backgroundBuild: opts.backgroundBuild } : {};
   const baseline = await runRecallBenchmark(withRerank(config, false, kind), dataset, {
     k,
     transportReach: reach,
+    ...backgroundBuild,
   });
   const reranked = await runRecallBenchmark(
     withRerank(config, true, kind, decisionModel),
@@ -202,6 +215,7 @@ export async function runRerankEvalGate(
     {
       k,
       transportReach: reach,
+      ...backgroundBuild,
     },
   );
 

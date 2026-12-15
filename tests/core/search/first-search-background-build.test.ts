@@ -27,6 +27,7 @@ import { search } from "../../../src/core/search/search.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import { acquireWriterLease } from "../../../src/core/search/store/writer-lock.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 import { switchDevice } from "../brain/fixtures/memory-twins.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
@@ -34,6 +35,9 @@ import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 // The build runs in a spawned o2b; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
+
+// Every search here passes the reindex-start input entry code builds.
+const backgroundBuild = hostReindexStartInput();
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -60,7 +64,12 @@ test("the first search after the switch starts the background build and answers 
   // runner slow to start the child, be the "just started" refusal; its
   // content is asserted once the build ended. Any other error fails.
   try {
-    await search(config, { query: "godwit", limit: 5, transportReach: TRANSPORT_REACH.local });
+    await search(config, {
+      query: "godwit",
+      limit: 5,
+      transportReach: TRANSPORT_REACH.local,
+      backgroundBuild,
+    });
   } catch (e) {
     if (!(e instanceof IndexBuildStartingError)) throw e;
   }
@@ -87,6 +96,7 @@ test("the first search after the switch starts the background build and answers 
     query: "godwit",
     limit: 5,
     transportReach: TRANSPORT_REACH.local,
+    backgroundBuild,
   });
   expect(after.results.map((r) => r.path)).toContain("Notes/godwit.md");
   expect(after.warnings.some((w) => w.startsWith("the search index is being built"))).toBe(false);
@@ -110,6 +120,7 @@ test("a search whose own settings differ from the config file builds the index i
     query: "godwit",
     limit: 5,
     transportReach: TRANSPORT_REACH.local,
+    backgroundBuild,
   });
   expect(outcome.results.map((r) => r.path)).toContain("Notes/godwit.md");
   expect(
@@ -137,6 +148,7 @@ test("a throwing child resolution gives no target and the search builds the inde
     query: "godwit",
     limit: 5,
     transportReach: TRANSPORT_REACH.local,
+    backgroundBuild,
   });
   expect(outcome.results.map((r) => r.path)).toContain("Notes/godwit.md");
   expect(
@@ -160,8 +172,18 @@ test("concurrent searches of one shape start the background build once", async (
   // On a slow runner a search may answer with the "just started"
   // refusal instead; the one start is asserted either way.
   const settled = await Promise.allSettled([
-    search(config, { query: "godwit", limit: 5, transportReach: TRANSPORT_REACH.local }),
-    search(config, { query: "godwit", limit: 5, transportReach: TRANSPORT_REACH.local }),
+    search(config, {
+      query: "godwit",
+      limit: 5,
+      transportReach: TRANSPORT_REACH.local,
+      backgroundBuild,
+    }),
+    search(config, {
+      query: "godwit",
+      limit: 5,
+      transportReach: TRANSPORT_REACH.local,
+      backgroundBuild,
+    }),
   ]);
   for (const result of settled) {
     if (result.status === "rejected" && !(result.reason instanceof IndexBuildStartingError)) {
@@ -223,6 +245,7 @@ test("a search waits for the staging file a running build announced instead of r
       query: "godwit",
       limit: 5,
       transportReach: TRANSPORT_REACH.local,
+      backgroundBuild,
     });
     await readable;
     // The answer comes from the staging file the build is still filling,

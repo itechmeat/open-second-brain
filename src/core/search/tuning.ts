@@ -55,7 +55,7 @@ import {
 } from "./tuning-store.ts";
 import type { TransportReach } from "../graph/transport-reach.ts";
 import { SearchError, type SearchErrorCode } from "./types.ts";
-import type { ResolvedSearchConfig, TunedParameters } from "./types.ts";
+import type { ReindexStartInput, ResolvedSearchConfig, TunedParameters } from "./types.ts";
 
 export interface TuningEvaluation {
   readonly params: TunedParameters;
@@ -97,6 +97,11 @@ export interface TuneRecallOptions {
    * reason lives.
    */
   readonly transportReach?: TransportReach;
+  /**
+   * The reindex-start input entry code supplies, handed on to every grid
+   * cell's benchmark run ({@link RecallBenchmarkOptions.backgroundBuild}).
+   */
+  readonly backgroundBuild?: ReindexStartInput;
 }
 
 /** The full bounded grid in stable order (defaults first). */
@@ -195,6 +200,7 @@ export async function tuneRecall(
       const report = await runRecallBenchmark(applyTunedParameters(config, params), dataset, {
         ...(opts.k !== undefined ? { k: opts.k } : {}),
         ...(opts.transportReach !== undefined ? { transportReach: opts.transportReach } : {}),
+        ...(opts.backgroundBuild !== undefined ? { backgroundBuild: opts.backgroundBuild } : {}),
         expand: params.expansion,
       });
       return Object.freeze({

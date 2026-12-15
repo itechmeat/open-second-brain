@@ -46,7 +46,7 @@ import { isoSecond } from "../../core/brain/time.ts";
 import { laneVault } from "./lane-vault.ts";
 import { buildForesight, FORESIGHT_HORIZON_DAYS } from "../../core/brain/temporal/foresight.ts";
 import { INVALID_PARAMS, MCPError } from "../protocol.ts";
-import { contextReach } from "../tool-contract.ts";
+import { contextReach, reindexStartInput } from "../tool-contract.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import type { ServerContext } from "../tool-contract.ts";
 import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
@@ -575,6 +575,7 @@ export async function toolBrainDeepSynthesis(
     limit,
     ...(agentScope !== undefined ? { agentScope } : {}),
     transportReach: contextReach(ctx),
+    backgroundBuild: reindexStartInput(),
   });
   let triggersCreated: number | undefined;
   if (enqueue) {

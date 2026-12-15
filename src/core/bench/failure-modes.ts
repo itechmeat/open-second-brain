@@ -97,6 +97,7 @@
 import { estimateTokens } from "../brain/text/tokenizer.ts";
 import type { RecallInjectDecision, RecallResultSet } from "../brain/recall-inject.ts";
 import { resolveSearchConfig, search } from "../search/index.ts";
+import type { ReindexStartInput } from "../search/types.ts";
 import { TRANSPORT_REACH } from "../graph/transport-reach.ts";
 
 /**
@@ -139,10 +140,13 @@ export function isRecallFailure(value: unknown): value is RecallFailure {
  * Mirrors `defaultRecallRetriever`, which adapts `searchAcrossVaults` the
  * same way; the difference is only which search entry point is wrapped,
  * because a bench vault has no registered recall sources to cross.
+ * `backgroundBuild` is the reindex-start input entry code supplies,
+ * handed on to every search.
  */
 export function benchRecallRetriever(
   config: ReturnType<typeof resolveSearchConfig>,
   limit: number,
+  backgroundBuild?: ReindexStartInput,
 ): (query: string) => Promise<RecallResultSet> {
   return async (query) => {
     // Internal measurement lane: nothing here reaches a remote caller, so
@@ -152,6 +156,7 @@ export function benchRecallRetriever(
       query,
       limit,
       transportReach: TRANSPORT_REACH.local,
+      ...(backgroundBuild !== undefined ? { backgroundBuild } : {}),
     });
     return Object.freeze({
       candidates: Object.freeze(
