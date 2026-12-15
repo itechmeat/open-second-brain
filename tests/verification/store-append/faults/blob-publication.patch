@@ -1,6 +1,6 @@
 --- a/src/core/store-engine/append.ts
 +++ b/src/core/store-engine/append.ts
-@@ -416,13 +416,6 @@
+@@ -421,13 +421,6 @@
              () => {
                if (!targetStands(w, target, first.partition)) return false;
                assertTargetIdentity(w, target, first.partition);
