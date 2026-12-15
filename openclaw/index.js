@@ -6581,8 +6581,10 @@ function persistClockEntry(path) {
       closeSync8(dfd);
     }
     return true;
-  } catch {
-    return false;
+  } catch (err) {
+    if (DIR_FLUSH_UNSUPPORTED.has(err.code ?? ""))
+      return false;
+    throw err;
   }
 }
 function reserveStamps(state, lock, deviceStateDir, device, count, wallNow, floor) {
@@ -6610,10 +6612,12 @@ function reserveStamps(state, lock, deviceStateDir, device, count, wallNow, floo
   }
   return out;
 }
+var DIR_FLUSH_UNSUPPORTED;
 var init_clock = __esm(() => {
   init_constants();
   init_atomic();
   init_hlc();
+  DIR_FLUSH_UNSUPPORTED = new Set(["EINVAL", "ENOTSUP", "EOPNOTSUPP"]);
 });
 
 // src/core/store-engine/envelope.ts
@@ -7523,6 +7527,18 @@ function withSnapshot(err, results) {
   });
   return wrapped;
 }
+function admit(w, target, inputs) {
+  const verdict = w.state.admission.assertWriteAllowed({
+    root: target.root,
+    storeId: w.state.storeId,
+    partitions: new Set(target.held),
+    device: w.device,
+    deviceStateDir: w.deviceStateDir
+  }, inputs);
+  if (verdict !== true) {
+    throw new TypeError("assertWriteAllowed must return true after its checks succeed");
+  }
+}
 function appendRecords(handle, inputs) {
   const w = writableState(handle);
   if (inputs.length === 0)
@@ -7534,16 +7550,7 @@ function appendRecords(handle, inputs) {
   }
   const state = w.state;
   let target = settleTarget(w);
-  const verdict = state.admission.assertWriteAllowed({
-    root: target.root,
-    storeId: state.storeId,
-    partitions: new Set(target.held),
-    device: w.device,
-    deviceStateDir: w.deviceStateDir
-  }, inputs);
-  if (verdict !== true) {
-    throw new TypeError("assertWriteAllowed must return true after its checks succeed");
-  }
+  admit(w, target, inputs);
   for (const input of inputs) {
     if (!isPartition(input.partition) || !target.held.has(input.partition)) {
       throw new PartitionUnavailableError(input.partition, target.root);
@@ -7602,10 +7609,13 @@ function appendRecords(handle, inputs) {
             found: "the store keeps moving while one batch is appended"
           });
         }
+        const from = target.root;
         target = settleTarget(w);
         const left = lines.filter((_, i) => results[i] === undefined);
-        for (const line of left) {
-          const input = inputs[lines.indexOf(line)];
+        const leftInputs = left.map((line) => inputs[lines.indexOf(line)]);
+        if (target.root !== from)
+          admit(w, target, leftInputs);
+        for (const input of leftInputs) {
           if (!target.held.has(input.partition)) {
             throw new PartitionUnavailableError(input.partition, target.root);
           }
@@ -9164,6 +9174,55 @@ function readRelocationMarker2(root) {
     return { kind: "unreadable", path, why: "is not a relocation marker this release can read" };
   }
   return { kind: "valid", marker: parsed };
+}
+function relocationOf2(root, storeId) {
+  const read = readRelocationMarker2(root);
+  if (read.kind === "absent")
+    return { kind: "none" };
+  if (read.kind === "unreadable")
+    return { kind: "unreadable", marker: read.path, why: read.why };
+  if (read.marker.store_id !== storeId)
+    return { kind: "none" };
+  const to = read.marker.to;
+  const ids = new Set;
+  const held = new Set;
+  for (const partition of STORE_PARTITIONS) {
+    const id = identityAt2(join23(to, partition, STORE_IDENTITY_FILE));
+    if (id === null)
+      continue;
+    ids.add(id);
+    if (id === storeId)
+      held.add(partition);
+  }
+  if (ids.size === 1 && ids.has(storeId))
+    return { kind: "moved", to, held };
+  const found = ids.size === 0 ? "no brain store" : `another brain store (${[...ids].join(", ")})`;
+  return { kind: "unavailable", to, found };
+}
+function followRelocation2(root, storeId) {
+  const first = relocationOf2(root, storeId);
+  if (first.kind === "none")
+    return first;
+  if (first.kind !== "moved")
+    return { kind: "refused", root, state: first };
+  if (first.to === root)
+    return { kind: "none" };
+  const onward = relocationOf2(first.to, storeId);
+  if (onward.kind === "unavailable" || onward.kind === "unreadable") {
+    return { kind: "refused", root: first.to, state: onward };
+  }
+  if (onward.kind === "moved" && onward.to !== first.to) {
+    return {
+      kind: "refused",
+      root,
+      state: {
+        kind: "unavailable",
+        to: first.to,
+        found: `a copy of the store whose own relocation marker points on to ${onward.to}`
+      }
+    };
+  }
+  return first;
 }
 function storeIdsAt(root) {
   const ids = new Set;
@@ -11368,21 +11427,14 @@ function readFreezeMarker(vault) {
 }
 function readStoreFreezeMarkerPeeked(storeStateDir, storeId) {
   const dir = resolve18(storeStateDir);
-  return peekedMarker(`${STORE_PEEK_KEY}${dir}`, () => pendingStoreStateSources(dir, storeId));
+  return peekedMarker(() => pendingStoreStateSources(dir, storeId));
 }
-function peekedMarker(key, pending) {
-  const known = PEEKED_PATHS.get(key);
-  if (known !== undefined)
-    return markerAt(known);
+function peekedMarker(pending) {
   const { location, sources } = pending();
   const target = markerPathIn(location.root);
   const marker = markerAt(target);
   if (marker !== null)
     return marker;
-  if (location.relocated && sources.length === 0) {
-    PEEKED_PATHS.set(key, target);
-    return null;
-  }
   for (const source of sources) {
     const rel = relative9(source.to, target);
     if (rel === "" || rel.startsWith("..") || isAbsolute6(rel))
@@ -11414,7 +11466,7 @@ function assertVaultNotFrozen(vault) {
     return;
   throw new VaultFrozenError(vaultFrozenNotice(vault, marker), marker);
 }
-var FREEZE_MARKER_SCHEMA_VERSION = 1, FROZEN_MARKER_FILE = "frozen.json", SITE = "brain.freeze", FREEZE_NEXT_COMMAND = "o2b brain unfreeze", FREEZE_MARKER_UNREADABLE_REASON = "marker-unreadable", WRITE_LANE2, AUDIT_LANE_STORE_WRITES, VIEW_LOG_STORE_WRITES, VaultFrozenError, UNREADABLE_MARKER, MARKER_STAMPS, MARKER_PATHS, PEEKED_PATHS, STORE_PEEK_KEY = "store:", reloadCount = 0;
+var FREEZE_MARKER_SCHEMA_VERSION = 1, FROZEN_MARKER_FILE = "frozen.json", SITE = "brain.freeze", FREEZE_NEXT_COMMAND = "o2b brain unfreeze", FREEZE_MARKER_UNREADABLE_REASON = "marker-unreadable", WRITE_LANE2, AUDIT_LANE_STORE_WRITES, VIEW_LOG_STORE_WRITES, VaultFrozenError, UNREADABLE_MARKER, MARKER_STAMPS, MARKER_PATHS, reloadCount = 0;
 var init_freeze_gate = __esm(() => {
   init_fs();
   init_integrity();
@@ -11458,7 +11510,6 @@ var init_freeze_gate = __esm(() => {
   });
   MARKER_STAMPS = new Map;
   MARKER_PATHS = new Map;
-  PEEKED_PATHS = new Map;
 });
 
 // src/core/brain/freeze-marker.ts
@@ -13899,7 +13950,10 @@ function engineHandleEntry(descriptor) {
 }
 function storesDirOf(store) {
   const deviceStateDir = nativeStorePath(store.deviceStateDir);
-  return basename15(deviceStateDir) === store.storeId ? dirname27(deviceStateDir) : nativeStorePath(storesStateDir());
+  if (basename15(deviceStateDir) !== store.storeId) {
+    throw new StoreOpenError(`the device state directory ${deviceStateDir} is not named for store ` + `${store.storeId}; the record was not written`);
+  }
+  return dirname27(deviceStateDir);
 }
 function fingerprint(store) {
   return [
@@ -13969,13 +14023,19 @@ function engineHandleFor(store) {
 }
 function bridgeFloor(store, handle) {
   const own = nativeStorePath(store.root);
-  const here = observedClockFloor2(own);
-  const there = handle.root === own ? null : observedClockFloor2(handle.root);
-  const floor = here === null ? there : there === null ? here : maxHlc(here, there);
+  const roots = new Set([own, handle.root]);
+  const followed = followRelocation2(handle.root, handle.storeId);
+  if (followed.kind === "moved")
+    roots.add(nativeStorePath(followed.to));
+  let floor = null;
+  for (const root of roots) {
+    const seen = observedClockFloor2(root);
+    if (seen !== null)
+      floor = floor === null ? seen : maxHlc(floor, seen);
+  }
   if (floor === null)
     return;
   const storesDir = storesDirOf(store);
-  const roots = new Set([handle.root, own]);
   for (const root of roots) {
     noteObservedClock(legacyStoreResources(), { root, storesStateDir: storesDir, storeId: handle.storeId }, floor);
   }
