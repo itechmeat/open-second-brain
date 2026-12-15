@@ -272,6 +272,19 @@ describe("verify negative controls", () => {
     expect(codes(result)).toContain("stale");
   });
 
+  test("a hook that still requires the old path", () => {
+    const hook = "hooks/h.ts";
+    const required = `export const h = require("../src/core/old/a.ts");\n`;
+    const root = repo({ ...baseTree(), [hook]: required });
+    direct(root);
+    write(root, hook, required);
+    const result = verify(root);
+    expect(result.exitCode).toBe(1);
+    expect(result.report.refusals).toContainEqual(
+      expect.objectContaining({ from: hook, code: "stale" }),
+    );
+  });
+
   test("a file left at the old path of a move or of a resource", () => {
     for (const [path, code] of [
       [A, "moved"],

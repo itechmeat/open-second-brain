@@ -20,7 +20,7 @@ import { moduleCycles, plannedModules, proposals } from "../boundaries/planned.t
 import { EDGE_SET_NAMES } from "../boundaries/cycles.ts";
 import { measureTree } from "../boundaries/measure-save.ts";
 import { walkAll, workingFiles } from "./derive.ts";
-import { joinedPaths, walkAllTs } from "./direct-stage.ts";
+import { CODE_ROOTS, joinedPaths, walkTopTs } from "./direct-stage.ts";
 import { readDirectPlan } from "./plan.ts";
 import { isReferenceLocation, mappedText } from "./references.ts";
 import { moduleCandidates, parseSource } from "./syntax.ts";
@@ -278,8 +278,9 @@ function staleFindings(headRoot: string, targetsAll: ReadonlyMap<string, string>
   const stale = (file: string, detail: string): void => {
     findings.push({ from: file, code: "stale", detail });
   };
-  for (const path of walkAllTs(headRoot).filter((candidate) => working.has(candidate))) {
-    if (!path.startsWith("tests/") && !path.startsWith("scripts/")) continue;
+  for (const path of walkTopTs(headRoot, CODE_ROOTS).filter((candidate) =>
+    working.has(candidate),
+  )) {
     const bytes = readBytes(headRoot, path);
     const text = bytes === null ? null : textOf(bytes);
     if (text === null) continue;

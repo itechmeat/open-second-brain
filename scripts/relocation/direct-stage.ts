@@ -181,6 +181,9 @@ export function walkAllTs(root: string): string[] {
   return walkTs(root, [""]);
 }
 
+/** The top directories whose code may import, require or mock a moved file. */
+export const CODE_ROOTS: ReadonlyArray<string> = ["src", "tests", "scripts", "hooks", "plugins"];
+
 /** Every `.ts` file below `root` under the given top directories, sorted. */
 export function walkTopTs(root: string, tops: ReadonlyArray<string>): string[] {
   return walkTs(root, tops);
@@ -311,7 +314,7 @@ export function prefixLines(
   );
   const lines = new Set<string>();
   const sortedVacated = [...vacated].toSorted(compareCodeUnits);
-  const candidates = walkTopTs(root, ["src", "tests", "scripts", "hooks", "plugins"]).filter(
+  const candidates = walkTopTs(root, CODE_ROOTS).filter(
     (path) => !targetsAll.has(path) && !manual.has(path) && !shimPaths.has(path),
   );
   for (const path of candidates) {

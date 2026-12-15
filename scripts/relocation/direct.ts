@@ -22,6 +22,7 @@ import { flatRootClaimant, readCatalogue, type Catalogue } from "../boundaries/c
 import { DECLARATION_FILE, SOURCE_PREFIX, unitKind, unitOf } from "../boundaries/units.ts";
 import { ENTRY_FILES, TreeFacts, isPlanSource } from "./classify.ts";
 import {
+  CODE_ROOTS,
   directMovedBytes,
   joinedPaths,
   mappedPath,
@@ -544,7 +545,7 @@ export function runDirect(options: DirectOptions): RunResult {
     }
     // Every candidate file is rewritten, not only graph importers: a
     // literal require() of a moved file is no import edge of the graph.
-    const importerSet = walkTopTs(options.root, ["src", "tests", "scripts", "hooks", "plugins"]);
+    const importerSet = walkTopTs(options.root, CODE_ROOTS);
     for (const importer of importerSet) {
       const stagedPath = targetsAll.get(importer) ?? importer;
       const bytes = workspace.read(stagedPath);
