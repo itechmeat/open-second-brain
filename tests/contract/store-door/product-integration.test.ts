@@ -18,7 +18,11 @@ import { openStore as legacyOpenStore } from "../../../src/core/store/store-open
 import { storesStateDir } from "../../../src/core/store/store-paths.ts";
 import { forgetMachineStateCache } from "../../../src/core/state/machine-state.ts";
 import { VIEW_WRITER_REQUEST_KIND } from "../../../src/core/view/constants.ts";
-import { claimViewWriter, readViewWriter } from "../../../src/core/view/writer.ts";
+import {
+  claimViewWriter,
+  readViewWriter,
+  requestViewWriter,
+} from "../../../src/core/view/writer.ts";
 import {
   appendRecord,
   createStoreResources,
@@ -32,7 +36,15 @@ import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { mcpHarness } from "../../helpers/in-process-mcp.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
-import { initDoor, place, readContext, writeContext } from "./fixtures.ts";
+import {
+  appendShard,
+  initDoor,
+  line,
+  place,
+  readContext,
+  snapshot,
+  writeContext,
+} from "./fixtures.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -232,6 +244,33 @@ describe("the view writer takes both handle shapes", () => {
     if (!claim.claimed) return;
     expect(parseHlc(claim.record.record.hlc)!.physical).toBe(AT);
     expect(readViewWriter(store).writer).toBe(CLI_DEVICE);
+  });
+
+  test("an engine handle's refused per-call clock observes no clock and writes nothing", () => {
+    const where = place(mkTemp, "o2b-door-view-engine-refused-");
+    initDoor(where, { partitions: ["shared"] });
+    // A peer's record the read would observe, raising this device's clock.
+    appendShard(
+      where.root,
+      "shared",
+      "settings/dev-peer/2026-11.jsonl",
+      line({ device: "dev-peer", physical: AT + 5_000, id: 1, kind: "setting-set" }),
+    );
+    const resources = createStoreResources();
+    const handle = openStore(
+      writeContext(where, { resources, device: DOOR_DEVICE, now: () => AT }),
+    );
+    try {
+      const before = snapshot(join(where.root, ".."));
+      expect(() => claimViewWriter(handle, { agent: AGENT, now: () => AT })).toThrow(TypeError);
+      expect(() =>
+        requestViewWriter(handle, { agent: AGENT, now: () => AT, force: false }),
+      ).toThrow(TypeError);
+      expect(snapshot(join(where.root, ".."))).toEqual(before);
+    } finally {
+      handle.close();
+      resources.close();
+    }
   });
 
   test("an engine handle writes with its open context's clock and refuses a per-call clock", () => {

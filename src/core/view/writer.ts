@@ -61,8 +61,9 @@ export interface ViewWriterWriteOptions {
   /**
    * Wall clock for the read that precedes the write, and for the write
    * itself through a legacy descriptor. An engine handle takes its
-   * clock from its open context instead, so setting `now` with one is
-   * refused rather than silently ignored for the write.
+   * clock from its open context instead (the door takes no per-append
+   * clock), so setting `now` with one is refused before anything is read
+   * or written, rather than silently ignored for the write.
    */
   readonly now?: () => number;
 }
@@ -105,12 +106,26 @@ function isEngineHandle(store: AnyStoreHandle): store is EngineStoreHandle {
   return typeof (store as { readonly close?: unknown }).close === "function" && "mode" in store;
 }
 
+/**
+ * Refuse a per-call clock with a live engine handle, which writes with the
+ * clock of its open context: checked before any read, so a refused call
+ * observes no clock and writes nothing.
+ */
+function assertClockShape(store: AnyStoreHandle, options: ViewWriterWriteOptions): void {
+  if (options.now !== undefined && isEngineHandle(store)) {
+    throw new TypeError(
+      "now is honoured only through a legacy descriptor; an engine handle writes with the clock of its open context",
+    );
+  }
+}
+
 function appendSetting(
   store: AnyStoreHandle,
   kind: string,
   body: Record<string, unknown>,
   options: ViewWriterWriteOptions,
 ): AppendResult {
+  assertClockShape(store, options);
   const input = {
     partition: "shared" as const,
     stream: "settings" as const,
@@ -120,14 +135,7 @@ function appendSetting(
   };
   // A live engine handle takes its clock from its open context; a legacy
   // descriptor takes the per-call clock here, as before.
-  if (isEngineHandle(store)) {
-    if (options.now !== undefined) {
-      throw new TypeError(
-        "now is honoured only through a legacy descriptor; an engine handle writes with the clock of its open context",
-      );
-    }
-    return appendRecordEngine(store, input);
-  }
+  if (isEngineHandle(store)) return appendRecordEngine(store, input);
   return appendRecord(store, input, options.now !== undefined ? { now: options.now } : {});
 }
 
@@ -144,6 +152,7 @@ export function claimViewWriter(
   store: AnyStoreHandle,
   options: ViewWriterWriteOptions,
 ): ClaimResult {
+  assertClockShape(store, options);
   const state = readViewWriter(store, options.now);
   // A valid claim always gives the role to someone, so only a known
   // writer stops the claim: a malformed claim (`rejected`) must not keep
@@ -178,6 +187,7 @@ export function requestViewWriter(
   store: AnyStoreHandle,
   options: ViewWriterWriteOptions & { readonly force: boolean },
 ): RequestResult {
+  assertClockShape(store, options);
   const state = readViewWriter(store, options.now);
   if (state.writer === store.device && state.pending === null) {
     return { status: "already-writer", state };
@@ -220,6 +230,7 @@ export function releaseIfRequested(
   state: ViewWriterState,
   options: ViewWriterWriteOptions,
 ): string | null {
+  assertClockShape(store, options);
   const to = pendingTarget(state);
   if (state.writer !== store.device || state.pending === null || to === null) return null;
   const pending = state.pending;
