@@ -107,6 +107,34 @@ describe("the index-refresh vocabulary", () => {
   });
 });
 
+describe("required host inputs", () => {
+  const omissions = [
+    { input: "protectToOwner", refusal: /owner protection/ },
+    { input: "platformDirsEnv", refusal: /platform directories/ },
+  ] as const;
+  for (const { input, refusal } of omissions) {
+    test(`a rename without ${input} refuses before the move and the link rewrite`, async () => {
+      note("Projects/Old.md", "body\n");
+      note("Projects/Ref.md", "see [[Projects/Old]]\n");
+      const full = {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        action: NOTE_LIFECYCLE_ACTION.rename,
+        path: "Projects/Old.md",
+        to: "Projects/New.md",
+        apply: true,
+      };
+      const { [input]: _omitted, ...partial } = full;
+      await expect(
+        noteLifecycle(vault, partial as unknown as Parameters<typeof noteLifecycle>[1]),
+      ).rejects.toThrow(refusal);
+      expect(read("Projects/Old.md")).toBe("body\n");
+      expect(existsSync(join(vault, "Projects/New.md"))).toBe(false);
+      expect(read("Projects/Ref.md")).toBe("see [[Projects/Old]]\n");
+    });
+  }
+});
+
 describe("rename", () => {
   test("moves the bytes and rewrites path-spelled inbound wikilinks to the minimal spelling", async () => {
     note("Projects/Old.md", "---\ntitle: Old\n---\n\nbody\n");

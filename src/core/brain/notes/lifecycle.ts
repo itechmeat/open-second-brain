@@ -295,8 +295,8 @@ import {
   type IndexEvidence,
   type IndexRefresh,
 } from "./index-refresh.ts";
-import type { OwnerProtection } from "../secrets/owner-protection.ts";
-import type { PlatformDirsEnv } from "../../paths/index.ts";
+import { type OwnerProtection, requireOwnerProtection } from "../secrets/owner-protection.ts";
+import { type PlatformDirsEnv, requirePlatformDirsEnv } from "../../paths/index.ts";
 
 /**
  * What a lifecycle call did to the vault's inbound references, and on
@@ -884,6 +884,12 @@ export async function noteLifecycle(
   // Through the vault adapter (design D14 items 8, 13): a vault is
   // required, and the vault identity guard holds.
   assertNoteVaultForWrite(vault, "the note lifecycle");
+  // The host inputs of the post-write refresh are checked here, before any
+  // move or link rewrite and outside the refresh's own error handling, so a
+  // caller that omits one is refused rather than reported as an unreadable
+  // index after the mutation landed.
+  requireOwnerProtection(input.protectToOwner);
+  requirePlatformDirsEnv(input.platformDirsEnv, "noteLifecycle");
 
   const action = input.action;
   if (

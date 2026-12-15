@@ -132,6 +132,34 @@ describe("the folder action vocabulary", () => {
   });
 });
 
+describe("required host inputs", () => {
+  const omissions = [
+    { input: "protectToOwner", refusal: /owner protection/ },
+    { input: "platformDirsEnv", refusal: /platform directories/ },
+  ] as const;
+  for (const { input, refusal } of omissions) {
+    test(`a folder move without ${input} refuses before the move and the link rewrite`, async () => {
+      note("Projects/Alpha/One.md", "body\n");
+      note("Ref.md", "see [[Projects/Alpha/One]]\n");
+      const full = {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        action: NOTE_LIFECYCLE_ACTION.moveFolder,
+        path: "Projects/Alpha",
+        to: "Archive",
+        apply: true,
+      };
+      const { [input]: _omitted, ...partial } = full;
+      await expect(
+        folderLifecycle(vault, partial as unknown as Parameters<typeof folderLifecycle>[1]),
+      ).rejects.toThrow(refusal);
+      expect(read("Projects/Alpha/One.md")).toBe("body\n");
+      expect(existsSync(join(vault, "Archive"))).toBe(false);
+      expect(read("Ref.md")).toBe("see [[Projects/Alpha/One]]\n");
+    });
+  }
+});
+
 describe("the folder envelope", () => {
   test("a missing source is a typed source_missing refusal", async () => {
     await expect(

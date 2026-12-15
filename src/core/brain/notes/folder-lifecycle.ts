@@ -132,8 +132,8 @@ import {
 // content-update writers do.
 import { claimPostWriteRefresh } from "./index-refresh.ts";
 import { CreateNoteError, NOTE_CONFIG_INVALID_CODE } from "./create-note.ts";
-import type { OwnerProtection } from "../secrets/owner-protection.ts";
-import type { PlatformDirsEnv } from "../../paths/index.ts";
+import { type OwnerProtection, requireOwnerProtection } from "../secrets/owner-protection.ts";
+import { type PlatformDirsEnv, requirePlatformDirsEnv } from "../../paths/index.ts";
 
 // ----- What a caller may ask for --------------------------------------------
 
@@ -905,6 +905,12 @@ export async function folderLifecycle(
   // Through the vault adapter (design D14 items 8, 13): a vault is
   // required, and the vault identity guard holds.
   assertNoteVaultForWrite(vault, "the folder lifecycle");
+  // The host inputs of the post-write refresh are checked here, before any
+  // move or link rewrite and outside the refresh's own error handling, so a
+  // caller that omits one is refused rather than reported as an unreadable
+  // index after the mutation landed.
+  requireOwnerProtection(input.protectToOwner);
+  requirePlatformDirsEnv(input.platformDirsEnv, "folderLifecycle");
 
   if (!isFolderLifecycleAction(input.action)) {
     throw new NoteLifecycleError(
