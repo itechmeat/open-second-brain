@@ -141,8 +141,9 @@ if (scenario === "unheld") {
     caught = err;
   }
   const leaked =
-    shardFiles(p.root).filter((f) => f.endsWith(".jsonl") || f.includes("/blobs/")).length > 0 ||
-    existsSync(join(p.storesStateDir, STORE_A, "clock", "dev-a.json"));
+    shardFiles(p.root).filter(
+      (f) => f.endsWith(".jsonl") || f.replaceAll("\\", "/").includes("/blobs/"),
+    ).length > 0 || existsSync(join(p.storesStateDir, STORE_A, "clock", "dev-a.json"));
   (handle as { close(): void }).close();
   (resources as { close(): void }).close();
   if (caught === undefined) verdict(false, "unheld-input-accepted");
