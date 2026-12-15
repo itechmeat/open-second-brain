@@ -28,7 +28,9 @@ import {
   PartitionUnavailableError,
   RecordTooLargeError,
   RelocatedStoreUnavailableError,
+  StoreIdentityError,
 } from "./errors.ts";
+import { readStoreId } from "./identity.ts";
 import type { Hlc } from "./hlc.ts";
 import { compareHlc } from "./hlc.ts";
 import {
@@ -118,6 +120,26 @@ function targetStands(w: WritableState, target: WriteTarget, partition: StorePar
   const now = followRelocation(state.root, state.storeId);
   if (target.root === state.root) return now.kind === "none";
   return now.kind === "moved" && now.to === target.root && now.held.has(partition);
+}
+
+/**
+ * Refuse unless `partition` at the target root carries this store's
+ * identity: a root whose store was replaced, or whose partition folder
+ * was removed, takes no line (a missing folder would otherwise be created
+ * again without an identity).
+ */
+function assertTargetIdentity(
+  w: WritableState,
+  target: WriteTarget,
+  partition: StorePartition,
+): void {
+  const dir = partitionDir(target.root, partition);
+  const found = readStoreId(dir);
+  if (found === w.state.storeId) return;
+  throw new StoreIdentityError(
+    `${dir} ${found === null ? "carries no store identity" : `belongs to store ${found}`} ` +
+      `instead of store ${w.state.storeId}; the record was not written`,
+  );
 }
 
 /** The newest floor `resources` holds for this store at either root of a redirect. */
@@ -355,6 +377,9 @@ export function appendRecords(handle: StoreHandle, inputs: readonly AppendInput[
       throw new PartitionUnavailableError(input.partition, target.root);
     }
   }
+  for (const partition of new Set(inputs.map((input) => input.partition))) {
+    assertTargetIdentity(w, target, partition);
+  }
   let stamps = reserveStamps(
     w.resources,
     state.lock!,
@@ -383,6 +408,7 @@ export function appendRecords(handle: StoreHandle, inputs: readonly AppendInput[
             shardLockTarget(w.deviceStateDir, first.partition, first.result.rel),
             () => {
               if (!targetStands(w, target, first.partition)) return false;
+              assertTargetIdentity(w, target, first.partition);
               for (const line of group) {
                 if (line.blob === null) continue;
                 writeBlob(partitionDir(target.root, line.partition), line.blob, {

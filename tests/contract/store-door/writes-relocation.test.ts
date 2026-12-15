@@ -36,12 +36,21 @@ import {
   parseHlc,
   readShard,
   RelocatedStoreUnavailableError,
+  StoreIdentityError,
   type AppendInput,
   type StoreHandle,
   type StoreResources,
 } from "../../../src/core/store-engine/index.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
-import { initDoor, makeStore, place, STORE_A, writeContext, type Place } from "./fixtures.ts";
+import {
+  initDoor,
+  makeStore,
+  place,
+  STORE_A,
+  STORE_B,
+  writeContext,
+  type Place,
+} from "./fixtures.ts";
 
 const mkTemp = tempDirs();
 const JAN = Date.UTC(2026, 0, 15, 12, 0, 0);
@@ -140,6 +149,70 @@ describe("a handle opened through a redirect", () => {
     }
     resources.close();
   }, 30_000);
+});
+
+describe("the store identity at the written root", () => {
+  /** A handle whose shard lock runs `meanwhile` once before the locked work. */
+  function openWithShardWait(f: Fixture, meanwhile: () => void): StoreHandle {
+    const base = writeContext(f.where, { resources: f.resources, now: () => JAN });
+    let ran = false;
+    return openStore({
+      ...base,
+      withLock: <T>(target: string, fn: () => T, budgetMs?: number): T => {
+        if (!ran && target.includes(join("locks", "shared"))) {
+          ran = true;
+          meanwhile();
+        }
+        return base.withLock(target, fn, budgetMs);
+      },
+    });
+  }
+
+  const shard = (f: Fixture) => join(f.where.root, "shared", ...REL.split("/"));
+
+  test("a store replaced before the append is refused before any stamp is reserved", () => {
+    const f = fixture("o2b-door-identity-before-");
+    const handle = f.open();
+    try {
+      rmSync(join(f.where.root, "shared"), { recursive: true });
+      makeStore(f.where.root, STORE_B, ["shared"]);
+      expect(() => appendRecord(handle, input())).toThrow(StoreIdentityError);
+      expect(existsSync(shard(f))).toBe(false);
+      expect(existsSync(join(f.where.storesStateDir, STORE_A, "clock"))).toBe(false);
+    } finally {
+      handle.close();
+    }
+    f.resources.close();
+  });
+
+  test("a store replaced while the append waits for the shard lock takes no line", () => {
+    const f = fixture("o2b-door-identity-replaced-");
+    const handle = openWithShardWait(f, () => {
+      rmSync(join(f.where.root, "shared"), { recursive: true });
+      makeStore(f.where.root, STORE_B, ["shared"]);
+    });
+    try {
+      expect(() => appendRecord(handle, input())).toThrow(StoreIdentityError);
+      expect(existsSync(shard(f))).toBe(false);
+    } finally {
+      handle.close();
+    }
+    f.resources.close();
+  });
+
+  test("a partition folder removed while the append waits is not created again", () => {
+    const f = fixture("o2b-door-identity-removed-");
+    const handle = openWithShardWait(f, () => {
+      rmSync(join(f.where.root, "shared"), { recursive: true });
+    });
+    try {
+      expect(() => appendRecord(handle, input())).toThrow(StoreIdentityError);
+      expect(existsSync(join(f.where.root, "shared"))).toBe(false);
+    } finally {
+      handle.close();
+    }
+    f.resources.close();
+  });
 });
 
 describe("durable writes are flushed", () => {
