@@ -164,6 +164,59 @@ function declaredInList(list: ts.VariableDeclarationList, text: string): Declare
   return NOT_DECLARED;
 }
 
+/**
+ * Whether a `var` anywhere below `node`, outside nested functions and
+ * class static blocks, binds `text`: such a `var` belongs to the
+ * enclosing function or module, whichever block it is written in.
+ */
+function hoistsVar(node: ts.Node, text: string): boolean {
+  let found = false;
+  const visit = (child: ts.Node): void => {
+    if (found || ts.isFunctionLike(child) || ts.isClassStaticBlockDeclaration(child)) return;
+    if (
+      ts.isVariableDeclarationList(child) &&
+      (child.flags & ts.NodeFlags.BlockScoped) === 0 &&
+      child.declarations.some((declaration) => binds(declaration.name, text))
+    ) {
+      found = true;
+      return;
+    }
+    child.forEachChild(visit);
+  };
+  node.forEachChild(visit);
+  return found;
+}
+
+/** How the statement list `statements` of one lexical scope binds `text`. */
+function declaredInStatements(statements: ts.NodeArray<ts.Statement>, text: string): Declared {
+  for (const statement of statements) {
+    if (ts.isVariableStatement(statement)) {
+      const found = declaredInList(statement.declarationList, text);
+      if (found.kind !== "none") return found;
+    } else if (
+      (ts.isFunctionDeclaration(statement) ||
+        ts.isClassDeclaration(statement) ||
+        ts.isEnumDeclaration(statement)) &&
+      statement.name?.text === text
+    ) {
+      return OTHER_BINDING;
+    } else if (ts.isImportDeclaration(statement)) {
+      const clause = statement.importClause;
+      const bindings = clause?.namedBindings;
+      if (
+        clause?.name?.text === text ||
+        (bindings !== undefined &&
+          (ts.isNamespaceImport(bindings)
+            ? bindings.name.text === text
+            : bindings.elements.some((element) => element.name.text === text)))
+      ) {
+        return OTHER_BINDING;
+      }
+    }
+  }
+  return NOT_DECLARED;
+}
+
 /** How the scope node `scope` itself binds `text` (parameters, loop heads, statements). */
 function declaredIn(scope: ts.Node, text: string): Declared {
   if (ts.isFunctionLike(scope)) {
@@ -174,6 +227,8 @@ function declaredIn(scope: ts.Node, text: string): Declared {
     ) {
       return OTHER_BINDING;
     }
+    // A `var` in any block of the body binds the name for the whole function.
+    if (hoistsVar(scope, text)) return OTHER_BINDING;
   }
   if (ts.isCatchClause(scope) && scope.variableDeclaration !== undefined) {
     if (binds(scope.variableDeclaration.name, text)) return OTHER_BINDING;
@@ -188,30 +243,16 @@ function declaredIn(scope: ts.Node, text: string): Declared {
     if (found.kind !== "none") return OTHER_BINDING;
   }
   if (ts.isBlock(scope) || ts.isSourceFile(scope) || ts.isModuleBlock(scope)) {
-    for (const statement of scope.statements) {
-      if (ts.isVariableStatement(statement)) {
-        const found = declaredInList(statement.declarationList, text);
-        if (found.kind !== "none") return found;
-      } else if (
-        (ts.isFunctionDeclaration(statement) ||
-          ts.isClassDeclaration(statement) ||
-          ts.isEnumDeclaration(statement)) &&
-        statement.name?.text === text
-      ) {
-        return OTHER_BINDING;
-      } else if (ts.isImportDeclaration(statement)) {
-        const clause = statement.importClause;
-        const bindings = clause?.namedBindings;
-        if (
-          clause?.name?.text === text ||
-          (bindings !== undefined &&
-            (ts.isNamespaceImport(bindings)
-              ? bindings.name.text === text
-              : bindings.elements.some((element) => element.name.text === text)))
-        ) {
-          return OTHER_BINDING;
-        }
-      }
+    const found = declaredInStatements(scope.statements, text);
+    if (found.kind !== "none") return found;
+    // A `var` in a nested block of a module binds the name for the module.
+    if (!ts.isBlock(scope) && hoistsVar(scope, text)) return OTHER_BINDING;
+  }
+  if (ts.isCaseBlock(scope)) {
+    // Every clause of a switch shares one lexical scope.
+    for (const clause of scope.clauses) {
+      const found = declaredInStatements(clause.statements, text);
+      if (found.kind !== "none") return found;
     }
   }
   return NOT_DECLARED;
@@ -536,6 +577,41 @@ describe("the store engine admission census", () => {
         "  return openStore(context);\n}\n",
     );
     expect(admissionCensus([local]).unadmitted).toEqual([]);
+  });
+
+  test("a function-scoped var in a sibling block shadows an admitted outer context", () => {
+    const file = intruder(
+      "open-hoisted-var",
+      `${OPEN_IMPORT}${FACTORY_IMPORT}` +
+        "const context = { root: '/s', ...storeWriteAdmission() };\n" +
+        "export function write(other: { root: string }) {\n" +
+        "  if (other.root !== '') { var context = other; }\n" +
+        "  return openStore(context);\n}\n",
+    );
+    expect(admissionCensus([file]).unadmitted).toEqual([file.path]);
+  });
+
+  test("a case-local const shadows an admitted outer context; an admitted one is accepted", () => {
+    const file = intruder(
+      "open-case-local",
+      `${OPEN_IMPORT}${FACTORY_IMPORT}` +
+        "const context = { root: '/s', ...storeWriteAdmission() };\n" +
+        "export function write(kind: number, other: { root: string }) {\n" +
+        "  switch (kind) {\n" +
+        "    case 1:\n      const context = other;\n      return openStore(context);\n" +
+        "    default:\n      return null;\n  }\n}\n",
+    );
+    expect(admissionCensus([file]).unadmitted).toEqual([file.path]);
+    const admitted = intruder(
+      "open-case-admitted",
+      `${OPEN_IMPORT}${FACTORY_IMPORT}` +
+        "export function write(kind: number) {\n" +
+        "  switch (kind) {\n" +
+        "    case 1:\n      const context = { root: '/s', ...storeWriteAdmission() };\n" +
+        "      return openStore(context);\n" +
+        "    default:\n      return null;\n  }\n}\n",
+    );
+    expect(admissionCensus([admitted]).unadmitted).toEqual([]);
   });
 
   test("a namespace import of the door is followed to its open", () => {
