@@ -25,11 +25,9 @@
  * sources folder names the tool that writes those.
  */
 
-import { realpathSync } from "node:fs";
-import { basename, dirname, isAbsolute, join, posix, relative, resolve, sep } from "node:path";
+import { posix } from "node:path";
 
 import { syncConflictOriginalName } from "../brain/ledger-shards.ts";
-import { toPosix } from "../path-safety.ts";
 import {
   VIEW_ABOUT_ME_PAGE,
   VIEW_PULSE_PAGE,
@@ -46,6 +44,7 @@ import { isBoardFamilyPath } from "./board-names.ts";
 import { isRetiringPageShape } from "./page-path.ts";
 import { configuredViewTargetDir } from "./target.ts";
 import { viewFolderInVaultFrom } from "../board/state-destination.ts";
+
 export { viewFolderInVault } from "../board/state-destination.ts";
 
 const PAGE_STEMS = [VIEW_ABOUT_ME_PAGE, VIEW_DECISIONS_PAGE, VIEW_PULSE_PAGE].map((page) =>

@@ -63,11 +63,10 @@ import { inspectStore, openStore, type StoreHandle } from "../store/store-open.t
 import { resolveConfiguredStoreRoot } from "../store/store-paths.ts";
 import { newUlid } from "../store/ulid.ts";
 import { catchUpSettings, catchUpWhere, partitionRecords } from "../store/catch-up.ts";
-import { VIEW_STATE_DIR } from "./constants.ts";
 import { claimSeen, foldViewWriter, releaseIfRequested } from "./writer-state.ts";
 import { resolveLockWaitBudgetMs } from "../brain/sync-lockfile.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
-import { TOPIC_ASSIGN_KIND, TOPIC_CREATE_KIND, TOPIC_STREAM } from "./constants.ts";
+import { TOPIC_ASSIGN_KIND, TOPIC_CREATE_KIND, TOPIC_STREAM, VIEW_STATE_DIR } from "./constants.ts";
 import { recordTopicPlanOutcome } from "./plan-outcome.ts";
 import { isTopicPlanningInput, topicCandidates } from "./candidates.ts";
 import { decisionTitlesOfCatchUp } from "./decision-titles.ts";

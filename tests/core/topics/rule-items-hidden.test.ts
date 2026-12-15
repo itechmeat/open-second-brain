@@ -12,7 +12,6 @@ import { appendRecord } from "../../../src/core/store/appender.ts";
 import { buildRecord } from "../../../src/core/store/envelope.ts";
 import type { StoreHandle } from "../../../src/core/store/store-open.ts";
 import { newUlid } from "../../../src/core/store/ulid.ts";
-import { runTopicAction } from "../../../src/core/topics/actions.ts";
 import { runTopicShowWithPage } from "../../../src/core/view/topic-show.ts";
 import { TOPIC_QUESTION_KIND } from "../../../src/core/topics/constants.ts";
 import {

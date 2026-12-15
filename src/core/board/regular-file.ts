@@ -4,6 +4,9 @@
  * so every importer of the board path keeps its path.
  */
 
+import { readRegularHeadBytes } from "../fs/index.ts";
+import { SESSION_DETECT_HEAD_BYTES, SESSION_DETECT_HEAD_LINES } from "../paths/index.ts";
+
 export {
   hashRegularFile,
   hashRegularPrefix,
@@ -17,9 +20,6 @@ export {
   readRegularText,
 } from "../fs/index.ts";
 export type { BoundedHash, RegularHeadRead } from "../fs/index.ts";
-
-import { SESSION_DETECT_HEAD_BYTES, SESSION_DETECT_HEAD_LINES } from "../paths/index.ts";
-import { readRegularHeadBytes } from "../fs/index.ts";
 
 /**
  * The complete lines of the detection head of the log at `path`; `null`

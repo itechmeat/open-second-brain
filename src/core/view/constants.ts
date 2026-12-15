@@ -13,7 +13,6 @@
 import { DAY_MS } from "../store/constants.ts";
 import { VIEW_RENDER_KIND } from "../board/constants.ts";
 import {
-  VIEW_PAGE_EXT,
   VIEW_TOPICS_DIR,
   VIEW_WRITER_CLAIM_KIND,
   VIEW_WRITER_RELEASED_KIND,

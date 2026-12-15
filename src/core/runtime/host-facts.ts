@@ -35,10 +35,8 @@ import { join, resolve } from "node:path";
 
 import {
   INSTALL_TARGET_ID,
-  INSTALL_TARGET_IDS,
   SESSION_ADAPTER_ID,
   SESSION_FILE_EXTENSION,
-  isInstallTargetId,
   type InstallTargetId,
   type SessionAdapterId,
 } from "../paths/index.ts";

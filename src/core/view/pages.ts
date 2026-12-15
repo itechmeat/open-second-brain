@@ -51,6 +51,9 @@ import { isDecisionEvent } from "../topics/held-decisions.ts";
 import { decisionEventTitle, type DecisionTitles } from "../topics/decision-titles.ts";
 import { VIEW_HISTORY_DIR, VIEW_PAGE_EXT } from "./constants.ts";
 import type { ViewStrings } from "./i18n.ts";
+import { plainText } from "../text/index.ts";
+
+export { plainText } from "../text/index.ts";
 
 /** One line of a page and the key of what it shows (`null`: layout only). */
 export interface PageLine {
@@ -179,9 +182,6 @@ export function isViewInput(record: StoreRecord): boolean {
 /** The confirmed and retired statuses of a preference. */
 const CONFIRMED = "confirmed";
 const RETIRED = "retired";
-
-import { plainText } from "../text/index.ts";
-export { plainText } from "../text/index.ts";
 
 /** The id comment line of `page`. */
 export function idLine(storeId: string, page: string): PageLine {

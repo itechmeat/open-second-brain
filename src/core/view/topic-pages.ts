@@ -49,12 +49,10 @@ import {
 } from "../topics/constants.ts";
 import type { TopicFold, TopicItem, TopicState } from "../topics/fold.ts";
 import {
-  projectHubNames,
   renderedTopics,
   topicArchivePath,
   topicFolders,
   topicPagePath,
-  topicSlug,
   type TopicRuleView,
 } from "../topics/topic-names.ts";
 export {
@@ -66,7 +64,6 @@ export {
   topicSlug,
 } from "../topics/topic-names.ts";
 export type { TopicRuleView } from "../topics/topic-names.ts";
-import { VIEW_PAGE_EXT, VIEW_TOPIC_ARCHIVE_SUFFIX, VIEW_TOPICS_DIR } from "./constants.ts";
 import type { EarnedLogClass, ViewStrings } from "./i18n.ts";
 import {
   FIXED_LINE_KEY_PREFIX,

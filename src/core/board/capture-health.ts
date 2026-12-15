@@ -45,9 +45,8 @@ import { CONTINUITY_GRAMMAR, continuityLogDir } from "../brain/continuity/store.
 import { listShardedFiles } from "../brain/ledger-shards.ts";
 import { brainDirs } from "../brain/paths.ts";
 import { sessionIdOf } from "../brain/continuity/types.ts";
-import { SESSION_ADAPTER_IDS } from "../paths/index.ts";
+import { SESSION_ADAPTER_IDS, SETUP_HOST_IDS } from "../paths/index.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../graph/transport-reach.ts";
-import { SETUP_HOST_IDS } from "../paths/index.ts";
 import { AUDIT_WEEK_SHARD_GRAMMAR, isoWeekLabel } from "../reliability/audit.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import { DAY_MS, LEDGER_ROW_KIND, STORE_PARTITIONS } from "../store/constants.ts";

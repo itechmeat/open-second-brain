@@ -20,7 +20,6 @@ import {
   appendRecords as appendRecordsEngine,
   type StoreHandle as EngineStoreHandle,
 } from "../store-engine/index.ts";
-import { AUTHORITY_FIELD } from "../store/constants.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { withLocalLock } from "../store/local-lock.ts";
 import { compareRecords, type StoreRecord } from "../store/envelope.ts";

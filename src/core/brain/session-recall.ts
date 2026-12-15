@@ -10,13 +10,10 @@ import {
 } from "./continuity/store.ts";
 import {
   CONTINUITY_AGENT_ID_KEY,
-  CONTINUITY_SESSION_ID_KEY,
   sessionIdOf,
-  type ContinuityPayload,
   type ContinuityRecord,
   type ContinuitySourceRef,
 } from "./continuity/types.ts";
-export { sessionIdOf };
 import { readLineageLedger } from "./lineage/ledger.ts";
 import type { SessionLineage } from "./lineage/types.ts";
 import { PayloadRegistry, withPayloadStoreLock } from "./payload-registry.ts";
@@ -36,6 +33,8 @@ import {
 } from "./policy.ts";
 import type { SessionTurn } from "./sessions/types.ts";
 import type { ResolvedSessionPayloadPolicy } from "./types.ts";
+
+export { sessionIdOf } from "./continuity/types.ts";
 
 export interface ImportSessionRecallInput {
   readonly sessionId: string;
