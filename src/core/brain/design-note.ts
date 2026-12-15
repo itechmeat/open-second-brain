@@ -44,17 +44,7 @@ import { join, posix } from "node:path";
 import { ensureInsideVault } from "../path-safety.ts";
 
 import { titleIdentity, titleKeySlug } from "../vault.ts";
-import {
-  DECISION_SIMILARITY_THRESHOLD,
-  findSimilarDecisions,
-  listDecisions,
-} from "./decisions/record.ts";
 import { buildNeedsLlmStep, type NeedsLlmStep } from "./llm-step.ts";
-import {
-  buildLinkCandidateManifest,
-  linkCandidateSchemaHint,
-  type LinkCandidateManifest,
-} from "./notes/link-candidates.ts";
 import { ownerScopeView } from "./owner-scope-view.ts";
 import { BRAIN_TENSIONS_REL, decisionsDir } from "./paths.ts";
 import {
@@ -70,7 +60,7 @@ import {
   DESIGN_NOTE_SURFACE,
   SHAPE_ROOT_PATH,
 } from "./response-shape.ts";
-import { jaccard, tokenise } from "./similarity.ts";
+import { DECISION_SIMILARITY_THRESHOLD, jaccard, tokenise } from "./similarity.ts";
 import { isoDate } from "./time.ts";
 import { listTensions, TENSION_UNRESOLVED_STATUSES, type TensionRecord } from "./tensions.ts";
 import { readTruthState } from "./truth/store.ts";
@@ -101,6 +91,75 @@ export const DESIGN_NOTE_KIND = "brain-design-note";
  * "related" mean two things in one report.
  */
 export const DESIGN_NOTE_MATCH_THRESHOLD = DECISION_SIMILARITY_THRESHOLD;
+
+/**
+ * The link-candidate manifest the envelope carries, as
+ * `buildLinkCandidateManifest` (`notes/link-candidates.ts`) answers it.
+ */
+export interface DesignNoteLinkCandidates {
+  /** Note basenames a `[[wikilink]]` resolves to, in selection order. */
+  readonly candidates: ReadonlyArray<string>;
+  /** Distinct visible basenames the walk found, before the bound. */
+  readonly total: number;
+  /** True when `candidates` is a subset of what `total` counts. */
+  readonly truncated: boolean;
+}
+
+/** One decision the decision store's matcher answers (`SimilarDecision`). */
+export interface DesignNoteSimilarDecision {
+  readonly slug: string;
+  readonly id: string;
+  readonly title: string;
+  readonly chosen: string;
+  readonly outcome: string;
+  readonly jaccard: number;
+}
+
+/**
+ * The reads the note is grounded and offered citations through. The
+ * decision store and the link-candidate walk belong to later modules, so
+ * the command that plans the note supplies them: `listDecisions`,
+ * `findSimilarDecisions` and the link-candidate manifest with its schema
+ * hint, each called where the grounding called it.
+ */
+export interface DesignNoteReads {
+  readonly listDecisions: (
+    vault: string,
+    opts: { readonly readable?: (rel: string) => boolean },
+  ) => ReadonlyArray<unknown>;
+  readonly findSimilarDecisions: (
+    vault: string,
+    query: { readonly title: string },
+    opts: {
+      readonly threshold: number;
+      readonly limit: number;
+      readonly readable?: (rel: string) => boolean;
+    },
+  ) => ReadonlyArray<DesignNoteSimilarDecision>;
+  /**
+   * The link-candidate manifest of the plan and its schema hint:
+   * `buildLinkCandidateManifest` and then `linkCandidateSchemaHint` of that
+   * manifest.
+   */
+  readonly linkCandidates: (
+    vault: string,
+    opts: { readonly query: string; readonly visible: (relPath: string) => boolean },
+  ) => { readonly manifest: DesignNoteLinkCandidates; readonly schemaHint: string };
+}
+
+/** Refuse a missing or malformed {@link DesignNoteReads} by name, before any read. */
+function requireDesignNoteReads(reads: DesignNoteReads | undefined): DesignNoteReads {
+  if (
+    reads === undefined ||
+    reads === null ||
+    typeof reads.listDecisions !== "function" ||
+    typeof reads.findSimilarDecisions !== "function" ||
+    typeof reads.linkCandidates !== "function"
+  ) {
+    throw new TypeError("design note: the decision and link-candidate reads are required");
+  }
+  return reads;
+}
 
 /** Most records per store the grounding carries into one prompt. */
 export const DESIGN_NOTE_PER_STORE_LIMIT = 10;
@@ -192,7 +251,7 @@ export interface DesignNoteGrounding {
  * a link can actually reach.
  */
 export interface DesignNoteLlmStep extends NeedsLlmStep {
-  readonly link_candidates: LinkCandidateManifest;
+  readonly link_candidates: DesignNoteLinkCandidates;
 }
 
 export interface DesignNoteReport {
@@ -207,6 +266,8 @@ export interface DesignNoteReport {
 
 export interface PlanDesignNoteOptions {
   readonly now: Date;
+  /** The decision and link-candidate reads (required; see {@link DesignNoteReads}). */
+  readonly reads: DesignNoteReads;
   /**
    * Enforced owner scope for this caller, or null when none applies. It
    * filters the envelope's link candidates - see
@@ -296,8 +357,10 @@ registerResponseCheck(DESIGN_NOTE_SURFACE, (payload) => {
 export function designNoteGrounding(
   vault: string,
   topic: string,
+  storeReads: DesignNoteReads,
   visible?: (rel: string) => boolean,
 ): DesignNoteGrounding {
+  const stores = requireDesignNoteReads(storeReads);
   const trimmed = requireTopic(topic);
   const queryTokens = tokenise(trimmed);
   const emptyStores: DesignNoteStore[] = [];
@@ -325,21 +388,25 @@ export function designNoteGrounding(
 
   // The decision store owns its own matcher; reusing it keeps one ranking
   // rule for "a decision like this one" across every surface that asks.
-  if (listDecisions(vault, reads).length === 0) emptyStores.push(DESIGN_NOTE_STORE.decisions);
-  const decisions = findSimilarDecisions(
-    vault,
-    { title: trimmed },
-    { threshold: DESIGN_NOTE_MATCH_THRESHOLD, limit: DESIGN_NOTE_PER_STORE_LIMIT, ...reads },
-  ).map((match) =>
-    Object.freeze({
-      id: match.id,
-      slug: match.slug,
-      title: match.title,
-      chosen: match.chosen,
-      outcome: match.outcome,
-      jaccard: match.jaccard,
-    }),
-  );
+  if (stores.listDecisions(vault, reads).length === 0) {
+    emptyStores.push(DESIGN_NOTE_STORE.decisions);
+  }
+  const decisions = stores
+    .findSimilarDecisions(
+      vault,
+      { title: trimmed },
+      { threshold: DESIGN_NOTE_MATCH_THRESHOLD, limit: DESIGN_NOTE_PER_STORE_LIMIT, ...reads },
+    )
+    .map((match) =>
+      Object.freeze({
+        id: match.id,
+        slug: match.slug,
+        title: match.title,
+        chosen: match.chosen,
+        outcome: match.outcome,
+        jaccard: match.jaccard,
+      }),
+    );
 
   const truth = readTruthState(vault);
   // A truth state that is absent and one that is unreadable are the same
@@ -404,14 +471,15 @@ export function planDesignNote(
   topic: string,
   opts: PlanDesignNoteOptions,
 ): DesignNoteReport {
+  const stores = requireDesignNoteReads(opts.reads);
   const trimmed = requireTopic(topic);
   const ownerView = ownerScopeView(vault, opts.ownerScope);
   const visible = (rel: string): boolean =>
     ownerView.visible(rel) && (opts.readable?.(rel) ?? true);
-  const grounding = designNoteGrounding(vault, trimmed, visible);
+  const grounding = designNoteGrounding(vault, trimmed, stores, visible);
   const slug = titleKeySlug(trimmed);
   const targetPath = posix.join(DESIGN_NOTE_DIR_REL, noteBasename(slug, opts.now));
-  const linkCandidates = buildLinkCandidateManifest(vault, {
+  const { manifest: linkCandidates, schemaHint } = stores.linkCandidates(vault, {
     query: trimmed,
     visible,
   });
@@ -434,7 +502,7 @@ export function planDesignNote(
         'payload: { "title", "summary"?, "alternatives": [ { "name", "approach", "tradeoffs", "recommended" } ] }',
         "alternatives: at least two, each field non-empty",
         "recommended: boolean; exactly one alternative may set it true",
-        linkCandidateSchemaHint(linkCandidates),
+        schemaHint,
       ],
       target_path: targetPath,
       link_candidates: linkCandidates,

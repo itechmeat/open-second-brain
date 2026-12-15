@@ -40,6 +40,16 @@ import { runCli } from "../../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { partitionRecords, switchDevice } from "./store-only/fixtures.ts";
+import { refuseDocumentDeny } from "../../../src/core/brain/write-disposition.ts";
+import { resolveAgentName } from "../../../src/core/config.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+
+// The deny consult and the host reads the schema command supplies (`SchemaMutationHost`).
+const SCHEMA_MUTATION_HOST = {
+  refuseDocumentDeny,
+  resolveAgentName: () => resolveAgentName(),
+  platformDirsEnv: () => processDirsEnv(),
+};
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -112,6 +122,8 @@ describe("an entry another device adds while an apply runs", () => {
     const e = env;
     let peer = "";
     await applySchemaMutationsToStore(e.vault, [addType("person")], {
+      platformDirsEnv: SCHEMA_MUTATION_HOST.platformDirsEnv,
+      resolveAgentName: SCHEMA_MUTATION_HOST.resolveAgentName,
       actor: "operator-ann",
       now: tick(),
       authority: "human",
@@ -142,6 +154,7 @@ describe("an entry another device adds while an apply runs", () => {
     // The peer's record is no record this apply saw: still unattested.
     await expect(
       applySchemaAdminMutations(e.vault, [addType("memo2")], {
+        host: SCHEMA_MUTATION_HOST,
         actor: "operator-ann",
         now: tick(),
         authority: "human",
@@ -163,6 +176,7 @@ describe("a record under a schema list key that holds no list", () => {
     expect(foldSettings(records).rejected.map((r) => r.id)).toContain(scalar);
     // The same once the key folds per entry.
     await applySchemaAdminMutations(env.vault, [addType("person")], {
+      host: SCHEMA_MUTATION_HOST,
       actor: "operator-ann",
       now: tick(),
       authority: "human",
@@ -232,6 +246,7 @@ describe("an empty batch with --adopt-unattested on an unswitched machine", () =
     writeFileSync(brainConfigPath(env.vault), config);
     await expect(
       applySchemaAdminMutations(env.vault, [], {
+        host: SCHEMA_MUTATION_HOST,
         actor: "ann",
         now: tick(),
         authority: "human",
@@ -247,6 +262,7 @@ describe("a record no apply wrote that leaves the pack as it was", () => {
   test("makes the integrity read report the pack as modified, as the next apply refuses it", async () => {
     env = importedStore("o2b-schema-unattested-same-pack-");
     await applySchemaAdminMutations(env.vault, [addType("person")], {
+      host: SCHEMA_MUTATION_HOST,
       actor: "operator-ann",
       now: tick(),
       authority: "human",
@@ -266,6 +282,7 @@ describe("a record no apply wrote that leaves the pack as it was", () => {
     expect(JSON.stringify(integrity.mismatches)).toContain(forged);
     await expect(
       applySchemaAdminMutations(env.vault, [addType("memo2")], {
+        host: SCHEMA_MUTATION_HOST,
         actor: "operator-ann",
         now: tick(),
         authority: "human",
@@ -291,6 +308,8 @@ describe("a repair of a dangling keyed entry", () => {
     danglingPrefix(e);
     expect(loadSchemaPack(e.vault).prefixes).toEqual({});
     await applySchemaMutationsToStore(e.vault, [addType("person")], {
+      platformDirsEnv: SCHEMA_MUTATION_HOST.platformDirsEnv,
+      resolveAgentName: SCHEMA_MUTATION_HOST.resolveAgentName,
       actor: "operator-ann",
       now: tick(),
       authority: "human",
@@ -324,6 +343,7 @@ describe("a repair of a dangling keyed entry", () => {
         .hlc.split(".")[0],
     );
     await applySchemaAdminMutations(e.vault, [addType("person")], {
+      host: SCHEMA_MUTATION_HOST,
       actor: "operator-ann",
       now: tick(),
       authority: "human",
@@ -373,6 +393,7 @@ describe("an imported compound attribute key with spaces around its dot", () => 
     expect(loadSchemaPack(e.vault).attributes).toEqual({ paper: { year: "Publication year" } });
 
     await applySchemaAdminMutations(e.vault, [addType("person")], {
+      host: SCHEMA_MUTATION_HOST,
       actor: "operator-ann",
       now: tick(),
       authority: "human",
@@ -389,6 +410,8 @@ describe("an adoption-only apply on a store-only machine", () => {
     const dangling = danglingPrefix(env);
     const entries = schemaEntries(env.storeRoot).length;
     await applySchemaMutationsToStore(env.vault, [], {
+      platformDirsEnv: SCHEMA_MUTATION_HOST.platformDirsEnv,
+      resolveAgentName: SCHEMA_MUTATION_HOST.resolveAgentName,
       actor: "operator-ann",
       now: tick(),
       authority: "human",

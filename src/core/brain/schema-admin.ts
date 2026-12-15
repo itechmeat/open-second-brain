@@ -1,14 +1,16 @@
-import { linkConstraintAllows, readBlockedRelationRows } from "../search/link-constraints.ts";
 import {
   buildSchemaReport,
   type BrainSchemaReport,
   type SchemaReportFinding,
+  type SchemaReportReads,
 } from "./schema-report.ts";
 import { assessSchemaPackIntegrity, type SchemaPackIntegrity } from "./schema-integrity.ts";
 import {
   FRONTMATTER_TIERS,
+  linkConstraintAllows,
   loadSchemaPack,
   readSchemaPackSource,
+  type BlockedRelationRow,
   type FrontmatterTier,
   type SchemaPack,
 } from "./schema-pack.ts";
@@ -139,9 +141,9 @@ export function listSchemaPacks(vault: string): {
   };
 }
 
-export function buildSchemaStats(vault: string): SchemaStats {
+export function buildSchemaStats(vault: string, reads: SchemaReportReads): SchemaStats {
   const pack = loadSchemaPack(vault);
-  const report = buildSchemaReport(vault);
+  const report = buildSchemaReport(vault, reads);
   const declared = emptyCounts();
   const vocabulary = emptyCounts();
   const used = emptyCounts();
@@ -165,13 +167,29 @@ export function buildSchemaStats(vault: string): SchemaStats {
   };
 }
 
+/**
+ * Options of {@link buildSchemaLint}. The blocked edges live in the search
+ * index, a later module, so the command that lints supplies their read
+ * (`readBlockedRelationRows` of `../search/link-constraints.ts`); it is
+ * called only when a `dbPath` is given.
+ */
+export interface SchemaLintOptions {
+  readonly dbPath?: string;
+  readonly readBlockedRelationRows: (dbPath: string) => ReadonlyArray<BlockedRelationRow>;
+  /** The memory page reads of the report the lint extends (see `SchemaReportReads`). */
+  readonly reportReads: SchemaReportReads;
+}
+
 export function buildSchemaLint(
   vault: string,
-  opts: { readonly dbPath?: string } = {},
+  opts: SchemaLintOptions,
 ): {
   findings: ReadonlyArray<SchemaReportFinding>;
 } {
-  const findings: SchemaReportFinding[] = [...buildSchemaReport(vault).findings];
+  if (typeof opts?.readBlockedRelationRows !== "function") {
+    throw new TypeError("buildSchemaLint: the read of the index's blocked edges is required");
+  }
+  const findings: SchemaReportFinding[] = [...buildSchemaReport(vault, opts.reportReads).findings];
   if (opts.dbPath !== undefined) {
     // Link-constraint enforcement happens in the indexer's
     // materialization post-pass; lint reads the blocked edges back
@@ -181,7 +199,7 @@ export function buildSchemaLint(
     // stale violations immediately - the next index run unblocks the
     // edges themselves.
     const constraints = loadSchemaPack(vault).link_constraints;
-    for (const row of readBlockedRelationRows(opts.dbPath)) {
+    for (const row of opts.readBlockedRelationRows(opts.dbPath)) {
       if (linkConstraintAllows(constraints, row.relation, row.sourceType, row.targetType)) {
         continue; // stale flag; the next index run clears it
       }
@@ -243,10 +261,14 @@ export function buildSchemaGraph(vault: string): SchemaGraph {
   };
 }
 
-export function explainSchemaToken(vault: string, rawToken: string): SchemaExplanation {
+export function explainSchemaToken(
+  vault: string,
+  rawToken: string,
+  reads: SchemaReportReads,
+): SchemaExplanation {
   const token = normalizeSchemaToken(rawToken);
   const pack = loadSchemaPack(vault);
-  const report = buildSchemaReport(vault);
+  const report = buildSchemaReport(vault, reads);
   const categories = SCHEMA_VOCAB_CATEGORIES.filter((category) =>
     pack.vocabulary[category].includes(token),
   );
@@ -287,13 +309,15 @@ export function explainSchemaToken(vault: string, rawToken: string): SchemaExpla
  * hand the caller a confident orphan list computed over a partial
  * corpus, which is the shape a-label-is-not-a-boundary exists to remove.
  */
-export function reviewSchemaOrphans(vault: string): SchemaOrphanReport {
+export function reviewSchemaOrphans(vault: string, reads: SchemaReportReads): SchemaOrphanReport {
   const reported: ReadonlyArray<SchemaReportFinding["kind"]> = [
     "unused-declaration",
     "unreadable-artifact",
   ];
   return {
-    orphans: buildSchemaReport(vault).findings.filter((finding) => reported.includes(finding.kind)),
+    orphans: buildSchemaReport(vault, reads).findings.filter((finding) =>
+      reported.includes(finding.kind),
+    ),
   };
 }
 

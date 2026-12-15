@@ -65,6 +65,7 @@ import {
   type BrainConfig,
 } from "../../../src/core/brain/types.ts";
 import { sha256Hex } from "../../../src/core/integrity/digest.ts";
+import { LIFECYCLE_HOST } from "../../helpers/lifecycle-host.ts";
 
 const NOW = new Date("2026-07-19T10:00:00Z");
 const TODAY = "2026-07-19";
@@ -995,6 +996,7 @@ describe("dream pass wiring (end to end)", () => {
     // Tombstone the promoted file in place: the lifecycle keeps the bytes
     // on disk under `_status: tombstoned`, and the scan drops the record.
     tombstone({
+      host: LIFECYCLE_HOST,
       vault,
       path: `Brain/preferences/pref-${slug}.md`,
       reason: "superseded by hand",

@@ -24,6 +24,7 @@ import { writeLanePage, writeLaneText } from "../../src/core/store/lane-pages.ts
 import { brainRelOfEntry } from "../../src/core/store/lane-paths.ts";
 import type { MCPServer } from "../../src/mcp/server.ts";
 import type { LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
+import { resolveAgentName } from "../../src/core/config.ts";
 
 const REGION = "<private>synthetic region body</private>";
 const AGENT = "tester";
@@ -312,7 +313,7 @@ export const WRITERS: ReadonlyArray<WriterRow> = [
           bQuote: "another quote",
           action: "ask_user",
         },
-        { now: NOW },
+        { resolveAgentName, now: NOW },
       );
       const marks = [
         { field: "ids", mark: `zqwten${k}a` },

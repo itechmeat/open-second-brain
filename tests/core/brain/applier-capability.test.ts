@@ -57,6 +57,7 @@ import {
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
+import { resolveDeviceId } from "../../../src/core/config.ts";
 
 /** Codes whose surface is one of the appliers, per the table. */
 function codesForSurface(surface: string): string[] {
@@ -269,7 +270,14 @@ describe("write-guard placement is identical across the three appliers", () => {
       }).dryRun,
     ).toBe(true);
     expect(
-      (await applyHygienePlan(vault, emptyHygienePlan, { dryRun: true, agent: "t", now })).dry_run,
+      (
+        await applyHygienePlan(vault, emptyHygienePlan, {
+          resolveDeviceId,
+          dryRun: true,
+          agent: "t",
+          now,
+        })
+      ).dry_run,
     ).toBe(true);
     expect(
       applyRemediation(vault, planRemediation(NO_FINDINGS, { stepCap: 1 }), { dryRun: true })
@@ -290,7 +298,12 @@ describe("write-guard placement is identical across the three appliers", () => {
       }),
     ).toThrow(VaultIdentityMismatchError);
     await expect(
-      applyHygienePlan(vault, emptyHygienePlan, { dryRun: false, agent: "t", now }),
+      applyHygienePlan(vault, emptyHygienePlan, {
+        resolveDeviceId,
+        dryRun: false,
+        agent: "t",
+        now,
+      }),
     ).rejects.toThrow(VaultIdentityMismatchError);
     expect(() =>
       applyRemediation(vault, planRemediation(NO_FINDINGS, { stepCap: 1 }), { dryRun: false }),

@@ -302,6 +302,20 @@ describe("o2b brain entity prune - advisory classes are opt-in (recall-quality M
     expect(existsSync(meeting)).toBe(true);
   });
 
+  test("prune --confirm takes the destructive snapshot before it removes", async () => {
+    // The command supplies the destructive-snapshot gate: a confirmed prune
+    // names the recovery point it took, and the archive exists.
+    await seedAdvisoryStore();
+    const out = await runCli(["brain", "entity", "prune", "--confirm", "--json"], { env: env() });
+    expect(out.returncode).toBe(0);
+    const payload = JSON.parse(out.stdout) as {
+      snapshot_run_id: string | null;
+      snapshot_path: string | null;
+    };
+    expect(payload.snapshot_run_id).toMatch(/^entity-prune-/);
+    expect(existsSync(payload.snapshot_path!)).toBe(true);
+  });
+
   test("--include-advisory removes the advisory classes too", async () => {
     const { nasa, meeting, junk } = await seedAdvisoryStore();
     const out = await runCli(

@@ -86,6 +86,7 @@ import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { digestVaultTree } from "../../../helpers/vault-digest.ts";
 import { ledgerRows, partitionRecords, switchDevice } from "./fixtures.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { resolveDeviceId } from "../../../../src/core/config.ts";
 
 const TS = "2026-06-01T10:00:00Z";
 const SHA = "a".repeat(40);
@@ -217,14 +218,18 @@ const CASES: ReadonlyArray<LedgerCase> = [
     name: "truth claims",
     ledger: "truth-claims",
     write: (vault) =>
-      void appendClaimEvent(vault, {
-        entity: "api",
-        aspect: "port",
-        value: "8080",
-        agent: "@tester",
-        source: "chat",
-        ts: TS,
-      }),
+      void appendClaimEvent(
+        vault,
+        {
+          entity: "api",
+          aspect: "port",
+          value: "8080",
+          agent: "@tester",
+          source: "chat",
+          ts: TS,
+        },
+        { resolveDeviceId },
+      ),
     read: (vault) => readClaimEvents(vault).events.length,
   },
   {

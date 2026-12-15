@@ -41,6 +41,7 @@ import { homeEnv } from "../helpers/platform.ts";
 import { stateRootDir } from "../../src/core/platform-dirs.ts";
 import { CLI_CHILD_LIMIT_MS, CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { spawnWithLimit } from "../helpers/run-cli.ts";
+import { resolveDeviceId } from "../../src/core/config.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -91,22 +92,30 @@ afterEach(() => {
 /** Two contested claims for one slot: one deterministic `conflicts` finding. */
 function seedConflict(): void {
   const now = Date.now();
-  appendClaimEvent(vault, {
-    ts: new Date(now - 48 * 3_600_000).toISOString(),
-    agent: "agent-a",
-    entity: "Acme Corp",
-    aspect: "headquarters",
-    value: "Berlin",
-    source: "[[note-a]]",
-  });
-  appendClaimEvent(vault, {
-    ts: new Date(now - 24 * 3_600_000).toISOString(),
-    agent: "agent-b",
-    entity: "Acme Corp",
-    aspect: "headquarters",
-    value: "Lisbon",
-    source: "[[note-b]]",
-  });
+  appendClaimEvent(
+    vault,
+    {
+      ts: new Date(now - 48 * 3_600_000).toISOString(),
+      agent: "agent-a",
+      entity: "Acme Corp",
+      aspect: "headquarters",
+      value: "Berlin",
+      source: "[[note-a]]",
+    },
+    { resolveDeviceId },
+  );
+  appendClaimEvent(
+    vault,
+    {
+      ts: new Date(now - 24 * 3_600_000).toISOString(),
+      agent: "agent-b",
+      entity: "Acme Corp",
+      aspect: "headquarters",
+      value: "Lisbon",
+      source: "[[note-b]]",
+    },
+    { resolveDeviceId },
+  );
 }
 
 function ccUser(text: string): string {

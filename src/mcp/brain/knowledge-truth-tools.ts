@@ -7,7 +7,9 @@
  */
 
 import { callerCwd } from "../../core/runtime/connection-context.ts";
-import { resolveAgentName } from "../../core/config.ts";
+import { resolveAgentName, resolveDeviceId } from "../../core/config.ts";
+import { listContextPackEvidence } from "../../core/brain/context-pack-evidence.ts";
+import { listContextPackOutcomes } from "../../core/brain/context-pack-outcome.ts";
 import { isoSecond } from "../../core/brain/time.ts";
 import { normalizeAgentArgument } from "../../core/agent-identity.ts";
 import { normalizeEntityName } from "../../core/brain/entities/canonical.ts";
@@ -151,7 +153,9 @@ export function toolBrainTruth(
           ...(validUntil !== undefined ? { validUntil } : {}),
           source: requireStr("source"),
         },
-        readable !== undefined ? { readableSource: readable } : {},
+        readable !== undefined
+          ? { readableSource: readable, resolveDeviceId }
+          : { resolveDeviceId },
       );
     } catch (exc) {
       if (exc instanceof ClaimWindowRefusal) {
@@ -180,12 +184,18 @@ export function toolBrainTruth(
     } catch (exc) {
       throw new MCPError(INVALID_PARAMS, `brain_truth events: ${(exc as Error).message}`);
     }
-    return claimEventsReport(ctx.vault, ctx.agentName, contextReach(ctx), {
-      entity: optionalStr("entity"),
-      sinceMs: bounds.sinceMs,
-      untilMs: bounds.untilMs,
-      limit,
-    });
+    return claimEventsReport(
+      ctx.vault,
+      ctx.agentName,
+      contextReach(ctx),
+      {
+        entity: optionalStr("entity"),
+        sinceMs: bounds.sinceMs,
+        untilMs: bounds.untilMs,
+        limit,
+      },
+      { outcomes: listContextPackOutcomes, evidence: listContextPackEvidence },
+    );
   }
 
   // Grounded agent-stated claims (truth-correctable-time-aware, Task 8),
@@ -257,6 +267,7 @@ export function toolBrainTruth(
         },
         {
           entities: statedClaimEntities(ctx.vault),
+          resolveDeviceId,
           ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),
           ...(readable !== undefined ? { readableSource: readable } : {}),
         },

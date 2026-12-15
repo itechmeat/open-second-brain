@@ -9,6 +9,7 @@
  */
 
 import type { RelationEdge } from "../../graph/frontmatter-relations.ts";
+import type { BrainSnapshotReason } from "../types.ts";
 
 /**
  * Lifecycle status of a stored entity.
@@ -38,6 +39,20 @@ export function isBrainEntityStatus(value: unknown): value is BrainEntityStatus 
     BRAIN_ENTITY_STATUS_VALUES.some((status): boolean => status === value)
   );
 }
+
+/**
+ * The destructive-snapshot gate an entity rewrite runs inside
+ * (`withDestructiveSnapshot` of `../snapshot-gate.ts`): it takes the
+ * recovery point, runs `op` and answers the snapshot beside the result.
+ * The gate belongs to a later module, so the command that prunes or
+ * merges supplies it.
+ */
+export type EntityDestructiveSnapshot = <T>(
+  vault: string,
+  reason: BrainSnapshotReason,
+  op: () => T,
+  opts: { readonly now?: Date },
+) => { readonly snapshot: { readonly runId: string; readonly path: string }; readonly result: T };
 
 /** Frontmatter `kind:` marker of an entity file. */
 export const BRAIN_ENTITY_KIND = "brain-entity";

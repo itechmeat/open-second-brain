@@ -38,8 +38,9 @@ import { coerceBool, coerceStr, unknownOperationError } from "../coerce.ts";
 import { readableAtContextReachOrUndefined, type ReadablePredicate } from "./reach-readable.ts";
 import { wrapToolErrors } from "./shared.ts";
 import { laneVault, vaultForNoteAction } from "./lane-vault.ts";
-import { defaultConfigPath } from "../../core/config.ts";
+import { defaultConfigPath, resolveAgentName } from "../../core/config.ts";
 import { processDirsEnv } from "../../core/platform-dirs.ts";
+import { TENSION_NOTE_WALK } from "../../core/brain/notes/note-walk.ts";
 
 const TOOL = "brain_tension";
 
@@ -122,6 +123,8 @@ async function toolBrainTension(
           jaccard = rawJaccard;
         }
         const res = detectTensionsInVault(vaultForNoteAction(ctx, "brain_tension action=detect"), {
+          noteWalk: TENSION_NOTE_WALK,
+          resolveAgentName,
           ...(jaccard !== undefined ? { jaccard } : {}),
           ...(agent ? { agent } : {}),
           ...(readable !== undefined ? { readable } : {}),
@@ -169,7 +172,7 @@ async function toolBrainTension(
               ? dismissTension
               : resolveTension;
         readableTension(vault, readable, slug);
-        const t = fn(vault, slug, opts);
+        const t = fn(vault, slug, { ...opts, resolveAgentName });
         return { action, ...renderRow(t) };
       }
       case "verify": {
@@ -184,6 +187,7 @@ async function toolBrainTension(
           records = visible(listUnresolvedTensions(vault));
         }
         const verified = await verifyTensions(vault, records, {
+          noteWalk: TENSION_NOTE_WALK,
           configPath: ctx.configPath ?? defaultConfigPath(),
           protectToOwner: ctx.protectToOwner,
           platformDirsEnv: processDirsEnv(),

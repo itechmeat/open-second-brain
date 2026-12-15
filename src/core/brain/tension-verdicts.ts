@@ -45,8 +45,7 @@ import { mayLeaveMachine } from "../decision-model/state.ts";
 import { remoteDenyVisibilityTokens } from "../graph/privacy-markers.ts";
 import { readLanePage } from "../store/lane-pages.ts";
 import { parseFrontmatter } from "../vault.ts";
-import { buildNoteWalkRules, resolveNoteRoots, walkMarkdownFiles } from "./notes/note-walk.ts";
-import type { TensionRecord } from "./tensions.ts";
+import type { TensionNoteWalk, TensionRecord } from "./tensions.ts";
 
 export type TensionVerifyResult =
   | {
@@ -78,7 +77,11 @@ function insideVault(vault: string, rel: string): string | null {
  * path, as the detector assigns them) to page files. Unresolved ids map
  * to nothing, and their pairs are never sent.
  */
-function resolveSubjects(vault: string, ids: ReadonlySet<string>): Map<string, string> {
+function resolveSubjects(
+  vault: string,
+  ids: ReadonlySet<string>,
+  noteWalk: TensionNoteWalk,
+): Map<string, string> {
   const out = new Map<string, string>();
   const pending = new Set<string>();
   for (const id of ids) {
@@ -89,9 +92,9 @@ function resolveSubjects(vault: string, ids: ReadonlySet<string>): Map<string, s
   if (pending.size === 0) return out;
   const ambiguous = new Set<string>();
   try {
-    const roots = resolveNoteRoots(vault);
+    const roots = noteWalk.roots(vault);
     if (roots.length === 0) return out;
-    for (const file of walkMarkdownFiles(vault, roots, buildNoteWalkRules(vault))) {
+    for (const file of noteWalk.files(vault, roots)) {
       let meta: Readonly<Record<string, unknown>>;
       try {
         [meta] = parseFrontmatter(file.absPath);
@@ -138,11 +141,20 @@ function side(
 }
 
 /** Verify `records` (a slug's record, or the unresolved tensions). */
+/** The options of {@link verifyTensions}: the decision model's, and the note walk. */
+export interface VerifyTensionsOptions extends AdvisoryDecisionOptions {
+  /** The walk subject ids are resolved over (required; see `TensionNoteWalk`). */
+  readonly noteWalk: TensionNoteWalk;
+}
+
 export async function verifyTensions(
   vault: string,
   records: ReadonlyArray<TensionRecord>,
-  opts: AdvisoryDecisionOptions,
+  opts: VerifyTensionsOptions,
 ): Promise<TensionVerifyResult> {
+  if (typeof opts?.noteWalk?.roots !== "function" || typeof opts.noteWalk.files !== "function") {
+    throw new TypeError("verifyTensions: the note walk is required");
+  }
   const cfg = advisoryDecisionConfig(vault, opts);
   if (!advisoryUseActive(cfg, "tension")) {
     return { available: false, reason: "decision_model_off", rows: plain(records) };
@@ -153,6 +165,7 @@ export async function verifyTensions(
   const subjects = resolveSubjects(
     vault,
     new Set(records.flatMap((t) => [t.subjectA, t.subjectB])),
+    opts.noteWalk,
   );
   const facts = new Map<string, PageEgressFacts>();
   const factsOf = (abs: string | undefined): PageEgressFacts => {

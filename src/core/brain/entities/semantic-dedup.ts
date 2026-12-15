@@ -21,13 +21,11 @@
 
 import { discoverConfig } from "../../config.ts";
 import { envOrConfig, parseBool, parseFloat01 } from "../../validate.ts";
-import { resolveConfiguredEmbeddingProvider } from "../../search/embeddings/configured-provider.ts";
-import type { EmbeddingProvider } from "../../search/embeddings/contract.ts";
 import { jaccard, tokenise } from "../similarity.ts";
 import { buildEntityIndex } from "./index-builder.ts";
 import { normalizeEntityName } from "./canonical.ts";
 import { ENTITY_STATUS_SCOPE, entityStatusInScope } from "./status-scope.ts";
-import { providerProducesVectors } from "../../search/embeddings/contract.ts";
+import { providerProducesVectors } from "../../egress/provider-vectors.ts";
 import type { BrainEntity } from "./types.ts";
 import { parseLanePage, vaultOfBrainPath } from "../../store/lane-pages.ts";
 import type { OwnerProtection } from "../secrets/owner-protection.ts";
@@ -69,7 +67,33 @@ export interface EntitySemanticDedupResult {
   readonly candidates: ReadonlyArray<EntityAliasCandidate>;
 }
 
+/**
+ * The embedder the alias pass sends entity names to: the fields of an
+ * `EmbeddingProvider` (`search/embeddings/contract.ts`) it uses.
+ */
+export interface EntityDedupEmbedder {
+  readonly name: string;
+  readonly producesVectors?: boolean;
+  embed(texts: ReadonlyArray<string>): Promise<number[][]>;
+}
+
+/**
+ * The vault's configured embedding provider, or null when none is usable:
+ * `resolveConfiguredEmbeddingProvider` of the search lane, a later module,
+ * supplied by the caller and called only when no provider override is given.
+ */
+export type ResolveEntityDedupEmbedder = (
+  vault: string,
+  opts: {
+    readonly configPath?: string;
+    readonly protectToOwner: OwnerProtection;
+    readonly platformDirsEnv: PlatformDirsEnv;
+  },
+) => EntityDedupEmbedder | null;
+
 export interface EntitySemanticDedupOptions {
+  /** The configured-provider resolver (required; see {@link ResolveEntityDedupEmbedder}). */
+  readonly resolveConfiguredProvider: ResolveEntityDedupEmbedder;
   readonly protectToOwner: OwnerProtection;
   readonly platformDirsEnv: PlatformDirsEnv;
   /**
@@ -77,7 +101,7 @@ export interface EntitySemanticDedupOptions {
    * configured provider; `null` (or an unusable provider) falls back to
    * the lexical layer.
    */
-  readonly provider?: EmbeddingProvider | null;
+  readonly provider?: EntityDedupEmbedder | null;
   readonly threshold?: number;
   readonly lexicalThreshold?: number;
   readonly configPath?: string;
@@ -305,9 +329,14 @@ export async function detectEntityAliasCandidates(
   vault: string,
   opts: EntitySemanticDedupOptions,
 ): Promise<EntitySemanticDedupResult> {
+  if (typeof opts?.resolveConfiguredProvider !== "function") {
+    throw new TypeError(
+      "detectEntityAliasCandidates: the configured-provider resolver is required",
+    );
+  }
   const provider =
     opts.provider === undefined
-      ? resolveConfiguredEmbeddingProvider(vault, {
+      ? opts.resolveConfiguredProvider(vault, {
           ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
           protectToOwner: opts.protectToOwner,
           platformDirsEnv: opts.platformDirsEnv,

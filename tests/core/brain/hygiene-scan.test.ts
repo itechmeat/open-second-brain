@@ -23,6 +23,7 @@ import {
   formatSourceStampFrontmatter,
 } from "../../../src/core/brain/freshness.ts";
 import { runHygieneScan } from "../../../src/core/brain/hygiene/scan.ts";
+import { resolveDeviceId } from "../../../src/core/config.ts";
 
 let vault: string;
 
@@ -60,22 +61,30 @@ function writePref(slug: string, createdAt: string): void {
 
 describe("conflicts detector", () => {
   test("surfaces a contested truth slot as a review finding", () => {
-    appendClaimEvent(vault, {
-      ts: "2026-06-01T10:00:00Z",
-      agent: "agent-a",
-      entity: "ACME Corp",
-      aspect: "headquarters",
-      value: "Berlin",
-      source: "[[note-a]]",
-    });
-    appendClaimEvent(vault, {
-      ts: "2026-06-05T10:00:00Z",
-      agent: "agent-b",
-      entity: "ACME Corp",
-      aspect: "headquarters",
-      value: "Lisbon",
-      source: "[[note-b]]",
-    });
+    appendClaimEvent(
+      vault,
+      {
+        ts: "2026-06-01T10:00:00Z",
+        agent: "agent-a",
+        entity: "ACME Corp",
+        aspect: "headquarters",
+        value: "Berlin",
+        source: "[[note-a]]",
+      },
+      { resolveDeviceId },
+    );
+    appendClaimEvent(
+      vault,
+      {
+        ts: "2026-06-05T10:00:00Z",
+        agent: "agent-b",
+        entity: "ACME Corp",
+        aspect: "headquarters",
+        value: "Lisbon",
+        source: "[[note-b]]",
+      },
+      { resolveDeviceId },
+    );
     const report = runHygieneScan(vault, { detectors: ["conflicts"], now: NOW });
     expect(report.findings).toHaveLength(1);
     const finding = report.findings[0]!;

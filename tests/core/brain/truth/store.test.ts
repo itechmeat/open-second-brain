@@ -26,6 +26,7 @@ import {
 import { computeTruthState } from "../../../../src/core/brain/truth/fold.ts";
 import { computeTruthStateWithConflicts } from "../../../../src/core/brain/truth/conflicts.ts";
 import { withDeviceId } from "../../../helpers/device-id.ts";
+import { resolveDeviceId } from "../../../../src/core/config.ts";
 
 let vault: string;
 
@@ -42,21 +43,25 @@ afterEach(() => {
 function append(
   over: Partial<Parameters<typeof appendClaimEvent>[1]> = {},
 ): ReturnType<typeof appendClaimEvent> {
-  return appendClaimEvent(vault, {
-    ts: "2026-06-01T10:00:00Z",
-    agent: "claude-dev-agent",
-    entity: "Alice Mason",
-    aspect: "employer",
-    value: "Google",
-    source: "[[Brain/notes/standup.md]]",
-    ...over,
-  });
+  return appendClaimEvent(
+    vault,
+    {
+      ts: "2026-06-01T10:00:00Z",
+      agent: "claude-dev-agent",
+      entity: "Alice Mason",
+      aspect: "employer",
+      value: "Google",
+      source: "[[Brain/notes/standup.md]]",
+      ...over,
+    },
+    { resolveDeviceId },
+  );
 }
 
 describe("appendClaimEvent", () => {
   test("appends one JSONL line to the device shard and normalizes identity", () => {
     const written = append({ entity: "  Alice   Mason ", aspect: " Employer " });
-    expect(written.path).toBe(claimShardPath(vault));
+    expect(written.path).toBe(claimShardPath(vault, resolveDeviceId));
     const lines = readFileSync(written.path, "utf8").trim().split("\n");
     expect(lines).toHaveLength(1);
     const row = JSON.parse(lines[0]!) as Record<string, unknown>;
@@ -215,8 +220,10 @@ describe("sweepClaimEvents", () => {
 });
 
 test("the claim shard name is claims.jsonl or claims.<deviceId>.jsonl, byte for byte", () => {
-  expect(withDeviceId("", () => claimShardPath(vault))).toBe(join(truthDir(vault), "claims.jsonl"));
-  expect(withDeviceId("laptop-01", () => claimShardPath(vault))).toBe(
+  expect(withDeviceId("", () => claimShardPath(vault, resolveDeviceId))).toBe(
+    join(truthDir(vault), "claims.jsonl"),
+  );
+  expect(withDeviceId("laptop-01", () => claimShardPath(vault, resolveDeviceId))).toBe(
     join(truthDir(vault), "claims.laptop-01.jsonl"),
   );
 });

@@ -16,12 +16,10 @@
 
 import { vaultRelative } from "../path-safety.ts";
 import { loadBrainConfig, DEFAULT_BRAIN_CONFIG } from "./policy.ts";
-import { memoryPageExists } from "./memory-pages.ts";
 import { preferencePath } from "./paths.ts";
-import { writePreference } from "./preference.ts";
 import { DERIVED_FACT_SHAPE, DERIVED_FACT_SURFACE, assertResponseShape } from "./response-shape.ts";
 import { isoSecond } from "./time.ts";
-import { asProvenanceLevel, type ProvenanceLevel } from "./provenance/provenance.ts";
+import { asProvenanceLevel, type ProvenanceLevel } from "./truth/provenance-level.ts";
 
 export interface DeriveFactInput {
   readonly slug: string;
@@ -33,8 +31,38 @@ export interface DeriveFactInput {
   readonly level: ProvenanceLevel;
 }
 
+/** The unconfirmed preference a derived fact writes, as the preference writer takes it. */
+export interface DerivedPreferenceFields {
+  readonly slug: string;
+  readonly topic: string;
+  readonly principle: string;
+  readonly created_at: string;
+  readonly unconfirmed_until: string;
+  readonly status: "unconfirmed";
+  readonly evidenced_by: ReadonlyArray<string>;
+  readonly provenance: ProvenanceLevel;
+}
+
+/**
+ * The memory reads and the preference write a derivation runs through.
+ * Both belong to later modules (the memory pages and the rule lifecycle),
+ * so the caller supplies them: `memoryPageExists` and `writePreference`.
+ */
+export interface DeriveFactHost {
+  /** Whether the memory page at vault-relative `rel` exists (`memoryPageExists`). */
+  readonly memoryPageExists: (vault: string, rel: string) => boolean;
+  /** Write the derived preference (`writePreference`). */
+  readonly writePreference: (
+    vault: string,
+    fields: DerivedPreferenceFields,
+    options: { readonly configPath?: string },
+  ) => unknown;
+}
+
 export interface DeriveFactOptions {
   readonly now: Date;
+  /** The reads and the write the derivation runs through (required; see {@link DeriveFactHost}). */
+  readonly host: DeriveFactHost;
   /**
    * Plugin config the writing agent's identity is resolved from when the
    * ownership gate stamps the new preference. Absent falls back to the
@@ -119,13 +147,20 @@ function unconfirmedWindowDays(vault: string): number {
  * Commit a derived fact. Validates the level is a derivation (not `stated`)
  * and that every premise preference exists, then writes an unconfirmed
  * preference with the provenance level and premise wikilinks. Throws
- * {@link DeriveFactError} with no write on any validation failure.
+ * {@link DeriveFactError} with no write on any validation failure, and a
+ * `TypeError` when the required host is missing or partial.
  */
 export function deriveFact(
   vault: string,
   input: DeriveFactInput,
   opts: DeriveFactOptions,
 ): DeriveFactResult {
+  if (
+    typeof opts?.host?.memoryPageExists !== "function" ||
+    typeof opts.host.writePreference !== "function"
+  ) {
+    throw new TypeError("derived fact: the premise read and the preference write are required");
+  }
   const level = requireDerivationLevel(input.level);
   if (!input.slug.trim()) throw new DeriveFactError("derived fact missing slug");
   if (!input.topic.trim()) throw new DeriveFactError("derived fact missing topic");
@@ -140,7 +175,7 @@ export function deriveFact(
     if (!slug) throw new DeriveFactError("premise id must not be empty");
     const premisePath = preferencePath(vault, slug);
     if (
-      !memoryPageExists(vault, vaultRelative(premisePath, vault)) ||
+      !opts.host.memoryPageExists(vault, vaultRelative(premisePath, vault)) ||
       (opts.readable !== undefined && !opts.readable(vaultRelative(premisePath, vault)))
     ) {
       throw new DeriveFactError(`premise preference not found: ${JSON.stringify(premise)}`);
@@ -149,7 +184,7 @@ export function deriveFact(
   }
 
   const now = opts.now;
-  writePreference(
+  opts.host.writePreference(
     vault,
     {
       slug: input.slug,
@@ -160,7 +195,7 @@ export function deriveFact(
       status: "unconfirmed",
       evidenced_by: evidencedBy,
       provenance: level,
-    },
+    } satisfies DerivedPreferenceFields,
     opts.configPath !== undefined ? { configPath: opts.configPath } : {},
   );
 

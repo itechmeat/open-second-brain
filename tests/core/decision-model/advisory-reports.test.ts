@@ -27,6 +27,7 @@ import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { REPORT_READS } from "../../helpers/report-reads.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
+import { resolveAgentName } from "../../../src/core/config.ts";
 
 let vault: string;
 beforeEach(() => {
@@ -67,7 +68,7 @@ function tension(aId: string, bId: string): string {
     bQuote: "b",
     action: "ask_user",
   };
-  return persistTension(vault, finding, { agent: "t" }).record.slug;
+  return persistTension(vault, finding, { resolveAgentName, agent: "t" }).record.slug;
 }
 
 describe("buildPairVerdictReport", () => {
@@ -90,8 +91,8 @@ describe("buildPairVerdictReport", () => {
         origin: "eval",
       },
     );
-    resolveTension(vault, resolved, { agent: "t" });
-    dismissTension(vault, dismissed, { agent: "t" });
+    resolveTension(vault, resolved, { resolveAgentName, agent: "t" });
+    dismissTension(vault, dismissed, { resolveAgentName, agent: "t" });
     const report = buildPairVerdictReport(vault, "tension", {}, REPORT_READS.pair);
     expect(report.pairs).toBe(4);
     const band = (name: string) => report.bands.find((b) => b.band === name)!;

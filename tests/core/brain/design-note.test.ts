@@ -33,6 +33,24 @@ import { ResponseCheckError } from "../../../src/core/brain/response-checks.ts";
 import { ResponseShapeError } from "../../../src/core/brain/response-shape.ts";
 import { appendClaimEvent } from "../../../src/core/brain/truth/store.ts";
 import { persistTension } from "../../../src/core/brain/tensions.ts";
+import { resolveDeviceId } from "../../../src/core/config.ts";
+import { findSimilarDecisions, listDecisions } from "../../../src/core/brain/decisions/record.ts";
+import {
+  buildLinkCandidateManifest,
+  linkCandidateSchemaHint,
+} from "../../../src/core/brain/notes/link-candidates.ts";
+import type { DesignNoteReads } from "../../../src/core/brain/design-note.ts";
+import { resolveAgentName } from "../../../src/core/config.ts";
+
+// The decision and link-candidate reads the planning command supplies (`DesignNoteReads`).
+const DESIGN_NOTE_READS: DesignNoteReads = {
+  listDecisions,
+  findSimilarDecisions,
+  linkCandidates: (vault, opts) => {
+    const manifest = buildLinkCandidateManifest(vault, opts);
+    return { manifest, schemaHint: linkCandidateSchemaHint(manifest) };
+  },
+};
 
 let vault: string;
 const NOW = new Date("2026-08-22T10:00:00Z");
@@ -69,7 +87,7 @@ function seedTension(): void {
       bQuote: "Never keep the vector index storage inside the vault.",
       action: "ask_user",
     },
-    { agent: "tester", now: NOW },
+    { resolveAgentName, agent: "tester", now: NOW },
   );
 }
 
@@ -83,13 +101,17 @@ afterEach(() => {
 });
 
 test("an empty vault grounds the note in a NAMED emptiness, not a failure", () => {
-  const grounding = designNoteGrounding(vault, TOPIC);
+  const grounding = designNoteGrounding(vault, TOPIC, DESIGN_NOTE_READS);
   expect(grounding.counts).toEqual({ tensions: 0, decisions: 0, truthSlots: 0, conflicts: 0 });
   expect([...grounding.emptyStores].toSorted()).toEqual(
     [DESIGN_NOTE_STORE.decisions, DESIGN_NOTE_STORE.tensions, DESIGN_NOTE_STORE.truth].toSorted(),
   );
   // The report is still produced, with its envelope.
-  const report = planDesignNote(vault, TOPIC, { now: NOW, ownerScope: null });
+  const report = planDesignNote(vault, TOPIC, {
+    reads: DESIGN_NOTE_READS,
+    now: NOW,
+    ownerScope: null,
+  });
   expect(report.llmStep.status).toBe(NEEDS_LLM_STEP);
   expect(report.grounding.emptyStores.length).toBe(3);
 });
@@ -112,16 +134,20 @@ test("the grounding pass reads all three stores and matches them to the topic", 
     agent: "tester",
     now: NOW,
   });
-  appendClaimEvent(vault, {
-    agent: "tester",
-    entity: "vector index",
-    aspect: "storage",
-    value: "outside the vault",
-    source: "[[notes/index.md]]",
-    ts: NOW.toISOString(),
-  });
+  appendClaimEvent(
+    vault,
+    {
+      agent: "tester",
+      entity: "vector index",
+      aspect: "storage",
+      value: "outside the vault",
+      source: "[[notes/index.md]]",
+      ts: NOW.toISOString(),
+    },
+    { resolveDeviceId },
+  );
 
-  const grounding = designNoteGrounding(vault, TOPIC);
+  const grounding = designNoteGrounding(vault, TOPIC, DESIGN_NOTE_READS);
   expect(grounding.counts.tensions).toBeGreaterThanOrEqual(1);
   expect(grounding.decisions.map((d) => d.title)).toEqual(["Vector index storage location"]);
   expect(grounding.counts.truthSlots).toBeGreaterThanOrEqual(1);
@@ -138,13 +164,17 @@ test("a populated store that matches nothing grounds nothing but is not reported
     agent: "tester",
     now: NOW,
   });
-  const grounding = designNoteGrounding(vault, TOPIC);
+  const grounding = designNoteGrounding(vault, TOPIC, DESIGN_NOTE_READS);
   expect(grounding.decisions).toEqual([]);
   expect(grounding.emptyStores).not.toContain(DESIGN_NOTE_STORE.decisions);
 });
 
 test("the report carries exactly one envelope, naming the note it will become", () => {
-  const report = planDesignNote(vault, TOPIC, { now: NOW, ownerScope: null });
+  const report = planDesignNote(vault, TOPIC, {
+    reads: DESIGN_NOTE_READS,
+    now: NOW,
+    ownerScope: null,
+  });
   expect(report.llmStep.step).toBe("design-note");
   expect(report.llmStep.target_path).toBe(report.targetPath);
   expect(report.targetPath).toBe("Brain/decisions/design-2026-08-22-vector-index-storage.md");
@@ -232,7 +262,11 @@ test("non-Latin topics keep their words, so two same-day notes do not collide", 
   expect(first.path).toBe(join(dir, `design-2026-08-22-${project}-release.md`));
   expect(other.path).toBe(join(dir, `design-2026-08-22-${topic}-release.md`));
   expect(ideographNote.path).toBe(join(dir, `design-2026-08-22-${ideographTopic}.md`));
-  const plan = planDesignNote(vault, ideographTopic!, { now: NOW, ownerScope: null });
+  const plan = planDesignNote(vault, ideographTopic!, {
+    reads: DESIGN_NOTE_READS,
+    now: NOW,
+    ownerScope: null,
+  });
   expect(plan.slug).toBe(ideographTopic!);
   expect(plan.targetPath).toBe(`Brain/decisions/design-2026-08-22-${ideographTopic}.md`);
 });

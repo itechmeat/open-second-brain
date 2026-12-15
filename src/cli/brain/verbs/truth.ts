@@ -31,7 +31,9 @@ import { normalizeEntityName } from "../../../core/brain/entities/canonical.ts";
 import { isoSecond } from "../../../core/brain/time.ts";
 import { SearchError } from "../../../core/search/types.ts";
 import { TRANSPORT_REACH } from "../../../core/graph/transport-reach.ts";
-import { resolveAgentName } from "../../../core/config.ts";
+import { resolveAgentName, resolveDeviceId } from "../../../core/config.ts";
+import { listContextPackEvidence } from "../../../core/brain/context-pack-evidence.ts";
+import { listContextPackOutcomes } from "../../../core/brain/context-pack-outcome.ts";
 import {
   claimEventsReport,
   statedClaimEntities,
@@ -145,18 +147,22 @@ export async function cmdBrainTruth(argv: string[]): Promise<number> {
         // same kind of mistake as --since garbage or --limit 0.
         let result;
         try {
-          result = appendClaimEvent(vault, {
-            ts: (flags["ts"] as string | undefined) ?? isoSecond(new Date()),
-            agent: resolveBrainAgent(flags, config),
-            entity: requireString(flags, "entity"),
-            aspect: requireString(flags, "aspect"),
-            value: requireString(flags, "value"),
-            valueKind,
-            ...(quantity !== undefined ? { quantity } : {}),
-            ...(validFrom !== undefined ? { validFrom } : {}),
-            ...(validUntil !== undefined ? { validUntil } : {}),
-            source: requireString(flags, "source"),
-          });
+          result = appendClaimEvent(
+            vault,
+            {
+              ts: (flags["ts"] as string | undefined) ?? isoSecond(new Date()),
+              agent: resolveBrainAgent(flags, config),
+              entity: requireString(flags, "entity"),
+              aspect: requireString(flags, "aspect"),
+              value: requireString(flags, "value"),
+              valueKind,
+              ...(quantity !== undefined ? { quantity } : {}),
+              ...(validFrom !== undefined ? { validFrom } : {}),
+              ...(validUntil !== undefined ? { validUntil } : {}),
+              source: requireString(flags, "source"),
+            },
+            { resolveDeviceId },
+          );
         } catch (exc) {
           if (exc instanceof ClaimWindowRefusal) throw new UsageError((exc as Error).message);
           throw exc;
@@ -294,12 +300,18 @@ export async function cmdBrainTruth(argv: string[]): Promise<number> {
         // owner-scope gate still binds the server-resolved identity. The
         // body is the shared claimEventsReport, so this surface answers
         // byte-identically to the MCP operation at the same query.
-        const body = claimEventsReport(vault, resolveAgentName(config), TRANSPORT_REACH.local, {
-          entity: flags["entity"] as string | undefined,
-          sinceMs,
-          untilMs,
-          limit,
-        });
+        const body = claimEventsReport(
+          vault,
+          resolveAgentName(config),
+          TRANSPORT_REACH.local,
+          {
+            entity: flags["entity"] as string | undefined,
+            sinceMs,
+            untilMs,
+            limit,
+          },
+          { outcomes: listContextPackOutcomes, evidence: listContextPackEvidence },
+        );
         if (asJson) {
           okJson(body);
         } else {
@@ -351,7 +363,7 @@ export async function cmdBrainTruth(argv: string[]): Promise<number> {
                   ? { sampleId: flags["sample-id"] as string }
                   : {}),
               },
-              { entities: statedClaimEntities(vault), configPath: config },
+              { entities: statedClaimEntities(vault), configPath: config, resolveDeviceId },
             );
             return {
               ok: true,

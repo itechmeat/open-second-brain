@@ -22,16 +22,16 @@ import { findDuplicateCandidates } from "../page-dedup.ts";
 import { computeTokenFootprint } from "../token-footprint.ts";
 import { scoreActions, type ActionItem } from "./action-scorer.ts";
 
-/** The maintenance scans this module collects, named for the failure report. */
-export type MaintenanceCollectSignal = "dedup" | "lint" | "token-footprint";
+import type {
+  MaintenanceCollectError,
+  MaintenanceCollectSignal,
+  OperatorSummaryMaintenance,
+} from "../trust/maintenance-action.ts";
 
-/** One signal's collection failure: the named scan and the error it raised. */
-export interface MaintenanceCollectError {
-  readonly signal: MaintenanceCollectSignal;
-  readonly message: string;
-  /** The errno code the scan failed with, when the error carried one. */
-  readonly code?: string;
-}
+export type {
+  MaintenanceCollectError,
+  MaintenanceCollectSignal,
+} from "../trust/maintenance-action.ts";
 
 /**
  * The same failure with a closed message: the scan name plus the errno
@@ -166,3 +166,13 @@ export function collectMaintenanceActions(
     ...(tokenFootprint ? { tokenFootprint } : {}),
   });
 }
+
+/**
+ * The collector and the closed failure form as the operator summary
+ * receives them (`BuildOperatorSummaryOptions.maintenance`): the command
+ * and the tool that build the summary pass this value.
+ */
+export const OPERATOR_SUMMARY_MAINTENANCE: OperatorSummaryMaintenance = Object.freeze({
+  collect: collectMaintenanceActions,
+  closedError: closedCollectError,
+});

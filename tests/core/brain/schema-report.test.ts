@@ -11,6 +11,31 @@ import {
   BRAIN_PREFERENCE_STATUS,
   BRAIN_SIGNAL_SIGN,
 } from "../../../src/core/brain/types.ts";
+import { signalPageRaw, storePagesIn } from "../../../src/core/brain/memory-pages.ts";
+import {
+  parsePreference,
+  parsePreferenceMeta,
+  parseRetired,
+  parseRetiredMeta,
+} from "../../../src/core/brain/preference.ts";
+import { parseSignal, parseStoreSignal } from "../../../src/core/brain/signal.ts";
+import type { FrontmatterMap } from "../../../src/core/types.ts";
+
+// The memory page reads and parsers the schema command supplies (`SchemaReportReads`).
+const SCHEMA_REPORT_READS = {
+  storePagesIn,
+  signalPageRaw,
+  parsePreference: (path: string) => parsePreference(path),
+  parsePreferenceMeta: (meta: FrontmatterMap, path: string) => parsePreferenceMeta(meta, path),
+  parseRetired: (path: string) => parseRetired(path),
+  parseRetiredMeta: (meta: FrontmatterMap, path: string) => parseRetiredMeta(meta, path),
+  parseSignal: (path: string) => parseSignal(path),
+  parseStoreSignal: (
+    path: string,
+    frontmatter: Readonly<Record<string, unknown>>,
+    raw: string | null,
+  ) => parseStoreSignal(path, frontmatter, raw),
+};
 
 /** Schema tokens used by the cases below. */
 const RESEARCH = "research";
@@ -104,7 +129,7 @@ describe("buildSchemaReport", () => {
       "utf8",
     );
 
-    const report = buildSchemaReport(vault);
+    const report = buildSchemaReport(vault, SCHEMA_REPORT_READS);
 
     expect(report.vocabulary.preference_types).toEqual(["preference", "research", "decision"]);
     expect(report.vocabulary.signal_types).toEqual(["feedback", "observation"]);
@@ -159,7 +184,7 @@ describe("buildSchemaReport", () => {
       "utf8",
     );
 
-    const report = buildSchemaReport(vault);
+    const report = buildSchemaReport(vault, SCHEMA_REPORT_READS);
 
     expect(report.findings).toContainEqual({
       kind: "unreadable-artifact",
@@ -179,7 +204,7 @@ describe("buildSchemaReport", () => {
   test("default vault has built-in vocabulary and no findings", () => {
     writeBrainConfig("schema_version: 1\n");
 
-    const report = buildSchemaReport(vault);
+    const report = buildSchemaReport(vault, SCHEMA_REPORT_READS);
 
     expect(report.vocabulary.preference_types).toEqual(["preference"]);
     expect(report.usage.preference_types).toEqual([]);
@@ -209,7 +234,7 @@ test("a log event header inside a fenced code block of an event body is not coun
     ].join("\n"),
     "utf8",
   );
-  const report = buildSchemaReport(vault);
+  const report = buildSchemaReport(vault, SCHEMA_REPORT_READS);
   expect(report.usage.log_event_kinds).toEqual([{ token: MILESTONE, count: 1 }]);
   expect(
     report.findings.filter((f) => "category" in f && f.category === "log_event_kinds"),

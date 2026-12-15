@@ -11,6 +11,7 @@ import {
   isValidAt,
   temporalReplace,
 } from "../../../../src/core/brain/lifecycle/temporal-replace.ts";
+import { LIFECYCLE_HOST } from "../../../helpers/lifecycle-host.ts";
 
 let vault: string;
 
@@ -48,7 +49,14 @@ test("temporalReplace closes the predecessor and opens the successor at one shar
   const pred = writeFact("old");
   const succ = writeFact("new");
 
-  const res = temporalReplace({ vault, predecessor: pred, successor: succ, at: AT, agent: "t" });
+  const res = temporalReplace({
+    host: LIFECYCLE_HOST,
+    vault,
+    predecessor: pred,
+    successor: succ,
+    at: AT,
+    agent: "t",
+  });
 
   expect(res.at).toBe(AT);
   const [predMeta] = parseFrontmatter(join(vault, pred));
@@ -61,7 +69,7 @@ test("temporalReplace closes the predecessor and opens the successor at one shar
 test("the interval is half-open: at the shared instant only the successor is valid", () => {
   const pred = writeFact("p", { valid_from: "2026-01-01T00:00:00Z" });
   const succ = writeFact("s");
-  temporalReplace({ vault, predecessor: pred, successor: succ, at: AT });
+  temporalReplace({ host: LIFECYCLE_HOST, vault, predecessor: pred, successor: succ, at: AT });
 
   const [predMeta] = parseFrontmatter(join(vault, pred));
   const [succMeta] = parseFrontmatter(join(vault, succ));
@@ -78,7 +86,7 @@ test("the interval is half-open: at the shared instant only the successor is val
 test("point-in-time evaluation of the pair has no gap and no overlap (property)", () => {
   const pred = writeFact("p", { valid_from: "2026-01-01T00:00:00Z" });
   const succ = writeFact("s", { valid_until: "2027-01-01T00:00:00Z" });
-  temporalReplace({ vault, predecessor: pred, successor: succ, at: AT });
+  temporalReplace({ host: LIFECYCLE_HOST, vault, predecessor: pred, successor: succ, at: AT });
 
   const [predMeta] = parseFrontmatter(join(vault, pred));
   const [succMeta] = parseFrontmatter(join(vault, succ));
@@ -101,7 +109,13 @@ test("point-in-time evaluation of the pair has no gap and no overlap (property)"
 test("date-only facts keep whole-day semantics", () => {
   const pred = writeFact("p", { valid_from: "2026-01-01" });
   const succ = writeFact("s");
-  const res = temporalReplace({ vault, predecessor: pred, successor: succ, at: "2026-07-18" });
+  const res = temporalReplace({
+    host: LIFECYCLE_HOST,
+    vault,
+    predecessor: pred,
+    successor: succ,
+    at: "2026-07-18",
+  });
 
   expect(res.at).toBe("2026-07-18");
   const [predMeta] = parseFrontmatter(join(vault, pred));
@@ -120,7 +134,13 @@ test("date-only facts keep whole-day semantics", () => {
 test("temporalReplace logs a temporal-replace event", () => {
   const pred = writeFact("old");
   const succ = writeFact("new");
-  const res = temporalReplace({ vault, predecessor: pred, successor: succ, at: AT });
+  const res = temporalReplace({
+    host: LIFECYCLE_HOST,
+    vault,
+    predecessor: pred,
+    successor: succ,
+    at: AT,
+  });
 
   // The event lands under the UTC day of the wall-clock write instant
   // (result.loggedAt), NOT the belief instant `at`. Deriving the log day
@@ -138,6 +158,7 @@ test("both files are written or neither: a bad successor path leaves the predece
 
   expect(() =>
     temporalReplace({
+      host: LIFECYCLE_HOST,
       vault,
       predecessor: pred,
       successor: "Brain/preferences/pref-missing.md",
@@ -151,9 +172,9 @@ test("both files are written or neither: a bad successor path leaves the predece
 
 test("temporalReplace rejects replacing a fact with itself", () => {
   const pred = writeFact("self");
-  expect(() => temporalReplace({ vault, predecessor: pred, successor: pred, at: AT })).toThrow(
-    TemporalReplaceError,
-  );
+  expect(() =>
+    temporalReplace({ host: LIFECYCLE_HOST, vault, predecessor: pred, successor: pred, at: AT }),
+  ).toThrow(TemporalReplaceError);
 });
 
 test("isValidAt treats absent bounds as unbounded on that side", () => {

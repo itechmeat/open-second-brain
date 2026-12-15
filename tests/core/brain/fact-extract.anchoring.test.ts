@@ -19,6 +19,7 @@ import { __clearEntityIndexCache } from "../../../src/core/brain/entities/index-
 import { routeExtractedFacts, type ExtractedFact } from "../../../src/core/brain/fact-extract.ts";
 import type { DedupIndexEntry } from "../../../src/core/brain/dedup-hash.ts";
 import { ideographs } from "../../helpers/unicode-samples.ts";
+import { FACT_ROUTE_HOST } from "../../../src/core/brain/signal.ts";
 
 let vault: string;
 let configHome: string;
@@ -82,6 +83,7 @@ describe("routeExtractedFacts anchoring with a junk-label node", () => {
     const facts: ExtractedFact[] = [{ family: "quantity", text: "acme shipped 5 units", line: 1 }];
     const dedup = new Map<string, DedupIndexEntry>();
     const result = routeExtractedFacts(vault, {
+      host: FACT_ROUTE_HOST,
       configPath: defaultConfigPath(),
       env: process.env,
       facts,
@@ -118,6 +120,7 @@ describe("routeExtractedFacts anchoring with a junk-label node", () => {
 
     const dedup = new Map<string, DedupIndexEntry>();
     const result = routeExtractedFacts(vault, {
+      host: FACT_ROUTE_HOST,
       configPath: defaultConfigPath(),
       env: process.env,
       facts: [{ family: "quantity", text: "initech shipped 7 units", line: 1 }],
@@ -148,6 +151,7 @@ describe("routeExtractedFacts anchoring with a junk-label node", () => {
     writeEntityNode("orgs", "ent-orgs-globex", "**Globex**");
     const dedup = new Map<string, DedupIndexEntry>();
     routeExtractedFacts(vault, {
+      host: FACT_ROUTE_HOST,
       configPath: defaultConfigPath(),
       env: process.env,
       facts: [{ family: "quantity", text: "globex raised 10 units", line: 1 }],
@@ -174,6 +178,7 @@ describe("routeExtractedFacts separator-tolerant anchoring (F3)", () => {
     writeEntityNode("people", "ent-people-ada-lovelace", "Ada-Lovelace");
     const dedup = new Map<string, DedupIndexEntry>();
     const result = routeExtractedFacts(vault, {
+      host: FACT_ROUTE_HOST,
       configPath: defaultConfigPath(),
       env: process.env,
       facts: [{ family: "quantity", text: "ada lovelace shipped 5 units", line: 1 }],
@@ -194,6 +199,7 @@ describe("routeExtractedFacts separator-tolerant anchoring (F3)", () => {
     writeEntityNode("people", "ent-people-ada-lovelace", "Initech", ["people/ada_lovelace"]);
     const dedup = new Map<string, DedupIndexEntry>();
     const result = routeExtractedFacts(vault, {
+      host: FACT_ROUTE_HOST,
       configPath: defaultConfigPath(),
       env: process.env,
       facts: [{ family: "quantity", text: "ada lovelace shipped 5 units", line: 1 }],
@@ -212,6 +218,7 @@ describe("routeExtractedFacts separator-tolerant anchoring (F3)", () => {
     writeEntityNode("people", "ent-people-ada", "Ada");
     const dedup = new Map<string, DedupIndexEntry>();
     const result = routeExtractedFacts(vault, {
+      host: FACT_ROUTE_HOST,
       configPath: defaultConfigPath(),
       env: process.env,
       facts: [{ family: "quantity", text: "canada shipped 5 units", line: 1 }],
@@ -233,6 +240,7 @@ describe("routeExtractedFacts separator-tolerant anchoring (F3)", () => {
     writeEntityNode("people", "ent-people-ideograph-name", name);
     const dedup = new Map<string, DedupIndexEntry>();
     const result = routeExtractedFacts(vault, {
+      host: FACT_ROUTE_HOST,
       configPath: defaultConfigPath(),
       env: process.env,
       facts: [{ family: "quantity", text: `${before}${name}${after}`, line: 1 }],

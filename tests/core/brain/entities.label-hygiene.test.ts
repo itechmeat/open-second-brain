@@ -31,6 +31,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runti
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
+import { withDestructiveSnapshot } from "../../../src/core/brain/snapshot-gate.ts";
 
 let vault: string;
 let configHome: string;
@@ -199,7 +200,7 @@ describe("findMalformedEntityLabels - lexicon-aware re-admission (recall-quality
     expect(malformed.map((m) => m.id)).toEqual(["ent-people-title"]);
     expect(malformed[0]!.reason).toBe("function-word-run");
 
-    const dry = pruneEntityLabels(vault, { confirm: false, now: NOW });
+    const dry = pruneEntityLabels(vault, { withDestructiveSnapshot, confirm: false, now: NOW });
     expect(dry.confirmed).toBe(false);
     expect(dry.candidates).toEqual([]);
     expect(dry.advisorySkipped).toBe(1);
@@ -208,6 +209,7 @@ describe("findMalformedEntityLabels - lexicon-aware re-admission (recall-quality
 
     // The opt-in puts the advisory class back into the candidate set.
     const optedIn = pruneEntityLabels(vault, {
+      withDestructiveSnapshot,
       confirm: false,
       includeAdvisory: true,
       now: NOW,
@@ -234,7 +236,11 @@ describe("findMalformedEntityLabels - lexicon-aware re-admission (recall-quality
     // The destructive default clears only structural junk: the acronym and
     // the common-word topic stay in place, still reported by the doctor,
     // and no edge pointing at them is stripped.
-    const structural = pruneEntityLabels(vault, { confirm: true, now: NOW });
+    const structural = pruneEntityLabels(vault, {
+      withDestructiveSnapshot,
+      confirm: true,
+      now: NOW,
+    });
     expect(structural.confirmed).toBe(true);
     expect(structural.removed).toEqual([junk]);
     expect(structural.advisorySkipped).toBe(2);
@@ -257,7 +263,12 @@ describe("findMalformedEntityLabels - lexicon-aware re-admission (recall-quality
 
     // Opting in removes the advisory classes too, behind the same snapshot
     // gate, and strips the inbound edge so the store ends up doctor-clean.
-    const all = pruneEntityLabels(vault, { confirm: true, includeAdvisory: true, now: NOW });
+    const all = pruneEntityLabels(vault, {
+      withDestructiveSnapshot,
+      confirm: true,
+      includeAdvisory: true,
+      now: NOW,
+    });
     expect(all.confirmed).toBe(true);
     expect([...all.removed].sort()).toEqual([nasa, notes].sort());
     expect(all.advisorySkipped).toBe(0);
@@ -286,7 +297,7 @@ describe("findMalformedEntityLabels - lexicon-aware re-admission (recall-quality
     });
     seedLexicon("Atlas kept the weekly meeting notes about the setup.");
 
-    const result = pruneEntityLabels(vault, { confirm: true, now: NOW });
+    const result = pruneEntityLabels(vault, { withDestructiveSnapshot, confirm: true, now: NOW });
     expect(result.confirmed).toBe(true);
     expect(result.candidates[0]!.reason).toBe("shouted-heading");
     expect(result.candidates[0]!.advisory).toBe(false);
@@ -300,7 +311,7 @@ describe("findMalformedEntityLabels - lexicon-aware re-admission (recall-quality
 describe("pruneEntityLabels", () => {
   test("dry-run lists candidates and mutates nothing (no snapshot)", () => {
     const junkPath = writeEntityNode("people", "ent-people-junk", "***");
-    const result = pruneEntityLabels(vault, { confirm: false, now: NOW });
+    const result = pruneEntityLabels(vault, { withDestructiveSnapshot, confirm: false, now: NOW });
     expect(result.confirmed).toBe(false);
     expect(result.candidates.map((c) => c.id)).toEqual(["ent-people-junk"]);
     expect(result.removed).toEqual([]);
@@ -315,7 +326,7 @@ describe("pruneEntityLabels", () => {
       related: ["[[ent-people-junk]]"],
     });
 
-    const result = pruneEntityLabels(vault, { confirm: true, now: NOW });
+    const result = pruneEntityLabels(vault, { withDestructiveSnapshot, confirm: true, now: NOW });
     expect(result.confirmed).toBe(true);
     expect(result.removed).toEqual([junkPath]);
     expect(result.edgesStripped).toBe(1);
@@ -343,7 +354,7 @@ describe("pruneEntityLabels", () => {
 
   test("confirm with no candidates is a no-op that takes no snapshot", () => {
     writeEntityNode("people", "ent-people-ada", "Ada");
-    const result = pruneEntityLabels(vault, { confirm: true, now: NOW });
+    const result = pruneEntityLabels(vault, { withDestructiveSnapshot, confirm: true, now: NOW });
     expect(result.confirmed).toBe(false);
     expect(result.removed).toEqual([]);
     expect(listSnapshots(vault).snapshots).toHaveLength(0);

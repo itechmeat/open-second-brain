@@ -65,6 +65,17 @@ describe("o2b brain summary", () => {
     expect(r.stdout).toContain("--skip-dream");
   });
 
+  test("ranks the maintenance collector's actions: a vault over the token threshold", async () => {
+    // About 300000 tokens in a page under Brain/, above the default warn threshold.
+    writeFileSync(join(vault, "Brain", "bulk.md"), `# Bulk\n\n${"word ".repeat(240_000)}\n`);
+    const r = await runCli(["brain", "summary", "--skip-dream", "--json"], {
+      env: { OPEN_SECOND_BRAIN_CONFIG: configPath },
+    });
+    expect(r.returncode).toBe(0);
+    const payload = JSON.parse(r.stdout) as { top_actions: Array<{ id: string }> };
+    expect(payload.top_actions.map((a) => a.id)).toContain("token-footprint:vault");
+  });
+
   test("rejects --top-actions=-1", async () => {
     const r = await runCli(["brain", "summary", "--skip-dream", "--top-actions", "-1"], {
       env: { OPEN_SECOND_BRAIN_CONFIG: configPath },

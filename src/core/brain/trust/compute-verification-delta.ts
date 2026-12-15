@@ -27,9 +27,8 @@
 
 import { existsSync } from "node:fs";
 
-import type { DreamRunSummary } from "../dream.ts";
 import { preferencePath, retiredPath, vaultRelative } from "../paths.ts";
-import { memoryFromStore } from "../memory-pages.ts";
+import { memoryFromStore } from "../../store/read/memory-ids.ts";
 import { loadPreference, preferencePresence } from "../preference.ts";
 
 export type VerificationDeltaState = "confirmed" | "drift" | "regression" | "missing_evidence";
@@ -56,9 +55,20 @@ export interface VerificationDeltaResult {
   readonly summary: VerificationDeltaSummaryCounts;
 }
 
+/**
+ * The fields of a dream pass summary (`DreamRunSummary`) the delta reads:
+ * the preference ids the pass confirmed, created and retired. A dream
+ * summary carries them, so it is handed in as it is.
+ */
+export interface VerificationDreamSummary {
+  readonly new_unconfirmed: ReadonlyArray<string>;
+  readonly confirmed: ReadonlyArray<string>;
+  readonly retired: ReadonlyArray<{ readonly id: string }>;
+}
+
 export function computeVerificationDelta(
   vault: string,
-  dream: DreamRunSummary,
+  dream: VerificationDreamSummary,
 ): VerificationDeltaResult {
   const entries: VerificationDeltaEntry[] = [];
 

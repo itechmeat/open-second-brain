@@ -32,7 +32,7 @@
  * something - absent, never an empty placeholder.
  */
 
-import type { RankAdjustExclusion } from "../../search/rank-adjust.ts";
+import type { RankAdjustExclusion } from "./rank-verdict.ts";
 
 /**
  * The lane a measured refusal came from: the kernel rank-adjust pool

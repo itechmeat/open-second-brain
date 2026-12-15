@@ -9,13 +9,9 @@
  * bit-identical for any vault that has not yet been tier-tagged.
  */
 
-export const PAGE_TIER = Object.freeze({
-  core: "core",
-  supporting: "supporting",
-  peripheral: "peripheral",
-} as const);
+import { PAGE_TIER, type PageTier } from "../lifecycle/page-axes.ts";
 
-export type PageTier = (typeof PAGE_TIER)[keyof typeof PAGE_TIER];
+export { PAGE_TIER, type PageTier } from "../lifecycle/page-axes.ts";
 
 const ALL: ReadonlySet<string> = new Set(Object.values(PAGE_TIER));
 

@@ -42,6 +42,16 @@ import { readLanePage, writeLanePage } from "../../../../src/core/store/lane-pag
 import { readSignals } from "../../../../src/core/store/read/signals.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { brainOutsideLog, switchDevice } from "../store-only/fixtures.ts";
+import { storeRecordPages } from "../../../../src/core/brain/memory-pages.ts";
+import { resolveDeviceId } from "../../../../src/core/config.ts";
+import { LIFECYCLE_HOST } from "../../../helpers/lifecycle-host.ts";
+
+// The store pages the claim graph is built from, as the command that
+// builds it supplies them (`ClaimGraphStorePages`).
+const claimGraphStorePages = (vault: string) => storeRecordPages(vault, { signalStates: "all" });
+
+// The reads the correction command supplies (`CorrectionHost`).
+const CORRECTION_HOST = { ...LIFECYCLE_HOST, claimGraphStorePages, resolveDeviceId };
 
 /**
  * Whether this machine may create a link to a file: Windows refuses it
@@ -168,18 +178,32 @@ const VERBS: ReadonlyArray<{
 }> = [
   {
     name: "tombstone",
-    run: (f, ref) => void tombstone({ vault: f.env.vault, path: ref, reason: "r", now: NOW }),
+    run: (f, ref) =>
+      void tombstone({
+        host: LIFECYCLE_HOST,
+        vault: f.env.vault,
+        path: ref,
+        reason: "r",
+        now: NOW,
+      }),
     applied: (f) => frontmatter(f, f.id)?.["_status"] === "tombstoned",
   },
   {
     name: "supersede",
-    run: (f, ref) => void supersede({ vault: f.env.vault, predecessor: ref, successor: f.other }),
+    run: (f, ref) =>
+      void supersede({
+        host: LIFECYCLE_HOST,
+        vault: f.env.vault,
+        predecessor: ref,
+        successor: f.other,
+      }),
     applied: (f) => frontmatter(f, f.id)?.["superseded_by"] === `[[${f.other}]]`,
   },
   {
     name: "temporal-replace",
     run: (f, ref) =>
       void temporalReplace({
+        host: LIFECYCLE_HOST,
         vault: f.env.vault,
         predecessor: ref,
         successor: f.other,
@@ -191,6 +215,7 @@ const VERBS: ReadonlyArray<{
     name: "correct --apply",
     run: (f, ref) =>
       void correct({
+        host: CORRECTION_HOST,
         vault: f.env.vault,
         target: ref,
         windowEnd: "2026-11-21",
@@ -253,7 +278,7 @@ describe("Unicode normal forms", () => {
       if (layout === "no-tree") rmSync(join(e.vault, "Brain"), { recursive: true, force: true });
       const frozen = layout === "tree" ? readFileSync(page, "utf8") : null;
       const nfd = `Brain/dead-ends/${"café".normalize("NFD")}.md`;
-      tombstone({ vault: e.vault, path: nfd, reason: "solved" });
+      tombstone({ host: LIFECYCLE_HOST, vault: e.vault, path: nfd, reason: "solved" });
       expect(readLanePage(e.vault, page)?.frontmatter["_status"]).toBe("tombstoned");
       if (frozen !== null) expect(readFileSync(page, "utf8")).toBe(frozen);
     });
@@ -306,7 +331,13 @@ describe("reach is applied before the record is read", () => {
     try {
       for (const ref of [f.id, `Brain/inbox/${f.id}.md`, `store:${f.id}`]) {
         expect(() =>
-          tombstone({ vault: f.env.vault, path: ref, reason: "r", readable: () => false }),
+          tombstone({
+            host: LIFECYCLE_HOST,
+            vault: f.env.vault,
+            path: ref,
+            reason: "r",
+            readable: () => false,
+          }),
         ).toThrow(/note does not exist/);
       }
       expect(reads).toBe(0);

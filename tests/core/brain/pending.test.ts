@@ -28,6 +28,7 @@ import {
   stagePendingSignal,
 } from "../../../src/core/brain/pending.ts";
 import type { DedupIndexEntry } from "../../../src/core/brain/dedup-hash.ts";
+import { FACT_ROUTE_HOST } from "../../../src/core/brain/signal.ts";
 
 let vault: string;
 let configHome: string;
@@ -68,6 +69,7 @@ const URL_FACT: ExtractedFact = { family: "url", text: "https://techmeat.dev", l
 describe("routeExtractedFacts staging decision", () => {
   test("write_approval disabled writes to inbox (no pending dir touched)", () => {
     const res = routeExtractedFacts(vault, {
+      host: FACT_ROUTE_HOST,
       configPath: defaultConfigPath(),
       env: process.env,
       facts: [URL_FACT],
@@ -84,6 +86,7 @@ describe("routeExtractedFacts staging decision", () => {
 
   test("write_approval enabled stages to pending, inbox stays empty", () => {
     const res = routeExtractedFacts(vault, {
+      host: FACT_ROUTE_HOST,
       configPath: defaultConfigPath(),
       env: process.env,
       facts: [URL_FACT],
@@ -103,6 +106,7 @@ describe("routeExtractedFacts staging decision", () => {
     // pending (enabled). The documents must be identical byte-for-byte.
     const inboxVault = makeVault();
     routeExtractedFacts(inboxVault, {
+      host: FACT_ROUTE_HOST,
       configPath: defaultConfigPath(),
       env: process.env,
       facts: [URL_FACT],
@@ -113,6 +117,7 @@ describe("routeExtractedFacts staging decision", () => {
       writeApprovalEnabled: false,
     });
     routeExtractedFacts(vault, {
+      host: FACT_ROUTE_HOST,
       configPath: defaultConfigPath(),
       env: process.env,
       facts: [URL_FACT],
@@ -138,11 +143,17 @@ describe("routeExtractedFacts staging decision", () => {
       sessionRef: "s#1",
       dedup: new Map<string, DedupIndexEntry>(),
     };
-    expect(() => routeExtractedFacts(vault, { ...base, configPath: "", env: process.env })).toThrow(
-      TypeError,
-    );
     expect(() =>
       routeExtractedFacts(vault, {
+        host: FACT_ROUTE_HOST,
+        ...base,
+        configPath: "",
+        env: process.env,
+      }),
+    ).toThrow(TypeError);
+    expect(() =>
+      routeExtractedFacts(vault, {
+        host: FACT_ROUTE_HOST,
         ...base,
         configPath: defaultConfigPath(),
         env: undefined as unknown as Readonly<Record<string, string | undefined>>,

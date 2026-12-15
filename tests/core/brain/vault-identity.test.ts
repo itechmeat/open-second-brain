@@ -118,6 +118,16 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runti
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
+import { resolveDeviceId } from "../../../src/core/config.ts";
+import { resolveAgentName } from "../../../src/core/config.ts";
+import { refuseDocumentDeny } from "../../../src/core/brain/write-disposition.ts";
+
+// The deny consult and the host reads the schema command supplies (`SchemaMutationHost`).
+const SCHEMA_MUTATION_HOST = {
+  refuseDocumentDeny,
+  resolveAgentName: () => resolveAgentName(),
+  platformDirsEnv: () => processDirsEnv(),
+};
 
 let vault: string;
 let configHome: string;
@@ -629,7 +639,7 @@ describe("the guard fires on Brain write paths", () => {
             bQuote: "the guard does not cover writes",
             action: "ask_user",
           },
-          { now: NOW },
+          { resolveAgentName, now: NOW },
         ),
     },
     {
@@ -794,6 +804,7 @@ describe("the guard fires on Brain write paths", () => {
       name: "applySchemaMutations",
       write: async (v) => {
         await applySchemaMutations(v, [{ op: "add_link_type", token: "guards" }], {
+          host: SCHEMA_MUTATION_HOST,
           actor: "test-agent",
           now: NOW,
         });
@@ -809,6 +820,7 @@ describe("the guard fires on Brain write paths", () => {
       seed: (v) => void writeGuardPage(v),
       write: async (v) => {
         await applyHygienePlan(v, archivePlan(guardPagePath(v)), {
+          resolveDeviceId,
           agent: "test-agent",
           now: NOW,
         });
@@ -827,9 +839,10 @@ describe("the guard fires on Brain write paths", () => {
     {
       name: "confirmTension",
       seed: (v) => {
-        seededTensionSlug = persistTension(v, TENSION_FINDING, { now: NOW }).record.slug;
+        seededTensionSlug = persistTension(v, TENSION_FINDING, { resolveAgentName, now: NOW })
+          .record.slug;
       },
-      write: (v) => void confirmTension(v, seededTensionSlug, { now: NOW }),
+      write: (v) => void confirmTension(v, seededTensionSlug, { resolveAgentName, now: NOW }),
     },
     {
       name: "autoCloseRecalledGaps",
@@ -902,14 +915,18 @@ describe("the guard fires on Brain write paths", () => {
     {
       name: "appendClaimEvent",
       write: (v) =>
-        void appendClaimEvent(v, {
-          ts: "2026-07-26T00:00:00Z",
-          agent: "test-agent",
-          entity: "Guard Subject",
-          aspect: "employer",
-          value: "Anthropic",
-          source: "[[Brain/notes/guard.md]]",
-        }),
+        void appendClaimEvent(
+          v,
+          {
+            ts: "2026-07-26T00:00:00Z",
+            agent: "test-agent",
+            entity: "Guard Subject",
+            aspect: "employer",
+            value: "Anthropic",
+            source: "[[Brain/notes/guard.md]]",
+          },
+          { resolveDeviceId },
+        ),
     },
     {
       name: "writeTruthState",

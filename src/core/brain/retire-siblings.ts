@@ -14,7 +14,7 @@
  * not computed.
  */
 
-import { isMergeResolved, mergePointerLookup } from "./page-meta/page-id.ts";
+import { isMergeResolved, mergePointerLookup } from "./lifecycle/page-axes.ts";
 import {
   compareMatches,
   findNearDuplicates,

@@ -20,7 +20,6 @@ import { discoverConfig } from "../../config.ts";
 import type { FrontmatterMap } from "../../types.ts";
 import { normalizeRelationTarget } from "../../graph/frontmatter-relations.ts";
 import { relationFromFrontmatterField } from "../../graph/relation-vocab.ts";
-import { withDestructiveSnapshot } from "../snapshot-gate.ts";
 import {
   normalizeEntityName,
   sanitizeEntityLabel,
@@ -29,7 +28,7 @@ import {
 } from "./canonical.ts";
 import { buildEntityIndex, type EntityIndex } from "./index-builder.ts";
 import { resolveEntityLexicon } from "./lexicon.ts";
-import type { BrainEntity } from "./types.ts";
+import type { BrainEntity, EntityDestructiveSnapshot } from "./types.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../types.ts";
 import {
   assertLaneWrite,
@@ -178,6 +177,8 @@ export interface PruneEntityLabelsOptions {
   readonly now?: Date;
   readonly configPath?: string;
   readonly denylist?: ReadonlySet<string>;
+  /** The destructive-snapshot gate (required; see `EntityDestructiveSnapshot`). */
+  readonly withDestructiveSnapshot: EntityDestructiveSnapshot;
 }
 
 export interface PruneEntityLabelsResult {
@@ -261,8 +262,11 @@ function planEdgeRewrites(
  */
 export function pruneEntityLabels(
   vault: string,
-  opts: PruneEntityLabelsOptions = {},
+  opts: PruneEntityLabelsOptions,
 ): PruneEntityLabelsResult {
+  if (typeof opts?.withDestructiveSnapshot !== "function") {
+    throw new TypeError("pruneEntityLabels: the destructive-snapshot gate is required");
+  }
   // Vault-identity write guard (context-integrity-gates, Unit J).
   // Unconfirmed runs only list candidates, so they stay ungated.
   if (opts.confirm === true) assertLaneWrite(vault);
@@ -294,7 +298,7 @@ export function pruneEntityLabels(
   // removes may name a private pruned page). Judged before any write.
   const prunePrivate = entityPagesPrivate(vault, [...prunePaths, ...rewrites.map((r) => r.path)]);
   const gated = withOperationPrivacy(prunePrivate, () =>
-    withDestructiveSnapshot(
+    opts.withDestructiveSnapshot(
       vault,
       BRAIN_SNAPSHOT_REASON.entityPrune,
       () => {

@@ -20,6 +20,7 @@ import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/graph/visibility.ts";
 import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { resolveDeviceId } from "../../src/core/config.ts";
 
 let tmp: string;
 let vault: string;
@@ -133,35 +134,73 @@ test("ingest then slots round-trips one claim through the fold", async () => {
   );
 });
 
+test("ingest appends to this device's claim shard", async () => {
+  // The server supplies the read of this device's id to the ledger
+  // append: the claim lands in the shard named for the device the
+  // environment names.
+  const previous = process.env["O2B_DEVICE_ID"];
+  process.env["O2B_DEVICE_ID"] = "laptop-7";
+  try {
+    const server = new MCPServer({ vault, configPath });
+    await initialize(server);
+    writeSourcePage("standup.md");
+    const ingested = await call(server, {
+      operation: "ingest",
+      entity: "Alice Mason",
+      aspect: "employer",
+      value: "Google",
+      source: "[[Brain/notes/standup.md]]",
+    });
+    expect(ingested["ok"]).toBe(true);
+  } finally {
+    if (previous === undefined) delete process.env["O2B_DEVICE_ID"];
+    else process.env["O2B_DEVICE_ID"] = previous;
+  }
+  const shard = join(vault, "Brain", "truth", "claims.laptop-7.jsonl");
+  expect(readFileSync(shard, "utf8").trim().split("\n")).toHaveLength(1);
+});
+
 test("conflicts and aggregate read the same ledger", async () => {
   // Every claim's source page exists, so the fold sees all three.
   for (const name of ["a.md", "b.md", "c.md"]) writeSourcePage(name);
-  appendClaimEvent(vault, {
-    ts: "2026-06-01T10:00:00Z",
-    agent: "claude",
-    entity: "Alice Mason",
-    aspect: "employer",
-    value: "Google",
-    source: "[[Brain/notes/a.md]]",
-  });
-  appendClaimEvent(vault, {
-    ts: "2026-06-10T10:00:00Z",
-    agent: "sales-agent",
-    entity: "Alice Mason",
-    aspect: "employer",
-    value: "Meta",
-    source: "[[Brain/notes/b.md]]",
-  });
-  appendClaimEvent(vault, {
-    ts: "2026-06-02T10:00:00Z",
-    agent: "claude",
-    entity: "operator",
-    aspect: "hosting spend",
-    value: "120",
-    valueKind: "quantity",
-    quantity: { value: 120, unit: "usd", action: "spent" },
-    source: "[[Brain/notes/c.md]]",
-  });
+  appendClaimEvent(
+    vault,
+    {
+      ts: "2026-06-01T10:00:00Z",
+      agent: "claude",
+      entity: "Alice Mason",
+      aspect: "employer",
+      value: "Google",
+      source: "[[Brain/notes/a.md]]",
+    },
+    { resolveDeviceId },
+  );
+  appendClaimEvent(
+    vault,
+    {
+      ts: "2026-06-10T10:00:00Z",
+      agent: "sales-agent",
+      entity: "Alice Mason",
+      aspect: "employer",
+      value: "Meta",
+      source: "[[Brain/notes/b.md]]",
+    },
+    { resolveDeviceId },
+  );
+  appendClaimEvent(
+    vault,
+    {
+      ts: "2026-06-02T10:00:00Z",
+      agent: "claude",
+      entity: "operator",
+      aspect: "hosting spend",
+      value: "120",
+      valueKind: "quantity",
+      quantity: { value: 120, unit: "usd", action: "spent" },
+      source: "[[Brain/notes/c.md]]",
+    },
+    { resolveDeviceId },
+  );
 
   const server = new MCPServer({ vault, configPath });
   await initialize(server);
@@ -215,32 +254,44 @@ function writeSourcePage(name: string, visibilityLine = ""): void {
 
 function seedWindowedLedger(): void {
   for (const name of ["a.md", "b.md", "c.md"]) writeSourcePage(name);
-  appendClaimEvent(vault, {
-    ts: "2026-06-01T10:00:00Z",
-    agent: "claude",
-    entity: "Alice Mason",
-    aspect: "employer",
-    value: "Google",
-    validFrom: "2026-06-01",
-    validUntil: "2026-09-01",
-    source: "[[Brain/notes/a.md]]",
-  });
-  appendClaimEvent(vault, {
-    ts: "2026-06-05T09:30:00Z",
-    agent: "claude",
-    entity: "alice mason",
-    aspect: "employer",
-    value: "Meta",
-    source: "[[Brain/notes/b.md]]",
-  });
-  appendClaimEvent(vault, {
-    ts: "2026-06-10T12:00:00Z",
-    agent: "claude",
-    entity: "Project Atlas",
-    aspect: "status",
-    value: "on track",
-    source: "[[Brain/notes/c.md]]",
-  });
+  appendClaimEvent(
+    vault,
+    {
+      ts: "2026-06-01T10:00:00Z",
+      agent: "claude",
+      entity: "Alice Mason",
+      aspect: "employer",
+      value: "Google",
+      validFrom: "2026-06-01",
+      validUntil: "2026-09-01",
+      source: "[[Brain/notes/a.md]]",
+    },
+    { resolveDeviceId },
+  );
+  appendClaimEvent(
+    vault,
+    {
+      ts: "2026-06-05T09:30:00Z",
+      agent: "claude",
+      entity: "alice mason",
+      aspect: "employer",
+      value: "Meta",
+      source: "[[Brain/notes/b.md]]",
+    },
+    { resolveDeviceId },
+  );
+  appendClaimEvent(
+    vault,
+    {
+      ts: "2026-06-10T12:00:00Z",
+      agent: "claude",
+      entity: "Project Atlas",
+      aspect: "status",
+      value: "on track",
+      source: "[[Brain/notes/c.md]]",
+    },
+    { resolveDeviceId },
+  );
 }
 
 test("events returns rows in stable ascending assertion-ts order with validity fields verbatim", async () => {
@@ -312,33 +363,45 @@ test("events pages with limit and reports truncation", async () => {
 test("events answers a caller denied a source page exactly as if the row were absent", async () => {
   writeSourcePage("public.md");
   writeSourcePage("private.md", `\nvisibility: [${REMOTE_DENY_VISIBILITY_TOKEN}]`);
-  appendClaimEvent(vault, {
-    ts: "2026-06-01T10:00:00Z",
-    agent: "claude",
-    entity: "Alice Mason",
-    aspect: "employer",
-    value: "Google",
-    source: "[[Brain/notes/public.md]]",
-  });
-  appendClaimEvent(vault, {
-    ts: "2026-06-02T10:00:00Z",
-    agent: "claude",
-    entity: "Alice Mason",
-    aspect: "employer",
-    value: "Meta",
-    source: "[[Brain/notes/private.md]]",
-  });
+  appendClaimEvent(
+    vault,
+    {
+      ts: "2026-06-01T10:00:00Z",
+      agent: "claude",
+      entity: "Alice Mason",
+      aspect: "employer",
+      value: "Google",
+      source: "[[Brain/notes/public.md]]",
+    },
+    { resolveDeviceId },
+  );
+  appendClaimEvent(
+    vault,
+    {
+      ts: "2026-06-02T10:00:00Z",
+      agent: "claude",
+      entity: "Alice Mason",
+      aspect: "employer",
+      value: "Meta",
+      source: "[[Brain/notes/private.md]]",
+    },
+    { resolveDeviceId },
+  );
   // The extensionless wikilink spelling names the SAME page: the
   // conventional Obsidian shape the ingest window resolver accepts. A
   // gate that resolves only the .md form fails open for this row.
-  appendClaimEvent(vault, {
-    ts: "2026-06-03T10:00:00Z",
-    agent: "claude",
-    entity: "Alice Mason",
-    aspect: "employer",
-    value: "Amazon",
-    source: "[[Brain/notes/private]]",
-  });
+  appendClaimEvent(
+    vault,
+    {
+      ts: "2026-06-03T10:00:00Z",
+      agent: "claude",
+      entity: "Alice Mason",
+      aspect: "employer",
+      value: "Amazon",
+      source: "[[Brain/notes/private]]",
+    },
+    { resolveDeviceId },
+  );
   const remote = new MCPServer({ vault, configPath }, { reach: TRANSPORT_REACH.remote });
   await initialize(remote);
   const seen = (await call(remote, { operation: "events" })) as unknown as EventsResponse;
@@ -366,14 +429,18 @@ test("events answers a caller denied a source page exactly as if the row were ab
       join(b.vault, "Brain", "notes", "public.md"),
       `---\nkind: note\n---\n\npublic.md source page\n`,
     );
-    appendClaimEvent(b.vault, {
-      ts: "2026-06-01T10:00:00Z",
-      agent: "claude",
-      entity: "Alice Mason",
-      aspect: "employer",
-      value: "Google",
-      source: "[[Brain/notes/public.md]]",
-    });
+    appendClaimEvent(
+      b.vault,
+      {
+        ts: "2026-06-01T10:00:00Z",
+        agent: "claude",
+        entity: "Alice Mason",
+        aspect: "employer",
+        value: "Google",
+        source: "[[Brain/notes/public.md]]",
+      },
+      { resolveDeviceId },
+    );
     const remoteB = new MCPServer(
       { vault: b.vault, configPath: b.configPath },
       { reach: TRANSPORT_REACH.remote },
@@ -392,27 +459,35 @@ test("events answers a caller denied a source page exactly as if the row were ab
 test("slots, conflicts, aggregate and collisions fold only the claims the caller may read", async () => {
   writeSourcePage("public.md");
   writeSourcePage("private.md", `\nvisibility: [${REMOTE_DENY_VISIBILITY_TOKEN}]`);
-  appendClaimEvent(vault, {
-    ts: "2026-06-01T10:00:00Z",
-    agent: "claude",
-    entity: "Alice Mason",
-    aspect: "employer",
-    value: "Google",
-    source: "[[Brain/notes/public.md]]",
-  });
-  appendClaimEvent(vault, {
-    ts: "2026-06-02T10:00:00Z",
-    agent: "other-agent",
-    entity: "Alice Mason",
-    aspect: "employer",
-    value: "Meta",
-    quantity: { value: 5, unit: "k", action: null },
-    // A real quantity, so the private contribution is eligible for the
-    // aggregate fold at all: without `valueKind` the aggregate skips
-    // the claim and the remote assertions below pass even unfiltered.
-    valueKind: "quantity",
-    source: "[[Brain/notes/private.md]]",
-  });
+  appendClaimEvent(
+    vault,
+    {
+      ts: "2026-06-01T10:00:00Z",
+      agent: "claude",
+      entity: "Alice Mason",
+      aspect: "employer",
+      value: "Google",
+      source: "[[Brain/notes/public.md]]",
+    },
+    { resolveDeviceId },
+  );
+  appendClaimEvent(
+    vault,
+    {
+      ts: "2026-06-02T10:00:00Z",
+      agent: "other-agent",
+      entity: "Alice Mason",
+      aspect: "employer",
+      value: "Meta",
+      quantity: { value: 5, unit: "k", action: null },
+      // A real quantity, so the private contribution is eligible for the
+      // aggregate fold at all: without `valueKind` the aggregate skips
+      // the claim and the remote assertions below pass even unfiltered.
+      valueKind: "quantity",
+      source: "[[Brain/notes/private.md]]",
+    },
+    { resolveDeviceId },
+  );
   const remote = new MCPServer({ vault, configPath }, { reach: TRANSPORT_REACH.remote });
   await initialize(remote);
   // Every fold operation answers only the readable claim: no withheld
@@ -715,18 +790,22 @@ test("a windowed events call returns events ingested with resolved frozen window
   // ask_user - the pinned conflicts response carries neither), and the
   // same events return from the events operation carrying their frozen
   // windows verbatim (contract item 1, one axis rule, two readers).
-  appendClaimEvent(vault, {
-    ts: "2026-09-02T10:00:00Z",
-    agent: "claude",
-    entity: "alice mason",
-    aspect: "employer",
-    value: "Meta",
-    validFrom: "2026-09-01",
-    // Explicit: the shared source's frontmatter window (until
-    // 2026-08-01) would invert against this from-bound if left open.
-    validUntil: "2026-12-31",
-    source: "[[Brain/notes/from-frontmatter.md]]",
-  });
+  appendClaimEvent(
+    vault,
+    {
+      ts: "2026-09-02T10:00:00Z",
+      agent: "claude",
+      entity: "alice mason",
+      aspect: "employer",
+      value: "Meta",
+      validFrom: "2026-09-01",
+      // Explicit: the shared source's frontmatter window (until
+      // 2026-08-01) would invert against this from-bound if left open.
+      validUntil: "2026-12-31",
+      source: "[[Brain/notes/from-frontmatter.md]]",
+    },
+    { resolveDeviceId },
+  );
   const fold = computeTruthStateWithConflicts(readClaimEvents(vault).events);
   expect(fold.conflicts).toHaveLength(0);
   expect(fold.successions).toHaveLength(1);
@@ -1127,24 +1206,32 @@ test("two claims sharing a sample_id carry per-event inversion flags", async () 
     items: [{ id: "note-a", path: "Brain/notes/a.md", tokens: 40 }],
     finalText: "the final answer text",
   });
-  appendClaimEvent(vault, {
-    ts: "2026-06-02T08:00:00Z",
-    agent: "claude",
-    entity: "Entity Early",
-    aspect: "employer",
-    value: "Google",
-    source: "[[Brain/notes/a.md]]",
-    sample_id: receipt.id,
-  });
-  appendClaimEvent(vault, {
-    ts: "2026-06-02T10:00:00Z",
-    agent: "claude",
-    entity: "Entity Late",
-    aspect: "employer",
-    value: "Meta",
-    source: "[[Brain/notes/a.md]]",
-    sample_id: receipt.id,
-  });
+  appendClaimEvent(
+    vault,
+    {
+      ts: "2026-06-02T08:00:00Z",
+      agent: "claude",
+      entity: "Entity Early",
+      aspect: "employer",
+      value: "Google",
+      source: "[[Brain/notes/a.md]]",
+      sample_id: receipt.id,
+    },
+    { resolveDeviceId },
+  );
+  appendClaimEvent(
+    vault,
+    {
+      ts: "2026-06-02T10:00:00Z",
+      agent: "claude",
+      entity: "Entity Late",
+      aspect: "employer",
+      value: "Meta",
+      source: "[[Brain/notes/a.md]]",
+      sample_id: receipt.id,
+    },
+    { resolveDeviceId },
+  );
   const server = new MCPServer({ vault, configPath });
   await initialize(server);
   expect(await pageInversionFlags(server)).toEqual([
@@ -1162,24 +1249,32 @@ test("two claims sharing a sample_id carry per-event inversion flags", async () 
       items: [{ id: "note-a", path: "Brain/notes/a.md", tokens: 40 }],
       finalText: "the final answer text",
     });
-    appendClaimEvent(b.vault, {
-      ts: "2026-06-02T10:00:00Z",
-      agent: "claude",
-      entity: "Entity Late",
-      aspect: "employer",
-      value: "Meta",
-      source: "[[Brain/notes/a.md]]",
-      sample_id: receiptB.id,
-    });
-    appendClaimEvent(b.vault, {
-      ts: "2026-06-02T08:00:00Z",
-      agent: "claude",
-      entity: "Entity Early",
-      aspect: "employer",
-      value: "Google",
-      source: "[[Brain/notes/a.md]]",
-      sample_id: receiptB.id,
-    });
+    appendClaimEvent(
+      b.vault,
+      {
+        ts: "2026-06-02T10:00:00Z",
+        agent: "claude",
+        entity: "Entity Late",
+        aspect: "employer",
+        value: "Meta",
+        source: "[[Brain/notes/a.md]]",
+        sample_id: receiptB.id,
+      },
+      { resolveDeviceId },
+    );
+    appendClaimEvent(
+      b.vault,
+      {
+        ts: "2026-06-02T08:00:00Z",
+        agent: "claude",
+        entity: "Entity Early",
+        aspect: "employer",
+        value: "Google",
+        source: "[[Brain/notes/a.md]]",
+        sample_id: receiptB.id,
+      },
+      { resolveDeviceId },
+    );
     const serverB = new MCPServer({ vault: b.vault, configPath: b.configPath });
     await initialize(serverB);
     expect(await pageInversionFlags(serverB)).toEqual([
@@ -1213,23 +1308,31 @@ test("one receipt with an unparseable createdAt degrades per claim, not per page
       JSON.stringify({ ...receipt, createdAt: "2026-06-garbage" }),
     ),
   );
-  appendClaimEvent(vault, {
-    ts: "2026-06-02T10:00:00Z",
-    agent: "claude",
-    entity: "Alice Mason",
-    aspect: "employer",
-    value: "Google",
-    source: "[[Brain/notes/session.md]]",
-    sample_id: receipt.id,
-  });
-  appendClaimEvent(vault, {
-    ts: "2026-06-03T10:00:00Z",
-    agent: "claude",
-    entity: "Bob Doe",
-    aspect: "employer",
-    value: "Meta",
-    source: "[[Brain/notes/session.md]]",
-  });
+  appendClaimEvent(
+    vault,
+    {
+      ts: "2026-06-02T10:00:00Z",
+      agent: "claude",
+      entity: "Alice Mason",
+      aspect: "employer",
+      value: "Google",
+      source: "[[Brain/notes/session.md]]",
+      sample_id: receipt.id,
+    },
+    { resolveDeviceId },
+  );
+  appendClaimEvent(
+    vault,
+    {
+      ts: "2026-06-03T10:00:00Z",
+      agent: "claude",
+      entity: "Bob Doe",
+      aspect: "employer",
+      value: "Meta",
+      source: "[[Brain/notes/session.md]]",
+    },
+    { resolveDeviceId },
+  );
   const server = new MCPServer({ vault, configPath });
   await initialize(server);
   const body = (await call(server, { operation: "events" })) as unknown as {
@@ -1254,15 +1357,19 @@ test("one receipt with an unparseable createdAt degrades per claim, not per page
 const RULE_RECEIPT_STAMP = "2026-06-02T09:00:00.000Z";
 
 function emitClaimOnReceipt(receiptId: string): void {
-  appendClaimEvent(vault, {
-    ts: "2026-06-02T10:00:00Z",
-    agent: "claude",
-    entity: "Alice Mason",
-    aspect: "employer",
-    value: "Google",
-    source: "[[Brain/notes/session.md]]",
-    sample_id: receiptId,
-  });
+  appendClaimEvent(
+    vault,
+    {
+      ts: "2026-06-02T10:00:00Z",
+      agent: "claude",
+      entity: "Alice Mason",
+      aspect: "employer",
+      value: "Google",
+      source: "[[Brain/notes/session.md]]",
+      sample_id: receiptId,
+    },
+    { resolveDeviceId },
+  );
 }
 
 async function eventsProvenanceAt(

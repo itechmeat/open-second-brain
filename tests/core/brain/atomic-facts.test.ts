@@ -41,6 +41,7 @@ import {
   sentenceTerminalsBeyondAscii,
   wordsOutsideLatin,
 } from "../../helpers/unicode-samples.ts";
+import { resolveDeviceId } from "../../../src/core/config.ts";
 
 const ENTITIES: ReadonlyArray<AtomicEntityLike> = [
   { id: "ent-people-alice-mason", name: "Alice Mason", aliases: ["Alice"], status: "active" },
@@ -497,7 +498,9 @@ describe("lexicon reaches the second anchoring paths (recall-quality M6)", () =>
     seedMeetingLexicon();
     const handle = resolveEntityLexicon(vault);
     expect(handle).not.toBeNull();
-    const outcome = withDeviceId("", () => appendStatedClaims(vault, STATED_PAYLOAD));
+    const outcome = withDeviceId("", () =>
+      appendStatedClaims(vault, STATED_PAYLOAD, { resolveDeviceId }),
+    );
     expect(outcome.committed).toEqual([]);
     expect(outcome.ungrounded).toHaveLength(1);
     expect(outcome.ungrounded[0]!.claim.subject).toBe("Meeting");
@@ -506,7 +509,9 @@ describe("lexicon reaches the second anchoring paths (recall-quality M6)", () =>
 
   test("appendStatedClaims without an artifact commits the same claim byte-identically", () => {
     expect(resolveEntityLexicon(vault)).toBeNull();
-    const outcome = withDeviceId("", () => appendStatedClaims(vault, STATED_PAYLOAD));
+    const outcome = withDeviceId("", () =>
+      appendStatedClaims(vault, STATED_PAYLOAD, { resolveDeviceId }),
+    );
     expect(outcome.ungrounded).toEqual([]);
     expect(outcome.committed).toHaveLength(1);
     expect(outcome.committed[0]!.event.entity).toBe("meeting");

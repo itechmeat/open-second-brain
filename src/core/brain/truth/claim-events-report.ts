@@ -17,8 +17,10 @@ import { TRANSPORT_REACH, type TransportReach } from "../../graph/transport-reac
 import {
   loadClaimProvenanceIndex,
   resolveClaimProvenanceFromIndex,
+  requireContextPackLedgerReads,
   type ClaimProvenance,
   type ClaimProvenanceOptions,
+  type ContextPackLedgerReads,
 } from "./claim-provenance.ts";
 import { matchClaimEvents } from "./events-window.ts";
 import { readClaimEvents } from "./store.ts";
@@ -72,7 +74,9 @@ export function claimEventsReport(
     readonly untilMs: number | null;
     readonly limit: number;
   },
+  ledgers: ContextPackLedgerReads,
 ): Record<string, unknown> {
+  requireContextPackLedgerReads(ledgers);
   const entityFilter =
     query.entity !== undefined && query.entity.trim() !== "" ? query.entity : undefined;
   const view = everyArtifactRefView(gatedOwnerScopeView(vault, agentName), reachView(vault, reach));
@@ -83,7 +87,7 @@ export function claimEventsReport(
   });
   const gated = view.filtersNothing ? matched : matched.filter((event) => view.row(event.source));
   const page = gated.slice(0, query.limit);
-  const provenance = claimProvenanceForPage(vault, reach, view, page);
+  const provenance = claimProvenanceForPage(vault, reach, view, page, ledgers);
   return {
     ok: true,
     operation: "events",
@@ -141,7 +145,9 @@ export function claimProvenanceForPage(
   reach: TransportReach,
   view: ArtifactRefView,
   page: ReadonlyArray<ClaimEvent>,
+  ledgers: ContextPackLedgerReads,
 ): ReadonlyArray<ClaimProvenance | null> | null {
+  requireContextPackLedgerReads(ledgers);
   if (!page.some((event) => event.sample_id !== undefined)) return null;
   const local = reach === TRANSPORT_REACH.local;
   const options: ClaimProvenanceOptions = {
@@ -153,7 +159,7 @@ export function claimProvenanceForPage(
             (!local && isOperatorRuleItem(item)) || itemPathHidden(item, view),
         }),
   };
-  const index = loadClaimProvenanceIndex(vault);
+  const index = loadClaimProvenanceIndex(vault, ledgers);
   return page.map((event) =>
     event.sample_id === undefined
       ? null

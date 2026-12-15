@@ -70,14 +70,19 @@ import {
   isFileDrift,
 } from "../fs-atomic.ts";
 import {
-  DEFAULT_BEGIN_MARKER,
-  DEFAULT_END_MARKER,
   ManagedBlockError,
   extractManagedBlock,
   insertManagedBlock,
   removeManagedBlock,
   type BlockOpts,
 } from "./managed-block.ts";
+import { RULES_BLOCK_MARKERS, type RulesBlockId } from "../brain/trust/rules-block-id.ts";
+
+export {
+  RULES_BLOCK_ID,
+  RULES_BLOCK_MARKERS,
+  type RulesBlockId,
+} from "../brain/trust/rules-block-id.ts";
 
 // ----- Errors ---------------------------------------------------------------
 
@@ -138,35 +143,6 @@ export class RulesBlockError extends Error {
 }
 
 // ----- Block identity -------------------------------------------------------
-
-/** The managed blocks this writer installs into agent rules files. */
-export const RULES_BLOCK_ID = Object.freeze({
-  /** The ambient write-back gate block, the write-back contract's subject. */
-  usage: "usage",
-  /** The operator-approved lessons block (t_1e952e43). */
-  lessons: "lessons",
-} as const);
-
-/** Closed union over {@link RULES_BLOCK_ID}. */
-export type RulesBlockId = (typeof RULES_BLOCK_ID)[keyof typeof RULES_BLOCK_ID];
-
-/**
- * Each block id's marker spelling. The `usage` entry IS the settled
- * default managed-block pair - the write-back contract audits those exact
- * lines, so they are re-exported rather than re-spelled. The `lessons`
- * entry is a distinct HTML-comment pair so both blocks can live in one
- * file: the editor holds one pair per spelling, and spellings never share
- * a marker line.
- */
-export const RULES_BLOCK_MARKERS: Readonly<
-  Record<RulesBlockId, { readonly begin: string; readonly end: string }>
-> = Object.freeze({
-  usage: Object.freeze({ begin: DEFAULT_BEGIN_MARKER, end: DEFAULT_END_MARKER }),
-  lessons: Object.freeze({
-    begin: "<!-- >>> open-second-brain lessons >>> -->",
-    end: "<!-- >>> open-second-brain lessons <<< -->",
-  }),
-});
 
 /** The markers for `blockId`, as the editor's option shape. */
 function blockOpts(blockId: RulesBlockId): BlockOpts {

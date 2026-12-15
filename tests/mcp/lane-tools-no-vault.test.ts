@@ -20,6 +20,7 @@ import { MCPServer } from "../../src/mcp/server.ts";
 import { VAULT_REQUIRED_CODE } from "../../src/mcp/tool-contract.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
+import { resolveAgentName } from "../../src/core/config.ts";
 
 const NOW = new Date("2026-11-07T12:00:00Z");
 
@@ -112,7 +113,7 @@ test("brain_tension lists a tension the store holds, and brain_pledge lists none
       bQuote: "Never use tabs.",
       action: "ask_user",
     },
-    { agent: "tester", now: NOW },
+    { resolveAgentName, agent: "tester", now: NOW },
   );
   // The seeding writer left nothing on disk at the no-vault root, so the
   // hash below (which reads "absent" for a missing root) proves the same.

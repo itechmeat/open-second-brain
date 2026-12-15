@@ -40,6 +40,7 @@ import { readPartition } from "../../../src/core/store/state-digest.ts";
 import { ensureStore } from "../store/fixtures/temp-store.ts";
 import { makeTestVault } from "../../helpers/test-vault.ts";
 import { neverHeld } from "../../helpers/held-partitions.ts";
+import { resolveDeviceId } from "../../../src/core/config.ts";
 
 const ENV_KEYS = [
   STORE_DUAL_WRITE_ENV,
@@ -420,7 +421,7 @@ describe("the vault and config a dual write is checked against", () => {
         value: "Google",
         source: "[[Brain/notes/standup.md]]",
       },
-      { configPath },
+      { resolveDeviceId, configPath },
     );
     expect(ledgerRows("truth-claims", "private").length).toBe(1);
   });
@@ -460,14 +461,18 @@ function writeNote(rel: string, frontmatter: string): void {
 }
 
 function claimFrom(source: string): void {
-  appendClaimEvent(vault, {
-    ts: "2026-06-01T10:00:00Z",
-    agent: "claude",
-    entity: "Alice Mason",
-    aspect: "employer",
-    value: "Google",
-    source,
-  });
+  appendClaimEvent(
+    vault,
+    {
+      ts: "2026-06-01T10:00:00Z",
+      agent: "claude",
+      entity: "Alice Mason",
+      aspect: "employer",
+      value: "Google",
+      source,
+    },
+    { resolveDeviceId },
+  );
 }
 
 /** Two preferences on one topic, the one to drop marked private by hand, then merged. */

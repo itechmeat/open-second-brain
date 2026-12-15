@@ -21,6 +21,7 @@ import { buildHygienePlan } from "../../../src/core/brain/hygiene/plan.ts";
 import { applyHygienePlan } from "../../../src/core/brain/hygiene/apply.ts";
 import { resolveConflictFindings } from "../../../src/core/brain/hygiene/resolve-conflicts.ts";
 import type { HygieneFinding } from "../../../src/core/brain/hygiene/types.ts";
+import { resolveDeviceId } from "../../../src/core/config.ts";
 
 let vault: string;
 
@@ -74,7 +75,12 @@ describe("applyHygienePlan", () => {
     const report = runHygieneScan(vault, { detectors: ["dedup"], now: NOW });
     const plan = buildHygienePlan(report);
     expect(plan.selected.length).toBeGreaterThan(0);
-    const result = await applyHygienePlan(vault, plan, { dryRun: true, agent: "tester", now: NOW });
+    const result = await applyHygienePlan(vault, plan, {
+      resolveDeviceId,
+      dryRun: true,
+      agent: "tester",
+      now: NOW,
+    });
     expect(result.dry_run).toBe(true);
     expect(result.planned[0]?.action).toBe("merge");
     expect(existsSync(join(vault, "Brain", "preferences", "pref-dup-b.md"))).toBe(true);
@@ -86,7 +92,11 @@ describe("applyHygienePlan", () => {
     writePref("dup-b", "same-topic", "collect metrics before optimizing the code base");
     const report = runHygieneScan(vault, { detectors: ["dedup"], now: NOW });
     const plan = buildHygienePlan(report);
-    const result = await applyHygienePlan(vault, plan, { agent: "tester", now: NOW });
+    const result = await applyHygienePlan(vault, plan, {
+      resolveDeviceId,
+      agent: "tester",
+      now: NOW,
+    });
     expect(result.errors).toHaveLength(0);
     expect(result.applied[0]?.action).toBe("merge");
     expect(existsSync(join(vault, "Brain", "preferences", "pref-dup-a.md"))).toBe(true);
@@ -97,22 +107,30 @@ describe("applyHygienePlan", () => {
   });
 
   test("supersede appends the resolver-chosen claim as current truth", async () => {
-    appendClaimEvent(vault, {
-      ts: "2026-06-01T10:00:00Z",
-      agent: "agent-a",
-      entity: "acme",
-      aspect: "hq",
-      value: "Berlin",
-      source: "[[note-a]]",
-    });
-    appendClaimEvent(vault, {
-      ts: "2026-06-05T10:00:00Z",
-      agent: "agent-b",
-      entity: "acme",
-      aspect: "hq",
-      value: "Lisbon",
-      source: "[[note-b]]",
-    });
+    appendClaimEvent(
+      vault,
+      {
+        ts: "2026-06-01T10:00:00Z",
+        agent: "agent-a",
+        entity: "acme",
+        aspect: "hq",
+        value: "Berlin",
+        source: "[[note-a]]",
+      },
+      { resolveDeviceId },
+    );
+    appendClaimEvent(
+      vault,
+      {
+        ts: "2026-06-05T10:00:00Z",
+        agent: "agent-b",
+        entity: "acme",
+        aspect: "hq",
+        value: "Lisbon",
+        source: "[[note-b]]",
+      },
+      { resolveDeviceId },
+    );
     const report = runHygieneScan(vault, { detectors: ["conflicts"], now: NOW });
     // The resolver runs through the platform shell (`sh` or `cmd.exe`), so
     // it is a Bun script invoked by double-quoted absolute paths - the one
@@ -139,7 +157,11 @@ describe("applyHygienePlan", () => {
       rmSync(resolverDir, { recursive: true, force: true });
     }
     const plan = buildHygienePlan({ ...report, findings: withVerdicts });
-    const result = await applyHygienePlan(vault, plan, { agent: "hygiene", now: NOW });
+    const result = await applyHygienePlan(vault, plan, {
+      resolveDeviceId,
+      agent: "hygiene",
+      now: NOW,
+    });
     expect(result.errors).toHaveLength(0);
     expect(result.applied[0]?.action).toBe("supersede");
     const state = readTruthState(vault);
@@ -163,7 +185,7 @@ describe("applyHygienePlan", () => {
     const result = await applyHygienePlan(
       vault,
       { selected: [finding], excluded_review: [], unknown_ids: [] },
-      { agent: "tester", now: NOW },
+      { resolveDeviceId, agent: "tester", now: NOW },
     );
     expect(result.applied[0]?.detail).toContain(".snapshots");
     expect(existsSync(page)).toBe(false);

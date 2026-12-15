@@ -46,7 +46,7 @@ import {
 } from "../store/constants.ts";
 import type { StoreRecord } from "../store/envelope.ts";
 import { foldPreferences, type PreferenceState } from "../store/fold-preferences.ts";
-import { REPAIR_UNDO_KIND } from "../repairs/records.ts";
+import { REPAIR_UNDO_KIND } from "../store/repair-records.ts";
 import { isShownVersion, shownNow } from "./rule-state-place.ts";
 import {
   foldRuleSubjects,

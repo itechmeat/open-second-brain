@@ -61,6 +61,31 @@ import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 import { storePagesIn } from "../../../src/core/brain/memory-pages.ts";
 import { REPORT_READS } from "../../helpers/report-reads.ts";
+import { signalPageRaw } from "../../../src/core/brain/memory-pages.ts";
+import {
+  parsePreference,
+  parsePreferenceMeta,
+  parseRetired,
+  parseRetiredMeta,
+} from "../../../src/core/brain/preference.ts";
+import { parseSignal, parseStoreSignal } from "../../../src/core/brain/signal.ts";
+import type { FrontmatterMap } from "../../../src/core/types.ts";
+
+// The memory page reads and parsers the schema command supplies (`SchemaReportReads`).
+const SCHEMA_REPORT_READS = {
+  storePagesIn,
+  signalPageRaw,
+  parsePreference: (path: string) => parsePreference(path),
+  parsePreferenceMeta: (meta: FrontmatterMap, path: string) => parsePreferenceMeta(meta, path),
+  parseRetired: (path: string) => parseRetired(path),
+  parseRetiredMeta: (meta: FrontmatterMap, path: string) => parseRetiredMeta(meta, path),
+  parseSignal: (path: string) => parseSignal(path),
+  parseStoreSignal: (
+    path: string,
+    frontmatter: Readonly<Record<string, unknown>>,
+    raw: string | null,
+  ) => parseStoreSignal(path, frontmatter, raw),
+};
 
 type Reader = (vault: string) => unknown;
 
@@ -173,10 +198,10 @@ const READERS: ReadonlyArray<readonly [string, Reader]> = [
   [
     "schema-report buildSchemaReport",
     (vault) => {
-      const { generated_at: _generated, ...report } = buildSchemaReport(vault) as unknown as Record<
-        string,
-        unknown
-      >;
+      const { generated_at: _generated, ...report } = buildSchemaReport(
+        vault,
+        SCHEMA_REPORT_READS,
+      ) as unknown as Record<string, unknown>;
       return report;
     },
   ],

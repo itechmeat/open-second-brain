@@ -30,6 +30,45 @@ import { isStoreOnly } from "../../../core/store/store-only.ts";
 import { fail, parse, resolveBrainVault } from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { readBlockedRelationRows } from "../../../core/search/link-constraints.ts";
+import type { SchemaMutationHost } from "../../../core/brain/schema-mutate.ts";
+import { refuseDocumentDeny } from "../../../core/brain/write-disposition.ts";
+import { resolveAgentName } from "../../../core/config.ts";
+import type { SchemaReportReads } from "../../../core/brain/schema-report.ts";
+import { signalPageRaw, storePagesIn } from "../../../core/brain/memory-pages.ts";
+import {
+  parsePreference,
+  parsePreferenceMeta,
+  parseRetired,
+  parseRetiredMeta,
+} from "../../../core/brain/preference.ts";
+import { parseSignal, parseStoreSignal } from "../../../core/brain/signal.ts";
+
+/**
+ * The memory page reads and parsers the schema report counts types
+ * through (`SchemaReportReads`).
+ */
+const SCHEMA_REPORT_READS: SchemaReportReads = {
+  storePagesIn,
+  signalPageRaw,
+  parsePreference: (path) => parsePreference(path),
+  parsePreferenceMeta: (meta, path) => parsePreferenceMeta(meta, path),
+  parseRetired: (path) => parseRetired(path),
+  parseRetiredMeta: (meta, path) => parseRetiredMeta(meta, path),
+  parseSignal: (path) => parseSignal(path),
+  parseStoreSignal: (path, frontmatter, raw) => parseStoreSignal(path, frontmatter, raw),
+};
+
+/**
+ * The deny consult and the host reads a schema apply runs through
+ * (`SchemaMutationHost`): the agent and the platform directories of the
+ * default configuration and process, as the apply read them itself.
+ */
+const SCHEMA_MUTATION_HOST: SchemaMutationHost = {
+  refuseDocumentDeny,
+  resolveAgentName: () => resolveAgentName(),
+  platformDirsEnv: () => processDirsEnv(),
+};
 
 export async function cmdBrainSchema(argv: string[]): Promise<number> {
   const subcommands = new Set([
@@ -72,7 +111,7 @@ export async function cmdBrainSchema(argv: string[]): Promise<number> {
   try {
     switch (subcommand) {
       case "report": {
-        const report = buildSchemaReport(vault);
+        const report = buildSchemaReport(vault, SCHEMA_REPORT_READS);
         // The report used to describe the ontology without saying whether
         // it is still the ontology that was applied. An intact pack, a
         // hand-edited one, and one nothing ever sealed rendered the same.
@@ -82,10 +121,16 @@ export async function cmdBrainSchema(argv: string[]): Promise<number> {
         return 0;
       }
       case "stats":
-        return writeResult(buildSchemaStats(vault), Boolean(flags["json"]), renderGenericText);
+        return writeResult(
+          buildSchemaStats(vault, SCHEMA_REPORT_READS),
+          Boolean(flags["json"]),
+          renderGenericText,
+        );
       case "lint":
         return writeResult(
           buildSchemaLint(vault, {
+            readBlockedRelationRows,
+            reportReads: SCHEMA_REPORT_READS,
             dbPath: resolveSearchConfig({
               protectToOwner: restrictToOwner,
               platformDirsEnv: processDirsEnv(),
@@ -102,13 +147,17 @@ export async function cmdBrainSchema(argv: string[]): Promise<number> {
         const token = positional[0];
         if (!token) throw new Error("schema explain requires a token");
         return writeResult(
-          explainSchemaToken(vault, token),
+          explainSchemaToken(vault, token, SCHEMA_REPORT_READS),
           Boolean(flags["json"]),
           renderGenericText,
         );
       }
       case "orphans":
-        return writeResult(reviewSchemaOrphans(vault), Boolean(flags["json"]), renderGenericText);
+        return writeResult(
+          reviewSchemaOrphans(vault, SCHEMA_REPORT_READS),
+          Boolean(flags["json"]),
+          renderGenericText,
+        );
       case "apply": {
         const mutationPayloads = (flags["mutation"] as string[] | undefined) ?? [];
         // Judged on the parsed batch, so `--mutation '[]'` is no mutation
@@ -137,6 +186,7 @@ export async function cmdBrainSchema(argv: string[]): Promise<number> {
         }
         const reason = flags["reason"] as string | undefined;
         const result = await applySchemaAdminMutations(vault, mutations, {
+          host: SCHEMA_MUTATION_HOST,
           actor: flags["actor"] as string,
           ...(reason !== undefined ? { reason } : {}),
           // The operator's own change (store-only machines write it as a

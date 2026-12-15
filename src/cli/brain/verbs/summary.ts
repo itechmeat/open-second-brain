@@ -20,6 +20,7 @@ import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../core/search/attestation-index-stamp.ts";
 import { storePagesIn } from "../../../core/brain/memory-pages.ts";
+import { OPERATOR_SUMMARY_MAINTENANCE } from "../../../core/brain/maintenance/collect.ts";
 
 export async function cmdBrainSummary(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {
@@ -57,6 +58,7 @@ export async function cmdBrainSummary(argv: string[]): Promise<number> {
 
   const summary = buildOperatorSummary(vault, {
     storePagesIn,
+    maintenance: OPERATOR_SUMMARY_MAINTENANCE,
     doctorPass: (target, options) =>
       runDoctor(target, {
         configPath: defaultConfigPath(),

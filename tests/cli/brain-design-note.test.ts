@@ -151,6 +151,26 @@ test("--help prints the verb's own usage", async () => {
   expect(r.stdout).toContain("o2b brain design-note");
 });
 
+test("the MCP tool grounds the plan on the decision store, as the command does", async () => {
+  // The tool supplies the decision reads to the grounding: the recorded
+  // decision is matched and counted, and the decision store is not named
+  // empty.
+  const ctx: ServerContext = { protectToOwner: restrictToOwner, vault, configPath, repoRoot: null };
+  const tool = findTool(buildToolTable("full"), "brain_design_note");
+  const planned = (await tool.handler(ctx, { topic: TOPIC })) as {
+    grounding: {
+      decisions: Array<{ title: string }>;
+      counts: { decisions: number };
+      empty_stores: string[];
+    };
+  };
+  expect(planned.grounding.decisions.map((d) => d.title)).toEqual([
+    "Vector index storage location",
+  ]);
+  expect(planned.grounding.counts.decisions).toBe(1);
+  expect(planned.grounding.empty_stores).not.toContain("decisions");
+});
+
 test("the MCP tool answers both phases over the same core", async () => {
   const ctx: ServerContext = { protectToOwner: restrictToOwner, vault, configPath, repoRoot: null };
   const tool = findTool(buildToolTable("full"), "brain_design_note");

@@ -40,8 +40,7 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { resolveAgentName } from "../config.ts";
-import { processDirsEnv } from "../platform-dirs.ts";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 import {
   AUDIT_STORE_LEDGER_NAME,
   appendAuditRecord,
@@ -97,6 +96,17 @@ export interface StoreSchemaApplyOptions {
   readonly adoptUnattested?: boolean;
   /** The next pack from the one in force (the lane's own validator runs here). */
   readonly next: (current: SchemaPack) => SchemaPack;
+  /**
+   * The agent the store records are written as: `resolveAgentName()` of
+   * the default configuration, read by the host and called when the
+   * records are written.
+   */
+  readonly resolveAgentName: () => string;
+  /**
+   * The platform directories the apply's device-local lock lives under
+   * (`processDirsEnv()`), read by the host when the lock is taken.
+   */
+  readonly platformDirsEnv: () => PlatformDirsEnv;
 }
 
 export async function applySchemaMutationsToStore(
@@ -107,8 +117,13 @@ export async function applySchemaMutationsToStore(
 ): Promise<StoreSchemaApplyResult> {
   // The vault identity guard is the legacy tree's; the freeze holds here
   // too, before the lock is taken.
+  if (typeof opts?.resolveAgentName !== "function" || typeof opts.platformDirsEnv !== "function") {
+    throw new TypeError(
+      "applySchemaMutationsToStore: the agent and platform directory reads are required",
+    );
+  }
   assertStoreContentWrite(vault);
-  const lockDir = storesStateDir(processDirsEnv());
+  const lockDir = storesStateDir(opts.platformDirsEnv());
   mkdirSync(lockDir, { recursive: true });
   const lockPath = join(lockDir, SCHEMA_PACK_STORE_LOCK);
   return await withFileLock(lockPath, { staleMs: opts.lockStaleMs ?? 30_000, retries: 3 }, () => {
@@ -137,7 +152,7 @@ export async function applySchemaMutationsToStore(
             {
               vault,
               authority,
-              agent: resolveAgentName(),
+              agent: opts.resolveAgentName(),
               forgetDreamOwnerCheck: () => {
                 /* this write carries only schema entries, never dream.auto, so the dream forget cannot fire here */
               },

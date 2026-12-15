@@ -14,6 +14,7 @@ import {
   receiptsDir,
 } from "../../../../src/core/brain/decisions/receipts.ts";
 import { withDeviceId } from "../../../helpers/device-id.ts";
+import { LIFECYCLE_HOST } from "../../../helpers/lifecycle-host.ts";
 
 let vault: string;
 
@@ -145,6 +146,7 @@ describe("lifecycle hook", () => {
       "body",
     );
     supersede({
+      host: LIFECYCLE_HOST,
       vault,
       predecessor: "Brain/preferences/pref-old.md",
       successor: "pref-new",

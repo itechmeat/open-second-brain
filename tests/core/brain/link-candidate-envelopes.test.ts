@@ -30,10 +30,23 @@ import { upsertEntity } from "../../../src/core/brain/entities/registry.ts";
 import { NEEDS_LLM_STEP_KEYS } from "../../../src/core/brain/llm-step.ts";
 import {
   buildLinkCandidateManifest,
+  linkCandidateSchemaHint,
   type LinkCandidateManifest,
 } from "../../../src/core/brain/notes/link-candidates.ts";
 import { planRollupLadder } from "../../../src/core/brain/rollup-ladder.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
+import { findSimilarDecisions, listDecisions } from "../../../src/core/brain/decisions/record.ts";
+import type { DesignNoteReads } from "../../../src/core/brain/design-note.ts";
+
+// The decision and link-candidate reads the planning command supplies (`DesignNoteReads`).
+const DESIGN_NOTE_READS: DesignNoteReads = {
+  listDecisions,
+  findSimilarDecisions,
+  linkCandidates: (vault, opts) => {
+    const manifest = buildLinkCandidateManifest(vault, opts);
+    return { manifest, schemaHint: linkCandidateSchemaHint(manifest) };
+  },
+};
 
 const mkTemp = tempDirs();
 
@@ -118,7 +131,11 @@ describe("the three note-producing lanes carry a manifest", () => {
   });
 
   test("the design-note envelope carries a manifest ranked on the topic", () => {
-    const report = planDesignNote(vault, "vector index storage", { now: NOW, ownerScope: null });
+    const report = planDesignNote(vault, "vector index storage", {
+      reads: DESIGN_NOTE_READS,
+      now: NOW,
+      ownerScope: null,
+    });
     expect(report.llmStep.link_candidates.candidates).toContain("vector-index-storage");
     expect(report.llmStep.schema_hints.some((hint) => hint.includes("link_candidates"))).toBe(true);
     expect(Object.keys(report.llmStep).at(-1)).toBe("link_candidates");

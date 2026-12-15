@@ -26,6 +26,7 @@ import {
   strictestVisibility,
 } from "../../../src/core/graph/visibility.ts";
 import { useUnshardedLegacyLog } from "../../helpers/device-id.ts";
+import { resolveAgentName } from "../../../src/core/config.ts";
 
 let vault: string;
 
@@ -98,7 +99,7 @@ describe("tensionDedupKey", () => {
 
 describe("persistTension", () => {
   test("creates a tension note in open state with subjects and stances", () => {
-    const res = persistTension(vault, finding(), { agent: "tester" });
+    const res = persistTension(vault, finding(), { resolveAgentName, agent: "tester" });
     expect(res.created).toBe(true);
     expect(res.record.type).toBe(TENSION_TYPE);
     expect(res.record.status).toBe(TENSION_STATUS.open);
@@ -112,14 +113,14 @@ describe("persistTension", () => {
   });
 
   test("logs a tension event on creation", () => {
-    persistTension(vault, finding(), { agent: "tester" });
+    persistTension(vault, finding(), { resolveAgentName, agent: "tester" });
     const events = parseLogDay(vault, today()).entries.filter((e) => e.eventType === "tension");
     expect(events.length).toBe(1);
   });
 
   test("re-detection of the same pair updates the existing note instead of duplicating", () => {
-    const first = persistTension(vault, finding(), { agent: "tester" });
-    const second = persistTension(vault, finding(), { agent: "tester" });
+    const first = persistTension(vault, finding(), { resolveAgentName, agent: "tester" });
+    const second = persistTension(vault, finding(), { resolveAgentName, agent: "tester" });
     expect(second.created).toBe(false);
     expect(second.record.slug).toBe(first.record.slug);
     expect(second.record.detectedCount).toBe(2);
@@ -129,24 +130,24 @@ describe("persistTension", () => {
   });
 
   test("re-detection preserves a manual status transition", () => {
-    const first = persistTension(vault, finding(), { agent: "tester" });
-    confirmTension(vault, first.record.slug, { agent: "tester" });
-    const again = persistTension(vault, finding(), { agent: "tester" });
+    const first = persistTension(vault, finding(), { resolveAgentName, agent: "tester" });
+    confirmTension(vault, first.record.slug, { resolveAgentName, agent: "tester" });
+    const again = persistTension(vault, finding(), { resolveAgentName, agent: "tester" });
     expect(again.record.status).toBe(TENSION_STATUS.confirmed);
   });
 });
 
 describe("detectTensions", () => {
   test("consumes the contradiction detector and persists one tension", () => {
-    const res = detectTensions(vault, TABS, { jaccard: 0.3, agent: "tester" });
+    const res = detectTensions(vault, TABS, { resolveAgentName, jaccard: 0.3, agent: "tester" });
     expect(res.created).toBe(1);
     expect(res.records.length).toBe(1);
     expect(listTensions(vault).length).toBe(1);
   });
 
   test("re-running detection does not duplicate", () => {
-    detectTensions(vault, TABS, { jaccard: 0.3, agent: "tester" });
-    const second = detectTensions(vault, TABS, { jaccard: 0.3, agent: "tester" });
+    detectTensions(vault, TABS, { resolveAgentName, jaccard: 0.3, agent: "tester" });
+    const second = detectTensions(vault, TABS, { resolveAgentName, jaccard: 0.3, agent: "tester" });
     expect(second.created).toBe(0);
     expect(second.updated).toBe(1);
     expect(listTensions(vault).length).toBe(1);
@@ -155,8 +156,8 @@ describe("detectTensions", () => {
 
 describe("state machine transitions", () => {
   test("open -> confirmed logs an event and stays unresolved", () => {
-    const { record } = persistTension(vault, finding(), { agent: "tester" });
-    const confirmed = confirmTension(vault, record.slug, { agent: "tester" });
+    const { record } = persistTension(vault, finding(), { resolveAgentName, agent: "tester" });
+    const confirmed = confirmTension(vault, record.slug, { resolveAgentName, agent: "tester" });
     expect(confirmed.status).toBe(TENSION_STATUS.confirmed);
     const events = parseLogDay(vault, today()).entries.filter((e) => e.eventType === "tension");
     // one on create + one on confirm
@@ -165,49 +166,61 @@ describe("state machine transitions", () => {
   });
 
   test("open -> dismissed drops it from the unresolved set", () => {
-    const { record } = persistTension(vault, finding(), { agent: "tester" });
-    dismissTension(vault, record.slug, { agent: "tester", reason: "not a real conflict" });
+    const { record } = persistTension(vault, finding(), { resolveAgentName, agent: "tester" });
+    dismissTension(vault, record.slug, {
+      resolveAgentName,
+      agent: "tester",
+      reason: "not a real conflict",
+    });
     expect(showTension(vault, record.slug)!.status).toBe(TENSION_STATUS.dismissed);
     expect(listUnresolvedTensions(vault).length).toBe(0);
   });
 
   test("open -> resolved drops it from the unresolved set", () => {
-    const { record } = persistTension(vault, finding(), { agent: "tester" });
-    resolveTension(vault, record.slug, { agent: "tester", reason: "merged the two rules" });
+    const { record } = persistTension(vault, finding(), { resolveAgentName, agent: "tester" });
+    resolveTension(vault, record.slug, {
+      resolveAgentName,
+      agent: "tester",
+      reason: "merged the two rules",
+    });
     expect(showTension(vault, record.slug)!.status).toBe(TENSION_STATUS.resolved);
     expect(listUnresolvedTensions(vault).length).toBe(0);
   });
 
   test("an invalid transition raises a typed error", () => {
-    const { record } = persistTension(vault, finding(), { agent: "tester" });
-    resolveTension(vault, record.slug, { agent: "tester" });
-    expect(() => confirmTension(vault, record.slug, { agent: "tester" })).toThrow(TensionError);
-    expect(() => resolveTension(vault, record.slug, { agent: "tester" })).toThrow(TensionError);
+    const { record } = persistTension(vault, finding(), { resolveAgentName, agent: "tester" });
+    resolveTension(vault, record.slug, { resolveAgentName, agent: "tester" });
+    expect(() => confirmTension(vault, record.slug, { resolveAgentName, agent: "tester" })).toThrow(
+      TensionError,
+    );
+    expect(() => resolveTension(vault, record.slug, { resolveAgentName, agent: "tester" })).toThrow(
+      TensionError,
+    );
   });
 
   test("a transition on an unknown slug raises a typed error", () => {
-    expect(() => confirmTension(vault, "does-not-exist", { agent: "tester" })).toThrow(
-      TensionError,
-    );
+    expect(() =>
+      confirmTension(vault, "does-not-exist", { resolveAgentName, agent: "tester" }),
+    ).toThrow(TensionError);
   });
 });
 
 describe("tensionWarningsForContextItems", () => {
   test("warns for an included subject of an unresolved tension", () => {
-    persistTension(vault, finding(), { agent: "tester" });
+    persistTension(vault, finding(), { resolveAgentName, agent: "tester" });
     const warnings = tensionWarningsForContextItems(vault, ["pref-tabs", "pref-unrelated"]);
     expect(warnings.length).toBe(1);
     expect(warnings[0]).toContain("pref-tabs");
   });
 
   test("emits nothing when no included item is a tension subject", () => {
-    persistTension(vault, finding(), { agent: "tester" });
+    persistTension(vault, finding(), { resolveAgentName, agent: "tester" });
     expect(tensionWarningsForContextItems(vault, ["pref-unrelated"]).length).toBe(0);
   });
 
   test("emits nothing for a dismissed or resolved tension", () => {
-    const { record } = persistTension(vault, finding(), { agent: "tester" });
-    dismissTension(vault, record.slug, { agent: "tester" });
+    const { record } = persistTension(vault, finding(), { resolveAgentName, agent: "tester" });
+    dismissTension(vault, record.slug, { resolveAgentName, agent: "tester" });
     expect(tensionWarningsForContextItems(vault, ["pref-tabs", "pref-spaces"]).length).toBe(0);
   });
 });

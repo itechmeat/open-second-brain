@@ -17,7 +17,16 @@ import { Database } from "bun:sqlite";
 import { existsSync } from "node:fs";
 import { closeDatabase } from "../sqlite-close.ts";
 
-export type LinkConstraintMap = Readonly<Record<string, ReadonlyArray<string>>>;
+// The pack's constraint map, the decision whether one edge may
+// materialize and the record shape the lint reads back are facts of the
+// schema pack (`../brain/schema-pack.ts`), which the schema lint of the
+// claims reads without importing the search lane; re-exported here by name.
+export {
+  linkConstraintAllows,
+  type BlockedRelationRow,
+  type LinkConstraintMap,
+} from "../brain/schema-pack.ts";
+import type { BlockedRelationRow } from "../brain/schema-pack.ts";
 
 /** One typed edge whose endpoints violate the declared constraints. */
 export interface LinkConstraintViolation {
@@ -28,33 +37,6 @@ export interface LinkConstraintViolation {
   readonly targetType: string;
   /** The pairs the schema pack declares for this relation. */
   readonly declared: ReadonlyArray<string>;
-}
-
-/**
- * Decide whether one typed edge may materialize. Fail-open on missing
- * information: a relation without declared constraints, or an endpoint
- * whose page type is unknown (no `type:` frontmatter, or the document
- * predates the `page_type` column), cannot be evaluated and passes.
- */
-export function linkConstraintAllows(
-  constraints: LinkConstraintMap,
-  relation: string,
-  sourceType: string | null,
-  targetType: string | null,
-): boolean {
-  const declared = constraints[relation];
-  if (declared === undefined || declared.length === 0) return true;
-  if (sourceType === null || targetType === null) return true;
-  return declared.includes(`${sourceType}->${targetType}`);
-}
-
-/** One blocked edge as the lint surface reads it back from the index. */
-export interface BlockedRelationRow {
-  readonly relation: string;
-  readonly sourcePath: string;
-  readonly targetPath: string;
-  readonly sourceType: string | null;
-  readonly targetType: string | null;
 }
 
 /**

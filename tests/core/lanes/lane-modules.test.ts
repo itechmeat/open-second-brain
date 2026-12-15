@@ -143,6 +143,7 @@ import {
 } from "../../../src/core/store/lane-pages.ts";
 import { LANE_MODES, makeLaneEnv, type LaneEnv } from "./fixtures/lane-env.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { resolveAgentName } from "../../../src/core/config.ts";
 
 let lane: LaneEnv | null = null;
 afterEach(() => {
@@ -231,9 +232,9 @@ describe.each(LANE_MODES)("record lanes (%s)", (mode) => {
         bQuote: "Never use tabs.",
         action: "ask_user",
       },
-      { agent: "tester", now: NOW },
+      { resolveAgentName, agent: "tester", now: NOW },
     );
-    confirmTension(vault, record.slug, { agent: "tester", now: NOW });
+    confirmTension(vault, record.slug, { resolveAgentName, agent: "tester", now: NOW });
     expect(showTension(vault, record.slug)?.status).toBe("confirmed");
     expect(listTensions(vault).map((t) => t.slug)).toEqual([record.slug]);
     expectStoreOnly(lane, before, "tensions");
@@ -275,7 +276,7 @@ describe.each(LANE_MODES)("record lanes (%s)", (mode) => {
           bQuote: "Never use tabs.",
           action: "ask_user",
         },
-        { agent: "tester", now: NOW },
+        { resolveAgentName, agent: "tester", now: NOW },
       ),
     );
     const shared = () =>
@@ -283,7 +284,7 @@ describe.each(LANE_MODES)("record lanes (%s)", (mode) => {
         .flatMap((shard) => shard.all)
         .filter((r) => JSON.stringify(r).includes(record.slug));
     expect(shared()).toEqual([]);
-    confirmTension(vault, record.slug, { agent: "tester", now: NOW });
+    confirmTension(vault, record.slug, { resolveAgentName, agent: "tester", now: NOW });
     expect(shared()).toEqual([]);
     expect(showTension(vault, record.slug)?.status).toBe("confirmed");
   });

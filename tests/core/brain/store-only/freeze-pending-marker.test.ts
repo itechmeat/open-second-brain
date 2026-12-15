@@ -13,6 +13,8 @@ import { dirname, join } from "node:path";
 import { assertLifecycleWrite } from "../../../../src/core/brain/lifecycle/memory-target.ts";
 import { storeCommit } from "../../../../src/core/brain/policy/settings-store-commit.ts";
 import { applySchemaMutationsToStore } from "../../../../src/core/brain/schema-mutate-store.ts";
+import { resolveAgentName } from "../../../../src/core/config.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import {
   resetFreezeMarkerCache,
   VaultFrozenError,
@@ -270,6 +272,8 @@ describe("the content writers above the door settle a backup-only marker and ref
     let caught: unknown;
     try {
       await applySchemaMutationsToStore(p.e.vault, [], {
+        resolveAgentName: () => resolveAgentName(),
+        platformDirsEnv: () => processDirsEnv(),
         actor: "@operator",
         now: new Date("2026-11-06T10:05:00Z"),
         next: (current) => current,

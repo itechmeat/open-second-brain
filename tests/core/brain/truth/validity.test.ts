@@ -26,6 +26,7 @@ import {
 import type { ClaimEvent } from "../../../../src/core/brain/truth/types.ts";
 import { appendClaimEvent } from "../../../../src/core/brain/truth/store.ts";
 import { withDeviceId } from "../../../helpers/device-id.ts";
+import { resolveDeviceId } from "../../../../src/core/config.ts";
 
 function claim(over: Partial<ClaimEvent> = {}): ClaimEvent {
   return {
@@ -245,7 +246,9 @@ describe("ingest window defaults (appendClaimEvent)", () => {
   }
 
   function firstLine(): string {
-    const shard = withDeviceId("", () => appendClaimEvent(vault, STANDUP_CLAIM)).path;
+    const shard = withDeviceId("", () =>
+      appendClaimEvent(vault, STANDUP_CLAIM, { resolveDeviceId }),
+    ).path;
     return readFileSync(shard, "utf8").trim();
   }
 
@@ -269,7 +272,11 @@ describe("ingest window defaults (appendClaimEvent)", () => {
   test("an extensionless wikilink source resolves through the .md variant", () => {
     writeSource("Brain/notes/standup.md", "valid_from: 2026-01-01\n");
     const written = withDeviceId("", () =>
-      appendClaimEvent(vault, { ...STANDUP_CLAIM, source: "[[Brain/notes/standup]]" }),
+      appendClaimEvent(
+        vault,
+        { ...STANDUP_CLAIM, source: "[[Brain/notes/standup]]" },
+        { resolveDeviceId },
+      ),
     );
     expect(written.event.validFrom).toBe("2026-01-01");
     expect(written.event.validUntil).toBeUndefined();
@@ -284,7 +291,11 @@ describe("ingest window defaults (appendClaimEvent)", () => {
     mkdirSync(join(vault, "Brain", "notes", "standup"), { recursive: true });
     writeSource("Brain/notes/standup.md", "valid_from: 2026-01-01\n");
     const written = withDeviceId("", () =>
-      appendClaimEvent(vault, { ...STANDUP_CLAIM, source: "[[Brain/notes/standup]]" }),
+      appendClaimEvent(
+        vault,
+        { ...STANDUP_CLAIM, source: "[[Brain/notes/standup]]" },
+        { resolveDeviceId },
+      ),
     );
     expect(written.event.validFrom).toBe("2026-01-01");
     expect(written.event.validUntil).toBeUndefined();
@@ -293,7 +304,7 @@ describe("ingest window defaults (appendClaimEvent)", () => {
   test("an explicit window wins outright over the source record's window", () => {
     writeSource("Brain/notes/standup.md", "valid_from: 2026-01-01\nvalid_until: 2026-06-30\n");
     const written = withDeviceId("", () =>
-      appendClaimEvent(vault, { ...STANDUP_CLAIM, validFrom: "2026-02-01" }),
+      appendClaimEvent(vault, { ...STANDUP_CLAIM, validFrom: "2026-02-01" }, { resolveDeviceId }),
     );
     expect(written.event.validFrom).toBe("2026-02-01");
     // Explicit from + no explicit until: the source's until still fills
@@ -326,7 +337,11 @@ describe("ingest window defaults (appendClaimEvent)", () => {
 
   test("a source traversal escape is treated as an unreadable source", () => {
     const written = withDeviceId("", () =>
-      appendClaimEvent(vault, { ...STANDUP_CLAIM, source: "../../outside-vault" }),
+      appendClaimEvent(
+        vault,
+        { ...STANDUP_CLAIM, source: "../../outside-vault" },
+        { resolveDeviceId },
+      ),
     );
     expect(written.event.validFrom).toBeUndefined();
     expect(written.event.validUntil).toBeUndefined();
@@ -339,7 +354,7 @@ describe("ingest window defaults (appendClaimEvent)", () => {
     // distinguishing withheld from absent.
     writeSource("Brain/notes/standup.md", "valid_from: 2026-01-01\nvalid_until: 2026-06-30\n");
     const written = withDeviceId("", () =>
-      appendClaimEvent(vault, STANDUP_CLAIM, { readableSource: () => false }),
+      appendClaimEvent(vault, STANDUP_CLAIM, { resolveDeviceId, readableSource: () => false }),
     );
     expect(readFileSync(written.path, "utf8").trim()).toBe(
       '{"v":1,"ts":"2026-06-01T10:00:00Z","agent":"claude-dev-agent","entity":"alice mason","aspect":"employer","value":"Google","valueKind":"text","source":"[[Brain/notes/standup.md]]"}',
@@ -350,6 +365,7 @@ describe("ingest window defaults (appendClaimEvent)", () => {
     writeSource("Brain/notes/standup.md", "valid_from: 2026-01-01\n");
     const written = withDeviceId("", () =>
       appendClaimEvent(vault, STANDUP_CLAIM, {
+        resolveDeviceId,
         readableSource: (rel) => rel === "Brain/notes/standup.md",
       }),
     );

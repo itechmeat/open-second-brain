@@ -27,28 +27,15 @@
 
 import { clamp01 } from "../math.ts";
 import type { BrainSearchResult } from "./search-result.ts";
+import type { RankAdjustExclusion, RankAdjustVerdict } from "../brain/trust/rank-verdict.ts";
 
-/** A per-candidate verdict returned by a {@link RankAdjuster}. */
-export type RankAdjustVerdict =
-  | { readonly kind: "keep" }
-  | { readonly kind: "multiply"; readonly factor: number; readonly reason: string }
-  | { readonly kind: "exclude"; readonly reason: string };
-
-/** Keep the candidate unchanged. */
-export function keepVerdict(): RankAdjustVerdict {
-  return KEEP;
-}
-const KEEP: RankAdjustVerdict = Object.freeze({ kind: "keep" });
-
-/** Scale the candidate's score by `factor`, tagging it with `reason`. */
-export function multiplyVerdict(factor: number, reason: string): RankAdjustVerdict {
-  return Object.freeze({ kind: "multiply", factor, reason });
-}
-
-/** Drop the candidate from the pool, recording `reason`. */
-export function excludeVerdict(reason: string): RankAdjustVerdict {
-  return Object.freeze({ kind: "exclude", reason });
-}
+export {
+  excludeVerdict,
+  keepVerdict,
+  multiplyVerdict,
+  type RankAdjustExclusion,
+  type RankAdjustVerdict,
+} from "../brain/trust/rank-verdict.ts";
 
 /**
  * One registered adjuster. `name` namespaces the reasons it emits so a
@@ -58,14 +45,6 @@ export function excludeVerdict(reason: string): RankAdjustVerdict {
 export interface RankAdjuster {
   readonly name: string;
   adjust(result: BrainSearchResult): RankAdjustVerdict;
-}
-
-/** A candidate the sink removed, with the namespaced reasons why. */
-export interface RankAdjustExclusion {
-  readonly documentId: number;
-  readonly chunkId: number;
-  readonly path: string;
-  readonly reasons: ReadonlyArray<string>;
 }
 
 /** The sink's output: surviving results plus the recorded exclusions. */

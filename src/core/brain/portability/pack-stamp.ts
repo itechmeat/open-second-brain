@@ -17,8 +17,11 @@
  * pulling the portability graph into its import closure.
  */
 
-/** Frontmatter key carrying the stamp on installed preferences and pages. */
-export const KNOWLEDGE_PACK_FIELD = "knowledge_pack";
+export {
+  KNOWLEDGE_PACK_FIELD,
+  parseKnowledgePackStamp,
+  type KnowledgePackStamp,
+} from "../trust/pack-stamp-read.ts";
 
 /**
  * Frontmatter key carrying a staged page's content fingerprint as the
@@ -38,14 +41,6 @@ export const KNOWLEDGE_PACK_NAME_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 /** Hex characters of the integrity digest carried in the stamp. */
 export const KNOWLEDGE_PACK_STAMP_DIGEST_CHARS = 12;
 
-const STAMP_RE = /^([a-z0-9][a-z0-9._-]{0,63})@([0-9a-f]{12})$/;
-
-export interface KnowledgePackStamp {
-  readonly name: string;
-  /** First {@link KNOWLEDGE_PACK_STAMP_DIGEST_CHARS} hex chars of the digest. */
-  readonly digest: string;
-}
-
 export function isKnowledgePackName(value: string): boolean {
   return KNOWLEDGE_PACK_NAME_RE.test(value);
 }
@@ -53,11 +48,4 @@ export function isKnowledgePackName(value: string): boolean {
 /** Render the stamp for a pack name and its full integrity digest. */
 export function formatKnowledgePackStamp(name: string, digest: string): string {
   return `${name}@${digest.slice(0, KNOWLEDGE_PACK_STAMP_DIGEST_CHARS)}`;
-}
-
-/** Parse a frontmatter value into a stamp, or `null` when it is not one. */
-export function parseKnowledgePackStamp(value: unknown): KnowledgePackStamp | null {
-  if (typeof value !== "string") return null;
-  const m = STAMP_RE.exec(value.trim());
-  return m ? { name: m[1]!, digest: m[2]! } : null;
 }

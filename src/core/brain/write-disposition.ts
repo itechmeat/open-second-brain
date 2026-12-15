@@ -26,10 +26,10 @@ import { defaultConfigPath, discoverConfig, resolveAgentName } from "../config.t
 import { loadPermissionsDocumentFor } from "./permissions/document-source.ts";
 import type { PermissionAction } from "./permissions/document.ts";
 import { appendDecisionLedger } from "./permissions/ledger.ts";
-import type { PermissionDecision, PermissionSubject } from "./permissions/resolve.ts";
-import type { WriteSubject } from "./receipts/types.ts";
+import type { PermissionDecision } from "./permissions/resolve.ts";
+import { substrateSubject, type WriteSubject } from "./receipts/types.ts";
 
-export type { WriteSubject } from "./receipts/types.ts";
+export { substrateSubject, type WriteSubject } from "./receipts/types.ts";
 import { resolvePermission } from "./permissions/resolve.ts";
 import { WRITE_REFUSAL_NEXT_COMMAND } from "./write-refusal-exit.ts";
 import {
@@ -133,20 +133,6 @@ export class WriteRefusedError extends Error {
 }
 
 // ----- Dispositions ---------------------------------------------------------
-
-/**
- * The subject {@link resolvePermission} answers: {@link WriteSubject}
- * narrowed to the substrate's closed `via` vocabulary. A shared-key
- * credential IS the operator master credential, so that is the spelling
- * the substrate sees; the ledger row still records the request's own
- * `via` verbatim.
- */
-export function substrateSubject(subject: WriteSubject): PermissionSubject {
-  return {
-    agent: subject.agent,
-    via: subject.via === "shared-key" ? "operator" : subject.via,
-  };
-}
 
 /** How one write should proceed, with the rule that decided it. */
 export interface WriteDisposition {

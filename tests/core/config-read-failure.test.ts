@@ -370,7 +370,9 @@ describe("identity resolution refuses rather than minting a new identity", () =>
     () => {
       const path = brokenConfig();
       try {
-        expect(() => claimShardPath(join(tmp, "vault"), path)).toThrow(ConfigReadError);
+        expect(() => claimShardPath(join(tmp, "vault"), resolveDeviceId, path)).toThrow(
+          ConfigReadError,
+        );
       } finally {
         chmodSync(path, 0o600);
       }

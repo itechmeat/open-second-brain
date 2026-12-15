@@ -51,6 +51,10 @@ import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { changedPaths, treeEntries, digestVaultTree } from "../../helpers/vault-digest.ts";
 import { runCli } from "../../helpers/run-cli.ts";
+import { memoryPageExists } from "../../../src/core/brain/memory-pages.ts";
+
+// The premise read and the preference write the caller supplies (`DeriveFactHost`).
+const DERIVE_FACT_HOST = { memoryPageExists, writePreference };
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -161,7 +165,7 @@ function writeThroughEveryCoreWriter(vault: string): void {
       level: "deduced",
       premises: ["pref-premise"],
     },
-    { now: NOW },
+    { host: DERIVE_FACT_HOST, now: NOW },
   );
   writePreference(vault, { ...prefInput("merge-keep"), topic: "merge" });
   writePreference(vault, { ...prefInput("merge-drop"), topic: "merge" });

@@ -893,6 +893,16 @@ export interface DreamOpenQuestion {
   readonly reason: string;
 }
 
+/**
+ * Structured non-fatal warning emitted alongside a dream summary. The
+ * dream pass still completes when warnings are present; callers
+ * (CLI / MCP) decide whether to surface them.
+ */
+export interface DreamWarning {
+  readonly code: string;
+  readonly message: string;
+}
+
 // ----- File-frontmatter shapes ----------------------------------------------
 
 /**

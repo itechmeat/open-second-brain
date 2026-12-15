@@ -4,7 +4,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -12,6 +12,7 @@ import { runCli } from "../helpers/run-cli.ts";
 import { persistTension } from "../../src/core/brain/tensions.ts";
 import type { NoteContradictionFinding } from "../../src/core/brain/policy/stance.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { resolveAgentName } from "../../src/core/config.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -49,7 +50,7 @@ function seed(): string {
     bQuote: "Never use tabs.",
     action: "ask_user",
   };
-  return persistTension(vault, finding, { agent: "tester" }).record.slug;
+  return persistTension(vault, finding, { resolveAgentName, agent: "tester" }).record.slug;
 }
 
 describe("o2b brain tension detect", () => {
@@ -88,6 +89,59 @@ describe("o2b brain tension detect", () => {
     );
     expect(r.returncode).toBe(2);
     expect(r.stderr).toContain("--jaccard must be a number in (0, 1]");
+  });
+});
+
+function brainText(): string {
+  const out: string[] = [];
+  const walk = (dir: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else if (entry.name.endsWith(".md")) out.push(readFileSync(path, "utf8"));
+    }
+  };
+  walk(join(vault, "Brain"));
+  return out.join("\n");
+}
+
+describe("o2b brain tension resolves the acting agent from the configuration", () => {
+  // The command supplies the host's agent resolver: a detect and a
+  // transition run without --agent record the agent the config names.
+
+  test("detect and confirm without --agent record the configured agent", async () => {
+    writeFileSync(configPath, `vault: ${vault}\nagent_name: config-agent\n`, "utf8");
+    writeFileSync(
+      join(vault, "Brain", "_brain.yaml"),
+      "schema_version: 1\nnotes:\n  read_paths:\n    - Notes\n",
+      "utf8",
+    );
+    mkdirSync(join(vault, "Notes"), { recursive: true });
+    writeFileSync(
+      join(vault, "Notes", "tabs.md"),
+      "---\nid: note-tabs\n---\nAlways use tabs for indentation in source files.\n",
+      "utf8",
+    );
+    writeFileSync(
+      join(vault, "Notes", "spaces.md"),
+      "---\nid: note-spaces\n---\nNever use tabs for indentation in source files.\n",
+      "utf8",
+    );
+    const detected = await runCli(
+      ["brain", "tension", "detect", "--config", configPath, "--json"],
+      { env },
+    );
+    expect(detected.returncode).toBe(0);
+    expect(brainText()).toContain('agent: "config-agent"');
+    const slug = seed();
+    const before = brainText().split("config-agent").length;
+    const confirmed = await runCli(
+      ["brain", "tension", "confirm", slug, "--config", configPath, "--json"],
+      { env },
+    );
+    expect(confirmed.returncode).toBe(0);
+    // The transition's log event names the configured agent once more.
+    expect(brainText().split("config-agent").length).toBe(before + 1);
   });
 });
 

@@ -396,6 +396,7 @@ describe("the two pre-existing call sites return byte-identical payloads", () =>
     );
 
     const result = pruneEntityLabels(vault, {
+      withDestructiveSnapshot,
       confirm: true,
       now: NOW,
       denylist: new Set<string>(),

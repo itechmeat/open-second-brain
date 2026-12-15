@@ -269,7 +269,9 @@
         "core/brain/most-applied.ts",
         "core/brain/extract-signals*.ts",
         "core/brain/retention.ts",
-        "core/brain/shared-namespace.ts"
+        "core/brain/shared-namespace.ts",
+        "core/brain/memory-page*.ts",
+        "core/brain/commitment.ts"
       ],
       "hypothesis": true,
       "allow": [
@@ -309,7 +311,6 @@
         "core/brain/inline*.ts",
         "core/brain/marker-*.ts",
         "core/brain/frontmatter-tiers.ts",
-        "core/brain/memory-page*.ts",
         "core/brain/templates.ts",
         "core/brain/store-record-visibility.ts"
       ],
@@ -546,7 +547,6 @@
       "groups": [
         "core/brain/obligation*.ts",
         "core/brain/pledge*.ts",
-        "core/brain/commitment.ts",
         "core/brain/intentions.ts",
         "core/brain/recurrence.ts",
         "core/brain/counterparty-brief.ts",
@@ -928,6 +928,7 @@
         "core/machine",
         "core/paths",
         "core/project-history",
+        "core/rules",
         "core/search",
         "core/sources",
         "core/store-engine",

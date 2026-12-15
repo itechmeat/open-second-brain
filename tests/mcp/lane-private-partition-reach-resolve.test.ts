@@ -36,6 +36,7 @@ import {
   REGION,
 } from "./lane-private-partition-reach-writes-fixture.ts";
 import { dropPrivateEvents } from "./lane-private-partition-reach-store-fixture.ts";
+import { resolveAgentName } from "../../src/core/config.ts";
 
 let lane: LaneEnv | null = null;
 afterEach(() => {
@@ -129,7 +130,7 @@ describe("private-partition lane entries are withheld below local reach: one res
         bQuote: "another quote",
         action: "ask_user",
       },
-      { now: NOW },
+      { resolveAgentName, now: NOW },
     ).record;
     const bare = String(hidden.id);
     expect(bare).not.toBe("");

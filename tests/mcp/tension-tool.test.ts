@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -7,6 +7,7 @@ import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/inde
 import { buildToolTable } from "../../src/mcp/tools.ts";
 import { persistTension } from "../../src/core/brain/tensions.ts";
 import type { NoteContradictionFinding } from "../../src/core/brain/policy/stance.ts";
+import { resolveAgentName } from "../../src/core/config.ts";
 
 let vault: string;
 
@@ -62,7 +63,7 @@ function seed(): string {
     bQuote: "Never use tabs.",
     action: "ask_user",
   };
-  return persistTension(vault, finding, { agent: "tester" }).record.slug;
+  return persistTension(vault, finding, { resolveAgentName, agent: "tester" }).record.slug;
 }
 
 describe("brain_tension tool", () => {
@@ -129,5 +130,60 @@ describe("brain_tension tool", () => {
     await call(server, { action: "dismiss", slug });
     const bad = await call(server, { action: "confirm", slug });
     expect(bad.error).toBeDefined();
+  });
+});
+
+function brainText(): string {
+  const out: string[] = [];
+  const walk = (dir: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else if (entry.name.endsWith(".md")) out.push(readFileSync(path, "utf8"));
+    }
+  };
+  walk(join(vault, "Brain"));
+  return out.join("\n");
+}
+
+describe("brain_tension resolves the acting agent from the host", () => {
+  // The tool supplies the host's agent resolver: a detect and a transition
+  // run without an agent argument record the agent the environment names.
+
+  test("detect and confirm without an agent record the host's agent", async () => {
+    writeFileSync(
+      join(vault, "Brain", "_brain.yaml"),
+      "schema_version: 1\nnotes:\n  read_paths:\n    - Notes\n",
+      "utf8",
+    );
+    mkdirSync(join(vault, "Notes"), { recursive: true });
+    writeFileSync(
+      join(vault, "Notes", "tabs.md"),
+      "---\nid: note-tabs\n---\nAlways use tabs for indentation in source files.\n",
+      "utf8",
+    );
+    writeFileSync(
+      join(vault, "Notes", "spaces.md"),
+      "---\nid: note-spaces\n---\nNever use tabs for indentation in source files.\n",
+      "utf8",
+    );
+    const previous = process.env["VAULT_AGENT_NAME"];
+    process.env["VAULT_AGENT_NAME"] = "host-agent";
+    try {
+      const server = new MCPServer({ vault, configPath: null });
+      await initialize(server);
+      const detected = payload(await call(server, { action: "detect" }));
+      expect(detected["created"]).toBe(1);
+      expect(brainText()).toContain('agent: "host-agent"');
+      const slug = seed();
+      const before = brainText().split("host-agent").length;
+      const confirmed = payload(await call(server, { action: "confirm", slug }));
+      expect(confirmed["status"]).toBe("confirmed");
+      // The transition's log event names the host's agent once more.
+      expect(brainText().split("host-agent").length).toBe(before + 1);
+    } finally {
+      if (previous === undefined) delete process.env["VAULT_AGENT_NAME"];
+      else process.env["VAULT_AGENT_NAME"] = previous;
+    }
   });
 });

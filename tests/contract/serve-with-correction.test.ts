@@ -25,6 +25,16 @@ import { correct } from "../../src/core/brain/lifecycle/correction.ts";
 import { appendClaimEvent, readClaimEvents } from "../../src/core/brain/truth/store.ts";
 import { computeTruthStateWithConflicts } from "../../src/core/brain/truth/conflicts.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
+import { resolveDeviceId } from "../../src/core/config.ts";
+import { storeRecordPages } from "../../src/core/brain/memory-pages.ts";
+import { LIFECYCLE_HOST } from "../helpers/lifecycle-host.ts";
+
+// The store pages the claim graph is built from, as the command that
+// builds it supplies them (`ClaimGraphStorePages`).
+const claimGraphStorePages = (vault: string) => storeRecordPages(vault, { signalStates: "all" });
+
+// The reads the correction command supplies (`CorrectionHost`).
+const CORRECTION_HOST = { ...LIFECYCLE_HOST, claimGraphStorePages, resolveDeviceId };
 
 const NOW = new Date("2026-06-15T12:00:00Z");
 const CORRECTION_TS = "2026-06-15T12:00:00Z";
@@ -105,12 +115,13 @@ function seedPair(): void {
       validFrom: "2026-05-02T00:00:00Z",
       validUntil: "2026-06-10T00:00:00Z",
     },
-    { configPath },
+    { resolveDeviceId, configPath },
   );
 }
 
 function applyCorrection(overrides: { flatlyWrong?: boolean }): ReturnType<typeof correct> {
   return correct({
+    host: CORRECTION_HOST,
     vault,
     configPath,
     target: TARGET,

@@ -41,6 +41,7 @@ import { loadNotesConfigSafe } from "../policy.ts";
 import { loadVaultMap, resolveTokens } from "../portability/role-tokens.ts";
 import { matchScope, mayDescend, resolveVaultScope } from "../../vault-scope/index.ts";
 import { pathCovers, type VaultScopeRules } from "../../vault-scope/defaults.ts";
+import type { TensionNoteWalk } from "../tensions.ts";
 
 /** One markdown file discovered by {@link walkMarkdownFiles}. */
 export interface NoteWalkFile {
@@ -192,3 +193,18 @@ export function* walkMarkdownFiles(
     }
   }
 }
+
+/**
+ * The note walk the tension scans read (`TensionNoteWalk` of
+ * `../tensions.ts`): the roots of {@link resolveNoteRoots} and the files
+ * {@link walkMarkdownFiles} yields under the rules of
+ * {@link buildNoteWalkRules}, built when the walk is asked for.
+ */
+export const TENSION_NOTE_WALK: TensionNoteWalk = Object.freeze({
+  roots: (vault: string, paths?: ReadonlyArray<string>) => resolveNoteRoots(vault, paths),
+  files: (
+    vault: string,
+    roots: ReadonlyArray<string>,
+    opts?: { readonly maxFileSizeBytes?: number },
+  ) => walkMarkdownFiles(vault, roots, buildNoteWalkRules(vault), opts),
+});

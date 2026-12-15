@@ -29,6 +29,16 @@ import { search } from "../../src/core/search/search.ts";
 import { Store } from "../../src/core/search/store.ts";
 import { makeConfig } from "../helpers/search-fixtures.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { refuseDocumentDeny } from "../../src/core/brain/write-disposition.ts";
+import { resolveAgentName } from "../../src/core/config.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+
+// The deny consult and the host reads the schema command supplies (`SchemaMutationHost`).
+const SCHEMA_MUTATION_HOST = {
+  refuseDocumentDeny,
+  resolveAgentName: () => resolveAgentName(),
+  platformDirsEnv: () => processDirsEnv(),
+};
 
 /** Schema tokens used by the cases below. */
 const DEPENDS_ON = "depends_on";
@@ -68,7 +78,7 @@ test("the suite composes end to end on one vault", async () => {
         description: "reading status, e.g. queued or finished",
       },
     ],
-    { actor: "e2e", now: NOW },
+    { host: SCHEMA_MUTATION_HOST, actor: "e2e", now: NOW },
   );
   const pack = loadSchemaPack(vault);
   expect(pack.labels["priority"]).toEqual(["low", "high"]);

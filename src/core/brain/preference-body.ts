@@ -11,7 +11,7 @@
 
 import type { FrontmatterMap } from "../types.ts";
 import { pageText, PREFERENCE_TEXT_FIELD } from "./preference-store.ts";
-import { fencedLineMask } from "./source-links.ts";
+import { fencedLineMask } from "../text/index.ts";
 import type { BrainEvidenceSummary } from "./types.ts";
 
 /** What {@link renderPreferenceBody} renders a body from. */

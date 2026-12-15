@@ -38,7 +38,7 @@ import { mergePreferences } from "../merge.ts";
 import { brainDirsForWrite } from "../paths.ts";
 import { archivePage, executeRecompile, planRecompile } from "../recompile.ts";
 import { LaneEntryWithheldError } from "../../store/lane-reach-guard.ts";
-import { appendClaimEvent } from "../truth/store.ts";
+import { appendClaimEvent, type ResolveClaimDeviceId } from "../truth/store.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import type { WriteSubject } from "../write-disposition.ts";
 import { assertHygieneActionAtReach } from "./members-at-reach.ts";
@@ -60,6 +60,12 @@ export interface HygieneApplyOptions {
   readonly subject?: WriteSubject;
   /** The configuration the store is read with (the reach check of each action). */
   readonly configPath?: string;
+  /**
+   * The read of this device's id a `supersede` executor appends its claim
+   * with (`ResolveClaimDeviceId` of `../truth/store.ts`), supplied by the
+   * command that applies the plan.
+   */
+  readonly resolveDeviceId: ResolveClaimDeviceId;
 }
 
 export interface HygieneAppliedAction {
@@ -115,14 +121,18 @@ async function executeFinding(
       if (typeof winner !== "string" || winner.length === 0 || separator <= 0) {
         throw new Error("supersede finding lacks a resolver winner or a valid entity#aspect slot");
       }
-      appendClaimEvent(vault, {
-        ts: opts.now.toISOString(),
-        agent: opts.agent,
-        entity: slot.slice(0, separator),
-        aspect: slot.slice(separator + 1),
-        value: winner,
-        source: "[[hygiene-resolver]]",
-      });
+      appendClaimEvent(
+        vault,
+        {
+          ts: opts.now.toISOString(),
+          agent: opts.agent,
+          entity: slot.slice(0, separator),
+          aspect: slot.slice(separator + 1),
+          value: winner,
+          source: "[[hygiene-resolver]]",
+        },
+        { resolveDeviceId: opts.resolveDeviceId },
+      );
       return Object.freeze({
         finding_id: finding.id,
         action: "supersede",
@@ -225,6 +235,9 @@ export async function applyHygienePlan(
   plan: HygienePlan,
   opts: HygieneApplyOptions,
 ): Promise<HygieneApplyResult> {
+  if (typeof opts?.resolveDeviceId !== "function") {
+    throw new TypeError("applyHygienePlan: the read of this device's id is required");
+  }
   const dryRun = opts.dryRun === true;
   // Vault-identity write guard (context-integrity-gates, Unit J), placed
   // per the one rule the three appliers now share: at the entry point,

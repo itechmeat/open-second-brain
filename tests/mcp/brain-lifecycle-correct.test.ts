@@ -27,6 +27,7 @@ import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/graph/visibility.ts
 import { cmdBrainLifecycle } from "../../src/cli/brain/verbs/lifecycle.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
+import { resolveDeviceId } from "../../src/core/config.ts";
 
 // A test of the reach fixture points the config at its own temp root,
 // which its teardown removes: the value is put back after every test, so
@@ -132,14 +133,18 @@ function seedPair(): { target: string; successor: string } {
       "",
     ].join("\n"),
   );
-  appendClaimEvent(vault, {
-    ts: "2026-05-02T00:00:00Z",
-    agent: "tester",
-    entity: "deploy timeout",
-    aspect: "limit",
-    value: "30s",
-    source: "[[Brain/preferences/pref-old.md]]",
-  });
+  appendClaimEvent(
+    vault,
+    {
+      ts: "2026-05-02T00:00:00Z",
+      agent: "tester",
+      entity: "deploy timeout",
+      aspect: "limit",
+      value: "30s",
+      source: "[[Brain/preferences/pref-old.md]]",
+    },
+    { resolveDeviceId },
+  );
   return { target, successor };
 }
 
@@ -529,5 +534,71 @@ describe("o2b brain lifecycle correct", () => {
   test("the correct verb requires a target", async () => {
     const exit = await cmdBrainLifecycle(["correct", "--config", configPath]);
     expect(exit).toBe(2);
+  });
+});
+
+const shard = (): string => join(vault, "Brain", "truth", "claims.laptop-7.jsonl");
+
+async function withDevice<T>(run: () => Promise<T>): Promise<T> {
+  const previous = process.env["O2B_DEVICE_ID"];
+  process.env["O2B_DEVICE_ID"] = "laptop-7";
+  try {
+    return await run();
+  } finally {
+    if (previous === undefined) delete process.env["O2B_DEVICE_ID"];
+    else process.env["O2B_DEVICE_ID"] = previous;
+  }
+}
+
+describe("correct appends the corrected claim to this device's shard", () => {
+  // Both entries supply the read of this device's id to the correction:
+  // the corrected claim lands in the shard named for the device the
+  // environment names.
+
+  test("brain_lifecycle correct", async () => {
+    const { target } = seedPair();
+    const res = await withDevice(async () => {
+      const server = new MCPServer({ vault, configPath });
+      await initialize(server);
+      return await call(server, {
+        action: "correct",
+        target,
+        value: "two minutes",
+        successor: "pref-new",
+        reason: "the timeout changed",
+        dry_run: false,
+      });
+    });
+    expect(res["dry_run"]).toBe(false);
+    expect(readFileSync(shard(), "utf8")).toContain("two minutes");
+  });
+
+  test("o2b brain lifecycle correct", async () => {
+    const { target } = seedPair();
+    const originalWrite = process.stdout.write.bind(process.stdout);
+    process.stdout.write = (): boolean => true;
+    let exit: number;
+    try {
+      exit = await withDevice(() =>
+        cmdBrainLifecycle([
+          "correct",
+          target,
+          "--value",
+          "two minutes",
+          "--successor",
+          "pref-new",
+          "--reason",
+          "the timeout changed",
+          "--apply",
+          "--config",
+          configPath,
+          "--json",
+        ]),
+      );
+    } finally {
+      process.stdout.write = originalWrite;
+    }
+    expect(exit).toBe(0);
+    expect(readFileSync(shard(), "utf8")).toContain("two minutes");
   });
 });

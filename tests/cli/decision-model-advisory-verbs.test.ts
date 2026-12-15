@@ -25,6 +25,7 @@ import { choiceReply } from "../helpers/fake-choice-decision.ts";
 import { startFakeSystemOne, type FakeSystemOne } from "../helpers/fake-decision-provider.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { resolveAgentName } from "../../src/core/config.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -65,7 +66,7 @@ beforeEach(() => {
     bQuote: "Never use tabs.",
     action: "ask_user",
   };
-  persistTension(vault, finding, { agent: "tester" });
+  persistTension(vault, finding, { resolveAgentName, agent: "tester" });
   server.requests.length = 0;
   server.setReply((req) => ({
     json: choiceReply(req, (_id, options) =>

@@ -16,8 +16,9 @@
  * core lifecycle module so the on-disk shape cannot drift.
  */
 
-import { defaultConfigPath } from "../../../core/config.ts";
+import { defaultConfigPath, resolveDeviceId } from "../../../core/config.ts";
 import { correct } from "../../../core/brain/lifecycle/correction.ts";
+import { claimGraphStorePages } from "./claims.ts";
 import { curatorSlices } from "../../../core/brain/lifecycle/curator.ts";
 import { temporalReplace } from "../../../core/brain/lifecycle/temporal-replace.ts";
 import {
@@ -26,6 +27,18 @@ import {
   tombstone,
 } from "../../../core/brain/lifecycle/tombstone.ts";
 import { normalizeFlagString, ok, okJson, parse, resolveBrainVault } from "../helpers.ts";
+import { resolveAgentName } from "../../../core/config.ts";
+import { appendDecisionChangeReceipt } from "../../../core/brain/decisions/receipts.ts";
+import { retargetWikilinks } from "../../../core/brain/page-dedup.ts";
+
+// The host operations of the lifecycle writes (`TombstoneHost` and the
+// correction's retarget pass): the configuration's agent resolver, the
+// decision-change receipt append and the wikilink retarget pass.
+const LIFECYCLE_HOST = Object.freeze({
+  resolveAgentName: (configPath?: string) => resolveAgentName(configPath),
+  appendDecisionChangeReceipt,
+  retargetWikilinks,
+});
 
 const USAGE_ERROR_EXIT = 2;
 
@@ -91,6 +104,7 @@ export async function cmdBrainLifecycle(argv: string[]): Promise<number> {
         }
         const supersededBy = normalizeFlagString(flags["superseded-by"]);
         const res = tombstone({
+          host: LIFECYCLE_HOST,
           vault,
           path,
           reason,
@@ -118,6 +132,7 @@ export async function cmdBrainLifecycle(argv: string[]): Promise<number> {
         }
         const reason = normalizeFlagString(flags["reason"]);
         const res = supersede({
+          host: LIFECYCLE_HOST,
           vault,
           predecessor,
           successor,
@@ -153,6 +168,7 @@ export async function cmdBrainLifecycle(argv: string[]): Promise<number> {
           );
         }
         const res = temporalReplace({
+          host: LIFECYCLE_HOST,
           vault,
           predecessor,
           successor,
@@ -186,6 +202,7 @@ export async function cmdBrainLifecycle(argv: string[]): Promise<number> {
         const dryRun = flags["apply"] !== true;
         const res = correct({
           vault,
+          host: { ...LIFECYCLE_HOST, claimGraphStorePages, resolveDeviceId },
           target,
           ...(value !== undefined ? { value } : {}),
           ...(successor !== undefined ? { successor } : {}),

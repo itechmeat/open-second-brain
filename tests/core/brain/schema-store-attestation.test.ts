@@ -31,6 +31,16 @@ import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { ledgerRows, partitionRecords, switchDevice } from "./store-only/fixtures.ts";
 import { sync, twoMachines, use, type Machine } from "./store-only/two-machines.ts";
+import { refuseDocumentDeny } from "../../../src/core/brain/write-disposition.ts";
+import { resolveAgentName } from "../../../src/core/config.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+
+// The deny consult and the host reads the schema command supplies (`SchemaMutationHost`).
+const SCHEMA_MUTATION_HOST = {
+  refuseDocumentDeny,
+  resolveAgentName: () => resolveAgentName(),
+  platformDirsEnv: () => processDirsEnv(),
+};
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -63,6 +73,7 @@ async function apply(
 ) {
   if ("device" in m) use(m);
   return await applySchemaAdminMutations(m.vault, mutations, {
+    host: SCHEMA_MUTATION_HOST,
     actor: "operator-ann",
     now: tick(),
     authority: "human",

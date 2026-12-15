@@ -35,6 +35,7 @@ import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../../src/core/graph/visibility
 import { intakePledges } from "../../../src/core/brain/pledge-intake.ts";
 import { holdMigrationGate, releaseMigrationGate } from "../../../src/core/migration-gate.ts";
 import { LANE_MODES, makeLaneEnv, type LaneEnv } from "./fixtures/lane-env.ts";
+import { resolveAgentName } from "../../../src/core/config.ts";
 
 let lane: LaneEnv | null = null;
 afterEach(() => {
@@ -221,9 +222,9 @@ describe("a reserved tension on a store-only machine", () => {
         bQuote: "Never use tabs.",
         action: "ask_user",
       },
-      { agent: "@t", now: NOW, visibility: [REMOTE_DENY_VISIBILITY_TOKEN] },
+      { resolveAgentName, agent: "@t", now: NOW, visibility: [REMOTE_DENY_VISIBILITY_TOKEN] },
     );
-    confirmTension(vault, record.slug, { agent: "@t", now: NOW, reason: "real" });
+    confirmTension(vault, record.slug, { resolveAgentName, agent: "@t", now: NOW, reason: "real" });
     const shared = readPartition(join(lane.env.storeRoot, "shared"))
       .flatMap((shard) => shard.all)
       .filter((r) => r.kind === "log-event" || r.kind === "lane-entry");
@@ -249,7 +250,7 @@ describe("a tension marked private by hand on a store-only machine", () => {
         bQuote: "Never use tabs.",
         action: "ask_user",
       },
-      { agent: "@t", now: NOW },
+      { resolveAgentName, agent: "@t", now: NOW },
     );
     // The operator marks the page private with the informal marker.
     const text = readLaneText(vault, record.path)!;
@@ -257,7 +258,12 @@ describe("a tension marked private by hand on a store-only machine", () => {
     const sharedBefore = readPartition(join(lane.env.storeRoot, "shared")).flatMap(
       (shard) => shard.all,
     ).length;
-    const confirmed = confirmTension(vault, record.slug, { agent: "@t", now: NOW, reason: "real" });
+    const confirmed = confirmTension(vault, record.slug, {
+      resolveAgentName,
+      agent: "@t",
+      now: NOW,
+      reason: "real",
+    });
     const sharedAfter = readPartition(join(lane.env.storeRoot, "shared")).flatMap(
       (shard) => shard.all,
     ).length;

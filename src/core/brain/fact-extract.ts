@@ -25,12 +25,10 @@
 
 import { createHash } from "node:crypto";
 
-import { writeSignal } from "./signal.ts";
 import { appendLogEvent } from "./log.ts";
 import { isoDate, isoSecond } from "./time.ts";
 import { BRAIN_LOG_EVENT_KIND, BRAIN_SIGNAL_SOURCE_TYPE } from "./types.ts";
 import { sanitiseTextField } from "../redactor.ts";
-import { classifyDurability, resolveDurabilityDenylist } from "./gates/durability.ts";
 import { resolveWriteApprovalEnabled } from "./pending.ts";
 import { loadGuardrailsConfigSafe } from "./policy.ts";
 import { brainDirsForWrite } from "./paths.ts";
@@ -198,8 +196,48 @@ export function factDedupHash(fact: Pick<ExtractedFact, "family" | "text">): str
 
 // ----- Routing ---------------------------------------------------------------
 
+/** The fields of the signal one routed fact is written as (`WriteSignalInput`). */
+export interface RoutedFactSignal {
+  readonly topic: string;
+  readonly signal: "positive";
+  readonly agent: string;
+  readonly principle: string;
+  readonly created_at: string;
+  readonly date: string;
+  readonly slug: string;
+  readonly source: ReadonlyArray<string>;
+  readonly source_type: typeof BRAIN_SIGNAL_SOURCE_TYPE.extracted;
+  readonly dedup_hash: string;
+  readonly session_ref: string;
+  readonly expiration_date?: string;
+  readonly raw?: string;
+}
+
+/**
+ * The rule lifecycle's operations the router runs a fact through: the
+ * durability gate (`classifyDurability`, and `resolveDurabilityDenylist`
+ * for the operator denylist of the default configuration) and the signal
+ * writer (`writeSignal`). The rule lifecycle is a later module, so the
+ * caller supplies them (`FACT_ROUTE_HOST` of `signal.ts`); each is called
+ * where the router called it before.
+ */
+export interface FactRouteHost {
+  readonly classifyDurability: (
+    text: string,
+    opts: { readonly denylist: ReadonlyArray<RegExp> },
+  ) => { readonly durable: boolean; readonly reason: string | null };
+  readonly resolveDurabilityDenylist: () => ReadonlyArray<RegExp>;
+  readonly writeSignal: (
+    vault: string,
+    input: RoutedFactSignal,
+    options: { readonly targetDir?: string },
+  ) => { readonly id: string; readonly path: string };
+}
+
 export interface RouteFactsInput {
   readonly facts: ReadonlyArray<ExtractedFact>;
+  /** The durability gate and the signal writer (required; see {@link FactRouteHost}). */
+  readonly host: FactRouteHost;
   readonly agent: string;
   readonly now: Date;
   /** `<path-or-session>#<turn-id>` provenance pointer. */
@@ -430,6 +468,15 @@ function unionAnchors(
  * the capture boundary; both seams pin that order with tests.
  */
 export function routeExtractedFacts(vault: string, input: RouteFactsInput): RouteFactsResult {
+  if (
+    typeof input.host?.classifyDurability !== "function" ||
+    typeof input.host.resolveDurabilityDenylist !== "function" ||
+    typeof input.host.writeSignal !== "function"
+  ) {
+    throw new TypeError(
+      "routeExtractedFacts requires the durability gate and the signal writer from the caller",
+    );
+  }
   if (input.facts.length === 0) {
     return { created: 0, withheld: 0, deduped: 0, durabilityRejected: 0, ambientWithheld: 0 };
   }
@@ -519,7 +566,7 @@ export function routeExtractedFacts(vault: string, input: RouteFactsInput): Rout
   let durabilityDenylist: ReadonlyArray<RegExp> = input.durabilityDenylist ?? [];
   if (input.durabilityDenylist === undefined && !input.dryRun) {
     try {
-      durabilityDenylist = resolveDurabilityDenylist();
+      durabilityDenylist = input.host.resolveDurabilityDenylist();
     } catch {
       durabilityDenylist = [];
     }
@@ -549,7 +596,7 @@ export function routeExtractedFacts(vault: string, input: RouteFactsInput): Rout
     }
     // Durability gate (A2): reject transient operational content before the
     // write. A rejected fact is a counted, logged skip - never a silent drop.
-    const verdict = classifyDurability(fact.text, { denylist: durabilityDenylist });
+    const verdict = input.host.classifyDurability(fact.text, { denylist: durabilityDenylist });
     if (!verdict.durable) {
       durabilityRejected++;
       if (!input.dryRun) {
@@ -593,7 +640,7 @@ export function routeExtractedFacts(vault: string, input: RouteFactsInput): Rout
     const anchors = unionAnchors(input.linkDerivedEntityIds, entityAnchors(anchorables, fact.text));
     const topic = `fact-${fact.family}`;
     try {
-      const result = writeSignal(
+      const result = input.host.writeSignal(
         vault,
         {
           topic,

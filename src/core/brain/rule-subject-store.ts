@@ -27,7 +27,7 @@ import { configuredStore } from "../store/read/store-entities.ts";
 import type { StoreInspection } from "../store/store-open.ts";
 import { routeWrite } from "../store/store-write.ts";
 import type { DualWriteRecord } from "../store/dual-write.ts";
-import { REPAIR_UNDO_KIND } from "../repairs/records.ts";
+import { REPAIR_UNDO_KIND } from "../store/repair-records.ts";
 import { subjectPlacement, type SubjectPlacement } from "./rule-subject-place.ts";
 import {
   foldRuleSubjects,

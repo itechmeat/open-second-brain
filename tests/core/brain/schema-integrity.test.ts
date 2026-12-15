@@ -25,6 +25,16 @@ import {
 import { applySchemaMutations } from "../../../src/core/brain/schema-mutate.ts";
 import { parseSchemaPack, readSchemaPackSource } from "../../../src/core/brain/schema-pack.ts";
 import { useUnshardedLegacyLog } from "../../helpers/device-id.ts";
+import { refuseDocumentDeny } from "../../../src/core/brain/write-disposition.ts";
+import { resolveAgentName } from "../../../src/core/config.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+
+// The deny consult and the host reads the schema command supplies (`SchemaMutationHost`).
+const SCHEMA_MUTATION_HOST = {
+  refuseDocumentDeny,
+  resolveAgentName: () => resolveAgentName(),
+  platformDirsEnv: () => processDirsEnv(),
+};
 
 // The legacy day log and ledgers are read under their un-sharded names.
 useUnshardedLegacyLog();
@@ -63,6 +73,7 @@ function writeConfig(text: string): void {
 /** Apply one harmless mutation so the vault carries a recorded expectation. */
 async function seal(): Promise<void> {
   await applySchemaMutations(vault, [{ op: "add_link_type", token: SUPPORTS }], {
+    host: SCHEMA_MUTATION_HOST,
     actor: "tester",
   });
 }
@@ -135,6 +146,7 @@ describe("assessSchemaPackIntegrity", () => {
 
   test("the apply result carries the digest that was recorded", async () => {
     const applied = await applySchemaMutations(vault, [{ op: "add_link_type", token: SUPPORTS }], {
+      host: SCHEMA_MUTATION_HOST,
       actor: "tester",
     });
 

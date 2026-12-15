@@ -29,6 +29,7 @@ import {
 import { NEAR_DUPLICATE_MIN_TOKENS } from "../../../src/core/brain/near-duplicate.ts";
 import { BRAIN_HEALTH_DEFAULTS } from "../../../src/core/brain/policy.ts";
 import { createRouteScope, ROUTE_STAGE } from "../../../src/core/route-scope.ts";
+import { FACT_ROUTE_HOST } from "../../../src/core/brain/signal.ts";
 
 let tmp: string;
 let vault: string;
@@ -151,6 +152,7 @@ describe("adviseIncomingFeedback", () => {
     // to the operator-facing feedback path only.
     confirmPref("url", "https://techmeat.dev", "coding");
     routeExtractedFacts(vault, {
+      host: FACT_ROUTE_HOST,
       configPath: defaultConfigPath(),
       env: process.env,
       facts: [{ family: "url", text: "https://techmeat.dev", line: 1 }],

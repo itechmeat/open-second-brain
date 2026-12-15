@@ -29,6 +29,7 @@ import { claimEventsReport } from "../../../../src/core/brain/truth/claim-events
 import * as receiptsModule from "../../../../src/core/brain/context-receipts.ts";
 import * as outcomesModule from "../../../../src/core/brain/context-pack-outcome.ts";
 import * as evidenceModule from "../../../../src/core/brain/context-pack-evidence.ts";
+import { resolveDeviceId } from "../../../../src/core/config.ts";
 
 const realListContextReceipts = receiptsModule.listContextReceipts;
 const realListContextPackOutcomes = outcomesModule.listContextPackOutcomes;
@@ -49,25 +50,36 @@ mock.module("../../../../src/core/brain/context-receipts.ts", () => ({
   },
 }));
 
+const countedListContextPackOutcomes = (
+  ...args: Parameters<typeof realListContextPackOutcomes>
+): ReturnType<typeof realListContextPackOutcomes> => {
+  if (counting) outcomeReads += 1;
+  return realListContextPackOutcomes(...args);
+};
+
 mock.module("../../../../src/core/brain/context-pack-outcome.ts", () => ({
   ...outcomesModule,
-  listContextPackOutcomes: (
-    ...args: Parameters<typeof realListContextPackOutcomes>
-  ): ReturnType<typeof realListContextPackOutcomes> => {
-    if (counting) outcomeReads += 1;
-    return realListContextPackOutcomes(...args);
-  },
+  listContextPackOutcomes: countedListContextPackOutcomes,
 }));
+
+const countedListContextPackEvidence = (
+  ...args: Parameters<typeof realListContextPackEvidence>
+): ReturnType<typeof realListContextPackEvidence> => {
+  if (counting) evidenceReads += 1;
+  return realListContextPackEvidence(...args);
+};
 
 mock.module("../../../../src/core/brain/context-pack-evidence.ts", () => ({
   ...evidenceModule,
-  listContextPackEvidence: (
-    ...args: Parameters<typeof realListContextPackEvidence>
-  ): ReturnType<typeof realListContextPackEvidence> => {
-    if (counting) evidenceReads += 1;
-    return realListContextPackEvidence(...args);
-  },
+  listContextPackEvidence: countedListContextPackEvidence,
 }));
+
+// The command that runs the report supplies the two context-pack ledger
+// reads; here they are the counting forwards.
+const LEDGERS = {
+  outcomes: countedListContextPackOutcomes,
+  evidence: countedListContextPackEvidence,
+};
 
 let tmp: string;
 let vault: string;
@@ -96,15 +108,19 @@ function seedSampledClaims(count: number): void {
       items: [{ id: `note-${i}`, path: `Brain/notes/note-${i}.md`, tokens: 40 }],
       finalText: `the final answer text ${i}`,
     });
-    appendClaimEvent(vault, {
-      ts: `2026-06-0${(i % 8) + 1}T10:00:00Z`,
-      agent: "claude",
-      entity: `Entity ${i}`,
-      aspect: "employer",
-      value: "Google",
-      source: "[[Brain/notes/note-0.md]]",
-      sample_id: receipt.id,
-    });
+    appendClaimEvent(
+      vault,
+      {
+        ts: `2026-06-0${(i % 8) + 1}T10:00:00Z`,
+        agent: "claude",
+        entity: `Entity ${i}`,
+        aspect: "employer",
+        value: "Google",
+        source: "[[Brain/notes/note-0.md]]",
+        sample_id: receipt.id,
+      },
+      { resolveDeviceId },
+    );
   }
 }
 
@@ -112,11 +128,17 @@ describe("provenance hydration reads each ledger once per report", () => {
   test("a full page of sampled claims answers from one read per ledger", () => {
     seedSampledClaims(5);
     counting = true;
-    const body = claimEventsReport(vault, undefined, TRANSPORT_REACH.local, {
-      sinceMs: null,
-      untilMs: null,
-      limit: 200,
-    });
+    const body = claimEventsReport(
+      vault,
+      undefined,
+      TRANSPORT_REACH.local,
+      {
+        sinceMs: null,
+        untilMs: null,
+        limit: 200,
+      },
+      LEDGERS,
+    );
     counting = false;
     // The hydration is real - every sampled row carries its receipt -
     // so the count pins below are about a working join, not a skipped
@@ -137,20 +159,30 @@ describe("provenance hydration reads each ledger once per report", () => {
   });
 
   test("a page with no sampled claims reads none of the ledgers", () => {
-    appendClaimEvent(vault, {
-      ts: "2026-06-01T10:00:00Z",
-      agent: "claude",
-      entity: "Entity 0",
-      aspect: "employer",
-      value: "Google",
-      source: "[[Brain/notes/note-0.md]]",
-    });
+    appendClaimEvent(
+      vault,
+      {
+        ts: "2026-06-01T10:00:00Z",
+        agent: "claude",
+        entity: "Entity 0",
+        aspect: "employer",
+        value: "Google",
+        source: "[[Brain/notes/note-0.md]]",
+      },
+      { resolveDeviceId },
+    );
     counting = true;
-    const body = claimEventsReport(vault, undefined, TRANSPORT_REACH.local, {
-      sinceMs: null,
-      untilMs: null,
-      limit: 200,
-    });
+    const body = claimEventsReport(
+      vault,
+      undefined,
+      TRANSPORT_REACH.local,
+      {
+        sinceMs: null,
+        untilMs: null,
+        limit: 200,
+      },
+      LEDGERS,
+    );
     counting = false;
     expect(body["total"]).toBe(1);
     expect(receiptReads + outcomeReads + evidenceReads).toBe(0);

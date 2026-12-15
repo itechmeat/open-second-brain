@@ -23,7 +23,7 @@ import { bootstrapBrain } from "../../../src/core/brain/init.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { readLogDay } from "../../../src/core/brain/log-jsonl.ts";
-import { parseSignal } from "../../../src/core/brain/signal.ts";
+import { parseSignal, FACT_ROUTE_HOST } from "../../../src/core/brain/signal.ts";
 import { applyPending, listPending } from "../../../src/core/brain/pending.ts";
 import { filterExpired } from "../../../src/core/brain/expiration.ts";
 import { routeExtractedFacts, type ExtractedFact } from "../../../src/core/brain/fact-extract.ts";
@@ -97,6 +97,7 @@ interface RouteOpts {
 
 function route(facts: ExtractedFact[], dedup: Map<string, DedupIndexEntry>, opts: RouteOpts = {}) {
   return routeExtractedFacts(vault, {
+    host: FACT_ROUTE_HOST,
     configPath: defaultConfigPath(),
     env: process.env,
     facts,

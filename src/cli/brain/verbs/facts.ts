@@ -17,6 +17,7 @@ import { resolveEntityLexicon } from "../../../core/brain/entities/lexicon.ts";
 import { isoSecond } from "../../../core/brain/time.ts";
 import { claimsFromAssertion } from "../../../core/brain/truth/ingest.ts";
 import { appendClaimEvent } from "../../../core/brain/truth/store.ts";
+import { resolveDeviceId } from "../../../core/config.ts";
 import { brainVerbContext, fail, ok, okJson, parse, resolveBrainAgent } from "../helpers.ts";
 
 const USAGE =
@@ -91,7 +92,7 @@ export async function cmdBrainFacts(argv: string[]): Promise<number> {
           source: sourceRef,
         });
         for (const claim of claims) {
-          appendClaimEvent(vault, claim);
+          appendClaimEvent(vault, claim, { resolveDeviceId });
           ingested++;
         }
       }

@@ -21,6 +21,8 @@
 import { everyArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
 import { curatorSlices, type CuratorEntry } from "../../core/brain/lifecycle/curator.ts";
 import { correct, CorrectionError } from "../../core/brain/lifecycle/correction.ts";
+import { resolveDeviceId } from "../../core/config.ts";
+import { claimGraphStorePages } from "./knowledge-claim-tools.ts";
 import {
   temporalReplace,
   TemporalReplaceError,
@@ -38,6 +40,18 @@ import { contextReach, type ServerContext, type ToolDefinition } from "../tool-c
 import { coerceStr, unknownOperationError } from "../coerce.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { coerceNonNegativeInteger, wrapToolErrors } from "./shared.ts";
+import { resolveAgentName } from "../../core/config.ts";
+import { appendDecisionChangeReceipt } from "../../core/brain/decisions/receipts.ts";
+import { retargetWikilinks } from "../../core/brain/page-dedup.ts";
+
+// The host operations of the lifecycle writes (`TombstoneHost` and the
+// correction's retarget pass): the configuration's agent resolver, the
+// decision-change receipt append and the wikilink retarget pass.
+const LIFECYCLE_HOST = Object.freeze({
+  resolveAgentName: (configPath?: string) => resolveAgentName(configPath),
+  appendDecisionChangeReceipt,
+  retargetWikilinks,
+});
 
 const TOOL = "brain_lifecycle";
 
@@ -69,6 +83,7 @@ async function toolBrainLifecycle(
         const reason = coerceStr(args, "reason", true)!;
         const supersededBy = coerceStr(args, "superseded_by", false) ?? undefined;
         const res = tombstone({
+          host: LIFECYCLE_HOST,
           vault: ctx.vault,
           path,
           reason,
@@ -89,6 +104,7 @@ async function toolBrainLifecycle(
         const successor = coerceStr(args, "successor", true)!;
         const reason = coerceStr(args, "reason", false) ?? undefined;
         const res = supersede({
+          host: LIFECYCLE_HOST,
           vault: ctx.vault,
           predecessor,
           successor,
@@ -108,6 +124,7 @@ async function toolBrainLifecycle(
         const successor = coerceStr(args, "successor", true)!;
         const at = coerceStr(args, "at", true)!;
         const res = temporalReplace({
+          host: LIFECYCLE_HOST,
           vault: ctx.vault,
           predecessor,
           successor,
@@ -149,6 +166,7 @@ async function toolBrainLifecycle(
         const dryRun = args["dry_run"] !== false;
         const res = correct({
           vault: ctx.vault,
+          host: { ...LIFECYCLE_HOST, claimGraphStorePages, resolveDeviceId },
           target,
           ...(value !== undefined ? { value } : {}),
           ...(successor !== undefined ? { successor } : {}),

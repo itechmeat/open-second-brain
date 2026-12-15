@@ -29,7 +29,6 @@
 import { createHash } from "node:crypto";
 
 import { normalizeAgentArgument } from "../agent-identity.ts";
-import { resolveAgentName } from "../config.ts";
 import { sanitiseTextField } from "../redactor.ts";
 import { strictestVisibility } from "../graph/visibility.ts";
 import { remoteDenyVisibilityTokens } from "../graph/privacy-markers.ts";
@@ -45,7 +44,6 @@ import { appendLogEvent } from "./log.ts";
 import { laneTextLandsPrivate } from "../store/lane-entry-store.ts";
 import { withOperationPrivacy } from "../store/operation-scope.ts";
 import { isPrivateFrontmatter } from "../store/private-page.ts";
-import { buildNoteWalkRules, resolveNoteRoots, walkMarkdownFiles } from "./notes/note-walk.ts";
 import { tensionPath, tensionsDir } from "./paths.ts";
 import { BRAIN_HEALTH_DEFAULTS } from "./policy.ts";
 import { isoSecond } from "./time.ts";
@@ -186,8 +184,36 @@ export interface TensionRecord {
   readonly path: string;
 }
 
+/**
+ * The host's agent resolver (`resolveAgentName` of the configuration),
+ * called with the caller's config path only when no explicit agent was
+ * given. It reads the host, so host or entry code supplies it.
+ */
+export type ResolveTensionAgent = (configPath?: string) => string;
+
+/**
+ * The walk over the vault's note roots the tension scan reads. The note
+ * walker belongs to the notes module, a later module, so the caller
+ * supplies it (`TENSION_NOTE_WALK` of `notes/note-walk.ts`).
+ */
+export interface TensionNoteWalk {
+  /** `resolveNoteRoots(vault, paths)`: the roots to walk; empty when none is configured. */
+  readonly roots: (vault: string, paths?: ReadonlyArray<string>) => ReadonlyArray<string>;
+  /**
+   * `walkMarkdownFiles(vault, roots, buildNoteWalkRules(vault), opts)`: the
+   * markdown files under the roots, the walk rules built at the call.
+   */
+  readonly files: (
+    vault: string,
+    roots: ReadonlyArray<string>,
+    opts?: { readonly maxFileSizeBytes?: number },
+  ) => Iterable<{ readonly relPath: string; readonly absPath: string }>;
+}
+
 export interface PersistTensionOptions {
   readonly agent?: string;
+  /** The host's agent resolver (required; see {@link ResolveTensionAgent}). */
+  readonly resolveAgentName: ResolveTensionAgent;
   readonly now?: Date;
   readonly configPath?: string;
   /**
@@ -206,6 +232,8 @@ export interface PersistTensionResult {
 
 export interface DetectTensionsOptions extends DetectNoteContradictionsOptions {
   readonly agent?: string;
+  /** The host's agent resolver (required; see {@link ResolveTensionAgent}). */
+  readonly resolveAgentName: ResolveTensionAgent;
   readonly now?: Date;
   readonly configPath?: string;
   /**
@@ -227,6 +255,8 @@ export interface DetectTensionsResult {
 export interface TransitionOptions {
   readonly reason?: string;
   readonly agent?: string;
+  /** The host's agent resolver (required; see {@link ResolveTensionAgent}). */
+  readonly resolveAgentName: ResolveTensionAgent;
   readonly now?: Date;
   readonly configPath?: string;
 }
@@ -409,7 +439,14 @@ function parseQuoteBody(body: string): Map<string, string> {
 
 // ----- Agent + reason helpers -----------------------------------------------
 
-function resolveAgent(explicit: string | undefined, configPath: string | undefined): string {
+function resolveAgent(
+  explicit: string | undefined,
+  configPath: string | undefined,
+  resolveAgentName: ResolveTensionAgent,
+): string {
+  if (typeof resolveAgentName !== "function") {
+    throw new TypeError("tensions: the host's agent resolver is required");
+  }
   return normalizeAgentArgument(explicit ?? null) ?? resolveAgentName(configPath);
 }
 
@@ -435,7 +472,7 @@ function cleanQuote(quote: string): string {
 export function persistTension(
   vault: string,
   finding: NoteContradictionFinding,
-  opts: PersistTensionOptions = {},
+  opts: PersistTensionOptions,
 ): PersistTensionResult {
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertLaneWrite(vault);
@@ -444,7 +481,7 @@ export function persistTension(
   const dedupKey = tensionDedupKey(finding);
   const now = opts.now ?? new Date();
   const stampedAt = isoSecond(now);
-  const agent = resolveAgent(opts.agent, opts.configPath);
+  const agent = resolveAgent(opts.agent, opts.configPath, opts.resolveAgentName);
 
   const prior = parsePage(vault, slug);
   if (prior !== null) {
@@ -550,6 +587,7 @@ export function detectTensions(
       ...(opts.agent !== undefined ? { agent: opts.agent } : {}),
       ...(opts.now !== undefined ? { now: opts.now } : {}),
       ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
+      resolveAgentName: opts.resolveAgentName,
     });
     records.push(res.record);
     if (res.created) created++;
@@ -559,6 +597,10 @@ export function detectTensions(
 }
 
 export interface DetectTensionsInVaultOptions {
+  /** The walk over the note roots (required; see {@link TensionNoteWalk}). */
+  readonly noteWalk: TensionNoteWalk;
+  /** The host's agent resolver (required; see {@link ResolveTensionAgent}). */
+  readonly resolveAgentName: ResolveTensionAgent;
   /**
    * Explicit note roots to scan. When omitted (or all-blank) the roots
    * come from `notes.read_paths` in `Brain/_brain.yaml`; a vault with no
@@ -608,16 +650,22 @@ export interface DetectTensionsInVaultResult extends DetectTensionsResult {
  */
 export function detectTensionsInVault(
   vault: string,
-  opts: DetectTensionsInVaultOptions = {},
+  opts: DetectTensionsInVaultOptions,
 ): DetectTensionsInVaultResult {
-  const roots = resolveNoteRoots(vault, opts.paths);
+  if (
+    typeof opts?.noteWalk?.roots !== "function" ||
+    typeof opts.noteWalk.files !== "function" ||
+    typeof opts.resolveAgentName !== "function"
+  ) {
+    throw new TypeError("detectTensionsInVault: the note walk and the agent resolver are required");
+  }
+  const roots = opts.noteWalk.roots(vault, opts.paths);
   if (roots.length === 0) return { records: [], created: 0, updated: 0, scannedFiles: 0 };
 
-  const rules = buildNoteWalkRules(vault);
   const cap = opts.maxFileSizeBytes ?? NOTE_SCAN_MAX_BYTES;
   const notes: NoteForContradiction[] = [];
   const visibilityById = new Map<string, ReadonlyArray<string>>();
-  for (const file of walkMarkdownFiles(vault, roots, rules, { maxFileSizeBytes: cap })) {
+  for (const file of opts.noteWalk.files(vault, roots, { maxFileSizeBytes: cap })) {
     if (opts.readable !== undefined && !opts.readable(file.relPath)) continue;
     let meta: FrontmatterMap;
     let body: string;
@@ -649,6 +697,7 @@ export function detectTensionsInVault(
     ...(opts.agent !== undefined ? { agent: opts.agent } : {}),
     ...(opts.now !== undefined ? { now: opts.now } : {}),
     ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
+    resolveAgentName: opts.resolveAgentName,
   });
   return { ...result, scannedFiles: notes.length };
 }
@@ -676,7 +725,7 @@ function transition(
   }
   const now = opts.now ?? new Date();
   const stampedAt = isoSecond(now);
-  const agent = resolveAgent(opts.agent, opts.configPath);
+  const agent = resolveAgent(opts.agent, opts.configPath, opts.resolveAgentName);
   const reason = cleanReason(opts.reason);
 
   const next: Omit<TensionRecord, "path"> = {
@@ -713,7 +762,7 @@ function transition(
 export function confirmTension(
   vault: string,
   slug: string,
-  opts: TransitionOptions = {},
+  opts: TransitionOptions,
 ): TensionRecord {
   return transition(vault, slug, TENSION_TRANSITION.confirm, opts);
 }
@@ -722,7 +771,7 @@ export function confirmTension(
 export function dismissTension(
   vault: string,
   slug: string,
-  opts: TransitionOptions = {},
+  opts: TransitionOptions,
 ): TensionRecord {
   return transition(vault, slug, TENSION_TRANSITION.dismiss, opts);
 }
@@ -731,7 +780,7 @@ export function dismissTension(
 export function resolveTension(
   vault: string,
   slug: string,
-  opts: TransitionOptions = {},
+  opts: TransitionOptions,
 ): TensionRecord {
   return transition(vault, slug, TENSION_TRANSITION.resolve, opts);
 }

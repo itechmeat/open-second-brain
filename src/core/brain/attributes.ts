@@ -16,7 +16,7 @@
 import { parseFrontmatter, writeFrontmatterAtomic } from "../vault.ts";
 import { resolveNotePath } from "./note-path.ts";
 import { governCallerNamedWritePath } from "../write-binding/index.ts";
-import { assertStandingRulesNotTargeted } from "./standing-rules.ts";
+import { assertStandingRulesNotTargeted } from "./paths.ts";
 import { normalizeSchemaToken } from "./schema-vocab.ts";
 import type { SchemaPack } from "./schema-pack.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";

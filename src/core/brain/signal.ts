@@ -51,7 +51,7 @@ import { memoryPageNamed } from "./memory-pages.ts";
 import { existsSync } from "node:fs";
 import { join, posix, relative, resolve } from "node:path";
 
-import type { WriteSubject } from "./write-disposition.ts";
+import type { WriteSubject } from "./receipts/types.ts";
 import type { FrontmatterMap } from "../types.ts";
 import { sanitiseTextField } from "../redactor.ts";
 import { SCOPE_MAX_LEN } from "../text/index.ts";
@@ -85,6 +85,7 @@ import { compress, expand, CODEC_VERSION } from "./portability/codec.ts";
 import { allocateAndCreate, brainDirsForWrite, validateIsoDate, BRAIN_INBOX_REL } from "./paths.ts";
 import { BRAIN_PENDING_REL } from "./path-constants.ts";
 import { allocateRecordName, deviceTaggedSlug } from "./record-name.ts";
+import { classifyDurability, resolveDurabilityDenylist } from "./gates/durability.ts";
 import {
   isKnownSchemaToken,
   validateSchemaToken,
@@ -1271,3 +1272,18 @@ function requireStringArray(meta: Record<string, unknown>, field: string): Reado
   }
   return [...(v as ReadonlyArray<string>)];
 }
+
+/**
+ * The rule lifecycle's operations the fact router of the claims
+ * (`routeExtractedFacts` in `fact-extract.ts`) runs each extracted fact
+ * through: the durability gate, the operator denylist of the default
+ * configuration and this module's signal writer. Supplied by the callers
+ * that route facts (the session capture and the session import), where it
+ * is checked against the router's `FactRouteHost`; this module names no
+ * type of the router, so the two files stay out of each other's cycle.
+ */
+export const FACT_ROUTE_HOST = Object.freeze({
+  classifyDurability,
+  resolveDurabilityDenylist: () => resolveDurabilityDenylist(),
+  writeSignal,
+});

@@ -18,6 +18,16 @@ import { SETTING_ENTRY_KIND } from "../../../src/core/store/constants.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { twoMachines, use, type Machine } from "./store-only/two-machines.ts";
+import { refuseDocumentDeny } from "../../../src/core/brain/write-disposition.ts";
+import { resolveAgentName } from "../../../src/core/config.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+
+// The deny consult and the host reads the schema command supplies (`SchemaMutationHost`).
+const SCHEMA_MUTATION_HOST = {
+  refuseDocumentDeny,
+  resolveAgentName: () => resolveAgentName(),
+  platformDirsEnv: () => processDirsEnv(),
+};
 
 /** The link type the removal case keeps. */
 const DEPENDS_ON = "depends_on";
@@ -42,6 +52,7 @@ async function apply(m: Machine, mutations: SchemaMutation[]): Promise<void> {
   use(m);
   const now = tick();
   await applySchemaAdminMutations(m.vault, mutations, {
+    host: SCHEMA_MUTATION_HOST,
     actor: m.device,
     now,
     authority: "human",

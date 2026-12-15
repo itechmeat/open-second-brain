@@ -19,7 +19,7 @@
  * other actions triage what detection found.
  */
 
-import { defaultConfigPath } from "../../../core/config.ts";
+import { defaultConfigPath, resolveAgentName } from "../../../core/config.ts";
 import {
   confirmTension,
   detectTensionsInVault,
@@ -35,6 +35,7 @@ import { verdictFields, verdictLine } from "../../../core/decision-model/pair-ve
 import { normalizeFlagString, ok, okJson, parse, resolveBrainVault } from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { TENSION_NOTE_WALK } from "../../../core/brain/notes/note-walk.ts";
 
 const USAGE_ERROR_EXIT = 2;
 
@@ -103,6 +104,8 @@ export async function cmdBrainTension(argv: string[]): Promise<number> {
           jaccard = parsed;
         }
         const res = detectTensionsInVault(vault, {
+          noteWalk: TENSION_NOTE_WALK,
+          resolveAgentName,
           ...(jaccard !== undefined ? { jaccard } : {}),
           ...(explicitAgent ? { agent: explicitAgent } : {}),
           configPath: config,
@@ -171,7 +174,7 @@ export async function cmdBrainTension(argv: string[]): Promise<number> {
             : action === "dismiss"
               ? dismissTension
               : resolveTension;
-        const t = fn(vault, slug, transitionArgs());
+        const t = fn(vault, slug, { ...transitionArgs(), resolveAgentName });
         if (wantsJson) {
           okJson(renderRow(t));
         } else {
@@ -193,6 +196,7 @@ export async function cmdBrainTension(argv: string[]): Promise<number> {
           records = listUnresolvedTensions(vault);
         }
         const verified = await verifyTensions(vault, records, {
+          noteWalk: TENSION_NOTE_WALK,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           configPath: config,

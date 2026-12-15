@@ -21,6 +21,45 @@ import { MCP_PREVIEW_BUDGET } from "./preview-budget.ts";
 import { contextReach, type ServerContext, type ToolDefinition } from "./tool-contract.ts";
 import { restrictToOwner } from "../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../core/platform-dirs.ts";
+import { readBlockedRelationRows } from "../core/search/link-constraints.ts";
+import type { SchemaMutationHost } from "../core/brain/schema-mutate.ts";
+import { refuseDocumentDeny } from "../core/brain/write-disposition.ts";
+import { resolveAgentName } from "../core/config.ts";
+import type { SchemaReportReads } from "../core/brain/schema-report.ts";
+import { signalPageRaw, storePagesIn } from "../core/brain/memory-pages.ts";
+import {
+  parsePreference,
+  parsePreferenceMeta,
+  parseRetired,
+  parseRetiredMeta,
+} from "../core/brain/preference.ts";
+import { parseSignal, parseStoreSignal } from "../core/brain/signal.ts";
+
+/**
+ * The memory page reads and parsers the schema report counts types
+ * through (`SchemaReportReads`).
+ */
+const SCHEMA_REPORT_READS: SchemaReportReads = {
+  storePagesIn,
+  signalPageRaw,
+  parsePreference: (path) => parsePreference(path),
+  parsePreferenceMeta: (meta, path) => parsePreferenceMeta(meta, path),
+  parseRetired: (path) => parseRetired(path),
+  parseRetiredMeta: (meta, path) => parseRetiredMeta(meta, path),
+  parseSignal: (path) => parseSignal(path),
+  parseStoreSignal: (path, frontmatter, raw) => parseStoreSignal(path, frontmatter, raw),
+};
+
+/**
+ * The deny consult and the host reads a schema apply runs through
+ * (`SchemaMutationHost`): the agent and the platform directories of the
+ * default configuration and process, as the apply read them itself.
+ */
+const SCHEMA_MUTATION_HOST: SchemaMutationHost = {
+  refuseDocumentDeny,
+  resolveAgentName: () => resolveAgentName(),
+  platformDirsEnv: () => processDirsEnv(),
+};
 
 /**
  * The pages a schema finding names, as references the reach view judges.
@@ -61,6 +100,8 @@ const SCHEMA_INSPECT_VIEWS: Readonly<
   graph: (ctx: ServerContext) => buildSchemaGraph(ctx.vault),
   lint: (ctx: ServerContext) => {
     const lint = buildSchemaLint(ctx.vault, {
+      readBlockedRelationRows,
+      reportReads: SCHEMA_REPORT_READS,
       dbPath: resolveSearchConfig({
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -71,19 +112,20 @@ const SCHEMA_INSPECT_VIEWS: Readonly<
     return { ...lint, findings: visibleFindings(ctx, lint.findings) };
   },
   stats: (ctx: ServerContext) => {
-    const stats = buildSchemaStats(ctx.vault);
+    const stats = buildSchemaStats(ctx.vault, SCHEMA_REPORT_READS);
     if (contextReach(ctx) === TRANSPORT_REACH.local) return stats;
     return {
       ...stats,
-      findings: visibleFindings(ctx, buildSchemaReport(ctx.vault).findings).length,
+      findings: visibleFindings(ctx, buildSchemaReport(ctx.vault, SCHEMA_REPORT_READS).findings)
+        .length,
     };
   },
   orphans: (ctx: ServerContext) => {
-    const orphans = reviewSchemaOrphans(ctx.vault);
+    const orphans = reviewSchemaOrphans(ctx.vault, SCHEMA_REPORT_READS);
     return { ...orphans, orphans: visibleFindings(ctx, orphans.orphans) };
   },
   explain_type: (ctx: ServerContext, args: Record<string, unknown>) =>
-    explainSchemaToken(ctx.vault, coerceStr(args, "token")!),
+    explainSchemaToken(ctx.vault, coerceStr(args, "token")!, SCHEMA_REPORT_READS),
   active_pack: (ctx: ServerContext) => getActiveSchemaPack(ctx.vault),
   packs: (ctx: ServerContext) => listSchemaPacks(ctx.vault),
 });
@@ -178,6 +220,7 @@ export const SCHEMA_TOOLS: ReadonlyArray<ToolDefinition> = [
       if (dryRun) return previewSchemaMutations(ctx.vault, mutations);
       try {
         return await applySchemaAdminMutations(ctx.vault, mutations, {
+          host: SCHEMA_MUTATION_HOST,
           actor,
           ...(reason !== undefined ? { reason } : {}),
           // An agent's change: on a store-only machine it never outvotes a

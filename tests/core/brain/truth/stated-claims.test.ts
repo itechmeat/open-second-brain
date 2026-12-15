@@ -30,6 +30,7 @@ import {
 } from "../../../../src/core/brain/truth/stated-claims.ts";
 import { readClaimEvents } from "../../../../src/core/brain/truth/store.ts";
 import { withDeviceId } from "../../../helpers/device-id.ts";
+import { resolveDeviceId } from "../../../../src/core/config.ts";
 
 let vault: string;
 
@@ -89,7 +90,7 @@ describe("anchorEntityForms", () => {
 describe("appendStatedClaims", () => {
   test("commits a grounded claim as a ledger event with the agent_stated tag", () => {
     const outcome = withDeviceId("", () =>
-      appendStatedClaims(vault, { ...PAYLOAD, claims: [claim()] }),
+      appendStatedClaims(vault, { ...PAYLOAD, claims: [claim()] }, { resolveDeviceId }),
     );
     expect(outcome.ungrounded).toEqual([]);
     expect(outcome.committed).toHaveLength(1);
@@ -109,7 +110,11 @@ describe("appendStatedClaims", () => {
   test("refuses an unknown relation before any write", () => {
     expect(() =>
       withDeviceId("", () =>
-        appendStatedClaims(vault, { ...PAYLOAD, claims: [claim({ relation: "joined" })] }),
+        appendStatedClaims(
+          vault,
+          { ...PAYLOAD, claims: [claim({ relation: "joined" })] },
+          { resolveDeviceId },
+        ),
       ),
     ).toThrow(StatedClaimsRefusal);
     expect(readClaimEvents(vault).events).toHaveLength(0);
@@ -118,10 +123,14 @@ describe("appendStatedClaims", () => {
   test("one unknown relation refuses the whole payload, valid claims included", () => {
     expect(() =>
       withDeviceId("", () =>
-        appendStatedClaims(vault, {
-          ...PAYLOAD,
-          claims: [claim(), claim({ subject: "Alice Mason", relation: "hates" })],
-        }),
+        appendStatedClaims(
+          vault,
+          {
+            ...PAYLOAD,
+            claims: [claim(), claim({ subject: "Alice Mason", relation: "hates" })],
+          },
+          { resolveDeviceId },
+        ),
       ),
     ).toThrow(/unknown relation/);
     expect(readClaimEvents(vault).events).toHaveLength(0);
@@ -130,7 +139,11 @@ describe("appendStatedClaims", () => {
   test("missing text refuses the whole payload", () => {
     expect(() =>
       withDeviceId("", () =>
-        appendStatedClaims(vault, { ...PAYLOAD, text: "   ", claims: [claim()] }),
+        appendStatedClaims(
+          vault,
+          { ...PAYLOAD, text: "   ", claims: [claim()] },
+          { resolveDeviceId },
+        ),
       ),
     ).toThrow(/text/);
     expect(readClaimEvents(vault).events).toHaveLength(0);
@@ -139,7 +152,11 @@ describe("appendStatedClaims", () => {
   test("missing source refuses the whole payload", () => {
     expect(() =>
       withDeviceId("", () =>
-        appendStatedClaims(vault, { ...PAYLOAD, source: "", claims: [claim()] }),
+        appendStatedClaims(
+          vault,
+          { ...PAYLOAD, source: "", claims: [claim()] },
+          { resolveDeviceId },
+        ),
       ),
     ).toThrow(/source/);
     expect(readClaimEvents(vault).events).toHaveLength(0);
@@ -152,11 +169,15 @@ describe("appendStatedClaims", () => {
     // whole-call refusal with nothing written.
     expect(() =>
       withDeviceId("", () =>
-        appendStatedClaims(vault, {
-          ...PAYLOAD,
-          ts: "2026-06-01 10:00:00",
-          claims: [claim(), claim({ object: "Meta" })],
-        }),
+        appendStatedClaims(
+          vault,
+          {
+            ...PAYLOAD,
+            ts: "2026-06-01 10:00:00",
+            claims: [claim(), claim({ object: "Meta" })],
+          },
+          { resolveDeviceId },
+        ),
       ),
     ).toThrow(StatedClaimsRefusal);
     expect(readClaimEvents(vault).events).toHaveLength(0);
@@ -165,11 +186,15 @@ describe("appendStatedClaims", () => {
   test("an empty agent refuses the whole payload through the refusal channel, before any write", () => {
     expect(() =>
       withDeviceId("", () =>
-        appendStatedClaims(vault, {
-          ...PAYLOAD,
-          agent: "   ",
-          claims: [claim(), claim({ object: "Meta" })],
-        }),
+        appendStatedClaims(
+          vault,
+          {
+            ...PAYLOAD,
+            agent: "   ",
+            claims: [claim(), claim({ object: "Meta" })],
+          },
+          { resolveDeviceId },
+        ),
       ),
     ).toThrow(StatedClaimsRefusal);
     expect(readClaimEvents(vault).events).toHaveLength(0);
@@ -177,10 +202,14 @@ describe("appendStatedClaims", () => {
 
   test("an unanchored subject is reported back and never written", () => {
     const outcome = withDeviceId("", () =>
-      appendStatedClaims(vault, {
-        ...PAYLOAD,
-        claims: [claim({ subject: "Bob Stone" })],
-      }),
+      appendStatedClaims(
+        vault,
+        {
+          ...PAYLOAD,
+          claims: [claim({ subject: "Bob Stone" })],
+        },
+        { resolveDeviceId },
+      ),
     );
     expect(outcome.committed).toEqual([]);
     expect(outcome.ungrounded).toHaveLength(1);
@@ -190,10 +219,14 @@ describe("appendStatedClaims", () => {
 
   test("an unanchored object is reported back with its own reason", () => {
     const outcome = withDeviceId("", () =>
-      appendStatedClaims(vault, {
-        ...PAYLOAD,
-        claims: [claim({ object: "Apple" })],
-      }),
+      appendStatedClaims(
+        vault,
+        {
+          ...PAYLOAD,
+          claims: [claim({ object: "Apple" })],
+        },
+        { resolveDeviceId },
+      ),
     );
     expect(outcome.committed).toEqual([]);
     expect(outcome.ungrounded[0]!.reasons).toEqual(["object_unanchored"]);
@@ -201,10 +234,14 @@ describe("appendStatedClaims", () => {
 
   test("verdicts are per claim: a grounded claim commits beside reported-back ones", () => {
     const outcome = withDeviceId("", () =>
-      appendStatedClaims(vault, {
-        ...PAYLOAD,
-        claims: [claim(), claim({ subject: "Bob Stone" }), claim({ object: "Apple" })],
-      }),
+      appendStatedClaims(
+        vault,
+        {
+          ...PAYLOAD,
+          claims: [claim(), claim({ subject: "Bob Stone" }), claim({ object: "Apple" })],
+        },
+        { resolveDeviceId },
+      ),
     );
     expect(outcome.committed).toHaveLength(1);
     expect(outcome.committed[0]!.event.value).toBe("Google");
@@ -218,20 +255,28 @@ describe("appendStatedClaims", () => {
 
   test("both anchors missing report both reasons", () => {
     const outcome = withDeviceId("", () =>
-      appendStatedClaims(vault, {
-        ...PAYLOAD,
-        claims: [claim({ subject: "Bob Stone", object: "Apple" })],
-      }),
+      appendStatedClaims(
+        vault,
+        {
+          ...PAYLOAD,
+          claims: [claim({ subject: "Bob Stone", object: "Apple" })],
+        },
+        { resolveDeviceId },
+      ),
     );
     expect(outcome.ungrounded[0]!.reasons).toEqual(["subject_unanchored", "object_unanchored"]);
   });
 
   test("a form shorter than the quality gate never anchors a subject", () => {
     const outcome = withDeviceId("", () =>
-      appendStatedClaims(vault, {
-        ...PAYLOAD,
-        claims: [claim({ subject: "Al" })],
-      }),
+      appendStatedClaims(
+        vault,
+        {
+          ...PAYLOAD,
+          claims: [claim({ subject: "Al" })],
+        },
+        { resolveDeviceId },
+      ),
     );
     // "Al" occurs inside "Alice" but the minimum-length gate excludes it.
     expect(outcome.committed).toEqual([]);
@@ -247,7 +292,7 @@ describe("appendStatedClaims", () => {
           text: "Alice joined Google in June after leaving Meta.",
           claims: [claim()],
         },
-        { entities: [ALICE] },
+        { resolveDeviceId, entities: [ALICE] },
       ),
     );
     // The text says "Alice", not "Alice Mason": the alias anchors.
@@ -265,7 +310,7 @@ describe("appendStatedClaims", () => {
           text: "atlas-prime joined Google in June after leaving Meta.",
           claims: [claim({ subject: "Atlas Prime", object: "Google" })],
         },
-        { entities: [ATLAS_PRIME] },
+        { resolveDeviceId, entities: [ATLAS_PRIME] },
       ),
     );
     // The text hyphenates the name the claim states spaced: separator
@@ -279,11 +324,15 @@ describe("appendStatedClaims", () => {
 
   test("a mid-word occurrence never anchors: Canada does not anchor Ada", () => {
     const outcome = withDeviceId("", () =>
-      appendStatedClaims(vault, {
-        ...PAYLOAD,
-        text: "The Canada rollout touched Google in June.",
-        claims: [claim({ subject: "Ada", object: "Google" })],
-      }),
+      appendStatedClaims(
+        vault,
+        {
+          ...PAYLOAD,
+          text: "The Canada rollout touched Google in June.",
+          claims: [claim({ subject: "Ada", object: "Google" })],
+        },
+        { resolveDeviceId },
+      ),
     );
     // "Canada" contains "ada" as a substring, but every occurrence must
     // sit at a word boundary, so the mid-word hit never anchors the
@@ -299,11 +348,15 @@ describe("appendStatedClaims", () => {
     // English plural glues its ending on the same way. Only the character
     // before the hit must be a token edge.
     const outcome = withDeviceId("", () =>
-      appendStatedClaims(vault, {
-        ...PAYLOAD,
-        text: "Both Atlases shipped on time and Google approved the budget.",
-        claims: [claim({ subject: "Atlas", object: "Google" })],
-      }),
+      appendStatedClaims(
+        vault,
+        {
+          ...PAYLOAD,
+          text: "Both Atlases shipped on time and Google approved the budget.",
+          claims: [claim({ subject: "Atlas", object: "Google" })],
+        },
+        { resolveDeviceId },
+      ),
     );
     expect(outcome.ungrounded).toEqual([]);
     expect(outcome.committed).toHaveLength(1);
@@ -312,7 +365,11 @@ describe("appendStatedClaims", () => {
 
   test("a claim with an empty subject reports missing_subject", () => {
     const outcome = withDeviceId("", () =>
-      appendStatedClaims(vault, { ...PAYLOAD, claims: [claim({ subject: "  " })] }),
+      appendStatedClaims(
+        vault,
+        { ...PAYLOAD, claims: [claim({ subject: "  " })] },
+        { resolveDeviceId },
+      ),
     );
     expect(outcome.committed).toEqual([]);
     expect(outcome.ungrounded[0]!.reasons).toEqual(["missing_subject"]);
@@ -320,14 +377,20 @@ describe("appendStatedClaims", () => {
 
   test("a claim with an empty object reports missing_object", () => {
     const outcome = withDeviceId("", () =>
-      appendStatedClaims(vault, { ...PAYLOAD, claims: [claim({ object: "" })] }),
+      appendStatedClaims(
+        vault,
+        { ...PAYLOAD, claims: [claim({ object: "" })] },
+        { resolveDeviceId },
+      ),
     );
     expect(outcome.committed).toEqual([]);
     expect(outcome.ungrounded[0]!.reasons).toEqual(["missing_object"]);
   });
 
   test("an empty claims payload writes nothing and reports nothing", () => {
-    const outcome = withDeviceId("", () => appendStatedClaims(vault, { ...PAYLOAD, claims: [] }));
+    const outcome = withDeviceId("", () =>
+      appendStatedClaims(vault, { ...PAYLOAD, claims: [] }, { resolveDeviceId }),
+    );
     expect(outcome.committed).toEqual([]);
     expect(outcome.ungrounded).toEqual([]);
     expect(readClaimEvents(vault).events).toHaveLength(0);
@@ -337,11 +400,15 @@ describe("appendStatedClaims", () => {
 describe("payload sampleId (answer-trust, task B2)", () => {
   test("a present sampleId is trimmed and threads onto every committed event", () => {
     const outcome = withDeviceId("", () =>
-      appendStatedClaims(vault, {
-        ...PAYLOAD,
-        sampleId: "  rcpt-2026-0601-abcd  ",
-        claims: [claim()],
-      }),
+      appendStatedClaims(
+        vault,
+        {
+          ...PAYLOAD,
+          sampleId: "  rcpt-2026-0601-abcd  ",
+          claims: [claim()],
+        },
+        { resolveDeviceId },
+      ),
     );
     expect(outcome.committed).toHaveLength(1);
     expect(outcome.committed[0]!.event.sample_id).toBe("rcpt-2026-0601-abcd");
@@ -351,11 +418,15 @@ describe("payload sampleId (answer-trust, task B2)", () => {
 
   test("a multi-claim payload threads the same sampleId onto each commit", () => {
     const outcome = withDeviceId("", () =>
-      appendStatedClaims(vault, {
-        ...PAYLOAD,
-        sampleId: "rcpt-1",
-        claims: [claim(), claim({ subject: "Bob Stone", object: "Meta" })],
-      }),
+      appendStatedClaims(
+        vault,
+        {
+          ...PAYLOAD,
+          sampleId: "rcpt-1",
+          claims: [claim(), claim({ subject: "Bob Stone", object: "Meta" })],
+        },
+        { resolveDeviceId },
+      ),
     );
     // The text anchors Alice Mason and Meta but not Bob Stone, so the
     // second claim reports back and only the first commits.
@@ -367,12 +438,20 @@ describe("payload sampleId (answer-trust, task B2)", () => {
     // Named refusal, never coerced: a blank id is not an absent one.
     expect(() =>
       withDeviceId("", () =>
-        appendStatedClaims(vault, { ...PAYLOAD, sampleId: "", claims: [claim()] }),
+        appendStatedClaims(
+          vault,
+          { ...PAYLOAD, sampleId: "", claims: [claim()] },
+          { resolveDeviceId },
+        ),
       ),
     ).toThrow(StatedClaimsRefusal);
     expect(() =>
       withDeviceId("", () =>
-        appendStatedClaims(vault, { ...PAYLOAD, sampleId: "   ", claims: [claim()] }),
+        appendStatedClaims(
+          vault,
+          { ...PAYLOAD, sampleId: "   ", claims: [claim()] },
+          { resolveDeviceId },
+        ),
       ),
     ).toThrow(/sample_id/);
     expect(readClaimEvents(vault).events).toHaveLength(0);
@@ -384,12 +463,20 @@ describe("payload sampleId (answer-trust, task B2)", () => {
     // instead of surfacing mid-loop.
     expect(() =>
       withDeviceId("", () =>
-        appendStatedClaims(vault, { ...PAYLOAD, sampleId: "r".repeat(300), claims: [claim()] }),
+        appendStatedClaims(
+          vault,
+          { ...PAYLOAD, sampleId: "r".repeat(300), claims: [claim()] },
+          { resolveDeviceId },
+        ),
       ),
     ).toThrow(/sample_id must be a non-empty string of at most 256 characters/);
     // Exactly at the cap threads.
     const atCap = withDeviceId("", () =>
-      appendStatedClaims(vault, { ...PAYLOAD, sampleId: "r".repeat(256), claims: [claim()] }),
+      appendStatedClaims(
+        vault,
+        { ...PAYLOAD, sampleId: "r".repeat(256), claims: [claim()] },
+        { resolveDeviceId },
+      ),
     );
     expect(atCap.committed[0]!.event.sample_id).toHaveLength(256);
   });
@@ -397,7 +484,11 @@ describe("payload sampleId (answer-trust, task B2)", () => {
   test("a sampleId carrying a control character refuses the whole payload", () => {
     expect(() =>
       withDeviceId("", () =>
-        appendStatedClaims(vault, { ...PAYLOAD, sampleId: "rcpt\u0000-1", claims: [claim()] }),
+        appendStatedClaims(
+          vault,
+          { ...PAYLOAD, sampleId: "rcpt\u0000-1", claims: [claim()] },
+          { resolveDeviceId },
+        ),
       ),
     ).toThrow(/without control characters/);
     expect(readClaimEvents(vault).events).toHaveLength(0);
@@ -405,7 +496,7 @@ describe("payload sampleId (answer-trust, task B2)", () => {
 
   test("an absent sampleId leaves the committed events byte-identical to today", () => {
     const outcome = withDeviceId("", () =>
-      appendStatedClaims(vault, { ...PAYLOAD, claims: [claim()] }),
+      appendStatedClaims(vault, { ...PAYLOAD, claims: [claim()] }, { resolveDeviceId }),
     );
     expect(outcome.committed).toHaveLength(1);
     expect("sample_id" in outcome.committed[0]!.event).toBe(false);

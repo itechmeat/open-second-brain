@@ -18,6 +18,16 @@ import type { SchemaMutation } from "../../../src/core/brain/schema-mutate.ts";
 import { loadSchemaPack } from "../../../src/core/brain/schema-pack.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { switchDevice } from "./store-only/fixtures.ts";
+import { refuseDocumentDeny } from "../../../src/core/brain/write-disposition.ts";
+import { resolveAgentName } from "../../../src/core/config.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+
+// The deny consult and the host reads the schema command supplies (`SchemaMutationHost`).
+const SCHEMA_MUTATION_HOST = {
+  refuseDocumentDeny,
+  resolveAgentName: () => resolveAgentName(),
+  platformDirsEnv: () => processDirsEnv(),
+};
 
 let env: StoreEnv | null = null;
 afterEach(() => {
@@ -36,7 +46,11 @@ async function apply(
   authority: "human" | "agent",
   mutations: SchemaMutation[],
 ): Promise<void> {
-  await applySchemaAdminMutations(e.vault, mutations, { actor: authority, authority });
+  await applySchemaAdminMutations(e.vault, mutations, {
+    host: SCHEMA_MUTATION_HOST,
+    actor: authority,
+    authority,
+  });
 }
 
 const agentCtx = (e: StoreEnv) => ({

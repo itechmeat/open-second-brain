@@ -29,6 +29,10 @@ import {
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { slugify } from "../../../src/core/vault.ts";
 import { codePointsOf, ideographs, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
+import { memoryPageExists } from "../../../src/core/brain/memory-pages.ts";
+
+// The premise read and the preference write the caller supplies (`DeriveFactHost`).
+const DERIVE_FACT_HOST = { memoryPageExists, writePreference };
 
 let vault: string;
 
@@ -490,7 +494,7 @@ describe("the fact route reads its outcome off the destination's contract", () =
         premises: ["gate-green"],
         level: "deduced",
       },
-      { now: NOW },
+      { host: DERIVE_FACT_HOST, now: NOW },
     );
     // `routeFactMarker` concludes "created" from the fact that deriveFact
     // has no branch resolving to an artifact it did not write. The day it

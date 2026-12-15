@@ -19,6 +19,8 @@ import {
   TENSION_STATUS,
 } from "../../../src/core/brain/tensions.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../../src/core/graph/visibility.ts";
+import { resolveAgentName } from "../../../src/core/config.ts";
+import { TENSION_NOTE_WALK } from "../../../src/core/brain/notes/note-walk.ts";
 
 let vault: string;
 
@@ -60,7 +62,11 @@ function seedContradictoryCorpus(): void {
 describe("detectTensionsInVault", () => {
   test("scans the configured note corpus and persists a tension", () => {
     seedContradictoryCorpus();
-    const res = detectTensionsInVault(vault, { agent: "tester" });
+    const res = detectTensionsInVault(vault, {
+      noteWalk: TENSION_NOTE_WALK,
+      resolveAgentName,
+      agent: "tester",
+    });
     expect(res.scannedFiles).toBe(2);
     expect(res.created).toBe(1);
     expect(res.updated).toBe(0);
@@ -78,8 +84,16 @@ describe("detectTensionsInVault", () => {
 
   test("re-detection refreshes the existing tension instead of duplicating", () => {
     seedContradictoryCorpus();
-    detectTensionsInVault(vault, { agent: "tester" });
-    const second = detectTensionsInVault(vault, { agent: "tester" });
+    detectTensionsInVault(vault, {
+      noteWalk: TENSION_NOTE_WALK,
+      resolveAgentName,
+      agent: "tester",
+    });
+    const second = detectTensionsInVault(vault, {
+      noteWalk: TENSION_NOTE_WALK,
+      resolveAgentName,
+      agent: "tester",
+    });
     expect(second.created).toBe(0);
     expect(second.updated).toBe(1);
     expect(listTensions(vault).length).toBe(1);
@@ -99,7 +113,11 @@ describe("detectTensionsInVault", () => {
       "Notes/spaces.md",
       "---\nid: note-spaces\n---\nNever use tabs for indentation in source files.\n",
     );
-    const res = detectTensionsInVault(vault, { agent: "tester" });
+    const res = detectTensionsInVault(vault, {
+      noteWalk: TENSION_NOTE_WALK,
+      resolveAgentName,
+      agent: "tester",
+    });
     expect(res.created).toBe(1);
     const persisted = listTensions(vault);
     expect(persisted.length).toBe(1);
@@ -111,7 +129,11 @@ describe("detectTensionsInVault", () => {
     writeConfig("");
     writeMd("Notes/tabs.md", "Always use tabs.\n");
     writeMd("Notes/spaces.md", "Never use tabs.\n");
-    const res = detectTensionsInVault(vault, { agent: "tester" });
+    const res = detectTensionsInVault(vault, {
+      noteWalk: TENSION_NOTE_WALK,
+      resolveAgentName,
+      agent: "tester",
+    });
     expect(res.scannedFiles).toBe(0);
     expect(res.created).toBe(0);
     expect(listTensions(vault).length).toBe(0);
@@ -121,7 +143,11 @@ describe("detectTensionsInVault", () => {
     writeConfig("\nnotes:\n  read_paths:\n    - Notes\n");
     writeMd("Notes/a.md", "---\nid: note-a\n---\nAlways use tabs for indentation here.\n");
     writeMd("Notes/b.md", "---\nid: note-b\n---\nAlways use tabs for indentation here too.\n");
-    const res = detectTensionsInVault(vault, { agent: "tester" });
+    const res = detectTensionsInVault(vault, {
+      noteWalk: TENSION_NOTE_WALK,
+      resolveAgentName,
+      agent: "tester",
+    });
     expect(res.scannedFiles).toBe(2);
     expect(res.created).toBe(0);
     expect(listTensions(vault).length).toBe(0);
@@ -136,7 +162,11 @@ describe("detectTensionsInVault", () => {
       "Brain/preferences/pref-spaces.md",
       "---\nid: pref-spaces\n---\nNever use tabs for indentation.\n",
     );
-    const res = detectTensionsInVault(vault, { agent: "tester" });
+    const res = detectTensionsInVault(vault, {
+      noteWalk: TENSION_NOTE_WALK,
+      resolveAgentName,
+      agent: "tester",
+    });
     expect(res.scannedFiles).toBe(1);
     expect(res.created).toBe(0);
   });

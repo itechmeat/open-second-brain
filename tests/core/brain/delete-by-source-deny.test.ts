@@ -53,6 +53,15 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runti
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
+import { refuseDocumentDeny } from "../../../src/core/brain/write-disposition.ts";
+import { resolveAgentName } from "../../../src/core/config.ts";
+
+// The deny consult and the host reads the schema command supplies (`SchemaMutationHost`).
+const SCHEMA_MUTATION_HOST = {
+  refuseDocumentDeny,
+  resolveAgentName: () => resolveAgentName(),
+  platformDirsEnv: () => processDirsEnv(),
+};
 
 let vault: string;
 let configHome: string;
@@ -208,7 +217,12 @@ describe("the schema-mutation lane owes the same consult", () => {
     );
     const before = brainYaml();
     await expect(
-      applySchemaMutations(vault, batch(), { actor: "codex", subject: SUBJECT, now: NOW }),
+      applySchemaMutations(vault, batch(), {
+        host: SCHEMA_MUTATION_HOST,
+        actor: "codex",
+        subject: SUBJECT,
+        now: NOW,
+      }),
     ).rejects.toThrow(WriteRefusedError);
     // The pack is untouched and no audit record was written for an apply
     // that mutated nothing.
@@ -224,6 +238,7 @@ describe("the schema-mutation lane owes the same consult", () => {
     );
     try {
       await applySchemaMutations(vault, batch(), {
+        host: SCHEMA_MUTATION_HOST,
         actor: "codex",
         subject: SUBJECT,
         now: NOW,
@@ -246,6 +261,7 @@ describe("the schema-mutation lane owes the same consult", () => {
         "    action: ingest\n    verdict: deny\n",
     );
     const result = await applySchemaMutations(vault, batch(), {
+      host: SCHEMA_MUTATION_HOST,
       actor: "codex",
       subject: SUBJECT,
       now: NOW,
@@ -256,6 +272,7 @@ describe("the schema-mutation lane owes the same consult", () => {
 
   test("an absent document keeps the apply byte-identical", async () => {
     const result = await applySchemaMutations(vault, batch(), {
+      host: SCHEMA_MUTATION_HOST,
       actor: "codex",
       subject: SUBJECT,
       now: NOW,
