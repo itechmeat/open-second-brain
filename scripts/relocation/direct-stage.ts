@@ -440,18 +440,32 @@ function escapeJsonContent(value: string): string {
   return JSON.stringify(value).slice(1, -1);
 }
 
+/** The field of a declaration that names paths under `src/`. */
+const EXCEPTIONS_FIELD = "exceptions";
+
 /**
  * A declaration text with its `exceptions` re-keyed to the mapping: the
  * string values of `imports` and `until` are edited in place and the
  * entries re-sorted, so every other field stays byte for byte the same.
- * `untilOf` gives the form of M1 for a mapped path. `null` when the text
- * cannot be scanned this way and the caller falls back to a rewrite.
+ * `untilOf` gives the form of M1 for a mapped path. A declaration
+ * without `exceptions` names no path and stays as it is. `null` when the
+ * text is no JSON object, its `exceptions` is no list, or the list cannot
+ * be scanned this way.
  */
 export function rekeyedDeclarationText(
   text: string,
   targetsAll: ReadonlyMap<string, string>,
   untilOf: (mapped: string) => string | null,
 ): { text: string; movedCount: number } | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return null;
+  if (!(EXCEPTIONS_FIELD in parsed)) return { text, movedCount: 0 };
+  if (!Array.isArray((parsed as Record<string, unknown>)[EXCEPTIONS_FIELD])) return null;
   const heading = /"exceptions"\s*:\s*\[/.exec(text);
   if (heading === null) return null;
   const arrayStart = heading.index + heading[0].length - 1;

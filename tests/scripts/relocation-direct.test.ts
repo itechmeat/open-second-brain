@@ -399,7 +399,7 @@ describe("direct re-keys declarations", () => {
       {
         "src/core/brain/shared-a.ts": BODY,
         "src/core/alpha/main.ts": `import { x } from "../brain/shared-a.ts";\nexport const m = x;\n`,
-        "src/core/alpha/module.json": `{"layer":"domain","note":"core/brain/shared-a.ts"}\n`,
+        "src/core/alpha/module.json": `{"layer":"domain","note":"core/brain/shared-a.ts"\n`,
       },
       dplan([["src/core/brain/shared-a.ts", "src/core/alpha/shared-a.ts"]]),
       "declared",
@@ -407,11 +407,27 @@ describe("direct re-keys declarations", () => {
     expect(result.report.refusals[0]?.detail).toContain("src/core/brain/shared-a.ts");
   });
 
+  test("a declaration without exceptions is scanned and left as it is", () => {
+    const declaration = `{"layer":"domain","tier":1,"allow":[]}\n`;
+    const root = tree({
+      "src/core/brain/shared-a.ts": BODY,
+      "src/core/alpha/main.ts": `import { x } from "../brain/shared-a.ts";\nexport const m = x;\n`,
+      "src/core/alpha/module.json": declaration,
+    });
+    const result = runDirect(
+      root,
+      dplan([["src/core/brain/shared-a.ts", "src/core/alpha/shared-a.ts"]]),
+    );
+    expect(result.exitCode).toBe(0);
+    expect(result.report.notes).toEqual([]);
+    expect(readTree(root, "src/core/alpha/module.json")).toBe(declaration);
+  });
+
   test("an unscannable declaration naming no moved file leaves a note", () => {
     const root = tree({
       "src/core/brain/shared-a.ts": BODY,
       "src/core/alpha/main.ts": `import { x } from "../brain/shared-a.ts";\nexport const m = x;\n`,
-      "src/core/alpha/module.json": `{"layer":"domain","tier":1}\n`,
+      "src/core/alpha/module.json": `{"layer":"domain","tier":1\n`,
     });
     const result = runDirect(
       root,
@@ -423,7 +439,7 @@ describe("direct re-keys declarations", () => {
       "note src/core/alpha/module.json cannot be scanned",
     );
     expect(readTree(root, "src/core/alpha/shared-a.ts")).toBe(BODY);
-    expect(readTree(root, "src/core/alpha/module.json")).toBe(`{"layer":"domain","tier":1}\n`);
+    expect(readTree(root, "src/core/alpha/module.json")).toBe(`{"layer":"domain","tier":1\n`);
   });
 });
 
