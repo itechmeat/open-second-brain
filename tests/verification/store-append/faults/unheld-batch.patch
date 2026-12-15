@@ -1,18 +1,21 @@
 --- a/src/core/store-engine/append.ts
 +++ b/src/core/store-engine/append.ts
-@@ -349,11 +349,6 @@
-   );
+@@ -379,14 +379,6 @@
    if (verdict !== true) {
      throw new TypeError("assertWriteAllowed must return true after its checks succeed");
--  }
+   }
 -  for (const input of inputs) {
 -    if (!isPartition(input.partition) || !target.held.has(input.partition)) {
 -      throw new PartitionUnavailableError(input.partition, target.root);
 -    }
-   }
+-  }
+-  for (const partition of new Set(inputs.map((input) => input.partition))) {
+-    assertTargetIdentity(w, target, partition);
+-  }
    let stamps = reserveStamps(
      w.resources,
-@@ -463,5 +458,10 @@
+     state.lock!,
+@@ -496,5 +488,13 @@
      if (done > 0) throw withSnapshot(err, results);
      throw err;
    }
@@ -20,6 +23,9 @@
 +    if (!isPartition(input.partition) || !target.held.has(input.partition)) {
 +      throw new PartitionUnavailableError(input.partition, target.root);
 +    }
++  }
++  for (const partition of new Set(inputs.map((input) => input.partition))) {
++    assertTargetIdentity(w, target, partition);
 +  }
    return results as AppendResult[];
  }
