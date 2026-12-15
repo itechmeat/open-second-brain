@@ -37,6 +37,7 @@ import {
   isPartition,
   partitionDir,
   shardRelPath,
+  streamRefProblem,
   type StorePartition,
   type StreamRef,
 } from "./layout.ts";
@@ -357,6 +358,11 @@ export function appendRecord(handle: StoreHandle, input: AppendInput): AppendRes
 export function appendRecords(handle: StoreHandle, inputs: readonly AppendInput[]): AppendResult[] {
   const w = writableState(handle);
   if (inputs.length === 0) return [];
+  // The reader's own rule: a key it would never list is never written.
+  for (const input of inputs) {
+    const problem = streamRefProblem(input);
+    if (problem !== null) throw new TypeError(`a stream reference ${problem}`);
+  }
   const state = w.state;
   let target = settleTarget(w);
   const verdict: unknown = state.admission!.assertWriteAllowed(

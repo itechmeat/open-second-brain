@@ -171,6 +171,25 @@ describe("an append belongs to its device and partition", () => {
     f.resources.close();
   });
 
+  test("a stream the reader does not know, or a ledger name off the ledgers stream, writes nothing", () => {
+    const f = fixture("o2b-door-append-stream-");
+    const handle = f.open();
+    try {
+      const before = snapshot(join(f.where.root, ".."));
+      for (const bad of [
+        { stream: "event" },
+        { stream: "events", ledger: "pending" },
+        { stream: "ledgers" },
+      ]) {
+        expect(() => appendRecord(handle, input(bad as Partial<AppendInput>))).toThrow(TypeError);
+      }
+      expect(snapshot(join(f.where.root, ".."))).toEqual(before);
+    } finally {
+      handle.close();
+    }
+    f.resources.close();
+  });
+
   test("a line at the cap stays inline and one byte over spills its body into a blob", () => {
     const f = fixture("o2b-door-append-cap-");
     const handle = f.open();
