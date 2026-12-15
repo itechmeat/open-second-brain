@@ -167,6 +167,32 @@ describe("direct refuses assembled old paths it cannot rewrite", () => {
     );
   });
 
+  test("a test that names a moved file by its path under src", () => {
+    const result = refused(
+      {
+        [A]: BODY,
+        "tests/census.test.ts": `const src = (rel: string) => rel;\nexport const p = src("core/old/a.ts");\n`,
+      },
+      dplan([[A, A_NEW]]),
+      "unresolved-reference",
+    );
+    expect(result.report.refusals[0]?.detail).toContain(A);
+  });
+
+  test("a path under src listed as manual lets the run proceed", () => {
+    const root = tree({
+      [A]: BODY,
+      "tests/census.test.ts": `const src = (rel: string) => rel;\nexport const p = src("core/old/a.ts");\n`,
+    });
+    const result = runDirect(
+      root,
+      dplan([[A, A_NEW]], {
+        manual: [{ file: "tests/census.test.ts", reason: "names its path under src" }],
+      }),
+    );
+    expect(result.exitCode).toBe(0);
+  });
+
   test("the same file listed as manual lets the run proceed", () => {
     const root = tree({
       [A]: BODY,

@@ -11,6 +11,7 @@ import ts from "typescript";
 
 import { BASELINE_DIR } from "../boundaries/entries.ts";
 import { isRelativeSpecifier } from "../boundaries/resolve.ts";
+import { SOURCE_PREFIX } from "../boundaries/units.ts";
 import {
   applyEdits,
   isMockModuleCall,
@@ -141,16 +142,42 @@ function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+/** The characters that continue a path when they stand before it. */
+const PATH_BEFORE = "[A-Za-z0-9_./-]";
+
 /**
  * A pattern that finds a repository-relative path as a whole path: not
- * preceded by a letter, digit or one of `_./-`, and not followed by a
- * letter, digit, one of `_/-` or a dot followed by a letter or digit.
+ * preceded by a letter, digit or one of `_./-`, or preceded by `./`
+ * that itself starts a path, and not followed by a letter, digit, one
+ * of `_/-` or a dot followed by a letter or digit. A match covers the
+ * path alone, so a leading `./` stays as written.
  */
 export function wholePathPattern(path: string): RegExp {
   return new RegExp(
-    `(?<![A-Za-z0-9_./-])${escapeRegExp(path)}(?![A-Za-z0-9_/-]|\\.[A-Za-z0-9])`,
+    `(?:(?<!${PATH_BEFORE})|(?<=(?<!${PATH_BEFORE})\\./))${escapeRegExp(path)}(?![A-Za-z0-9_/-]|\\.[A-Za-z0-9])`,
     "g",
   );
+}
+
+/**
+ * The plan sources under `src/` that a parsed file names by a string
+ * literal holding the path relative to `src/`: a spelling no rewrite
+ * reads, because the root it is joined to is not literal.
+ */
+export function sourceRelativeNames(
+  sourceFile: ts.SourceFile,
+  sources: ReadonlyMap<string, string>,
+): string[] {
+  const named = new Set<string>();
+  const visit = (node: ts.Node): void => {
+    if (ts.isStringLiteralLike(node)) {
+      const source = `${SOURCE_PREFIX}${node.text}`;
+      if (sources.has(source)) named.add(source);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceFile);
+  return [...named].toSorted(compareCodeUnits);
 }
 
 /** Whether a text names a path as a whole path. */

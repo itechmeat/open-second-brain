@@ -22,7 +22,7 @@ import { measureTree } from "../boundaries/measure-save.ts";
 import { walkAll, workingFiles } from "./derive.ts";
 import { CODE_ROOTS, joinedPaths, walkTopTs } from "./direct-stage.ts";
 import { readDirectPlan } from "./plan.ts";
-import { isReferenceLocation, mappedText } from "./references.ts";
+import { isReferenceLocation, mappedText, sourceRelativeNames } from "./references.ts";
 import { moduleCandidates, parseSource } from "./syntax.ts";
 import {
   compareCodeUnits,
@@ -271,6 +271,9 @@ function directionFindings(
   return findings;
 }
 
+/** The prefix of a path written from the current directory. */
+const CURRENT_DIRECTORY = "./";
+
 function staleFindings(headRoot: string, targetsAll: ReadonlyMap<string, string>): Refusal[] {
   const findings: Refusal[] = [];
   const froms = new Set(targetsAll.keys());
@@ -285,7 +288,9 @@ function staleFindings(headRoot: string, targetsAll: ReadonlyMap<string, string>
     const text = bytes === null ? null : textOf(bytes);
     if (text === null) continue;
     const namesOld = (value: string): boolean =>
-      froms.has(value) || moduleCandidates(path, value).some((candidate) => froms.has(candidate));
+      froms.has(value) ||
+      (value.startsWith(CURRENT_DIRECTORY) && froms.has(value.slice(CURRENT_DIRECTORY.length))) ||
+      moduleCandidates(path, value).some((candidate) => froms.has(candidate));
     const named = new Set<string>();
     for (const span of specifierSpans(path, text)) {
       if (isRelativeSpecifier(span.value) && namesOld(span.value)) named.add(span.value);
@@ -299,6 +304,7 @@ function staleFindings(headRoot: string, targetsAll: ReadonlyMap<string, string>
     for (const joined of joinedPaths(sourceFile)) {
       if (froms.has(joined)) named.add(joined);
     }
+    for (const source of sourceRelativeNames(sourceFile, targetsAll)) named.add(source);
     for (const value of named) stale(path, `${path} still names ${value}`);
   }
   return findings;

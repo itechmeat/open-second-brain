@@ -272,6 +272,22 @@ describe("verify negative controls", () => {
     expect(codes(result)).toContain("stale");
   });
 
+  test("a stale old path spelled from the current directory or under src", () => {
+    for (const stale of [
+      `export const p = "./${A}";\n`,
+      `const src = (rel: string) => rel;\nexport const p = src("core/old/a.ts");\n`,
+    ]) {
+      const root = repo({ ...baseTree(), "tests/s.test.ts": "export const p = 1;\n" });
+      direct(root);
+      write(root, "tests/s.test.ts", stale);
+      const result = verify(root);
+      expect(result.exitCode).toBe(1);
+      expect(result.report.refusals).toContainEqual(
+        expect.objectContaining({ from: "tests/s.test.ts", code: "stale" }),
+      );
+    }
+  });
+
   test("a hook that still requires the old path", () => {
     const hook = "hooks/h.ts";
     const required = `export const h = require("../src/core/old/a.ts");\n`;
@@ -608,6 +624,20 @@ describe("verify agrees with direct on whole-path references", () => {
     expect(result.report.refusals).toEqual([]);
     expect(classCount(result, "moved")).toBe(1);
     expect(classCount(result, "importer")).toBe(2);
+  });
+
+  test("a whole path spelled from the current directory is rewritten by direct", () => {
+    const root = repo({
+      ...baseTree(),
+      "tests/s.test.ts": `export const p = "./${A}";\n`,
+      "docs/s.md": `Not a whole path: ../${A}.\n`,
+    });
+    direct(root);
+    expect(readTree(root, "tests/s.test.ts")).toContain(`"./${A_NEW}"`);
+    expect(readTree(root, "docs/s.md")).toContain(`../${A}`);
+    const result = verify(root);
+    expect(result.exitCode).toBe(0);
+    expect(result.report.refusals).toEqual([]);
   });
 
   test("the moved file's own whole-path reference is rewritten by direct and accepted by verify", () => {

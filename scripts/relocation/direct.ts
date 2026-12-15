@@ -44,6 +44,7 @@ import {
   namesWholePath,
   patchHeaderEdits,
   referenceFiles,
+  sourceRelativeNames,
   wholePathEdits,
   type ReferenceEdit,
 } from "./references.ts";
@@ -623,7 +624,8 @@ export function runDirect(options: DirectOptions): RunResult {
         const stagedBytes = workspace.read(path);
         const stagedText = stagedBytes === null ? null : textOf(stagedBytes);
         if (stagedText !== null) {
-          for (const joined of new Set(joinedPaths(parseSource(path, stagedText)))) {
+          const stagedSource = parseSource(path, stagedText);
+          for (const joined of new Set(joinedPaths(stagedSource))) {
             if (targetsAll.has(joined)) {
               refusals.push({
                 from: path,
@@ -631,6 +633,13 @@ export function runDirect(options: DirectOptions): RunResult {
                 detail: `${path} assembles ${joined} from segments and is not listed as manual`,
               });
             }
+          }
+          for (const named of sourceRelativeNames(stagedSource, targetsAll)) {
+            refusals.push({
+              from: path,
+              code: "unresolved-reference",
+              detail: `${path} names ${named} relative to ${SOURCE_PREFIX} and is not listed as manual`,
+            });
           }
         }
       }
