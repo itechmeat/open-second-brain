@@ -172,31 +172,26 @@ describe("durable writes are flushed", () => {
   });
 });
 
+const SECOND_SHARD_TEXT = "refused";
+
 describe("failure boundaries of a multi-shard batch", () => {
   test("a filesystem failure on the second shard names the first landed input", () => {
     const f = fixture("o2b-door-fs-stop-");
     const handle = f.open();
     const boom = new Error("disk stopped");
     const realWrite = fs.writeSync;
-    let shardWrites = 0;
+    // The second shard's line is told apart by its bytes, which holds on
+    // every platform (no descriptor-to-path lookup).
     const spy = spyOn(fs, "writeSync").mockImplementation(((fd: number, ...rest: unknown[]) => {
-      let path = "";
-      try {
-        path = readlinkSync(`/proc/self/fd/${fd}`);
-      } catch {
-        path = "";
-      }
-      if (path.endsWith(".jsonl")) {
-        shardWrites += 1;
-        if (shardWrites === 2) throw boom;
-      }
+      const data = rest[0];
+      if (Buffer.isBuffer(data) && data.includes(SECOND_SHARD_TEXT)) throw boom;
       return (realWrite as (...args: unknown[]) => number)(fd, ...rest);
     }) as typeof fs.writeSync);
     let caught: unknown;
     try {
       appendRecords(handle, [
         input({ body: { text: "landed" } }),
-        input({ partition: "private", body: { text: "refused" } }),
+        input({ partition: "private", body: { text: SECOND_SHARD_TEXT } }),
       ]);
     } catch (err) {
       caught = err;
@@ -211,7 +206,7 @@ describe("failure boundaries of a multi-shard batch", () => {
     // The refused shard was opened but no line reached it.
     const refusedPath = join(f.where.root, "private", ...REL.split("/"));
     expect(existsSync(refusedPath) ? readFileSync(refusedPath, "utf8") : "").not.toContain(
-      "refused",
+      SECOND_SHARD_TEXT,
     );
     f.resources.close();
   });
