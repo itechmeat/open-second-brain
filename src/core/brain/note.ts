@@ -10,7 +10,7 @@ import { originFields, type RecordOrigin } from "./record-origin.ts";
 import { resolve } from "node:path";
 
 import { normalizeAgentArgument } from "../agent-identity.ts";
-import { resolveAgentName } from "../config.ts";
+import { resolveAgentName, resolveSharedNamespace } from "../config.ts";
 import { vaultRelative } from "../path-safety.ts";
 import { sanitiseTextField } from "../redactor.ts";
 
@@ -23,12 +23,7 @@ import {
 } from "../store/operation-privacy.ts";
 import { withOperationPrivacy } from "../store/operation-scope.ts";
 import { appendLogEvent, logEventPrivacyContent, type AppendLogEventResult } from "./log.ts";
-import {
-  mirrorNote,
-  mirrorReportFields,
-  resolveSharedNamespace,
-  type MirrorOutcome,
-} from "./shared-namespace.ts";
+import { mirrorNote, mirrorReportFields, type MirrorOutcome } from "./shared-namespace.ts";
 import { isoSecond } from "./time.ts";
 import { BRAIN_LOG_EVENT_KIND } from "./types.ts";
 import type { WriteSubject } from "./write-disposition.ts";

@@ -2,6 +2,7 @@
  * `brain_diarize` MCP tool (subject diarization, t_28ba3fc4).
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -29,6 +30,7 @@ beforeEach(() => {
     agent: "test",
     now: NOW,
     body: "Ada Lovelace designed an early programming method for the analytical engine.",
+    platformDirsEnv: processDirsEnv(),
   });
   const sources = join(vault, "Brain", "sources");
   mkdirSync(sources, { recursive: true });

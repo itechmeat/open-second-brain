@@ -21,6 +21,7 @@
  *      MCP reading of the same census cannot drift.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
@@ -151,6 +152,7 @@ describe("censusSessionSignals - the sessions lane reads back its dedup hashes",
       env: process.env,
       agent: "@t",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(result.signals_created).toBe(2);
 
@@ -174,6 +176,7 @@ describe("censusSessionSignals - the sessions lane reads back its dedup hashes",
       env: process.env,
       agent: "@t",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
 
     // The synthetic loss: one signal disappears between the write and the
@@ -197,6 +200,7 @@ describe("censusSessionSignals - the sessions lane reads back its dedup hashes",
       env: process.env,
       agent: "@t",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(result.census.attempted).toBe(result.signals_created);
     expect(result.census.found).toBe(1);
@@ -212,6 +216,7 @@ describe("censusSessionSignals - the sessions lane reads back its dedup hashes",
       agent: "@t",
       dryRun: true,
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(result.signals_created).toBe(0);
     expect(result.census.attempted).toBe(0);

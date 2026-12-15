@@ -28,6 +28,7 @@
  */
 
 import { originFields, type RecordOrigin } from "./record-origin.ts";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 import { dualWrite } from "../store/dual-write.ts";
 import {
   isPrivateFrontmatter,
@@ -81,7 +82,7 @@ import {
 import { requireObsidianTagValue, scopeTagValues, topicTagValue } from "./tag-syntax.ts";
 import { REVIEW_LANE } from "./write-gate.ts";
 import { resolveWriteDisposition } from "./write-disposition.ts";
-import { compress, expand, CODEC_VERSION } from "./portability/codec.ts";
+import { compress, expand, CODEC_VERSION } from "./lifecycle/session-codec.ts";
 import { allocateAndCreate, brainDirsForWrite, validateIsoDate, BRAIN_INBOX_REL } from "./paths.ts";
 import { BRAIN_PENDING_REL } from "./path-constants.ts";
 import { allocateRecordName, deviceTaggedSlug } from "./record-name.ts";
@@ -1284,6 +1285,7 @@ function requireStringArray(meta: Record<string, unknown>, field: string): Reado
  */
 export const FACT_ROUTE_HOST = Object.freeze({
   classifyDurability,
-  resolveDurabilityDenylist: () => resolveDurabilityDenylist(),
+  resolveDurabilityDenylist: (platformDirsEnv: PlatformDirsEnv, configPath?: string) =>
+    resolveDurabilityDenylist(platformDirsEnv, configPath),
   writeSignal,
 });

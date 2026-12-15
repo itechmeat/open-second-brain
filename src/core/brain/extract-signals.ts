@@ -64,6 +64,7 @@ import {
 import { computeDedupHash, type DedupIndexEntry } from "./dedup-hash.ts";
 import { buildDedupIndex } from "./dedup-telemetry.ts";
 import { classifyDurability, resolveDurabilityDenylist } from "./gates/durability.ts";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 import { buildNeedsLlmStep, type NeedsLlmStep } from "./llm-step.ts";
 import { brainDirsForWrite } from "./paths.ts";
 import { resolveWriteApprovalEnabled } from "./pending.ts";
@@ -80,7 +81,7 @@ import {
   EXTRACTED_SIGNALS_SURFACE,
   SHAPE_ROOT_PATH,
 } from "./response-shape.ts";
-import { listSessionRawTurns, type ExpandedRawTurn } from "./session-recall.ts";
+import { listSessionRawTurns, type ExpandedRawTurn } from "./continuity/session-turns.ts";
 import { minedTurnsHash, recordSessionMiningOutcome } from "./session-mining-ledger.ts";
 import {
   clearMiningSurvey,
@@ -317,6 +318,8 @@ export interface CommitExtractedSignalsResult {
 
 export interface PlanExtractSignalsOptions {
   readonly now: Date;
+  /** Platform directories of the host, for the capture boundary's config read. */
+  readonly platformDirsEnv: PlatformDirsEnv;
   /**
    * Add the optional `source_turn` item field to the envelope's schema
    * hints. Set only by the decision-model pre-filter path (use not
@@ -329,6 +332,8 @@ export interface PlanExtractSignalsOptions {
 export interface CommitExtractedSignalsOptions {
   readonly agent: string;
   readonly now: Date;
+  /** Platform directories of the host, for the capture boundary's config read. */
+  readonly platformDirsEnv: PlatformDirsEnv;
   /**
    * Pre-compiled durability denylist. When omitted it is resolved from the
    * plugin config, mirroring `routeExtractedFacts`; tests inject it so the
@@ -552,7 +557,7 @@ export function planExtractSignals(
   if (trimmed.length === 0) {
     throw new ExtractSignalsError("extract-signals needs a session reference");
   }
-  const boundary = buildCaptureBoundary(vault);
+  const boundary = buildCaptureBoundary(vault, { platformDirsEnv: opts.platformDirsEnv });
   const boundaryDecision = boundary.sessionDecision(trimmed);
   if (boundaryDecision !== "capture") {
     throw new ExtractSignalsError(
@@ -725,7 +730,7 @@ export function commitExtractedSignals(
   if (trimmed.length === 0) {
     throw new ExtractSignalsError("extract-signals needs a session reference");
   }
-  const boundary = buildCaptureBoundary(vault);
+  const boundary = buildCaptureBoundary(vault, { platformDirsEnv: opts.platformDirsEnv });
   const boundaryDecision = boundary.sessionDecision(trimmed);
   if (boundaryDecision !== "capture") {
     throw new ExtractSignalsError(
@@ -747,7 +752,8 @@ export function commitExtractedSignals(
 
   const items = (payload as { items: ReadonlyArray<ExtractedSignalItem> }).items;
   const dedup = opts.dedup ?? buildDedupIndex(vault);
-  const denylist = opts.durabilityDenylist ?? resolveDurabilityDenylist();
+  const denylist =
+    opts.durabilityDenylist ?? resolveDurabilityDenylist(opts.platformDirsEnv, opts.configPath);
   const writeApprovalEnabled =
     opts.writeApprovalEnabled ?? resolveWriteApprovalEnabled(opts.configPath, opts.env);
   const targetDir = writeApprovalEnabled ? brainDirsForWrite(vault).pending : undefined;

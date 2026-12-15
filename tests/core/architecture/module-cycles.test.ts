@@ -205,6 +205,8 @@ const FINISHED: ReadonlyArray<Row> = [
   "core/audit",
   "core/decision-model",
   "core/brain/link-graph",
+  "core/claims",
+  "core/sources",
 ];
 
 const RECORDED = "2026-12-14";
@@ -358,7 +360,6 @@ const UNLISTED: ReadonlyArray<PairRecord> = [
   pair("module", "src/core/brain/anticipatory-queue.ts", "src/core/runtime/process-identity.ts"),
   pair("module", "src/core/brain/dream-trigger/due.ts", "src/core/runtime/process-alive.ts"),
   pair("module", "src/core/brain/dream-trigger/outcome.ts", "src/core/runtime/process-alive.ts"),
-  pair("module", "src/core/brain/lessons.ts", "src/core/brain/store-record-visibility.ts"),
   pair("module", "src/core/pulse/outdated-facts.ts", "src/core/runtime/process-identity.ts"),
   pair("module", "src/core/pulse/outdated-marks.ts", "src/core/runtime/process-alive.ts"),
   pair("module", "src/core/pulse/outdated-marks.ts", "src/core/runtime/process-identity.ts"),

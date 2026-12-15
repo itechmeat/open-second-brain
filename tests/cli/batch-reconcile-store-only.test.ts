@@ -4,6 +4,7 @@
  * manifest. On a switched machine each must hand over the real one: of the
  * sources a run ingested, the census counts every one that reads back.
  */
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -65,6 +66,7 @@ function ingestedSwitchedVault(): MigrationBench {
         agent: "claude",
         now: NOW,
         planId: plan.planId,
+        platformDirsEnv: processDirsEnv(),
       },
     );
   }

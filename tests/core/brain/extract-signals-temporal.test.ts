@@ -19,6 +19,7 @@
  *     active, and nothing downstream would say why.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
@@ -100,6 +101,7 @@ function commit(session: { id: string; principle: string }) {
       agent: "tester",
       now: NOW,
       writeApprovalEnabled: false,
+      platformDirsEnv: processDirsEnv(),
     },
   );
 }
@@ -123,14 +125,20 @@ test("an ISO interval in an extracted principle becomes the dream validity windo
 });
 
 test("the envelope asks for an end-only bound as an interval, never a lone date", () => {
-  const plan = planExtractSignals(vault, SESSIONS[0]!.id, { now: NOW });
+  const plan = planExtractSignals(vault, SESSIONS[0]!.id, {
+    now: NOW,
+    platformDirsEnv: processDirsEnv(),
+  });
   const head = plan.llmStep.prompt.slice(0, plan.llmStep.prompt.indexOf("\n\n"));
   expect(head).toContain("YYYY-MM-DD/YYYY-MM-DD");
   expect(head).toContain("a lone date reads as the day the rule starts");
 });
 
 test("the envelope says an interval's end date is exclusive", () => {
-  const plan = planExtractSignals(vault, SESSIONS[0]!.id, { now: NOW });
+  const plan = planExtractSignals(vault, SESSIONS[0]!.id, {
+    now: NOW,
+    platformDirsEnv: processDirsEnv(),
+  });
   const head = plan.llmStep.prompt.slice(0, plan.llmStep.prompt.indexOf("\n\n"));
   expect(head).toContain("an interval's end date is exclusive");
   expect(head).toContain("the day after the last day the rule holds");

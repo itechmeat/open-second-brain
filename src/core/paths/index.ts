@@ -154,3 +154,8 @@ export type {
   PlannedFile,
   RenderMemoryInput,
 } from "./host-memory-facts.ts";
+export {
+  pluginConfigData,
+  resolveAgentNameWith,
+  resolveSharedNamespaceWith,
+} from "./host-config.ts";

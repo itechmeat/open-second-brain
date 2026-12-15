@@ -21,6 +21,7 @@
  * a `subagents/` sibling. Nothing here reads a home directory.
  */
 
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -135,6 +136,7 @@ describe("importSession — attribution across the delegation boundary", () => {
       configPath: defaultConfigPath(),
       env: process.env,
       agent: OPERATOR_AGENT,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(agentByTopic(tmp)["delegation-parent"]).toBe(OPERATOR_AGENT);
   });
@@ -144,6 +146,7 @@ describe("importSession — attribution across the delegation boundary", () => {
       configPath: defaultConfigPath(),
       env: process.env,
       agent: OPERATOR_AGENT,
+      platformDirsEnv: processDirsEnv(),
     });
     const worker = agentByTopic(tmp)["delegation-worker"];
     expect(worker).toBe(`${OPERATOR_AGENT}-sub-7f3c21ab`);
@@ -156,6 +159,7 @@ describe("importSession — attribution across the delegation boundary", () => {
       configPath: defaultConfigPath(),
       env: process.env,
       agent: OPERATOR_AGENT,
+      platformDirsEnv: processDirsEnv(),
     });
     const scanned = Object.fromEntries(
       result.files.map((f) => [f.file.endsWith("parent-session.jsonl") ? "parent" : "sub", f]),
@@ -191,6 +195,7 @@ describe("importSession — attribution across the delegation boundary", () => {
           configPath: defaultConfigPath(),
           env: process.env,
           agent: OPERATOR_AGENT,
+          platformDirsEnv: processDirsEnv(),
         });
         for (const stamped of Object.values(agentByTopic(vault))) {
           expect(`${name}:${normalizeAgentArgument(stamped)}`).toBe(`${name}:${stamped}`);
@@ -210,6 +215,7 @@ describe("session recall — the continuity payload names both ids", () => {
       agent: OPERATOR_AGENT,
       recall: true,
       recallSessionId: SHARED_SESSION_ID,
+      platformDirsEnv: processDirsEnv(),
     });
     const records = listContinuityRecords(tmp).filter((r) => r.kind === "session_turn");
     expect(records.length).toBe(SIDECHAIN_TURNS);
@@ -228,6 +234,7 @@ describe("session recall — the continuity payload names both ids", () => {
       agent: OPERATOR_AGENT,
       recall: true,
       recallSessionId: SHARED_SESSION_ID,
+      platformDirsEnv: processDirsEnv(),
     });
     const records = listContinuityRecords(tmp).filter((r) => r.kind === "session_turn");
     expect(records.length).toBe(PARENT_TURNS);

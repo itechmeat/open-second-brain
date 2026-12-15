@@ -96,6 +96,7 @@ import {
 } from "./types.ts";
 import { validateBrainFeedbackInput } from "./validate-feedback.ts";
 import { buildCaptureBoundary, type SessionCaptureDecision } from "../capture-boundary.ts";
+import type { PlatformDirsEnv } from "../../paths/index.ts";
 import { emitIngestDedupReport } from "../dedup-telemetry.ts";
 import { extractFacts, routeExtractedFacts } from "../fact-extract.ts";
 import { mineAndRecordTurn } from "../link-graph/session-mining.ts";
@@ -112,6 +113,8 @@ export interface ImportSessionOptions {
    */
   readonly configPath: string;
   readonly env: Readonly<Record<string, string | undefined>>;
+  /** Platform directories of the host, for the capture boundary and host reads. */
+  readonly platformDirsEnv: PlatformDirsEnv;
   /** Force a specific adapter, bypassing autodetect. */
   readonly format?: SessionAdapterId;
   /** ISO timestamp — process only turns at or after this. */
@@ -556,7 +559,7 @@ export async function importSession(
   // Capture boundary (Memory Integrity Suite): classify the session
   // FIRST. An ignored file imports nothing; a stateless file is
   // scanned read-only (no signals, no recall records, no facts).
-  const boundary = buildCaptureBoundary(vault);
+  const boundary = buildCaptureBoundary(vault, { platformDirsEnv: opts.platformDirsEnv });
   // A dream session's transcript (its first user message is the session
   // line) is never captured, whatever the patterns say.
   const boundaryDecision = (await isDreamSessionTranscript(absPath, adapter.id as SessionAdapterId))
@@ -697,6 +700,7 @@ export async function importSession(
     if (mayWrite && turn.text && turn.role === "user") {
       const routed = routeExtractedFacts(vault, {
         host: FACT_ROUTE_HOST,
+        platformDirsEnv: opts.platformDirsEnv,
         facts: extractFacts(turn.text),
         agent: agentLabelForTurn(turn, opts.agent),
         now,

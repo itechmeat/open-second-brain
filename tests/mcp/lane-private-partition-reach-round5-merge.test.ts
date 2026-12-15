@@ -8,6 +8,7 @@
  * the fixed answer is kept for a refusal only a private entity makes.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 
 import { upsertEntity } from "../../src/core/brain/entities/registry.ts";
@@ -53,7 +54,13 @@ describe("a preference merge the entity guard refuses with no private entry held
     const e = makeLaneEnv("store", "o2b-lane-round5-merge-");
     lanes.push(e);
     for (const name of ["Zqmary Somerville", "Zqada Lovelace"]) {
-      upsertEntity(e.vault, { category: "people", name, agent: AGENT, now: NOW });
+      upsertEntity(e.vault, {
+        category: "people",
+        name,
+        agent: AGENT,
+        now: NOW,
+        platformDirsEnv: processDirsEnv(),
+      });
     }
     pref(e, "zqkeep", "Ask Zqmary Somerville before a release.");
     pref(e, "zqdrop", "Ask Zqada Lovelace before a release.");

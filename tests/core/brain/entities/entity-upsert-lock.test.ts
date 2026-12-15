@@ -12,6 +12,7 @@
  * real one, and the double answers the real index whenever no stale index
  * is set.
  */
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, mock, test } from "bun:test";
 
 import * as indexBuilder from "../../../../src/core/brain/entities/index-builder.ts";
@@ -102,6 +103,7 @@ describe("an entity upsert builds on the entity it locked", () => {
         aliases: [OWN_ALIAS],
         agent: "claude",
         now: NOW,
+        platformDirsEnv: processDirsEnv(),
       });
       staleIndex = null;
 

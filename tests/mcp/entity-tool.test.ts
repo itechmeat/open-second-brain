@@ -4,6 +4,7 @@
  * exposes lookup (`view: get`) and listing (`view: list`) only.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -41,12 +42,14 @@ beforeEach(() => {
     aliases: ["the operator"],
     agent: "claude",
     now: NOW,
+    platformDirsEnv: processDirsEnv(),
   });
   upsertEntity(vault, {
     category: "projects",
     name: "Open Second Brain",
     agent: "claude",
     now: NOW,
+    platformDirsEnv: processDirsEnv(),
   });
 });
 

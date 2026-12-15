@@ -32,6 +32,7 @@
  * `source-trust-existence.test.ts`.
  */
 
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -156,6 +157,7 @@ describe("intakeExtraction derives trust from the source it was given", () => {
       agent: "claude",
       now: NOW,
       provenance: { level: "stated", sources: ["[[evil.com/article]]"], premises: [] },
+      platformDirsEnv: processDirsEnv(),
     });
     expect(getEntity(vault, { category: "concept", query: "Restaking" })).toBeNull();
     expect(listEntities(vault, { status: BRAIN_ENTITY_STATUS.quarantine })).toHaveLength(1);
@@ -172,6 +174,7 @@ describe("intakeExtraction derives trust from the source it was given", () => {
         sources: ["[[Articles/primer.md]]", "[[https://example.com/a]]"],
         premises: [],
       },
+      platformDirsEnv: processDirsEnv(),
     });
     expect(getEntity(vault, { category: "concept", query: "Restaking" })).toBeNull();
   });
@@ -187,6 +190,7 @@ describe("intakeExtraction derives trust from the source it was given", () => {
       agent: "claude",
       now: NOW,
       provenance: { level: "stated", sources: ["[[Articles/primer.md]]"], premises: [] },
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.trust).toBe(INTAKE_TRUST.trusted);
   });

@@ -19,6 +19,7 @@
  * stand-in.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -107,6 +108,7 @@ async function importFixtureSignal(): Promise<{ id: string; session_ref: string 
     env: process.env,
     agent: "test",
     now: NOW,
+    platformDirsEnv: processDirsEnv(),
   });
   expect(res.signals_created).toBeGreaterThan(0);
   const inbox = brainDirs(vault).inbox;

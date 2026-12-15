@@ -168,7 +168,7 @@ import {
 import { BRAIN_LOG_REL, BRAIN_ROOT_REL } from "../path-constants.ts";
 import { classifyRecoverability, type RecoverabilityVerdict } from "../gates/recoverability.ts";
 import { retargetWikilinks, type WikilinkRetarget } from "./wikilink-retarget.ts";
-import { minimalSpellingFor } from "../link-graph/minimal-spelling.ts";
+import { minimalSpellingFor } from "./minimal-spelling.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../types.ts";
 import { assertNoteVaultForWrite } from "../../vault-adapter/index.ts";
 import { resolveNoteTarget, type ResolvedNoteTarget } from "./create-note.ts";

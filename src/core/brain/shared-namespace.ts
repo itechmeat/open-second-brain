@@ -46,13 +46,19 @@ import { basename, resolve } from "node:path";
 import { isDualWriteEnabled } from "../store/dual-write.ts";
 import { configuredStore } from "../store/read/store-entities.ts";
 import { storeOnlyMode } from "../store/store-only.ts";
-import { resolveSharedNamespace } from "../config.ts";
+import { resolveSharedNamespaceWith, type PlatformDirsEnv } from "../paths/index.ts";
 import { appendLogEvent } from "./log.ts";
 import { writeSignal, type WriteSignalInput, type WriteSignalOptions } from "./signal.ts";
 import { isoSecond } from "./time.ts";
 import { BRAIN_LOG_EVENT_KIND } from "./types.ts";
 
-export { resolveSharedNamespace };
+/** Shared-namespace root from explicit host inputs (see core/paths). */
+export function resolveSharedNamespace(
+  platformDirsEnv: PlatformDirsEnv,
+  configPath?: string | null,
+): string | null {
+  return resolveSharedNamespaceWith(platformDirsEnv, configPath);
+}
 
 /**
  * How one mirror write ended.

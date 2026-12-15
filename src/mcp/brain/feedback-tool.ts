@@ -7,6 +7,7 @@
  */
 
 import { contextRecordOrigin } from "./shared.ts";
+import { processDirsEnv } from "../../core/platform-dirs.ts";
 import { privateWithheld, withPrivateShown } from "../../core/store/caller-reach.ts";
 import { LaneEntryWithheldError } from "../../core/store/lane-reach-guard.ts";
 import { preferenceSlugHeldInPrivate } from "./feedback-reach.ts";
@@ -684,7 +685,7 @@ export async function toolBrainFeedback(
   }
   // t_936a1a61: fail-soft mirror into the shared namespace AFTER the
   // primary write; `mirror` is reported only when the key is configured.
-  const sharedNamespace = resolveSharedNamespace(ctx.configPath);
+  const sharedNamespace = resolveSharedNamespace(processDirsEnv(), ctx.configPath);
   // The mirror copies from a vault, so there is none without one.
   const mirror =
     sharedNamespace === null || vault === null

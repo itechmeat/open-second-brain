@@ -21,6 +21,7 @@
  *     diagnostic entry resolves to the verb.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { defaultConfigPath } from "../../src/core/config.ts";
 import {
@@ -166,7 +167,13 @@ describe("dead-letters list", () => {
       vault,
       SESSION,
       { items },
-      { configPath: defaultConfigPath(), env: process.env, agent: AGENT, now: NOW },
+      {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: AGENT,
+        now: NOW,
+        platformDirsEnv: processDirsEnv(),
+      },
     );
     v2Letter(items, ["items[0]:release-notes-style", "items[1]:module-names"]);
     const r = await run([]);
@@ -246,7 +253,13 @@ describe("dead-letters list", () => {
             },
           ],
         },
-        { configPath: defaultConfigPath(), env: process.env, agent: AGENT, now: NOW },
+        {
+          configPath: defaultConfigPath(),
+          env: process.env,
+          agent: AGENT,
+          now: NOW,
+          platformDirsEnv: processDirsEnv(),
+        },
       ),
     ).toThrow(/failed to write extracted signal/);
     expect(listDeadLetters(vault)).toHaveLength(1);
@@ -282,7 +295,13 @@ describe("dead-letters list", () => {
             },
           ],
         },
-        { configPath: defaultConfigPath(), env: process.env, agent: AGENT, now: NOW },
+        {
+          configPath: defaultConfigPath(),
+          env: process.env,
+          agent: AGENT,
+          now: NOW,
+          platformDirsEnv: processDirsEnv(),
+        },
       ),
     ).toThrow(/failed to write extracted signal/);
     const letter = listDeadLetters(vault)[0]!;
@@ -454,7 +473,13 @@ describe("dead-letters recover", () => {
       vault,
       SESSION,
       { items: [item()] },
-      { configPath: defaultConfigPath(), env: process.env, agent: AGENT, now: NOW },
+      {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: AGENT,
+        now: NOW,
+        platformDirsEnv: processDirsEnv(),
+      },
     );
     const letter = v2Letter(
       [item(), item({ topic: "module-names" })],
@@ -522,7 +547,13 @@ describe("dead-letters recover", () => {
       vault,
       SESSION,
       { items: [item()] },
-      { configPath: defaultConfigPath(), env: process.env, agent: AGENT, now: NOW },
+      {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: AGENT,
+        now: NOW,
+        platformDirsEnv: processDirsEnv(),
+      },
     );
     const letter = v2Letter(
       [item(), item({ topic: "module-names" })],
@@ -675,7 +706,13 @@ describe("dead-letters recover", () => {
           item({ topic: "release-theme", principle: "Lead every release note with the theme." }),
         ],
       },
-      { configPath: defaultConfigPath(), env: process.env, agent: AGENT, now: NOW },
+      {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: AGENT,
+        now: NOW,
+        platformDirsEnv: processDirsEnv(),
+      },
     );
     const letter = v2Letter(
       [item({ topic: "release-theme", principle: "Name the release theme in the heading." })],

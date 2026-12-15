@@ -55,6 +55,7 @@ function seed(category: string, name: string, aliases?: string[]): void {
     ...(aliases ? { aliases } : {}),
     agent: "test-agent",
     now: NOW,
+    platformDirsEnv: processDirsEnv(),
   });
 }
 

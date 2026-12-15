@@ -590,6 +590,7 @@ describe("the guard fires on Brain write paths", () => {
           name: "Guard Subject",
           agent: "test-agent",
           now: NOW,
+          platformDirsEnv: processDirsEnv(),
         }),
     },
     {
@@ -963,6 +964,7 @@ describe("the guard fires on Brain write paths", () => {
           pack: LABEL_PACK,
           agent: "test-agent",
           now: NOW,
+          platformDirsEnv: processDirsEnv(),
         }),
     },
     {

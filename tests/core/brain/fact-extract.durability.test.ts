@@ -8,6 +8,7 @@
  * operator `brain_feedback` path (a direct `writeSignal`) is NOT gated.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
@@ -67,6 +68,7 @@ describe("routeExtractedFacts durability gate", () => {
       now: NOW,
       sessionRef: "session#turn-1",
       dedup,
+      platformDirsEnv: processDirsEnv(),
     });
 
     expect(result.created).toBe(1);
@@ -103,6 +105,7 @@ describe("routeExtractedFacts durability gate", () => {
       now: NOW,
       sessionRef: "session#turn-2",
       dedup,
+      platformDirsEnv: processDirsEnv(),
     });
 
     expect(result.deduped).toBe(1);
@@ -123,6 +126,7 @@ describe("routeExtractedFacts durability gate", () => {
       sessionRef: "session#turn-3",
       dedup: new Map(),
       durabilityDenylist: denylist,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(result.created).toBe(0);
     expect(result.durabilityRejected).toBe(1);
@@ -161,6 +165,7 @@ describe("routeExtractedFacts durability gate", () => {
       now: NOW,
       sessionRef: "session#turn-4",
       dedup: new Map(),
+      platformDirsEnv: processDirsEnv(),
     });
     expect(result.created).toBe(2);
     expect(result.durabilityRejected).toBe(0);
@@ -184,6 +189,7 @@ describe("routeExtractedFacts durability gate", () => {
       sessionRef: "session#turn-5",
       dedup: new Map(),
       ambientWriteback: false,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(result.created).toBe(0);
     expect(result.durabilityRejected).toBe(0);

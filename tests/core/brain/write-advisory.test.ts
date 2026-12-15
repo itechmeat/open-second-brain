@@ -8,6 +8,7 @@
  * null result while the surrounding write still succeeds.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -160,6 +161,7 @@ describe("adviseIncomingFeedback", () => {
       now: NOW,
       sessionRef: "s#1",
       dedup: new Map<string, DedupIndexEntry>(),
+      platformDirsEnv: processDirsEnv(),
     });
     const advisoryEvents = readAllLogEntries(vault).filter(
       (e) => e.eventType === BRAIN_LOG_EVENT_KIND.writeConflictAdvisory,

@@ -13,6 +13,7 @@
  * reserved token.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -194,6 +195,7 @@ describe("the counterparty brief folds a marker into the items it injects", () =
       name: "Ada Lovelace",
       agent: AGENT,
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     }).entity.id;
   });
 

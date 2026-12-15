@@ -222,9 +222,8 @@ export function manifestPath(vault: string): string {
  * record in this repository uses, so a caller that read a file once for
  * another purpose records the same digest {@link hashFile} would.
  */
-export function hashBytes(bytes: Uint8Array): string {
-  return createHash("sha256").update(bytes).digest("hex");
-}
+import { sha256Hex as hashBytes } from "../../integrity/index.ts";
+export { hashBytes };
 
 /**
  * SHA-256 hex over a single file's raw bytes. Timestamp-independent: only the

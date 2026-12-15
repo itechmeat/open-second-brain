@@ -6,6 +6,7 @@
  * `store-record-visibility.ts` withholds it at remote reach: the
  * counterparty brief, the preference export and the explorer denials.
  */
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 
 import {
@@ -52,7 +53,13 @@ function switchedWithPreferences(): StoreEnv {
   const e = makeStoreEnv("o2b-private-outbound-", { dualWrite: false });
   env = e;
   switchDevice(e.storeRoot);
-  upsertEntity(e.vault, { category: "people", name: "Ada Lovelace", agent: "t", now: NOW });
+  upsertEntity(e.vault, {
+    category: "people",
+    name: "Ada Lovelace",
+    agent: "t",
+    now: NOW,
+    platformDirsEnv: processDirsEnv(),
+  });
   writePreferencePageText(e.vault, "kept", page("kept", "Ada Lovelace reviewed the draft"));
   // A private operation: the record lands in `private`, with no marker field.
   withOperationPrivacy(true, () =>

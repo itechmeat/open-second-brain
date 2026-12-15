@@ -19,6 +19,8 @@ import { isSecretReferenceValue, SecretReferenceError } from "./secret-ref.ts";
 import {
   agentNameFrom,
   sharedNamespaceFrom,
+  resolveAgentNameWith,
+  resolveSharedNamespaceWith,
   DEVICE_ID_ENV,
   deviceIdFrom,
   discoverConfigAt,
@@ -358,9 +360,10 @@ import { UNCONFIGURED_AGENT_NAME } from "./paths/index.ts";
  * the config file and the process environment.
  */
 export function resolveAgentName(configPath?: string): string {
-  const env = process.env["VAULT_AGENT_NAME"];
-  if (env) return env;
-  return agentNameFrom(discoverConfig(configPath).data, undefined);
+  return resolveAgentNameWith(
+    { platform: process.platform, home: homedir(), env: process.env },
+    configPath,
+  );
 }
 
 /**
@@ -375,7 +378,10 @@ export function resolveAgentName(configPath?: string): string {
  * config key (a-label-is-not-a-boundary, U5).
  */
 export function resolveSharedNamespace(configPath?: string | null): string | null {
-  return sharedNamespaceFrom(discoverConfig(configPath ?? undefined).data);
+  return resolveSharedNamespaceWith(
+    { platform: process.platform, home: homedir(), env: process.env },
+    configPath,
+  );
 }
 
 /**

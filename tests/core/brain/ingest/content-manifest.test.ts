@@ -6,6 +6,7 @@
  * `Brain/`.
  */
 
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -644,6 +645,7 @@ describe("ingestSource integration", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     const summaryAbs = join(vault, first.summaryPath);
 
@@ -658,6 +660,7 @@ describe("ingestSource integration", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     const steadyBytes = readFileSync(summaryAbs, "utf8");
 
@@ -667,6 +670,7 @@ describe("ingestSource integration", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(readFileSync(summaryAbs, "utf8")).toBe(steadyBytes);
   });
@@ -680,6 +684,7 @@ describe("ingestSource integration", () => {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
         now: NOW,
+        platformDirsEnv: processDirsEnv(),
       },
     );
     expect(readManifest(vault).entries).toEqual({});

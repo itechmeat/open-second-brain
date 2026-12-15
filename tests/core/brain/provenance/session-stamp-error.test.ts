@@ -17,6 +17,7 @@
  * its own, and the accounting, not the stamp, is what is under test.
  */
 
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -72,7 +73,10 @@ describe("a stamp failure is reported against the signal page", () => {
     // Imported AFTER the mock so the import's binding is the stub.
     const { importSession } = await import(IMPORT_MODULE);
 
-    const res = await importSession(vault, CLAUDE, { agent: "test" });
+    const res = await importSession(vault, CLAUDE, {
+      agent: "test",
+      platformDirsEnv: processDirsEnv(),
+    });
     // The writes themselves succeeded; every created signal then failed
     // to stamp, and every failure is named.
     expect(res.signals_created).toBeGreaterThan(0);

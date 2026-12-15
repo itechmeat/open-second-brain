@@ -4,6 +4,7 @@
  * and a machine with no vault write lane-entry records, change nothing in
  * the vault, and read back what they wrote.
  */
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -585,12 +586,25 @@ describe.each(LANE_MODES)("record lanes (%s)", (mode) => {
       aliases: ["A.L."],
       agent: "@t",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(ada.created).toBe(true);
     expect(
-      upsertEntity(vault, { category: "people", name: "Ada", agent: "@t", now: NOW }).created,
+      upsertEntity(vault, {
+        category: "people",
+        name: "Ada",
+        agent: "@t",
+        now: NOW,
+        platformDirsEnv: processDirsEnv(),
+      }).created,
     ).toBe(false);
-    upsertEntity(vault, { category: "projects", name: "Engine", agent: "@t", now: NOW });
+    upsertEntity(vault, {
+      category: "projects",
+      name: "Engine",
+      agent: "@t",
+      now: NOW,
+      platformDirsEnv: processDirsEnv(),
+    });
     const related = relateEntities(vault, {
       from: { category: "people", query: "Ada" },
       relation: "related",

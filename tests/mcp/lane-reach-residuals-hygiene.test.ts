@@ -21,6 +21,7 @@
  * of both partitions; each case has a local control on its own store.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -223,6 +224,7 @@ const ACTIONS: ReadonlyArray<ActionCase> = [
         agent: AGENT,
         now: NOW,
         body: `# Zqhyg Person\n\n${REGION}`,
+        platformDirsEnv: processDirsEnv(),
       });
       expect(laneEntryInPrivate(e.vault, res.entity.path)).toBe(true);
       return finding("supersede", ["zqhyg person#role"], { resolver: { winner_value: "lead" } });

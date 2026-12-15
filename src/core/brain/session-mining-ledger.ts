@@ -45,9 +45,9 @@
 import { existsSync, readFileSync } from "node:fs";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
-import { hashBytes } from "./ingest/content-manifest.ts";
+import { sha256Hex } from "../integrity/index.ts";
 import { DERIVED_STORE_DIR } from "./path-constants.ts";
-import { buildSessionTurnIndex } from "./session-recall.ts";
+import { buildSessionTurnIndex } from "./continuity/session-turns.ts";
 import { acquireLockSyncWithRetry, ingestLockRemedy } from "./sync-lockfile.ts";
 import { isoSecond } from "./time.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
@@ -320,7 +320,7 @@ export function minedTurnsHash(turns: ReadonlyArray<MinedTurnMaterial>): string 
     text: turn.text,
     timestamp: turn.timestamp,
   }));
-  return hashBytes(new TextEncoder().encode(JSON.stringify(canonical)));
+  return sha256Hex(new TextEncoder().encode(JSON.stringify(canonical)));
 }
 
 /**

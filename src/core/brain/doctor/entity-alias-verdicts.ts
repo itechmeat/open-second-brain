@@ -71,7 +71,7 @@ export async function annotateEntityAliasIssues<T extends IssueLike>(
   let byMessage: Map<string, EntityAliasCandidate>;
   let entities: Map<string, BrainEntity>;
   try {
-    const dedupCfg = resolveEntitySemanticDedupConfig();
+    const dedupCfg = resolveEntitySemanticDedupConfig(opts.platformDirsEnv, opts.configPath);
     byMessage = new Map(
       entityLexicalAliasCandidates(vault, { threshold: dedupCfg.lexicalThreshold }).map((c) => [
         entityAliasCandidateMessage(c),

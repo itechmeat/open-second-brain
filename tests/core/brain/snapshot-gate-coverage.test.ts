@@ -36,6 +36,7 @@
  *     writes.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   existsSync,
@@ -391,6 +392,7 @@ describe("delete-by-source stops overclaiming its recovery point", () => {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "tester",
         now: NOW,
+        platformDirsEnv: processDirsEnv(),
       },
     );
   }

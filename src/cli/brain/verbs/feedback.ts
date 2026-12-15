@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
 import { recordOriginOf } from "../../../core/brain/record-origin.ts";
 import { relative } from "node:path";
 
@@ -200,7 +201,7 @@ export async function cmdBrainFeedback(argv: string[]): Promise<number> {
   }
   // t_936a1a61: fail-soft mirror into the shared namespace AFTER the
   // primary write; surfaced only when the key is configured.
-  const sharedNamespace = resolveSharedNamespace(config);
+  const sharedNamespace = resolveSharedNamespace(processDirsEnv(), config);
   // The mirror copies from a vault, so there is none without one.
   const mirror =
     sharedNamespace === null || vault === null

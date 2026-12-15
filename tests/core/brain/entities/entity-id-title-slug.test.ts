@@ -11,6 +11,7 @@
  * a second one under the new id.
  */
 
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -43,7 +44,13 @@ afterEach(() => {
 });
 
 function upsert(name: string, now = NOW) {
-  return upsertEntity(vault, { category: "people", name, agent: "tester", now });
+  return upsertEntity(vault, {
+    category: "people",
+    name,
+    agent: "tester",
+    now,
+    platformDirsEnv: processDirsEnv(),
+  });
 }
 
 function peopleDir(): string {

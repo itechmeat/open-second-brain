@@ -23,6 +23,7 @@
  * source still staged dedupes onto the open queue entries.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -78,6 +79,7 @@ function opts(overrides: Partial<IntakeOptions> = {}): IntakeOptions {
   seed(SOURCE);
   return {
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    platformDirsEnv: processDirsEnv(),
     agent: "ingest-agent",
     now: NOW,
     provenance: { level: "stated", sources: [`[[${SOURCE}]]`], premises: [] },
@@ -112,6 +114,7 @@ describe("intakeExtraction under a stage disposition", () => {
     const res = intakeExtraction(vault, SAMPLE, {
       ...opts({ disposition: "stage" }),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.entitiesCreated).toHaveLength(2);
     // Nothing published: the canonical registry cannot see the pages.
@@ -137,6 +140,7 @@ describe("intakeExtraction under a stage disposition", () => {
     const res = intakeExtraction(vault, SAMPLE, {
       ...opts({ disposition: "stage" }),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      platformDirsEnv: processDirsEnv(),
     });
     const staged = res.stagedEntityPages?.find((s) => s.entityId === res.entitiesCreated[0]);
     expect(staged).toBeDefined();
@@ -160,6 +164,7 @@ describe("intakeExtraction under a stage disposition", () => {
     const staged = intakeExtraction(vault, SAMPLE, {
       ...opts({ disposition: "stage" }),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      platformDirsEnv: processDirsEnv(),
     });
     const stagedEntry = staged.stagedEntityPages?.[0];
     expect(stagedEntry).toBeDefined();
@@ -182,6 +187,7 @@ describe("intakeExtraction under a stage disposition", () => {
         agent: "ingest-agent",
         now: NOW,
         provenance: { level: "stated", sources: [`[[${SOURCE}]]`], premises: [] },
+        platformDirsEnv: processDirsEnv(),
       });
       const controlPage = canonicalNotePath(
         relative(controlVault, entityPath(controlVault, "concept", stagedEntry!.entityId)),
@@ -196,6 +202,7 @@ describe("intakeExtraction under a stage disposition", () => {
     intakeExtraction(vault, SAMPLE, {
       ...opts(),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      platformDirsEnv: processDirsEnv(),
     });
     const before = listEntities(vault, { category: "concept" })
       .map((e) => e.id)
@@ -203,6 +210,7 @@ describe("intakeExtraction under a stage disposition", () => {
     const res = intakeExtraction(vault, SAMPLE, {
       ...opts({ disposition: "stage" }),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.entitiesCreated).toHaveLength(0);
     expect(res.entitiesUpdated).toHaveLength(2);
@@ -219,6 +227,7 @@ describe("intakeExtraction under a stage disposition", () => {
     const res = intakeExtraction(vault, SAMPLE, {
       ...opts(),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.stagedEntityPages).toBeUndefined();
     expect(listEntities(vault, { category: "concept" })).toHaveLength(2);
@@ -233,6 +242,7 @@ describe("intakeExtraction under a stage disposition", () => {
         {
           ...opts({ disposition: "stage" }),
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          platformDirsEnv: processDirsEnv(),
         },
       ),
     ).toThrow(IntakeValidationError);
@@ -266,6 +276,7 @@ describe("the manifest row owes the disposition verdict too", () => {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "ingest-agent",
         now: NOW,
+        platformDirsEnv: processDirsEnv(),
       },
     );
     // The stage arm engaged: the summary went to the review queue.
@@ -293,6 +304,7 @@ describe("the manifest row owes the disposition verdict too", () => {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "ingest-agent",
         now: NOW,
+        platformDirsEnv: processDirsEnv(),
       },
     );
     // The stage arm engaged for the summary page.
@@ -324,6 +336,7 @@ describe("the manifest row owes the disposition verdict too", () => {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "ingest-agent",
         now: NOW,
+        platformDirsEnv: processDirsEnv(),
       },
     );
     expect(res.staged).toBeUndefined();
@@ -366,6 +379,7 @@ describe("a refused label does not abort the intake batch (review M4)", () => {
     const res = intakeExtraction(vault, JUNK_BATCH, {
       ...opts(),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      platformDirsEnv: processDirsEnv(),
     });
     // The refused label is skipped and counted - it never aborts the batch.
     expect(res.entitiesSkipped).toBe(1);
@@ -391,7 +405,11 @@ describe("a refused label does not abort the intake batch (review M4)", () => {
         ],
         relations: [{ from: "Restaking", relation: "related", to: "Notes" }],
       },
-      { ...opts(), readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess },
+      {
+        ...opts(),
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        platformDirsEnv: processDirsEnv(),
+      },
     );
     expect(res.entitiesSkipped).toBe(1);
     expect(res.entitiesCreated).toHaveLength(1);
@@ -408,10 +426,12 @@ describe("a refused label does not abort the intake batch (review M4)", () => {
     const first = intakeExtraction(vault, JUNK_BATCH, {
       ...opts(),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      platformDirsEnv: processDirsEnv(),
     });
     const second = intakeExtraction(vault, JUNK_BATCH, {
       ...opts({ now: LATER }),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(second.entitiesCreated).toHaveLength(0);
     expect(second.entitiesUpdated).toHaveLength(2);
@@ -435,7 +455,11 @@ describe("a refused label does not abort the intake batch (review M4)", () => {
             { category: "concept", name: "Restaking" },
           ],
         },
-        { ...opts(), readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess },
+        {
+          ...opts(),
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          platformDirsEnv: processDirsEnv(),
+        },
       ),
     ).toThrow(/invalid entity label/);
     expect(listEntities(vault, { category: "concept" })).toHaveLength(0);
@@ -462,11 +486,16 @@ describe("staged intake defers relations into published pages (review M13)", () 
     intakeExtraction(
       vault,
       { entities: [{ category: "concept", name: "Validators" }] },
-      { ...opts(), readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess },
+      {
+        ...opts(),
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        platformDirsEnv: processDirsEnv(),
+      },
     );
     return intakeExtraction(vault, ANCHORED_BATCH, {
       ...opts({ disposition: "stage" }),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      platformDirsEnv: processDirsEnv(),
     });
   }
 
@@ -491,6 +520,7 @@ describe("staged intake defers relations into published pages (review M13)", () 
     const res = intakeExtraction(vault, SAMPLE, {
       ...opts({ disposition: "stage" }),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.deferredRelations).toBeUndefined();
     expect(res.relationsApplied).toBe(1);
@@ -507,6 +537,7 @@ describe("staged intake defers relations into published pages (review M13)", () 
     const rerun = intakeExtraction(vault, ANCHORED_BATCH, {
       ...opts({ disposition: "stage" }),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(rerun.entitiesCreated).toHaveLength(0);
     expect(rerun.deferredRelations).toBeUndefined();
@@ -521,11 +552,13 @@ describe("staged intake defers relations into published pages (review M13)", () 
     const first = intakeExtraction(vault, SAMPLE, {
       ...opts({ disposition: "stage" }),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      platformDirsEnv: processDirsEnv(),
     });
     // A different day, so a duplicate staging would carry a different id.
     const second = intakeExtraction(vault, SAMPLE, {
       ...opts({ now: LATER, disposition: "stage" }),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      platformDirsEnv: processDirsEnv(),
     });
     // One open entry per publish target - not a second pair.
     const entries = listPendingLane(vault, REVIEW_LANE.notes).entries;
@@ -556,6 +589,7 @@ describe("the deny arm publishes nothing (pinned at the ingest pipeline)", () =>
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           agent: "ingest-agent",
           now: NOW,
+          platformDirsEnv: processDirsEnv(),
         },
       ),
     ).toThrow(WriteRefusedError);

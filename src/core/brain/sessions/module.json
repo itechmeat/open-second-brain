@@ -17,7 +17,7 @@
     },
     {
       "imports": "core/brain/capture-boundary.ts",
-      "until": "core/sources claims this file and the import uses its door"
+      "until": "core/rules claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/checkpoint-store.ts",
@@ -93,7 +93,7 @@
     },
     {
       "imports": "core/brain/session-mining-ledger.ts",
-      "until": "this file is claimed into this module"
+      "until": "core/rules claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/session-recall.ts",

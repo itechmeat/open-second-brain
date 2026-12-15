@@ -59,6 +59,7 @@ async function toolBrainExtractSignals(
       ctx.configPath ?? undefined,
       ctx.protectToOwner,
       processDirsEnv(),
+      process.env,
     );
     // Below local reach a store failure is named without its raised
     // message, which carries the absolute host path.
@@ -146,6 +147,7 @@ async function toolBrainExtractSignals(
         agent,
         configPath: ctx.configPath ?? defaultConfigPath(),
         env: callerEnv(),
+        platformDirsEnv: processDirsEnv(),
         now,
         dedup: await loadDedupIndex(ctx.vault),
         // The answered plan's surveyed hash, when the caller echoes it: a

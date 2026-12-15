@@ -7,6 +7,7 @@
  * the same hash is the same record.
  */
 
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import {
   mkdirSync,
@@ -69,7 +70,12 @@ function ingest(sourcePath: string, now: Date, withFile = true) {
   return ingestSource(
     vault,
     { sourcePath, summary: "A summary.", extraction: { entities: [], relations: [] } },
-    { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess, agent: "claude", now },
+    {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now,
+      platformDirsEnv: processDirsEnv(),
+    },
   );
 }
 
@@ -132,6 +138,7 @@ test("an old-slug summary the caller may not read answers as an absent one", () 
       agent: "claude",
       now: LATER,
       readable: (rel) => rel !== oldRel,
+      platformDirsEnv: processDirsEnv(),
     },
   );
   // The answer an absent page gets: the new slug's path, created.

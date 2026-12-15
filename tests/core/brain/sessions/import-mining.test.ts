@@ -11,6 +11,7 @@
  * counters on the import result.
  */
 
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -98,6 +99,7 @@ describe("importSession - session entity mining", () => {
       env: process.env,
       agent: "tester",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
 
     expect(result.mined_extracted).toBe(2);
@@ -124,6 +126,7 @@ describe("importSession - session entity mining", () => {
       env: process.env,
       agent: "tester",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
 
     // Turn 1 mints symbol:SessionStore; turn 2 repeats it - the prose
@@ -142,6 +145,7 @@ describe("importSession - session entity mining", () => {
       agent: "tester",
       now: NOW,
       dryRun: true,
+      platformDirsEnv: processDirsEnv(),
     });
 
     expect(result.mined_extracted).toBe(0);
@@ -160,6 +164,7 @@ describe("importSession - session entity mining", () => {
       env: process.env,
       agent: "tester",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
 
     expect(result.mined_extracted).toBe(0);
@@ -178,6 +183,7 @@ describe("importSession - session entity mining", () => {
       env: process.env,
       agent: "tester",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
 
     expect(result.mined_private_withheld).toBe(1);
@@ -196,6 +202,7 @@ describe("importSession - session entity mining", () => {
       env: process.env,
       agent: "tester",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
 
     expect(result.boundary_decision).toBe("ignore");
@@ -218,6 +225,7 @@ describe("importSession - session entity mining", () => {
       env: process.env,
       agent: "tester",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
 
     expect(result.boundary_decision).toBe("stateless");
@@ -232,6 +240,7 @@ describe("importSession - session entity mining", () => {
       env: process.env,
       agent: "tester",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     // A run's dedupe set is seeded from the ledger rows already on disk,
     // so a re-import folds every mention to its (family, key, sessionRef)
@@ -242,6 +251,7 @@ describe("importSession - session entity mining", () => {
       env: process.env,
       agent: "tester",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
 
     expect(second.mined_extracted).toBe(0);
@@ -253,6 +263,7 @@ describe("importSession - session entity mining", () => {
       env: process.env,
       agent: "tester",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(third.mined_extracted).toBe(0);
     expect(third.mined_deduped).toBe(1);
@@ -273,6 +284,7 @@ describe("importSession - session entity mining", () => {
       env: process.env,
       agent: "tester",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
 
     expect(result.mined_extracted).toBe(0);
@@ -293,6 +305,7 @@ describe("importSession - session entity mining", () => {
       env: process.env,
       agent: "tester",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
 
     expect(result.mined_extracted).toBe(MAX_MINED_KEYS_PER_SESSION);

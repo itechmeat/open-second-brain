@@ -9,6 +9,7 @@
  * answer before any write instead of a shared record minted beside it.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 
 import {
@@ -47,6 +48,7 @@ const untrusted = (body: string): UpsertEntityInput => ({
   now: NOW,
   body,
   untrustedOrigin: true,
+  platformDirsEnv: processDirsEnv(),
 });
 
 function attempt(e: LaneEnv, remote: boolean): unknown {
@@ -69,6 +71,7 @@ describe("an untrusted upsert whose name a private claimant holds", () => {
       agent: AGENT,
       now: NOW,
       body: `held ${REGION}\n`,
+      platformDirsEnv: processDirsEnv(),
     });
     archiveEntity(e.vault, { category: "people", query: NAME }, { now: NOW });
     expect(laneEntryInPrivate(e.vault, entity.path)).toBe(true);
@@ -85,6 +88,7 @@ describe("an untrusted upsert whose name a private claimant holds", () => {
       agent: AGENT,
       now: NOW,
       body: `held ${REGION}\n`,
+      platformDirsEnv: processDirsEnv(),
     });
     archiveEntity(e.vault, { category: "people", query: NAME }, { now: NOW });
     expect(String(attempt(e, false))).toContain("archived");

@@ -211,8 +211,11 @@ export const vaultIgnoreCheck: DoctorCheck = {
  */
 export const capturePatternCheck: DoctorCheck = {
   failSoft: true,
-  run({ vault }, { issues }) {
-    for (const warning of buildCaptureBoundary(vault).warnings) {
+  run({ vault, platformDirsEnv, configPath }, { issues }) {
+    for (const warning of buildCaptureBoundary(vault, {
+      platformDirsEnv,
+      localConfigPath: configPath,
+    }).warnings) {
       issues.push({
         severity: "warning",
         code: "invalid-capture-pattern",

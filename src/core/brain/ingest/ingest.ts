@@ -20,6 +20,7 @@
  */
 
 import { closeSync, existsSync, fstatSync, openSync, readSync } from "node:fs";
+import type { PlatformDirsEnv } from "../../paths/index.ts";
 import { createHash, type Hash } from "node:crypto";
 import { dirname, join, relative } from "node:path";
 
@@ -181,6 +182,8 @@ export interface IngestSourceOptions {
    * written neutralized, and a misconfigured value throws.
    */
   readonly readMarkdownNeutralizeMode: () => MarkdownNeutralizeMode;
+  /** Platform directories of the host, forwarded to the entity intake. */
+  readonly platformDirsEnv: PlatformDirsEnv;
 }
 
 export interface IngestSourceResult {
@@ -427,6 +430,7 @@ export function ingestSource(
     now: opts.now,
     provenance,
     readMarkdownNeutralizeMode: opts.readMarkdownNeutralizeMode,
+    platformDirsEnv: opts.platformDirsEnv,
     ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
     ...(decided.verdict === "stage" ? { disposition: "stage" as const } : {}),
   });
@@ -450,6 +454,7 @@ export function ingestSource(
     now: opts.now,
     provenance,
     readMarkdownNeutralizeMode: opts.readMarkdownNeutralizeMode,
+    platformDirsEnv: opts.platformDirsEnv,
     ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
     ...(disposition.verdict === "stage" ? { disposition: "stage" as const } : {}),
   });

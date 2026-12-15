@@ -5,6 +5,7 @@
  */
 
 import { afterEach, beforeEach, expect, test } from "bun:test";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -58,10 +59,10 @@ afterEach(() => {
 });
 
 test("resolveSharedNamespace reads the config key; absent means off", () => {
-  expect(resolveSharedNamespace(configPath)).toBe(shared);
+  expect(resolveSharedNamespace(processDirsEnv(), configPath)).toBe(shared);
   writeFileSync(configPath, `vault: "${vault}"\n`);
-  expect(resolveSharedNamespace(configPath)).toBeNull();
-  expect(resolveSharedNamespace(join(tmp, "missing.yaml"))).toBeNull();
+  expect(resolveSharedNamespace(processDirsEnv(), configPath)).toBeNull();
+  expect(resolveSharedNamespace(processDirsEnv(), join(tmp, "missing.yaml"))).toBeNull();
 });
 
 test("mirrorSignal lands the signal in the shared vault with origin attribution", () => {

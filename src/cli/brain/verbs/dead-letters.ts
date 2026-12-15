@@ -43,6 +43,7 @@
  */
 
 import { defaultConfigPath } from "../../../core/config.ts";
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
 import { existsSync } from "node:fs";
 
 import {
@@ -113,7 +114,7 @@ interface RowView {
 }
 
 function rowView(vault: string, record: DeadLetterRecord): RowView {
-  const c = classifyDeadLetter(vault, record);
+  const c = classifyDeadLetter(vault, record, { platformDirsEnv: processDirsEnv() });
   return {
     record,
     category: c.category,
@@ -328,6 +329,7 @@ function deadLettersRecover(argv: string[]): number {
       const plan = planRecovery(vault, record, {
         configPath: config ?? defaultConfigPath(),
         env: process.env,
+        platformDirsEnv: processDirsEnv(),
       });
       if (asJson) {
         okJson({
@@ -364,6 +366,7 @@ function deadLettersRecover(argv: string[]): number {
       agent: resolveBrainAgent(flags, config),
       configPath: config ?? defaultConfigPath(),
       env: process.env,
+      platformDirsEnv: processDirsEnv(),
       now: new Date(),
     });
     const letterPath = deadLetterPath(vault, record.id);

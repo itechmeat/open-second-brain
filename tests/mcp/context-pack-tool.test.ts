@@ -264,6 +264,7 @@ describe("brain_context_pack tool — round trip", () => {
       name: "Ada Lovelace",
       agent: "test-agent",
       now: new Date("2026-06-01T00:00:00Z"),
+      platformDirsEnv: processDirsEnv(),
     });
     writeFileSync(
       join(vault, "Brain", "preferences", "pref-ada.md"),
@@ -289,6 +290,7 @@ describe("brain_context_pack tool — round trip", () => {
       name: "Ada Lovelace",
       agent: "test-agent",
       now: new Date("2026-06-01T00:00:00Z"),
+      platformDirsEnv: processDirsEnv(),
     });
     writeFileSync(
       join(vault, "Brain", "preferences", "pref-ada.md"),

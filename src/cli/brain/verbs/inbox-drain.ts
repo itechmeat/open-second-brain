@@ -10,6 +10,7 @@
  */
 
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../core/runtime/markdown-neutralize-mode.ts";
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
 import {
   drainInbox,
   type DrainItem,
@@ -55,6 +56,7 @@ export async function cmdBrainInboxDrain(argv: string[]): Promise<number> {
   const { config, vault } = brainVerbContext(flags);
   const agent = resolveBrainAgent(flags, config);
   const report = drainInbox(vault, {
+    platformDirsEnv: processDirsEnv(),
     apply: flags["apply"] === true,
     agent,
     now: new Date(),

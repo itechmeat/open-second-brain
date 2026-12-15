@@ -90,6 +90,7 @@ function ingestFixture(source: string = SOURCE): void {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "ingest-agent",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     },
   );
 }

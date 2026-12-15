@@ -1,4 +1,4 @@
-/**
+import { processDirsEnv } from "../../../core/platform-dirs.ts"; /**
  * `o2b brain entity <set|get|list|relate|archive|merge>` - canonical entity
  * registry verbs (Memory Integrity Suite). Writes stay on the CLI;
  * the MCP surface exposes the read-only subset (`brain_entity`).
@@ -114,6 +114,7 @@ function entitySet(argv: string[]): number {
   const confidence = normalizeFlagString(flags["confidence"]);
   try {
     const out = upsertEntity(vault, {
+      platformDirsEnv: processDirsEnv(),
       category: positional[0]!,
       name: positional[1]!,
       aliases: (flags["alias"] as string[] | undefined) ?? [],
@@ -240,6 +241,7 @@ function entityPrune(argv: string[]): number {
   const includeAdvisory = flags["include-advisory"] === true;
   try {
     const result = pruneEntityLabels(vault, {
+      platformDirsEnv: processDirsEnv(),
       confirm,
       includeAdvisory,
       now: new Date(),

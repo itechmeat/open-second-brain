@@ -41,6 +41,7 @@ import { buildEntityIndex } from "../entities/index-builder.ts";
 import { assertUpsertsAtReach, resolveWriteTarget } from "../entities/registry.ts";
 import { assertStagedTargetsAtReach } from "../pending/pending-lanes.ts";
 import { REVIEW_LANE } from "../write-gate.ts";
+import type { PlatformDirsEnv } from "../../paths/index.ts";
 
 /** One entity of the plan, with the aliases its upsert stores (lane-neutralized). */
 export interface IntakeReachEntity {
@@ -63,6 +64,7 @@ export interface IntakeReachPlan {
   readonly relations: ReadonlyArray<IntakeReachRelation>;
   readonly agent: string;
   readonly now: Date;
+  readonly platformDirsEnv: PlatformDirsEnv;
   readonly untrustedOrigin: boolean;
   /** The intake stages the pages it creates (a `stage` disposition). */
   readonly stage: boolean;
@@ -85,6 +87,7 @@ export function assertIntakePlanAtReach(vault: string, plan: IntakeReachPlan): v
       ...(entity.aliases !== undefined ? { aliases: entity.aliases } : {}),
       agent: plan.agent,
       now: plan.now,
+      platformDirsEnv: plan.platformDirsEnv,
       ...(plan.untrustedOrigin ? { untrustedOrigin: true } : {}),
     })),
   );

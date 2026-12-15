@@ -7,6 +7,7 @@
  * content-addressed - and stamps the entry on the page on success only.
  */
 
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   existsSync,
@@ -97,6 +98,7 @@ describe("ingestSource capture scope", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
 
     expect(result.captureScope).toBe(CAPTURE_SCOPE.fullLocal);
@@ -118,6 +120,7 @@ describe("ingestSource capture scope", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
 
     expect(result.captureScope).toBe(CAPTURE_SCOPE.urlOnly);
@@ -130,6 +133,7 @@ describe("ingestSource capture scope", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     const abs = join(vault, first.summaryPath);
     const bytes = readFileSync(abs, "utf8");
@@ -139,6 +143,7 @@ describe("ingestSource capture scope", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
 
     expect(second.captureScope).toBe(CAPTURE_SCOPE.urlOnly);
@@ -152,11 +157,13 @@ describe("ingestSource capture scope", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     const again = ingestSource(vault, input(URL_SOURCE), {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: LATER,
+      platformDirsEnv: processDirsEnv(),
     });
     const [meta] = parseFrontmatter(join(vault, again.summaryPath));
     expect(meta[CAPTURE_SCOPE_KEY]).toBe(CAPTURE_SCOPE.urlOnly);
@@ -183,6 +190,7 @@ describe("ingestSource durable archive stamp", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
 
     expect(result.sourceArchiveHash).toBe(EXPECTED_LOCAL_STAMP);
@@ -205,11 +213,13 @@ describe("ingestSource durable archive stamp", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     const b = ingestSource(vault, input("Articles/b.md"), {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: LATER,
+      platformDirsEnv: processDirsEnv(),
     });
 
     expect(b.sourceArchiveHash).toBe(a.sourceArchiveHash);
@@ -223,6 +233,7 @@ describe("ingestSource durable archive stamp", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
 
     const entry = readFileSync(
@@ -238,6 +249,7 @@ describe("ingestSource durable archive stamp", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
 
     // The ingest itself succeeded - only the capture was refused.
@@ -262,6 +274,7 @@ describe("ingestSource durable archive stamp", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
 
     // The design contract: an archive failure never fails an ingest that
@@ -285,6 +298,7 @@ describe("ingestSource durable archive stamp", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
 
     expect(result.captureScope).toBe(CAPTURE_SCOPE.fullLocal);
@@ -300,6 +314,7 @@ describe("ingestSource durable archive stamp", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
 
     expect(result.captureScope).toBe(CAPTURE_SCOPE.urlOnly);

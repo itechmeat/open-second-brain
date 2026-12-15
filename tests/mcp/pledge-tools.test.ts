@@ -11,6 +11,7 @@
  * `INVALID_PARAMS` under the tool prefix, exactly once.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { test, expect, beforeEach, afterEach, setSystemTime } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -269,8 +270,15 @@ test("brain_pledge add refuses a counterparty that is not a canonical entity at 
     name: "Ada Lovelace",
     agent: AGENT,
     now: NOW,
+    platformDirsEnv: processDirsEnv(),
   }).entity;
-  upsertEntity(vault, { category: "people", name: "Grace Hopper", agent: AGENT, now: NOW });
+  upsertEntity(vault, {
+    category: "people",
+    name: "Grace Hopper",
+    agent: AGENT,
+    now: NOW,
+    platformDirsEnv: processDirsEnv(),
+  });
   const retired = archiveEntity(vault, { query: "Grace Hopper", category: "people" }, { now: NOW });
   const pledge = tool("brain_pledge");
   const addWith =
@@ -474,6 +482,7 @@ test("brain_intake_pledges creates pledges and anchors counterparties server-sid
     aliases: ["Ada"],
     agent: AGENT,
     now: NOW,
+    platformDirsEnv: processDirsEnv(),
   }).entity.id;
   const intake = tool("brain_intake_pledges");
   const result = (await intake.handler(ctx, {

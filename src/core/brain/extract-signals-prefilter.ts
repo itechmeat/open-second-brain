@@ -43,7 +43,7 @@
 
 import { randomUUID } from "node:crypto";
 
-import { discoverConfig } from "../config.ts";
+import { pluginConfigData } from "../paths/index.ts";
 import {
   decisionModelModeFor,
   resolveDecisionModelConfig,
@@ -81,7 +81,7 @@ import {
 import type { NeedsLlmStep } from "./llm-step.ts";
 import { readMiningTombstone, type SessionMiningOutcome } from "./session-mining-ledger.ts";
 import { closedSurveyFailure, recordMiningSurvey } from "./session-mining-surveys.ts";
-import { listSessionRawTurns } from "./session-recall.ts";
+import { listSessionRawTurns } from "./continuity/session-turns.ts";
 import { estimateTokens as estimateTextTokens } from "./text/tokenizer.ts";
 import { emitTokenImpact, TOKEN_COUNT_METHOD } from "./token-impact.ts";
 import type { OwnerProtection } from "./secrets/owner-protection.ts";
@@ -179,12 +179,12 @@ export function resolveExtractPrefilterConfig(
   configPath: string | undefined,
   protectToOwner: OwnerProtection,
   platformDirsEnv: PlatformDirsEnv,
-  env: NodeJS.ProcessEnv = process.env,
+  env: Readonly<Record<string, string | undefined>>,
 ): ResolvedDecisionModelConfig | null {
   try {
     const cfg = resolveDecisionModelConfig({
       env,
-      config: discoverConfig(configPath).data,
+      config: pluginConfigData(platformDirsEnv, configPath),
       vault,
       protectToOwner,
       platformDirsEnv,
@@ -353,7 +353,10 @@ async function planPrefilteredEnvelope(
   if (!extractPrefilterActive(cfg)) {
     return miningTombstoneGate(
       vault,
-      planExtractSignals(vault, sessionId, { now: opts.now }),
+      planExtractSignals(vault, sessionId, {
+        now: opts.now,
+        platformDirsEnv: opts.platformDirsEnv,
+      }),
       force,
     );
   }
@@ -362,12 +365,19 @@ async function planPrefilteredEnvelope(
   if (provider === null) {
     return miningTombstoneGate(
       vault,
-      planExtractSignals(vault, sessionId, { now: opts.now }),
+      planExtractSignals(vault, sessionId, {
+        now: opts.now,
+        platformDirsEnv: opts.platformDirsEnv,
+      }),
       force,
     );
   }
 
-  const planned = planExtractSignals(vault, sessionId, { now: opts.now, sourceTurnHint: true });
+  const planned = planExtractSignals(vault, sessionId, {
+    now: opts.now,
+    platformDirsEnv: opts.platformDirsEnv,
+    sourceTurnHint: true,
+  });
   const suppressed = miningTombstoneGate(vault, planned, force);
   if (suppressed.skipped !== undefined) return suppressed;
   // The gate passed the plan through unchanged, so `full` is the base
@@ -426,7 +436,11 @@ async function planPrefilteredEnvelope(
           ),
       },
     );
-    if (run.status === "off") return planExtractSignals(vault, sessionId, { now: opts.now });
+    if (run.status === "off")
+      return planExtractSignals(vault, sessionId, {
+        now: opts.now,
+        platformDirsEnv: opts.platformDirsEnv,
+      });
     if (run.status === "empty") continue;
     mode = run.mode === "enforce" ? "enforce" : "shadow";
     if (run.status === "degraded") {

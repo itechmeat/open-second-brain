@@ -324,7 +324,7 @@ export async function captureSessionLifecycleEvent(
       facts_deduped: 0,
     };
   }
-  const boundary = buildCaptureBoundary(vault);
+  const boundary = buildCaptureBoundary(vault, { platformDirsEnv: opts.platformDirsEnv });
   const decision = boundary.sessionDecision(normalized.sessionId, normalized.transcriptPath);
   const mayWrite = decision === "capture";
   if ((mayWrite || opts.dryRun === true) && lifecycleEventNeedsDedup(payload)) {
@@ -458,6 +458,7 @@ export async function captureSessionLifecycleEvent(
     if (facts.length > 0) {
       const routed = routeExtractedFacts(vault, {
         host: FACT_ROUTE_HOST,
+        platformDirsEnv: opts.platformDirsEnv,
         facts,
         agent: capturingAgent,
         now,
@@ -545,6 +546,7 @@ export async function captureSessionLifecycleEvent(
           if (facts.length === 0) continue;
           const routed = routeExtractedFacts(vault, {
             host: FACT_ROUTE_HOST,
+            platformDirsEnv: opts.platformDirsEnv,
             facts,
             agent: capturingAgent,
             now,

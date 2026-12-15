@@ -15,6 +15,7 @@
  * the read-side (`readBiTemporal`) already parses.
  */
 
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -108,6 +109,7 @@ describe("importSession — per-row event-time (preserveEventTime)", () => {
       agent: "test",
       now: NOW,
       preserveEventTime: true,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.signals_created).toBe(1);
 
@@ -135,6 +137,7 @@ describe("importSession — per-row event-time (preserveEventTime)", () => {
       agent: "test",
       now: NOW,
       preserveEventTime: true,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.signals_created).toBe(1);
 
@@ -158,6 +161,7 @@ describe("importSession — per-row event-time (preserveEventTime)", () => {
       env: process.env,
       agent: "test",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.signals_created).toBe(1);
 
@@ -178,6 +182,7 @@ describe("importSession — per-row event-time (preserveEventTime)", () => {
       agent: "test",
       now: NOW,
       preserveEventTime: true,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.signals_created).toBe(1);
 
@@ -203,6 +208,7 @@ describe("importSession — per-row event-time (preserveEventTime)", () => {
       agent: "test",
       now: NOW,
       preserveEventTime: true,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.signals_created).toBe(1);
 
@@ -228,6 +234,7 @@ describe("importSession — per-row event-time (preserveEventTime)", () => {
       agent: "test",
       now: NOW,
       preserveEventTime: true,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.signals_created).toBe(1);
 
@@ -252,6 +259,7 @@ describe("importSession — per-row event-time (preserveEventTime)", () => {
       env: process.env,
       agent: "test",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.signals_created).toBe(1);
 

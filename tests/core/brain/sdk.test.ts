@@ -6,6 +6,7 @@
  * result and that the source CRUD lifecycle works end to end through it.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -78,6 +79,7 @@ describe("createBrain", () => {
       },
       {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        platformDirsEnv: processDirsEnv(),
         agent: "claude",
         now: new Date("2026-01-01T00:00:00Z"),
       },

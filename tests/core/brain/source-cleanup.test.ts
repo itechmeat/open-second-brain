@@ -18,6 +18,7 @@
  *     continuity record is written).
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -81,6 +82,7 @@ function seedContaminatedVault(): { signalId: string } {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "tester",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     },
   );
 
@@ -96,6 +98,7 @@ function seedContaminatedVault(): { signalId: string } {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "tester",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     },
   );
 

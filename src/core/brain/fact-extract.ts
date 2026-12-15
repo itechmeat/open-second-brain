@@ -24,6 +24,7 @@
  */
 
 import { createHash } from "node:crypto";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 
 import { appendLogEvent } from "./log.ts";
 import { isoDate, isoSecond } from "./time.ts";
@@ -226,7 +227,10 @@ export interface FactRouteHost {
     text: string,
     opts: { readonly denylist: ReadonlyArray<RegExp> },
   ) => { readonly durable: boolean; readonly reason: string | null };
-  readonly resolveDurabilityDenylist: () => ReadonlyArray<RegExp>;
+  readonly resolveDurabilityDenylist: (
+    platformDirsEnv: PlatformDirsEnv,
+    configPath?: string,
+  ) => ReadonlyArray<RegExp>;
   readonly writeSignal: (
     vault: string,
     input: RoutedFactSignal,
@@ -239,6 +243,8 @@ export interface RouteFactsInput {
   /** The durability gate and the signal writer (required; see {@link FactRouteHost}). */
   readonly host: FactRouteHost;
   readonly agent: string;
+  /** Platform directories of the host, for the durability denylist read. */
+  readonly platformDirsEnv: PlatformDirsEnv;
   readonly now: Date;
   /** `<path-or-session>#<turn-id>` provenance pointer. */
   readonly sessionRef: string;
@@ -566,7 +572,10 @@ export function routeExtractedFacts(vault: string, input: RouteFactsInput): Rout
   let durabilityDenylist: ReadonlyArray<RegExp> = input.durabilityDenylist ?? [];
   if (input.durabilityDenylist === undefined && !input.dryRun) {
     try {
-      durabilityDenylist = input.host.resolveDurabilityDenylist();
+      durabilityDenylist = input.host.resolveDurabilityDenylist(
+        input.platformDirsEnv,
+        input.configPath,
+      );
     } catch {
       durabilityDenylist = [];
     }

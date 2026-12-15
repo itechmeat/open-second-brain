@@ -26,7 +26,7 @@ import {
   redactRawOutput,
   stripPrivateRegions,
 } from "../../redactor.ts";
-import { countChunkTokens } from "../../search/chunker.ts";
+import { countChunkTokens } from "../../text/index.ts";
 import type { FrontmatterMap } from "../../types.ts";
 import { SOURCE_FORMAT, sourceFormatOf } from "./source-formats.ts";
 

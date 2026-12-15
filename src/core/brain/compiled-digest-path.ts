@@ -31,7 +31,7 @@ import { storeOnlyMode } from "../store/store-only.ts";
 import { deviceStateDirFor, storesStateDir } from "../store/store-paths.ts";
 import { BRAIN_ACTIVE_FILE, BRAIN_LESSONS_FILE } from "./path-constants.ts";
 import { brainActivePath, brainLessonsPath } from "./paths.ts";
-import { noVaultRoot } from "../platform-dirs.ts";
+import { isNoVaultPath } from "./no-vault.ts";
 
 /** A compiled digest. */
 export type CompiledDigest = "active" | "lessons";
@@ -78,10 +78,6 @@ export function digestsRenderedOnDemand(
  * blank path or the stand-in path. A plain boolean: a caller narrows with
  * its own `vault === null ||` (the path is a string either way).
  */
-function isNoVaultPath(vault: string): boolean {
-  return vault.trim() === "" || vault === noVaultRoot();
-}
-
 function listable(dir: string): boolean {
   try {
     accessSync(dir, constants.R_OK | constants.X_OK);

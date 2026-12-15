@@ -11,6 +11,7 @@
  * local reach; a server at the local reach is the control.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -262,7 +263,14 @@ describe("private-partition lane entries are withheld below local reach: referen
     const hidden = await ratedDecision(e, "Zqdecjudged choice", true);
     const shared = await ratedDecision(e, "Zqdecopen choice", false);
     const entity = (name: string, body: string) =>
-      upsertEntity(e.vault, { category: "people", name, agent: AGENT, now: NOW, body }).entity;
+      upsertEntity(e.vault, {
+        category: "people",
+        name,
+        agent: AGENT,
+        now: NOW,
+        body,
+        platformDirsEnv: processDirsEnv(),
+      }).entity;
     const hiddenEntity = entity("Zqjudgehidden Person", `notes\n\n${REGION}\n`);
     const sharedEntity = entity("Zqjudgeshared Person", "notes\n");
     expect(laneEntryInPrivate(e.vault, hiddenEntity.path)).toBe(true);

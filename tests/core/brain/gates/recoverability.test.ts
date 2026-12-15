@@ -34,6 +34,7 @@
  *     it does is `snapshot-derived-store.test.ts`'s question.
  */
 
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -312,6 +313,7 @@ describe("the two pre-existing call sites return byte-identical payloads", () =>
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "tester",
         now: NOW,
+        platformDirsEnv: processDirsEnv(),
       },
     );
 
@@ -404,6 +406,7 @@ describe("the two pre-existing call sites return byte-identical payloads", () =>
       confirm: true,
       now: NOW,
       denylist: new Set<string>(),
+      platformDirsEnv: processDirsEnv(),
     });
 
     expect(stablePayload(result, vault)).toBe(

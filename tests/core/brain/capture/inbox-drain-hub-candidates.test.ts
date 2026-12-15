@@ -7,6 +7,7 @@
  * record. No edge is ever written here: the store is the only artifact.
  */
 
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -90,6 +91,7 @@ describe("drainInbox hub candidates", () => {
       apply: true,
       agent: "tester",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(report.routed).toBe(1);
     const staged = loadStagedHubRecords(vault);
@@ -117,6 +119,7 @@ describe("drainInbox hub candidates", () => {
       apply: true,
       agent: "tester",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     const staged = loadStagedHubRecords(vault);
     expect(staged.candidates).toHaveLength(0);
@@ -142,6 +145,7 @@ describe("drainInbox hub candidates", () => {
       apply: true,
       agent: "tester",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     const staged = loadStagedHubRecords(vault);
     expect(staged.candidates).toHaveLength(0);
@@ -169,6 +173,7 @@ describe("drainInbox hub candidates", () => {
       apply: true,
       agent: "tester",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(report.routed).toBe(1);
     expect(report.skippedCorrupt).toBe(1);
@@ -194,6 +199,7 @@ describe("drainInbox hub candidates", () => {
       apply: true,
       agent: "tester",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(report.routed).toBe(2);
     expect(existsSync(storePath())).toBe(false);
@@ -214,6 +220,7 @@ describe("drainInbox hub candidates", () => {
       apply: false,
       agent: "tester",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(report.mode).toBe("dry-run");
     expect(existsSync(storePath())).toBe(false);
@@ -238,6 +245,7 @@ describe("drainInbox hub candidates", () => {
       apply: true,
       agent: "tester",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(first.archiveFailed).toBe(1);
     expect(loadStagedHubRecords(vault).candidates).toHaveLength(1);
@@ -251,6 +259,7 @@ describe("drainInbox hub candidates", () => {
       apply: true,
       agent: "tester",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(rerun.routed).toBe(1);
     const staged = loadStagedHubRecords(vault);

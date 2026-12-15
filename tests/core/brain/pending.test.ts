@@ -9,6 +9,7 @@
  * missing / already-processed id is a typed error, never a silent no-op.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
@@ -78,6 +79,7 @@ describe("routeExtractedFacts staging decision", () => {
       sessionRef: "s#1",
       dedup: new Map<string, DedupIndexEntry>(),
       writeApprovalEnabled: false,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.created).toBe(1);
     expect(names(brainDirs(vault).inbox).length).toBe(1);
@@ -95,6 +97,7 @@ describe("routeExtractedFacts staging decision", () => {
       sessionRef: "s#1",
       dedup: new Map<string, DedupIndexEntry>(),
       writeApprovalEnabled: true,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.created).toBe(1);
     expect(names(brainDirs(vault).pending).length).toBe(1);
@@ -115,6 +118,7 @@ describe("routeExtractedFacts staging decision", () => {
       sessionRef: "s#1",
       dedup: new Map(),
       writeApprovalEnabled: false,
+      platformDirsEnv: processDirsEnv(),
     });
     routeExtractedFacts(vault, {
       host: FACT_ROUTE_HOST,
@@ -126,6 +130,7 @@ describe("routeExtractedFacts staging decision", () => {
       sessionRef: "s#1",
       dedup: new Map(),
       writeApprovalEnabled: true,
+      platformDirsEnv: processDirsEnv(),
     });
     const inboxName = names(brainDirs(inboxVault).inbox)[0]!;
     const pendingName = names(brainDirs(vault).pending)[0]!;
@@ -149,6 +154,7 @@ describe("routeExtractedFacts staging decision", () => {
         ...base,
         configPath: "",
         env: process.env,
+        platformDirsEnv: processDirsEnv(),
       }),
     ).toThrow(TypeError);
     expect(() =>
@@ -157,6 +163,7 @@ describe("routeExtractedFacts staging decision", () => {
         ...base,
         configPath: defaultConfigPath(),
         env: undefined as unknown as Readonly<Record<string, string | undefined>>,
+        platformDirsEnv: processDirsEnv(),
       }),
     ).toThrow(TypeError);
     expect(names(brainDirs(vault).inbox)).toEqual([]);

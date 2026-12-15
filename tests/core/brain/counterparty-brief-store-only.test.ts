@@ -8,6 +8,7 @@
  * The entity's reserved-token gate reads the entity's lane record there,
  * since a switched machine holds the entity as store records only.
  */
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -30,7 +31,13 @@ beforeEach(() => {
   env = makeStoreEnv("o2b-brief-store-only-", { legacyTree: false });
   vault = env.vault;
   switchDevice(env.storeRoot);
-  upsertEntity(vault, { category: "people", name: "Ada Lovelace", agent: "t", now: NOW });
+  upsertEntity(vault, {
+    category: "people",
+    name: "Ada Lovelace",
+    agent: "t",
+    now: NOW,
+    platformDirsEnv: processDirsEnv(),
+  });
 });
 
 afterEach(() => env.cleanup());
@@ -88,7 +95,13 @@ describe("counterparty brief on a switched machine", () => {
   test("an entity the store holds in private never matches, token or not", () => {
     // Private by the operation's verdict alone: no visibility token on the page.
     withOperationPrivacy(true, () =>
-      upsertEntity(vault, { category: "people", name: "Grace Hopper", agent: "t", now: NOW }),
+      upsertEntity(vault, {
+        category: "people",
+        name: "Grace Hopper",
+        agent: "t",
+        now: NOW,
+        platformDirsEnv: processDirsEnv(),
+      }),
     );
     const result = buildCounterpartyBrief(vault, {
       text: "meet Grace Hopper about the compiler",

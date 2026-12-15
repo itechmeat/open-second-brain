@@ -27,6 +27,7 @@
  *      version still refuses.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { describe, expect, test } from "bun:test";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -569,6 +570,7 @@ describe("the extractor freezes its payload into the letter", () => {
         env: process.env,
         agent: "tester",
         now: NOW,
+        platformDirsEnv: processDirsEnv(),
       }),
     ).toThrow(/failed to write extracted signal/);
     const letters = listDeadLetters(v);
