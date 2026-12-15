@@ -574,10 +574,15 @@ export function runDirect(options: DirectOptions): RunResult {
       writeEdited(workspace, log, stagedPath, text, disjointEdits(edits));
     }
     const blastSet = new Set(plan.moves.flatMap((move) => importersOf(facts.graph, move.from)));
-    // A resource moves byte for byte, so the reference pass never edits it.
+    // A resource moves byte for byte, so the reference pass never edits
+    // it; an old path is deleted below, so it is never edited either.
     const resourceDestinations = new Set(resourceTargets.values());
+    // The plan names a moved file by its old path; its staged copy stands
+    // at the new one.
+    const planPathOf = new Map(plan.moves.map((move) => [move.to, move.from]));
+    const isManual = (path: string): boolean => manualSet.has(planPathOf.get(path) ?? path);
     for (const path of referenceFiles(workspace, facts.referenceCandidates())) {
-      if (resourceDestinations.has(path)) continue;
+      if (resourceDestinations.has(path) || targetsAll.has(path)) continue;
       const bytes = workspace.read(path);
       if (bytes === null) continue;
       const text = textOf(bytes);
@@ -589,7 +594,7 @@ export function runDirect(options: DirectOptions): RunResult {
         edits.push(...mocks.edits);
         for (const location of mocks.unreadable) {
           const file = path;
-          if (!manualSet.has(file) && mockMayNameMoved(file, text, blastSet, targetsAll)) {
+          if (!isManual(file) && mockMayNameMoved(file, text, blastSet, targetsAll)) {
             refusals.push({
               from: file,
               code: "unresolved-reference",
@@ -599,7 +604,7 @@ export function runDirect(options: DirectOptions): RunResult {
         }
       }
       writeEdited(workspace, log, path, text, disjointEdits(edits));
-      if (path.endsWith(".ts") && !manualSet.has(path) && !targetsAll.has(path)) {
+      if (path.endsWith(".ts") && !isManual(path)) {
         const stagedBytes = workspace.read(path);
         const stagedText = stagedBytes === null ? null : textOf(stagedBytes);
         if (stagedText !== null) {

@@ -149,6 +149,26 @@ describe("direct refuses assembled old paths it cannot rewrite", () => {
   });
 });
 
+describe("direct reads a moved file under its old path in the plan", () => {
+  test("a moved file listed as manual may assemble the path of a moved resource", () => {
+    const data = "src/core/old/data.txt";
+    const root = tree({
+      [A]: `import { join } from "node:path";\nexport const p = join(ROOT, "src", "core", "old", "data.txt");\n`,
+      [data]: "payload\n",
+    });
+    const result = runDirect(
+      root,
+      dplan([[A, A_NEW]], {
+        resources: [{ from: data, to: "src/core/new/data.txt" }],
+        located: [{ file: A, reads: [data], adjusts: true }],
+        manual: [{ file: A, reason: "assembles its lookup by hand" }],
+      }),
+    );
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
+  });
+});
+
 describe("direct judges a declared destination after the move", () => {
   test("an importer that moves into the same module in the same plan is inside it", () => {
     const root = tree({
