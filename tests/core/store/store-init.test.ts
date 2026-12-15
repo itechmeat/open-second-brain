@@ -19,6 +19,7 @@ import {
 import * as blobs from "../../../src/core/store/blobs.ts";
 import { shippedFormatDoc } from "../../../src/core/store/format-doc.ts";
 import { initStore, StoreInitRefusal } from "../../../src/core/store/store-init.ts";
+import * as ulid from "../../../src/core/store/ulid.ts";
 import { inspectStore } from "../../../src/core/store/store-open.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
@@ -90,6 +91,21 @@ describe("store init", () => {
     expect(second.storeId).toBe(first.storeId);
     expect(second.created).toEqual(["private"]);
     expect(identity("private")).toEqual({ store_id: first.storeId, format: STORE_FORMAT_VERSION });
+  });
+
+  test("completing a held store draws no new id", () => {
+    const first = initStore({ root, partitions: ["shared"] });
+    const draw = spyOn(ulid, "newUlid").mockImplementation(() => {
+      throw new Error("no id may be drawn for a completion");
+    });
+    try {
+      const second = initStore({ root, partitions: ["private"] });
+      expect(second.status).toBe("completed");
+      expect(second.storeId).toBe(first.storeId);
+      expect(draw).not.toHaveBeenCalled();
+    } finally {
+      draw.mockRestore();
+    }
   });
 
   test("a shared-only store gains private later with the same id", () => {

@@ -73,17 +73,21 @@ export function initStore(options: InitStoreOptions): InitStoreResult {
   // The shared refusals (exists, partial, mixed, corrupt), judged here
   // before the supplied id, exactly as the legacy init judged them: a
   // caller that saw `exists` for a bad id sees the same answer.
-  initPreflight(nativeStorePath(root), requested);
+  const preflight = initPreflight(nativeStorePath(root), requested);
 
   if (options.storeId !== undefined && !isUlid(options.storeId)) {
     throw new TypeError(`store id "${options.storeId}" is not a ULID`);
   }
 
+  // A completion already knows the store id it completes, so no id is
+  // drawn for it (the legacy init drew one only for a new store); the held
+  // id prevails over a supplied one either way.
+  const storeId = preflight.storeId ?? options.storeId;
   const result = initStoreEngine(
     { root: nativeStorePath(root), storesStateDir: nativeStorePath(storesStateDir()) },
     {
       ...(options.partitions !== undefined ? { partitions: options.partitions } : {}),
-      ...(options.storeId !== undefined ? { storeId: options.storeId } : {}),
+      ...(storeId !== undefined ? { storeId } : {}),
       newStoreId: () => newUlid(),
     },
   );
