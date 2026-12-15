@@ -244,6 +244,51 @@ describe("durable writes are flushed", () => {
     // the new entry survives a power loss and no stamp is issued twice.
     expect(paths.some((p) => p.endsWith(join("/", "clock")) && !p.endsWith(".tmp"))).toBe(true);
   });
+
+  /** Append once while the flush of the clock's directory fails with `code`. */
+  function appendWithClockDirFlushFailing(prefix: string, code: string) {
+    const f = fixture(prefix);
+    const handle = f.open();
+    const realFsync = fs.fsyncSync;
+    const spy = spyOn(fs, "fsyncSync").mockImplementation((fd: number) => {
+      let path = "";
+      try {
+        path = readlinkSync(`/proc/self/fd/${fd}`);
+      } catch {
+        // A descriptor that names nothing is flushed as usual.
+      }
+      if (path.endsWith(join("/", "clock"))) {
+        throw Object.assign(new Error(`${code}: clock directory flush`), { code });
+      }
+      return realFsync(fd);
+    });
+    let caught: unknown;
+    try {
+      appendRecord(handle, input());
+    } catch (err) {
+      caught = err;
+    } finally {
+      spy.mockRestore();
+      handle.close();
+    }
+    f.resources.close();
+    return { caught, shard: join(f.where.root, "shared", ...REL.split("/")) };
+  }
+
+  test("a clock whose directory entry cannot be flushed publishes no line", () => {
+    if (process.platform !== "linux") return;
+    const { caught, shard } = appendWithClockDirFlushFailing("o2b-door-clock-flush-", "EIO");
+    expect((caught as NodeJS.ErrnoException | undefined)?.code).toBe("EIO");
+    expect(appendedBeforeFailure(caught)).toBeNull();
+    expect(existsSync(shard)).toBe(false);
+  });
+
+  test("a filesystem that cannot flush a directory at all still takes the append", () => {
+    if (process.platform !== "linux") return;
+    const { caught, shard } = appendWithClockDirFlushFailing("o2b-door-clock-noflush-", "EINVAL");
+    expect(caught).toBeUndefined();
+    expect(readFileSync(shard, "utf8")).toContain("hello");
+  });
 });
 
 const SECOND_SHARD_TEXT = "refused";

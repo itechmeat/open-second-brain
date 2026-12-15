@@ -67,7 +67,18 @@ function replaceClock(path: string, text: string, processId: number): void {
   }
 }
 
-/** Make the clock file's directory entry durable (best effort; true on Windows). */
+/**
+ * The codes a filesystem answers a directory flush with when it cannot
+ * flush a directory at all: nothing more durable is possible there, so
+ * the flush stays best effort on it.
+ */
+const DIR_FLUSH_UNSUPPORTED = new Set(["EINVAL", "ENOTSUP", "EOPNOTSUPP"]);
+
+/**
+ * Make the clock file's directory entry durable (true on Windows). False
+ * only on a filesystem that cannot flush a directory; any other failure
+ * throws, so no line is published with a stamp whose clock may be lost.
+ */
 function persistClockEntry(path: string): boolean {
   if (process.platform === "win32") return true;
   try {
@@ -78,8 +89,9 @@ function persistClockEntry(path: string): boolean {
       closeSync(dfd);
     }
     return true;
-  } catch {
-    return false;
+  } catch (err) {
+    if (DIR_FLUSH_UNSUPPORTED.has((err as NodeJS.ErrnoException).code ?? "")) return false;
+    throw err;
   }
 }
 
