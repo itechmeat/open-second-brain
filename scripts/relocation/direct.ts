@@ -545,6 +545,14 @@ export function runDirect(options: DirectOptions): RunResult {
         log.touch(resource.from, resource.to);
       }
     }
+    // A resource moves byte for byte: an edit at either end of one is
+    // refused, never written.
+    const resourceEnds = new Map(
+      plan.resources.flatMap((resource): Array<[string, string]> => [
+        [resource.from, resource.from],
+        [resource.to, resource.from],
+      ]),
+    );
     // Every candidate file is rewritten, not only graph importers: a
     // literal require() of a moved file is no import edge of the graph.
     const importerSet = walkTopTs(options.root, CODE_ROOTS);
@@ -573,6 +581,11 @@ export function runDirect(options: DirectOptions): RunResult {
       };
       for (const site of specifierSites(sourceFile)) consider(site);
       for (const site of requireSites(sourceFile)) consider(site);
+      const resource = resourceEnds.get(stagedPath);
+      if (resource !== undefined && edits.length > 0) {
+        refusals.push(resourceEditRefusal(resource, stagedPath));
+        continue;
+      }
       writeEdited(workspace, log, stagedPath, text, disjointEdits(edits));
     }
     const blastSet = new Set(plan.moves.flatMap((move) => importersOf(facts.graph, move.from)));
@@ -622,7 +635,7 @@ export function runDirect(options: DirectOptions): RunResult {
         }
       }
     }
-    rekeyDeclarations(options.root, facts, workspace, targetsAll, log, refusals);
+    rekeyDeclarations(options.root, facts, workspace, targetsAll, resourceEnds, log, refusals);
     for (const move of freshMoves) workspace.delete(move.from);
     for (const resource of freshResources) workspace.delete(resource.from);
   }
@@ -645,11 +658,21 @@ export function runDirect(options: DirectOptions): RunResult {
   return { exitCode: EXIT_OK, report };
 }
 
+/** The refusal of an edit to a file that the plan moves as a resource. */
+function resourceEditRefusal(from: string, path: string): Refusal {
+  return {
+    from,
+    code: "resource",
+    detail: `${path} moves byte for byte as a resource and would be edited`,
+  };
+}
+
 function rekeyDeclarations(
   root: string,
   facts: TreeFacts,
   workspace: Workspace,
   targetsAll: ReadonlyMap<string, string>,
+  resourceEnds: ReadonlyMap<string, string>,
   log: StepLog,
   refusals: Refusal[],
 ): void {
@@ -696,6 +719,11 @@ function rekeyDeclarations(
       continue;
     }
     if (rekeyed.text === text) continue;
+    const resource = resourceEnds.get(declaration.path);
+    if (resource !== undefined) {
+      refusals.push(resourceEditRefusal(resource, declaration.path));
+      continue;
+    }
     workspace.write(declaration.path, bytesOf(rekeyed.text));
     log.count(declaration.path, Math.max(1, rekeyed.movedCount), declaration.path);
   }

@@ -111,6 +111,39 @@ describe("direct refuses an interrupted run", () => {
   });
 });
 
+describe("direct keeps a resource byte for byte", () => {
+  test("a resource that imports a moved file is refused, not rewritten", () => {
+    refused(
+      {
+        [A]: BODY,
+        "tests/old.ts": `import { x } from "../src/core/old/a.ts";\nexport const y = x;\n`,
+      },
+      dplan([[A, A_NEW]], { resources: [{ from: "tests/old.ts", to: "tests/new.ts" }] }),
+      "resource",
+    );
+  });
+
+  test("a declaration moved as a resource is refused when its re-key would change it", () => {
+    const declaration = {
+      layer: "domain",
+      tier: 1,
+      allow: [] as string[],
+      exceptions: [{ imports: "core/brain/shared-a.ts", until: "stale a" }],
+    };
+    refused(
+      {
+        "src/core/alpha/module.json": `${JSON.stringify(declaration, null, 2)}\n`,
+        "src/core/alpha/main.ts": `export const m = 1;\n`,
+        "src/core/brain/shared-a.ts": BODY,
+      },
+      dplan([["src/core/brain/shared-a.ts", "src/core/beta/shared-a.ts"]], {
+        resources: [{ from: "src/core/alpha/module.json", to: "src/core/gamma/module.json" }],
+      }),
+      "resource",
+    );
+  });
+});
+
 describe("direct refuses assembled old paths it cannot rewrite", () => {
   test("a test that joins the segments of a moved file", () => {
     refused(
