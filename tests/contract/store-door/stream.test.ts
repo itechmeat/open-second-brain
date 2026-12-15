@@ -255,6 +255,29 @@ describe("pending bodies and gaps", () => {
   });
 });
 
+describe("seen recording is keyed by the resolved root", () => {
+  test.skipIf(process.platform === "win32")(
+    "a shard seen through a root with a trailing separator is a gap through the root without one",
+    () => {
+      const f = fixture("o2b-door-stream-spelling-");
+      seedPeer(f.where);
+      const slashed = { ...f.where, root: `${f.where.root}/` };
+      const writer = openStore(writeContext(slashed, { resources: f.resources, now: () => JAN }));
+      readStreamRecords(writer, "shared", { stream: "events" });
+      writer.close();
+      rmSync(join(f.where.root, "shared", "events", "dev-peer", "2026-01.jsonl"));
+      const reader = f.readOnly();
+      try {
+        const read = readStreamRecords(reader, "shared", { stream: "events" });
+        expect(read.unreadable).toEqual(["events/dev-peer/2026-01.jsonl"]);
+      } finally {
+        reader.close();
+      }
+      f.resources.close();
+    },
+  );
+});
+
 describe("seen recording is scoped by the handle", () => {
   test("a writable handle records; a read-only pass leaves the ledger byte-identical", () => {
     const f = fixture("o2b-door-stream-seen-");

@@ -10,7 +10,7 @@
  */
 
 import { mkdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 import { SEEN_SHARDS_FILE, STORE_PARTITIONS } from "../store/constants.ts";
 import { publishText } from "./atomic.ts";
@@ -67,9 +67,13 @@ function loadLedger(path: string): Ledger {
   }
 }
 
-/** The device-local ledger file of the store `storeId` at `root`. */
+/**
+ * The device-local ledger file of the store `storeId` at `root`, keyed by
+ * the resolved root as the legacy ledger is, so every spelling the lexical
+ * check accepts (a trailing separator) names one ledger.
+ */
 export function seenLedgerPath(storesStateDir: string, storeId: string, root: string): string {
-  const key = rootKey(root).slice(0, 16);
+  const key = rootKey(resolve(root)).slice(0, 16);
   const name = SEEN_SHARDS_FILE.replace(/\.json$/, `-${key}.json`);
   return join(deviceStateDirOf(storesStateDir, storeId), name);
 }
