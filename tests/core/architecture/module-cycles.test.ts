@@ -369,6 +369,8 @@ const UNLISTED: ReadonlyArray<PairRecord> = [
   pair("module", "src/core/pulse/watch-state.ts", "src/core/runtime/process-identity.ts"),
   pair("module", "src/core/pulse/watch.ts", "src/core/runtime/process-identity.ts"),
   pair("module", "src/core/store-migration/auto-claimed-writes.ts", "src/core/brain/init-store.ts"),
+  // Ends with the class 3 cut of the lazy load from pipeline/store-open.ts to index.ts.
+  pair("file", "src/core/search/feedback-capture.ts", "src/core/search/search.ts"),
 ];
 
 const RECORDS: CycleRecords = {

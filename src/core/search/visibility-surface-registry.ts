@@ -741,7 +741,7 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
     kind: K.mcpTool,
     category: C.covered,
     reason:
-      "captureRecallFeedback (core/search/feedback.ts) re-runs the judged query through search() " +
+      "captureRecallFeedback (core/search/feedback-capture.ts) re-runs the judged query through search() " +
       "and reports whether the path came back, which is an existence oracle for any page the " +
       "caller cannot read - so the re-run carries contextReach(ctx) and is covered by root A.",
   },

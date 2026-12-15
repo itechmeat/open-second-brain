@@ -213,8 +213,8 @@ export { DEFAULT_HYBRID_DEADLINE_MS } from "./pipeline/request.ts";
 export { expandHit } from "./cards.ts";
 export { planReadShortlist, planRead } from "./graph-prepass.ts";
 export type { GraphPrepassOptions, GraphPrepassResult, ShouldReadEntry } from "./graph-prepass.ts";
+export { captureRecallFeedback } from "./feedback-capture.ts";
 export {
-  captureRecallFeedback,
   computeLearnedWeights,
   feedbackDir,
   learnedWeightsPath,

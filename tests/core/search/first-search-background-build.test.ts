@@ -71,7 +71,7 @@ test("the first search after the switch starts the background build and answers 
     (row) => row.decision === SELF_HEAL_SPAWN.spawned,
   );
   expect(spawned?.runId).toBeString();
-  const deadline = Date.now() + 30_000;
+  const deadline = Date.now() + (CLI_SPAWN_BUDGET_MS - 5_000);
   let outcomeRow = readSelfHealReindexRows(env.vault).find(
     (row) => row.runId === spawned!.runId && row.outcome !== null,
   );
@@ -115,6 +115,76 @@ test("a search whose own settings differ from the config file builds the index i
   expect(
     readSelfHealReindexRows(env.vault).some((r) => r.decision === SELF_HEAL_SPAWN.spawned),
   ).toBe(false);
+});
+
+test("a throwing child resolution gives no target and the search builds the index itself", async () => {
+  env = makeStoreEnv("o2b-first-search-throwing-", { dualWrite: false });
+  switchDevice(env);
+  mkdirSync(join(env.vault, "Notes"), { recursive: true });
+  writeFileSync(join(env.vault, "Notes", "godwit.md"), "# Godwit\n\nBar-tailed godwit notes.\n");
+  const resolved = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault: env.vault,
+    configPath: env.configPath,
+  });
+  // The configuration the started child would resolve is invalid, so
+  // resolving it throws: no target, and no child starts.
+  const badConfigPath = join(env.parent, "bad-config.yaml");
+  writeFileSync(badConfigPath, `vault: "${env.vault}"\nsearch_chunk_size: "not-a-number"\n`);
+  const config = { ...resolved, configPath: badConfigPath };
+  const outcome = await search(config, {
+    query: "godwit",
+    limit: 5,
+    transportReach: TRANSPORT_REACH.local,
+  });
+  expect(outcome.results.map((r) => r.path)).toContain("Notes/godwit.md");
+  expect(
+    readSelfHealReindexRows(env.vault).some((r) => r.decision === SELF_HEAL_SPAWN.spawned),
+  ).toBe(false);
+});
+
+test("concurrent searches of one shape start the background build once", async () => {
+  env = makeStoreEnv("o2b-first-search-concurrent-", { dualWrite: false });
+  switchDevice(env);
+  mkdirSync(join(env.vault, "Notes"), { recursive: true });
+  writeFileSync(join(env.vault, "Notes", "godwit.md"), "# Godwit\n\nBar-tailed godwit notes.\n");
+  const config = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault: env.vault,
+    configPath: env.configPath,
+  });
+  expect(existsSync(config.dbPath)).toBe(false);
+
+  // On a slow runner a search may answer with the "just started"
+  // refusal instead; the one start is asserted either way.
+  const settled = await Promise.allSettled([
+    search(config, { query: "godwit", limit: 5, transportReach: TRANSPORT_REACH.local }),
+    search(config, { query: "godwit", limit: 5, transportReach: TRANSPORT_REACH.local }),
+  ]);
+  for (const result of settled) {
+    if (result.status === "rejected" && !(result.reason instanceof IndexBuildStartingError)) {
+      throw result.reason;
+    }
+  }
+
+  const spawnedRows = readSelfHealReindexRows(env.vault).filter(
+    (row) => row.decision === SELF_HEAL_SPAWN.spawned,
+  );
+  expect(spawnedRows).toHaveLength(1);
+  const deadline = Date.now() + (CLI_SPAWN_BUDGET_MS - 5_000);
+  let outcomeRow = readSelfHealReindexRows(env.vault).find(
+    (row) => row.runId === spawnedRows[0]!.runId && row.outcome !== null,
+  );
+  while (outcomeRow === undefined && Date.now() < deadline) {
+    // eslint-disable-next-line no-await-in-loop
+    await Bun.sleep(50);
+    outcomeRow = readSelfHealReindexRows(env.vault).find(
+      (row) => row.runId === spawnedRows[0]!.runId && row.outcome !== null,
+    );
+  }
+  expect(outcomeRow?.outcome).toBe(SELF_HEAL_REINDEX_OUTCOME.completed);
 });
 
 test("a search waits for the staging file a running build announced instead of refusing it", async () => {

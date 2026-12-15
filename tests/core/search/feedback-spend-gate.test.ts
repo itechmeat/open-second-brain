@@ -15,10 +15,8 @@ import { mkdirSync } from "node:fs";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
-import {
-  captureRecallFeedback,
-  NEUTRAL_LEARNED_WEIGHTS,
-} from "../../../src/core/search/feedback.ts";
+import { captureRecallFeedback } from "../../../src/core/search/feedback-capture.ts";
+import { NEUTRAL_LEARNED_WEIGHTS } from "../../../src/core/search/feedback.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { RETRIEVAL_DEGRADATION } from "../../../src/core/search/retrieval-trail.ts";
 import type { ResolvedSearchConfig } from "../../../src/core/search/types.ts";

@@ -51,7 +51,12 @@ import { isStoreOnly } from "../store/store-only.ts";
 import { partitionDir, resolveConfiguredStoreRoot } from "../store/store-paths.ts";
 import { storeWrite } from "../store/store-write.ts";
 
-import type { BrainSearchResult, ResolvedSearchConfig, WeightProfile } from "./types.ts";
+import type {
+  BrainSearchResult,
+  ResolvedSearchConfig,
+  SearchOutcome,
+  WeightProfile,
+} from "./types.ts";
 import type { TransportReach } from "../graph/transport-reach.ts";
 import { semanticLaneMissing, type RetrievalDegradationCode } from "./retrieval-trail.ts";
 
@@ -489,12 +494,6 @@ export function learnedWeightsReason(w: WeightProfile): string {
   return `learned_weights: ${parts.join(" ")}`;
 }
 
-/**
- * How deep the judged query is re-run before the verdict is scored.
- * Hoisted so the depth is named where it is decided rather than inline.
- */
-const FEEDBACK_RERUN_LIMIT = 50;
-
 export interface CaptureRecallFeedbackInput {
   readonly query: string;
   readonly resultPath: string;
@@ -531,24 +530,18 @@ export interface CaptureRecallFeedbackOutcome {
 }
 
 /**
- * Shared CLI/MCP capture path: re-run the query, read the judged
- * result's per-layer contributions at retrieval time, and record the
+ * The part of a capture after the judged query ran: read the judged
+ * result's per-layer contributions at retrieval time and record the
  * event. When the path is no longer in the result set the event is
- * still recorded — with zero contributions, which the fold skips for
- * layer signal but keeps in the audit trail. `search.ts` is imported
- * lazily because it imports this module for ranking integration (the
- * same lazy-import seam search.ts itself uses for the indexer).
+ * still recorded, with zero contributions, which the fold skips for
+ * layer signal but keeps in the audit trail. The re-run itself lives
+ * in `feedback-capture.ts`, which loads `search.ts` lazily.
  */
-export async function captureRecallFeedback(
+export function recordCapturedRecallFeedback(
   config: ResolvedSearchConfig,
   input: CaptureRecallFeedbackInput,
-): Promise<CaptureRecallFeedbackOutcome> {
-  const { search } = await import("./search.ts");
-  const outcome = await search(config, {
-    query: input.query,
-    limit: FEEDBACK_RERUN_LIMIT,
-    ...(input.transportReach !== undefined ? { transportReach: input.transportReach } : {}),
-  });
+  outcome: SearchOutcome,
+): CaptureRecallFeedbackOutcome {
   const hit = outcome.results.find((r) => r.path === input.resultPath);
   const degraded = Object.freeze((outcome.retrievalTrail?.degraded ?? []).map((d) => d.code));
   // A re-run the semantic lane never reached (the spend gate, or any other
