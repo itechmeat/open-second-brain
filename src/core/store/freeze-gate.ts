@@ -51,6 +51,7 @@ import {
   machineStateLocation,
   machineStatePathIn,
   pendingStateSources,
+  pendingStoreStateSources,
 } from "../state/machine-state.ts";
 
 /** Marker schema version. Bumped only on an incompatible field change. */
@@ -239,6 +240,9 @@ const MARKER_PATHS = new Map<string, string>();
  */
 const PEEKED_PATHS = new Map<string, string>();
 
+/** The prefix of a {@link PEEKED_PATHS} key that names a store's device state, not a vault root. */
+const STORE_PEEK_KEY = "store:";
+
 /**
  * How many times the marker's BYTES have been read and parsed, process
  * wide.
@@ -365,19 +369,46 @@ export function readFreezeMarker(vault: string): FreezeMarker | null {
  */
 export function readFreezeMarkerPeeked(vault: string): FreezeMarker | null {
   const root = resolve(vault);
+  return peekedMarker(root, () => pendingStateSources(root));
+}
+
+/**
+ * {@link readFreezeMarkerPeeked} of the store whose device state directory
+ * is `storeStateDir`: the marker in that store's own device-local state,
+ * or in a source the settling lookup would move there, whichever store the
+ * configuration names. For the admission of an append, which must judge
+ * the store it writes.
+ */
+export function readStoreFreezeMarkerPeeked(
+  storeStateDir: string,
+  storeId: string,
+): FreezeMarker | null {
+  const dir = resolve(storeStateDir);
+  return peekedMarker(`${STORE_PEEK_KEY}${dir}`, () => pendingStoreStateSources(dir, storeId));
+}
+
+/**
+ * The peeked marker of the location `pending` names, kept by `key`: the
+ * marker at that location, or else at the first pending source holding a
+ * copy of it.
+ */
+function peekedMarker(
+  key: string,
+  pending: () => ReturnType<typeof pendingStateSources>,
+): FreezeMarker | null {
   // Its own path cache: the settling read takes a cached path as settled,
   // so a path this read resolved without settling must never stand there.
-  const known = PEEKED_PATHS.get(root);
+  const known = PEEKED_PATHS.get(key);
   if (known !== undefined) return markerAt(known);
-  const pending = pendingStateSources(root);
-  const target = markerPathIn(pending.location.root);
+  const { location, sources } = pending();
+  const target = markerPathIn(location.root);
   const marker = markerAt(target);
   if (marker !== null) return marker;
-  if (pending.location.relocated && pending.sources.length === 0) {
-    PEEKED_PATHS.set(root, target);
+  if (location.relocated && sources.length === 0) {
+    PEEKED_PATHS.set(key, target);
     return null;
   }
-  for (const source of pending.sources) {
+  for (const source of sources) {
     const rel = relative(source.to, target);
     if (rel === "" || rel.startsWith("..") || isAbsolute(rel)) continue;
     const copy = join(source.from, rel);

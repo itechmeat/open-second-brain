@@ -7,7 +7,7 @@
  * refuses, leaving the marker where it waits.
  */
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { assertLifecycleWrite } from "../../../../src/core/brain/lifecycle/memory-target.ts";
@@ -25,13 +25,14 @@ import {
   migrationLocalRoot,
 } from "../../../../src/core/state/layout.ts";
 import { forgetMachineStateCache } from "../../../../src/core/state/machine-state.ts";
-import { appendRecord } from "../../../../src/core/store/appender.ts";
+import { appendRecord, storeWriteAdmission } from "../../../../src/core/store/appender.ts";
 import {
   assertStoreAppendNotFrozen,
   assertStoreContentWrite,
 } from "../../../../src/core/store/content-write-gates.ts";
 import { assertLaneWrite } from "../../../../src/core/store/lane-pages.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
+import { newUlid } from "../../../../src/core/store/ulid.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { partitionRecords, switchDevice } from "./fixtures.ts";
 
@@ -128,6 +129,61 @@ describe("a content write through the door refuses on a pending marker and moves
       expect(existsSync(p.live)).toBe(false);
     });
   }
+});
+
+describe("the door admission judges the freeze of the store it writes", () => {
+  test("a marker in the written store's state refuses; one in another store's state does not", () => {
+    const s = switched("o2b-freeze-target-");
+    const configuredDir = deviceStateDir(s.storeId);
+    const otherId = newUlid();
+    const otherDir = join(dirname(configuredDir), otherId);
+    const admission = storeWriteAdmission();
+    const inputs = [
+      {
+        partition: "shared" as const,
+        stream: "events" as const,
+        kind: "note-set",
+        agent: "tester",
+        body: { text: "held" },
+      },
+    ];
+    const admit = (deviceStateDir: string, storeId: string) =>
+      admission.assertWriteAllowed(
+        {
+          root: s.e.storeRoot,
+          storeId,
+          partitions: new Set(["shared" as const]),
+          device: "dev-a",
+          deviceStateDir,
+        },
+        inputs,
+      );
+    const reset = () => {
+      forgetMachineStateCache();
+      resetFreezeMarkerCache();
+    };
+
+    // Only the configured store is frozen: a write to another store passes.
+    const configuredMarker = join(s.local, MARKER_REL);
+    writeMarker(configuredMarker, "@configured");
+    reset();
+    expect(() => admit(configuredDir, s.storeId)).toThrow(VaultFrozenError);
+    expect(admit(otherDir, otherId)).toBe(true);
+
+    // Only the other store is frozen: a write to it refuses, one to the configured store passes.
+    rmSync(configuredMarker);
+    writeMarker(join(otherDir, "migration", "local", MARKER_REL), "@other");
+    reset();
+    let caught: unknown;
+    try {
+      admit(otherDir, otherId);
+    } catch (err) {
+      caught = err;
+    }
+    expect(caught).toBeInstanceOf(VaultFrozenError);
+    expect((caught as VaultFrozenError).by).toBe("@other");
+    expect(admit(configuredDir, s.storeId)).toBe(true);
+  });
 });
 
 describe("the non-moving check of a vault refuses on every pending source the settling read adopts", () => {

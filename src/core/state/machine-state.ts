@@ -188,9 +188,14 @@ type SettleStep =
  * The moves that settle `layout`, in order: the one list both the
  * settling lookup ({@link machineStateLocation}) and the read-only
  * {@link pendingStateSources} follow, so what a reader sees as pending
- * is exactly what the settling lookup would move.
+ * is exactly what the settling lookup would move. `allStoresLocal` is the
+ * device-local state kept in the folder of all stores, adopted into a
+ * store's own state once that store exists.
  */
-function settleSteps(layout: StateLayout): SettleStep[] {
+function settleSteps(
+  layout: StateLayout,
+  allStoresLocal: string = migrationLocalRoot(null),
+): SettleStep[] {
   const steps: SettleStep[] = [];
   if (layout.kind === "fresh") {
     const { root, storeId, vault: bare } = layout;
@@ -205,7 +210,7 @@ function settleSteps(layout: StateLayout): SettleStep[] {
   } else if (layout.kind === "local") {
     const { root, storeId } = layout;
     // State kept in the folder of all stores before this store existed.
-    if (storeId !== null) steps.push({ kind: "adopt", from: migrationLocalRoot(null), to: root });
+    if (storeId !== null) steps.push({ kind: "adopt", from: allStoresLocal, to: root });
     if (layout.vault !== null) {
       const switched = layout.vault;
       // A vault that was fresh before this machine was switched.
@@ -252,9 +257,40 @@ export function pendingStateSources(
   readonly location: MachineStateLocation;
   readonly sources: ReadonlyArray<PendingStateSource>;
 } {
-  const layout = peekStateLayout(vault, configPath);
+  return pendingSourcesOf(peekStateLayout(vault, configPath), migrationLocalRoot(null));
+}
+
+/**
+ * {@link pendingStateSources} of the device-local state of the store whose
+ * device state directory is `storeStateDir`, with no vault and no lookup
+ * of the configured store: for a check bound to the store an append
+ * writes, whichever store the configuration names. The folder of all
+ * stores is the parent of `storeStateDir`.
+ */
+export function pendingStoreStateSources(
+  storeStateDir: string,
+  storeId: string,
+): {
+  readonly location: MachineStateLocation;
+  readonly sources: ReadonlyArray<PendingStateSource>;
+} {
+  const local = (base: string): string => join(base, MIGRATION_STATE_DIR, MIGRATION_LOCAL_DIR);
+  return pendingSourcesOf(
+    { kind: "local", root: local(storeStateDir), storeId, vault: null },
+    local(dirname(storeStateDir)),
+  );
+}
+
+/** The pending sources of `layout` (see {@link pendingStateSources}). */
+function pendingSourcesOf(
+  layout: StateLayout,
+  allStoresLocal: string,
+): {
+  readonly location: MachineStateLocation;
+  readonly sources: ReadonlyArray<PendingStateSource>;
+} {
   const sources: PendingStateSource[] = [];
-  for (const step of settleSteps(layout)) {
+  for (const step of settleSteps(layout, allStoresLocal)) {
     if (step.kind === "adopt") {
       if (step.from !== step.to && !ADOPTED.has(step.from) && existsSync(step.from)) {
         sources.push({ from: step.from, to: step.to });

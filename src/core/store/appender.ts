@@ -40,7 +40,7 @@ import {
 import type { StorePartition } from "./constants.ts";
 import { withLocalLock } from "./local-lock.ts";
 import { processLockHeld } from "./process-lock.ts";
-import { assertStoreAppendNotFrozen } from "./content-write-gates.ts";
+import { assertStoreTargetNotFrozen } from "./content-write-gates.ts";
 import { isAuditLaneStoreWrite, isViewLogStoreWrite } from "./freeze-gate.ts";
 import { waitForRelocation } from "./relocation-marker.ts";
 import type { StoreHandle } from "./store-handle.ts";
@@ -88,10 +88,11 @@ export interface AppendResult {
 /**
  * The one production admission of a writable engine open: test
  * isolation, the freeze lookup of the content lane, and the recorded
- * requirements. The freeze lookup resolves the no-vault marker without
- * settling it, so it moves no file from inside an append, and still
- * refuses when a marker waits at a source the settling lookup would
- * adopt, seed or restore ({@link assertStoreAppendNotFrozen}). A batch
+ * requirements. The freeze lookup reads the marker of the store being
+ * written, in its own device-local state, without settling it, so it
+ * moves no file from inside an append, and still refuses when a marker
+ * waits at a source the settling lookup would adopt or restore
+ * ({@link assertStoreTargetNotFrozen}). A batch
  * made only of audit-lane store writes ({@link isAuditLaneStoreWrite},
  * the shared list the vault-side audit lane derives from), view records
  * of the `log` stream ({@link isViewLogStoreWrite}) or records of the
@@ -105,7 +106,7 @@ export function storeWriteAdmission(): WriteAdmission {
     assertWriteAllowed: (target, inputs) => {
       assertIsolatedTestWrite();
       if (!inputs.every((input) => freezeExempt(input.stream, input.kind))) {
-        assertStoreAppendNotFrozen(null);
+        assertStoreTargetNotFrozen(target.deviceStateDir, target.storeId);
       }
       assertKindsAllowed(target.deviceStateDir, inputs);
       return true;
