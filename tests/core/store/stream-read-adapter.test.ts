@@ -6,7 +6,7 @@
  * hide a shard gone since this machine read it.
  */
 import { afterEach, describe, expect, test } from "bun:test";
-import { rmSync, writeFileSync } from "node:fs";
+import { chmodSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { appendRecord } from "../../../src/core/store/appender.ts";
@@ -46,6 +46,32 @@ describe("the legacy stream reader over the engine read", () => {
     expect(read.records.map((r) => r.body["text"])).toEqual(["kept"]);
     expect(read.unreadable).toEqual([]);
   });
+
+  test("another partition's identity holding JSON null still reads the asked one", () => {
+    env = makeStoreEnv("o2b-adapter-sibling-null-", { legacyTree: false });
+    append(env, "note", { text: "kept" }, NOV);
+    writeFileSync(join(partitionDir(env.storeRoot, "private"), STORE_IDENTITY_FILE), "null\n");
+    const read = events(env);
+    expect(read.records.map((r) => r.body["text"])).toEqual(["kept"]);
+    expect(read.unreadable).toEqual([]);
+  });
+
+  test.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+    "another partition's unreadable identity file still reads the asked one",
+    () => {
+      env = makeStoreEnv("o2b-adapter-sibling-eacces-", { legacyTree: false });
+      append(env, "note", { text: "kept" }, NOV);
+      const identity = join(partitionDir(env.storeRoot, "private"), STORE_IDENTITY_FILE);
+      chmodSync(identity, 0o000);
+      try {
+        const read = events(env);
+        expect(read.records.map((r) => r.body["text"])).toEqual(["kept"]);
+        expect(read.unreadable).toEqual([]);
+      } finally {
+        chmodSync(identity, 0o600);
+      }
+    },
+  );
 
   test("a compaction record with no `into` does not hide a shard gone since it was read", () => {
     env = makeStoreEnv("o2b-adapter-half-compaction-", { legacyTree: false });

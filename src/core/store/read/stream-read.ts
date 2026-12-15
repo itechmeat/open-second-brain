@@ -480,6 +480,11 @@ function pathPresent(path: string): boolean {
   }
 }
 
+/** Whether `err` is a file system failure (it carries a string `code`, as `node:fs` errors do). */
+function isFileSystemError(err: unknown): boolean {
+  return err instanceof Error && typeof (err as NodeJS.ErrnoException).code === "string";
+}
+
 /** The partition-relative folder of a stream: `events`, `ledgers/<name>`. */
 function streamPrefix(ref: StreamRef): string {
   return ref.ledger !== undefined ? `${ref.stream}/${ref.ledger}` : ref.stream;
@@ -556,8 +561,9 @@ function readStreamRecordsEngineAdapter(
   } catch (err) {
     // The open inspects every partition and follows a relocation, while
     // this reader reads only the asked partition at `root`: whatever the
-    // open refuses, the loop answers as it always did.
-    if (err instanceof StoreOpenError) return null;
+    // open refuses, or cannot read on a sibling partition (EACCES), the
+    // loop answers as it always did.
+    if (err instanceof StoreOpenError || isFileSystemError(err)) return null;
     throw err;
   }
   if (handle.root !== nativeRoot) {

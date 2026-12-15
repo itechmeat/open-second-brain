@@ -26,16 +26,18 @@ export function readStoreId(dir: string): string | null {
     if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
     throw err;
   }
-  let parsed: { store_id?: unknown };
+  let parsed: unknown;
   try {
-    parsed = JSON.parse(text) as { store_id?: unknown };
+    parsed = JSON.parse(text);
   } catch {
     throw new StoreIdentityError(`${join(dir, STORE_IDENTITY_FILE)} is not valid JSON`);
   }
-  if (!isUlid(parsed.store_id)) {
+  // Valid JSON that is no object (`null`, a number) carries no store id either.
+  const id = typeof parsed === "object" && parsed !== null ? Reflect.get(parsed, "store_id") : null;
+  if (!isUlid(id)) {
     throw new StoreIdentityError(`${join(dir, STORE_IDENTITY_FILE)} carries no valid store_id`);
   }
-  return parsed.store_id;
+  return id;
 }
 
 /**
