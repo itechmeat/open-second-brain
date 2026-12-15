@@ -3,6 +3,7 @@ import { appendLogEvent } from "../../../core/brain/log.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../../core/brain/types.ts";
 import { isoSecond } from "../../../core/brain/time.ts";
 import { brainVerbContext, fail, info, ok, okJson, parse, resolveBrainAgent } from "../helpers.ts";
+import { DECLARED_SKILL_PROPOSALS } from "../../../core/brain/skill-proposals.ts";
 
 export async function cmdBrainScanInline(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {
@@ -20,6 +21,7 @@ export async function cmdBrainScanInline(argv: string[]): Promise<number> {
   let result;
   try {
     result = await scanInline(vault, {
+      skillProposals: DECLARED_SKILL_PROPOSALS,
       agent,
       dryRun: Boolean(flags["dry-run"]),
       paths: (flags["path"] as string[] | undefined) ?? [],

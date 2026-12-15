@@ -21,6 +21,7 @@ import { planBatches } from "../../../../src/core/brain/ingest/batch-plan.ts";
 import { checkpointPath } from "../../../../src/core/brain/ingest/checkpoint.ts";
 import { reconcilePlan } from "../../../../src/core/brain/ingest/reconcile.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { censusIngestedPaths } from "../../../../src/core/brain/import-census.ts";
 
 let vault: string;
 let configHome: string;
@@ -73,7 +74,7 @@ describe("reconcilePlan", () => {
     const plan = planBatches(vault, "Docs", CAPS);
     ingest("Docs/a.md", plan.planId); // only a completes; b is lost
 
-    const report = reconcilePlan(vault, plan);
+    const report = reconcilePlan(vault, plan, censusIngestedPaths);
     expect(report.planId).toBe(plan.planId);
     expect(report.dispatched).toEqual(["Docs/a.md", "Docs/b.md"]);
     expect(report.ingested).toEqual(["Docs/a.md"]);
@@ -88,7 +89,7 @@ describe("reconcilePlan", () => {
     ingest("Docs/a.md", plan.planId);
     ingest("Docs/b.md", plan.planId);
 
-    const report = reconcilePlan(vault, plan);
+    const report = reconcilePlan(vault, plan, censusIngestedPaths);
     expect(report.missing).toEqual([]);
     expect(report.complete).toBe(true);
   });
@@ -97,7 +98,7 @@ describe("reconcilePlan", () => {
     // No ingestible files under the dir -> nothing dispatched, nothing missing.
     write("Docs/notes.bin");
     const plan = planBatches(vault, "Docs", CAPS);
-    const report = reconcilePlan(vault, plan);
+    const report = reconcilePlan(vault, plan, censusIngestedPaths);
     expect(report.dispatched).toEqual([]);
     expect(report.missing).toEqual([]);
     expect(report.complete).toBe(true);
@@ -107,7 +108,7 @@ describe("reconcilePlan", () => {
     write("Docs/a.md");
     write("Docs/b.md");
     const plan = planBatches(vault, "Docs", CAPS);
-    const report = reconcilePlan(vault, plan);
+    const report = reconcilePlan(vault, plan, censusIngestedPaths);
     expect(report.missing).toEqual(["Docs/a.md", "Docs/b.md"]);
     expect(report.ingested).toEqual([]);
     expect(report.complete).toBe(false);
@@ -127,7 +128,7 @@ describe("reconcilePlan", () => {
     const plan = planBatches(vault, "Docs", CAPS);
     expect(plan.batches).toEqual([]); // nothing new to dispatch
 
-    const report = reconcilePlan(vault, plan);
+    const report = reconcilePlan(vault, plan, censusIngestedPaths);
     // Manifest-confirmed unchanged sources are ingested, not a false gap.
     expect(report.ingested).toEqual(["Docs/a.md", "Docs/b.md"]);
     expect(report.missing).toEqual([]);
@@ -144,7 +145,7 @@ describe("reconcilePlan", () => {
     // batches/skips are built, so the plan enumerates nothing itself.
     const resumed = planBatches(vault, "Docs", { ...CAPS, resume: true });
 
-    const report = reconcilePlan(vault, resumed);
+    const report = reconcilePlan(vault, resumed, censusIngestedPaths);
     expect(report.missing).toEqual([]);
     expect(report.complete).toBe(true);
   });
@@ -159,8 +160,8 @@ describe("reconcilePlan", () => {
     expect(existsSync(cpPath)).toBe(true);
     const before = readFileSync(cpPath, "utf8");
 
-    const first = reconcilePlan(vault, plan);
-    const second = reconcilePlan(vault, plan);
+    const first = reconcilePlan(vault, plan, censusIngestedPaths);
+    const second = reconcilePlan(vault, plan, censusIngestedPaths);
     expect(JSON.stringify(first)).toBe(JSON.stringify(second));
     // The reconcile must not write, clear, or otherwise touch the checkpoint.
     expect(readFileSync(cpPath, "utf8")).toBe(before);
@@ -182,7 +183,7 @@ describe("reconcilePlan - the post-import read-back census", () => {
     ingest("Docs/a.md", plan.planId);
     ingest("Docs/b.md", plan.planId);
 
-    const report = reconcilePlan(vault, plan);
+    const report = reconcilePlan(vault, plan, censusIngestedPaths);
     expect(report.census.attempted).toBe(2);
     expect(report.census.found).toBe(2);
     expect([...report.census.missing]).toEqual([]);
@@ -199,7 +200,7 @@ describe("reconcilePlan - the post-import read-back census", () => {
     // gap report still calls the plan complete, the census does not.
     rmSync(join(vault, "Docs/b.md"));
 
-    const report = reconcilePlan(vault, plan);
+    const report = reconcilePlan(vault, plan, censusIngestedPaths);
     expect(report.complete).toBe(true);
     expect(report.census.found).toBe(1);
     expect([...report.census.missing]).toEqual(["Docs/b.md"]);
@@ -209,7 +210,7 @@ describe("reconcilePlan - the post-import read-back census", () => {
   test("a plan that ingested nothing censuses zero rather than claiming success", () => {
     write("Docs/a.md");
     const plan = planBatches(vault, "Docs", CAPS);
-    const report = reconcilePlan(vault, plan);
+    const report = reconcilePlan(vault, plan, censusIngestedPaths);
     expect(report.census.attempted).toBe(0);
     expect(report.census.outcome).toBe("complete");
   });
@@ -226,7 +227,9 @@ describe("reconcilePlan under a contract change (t_586d5d8b)", () => {
     const first = planBatches(vault, "Docs", CAPS);
     ingest("Docs/a.md", first.planId);
     // Under the contract the ingest ran under, the plan reconciles clean.
-    expect(reconcilePlan(vault, planBatches(vault, "Docs", CAPS)).complete).toBe(true);
+    expect(
+      reconcilePlan(vault, planBatches(vault, "Docs", CAPS), censusIngestedPaths).complete,
+    ).toBe(true);
 
     // Widen the allowlist: the live contract changes, the plan id changes with
     // it, and the old checkpoint cannot vouch for work extracted under the old
@@ -235,7 +238,7 @@ describe("reconcilePlan under a contract change (t_586d5d8b)", () => {
     const changed = planBatches(vault, "Docs", CAPS);
     expect(changed.planId).not.toBe(first.planId);
 
-    const report = reconcilePlan(vault, changed);
+    const report = reconcilePlan(vault, changed, censusIngestedPaths);
     expect(report.dispatched).toEqual(["Docs/a.md"]);
     expect(report.missing).toEqual(["Docs/a.md"]);
     expect(report.complete).toBe(false);

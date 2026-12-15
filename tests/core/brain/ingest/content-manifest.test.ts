@@ -30,6 +30,7 @@ import { planBatches } from "../../../../src/core/brain/ingest/batch-plan.ts";
 import { deleteBySource } from "../../../../src/core/brain/source-cleanup.ts";
 import { acquireLockSync, LOCK_WAIT_BUDGET_ENV } from "../../../../src/core/brain/sync-lockfile.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { SOURCE_CLEANUP_EFFECTS } from "../../../helpers/destructive-effects.ts";
 
 let vault: string;
 let configHome: string;
@@ -372,7 +373,7 @@ describe("extraction contract (t_586d5d8b)", () => {
     updateManifest(vault, ["doc.md"]);
     const recorded = readManifest(vault).contract;
 
-    const plan = deleteBySource(vault, "doc.md", { confirm: true });
+    const plan = deleteBySource(vault, "doc.md", SOURCE_CLEANUP_EFFECTS, { confirm: true });
     expect(plan.manifestEntryRemoved).toBe(true);
 
     const after = readManifest(vault);
@@ -397,7 +398,7 @@ describe("extraction contract (t_586d5d8b)", () => {
       }),
     );
 
-    const plan = deleteBySource(vault, "Inbox/a.md", { confirm: true });
+    const plan = deleteBySource(vault, "Inbox/a.md", SOURCE_CLEANUP_EFFECTS, { confirm: true });
     expect(plan.manifestEntryRemoved).toBe(true);
 
     // The round-trip is lossless: still the v1 shape, contract-less, so the

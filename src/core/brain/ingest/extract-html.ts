@@ -26,7 +26,7 @@ import {
   redactRawOutput,
   stripPrivateRegions,
 } from "../../redactor.ts";
-import { oneLine } from "../architect/manifests.ts";
+import { oneLine } from "./one-line.ts";
 import { SOURCE_HASH_MAX_BYTES } from "../intake/source-trust.ts";
 import { SOURCE_EXTRACT_SKIP_REASON } from "./source-formats.ts";
 

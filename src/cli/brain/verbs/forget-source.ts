@@ -15,6 +15,8 @@
 import { deleteBySource } from "../../../core/brain/source-cleanup.ts";
 import { CountGuardError, assertExpectedCount } from "../../../core/brain/count-guard.ts";
 import { brainVerbContext, fail, info, ok, okJson, parse } from "../helpers.ts";
+import { withDestructiveSnapshot } from "../../../core/brain/snapshot-gate.ts";
+import { storeUnreachable } from "../../../core/brain/governance/store-unreachable.ts";
 
 export async function cmdBrainForgetSource(argv: string[]): Promise<number> {
   const { flags, positional } = parse(argv, {
@@ -51,11 +53,16 @@ export async function cmdBrainForgetSource(argv: string[]): Promise<number> {
     const now = new Date();
     // Preview first so the count guard asserts the blast radius before any
     // deletion; only then confirm.
-    const preview = deleteBySource(vault, sourceFile, {
-      confirm: false,
-      includeOriginals,
-      now,
-    });
+    const preview = deleteBySource(
+      vault,
+      sourceFile,
+      { snapshotGate: withDestructiveSnapshot, storeUnreachable },
+      {
+        confirm: false,
+        includeOriginals,
+        now,
+      },
+    );
     assertExpectedCount({
       matched: preview.blastRadius,
       expect,
@@ -68,7 +75,12 @@ export async function cmdBrainForgetSource(argv: string[]): Promise<number> {
       ],
     });
     const plan = confirm
-      ? deleteBySource(vault, sourceFile, { confirm: true, includeOriginals, now })
+      ? deleteBySource(
+          vault,
+          sourceFile,
+          { snapshotGate: withDestructiveSnapshot, storeUnreachable },
+          { confirm: true, includeOriginals, now },
+        )
       : preview;
 
     if (flags["json"]) {

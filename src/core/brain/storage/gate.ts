@@ -32,14 +32,17 @@ import type { StorageForecastTier } from "./forecast.ts";
 import { STORAGE_FORECAST_TIER, forecastStorageUsage } from "./forecast.ts";
 import { measureStorageUsage, type StorageUsage } from "./usage.ts";
 
-/** The closed decision vocabulary. */
-export const CAPACITY_GATE_DECISION = Object.freeze({
-  run: "run",
-  skip: "skip",
-} as const);
-
-export type CapacityGateDecisionKind =
-  (typeof CAPACITY_GATE_DECISION)[keyof typeof CAPACITY_GATE_DECISION];
+// The decision vocabulary is a fact the inbox drain of the sources reads as
+// well; it lives in `capture/capacity-remedy.ts` and is re-exported here by
+// name.
+export {
+  CAPACITY_GATE_DECISION,
+  type CapacityGateDecisionKind,
+} from "../capture/capacity-remedy.ts";
+import {
+  CAPACITY_GATE_DECISION,
+  type CapacityGateDecisionKind,
+} from "../capture/capacity-remedy.ts";
 
 /** The fresh measurement the decision rests on, when one was taken. */
 export interface CapacityGateReading {

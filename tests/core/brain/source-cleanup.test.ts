@@ -34,6 +34,7 @@ import { deleteBySource, searchBySourceFile } from "../../../src/core/brain/sour
 import { listSnapshots } from "../../../src/core/brain/snapshot.ts";
 import { extractSnapshotArchive } from "../../helpers/snapshot-archive.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { SOURCE_CLEANUP_EFFECTS } from "../../helpers/destructive-effects.ts";
 
 let vault: string;
 
@@ -174,7 +175,7 @@ describe("searchBySourceFile — exact source filter", () => {
 describe("deleteBySource — dry-run by default", () => {
   test("with no confirm, reports the blast radius and deletes nothing", () => {
     seedContaminatedVault();
-    const plan = deleteBySource(vault, SOURCE, { now: NOW });
+    const plan = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, { now: NOW });
 
     expect(plan.confirmed).toBe(false);
     expect(plan.deleted).toEqual([]);
@@ -203,7 +204,7 @@ describe("deleteBySource — dry-run by default", () => {
 describe("deleteBySource — confirmed cleanup", () => {
   test("confirm (no includeOriginals) removes derived + index, preserves originals", () => {
     seedContaminatedVault();
-    const plan = deleteBySource(vault, SOURCE, { confirm: true, now: NOW });
+    const plan = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, { confirm: true, now: NOW });
 
     expect(plan.confirmed).toBe(true);
     expect(plan.deleted.length).toBeGreaterThan(0);
@@ -232,7 +233,7 @@ describe("deleteBySource — confirmed cleanup", () => {
 
   test("confirm + includeOriginals also removes the original file", () => {
     seedContaminatedVault();
-    const plan = deleteBySource(vault, SOURCE, {
+    const plan = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
       confirm: true,
       includeOriginals: true,
       now: NOW,
@@ -251,8 +252,12 @@ describe("deleteBySource — confirmed cleanup", () => {
 
   test("re-running a confirmed cleanup is a safe no-op (idempotent)", () => {
     seedContaminatedVault();
-    deleteBySource(vault, SOURCE, { confirm: true, includeOriginals: true, now: NOW });
-    const second = deleteBySource(vault, SOURCE, {
+    deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+      confirm: true,
+      includeOriginals: true,
+      now: NOW,
+    });
+    const second = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
       confirm: true,
       includeOriginals: true,
       now: NOW,
@@ -269,11 +274,11 @@ describe("deleteBySource - D1 snapshot gate", () => {
     seedContaminatedVault();
 
     // Learn which derived files will be deleted before running.
-    const preview = deleteBySource(vault, SOURCE, { now: NOW });
+    const preview = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, { now: NOW });
     const derivedPaths = preview.derived.map((e) => e.path);
     expect(derivedPaths.length).toBeGreaterThan(0);
 
-    const plan = deleteBySource(vault, SOURCE, { confirm: true, now: NOW });
+    const plan = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, { confirm: true, now: NOW });
 
     // The plan carries the recovery point.
     expect(plan.snapshotRunId).not.toBeNull();
@@ -300,7 +305,7 @@ describe("deleteBySource - D1 snapshot gate", () => {
   test("dry-run takes NO snapshot", () => {
     seedContaminatedVault();
     const before = listSnapshots(vault).snapshots.length;
-    const plan = deleteBySource(vault, SOURCE, { now: NOW });
+    const plan = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, { now: NOW });
     expect(plan.snapshotRunId).toBeNull();
     expect(plan.snapshotPath).toBeNull();
     expect(listSnapshots(vault).snapshots.length).toBe(before);
@@ -309,7 +314,7 @@ describe("deleteBySource - D1 snapshot gate", () => {
   test("confirm with nothing to delete takes NO snapshot (no-op stays a no-op)", () => {
     // A pristine vault with no derived material for this source.
     const before = listSnapshots(vault).snapshots.length;
-    const plan = deleteBySource(vault, "imports/does-not-exist.md", {
+    const plan = deleteBySource(vault, "imports/does-not-exist.md", SOURCE_CLEANUP_EFFECTS, {
       confirm: true,
       now: NOW,
     });
@@ -323,10 +328,10 @@ describe("deleteBySource - D1 snapshot gate", () => {
 describe("deleteBySource — per-entry failure collection", () => {
   test("dry-run and clean confirmed runs report an empty failed array", () => {
     seedContaminatedVault();
-    const dry = deleteBySource(vault, SOURCE, { now: NOW });
+    const dry = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, { now: NOW });
     expect(dry.failed).toEqual([]);
 
-    const plan = deleteBySource(vault, SOURCE, { confirm: true, now: NOW });
+    const plan = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, { confirm: true, now: NOW });
     expect(plan.failed).toEqual([]);
     expect(plan.deleted.length).toBeGreaterThan(0);
   });
@@ -338,12 +343,15 @@ describe("deleteBySource — per-entry failure collection", () => {
     // Learn the derived entries first, then make one of them undeletable:
     // removing a file needs the write bit on its DIRECTORY, so a read-only
     // directory makes exactly that one removal fail.
-    const preview = deleteBySource(vault, SOURCE, { now: NOW });
+    const preview = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, { now: NOW });
     const blockedPath = preview.derived.find((e) => e.kind === "entity")!.path;
     const blockedDir = join(vault, dirname(blockedPath));
     chmodSync(blockedDir, 0o555);
     try {
-      const plan = deleteBySource(vault, SOURCE, { confirm: true, now: NOW });
+      const plan = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+        confirm: true,
+        now: NOW,
+      });
 
       // The blocked entry is reported, named, and left on disk.
       expect(plan.failed.length).toBe(1);
@@ -384,7 +392,7 @@ describe("deleteBySource — per-entry failure collection", () => {
     const originalsDir = join(vault, dirname(SOURCE));
     chmodSync(originalsDir, 0o555);
     try {
-      const plan = deleteBySource(vault, SOURCE, {
+      const plan = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
         confirm: true,
         includeOriginals: true,
         now: NOW,
@@ -399,7 +407,7 @@ describe("deleteBySource — per-entry failure collection", () => {
       expect(readManifest(vault).entries[SOURCE]).toBeDefined();
       // The derived pages are still gone - the entry keeps them from being
       // rebuilt, it does not bring them back.
-      const preview = deleteBySource(vault, SOURCE, { now: NOW });
+      const preview = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, { now: NOW });
       expect(preview.derived.every((e) => !existsSync(join(vault, e.path)))).toBe(true);
       // The audit says why the entry stayed.
       const audit = listContinuityRecords(vault, { kind: "source_invalidation" });
@@ -440,7 +448,7 @@ describe("deleteBySource — shared preference via managed _evidenced_by (CR #12
       "utf8",
     );
 
-    const plan = deleteBySource(vault, SOURCE, { confirm: true, now: NOW });
+    const plan = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, { confirm: true, now: NOW });
 
     const rel = "Brain/preferences/pref-shared-external.md";
     // It must be reported as a protected mention, not queued for deletion.

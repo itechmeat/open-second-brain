@@ -63,7 +63,7 @@ Use `bun test tests/helpers/in-process-cli.test.ts tests/helpers/in-process-mcp.
 ## 4. Group 4: notes, sources, portability and the link graph
 
 - [ ] 4.1 Cut the closing edges of `core/brain/notes`, `core/sources`, `core/brain/portability` and `core/brain/link-graph`.
-- [ ] 4.2 Cut the import from `core/sources` to `core/brain/link-graph` that the storage exceptions hold (`core/brain/capture/inbox-drain.ts` to `core/brain/link-graph/hub-candidates.ts` in the projection), or any edge the program now shows in its place. Assertion item 3 of Decision 5 shows that no proposal of a finished owner stays held by exception edges alone.
+- [x] 4.2 Cut the import from `core/sources` to `core/brain/link-graph` that the storage exceptions hold (`core/brain/capture/inbox-drain.ts` to `core/brain/link-graph/hub-candidates.ts` in the projection), or any edge the program now shows in its place, by inversion: the command line hands the drain the stager of the idea hubs. Assertion item 3 of Decision 5 shows that no proposal of a finished owner stays held by exception edges alone.
 - [ ] 4.3 Cut any residual-cycle edges assigned to this group. Extend `FINISHED` and run the acceptance of Decision 4 and section 8 for every part.
 
 ## 5. Group 5: search, store migration and the daily pass

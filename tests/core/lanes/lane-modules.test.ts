@@ -144,6 +144,7 @@ import {
 import { LANE_MODES, makeLaneEnv, type LaneEnv } from "./fixtures/lane-env.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
+import { SOURCE_CLEANUP_EFFECTS } from "../../helpers/destructive-effects.ts";
 
 let lane: LaneEnv | null = null;
 afterEach(() => {
@@ -719,9 +720,12 @@ describe.each(LANE_MODES)("record lanes (%s)", (mode) => {
       join(vault, "Brain", "sources", "src-a.md"),
       "---\nkind: brain-source\nsource_path: notes/a.md\n---\nSummary.\n",
     );
-    const plan = deleteBySource(vault, "notes/a.md");
+    const plan = deleteBySource(vault, "notes/a.md", SOURCE_CLEANUP_EFFECTS);
     expect(plan.derived.map((e) => e.path)).toEqual(["Brain/sources/src-a.md"]);
-    const done = deleteBySource(vault, "notes/a.md", { confirm: true, now: NOW });
+    const done = deleteBySource(vault, "notes/a.md", SOURCE_CLEANUP_EFFECTS, {
+      confirm: true,
+      now: NOW,
+    });
     expect(done.deleted).toEqual(["Brain/sources/src-a.md"]);
     expect(lanePageExists(vault, join(vault, "Brain", "sources", "src-a.md"))).toBe(false);
     expectStoreOnly(lane, before, "sources");
@@ -740,11 +744,14 @@ describe.each(LANE_MODES)("record lanes (%s)", (mode) => {
       slug: "tabs",
       source: ["[[notes/a.md]]"],
     });
-    const plan = deleteBySource(vault, "notes/a.md");
+    const plan = deleteBySource(vault, "notes/a.md", SOURCE_CLEANUP_EFFECTS);
     expect(plan.derived.map((e) => e.kind)).toEqual(["signal"]);
-    const done = deleteBySource(vault, "notes/a.md", { confirm: true, now: NOW });
+    const done = deleteBySource(vault, "notes/a.md", SOURCE_CLEANUP_EFFECTS, {
+      confirm: true,
+      now: NOW,
+    });
     expect(done.deleted).toHaveLength(1);
-    expect(deleteBySource(vault, "notes/a.md").derived).toEqual([]);
+    expect(deleteBySource(vault, "notes/a.md", SOURCE_CLEANUP_EFFECTS).derived).toEqual([]);
     if (mode === "legacy") return;
     // Forgotten, not retired: no reader shows the signal or its text.
     expect(storeSignalRecords(vault, "all").records).toEqual([]);

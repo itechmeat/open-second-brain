@@ -16,7 +16,7 @@
  * store drops its snapshot with it.
  */
 
-import type { Store } from "../../search/store.ts";
+import type { LinkGraphStore } from "./graph-store.ts";
 
 export interface GraphSnapshot {
   /** The index revision this snapshot was built against. */
@@ -53,13 +53,13 @@ export interface GraphSnapshot {
 }
 
 /** Per-Store memo: rebuilt only when the index revision moves. */
-const SNAPSHOT_CACHE = new WeakMap<Store, GraphSnapshot>();
+const SNAPSHOT_CACHE = new WeakMap<LinkGraphStore, GraphSnapshot>();
 
 /**
  * Return the link-graph snapshot for `store`, building it once and
  * reusing it until the store's index revision changes.
  */
-export function getGraphSnapshot(store: Store): GraphSnapshot {
+export function getGraphSnapshot(store: LinkGraphStore): GraphSnapshot {
   const cached = SNAPSHOT_CACHE.get(store);
   if (cached !== undefined && cached.revision === store.indexRevision()) {
     return cached;
@@ -69,7 +69,7 @@ export function getGraphSnapshot(store: Store): GraphSnapshot {
   return snapshot;
 }
 
-function buildGraphSnapshot(store: Store): GraphSnapshot {
+function buildGraphSnapshot(store: LinkGraphStore): GraphSnapshot {
   const revision = store.indexRevision();
 
   const pathById = new Map<number, string>();
@@ -165,7 +165,7 @@ export interface GraphStats {
  * nodes. Reads exclusively from {@link getGraphSnapshot}, so successive
  * calls against an unchanged index do no graph rebuild.
  */
-export function graphStats(store: Store, opts: { top?: number } = {}): GraphStats {
+export function graphStats(store: LinkGraphStore, opts: { top?: number } = {}): GraphStats {
   const snapshot = getGraphSnapshot(store);
   const top = Math.max(0, Math.floor(opts.top ?? 10));
 

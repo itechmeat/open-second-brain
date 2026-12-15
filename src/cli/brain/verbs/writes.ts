@@ -33,6 +33,7 @@ import {
   usageError,
 } from "../helpers.ts";
 import { shellWord } from "../../cron-recipe.ts";
+import { withDestructiveSnapshot } from "../../../core/brain/snapshot-gate.ts";
 
 /**
  * `o2b brain writes` - the operator's view of who wrote what
@@ -469,7 +470,7 @@ function printApply(
   digest: string,
   json: boolean,
 ): number {
-  const result = applyNoteRevert(vault, selector, digest);
+  const result = applyNoteRevert(vault, selector, digest, withDestructiveSnapshot);
   if (json) {
     okJson({
       snapshot: { ...result.snapshot },

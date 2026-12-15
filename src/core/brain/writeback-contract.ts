@@ -86,7 +86,7 @@ import {
   DEFAULT_END_MARKER,
   extractManagedBlock,
   hasManagedBlock,
-} from "../install/managed-block.ts";
+} from "./notes/managed-block-read.ts";
 import { MARKER_WRITEBACK_GUARDRAIL } from "./marker-writeback.ts";
 import { maskCodeRegions } from "./wikilink.ts";
 

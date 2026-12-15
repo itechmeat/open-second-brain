@@ -43,24 +43,11 @@ import type { FrontmatterMap } from "../../types.ts";
 import { atomicWriteText } from "../../fs-atomic.ts";
 import { ensureInsideVault } from "../../path-safety.ts";
 import { formatFrontmatter, parseFrontmatter, resolveTitleSlug } from "../../vault.ts";
-import {
-  addObligation,
-  existingObligationSlug,
-  parseCadence,
-  ObligationError,
-} from "../obligations.ts";
 import { ingestSource } from "../ingest/ingest.ts";
 import type { MarkdownNeutralizeMode } from "../text/neutralize-markdown.ts";
-import { CAPACITY_GATE_DECISION, evaluateIngestAdmission } from "../storage/gate.ts";
-import type { IngestAdmission } from "../storage/gate.ts";
-import { MAINTENANCE_CAPACITY_REMEDY } from "../maintenance/lane.ts";
+import { CAPACITY_GATE_DECISION, type CapacityGateDecisionKind } from "./capacity-remedy.ts";
+import { MAINTENANCE_CAPACITY_REMEDY } from "./capacity-remedy.ts";
 import { isoSecond } from "../time.ts";
-import {
-  loadHubPagePool,
-  selectHubCandidate,
-  stageHubSelection,
-  type HubPagePool,
-} from "../link-graph/hub-candidates.ts";
 import {
   archiveCapture,
   CaptureContractError,
@@ -129,6 +116,56 @@ export interface DrainOptions {
    * forwarded to every source ingest the drain runs, which asks it.
    */
   readonly readMarkdownNeutralizeMode: () => MarkdownNeutralizeMode;
+  /**
+   * Stages the hub outcome of an idea the drain routed, supplied by the
+   * entry code for this one drain (`createIdeaHubStager` in
+   * `link-graph/hub-candidates.ts`, whose hub page pool is loaded once,
+   * on the first idea), and returns the corrupt store lines it dropped.
+   */
+  readonly stageIdeaHub: (vault: string, target: string) => number;
+  /**
+   * The obligation register an obligation marker opens its obligation in,
+   * supplied by the entry code (`CAPTURE_DRAIN_OBLIGATIONS` in
+   * `obligations.ts`).
+   */
+  readonly obligations: DrainObligations;
+  /**
+   * The storage wall's admission of an ingest, evaluated once per drain,
+   * supplied by the entry code (`evaluateIngestAdmission` in
+   * `storage/gate.ts`).
+   */
+  readonly admitIngest: (
+    vault: string,
+    opts: { readonly now: Date; readonly configPath?: string },
+  ) => DrainIngestAdmission;
+}
+
+/** The obligation register as the drain uses it. */
+export interface DrainObligations {
+  /** The canonical cadence of `raw`; throws on a cadence the register does not know. */
+  parseCadence(raw: string): string;
+  /** The slug of an obligation already titled `title`, or null. */
+  existingSlug(vault: string, title: string): string | null;
+  /** Open the obligation and return its slug; a refusal throws. */
+  open(
+    vault: string,
+    input: {
+      readonly title: string;
+      readonly cadence: string;
+      readonly agent: string;
+      readonly now: Date;
+    },
+  ): string;
+  /** Whether `err` is the register's own refusal, whose message is the reason. */
+  isRefusal(err: unknown): err is Error;
+}
+
+/** The storage wall's admission of an ingest, as the drain reads it. */
+export interface DrainIngestAdmission {
+  /** The gate decision, when a configured cap was measured. */
+  readonly decision: { readonly decision: CapacityGateDecisionKind; readonly tier: string } | null;
+  /** Present when the storage block cannot be read, parsed or validated. */
+  readonly configRefusal?: string;
 }
 
 /** One item's route decided structurally, before any write. */
@@ -149,7 +186,7 @@ function classify(
   vault: string,
   note: CaptureNote,
   opts: DrainOptions,
-  admission: IngestAdmission,
+  admission: DrainIngestAdmission,
 ): RoutePlan | UnroutableCapture {
   const body = note.body.trim();
   const firstLine = body.split("\n", 1)[0]!.trim();
@@ -178,7 +215,7 @@ function planObligation(
   }
   let cadence: string;
   try {
-    cadence = parseCadence(cadenceRaw);
+    cadence = opts.obligations.parseCadence(cadenceRaw);
   } catch {
     return new UnroutableCapture(`obligation marker has an unknown cadence: ${cadenceRaw}`);
   }
@@ -186,7 +223,7 @@ function planObligation(
   if (title.length === 0) {
     return new UnroutableCapture("obligation marker without a title");
   }
-  const existing = existingObligationSlug(vault, title);
+  const existing = opts.obligations.existingSlug(vault, title);
   if (existing !== null) {
     return new UnroutableCapture(`obligation already exists: ${existing}`);
   }
@@ -194,7 +231,8 @@ function planObligation(
     classification: "obligation",
     action: "open-obligation",
     reason: `obligation marker (cadence ${cadence})`,
-    execute: () => addObligation(vault, { title, cadence, agent: opts.agent, now: opts.now }).slug,
+    execute: () =>
+      opts.obligations.open(vault, { title, cadence, agent: opts.agent, now: opts.now }),
   };
 }
 
@@ -214,7 +252,7 @@ function planSource(
   vault: string,
   url: string,
   opts: DrainOptions,
-  admission: IngestAdmission,
+  admission: DrainIngestAdmission,
 ): RoutePlan | UnroutableCapture {
   // A storage block the wall cannot see through refuses, the same rule
   // brain_ingest_source applies: reading it as "no cap" would ingest past
@@ -357,8 +395,37 @@ function paragraphBlocks(text: string): string[] {
     .filter((b) => b !== "");
 }
 
+/**
+ * Refuse a drain whose entry did not hand over its operations, naming each
+ * one missing, before any capture is classified or routed. Checked here
+ * rather than at the point of use: the stager runs after the idea page is
+ * written, the neutralize mode is read inside a source route, and a missing
+ * register would otherwise read as an unknown cadence.
+ */
+function requireDrainOperations(opts: DrainOptions): void {
+  const obligations = opts?.obligations;
+  const missing: string[] = [];
+  if (typeof opts?.stageIdeaHub !== "function") missing.push("stageIdeaHub");
+  if (
+    typeof obligations?.parseCadence !== "function" ||
+    typeof obligations.existingSlug !== "function" ||
+    typeof obligations.open !== "function" ||
+    typeof obligations.isRefusal !== "function"
+  ) {
+    missing.push("obligations");
+  }
+  if (typeof opts?.admitIngest !== "function") missing.push("admitIngest");
+  if (typeof opts?.readMarkdownNeutralizeMode !== "function") {
+    missing.push("readMarkdownNeutralizeMode");
+  }
+  if (missing.length > 0) {
+    throw new TypeError(`drainInbox requires ${missing.join(", ")} from the entry`);
+  }
+}
+
 /** Classify and (in apply mode) route every staged capture. */
 export function drainInbox(vault: string, opts: DrainOptions): DrainReport {
+  requireDrainOperations(opts);
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertVaultIdentityForWrite(vault);
   const items: DrainItem[] = [];
@@ -366,14 +433,12 @@ export function drainInbox(vault: string, opts: DrainOptions): DrainReport {
   let unroutable = 0;
   let archiveFailed = 0;
   let skippedCorrupt = 0;
-  // The hub page pool is a full-vault parse: loaded once, on the first idea.
-  let hubPool: HubPagePool | undefined;
   // One admission evaluation per drain, not per capture: the census is a
   // full vault walk, and the answer cannot change between captures of
   // the same run. A null decision with no config refusal means no wall
   // stands this pass (no configured cap); a storage block the wall cannot
   // see through refuses the ingest route by name, like brain_ingest_source.
-  const admission = evaluateIngestAdmission(vault, {
+  const admission = opts.admitIngest(vault, {
     now: opts.now,
     ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
   });
@@ -416,10 +481,9 @@ export function drainInbox(vault: string, opts: DrainOptions): DrainReport {
       target = plan.execute();
     } catch (err) {
       unroutable += 1;
-      const reason =
-        err instanceof ObligationError
-          ? err.message
-          : `routing failed: ${err instanceof Error ? err.message : String(err)}`;
+      const reason = opts.obligations.isRefusal(err)
+        ? err.message
+        : `routing failed: ${err instanceof Error ? err.message : String(err)}`;
       items.push({
         id: note.id,
         capturePath: note.path,
@@ -436,11 +500,7 @@ export function drainInbox(vault: string, opts: DrainOptions): DrainReport {
     // its hub outcome - a candidate or a named refusal - for the repair lane.
     // Only the idea route lands a page; the other routes stage nothing.
     if (plan.classification === "idea") {
-      hubPool ??= loadHubPagePool(vault);
-      skippedCorrupt += stageHubSelection(
-        vault,
-        selectHubCandidate(vault, target, hubPool),
-      ).skippedCorrupt;
+      skippedCorrupt += opts.stageIdeaHub(vault, target);
     }
 
     try {

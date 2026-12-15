@@ -64,6 +64,8 @@ import { nextCommandField } from "../../core/brain/next-step.ts";
 import { enforceCountGuard, readCountGuardArgs, wrapToolErrors } from "./shared.ts";
 import type { IngestSourceResult } from "../../core/brain/ingest/ingest.ts";
 import { refuseAgentClaim, tokenAgent } from "./agent-claim.ts";
+import { withDestructiveSnapshot } from "../../core/brain/snapshot-gate.ts";
+import { storeUnreachable } from "../../core/brain/governance/store-unreachable.ts";
 
 export const TOOL = "brain_ingest_source";
 export const SEARCH_TOOL = "brain_search_by_source";
@@ -594,7 +596,12 @@ export async function toolBrainDeleteBySource(
 
   // Compute the (non-destructive) plan first so the count guard can assert the
   // blast radius BEFORE anything is deleted; only then confirm the removal.
-  const preview = deleteBySource(ctx.vault, sourceFile, { confirm: false, ...baseOpts });
+  const preview = deleteBySource(
+    ctx.vault,
+    sourceFile,
+    { snapshotGate: withDestructiveSnapshot, storeUnreachable },
+    { confirm: false, ...baseOpts },
+  );
   enforceCountGuard({
     matched: preview.blastRadius,
     expect,
@@ -610,7 +617,12 @@ export async function toolBrainDeleteBySource(
   try {
     let archiveEntries: ReadonlyArray<ArchiveCleanupEntry> = [];
     if (confirm) {
-      const plan = deleteBySource(ctx.vault, sourceFile, { confirm: true, ...baseOpts });
+      const plan = deleteBySource(
+        ctx.vault,
+        sourceFile,
+        { snapshotGate: withDestructiveSnapshot, storeUnreachable },
+        { confirm: true, ...baseOpts },
+      );
       archiveEntries = orphanedArchiveEntries(ctx.vault, stamped, new Set(plan.deleted)).filter(
         (entry) => discardOrphanedArchiveEntry(ctx.vault, entry.hash),
       );

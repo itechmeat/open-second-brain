@@ -47,8 +47,8 @@ import { ensureInsideVault, vaultRelative } from "../../path-safety.ts";
 import { REDACTION_PLACEHOLDER } from "../../redactor.ts";
 import { requireNextStep } from "../next-step.ts";
 import { SEARCH_INDEX_MISSING_CODE } from "../policy/signals/codes.ts";
-import { renderStub } from "../portability/graph.ts";
-import type { DanglingLinkTarget } from "../../search/store/links.ts";
+import { renderStub } from "./stub-render.ts";
+import type { DanglingLinkTarget } from "./stub-render.ts";
 import { createNote, type CreateNoteIfExists, type CreateNoteOutcome } from "./create-note.ts";
 import {
   NoteTitleResolutionError,

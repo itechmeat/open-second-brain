@@ -22,7 +22,7 @@
 
 import { resolve } from "node:path";
 
-import { resolveSharedNamespace } from "../../config.ts";
+import { discoverConfigAt, sharedNamespaceFrom } from "../../paths/index.ts";
 import { probeOriginReach, type OriginReach, type OriginReachReason } from "./origin-reach.ts";
 import { listProfiles } from "./profiles.ts";
 import { listRecallSources } from "./recall-sources.ts";
@@ -92,7 +92,9 @@ export function listSearchOrigins(
   // The shared namespace is a WRITE target for the mirror; enumerating it
   // here is what makes it readable at all, so a vault an agent mirrors into
   // stops being a sink with no way back out.
-  const shared = resolveSharedNamespace(configPath);
+  // The config file at `configPath`, read as `resolveSharedNamespace` reads
+  // an explicit path: the same file, the same key, the same trim.
+  const shared = sharedNamespaceFrom(discoverConfigAt(configPath).data);
   if (shared !== null) {
     const vault = resolve(shared);
     if (!seen.has(vault)) {

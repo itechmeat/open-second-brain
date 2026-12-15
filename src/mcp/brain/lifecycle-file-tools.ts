@@ -62,6 +62,8 @@ import { readableAtContextReach, readableAtContextReachOrUndefined } from "./rea
 import { cursorOffsetArg, CURSOR_SCHEMA } from "./pagination.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../core/platform-dirs.ts";
+import { withDestructiveSnapshot } from "../../core/brain/snapshot-gate.ts";
+import { traceNoteDerivations } from "../../core/brain/source-cleanup.ts";
 
 const TOOL = "brain_note_lifecycle";
 
@@ -231,24 +233,28 @@ async function toolBrainNoteLifecycle(
       });
       return renderFolderResult(res);
     }
-    const res = await noteLifecycle(ctx.vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      action,
-      path,
-      ...(to !== undefined ? { to } : {}),
-      ...(apply !== undefined ? { apply } : {}),
-      ...(confirm !== undefined ? { confirm } : {}),
-      ...(deleteLinked !== undefined ? { deleteLinked } : {}),
-      expect,
-      strict,
-      // A note the caller may not read at its reach is refused exactly
-      // as a missing one.
-      readable: readableAtContextReach(ctx),
-      // The post-write refresh resolves through the server's own config
-      // path, like every other search-resolving call in this file.
-      ...(ctx.configPath !== null ? { refreshConfigPath: ctx.configPath } : {}),
-    });
+    const res = await noteLifecycle(
+      ctx.vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        action,
+        path,
+        ...(to !== undefined ? { to } : {}),
+        ...(apply !== undefined ? { apply } : {}),
+        ...(confirm !== undefined ? { confirm } : {}),
+        ...(deleteLinked !== undefined ? { deleteLinked } : {}),
+        expect,
+        strict,
+        // A note the caller may not read at its reach is refused exactly
+        // as a missing one.
+        readable: readableAtContextReach(ctx),
+        // The post-write refresh resolves through the server's own config
+        // path, like every other search-resolving call in this file.
+        ...(ctx.configPath !== null ? { refreshConfigPath: ctx.configPath } : {}),
+      },
+      { snapshotGate: withDestructiveSnapshot, traceNoteDerivations },
+    );
     return renderResult(res);
   } catch (err) {
     // The three typed refusals reach the caller as the caller's fault,

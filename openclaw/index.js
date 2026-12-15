@@ -1167,11 +1167,6 @@ function requireOwnerProtection(protectToOwner) {
   return protectToOwner;
 }
 
-// src/core/board/regular-file.ts
-var init_regular_file2 = __esm(() => {
-  init_fs();
-});
-
 // node_modules/graceful-fs/polyfills.js
 var require_polyfills = __commonJS(function(exports, module) {
   var constants = __require("constants");
@@ -3158,7 +3153,7 @@ function resolveActiveProfileVault(configPath) {
 }
 var EMPTY, PROFILES_MAX_BYTES;
 var init_profiles = __esm(() => {
-  init_regular_file2();
+  init_fs();
   init_fs_atomic();
   init_fs_lock();
   EMPTY = { active: null, profiles: {} };
@@ -16476,9 +16471,13 @@ init_platform_dirs2();
 
 // src/core/install/launcher-layout.ts
 init_platform_dirs2();
-init_regular_file2();
 import { existsSync as existsSync15, lstatSync as lstatSync13, realpathSync as realpathSync10 } from "node:fs";
 import { join as join50, relative as relative14, resolve as resolve29 } from "node:path";
+
+// src/core/board/regular-file.ts
+init_fs();
+
+// src/core/install/launcher-layout.ts
 var CLI_NAMES = ["o2b", "o2b-hook", "vault-log"];
 var LAUNCHER_FORMAT = 2;
 var LAUNCHER_DIR_NAME = "launcher";
@@ -16688,10 +16687,9 @@ function pointerWorks(root, platform) {
 }
 
 // src/core/install/launcher-entry-state.ts
-init_regular_file2();
-init_platform_dirs2();
 import { existsSync as existsSync16, lstatSync as lstatSync14, readlinkSync as readlinkSync3, realpathSync as realpathSync11 } from "node:fs";
 import { dirname as dirname37, join as join51, resolve as resolve30, sep as sep10 } from "node:path";
+init_platform_dirs2();
 var LAUNCHER_MARKER = "rem open-second-brain launcher -> ";
 var LAUNCHER_CMD_MAX_BYTES = 64 * 1024;
 function launcherText(file) {

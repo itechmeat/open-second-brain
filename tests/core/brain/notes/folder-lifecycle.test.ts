@@ -53,6 +53,7 @@ import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { NOTE_LIFECYCLE_EFFECTS } from "../../../helpers/destructive-effects.ts";
 
 let vault: string;
 let configHome: string;
@@ -1281,24 +1282,32 @@ describe("the file surface keeps refusing folder subjects", () => {
   test("noteLifecycle refuses a folder path - it has no .md rung to pass", async () => {
     mkdirSync(join(vault, "Projects/Old"), { recursive: true });
     await expect(
-      noteLifecycle(vault, {
-        platformDirsEnv: processDirsEnv(),
-        protectToOwner: restrictToOwner,
-        action: NOTE_LIFECYCLE_ACTION.rename,
-        path: "Projects/Old",
-        to: "Projects/New",
-        apply: true,
-      }),
+      noteLifecycle(
+        vault,
+        {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          action: NOTE_LIFECYCLE_ACTION.rename,
+          path: "Projects/Old",
+          to: "Projects/New",
+          apply: true,
+        },
+        NOTE_LIFECYCLE_EFFECTS,
+      ),
     ).rejects.toThrow(/\.md/);
     await expect(
-      noteLifecycle(vault, {
-        platformDirsEnv: processDirsEnv(),
-        protectToOwner: restrictToOwner,
-        action: NOTE_LIFECYCLE_ACTION.delete,
-        path: "Projects/Old",
-        apply: true,
-        confirm: true,
-      }),
+      noteLifecycle(
+        vault,
+        {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          action: NOTE_LIFECYCLE_ACTION.delete,
+          path: "Projects/Old",
+          apply: true,
+          confirm: true,
+        },
+        NOTE_LIFECYCLE_EFFECTS,
+      ),
     ).rejects.toThrow(/\.md/);
     expect(readdirSync(join(vault, "Projects"))).toContain("Old");
   });
@@ -1309,24 +1318,32 @@ describe("the file surface keeps refusing folder subjects", () => {
     // must not fall through to the file envelope and report a one-file
     // result for a many-file operation.
     await expect(
-      noteLifecycle(vault, {
-        platformDirsEnv: processDirsEnv(),
-        protectToOwner: restrictToOwner,
-        action: NOTE_LIFECYCLE_ACTION.moveFolder,
-        path: "Projects/a.md",
-        to: "Elsewhere",
-        apply: true,
-      }),
+      noteLifecycle(
+        vault,
+        {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          action: NOTE_LIFECYCLE_ACTION.moveFolder,
+          path: "Projects/a.md",
+          to: "Elsewhere",
+          apply: true,
+        },
+        NOTE_LIFECYCLE_EFFECTS,
+      ),
     ).rejects.toThrow(/wrong_action|folder action/);
     await expect(
-      noteLifecycle(vault, {
-        platformDirsEnv: processDirsEnv(),
-        protectToOwner: restrictToOwner,
-        action: NOTE_LIFECYCLE_ACTION.renameFolder,
-        path: "Projects/a.md",
-        to: "Renamed",
-        apply: true,
-      }),
+      noteLifecycle(
+        vault,
+        {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          action: NOTE_LIFECYCLE_ACTION.renameFolder,
+          path: "Projects/a.md",
+          to: "Renamed",
+          apply: true,
+        },
+        NOTE_LIFECYCLE_EFFECTS,
+      ),
     ).rejects.toThrow(NoteLifecycleError);
     expect(existsSync(join(vault, "Projects/a.md"))).toBe(true);
   });

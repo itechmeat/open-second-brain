@@ -18,7 +18,6 @@
 {"rule":"D1","file":"src/core/search/indexer.ts","target":"src/core/integrity/stamp.ts"}
 {"rule":"D1","file":"src/core/search/pipeline/cache-slot.ts","target":"src/core/integrity/digest.ts"}
 {"rule":"D1","file":"src/core/search/reinforce.ts","target":"src/core/integrity/digest.ts"}
-{"rule":"D1","file":"src/core/search/result-filters.ts","target":"src/core/integrity/degradation.ts"}
 {"rule":"D1","file":"src/core/search/search.ts","target":"src/core/integrity/digest.ts"}
 {"rule":"D1","file":"src/core/search/serialize.ts","target":"src/core/integrity/stamp.ts"}
 {"rule":"D1","file":"src/core/search/store.ts","target":"src/core/integrity/stamp.ts"}

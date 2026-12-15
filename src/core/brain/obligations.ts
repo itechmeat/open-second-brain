@@ -62,6 +62,7 @@ import {
   readLastDue,
   successorDue,
 } from "./obligation-occurrence.ts";
+import type { DrainObligations } from "./capture/inbox-drain.ts";
 
 export { ObligationError, ObligationOccurrenceDone } from "./obligation-occurrence.ts";
 
@@ -789,3 +790,23 @@ export function removeObligation(
     handle.release();
   }
 }
+
+/**
+ * The register as the inbox drain uses it: the entry code hands this to
+ * `drainInbox`, so an obligation marker opens its obligation here.
+ */
+export const CAPTURE_DRAIN_OBLIGATIONS: DrainObligations = Object.freeze({
+  parseCadence: (raw: string): string => parseCadence(raw),
+  existingSlug: (vault: string, title: string): string | null =>
+    existingObligationSlug(vault, title),
+  open: (
+    vault: string,
+    input: {
+      readonly title: string;
+      readonly cadence: string;
+      readonly agent: string;
+      readonly now: Date;
+    },
+  ): string => addObligation(vault, input).slug,
+  isRefusal: (err: unknown): err is Error => err instanceof ObligationError,
+});

@@ -99,6 +99,7 @@ import { writeFreshenState } from "../../../../src/core/search/freshen.ts";
 import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { NOTE_LIFECYCLE_EFFECTS } from "../../../helpers/destructive-effects.ts";
 
 let vault: string;
 let configHome: string;
@@ -141,14 +142,18 @@ describe("bytes that are not valid UTF-8 (2)", () => {
     const original = Uint8Array.from([0x68, 0x69, 0x20, 0xff, 0xfe, 0x0a]);
     note("Inbox/Binary.md", original);
 
-    await noteLifecycle(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      action: NOTE_LIFECYCLE_ACTION.move,
-      path: "Inbox/Binary.md",
-      to: "Projects/Binary.md",
-      apply: true,
-    });
+    await noteLifecycle(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        action: NOTE_LIFECYCLE_ACTION.move,
+        path: "Inbox/Binary.md",
+        to: "Projects/Binary.md",
+        apply: true,
+      },
+      NOTE_LIFECYCLE_EFFECTS,
+    );
 
     expect([...bytes("Projects/Binary.md")]).toEqual([...original]);
     expect(existsSync(join(vault, "Inbox/Binary.md"))).toBe(false);
@@ -158,23 +163,31 @@ describe("bytes that are not valid UTF-8 (2)", () => {
     const original = Uint8Array.from([0xc0, 0x80, 0x0a]);
     note("Projects/Odd.md", original);
 
-    await noteLifecycle(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      action: NOTE_LIFECYCLE_ACTION.rename,
-      path: "Projects/Odd.md",
-      to: "Projects/Even.md",
-      apply: true,
-    });
+    await noteLifecycle(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        action: NOTE_LIFECYCLE_ACTION.rename,
+        path: "Projects/Odd.md",
+        to: "Projects/Even.md",
+        apply: true,
+      },
+      NOTE_LIFECYCLE_EFFECTS,
+    );
     expect([...bytes("Projects/Even.md")]).toEqual([...original]);
 
-    await noteLifecycle(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      action: NOTE_LIFECYCLE_ACTION.archive,
-      path: "Projects/Even.md",
-      apply: true,
-    });
+    await noteLifecycle(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        action: NOTE_LIFECYCLE_ACTION.archive,
+        path: "Projects/Even.md",
+        apply: true,
+      },
+      NOTE_LIFECYCLE_EFFECTS,
+    );
     expect([...bytes("Archive/Projects/Even.md")]).toEqual([...original]);
   });
 });
@@ -191,14 +204,18 @@ describe("a rewrite that cannot be written (3)", () => {
 
       let res;
       try {
-        res = await noteLifecycle(vault, {
-          platformDirsEnv: processDirsEnv(),
-          protectToOwner: restrictToOwner,
-          action: NOTE_LIFECYCLE_ACTION.rename,
-          path: "Projects/Old.md",
-          to: "Projects/New.md",
-          apply: true,
-        });
+        res = await noteLifecycle(
+          vault,
+          {
+            platformDirsEnv: processDirsEnv(),
+            protectToOwner: restrictToOwner,
+            action: NOTE_LIFECYCLE_ACTION.rename,
+            path: "Projects/Old.md",
+            to: "Projects/New.md",
+            apply: true,
+          },
+          NOTE_LIFECYCLE_EFFECTS,
+        );
       } finally {
         chmodSync(join(vault, "Docs"), 0o700);
       }
@@ -223,14 +240,18 @@ describe("a rewrite that cannot be written (3)", () => {
   test("a clean run reports no failures at all", async () => {
     note("Projects/Old.md", "x\n");
     note("Notes/Ref.md", "see [[Projects/Old]]\n");
-    const res = await noteLifecycle(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      action: NOTE_LIFECYCLE_ACTION.rename,
-      path: "Projects/Old.md",
-      to: "Projects/New.md",
-      apply: true,
-    });
+    const res = await noteLifecycle(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        action: NOTE_LIFECYCLE_ACTION.rename,
+        path: "Projects/Old.md",
+        to: "Projects/New.md",
+        apply: true,
+      },
+      NOTE_LIFECYCLE_EFFECTS,
+    );
     expect(res.references.rewriteFailures).toEqual([]);
   });
 });
@@ -241,14 +262,18 @@ describe("the bare-basename guard (5)", () => {
     note("B/New.md", "a different note that already owns the name\n");
     note("Notes/Ref.md", "bare [[Old]] and bare [[New]]\n");
 
-    const res = await noteLifecycle(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      action: NOTE_LIFECYCLE_ACTION.rename,
-      path: "A/Old.md",
-      to: "A/New.md",
-      apply: true,
-    });
+    const res = await noteLifecycle(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        action: NOTE_LIFECYCLE_ACTION.rename,
+        path: "A/Old.md",
+        to: "A/New.md",
+        apply: true,
+      },
+      NOTE_LIFECYCLE_EFFECTS,
+    );
 
     // `[[New]]` named exactly one note (B/New.md) before the rename and
     // two nested carriers after it: the repair re-points it to the
@@ -276,14 +301,18 @@ describe("the bare-basename guard (5)", () => {
     note("B/Foo.md", "a different note that already owns the name\n");
     note("X.md", "[[Old]] [[Foo]]\n");
 
-    const res = await noteLifecycle(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      action: NOTE_LIFECYCLE_ACTION.rename,
-      path: "A/Old.md",
-      to: "A/Foo.md",
-      apply: true,
-    });
+    const res = await noteLifecycle(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        action: NOTE_LIFECYCLE_ACTION.rename,
+        path: "A/Old.md",
+        to: "A/Foo.md",
+        apply: true,
+      },
+      NOTE_LIFECYCLE_EFFECTS,
+    );
 
     expect(read("X.md")).toBe("[[A/Foo]] [[B/Foo]]\n");
     // Both rewrites are on the report: the third-party repair first,
@@ -297,14 +326,18 @@ describe("the bare-basename guard (5)", () => {
     note("C/Old.md", "a second carrier of the old name\n");
     note("Notes/Ref.md", "bare [[Old]] and bare [[New]]\n");
 
-    const res = await noteLifecycle(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      action: NOTE_LIFECYCLE_ACTION.rename,
-      path: "A/Old.md",
-      to: "A/New.md",
-      apply: true,
-    });
+    const res = await noteLifecycle(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        action: NOTE_LIFECYCLE_ACTION.rename,
+        path: "A/Old.md",
+        to: "A/New.md",
+        apply: true,
+      },
+      NOTE_LIFECYCLE_EFFECTS,
+    );
 
     // `[[Old]]` named one of TWO notes before the move - unprovable
     // which, so nothing may rewrite it. `[[New]]` had no carrier before
@@ -319,14 +352,18 @@ describe("the bare-basename guard (5)", () => {
     note("New.md", "the top-level owner of the name\n");
     note("Notes/Ref.md", "bare [[New]]\n");
 
-    const res = await noteLifecycle(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      action: NOTE_LIFECYCLE_ACTION.rename,
-      path: "A/Old.md",
-      to: "A/New.md",
-      apply: true,
-    });
+    const res = await noteLifecycle(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        action: NOTE_LIFECYCLE_ACTION.rename,
+        path: "A/Old.md",
+        to: "A/New.md",
+        apply: true,
+      },
+      NOTE_LIFECYCLE_EFFECTS,
+    );
 
     // The ladder's exact-path rung hands `New` to the top-level note
     // before any carrier counting starts, whatever the nested count
@@ -338,14 +375,18 @@ describe("the bare-basename guard (5)", () => {
   test("still applies when neither basename is contested", async () => {
     note("A/Old.md", "x\n");
     note("Notes/Ref.md", "bare [[Old]]\n");
-    const res = await noteLifecycle(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      action: NOTE_LIFECYCLE_ACTION.rename,
-      path: "A/Old.md",
-      to: "A/New.md",
-      apply: true,
-    });
+    const res = await noteLifecycle(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        action: NOTE_LIFECYCLE_ACTION.rename,
+        path: "A/Old.md",
+        to: "A/New.md",
+        apply: true,
+      },
+      NOTE_LIFECYCLE_EFFECTS,
+    );
     expect(res.references.basename).toBe(BASENAME_REWRITE.applied);
     expect(read("Notes/Ref.md")).toContain("[[New]]");
   });
@@ -373,15 +414,19 @@ describe("the refresh claim beside the index evidence (7)", () => {
     process.env["OPEN_SECOND_BRAIN_SEARCH_FRESHEN_INTERVAL_S"] = "60";
     let res;
     try {
-      res = await noteLifecycle(vault, {
-        platformDirsEnv: processDirsEnv(),
-        protectToOwner: restrictToOwner,
-        action: NOTE_LIFECYCLE_ACTION.rename,
-        path: "Projects/Old.md",
-        to: "Projects/New.md",
-        apply: true,
-        refreshSpawn: () => {},
-      });
+      res = await noteLifecycle(
+        vault,
+        {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          action: NOTE_LIFECYCLE_ACTION.rename,
+          path: "Projects/Old.md",
+          to: "Projects/New.md",
+          apply: true,
+          refreshSpawn: () => {},
+        },
+        NOTE_LIFECYCLE_EFFECTS,
+      );
     } finally {
       process.env["OPEN_SECOND_BRAIN_SEARCH_FRESHEN_INTERVAL_S"] = saved ?? "0";
     }
@@ -427,16 +472,20 @@ describe("the refresh claim decision on the injected clock", () => {
     process.env["OPEN_SECOND_BRAIN_SEARCH_FRESHEN_INTERVAL_S"] = "60";
     let res;
     try {
-      res = await noteLifecycle(vault, {
-        platformDirsEnv: processDirsEnv(),
-        protectToOwner: restrictToOwner,
-        action: NOTE_LIFECYCLE_ACTION.rename,
-        path: "Projects/Old.md",
-        to: "Projects/New.md",
-        apply: true,
-        now: new Date("2020-06-01T00:00:00.000Z"),
-        refreshSpawn: () => {},
-      });
+      res = await noteLifecycle(
+        vault,
+        {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          action: NOTE_LIFECYCLE_ACTION.rename,
+          path: "Projects/Old.md",
+          to: "Projects/New.md",
+          apply: true,
+          now: new Date("2020-06-01T00:00:00.000Z"),
+          refreshSpawn: () => {},
+        },
+        NOTE_LIFECYCLE_EFFECTS,
+      );
     } finally {
       process.env["OPEN_SECOND_BRAIN_SEARCH_FRESHEN_INTERVAL_S"] = saved ?? "0";
     }
@@ -492,15 +541,19 @@ describe("a refresh claim whose machinery raises", () => {
     store.setState(LAST_INDEXED_AT_STATE_KEY, "2026-08-15T00:00:00.000Z");
     await store.close();
 
-    const res = await noteLifecycle(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      action: NOTE_LIFECYCLE_ACTION.rename,
-      path: "Projects/Old.md",
-      to: "Projects/New.md",
-      apply: true,
-      refreshSpawn: () => {},
-    });
+    const res = await noteLifecycle(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        action: NOTE_LIFECYCLE_ACTION.rename,
+        path: "Projects/Old.md",
+        to: "Projects/New.md",
+        apply: true,
+        refreshSpawn: () => {},
+      },
+      NOTE_LIFECYCLE_EFFECTS,
+    );
 
     expect(res.references.refresh).toBe(INDEX_REFRESH.notClaimed);
     expect(res.applied).toBe(true);
@@ -534,15 +587,19 @@ describe("a refresh claim whose machinery raises", () => {
     };
     await stampIndex();
 
-    const refused = await noteLifecycle(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      action: NOTE_LIFECYCLE_ACTION.rename,
-      path: "Projects/Old.md",
-      to: "Projects/New.md",
-      apply: true,
-      refreshSpawn: () => {},
-    });
+    const refused = await noteLifecycle(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        action: NOTE_LIFECYCLE_ACTION.rename,
+        path: "Projects/Old.md",
+        to: "Projects/New.md",
+        apply: true,
+        refreshSpawn: () => {},
+      },
+      NOTE_LIFECYCLE_EFFECTS,
+    );
 
     expect(refused.references.refresh).toBe(INDEX_REFRESH.notClaimed);
     // The skip token IS the reason: it lands on the report verbatim.
@@ -555,15 +612,19 @@ describe("a refresh claim whose machinery raises", () => {
     process.env["OPEN_SECOND_BRAIN_SEARCH_FRESHEN_INTERVAL_S"] = "60";
     try {
       await stampIndex();
-      const claimed = await noteLifecycle(vault, {
-        platformDirsEnv: processDirsEnv(),
-        protectToOwner: restrictToOwner,
-        action: NOTE_LIFECYCLE_ACTION.rename,
-        path: "Projects/New.md",
-        to: "Projects/Newer.md",
-        apply: true,
-        refreshSpawn: () => {},
-      });
+      const claimed = await noteLifecycle(
+        vault,
+        {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          action: NOTE_LIFECYCLE_ACTION.rename,
+          path: "Projects/New.md",
+          to: "Projects/Newer.md",
+          apply: true,
+          refreshSpawn: () => {},
+        },
+        NOTE_LIFECYCLE_EFFECTS,
+      );
       expect(claimed.references.refresh).toBe(INDEX_REFRESH.claimed);
       expect(claimed.references.refreshReason).toBeNull();
     } finally {
@@ -587,26 +648,34 @@ describe("index evidence on a plan-only run (7)", () => {
     store.setState(LAST_INDEXED_AT_STATE_KEY, "2026-08-15T00:00:00.000Z");
     await store.close();
 
-    const planned = await noteLifecycle(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      action: NOTE_LIFECYCLE_ACTION.rename,
-      path: "Projects/Old.md",
-      to: "Projects/New.md",
-    });
+    const planned = await noteLifecycle(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        action: NOTE_LIFECYCLE_ACTION.rename,
+        path: "Projects/Old.md",
+        to: "Projects/New.md",
+      },
+      NOTE_LIFECYCLE_EFFECTS,
+    );
     expect(planned.applied).toBe(false);
     expect(planned.references.index.state).toBe(INDEX_EVIDENCE.unchanged);
     expect(planned.references.index.lastIndexedAt).toBe("2026-08-15T00:00:00.000Z");
 
     // The very same vault, applied: now something DID happen to it.
-    const applied = await noteLifecycle(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      action: NOTE_LIFECYCLE_ACTION.rename,
-      path: "Projects/Old.md",
-      to: "Projects/New.md",
-      apply: true,
-    });
+    const applied = await noteLifecycle(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        action: NOTE_LIFECYCLE_ACTION.rename,
+        path: "Projects/Old.md",
+        to: "Projects/New.md",
+        apply: true,
+      },
+      NOTE_LIFECYCLE_EFFECTS,
+    );
     expect(applied.references.index.state).toBe(INDEX_EVIDENCE.stale);
   });
 });
@@ -617,15 +686,19 @@ describe("a repair derived from a page the caller may not read (15)", () => {
     note("B/New.md", "a different note that already owns the name\n");
     note("Notes/Ref.md", "bare [[Old]] and bare [[New]]\n");
 
-    const res = await noteLifecycle(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      action: NOTE_LIFECYCLE_ACTION.rename,
-      path: "A/Old.md",
-      to: "A/New.md",
-      apply: true,
-      readable: (rel) => rel !== "B/New.md",
-    });
+    const res = await noteLifecycle(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        action: NOTE_LIFECYCLE_ACTION.rename,
+        path: "A/Old.md",
+        to: "A/New.md",
+        apply: true,
+        readable: (rel) => rel !== "B/New.md",
+      },
+      NOTE_LIFECYCLE_EFFECTS,
+    );
 
     // The REPAIR pair was derived from the carrier of the contested
     // basename. That carrier is withheld here, so the report answers as
@@ -645,15 +718,19 @@ describe("a repair derived from a page the caller may not read (15)", () => {
     note("B/New.md", "a different note that already owns the name\n");
     note("Notes/Ref.md", "bare [[Old]] and bare [[New]]\n");
 
-    const res = await noteLifecycle(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      action: NOTE_LIFECYCLE_ACTION.rename,
-      path: "A/Old.md",
-      to: "A/New.md",
-      apply: true,
-      readable: () => true,
-    });
+    const res = await noteLifecycle(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        action: NOTE_LIFECYCLE_ACTION.rename,
+        path: "A/Old.md",
+        to: "A/New.md",
+        apply: true,
+        readable: () => true,
+      },
+      NOTE_LIFECYCLE_EFFECTS,
+    );
 
     expect(res.references.rewrittenSpellings).toContainEqual({ from: "New", to: "B/New" });
   });
@@ -665,14 +742,18 @@ describe("a destination-collapsing pass that chained into the repair rules (16)"
     note("Docs/Old.md", "the sole carrier of the contested bare name\n");
     note("Notes/Ref.md", "[[Projects/Widget]] and [[Old]]\n");
 
-    const res = await noteLifecycle(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      action: NOTE_LIFECYCLE_ACTION.move,
-      path: "Projects/Widget.md",
-      to: "Old.md",
-      apply: true,
-    });
+    const res = await noteLifecycle(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        action: NOTE_LIFECYCLE_ACTION.move,
+        path: "Projects/Widget.md",
+        to: "Old.md",
+        apply: true,
+      },
+      NOTE_LIFECYCLE_EFFECTS,
+    );
 
     // The first link names the moved note, now at Old.md; the second
     // names the note that always lived at Docs/Old.md. Chained rules
@@ -690,13 +771,17 @@ describe("the plan's blast radius covers the repair pass (17)", () => {
     note("Notes/Ref.md", "pathed [[A/Old]]\n");
     note("Notes/Casualty.md", "See [[New]].\n");
 
-    const planned = await noteLifecycle(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      action: NOTE_LIFECYCLE_ACTION.rename,
-      path: "A/Old.md",
-      to: "A/New.md",
-    });
+    const planned = await noteLifecycle(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        action: NOTE_LIFECYCLE_ACTION.rename,
+        path: "A/Old.md",
+        to: "A/New.md",
+      },
+      NOTE_LIFECYCLE_EFFECTS,
+    );
 
     expect(planned.applied).toBe(false);
     expect(planned.references.inboundFiles).toContain("Notes/Casualty.md");
@@ -705,15 +790,19 @@ describe("the plan's blast radius covers the repair pass (17)", () => {
 
     // And the apply does exactly what the plan listed: both files are
     // rewritten, so the plan's number is the number `--expect` guards.
-    const applied = await noteLifecycle(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      action: NOTE_LIFECYCLE_ACTION.rename,
-      path: "A/Old.md",
-      to: "A/New.md",
-      apply: true,
-      expect: 2,
-    });
+    const applied = await noteLifecycle(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        action: NOTE_LIFECYCLE_ACTION.rename,
+        path: "A/Old.md",
+        to: "A/New.md",
+        apply: true,
+        expect: 2,
+      },
+      NOTE_LIFECYCLE_EFFECTS,
+    );
     expect(applied.references.filesRewritten).toBe(2);
     expect(read("Notes/Casualty.md")).toBe("See [[B/New]].\n");
   });
@@ -746,16 +835,20 @@ describe("the forced refresh against the write's own instant (18)", () => {
     process.env["OPEN_SECOND_BRAIN_SEARCH_FRESHEN_INTERVAL_S"] = "60";
     const spawned: string[][] = [];
     try {
-      const res = await noteLifecycle(vault, {
-        platformDirsEnv: processDirsEnv(),
-        protectToOwner: restrictToOwner,
-        action: NOTE_LIFECYCLE_ACTION.rename,
-        path: "Projects/Old.md",
-        to: "Projects/New.md",
-        apply: true,
-        now: new Date("2026-08-01T00:00:00.000Z"),
-        refreshSpawn: (argv: string[]) => spawned.push(argv),
-      });
+      const res = await noteLifecycle(
+        vault,
+        {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          action: NOTE_LIFECYCLE_ACTION.rename,
+          path: "Projects/Old.md",
+          to: "Projects/New.md",
+          apply: true,
+          now: new Date("2026-08-01T00:00:00.000Z"),
+          refreshSpawn: (argv: string[]) => spawned.push(argv),
+        },
+        NOTE_LIFECYCLE_EFFECTS,
+      );
       expect(res.references.refresh).toBe(INDEX_REFRESH.claimed);
     } finally {
       // Restore whatever the environment ACTUALLY held, including its
@@ -788,16 +881,20 @@ describe("the forced refresh against the write's own instant (18)", () => {
     process.env["OPEN_SECOND_BRAIN_SEARCH_FRESHEN_INTERVAL_S"] = "60";
     const spawned: string[][] = [];
     try {
-      const res = await noteLifecycle(vault, {
-        platformDirsEnv: processDirsEnv(),
-        protectToOwner: restrictToOwner,
-        action: NOTE_LIFECYCLE_ACTION.rename,
-        path: "Projects/Old.md",
-        to: "Projects/New.md",
-        apply: true,
-        now: new Date("2026-09-01T00:00:00.000Z"),
-        refreshSpawn: (argv: string[]) => spawned.push(argv),
-      });
+      const res = await noteLifecycle(
+        vault,
+        {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          action: NOTE_LIFECYCLE_ACTION.rename,
+          path: "Projects/Old.md",
+          to: "Projects/New.md",
+          apply: true,
+          now: new Date("2026-09-01T00:00:00.000Z"),
+          refreshSpawn: (argv: string[]) => spawned.push(argv),
+        },
+        NOTE_LIFECYCLE_EFFECTS,
+      );
       expect(res.references.refresh).toBe(INDEX_REFRESH.claimed);
     } finally {
       if (saved === undefined) delete process.env["OPEN_SECOND_BRAIN_SEARCH_FRESHEN_INTERVAL_S"];
@@ -813,14 +910,18 @@ describe("the append-only observation log (8)", () => {
     note("Brain/log/2026-08-15.md", "- agent said [[Projects/Old]] at 10:00\n");
     note("Notes/Ref.md", "see [[Projects/Old]]\n");
 
-    const res = await noteLifecycle(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      action: NOTE_LIFECYCLE_ACTION.rename,
-      path: "Projects/Old.md",
-      to: "Projects/New.md",
-      apply: true,
-    });
+    const res = await noteLifecycle(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        action: NOTE_LIFECYCLE_ACTION.rename,
+        path: "Projects/Old.md",
+        to: "Projects/New.md",
+        apply: true,
+      },
+      NOTE_LIFECYCLE_EFFECTS,
+    );
 
     // The disclosure stands...
     expect(res.references.inboundFiles).toContain("Brain/log/2026-08-15.md");
@@ -836,42 +937,54 @@ describe("the count guard and the note's own self-reference (10)", () => {
     note("Projects/Old.md", "this note links to itself: [[Projects/Old]]\n");
 
     await expect(
-      noteLifecycle(vault, {
+      noteLifecycle(
+        vault,
+        {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          action: NOTE_LIFECYCLE_ACTION.rename,
+          path: "Projects/Old.md",
+          to: "Projects/New.md",
+          apply: true,
+          expect: 0,
+        },
+        NOTE_LIFECYCLE_EFFECTS,
+      ),
+    ).rejects.toThrow(CountGuardError);
+    expect(existsSync(join(vault, "Projects/Old.md"))).toBe(true);
+
+    const res = await noteLifecycle(
+      vault,
+      {
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.rename,
         path: "Projects/Old.md",
         to: "Projects/New.md",
         apply: true,
-        expect: 0,
-      }),
-    ).rejects.toThrow(CountGuardError);
-    expect(existsSync(join(vault, "Projects/Old.md"))).toBe(true);
-
-    const res = await noteLifecycle(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      action: NOTE_LIFECYCLE_ACTION.rename,
-      path: "Projects/Old.md",
-      to: "Projects/New.md",
-      apply: true,
-      expect: 1,
-    });
+        expect: 1,
+      },
+      NOTE_LIFECYCLE_EFFECTS,
+    );
     expect(res.references.filesRewritten).toBe(1);
     expect(read("Projects/New.md")).toContain("[[New]]");
   });
 
   test("a delete still excludes its own file, which strands nothing", async () => {
     note("Projects/Gone.md", "self [[Projects/Gone]]\n");
-    const res = await noteLifecycle(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      action: NOTE_LIFECYCLE_ACTION.delete,
-      path: "Projects/Gone.md",
-      apply: true,
-      confirm: true,
-      expect: 0,
-    });
+    const res = await noteLifecycle(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        action: NOTE_LIFECYCLE_ACTION.delete,
+        path: "Projects/Gone.md",
+        apply: true,
+        confirm: true,
+        expect: 0,
+      },
+      NOTE_LIFECYCLE_EFFECTS,
+    );
     expect(res.references.inboundFiles).toEqual([]);
   });
 });
@@ -880,14 +993,18 @@ describe("a directory named like a note (11)", () => {
   test("is a typed source_missing, not a raw EISDIR", async () => {
     mkdirSync(join(vault, "Projects", "Folder.md"), { recursive: true });
 
-    const attempt = noteLifecycle(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      action: NOTE_LIFECYCLE_ACTION.rename,
-      path: "Projects/Folder.md",
-      to: "Projects/Other.md",
-      apply: true,
-    });
+    const attempt = noteLifecycle(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        action: NOTE_LIFECYCLE_ACTION.rename,
+        path: "Projects/Folder.md",
+        to: "Projects/Other.md",
+        apply: true,
+      },
+      NOTE_LIFECYCLE_EFFECTS,
+    );
     await expect(attempt).rejects.toThrow(NoteLifecycleError);
     await expect(attempt).rejects.toMatchObject({ code: "source_missing" });
     expect(existsSync(join(vault, "Projects/Folder.md"))).toBe(true);
@@ -896,14 +1013,18 @@ describe("a directory named like a note (11)", () => {
   test("holds for a delete as well", async () => {
     mkdirSync(join(vault, "Projects", "Folder.md"), { recursive: true });
     await expect(
-      noteLifecycle(vault, {
-        platformDirsEnv: processDirsEnv(),
-        protectToOwner: restrictToOwner,
-        action: NOTE_LIFECYCLE_ACTION.delete,
-        path: "Projects/Folder.md",
-        apply: true,
-        confirm: true,
-      }),
+      noteLifecycle(
+        vault,
+        {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          action: NOTE_LIFECYCLE_ACTION.delete,
+          path: "Projects/Folder.md",
+          apply: true,
+          confirm: true,
+        },
+        NOTE_LIFECYCLE_EFFECTS,
+      ),
     ).rejects.toMatchObject({ code: "source_missing" });
   });
 });
@@ -917,14 +1038,18 @@ describe("a destination naming the same entry as the source (12)", () => {
     note("Projects/Old.md", "the only copy\n");
     linkSync(join(vault, "Projects/Old.md"), join(vault, "Projects/Alias.md"));
 
-    const res = await noteLifecycle(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      action: NOTE_LIFECYCLE_ACTION.rename,
-      path: "Projects/Old.md",
-      to: "Projects/Alias.md",
-      apply: true,
-    });
+    const res = await noteLifecycle(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        action: NOTE_LIFECYCLE_ACTION.rename,
+        path: "Projects/Old.md",
+        to: "Projects/Alias.md",
+        apply: true,
+      },
+      NOTE_LIFECYCLE_EFFECTS,
+    );
 
     expect(res.applied).toBe(true);
     expect(res.to).toBe("Projects/Alias.md");
@@ -936,14 +1061,18 @@ describe("a destination naming the same entry as the source (12)", () => {
     note("Projects/Old.md", "old\n");
     note("Projects/New.md", "occupied\n");
     await expect(
-      noteLifecycle(vault, {
-        platformDirsEnv: processDirsEnv(),
-        protectToOwner: restrictToOwner,
-        action: NOTE_LIFECYCLE_ACTION.rename,
-        path: "Projects/Old.md",
-        to: "Projects/New.md",
-        apply: true,
-      }),
+      noteLifecycle(
+        vault,
+        {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          action: NOTE_LIFECYCLE_ACTION.rename,
+          path: "Projects/Old.md",
+          to: "Projects/New.md",
+          apply: true,
+        },
+        NOTE_LIFECYCLE_EFFECTS,
+      ),
     ).rejects.toMatchObject({ code: "destination_occupied" });
     expect(read("Projects/New.md")).toBe("occupied\n");
   });
@@ -954,14 +1083,18 @@ describe("the recoverability verdict of a relocation (14)", () => {
     note("Projects/Old.md", "x\n");
     note("Notes/Handwritten.md", "Handwritten log. See [[Projects/Old]] for details.\n");
 
-    const res = await noteLifecycle(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      action: NOTE_LIFECYCLE_ACTION.rename,
-      path: "Projects/Old.md",
-      to: "Projects/New.md",
-      apply: true,
-    });
+    const res = await noteLifecycle(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        action: NOTE_LIFECYCLE_ACTION.rename,
+        path: "Projects/Old.md",
+        to: "Projects/New.md",
+        apply: true,
+      },
+      NOTE_LIFECYCLE_EFFECTS,
+    );
 
     // The file was overwritten and nothing regenerates a user's prose.
     expect(read("Notes/Handwritten.md")).toContain("[[New]]");
@@ -975,14 +1108,18 @@ describe("the recoverability verdict of a relocation (14)", () => {
     note("Projects/Old.md", "x\n");
     note("Brain/reports/weekly.md", "see [[Projects/Old]]\n");
 
-    const res = await noteLifecycle(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      action: NOTE_LIFECYCLE_ACTION.rename,
-      path: "Projects/Old.md",
-      to: "Projects/New.md",
-      apply: true,
-    });
+    const res = await noteLifecycle(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        action: NOTE_LIFECYCLE_ACTION.rename,
+        path: "Projects/Old.md",
+        to: "Projects/New.md",
+        apply: true,
+      },
+      NOTE_LIFECYCLE_EFFECTS,
+    );
 
     expect(res.recoverability.state).toBe(RECOVERABILITY_STATE.unproven);
     expect(res.recoverability.blockers).toContain("no_recovery_point");
@@ -991,27 +1128,35 @@ describe("the recoverability verdict of a relocation (14)", () => {
 
   test("a relocation that rewrites nothing destroys nothing, and says so", async () => {
     note("Projects/Old.md", "x\n");
-    const res = await noteLifecycle(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      action: NOTE_LIFECYCLE_ACTION.rename,
-      path: "Projects/Old.md",
-      to: "Projects/New.md",
-      apply: true,
-    });
+    const res = await noteLifecycle(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        action: NOTE_LIFECYCLE_ACTION.rename,
+        path: "Projects/Old.md",
+        to: "Projects/New.md",
+        apply: true,
+      },
+      NOTE_LIFECYCLE_EFFECTS,
+    );
     expect(res.recoverability.state).toBe(RECOVERABILITY_STATE.nothingAtRisk);
   });
 
   test("a plan-only run wrote nothing, so nothing was at risk", async () => {
     note("Projects/Old.md", "x\n");
     note("Notes/Handwritten.md", "see [[Projects/Old]]\n");
-    const res = await noteLifecycle(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      action: NOTE_LIFECYCLE_ACTION.rename,
-      path: "Projects/Old.md",
-      to: "Projects/New.md",
-    });
+    const res = await noteLifecycle(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        action: NOTE_LIFECYCLE_ACTION.rename,
+        path: "Projects/Old.md",
+        to: "Projects/New.md",
+      },
+      NOTE_LIFECYCLE_EFFECTS,
+    );
     expect(res.applied).toBe(false);
     expect(res.recoverability.state).toBe(RECOVERABILITY_STATE.nothingAtRisk);
     // The warning a caller needs before applying is the file list, and

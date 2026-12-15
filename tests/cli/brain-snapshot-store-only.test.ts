@@ -21,6 +21,7 @@ import {
   makeMigrationBench,
   type MigrationBench,
 } from "../core/store-migration/fixtures/migration-env.ts";
+import { SOURCE_CLEANUP_EFFECTS } from "../helpers/destructive-effects.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -43,7 +44,7 @@ test("rollback and a live diff refuse on a switched vault; the listing still wor
   expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
   expect(removeLegacy(vault, { force: true }).removed).toBe(true);
   // A destructive operation on the switched machine takes a snapshot.
-  const done = deleteBySource(vault, "notes/x.md", { confirm: true });
+  const done = deleteBySource(vault, "notes/x.md", SOURCE_CLEANUP_EFFECTS, { confirm: true });
   const runId = done.snapshotRunId;
   expect(runId).not.toBeNull();
 

@@ -60,6 +60,7 @@ import { brainDirs } from "../../../../src/core/brain/paths.ts";
 import { writeFrontmatterAtomic } from "../../../../src/core/vault.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../../../../src/core/brain/types.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { SOURCE_CLEANUP_EFFECTS } from "../../../helpers/destructive-effects.ts";
 
 const NOW = new Date("2026-06-01T00:00:00Z");
 
@@ -314,7 +315,10 @@ describe("the two pre-existing call sites return byte-identical payloads", () =>
       },
     );
 
-    const plan = deleteBySource(vault, "imports/benchmark.md", { confirm: true, now: NOW });
+    const plan = deleteBySource(vault, "imports/benchmark.md", SOURCE_CLEANUP_EFFECTS, {
+      confirm: true,
+      now: NOW,
+    });
 
     expect(stablePayload(plan, vault)).toBe(
       [

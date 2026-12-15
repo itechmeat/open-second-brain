@@ -59,6 +59,7 @@ import { writeSignal } from "../../../../src/core/brain/signal.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { NOTE_LIFECYCLE_EFFECTS } from "../../../helpers/destructive-effects.ts";
 
 let vault: string;
 let configHome: string;
@@ -139,15 +140,19 @@ function vaultRel(abs: string): string {
 describe("the flag is opt-in", () => {
   test("a delete without it computes no cascade and touches no derived file", async () => {
     const { solelyDerived } = seed();
-    const res = await noteLifecycle(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      action: NOTE_LIFECYCLE_ACTION.delete,
-      path: TARGET,
-      apply: true,
-      confirm: true,
-      now: NOW,
-    });
+    const res = await noteLifecycle(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        action: NOTE_LIFECYCLE_ACTION.delete,
+        path: TARGET,
+        apply: true,
+        confirm: true,
+        now: NOW,
+      },
+      NOTE_LIFECYCLE_EFFECTS,
+    );
     expect(res.cascade).toBeNull();
     expect(existsSync(solelyDerived)).toBe(true);
   });
@@ -155,15 +160,19 @@ describe("the flag is opt-in", () => {
   test("it is refused by name on an action that is not a delete", async () => {
     seed();
     await expect(
-      noteLifecycle(vault, {
-        platformDirsEnv: processDirsEnv(),
-        protectToOwner: restrictToOwner,
-        action: NOTE_LIFECYCLE_ACTION.rename,
-        path: TARGET,
-        to: "Imports/Renamed.md",
-        deleteLinked: true,
-        apply: true,
-      }),
+      noteLifecycle(
+        vault,
+        {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          action: NOTE_LIFECYCLE_ACTION.rename,
+          path: TARGET,
+          to: "Imports/Renamed.md",
+          deleteLinked: true,
+          apply: true,
+        },
+        NOTE_LIFECYCLE_EFFECTS,
+      ),
     ).rejects.toThrow(NoteLifecycleError);
     expect(existsSync(join(vault, TARGET))).toBe(true);
   });
@@ -172,14 +181,18 @@ describe("the flag is opt-in", () => {
 describe("the dry run", () => {
   test("lists the deletion set and the report-only references separately", async () => {
     const { solelyDerived, shared } = seed();
-    const res = await noteLifecycle(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      action: NOTE_LIFECYCLE_ACTION.delete,
-      path: TARGET,
-      deleteLinked: true,
-      now: NOW,
-    });
+    const res = await noteLifecycle(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        action: NOTE_LIFECYCLE_ACTION.delete,
+        path: TARGET,
+        deleteLinked: true,
+        now: NOW,
+      },
+      NOTE_LIFECYCLE_EFFECTS,
+    );
 
     expect(res.applied).toBe(false);
     expect(res.cascade).not.toBeNull();
@@ -205,14 +218,18 @@ describe("the dry run", () => {
 
   test("names the scope the derived-set fold actually walked", async () => {
     seed();
-    const res = await noteLifecycle(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      action: NOTE_LIFECYCLE_ACTION.delete,
-      path: TARGET,
-      deleteLinked: true,
-      now: NOW,
-    });
+    const res = await noteLifecycle(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        action: NOTE_LIFECYCLE_ACTION.delete,
+        path: TARGET,
+        deleteLinked: true,
+        now: NOW,
+      },
+      NOTE_LIFECYCLE_EFFECTS,
+    );
     expect(res.cascade!.scannedScope).toBe(DERIVED_SET_SCOPE);
     // A user note outside that scope is reported rather than folded in.
     expect(res.cascade!.reportedFiles).toContain("Projects/Reader.md");
@@ -246,14 +263,18 @@ describe("a prose mention is not a derivation", () => {
   test("the dry run reports it and leaves it out of the deletion set", async () => {
     seed();
     seedProseMention();
-    const res = await noteLifecycle(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      action: NOTE_LIFECYCLE_ACTION.delete,
-      path: TARGET,
-      deleteLinked: true,
-      now: NOW,
-    });
+    const res = await noteLifecycle(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        action: NOTE_LIFECYCLE_ACTION.delete,
+        path: TARGET,
+        deleteLinked: true,
+        now: NOW,
+      },
+      NOTE_LIFECYCLE_EFFECTS,
+    );
     expect(res.cascade!.deletionSet).not.toContain(PROSE_ONLY);
     expect(res.cascade!.reportedFiles).toContain(PROSE_ONLY);
   });
@@ -261,16 +282,20 @@ describe("a prose mention is not a derivation", () => {
   test("confirm leaves it on disk", async () => {
     const { solelyDerived } = seed();
     seedProseMention();
-    const res = await noteLifecycle(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      action: NOTE_LIFECYCLE_ACTION.delete,
-      path: TARGET,
-      deleteLinked: true,
-      apply: true,
-      confirm: true,
-      now: NOW,
-    });
+    const res = await noteLifecycle(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        action: NOTE_LIFECYCLE_ACTION.delete,
+        path: TARGET,
+        deleteLinked: true,
+        apply: true,
+        confirm: true,
+        now: NOW,
+      },
+      NOTE_LIFECYCLE_EFFECTS,
+    );
     expect(res.applied).toBe(true);
     // The page that DECLARED the note as its source is gone; the one that
     // only wrote its name in a sentence is not.
@@ -282,26 +307,34 @@ describe("a prose mention is not a derivation", () => {
 describe("confirm", () => {
   test("removes exactly the listed set and preserves every shared reference", async () => {
     const { solelyDerived, shared } = seed();
-    const plan = await noteLifecycle(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      action: NOTE_LIFECYCLE_ACTION.delete,
-      path: TARGET,
-      deleteLinked: true,
-      now: NOW,
-    });
+    const plan = await noteLifecycle(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        action: NOTE_LIFECYCLE_ACTION.delete,
+        path: TARGET,
+        deleteLinked: true,
+        now: NOW,
+      },
+      NOTE_LIFECYCLE_EFFECTS,
+    );
     const planned = [...plan.cascade!.deletionSet];
 
-    const res = await noteLifecycle(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      action: NOTE_LIFECYCLE_ACTION.delete,
-      path: TARGET,
-      deleteLinked: true,
-      apply: true,
-      confirm: true,
-      now: NOW,
-    });
+    const res = await noteLifecycle(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        action: NOTE_LIFECYCLE_ACTION.delete,
+        path: TARGET,
+        deleteLinked: true,
+        apply: true,
+        confirm: true,
+        now: NOW,
+      },
+      NOTE_LIFECYCLE_EFFECTS,
+    );
     expect(res.applied).toBe(true);
     expect([...res.cascade!.deletionSet]).toEqual(planned);
     for (const path of planned) expect(existsSync(join(vault, path))).toBe(false);
@@ -314,16 +347,20 @@ describe("confirm", () => {
 
   test("takes ONE recovery point and says what it does not cover", async () => {
     seed();
-    const res = await noteLifecycle(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      action: NOTE_LIFECYCLE_ACTION.delete,
-      path: TARGET,
-      deleteLinked: true,
-      apply: true,
-      confirm: true,
-      now: NOW,
-    });
+    const res = await noteLifecycle(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        action: NOTE_LIFECYCLE_ACTION.delete,
+        path: TARGET,
+        deleteLinked: true,
+        apply: true,
+        confirm: true,
+        now: NOW,
+      },
+      NOTE_LIFECYCLE_EFFECTS,
+    );
     expect(res.snapshot).not.toBeNull();
     expect(existsSync(res.snapshot!.path)).toBe(true);
     // The Brain half of the set is inside the archive; the note is not.
@@ -336,7 +373,40 @@ describe("the count guard", () => {
   test("asserts the deletion-set size and aborts before any unlink", async () => {
     const { solelyDerived } = seed();
     await expect(
-      noteLifecycle(vault, {
+      noteLifecycle(
+        vault,
+        {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          action: NOTE_LIFECYCLE_ACTION.delete,
+          path: TARGET,
+          deleteLinked: true,
+          apply: true,
+          confirm: true,
+          expect: 1,
+          now: NOW,
+        },
+        NOTE_LIFECYCLE_EFFECTS,
+      ),
+    ).rejects.toThrow(CountGuardError);
+    expect(existsSync(join(vault, TARGET))).toBe(true);
+    expect(existsSync(solelyDerived)).toBe(true);
+
+    const plan = await noteLifecycle(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        action: NOTE_LIFECYCLE_ACTION.delete,
+        path: TARGET,
+        deleteLinked: true,
+        now: NOW,
+      },
+      NOTE_LIFECYCLE_EFFECTS,
+    );
+    const res = await noteLifecycle(
+      vault,
+      {
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.delete,
@@ -344,32 +414,11 @@ describe("the count guard", () => {
         deleteLinked: true,
         apply: true,
         confirm: true,
-        expect: 1,
+        expect: plan.cascade!.deletionSet.length,
         now: NOW,
-      }),
-    ).rejects.toThrow(CountGuardError);
-    expect(existsSync(join(vault, TARGET))).toBe(true);
-    expect(existsSync(solelyDerived)).toBe(true);
-
-    const plan = await noteLifecycle(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      action: NOTE_LIFECYCLE_ACTION.delete,
-      path: TARGET,
-      deleteLinked: true,
-      now: NOW,
-    });
-    const res = await noteLifecycle(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      action: NOTE_LIFECYCLE_ACTION.delete,
-      path: TARGET,
-      deleteLinked: true,
-      apply: true,
-      confirm: true,
-      expect: plan.cascade!.deletionSet.length,
-      now: NOW,
-    });
+      },
+      NOTE_LIFECYCLE_EFFECTS,
+    );
     expect(res.applied).toBe(true);
   });
 });

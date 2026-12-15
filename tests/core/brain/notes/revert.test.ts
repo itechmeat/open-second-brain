@@ -55,6 +55,7 @@ import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { sha256Hex } from "../../../../src/core/integrity/digest.ts";
 import { BRAIN_LOG_EVENT_KIND, BRAIN_SNAPSHOT_REASON } from "../../../../src/core/brain/types.ts";
 import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
+import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 
 const SEED = "agent-seed";
 const A = "agent-a";
@@ -349,7 +350,7 @@ describe("applyNoteRevert", () => {
     seedTwoUpdatesByA();
     const plan = planNoteRevert(vault, { agent: A });
 
-    const result = applyNoteRevert(vault, { agent: A }, plan.digest, {
+    const result = applyNoteRevert(vault, { agent: A }, plan.digest, SNAPSHOT_GATE, {
       now: new Date(at(9)),
       agent: REVERTER,
       configPath,
@@ -377,7 +378,7 @@ describe("applyNoteRevert", () => {
     seedWrite({ target: "notes/New.md", bytes: "brand new", agent: A, at: at(2) });
     const plan = planNoteRevert(vault, { agent: A });
 
-    applyNoteRevert(vault, { agent: A }, plan.digest, {
+    applyNoteRevert(vault, { agent: A }, plan.digest, SNAPSHOT_GATE, {
       now: new Date(at(9)),
       agent: REVERTER,
       configPath,
@@ -398,7 +399,10 @@ describe("applyNoteRevert", () => {
 
     let thrown: unknown;
     try {
-      applyNoteRevert(vault, { agent: A }, stale, { now: new Date(at(9)), configPath });
+      applyNoteRevert(vault, { agent: A }, stale, SNAPSHOT_GATE, {
+        now: new Date(at(9)),
+        configPath,
+      });
     } catch (err) {
       thrown = err;
     }
@@ -416,7 +420,10 @@ describe("applyNoteRevert", () => {
 
     let thrown: unknown;
     try {
-      applyNoteRevert(vault, { agent: A }, plan.digest, { now: new Date(at(9)), configPath });
+      applyNoteRevert(vault, { agent: A }, plan.digest, SNAPSHOT_GATE, {
+        now: new Date(at(9)),
+        configPath,
+      });
     } catch (err) {
       thrown = err;
     }
@@ -434,7 +441,7 @@ describe("applyNoteRevert", () => {
     // one failure a revert must never have.
     writeFileSync(writeImagePath(vault, sha256Hex("v0")), "not v0 any more");
 
-    const result = applyNoteRevert(vault, { agent: A }, plan.digest, {
+    const result = applyNoteRevert(vault, { agent: A }, plan.digest, SNAPSHOT_GATE, {
       now: new Date(at(9)),
       configPath,
     });
@@ -455,7 +462,10 @@ describe("applyNoteRevert", () => {
     resetFreezeMarkerCache();
 
     expect(() =>
-      applyNoteRevert(vault, { agent: A }, plan.digest, { now: new Date(at(9)), configPath }),
+      applyNoteRevert(vault, { agent: A }, plan.digest, SNAPSHOT_GATE, {
+        now: new Date(at(9)),
+        configPath,
+      }),
     ).toThrow(VaultFrozenError);
     expect(noteBytes()).toBe("v2");
     expect(listSnapshots(vault).snapshots).toHaveLength(0);
@@ -464,7 +474,7 @@ describe("applyNoteRevert", () => {
   test("a revert is itself revertible: reverting the reverter puts the bytes back", () => {
     seedTwoUpdatesByA();
     const first = planNoteRevert(vault, { agent: A });
-    applyNoteRevert(vault, { agent: A }, first.digest, {
+    applyNoteRevert(vault, { agent: A }, first.digest, SNAPSHOT_GATE, {
       now: new Date(at(9)),
       agent: REVERTER,
       configPath,
@@ -475,7 +485,7 @@ describe("applyNoteRevert", () => {
     expect(second.entries[0]!.action).toBe(NOTE_REVERT_ACTION.restore);
     expect(second.entries[0]!.hash_to).toBe(sha256Hex("v2"));
 
-    applyNoteRevert(vault, { agent: REVERTER }, second.digest, {
+    applyNoteRevert(vault, { agent: REVERTER }, second.digest, SNAPSHOT_GATE, {
       now: new Date(at(10)),
       agent: "agent-second-reverter",
       configPath,
@@ -559,7 +569,7 @@ describe("a target the plan cannot resolve", () => {
       chmodSync(twoDir, 0o500);
       let result;
       try {
-        result = applyNoteRevert(vault, { agent: A }, plan.digest);
+        result = applyNoteRevert(vault, { agent: A }, plan.digest, SNAPSHOT_GATE);
       } finally {
         chmodSync(twoDir, 0o700);
       }

@@ -74,6 +74,7 @@ import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { maskLogChainDigests } from "../../helpers/vault-digest.ts";
 import { useUnshardedLegacyLog } from "../../helpers/device-id.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { SOURCE_CLEANUP_EFFECTS } from "../../helpers/destructive-effects.ts";
 
 // The legacy day log and ledgers are read under their un-sharded names.
 useUnshardedLegacyLog();
@@ -396,7 +397,10 @@ describe("delete-by-source stops overclaiming its recovery point", () => {
 
   test("without --include-originals the archive really does cover the deletion", () => {
     seedSource();
-    const plan = deleteBySource(vault, "imports/benchmark.md", { confirm: true, now: NOW });
+    const plan = deleteBySource(vault, "imports/benchmark.md", SOURCE_CLEANUP_EFFECTS, {
+      confirm: true,
+      now: NOW,
+    });
     expect(plan.recoverability.state).toBe(RECOVERABILITY_STATE.covered);
     expect(plan.recoverability.blockers).toEqual([]);
     expect(existsSync(join(vault, "imports", "benchmark.md"))).toBe(true);
@@ -404,7 +408,7 @@ describe("delete-by-source stops overclaiming its recovery point", () => {
 
   test("with --include-originals it names the bytes no archive holds", () => {
     seedSource();
-    const plan = deleteBySource(vault, "imports/benchmark.md", {
+    const plan = deleteBySource(vault, "imports/benchmark.md", SOURCE_CLEANUP_EFFECTS, {
       confirm: true,
       includeOriginals: true,
       now: NOW,
@@ -421,13 +425,18 @@ describe("delete-by-source stops overclaiming its recovery point", () => {
 
   test("a dry run promises nothing, because it destroys nothing", () => {
     seedSource();
-    const plan = deleteBySource(vault, "imports/benchmark.md", { includeOriginals: true });
+    const plan = deleteBySource(vault, "imports/benchmark.md", SOURCE_CLEANUP_EFFECTS, {
+      includeOriginals: true,
+    });
     expect(plan.recoverability.state).toBe(RECOVERABILITY_STATE.nothingAtRisk);
     expect(plan.snapshotRunId).toBeNull();
   });
 
   test("a confirmed run with no work reports nothing at risk, not a lost archive", () => {
-    const plan = deleteBySource(vault, "imports/absent.md", { confirm: true, now: NOW });
+    const plan = deleteBySource(vault, "imports/absent.md", SOURCE_CLEANUP_EFFECTS, {
+      confirm: true,
+      now: NOW,
+    });
     expect(plan.recoverability.state).toBe(RECOVERABILITY_STATE.nothingAtRisk);
     expect(readdirSync(join(brainDirs(vault).brain, ".snapshots")).length).toBe(0);
   });

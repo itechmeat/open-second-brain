@@ -34,6 +34,7 @@ import { basename, join } from "node:path";
 
 import { manifestSpecFor, MANIFEST_ECOSYSTEM } from "../../project-manifests.ts";
 import type { ManifestEcosystem, ManifestSpec } from "../../project-manifests.ts";
+import { oneLine } from "../ingest/one-line.ts";
 
 /** How one manifest was read. */
 export const MANIFEST_STATUS = Object.freeze({
@@ -120,17 +121,14 @@ const GO_DIRECTIVE_NAME = /^[a-z]+$/;
  * bracket - is not a package name any registry serves.
  */
 const REPRESENTABLE_NAME = /^[A-Za-z0-9@_][A-Za-z0-9@._/~+:-]{0,213}$/;
-/** C0 control characters, DEL and C1 control characters: what folds a string onto one line. */
-// oxlint-disable-next-line no-control-regex -- matching control characters is the point
-const CONTROL_RUN = /[\u0000-\u001f\u007f-\u009f]+/g;
 const WIKILINK_OPEN = "[[";
 /** `[[` with its second bracket escaped: reads the same, links nothing. */
 const WIKILINK_OPEN_ESCAPED = "[\\[";
 
-/** `text` on one line: every run of control characters becomes one space. */
-export function oneLine(text: string): string {
-  return text.replace(CONTROL_RUN, " ").trim();
-}
+// Folding a string onto one line is a fact the HTML extraction of the
+// sources reads as well; it lives in `ingest/one-line.ts` and is
+// re-exported here by name.
+export { oneLine } from "../ingest/one-line.ts";
 /** The detail when a read failure carries no errno code. */
 const UNKNOWN_READ_FAILURE = "read failed";
 

@@ -101,7 +101,7 @@ import { pathCovers } from "../../vault-scope/defaults.ts";
 import { assertExpectedCount } from "../count-guard.ts";
 import { classifyRecoverability, type RecoverabilityVerdict } from "../gates/recoverability.ts";
 import { minimalSpellingFor } from "../link-graph/minimal-spelling.ts";
-import { retargetWikilinks } from "../page-dedup.ts";
+import { retargetWikilinks } from "./wikilink-retarget.ts";
 import { BRAIN_LOG_REL, BRAIN_CONFIG_FILE, BRAIN_ROOT_REL, isUnderBrainRoot } from "../paths.ts";
 import { viewFolderRefusal } from "../../view/vault-guard.ts";
 import { BrainConfigError } from "../policy.ts";

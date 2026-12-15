@@ -41,7 +41,7 @@
  * of the file it lands in.
  */
 
-import { scanText, type HardcodedPathDetector } from "../hygiene/hardcoded-paths.ts";
+import { scanText, type HardcodedPathDetector } from "./notes/hardcoded-path-scan.ts";
 
 /** Key under which the advisory rides a note-write result or MCP receipt. */
 export const WRITE_PATH_ADVISORY_KEY = "path_advisory";

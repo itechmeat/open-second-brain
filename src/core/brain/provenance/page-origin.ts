@@ -41,8 +41,8 @@ import {
   isOriginChannelStamp,
   type OriginChannelStamp,
 } from "../../origin-channel.ts";
-import type { FrontmatterCache } from "../../search/result-filters.ts";
-import { readCachedFrontmatterEntry } from "../../search/result-filters.ts";
+import type { FrontmatterCache } from "./reach-read.ts";
+import { readCachedFrontmatterEntry } from "./reach-read.ts";
 import { hasUntrustedSourceMarker } from "../trust/untrusted-provenance.ts";
 import { CONTENT_CLASS, CONTENT_CLASS_FIELD, readContentClass } from "./content-class.ts";
 import { DELIVERY_TREATMENT, type DeliveryTreatment } from "../delivery-shaping.ts";

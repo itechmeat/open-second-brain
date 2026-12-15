@@ -37,6 +37,7 @@ import { SIGNAL_STATE_KIND } from "../../../../src/core/store/fold-signals.ts";
 import { readStoreEntities } from "../../../../src/core/store/read/store-entities.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
+import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -175,7 +176,7 @@ test("knowledge packs: owner block, list, conflicts and uninstall read the store
     detail: "Brain/preferences/pref-team-rule.md",
   });
 
-  const done = uninstallKnowledgePack(vault, "team-rules", {
+  const done = uninstallKnowledgePack(vault, "team-rules", SNAPSHOT_GATE, {
     confirm: true,
     now: new Date("2026-11-03T00:00:00Z"),
   });
@@ -202,7 +203,7 @@ test("a knowledge pack uninstall removes no rule while the fold it judged may mi
   readStoreEntities();
   rmSync(peerShard);
 
-  const done = uninstallKnowledgePack(vault, "team-rules", {
+  const done = uninstallKnowledgePack(vault, "team-rules", SNAPSHOT_GATE, {
     confirm: true,
     now: new Date("2026-11-03T00:00:00Z"),
   });

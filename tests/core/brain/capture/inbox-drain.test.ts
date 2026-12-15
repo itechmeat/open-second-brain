@@ -38,6 +38,9 @@ import { capturesProcessedDir } from "../../../../src/core/brain/paths.ts";
 import { listObligations } from "../../../../src/core/brain/obligations.ts";
 import { capitalised, ideographs, wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { createIdeaHubStager } from "../../../../src/core/brain/link-graph/hub-candidates.ts";
+import { CAPTURE_DRAIN_OBLIGATIONS } from "../../../../src/core/brain/obligations.ts";
+import { evaluateIngestAdmission } from "../../../../src/core/brain/storage/gate.ts";
 
 const NOW = new Date("2026-07-19T12:00:00Z");
 /** Two ideographs: a word of a script written without word spaces, with no Latin slug. */
@@ -82,6 +85,9 @@ function seed() {
 test("dry-run is the default: it classifies every capture and writes nothing", () => {
   seed();
   const report = drainInbox(vault, {
+    stageIdeaHub: createIdeaHubStager(),
+    obligations: CAPTURE_DRAIN_OBLIGATIONS,
+    admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     apply: false,
     agent: "tester",
@@ -104,6 +110,9 @@ test("dry-run is the default: it classifies every capture and writes nothing", (
 test("apply routes each class and archives the processed captures", () => {
   seed();
   const report = drainInbox(vault, {
+    stageIdeaHub: createIdeaHubStager(),
+    obligations: CAPTURE_DRAIN_OBLIGATIONS,
+    admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     apply: true,
     agent: "tester",
@@ -124,6 +133,9 @@ test("apply routes each class and archives the processed captures", () => {
 test("rerun after apply is a no-op via the processed-marker idempotency", () => {
   seed();
   drainInbox(vault, {
+    stageIdeaHub: createIdeaHubStager(),
+    obligations: CAPTURE_DRAIN_OBLIGATIONS,
+    admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     apply: true,
     agent: "tester",
@@ -131,6 +143,9 @@ test("rerun after apply is a no-op via the processed-marker idempotency", () => 
   });
   const obligationsBefore = listObligations(vault, { now: NOW }).length;
   const rerun = drainInbox(vault, {
+    stageIdeaHub: createIdeaHubStager(),
+    obligations: CAPTURE_DRAIN_OBLIGATIONS,
+    admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     apply: true,
     agent: "tester",
@@ -149,6 +164,9 @@ test("an idea whose slug already exists merges instead of forking", () => {
     provenance: prov(1),
   });
   drainInbox(vault, {
+    stageIdeaHub: createIdeaHubStager(),
+    obligations: CAPTURE_DRAIN_OBLIGATIONS,
+    admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     apply: true,
     agent: "tester",
@@ -160,6 +178,9 @@ test("an idea whose slug already exists merges instead of forking", () => {
     provenance: prov(2),
   });
   const report = drainInbox(vault, {
+    stageIdeaHub: createIdeaHubStager(),
+    obligations: CAPTURE_DRAIN_OBLIGATIONS,
+    admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     apply: true,
     agent: "tester",
@@ -181,6 +202,9 @@ test("an obligation marker without a title is unroutable and left in place", () 
     provenance: prov(1),
   });
   const report = drainInbox(vault, {
+    stageIdeaHub: createIdeaHubStager(),
+    obligations: CAPTURE_DRAIN_OBLIGATIONS,
+    admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     apply: true,
     agent: "tester",
@@ -208,6 +232,9 @@ test("a route that succeeds but whose archive fails is a distinct state; a re-ru
   writeFileSync(processed, "blocker");
 
   const first = drainInbox(vault, {
+    stageIdeaHub: createIdeaHubStager(),
+    obligations: CAPTURE_DRAIN_OBLIGATIONS,
+    admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     apply: true,
     agent: "tester",
@@ -224,6 +251,9 @@ test("a route that succeeds but whose archive fails is a distinct state; a re-ru
   // Clear the blocker; the re-run archives without re-appending the idea body.
   rmSync(processed, { force: true });
   const rerun = drainInbox(vault, {
+    stageIdeaHub: createIdeaHubStager(),
+    obligations: CAPTURE_DRAIN_OBLIGATIONS,
+    admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     apply: true,
     agent: "tester",
@@ -264,6 +294,9 @@ describe("the drain's ingest route under a capacity cap", () => {
     });
     for (const apply of [false, true]) {
       const report = drainInbox(vault, {
+        stageIdeaHub: createIdeaHubStager(),
+        obligations: CAPTURE_DRAIN_OBLIGATIONS,
+        admitIngest: evaluateIngestAdmission,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         apply,
         agent: "tester",
@@ -295,6 +328,9 @@ describe("the drain's ingest route under a capacity cap", () => {
       provenance: prov(1),
     });
     const report = drainInbox(vault, {
+      stageIdeaHub: createIdeaHubStager(),
+      obligations: CAPTURE_DRAIN_OBLIGATIONS,
+      admitIngest: evaluateIngestAdmission,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       apply: true,
       agent: "tester",
@@ -318,6 +354,9 @@ describe("the drain's ingest route under a capacity cap", () => {
       provenance: prov(1),
     });
     const report = drainInbox(vault, {
+      stageIdeaHub: createIdeaHubStager(),
+      obligations: CAPTURE_DRAIN_OBLIGATIONS,
+      admitIngest: evaluateIngestAdmission,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       apply: true,
       agent: "tester",
@@ -335,6 +374,9 @@ describe("the drain's ingest route under a capacity cap", () => {
       provenance: prov(1),
     });
     drainInbox(vault, {
+      stageIdeaHub: createIdeaHubStager(),
+      obligations: CAPTURE_DRAIN_OBLIGATIONS,
+      admitIngest: evaluateIngestAdmission,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       apply: true,
       agent: "tester",
@@ -359,6 +401,9 @@ describe("the drain's ingest route under a capacity cap", () => {
       provenance: prov(2),
     });
     const report = drainInbox(vault, {
+      stageIdeaHub: createIdeaHubStager(),
+      obligations: CAPTURE_DRAIN_OBLIGATIONS,
+      admitIngest: evaluateIngestAdmission,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       apply: true,
       agent: "tester",
@@ -377,6 +422,9 @@ test("an obligation marker defaults the cadence when none is given", () => {
     provenance: prov(1),
   });
   const report = drainInbox(vault, {
+    stageIdeaHub: createIdeaHubStager(),
+    obligations: CAPTURE_DRAIN_OBLIGATIONS,
+    admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     apply: true,
     agent: "tester",
@@ -410,6 +458,9 @@ describe("writeIdeaNote — declared page_types vocabulary (t_151a564c)", () => 
     seedIdea();
     writeConfig(["note"]);
     const report = drainInbox(vault, {
+      stageIdeaHub: createIdeaHubStager(),
+      obligations: CAPTURE_DRAIN_OBLIGATIONS,
+      admitIngest: evaluateIngestAdmission,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       apply: true,
       agent: "tester",
@@ -434,6 +485,9 @@ describe("writeIdeaNote — declared page_types vocabulary (t_151a564c)", () => 
     seedIdea();
     writeConfig(["note"]);
     const report = drainInbox(vault, {
+      stageIdeaHub: createIdeaHubStager(),
+      obligations: CAPTURE_DRAIN_OBLIGATIONS,
+      admitIngest: evaluateIngestAdmission,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       apply: false,
       agent: "tester",
@@ -457,6 +511,9 @@ describe("writeIdeaNote — declared page_types vocabulary (t_151a564c)", () => 
     seedIdea();
     writeConfig(["note", "captured-idea"]);
     const report = drainInbox(vault, {
+      stageIdeaHub: createIdeaHubStager(),
+      obligations: CAPTURE_DRAIN_OBLIGATIONS,
+      admitIngest: evaluateIngestAdmission,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       apply: true,
       agent: "tester",
@@ -471,6 +528,9 @@ describe("writeIdeaNote — declared page_types vocabulary (t_151a564c)", () => 
   test("absent config fails open and the idea note is byte-shaped as today", () => {
     seedIdea();
     const report = drainInbox(vault, {
+      stageIdeaHub: createIdeaHubStager(),
+      obligations: CAPTURE_DRAIN_OBLIGATIONS,
+      admitIngest: evaluateIngestAdmission,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       apply: true,
       agent: "tester",
@@ -501,6 +561,9 @@ test("two ideas that differ only in their words outside the Latin script land in
     provenance: prov(2),
   });
   const report = drainInbox(vault, {
+    stageIdeaHub: createIdeaHubStager(),
+    obligations: CAPTURE_DRAIN_OBLIGATIONS,
+    admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     apply: true,
     agent: "tester",
@@ -527,6 +590,9 @@ test("an idea whose words are a Windows device name never lands in a note named 
     provenance: prov(2),
   });
   const report = drainInbox(vault, {
+    stageIdeaHub: createIdeaHubStager(),
+    obligations: CAPTURE_DRAIN_OBLIGATIONS,
+    admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     apply: true,
     agent: "tester",
@@ -552,6 +618,9 @@ test("an idea stored under its old Latin-only slug takes the same idea again, a 
     provenance: prov(1),
   });
   drainInbox(vault, {
+    stageIdeaHub: createIdeaHubStager(),
+    obligations: CAPTURE_DRAIN_OBLIGATIONS,
+    admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     apply: true,
     agent: "tester",
@@ -572,6 +641,9 @@ test("an idea stored under its old Latin-only slug takes the same idea again, a 
     provenance: prov(3),
   });
   const report = drainInbox(vault, {
+    stageIdeaHub: createIdeaHubStager(),
+    obligations: CAPTURE_DRAIN_OBLIGATIONS,
+    admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     apply: true,
     agent: "tester",
@@ -594,6 +666,9 @@ test("a replayed multiline idea resolves to the old Latin-only note that holds i
     provenance: prov(1),
   });
   drainInbox(vault, {
+    stageIdeaHub: createIdeaHubStager(),
+    obligations: CAPTURE_DRAIN_OBLIGATIONS,
+    admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     apply: true,
     agent: "tester",
@@ -610,6 +685,9 @@ test("a replayed multiline idea resolves to the old Latin-only note that holds i
     provenance: prov(2),
   });
   const report = drainInbox(vault, {
+    stageIdeaHub: createIdeaHubStager(),
+    obligations: CAPTURE_DRAIN_OBLIGATIONS,
+    admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     apply: true,
     agent: "tester",
@@ -629,6 +707,9 @@ test("a multiline idea replayed into its own note is not appended twice", () => 
     provenance: prov(1),
   });
   drainInbox(vault, {
+    stageIdeaHub: createIdeaHubStager(),
+    obligations: CAPTURE_DRAIN_OBLIGATIONS,
+    admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     apply: true,
     agent: "tester",
@@ -640,6 +721,9 @@ test("a multiline idea replayed into its own note is not appended twice", () => 
     provenance: prov(2),
   });
   drainInbox(vault, {
+    stageIdeaHub: createIdeaHubStager(),
+    obligations: CAPTURE_DRAIN_OBLIGATIONS,
+    admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     apply: true,
     agent: "tester",
@@ -659,6 +743,9 @@ test("an obligation marker whose title an older release stored under the Latin-o
     provenance: prov(1),
   });
   drainInbox(vault, {
+    stageIdeaHub: createIdeaHubStager(),
+    obligations: CAPTURE_DRAIN_OBLIGATIONS,
+    admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     apply: true,
     agent: "tester",
@@ -674,6 +761,9 @@ test("an obligation marker whose title an older release stored under the Latin-o
     provenance: prov(2),
   });
   const report = drainInbox(vault, {
+    stageIdeaHub: createIdeaHubStager(),
+    obligations: CAPTURE_DRAIN_OBLIGATIONS,
+    admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     apply: true,
     agent: "tester",
@@ -682,4 +772,50 @@ test("an obligation marker whose title an older release stored under the Latin-o
   expect(report.items[0]!.classification).toBe("unroutable");
   expect(report.items[0]!.reason).toContain("obligation already exists: release-checklist");
   expect(listObligations(vault, { now: NOW })).toHaveLength(1);
+});
+
+describe("required operations", () => {
+  const omissions = [
+    "stageIdeaHub",
+    "obligations",
+    "admitIngest",
+    "readMarkdownNeutralizeMode",
+  ] as const;
+  function fullOptions() {
+    return {
+      stageIdeaHub: createIdeaHubStager(),
+      obligations: CAPTURE_DRAIN_OBLIGATIONS,
+      admitIngest: evaluateIngestAdmission,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      apply: true,
+      agent: "tester",
+      now: NOW,
+    };
+  }
+  function expectNothingRouted() {
+    expect(listStagedCaptures(vault)).toHaveLength(3);
+    expect(listArchivedCaptures(vault)).toHaveLength(0);
+    expect(existsSync(join(vault, CAPTURED_NOTES_DIR_REL))).toBe(false);
+    expect(listObligations(vault, { now: NOW })).toHaveLength(0);
+  }
+  for (const operation of omissions) {
+    test(`an applied drain without ${operation} refuses naming only it and routes nothing`, () => {
+      seed();
+      const { [operation]: _omitted, ...partial } = fullOptions();
+      expect(() =>
+        drainInbox(vault, partial as unknown as Parameters<typeof drainInbox>[1]),
+      ).toThrow(`drainInbox requires ${operation} from the entry`);
+      expectNothingRouted();
+    });
+  }
+
+  test("an obligation register without one of its operations is refused as missing", () => {
+    seed();
+    const { isRefusal: _omitted, ...register } = CAPTURE_DRAIN_OBLIGATIONS;
+    const options = { ...fullOptions(), obligations: register };
+    expect(() => drainInbox(vault, options as unknown as Parameters<typeof drainInbox>[1])).toThrow(
+      "drainInbox requires obligations from the entry",
+    );
+    expectNothingRouted();
+  });
 });

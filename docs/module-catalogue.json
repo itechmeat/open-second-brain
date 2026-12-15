@@ -302,7 +302,6 @@
       ],
       "groups": [
         "core/brain/note.ts",
-        "core/brain/note-history.ts",
         "core/brain/write-batch*.ts",
         "core/brain/write-advisory.ts",
         "core/brain/write-path-advisory.ts",
@@ -312,7 +311,8 @@
         "core/brain/marker-*.ts",
         "core/brain/frontmatter-tiers.ts",
         "core/brain/templates.ts",
-        "core/brain/store-record-visibility.ts"
+        "core/brain/store-record-visibility.ts",
+        "core/brain/prompt-prefix.ts"
       ],
       "hypothesis": false,
       "allow": [
@@ -343,11 +343,7 @@
         "core/brain/capture",
         "core/brain/answer-quotes"
       ],
-      "groups": [
-        "core/brain/source-*.ts",
-        "core/brain/capture-boundary.ts",
-        "core/brain/quote-check-modes.ts"
-      ],
+      "groups": ["core/brain/source-*.ts", "core/brain/capture-boundary.ts"],
       "hypothesis": true,
       "allow": [
         "core/audit",
@@ -377,6 +373,7 @@
         "core/brain/notes",
         "core/brain/policy",
         "core/brain/secrets",
+        "core/claims",
         "core/egress",
         "core/fs",
         "core/graph",
@@ -440,6 +437,7 @@
         "core/integrity",
         "core/paths",
         "core/rules",
+        "core/sources",
         "core/store-engine",
         "core/text"
       ]
@@ -735,7 +733,6 @@
         "core/brain/nav-inject.ts",
         "core/brain/navmap.ts",
         "core/brain/anticipatory-*.ts",
-        "core/brain/prompt-prefix.ts",
         "core/brain/reground-parts.ts",
         "core/brain/morning-brief.ts",
         "core/brain/monthly-review.ts",
@@ -816,7 +813,12 @@
       "layer": "host",
       "tier": 1,
       "units": ["core/runtime", "core/process"],
-      "groups": ["core/config.ts", "core/platform-dirs.ts", "core/project-manifests.ts"],
+      "groups": [
+        "core/config.ts",
+        "core/platform-dirs.ts",
+        "core/project-manifests.ts",
+        "core/brain/quote-check-modes.ts"
+      ],
       "hypothesis": true,
       "allow": [
         "core/brain/link-graph",
@@ -896,7 +898,7 @@
       "layer": "host",
       "tier": 1,
       "units": ["core/brain/git", "core/brain/architect", "core/partner"],
-      "groups": [],
+      "groups": ["core/brain/note-history.ts"],
       "hypothesis": true,
       "allow": [
         "core/audit",
@@ -905,6 +907,7 @@
         "core/graph",
         "core/machine",
         "core/paths",
+        "core/sources",
         "core/store-engine"
       ]
     },

@@ -18,6 +18,9 @@ import {
 import { nextCommandField } from "../../../core/brain/next-step.ts";
 import { emitNextStep } from "../../advisory-rail.ts";
 import { brainVerbContext, ok, okJson, parse, resolveBrainAgent } from "../helpers.ts";
+import { createIdeaHubStager } from "../../../core/brain/link-graph/hub-candidates.ts";
+import { CAPTURE_DRAIN_OBLIGATIONS } from "../../../core/brain/obligations.ts";
+import { evaluateIngestAdmission } from "../../../core/brain/storage/gate.ts";
 
 function itemJson(item: DrainItem): Record<string, unknown> {
   return {
@@ -57,6 +60,9 @@ export async function cmdBrainInboxDrain(argv: string[]): Promise<number> {
     now: new Date(),
     configPath: config,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    stageIdeaHub: createIdeaHubStager(),
+    obligations: CAPTURE_DRAIN_OBLIGATIONS,
+    admitIngest: evaluateIngestAdmission,
   });
 
   const pending = flags["apply"] !== true && report.items.length > 0;

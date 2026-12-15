@@ -53,6 +53,7 @@ import { parseFrontmatter } from "../../../../src/core/vault.ts";
 import { SHORT_NAME_SPELLINGS } from "../../../../src/core/short-name.ts";
 import { attachTrustMetadata } from "../../../../src/core/search/result-filters.ts";
 import type { BrainSearchResult } from "../../../../src/core/search/types.ts";
+import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 
 let root: string;
 let src: string;
@@ -450,7 +451,7 @@ describe("install", () => {
     expect(planted.tags).not.toContain("brain/pinned-by-owner");
 
     // The victim pack's uninstall sees only the victim's own entry.
-    const plan = uninstallKnowledgePack(dest, "victim");
+    const plan = uninstallKnowledgePack(dest, "victim", SNAPSHOT_GATE);
     expect(plan.remove.map((e) => e.path)).toEqual(["Brain/preferences/pref-victim-owned.md"]);
   });
 
@@ -527,7 +528,7 @@ describe("uninstall", () => {
     page(dest, "Notes/checklist.md", readFileSync(staged, "utf8"));
     rmSync(staged);
 
-    const dry = uninstallKnowledgePack(dest, "team-rules");
+    const dry = uninstallKnowledgePack(dest, "team-rules", SNAPSHOT_GATE);
     expect(dry.confirmed).toBe(false);
     expect(dry.remove.map((e) => e.path).toSorted()).toEqual([
       "Brain/preferences/pref-writing-rule.md",
@@ -539,7 +540,7 @@ describe("uninstall", () => {
     ]);
     expect(existsSync(preferencePath(dest, "writing-rule"))).toBe(true);
 
-    const plan = uninstallKnowledgePack(dest, "team-rules", {
+    const plan = uninstallKnowledgePack(dest, "team-rules", SNAPSHOT_GATE, {
       confirm: true,
       now: new Date("2026-07-03T00:00:00Z"),
     });
@@ -590,14 +591,14 @@ describe("uninstall", () => {
       ),
     );
 
-    const dry = uninstallKnowledgePack(dest, "team-rules");
+    const dry = uninstallKnowledgePack(dest, "team-rules", SNAPSHOT_GATE);
     expect(dry.kept.map((k) => `${k.entry.path}:${k.reason}`).toSorted()).toEqual([
       `${OKF_REVIEW_REL}/Notes/checklist.md:edited`,
       `${OKF_REVIEW_REL}/Notes/triage.md:edited`,
     ]);
     expect(dry.remove.map((e) => e.path)).toContain(`${OKF_REVIEW_REL}/Notes/runbook.md`);
 
-    uninstallKnowledgePack(dest, "team-rules", { confirm: true });
+    uninstallKnowledgePack(dest, "team-rules", SNAPSHOT_GATE, { confirm: true });
     expect(existsSync(staged("checklist.md"))).toBe(true);
     expect(existsSync(staged("triage.md"))).toBe(true);
     expect(existsSync(staged("runbook.md"))).toBe(false);

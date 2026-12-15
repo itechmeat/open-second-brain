@@ -86,7 +86,7 @@ import { relative } from "node:path";
 import { canonicalNotePath } from "../../path-safety.ts";
 import { isKnownRelation, normalizeRelation } from "../../graph/relation-vocab.ts";
 import { TRANSPORT_REACH } from "../../graph/transport-reach.ts";
-import { isPathReadableAtReach, type FrontmatterCache } from "../../search/result-filters.ts";
+import { isPathReadableAtReach, type FrontmatterCache } from "../provenance/reach-read.ts";
 import { entityPath } from "../paths.ts";
 import { listPendingLane, stageForReview } from "../pending/pending-lanes.ts";
 import { REVIEW_LANE } from "../write-gate.ts";
