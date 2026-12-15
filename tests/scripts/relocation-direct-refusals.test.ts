@@ -238,6 +238,45 @@ describe("direct reads a moved file under its old path in the plan", () => {
   });
 });
 
+describe("direct judges every file of a directory a moved file reads", () => {
+  const PAGE = "src/core/old/page.ts";
+  const WEB = "src/core/old/web";
+  const files = {
+    [PAGE]: `export const LOOKUP = "./web";\n`,
+    [`${WEB}/a.txt`]: "a\n",
+    [`${WEB}/z.txt`]: "z\n",
+  };
+  const plan = (resources: ReadonlyArray<[string, string]>): DirectPlan =>
+    dplan([[PAGE, "src/core/new/page.ts"]], {
+      resources: resources.map(([from, to]) => ({ from, to })),
+      located: [{ file: PAGE, reads: [WEB], adjusts: false }],
+    });
+
+  test.each([
+    [
+      "one file mapped elsewhere",
+      [
+        ["a.txt", "src/core/new/web/a.txt"],
+        ["z.txt", "src/core/elsewhere/z.txt"],
+      ],
+    ],
+    ["one file the plan leaves behind", [["a.txt", "src/core/new/web/a.txt"]]],
+  ] as const)("a directory read with %s is path-sensitive", (_, resources) => {
+    refused(files, plan(resources.map(([name, to]) => [`${WEB}/${name}`, to])), "path-sensitive");
+  });
+
+  test("a directory read whose whole population keeps its relative paths is accepted", () => {
+    const root = tree(files);
+    const names = ["a.txt", "z.txt"];
+    const result = runDirect(
+      root,
+      plan(names.map((name) => [`${WEB}/${name}`, `src/core/new/web/${name}`])),
+    );
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
+  });
+});
+
 describe("direct judges a declared destination after the move", () => {
   test("an importer that moves into the same module in the same plan is inside it", () => {
     const root = tree({

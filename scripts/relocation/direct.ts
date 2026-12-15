@@ -21,6 +21,7 @@ import ts from "typescript";
 import { flatRootClaimant, readCatalogue, type Catalogue } from "../boundaries/catalogue.ts";
 import { DECLARATION_FILE, SOURCE_PREFIX, unitKind, unitOf } from "../boundaries/units.ts";
 import { ENTRY_FILES, TreeFacts, isPlanSource } from "./classify.ts";
+import { workingFiles } from "./derive.ts";
 import {
   CODE_ROOTS,
   directMovedBytes,
@@ -207,16 +208,26 @@ function freshRefusal(
     }
   }
   if (located !== undefined && !located.adjusts) {
+    let below: string[] | null = null;
     for (const read of located.reads) {
       const resolved = resolveRead(root, workspace, targetsAll, move.from, read);
-      const after = mappedPath(resolved.path, targetsAll);
-      const before = posixRelative(posixDirname(move.from), resolved.path);
-      const now = posixRelative(posixDirname(move.to), after);
-      if (before !== now) {
-        return bad(
-          "path-sensitive",
-          `${move.from} reads ${resolved.path}; from ${posixDirname(move.to)} that is ${now}, before it was ${before}`,
-        );
+      // A directory read reaches every file below it, listed by the plan
+      // or not, so each one must keep its relative path.
+      below ??= workingFiles(root);
+      const inside = below.filter((path) => path.startsWith(`${resolved.path}/`));
+      const pairs: Array<[string, string]> =
+        inside.length === 0
+          ? [[resolved.path, mappedPath(resolved.path, targetsAll)]]
+          : inside.map((path) => [path, targetsAll.get(path) ?? path]);
+      for (const [path, after] of pairs) {
+        const before = posixRelative(posixDirname(move.from), path);
+        const now = posixRelative(posixDirname(move.to), after);
+        if (before !== now) {
+          return bad(
+            "path-sensitive",
+            `${move.from} reads ${path}; from ${posixDirname(move.to)} that is ${now}, before it was ${before}`,
+          );
+        }
       }
     }
   }
