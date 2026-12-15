@@ -12,6 +12,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { runShellCase } from "../../helpers/shell-case.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 
 const REPO_ROOT = join(import.meta.dir, "..", "..", "..");
@@ -287,7 +288,9 @@ function listingScript(workflow: string): string {
 }
 
 /** Run the listing script over a tree of protocol folders, each with or without a checks.json. */
-function listProtocols(folders: Record<string, boolean>): { code: number; output: string } {
+async function listProtocols(
+  folders: Record<string, boolean>,
+): Promise<{ code: number | null; output: string }> {
   const root = mkTemp("ci-listing-");
   for (const [name, hasChecks] of Object.entries(folders)) {
     mkdirSync(join(root, "verification", name), { recursive: true });
@@ -295,20 +298,19 @@ function listProtocols(folders: Record<string, boolean>): { code: number; output
   }
   const outputFile = join(root, "github-output");
   writeFileSync(outputFile, "");
-  const result = Bun.spawnSync(["bash", "-c", listingScript(readFileSync(WORKFLOW, "utf8"))], {
+  const result = await runShellCase(listingScript(readFileSync(WORKFLOW, "utf8")), {
+    shell: "bash",
     cwd: root,
     env: { ...process.env, GITHUB_OUTPUT: outputFile },
-    stdout: "pipe",
-    stderr: "pipe",
   });
-  return { code: result.exitCode, output: readFileSync(outputFile, "utf8") };
+  return { code: result.status, output: readFileSync(outputFile, "utf8") };
 }
 
 describe.skipIf(process.platform === "win32")(
   "the protocol listing of the plan job, run by bash as on the Linux runner",
   () => {
-    test("every protocol folder is listed, a dot-prefixed one included", () => {
-      const listed = listProtocols({ pulse: true, sample: true, ".hidden": true });
+    test("every protocol folder is listed, a dot-prefixed one included", async () => {
+      const listed = await listProtocols({ pulse: true, sample: true, ".hidden": true });
       expect(listed.code).toBe(0);
       const line = listed.output.trim();
       expect(line.startsWith("protocols=")).toBe(true);
@@ -316,14 +318,14 @@ describe.skipIf(process.platform === "win32")(
       expect(names.toSorted()).toEqual([".hidden", "pulse", "sample"]);
     });
 
-    test("a protocol folder without a checks.json fails the listing", () => {
-      const listed = listProtocols({ pulse: true, sample: true, "store-append": false });
+    test("a protocol folder without a checks.json fails the listing", async () => {
+      const listed = await listProtocols({ pulse: true, sample: true, "store-append": false });
       expect(listed.code).toBe(1);
       expect(listed.output).toBe("");
     });
 
-    test("no protocol folder fails the listing", () => {
-      expect(listProtocols({}).code).toBe(1);
+    test("no protocol folder fails the listing", async () => {
+      expect((await listProtocols({})).code).toBe(1);
     });
   },
 );
