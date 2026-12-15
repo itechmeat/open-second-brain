@@ -21,6 +21,27 @@ export {
 } from "../fs/index.ts";
 export type { BoundedHash, RegularHeadRead } from "../fs/index.ts";
 
+/*
+ * The one reader that gives a session log's detection head: the first
+ * {@link SESSION_DETECT_HEAD_LINES} complete lines within
+ * {@link SESSION_DETECT_HEAD_BYTES}, read with the same regular-file rules
+ * as `readRegularHead` (re-exported above) - a FIFO, a socket, a device or
+ * a directory is never opened for a read, a symlink is followed only to a
+ * regular file. The bytes come from
+ * `readRegularHeadBytes`: chunks of 64 KiB over one open descriptor, and
+ * the reading stops at the first of twenty newline-terminated lines found,
+ * the end of the file, or the byte bound. A leading byte order mark is
+ * removed after the cut decision, before any line is examined, as the
+ * former `TextDecoder` read did. A last line that ends at the end of the
+ * file without a newline is complete and belongs to the head; only a line
+ * still open when the byte bound is reached is cut and dropped. That
+ * decision is made from the flag the shared reader states - whether its
+ * read reached the end of the file on the one open descriptor - before the
+ * mark is removed, and no second look at the path takes place. The bytes
+ * read are decoded once, so a multi-byte character split between two
+ * chunks decodes as itself.
+ */
+
 /**
  * The complete lines of the detection head of the log at `path`; `null`
  * when the log is no regular file or cannot be read. Callers that must

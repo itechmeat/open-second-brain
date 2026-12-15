@@ -1,14 +1,48 @@
 /**
- * The session stamp a writer puts on a record and a reader resolves it by.
+ * The session a topic record was written in (owner check of concurrent
+ * agents): several sessions of one agent name on one device (several
+ * windows of one host, each with its own MCP server) are neighbours of
+ * each other, so "mine" is the session, not the agent name and device.
  *
- * The stamp is the session, not the agent name and device: several
- * sessions of one agent name on one device are neighbours of each other.
  * A writer that knows its session stamps the record body with
  * {@link SESSION_FIELD}: {@link sessionKey} of the session id, never the id
  * itself. The writer and the neighbour-updates hook resolve the stamp by
  * one rule, {@link sessionStamp}: {@link SESSION_ENV} when it is set (the
  * name the launcher gave the session, which the writer and the hook both
- * inherit from the host's environment), else the host's own session id.
+ * inherit from the host's environment), else the host's own session id
+ * (for the writer, Claude Code's variable below; for the hook, the
+ * payload's `session_id`). A record without the stamp (an older release,
+ * a host that names no session to its MCP server, the CLI without
+ * {@link SESSION_ENV}) keeps the older rule: same device and same agent
+ * name is own.
+ *
+ * Verified inheritance: Claude Code gives its stdio MCP servers its whole
+ * environment (the servers' `/proc/<pid>/environ` holds the variables of
+ * the shell that started it) and its documentation says a hook process
+ * inherits the parent environment. Codex (codex-cli 0.169.0) passes the
+ * shell's environment to hooks but gives an MCP server only a short fixed
+ * list unless its `env_vars` names a variable: there the variable stamps
+ * nothing unless forwarded, and the records stay unstamped (own by device
+ * and agent name), never mismatched. Setting the variable only in an MCP
+ * server's own `env` block, where the hooks do not see it, gives the two
+ * sides different stamps: each session is then shown its own records once.
+ *
+ * Where the session comes from, verified per host:
+ *  - {@link SESSION_ENV}, set by whoever starts the writer, on every host.
+ *    It must name one session and reach the writer and the hook alike.
+ *    Several sessions that share one value share one stamp, so each takes
+ *    the others' records for its own and none of them gets the others'
+ *    neighbour updates. A value that reaches only one side (the writer
+ *    stamps it, the hook resolves the host's id, or the other way round)
+ *    gives the two sides different stamps, so each session is shown its
+ *    own records once. It must also be hard to guess (the stamp is an
+ *    unsalted hash, synced with the record);
+ *  - Claude Code sets `CLAUDE_CODE_SESSION_ID` in the environment of the
+ *    stdio MCP servers it starts, the same id its hooks receive as
+ *    `session_id` (observed on Claude Code 2.1, not documented). It is
+ *    read only when the server was started with `--harness claude-code`,
+ *    so a process another host started from inside a Claude Code session
+ *    never inherits that session.
  */
 
 import { createHash } from "node:crypto";

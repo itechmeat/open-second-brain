@@ -666,6 +666,8 @@ export function runTopicShow(
       read: shown,
       topic: shownTopic,
       ...(rules !== undefined ? { rules } : {}),
+      // A local caller sees its private topics too; below local reach the
+      // fold already holds none.
       includePrivate: !privateWithheld(),
     },
   };

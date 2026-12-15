@@ -2,7 +2,29 @@
  * The view writer role state and record fold (design D7, spec
  * `human-view` "One view writer"), shared below the view: topic planning
  * and the board's dream step read the role and settle a pending hand-over
- * before the view writer renders.
+ * before the view writer renders. The fold decides which one device
+ * renders the human view, computed from records in the `settings` stream
+ * of the `shared` partition so every machine agrees.
+ *
+ * Input records, in fold order (clock, device, id):
+ *
+ *  - `view-writer-claim` `{ authority: "human", device }`: written by the
+ *    first machine that initialises or migrates the store, for itself.
+ *    When no writer is known yet, the first claim in fold order takes the
+ *    role, so of two machines that claimed at the same time the one with
+ *    the lowest (clock, device) wins once both claims have synced. Every
+ *    later claim is ignored.
+ *  - `view-writer-request` `{ authority: "human", device, force }`: the
+ *    user, on `device`, asks for the role. With no writer yet it takes the
+ *    role at once. With `force` it takes the role at once even though the
+ *    current writer has not released it (the old writer is unreachable).
+ *    Otherwise it is pending until the current writer releases it; a newer
+ *    request replaces a pending one, and a request by the current writer
+ *    cancels it.
+ *  - `view-writer-released` `{ request, device, to }`: written by the
+ *    current writer itself after it saw the pending request `request`
+ *    and finished any render in progress. The role passes to the device
+ *    that request named.
  *
  * Only the user moves the role: claims and requests need `human`
  * authority, and a device claims or requests only for itself. A release

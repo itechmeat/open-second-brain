@@ -102,23 +102,11 @@ export const VIEW_PULSE_MARKER =
 export const VIEW_HISTORY_DIR = "history";
 
 /**
- * Folder of the topic pages: `topics/<name>/<name>.md` and its archive
- * `topics/<name>/<name> archive.md`, `<name>` the slug of the topic's first
- * title (`topic-pages.ts` `topicFolders`).
- */
-
-/**
  * The page of one topic as an earlier release named it, in a folder
  * `topics/<YYYY-MM-DD>-<slug>/`: recognized only to retire it (and to move
  * the user's files out of its folder).
  */
 export const VIEW_TOPIC_PAGE = "topic.md";
-
-/**
- * What a topic's archive page adds to the topic's name: `<name>-archive.md`.
- * No space: the first line's marker is a space-separated list of
- * `key=value` fields, and a recovery command names the page as one word.
- */
 
 /**
  * The archive suffix this release first wrote (`<name> archive.md`), never
@@ -157,27 +145,6 @@ export const VIEW_RETIRING_DIRS = Object.freeze([
   VIEW_DECISIONS_DIR,
 ]);
 
-/** Extension of every view page. */
-
-/**
- * Prefix of the view writer's own short-lived files in the view folder: the
- * new page before its rename and the replaced page right after it. A sync
- * setup should ignore names that start with it.
- */
-
-/**
- * The board family's names in the view folder (change task-board, design
- * D13 "Owned names", D18, D22): the common board, its base, the folder of
- * item notes and the folder of project pages. With a name already taken
- * the family uses each with {@link VIEW_BOARD_PREFIX} for good ("A name
- * already taken"). Membership is decided by `isBoardFamilyPath`
- * (`board-names.ts`), never by these names alone.
- */
-
-/** Settings stream: the first machine records itself as the view writer. */
-/** Settings stream: the user asks to move the role to the device that writes it. */
-/** Settings stream: the current writer hands the role over after a request. */
-/** Log stream: one page written, with its checksum and its merge base. */
 /**
  * The language of the fixed words a render record's page holds, stamped
  * on every render since the release that made them English
@@ -219,8 +186,6 @@ export const VIEW_RECOVER_DAYS = 30;
 /** Render attempts per page before a page that keeps changing under the writer is skipped. */
 export const VIEW_RENDER_ATTEMPTS = 5;
 
-/** Device-local subdirectory of the view writer's state (never synced). */
-/** Device-local file: the claim this device has already caught up on once. */
 /** Device-local subdirectory of render intents (a page renamed, its record not yet written). */
 export const VIEW_INTENT_DIR = "intents";
 /** Device-local file: the stats of the pages as the writer last left them. */
@@ -236,7 +201,6 @@ export const VIEW_AUTO_PASS_INTERVAL_MS = 60 * 60 * 1000;
  * bound (the session-start hook has its own, smaller budget).
  */
 export const VIEW_DREAM_BUDGET_MS = 30_000;
-/** Device-local lock target held for a whole render pass and for a release. */
 
 /**
  * Device-local hook audit directory under a store's device state (design

@@ -5,8 +5,12 @@
  * names candidates), `board-same` and `board-route` (closed questions with
  * an `ask` and no `use`: only the launched agent answers them). They are
  * registered when this module loads, as `src/core/topics/decide-operations.ts`
- * registers the topic operations; the dream pass, the agent executor, the
- * status view and the MCP dream executor import it for that.
+ * registers the topic operations. The fold of the shared queue reads an
+ * item's traits from the registry and folds an operation this process never
+ * registered with the default `cancel` predecessor instead of its own
+ * `release`, so every reader of the queue imports this module: the dream
+ * pass, the agent executor, the status view, the MCP dream executor, and
+ * the command and tool entries that read the queue for their topics.
  *
  * An answer the board cannot apply ends its item with the single effect
  * `rejected:<reason>` ({@link BOARD_APPLY_REJECTED}): `applyAccepted`

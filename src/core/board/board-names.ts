@@ -11,11 +11,23 @@
  *    the path alone (it reads no render record, no file and no store), so
  *    it matches the plain and the prefixed names alike: a family file,
  *    its sync-conflict copies, the view's temp files at the folder's top,
- *    and every name inside the family's two folders.
+ *    and every name inside the family's two folders. The names are owned
+ *    only inside the view folder; at the vault root only when the vault
+ *    root is the view folder. The predicate folds case itself on every
+ *    platform (unlike the vault guard's own folding, which folds only on
+ *    Windows and macOS) and compares names in NFC, since some file
+ *    systems return decomposed names.
  *  - **Project page names.** {@link projectPageName}: the project key cut
  *    at forty code units without splitting a surrogate pair, then `-` and
  *    the first six characters of the lower-case base32 SHA-256 of the
- *    whole key.
+ *    whole key, so two keys that share their first forty characters get
+ *    different files, no name differs from another only by case, and no
+ *    Windows reserved name can form (`con` becomes `con-<hash>`).
+ *
+ * Imported by the intake (`provenance.ts`), `obsidian.ts` and the view's
+ * `board-names.ts`, which keeps the view path for `vault-guard.ts`,
+ * `board-family.ts` and `board-check.ts`; the page, note and base modules
+ * receive every name from `board-family.ts` as values.
  */
 
 import { createHash } from "node:crypto";
@@ -65,18 +77,10 @@ const FAMILY_DIRS: ReadonlySet<string> = new Set(
 );
 
 /** A path as the predicate compares it: forward slashes, NFC, normalised, case-folded. */
-export function comparable(path: string): string {
+function comparable(path: string): string {
   const normal = posix.normalize(path.replaceAll("\\", "/").normalize("NFC")).toLowerCase();
   const trimmed = normal.replace(/\/+$/, "");
   return trimmed === "." ? "" : trimmed;
-}
-
-/** A path component as Windows opens it (review of WP8, finding 7). */
-export function openedName(name: string): string {
-  if (name === "." || name === "..") return name;
-  const colon = name.indexOf(":");
-  const opened = (colon === -1 ? name : name.slice(0, colon)).replace(/[. ]+$/u, "");
-  return opened === "" ? name : opened;
 }
 
 /** Whether a top-level `name` (case-folded) is a family file, one of its conflict copies, or a view temp file. */
@@ -107,6 +111,22 @@ export function isBoardFamilyPath(viewRel: string, relPath: string): boolean {
   const parts = inside.split("/");
   if (FAMILY_DIRS.has(parts[0]!)) return true;
   return parts.length === 1 && isFamilyFileName(parts[0]!);
+}
+
+/**
+ * A path component as Windows opens it (review of WP8, finding 7):
+ * anything from a colon is a stream name, and trailing dots and spaces are
+ * dropped, so `board.md.`, `board.md ` and `board.md::$DATA` open
+ * `board.md`. Cut on every platform, so a name is owned the same way
+ * wherever the vault syncs to. A parent or current step, and a component
+ * the cut would empty, stay as they are. An 8.3 short name is not
+ * recognised (design Limits 31).
+ */
+function openedName(name: string): string {
+  if (name === "." || name === "..") return name;
+  const colon = name.indexOf(":");
+  const opened = (colon === -1 ? name : name.slice(0, colon)).replace(/[. ]+$/u, "");
+  return opened === "" ? name : opened;
 }
 
 /** The longest slug of a project page name, in UTF-16 code units (design D13). */
@@ -222,6 +242,8 @@ function ownedBy(names: BoardFamilyNames, page: string): boolean {
  * render the plain set when none of its names is taken in the view
  * folder, else the prefixed set when none of its names is; `null` when
  * both are taken (there is no vault board, and doctor says so).
+ * `recordedPages` are the pages of this store's render records, relative
+ * to the view folder; `taken` says whether a name exists there.
  */
 export function chooseBoardFamilyNames(
   recordedPages: Iterable<string>,

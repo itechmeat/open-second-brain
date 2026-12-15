@@ -4,7 +4,18 @@
  * one set of host ids without importing the host layer.
  */
 
-/** The runtimes `o2b install --target` can name, in registration order. */
+/**
+ * The runtimes `o2b install --target` can name.
+ *
+ * Closed, because it is what a raw argv value is validated against: a
+ * target that arrives as a string is either one of these or a typo, and
+ * {@link isInstallTargetId} is the boundary between the two. Membership
+ * is one adapter registration each - `tests/core/architecture/
+ * host-facts-census.test.ts` derives the live population from the
+ * registry and requires the two sets to be equal in both directions, so
+ * a member here with no adapter fails as loudly as an adapter with no
+ * member.
+ */
 export const INSTALL_TARGET_ID = Object.freeze({
   aider: "aider",
   codex: "codex",

@@ -169,19 +169,37 @@ export const TOPIC_PAGE_BUDGET = Object.freeze({
  */
 export const TOPIC_ROUTE_LIFE = Object.freeze({ ms: 72 * 60 * 60_000, runs: 2 });
 
-/**
+/*
  * View facts that topic naming and topic planning share with the human
  * view: the topic page folder and page names and the writer state folder.
  * Defined here, below the view, so topic naming reads no view module.
  */
+
+/**
+ * Folder of the topic pages: `topics/<name>/<name>.md` and its archive
+ * `topics/<name>/<name>-archive.md`, `<name>` the slug of the topic's first
+ * title (`topic-pages.ts` `topicFolders`).
+ */
 export const VIEW_TOPICS_DIR = "topics";
+/** Extension of every view page. */
 export const VIEW_PAGE_EXT = ".md";
+/**
+ * What a topic's archive page adds to the topic's name: `<name>-archive.md`.
+ * No space: the first line's marker is a space-separated list of
+ * `key=value` fields, and a recovery command names the page as one word.
+ */
 export const VIEW_TOPIC_ARCHIVE_SUFFIX = "-archive";
+/** Device-local subdirectory of the view writer's state (never synced). */
 export const VIEW_STATE_DIR = "view";
+/** Device-local file: the claim this device has already caught up on once. */
 export const VIEW_CLAIM_SEEN_FILE = "claim-seen.json";
+/** Device-local lock target held for a whole render pass and for a release. */
 export const VIEW_RENDER_LOCK = "render";
+/** Settings stream: the first machine records itself as the view writer. */
 export const VIEW_WRITER_CLAIM_KIND = "view-writer-claim";
+/** Settings stream: the user asks to move the role to the device that writes it. */
 export const VIEW_WRITER_REQUEST_KIND = "view-writer-request";
+/** Settings stream: the current writer hands the role over after a request. */
 export const VIEW_WRITER_RELEASED_KIND = "view-writer-released";
 /** Names Windows reserves for devices, refused with any extension. */
 export const RESERVED_DEVICE_NAME_RE = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i;
