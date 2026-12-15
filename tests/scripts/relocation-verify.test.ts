@@ -163,10 +163,10 @@ describe("verify accepts a direct relocation", () => {
   test("a registry re-sorted by the move is accepted", () => {
     const root = repo({
       ...baseTree(),
-      "docs/registry.txt": `${A}\nsrc/core/zzz.ts\n`,
+      "docs/registry.txt": `src/core/nz.ts\n${A}\n`,
     });
     direct(root);
-    write(root, "docs/registry.txt", `src/core/zzz.ts\n${A_NEW}\n`);
+    write(root, "docs/registry.txt", `${A_NEW}\nsrc/core/nz.ts\n`);
     const result = verify(root);
     expect(result.exitCode).toBe(0);
     expect(classCount(result, "registry")).toBe(1);
@@ -467,6 +467,39 @@ describe("verify negative controls", () => {
     const result = verify(root);
     expect(result.exitCode).toBe(1);
     expect(codes(result)).toContain("resource");
+  });
+
+  test.each([
+    [
+      "a statement naming the moved path swapped with another",
+      "src/cli/list.ts",
+      `export const xs: string[] = [];\nxs.push("${A}");\nxs.push("other");\n`,
+      `export const xs: string[] = [];\nxs.push("other");\nxs.push("${A_NEW}");\n`,
+      "importer",
+    ],
+    [
+      "a path list in code re-sorted by the move",
+      "tests/list.test.ts",
+      `export const paths = [\n  "src/core/nz.ts",\n  "${A}",\n];\n`,
+      `export const paths = [\n  "${A_NEW}",\n  "src/core/nz.ts",\n];\n`,
+      null,
+    ],
+    [
+      "a text registry permuted out of path order",
+      "docs/registry.txt",
+      `src/core/a0.ts\n${A}\nsrc/core/z.ts\n`,
+      `src/core/a0.ts\nsrc/core/z.ts\n${A_NEW}\n`,
+      "registry",
+    ],
+  ])("a reordering: %s", (_, path, base, head, code) => {
+    const root = repo({ ...baseTree(), [path]: base });
+    direct(root);
+    write(root, path, head);
+    const result = verify(root);
+    expect(result.report.refusals).toEqual(
+      code === null ? [] : [expect.objectContaining({ from: path, code })],
+    );
+    expect(result.exitCode).toBe(code === null ? 0 : 1);
   });
 
   test("two swapped statements that name no moved path", () => {

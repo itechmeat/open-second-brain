@@ -499,7 +499,7 @@ function compareTrees(
           count("importer");
         } else if (mappedText(baseText, targetsAll) === headText) {
           count("reference");
-        } else if (registryEqual(mappedText(baseText, targetsAll), headText, headValues)) {
+        } else if (registryEqual(path, mappedText(baseText, targetsAll), headText)) {
           count("registry");
         } else {
           count("importer");
@@ -510,10 +510,14 @@ function compareTrees(
       if (isReferenceLocation(path)) {
         const mapped = mappedText(baseText, targetsAll);
         if (mapped === headText) count("reference");
-        else if (registryEqual(mapped, headText, headValues)) count("registry");
+        else if (registryEqual(path, mapped, headText)) count("registry");
         else if (isSubMultiset(mapped, headText) || isSubMultiset(headText, mapped)) {
           count("registry");
-          finding("registry", path, `${path} lost or gained a line`);
+          const reordered = isSubMultiset(mapped, headText) && isSubMultiset(headText, mapped);
+          const detail = reordered
+            ? "moved a line out of its order by path"
+            : "lost or gained a line";
+          finding("registry", path, `${path} ${detail}`);
         } else {
           count("reference");
           finding("reference", path, `${path} differs beyond the mapped paths`);

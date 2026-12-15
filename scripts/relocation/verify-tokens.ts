@@ -266,19 +266,62 @@ function multisetEqual(a: string, b: string): boolean {
   return left.length === right.length && left.every((line, index) => line === right[index]);
 }
 
+/** A repository path: two or more segments joined by `/`, a directory with its closing `/`. */
+const PATH_TEXT = "[A-Za-z0-9_.@-]+(?:/[A-Za-z0-9_.@-]+)+/?";
+
+/** A line of a data file that names a path: a row of a table, a list or a record. */
+const NAMES_PATH = new RegExp(PATH_TEXT);
+
+/** A line of code or of a workflow that holds one path and nothing else: an element of a list. */
+const LONE_PATH = new RegExp(`^\\s*(?:-\\s+)?(["'\`]?)${PATH_TEXT}\\1,?\\s*$`);
+
+/** Files whose lines are data: any line that names a path is an entry of a registry. */
+const DATA_EXTENSIONS: ReadonlyArray<string> = [".md", ".txt", ".tsv", ".csv", ".json", ".jsonl"];
+
+/** Files whose lines run: only a line that is a lone path is an entry of a registry. */
+const LIST_EXTENSIONS: ReadonlyArray<string> = [".ts", ".js", ".mjs", ".cjs", ".yml", ".yaml"];
+
+/** How a line of `path` is read as an entry of a registry ordered by path, or null for none. */
+function registryEntry(path: string): ((line: string) => boolean) | null {
+  if (DATA_EXTENSIONS.some((extension) => path.endsWith(extension))) {
+    return (line) => NAMES_PATH.test(line);
+  }
+  if (LIST_EXTENSIONS.some((extension) => path.endsWith(extension))) {
+    return (line) => LONE_PATH.test(line);
+  }
+  return null;
+}
+
 /**
- * Whether `head` is `mapped` with only its keyed entries re-sorted: the
- * same multiset of lines, and the lines that name none of `keys` in the
- * same order. A registry ordered by path moves only the entries of the
- * moved files; any other reordering is a change of the code.
+ * Whether `head` is `mapped` with only its registries re-sorted: every
+ * line that is no entry stays where it was, and every run of entries
+ * holds the lines it held and is either unchanged or sorted, since only
+ * a registry ordered by path may be re-sorted by a move. A statement
+ * that names a path is no entry of a code file, so moving it is a
+ * change of the code.
  */
-export function registryEqual(mapped: string, head: string, keys: ReadonlySet<string>): boolean {
-  if (!multisetEqual(mapped, head)) return false;
-  const unkeyed = (text: string): string[] =>
-    text.split("\n").filter((line) => ![...keys].some((key) => line.includes(key)));
-  const left = unkeyed(mapped);
-  const right = unkeyed(head);
-  return left.length === right.length && left.every((line, index) => line === right[index]);
+export function registryEqual(path: string, mapped: string, head: string): boolean {
+  const isEntry = registryEntry(path);
+  if (isEntry === null || !multisetEqual(mapped, head)) return false;
+  const before = mapped.split("\n");
+  const after = head.split("\n");
+  let index = 0;
+  while (index < after.length) {
+    if (!isEntry(after[index]!)) {
+      if (before[index] !== after[index]) return false;
+      index += 1;
+      continue;
+    }
+    let end = index;
+    while (end < after.length && isEntry(after[end]!)) end += 1;
+    const was = before.slice(index, end);
+    const now = after.slice(index, end);
+    const sorted = now.every((line, at) => at === 0 || compareCodeUnits(now[at - 1]!, line) <= 0);
+    const same = was.every((line, at) => line === now[at]);
+    if (!same && (!sorted || !multisetEqual(was.join("\n"), now.join("\n")))) return false;
+    index = end;
+  }
+  return true;
 }
 
 export function isSubMultiset(subset: string, superset: string): boolean {
