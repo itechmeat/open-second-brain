@@ -2,8 +2,8 @@
  * Token comparison for the equivalence proof (design Decision 6):
  * leaf tokens of both files, specifier literals canonicalized to the
  * final path they resolve to, other strings compared with the mapping
- * applied. A trailing comma before a closing brace is the formatter's
- * re-wrap, not a token change.
+ * applied. A trailing comma before a closing brace, parenthesis or
+ * bracket is the formatter's re-wrap, not a token change.
  */
 
 import ts from "typescript";
@@ -138,6 +138,24 @@ export function canonicalSpecifier(
   return looseCandidates(fromPath, specifier)[0]!;
 }
 
+/** Closers before which a trailing comma changes nothing. */
+const TRAILING_COMMA_CLOSERS: ReadonlySet<string> = new Set(["}", ")", "]"]);
+
+/** Leaves after which a comma before `]` is an array hole, not a trailing comma. */
+const ARRAY_HOLE_OPENERS: ReadonlySet<string> = new Set(["[", ","]);
+
+/**
+ * Whether the leaf at `index` is a trailing comma the formatter adds or
+ * drops when it re-wraps a construct. Before `]` a comma that follows
+ * `[` or another comma is an array hole and counts.
+ */
+function isFormatterComma(allLeaves: ReadonlyArray<Leaf>, index: number): boolean {
+  if (allLeaves[index]?.text !== ",") return false;
+  const next = allLeaves[index + 1]?.text;
+  if (next === undefined || !TRAILING_COMMA_CLOSERS.has(next)) return false;
+  return next !== "]" || !ARRAY_HOLE_OPENERS.has(allLeaves[index - 1]?.text ?? "");
+}
+
 export function tokenForms(
   path: string,
   text: string,
@@ -149,9 +167,7 @@ export function tokenForms(
   const spans = specifierSpans(path, text);
   const forms: string[] = [];
   const allLeaves = leaves(sourceFile, text);
-  const kept = allLeaves.filter(
-    (leaf, index) => !(leaf.text === "," && allLeaves[index + 1]?.text === "}"),
-  );
+  const kept = allLeaves.filter((_, index) => !isFormatterComma(allLeaves, index));
   for (const leaf of kept) {
     const span = spans.find((entry) => leaf.start < entry.end && leaf.end > entry.start);
     if (span !== undefined) {

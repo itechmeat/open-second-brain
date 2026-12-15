@@ -11,6 +11,7 @@ import { dirname, join } from "node:path";
 import { formatReport, relocate } from "../../scripts/relocate.ts";
 import { TreeFacts } from "../../scripts/relocation/classify.ts";
 import { stagedRefusals } from "../../scripts/relocation/direct-stage.ts";
+import { tokensEqual } from "../../scripts/relocation/verify-tokens.ts";
 import type { DirectPlan } from "../../scripts/relocation/types.ts";
 import { Workspace } from "../../scripts/relocation/workspace.ts";
 import { relocationFixtures, readTree } from "../helpers/relocation-tree.ts";
@@ -131,6 +132,22 @@ describe("verify accepts a direct relocation", () => {
     const result = verify(root);
     expect(result.exitCode).toBe(0);
     expect(classCount(result, "importer")).toBe(1);
+  });
+
+  test("a rewritten path that the formatter wraps with trailing commas is still an importer", () => {
+    const root = repo({
+      ...baseTree(),
+      "tests/m.test.ts": `mock.module("../src/core/old/a.ts", () => ({}));\nexport const list = ["${A}", "b"];\n`,
+    });
+    direct(root);
+    write(
+      root,
+      "tests/m.test.ts",
+      `mock.module(\n  "../src/core/new/a.ts",\n  () => ({}),\n);\nexport const list = [\n  "${A_NEW}",\n  "b",\n];\n`,
+    );
+    const result = verify(root);
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
   });
 
   test("a registry re-sorted by the move is accepted", () => {
@@ -714,5 +731,22 @@ describe("the staged graph holds edge kinds and forms", () => {
       `import type { x } from "../core/new/a.ts";\nexport type T = typeof x;\n`,
     );
     expect(asType.map((refusal) => refusal.code)).not.toContain("graph");
+  });
+});
+
+describe("token comparison", () => {
+  const empty = new Map<string, string>();
+  const none = new Set<string>();
+  const equal = (base: string, head: string): boolean =>
+    tokensEqual("src/x.ts", base, "src/x.ts", head, empty, none);
+
+  test("a trailing comma before a closing parenthesis or bracket is the formatter's", () => {
+    expect(equal("f(a, b);\n", "f(\n  a,\n  b,\n);\n")).toBe(true);
+    expect(equal("const l = [a, b];\n", "const l = [\n  a,\n  b,\n];\n")).toBe(true);
+  });
+
+  test("an array hole is no trailing comma", () => {
+    expect(equal("const l = [];\n", "const l = [,];\n")).toBe(false);
+    expect(equal("const l = [a];\n", "const l = [a, ,];\n")).toBe(false);
   });
 });
