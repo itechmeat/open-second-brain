@@ -77,8 +77,31 @@ const RECORD_FILES: ReadonlySet<string> = new Set([
   "docs/module-catalogue.md",
 ]);
 
-function isChangePath(path: string): boolean {
-  return path.startsWith("openspec/changes/") || path.startsWith("openspec/specs/");
+/** The folder of the open changes, their archive and the specifications an archive updates. */
+const CHANGES_DIR = "openspec/changes/";
+const ARCHIVE_DIR = `${CHANGES_DIR}archive/`;
+const SPECS_DIR = "openspec/specs/";
+
+/** The date an archived change folder's name starts with. */
+const ARCHIVE_DATE = /^\d{4}-\d{2}-\d{2}-/;
+
+/** The name of the change whose folder or archive holds `path`, or null outside both. */
+function changeOf(path: string | null): string | null {
+  if (path === null || !path.startsWith(CHANGES_DIR)) return null;
+  const archived = path.startsWith(ARCHIVE_DIR);
+  const folder = path.slice(archived ? ARCHIVE_DIR.length : CHANGES_DIR.length).split("/")[0]!;
+  if (!archived) return folder;
+  return ARCHIVE_DATE.test(folder) ? folder.replace(ARCHIVE_DATE, "") : null;
+}
+
+/**
+ * Whether a path belongs to the applying change: its folder, its
+ * archive and the specifications the archive updates. Another change,
+ * open or archived, is classed like any other file.
+ */
+function isChangePath(path: string, change: string | null): boolean {
+  if (change === null) return false;
+  return path.startsWith(SPECS_DIR) || changeOf(path) === change;
 }
 
 /** Whether a path is the declaration of a module. */
@@ -378,6 +401,7 @@ function compareTrees(
   headRoot: string,
   plan: DirectPlan,
   selfPath: string | null,
+  change: string | null,
 ): { report: Report; exitCode: number } {
   const targetsAll = new Map<string, string>([
     ...plan.moves.map((move) => [move.from, move.to] as const),
@@ -472,7 +496,7 @@ function compareTrees(
   const union = [...new Set([...baseInventory, ...headInventory])].toSorted(compareCodeUnits);
   for (const path of union) {
     if (handled.has(path) || path === selfPath) continue;
-    if (isChangePath(path)) {
+    if (isChangePath(path, change)) {
       changeSeen = true;
       continue;
     }
@@ -581,7 +605,7 @@ function compareTrees(
         : `${path} was removed without a class`,
     );
   }
-  if (selfPath !== null && isChangePath(selfPath)) changeSeen = true;
+  if (selfPath !== null && isChangePath(selfPath, change)) changeSeen = true;
   if (changeSeen) count("change");
   findings.push(...graphFindings(baseDir, headRoot, targetsAll));
   findings.push(...loadFindings(baseDir, headRoot, targetsAll));
@@ -668,6 +692,9 @@ export function runVerify(options: VerifyOptions): RunResult {
   }
   const plan = read.plan;
   const selfPath = options.reportFile === null ? null : treePath(options.root, options.reportFile);
+  // The applying change is the one whose folder holds the plan, or else
+  // the report.
+  const change = changeOf(treePath(options.root, resolve(options.planFile))) ?? changeOf(selfPath);
   const inputs = new Set([
     ...plan.moves.flatMap((move) => [move.from, move.to]),
     ...plan.resources.flatMap((resource) => [resource.from, resource.to]),
@@ -694,7 +721,7 @@ export function runVerify(options: VerifyOptions): RunResult {
   }
   const compared = withRevisionTree(options.root, options.base, (baseDir) => {
     try {
-      return compareTrees(baseDir, options.root, plan, selfPath);
+      return compareTrees(baseDir, options.root, plan, selfPath, change);
     } catch (error) {
       return {
         report: {

@@ -195,6 +195,29 @@ describe("verify accepts a direct relocation", () => {
     expect(second.exitCode).toBe(0);
   });
 
+  test("only the change that holds the plan, and its archive, is the change class", () => {
+    const other = "openspec/changes/other/proposal.md";
+    const archived = "openspec/changes/archive/2026-01-01-other/tasks.md";
+    const root = repo({ ...baseTree(), [other]: "# Other\n", [archived]: "- [x] done\n" });
+    direct(root);
+    const plan = "openspec/changes/wave/plan.json";
+    write(root, plan, `${JSON.stringify(MOVES)}\n`);
+    write(root, "openspec/changes/archive/2026-01-02-wave/notes.md", "# Wave\n");
+    const run = (): ReturnType<typeof relocate> =>
+      relocate(["verify", "--plan", join(root, plan), "--base", "HEAD", "--root", root], root);
+    const clean = run();
+    expect(clean.report.refusals).toEqual([]);
+    expect(classCount(clean, "change")).toBe(1);
+    rmSync(join(root, other));
+    write(root, archived, "- [ ] undone\n");
+    const touched = run();
+    expect(touched.exitCode).toBe(1);
+    expect(touched.report.refusals).toEqual([
+      expect.objectContaining({ from: archived, code: "unexplained" }),
+      expect.objectContaining({ from: other, code: "unexplained" }),
+    ]);
+  });
+
   test("the report as text and as JSON", () => {
     const root = repo(baseTree());
     direct(root);
