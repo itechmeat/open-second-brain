@@ -29,10 +29,19 @@ import {
   EgressEndpointError,
   resolveOpenAiCompatEndpoint as resolveEgressOpenAiCompatEndpoint,
   type OpenAiCompatEndpoint,
-  type ResolveEndpointInput,
+  type ResolveEndpointInput as EgressResolveEndpointInput,
 } from "../../egress/http-endpoint.ts";
 
-export type { OpenAiCompatEndpoint, ResolveEndpointInput } from "../../egress/http-endpoint.ts";
+export type { OpenAiCompatEndpoint } from "../../egress/http-endpoint.ts";
+
+/**
+ * The search-facing input: the egress input with the environment
+ * optional, the shape search callers have always passed.
+ */
+export type ResolveEndpointInput = Omit<EgressResolveEndpointInput, "env"> & {
+  /** Environment map; defaults to `process.env`. */
+  readonly env?: Readonly<Record<string, string | undefined>>;
+};
 
 /**
  * Resolve an OpenAI-compatible endpoint config, fail-closed. Returns
@@ -44,9 +53,7 @@ export type { OpenAiCompatEndpoint, ResolveEndpointInput } from "../../egress/ht
  * endpoint. `label` names the config family, e.g. `search_rerank`.
  */
 export function resolveOpenAiCompatEndpoint(
-  input: Omit<ResolveEndpointInput, "env"> & {
-    readonly env?: Readonly<Record<string, string | undefined>>;
-  },
+  input: ResolveEndpointInput,
   label: string,
 ): OpenAiCompatEndpoint | null {
   try {

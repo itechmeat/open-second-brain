@@ -8,7 +8,10 @@
 import { describe, expect, test } from "bun:test";
 
 import { SearchError } from "../../../src/core/search/types.ts";
-import { resolveOpenAiCompatEndpoint } from "../../../src/core/search/embeddings/provider-resolve.ts";
+import {
+  type ResolveEndpointInput,
+  resolveOpenAiCompatEndpoint,
+} from "../../../src/core/search/embeddings/provider-resolve.ts";
 
 describe("resolveOpenAiCompatEndpoint", () => {
   test("disabled → graceful no-op (null), no validation", () => {
@@ -18,6 +21,11 @@ describe("resolveOpenAiCompatEndpoint", () => {
         "search_rerank",
       ),
     ).toBeNull();
+  });
+
+  test("the exported input type leaves the environment optional", () => {
+    const input: ResolveEndpointInput = { enabled: false, baseUrl: null, model: null };
+    expect(resolveOpenAiCompatEndpoint(input, "search_rerank")).toBeNull();
   });
 
   test("enabled + missing base_url fails closed with a clear error", () => {
