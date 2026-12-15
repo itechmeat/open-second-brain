@@ -7,7 +7,7 @@ import {
   readdirSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import {
   appendedBeforeFailure,
@@ -15,7 +15,7 @@ import {
   appendRecords,
   PartitionUnavailableError,
 } from "../../../src/core/store/appender.ts";
-import { StoreIdentityError } from "../../../src/core/store/store-open.ts";
+import { StoreIdentityError, StoreOpenError } from "../../../src/core/store/store-open.ts";
 import { LOCK_WAIT_BUDGET_ENV } from "../../../src/core/brain/sync-lockfile.ts";
 import { acquireProcessLock } from "../../../src/core/store/process-lock.ts";
 import { relocationLockTarget } from "../../../src/core/store/relocation-marker.ts";
@@ -72,9 +72,24 @@ describe("a legacy descriptor bounds its own writes", () => {
 
   test("a copied descriptor whose root holds another store now takes no write", () => {
     const opened = tmp.open("dev-a");
-    const copy = { ...opened, storeId: "01HZX5K6V3N1A2B3C4D5E6F7H0" };
+    const other = "01HZX5K6V3N1A2B3C4D5E6F7H0";
+    const copy = {
+      ...opened,
+      storeId: other,
+      deviceStateDir: join(dirname(opened.deviceStateDir), other),
+    };
     expect(() => appendRecord(copy, note("shared"))).toThrow(StoreIdentityError);
     expect(existsSync(join(tmp.root, "shared", "events"))).toBe(false);
+  });
+
+  test("a device state directory not named for its store is refused, not replaced", () => {
+    const opened = tmp.open("dev-a");
+    const elsewhere = join(dirname(opened.deviceStateDir), "elsewhere");
+    const moved = { ...opened, deviceStateDir: elsewhere };
+    expect(() => appendRecord(moved, note("shared"))).toThrow(StoreOpenError);
+    expect(existsSync(join(tmp.root, "shared", "events"))).toBe(false);
+    expect(existsSync(clockFilePath(elsewhere, "dev-a"))).toBe(false);
+    expect(existsSync(clockFilePath(opened.deviceStateDir, "dev-a"))).toBe(false);
   });
 });
 

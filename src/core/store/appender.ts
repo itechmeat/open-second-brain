@@ -28,6 +28,7 @@ import {
   PartitionUnavailableError,
   RecordTooLargeError,
   StoreIdentityError,
+  StoreOpenError,
   type AppendResult as EngineAppendResult,
   type StoreContext,
   type StoreHandle as EngineStoreHandle,
@@ -47,7 +48,7 @@ import { waitForRelocation } from "./relocation-marker.ts";
 import type { StoreHandle } from "./store-handle.ts";
 
 export type { StoreHandle };
-import { nativeStorePath, storesStateDir, type StreamRef } from "./store-paths.ts";
+import { nativeStorePath, type StreamRef } from "./store-paths.ts";
 import { assertIsolatedTestWrite } from "./test-isolation.ts";
 import { newUlid } from "./ulid.ts";
 
@@ -152,12 +153,23 @@ export function engineHandleEntry(descriptor: object): EngineHandleEntry {
   return entry;
 }
 
-/** The stores state directory a descriptor's device state directory implies. */
+/**
+ * The stores state directory a descriptor's device state directory
+ * implies. The engine keeps a store's clock, locks and requirements in
+ * `<stores state>/<store id>`, so a device state directory of another
+ * shape is refused rather than replaced by an ambient one: writing under
+ * a directory the descriptor did not name would leave a writer that uses
+ * the named one without a shared clock or shard lock.
+ */
 function storesDirOf(store: StoreHandle): string {
   const deviceStateDir = nativeStorePath(store.deviceStateDir);
-  return basename(deviceStateDir) === store.storeId
-    ? dirname(deviceStateDir)
-    : nativeStorePath(storesStateDir());
+  if (basename(deviceStateDir) !== store.storeId) {
+    throw new StoreOpenError(
+      `the device state directory ${deviceStateDir} is not named for store ` +
+        `${store.storeId}; the record was not written`,
+    );
+  }
+  return dirname(deviceStateDir);
 }
 
 function fingerprint(store: StoreHandle): string {
@@ -265,8 +277,7 @@ function engineHandleFor(store: StoreHandle): {
  * the store the root names now (keyed by this process's stores state
  * directory), at the descriptor's root and at the root the handle found
  * the store at. A root whose identity cannot be read at write time keeps
- * the floor of what this process read from it, and descriptors whose
- * device state directory was injected elsewhere see the same floor.
+ * the floor of what this process read from it.
  */
 function bridgeFloor(store: StoreHandle, handle: EngineStoreHandle): void {
   const own = nativeStorePath(store.root);
