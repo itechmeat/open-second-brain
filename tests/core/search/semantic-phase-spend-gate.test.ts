@@ -50,6 +50,8 @@ import { FAKE_PROVIDER_KEY } from "../../helpers/fake-credentials.ts";
 import { startFakeHttp, type FakeHttp } from "../../helpers/fake-http.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
 import { sqliteVecLoadable } from "../../helpers/sqlite-vec.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 const MODEL = "fake-model";
 const GATE_USD = 1;
@@ -422,7 +424,15 @@ async function mcpVault(): Promise<string> {
       "",
     ].join("\n");
   atomicWriteFileSync(configPath, lines(0));
-  await indexVault(resolveSearchConfig({ vault, configPath }), { embeddings: true });
+  await indexVault(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath,
+    }),
+    { embeddings: true },
+  );
   atomicWriteFileSync(configPath, lines(GATE_USD));
   return vault;
 }

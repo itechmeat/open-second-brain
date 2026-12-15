@@ -19,6 +19,7 @@ import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/trans
 import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { BRAIN_TOOLS } from "../../src/mcp/brain-tools.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 let tmp: string;
 let vault: string;
@@ -60,7 +61,13 @@ afterEach(() => {
 
 async function foresight(reach: TransportReach): Promise<Record<string, unknown>> {
   const tool = BRAIN_TOOLS.find((t) => t.name === "brain_foresight")!;
-  const ctx: ServerContext = { vault, reach, configPath, repoRoot: null };
+  const ctx: ServerContext = {
+    protectToOwner: restrictToOwner,
+    vault,
+    reach,
+    configPath,
+    repoRoot: null,
+  };
   return (await tool.handler(ctx, {})) as Record<string, unknown>;
 }
 

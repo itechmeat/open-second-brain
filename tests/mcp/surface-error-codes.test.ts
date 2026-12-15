@@ -35,6 +35,7 @@ import type { ServerContext, ToolDefinition } from "../../src/mcp/tool-contract.
 import { isToolErrorCode } from "../../src/mcp/tool-error-codes.ts";
 import { buildToolTable, findTool } from "../../src/mcp/tools.ts";
 import { readRpcErrorCode } from "../helpers/tool-error-envelope.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 const TOOLS = buildToolTable("full");
 
@@ -83,7 +84,7 @@ function skillCtx(): ServerContext {
     join(skillDir, "SKILL.md"),
     "---\nname: demo-skill\ndescription: Demonstration skill.\n---\n\n# Demo\n",
   );
-  return { vault, configPath: null, repoRoot: tmp };
+  return { protectToOwner: restrictToOwner, vault, configPath: null, repoRoot: tmp };
 }
 
 const getSkill = (): ToolDefinition => SKILL_TOOLS.find((t) => t.name === "get_skill")!;
@@ -132,7 +133,13 @@ function candidate(source: string): InsightCandidate {
 }
 
 function workspaceCtx(agentName?: string): ServerContext {
-  return { vault, configPath, repoRoot: null, ...(agentName ? { agentName } : {}) };
+  return {
+    protectToOwner: restrictToOwner,
+    vault,
+    configPath,
+    repoRoot: null,
+    ...(agentName ? { agentName } : {}),
+  };
 }
 
 describe("workspace refusals", () => {
@@ -210,7 +217,12 @@ describe("workspace refusals", () => {
 // ----- write session ----------------------------------------------------------
 
 const writeSession = (): ToolDefinition => findTool(TOOLS, "brain_write_session");
-const sessionCtx = (): ServerContext => ({ vault, configPath, repoRoot: null });
+const sessionCtx = (): ServerContext => ({
+  protectToOwner: restrictToOwner,
+  vault,
+  configPath,
+  repoRoot: null,
+});
 
 describe("write-session codes", () => {
   test("an op that needs a session but names none answers session_id_required", async () => {
@@ -344,7 +356,12 @@ describe("thrower-supplied codes are registry members", () => {
   // `error.data.code` with `isToolErrorCode` would reject anything else.
   test("each brain_expire refusal answers a registered code", async () => {
     bootstrapBrain(vault, { configPath });
-    const ctx: ServerContext = { vault, configPath, repoRoot: null };
+    const ctx: ServerContext = {
+      protectToOwner: restrictToOwner,
+      vault,
+      configPath,
+      repoRoot: null,
+    };
     const refusal = (args: Record<string, unknown>) =>
       raised(() => expireTool().handler(ctx, args));
     const [badDate, missing, unaddressable] = await Promise.all([
@@ -358,7 +375,12 @@ describe("thrower-supplied codes are registry members", () => {
   });
 
   test("an argument of the other brain_scaffold_stub action answers a registered code", async () => {
-    const ctx: ServerContext = { vault, configPath, repoRoot: null };
+    const ctx: ServerContext = {
+      protectToOwner: restrictToOwner,
+      vault,
+      configPath,
+      repoRoot: null,
+    };
     const err = await raised(() =>
       stubTool().handler(ctx, { action: "list", target: "Foo", apply: true }),
     );

@@ -71,10 +71,20 @@ import { parseFrontmatterWithNotices } from "../vault.ts";
 import { isContextReceiptTrigger, type ContextReceiptTrigger } from "./context-receipt-trigger.ts";
 import type { ContinuityRecord } from "./continuity/types.ts";
 import { loadBrainConfig, loadGuardrailsConfigSafe } from "./policy.ts";
-import { dedupReplacementText } from "./context-transforms.ts";
-import { applyCharBudget } from "./recall-budget.ts";
+import { applyCharBudget } from "./receipts/char-budget.ts";
 import { guardBrainContextSnippet } from "./safety/context-guard.ts";
 import { neutralizeStoredText, wrapUntrustedSource } from "./untrusted-source.ts";
+
+/**
+ * The delivered text a deduplicated repeated item carries: one
+ * deterministic sentence naming the first copy. Shared with the receipt
+ * verify kernel, whose re-derivation must produce the same bytes the
+ * writer delivered, so the two cannot drift about the replacement's
+ * spelling.
+ */
+export function dedupReplacementText(firstId: string): string {
+  return `Repeated context omitted; see ${firstId}.`;
+}
 
 /** The closed verdict vocabulary of a receipt item verification. */
 export const RECEIPT_VERIFY_VERDICT = Object.freeze({

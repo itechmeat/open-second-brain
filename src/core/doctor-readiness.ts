@@ -133,6 +133,8 @@ import {
   type WritebackContractShadow,
 } from "./brain/writeback-contract.ts";
 import type { InstallEnv, ManifestEntry } from "./install/types.ts";
+import type { OwnerProtection } from "./brain/secrets/owner-protection.ts";
+import type { PlatformDirsEnv } from "./paths/index.ts";
 
 // ----- Constants ------------------------------------------------------------
 
@@ -366,6 +368,8 @@ export interface ReadinessReport {
 
 export interface ReadinessOptions {
   readonly vault: string;
+  readonly protectToOwner: OwnerProtection;
+  readonly platformDirsEnv: PlatformDirsEnv;
   readonly config?: string | null;
   readonly cwd?: string;
   readonly home?: string;
@@ -438,7 +442,12 @@ function resolveConfigPath(opts: ReadinessOptions): string | undefined {
  */
 export async function probeLlmKey(opts: ReadinessOptions): Promise<ReadinessVerdict> {
   const configPath = resolveConfigPath(opts);
-  const { semantic } = resolveSearchConfig({ vault: opts.vault, configPath });
+  const { semantic } = resolveSearchConfig({
+    vault: opts.vault,
+    configPath,
+    protectToOwner: opts.protectToOwner,
+    platformDirsEnv: opts.platformDirsEnv,
+  });
   if (!semantic.enabled || semantic.provider === "disabled") {
     // The arm is SPLIT, because the two situations are not the same
     // fact. A configuration the operator declined is a decision, and it
@@ -556,7 +565,12 @@ export async function probeEmbeddingProvider(opts: ReadinessOptions): Promise<Re
   const configPath = resolveConfigPath(opts);
   let semantic;
   try {
-    semantic = resolveSearchConfig({ vault: opts.vault, configPath }).semantic;
+    semantic = resolveSearchConfig({
+      vault: opts.vault,
+      configPath,
+      protectToOwner: opts.protectToOwner,
+      platformDirsEnv: opts.platformDirsEnv,
+    }).semantic;
   } catch (err) {
     return {
       status: READINESS_STATUS.fail,
@@ -654,6 +668,8 @@ async function decisionModelVerdict(opts: ReadinessOptions): Promise<ReadinessVe
   const cfg = resolveDecisionModelConfig({
     config: data,
     vault: opts.vault,
+    protectToOwner: opts.protectToOwner,
+    platformDirsEnv: opts.platformDirsEnv,
     ...(opts.env !== undefined ? { env: opts.env as NodeJS.ProcessEnv } : {}),
   });
   switch (cfg.status) {

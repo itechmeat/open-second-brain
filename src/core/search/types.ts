@@ -14,6 +14,8 @@
  */
 
 import type { ResolvedDecisionModelConfig } from "../decision-model/config-types.ts";
+import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 import type { DecisionAnswerableSignal } from "../decision-model/contract.ts";
 import type { TransportReach } from "../graph/transport-reach.ts";
 import type { DegradationNotice } from "../integrity/degradation.ts";
@@ -1965,6 +1967,14 @@ export interface ResolvedFreshenConfig {
 
 export interface ResolvedSearchConfig {
   readonly vault: string | null;
+  /**
+   * Owner protection handed to this resolution, carried so the search
+   * pipeline's own re-resolutions (a linked vault's config, the
+   * background-build child check) supply the same required input.
+   */
+  readonly ownerProtection: OwnerProtection;
+  /** Platform directories handed to this resolution, carried likewise. */
+  readonly platformDirsEnv: PlatformDirsEnv;
   readonly dbPath: string;
   /**
    * The brain store this index catches up from before every read (design

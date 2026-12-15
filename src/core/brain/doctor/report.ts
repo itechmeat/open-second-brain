@@ -11,6 +11,8 @@ import type { UncertainEntry } from "../../integrity/index.ts";
 import type { SemanticHealthReport } from "../health/reconcile.ts";
 import type { MarkdownNeutralizeMode } from "../text/neutralize-markdown.ts";
 import type { DoctorIssue, InstructionFileCeilingWarning, TrustVerdict } from "../types.ts";
+import type { OwnerProtection } from "../secrets/owner-protection.ts";
+import type { PlatformDirsEnv } from "../../paths/index.ts";
 
 export interface RunDoctorOptions {
   /**
@@ -93,6 +95,16 @@ export interface RunDoctorOptions {
    * reads no process state for it.
    */
   readonly readMarkdownNeutralizeMode: () => MarkdownNeutralizeMode;
+  /**
+   * Owner protection for the custody reads the token and secrets checks
+   * make. Required: supplied by host or entry code, passed through to
+   * {@link DoctorCheckContext.protectToOwner}.
+   */
+  readonly protectToOwner: OwnerProtection;
+  /** Platform directories of the host, passed through to the context. */
+  readonly platformDirsEnv: PlatformDirsEnv;
+  /** The search index stamp read, passed through to the context. */
+  readonly readIndexStamp: (vault: string) => string | null;
 }
 
 /**

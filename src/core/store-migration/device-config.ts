@@ -59,10 +59,10 @@ export type DeviceTokenPlacement =
  */
 export function placeDeviceTokens(
   vault: string,
-  configPath: string | undefined,
+  configPath: string,
   migrationDir: string,
 ): DeviceTokenPlacement {
-  const source = tokenStorePath(vault);
+  const source = tokenStorePath(vault, restrictToOwner);
   if (!existsSync(source)) return { status: "none" };
   const target = deviceTokenStorePath(configPath);
   try {
@@ -111,7 +111,7 @@ export function removeDeviceTokens(migrationDir: string, vault: string): string 
   }
   let aside: string | null = null;
   if (typeof copy.path === "string" && existsSync(copy.path)) {
-    const perVault = tokenStorePath(vault);
+    const perVault = tokenStorePath(vault, restrictToOwner);
     if (sha256(copy.path) === copy.sha256) rmSync(copy.path, { force: true });
     else if (existsSync(perVault) && sha256(perVault) === copy.sha256) {
       // The device copy is the up-to-date map: it becomes the vault's again.

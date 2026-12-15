@@ -60,6 +60,8 @@ import { readBrainSettingsFromStore } from "./policy/settings-source.ts";
 import type { MemoryPage } from "./memory-pages.ts";
 import { listPreferenceFiles } from "./preferences-collect.ts";
 import { formatFrontmatter } from "../vault.ts";
+import type { OwnerProtection } from "./secrets/owner-protection.ts";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 
 /**
  * The stamp's field names. Caller-owned by `stamp.ts`'s contract, so
@@ -187,6 +189,8 @@ function digestLine(vault: string, path: string): string {
 export const CORPUS_GENERATION_UNREADABLE = "index-unreadable";
 
 export interface PackStampSourceOptions {
+  readonly protectToOwner: OwnerProtection;
+  readonly platformDirsEnv: PlatformDirsEnv;
   /**
    * Config file to resolve the index location through. Defaults to the
    * process's own config path; passed explicitly by callers that have
@@ -206,13 +210,25 @@ export interface PackStampSourceOptions {
  * validating side, "two unrecorded sides are not a finding" applied, and
  * half the pack stamp was permanently inert while claiming otherwise.
  */
-function packIndexPath(vault: string, configPath: string | undefined): string {
-  return resolveSearchConfig({ vault, configPath: configPath ?? defaultConfigPath() }).dbPath;
+function packIndexPath(
+  vault: string,
+  configPath: string | undefined,
+  protectToOwner: OwnerProtection,
+  platformDirsEnv: PlatformDirsEnv,
+): string {
+  return resolveSearchConfig({
+    vault,
+    configPath: configPath ?? defaultConfigPath(),
+    protectToOwner,
+    platformDirsEnv,
+  }).dbPath;
 }
 
 /** The live tokens for `vault`, right now. */
-export function packStampTokens(vault: string, opts: PackStampSourceOptions = {}): StampTokens {
-  const peek = peekCorpusGenerationSync(packIndexPath(vault, opts.configPath));
+export function packStampTokens(vault: string, opts: PackStampSourceOptions): StampTokens {
+  const peek = peekCorpusGenerationSync(
+    packIndexPath(vault, opts.configPath, opts.protectToOwner, opts.platformDirsEnv),
+  );
   const corpusGeneration =
     peek.kind === "read"
       ? peek.value
@@ -237,7 +253,7 @@ export function packStampTokens(vault: string, opts: PackStampSourceOptions = {}
 export function buildPackStamp(
   vault: string,
   now: Date,
-  opts: PackStampSourceOptions = {},
+  opts: PackStampSourceOptions,
 ): ContextPackStamp {
   const validitySeconds = loadIntegrityConfigSafe(vault).pack_validity_seconds;
   return Object.freeze({

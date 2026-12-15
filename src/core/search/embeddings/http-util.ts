@@ -13,6 +13,14 @@
 import { SearchError } from "../types.ts";
 import { assertValidVector } from "../vector-guard.ts";
 import { estimateTokens } from "./signature.ts";
+import {
+  EgressEndpointError,
+  assertHttpEgressEndpoint as assertEgressHttpEndpoint,
+  parseRetryAfterMs as parseEgressRetryAfterMs,
+  type HttpEgressOptOut,
+} from "../../egress/http-endpoint.ts";
+
+export type { HttpEgressOptOut } from "../../egress/http-endpoint.ts";
 
 /** Statuses that warrant a transient retry with backoff. */
 export const RETRYABLE_STATUSES: ReadonlySet<number> = new Set([429, 500, 502, 503, 504]);
@@ -25,15 +33,6 @@ export const PAYMENT_REQUIRED_STATUS = 402;
 
 /** HTTP 429 Too Many Requests: a rate-limit unless the body proves quota exhaustion. */
 export const RATE_LIMIT_STATUS = 429;
-
-/** Milliseconds per second, used to convert `Retry-After` delta-seconds. */
-const MS_PER_SECOND = 1000;
-
-/** Hosts a plain-`http://` provider endpoint is still accepted on. */
-function isLoopbackHost(hostname: string): boolean {
-  const h = hostname.toLowerCase().replace(/^\[|\]$/g, "");
-  return h === "localhost" || h === "127.0.0.1" || h === "::1";
-}
 
 /**
  * The endpoint a provider transport may POST vault bytes and bearer keys
@@ -63,51 +62,12 @@ export function assertHttpEgressEndpoint(
   configKey: string,
   optOut?: HttpEgressOptOut,
 ): string {
-  let url: URL;
   try {
-    url = new URL(rawUrl);
-  } catch {
-    throw new SearchError("INVALID_INPUT", `${configKey} is not a URL: ${rawUrl}`);
+    return assertEgressHttpEndpoint(rawUrl, configKey, optOut);
+  } catch (err) {
+    if (err instanceof EgressEndpointError) throw new SearchError(err.code, err.message);
+    throw err;
   }
-  const httpsOk = url.protocol === "https:";
-  const loopbackHttpOk = url.protocol === "http:" && isLoopbackHost(url.hostname);
-  if (httpsOk || loopbackHttpOk) return rawUrl;
-  if (url.protocol === "http:" && optOut?.allowInsecureHttp === true) {
-    warnInsecureHttpOnce(rawUrl, configKey, optOut.key);
-    return rawUrl;
-  }
-  throw new SearchError(
-    "INVALID_INPUT",
-    `${configKey} must be an https endpoint (plain http is accepted only for ` +
-      `localhost/127.0.0.1/::1` +
-      (optOut !== undefined
-        ? `, or for this endpoint when the operator config sets ${optOut.key}: true`
-        : "") +
-      `): ${rawUrl}`,
-  );
-}
-
-/**
- * The per-endpoint plain-http opt-out, as resolved from the operator's
- * config. `key` is the config key that grants it, named in the refusal
- * and in the warning so an operator can find the switch.
- */
-export interface HttpEgressOptOut {
-  readonly allowInsecureHttp: boolean;
-  readonly key: string;
-}
-
-/** Endpoints this process already warned about. */
-const insecureHttpWarned = new Set<string>();
-
-function warnInsecureHttpOnce(rawUrl: string, configKey: string, optOutKey: string): void {
-  if (insecureHttpWarned.has(rawUrl)) return;
-  insecureHttpWarned.add(rawUrl);
-  process.stderr.write(
-    `warning: ${configKey} is plain http (${rawUrl}) because ${optOutKey} is true: ` +
-      `vault text and the API key travel unencrypted to that host. Use it only on a ` +
-      `network you trust (a LAN or tailnet).\n`,
-  );
 }
 
 /**
@@ -120,18 +80,7 @@ export function parseRetryAfterMs(
   headerValue: string | null,
   nowMs: number = Date.now(),
 ): number | null {
-  if (headerValue === null) return null;
-  const trimmed = headerValue.trim();
-  if (trimmed === "") return null;
-  // delta-seconds form: a bare non-negative integer.
-  if (/^\d+$/.test(trimmed)) {
-    return Number(trimmed) * MS_PER_SECOND;
-  }
-  // HTTP-date form: convert to a delay relative to now, floored at zero.
-  const dateMs = Date.parse(trimmed);
-  if (Number.isNaN(dateMs)) return null;
-  const delta = dateMs - nowMs;
-  return delta > 0 ? delta : 0;
+  return parseEgressRetryAfterMs(headerValue, nowMs);
 }
 
 /** The `name` every cancelled fetch and `AbortController.abort()` reason carries. */

@@ -23,6 +23,9 @@ import { DEFAULT_BRAIN_CONFIG_YAML } from "../../src/core/brain/config-template.
 import { writePreference } from "../../src/core/brain/preference.ts";
 import { readLogDay, listLogDates } from "../../src/core/brain/log-jsonl.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../src/core/search/attestation-index-stamp.ts";
 
 let tmp: string;
 
@@ -111,14 +114,24 @@ describe("diagnostics-signal model", () => {
 
 describe("planRepair", () => {
   test("a clean vault plans no fixes and lists no unfixable classes", () => {
-    const plan = planRepair(tmp, { env: process.env });
+    const plan = planRepair(tmp, {
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      protectToOwner: restrictToOwner,
+      env: process.env,
+    });
     expect(plan.fixes).toEqual([]);
     expect(plan.unfixable).toEqual([]);
   });
 
   test("detects a dangling workrun as an applicable wal-gap fix", () => {
     writeDanglingWorkrun("run-abc");
-    const plan = planRepair(tmp, { env: process.env });
+    const plan = planRepair(tmp, {
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      protectToOwner: restrictToOwner,
+      env: process.env,
+    });
     const wal = plan.fixes.filter((f) => f.code === REPAIR_CODE.walGap);
     expect(wal).toHaveLength(1);
     expect(wal[0]!.applicable).toBe(true);
@@ -135,7 +148,12 @@ describe("planRepair", () => {
       status: "unconfirmed",
       evidenced_by: ["[[sig-never-existed]]"],
     });
-    const plan = planRepair(tmp, { env: process.env });
+    const plan = planRepair(tmp, {
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      protectToOwner: restrictToOwner,
+      env: process.env,
+    });
     const orphan = plan.fixes.filter((f) => f.code === REPAIR_CODE.orphanedReference);
     expect(orphan).toHaveLength(1);
     expect(orphan[0]!.applicable).toBe(true);
@@ -152,7 +170,12 @@ describe("planRepair", () => {
       status: "unconfirmed",
       evidenced_by: ["[[src/some/code.ts]]"],
     });
-    const plan = planRepair(tmp, { env: process.env });
+    const plan = planRepair(tmp, {
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      protectToOwner: restrictToOwner,
+      env: process.env,
+    });
     expect(plan.fixes.filter((f) => f.code === REPAIR_CODE.orphanedReference)).toEqual([]);
   });
 
@@ -166,7 +189,12 @@ describe("planRepair", () => {
       "provenance: observed\n_status: unconfirmed\n---\nbody\n";
     writeFileSync(dupA, fm, "utf8");
     writeFileSync(dupB, fm, "utf8");
-    const plan = planRepair(tmp, { env: process.env });
+    const plan = planRepair(tmp, {
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      protectToOwner: restrictToOwner,
+      env: process.env,
+    });
     const dup = plan.unfixable.find((u) => u.code === "duplicate-id");
     expect(dup).toBeDefined();
     expect(dup!.nextCommand.startsWith("o2b ")).toBe(true);
@@ -178,6 +206,9 @@ describe("applyRepair - dry run", () => {
     const wrPath = writeDanglingWorkrun("run-dry");
     const before = readFileSync(wrPath, "utf8");
     const out = applyRepair(tmp, {
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      protectToOwner: restrictToOwner,
       env: process.env,
       dryRun: true,
       now: new Date("2026-07-18T12:00:00Z"),
@@ -193,6 +224,9 @@ describe("applyRepair - apply", () => {
   test("closes a dangling workrun and logs one typed event", () => {
     const wrPath = writeDanglingWorkrun("run-apply");
     const out = applyRepair(tmp, {
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      protectToOwner: restrictToOwner,
       env: process.env,
       dryRun: false,
       now: new Date("2026-07-18T12:00:00Z"),
@@ -204,6 +238,9 @@ describe("applyRepair - apply", () => {
     expect(countRepairEvents()).toBe(1);
     // Idempotent: a second apply finds nothing and logs nothing new.
     const again = applyRepair(tmp, {
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      protectToOwner: restrictToOwner,
       env: process.env,
       dryRun: false,
       now: new Date("2026-07-18T12:05:00Z"),
@@ -223,6 +260,9 @@ describe("applyRepair - apply", () => {
       evidenced_by: ["[[sig-never-existed]]"],
     });
     const out = applyRepair(tmp, {
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      protectToOwner: restrictToOwner,
       env: process.env,
       dryRun: false,
       now: new Date("2026-07-18T12:00:00Z"),
@@ -234,6 +274,9 @@ describe("applyRepair - apply", () => {
     const prefFile = join(brainDirs(tmp).preferences, "pref-gamma.md");
     expect(readFileSync(prefFile, "utf8")).not.toContain("sig-never-existed");
     const again = applyRepair(tmp, {
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      protectToOwner: restrictToOwner,
       env: process.env,
       dryRun: false,
       now: new Date("2026-07-18T12:05:00Z"),
@@ -252,7 +295,13 @@ describe("applyRepair - apply", () => {
       "retired_at: 2026-06-01T10:00:00Z\nretired_by: '[[pref-vanished]]'\n" +
       "retired_reason: superseded-by-context\n_status: retired\n_evidenced_by: []\n---\nbody\n";
     writeFileSync(path, fm, "utf8");
-    const out = applyRepair(tmp, { env: process.env, dryRun: false });
+    const out = applyRepair(tmp, {
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      protectToOwner: restrictToOwner,
+      env: process.env,
+      dryRun: false,
+    });
     expect(out.needsReview.some((f) => f.target.includes("retired_by"))).toBe(true);
     expect(out.applied).toEqual([]);
     expect(existsSync(path)).toBe(true);
@@ -266,6 +315,9 @@ describe("applyRepair - apply", () => {
     // that never showed it: only the approved targets land.
     writeDanglingWorkrun("run-seen");
     const preview = applyRepair(tmp, {
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      protectToOwner: restrictToOwner,
       env: process.env,
       dryRun: true,
       now: new Date("2026-07-18T12:00:00Z"),
@@ -278,6 +330,9 @@ describe("applyRepair - apply", () => {
     const unseenPath = writeDanglingWorkrun("run-unseen");
 
     const out = applyRepair(tmp, {
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      protectToOwner: restrictToOwner,
       env: process.env,
       dryRun: false,
       consent: "interactive-yes",
@@ -293,6 +348,9 @@ describe("applyRepair - apply", () => {
     // A later run without the pin picks the straggler up - skipping is
     // deferral, not deletion.
     const next = applyRepair(tmp, {
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      protectToOwner: restrictToOwner,
       env: process.env,
       dryRun: false,
       now: new Date("2026-07-18T12:00:10Z"),
@@ -306,6 +364,9 @@ describe("applyRepair - consent receipt (t_b6bcd984)", () => {
   test("the doctor-repair event body carries the consent verdict", () => {
     writeDanglingWorkrun("run-consent");
     const out = applyRepair(tmp, {
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      protectToOwner: restrictToOwner,
       env: process.env,
       dryRun: false,
       consent: "yes-flag",
@@ -320,6 +381,9 @@ describe("applyRepair - consent receipt (t_b6bcd984)", () => {
   test("the MCP provenance value records as caller-apply", () => {
     writeDanglingWorkrun("run-caller");
     applyRepair(tmp, {
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      protectToOwner: restrictToOwner,
       env: process.env,
       dryRun: false,
       consent: "caller-apply",
@@ -331,6 +395,9 @@ describe("applyRepair - consent receipt (t_b6bcd984)", () => {
   test("a dry run records nothing, with or without a verdict", () => {
     writeDanglingWorkrun("run-dry-consent");
     const out = applyRepair(tmp, {
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      protectToOwner: restrictToOwner,
       env: process.env,
       dryRun: true,
       consent: "yes-flag",
@@ -343,6 +410,9 @@ describe("applyRepair - consent receipt (t_b6bcd984)", () => {
   test("the apply outcome carries the consent verdict (M4)", () => {
     writeDanglingWorkrun("run-outcome-consent");
     const out = applyRepair(tmp, {
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      protectToOwner: restrictToOwner,
       env: process.env,
       dryRun: false,
       consent: "yes-flag",
@@ -358,6 +428,9 @@ describe("applyRepair - consent receipt (t_b6bcd984)", () => {
     // to do, so no consent was consumed: the outcome reports `unchanged`
     // rather than the caller's verdict.
     const first = applyRepair(tmp, {
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      protectToOwner: restrictToOwner,
       env: process.env,
       dryRun: false,
       consent: "interactive-yes",
@@ -365,6 +438,9 @@ describe("applyRepair - consent receipt (t_b6bcd984)", () => {
     });
     expect(first.applied.length).toBe(1);
     const again = applyRepair(tmp, {
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      protectToOwner: restrictToOwner,
       env: process.env,
       dryRun: false,
       consent: "interactive-yes",
@@ -380,6 +456,9 @@ describe("applyRepair - dry-run diff preview (t_b6bcd984)", () => {
     const wrPath = writeDanglingWorkrun("run-diff");
     const before = readFileSync(wrPath, "utf8");
     const out = applyRepair(tmp, {
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      protectToOwner: restrictToOwner,
       env: process.env,
       dryRun: true,
       now: new Date("2026-07-18T12:00:00Z"),
@@ -415,7 +494,14 @@ describe("applyRepair - dry-run diff preview (t_b6bcd984)", () => {
         "```",
       ].join("\n"),
     });
-    applyRepair(tmp, { env: process.env, dryRun: false, now: new Date("2026-07-18T12:00:00Z") });
+    applyRepair(tmp, {
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      protectToOwner: restrictToOwner,
+      env: process.env,
+      dryRun: false,
+      now: new Date("2026-07-18T12:00:00Z"),
+    });
     const text = readFileSync(join(brainDirs(tmp).preferences, "pref-fenced.md"), "utf8");
     expect(text).not.toMatch(/^## Origin\n\n- \[\[sig-never-existed\]\]/m);
     expect(text).toContain("```md\n## Origin\n- [[sig-never-existed]]\n```");
@@ -432,6 +518,9 @@ describe("applyRepair - dry-run diff preview (t_b6bcd984)", () => {
       evidenced_by: ["[[sig-never-existed]]"],
     });
     const out = applyRepair(tmp, {
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      protectToOwner: restrictToOwner,
       env: process.env,
       dryRun: true,
       now: new Date("2026-07-18T12:00:00Z"),
@@ -471,6 +560,9 @@ describe("applyRepair - dry-run diff preview (t_b6bcd984)", () => {
     writeFileSync(page, noncanonical, "utf8");
     const rawBefore = readFileSync(page, "utf8");
     const out = applyRepair(tmp, {
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      protectToOwner: restrictToOwner,
       env: process.env,
       dryRun: true,
       now: new Date("2026-07-18T12:00:00Z"),
@@ -490,6 +582,9 @@ describe("applyRepair - dry-run diff preview (t_b6bcd984)", () => {
     // nothing left to do, so the bytes on disk ARE the state the diff
     // described.
     applyRepair(tmp, {
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      protectToOwner: restrictToOwner,
       env: process.env,
       dryRun: false,
       consent: "yes-flag",
@@ -501,6 +596,9 @@ describe("applyRepair - dry-run diff preview (t_b6bcd984)", () => {
     expect(landed).not.toContain("sig-never-existed");
     expect(landed).toContain("---\n\n## Origin");
     const settled = applyRepair(tmp, {
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      protectToOwner: restrictToOwner,
       env: process.env,
       dryRun: true,
       now: new Date("2026-07-18T12:00:10Z"),

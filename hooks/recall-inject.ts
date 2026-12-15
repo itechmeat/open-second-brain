@@ -97,6 +97,8 @@ import { isContextEventName } from "./lib/context-events.ts";
 import { resolveHookTarget } from "./lib/hook-vault.ts";
 import { fitHostContextFor } from "./lib/host-context-ceiling.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
+import { restrictToOwner } from "../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../src/core/platform-dirs.ts";
 
 /**
  * Record one decision on both surfaces: the hook audit trail, and the
@@ -202,11 +204,19 @@ async function decisionFilterFor(
   vault: string,
 ): Promise<RecallInjectFilter | undefined> {
   try {
-    const cfg = resolveDecisionModelConfig({ config: discoverConfig(configPath).data, vault });
+    const cfg = resolveDecisionModelConfig({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      config: discoverConfig(configPath).data,
+      vault,
+    });
     if (decisionModelModeFor(cfg, "recall_inject") === "off") return undefined;
     const { createRecallInjectDecisionFilter } =
       await import("../src/core/brain/recall-inject-decision.ts");
-    return createRecallInjectDecisionFilter({ config: cfg, vault }) ?? undefined;
+    return (
+      createRecallInjectDecisionFilter({ config: cfg, vault, protectToOwner: restrictToOwner }) ??
+      undefined
+    );
   } catch {
     return undefined;
   }
@@ -302,7 +312,7 @@ function sliceRetrieverFor(
   vault: string,
 ): (slice: RecallSliceSpec, limit: number) => RecallRetriever {
   return (slice, limit) =>
-    defaultRecallRetriever(configPath, vault, {
+    defaultRecallRetriever(configPath, vault, restrictToOwner, processDirsEnv(), {
       limit,
       ...(slice.pathPrefix !== null ? { pathPrefix: slice.pathPrefix } : {}),
       types: slice.types,
@@ -378,7 +388,7 @@ async function main(): Promise<void> {
     const decisionFilter = await decisionFilterFor(configPath, vault);
     const decision = await decideRecallInject(
       prompt,
-      defaultRecallRetriever(configPath, vault, caps.maxNotes),
+      defaultRecallRetriever(configPath, vault, restrictToOwner, processDirsEnv(), caps.maxNotes),
       {
         ...caps,
         ...(decisionFilter !== undefined

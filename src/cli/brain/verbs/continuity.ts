@@ -53,6 +53,18 @@ import {
 import { OPEN_SECOND_BRAIN_VERSION } from "../../../core/version.ts";
 import { brainVerbContext, fail, parse, usageError } from "../helpers.ts";
 import { assertDestinationOutsideGatedVault } from "../../../core/migration-gate.ts";
+import { resolveAgentName } from "../../../core/config.ts";
+import {
+  loadPromotionsManifest,
+  savePromotionsManifest,
+} from "../../../core/brain/host-memory-promotions.ts";
+import { preferencesStoreOnly } from "../../../core/brain/preference-store.ts";
+import { preferencePresence, resolvedOwnerFor } from "../../../core/brain/preference.ts";
+import {
+  existingPreferencePageText,
+  writePreferencePageText,
+} from "../../../core/brain/preference-page-write.ts";
+import { takeSnapshot } from "../../../core/brain/snapshot-gate.ts";
 
 const CLI_VERSION: string = OPEN_SECOND_BRAIN_VERSION;
 
@@ -273,6 +285,15 @@ function promoteContinuity(argv: string[]): number {
     const res = promoteHostMemory({
       vault,
       mode,
+      resolveAgent: () => resolveAgentName(),
+      loadManifest: loadPromotionsManifest,
+      saveManifest: savePromotionsManifest,
+      preferencesStoreOnly,
+      preferencePresence,
+      resolvedOwnerFor,
+      existingPreferencePageText,
+      writePreferencePageText,
+      takeSnapshot,
       ...(month !== undefined ? { month } : {}),
       ...(approvalDigest !== undefined ? { approvalDigest } : {}),
     });

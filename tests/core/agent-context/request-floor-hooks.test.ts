@@ -21,6 +21,8 @@ import { formatHlc } from "../../../src/core/store/hlc.ts";
 import { FAKE_DECISION_KEY } from "../../helpers/fake-credentials.ts";
 import { listDecisionModelCalls } from "../../../src/core/decision-model/record.ts";
 import { FakeDecisionProvider, startFakeSystemOne } from "../../helpers/fake-decision-provider.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -40,6 +42,8 @@ function config(uses: string, hookBudgetMs?: number) {
   mkdirSync(join(vault, "Brain"), { recursive: true });
   dirs.push(vault);
   return resolveDecisionModelConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
     env: { O2B_TEST_FLOOR_KEY: FAKE_DECISION_KEY } as NodeJS.ProcessEnv,
     config: {
       decision_model_enabled: "true",
@@ -73,6 +77,8 @@ async function hangingChain(uses: string) {
     O2B_TEST_FLOOR_SECOND_KEY: FAKE_DECISION_KEY,
   } as NodeJS.ProcessEnv;
   const cfg = resolveDecisionModelConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
     env,
     config: {
       decision_model_enabled: "true",
@@ -120,6 +126,7 @@ describe("the minimum request time in the hook uses", () => {
     const cfg = config("head_select:shadow");
     const enough = new FakeDecisionProvider({});
     await runHeadSelect({
+      protectToOwner: restrictToOwner,
       config: cfg,
       heads: [head()],
       request: { project: "o2b", branch: null },
@@ -129,6 +136,7 @@ describe("the minimum request time in the hook uses", () => {
     expect(enough.requests).toHaveLength(1);
     const short = new FakeDecisionProvider({});
     const out = await runHeadSelect({
+      protectToOwner: restrictToOwner,
       config: cfg,
       heads: [head()],
       request: { project: "o2b", branch: null },
@@ -155,6 +163,7 @@ describe("the minimum request time in the hook uses", () => {
     };
     const enough = new FakeDecisionProvider({});
     await runNeighbourRelevant({
+      protectToOwner: restrictToOwner,
       config: cfg,
       candidates: [candidate],
       prompt: "what changed in the shard writer",
@@ -164,6 +173,7 @@ describe("the minimum request time in the hook uses", () => {
     expect(enough.requests).toHaveLength(1);
     const short = new FakeDecisionProvider({});
     const out = await runNeighbourRelevant({
+      protectToOwner: restrictToOwner,
       config: cfg,
       candidates: [candidate],
       prompt: "what changed in the shard writer",
@@ -177,6 +187,7 @@ describe("the minimum request time in the hook uses", () => {
   test("a hook budget below the minimum starts no request, however much hook time is left", async () => {
     const heads = new FakeDecisionProvider({});
     const selected = await runHeadSelect({
+      protectToOwner: restrictToOwner,
       config: config("head_select:shadow", MIN_REQUEST_MS - 1),
       heads: [head()],
       request: { project: "o2b", branch: null },
@@ -187,6 +198,7 @@ describe("the minimum request time in the hook uses", () => {
     expect(selected.applied).toBe(false);
     const neighbours = new FakeDecisionProvider({});
     await runNeighbourRelevant({
+      protectToOwner: restrictToOwner,
       config: config("neighbour_relevant:shadow", MIN_REQUEST_MS - 1),
       candidates: [
         {
@@ -216,6 +228,7 @@ describe("the minimum request time in the hook uses", () => {
     const heads = await hangingChain("head_select:shadow");
     try {
       const out = await runHeadSelect({
+        protectToOwner: restrictToOwner,
         config: heads.cfg,
         heads: [head()],
         request: { project: "o2b", branch: null },
@@ -233,6 +246,7 @@ describe("the minimum request time in the hook uses", () => {
     const neighbours = await hangingChain("neighbour_relevant:shadow");
     try {
       const out = await runNeighbourRelevant({
+        protectToOwner: restrictToOwner,
         config: neighbours.cfg,
         candidates: [
           {

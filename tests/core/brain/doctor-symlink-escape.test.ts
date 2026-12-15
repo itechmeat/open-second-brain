@@ -19,6 +19,9 @@ import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 let tmp: string;
 let vault: string;
@@ -47,6 +50,9 @@ describe("symlink-escape lint", () => {
     symlinkSync(outside, link);
 
     const result = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -64,6 +70,9 @@ describe("symlink-escape lint", () => {
     symlinkSync(targetInside, link);
 
     const result = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -74,6 +83,9 @@ describe("symlink-escape lint", () => {
 
   test("a clean vault with no symlinks reports no symlink-escape", () => {
     const result = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

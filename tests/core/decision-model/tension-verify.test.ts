@@ -32,6 +32,9 @@ import {
   writeConfig,
 } from "../../helpers/advisory-decision-harness.ts";
 import { treeEntries } from "../../helpers/vault-digest.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { defaultConfigPath } from "../../../src/core/config.ts";
 
 let server: FakeSystemOne;
 let root: string;
@@ -200,7 +203,13 @@ describe("tension verify privacy and writes", () => {
   test("a private subject note is never sent and its tension gets no verdict", async () => {
     note("notes/spaces.md", "Never use tabs.", ["visibility: private"]);
     const provider = new FakeChoiceProvider(() => ({ choice: "contradicts", p: 0.9 }));
-    const out = await verifyTensions(vault, listTensions(vault), { config: enforce(), provider });
+    const out = await verifyTensions(vault, listTensions(vault), {
+      configPath: defaultConfigPath(),
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      config: enforce(),
+      provider,
+    });
     expect(out.available).toBe(true);
     const clash = out.rows.find((r) => r.item.slug === clashSlug)!;
     expect(clash.verdict).toBeNull();
@@ -210,7 +219,13 @@ describe("tension verify privacy and writes", () => {
   test("an unresolvable subject is never sent", async () => {
     const orphan = seed("notes/gone.md", "notes/tabs.md", "Gone quote", "Always use tabs.");
     const provider = new FakeChoiceProvider(() => ({ choice: "contradicts", p: 0.9 }));
-    const out = await verifyTensions(vault, listTensions(vault), { config: enforce(), provider });
+    const out = await verifyTensions(vault, listTensions(vault), {
+      configPath: defaultConfigPath(),
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      config: enforce(),
+      provider,
+    });
     expect(out.rows.find((r) => r.item.slug === orphan)!.verdict).toBeNull();
     expect(JSON.stringify(provider.requests)).not.toContain("Gone quote");
   });
@@ -226,7 +241,13 @@ describe("tension verify privacy and writes", () => {
     const twin = seed("note-twin", "note-solo", "Use tabs here.", "Keep spaces.");
     const solo = seed("note-solo", "notes/tabs.md", "Keep spaces.", "Always use tabs.");
     const provider = new FakeChoiceProvider(() => ({ choice: "contradicts", p: 0.9 }));
-    const out = await verifyTensions(vault, listTensions(vault), { config: enforce(), provider });
+    const out = await verifyTensions(vault, listTensions(vault), {
+      configPath: defaultConfigPath(),
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      config: enforce(),
+      provider,
+    });
     expect(out.rows.find((r) => r.item.slug === twin)!.verdict).toBeNull();
     expect(out.rows.find((r) => r.item.slug === solo)!.verdict?.verdict).toBe("contradicts");
     expect(JSON.stringify(provider.requests)).not.toContain("Use tabs here.");
@@ -237,7 +258,13 @@ describe("tension verify privacy and writes", () => {
       const provider = new FakeChoiceProvider(() => ({ choice: "contradicts", p: 0.9 }), {
         fail: reason,
       });
-      const out = await verifyTensions(vault, listTensions(vault), { config: enforce(), provider });
+      const out = await verifyTensions(vault, listTensions(vault), {
+        configPath: defaultConfigPath(),
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        config: enforce(),
+        provider,
+      });
       expect(out).toMatchObject({ available: false, reason });
       expect(out.rows.every((r) => r.verdict === null)).toBe(true);
     });
@@ -261,6 +288,9 @@ describe("tension verify privacy and writes", () => {
     resetDecisionSpendCache();
     const provider = new FakeChoiceProvider(() => ({ choice: "contradicts", p: 0.9 }));
     const out = await verifyTensions(vault, listTensions(vault), {
+      configPath: defaultConfigPath(),
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       config: { ...enforce(), dailyCostGateUsd: 0.5 },
       provider,
     });
@@ -271,7 +301,13 @@ describe("tension verify privacy and writes", () => {
   test("the vault tree is unchanged apart from the accounting log", async () => {
     const before = treeEntries(vault);
     const provider = new FakeChoiceProvider(() => ({ choice: "unrelated", p: 0.99 }));
-    const out = await verifyTensions(vault, listTensions(vault), { config: enforce(), provider });
+    const out = await verifyTensions(vault, listTensions(vault), {
+      configPath: defaultConfigPath(),
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      config: enforce(),
+      provider,
+    });
     expect(out.rows.every((r) => r.lowPriority)).toBe(true);
     const after = treeEntries(vault);
     for (const key of Array.from(after.keys()))

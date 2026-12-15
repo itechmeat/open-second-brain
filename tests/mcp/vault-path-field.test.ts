@@ -21,16 +21,19 @@ import { loadOrCreateKey } from "../../src/core/brain/secrets/crypto.ts";
 import { clearHeldKey, wrapKeyfile } from "../../src/core/brain/secrets/envelope.ts";
 import { secretsDir, setSecret } from "../../src/core/brain/secrets/store.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
-// Registers the named-secret resolver port config resolves references
-// through; without it the reference branch takes the unwired, generic
-// refusal and the per-cause degradations below cannot be exercised.
-import "../../src/core/secret-resolver.ts";
+import { resolveNamedSecret } from "../../src/core/secret-resolver.ts";
+import { installNamedSecretResolver } from "../../src/core/config.ts";
 import {
   hostPathReference,
   SECRET_REFERENCE_UNRESOLVED_REASON,
   SECRET_STORE_KEYFILE_MISSING_REASON,
   SECRET_STORE_LOCKED_REASON,
 } from "../../src/core/runtime/vault-path-field.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+
+// The entry scripts install the named-secret resolver into config's port
+// at startup; the `$secret:` cases below need the same wiring here.
+installNamedSecretResolver({ resolveNamedSecret });
 
 let tmp: string;
 let vault: string;
@@ -63,17 +66,26 @@ function configWithInstallationSecret(value: string): void {
 describe("vault_path on a $secret: installation secret", () => {
   test("a locked custody store degrades to the named locked reason", () => {
     configWithInstallationSecret("$secret:install_key");
-    setSecret(vault, {
-      name: "install_key",
-      value: fakeCredential("stored-install-", "key-44af"),
-      agent: "tester",
-      now: new Date("2026-06-05T10:00:00Z"),
-    });
-    const keyPath = join(secretsDir(vault), "keyfile");
-    wrapKeyfile(keyPath, fakeCredential("vpf-wrap", "-phrase-", "42"), loadOrCreateKey(keyPath));
+    setSecret(
+      vault,
+      {
+        name: "install_key",
+        value: fakeCredential("stored-install-", "key-44af"),
+        agent: "tester",
+        now: new Date("2026-06-05T10:00:00Z"),
+      },
+      restrictToOwner,
+    );
+    const keyPath = join(secretsDir(vault, restrictToOwner), "keyfile");
+    wrapKeyfile(
+      keyPath,
+      fakeCredential("vpf-wrap", "-phrase-", "42"),
+      loadOrCreateKey(keyPath, restrictToOwner),
+      restrictToOwner,
+    );
     clearHeldKey(keyPath);
 
-    const field = hostPathReference(vault, { configPath });
+    const field = hostPathReference(vault, { protectToOwner: restrictToOwner, configPath });
     expect(field).toEqual({ error: SECRET_STORE_LOCKED_REASON });
     // The redaction contract holds in the degraded shape: neither the
     // vault path nor the keyfile path travels.
@@ -83,7 +95,7 @@ describe("vault_path on a $secret: installation secret", () => {
 
   test("an unresolvable reference degrades to the named reference reason", () => {
     configWithInstallationSecret("$secret:absent_install_key");
-    const field = hostPathReference(vault, { configPath });
+    const field = hostPathReference(vault, { protectToOwner: restrictToOwner, configPath });
     expect(field).toEqual({ error: SECRET_REFERENCE_UNRESOLVED_REASON });
     expect(JSON.stringify(field)).not.toContain(vault);
     expect(JSON.stringify(field)).not.toContain("absent_install_key");
@@ -95,16 +107,20 @@ describe("vault_path on a $secret: installation secret", () => {
     // the surviving ciphertext, and the field degrades it like every other
     // named store refusal.
     configWithInstallationSecret("$secret:install_key");
-    setSecret(vault, {
-      name: "install_key",
-      value: fakeCredential("stored-install-", "key-91cd"),
-      agent: "tester",
-      now: new Date("2026-06-05T10:00:00Z"),
-    });
-    const keyPath = join(secretsDir(vault), "keyfile");
+    setSecret(
+      vault,
+      {
+        name: "install_key",
+        value: fakeCredential("stored-install-", "key-91cd"),
+        agent: "tester",
+        now: new Date("2026-06-05T10:00:00Z"),
+      },
+      restrictToOwner,
+    );
+    const keyPath = join(secretsDir(vault, restrictToOwner), "keyfile");
     rmSync(keyPath);
 
-    const field = hostPathReference(vault, { configPath });
+    const field = hostPathReference(vault, { protectToOwner: restrictToOwner, configPath });
     expect(field).toEqual({ error: SECRET_STORE_KEYFILE_MISSING_REASON });
     // The refusal left no custody state behind.
     expect(existsSync(keyPath)).toBe(false);
@@ -113,7 +129,7 @@ describe("vault_path on a $secret: installation secret", () => {
 
   test("a plain installation secret still resolves to the opaque reference", () => {
     configWithInstallationSecret("a".repeat(32));
-    const field = hostPathReference(vault, { configPath });
+    const field = hostPathReference(vault, { protectToOwner: restrictToOwner, configPath });
     expect(typeof field).toBe("string");
     expect(field as string).toMatch(/^vault:\/\/[0-9a-f]{32}$/);
   });

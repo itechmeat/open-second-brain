@@ -55,6 +55,8 @@ export interface RenderDigestOptions {
    * output is byte-identical to a vault without the gate.
    */
   readonly agentScope?: string;
+  /** The store pages that would sit in one legacy folder; supplied by the caller. */
+  readonly storePagesIn: (vault: string, dir: string) => ReadonlyArray<{ readonly text: string }>;
   /**
    * May this reader see the record at a vault-relative path? A preference
    * or retired record it answers `false` for is treated as absent: its

@@ -44,6 +44,7 @@ import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { INVALID_PARAMS, MCPError } from "../../src/mcp/protocol.ts";
 import { RECEIPT_COMPACT_REACH_REASON, RECEIPT_TOOLS } from "../../src/mcp/brain/receipt-tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 const receipts = RECEIPT_TOOLS.find((tool) => tool.name === "brain_receipts")!.handler;
 
@@ -79,7 +80,12 @@ beforeEach(() => {
     [continuityLine("recall_telemetry", "2026-08-10T12:00:00Z")].join(""),
     "utf8",
   );
-  ctx = { vault, configPath: join(configHome, "config.yaml"), repoRoot: null };
+  ctx = {
+    protectToOwner: restrictToOwner,
+    vault,
+    configPath: join(configHome, "config.yaml"),
+    repoRoot: null,
+  };
 });
 
 afterEach(() => {

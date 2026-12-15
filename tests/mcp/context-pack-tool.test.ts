@@ -27,6 +27,8 @@ import { EMBEDDING_DIMENSION_STATE_KEY, Store } from "../../src/core/search/stor
 import { startFakeHttp } from "../helpers/fake-http.ts";
 import { sqliteVecLoadable } from "../helpers/sqlite-vec.ts";
 import { readRpcErrorCode } from "../helpers/tool-error-envelope.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 let tmp: string;
 let vault: string;
@@ -789,12 +791,28 @@ function writeBelief(id: string, principle: string, extra = ""): void {
 
 /** Index the vault under the test config, with or without an embedding pass. */
 async function indexBeliefs(embeddings: boolean): Promise<void> {
-  await indexVault(resolveSearchConfig({ vault, configPath }), { embeddings });
+  await indexVault(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath,
+    }),
+    { embeddings },
+  );
 }
 
 /** Plant one unit vector under `model` on every chunk of each indexed path. */
 async function plantVectors(paths: ReadonlyArray<string>, model: string): Promise<void> {
-  const store = await Store.open(resolveSearchConfig({ vault, configPath }), { mode: "write" });
+  const store = await Store.open(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath,
+    }),
+    { mode: "write" },
+  );
   try {
     for (const path of paths) {
       for (const chunk of store.chunksForDocument(store.getDocumentIdByPath(path)!)) {
@@ -1092,7 +1110,15 @@ describe("brain_context_pack tool — semantic query mode", () => {
       writeLocalSemanticConfig();
       writeBelief("pref-brevity", "keep answers short and brief");
       await indexBeliefs(true);
-      const store = await Store.open(resolveSearchConfig({ vault, configPath }), { mode: "write" });
+      const store = await Store.open(
+        resolveSearchConfig({
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          vault,
+          configPath,
+        }),
+        { mode: "write" },
+      );
       store.setState(EMBEDDING_DIMENSION_STATE_KEY, "999");
       await store.close();
       const server = new MCPServer({ vault, configPath });

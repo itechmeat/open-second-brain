@@ -33,6 +33,8 @@ import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/trans
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { UNTRUSTED_SOURCE_TAG } from "../../src/core/brain/untrusted-source.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 const AGENT_LABEL = "stored text: agent-authored (origin_channel=mcp-tool)";
 const LEGACY_LABEL = "stored text: unverified provenance (no derivable stamps)";
@@ -68,6 +70,7 @@ const updateTool = () => NOTES_TOOLS.find((t) => t.name === "brain_update_note")
 
 function ctxFor(reach: TransportReach): ServerContext {
   return {
+    protectToOwner: restrictToOwner,
     vault,
     configPath: join(configHome, "config.yaml"),
     repoRoot: null,
@@ -119,7 +122,15 @@ beforeEach(async () => {
     `title: Private\nvisibility: [${REMOTE_DENY_VISIBILITY_TOKEN}]\n`,
     PRIVATE_WORD,
   );
-  await indexVault(resolveSearchConfig({ vault, configPath: join(configHome, "config.yaml") }), {});
+  await indexVault(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath: join(configHome, "config.yaml"),
+    }),
+    {},
+  );
 });
 
 afterEach(() => {
@@ -144,7 +155,12 @@ describe("cross-vault union rows", () => {
         `---\norigin_channel: cli\ntitle: Operator\n---\n\nclean agent prose about agent.md and ${OPERATOR_WORD} in the foreign vault.\n`,
       );
       await indexVault(
-        resolveSearchConfig({ vault: foreign, configPath: join(configHome, "config.yaml") }),
+        resolveSearchConfig({
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          vault: foreign,
+          configPath: join(configHome, "config.yaml"),
+        }),
         {},
       );
       addRecallSource(join(configHome, "config.yaml"), vault, "peer", foreign);
@@ -265,7 +281,12 @@ describe("brain_search rows at remote reach", () => {
       clearOriginChannel();
     }
     await indexVault(
-      resolveSearchConfig({ vault, configPath: join(configHome, "config.yaml") }),
+      resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault,
+        configPath: join(configHome, "config.yaml"),
+      }),
       {},
     );
     const local = await search(mutated, TRANSPORT_REACH.local);

@@ -26,6 +26,7 @@ import { SearchError } from "../../../src/core/search/types.ts";
 import type { BrainSearchResult, ResolvedRerankConfig } from "../../../src/core/search/types.ts";
 import { FAKE_PROVIDER_KEY } from "../../helpers/fake-credentials.ts";
 import { startFakeHttp, type FakeHttp } from "../../helpers/fake-http.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 
 const SHORT_TIMEOUT_MS = 50;
 const SLOW_ANSWER_MS = 400;
@@ -71,6 +72,7 @@ async function runAgainst(
 ): Promise<ReadonlyArray<RerankTelemetryEvent>> {
   const events: RerankTelemetryEvent[] = [];
   const out = await applyCrossEncoderRerank(RESULTS, "q", enabledConfig(baseUrl), {
+    protectToOwner: restrictToOwner,
     onTelemetry: (e) => events.push(e),
     ...(timeoutMs !== undefined ? { timeoutMs } : {}),
   });
@@ -394,6 +396,7 @@ describe("failures outside the cross-encoder", () => {
   async function eventsFor(provider: RerankProvider): Promise<RerankTelemetryEvent[]> {
     const events: RerankTelemetryEvent[] = [];
     const out = await applyCrossEncoderRerank(RESULTS, "q", cfg, {
+      protectToOwner: restrictToOwner,
       provider,
       onTelemetry: (e) => events.push(e),
     });
@@ -435,6 +438,7 @@ describe("failures outside the cross-encoder", () => {
   test("a success event carries no category", async () => {
     const events: RerankTelemetryEvent[] = [];
     await applyCrossEncoderRerank(RESULTS, "q", cfg, {
+      protectToOwner: restrictToOwner,
       provider: { name: "ok", model: "ok-1", rerank: async (_q, docs) => docs.map(() => 1) },
       onTelemetry: (e) => events.push(e),
     });

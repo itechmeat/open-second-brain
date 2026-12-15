@@ -26,6 +26,8 @@ import { bootstrapBrain } from "../../src/core/brain/init.ts";
 import { captureSessionLifecycleEvent } from "../../src/core/brain/session-lifecycle.ts";
 import { homeEnv } from "../helpers/platform.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -123,6 +125,8 @@ describe("SubagentStop capture", () => {
         agent_id: AGENT_ID,
       },
       {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: "claude-vps-agent",
@@ -141,6 +145,8 @@ describe("SubagentStop capture", () => {
       vault,
       { hook_event_name: "Stop", session_id: "delegation-session" },
       {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: "claude-vps-agent",
@@ -170,6 +176,8 @@ describe("tool_response — carried, not dropped", () => {
         tool_response: { is_error: true, content: "write refused" },
       },
       {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: "claude-vps-agent",
@@ -197,6 +205,8 @@ describe("tool_response — carried, not dropped", () => {
         tool_response: { is_error: false },
       },
       {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: "claude-vps-agent",
@@ -219,6 +229,8 @@ describe("tool_response — carried, not dropped", () => {
         tool_input: { ...feedback, topic: "tool-response-quiet" },
       },
       {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: "claude-vps-agent",

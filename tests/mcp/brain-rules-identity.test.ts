@@ -12,6 +12,7 @@ import { toolBrainFeedback } from "../../src/mcp/brain/feedback-tool.ts";
 import { MCPError } from "../../src/mcp/protocol.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 let env: StoreEnv;
 
@@ -22,6 +23,7 @@ afterEach(() => env.cleanup());
 
 function ctx(server: string): ServerContext {
   return {
+    protectToOwner: restrictToOwner,
     vault: env.vault,
     vaultOrNull: env.vault,
     configPath: env.configPath,

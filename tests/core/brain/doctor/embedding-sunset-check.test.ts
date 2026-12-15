@@ -13,6 +13,9 @@
  * vendor would be inferring it from a URL.
  */
 
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -84,7 +87,14 @@ function run(survey: EmbeddingSunsetSurvey, now: Date = NOW): RunResult {
   const issues: DoctorIssue[] = [];
   const uncertain: DoctorUncertainEntry[] = [];
   makeEmbeddingSunsetCheck(survey).run(
-    { vault, now, configPath } as unknown as DoctorCheckContext,
+    {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      vault,
+      now,
+      configPath,
+    } as unknown as DoctorCheckContext,
     { issues, uncertain },
   );
   return { issues, uncertain };
@@ -145,7 +155,14 @@ describe("the SHIPPED survey reaches the warning, with no fixture", () => {
     const uncertain: DoctorUncertainEntry[] = [];
     // `makeEmbeddingSunsetCheck()` with no argument: the real table.
     makeEmbeddingSunsetCheck().run(
-      { vault, now: NOW, configPath } as unknown as DoctorCheckContext,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        vault,
+        now: NOW,
+        configPath,
+      } as unknown as DoctorCheckContext,
       {
         issues,
         uncertain,
@@ -246,6 +263,9 @@ describe("an operator declaration layers over the survey, end to end", () => {
     const uncertain: DoctorUncertainEntry[] = [];
     makeEmbeddingSunsetCheck(survey).run(
       {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         vault,
         now,
         configPath,

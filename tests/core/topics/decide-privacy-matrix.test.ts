@@ -54,6 +54,8 @@ import { claimSettled, claimViewWriter, readViewWriter } from "../../../src/core
 import { FAKE_DECISION_KEY } from "../../helpers/fake-credentials.ts";
 import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";
 import { makeMachines, type Machines } from "../view/fixtures/machines.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 /** The word every private input carries; no shared record may. */
 const MARKER = "Halcyon";
@@ -560,6 +562,8 @@ describe("the partition of every record a dream-time use writes", () => {
             clock: still,
           });
           await runDecisionExecutor(queue, {
+            platformDirsEnv: processDirsEnv(),
+            protectToOwner: restrictToOwner,
             until: Number.POSITIVE_INFINITY,
             clock: still,
             provider: fake,

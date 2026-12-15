@@ -17,7 +17,7 @@
  *     short reports `timeout`.
  */
 
-import { parseRetryAfterMs } from "../search/embeddings/http-util.ts";
+import { parseRetryAfterMs } from "../egress/http-endpoint.ts";
 import { DecisionProviderError, type DecideOptions } from "./contract.ts";
 
 /** Largest reply body accepted, in bytes. A real reply is a few KiB. */

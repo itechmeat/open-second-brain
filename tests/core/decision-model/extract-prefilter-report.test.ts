@@ -39,6 +39,8 @@ import {
   activeDecisionConfig,
   FakeDecisionProvider,
 } from "../../helpers/fake-decision-provider.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 const SESSION = "sess-report";
 let vault: string;
@@ -147,6 +149,8 @@ describe("report", () => {
       },
     });
     await planExtractSignalsPrefiltered(vault, SESSION, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       now: new Date(at),
       decisionModel: config("shadow"),
       provider,

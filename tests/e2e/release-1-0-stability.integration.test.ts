@@ -32,6 +32,9 @@ import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { makeConfig } from "../helpers/search-fixtures.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../src/core/search/attestation-index-stamp.ts";
 
 let tmp: string;
 let vault: string;
@@ -115,6 +118,9 @@ test("the 1.0.0 composition holds end to end", async () => {
     "# Playbook\n\nEvery morning call brain_digest first.\n",
   );
   const doctorWarnings = runDoctor(vault, {
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    readIndexStamp: attestationIndexStamp,
     configPath: defaultConfigPath(),
     env: process.env,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

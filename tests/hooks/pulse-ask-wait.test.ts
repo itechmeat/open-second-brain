@@ -47,6 +47,7 @@ import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 import { acquireDirLock, STORE_LOCK_STALE_MS } from "../../src/core/store/local-lock.ts";
 import { PULSE_REFRESH_LOCK, PULSE_STATE_DIR } from "../../src/core/pulse/constants.ts";
 import { LOCK_WAIT_BUDGET_ENV } from "../../src/core/brain/sync-lockfile.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 const KEY_VAR = "O2B_TEST_PULSE_ASK_KEY";
 const HOST_SESSION = "host-session-of-the-check";
@@ -922,6 +923,7 @@ describe("the vault's opt-out and a provider that outlives its budget", () => {
       });
       const started = performance.now();
       const verdict = await askVerdict.runAskVerdict(cfg, {
+        protectToOwner: restrictToOwner,
         closing: "Waiting for your word.",
         prompt: null,
         remainingMs: 300,
@@ -955,7 +957,11 @@ describe("a stored key", () => {
       const dir = mkTemp("o2b-ask-key-");
       const vault = join(dir, "vault");
       mkdirSync(join(vault, "Brain"), { recursive: true });
-      setSecret(vault, { name: "ask_key", value: STORED, agent: "tester", now: new Date() });
+      setSecret(
+        vault,
+        { name: "ask_key", value: STORED, agent: "tester", now: new Date() },
+        restrictToOwner,
+      );
       const config = join(dir, "machine-config.yaml");
       writeFileSync(
         config,

@@ -31,6 +31,8 @@ import { parsePreference, parsePreferenceMeta } from "../../preference.ts";
 import type { BrainPreference } from "../../types.ts";
 import { hygieneFindingId } from "./id.ts";
 import type { HygieneDetectorContext, HygieneFinding } from "../types.ts";
+import type { OwnerProtection } from "../../secrets/owner-protection.ts";
+import type { PlatformDirsEnv } from "../../../paths/index.ts";
 
 /** Cosine-similarity threshold for the embedding layer (upstream default). */
 export const DEDUP_EMBEDDING_THRESHOLD = 0.97;
@@ -47,6 +49,8 @@ const DEDUP_CANDIDATE_CAP = 200;
 export type DedupMethod = "embedding" | "lexical";
 
 export interface SemanticDedupOptions {
+  readonly protectToOwner: OwnerProtection;
+  readonly platformDirsEnv: PlatformDirsEnv;
   /**
    * Embedding provider override. `undefined` resolves the vault's
    * configured provider; `null` (or an unusable provider) falls back
@@ -127,9 +131,13 @@ function cosine(a: ReadonlyArray<number>, b: ReadonlyArray<number>): number {
   return dot / (Math.sqrt(normA) * Math.sqrt(normB));
 }
 
-function resolveConfiguredProvider(vault: string): EmbeddingProvider | null {
+function resolveConfiguredProvider(
+  vault: string,
+  protectToOwner: OwnerProtection,
+  platformDirsEnv: PlatformDirsEnv,
+): EmbeddingProvider | null {
   try {
-    const config = resolveSearchConfig({ vault });
+    const config = resolveSearchConfig({ vault, protectToOwner, platformDirsEnv });
     // The consent travels with the configuration that would spend it:
     // this semantic configuration was resolved env-only (no config path),
     // so the consent reads the same source instead of whatever file the
@@ -150,9 +158,12 @@ function resolveConfiguredProvider(vault: string): EmbeddingProvider | null {
  */
 export async function detectSemanticDedup(
   vault: string,
-  opts: SemanticDedupOptions = {},
+  opts: SemanticDedupOptions,
 ): Promise<SemanticDedupResult> {
-  const provider = opts.provider === undefined ? resolveConfiguredProvider(vault) : opts.provider;
+  const provider =
+    opts.provider === undefined
+      ? resolveConfiguredProvider(vault, opts.protectToOwner, opts.platformDirsEnv)
+      : opts.provider;
   const lexical = (): SemanticDedupResult =>
     Object.freeze({
       method: "lexical" as const,

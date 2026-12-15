@@ -3,6 +3,7 @@ import { captureReportDelta, renderReportDelta } from "../../../core/brain/repor
 import { isoDate } from "../../../core/brain/time.ts";
 import { renderDigest, type RenderDigestOptions } from "../../../core/brain/digest.ts";
 import { brainVerbContext, fail, parse, parseOptionalIsoDate } from "../helpers.ts";
+import { storePagesIn } from "../../../core/brain/memory-pages.ts";
 
 export function parseWindow(raw: string): number {
   const m = /^(\d+)(?:d)?$/.exec(raw);
@@ -43,6 +44,7 @@ export async function cmdBrainDigest(argv: string[]): Promise<number> {
     sinceDate = new Date(until.getTime() - windowDays * 24 * 60 * 60 * 1000);
   }
   const opts: RenderDigestOptions = {
+    storePagesIn,
     ...(sinceDate ? { since: sinceDate } : {}),
     ...(untilDate ? { until: untilDate } : {}),
     format: flags["json"] ? "json" : "markdown",

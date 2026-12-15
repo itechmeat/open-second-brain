@@ -25,6 +25,7 @@ import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { MCPServer } from "../../src/mcp/index.ts";
 import { readableAtContextReach } from "../../src/mcp/brain/reach-readable.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 const SECRET_REL = "Notes/secret.md";
 const PRIVATE_BODY =
@@ -182,6 +183,7 @@ function armRollup(vault: string): void {
 async function dreamCandidates(dropSecret: boolean, reach?: "local"): Promise<string> {
   const fx = await fixture([], dropSecret, armRollup);
   const ctx = {
+    protectToOwner: restrictToOwner,
     vault: fx.vault,
     configPath: fx.configPath,
     repoRoot: null,

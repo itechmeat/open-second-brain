@@ -67,6 +67,8 @@ import { indexVault } from "./indexer.ts";
 import { LAST_FULL_INDEX_AT_STATE_KEY, LAST_INDEXED_AT_STATE_KEY, Store } from "./store.ts";
 import { SearchError, type ResolvedSearchConfig } from "./types.ts";
 import { walkVault } from "./walker.ts";
+import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 
 /**
  * The counting rule that produced a number, recorded beside it. Bump
@@ -190,8 +192,13 @@ function unmeasurable(
  * Ignore rules still come from the subject's own `Brain/_brain.yaml`,
  * which is part of the subject and therefore part of the measurement.
  */
-export function ratchetSearchConfig(vault: string, dbPath: string): ResolvedSearchConfig {
-  const base = resolveSearchConfig({ vault });
+export function ratchetSearchConfig(
+  vault: string,
+  dbPath: string,
+  protectToOwner: OwnerProtection,
+  platformDirsEnv: PlatformDirsEnv,
+): ResolvedSearchConfig {
+  const base = resolveSearchConfig({ vault, protectToOwner, platformDirsEnv });
   return Object.freeze({
     ...base,
     dbPath,
@@ -266,7 +273,11 @@ function countWalkedFiles(config: ResolvedSearchConfig): number {
  * state from the comparison, which is what makes two runs over an
  * unchanged subject agree.
  */
-export async function measureVault(vaultDir: string): Promise<LinkRatchetMeasurement> {
+export async function measureVault(
+  vaultDir: string,
+  protectToOwner: OwnerProtection,
+  platformDirsEnv: PlatformDirsEnv,
+): Promise<LinkRatchetMeasurement> {
   try {
     if (!statSync(vaultDir).isDirectory()) {
       return unmeasurable("subject-missing", `not a directory: ${vaultDir}`);
@@ -279,7 +290,12 @@ export async function measureVault(vaultDir: string): Promise<LinkRatchetMeasure
   try {
     const copy = join(work, "vault");
     cpSync(vaultDir, copy, { recursive: true });
-    const config = ratchetSearchConfig(copy, join(work, "index.sqlite"));
+    const config = ratchetSearchConfig(
+      copy,
+      join(work, "index.sqlite"),
+      protectToOwner,
+      platformDirsEnv,
+    );
     const stats = await indexVault(config, { force: true });
     if (stats.unchanged !== 0 || stats.deleted !== 0) {
       return unmeasurable(

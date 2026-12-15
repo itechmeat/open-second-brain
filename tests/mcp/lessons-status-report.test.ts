@@ -28,6 +28,7 @@ import { resetVaultIdentityPins } from "../../src/core/brain/vault-identity.ts";
 import { RULES_BLOCK_ID } from "../../src/core/install/rules-block.ts";
 import { buildToolTable, findTool } from "../../src/mcp/tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 const PRINCIPLE = "Always run the full test suite before merging";
 
@@ -45,7 +46,7 @@ beforeEach(() => {
   const configPath = join(tmp, "config.yaml");
   writeFileSync(configPath, `vault: ${vault}\nagent_name: t\n`);
   bootstrapBrain(vault, { configPath });
-  ctx = { vault, configPath, repoRoot: null };
+  ctx = { protectToOwner: restrictToOwner, vault, configPath, repoRoot: null };
 });
 
 afterEach(() => {

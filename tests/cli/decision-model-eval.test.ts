@@ -32,6 +32,8 @@ import { FAKE_DECISION_KEY } from "../helpers/fake-credentials.ts";
 import { startFakeSystemOne, type FakeSystemOne } from "../helpers/fake-decision-provider.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -246,6 +248,8 @@ describe("o2b decision-model eval", () => {
 
     // The doctor probe names the measured state for the active config.
     const verdict = await probeDecisionModel({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       vault,
       config: configPath,
       env: childEnv() as unknown as NodeJS.ProcessEnv,

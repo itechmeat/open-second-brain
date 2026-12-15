@@ -1,10 +1,5 @@
 import { sha256Hex } from "../integrity/digest.ts";
 
-import {
-  ANSWER_QUOTE_VERDICT,
-  isAnswerQuoteVerdict,
-  mergeAnswerQuoteVerdicts,
-} from "./answer-quotes/check.ts";
 import { isContextReceiptTrigger, type ContextReceiptTrigger } from "./context-receipt-trigger.ts";
 import {
   appendContinuityRecord,
@@ -12,8 +7,13 @@ import {
   listContinuityRecords,
 } from "./continuity/store.ts";
 import { CONTINUITY_SESSION_ID_KEY, type ContinuityRecord } from "./continuity/types.ts";
-import type { RecallAdequacyVerdict } from "./recall-adequacy.ts";
 import type { ReachView } from "./reach-view.ts";
+import {
+  ANSWER_QUOTE_VERDICT,
+  isAnswerQuoteVerdict,
+  mergeAnswerQuoteVerdicts,
+  type RecallAdequacyVerdict,
+} from "./receipts/answer-quote-facts.ts";
 
 // The trigger vocabulary lives in `context-receipt-trigger.ts`, a leaf
 // module, and is re-exported here so this module's export surface is

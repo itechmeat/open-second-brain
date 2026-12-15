@@ -48,43 +48,15 @@ import {
 } from "../distill/quote-spans.ts";
 import { QUOTE_SPAN_PREVIEW_MAX_CHARS } from "../distill/quote-verdict.ts";
 import { neutralizeUntrustedText } from "../untrusted-source.ts";
+import { ANSWER_QUOTE_VERDICT, type AnswerQuoteVerdict } from "../receipts/answer-quote-facts.ts";
 
-/** The closed vocabulary of per-span verdicts. */
-export const ANSWER_QUOTE_VERDICT = Object.freeze({
-  /** The span occurs in the evidence the turn had. */
-  verified: "verified",
-  /** The evidence was fully readable, and the span is not in it. */
-  notInNote: "not-in-note",
-  /** The evidence reached context only in part, and the span is not in the part. */
-  sourceTruncated: "source-truncated",
-  /** The note the span is cited against could not be read (or none resolved). */
-  noteUnavailable: "note-unavailable",
-  /** The evidence bytes are not valid UTF-8 text. */
-  notText: "not-text",
-  /**
-   * Per-note presence only (reply-presence receipts, t_f8510c55): no
-   * reply span was ever checked against this note - it was injected into
-   * context and no quoted span of the answer was measured against it.
-   * Never a span verdict: every span gets one of the five above, so a
-   * consumer reading a per-span outcome never sees this member.
-   */
-  absent: "absent",
-} as const);
-
-/** Closed union over {@link ANSWER_QUOTE_VERDICT}. */
-export type AnswerQuoteVerdict = (typeof ANSWER_QUOTE_VERDICT)[keyof typeof ANSWER_QUOTE_VERDICT];
-
-/** Membership list, in verdict-table order. */
-export const ANSWER_QUOTE_VERDICTS: ReadonlyArray<AnswerQuoteVerdict> = Object.freeze(
-  Object.values(ANSWER_QUOTE_VERDICT),
-);
-
-/** Narrow a verdict read back off a payload or an annotation. */
-export function isAnswerQuoteVerdict(value: unknown): value is AnswerQuoteVerdict {
-  return (
-    typeof value === "string" && (ANSWER_QUOTE_VERDICTS as ReadonlyArray<string>).includes(value)
-  );
-}
+export {
+  ANSWER_QUOTE_VERDICT,
+  ANSWER_QUOTE_VERDICTS,
+  type AnswerQuoteVerdict,
+  isAnswerQuoteVerdict,
+  mergeAnswerQuoteVerdicts,
+} from "../receipts/answer-quote-facts.ts";
 
 /**
  * What the turn had behind one candidate note. `truncated` marks evidence
@@ -181,35 +153,4 @@ export function checkAnswerQuotes(input: AnswerQuoteCheckInput): AnswerQuoteChec
   });
   const verified = outcomes.filter((o) => o.verdict === ANSWER_QUOTE_VERDICT.verified).length;
   return { outcomes, verified, unverified: outcomes.length - verified };
-}
-
-/**
- * Merge the per-candidate verdicts of one span checked against several
- * evidence bodies (the no-citation case: every note the running phases'
- * ledger says entered context). The ladder is pinned:
- *
- *   1. a hit anywhere verifies - the evidence the turn had supports the
- *      span, however the other candidates answered;
- *   2. no candidates at all is `note-unavailable` - nothing to check
- *      against is a finding, not an all-clear;
- *   3. otherwise degradation outranks a readable miss, and the partial
- *      evidence outranks the absent: `source-truncated`, then
- *      `not-text`, then `note-unavailable`;
- *   4. readable misses only are `not-in-note`.
- */
-export function mergeAnswerQuoteVerdicts(
-  verdicts: ReadonlyArray<AnswerQuoteVerdict>,
-): AnswerQuoteVerdict {
-  if (verdicts.includes(ANSWER_QUOTE_VERDICT.verified)) return ANSWER_QUOTE_VERDICT.verified;
-  const partial = verdicts.filter((verdict) => verdict !== ANSWER_QUOTE_VERDICT.notInNote);
-  if (partial.length === 0) {
-    return verdicts.length === 0
-      ? ANSWER_QUOTE_VERDICT.noteUnavailable
-      : ANSWER_QUOTE_VERDICT.notInNote;
-  }
-  if (partial.includes(ANSWER_QUOTE_VERDICT.sourceTruncated)) {
-    return ANSWER_QUOTE_VERDICT.sourceTruncated;
-  }
-  if (partial.includes(ANSWER_QUOTE_VERDICT.notText)) return ANSWER_QUOTE_VERDICT.notText;
-  return ANSWER_QUOTE_VERDICT.noteUnavailable;
 }

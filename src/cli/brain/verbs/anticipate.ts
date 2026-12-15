@@ -15,6 +15,8 @@ import {
 } from "../../../core/brain/anticipatory-cache.ts";
 import { loadBrainConfig } from "../../../core/brain/policy.ts";
 import { brainVerbContext, fail, parse } from "../helpers.ts";
+import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
 
 export async function cmdBrainAnticipate(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {
@@ -43,6 +45,8 @@ export async function cmdBrainAnticipate(argv: string[]): Promise<number> {
   if (flags["refresh"]) {
     const signal = flags["signal"] as string | undefined;
     refreshAnticipatoryCache(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       sessionId,
       ...(signal !== undefined && signal.trim() !== "" ? { signalText: signal } : {}),
       now,
@@ -58,6 +62,8 @@ export async function cmdBrainAnticipate(argv: string[]): Promise<number> {
   let result;
   try {
     result = readAnticipatoryContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       sessionId,
       now,
       ...(ttlSeconds !== undefined ? { ttlSeconds } : {}),

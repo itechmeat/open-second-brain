@@ -133,6 +133,9 @@ import {
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import { useUnshardedLegacyLog } from "../../helpers/device-id.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 // The legacy day log and ledgers are read under their un-sharded names.
 useUnshardedLegacyLog();
@@ -293,7 +296,7 @@ const RESOLVER_BINDINGS: ReadonlyArray<readonly [StateSurfaceId, (vault: string)
       // config loader rather than to the resolver that owns its path.
       (v) => dirname(sessionFocusPath({ vault: v, dbPath: "" } as ResolvedSearchConfig, "scope")),
     ],
-    ["secret_custody", (v) => secretsDir(v)],
+    ["secret_custody", (v) => secretsDir(v, restrictToOwner)],
     ["ingest_content_manifest", (v) => ingestManifestPath(v)],
     ["ingest_checkpoints", (v) => dirname(checkpointPath(v, "0f1e2d3c"))],
     ["session_import_checkpoints", (v) => dirname(sessionCheckpointPath(v, "0f1e2d3c"))],
@@ -485,9 +488,14 @@ const DRIVEN_BINDINGS: ReadonlyArray<DrivenBinding> = Object.freeze([
     drive: (vault) =>
       writeAttestationRecord(
         vault,
-        buildAttestationRecord(vault, collectAttestationManifest(vault), {
-          now: new Date("2026-08-16T10:00:00Z"),
-        }),
+        buildAttestationRecord(
+          vault,
+          collectAttestationManifest(vault, { readIndexStamp: attestationIndexStamp }),
+          {
+            now: new Date("2026-08-16T10:00:00Z"),
+          },
+        ),
+        { platformDirsEnv: processDirsEnv() },
       ).path,
     artifact: (derived) => derived,
   },
@@ -496,7 +504,7 @@ const DRIVEN_BINDINGS: ReadonlyArray<DrivenBinding> = Object.freeze([
     // row declares the directory both halves live in.
     id: STATE_SURFACE_ID.attestationKeys,
     drive: (vault) => {
-      generateAttestationKeypair(vault);
+      generateAttestationKeypair(vault, { protectToOwner: restrictToOwner });
       return null;
     },
     artifact: (derived) => derived,

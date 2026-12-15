@@ -23,6 +23,8 @@ import { nextCommandField } from "../../../core/brain/next-step.ts";
 import { emitNextStep } from "../../advisory-rail.ts";
 import { brainVerbContext, fail, ok, okJson, parse } from "../helpers.ts";
 import { CLI_TRANSPORT_REACH } from "../../transport-reach.ts";
+import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
 
 const USAGE =
   "usage: o2b brain tune run --dataset <path> [--k N] | status | reset  [--vault <path>] [--json]";
@@ -50,7 +52,12 @@ export async function cmdBrainTune(argv: string[]): Promise<number> {
   try {
     if (action === "status") {
       const tuned = loadTunedParameters(vault);
-      const searchConfig = resolveSearchConfig({ vault, configPath: config ?? undefined });
+      const searchConfig = resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault,
+        configPath: config ?? undefined,
+      });
       if (asJson) {
         okJson({
           enabled: searchConfig.recall.selfTuningEnabled,
@@ -97,7 +104,12 @@ export async function cmdBrainTune(argv: string[]): Promise<number> {
       return 2;
     }
     const dataset = parseRecallBenchmarkDataset(raw);
-    const searchConfig = resolveSearchConfig({ vault, configPath: config ?? undefined });
+    const searchConfig = resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath: config ?? undefined,
+    });
     const now = new Date();
     const report = await tuneRecall(searchConfig, dataset, {
       transportReach: CLI_TRANSPORT_REACH,

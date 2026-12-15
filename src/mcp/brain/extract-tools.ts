@@ -31,6 +31,8 @@ import { contextReach, type ServerContext, type ToolDefinition } from "../tool-c
 import { wrapToolErrors } from "./shared.ts";
 import { toolPath } from "./device-path.ts";
 import { callerEnv } from "../../core/runtime/connection-context.ts";
+import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../core/platform-dirs.ts";
 
 const TOOL = "brain_extract_signals";
 
@@ -52,12 +54,19 @@ async function toolBrainExtractSignals(
     // Absent `items` is the plan phase. An empty array is NOT: it is an
     // answer claiming the session states nothing, and it goes through the
     // validators like any other so the caller gets one contract.
-    const decisionModel = resolveExtractPrefilterConfig(ctx.vault, ctx.configPath ?? undefined);
+    const decisionModel = resolveExtractPrefilterConfig(
+      ctx.vault,
+      ctx.configPath ?? undefined,
+      ctx.protectToOwner,
+      processDirsEnv(),
+    );
     // Below local reach a store failure is named without its raised
     // message, which carries the absolute host path.
     const closeHostErrors = contextReach(ctx) !== TRANSPORT_REACH.local;
     if (args["items"] === undefined) {
       const plan = await planExtractSignalsPrefiltered(ctx.vault, session, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         now: new Date(),
         decisionModel,
         tokenImpactEnabled:

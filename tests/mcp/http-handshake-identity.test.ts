@@ -27,6 +27,8 @@ import { JSONRPC_VERSION, PROTOCOL_VERSION } from "../../src/mcp/protocol.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
 import { plantAgentToken } from "../helpers/mcp-tokens.ts";
 import { MCP_ASSEMBLY } from "../../src/mcp/server.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { defaultConfigPath } from "../../src/core/config.ts";
 
 const CONFIG_AGENT = "operator";
 const TOKEN_AGENT = "bob";
@@ -109,7 +111,13 @@ function namedAgent(instructions: string): string | null {
 
 describe.each([TOOL_SCOPE.full, TOOL_SCOPE.writer])("the %s scope handshake", (scope) => {
   test("a token's initialize names the token's agent, the rest of the text unchanged", async () => {
-    const { tokenMaterial } = mintAgentToken(vault, "mcp_token_bob", TOKEN_AGENT);
+    const { tokenMaterial } = mintAgentToken(
+      vault,
+      "mcp_token_bob",
+      TOKEN_AGENT,
+      defaultConfigPath(),
+      restrictToOwner,
+    );
     await start(scope);
     const anonymous = await httpInstructions();
     const token = await httpInstructions(tokenMaterial);
@@ -122,7 +130,7 @@ describe.each([TOOL_SCOPE.full, TOOL_SCOPE.writer])("the %s scope handshake", (s
   });
 
   test("the shared key, no credential and stdio all keep the config identity, byte for byte", async () => {
-    mintAgentToken(vault, "mcp_token_bob", TOKEN_AGENT);
+    mintAgentToken(vault, "mcp_token_bob", TOKEN_AGENT, defaultConfigPath(), restrictToOwner);
     await start(scope, SHARED_KEY);
     const sharedKey = await httpInstructions(SHARED_KEY);
     await handle!.close();
@@ -139,7 +147,13 @@ describe.each([TOOL_SCOPE.full, TOOL_SCOPE.writer])("the %s scope handshake", (s
 
 describe("a token client logs under the name its handshake gave", () => {
   test("a write tool call of the token is attributed to the handshake's agent", async () => {
-    const { tokenMaterial } = mintAgentToken(vault, "mcp_token_bob", TOKEN_AGENT);
+    const { tokenMaterial } = mintAgentToken(
+      vault,
+      "mcp_token_bob",
+      TOKEN_AGENT,
+      defaultConfigPath(),
+      restrictToOwner,
+    );
     await start(TOOL_SCOPE.writer);
     const told = namedAgent(await httpInstructions(tokenMaterial));
     const body = await postJson(

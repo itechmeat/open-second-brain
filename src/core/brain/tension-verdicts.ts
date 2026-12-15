@@ -141,7 +141,7 @@ function side(
 export async function verifyTensions(
   vault: string,
   records: ReadonlyArray<TensionRecord>,
-  opts: AdvisoryDecisionOptions = {},
+  opts: AdvisoryDecisionOptions,
 ): Promise<TensionVerifyResult> {
   const cfg = advisoryDecisionConfig(vault, opts);
   if (!advisoryUseActive(cfg, "tension")) {
@@ -186,6 +186,7 @@ export async function verifyTensions(
     },
     {
       config: cfg,
+      protectToOwner: opts.protectToOwner,
       ...(opts.provider !== undefined ? { provider: opts.provider } : {}),
       ...(opts.env !== undefined ? { env: opts.env } : {}),
     },

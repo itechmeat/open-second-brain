@@ -26,6 +26,7 @@ import { appendLogEvent } from "../../../src/core/brain/log.ts";
 import { vaultDelta } from "../../../src/core/discipline/vault-delta.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { switchDevice } from "./store-only/fixtures.ts";
+import { storePagesIn } from "../../../src/core/brain/memory-pages.ts";
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -120,7 +121,7 @@ test("the token footprint counts the store's log, not files left under Brain/", 
     body: { text: "a note", agent: "@t" },
   });
   writeFileSync(join(env.vault, "Brain", "leftover.md"), "a leftover page\n".repeat(50));
-  const report = computeTokenFootprint(env.vault);
+  const report = computeTokenFootprint(env.vault, { storePagesIn });
   const log = report.byCategory.find((c) => c.name === "log");
   expect(log?.files ?? 0).toBeGreaterThan(0);
   expect(report.byCategory.find((c) => c.name === "other")).toBeUndefined();

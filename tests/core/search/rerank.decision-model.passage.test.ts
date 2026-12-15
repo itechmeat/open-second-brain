@@ -26,6 +26,8 @@ import {
   type FakeSystemOne,
 } from "../../helpers/fake-decision-provider.ts";
 import { createTempVault, writeMd } from "../../helpers/search-fixtures.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -91,6 +93,7 @@ describe("passage fields", () => {
     const longTitle = "T".repeat(400);
     const results = [result(0, { title: longTitle }), result(1)];
     await applyCrossEncoderRerank(results, "q", config("enforce"), {
+      protectToOwner: restrictToOwner,
       decisionProvider: provider,
       resolveVisibility: PUBLIC,
       resolvePrivateRegions: NO_REGIONS,
@@ -111,6 +114,7 @@ describe("passage fields", () => {
     const provider = new FakeDecisionProvider();
     const results = [result(0, { title: "codename bluebird" }), result(1)];
     const out = await applyCrossEncoderRerank(results, "q", config("enforce"), {
+      protectToOwner: restrictToOwner,
       decisionProvider: provider,
       resolveVisibility: PUBLIC,
       resolvePrivateRegions: (path) =>
@@ -125,6 +129,7 @@ describe("passage fields", () => {
     const provider = new FakeDecisionProvider();
     const results = [result(0, { title: "Hidden plans" }), result(1)];
     await applyCrossEncoderRerank(results, "q", config("enforce"), {
+      protectToOwner: restrictToOwner,
       decisionProvider: provider,
       resolveVisibility: (path) => (path === "note-0.md" ? ["private"] : []),
       resolvePrivateRegions: NO_REGIONS,
@@ -149,6 +154,7 @@ describe("frontmatter-only chunks", () => {
       result(2, { content: "---\ncontent of note 2" }),
     ];
     const out = await applyCrossEncoderRerank(results, "q", config("enforce", vault), {
+      protectToOwner: restrictToOwner,
       decisionProvider: provider,
       resolveVisibility: PUBLIC,
       resolvePrivateRegions: NO_REGIONS,
@@ -169,6 +175,7 @@ describe("injection questions", () => {
     const vault = tempVault();
     const provider = new FakeDecisionProvider();
     await applyCrossEncoderRerank([result(0), result(1)], "q", config("shadow", vault), {
+      protectToOwner: restrictToOwner,
       decisionProvider: provider,
       resolveVisibility: PUBLIC,
       resolvePrivateRegions: NO_REGIONS,
@@ -182,6 +189,7 @@ describe("injection questions", () => {
       answer: (id) => (id === "inj_1" ? 0.95 : undefined),
     });
     const out = await applyCrossEncoderRerank([result(0), result(1)], "q", config("enforce"), {
+      protectToOwner: restrictToOwner,
       decisionProvider: provider,
       resolveVisibility: PUBLIC,
       resolvePrivateRegions: NO_REGIONS,
@@ -242,7 +250,13 @@ describe("through search", () => {
         'decision_model_uses: "rerank:shadow"',
       ].join("\n") + "\n",
     );
-    const cfg = resolveSearchConfig({ vault, configPath, overrides: { dbPath } });
+    const cfg = resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath,
+      overrides: { dbPath },
+    });
     await indexVault(cfg);
     server.setReply((req) => ({ json: answerAll(req, () => 0.5) }));
     const out = await search(cfg, { query: "heron", limit: 10 });

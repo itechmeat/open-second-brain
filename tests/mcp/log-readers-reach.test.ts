@@ -32,6 +32,8 @@ import {
   RETIRED_SLUG,
   SHARED_SLUG,
 } from "../helpers/reach-log-fixture.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 /** Relative ages ("1h ago") and durations, which tick between the two builds. */
 const AGE_RE = /\b\d+(?:ms|s|m|h|d)\b/g;
@@ -84,9 +86,17 @@ async function abRow(
 }
 
 async function indexed(f: Fixture): Promise<void> {
-  await indexVault(resolveSearchConfig({ vault: f.vault, configPath: f.configPath }), {
-    force: true,
-  });
+  await indexVault(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault: f.vault,
+      configPath: f.configPath,
+    }),
+    {
+      force: true,
+    },
+  );
 }
 
 /** The page paths a search answer names, sorted (scores depend on the corpus). */

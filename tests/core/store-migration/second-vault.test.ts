@@ -55,6 +55,9 @@ import {
 import { runStateOf } from "./fixtures/run-state.ts";
 import { moveNeverHeld } from "../../helpers/held-partitions.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 const FAST = { settleMs: 0 } as const;
 const DENY_ALL = "version: 1\ndefault_action: deny\n";
@@ -232,6 +235,9 @@ describe("operator settings of vault B", () => {
     const out: DoctorFindings = { issues: [], uncertain: [] };
     permissionsLegacyOnlyCheck.run(
       {
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        protectToOwner: restrictToOwner,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         vault: vaultB,
         now: new Date("2026-11-08T12:00:00Z"),

@@ -205,7 +205,7 @@ function resolveProbeProvider(
         model: config.rerank.model,
         envKey: config.rerank.envKey,
         apiKey: config.rerank.apiKey,
-        env: deps.env,
+        ...(deps.env !== undefined ? { env: deps.env } : {}),
         ...(config.rerank.allowInsecureHttp === true ? { allowInsecureHttp: true } : {}),
       },
       "search_rerank",

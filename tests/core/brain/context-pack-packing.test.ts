@@ -51,6 +51,8 @@ import {
 import { RECALL_CHANNEL, listRecallTelemetry } from "../../../src/core/brain/recall-telemetry.ts";
 import { isPackingPolicy } from "../../../src/core/brain/recall-budget.ts";
 import { brainConfigPath } from "../../../src/core/brain/paths.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 let vault: string;
 
@@ -131,7 +133,11 @@ function packingOf(report: ContextPackReport): PackingShape {
 describe("context pack packing policy", () => {
   test("an absent packingPolicy keeps the unified comparator pack byte-identical", () => {
     writeMixedVault();
-    const r = packContext(vault, { maxTokens: 10_000 });
+    const r = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      maxTokens: 10_000,
+    });
     // Unified order: tier first, recency inside the tier - the retired
     // core page sits between the two preferences exactly as before any
     // partition existed, and no packing key exists at all.
@@ -142,8 +148,17 @@ describe("context pack packing policy", () => {
 
   test("facts_first lets the facts lane claim first and the report carries both spends", () => {
     writeMixedVault();
-    const unified = packContext(vault, { maxTokens: 10_000 });
-    const r = packContext(vault, { maxTokens: 10_000, packingPolicy: "facts_first" });
+    const unified = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      maxTokens: 10_000,
+    });
+    const r = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      maxTokens: 10_000,
+      packingPolicy: "facts_first",
+    });
     // Same population, different order: the preference lane emits as a
     // block before the retired page, which the unified order slotted by
     // tier alone.
@@ -167,9 +182,18 @@ describe("context pack packing policy", () => {
 
   test("retired_first hands the first claim to the retired pages lane", () => {
     writeMixedVault();
-    const unified = packContext(vault, { maxTokens: 10_000 });
+    const unified = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      maxTokens: 10_000,
+    });
     const retTokens = tokensOf(unified, "ret-old");
-    const r = packContext(vault, { maxTokens: retTokens, packingPolicy: "retired_first" });
+    const r = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      maxTokens: retTokens,
+      packingPolicy: "retired_first",
+    });
     expect(r.items.map((i) => i.id)).toEqual(["ret-old"]);
     expect(r.skipped.map((s) => s.reason)).toEqual(["over-budget", "over-budget"]);
     const packing = packingOf(r);
@@ -182,9 +206,18 @@ describe("context pack packing policy", () => {
 
   test("facts_first on a tight budget spends it on the facts lane", () => {
     writeMixedVault();
-    const unified = packContext(vault, { maxTokens: 10_000 });
+    const unified = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      maxTokens: 10_000,
+    });
     const factsDemand = tokensOf(unified, "pref-alpha") + tokensOf(unified, "pref-beta");
-    const r = packContext(vault, { maxTokens: factsDemand, packingPolicy: "facts_first" });
+    const r = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      maxTokens: factsDemand,
+      packingPolicy: "facts_first",
+    });
     expect(r.items.map((i) => i.id)).toEqual(["pref-alpha", "pref-beta"]);
     expect(r.skipped.map((s) => s.reason)).toEqual(["over-budget"]);
     const packing = packingOf(r);
@@ -252,9 +285,16 @@ describe("context pack packing policy", () => {
         "body",
       ].join("\n"),
     );
-    const unified = packContext(vault, { maxTokens: 10_000, query: "needle" });
+    const unified = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      maxTokens: 10_000,
+      query: "needle",
+    });
     const needleTokens = tokensOf(unified, "pref-a");
     const r = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       maxTokens: needleTokens,
       packingPolicy: "facts_first",
       query: "needle",
@@ -273,6 +313,8 @@ describe("context pack packing policy", () => {
     let caught: unknown = null;
     try {
       packContext(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         maxTokens: 10_000,
         packingPolicy: "facts_first",
         receipt: { trigger: "context_pack", host: "packing-test" },
@@ -290,9 +332,14 @@ describe("context pack packing policy", () => {
 
   test("the refusal names the empty lane whichever lane it is", () => {
     writeRetired("old", { tier: "core", created_at: "2026-01-01T00:00:00Z" });
-    expect(() => packContext(vault, { maxTokens: 10_000, packingPolicy: "retired_first" })).toThrow(
-      /facts lane is empty/,
-    );
+    expect(() =>
+      packContext(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+        packingPolicy: "retired_first",
+      }),
+    ).toThrow(/facts lane is empty/);
   });
 
   test("a named policy on a zero budget is refused by name, not answered with zeroed accounting", () => {
@@ -300,16 +347,30 @@ describe("context pack packing policy", () => {
     // A zeroed `packing` object would answer a policy the caller named
     // with a delivery that never happened - the same silent no-op the
     // empty-lane refusal exists for.
-    expect(() => packContext(vault, { maxTokens: 0, packingPolicy: "facts_first" })).toThrow(
-      ContextPackPackingLaneEmptyError,
-    );
-    expect(() => packContext(vault, { maxTokens: 0, packingPolicy: "facts_first" })).toThrow(
-      /facts_first needs a positive token budget/,
-    );
+    expect(() =>
+      packContext(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 0,
+        packingPolicy: "facts_first",
+      }),
+    ).toThrow(ContextPackPackingLaneEmptyError);
+    expect(() =>
+      packContext(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 0,
+        packingPolicy: "facts_first",
+      }),
+    ).toThrow(/facts_first needs a positive token budget/);
     // The refusal runs before the funnel: no delivery record exists.
     expect(listContextReceipts(vault)).toHaveLength(0);
     // Without the policy the zero-budget short-circuit is unchanged.
-    const r = packContext(vault, { maxTokens: 0 });
+    const r = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      maxTokens: 0,
+    });
     expect(r.items).toEqual([]);
     expect(r.tokensUsed).toBe(0);
     expect("packing" in r).toBe(false);
@@ -319,6 +380,8 @@ describe("context pack packing policy", () => {
     writeMixedVault();
     listAttentionFlows(vault); // bootstraps the default flow fixtures
     const charged = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       maxTokens: 10_000,
       packingPolicy: "facts_first",
       attentionFlowIds: ["open-loops"],
@@ -334,6 +397,8 @@ describe("context pack packing policy", () => {
       let caught: unknown = null;
       try {
         packContext(vault, {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
           maxTokens: total,
           packingPolicy: "facts_first",
           attentionFlowIds: ["open-loops"],
@@ -359,9 +424,14 @@ describe("context pack packing policy", () => {
 
   test("the refusal names both lanes when both are empty", () => {
     // An empty vault: neither population has a candidate in reach.
-    expect(() => packContext(vault, { maxTokens: 10_000, packingPolicy: "facts_first" })).toThrow(
-      /the facts and pages lanes are empty/,
-    );
+    expect(() =>
+      packContext(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+        packingPolicy: "facts_first",
+      }),
+    ).toThrow(/the facts and pages lanes are empty/);
   });
 
   test("the owner-scope warning survives the policy char-budget overflow", () => {
@@ -377,6 +447,8 @@ describe("context pack packing policy", () => {
     writePref("beta", { tier: "supporting", created_at: "2026-02-01T00:00:00Z", owner: "agent-b" });
     writeRetired("old", { tier: "core", created_at: "2026-01-01T00:00:00Z" });
     const r = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       maxTokens: 10_000,
       packingPolicy: "facts_first",
       agentScope: "agent-a",
@@ -389,12 +461,18 @@ describe("context pack packing policy", () => {
 
   test("the char-budget path agrees with the funnel", () => {
     writeMixedVault();
-    const unified = packContext(vault, { maxTokens: 10_000 });
+    const unified = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      maxTokens: 10_000,
+    });
     const retTokens = tokensOf(unified, "ret-old");
     // Keep every body, then cap the total so exactly the lowest-priority
     // final item (the retired page, emitted last) drops.
     const keptChars = [...`${"body of pref alpha"}${"body of pref beta"}`].length;
     const r = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       maxTokens: 10_000,
       packingPolicy: "facts_first",
       maxTotalChars: keptChars,
@@ -415,6 +493,8 @@ describe("context pack packing policy", () => {
     writeMixedVault();
     listAttentionFlows(vault); // bootstraps the default flow fixtures
     const r = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       maxTokens: 10_000,
       packingPolicy: "facts_first",
       attentionFlowIds: ["open-loops"],
@@ -434,6 +514,8 @@ describe("context pack packing policy", () => {
   test("receipt budget metadata names the policy only when one was named", () => {
     writeMixedVault();
     const unnamed = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       maxTokens: 10_000,
       receipt: { trigger: "context_pack", host: "packing-test" },
     });
@@ -442,6 +524,8 @@ describe("context pack packing policy", () => {
     expect(unnamedBudget["max_tokens"]).toBe(10_000);
     expect(Object.hasOwn(unnamedBudget, "packing_policy")).toBe(false);
     const named = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       maxTokens: 10_000,
       packingPolicy: "facts_first",
       receipt: { trigger: "context_pack", host: "packing-test" },
@@ -454,6 +538,8 @@ describe("context pack packing policy", () => {
   test("the synced telemetry carries the policy as a closed enum member", () => {
     writeMixedVault();
     const named = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       maxTokens: 10_000,
       packingPolicy: "retired_first",
       telemetry: { host: "packing-test", channel: RECALL_CHANNEL.cli },
@@ -469,7 +555,12 @@ describe("context pack packing policy", () => {
 
   test("the prompt-prefix segment gains the policy only when it was named", () => {
     writeMixedVault();
-    const plain = packContext(vault, { maxTokens: 10_000, promptPrefix: true });
+    const plain = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      maxTokens: 10_000,
+      promptPrefix: true,
+    });
     const before = listMetrics(vault, { surface: PROMPT_PREFIX_SURFACE });
     expect(before).toHaveLength(1);
     // Exact pre-change bytes for an unnamed caller: the deterministic
@@ -482,6 +573,8 @@ describe("context pack packing policy", () => {
     });
     expect(before[0]!.payload["prefix_hash"]).toBe(unnamedExpected.hash);
     const named = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       maxTokens: 10_000,
       packingPolicy: "facts_first",
       promptPrefix: true,

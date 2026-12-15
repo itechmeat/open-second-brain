@@ -2,6 +2,8 @@ import { resolveSearchConfig } from "../../../core/search/index.ts";
 import { fileContextRecall } from "../../../core/brain/file-recall.ts";
 import { brainVerbContext, parse, usageError } from "../helpers.ts";
 import { CLI_TRANSPORT_REACH } from "../../transport-reach.ts";
+import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
 
 /**
  * `o2b brain file-context <file-path> [--limit N] [--min-bytes N] [--vault PATH] [--json]`
@@ -33,7 +35,12 @@ export async function cmdBrainFileContext(argv: string[]): Promise<number> {
     return usageError("brain file-context: --min-bytes must be a non-negative integer");
   }
 
-  const searchConfig = resolveSearchConfig({ vault, configPath: config ?? undefined });
+  const searchConfig = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault,
+    configPath: config ?? undefined,
+  });
   const result = await fileContextRecall(searchConfig, {
     transportReach: CLI_TRANSPORT_REACH,
     filePath,

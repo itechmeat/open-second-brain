@@ -20,9 +20,18 @@
  * when the decision hit rate does not drop and needless offers fall.
  */
 
-import { joinSkillInvocationsToOffers } from "../../brain/skill-usage.ts";
 import type { ContinuityRecord } from "../../brain/continuity/types.ts";
 import { listDecisionModelCalls } from "../record.ts";
+
+/** The invocation join the skills report folds, supplied by the caller. */
+export interface SkillsReads {
+  readonly joinSkillInvocationsToOffers: (vault: string) => {
+    readonly offers: ReadonlyArray<{
+      readonly offerId: string;
+      readonly invocations: ReadonlyArray<{ readonly skill: string }>;
+    }>;
+  };
+}
 
 export interface SkillsSelectionRates {
   readonly offer_hit_rate: number | null;
@@ -67,11 +76,12 @@ function rate(n: number, d: number): number | null {
 
 export function buildSkillsDecisionReport(
   vault: string,
-  opts: { readonly since?: string } = {},
+  opts: { readonly since?: string },
+  reads: SkillsReads,
 ): SkillsDecisionReport {
   const finals = finalRecords(listDecisionModelCalls(vault, opts.since));
   const invokedByOffer = new Map<string, Set<string>>();
-  for (const offer of joinSkillInvocationsToOffers(vault).offers) {
+  for (const offer of reads.joinSkillInvocationsToOffers(vault).offers) {
     invokedByOffer.set(offer.offerId, new Set(offer.invocations.map((i) => i.skill)));
   }
   let compared = 0;

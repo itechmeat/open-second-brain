@@ -19,6 +19,8 @@ import { readTopicQuestionState } from "../../../src/core/topics/decide-operatio
 import { produceTopicQuestions } from "../../../src/core/topics/decide-produce.ts";
 import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";
 import { closedFixture, T0, type ClosedFixture } from "./fixtures/closed-fixture.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 let f: ClosedFixture;
 
@@ -46,6 +48,8 @@ async function execute(
   extraEnv: Record<string, string> = {},
 ) {
   return runDecisionExecutor(f.queue, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
     until,
     clock,
     configPath: f.configPath,

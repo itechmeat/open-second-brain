@@ -17,6 +17,9 @@ import { computeContentHash } from "../../../src/core/brain/content-hash.ts";
 import { runDoctor } from "../../../src/core/brain/doctor.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 let vault: string;
 
@@ -94,6 +97,9 @@ describe("runDoctor content-hash drift detection", () => {
     const hash = computeContentHash(principle, undefined);
     writeConfirmedPref("clean", { principle, content_hash: hash });
     const result = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -111,6 +117,9 @@ describe("runDoctor content-hash drift detection", () => {
       content_hash: staleHash,
     });
     const result = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -127,6 +136,9 @@ describe("runDoctor content-hash drift detection", () => {
       // content_hash intentionally omitted
     });
     const result = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -145,6 +157,9 @@ describe("runDoctor content-hash drift detection", () => {
       content_hash: staleHash,
     });
     const result = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

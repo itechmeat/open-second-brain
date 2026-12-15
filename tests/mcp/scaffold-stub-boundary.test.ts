@@ -42,6 +42,8 @@ import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { LIFECYCLE_FILE_TOOLS } from "../../src/mcp/brain/lifecycle-file-tools.ts";
 import { MCPError } from "../../src/mcp/protocol.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 let vault: string;
 let configHome: string;
@@ -53,7 +55,7 @@ beforeEach(() => {
   const configPath = join(configHome, "config.yaml");
   atomicWriteFileSync(configPath, `vault: ${vault}\nagent_name: claude\n`);
   bootstrapBrain(vault, { configPath });
-  ctx = { vault, configPath, repoRoot: null };
+  ctx = { protectToOwner: restrictToOwner, vault, configPath, repoRoot: null };
 });
 
 afterEach(() => {
@@ -189,7 +191,15 @@ describe("limit is applied after the ownership filter", () => {
       join(vault, "Brain", "_brain.yaml"),
       "schema_version: 1\nintegrity:\n  owner_scope_delivery: fail\n",
     );
-    await indexVault(resolveSearchConfig({ vault, configPath }), { force: true });
+    await indexVault(
+      resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault,
+        configPath,
+      }),
+      { force: true },
+    );
 
     const scoped = (await tool.handler(
       { ...ctx, agentName: "agent-b" },

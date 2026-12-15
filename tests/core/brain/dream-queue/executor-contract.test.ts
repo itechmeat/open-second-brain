@@ -65,6 +65,15 @@ import {
 import { runCli } from "../../../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";
 import { closedFixture, type ClosedFixture } from "../../topics/fixtures/closed-fixture.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+
+/** The host inputs entry code supplies: owner protection and the platform directories. */
+const host = () => ({ protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() });
+
+/** `agentOperations` with the host inputs supplied. */
+const operationsFor = (configPath: string, env: Parameters<typeof agentOperations>[1]) =>
+  agentOperations(configPath, env, restrictToOwner, processDirsEnv());
 
 const SEVEN = [
   "topic-route",
@@ -263,6 +272,7 @@ function takeAll(server: DreamExecutorServer): Array<Record<string, unknown>> {
 /** The status view's groups under `env`: operation to its use, reasons and executor. */
 function view(env: Record<string, string | undefined>) {
   const groups = waitingByOperation(queueStatusAt(f.m.root("dev-a"), { now: f.still() }), {
+    ...host(),
     configPath: f.configPath,
     env,
     now: f.still(),
@@ -273,7 +283,7 @@ function view(env: Record<string, string | undefined>) {
       {
         use: g.use as string | null,
         reasons: g.reasons,
-        executor: executorFor(g.operation, { configPath: f.configPath, env }),
+        executor: executorFor(g.operation, { ...host(), configPath: f.configPath, env }),
       },
     ]),
   );
@@ -294,6 +304,7 @@ function verifiedAgent(): Record<string, string> {
 async function decide(env: Record<string, string | undefined>) {
   const provider = new FakeDecisionProvider({ answer: () => ({ invalid: true }) });
   const result = await runDecisionExecutor(f.queue, {
+    ...host(),
     until: Number.POSITIVE_INFINITY,
     clock: f.still,
     configPath: f.configPath,
@@ -335,12 +346,12 @@ describe("the seven topic operations are asked, answered and shaped as before (1
 
   test("the launched agent is offered each unless its use is answered by the decision model", () => {
     const seven = (list: string[]): string[] => list.filter((op) => SEVEN.includes(op as Seven));
-    expect(seven(agentOperations(f.configPath, {}))).toEqual([...SEVEN]);
-    expect(seven(agentOperations(f.configPath, f.env(all("off"))))).toEqual([...SEVEN]);
-    expect(seven(agentOperations(f.configPath, f.env(all("enforce"))))).toEqual([]);
-    expect(seven(agentOperations(f.configPath, f.env(all("shadow"))))).toEqual([]);
+    expect(seven(operationsFor(f.configPath, {}))).toEqual([...SEVEN]);
+    expect(seven(operationsFor(f.configPath, f.env(all("off"))))).toEqual([...SEVEN]);
+    expect(seven(operationsFor(f.configPath, f.env(all("enforce"))))).toEqual([]);
+    expect(seven(operationsFor(f.configPath, f.env(all("shadow"))))).toEqual([]);
     for (const op of SEVEN) {
-      expect(seven(agentOperations(f.configPath, f.env(`${USE[op]}:enforce`)))).toEqual(
+      expect(seven(operationsFor(f.configPath, f.env(`${USE[op]}:enforce`)))).toEqual(
         SEVEN.filter((other) => other !== op),
       );
     }
@@ -477,7 +488,7 @@ describe("an operation with an ask and no use is the launched agent's (13.1)", (
     const TEXT = ["board-candidates", "rollup-summary", "topic-wording"];
     const AGENT_ONLY = ["board-route", "board-same"];
     const offer = (env: Record<string, string | undefined>) =>
-      agentOperations(f.configPath, env).toSorted();
+      operationsFor(f.configPath, env).toSorted();
     const set = (...names: string[]) => names.toSorted();
     expect(textOperationNames().toSorted()).toEqual(TEXT);
     expect(offer({})).toEqual(set(...TEXT, ...SEVEN, ...AGENT_ONLY, ASKED));
@@ -607,7 +618,7 @@ describe("a closed operation with neither ask nor text (13.1)", () => {
         reasons: { "no-executor": 1 },
         executor: false,
       });
-      expect(agentOperations(f.configPath, env)).not.toContain(FIXTURE_CLOSED);
+      expect(operationsFor(f.configPath, env)).not.toContain(FIXTURE_CLOSED);
     }
   });
 });

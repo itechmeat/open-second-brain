@@ -13,6 +13,8 @@ import { SEARCH_TOOLS } from "../../src/mcp/search-tools.ts";
 import { indexVault, resolveSearchConfig } from "../../src/core/search/index.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 let vault: string;
 let configHome: string;
@@ -69,7 +71,12 @@ beforeEach(async () => {
   // relation surfacing, not retired-row serving.
   writeFileSync(join(vault, "notes", "gamma.md"), "The settled successor record for alpha.\n");
   ctx = { vault, configPath };
-  const config = resolveSearchConfig({ vault, configPath });
+  const config = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault,
+    configPath,
+  });
   await indexVault(config, {});
 });
 
@@ -97,7 +104,12 @@ describe("brain_search typed relations", () => {
       join(vault, "notes", "plain.md"),
       "---\ntitle: Plain\n---\n\nThe quick brown fox again, plainly.",
     );
-    const config = resolveSearchConfig({ vault, configPath: ctx.configPath });
+    const config = resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath: ctx.configPath,
+    });
     await indexVault(config, {});
 
     const tool = SEARCH_TOOLS.find((t) => t.name === "brain_search")!;
@@ -112,7 +124,12 @@ describe("brain_search typed relations", () => {
 
   test("cards and expand output contract accepts exhausted cursor", async () => {
     writeFileSync(join(vault, "notes", "untitled.md"), "Unique exhausted cursor search term.\n");
-    const config = resolveSearchConfig({ vault, configPath: ctx.configPath });
+    const config = resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath: ctx.configPath,
+    });
     await indexVault(config, {});
 
     const server = new MCPServer({ vault, configPath: ctx.configPath });

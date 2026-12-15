@@ -21,6 +21,8 @@ import { searchAcrossVaults } from "../../../src/core/search/cross-vault.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { resolveSearchConfig } from "../../../src/core/search/index.ts";
 import { writeMd } from "../../helpers/search-fixtures.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 let tmp: string;
 let active: string;
@@ -53,8 +55,22 @@ beforeEach(async () => {
     "Brain/notes/external-note.md",
     "# External\n\nThe griffin also visits the external vault aviary-keeper.",
   );
-  await indexVault(resolveSearchConfig({ vault: active, configPath }));
-  await indexVault(resolveSearchConfig({ vault: external, configPath }));
+  await indexVault(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault: active,
+      configPath,
+    }),
+  );
+  await indexVault(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault: external,
+      configPath,
+    }),
+  );
 });
 
 afterEach(() => {
@@ -74,7 +90,12 @@ test("listSearchOrigins enumerates active, profiles, and sources, deduped by pat
 
 test("union search labels results with their origin and merges by score", async () => {
   addRecallSource(configPath, active, "team", external);
-  const outcome = await searchAcrossVaults(configPath, active, { query: "griffin", limit: 10 });
+  const outcome = await searchAcrossVaults(configPath, active, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+    query: "griffin",
+    limit: 10,
+  });
   const labels = new Set(outcome.results.map((r) => r.origin));
   expect(labels).toEqual(new Set(["local", "source/team"]));
   for (const r of outcome.results) {
@@ -88,7 +109,12 @@ test("an origin without an index degrades to a warning and writes nothing", asyn
   const bare = join(tmp, "bare-vault");
   mkdirSync(join(bare, "Brain"), { recursive: true });
   addRecallSource(configPath, active, "bare", bare);
-  const outcome = await searchAcrossVaults(configPath, active, { query: "griffin", limit: 10 });
+  const outcome = await searchAcrossVaults(configPath, active, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+    query: "griffin",
+    limit: 10,
+  });
   expect(outcome.results.length).toBeGreaterThan(0);
   expect(outcome.warnings.some((w) => w.includes("source/bare"))).toBe(true);
   // The failure's own message never reaches this channel: it can name the
@@ -109,13 +135,23 @@ test("an origin without an index degrades to a warning and writes nothing", asyn
 
 test("limit applies to the merged result set", async () => {
   addRecallSource(configPath, active, "team", external);
-  const outcome = await searchAcrossVaults(configPath, active, { query: "griffin", limit: 1 });
+  const outcome = await searchAcrossVaults(configPath, active, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+    query: "griffin",
+    limit: 1,
+  });
   expect(outcome.results).toHaveLength(1);
   expect(outcome.total).toBeGreaterThanOrEqual(2);
 });
 
 test("single-origin union (no profiles, no sources) matches plain search shape", async () => {
-  const outcome = await searchAcrossVaults(configPath, active, { query: "griffin", limit: 5 });
+  const outcome = await searchAcrossVaults(configPath, active, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+    query: "griffin",
+    limit: 5,
+  });
   expect(outcome.results.length).toBeGreaterThan(0);
   expect(outcome.results.every((r) => r.origin === "local")).toBe(true);
 });
@@ -126,6 +162,8 @@ test("single-origin union (no profiles, no sources) matches plain search shape",
 test("cards mode: cards from every origin merge, labelled, with results empty", async () => {
   addRecallSource(configPath, active, "team", external);
   const outcome = await searchAcrossVaults(configPath, active, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
     query: "griffin",
     limit: 10,
     disclosure: "cards",
@@ -144,6 +182,8 @@ test("cards mode: cards from every origin merge, labelled, with results empty", 
 test("cards mode: limit caps the merged card set", async () => {
   addRecallSource(configPath, active, "team", external);
   const outcome = await searchAcrossVaults(configPath, active, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
     query: "griffin",
     limit: 1,
     disclosure: "cards",
@@ -162,6 +202,8 @@ test("cards mode: chain-stop gates on the top CARD score and skips remaining ori
     `vault: "${active}"\nsearch_chain_stop_enabled: true\nsearch_chain_stop_score: 0\n`,
   );
   const outcome = await searchAcrossVaults(configPath, active, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
     query: "griffin",
     limit: 10,
     disclosure: "cards",
@@ -193,7 +235,12 @@ test("chain-stop on: a confident active origin skips the remaining origins", asy
   // Threshold 0: any non-empty origin clears it, so the active origin
   // alone answers and the external origin is never searched.
   withChainStop(0);
-  const outcome = await searchAcrossVaults(configPath, active, { query: "griffin", limit: 10 });
+  const outcome = await searchAcrossVaults(configPath, active, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+    query: "griffin",
+    limit: 10,
+  });
   expect(outcome.results.every((r) => r.origin === "local")).toBe(true);
   expect(outcome.chainStop).toBeDefined();
   expect(outcome.chainStop?.triggered).toBe(true);
@@ -236,6 +283,8 @@ test("chain-stop gates on coverage: an origin that half-answers does not stop th
   // green when the gate was reverted to the score.
   withChainStop(0.6);
   const outcome = await searchAcrossVaults(configPath, active, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
     query: "griffin aviary-keeper",
     limit: 10,
   });
@@ -257,7 +306,12 @@ test("chain-stop fires when the first origin covers the question", async () => {
   // always claimed to do and, on the shipped default fusion mode, never
   // did.
   withChainStop(0.9);
-  const outcome = await searchAcrossVaults(configPath, active, { query: "griffin", limit: 10 });
+  const outcome = await searchAcrossVaults(configPath, active, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+    query: "griffin",
+    limit: 10,
+  });
   expect(outcome.chainStop?.triggered).toBe(true);
   expect(new Set(outcome.results.map((r) => r.origin))).toEqual(new Set(["local"]));
 });
@@ -274,7 +328,14 @@ test("cross-vault detail values are identifiers under the trail's shared rule", 
   const other = join(tmp, "other-vault");
   mkdirSync(join(other, "Brain"), { recursive: true });
   writeMd(other, "Brain/notes/other-note.md", "# Other\n\nThe aviary keeper feeds the griffin.");
-  await indexVault(resolveSearchConfig({ vault: other, configPath }));
+  await indexVault(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault: other,
+      configPath,
+    }),
+  );
   const bare = join(tmp, "bare-vault");
   mkdirSync(join(bare, "Brain"), { recursive: true });
   addRecallSource(configPath, active, "bare", bare);
@@ -286,7 +347,12 @@ test("cross-vault detail values are identifiers under the trail's shared rule", 
   // source/bare cannot be read, source/other answers confidently, and
   // source/team is deliberately skipped - one origin-failed entry and one
   // chain-stopped entry, each keyed by a namespaced origin label.
-  const outcome = await searchAcrossVaults(configPath, active, { query: "feeds", limit: 10 });
+  const outcome = await searchAcrossVaults(configPath, active, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+    query: "feeds",
+    limit: 10,
+  });
 
   const degraded = outcome.retrievalTrail?.degraded ?? [];
   const codes = degraded.map((d) => d.code);
@@ -306,7 +372,12 @@ test("cross-vault detail values are identifiers under the trail's shared rule", 
 
 test("chain-stop off (default) runs every origin bit-identically and records no chainStop", async () => {
   addRecallSource(configPath, active, "team", external);
-  const outcome = await searchAcrossVaults(configPath, active, { query: "griffin", limit: 10 });
+  const outcome = await searchAcrossVaults(configPath, active, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+    query: "griffin",
+    limit: 10,
+  });
   const labels = new Set(outcome.results.map((r) => r.origin));
   expect(labels).toEqual(new Set(["local", "source/team"]));
   expect(outcome.chainStop).toBeUndefined();

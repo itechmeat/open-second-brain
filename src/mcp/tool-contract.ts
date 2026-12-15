@@ -19,6 +19,7 @@ import type { ArtifactStore } from "./artifact-store.ts";
 import type { ProgressSink } from "../core/brain/progress.ts";
 import type { ToolCeilingKind } from "../core/runtime/host-facts.ts";
 import type { HarnessId } from "../core/brain/scoped-rules.ts";
+import type { OwnerProtection } from "../core/brain/secrets/owner-protection.ts";
 
 export interface ToolCapabilityEntry {
   readonly name: string;
@@ -164,6 +165,12 @@ export interface ServerContext {
   readonly vaultMissing?: VaultMissing;
   readonly configPath: string | null;
   readonly repoRoot: string | null;
+  /**
+   * Owner protection for the custody reads tool responses make (the
+   * vault path reference, secret listing), supplied by the entry that
+   * builds this context.
+   */
+  readonly protectToOwner: OwnerProtection;
   readonly capabilityReport?: ToolCapabilityReport;
   /**
    * Per-process preview-artifact store (v0.18.0). Present on the live MCP

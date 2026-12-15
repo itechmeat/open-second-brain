@@ -70,6 +70,9 @@ import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
 import { enforceCountGuard, readCountGuardArgs, vaultRelativeSafe } from "./shared.ts";
 import { toolPath } from "./device-path.ts";
 import { readableAtContextReach, readableAtContextReachOrUndefined } from "./reach-readable.ts";
+import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../core/platform-dirs.ts";
+import { defaultConfigPath } from "../../core/config.ts";
 
 /**
  * The prose of one error row in a scan, refresh or apply payload, stated
@@ -205,6 +208,8 @@ async function linkIntegrityView(ctx: ServerContext): Promise<Record<string, unk
   try {
     measurement = await measureFromIndex(
       resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
         vault: ctx.vault,
         ...(ctx.configPath ? { configPath: ctx.configPath } : {}),
       }),
@@ -413,7 +418,9 @@ async function toolBrainHygiene(
     // (use `dedup`). Off: null and the listing below is unchanged. The
     // verdicts are advisory output only; `apply` never sees them.
     const annotated = await annotateDedupFindings(ctx.vault, findings, {
-      configPath: ctx.configPath,
+      configPath: ctx.configPath ?? defaultConfigPath(),
+      protectToOwner: ctx.protectToOwner,
+      platformDirsEnv: processDirsEnv(),
     });
     // `counts` is recomputed from the visible findings: a count over the
     // unfiltered set would report how many findings were withheld.

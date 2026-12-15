@@ -11,6 +11,9 @@ import { relateEntities, upsertEntity } from "../../../src/core/brain/entities/r
 import { PERSON_NICKNAMES_ARTIFACT_REL } from "../../../src/core/brain/entities/person-nicknames.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 let vault: string;
 let configHome: string;
@@ -54,6 +57,9 @@ describe("doctor entity lints", () => {
   test("clean registry produces no entity issues", () => {
     upsertEntity(vault, { category: "people", name: "Ada", agent: "a", now: NOW });
     const out = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -78,6 +84,9 @@ describe("doctor entity lints", () => {
       "# dup",
     ]);
     const out = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -92,6 +101,9 @@ describe("doctor entity lints", () => {
     upsertEntity(vault, { category: "org", name: "Google LLC", agent: "a", now: NOW });
     upsertEntity(vault, { category: "org", name: "Google Inc", agent: "a", now: NOW });
     const out = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -110,6 +122,9 @@ describe("doctor entity lints", () => {
     process.env["OPEN_SECOND_BRAIN_ENTITY_SEMANTIC_DEDUP_LEXICAL_THRESHOLD"] = "0.3";
     try {
       const cand = runDoctor(vault, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -139,6 +154,9 @@ describe("doctor entity lints", () => {
     // Healthy relation: no issue.
     expect(
       runDoctor(vault, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -161,6 +179,9 @@ describe("doctor entity lints", () => {
       "# orphan",
     ]);
     const broken = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -173,6 +194,9 @@ describe("doctor entity lints", () => {
 describe("doctor derived-variant collisions (write-honesty-egress-consent F3/C5)", () => {
   function aliasCandidateWarnings() {
     return runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -246,6 +270,9 @@ describe("doctor derived-variant collisions (write-honesty-egress-consent F3/C5)
     atomicWriteFileSync(join(vault, PERSON_NICKNAMES_ARTIFACT_REL), "{ not json");
 
     const out = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -266,6 +293,9 @@ describe("doctor derived-variant collisions (write-honesty-egress-consent F3/C5)
     atomicWriteFileSync(join(vault, PERSON_NICKNAMES_ARTIFACT_REL), '{ "quoted-bytes" broken');
 
     const warnings = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -289,6 +319,9 @@ describe("doctor derived-variant collisions (write-honesty-egress-consent F3/C5)
     );
     expect(
       runDoctor(vault, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -304,6 +337,9 @@ describe("doctor derived-variant collisions (write-honesty-egress-consent F3/C5)
     );
     expect(
       runDoctor(vault, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -324,6 +360,9 @@ describe("doctor derived-variant collisions (write-honesty-egress-consent F3/C5)
     );
 
     const warnings = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -345,6 +384,9 @@ describe("doctor derived-variant collisions (write-honesty-egress-consent F3/C5)
     person("Ada Lovelace");
     expect(
       runDoctor(vault, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

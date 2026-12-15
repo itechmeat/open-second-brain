@@ -40,6 +40,8 @@ import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { readResource } from "../../src/mcp/resources.ts";
 import { buildToolTable } from "../../src/mcp/tools.ts";
 import type { ServerContext, ToolDefinition } from "../../src/mcp/tool-contract.ts";
+import { storePagesIn } from "../../src/core/brain/memory-pages.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 const OWNER_A = "agent-a";
 const OWNER_B = "agent-b";
@@ -165,7 +167,14 @@ function seedTwoOwnerActivity(): string {
 const BRIEF = buildToolTable("full").find((t) => t.name === "brain_brief") as ToolDefinition;
 
 function ctx(agentName?: string): ServerContext {
-  return { vault, configPath: null, repoRoot: null, agentName, reach: TRANSPORT_REACH.local };
+  return {
+    protectToOwner: restrictToOwner,
+    vault,
+    configPath: null,
+    repoRoot: null,
+    agentName,
+    reach: TRANSPORT_REACH.local,
+  };
 }
 
 async function call(
@@ -486,7 +495,9 @@ describe("brain_brief view=digest answers the same caller as the digest resource
     expect(toolMarkdown).toContain(OWNED_BY_A);
     // With no resolved identity nothing is narrowed, so the tool's render is
     // the renderer's own - the pre-gate output, byte for byte.
-    expect(toolMarkdown).toBe(renderDigest(vault, { until: new Date(until) }).content);
+    expect(toolMarkdown).toBe(
+      renderDigest(vault, { storePagesIn, until: new Date(until) }).content,
+    );
   });
 });
 

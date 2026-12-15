@@ -33,6 +33,7 @@ import { WRITE_BATCH_TOOLS } from "../../src/mcp/brain/write-batch-tools.ts";
 import { INGEST_TOOLS } from "../../src/mcp/brain/ingest-tools.ts";
 import { INVALID_PARAMS, MCPError } from "../../src/mcp/protocol.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 const NOTES_ENV = "OPEN_SECOND_BRAIN_WRITE_APPROVAL_NOTES_ENABLED";
 const INGEST_ENV = "OPEN_SECOND_BRAIN_WRITE_APPROVAL_INGEST_ENABLED";
@@ -48,7 +49,7 @@ beforeEach(() => {
   const configPath = join(configHome, "config.yaml");
   atomicWriteFileSync(configPath, `vault: ${vault}\nagent_name: claude\n`);
   bootstrapBrain(vault, { configPath });
-  ctx = { vault, configPath, repoRoot: null };
+  ctx = { protectToOwner: restrictToOwner, vault, configPath, repoRoot: null };
   for (const key of [NOTES_ENV, INGEST_ENV]) {
     savedEnv[key] = process.env[key];
     process.env[key] = "true";

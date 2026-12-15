@@ -29,6 +29,9 @@ import { transitionTrigger } from "../../src/core/brain/triggers/store.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
 import { runDoctor } from "../../src/core/brain/doctor.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../src/core/search/attestation-index-stamp.ts";
 
 export const OWNER_A = "agent-a";
 export const OWNER_B = "agent-b";
@@ -349,6 +352,9 @@ export function triggerQueueArgs(
     const scan = scanTriggers(vault, {
       doctorPass: (target, options) =>
         runDoctor(target, {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
           configPath: defaultConfigPath(),
           env: process.env,
           ...options,

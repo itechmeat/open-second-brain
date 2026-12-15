@@ -92,7 +92,12 @@ export function makeChunkHoldsCheck(probe: ChunkHoldsProbe = indexProbe): Doctor
     run(ctx: DoctorCheckContext, out: DoctorFindings): void {
       let search;
       try {
-        search = resolveSearchConfig({ vault: ctx.vault, configPath: ctx.configPath });
+        search = resolveSearchConfig({
+          vault: ctx.vault,
+          configPath: ctx.configPath,
+          protectToOwner: ctx.protectToOwner,
+          platformDirsEnv: ctx.platformDirsEnv,
+        });
       } catch {
         // The embeddings-health check resolves the same configuration
         // from the same context and reports its failure there, by name.

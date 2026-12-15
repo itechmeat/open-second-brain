@@ -17,6 +17,9 @@ import { DEFAULT_BRAIN_CONFIG_YAML } from "../../src/core/brain/config-template.
 import { writeVaultIdentity } from "../../src/core/brain/vault-identity.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../src/core/search/attestation-index-stamp.ts";
 
 let tmp: string;
 
@@ -48,6 +51,9 @@ afterEach(() => {
 describe("RunDoctorResult trust-layer atoms", () => {
   test("clean vault: legacy fields empty, trust verdict computed by C4", () => {
     const result = runDoctor(tmp, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -66,6 +72,9 @@ describe("RunDoctorResult trust-layer atoms", () => {
 
   test("frozen result", () => {
     const result = runDoctor(tmp, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

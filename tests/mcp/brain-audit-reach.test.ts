@@ -24,6 +24,7 @@ import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/graph/visibility.ts
 import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { buildToolTable } from "../../src/mcp/tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 const WITHHELD_MARKER = "zzwithheldreasonzz";
 const RESERVE_LINE = `visibility: [${REMOTE_DENY_VISIBILITY_TOKEN}]`;
@@ -178,6 +179,7 @@ describe("brain_audit under integrity.owner_scope_delivery: fail", () => {
   async function auditAs(prefId: string, agentName: string): Promise<Record<string, unknown>> {
     const tool = buildToolTable("full").find((t) => t.name === "brain_audit")!;
     const ctx: ServerContext = {
+      protectToOwner: restrictToOwner,
       vault,
       configPath,
       repoRoot: null,

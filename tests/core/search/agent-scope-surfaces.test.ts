@@ -24,6 +24,8 @@ import { SearchError, type ResolvedSearchConfig } from "../../../src/core/search
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 const OWNER_A = "agent-a";
 const OWNER_B = "agent-b";
@@ -53,7 +55,12 @@ beforeEach(async () => {
     `---\nowner: ${OWNER_B}\n---\n\n${QUERY} ${PROBE_TERMS} owned by b\n`,
   );
   writeFileSync(join(vault, "notes", "shared.md"), `# Shared\n\n${QUERY} ${PROBE_TERMS} shared\n`);
-  config = resolveSearchConfig({ vault, configPath });
+  config = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault,
+    configPath,
+  });
   await indexVault(config, {});
 });
 

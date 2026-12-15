@@ -9,7 +9,7 @@
  * `secret_exec_denied`.
  */
 
-import { callerSpawnCwd } from "../../runtime/connection-context.ts";
+import { requireOwnerProtection, type OwnerProtection } from "./owner-protection.ts";
 import { redactRawOutput } from "../../redactor.ts";
 import { appendAuditRecord } from "../../reliability/audit.ts";
 import { escapeRegex } from "../../strings.ts";
@@ -120,7 +120,18 @@ export async function runWithSecret(
   name: string,
   argv: ReadonlyArray<string>,
   ctx: SecretAuditContext,
+  protectToOwner: OwnerProtection,
+  spawnCwd: Readonly<{ readonly cwd?: string }>,
 ): Promise<RunWithSecretResult> {
+  requireOwnerProtection(protectToOwner);
+  // A required host input is checked before the custody read and any audit
+  // record, so a caller that omits it never starts a child in an inherited
+  // folder. An empty object is the caller's explicit choice to inherit.
+  if (typeof spawnCwd !== "object" || spawnCwd === null) {
+    throw new TypeError(
+      "runWithSecret requires the caller's working directory input (an empty object inherits)",
+    );
+  }
   if (argv.length === 0) throw new Error("secret run: a command is required after --");
   const command = argv.join(" ");
   // The audit trail is long-lived. The custody store's own secret never
@@ -134,7 +145,7 @@ export async function runWithSecret(
     redactInfra: true,
     maxInput: Number.POSITIVE_INFINITY,
   });
-  const resolved = resolveSecretForExec(vault, name, ctx);
+  const resolved = resolveSecretForExec(vault, name, ctx, protectToOwner);
   if (!matchesAllowlist(resolved.allow, argv)) {
     appendAuditRecord(
       join(brainDirsForWrite(vault).log, SECRET_CUSTODY_AUDIT_DIR),
@@ -173,7 +184,7 @@ export async function runWithSecret(
   const proc = Bun.spawn([...argv], {
     env: childEnv,
     // The session's folder in the shared MCP process; inherited elsewhere.
-    ...callerSpawnCwd(),
+    ...(spawnCwd.cwd !== undefined ? { cwd: spawnCwd.cwd } : {}),
     stdout: "pipe",
     stderr: "pipe",
   });

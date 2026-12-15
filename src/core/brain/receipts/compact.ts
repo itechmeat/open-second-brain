@@ -63,18 +63,16 @@
 
 import { readFileSync, statSync } from "node:fs";
 
-import { resolveAgentName } from "../../config.ts";
 import { isStoreOnly } from "../../store/store-only.ts";
 import { atomicWriteFileSync, isFileDrift } from "../../fs-atomic.ts";
 import { appendContinuityRecord } from "../continuity/store.ts";
 import { assertExpectedCount } from "../count-guard.ts";
-import type { RecoverabilityVerdict } from "../gates/recoverability.ts";
+import type { RecoverabilityVerdict } from "../policy/recoverability.ts";
 import { acquireLockSync } from "../sync-lockfile.ts";
-import { BRAIN_SNAPSHOT_REASON } from "../types.ts";
-import { withDestructiveSnapshot } from "../snapshot-gate.ts";
+import { BRAIN_SNAPSHOT_REASON, type BrainSnapshotReason } from "../types.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
-import { refuseDocumentDeny, type WriteSubject } from "../write-disposition.ts";
-import { REVIEW_LANE } from "../write-gate.ts";
+import type { WriteSubject } from "./types.ts";
+import { REVIEW_LANE, type ReviewLane } from "../write-gate.ts";
 import {
   canonicalSecond,
   classifyContinuityRecord,
@@ -231,6 +229,25 @@ export interface ReceiptCompactInput {
   readonly subject?: WriteSubject;
   /** Config path the default subject's agent name resolves from. */
   readonly configPath?: string;
+  /**
+   * Resolves the agent name the default subject carries, called only at
+   * the gate that needs it (a confirmed run with no `subject`); supplied
+   * by the caller.
+   */
+  readonly resolveAgent: () => string;
+  /** The permissions-document deny consult; supplied by the caller. */
+  readonly refuseDocumentDeny: (vault: string, lane: ReviewLane, subject: WriteSubject) => void;
+  /** The destructive-snapshot span the rewrites sit inside; supplied by the caller. */
+  readonly withDestructiveSnapshot: <T>(
+    vault: string,
+    reason: BrainSnapshotReason,
+    op: (snapshot: { readonly runId: string; readonly path: string }) => T,
+    opts: { readonly now?: Date },
+  ) => {
+    readonly snapshot: { readonly runId: string; readonly path: string };
+    readonly result: T;
+    readonly recoverability: RecoverabilityVerdict;
+  };
 }
 
 /** One shard's recount: the lines, their classification, and the fold groups. */
@@ -626,13 +643,13 @@ export function compactReceiptLedgers(
   // Gate 4: a confirmed run that will write. Identity, then the
   // permissions document, then the recovery point.
   assertVaultIdentityForWrite(vault);
-  refuseDocumentDeny(
+  input.refuseDocumentDeny(
     vault,
     REVIEW_LANE.ingest,
-    input.subject ?? { agent: resolveAgentName(input.configPath), via: "config" },
+    input.subject ?? { agent: input.resolveAgent(), via: "config" },
   );
 
-  const gated = withDestructiveSnapshot(
+  const gated = input.withDestructiveSnapshot(
     vault,
     BRAIN_SNAPSHOT_REASON.receiptCompaction,
     (snapshot) => ({ runId: snapshot.runId, ...rewriteShards(plans, failures) }),

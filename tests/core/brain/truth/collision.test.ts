@@ -24,6 +24,9 @@ import { scanTriggers } from "../../../../src/core/brain/triggers/scan.ts";
 import type { ClaimEvent } from "../../../../src/core/brain/truth/types.ts";
 import { runDoctor } from "../../../../src/core/brain/doctor.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
 
 const NOW = new Date("2026-06-04T12:00:00Z");
 
@@ -181,6 +184,9 @@ describe("scanTriggers push-mode wiring", () => {
     const first = scanTriggers(vault, {
       doctorPass: (target, options) =>
         runDoctor(target, {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
           configPath: defaultConfigPath(),
           env: process.env,
           ...options,
@@ -197,6 +203,9 @@ describe("scanTriggers push-mode wiring", () => {
     const second = scanTriggers(vault, {
       doctorPass: (target, options) =>
         runDoctor(target, {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
           configPath: defaultConfigPath(),
           env: process.env,
           ...options,
@@ -217,6 +226,9 @@ describe("scanTriggers push-mode wiring", () => {
     scanTriggers(vault, {
       doctorPass: (target, options) =>
         runDoctor(target, {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
           configPath: defaultConfigPath(),
           env: process.env,
           ...options,

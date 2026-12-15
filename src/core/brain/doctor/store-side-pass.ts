@@ -85,6 +85,9 @@ export function runStoreSideDoctor(
     ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
     ...(opts.reach !== undefined ? { reach: opts.reach } : {}),
     ...(opts.withholdsPrivate === true ? { withholdsPrivate: true } : {}),
+    protectToOwner: opts.protectToOwner,
+    platformDirsEnv: opts.platformDirsEnv,
+    readIndexStamp: opts.readIndexStamp,
   };
   for (const check of storeSideChecks(opts.installationChecks ?? installationChecks())) {
     if (!check.failSoft) {

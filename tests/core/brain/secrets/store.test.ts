@@ -44,6 +44,7 @@ import {
 } from "../../../../src/core/brain/secrets/store.ts";
 import { fakeCredential } from "../../../helpers/fake-credentials.ts";
 import { IS_WINDOWS } from "../../../helpers/platform.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 
 const NOW = new Date("2026-06-05T10:00:00Z");
 
@@ -59,20 +60,24 @@ afterEach(() => {
 });
 
 function set(name = "embed-key", value = "sk-super-secret-value"): void {
-  setSecret(vault, {
-    name,
-    value,
-    envVar: "EMBED_API_KEY",
-    allow: ["curl *"],
-    agent: "tester",
-    now: NOW,
-  });
+  setSecret(
+    vault,
+    {
+      name,
+      value,
+      envVar: "EMBED_API_KEY",
+      allow: ["curl *"],
+      agent: "tester",
+      now: NOW,
+    },
+    restrictToOwner,
+  );
 }
 
 describe("setSecret / listSecrets / removeSecret", () => {
   test("set + list round-trips metadata and never the value", () => {
     set();
-    const secrets = listSecrets(vault);
+    const secrets = listSecrets(vault, restrictToOwner);
     expect(secrets).toHaveLength(1);
     expect(secrets[0]).toMatchObject({
       name: "embed-key",
@@ -85,7 +90,7 @@ describe("setSecret / listSecrets / removeSecret", () => {
 
   test("the value is encrypted at rest and the keyfile is 0600", () => {
     set();
-    const dir = secretsDir(vault);
+    const dir = secretsDir(vault, restrictToOwner);
     const storeRaw = readFileSync(join(dir, "secrets.json"), "utf8");
     expect(storeRaw).not.toContain("sk-super-secret-value");
     // Windows has no POSIX mode bits (stat reports 0o666 for any writable
@@ -99,9 +104,12 @@ describe("setSecret / listSecrets / removeSecret", () => {
 
   test("resolveSecretForExec decrypts; tampered ciphertext fails closed", () => {
     set();
-    expect(resolveSecretForExec(vault, "embed-key").value).toBe("sk-super-secret-value");
+    expect(
+      resolveSecretForExec(vault, "embed-key", { agent: "cli", now: new Date() }, restrictToOwner)
+        .value,
+    ).toBe("sk-super-secret-value");
 
-    const storePath = join(secretsDir(vault), "secrets.json");
+    const storePath = join(secretsDir(vault, restrictToOwner), "secrets.json");
     const parsed = JSON.parse(readFileSync(storePath, "utf8")) as {
       secrets: Record<string, { ciphertext: string }>;
     };
@@ -110,7 +118,9 @@ describe("setSecret / listSecrets / removeSecret", () => {
     parsed.secrets["embed-key"]!.ciphertext = ct.toString("base64");
     const { writeFileSync } = require("node:fs") as typeof import("node:fs");
     writeFileSync(storePath, JSON.stringify(parsed));
-    expect(() => resolveSecretForExec(vault, "embed-key")).toThrow();
+    expect(() =>
+      resolveSecretForExec(vault, "embed-key", { agent: "cli", now: new Date() }, restrictToOwner),
+    ).toThrow();
   });
 
   test("an unknown name fails without enumerating the stored set (t_sec_secret_names)", () => {
@@ -118,30 +128,46 @@ describe("setSecret / listSecrets / removeSecret", () => {
     // The name inventory is `list`'s job, metadata only, by design; an
     // error path that hands the same inventory to any caller that can
     // spell a wrong name would give it away for nothing.
-    expect(() => resolveSecretForExec(vault, "ghost")).toThrow(/unknown secret "ghost"/);
-    expect(() => resolveSecretForExec(vault, "ghost")).not.toThrow(/embed-key/);
+    expect(() =>
+      resolveSecretForExec(vault, "ghost", { agent: "cli", now: new Date() }, restrictToOwner),
+    ).toThrow(/unknown secret "ghost"/);
+    expect(() =>
+      resolveSecretForExec(vault, "ghost", { agent: "cli", now: new Date() }, restrictToOwner),
+    ).not.toThrow(/embed-key/);
   });
 
   test("removeSecret deletes the entry; the value is unrecoverable", () => {
     set();
-    expect(removeSecret(vault, "embed-key", { agent: "tester", now: NOW })).toBe(true);
-    expect(listSecrets(vault)).toHaveLength(0);
-    expect(removeSecret(vault, "embed-key", { agent: "tester", now: NOW })).toBe(false);
+    expect(removeSecret(vault, "embed-key", { agent: "tester", now: NOW }, restrictToOwner)).toBe(
+      true,
+    );
+    expect(listSecrets(vault, restrictToOwner)).toHaveLength(0);
+    expect(removeSecret(vault, "embed-key", { agent: "tester", now: NOW }, restrictToOwner)).toBe(
+      false,
+    );
   });
 
   test("set validates the name and refuses empty values", () => {
     expect(() =>
-      setSecret(vault, { name: "bad name!", value: "x", agent: "tester", now: NOW }),
+      setSecret(
+        vault,
+        { name: "bad name!", value: "x", agent: "tester", now: NOW },
+        restrictToOwner,
+      ),
     ).toThrow(/name/);
     expect(() =>
-      setSecret(vault, { name: "ok-name", value: "  ", agent: "tester", now: NOW }),
+      setSecret(
+        vault,
+        { name: "ok-name", value: "  ", agent: "tester", now: NOW },
+        restrictToOwner,
+      ),
     ).toThrow(/value/);
   });
 
   test("every operation lands a no-values audit record", () => {
     set();
-    resolveSecretForExec(vault, "embed-key");
-    removeSecret(vault, "embed-key", { agent: "tester", now: NOW });
+    resolveSecretForExec(vault, "embed-key", { agent: "cli", now: new Date() }, restrictToOwner);
+    removeSecret(vault, "embed-key", { agent: "tester", now: NOW }, restrictToOwner);
     const auditDir = join(vault, "Brain", "log", "secret-custody");
     const files = readdirSync(auditDir);
     expect(files.length).toBeGreaterThanOrEqual(1);
@@ -161,23 +187,27 @@ describe("a wrapped store (t_e6667a56)", () => {
   const PASSPHRASE = fakeCredential("store-wrap", "-phrase-", "42");
 
   function wrap(): string {
-    const keyPath = join(secretsDir(vault), "keyfile");
-    wrapKeyfile(keyPath, PASSPHRASE, loadOrCreateKey(keyPath));
+    const keyPath = join(secretsDir(vault, restrictToOwner), "keyfile");
+    wrapKeyfile(keyPath, PASSPHRASE, loadOrCreateKey(keyPath, restrictToOwner), restrictToOwner);
     return keyPath;
   }
 
   test("metadata stays readable while locked; every key-bearing op refuses by name", () => {
     set();
     const keyPath = wrap();
-    expect(listSecrets(vault)).toHaveLength(1);
+    expect(listSecrets(vault, restrictToOwner)).toHaveLength(1);
     expect(() =>
-      setSecret(vault, { name: "second", value: "v", agent: "tester", now: NOW }),
+      setSecret(vault, { name: "second", value: "v", agent: "tester", now: NOW }, restrictToOwner),
     ).toThrow(SecretStoreLockedError);
-    expect(() => resolveSecretForExec(vault, "embed-key")).toThrow(SecretStoreLockedError);
-    expect(() => resolveSecretReadOnly(vault, "embed-key")).toThrow(SecretStoreLockedError);
-    expect(() => removeSecret(vault, "embed-key", { agent: "tester", now: NOW })).toThrow(
+    expect(() =>
+      resolveSecretForExec(vault, "embed-key", { agent: "cli", now: new Date() }, restrictToOwner),
+    ).toThrow(SecretStoreLockedError);
+    expect(() => resolveSecretReadOnly(vault, "embed-key", restrictToOwner)).toThrow(
       SecretStoreLockedError,
     );
+    expect(() =>
+      removeSecret(vault, "embed-key", { agent: "tester", now: NOW }, restrictToOwner),
+    ).toThrow(SecretStoreLockedError);
     // Cleanup: the holder stays empty; clear is a no-op but explicit.
     clearHeldKey(keyPath);
   });
@@ -185,14 +215,18 @@ describe("a wrapped store (t_e6667a56)", () => {
   test("an unknown name fails without enumerating the stored set, even while locked", () => {
     set();
     wrap();
-    expect(() => resolveSecretReadOnly(vault, "ghost")).toThrow(/unknown secret "ghost"/);
-    expect(() => resolveSecretReadOnly(vault, "ghost")).not.toThrow(/embed-key/);
+    expect(() => resolveSecretReadOnly(vault, "ghost", restrictToOwner)).toThrow(
+      /unknown secret "ghost"/,
+    );
+    expect(() => resolveSecretReadOnly(vault, "ghost", restrictToOwner)).not.toThrow(/embed-key/);
   });
 
   test("the read-only resolve decrypts without the last_used_at stamp or an exec audit record", () => {
     set();
-    expect(resolveSecretReadOnly(vault, "embed-key").value).toBe("sk-super-secret-value");
-    const storeRaw = readFileSync(join(secretsDir(vault), "secrets.json"), "utf8");
+    expect(resolveSecretReadOnly(vault, "embed-key", restrictToOwner).value).toBe(
+      "sk-super-secret-value",
+    );
+    const storeRaw = readFileSync(join(secretsDir(vault, restrictToOwner), "secrets.json"), "utf8");
     expect(storeRaw).toContain('"last_used_at": null');
     const auditDir = join(vault, "Brain", "log", "secret-custody");
     const actions = readdirSync(auditDir)
@@ -206,11 +240,19 @@ describe("a wrapped store (t_e6667a56)", () => {
     set();
     const keyPath = wrap();
     unlockKeyfile(keyPath, PASSPHRASE);
-    expect(resolveSecretReadOnly(vault, "embed-key").value).toBe("sk-super-secret-value");
-    const unstamped = readFileSync(join(secretsDir(vault), "secrets.json"), "utf8");
+    expect(resolveSecretReadOnly(vault, "embed-key", restrictToOwner).value).toBe(
+      "sk-super-secret-value",
+    );
+    const unstamped = readFileSync(
+      join(secretsDir(vault, restrictToOwner), "secrets.json"),
+      "utf8",
+    );
     expect(unstamped).toContain('"last_used_at": null');
-    expect(resolveSecretForExec(vault, "embed-key").value).toBe("sk-super-secret-value");
-    const stamped = readFileSync(join(secretsDir(vault), "secrets.json"), "utf8");
+    expect(
+      resolveSecretForExec(vault, "embed-key", { agent: "cli", now: new Date() }, restrictToOwner)
+        .value,
+    ).toBe("sk-super-secret-value");
+    const stamped = readFileSync(join(secretsDir(vault, restrictToOwner), "secrets.json"), "utf8");
     expect(stamped).not.toContain('"last_used_at": null');
     clearHeldKey(keyPath);
   });
@@ -225,11 +267,13 @@ describe("unlock/lock lifecycle", () => {
     // addresses, and the one the locked-store remedy sends to `unlock` -
     // still read as locked afterwards.
     set();
-    unlockSecretKeyfile(vault, PASSPHRASE, { agent: "tester", now: NOW });
-    const keyPath = join(secretsDir(vault), "keyfile");
+    unlockSecretKeyfile(vault, PASSPHRASE, { agent: "tester", now: NOW }, restrictToOwner);
+    const keyPath = join(secretsDir(vault, restrictToOwner), "keyfile");
     expect(isEnvelopeFile(keyPath)).toBe(true);
     expect(heldUnlockedKey(keyPath)).not.toBeNull();
-    expect(resolveSecretReadOnly(vault, "embed-key").value).toBe("sk-super-secret-value");
+    expect(resolveSecretReadOnly(vault, "embed-key", restrictToOwner).value).toBe(
+      "sk-super-secret-value",
+    );
     clearHeldKey(keyPath);
   });
 
@@ -240,19 +284,22 @@ describe("unlock/lock lifecycle", () => {
     // tmp path. Holding the lock the way a concurrent first unlock
     // would, the wrap refuses instead of proceeding.
     set();
-    const release = lockfile.lockSync(secretsDir(vault), { stale: 10_000, realpath: false });
+    const release = lockfile.lockSync(secretsDir(vault, restrictToOwner), {
+      stale: 10_000,
+      realpath: false,
+    });
     try {
-      expect(() => unlockSecretKeyfile(vault, PASSPHRASE, { agent: "tester", now: NOW })).toThrow(
-        /secrets store lock/,
-      );
-      expect(isEnvelopeFile(join(secretsDir(vault), "keyfile"))).toBe(false);
+      expect(() =>
+        unlockSecretKeyfile(vault, PASSPHRASE, { agent: "tester", now: NOW }, restrictToOwner),
+      ).toThrow(/secrets store lock/);
+      expect(isEnvelopeFile(join(secretsDir(vault, restrictToOwner), "keyfile"))).toBe(false);
     } finally {
       void release();
     }
     // With the lock free, the same call wraps AND unlocks this process.
-    unlockSecretKeyfile(vault, PASSPHRASE, { agent: "tester", now: NOW });
-    expect(isEnvelopeFile(join(secretsDir(vault), "keyfile"))).toBe(true);
-    clearHeldKey(join(secretsDir(vault), "keyfile"));
+    unlockSecretKeyfile(vault, PASSPHRASE, { agent: "tester", now: NOW }, restrictToOwner);
+    expect(isEnvelopeFile(join(secretsDir(vault, restrictToOwner), "keyfile"))).toBe(true);
+    clearHeldKey(join(secretsDir(vault, restrictToOwner), "keyfile"));
   });
 
   test("a second unlock over the winner's envelope unlocks instead of failing locked", () => {
@@ -263,12 +310,14 @@ describe("unlock/lock lifecycle", () => {
     // locked. Sequenced here as the second of two awaited unlocks: the
     // interleaving itself is pinned by the writer-lock test above.
     set();
-    unlockSecretKeyfile(vault, PASSPHRASE, { agent: "tester", now: NOW });
+    unlockSecretKeyfile(vault, PASSPHRASE, { agent: "tester", now: NOW }, restrictToOwner);
     // A second unlock over the now-wrapped store with the SAME
     // passphrase succeeds and keeps the same key held.
-    unlockSecretKeyfile(vault, PASSPHRASE, { agent: "tester", now: NOW });
-    const keyPath = join(secretsDir(vault), "keyfile");
-    expect(resolveSecretReadOnly(vault, "embed-key").value).toBe("sk-super-secret-value");
+    unlockSecretKeyfile(vault, PASSPHRASE, { agent: "tester", now: NOW }, restrictToOwner);
+    const keyPath = join(secretsDir(vault, restrictToOwner), "keyfile");
+    expect(resolveSecretReadOnly(vault, "embed-key", restrictToOwner).value).toBe(
+      "sk-super-secret-value",
+    );
     clearHeldKey(keyPath);
   });
 
@@ -283,12 +332,12 @@ describe("unlock/lock lifecycle", () => {
     // unwrap op that ends the wrap. The structured `keyPath` field stays
     // for the callers that may name it.
     set();
-    const keyPath = join(secretsDir(vault), "keyfile");
-    wrapKeyfile(keyPath, PASSPHRASE, loadOrCreateKey(keyPath));
+    const keyPath = join(secretsDir(vault, restrictToOwner), "keyfile");
+    wrapKeyfile(keyPath, PASSPHRASE, loadOrCreateKey(keyPath, restrictToOwner), restrictToOwner);
     try {
       let refusal: unknown;
       try {
-        resolveSecretReadOnly(vault, "embed-key");
+        resolveSecretReadOnly(vault, "embed-key", restrictToOwner);
         throw new Error("expected the locked-store refusal");
       } catch (err) {
         refusal = err;
@@ -314,12 +363,15 @@ describe("unlock/lock lifecycle", () => {
     // and it must be equally path-free in the prose that travels into model
     // context.
     set();
-    const keyPath = join(secretsDir(vault), "keyfile");
-    const storeBefore = readFileSync(join(secretsDir(vault), "secrets.json"), "utf8");
+    const keyPath = join(secretsDir(vault, restrictToOwner), "keyfile");
+    const storeBefore = readFileSync(
+      join(secretsDir(vault, restrictToOwner), "secrets.json"),
+      "utf8",
+    );
     rmSync(keyPath);
     let refusal: unknown;
     try {
-      resolveSecretReadOnly(vault, "embed-key");
+      resolveSecretReadOnly(vault, "embed-key", restrictToOwner);
       throw new Error("expected the missing-keyfile refusal");
     } catch (err) {
       refusal = err;
@@ -331,7 +383,9 @@ describe("unlock/lock lifecycle", () => {
     // The refusal left no custody state behind: no keyfile was minted, and
     // the stored ciphertext is exactly as it was.
     expect(existsSync(keyPath)).toBe(false);
-    expect(readFileSync(join(secretsDir(vault), "secrets.json"), "utf8")).toBe(storeBefore);
+    expect(readFileSync(join(secretsDir(vault, restrictToOwner), "secrets.json"), "utf8")).toBe(
+      storeBefore,
+    );
   });
 });
 
@@ -344,12 +398,14 @@ describe("a wrapped store reachable from a second process (t_e6667a56)", () => {
     // the launch environment carries the passphrase and the first key
     // operation turns it into a held key, dropping the variable.
     set();
-    const keyPath = join(secretsDir(vault), "keyfile");
-    wrapKeyfile(keyPath, PASSPHRASE, loadOrCreateKey(keyPath));
+    const keyPath = join(secretsDir(vault, restrictToOwner), "keyfile");
+    wrapKeyfile(keyPath, PASSPHRASE, loadOrCreateKey(keyPath, restrictToOwner), restrictToOwner);
     clearHeldKey(keyPath);
     process.env[SECRET_STORE_PASSPHRASE_ENV] = PASSPHRASE;
     try {
-      expect(resolveSecretReadOnly(vault, "embed-key").value).toBe("sk-super-secret-value");
+      expect(resolveSecretReadOnly(vault, "embed-key", restrictToOwner).value).toBe(
+        "sk-super-secret-value",
+      );
       expect(process.env[SECRET_STORE_PASSPHRASE_ENV]).toBeUndefined();
     } finally {
       delete process.env[SECRET_STORE_PASSPHRASE_ENV];
@@ -359,15 +415,15 @@ describe("a wrapped store reachable from a second process (t_e6667a56)", () => {
 
   test("storeLockedForThisProcess tracks the envelope and this process's holder", () => {
     set();
-    expect(storeLockedForThisProcess(vault)).toBe(false);
-    const keyPath = join(secretsDir(vault), "keyfile");
-    wrapKeyfile(keyPath, PASSPHRASE, loadOrCreateKey(keyPath));
+    expect(storeLockedForThisProcess(vault, restrictToOwner)).toBe(false);
+    const keyPath = join(secretsDir(vault, restrictToOwner), "keyfile");
+    wrapKeyfile(keyPath, PASSPHRASE, loadOrCreateKey(keyPath, restrictToOwner), restrictToOwner);
     clearHeldKey(keyPath);
-    expect(storeLockedForThisProcess(vault)).toBe(true);
+    expect(storeLockedForThisProcess(vault, restrictToOwner)).toBe(true);
     unlockKeyfile(keyPath, PASSPHRASE);
-    expect(storeLockedForThisProcess(vault)).toBe(false);
+    expect(storeLockedForThisProcess(vault, restrictToOwner)).toBe(false);
     clearHeldKey(keyPath);
-    expect(storeLockedForThisProcess(vault)).toBe(true);
+    expect(storeLockedForThisProcess(vault, restrictToOwner)).toBe(true);
   });
 });
 
@@ -376,29 +432,31 @@ describe("unwrap lifecycle", () => {
   const WRONG_PASSPHRASE = fakeCredential("unwrap-wrong-", "phrase-51aa");
 
   test("unwrap refuses a store that was never wrapped, creating nothing", () => {
-    expect(() => unwrapSecretKeyfile(vault, PASSPHRASE, { agent: "tester", now: NOW })).toThrow(
-      /not passphrase-wrapped/,
-    );
+    expect(() =>
+      unwrapSecretKeyfile(vault, PASSPHRASE, { agent: "tester", now: NOW }, restrictToOwner),
+    ).toThrow(/not passphrase-wrapped/);
   });
 
   test("unwrap writes the raw key back; a wrong passphrase leaves the wrap intact", () => {
     set();
-    const keyPath = join(secretsDir(vault), "keyfile");
-    const dek = loadOrCreateKey(keyPath);
-    wrapKeyfile(keyPath, PASSPHRASE, dek);
+    const keyPath = join(secretsDir(vault, restrictToOwner), "keyfile");
+    const dek = loadOrCreateKey(keyPath, restrictToOwner);
+    wrapKeyfile(keyPath, PASSPHRASE, dek, restrictToOwner);
     clearHeldKey(keyPath);
 
     expect(() =>
-      unwrapSecretKeyfile(vault, WRONG_PASSPHRASE, { agent: "tester", now: NOW }),
+      unwrapSecretKeyfile(vault, WRONG_PASSPHRASE, { agent: "tester", now: NOW }, restrictToOwner),
     ).toThrow();
     expect(isEnvelopeFile(keyPath)).toBe(true);
 
-    unwrapSecretKeyfile(vault, PASSPHRASE, { agent: "tester", now: NOW });
+    unwrapSecretKeyfile(vault, PASSPHRASE, { agent: "tester", now: NOW }, restrictToOwner);
     expect(isEnvelopeFile(keyPath)).toBe(false);
     expect(readFileSync(keyPath).equals(dek)).toBe(true);
     // The store reopens with the same key; the stored values survive.
-    expect(loadOrCreateKey(keyPath).equals(dek)).toBe(true);
-    expect(resolveSecretReadOnly(vault, "embed-key").value).toBe("sk-super-secret-value");
+    expect(loadOrCreateKey(keyPath, restrictToOwner).equals(dek)).toBe(true);
+    expect(resolveSecretReadOnly(vault, "embed-key", restrictToOwner).value).toBe(
+      "sk-super-secret-value",
+    );
 
     const auditDir = join(vault, "Brain", "log", "secret-custody");
     const raw = readdirSync(auditDir)

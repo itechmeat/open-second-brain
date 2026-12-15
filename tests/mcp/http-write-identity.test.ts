@@ -39,6 +39,8 @@ import { GATE_MODE } from "../../src/core/integrity/stamp.ts";
 import { JSONRPC_VERSION } from "../../src/mcp/protocol.ts";
 import { plantAgentToken } from "../helpers/mcp-tokens.ts";
 import { MCP_ASSEMBLY } from "../../src/mcp/server.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { defaultConfigPath } from "../../src/core/config.ts";
 
 let vault: string;
 let handle: HttpServerHandle | null = null;
@@ -141,7 +143,13 @@ function logRows(): Array<Record<string, unknown>> {
 
 describe("write-side decisions answer for the token's agent", () => {
   test("a document deny for the token's agent refuses its create, naming the rule", async () => {
-    const { tokenMaterial } = mintAgentToken(vault, "mcp_token_bob", "bob");
+    const { tokenMaterial } = mintAgentToken(
+      vault,
+      "mcp_token_bob",
+      "bob",
+      defaultConfigPath(),
+      restrictToOwner,
+    );
     writeDoc("version: 1\ndefault_action: allow\nagents:\n  bob:\n    write: deny\n");
     await start();
     const body = await postJson(
@@ -172,7 +180,13 @@ describe("write-side decisions answer for the token's agent", () => {
   });
 
   test("a cross-owner claim under the fail gate is refused, answering for the token's agent", async () => {
-    const { tokenMaterial } = mintAgentToken(vault, "mcp_token_bob", "bob");
+    const { tokenMaterial } = mintAgentToken(
+      vault,
+      "mcp_token_bob",
+      "bob",
+      defaultConfigPath(),
+      restrictToOwner,
+    );
     setGate(GATE_MODE.fail);
     await start();
     const body = await postJson(
@@ -197,7 +211,13 @@ describe("write-side decisions answer for the token's agent", () => {
   });
 
   test("a token caller cannot sign another agent's name to a feedback write", async () => {
-    const { tokenMaterial } = mintAgentToken(vault, "mcp_token_bob", "bob");
+    const { tokenMaterial } = mintAgentToken(
+      vault,
+      "mcp_token_bob",
+      "bob",
+      defaultConfigPath(),
+      restrictToOwner,
+    );
     await start();
     const body = await postJson(
       rpc("tools/call", 1, {
@@ -222,7 +242,13 @@ describe("write-side decisions answer for the token's agent", () => {
   });
 
   test("a staged create's review row names the token agent, not the config identity", async () => {
-    const { tokenMaterial } = mintAgentToken(vault, "mcp_token_bob", "bob");
+    const { tokenMaterial } = mintAgentToken(
+      vault,
+      "mcp_token_bob",
+      "bob",
+      defaultConfigPath(),
+      restrictToOwner,
+    );
     writeDoc("version: 1\ndefault_action: ask\n");
     await start();
     const body = await postJson(
@@ -248,7 +274,13 @@ describe("write-side decisions answer for the token's agent", () => {
   });
 
   test("a token caller's brain_note without agent is attributed to the token's agent", async () => {
-    const { tokenMaterial } = mintAgentToken(vault, "mcp_token_bob", "bob");
+    const { tokenMaterial } = mintAgentToken(
+      vault,
+      "mcp_token_bob",
+      "bob",
+      defaultConfigPath(),
+      restrictToOwner,
+    );
     await start();
     const body = await postJson(
       rpc("tools/call", 1, {
@@ -292,7 +324,13 @@ describe("write-side decisions answer for the token's agent", () => {
   });
 
   test("a token caller's brain_expire without agent stamps the token's agent in the audit log", async () => {
-    const { tokenMaterial } = mintAgentToken(vault, "mcp_token_bob", "bob");
+    const { tokenMaterial } = mintAgentToken(
+      vault,
+      "mcp_token_bob",
+      "bob",
+      defaultConfigPath(),
+      restrictToOwner,
+    );
     writePreference(vault, {
       slug: "expire-me",
       topic: "expire me",
@@ -339,6 +377,7 @@ describe("the identity fallback answers for tokens only", () => {
     writeFileSync(configPath, `vault: ${vault}\nagent_name: cfgagent\n`);
     const noteTool = FEEDBACK_TOOLS.find((t) => t.name === "brain_note")!;
     const ctx = {
+      protectToOwner: restrictToOwner,
       vault,
       configPath,
       repoRoot: null,
@@ -376,6 +415,7 @@ describe("the identity fallback answers for tokens only", () => {
     const noteTool = tools.find((t) => t.name === "brain_note")!;
     const expireTool = tools.find((t) => t.name === EXPIRE_TOOL)!;
     const ctx = {
+      protectToOwner: restrictToOwner,
       vault,
       configPath,
       repoRoot: null,
@@ -400,6 +440,7 @@ describe("the identity fallback answers for tokens only", () => {
     writeFileSync(configPath, `vault: ${vault}\nagent_name: cfgagent\n`);
     const noteTool = FEEDBACK_TOOLS.find((t) => t.name === "brain_note")!;
     const ctx = {
+      protectToOwner: restrictToOwner,
       vault,
       configPath,
       repoRoot: null,
@@ -420,6 +461,7 @@ describe("the identity fallback answers for tokens only", () => {
     const configPath = join(configHome, "config.yaml");
     writeFileSync(configPath, `vault: ${vault}\nagent_name: cfgagent\n`);
     return {
+      protectToOwner: restrictToOwner,
       vault,
       configPath,
       repoRoot: null,
@@ -468,6 +510,7 @@ describe("the identity fallback answers for tokens only", () => {
     });
     const expireTool = FEEDBACK_TOOLS.find((t) => t.name === EXPIRE_TOOL)!;
     const ctx = {
+      protectToOwner: restrictToOwner,
       vault,
       configPath: null,
       repoRoot: null,
@@ -489,6 +532,7 @@ describe("the identity fallback answers for tokens only", () => {
     writeFileSync(join(vault, "Articles", "claim.md"), "A source about claims.\n");
     const ingest = INGEST_TOOLS.find((t) => t.name === "brain_ingest_source")!;
     const ctx = {
+      protectToOwner: restrictToOwner,
       vault,
       configPath: null,
       repoRoot: null,

@@ -18,6 +18,8 @@ import { resolveDecisionModelConfig } from "../../src/core/decision-model/config
 import { MIN_REQUEST_MS } from "../../src/core/decision-model/request-floor.ts";
 import { FAKE_DECISION_KEY } from "../helpers/fake-credentials.ts";
 import { type FakeSystemOne, startFakeSystemOne } from "../helpers/fake-decision-provider.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 const dirs: string[] = [];
 let server: FakeSystemOne | null = null;
@@ -54,6 +56,8 @@ describe("the neighbour lane's decision wait", () => {
     server.setReply(() => ({ hang: true }));
     const env = { O2B_TEST_WAIT_KEY: FAKE_DECISION_KEY };
     const config = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: env as NodeJS.ProcessEnv,
       config: {
         decision_model_enabled: "true",
@@ -71,6 +75,7 @@ describe("the neighbour lane's decision wait", () => {
     const remainingMs = neighbourDecisionWaitMs(SMALL_CEILING_MS, 0);
     expect(remainingMs).toBeGreaterThanOrEqual(MIN_REQUEST_MS);
     const out = await runNeighbourRelevant({
+      protectToOwner: restrictToOwner,
       config,
       candidates: [
         {

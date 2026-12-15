@@ -29,6 +29,8 @@ import {
 import { cmdBrainBench } from "../../../src/cli/brain/verbs/bench.ts";
 import { LOCAL_DEFAULT_DIMENSION } from "../../../src/core/search/embeddings/local-provider.ts";
 import { LOCAL_EMBEDDING_MODEL } from "../../../src/core/search/embeddings/signature.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 let runsDir: string;
 
@@ -135,12 +137,22 @@ describe("runMemoryBench", () => {
   test("the default bench config pins the semantic lane off", () => {
     // The resolved config is where network-freedom is real: the pin must
     // hold whatever the surrounding environment configures.
-    const config = benchSearchConfig(runsDir);
+    const config = benchSearchConfig(
+      runsDir,
+      DEFAULT_BENCH_KNOB_PIN,
+      restrictToOwner,
+      processDirsEnv(),
+    );
     expect(config.semantic.enabled).toBe(false);
   });
 
   test("full pipeline produces a diffable report with separate metric families", async () => {
-    const report = await runMemoryBench({ fixture: FIXTURE, runsDir });
+    const report = await runMemoryBench({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      fixture: FIXTURE,
+      runsDir,
+    });
     expect(report.schema).toBe(BENCH_REPORT_SCHEMA);
     expect(report.fixture).toBe("phase-suite");
     expect(report.quality.total).toBe(5);
@@ -191,7 +203,12 @@ describe("runMemoryBench", () => {
         },
       ],
     });
-    const report = await runMemoryBench({ fixture: regression, runsDir });
+    const report = await runMemoryBench({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      fixture: regression,
+      runsDir,
+    });
     expect(report.quality.passed).toBe(0);
     const q = report.questions.find((entry) => entry.id === "q-stale")!;
     expect(q.pass).toBe(false);
@@ -199,11 +216,18 @@ describe("runMemoryBench", () => {
   }, 30_000);
 
   test("resume by run id skips completed phases and reuses stored results", async () => {
-    const first = await runMemoryBench({ fixture: FIXTURE, runsDir });
+    const first = await runMemoryBench({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      fixture: FIXTURE,
+      runsDir,
+    });
     // Remove the disposable vault: a resumed run must NOT need to
     // re-ingest or re-search - evaluation reuses stored results.
     rmSync(join(runsDir, first.run_id, "vault"), { recursive: true, force: true });
     const resumed = await runMemoryBench({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       fixture: FIXTURE,
       runsDir,
       resume: first.run_id,
@@ -214,7 +238,12 @@ describe("runMemoryBench", () => {
   }, 30_000);
 
   test("resume with a changed fixture is refused as a named fixture mismatch", async () => {
-    const first = await runMemoryBench({ fixture: FIXTURE, runsDir });
+    const first = await runMemoryBench({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      fixture: FIXTURE,
+      runsDir,
+    });
     // Change the fixture CONTENT while keeping every referenced note path:
     // the preflight's cross-reference guard (P7) must stay out of the way
     // so the fixture mismatch is the refusal this pin is about.
@@ -224,7 +253,13 @@ describe("runMemoryBench", () => {
     raw.notes[0]!.body = "# Coffee preference\n\nA different body under the same path.\n";
     const changed = parseBenchFixture(raw);
     await expect(
-      runMemoryBench({ fixture: changed, runsDir, resume: first.run_id }),
+      runMemoryBench({
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        fixture: changed,
+        runsDir,
+        resume: first.run_id,
+      }),
     ).rejects.toThrow(/refused \(checkpoint_fixture_mismatch\).*same fixture, seed and cap/s);
   }, 30_000);
 
@@ -254,9 +289,20 @@ describe("runMemoryBench", () => {
     expect(seedA.fixture.questions.map((q) => q.id)).not.toEqual(
       seedB.fixture.questions.map((q) => q.id),
     );
-    const first = await runMemoryBench({ fixture: seedA.fixture, runsDir });
+    const first = await runMemoryBench({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      fixture: seedA.fixture,
+      runsDir,
+    });
     await expect(
-      runMemoryBench({ fixture: seedB.fixture, runsDir, resume: first.run_id }),
+      runMemoryBench({
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        fixture: seedB.fixture,
+        runsDir,
+        resume: first.run_id,
+      }),
     ).rejects.toThrow(/refused \(checkpoint_fixture_mismatch\)/);
   }, 30_000);
 
@@ -269,7 +315,7 @@ describe("runMemoryBench", () => {
       keywordWeight: 0.6,
       semantic: { enabled: false, provider: "local" },
     };
-    const config = benchSearchConfig(runsDir, pin);
+    const config = benchSearchConfig(runsDir, pin, restrictToOwner, processDirsEnv());
     expect(config.keywordWeight).toBe(0.6);
     expect(config.semantic.enabled).toBe(false);
     expect(config.semantic.provider).toBe("local");
@@ -277,11 +323,15 @@ describe("runMemoryBench", () => {
 
   test("two runs with different knob pins get different run ids", async () => {
     const first = await runMemoryBench({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       fixture: FIXTURE,
       runsDir,
       pinnedKnobs: { semantic: { enabled: false }, keywordWeight: 0.6 },
     });
     const second = await runMemoryBench({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       fixture: FIXTURE,
       runsDir,
       pinnedKnobs: { semantic: { enabled: false }, keywordWeight: 0.5 },
@@ -290,9 +340,16 @@ describe("runMemoryBench", () => {
   }, 30_000);
 
   test("resume with a changed knob pin fails fast on the identity guard", async () => {
-    const first = await runMemoryBench({ fixture: FIXTURE, runsDir });
+    const first = await runMemoryBench({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      fixture: FIXTURE,
+      runsDir,
+    });
     await expect(
       runMemoryBench({
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         fixture: FIXTURE,
         runsDir,
         resume: first.run_id,
@@ -303,8 +360,16 @@ describe("runMemoryBench", () => {
 
   test("resume with the same explicit pin reuses the run", async () => {
     const pin: BenchPinnedKnobs = { semantic: { enabled: false }, keywordWeight: 0.6 };
-    const first = await runMemoryBench({ fixture: FIXTURE, runsDir, pinnedKnobs: pin });
+    const first = await runMemoryBench({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      fixture: FIXTURE,
+      runsDir,
+      pinnedKnobs: pin,
+    });
     const resumed = await runMemoryBench({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       fixture: FIXTURE,
       runsDir,
       resume: first.run_id,
@@ -322,7 +387,13 @@ describe("runMemoryBench", () => {
     // index, instead of one named error up front (pr-250 review, L9).
     for (const floor of [-1, 1.5, Number.POSITIVE_INFINITY, Number.NaN]) {
       await expect(
-        runMemoryBench({ fixture: FIXTURE, runsDir, recallFloor: floor }),
+        runMemoryBench({
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          fixture: FIXTURE,
+          runsDir,
+          recallFloor: floor,
+        }),
       ).rejects.toThrow(/recallFloor .* is outside \[0, 1\]/);
     }
     // Refused before any run state exists.
@@ -330,7 +401,13 @@ describe("runMemoryBench", () => {
     // The interval's ends are legal calibration points: zero is the
     // maximally permissive sweep arm, one admits only a perfect match.
     await expect(
-      runMemoryBench({ fixture: FIXTURE, runsDir, recallFloor: 1 }),
+      runMemoryBench({
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        fixture: FIXTURE,
+        runsDir,
+        recallFloor: 1,
+      }),
     ).resolves.toBeDefined();
   }, 60_000);
 
@@ -345,9 +422,15 @@ describe("runMemoryBench", () => {
       { seed: "", cap: 2 },
       { seed: "   ", cap: 2 },
     ]) {
-      await expect(runMemoryBench({ fixture: FIXTURE, runsDir, sample })).rejects.toThrow(
-        /bench run refused/,
-      );
+      await expect(
+        runMemoryBench({
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          fixture: FIXTURE,
+          runsDir,
+          sample,
+        }),
+      ).rejects.toThrow(/bench run refused/);
     }
     expect(readdirSync(runsDir)).toHaveLength(0);
   }, 30_000);
@@ -357,11 +440,15 @@ describe("runMemoryBench", () => {
     // runs would materialize the identical fixture - the OPTIONS alone
     // must split the run ids.
     const first = await runMemoryBench({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       fixture: FIXTURE,
       runsDir,
       sample: { seed: "seed-1", cap: 5 },
     });
     const second = await runMemoryBench({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       fixture: FIXTURE,
       runsDir,
       sample: { seed: "seed-2", cap: 5 },
@@ -369,6 +456,8 @@ describe("runMemoryBench", () => {
     expect(first.run_id).not.toBe(second.run_id);
     // Resuming with the same sampling options reuses the run.
     const resumed = await runMemoryBench({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       fixture: FIXTURE,
       runsDir,
       resume: first.run_id,
@@ -380,12 +469,16 @@ describe("runMemoryBench", () => {
 
   test("resume with changed sampling options fails fast on the identity guard", async () => {
     const first = await runMemoryBench({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       fixture: FIXTURE,
       runsDir,
       sample: { seed: "seed-1", cap: 5 },
     });
     await expect(
       runMemoryBench({
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         fixture: FIXTURE,
         runsDir,
         resume: first.run_id,
@@ -394,12 +487,23 @@ describe("runMemoryBench", () => {
     ).rejects.toThrow(/run identity mismatch/);
     // And so does resuming a sampled run with no sampling options.
     await expect(
-      runMemoryBench({ fixture: FIXTURE, runsDir, resume: first.run_id }),
+      runMemoryBench({
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        fixture: FIXTURE,
+        runsDir,
+        resume: first.run_id,
+      }),
     ).rejects.toThrow(/run identity mismatch/);
   }, 30_000);
 
   test("a passing run publishes exactly the report shape it always had", async () => {
-    const report = await runMemoryBench({ fixture: FIXTURE, runsDir });
+    const report = await runMemoryBench({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      fixture: FIXTURE,
+      runsDir,
+    });
     // The guards add no field: the serialized top-level key order IS the
     // published shape a baseline diffs.
     expect(Object.keys(report)).toEqual([
@@ -435,7 +539,12 @@ describe("runMemoryBench", () => {
       return true;
     }) as typeof process.stdout.write;
     try {
-      await runMemoryBench({ fixture: FIXTURE, runsDir });
+      await runMemoryBench({
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        fixture: FIXTURE,
+        runsDir,
+      });
     } finally {
       process.stdout.write = original;
     }
@@ -456,9 +565,15 @@ describe("the integrity guards wired in", () => {
     // refused by name by the preflight's run-id guard, never answered by
     // whatever the parent directory happens to hold, and no run state may
     // exist when it is.
-    await expect(runMemoryBench({ fixture: FIXTURE, runsDir, resume: ".." })).rejects.toThrow(
-      /all dots/,
-    );
+    await expect(
+      runMemoryBench({
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        fixture: FIXTURE,
+        runsDir,
+        resume: "..",
+      }),
+    ).rejects.toThrow(/all dots/);
     expect(readdirSync(runsDir)).toEqual([]);
   });
 
@@ -466,9 +581,14 @@ describe("the integrity guards wired in", () => {
     const envKey = "OPEN_SECOND_BRAIN_EMBEDDING_PROVIDER";
     process.env[envKey] = "no-such-provider";
     try {
-      await expect(runMemoryBench({ fixture: FIXTURE, runsDir })).rejects.toThrow(
-        /embedding_provider must be/,
-      );
+      await expect(
+        runMemoryBench({
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          fixture: FIXTURE,
+          runsDir,
+        }),
+      ).rejects.toThrow(/embedding_provider must be/);
     } finally {
       delete process.env[envKey];
     }
@@ -478,6 +598,8 @@ describe("the integrity guards wired in", () => {
   test("a capability-gate refusal leaves no run dir behind", async () => {
     await expect(
       runMemoryBench({
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         fixture: FIXTURE,
         runsDir,
         pinnedKnobs: { semantic: { enabled: true, provider: "local" } },
@@ -494,18 +616,37 @@ describe("the integrity guards wired in", () => {
     // both runs makes the collision a fact of the fixture, not of the
     // wall clock.
     const now = new Date("2026-06-03T12:00:00Z");
-    const first = await runMemoryBench({ fixture: FIXTURE, runsDir, now });
+    const first = await runMemoryBench({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      fixture: FIXTURE,
+      runsDir,
+      now,
+    });
     const checkpointBefore = readFileSync(join(runsDir, first.run_id, "checkpoint.json"), "utf8");
-    await expect(runMemoryBench({ fixture: FIXTURE, runsDir, now })).rejects.toThrow(
-      new RegExp(`refused \\(run_dir_exists\\).*--resume ${first.run_id}`),
-    );
+    await expect(
+      runMemoryBench({
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        fixture: FIXTURE,
+        runsDir,
+        now,
+      }),
+    ).rejects.toThrow(new RegExp(`refused \\(run_dir_exists\\).*--resume ${first.run_id}`));
     expect(readFileSync(join(runsDir, first.run_id, "checkpoint.json"), "utf8")).toBe(
       checkpointBefore,
     );
     // The refused second run left no run dir of its own.
     expect(readdirSync(runsDir)).toEqual([first.run_id]);
     // And resuming the very same run keeps working.
-    const resumed = await runMemoryBench({ fixture: FIXTURE, runsDir, resume: first.run_id, now });
+    const resumed = await runMemoryBench({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      fixture: FIXTURE,
+      runsDir,
+      resume: first.run_id,
+      now,
+    });
     expect(resumed.run_id).toBe(first.run_id);
   }, 60_000);
 
@@ -516,19 +657,36 @@ describe("the integrity guards wired in", () => {
     const run = createBenchRun(runsDir, FIXTURE, { now: new Date("2026-06-03T12:00:00Z") });
     completeBenchPhase(run.runDir, run.checkpoint, "ingest");
     rmSync(join(run.runDir, "vault"), { recursive: true, force: true });
-    await expect(runMemoryBench({ fixture: FIXTURE, runsDir, resume: run.runId })).rejects.toThrow(
-      /refused \(run_artifact_missing\)/,
-    );
+    await expect(
+      runMemoryBench({
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        fixture: FIXTURE,
+        runsDir,
+        resume: run.runId,
+      }),
+    ).rejects.toThrow(/refused \(run_artifact_missing\)/);
     // Refused before scoring: no results and no report exist.
     expect(existsSync(join(run.runDir, "results"))).toBe(false);
     expect(existsSync(join(run.runDir, "report.json"))).toBe(false);
   }, 30_000);
 
   test("retrieve-done with a result file deleted is refused naming the file", async () => {
-    const first = await runMemoryBench({ fixture: FIXTURE, runsDir });
+    const first = await runMemoryBench({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      fixture: FIXTURE,
+      runsDir,
+    });
     rmSync(join(runsDir, first.run_id, "results", "q-multi.json"));
     await expect(
-      runMemoryBench({ fixture: FIXTURE, runsDir, resume: first.run_id }),
+      runMemoryBench({
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        fixture: FIXTURE,
+        runsDir,
+        resume: first.run_id,
+      }),
     ).rejects.toThrow(/refused \(run_artifact_missing\).*q-multi\.json/s);
   }, 60_000);
 
@@ -647,7 +805,13 @@ describe("the embeddings capability path", () => {
 
   test("a semantic pin without the embeddings capability is a named error", async () => {
     await expect(
-      runMemoryBench({ fixture: SEMANTIC_FIXTURE, runsDir, pinnedKnobs: SEMANTIC_PIN }),
+      runMemoryBench({
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        fixture: SEMANTIC_FIXTURE,
+        runsDir,
+        pinnedKnobs: SEMANTIC_PIN,
+      }),
     ).rejects.toThrow(/embeddings capability/);
   }, 30_000);
 
@@ -666,6 +830,8 @@ describe("the embeddings capability path", () => {
     // provider contact: the run fails loudly instead of embedding anyway.
     await expect(
       runMemoryBench({
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         fixture: SEMANTIC_FIXTURE,
         runsDir,
         capabilities: CAPABILITIES,
@@ -676,6 +842,8 @@ describe("the embeddings capability path", () => {
 
   test("the capability builds the index through the apply gate and surfaces the spend plan", async () => {
     const report = await runMemoryBench({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       fixture: SEMANTIC_FIXTURE,
       runsDir,
       capabilities: CAPABILITIES,
@@ -727,6 +895,8 @@ describe("the embeddings capability path", () => {
   test("a second arm reuses the shared cache and stores byte-identical vectors", async () => {
     const t0 = new Date("2026-06-01T00:00:00.000Z");
     const first = await runMemoryBench({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       fixture: SEMANTIC_FIXTURE,
       runsDir,
       capabilities: CAPABILITIES,
@@ -735,6 +905,8 @@ describe("the embeddings capability path", () => {
     });
     const cacheAfterFirst = readFileSync(join(runsDir, "embedding-cache.json"), "utf8");
     const second = await runMemoryBench({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       fixture: SEMANTIC_FIXTURE,
       runsDir,
       capabilities: CAPABILITIES,
@@ -758,6 +930,8 @@ describe("the embeddings capability path", () => {
     const run = () => {
       const now = new Date(Date.UTC(2026, 5, 1, 0, attempt++, 0));
       return runMemoryBench({
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         fixture: SEMANTIC_FIXTURE,
         runsDir,
         capabilities: CAPABILITIES,
@@ -781,6 +955,8 @@ describe("the embeddings capability path", () => {
 
   test("the latency family reports overlapped_ms when questions attempted the semantic lane", async () => {
     const report = await runMemoryBench({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       fixture: SEMANTIC_FIXTURE,
       runsDir,
       capabilities: CAPABILITIES,
@@ -797,7 +973,12 @@ describe("the embeddings capability path", () => {
   }, 30_000);
 
   test("a keyword-only run adds no overlapped_ms keys to the report", async () => {
-    const report = await runMemoryBench({ fixture: FIXTURE, runsDir });
+    const report = await runMemoryBench({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      fixture: FIXTURE,
+      runsDir,
+    });
     // No question attempted the semantic lane, so no question carries the
     // figure - the latency block keeps exactly the keys it always had.
     expect(report.questions.every((q) => q.overlapped_ms === undefined)).toBe(true);

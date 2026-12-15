@@ -45,6 +45,9 @@ import type { DoctorIssue } from "../../../../src/core/brain/types.ts";
 import type { ChunkHoldExclusion } from "../../../../src/core/search/store/chunks.ts";
 import { RECOMMENDED_EMBEDDING_MODEL } from "../../../../src/core/search/embeddings/presets.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
 
 const NOW = new Date("2026-06-01T00:00:00.000Z");
 
@@ -87,7 +90,14 @@ function run(probe: ChunkHoldsProbe, extra: Partial<DoctorCheckContext> = {}): D
   const issues: DoctorIssue[] = [];
   const uncertain: never[] = [];
   makeChunkHoldsCheck(probe).run(
-    { vault, now: NOW, configPath, ...extra } as unknown as DoctorCheckContext,
+    {
+      vault,
+      now: NOW,
+      configPath,
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      ...extra,
+    } as unknown as DoctorCheckContext,
     { issues, uncertain },
   );
   return issues;
@@ -197,6 +207,9 @@ describe("the registered instance and its exits", () => {
 
   test("a semantic vault whose index is absent produces no held finding from runDoctor", () => {
     const result = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       now: NOW,

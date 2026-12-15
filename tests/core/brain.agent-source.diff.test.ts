@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { diffAgentSources } from "../../src/core/brain/agent-source/diff.ts";
 import { brainDirs } from "../../src/core/brain/paths.ts";
 import { writeSignal } from "../../src/core/brain/signal.ts";
+import { VAULT_PROVIDER_DEPS } from "../helpers/report-reads.ts";
 
 let tmp: string;
 
@@ -75,7 +76,7 @@ describe("diffAgentSources", () => {
   test("diff mode reports shared and unique topics per selected agent", () => {
     seedVault();
 
-    const result = diffAgentSources(tmp, {
+    const result = diffAgentSources(tmp, VAULT_PROVIDER_DEPS, {
       mode: "diff",
       agents: ["claude", "codex"],
     });
@@ -92,7 +93,7 @@ describe("diffAgentSources", () => {
   test("map mode builds a topic-to-agent matrix after search filtering", () => {
     seedVault();
 
-    const result = diffAgentSources(tmp, {
+    const result = diffAgentSources(tmp, VAULT_PROVIDER_DEPS, {
       mode: "map",
       agents: ["claude", "codex"],
       query: "hardcode",

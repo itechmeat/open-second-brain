@@ -39,6 +39,12 @@ import {
 } from "../../../src/core/brain/types.ts";
 import { runDoctor } from "../../../src/core/brain/doctor.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
+
+/** The host inputs entry code supplies: owner protection and the platform directories. */
+const hostInputs = () => ({ protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() });
 
 let vault: string;
 
@@ -78,7 +84,7 @@ function basePref(
 
 describe("collectExplorerData", () => {
   test("empty Brain → 0 nodes, 0 edges, schema_version 1", () => {
-    const g = collectExplorerData(vault);
+    const g = collectExplorerData(vault, { ...hostInputs() });
     expect(g.nodes).toEqual([]);
     expect(g.edges).toEqual([]);
     expect(g.schema_version).toBe(1);
@@ -118,7 +124,7 @@ describe("collectExplorerData", () => {
       retired_by: "[[Brain/log/2026-05-10]]",
     });
 
-    const g = collectExplorerData(vault);
+    const g = collectExplorerData(vault, { ...hostInputs() });
     const ids = g.nodes.map((n) => n.id).toSorted();
     expect(ids).toEqual(["pref-conf", "pref-quar", "pref-trial", "ret-dead"]);
     const byId = new Map(g.nodes.map((n) => [n.id, n]));
@@ -152,7 +158,7 @@ describe("collectExplorerData", () => {
         confirmed_at: null,
       }),
     );
-    const g = collectExplorerData(vault);
+    const g = collectExplorerData(vault, { ...hostInputs() });
     const supersedesEdges = g.edges.filter((e) => e.kind === "supersedes");
     expect(supersedesEdges.length).toBeGreaterThanOrEqual(1);
     const e = supersedesEdges.find((x) => x.source === "pref-new" && x.target === "ret-old");
@@ -172,7 +178,7 @@ describe("collectExplorerData", () => {
         evidenced_by: ["[[pref-a]]", "[[sig-foo]]"],
       }),
     );
-    const g = collectExplorerData(vault);
+    const g = collectExplorerData(vault, { ...hostInputs() });
     const wlEdges = g.edges.filter((e) => e.kind === "wikilink");
     const bToA = wlEdges.find((e) => e.source === "pref-b" && e.target === "pref-a");
     expect(bToA).toBeDefined();
@@ -193,7 +199,7 @@ describe("collectExplorerData", () => {
       }),
     );
 
-    const g = collectExplorerData(vault);
+    const g = collectExplorerData(vault, { ...hostInputs() });
     const node = g.nodes.find((n) => n.id === "pref-semantic");
     expect(node).toBeDefined();
     expect(node!.memory_layer).toBe("L2");
@@ -208,8 +214,8 @@ describe("collectExplorerData", () => {
   test("output is byte-identical across two runs (modulo generated_at)", () => {
     writePreference(vault, basePref("alpha", { applied_count: 2 }));
     writePreference(vault, basePref("beta"));
-    const g1 = collectExplorerData(vault);
-    const g2 = collectExplorerData(vault);
+    const g1 = collectExplorerData(vault, { ...hostInputs() });
+    const g2 = collectExplorerData(vault, { ...hostInputs() });
     // Strip the timestamp before comparing.
     const stripped = (g: { generated_at: string }): string =>
       JSON.stringify({ ...g, generated_at: "" });
@@ -228,7 +234,7 @@ describe("collectExplorerData", () => {
         confidence_value: null,
       }),
     );
-    const g = collectExplorerData(vault);
+    const g = collectExplorerData(vault, { ...hostInputs() });
     const node = g.nodes.find((n) => n.id === "pref-legacy");
     expect(node).toBeDefined();
     expect(node!.confidence_value).toBeNull();
@@ -240,7 +246,7 @@ describe("collectExplorerData", () => {
     // canonical inter-pref reference field).
     writePreference(vault, basePref("source1", { evidenced_by: ["[[pref-target]]"] }));
     writePreference(vault, basePref("source2", { evidenced_by: ["[[pref-target]]"] }));
-    const g = collectExplorerData(vault);
+    const g = collectExplorerData(vault, { ...hostInputs() });
     const node = g.nodes.find((n) => n.id === "pref-target");
     const expected = backlinkCount(buildBacklinkIndex(vault), "pref-target");
     expect(node!.backlink_count).toBe(expected);
@@ -248,7 +254,7 @@ describe("collectExplorerData", () => {
   });
 
   test("vault_basename equals the last path segment", () => {
-    const g = collectExplorerData(vault);
+    const g = collectExplorerData(vault, { ...hostInputs() });
     expect(g.vault_basename).toBe(basename(vault));
   });
 
@@ -265,7 +271,7 @@ describe("collectExplorerData", () => {
         retired_by: "[[Brain/log/2026-05-10]]",
       },
     );
-    const g = collectExplorerData(vault);
+    const g = collectExplorerData(vault, { ...hostInputs() });
     // Preferences come first (kind 'preference' < 'retired' lexically),
     // then retired. Within each kind, ids ascend.
     const kinds = g.nodes.map((n) => n.kind);
@@ -278,7 +284,7 @@ describe("collectExplorerData", () => {
 describe("renderExportedHtml", () => {
   test("substitutes the placeholder exactly once with parseable JSON", () => {
     writePreference(vault, basePref("foo"));
-    const g = collectExplorerData(vault);
+    const g = collectExplorerData(vault, { ...hostInputs() });
     const html = renderExportedHtml(g);
     expect(html.includes("__GRAPH_JSON__")).toBe(false);
     const match = html.match(
@@ -299,7 +305,7 @@ describe("renderExportedHtml", () => {
         principle: "Money is $100 or $$abc — keep this exact",
       }),
     );
-    const g = collectExplorerData(vault);
+    const g = collectExplorerData(vault, { ...hostInputs() });
     const html = renderExportedHtml(g);
     const match = html.match(
       /<script type="application\/json" id="brain-data">([\s\S]+?)<\/script>/,
@@ -316,7 +322,7 @@ describe("renderExportedHtml", () => {
         principle: "Never let </script><script>bad()</script> split the data block",
       }),
     );
-    const g = collectExplorerData(vault);
+    const g = collectExplorerData(vault, { ...hostInputs() });
     const html = renderExportedHtml(g);
     expect(html).not.toContain("</script><script>bad()");
     const match = html.match(
@@ -334,7 +340,7 @@ describe("renderExportedHtml", () => {
   // template edits.
   test("template ships keyboard-accessible listbox markup", () => {
     writePreference(vault, basePref("a11y"));
-    const html = renderExportedHtml(collectExplorerData(vault));
+    const html = renderExportedHtml(collectExplorerData(vault, { ...hostInputs() }));
     expect(html).toContain('id="node-list"');
     expect(html).toContain('role="listbox"');
     expect(html).toContain('aria-activedescendant=""');
@@ -344,7 +350,7 @@ describe("renderExportedHtml", () => {
 
   test("template wires localStorage layout persistence", () => {
     writePreference(vault, basePref("store"));
-    const html = renderExportedHtml(collectExplorerData(vault));
+    const html = renderExportedHtml(collectExplorerData(vault, { ...hostInputs() }));
     expect(html).toContain("o2b-explorer-layout:");
     expect(html).toContain("STORAGE_KEY");
     expect(html).toContain("saveLayout");
@@ -358,7 +364,7 @@ describe("renderExportedHtml", () => {
   // the rename honest.
   test("keyboard handlers reference only live identifiers", () => {
     writePreference(vault, basePref("kb"));
-    const html = renderExportedHtml(collectExplorerData(vault));
+    const html = renderExportedHtml(collectExplorerData(vault, { ...hostInputs() }));
     expect(html).not.toContain("visibleNodesSorted(");
     expect(html).not.toContain("focusedNodeId");
     // The cache + canonical selection variable must both be present
@@ -392,8 +398,11 @@ describe("buildLiveServer JSON routes", () => {
       topArtifacts: [{ id: "pref-seed" }],
     });
     const server = buildLiveServer(vault, 0, {
+      ...hostInputs(),
       doctorPass: (target, options) =>
         runDoctor(target, {
+          ...hostInputs(),
+          readIndexStamp: attestationIndexStamp,
           configPath: defaultConfigPath(),
           env: process.env,
           ...options,
@@ -442,8 +451,11 @@ describe("buildLiveServer JSON routes", () => {
       JSON.stringify({ active: "work", profiles: { work: { vault } } }),
     );
     const server = buildLiveServer(vault, 0, {
+      ...hostInputs(),
       doctorPass: (target, options) =>
         runDoctor(target, {
+          ...hostInputs(),
+          readIndexStamp: attestationIndexStamp,
           configPath: defaultConfigPath(),
           env: process.env,
           ...options,
@@ -468,8 +480,11 @@ describe("buildLiveServer JSON routes", () => {
     // Without the options object no config path reaches the snapshot,
     // so the profile lookup reads as none.
     const bare = buildLiveServer(vault, 0, {
+      ...hostInputs(),
       doctorPass: (target, options) =>
         runDoctor(target, {
+          ...hostInputs(),
+          readIndexStamp: attestationIndexStamp,
           configPath: defaultConfigPath(),
           env: process.env,
           ...options,
@@ -487,8 +502,11 @@ describe("buildLiveServer JSON routes", () => {
 
   test("unknown routes still answer 404", async () => {
     const server = buildLiveServer(vault, 0, {
+      ...hostInputs(),
       doctorPass: (target, options) =>
         runDoctor(target, {
+          ...hostInputs(),
+          readIndexStamp: attestationIndexStamp,
           configPath: defaultConfigPath(),
           env: process.env,
           ...options,
@@ -511,8 +529,11 @@ describe("buildLiveServer JSON routes", () => {
     mkdirSync(join(vault, "Brain"), { recursive: true });
     writeFileSync(join(vault, "Brain", "reports"), "not a directory");
     const server = buildLiveServer(vault, 0, {
+      ...hostInputs(),
       doctorPass: (target, options) =>
         runDoctor(target, {
+          ...hostInputs(),
+          readIndexStamp: attestationIndexStamp,
           configPath: defaultConfigPath(),
           env: process.env,
           ...options,
@@ -536,8 +557,11 @@ describe("buildLiveServer JSON routes", () => {
     // carrying that hostname. The server itself must refuse it, on the
     // graph route and the new JSON routes alike.
     const server = buildLiveServer(vault, 0, {
+      ...hostInputs(),
       doctorPass: (target, options) =>
         runDoctor(target, {
+          ...hostInputs(),
+          readIndexStamp: attestationIndexStamp,
           configPath: defaultConfigPath(),
           env: process.env,
           ...options,
@@ -574,8 +598,11 @@ describe("buildLiveServer JSON routes", () => {
     // own site in Sec-Fetch-Site and Origin; it must not make the server
     // build the operator snapshot.
     const server = buildLiveServer(vault, 0, {
+      ...hostInputs(),
       doctorPass: (target, options) =>
         runDoctor(target, {
+          ...hostInputs(),
+          readIndexStamp: attestationIndexStamp,
           configPath: defaultConfigPath(),
           env: process.env,
           ...options,
@@ -605,8 +632,11 @@ describe("buildLiveServer JSON routes", () => {
   test("a loopback Host name with any port is accepted", async () => {
     writePreference(vault, basePref("hosted"));
     const server = buildLiveServer(vault, 0, {
+      ...hostInputs(),
       doctorPass: (target, options) =>
         runDoctor(target, {
+          ...hostInputs(),
+          readIndexStamp: attestationIndexStamp,
           configPath: defaultConfigPath(),
           env: process.env,
           ...options,

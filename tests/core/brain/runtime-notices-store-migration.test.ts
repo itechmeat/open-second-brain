@@ -36,6 +36,8 @@ import {
   recoverClaimedAutoMigrationNotices,
 } from "../../../src/core/store-migration/auto-state.ts";
 import { assembleActiveContext, createInjectionMeter } from "../../../hooks/lib/active-context.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 /** A fixed clock: nothing here advances it. */
 const NOW = new Date("2026-11-18T12:00:00.000Z");
@@ -67,9 +69,13 @@ function seedLegacy(): void {
 }
 
 const migrationNotices = (oneTime = false) =>
-  collectRuntimeNotices(vault, { configPath, env: {}, oneTime }).filter((n) =>
-    n.code.startsWith("store_migration"),
-  );
+  collectRuntimeNotices(vault, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+    configPath,
+    env: {},
+    oneTime,
+  }).filter((n) => n.code.startsWith("store_migration"));
 
 describe("one line of the update a day at session start", () => {
   test("a session start shows it once a day; status shows it every time", () => {
@@ -95,7 +101,13 @@ describe("one line of the update a day at session start", () => {
     seedLegacy();
     recordAutoMigrationNotice(vault, { snapshot: "store-migration-run" }, NOW);
     recordAutoMigrationWaiting(vault, { missing: [], firstMachines: ["dev-b"] }, NOW);
-    const first = collectRuntimeNotices(vault, { configPath, env: {}, oneTime: true });
+    const first = collectRuntimeNotices(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      configPath,
+      env: {},
+      oneTime: true,
+    });
     const update = first.filter((n) => n.code.startsWith("store_"));
     expect(update.map((n) => n.code)).toEqual(["store_migration_done"]);
   });

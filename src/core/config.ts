@@ -30,6 +30,7 @@ import {
   skillRewriteModeFrom,
 } from "./paths/index.ts";
 import type { ConfigPathEnv, SkillRewriteMode } from "./paths/index.ts";
+import { requireOwnerProtection, type OwnerProtection } from "./brain/secrets/owner-protection.ts";
 
 export {
   UnsupportedPlatformError,
@@ -62,16 +63,17 @@ import { lockDirSync } from "./fs-lock.ts";
  * module (store -> audit -> ledger-shards -> config), so a static import
  * of the resolver here closed the six-module cycle config ->
  * secret-resolver -> custody store -> audit -> ledger-shards -> config,
- * whose initialisation order is undefined. Config is the base layer and
- * carries only the PORT; the resolver plane is the adapter and fills it
- * through {@link installNamedSecretResolver} when `secret-resolver.ts`
- * loads - which every production entry (the CLI's `main.ts`, the MCP
- * server, the OpenClaw bridge) does statically at startup, before any
- * command dispatch.
+ * whose initialisation order is undefined. Config carries only the PORT;
+ * the resolver plane is the adapter, and entry code fills the port
+ * through {@link installNamedSecretResolver} at the point where it loads
+ * `secret-resolver.ts` - which every production entry (the CLI's
+ * dispatch, the MCP server and its tool table, the OpenClaw bridge) does
+ * statically at startup, before any command dispatch, configuration use
+ * or launch resolution.
  */
 export interface NamedSecretResolver {
   /** Resolve one `$secret:` reference against `vault`'s custody store. */
-  resolveNamedSecret(vault: string, value: string): string;
+  resolveNamedSecret(vault: string, value: string, protectToOwner: OwnerProtection): string;
 }
 
 let namedSecretResolver: NamedSecretResolver | undefined;
@@ -88,7 +90,12 @@ export function installNamedSecretResolver(resolver: NamedSecretResolver): void 
  * reference as literal text - for the installation secret that mistake
  * would self-heal a fresh key right over the reference.
  */
-function resolveThroughNamedSecretResolver(vault: string, reference: string): string {
+function resolveThroughNamedSecretResolver(
+  vault: string,
+  reference: string,
+  protectToOwner: OwnerProtection,
+): string {
+  requireOwnerProtection(protectToOwner);
   const resolver = namedSecretResolver;
   if (resolver === undefined) {
     throw new SecretReferenceError(
@@ -97,7 +104,7 @@ function resolveThroughNamedSecretResolver(vault: string, reference: string): st
       reference,
     );
   }
-  return resolver.resolveNamedSecret(vault, reference);
+  return resolver.resolveNamedSecret(vault, reference, protectToOwner);
 }
 
 const CONFIG_VALUE_REJECTED_CHARS = ['"', "\\", "\n", "\r"] as const;
@@ -127,6 +134,25 @@ export function defaultConfigPath(): string {
  */
 export function discoverConfig(path?: string): ConfigDiscovery {
   return discoverConfigAt(path ?? defaultConfigPath());
+}
+
+/**
+ * The device config data the secret-literal scan reads for the env legs
+ * of `$secret:` references (`resolvedSecretLiterals` in
+ * `secret-resolver.ts`): the config at the default path, honoring
+ * `OPEN_SECOND_BRAIN_CONFIG`, as every default-path consumer discovers
+ * it. An absent or unreadable config yields no data - degradation, not
+ * refusal - so it contributes no env legs. A boundary handed an explicit
+ * config path that differs is a wiring decision left to a later change.
+ */
+export function deviceConfigSecretData(): Readonly<Record<string, unknown>> {
+  try {
+    const discovery = discoverConfig();
+    if (!discovery.exists) return {};
+    return discovery.data;
+  } catch {
+    return {};
+  }
 }
 
 /**
@@ -503,7 +529,12 @@ export function isValidInstallationSecret(value: string): boolean {
   return INSTALLATION_SECRET_RE.test(value);
 }
 
-export function resolveInstallationSecret(configPath?: string, secretsVault?: string): string {
+export function resolveInstallationSecret(
+  configPath: string | undefined,
+  secretsVault: string | undefined,
+  protectToOwner: OwnerProtection,
+): string {
+  requireOwnerProtection(protectToOwner);
   // Env override exists for deterministic tests only, and is accepted solely
   // as a full 32-hex key so it can never make the secret empty or guessable.
   const env = process.env[INSTALLATION_SECRET_ENV_KEY];
@@ -533,7 +564,11 @@ export function resolveInstallationSecret(configPath?: string, secretsVault?: st
           reference,
         );
       }
-      const resolvedValue = resolveThroughNamedSecretResolver(secretsVault, reference);
+      const resolvedValue = resolveThroughNamedSecretResolver(
+        secretsVault,
+        reference,
+        protectToOwner,
+      );
       if (!isValidInstallationSecret(resolvedValue)) {
         throw new SecretReferenceError(
           "installation_secret is a $secret: reference that resolves to a value which is " +
@@ -598,10 +633,14 @@ const VAULT_STORE_REF_HEX_LEN = 32;
  *   that render a payload report the condition in the field - see
  *   `vaultPathField` in `src/mcp/tools.ts`.
  */
-export function vaultStoreReference(vaultPath: string, configPath?: string): string {
+export function vaultStoreReference(
+  vaultPath: string,
+  configPath: string | undefined,
+  protectToOwner: OwnerProtection,
+): string {
   // The referenced vault's custody store backs a `$secret:` reference in
   // the persisted key; a plain key resolves exactly as before.
-  const key = resolveInstallationSecret(configPath, vaultPath);
+  const key = resolveInstallationSecret(configPath, vaultPath, protectToOwner);
   const digest = createHmac("sha256", key)
     .update(resolve(vaultPath))
     .digest("hex")
@@ -2336,7 +2375,12 @@ export function resolveSessionCaptureRoles(configPath?: string): SessionCaptureR
  * default) means the capture runner exits with a typed error rather than
  * starting; nothing runs without an explicit token.
  */
-export function resolveTelegramBotToken(configPath?: string, secretsVault?: string): string | null {
+export function resolveTelegramBotToken(
+  configPath: string | undefined,
+  secretsVault: string | undefined,
+  protectToOwner: OwnerProtection,
+): string | null {
+  requireOwnerProtection(protectToOwner);
   const env = process.env["TELEGRAM_BOT_TOKEN"]?.trim();
   const raw = env || discoverConfig(configPath).data["telegram_bot_token"]?.trim();
   if (raw === undefined || raw.length === 0) return null;
@@ -2344,7 +2388,7 @@ export function resolveTelegramBotToken(configPath?: string, secretsVault?: stri
   // vault's custody store (read-only); without the vault the value is
   // taken as-is, exactly as before the resolver routing existed.
   if (secretsVault !== undefined && isSecretReferenceValue(raw)) {
-    return resolveThroughNamedSecretResolver(secretsVault, raw);
+    return resolveThroughNamedSecretResolver(secretsVault, raw, protectToOwner);
   }
   return raw;
 }

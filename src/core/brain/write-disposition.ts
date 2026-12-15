@@ -27,6 +27,9 @@ import { loadPermissionsDocumentFor } from "./permissions/document-source.ts";
 import type { PermissionAction } from "./permissions/document.ts";
 import { appendDecisionLedger } from "./permissions/ledger.ts";
 import type { PermissionDecision, PermissionSubject } from "./permissions/resolve.ts";
+import type { WriteSubject } from "./receipts/types.ts";
+
+export type { WriteSubject } from "./receipts/types.ts";
 import { resolvePermission } from "./permissions/resolve.ts";
 import { WRITE_REFUSAL_NEXT_COMMAND } from "./write-refusal-exit.ts";
 import {
@@ -130,21 +133,6 @@ export class WriteRefusedError extends Error {
 }
 
 // ----- Dispositions ---------------------------------------------------------
-
-/**
- * The subject one write answers for. The permissions substrate's subject
- * with the transport's shared-key credential spelling added: the
- * substrate never reads `via` (no verdict depends on it - it only rides
- * the decision into the ledger row), so the credential path a request
- * arrived by is carried verbatim rather than flattened at the boundary.
- * Narrow back to the substrate's own type with
- * {@link substrateSubject}, the one conversion {@link resolvePermission}
- * needs.
- */
-export type WriteSubject = {
-  agent: string;
-  via: PermissionSubject["via"] | "shared-key";
-};
 
 /**
  * The subject {@link resolvePermission} answers: {@link WriteSubject}

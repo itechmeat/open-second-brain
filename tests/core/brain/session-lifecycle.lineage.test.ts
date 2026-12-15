@@ -21,6 +21,8 @@ import {
   readLineageLedger,
   sessionLineageLedgerPath,
 } from "../../../src/core/brain/lineage/ledger.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 let vault: string;
 
@@ -47,6 +49,8 @@ describe("captureSessionLifecycleEvent — native lineage payload", () => {
         prompt: "hello",
       },
       {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: "tester",
@@ -73,6 +77,8 @@ describe("captureSessionLifecycleEvent — native lineage payload", () => {
         prompt: "hello",
       },
       {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: "tester",
@@ -92,6 +98,8 @@ describe("captureSessionLifecycleEvent — crutch flow (CRUTCH(t_1459706f))", ()
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "old-1", cwd: "/work", prompt: "hi" },
       {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: "tester",
@@ -102,6 +110,8 @@ describe("captureSessionLifecycleEvent — crutch flow (CRUTCH(t_1459706f))", ()
       vault,
       { hook_event_name: "PostCompact", session_id: "old-1", cwd: "/work" },
       {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: "tester",
@@ -112,6 +122,8 @@ describe("captureSessionLifecycleEvent — crutch flow (CRUTCH(t_1459706f))", ()
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "new-1", cwd: "/work", prompt: "go" },
       {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: "tester",
@@ -131,6 +143,8 @@ describe("captureSessionLifecycleEvent — crutch flow (CRUTCH(t_1459706f))", ()
       vault,
       { hook_event_name: "SessionStart", session_id: "old-2", cwd: "/work", source: "compact" },
       {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: "tester",
@@ -146,6 +160,8 @@ describe("captureSessionLifecycleEvent — crutch flow (CRUTCH(t_1459706f))", ()
       vault,
       { hook_event_name: "PostCompact", session_id: "old-3", cwd: "/a" },
       {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: "tester",
@@ -156,6 +172,8 @@ describe("captureSessionLifecycleEvent — crutch flow (CRUTCH(t_1459706f))", ()
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "new-3", cwd: "/b", prompt: "go" },
       {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: "tester",
@@ -172,6 +190,8 @@ describe("captureSessionLifecycleEvent — ledger write gating", () => {
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "dry-1", cwd: "/work", prompt: "x" },
       {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: "tester",

@@ -32,7 +32,7 @@ import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
-import { readRegularText } from "../board/regular-file.ts";
+import { readRegularText } from "../fs/index.ts";
 import { DECISION_MODEL_USES, type DecisionModelUse } from "./contract.ts";
 import { BUILTIN_USE_THRESHOLDS } from "./questions.ts";
 

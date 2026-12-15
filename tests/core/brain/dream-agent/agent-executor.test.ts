@@ -24,6 +24,8 @@ import { join } from "node:path";
 import { plan } from "../../topics/fixtures/closed-run.ts";
 import { existsSync, readdirSync } from "node:fs";
 import { agentFixture, AGENT_TEXT, type AgentFixture } from "./fixture.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 
 let x: AgentFixture;
 
@@ -43,6 +45,8 @@ function run(
   const command = x.command(mode);
   x.verify(command);
   return runAgentExecutor(x.f.queue, x.owner(), {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
     configPath: x.f.configPath,
     env: x.env(command, { OPEN_SECOND_BRAIN_DREAM_AGENT_BUDGET_MS: "30000", ...extra }),
     ...options,
@@ -120,6 +124,8 @@ describe("runAgentExecutor", () => {
     const third = x.command("answer-all-again");
     for (const c of [first, second, third]) x.verify(c);
     const result = await runAgentExecutor(x.f.queue, x.owner(), {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       configPath: x.f.configPath,
       env: x.env(first, { OPEN_SECOND_BRAIN_DREAM_AGENT_BUDGET_MS: "30000" }, [second, third]),
     });
@@ -133,11 +139,15 @@ describe("runAgentExecutor", () => {
   test("no command, or no verified command: nothing is started", async () => {
     x.text("a");
     const none = await runAgentExecutor(x.f.queue, x.owner(), {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       configPath: x.f.configPath,
       env: { ...process.env },
     });
     expect(none).toEqual({ status: "skipped", reason: "no-command" });
     const unverified = await runAgentExecutor(x.f.queue, x.owner(), {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       configPath: x.f.configPath,
       env: x.env(x.command("answer-all")),
     });
@@ -216,6 +226,8 @@ describe("the front door", () => {
     const command = x.command("answer-all");
     x.verify(command);
     const ran = await prepareClosedQuestions(null, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       configPath: x.f.configPath,
       env: x.env(command),
       deadlineMs: 100_000,
@@ -229,6 +241,8 @@ describe("the front door", () => {
     const command = x.command("answer-all");
     x.verify(command);
     const ran = await prepareClosedQuestions(null, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       configPath: x.f.configPath,
       env: x.env(command, { OPEN_SECOND_BRAIN_DREAM_AGENT_BUDGET_MS: "30000" }),
     });
@@ -239,11 +253,16 @@ describe("the front door", () => {
 
 describe("agentOperations", () => {
   test("text operations always; closed ones only when the decision model does not answer them", () => {
-    const none = agentOperations(x.f.configPath, {});
+    const none = agentOperations(x.f.configPath, {}, restrictToOwner, processDirsEnv());
     expect(none).toContain(AGENT_TEXT);
     expect(none).toEqual(expect.arrayContaining([...CLOSED_OPERATIONS]));
     x.f.tune("topic_route", { route_min: 0.6 });
-    const some = agentOperations(x.f.configPath, x.f.env("topic_route:enforce,topic_new:off"));
+    const some = agentOperations(
+      x.f.configPath,
+      x.f.env("topic_route:enforce,topic_new:off"),
+      restrictToOwner,
+      processDirsEnv(),
+    );
     expect(some).toContain(AGENT_TEXT);
     expect(some).toContain("topic-new");
     expect(some).not.toContain("topic-route");

@@ -83,6 +83,8 @@ import { doctorIssueRefs } from "./render/finding-refs.ts";
 import { REPAIR_CODE } from "./policy/signals/codes.ts";
 import type { RepairConsent } from "./policy/signals/consent.ts";
 import { resolveSignal } from "./policy/signals/registry.ts";
+import type { OwnerProtection } from "./secrets/owner-protection.ts";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 
 // ----- Repair plan shapes ---------------------------------------------------
 
@@ -527,6 +529,9 @@ export const REPAIR_FIXER_CODES: ReadonlySet<string> = Object.freeze(
 // ----- Planner --------------------------------------------------------------
 
 export interface PlanRepairOptions {
+  readonly protectToOwner: OwnerProtection;
+  readonly platformDirsEnv: PlatformDirsEnv;
+  readonly readIndexStamp: (vault: string) => string | null;
   /**
    * The doctor findings to derive the plan from. Omitted, `planRepair`
    * runs the doctor itself, which is what every production caller does.
@@ -571,7 +576,17 @@ export interface PlanRepairOptions {
  */
 export function planRepair(vault: string, opts: PlanRepairOptions): RepairPlan {
   const issues =
-    opts.issues ?? collectDoctorIssues(vault, opts.readable, opts.dbPath, false, opts.env);
+    opts.issues ??
+    collectDoctorIssues(
+      vault,
+      opts.readable,
+      opts.dbPath,
+      false,
+      opts.env,
+      opts.protectToOwner,
+      opts.platformDirsEnv,
+      opts.readIndexStamp,
+    );
 
   const fixes: RepairItem[] = [];
   for (const fixer of FIXERS) {
@@ -610,6 +625,9 @@ function collectDoctorIssues(
   dbPath: string | undefined,
   withholdsPrivate: boolean,
   env: Readonly<Record<string, string | undefined>>,
+  protectToOwner: OwnerProtection,
+  platformDirsEnv: PlatformDirsEnv,
+  readIndexStamp: (vault: string) => string | null,
 ): ReadonlyArray<DoctorIssue> {
   const doctor = runDoctor(vault, {
     configPath: defaultConfigPath(),
@@ -620,6 +638,9 @@ function collectDoctorIssues(
     // The repair reads the findings' codes, counts and referenced pages,
     // never their wording, and the gate mode is read for wording alone.
     readMarkdownNeutralizeMode: () => MARKDOWN_NEUTRALIZE_MODE.off,
+    protectToOwner,
+    platformDirsEnv,
+    readIndexStamp,
   });
   return [...doctor.errors, ...doctor.warnings];
 }
@@ -660,6 +681,9 @@ export interface RepairOutcome {
 }
 
 export interface ApplyRepairOptions {
+  readonly protectToOwner: OwnerProtection;
+  readonly platformDirsEnv: PlatformDirsEnv;
+  readonly readIndexStamp: (vault: string) => string | null;
   /** True previews without writing; false performs the fixes. */
   readonly dryRun: boolean;
   /**
@@ -762,9 +786,15 @@ export function applyRepair(vault: string, opts: ApplyRepairOptions): RepairOutc
         ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
         ...(opts.dbPath !== undefined ? { dbPath: opts.dbPath } : {}),
         env: opts.env,
+        protectToOwner: opts.protectToOwner,
+        platformDirsEnv: opts.platformDirsEnv,
+        readIndexStamp: opts.readIndexStamp,
       })
     : planRepair(vault, {
         env: opts.env,
+        protectToOwner: opts.protectToOwner,
+        platformDirsEnv: opts.platformDirsEnv,
+        readIndexStamp: opts.readIndexStamp,
         issues: view.keep(
           collectDoctorIssues(
             vault,
@@ -772,6 +802,9 @@ export function applyRepair(vault: string, opts: ApplyRepairOptions): RepairOutc
             opts.dbPath,
             view.withholdsPrivate === true,
             opts.env,
+            opts.protectToOwner,
+            opts.platformDirsEnv,
+            opts.readIndexStamp,
           ),
           (i) => doctorIssueRefs(vault, i),
         ),

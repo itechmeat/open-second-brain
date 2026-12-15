@@ -54,6 +54,9 @@ import {
   vaultIdentityPath,
   writeVaultIdentity,
 } from "../../../src/core/brain/vault-identity.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 /** Codes whose surface is one of the appliers, per the table. */
 function codesForSurface(surface: string): string[] {
@@ -256,7 +259,15 @@ describe("write-guard placement is identical across the three appliers", () => {
   test("a dry run previews against a root the guard would refuse to write", async () => {
     makeVaultIdentityMismatch();
 
-    expect(applyRepair(vault, { env: process.env, dryRun: true }).dryRun).toBe(true);
+    expect(
+      applyRepair(vault, {
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        protectToOwner: restrictToOwner,
+        env: process.env,
+        dryRun: true,
+      }).dryRun,
+    ).toBe(true);
     expect(
       (await applyHygienePlan(vault, emptyHygienePlan, { dryRun: true, agent: "t", now })).dry_run,
     ).toBe(true);
@@ -269,9 +280,15 @@ describe("write-guard placement is identical across the three appliers", () => {
   test("a real apply refuses on the same root", async () => {
     makeVaultIdentityMismatch();
 
-    expect(() => applyRepair(vault, { env: process.env, dryRun: false })).toThrow(
-      VaultIdentityMismatchError,
-    );
+    expect(() =>
+      applyRepair(vault, {
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        protectToOwner: restrictToOwner,
+        env: process.env,
+        dryRun: false,
+      }),
+    ).toThrow(VaultIdentityMismatchError);
     await expect(
       applyHygienePlan(vault, emptyHygienePlan, { dryRun: false, agent: "t", now }),
     ).rejects.toThrow(VaultIdentityMismatchError);

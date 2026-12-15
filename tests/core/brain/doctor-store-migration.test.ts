@@ -30,6 +30,9 @@ import { defaultStoreRoot } from "../../../src/core/store/store-paths.ts";
 import { ensureStore } from "../store/fixtures/temp-store.ts";
 import { treeSnapshot } from "../../helpers/vault-digest.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 const ENV_KEYS = [
   STORE_DUAL_WRITE_ENV,
@@ -78,6 +81,9 @@ afterEach(() => {
 
 function doctor(): ReturnType<typeof runDoctor> {
   return runDoctor(vault, {
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    readIndexStamp: attestationIndexStamp,
     configPath: defaultConfigPath(),
     env: process.env,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -242,6 +248,9 @@ describe("both checks are read-only", () => {
     append(asDevice("dev-b"), { stream: "events", kind: "note" });
     const before = [storeRoot, join(parent, "state"), vault].map((root) => treeSnapshot(root));
     const ctx: DoctorCheckContext = {
+      readIndexStamp: attestationIndexStamp,
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       vault,
       now: new Date(NOW),

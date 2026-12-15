@@ -162,18 +162,18 @@ describe("the custody targets set restricts", () => {
   });
 
   test("a fresh vault: the directory and the keyfile, never the store not yet written", () => {
-    const dir = secretsDir(vault);
-    loadOrCreateKey(join(dir, "keyfile"));
-    expect(custodyTargets(vault)).toEqual([
+    const dir = secretsDir(vault, restrictToOwner);
+    loadOrCreateKey(join(dir, "keyfile"), restrictToOwner);
+    expect(custodyTargets(vault, restrictToOwner)).toEqual([
       [dir, "directory"],
       [join(dir, "keyfile"), "file"],
     ]);
   });
 
   test("an existing store is a target too", () => {
-    setSecret(vault, { name: "k", value: "v", agent: "tester", now: new Date(0) });
-    expect(custodyTargets(vault).map(([p]) => p)).toContain(
-      join(secretsDir(vault), "secrets.json"),
+    setSecret(vault, { name: "k", value: "v", agent: "tester", now: new Date(0) }, restrictToOwner);
+    expect(custodyTargets(vault, restrictToOwner).map(([p]) => p)).toContain(
+      join(secretsDir(vault, restrictToOwner), "secrets.json"),
     );
   });
 });
@@ -191,16 +191,20 @@ describe.skipIf(!IS_WINDOWS)("the secrets keyfile ACL on Windows", () => {
   });
 
   test("the keyfile, its directory and the store grant the current user alone", () => {
-    setSecret(vault, {
-      name: "embed-key",
-      value: "sk-super-secret-value",
-      agent: "tester",
-      now: new Date("2026-06-05T10:00:00Z"),
-    });
+    setSecret(
+      vault,
+      {
+        name: "embed-key",
+        value: "sk-super-secret-value",
+        agent: "tester",
+        now: new Date("2026-06-05T10:00:00Z"),
+      },
+      restrictToOwner,
+    );
     const identity = currentWindowsIdentity();
     expect(identity).not.toBeNull();
     const principal = identity!.name.toLowerCase();
-    const dir = secretsDir(vault);
+    const dir = secretsDir(vault, restrictToOwner);
 
     // Explicit, not inherited: no `(I)` and, beyond the machine's own
     // administrators, nothing but the one grant.
@@ -220,7 +224,7 @@ describe.skipIf(!IS_WINDOWS)("the secrets keyfile ACL on Windows", () => {
     // own that also lets Everyone (S-1-1-0) read the key and the store.
     // (Granted explicitly: on an elevated runner a new file inherits
     // nothing, so "inherited entries" is not a portable fixture.)
-    const dir = secretsDir(vault);
+    const dir = secretsDir(vault, restrictToOwner);
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, "keyfile"), Buffer.alloc(32, 7));
     writeFileSync(join(dir, "secrets.json"), JSON.stringify({ version: 1, secrets: {} }));
@@ -237,13 +241,17 @@ describe.skipIf(!IS_WINDOWS)("the secrets keyfile ACL on Windows", () => {
       withoutMachineAdmins(aclEntries(p)).filter((e) => !e.startsWith(`${principal}:`));
     expect(others(join(dir, "keyfile")).length).toBeGreaterThan(0);
 
-    loadOrCreateKey(join(dir, "keyfile"));
-    setSecret(vault, {
-      name: "later",
-      value: "v",
-      agent: "tester",
-      now: new Date("2026-06-05T10:00:00Z"),
-    });
+    loadOrCreateKey(join(dir, "keyfile"), restrictToOwner);
+    setSecret(
+      vault,
+      {
+        name: "later",
+        value: "v",
+        agent: "tester",
+        now: new Date("2026-06-05T10:00:00Z"),
+      },
+      restrictToOwner,
+    );
 
     expect(withoutMachineAdmins(aclEntries(join(dir, "keyfile")))).toEqual([`${principal}:(f)`]);
     expect(withoutMachineAdmins(aclEntries(dir))).toEqual([`${principal}:(oi)(ci)(f)`]);
@@ -251,10 +259,10 @@ describe.skipIf(!IS_WINDOWS)("the secrets keyfile ACL on Windows", () => {
   });
 
   test("the wrapped keyfile grants the current user alone after the envelope replaces it", () => {
-    const dir = secretsDir(vault);
+    const dir = secretsDir(vault, restrictToOwner);
     const keyPath = join(dir, "keyfile");
-    const dek = loadOrCreateKey(keyPath);
-    wrapKeyfile(keyPath, fakeCredential("acl-wrap", "-phrase-", "42"), dek);
+    const dek = loadOrCreateKey(keyPath, restrictToOwner);
+    wrapKeyfile(keyPath, fakeCredential("acl-wrap", "-phrase-", "42"), dek, restrictToOwner);
     const identity = currentWindowsIdentity();
     expect(identity).not.toBeNull();
     const principal = identity!.name.toLowerCase();
@@ -298,45 +306,45 @@ describe.skipIf(IS_WINDOWS)("keyfile modes and the sync-exclusion marker on POSI
   });
 
   test("a keyfile restored with loose modes is tightened on the next load", () => {
-    const keyPath = join(secretsDir(vault), "keyfile");
-    loadOrCreateKey(keyPath);
+    const keyPath = join(secretsDir(vault, restrictToOwner), "keyfile");
+    loadOrCreateKey(keyPath, restrictToOwner);
     // The copy/restore drift: whatever wrote the vault here wrote looser
     // bits than creation did, and nothing else ever re-applies them.
     chmodSync(keyPath, 0o644);
-    chmodSync(secretsDir(vault), 0o755);
+    chmodSync(secretsDir(vault, restrictToOwner), 0o755);
 
-    loadOrCreateKey(keyPath);
+    loadOrCreateKey(keyPath, restrictToOwner);
 
     expect(statSync(keyPath).mode & 0o777).toBe(0o600);
-    expect(statSync(secretsDir(vault)).mode & 0o777).toBe(0o700);
+    expect(statSync(secretsDir(vault, restrictToOwner)).mode & 0o777).toBe(0o700);
   });
 
   test("a ciphertext store restored with a loose mode is tightened on the next load", () => {
-    setSecret(vault, { name: "k", value: "v", agent: "tester", now: new Date(0) });
-    const store = join(secretsDir(vault), "secrets.json");
+    setSecret(vault, { name: "k", value: "v", agent: "tester", now: new Date(0) }, restrictToOwner);
+    const store = join(secretsDir(vault, restrictToOwner), "secrets.json");
     chmodSync(store, 0o644);
 
-    listSecrets(vault);
+    listSecrets(vault, restrictToOwner);
 
     expect(statSync(store).mode & 0o777).toBe(0o600);
   });
 
   test("the secrets directory carries the sync-exclusion marker", () => {
-    loadOrCreateKey(join(secretsDir(vault), "keyfile"));
-    const marker = join(secretsDir(vault), ".gitignore");
+    loadOrCreateKey(join(secretsDir(vault, restrictToOwner), "keyfile"), restrictToOwner);
+    const marker = join(secretsDir(vault, restrictToOwner), ".gitignore");
     expect(existsSync(marker)).toBe(true);
     expect(readFileSync(marker, "utf8")).toBe("*\n!.gitignore\n");
     // Idempotent: a second use does not churn the marker (same bytes, so
     // this asserts the content is stable rather than the write count).
-    loadOrCreateKey(join(secretsDir(vault), "keyfile"));
+    loadOrCreateKey(join(secretsDir(vault, restrictToOwner), "keyfile"), restrictToOwner);
     expect(readFileSync(marker, "utf8")).toBe("*\n!.gitignore\n");
   });
 
   test("the wrapped keyfile keeps owner-only modes after the envelope replaces it", () => {
-    const keyPath = join(secretsDir(vault), "keyfile");
-    const dek = loadOrCreateKey(keyPath);
-    wrapKeyfile(keyPath, fakeCredential("acl-wrap", "-phrase-", "42"), dek);
+    const keyPath = join(secretsDir(vault, restrictToOwner), "keyfile");
+    const dek = loadOrCreateKey(keyPath, restrictToOwner);
+    wrapKeyfile(keyPath, fakeCredential("acl-wrap", "-phrase-", "42"), dek, restrictToOwner);
     expect(statSync(keyPath).mode & 0o777).toBe(0o600);
-    expect(statSync(secretsDir(vault)).mode & 0o777).toBe(0o700);
+    expect(statSync(secretsDir(vault, restrictToOwner)).mode & 0o777).toBe(0o700);
   });
 });

@@ -32,6 +32,8 @@ import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtu
 import { startFakeHttp, type FakeHttp, type FakeResponseSpec } from "../../helpers/fake-http.ts";
 import { sqliteVecLoadable } from "../../helpers/sqlite-vec.ts";
 import { FAKE_PROVIDER_KEY } from "../../helpers/fake-credentials.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 let vault: string;
 let dbPath: string;
@@ -116,7 +118,11 @@ function configWithDeadline(deadlineMs: number): ReturnType<typeof semanticConfi
 }
 
 test("the resolved deadline defaults to the sum of the two named lane budgets", () => {
-  const cfg = resolveSearchConfig({ vault });
+  const cfg = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault,
+  });
   expect(DEFAULT_HYBRID_DEADLINE_MS).toBe(15_000);
   expect(cfg.hybridDeadlineMs).toBe(cfg.semantic.timeoutMs + DEFAULT_RERANK_TIMEOUT_MS);
   expect(cfg.hybridDeadlineMs).toBe(15_000);
@@ -142,7 +148,13 @@ test("a hand-built config without the field runs with no deadline, not with the 
 
 test("the env variable resolves the deadline over the default", () => {
   process.env.OPEN_SECOND_BRAIN_SEARCH_HYBRID_DEADLINE = "20000";
-  expect(resolveSearchConfig({ vault }).hybridDeadlineMs).toBe(20_000);
+  expect(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+    }).hybridDeadlineMs,
+  ).toBe(20_000);
 });
 
 test("the yaml config key resolves the deadline", () => {
@@ -150,24 +162,52 @@ test("the yaml config key resolves the deadline", () => {
   const configPath = join(tmp, "config.yaml");
   writeFileSync(configPath, `vault: ${tmp}\nsearch_hybrid_deadline_ms: 12000\n`);
   try {
-    expect(resolveSearchConfig({ vault: tmp, configPath }).hybridDeadlineMs).toBe(12_000);
+    expect(
+      resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault: tmp,
+        configPath,
+      }).hybridDeadlineMs,
+    ).toBe(12_000);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
 });
 
 test("an invalid deadline is refused by name; 0 is accepted and means off", () => {
-  expect(() => resolveSearchConfig({ vault, overrides: { hybridDeadlineMs: -1 } })).toThrow(
-    SearchError,
-  );
-  expect(() => resolveSearchConfig({ vault, overrides: { hybridDeadlineMs: 1.5 } })).toThrow(
-    SearchError,
-  );
-  expect(resolveSearchConfig({ vault, overrides: { hybridDeadlineMs: 0 } }).hybridDeadlineMs).toBe(
-    0,
-  );
+  expect(() =>
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      overrides: { hybridDeadlineMs: -1 },
+    }),
+  ).toThrow(SearchError);
+  expect(() =>
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      overrides: { hybridDeadlineMs: 1.5 },
+    }),
+  ).toThrow(SearchError);
+  expect(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      overrides: { hybridDeadlineMs: 0 },
+    }).hybridDeadlineMs,
+  ).toBe(0);
   process.env.OPEN_SECOND_BRAIN_SEARCH_HYBRID_DEADLINE = "abc";
-  expect(() => resolveSearchConfig({ vault })).toThrow(/search_hybrid_deadline_ms/);
+  expect(() =>
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+    }),
+  ).toThrow(/search_hybrid_deadline_ms/);
 });
 
 test("a stalled semantic lane past the budget yields keyword-only results and names the deadline", async () => {

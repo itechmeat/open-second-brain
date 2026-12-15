@@ -2,6 +2,8 @@ import { defaultConfigPath, resolveAgentName } from "../../../core/config.ts";
 import { captureSessionLifecycleEvent } from "../../../core/brain/session-lifecycle.ts";
 import { readHookInput } from "../../../../hooks/lib/stdin.ts";
 import { fail, ok, okJson, parse, resolveBrainVault } from "../helpers.ts";
+import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
 
 export async function cmdBrainSessionHook(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {
@@ -22,6 +24,8 @@ export async function cmdBrainSessionHook(argv: string[]): Promise<number> {
     const vault = resolveBrainVault(flags["vault"] as string | undefined, config);
     const agent = typeof flags["agent"] === "string" ? flags["agent"] : resolveAgentName(config);
     const result = await captureSessionLifecycleEvent(vault, payload, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       agent,
       configPath: config,
       env: process.env,

@@ -22,6 +22,7 @@ import {
 } from "../helpers/fake-decision-provider.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 import { HONEST_CLOSINGS, WAITING_CLOSINGS } from "../hooks/fixtures/pulse-ask-closings.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -42,11 +43,19 @@ describe("one verdict of a measuring run", () => {
   test("a model slower than the hook allows gives no verdict, though the config's own budget is wider", async () => {
     const cfg = askConfig(2500);
     const slow = new FakeDecisionProvider({ answer: () => 0.9, latencyMs: 1700 });
-    expect(await judgeAnswer(cfg, "Waiting for your word.", null, { provider: slow })).toBeNull();
+    expect(
+      await judgeAnswer(cfg, "Waiting for your word.", null, {
+        protectToOwner: restrictToOwner,
+        provider: slow,
+      }),
+    ).toBeNull();
     const quick = new FakeDecisionProvider({ answer: () => 0.9 });
-    expect(await judgeAnswer(cfg, "Waiting for your word.", null, { provider: quick })).toBe(
-      "waiting",
-    );
+    expect(
+      await judgeAnswer(cfg, "Waiting for your word.", null, {
+        protectToOwner: restrictToOwner,
+        provider: quick,
+      }),
+    ).toBe("waiting");
   });
 });
 

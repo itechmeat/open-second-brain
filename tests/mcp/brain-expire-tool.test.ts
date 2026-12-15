@@ -30,6 +30,7 @@ import { bootstrapBrain } from "../../src/core/brain/init.ts";
 import { FEEDBACK_TOOLS } from "../../src/mcp/brain/feedback-tools.ts";
 import { MCPError } from "../../src/mcp/protocol.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 let tmp: string;
 let vault: string;
@@ -41,7 +42,7 @@ beforeEach(() => {
   const configPath = join(tmp, "config.yaml");
   writeFileSync(configPath, `vault: ${vault}\nagent_name: claude\n`);
   bootstrapBrain(vault, { configPath });
-  ctx = { vault, configPath, repoRoot: null };
+  ctx = { protectToOwner: restrictToOwner, vault, configPath, repoRoot: null };
 });
 
 afterEach(() => {

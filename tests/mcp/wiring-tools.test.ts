@@ -62,6 +62,7 @@ import {
 } from "../../src/core/install/adapters/codex.ts";
 import { buildPayload } from "../../src/core/install/payload.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 /** Deterministic 32-hex key so `vault://<hex>` is stable across runs. */
 const SECRET = fakeCredential("0123456789abcdef", "0123456789abcdef");
@@ -402,7 +403,7 @@ describe("view=hosts", () => {
     // `buildInstallEnv` - the constructor `o2b install` now shares - so
     // splitting that constructor again fails here.
     const env = buildInstallEnv({ vault: sandbox.vault, configPath: sandbox.configPath });
-    const policy = { configPath: sandbox.configPath };
+    const policy = { protectToOwner: restrictToOwner, configPath: sandbox.configPath };
     const direct = defaultRegistry.list().map((adapter) => adapter.verify(env));
     const { payload } = await callWiring({ view: "hosts" });
     const hosts = payload!["hosts"] as Array<Record<string, unknown>>;
@@ -425,6 +426,7 @@ describe("view=hosts", () => {
     const installEnv = stageCodexInstall(home, sandbox.vault);
     try {
       const entry = hostWiringEntry(codexAdapter.verify(installEnv), home, {
+        protectToOwner: restrictToOwner,
         configPath: sandbox.configPath,
       });
       const details = (entry["details"] as string[]).join("; ");
@@ -447,6 +449,7 @@ describe("view=hosts", () => {
     const home = join(sandbox.root, "dev");
     const sibling = `${home}eloper/.codex/config.toml`;
     const folded = foldHostHome(`${home}/.codex/config.toml and ${sibling}`, home, {
+      protectToOwner: restrictToOwner,
       configPath: sandbox.configPath,
     });
     expect(folded).toBe(`${FOLDED_HOME}/.codex/config.toml and ${sibling}`);
@@ -455,6 +458,7 @@ describe("view=hosts", () => {
   test("the home folds at the end of a sentence and before punctuation too", () => {
     const home = join(sandbox.root, "dev");
     const folded = foldHostHome(`checked ${home}, then ${home}`, home, {
+      protectToOwner: restrictToOwner,
       configPath: sandbox.configPath,
     });
     expect(folded).toBe(`checked ${FOLDED_HOME}, then ${FOLDED_HOME}`);
@@ -468,6 +472,7 @@ describe("view=hosts", () => {
     process.env[EXPOSE_ENV] = "1";
     try {
       const entry = hostWiringEntry(codexAdapter.verify(installEnv), home, {
+        protectToOwner: restrictToOwner,
         configPath: sandbox.configPath,
       });
       expect((entry["details"] as string[]).join("; ")).toContain(`${home}${sep}.codex${sep}`);
@@ -523,6 +528,7 @@ describe("view=hosts", () => {
         run: () => ({ exitCode: 4, stdout: "", stderr: "failed to load configuration\n" }),
       });
       const entry = hostWiringEntry(codexAdapter.verify(installEnv), home, {
+        protectToOwner: restrictToOwner,
         configPath: sandbox.configPath,
       });
       const details = (entry["details"] as string[]).join("; ");

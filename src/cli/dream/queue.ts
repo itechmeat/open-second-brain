@@ -35,6 +35,8 @@ import {
 } from "../../core/brain/dream-queue/status-view.ts";
 import { CliError, parseFlags } from "../argparse.ts";
 import { sortedReplacer } from "../helpers.ts";
+import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../core/platform-dirs.ts";
 
 export const DREAM_QUEUE_USAGE = [
   "usage: o2b dream queue [--state <state>] [--vault <path>] [--config <file>] [--json]",
@@ -91,8 +93,16 @@ function list(
     throw new CliError(`--state must be one of ${DREAM_WORK_STATES.join(", ")}`);
   }
   const configOpt = configPath !== undefined ? { configPath } : {};
-  const status = queueStatus(vault, configOpt);
-  const waiting = waitingByOperation(status, configOpt);
+  const status = queueStatus(vault, {
+    ...configOpt,
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+  });
+  const waiting = waitingByOperation(status, {
+    ...configOpt,
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+  });
   if (json) {
     if (!status.available) writeJson(status);
     else

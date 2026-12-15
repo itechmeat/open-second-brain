@@ -43,6 +43,8 @@ import { DISTILL_TOOLS } from "../../src/mcp/brain/distill-tools.ts";
 import { resolveSearchConfig } from "../../src/core/search/index.ts";
 import { UNTRUSTED_SOURCE_FRONTMATTER_KEY } from "../../src/core/brain/trust/untrusted-provenance.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -110,7 +112,13 @@ async function queryPaths(): Promise<string[]> {
 
 describe("the quarantine is real, and it is opt-in", () => {
   test("the resolved default leaves the retrieval trust gate off", () => {
-    expect(resolveSearchConfig({ vault: tmp }).recall.retrievalTrustGateEnabled).toBe(false);
+    expect(
+      resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault: tmp,
+      }).recall.retrievalTrustGateEnabled,
+    ).toBe(false);
   });
 
   test("with the default, an ordinary search DOES return the untrusted page", async () => {
@@ -158,7 +166,13 @@ describe("no surface claims more than that", () => {
     // Coupled to the resolved default deliberately: a release that turns
     // the gate on by default fails here and revisits the wording, rather
     // than shipping a description that has quietly become understated.
-    expect(resolveSearchConfig({ vault: tmp }).recall.retrievalTrustGateEnabled).toBe(false);
+    expect(
+      resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault: tmp,
+      }).recall.retrievalTrustGateEnabled,
+    ).toBe(false);
     expect(description).toContain(TRUST_GATE_CONFIG_KEY);
     expect(description).toContain(UNTRUSTED_SOURCE_FRONTMATTER_KEY);
   });

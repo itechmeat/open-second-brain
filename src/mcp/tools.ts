@@ -21,9 +21,11 @@ import {
   type ToolScope,
 } from "../core/serving/index.ts";
 import { callerEnv } from "../core/runtime/connection-context.ts";
+import { restrictToOwner } from "../core/runtime/owner-acl.ts";
 import { ConfigReadError, discoverConfig } from "../core/config.ts";
+import { deviceConfigSecretData, installNamedSecretResolver } from "../core/config.ts";
 import { redactConfigMapping } from "../core/egress/guard.ts";
-import { resolvedSecretLiterals } from "../core/secret-resolver.ts";
+import { resolveNamedSecret, resolvedSecretLiterals } from "../core/secret-resolver.ts";
 import type { ConfigDiscovery } from "../core/types.ts";
 import { REMOVED_TOOLS } from "../core/removed-surfaces.ts";
 import { computeBrainStatus } from "../core/brain/status.ts";
@@ -73,6 +75,10 @@ import {
   type ToolCapabilityReport,
   type ToolDefinition,
 } from "./tool-contract.ts";
+import { processDirsEnv } from "../core/platform-dirs.ts";
+
+// Entry code wires the named-secret resolver before any configuration use.
+installNamedSecretResolver({ resolveNamedSecret });
 
 // PLACEHOLDER_AGENT_VALUES + normalizeAgentArgument live in
 // `src/core/agent-identity.ts` so the OpenClaw native plugin can import
@@ -204,7 +210,10 @@ async function toolStatus(ctx: ServerContext): Promise<Record<string, unknown>> 
     config:
       broken === null
         ? redactConfigMapping(discovery.data, {
-            resolvedLiterals: served === null ? [] : resolvedSecretLiterals(served),
+            resolvedLiterals:
+              served === null
+                ? []
+                : resolvedSecretLiterals(served, deviceConfigSecretData(), restrictToOwner),
           })
         : unresolvedField(broken),
     vault_path: vaultPathField(ctx),
@@ -221,10 +230,10 @@ async function toolStatus(ctx: ServerContext): Promise<Record<string, unknown>> 
     // yet, or cannot be used, is what the block reports.
     store: storeStatusForCaller(
       ctx,
-      buildStoreStatusBlock({
-        vault: vaultExists ? served : null,
-        configPath: ctx.configPath,
-      }),
+      buildStoreStatusBlock(
+        { vault: vaultExists ? served : null, configPath: ctx.configPath },
+        { protectToOwner: ctx.protectToOwner, platformDirsEnv: processDirsEnv() },
+      ),
     ),
   };
 }
@@ -330,6 +339,8 @@ async function toolVaultHealth(
   // it back out of `message`; a condition with no registered exit
   // contributes no key at all.
   const notices = collectRuntimeNotices(ctx.vault, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
     configPath: ctx.configPath ?? undefined,
   }).map((n) => ({
     code: n.code,

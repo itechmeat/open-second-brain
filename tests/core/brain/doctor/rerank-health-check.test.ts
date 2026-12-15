@@ -36,6 +36,9 @@ import {
   type EmbeddingSunsetSurvey,
 } from "../../../../src/core/search/embeddings/sunset.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const NOW = new Date("2026-06-01T00:00:00.000Z");
@@ -109,10 +112,19 @@ interface RunResult {
 function run(survey: EmbeddingSunsetSurvey = QUIET_SURVEY, now: Date = NOW): RunResult {
   const issues: DoctorIssue[] = [];
   const uncertain: DoctorUncertainEntry[] = [];
-  makeRerankHealthCheck(survey).run({ vault, now, configPath } as unknown as DoctorCheckContext, {
-    issues,
-    uncertain,
-  });
+  makeRerankHealthCheck(survey).run(
+    {
+      vault,
+      now,
+      configPath,
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+    } as unknown as DoctorCheckContext,
+    {
+      issues,
+      uncertain,
+    },
+  );
   return { issues, uncertain };
 }
 
@@ -356,6 +368,9 @@ describe("the check is config-only and registered", () => {
   test("the doctor pass runs it", () => {
     configure({ baseUrl: null });
     const result = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       now: NOW,

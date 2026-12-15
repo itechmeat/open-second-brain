@@ -29,6 +29,8 @@ import {
 import { LIFECYCLE_FILE_TOOLS } from "../../src/mcp/brain/lifecycle-file-tools.ts";
 import { MCPError } from "../../src/mcp/protocol.ts";
 import type { ServerContext, ToolDefinition } from "../../src/mcp/tool-contract.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 let vault: string;
 let configHome: string;
@@ -40,7 +42,7 @@ beforeEach(() => {
   const configPath = join(configHome, "config.yaml");
   atomicWriteFileSync(configPath, `vault: ${vault}\nagent_name: claude\n`);
   bootstrapBrain(vault, { configPath });
-  ctx = { vault, configPath, repoRoot: null };
+  ctx = { protectToOwner: restrictToOwner, vault, configPath, repoRoot: null };
 });
 
 afterEach(() => {
@@ -139,7 +141,15 @@ describe("list cursor pagination", () => {
     note("Two.md", "[[dangling-two]]\n");
     note("Three.md", "[[dangling-three]]\n");
     const { indexVault, resolveSearchConfig } = await import("../../src/core/search/index.ts");
-    await indexVault(resolveSearchConfig({ vault, configPath: ctx.configPath! }), { force: true });
+    await indexVault(
+      resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault,
+        configPath: ctx.configPath!,
+      }),
+      { force: true },
+    );
 
     // The index knows exactly three dangling targets; bound the walk by that
     // arithmetic: ceil(total/limit) pages plus one slack step, so a
@@ -187,7 +197,15 @@ describe("list cursor pagination", () => {
     note("One.md", "[[dangling-one]]\n");
     note("Two.md", "[[dangling-two]]\n");
     const { indexVault, resolveSearchConfig } = await import("../../src/core/search/index.ts");
-    await indexVault(resolveSearchConfig({ vault, configPath: ctx.configPath! }), { force: true });
+    await indexVault(
+      resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault,
+        configPath: ctx.configPath!,
+      }),
+      { force: true },
+    );
 
     const res = await call({ action: "list", limit: 0 });
     expect(res["state"]).toBe("measured");
@@ -204,7 +222,15 @@ describe("brain_scaffold_stub list default answer size (M10)", () => {
       note(`N${String(i).padStart(3, "0")}.md`, `[[dangling-${i}]]\n`);
     }
     const { indexVault, resolveSearchConfig } = await import("../../src/core/search/index.ts");
-    await indexVault(resolveSearchConfig({ vault, configPath: ctx.configPath! }), { force: true });
+    await indexVault(
+      resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault,
+        configPath: ctx.configPath!,
+      }),
+      { force: true },
+    );
 
     const res = await call({ action: "list" });
     expect(res["state"]).toBe("measured");

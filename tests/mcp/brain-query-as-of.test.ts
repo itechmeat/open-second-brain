@@ -24,6 +24,7 @@ import { PROPERTY_DESCRIPTION_MAX } from "../../src/mcp/registry-guard.ts";
 import { buildToolTable, findTool } from "../../src/mcp/tools.ts";
 import type { ServerContext, ToolDefinition } from "../../src/mcp/tool-contract.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 const TOPIC = "deploy";
 const LAPSED_EXPIRY = "2026-07-15";
@@ -53,7 +54,13 @@ afterEach(() => {
 // meant - the operator's own local reads - where the window mechanics
 // under test live; the remote fence has its own suites.
 function ctx(): ServerContext {
-  return { vault, configPath, repoRoot: null, reach: TRANSPORT_REACH.local };
+  return {
+    protectToOwner: restrictToOwner,
+    vault,
+    configPath,
+    repoRoot: null,
+    reach: TRANSPORT_REACH.local,
+  };
 }
 
 function tool(name: string): ToolDefinition {

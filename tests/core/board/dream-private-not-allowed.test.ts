@@ -53,6 +53,8 @@ import {
   type OpsEnv,
 } from "./fixtures/dream-operations.ts";
 import { card, topic } from "./fixtures/projection.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -159,7 +161,7 @@ describe("the board's dream step produces a private item a candidate would come 
 describe("the launched agent executor's offer (dream_agent_private as the config resolves it)", () => {
   test("it may take every board operation while no decision model is active", () => {
     const e = (env = opsEnv("o2b-board-private-ops-"));
-    expect(agentOperations(e.d.e.configPath, {})).toEqual(
+    expect(agentOperations(e.d.e.configPath, {}, restrictToOwner, processDirsEnv())).toEqual(
       expect.arrayContaining([...BOARD_OPERATIONS]),
     );
   });
@@ -169,6 +171,8 @@ describe("the launched agent executor's offer (dream_agent_private as the config
       const { e, path } = await produced("o2b-board-private-agent-off-", false);
       const reads = watchReads(path);
       const result = await runAgentExecutor(queueOf(e), readDreamOwner(e.store()).owner!, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         configPath: e.d.e.configPath,
         env: {},
         operations: [op],
@@ -182,6 +186,8 @@ describe("the launched agent executor's offer (dream_agent_private as the config
       const { e, path } = await produced("o2b-board-private-agent-on-", true);
       const reads = watchReads(path);
       const result = await runAgentExecutor(queueOf(e), readDreamOwner(e.store()).owner!, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         configPath: e.d.e.configPath,
         env: {},
         operations: [op],

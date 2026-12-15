@@ -26,6 +26,8 @@ import { produceTopicQuestions } from "../../../../src/core/topics/decide-produc
 import { FakeDecisionProvider } from "../../../helpers/fake-decision-provider.ts";
 import { startFakeSystemOne } from "../../../helpers/fake-decision-provider.ts";
 import { closedFixture, type ClosedFixture } from "../../topics/fixtures/closed-fixture.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 
 let f: ClosedFixture;
 
@@ -67,6 +69,8 @@ function routeAnswer(probability = 0.9, extra: Record<string, unknown> = {}) {
 
 function run(provider: FakeDecisionProvider, uses: string, extraEnv: Record<string, string> = {}) {
   return runDecisionExecutor(f.queue, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
     until: Number.POSITIVE_INFINITY,
     clock: f.still,
     configPath: f.configPath,
@@ -171,6 +175,8 @@ describe("runDecisionExecutor", () => {
         OPEN_SECOND_BRAIN_DECISION_MODEL_BASE_URL: "http://127.0.0.1:1",
       };
       const result = await runDecisionExecutor(f.queue, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         until: Number.POSITIVE_INFINITY,
         clock: f.still,
         configPath: f.configPath,
@@ -182,6 +188,8 @@ describe("runDecisionExecutor", () => {
         f.items("topic-route").every((item) => item.attempts === 1 && item.retry_at !== null),
       ).toBe(true);
       await runDecisionExecutor(f.queue, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         until: Number.POSITIVE_INFINITY,
         clock: f.still,
         configPath: f.configPath,
@@ -209,6 +217,8 @@ describe("runDecisionExecutor", () => {
     twoRouteItems();
     const fake = routeAnswer();
     const result = await runDecisionExecutor(f.queue, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       until: Number.POSITIVE_INFINITY,
       clock: f.still,
       configPath: f.configPath,
@@ -344,6 +354,8 @@ describe("runDecisionExecutor", () => {
     const queue = { ...f.queue, vault: queueVault };
     const provider = routeAnswer(0.9, { model: "decide-model" });
     const result = await runDecisionExecutor(queue, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       until: Number.POSITIVE_INFINITY,
       clock: f.still,
       configPath: f.configPath,
@@ -364,6 +376,8 @@ describe("runDecisionExecutor", () => {
     f.tune("topic_route", { route_min: 0.6 });
     const fake = routeAnswer();
     const result = await runDecisionExecutor(f.queue, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       until: 0,
       clock: f.still,
       configPath: f.configPath,
@@ -396,6 +410,8 @@ describe("runDecisionExecutor", () => {
       const result = await runDecisionExecutor(
         dreamQueueOn(b, { vault: null, writer: "o2b", now: f.still }),
         {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
           until: Number.POSITIVE_INFINITY,
           clock: f.still,
           configPath: f.configPath,

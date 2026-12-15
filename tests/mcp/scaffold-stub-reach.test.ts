@@ -27,6 +27,8 @@ import {
   reachServer,
   type ReachLogFixture as Fixture,
 } from "../helpers/reach-log-fixture.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 const TOOL = "brain_scaffold_stub";
 const PUBLIC_NOTE = "Notes/public.md";
@@ -59,9 +61,17 @@ async function fixture(withPrivate: boolean): Promise<Fixture> {
     );
   }
   process.env["OPEN_SECOND_BRAIN_CONFIG"] = f.configPath;
-  await indexVault(resolveSearchConfig({ vault: f.vault, configPath: f.configPath }), {
-    force: true,
-  });
+  await indexVault(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault: f.vault,
+      configPath: f.configPath,
+    }),
+    {
+      force: true,
+    },
+  );
   return f;
 }
 

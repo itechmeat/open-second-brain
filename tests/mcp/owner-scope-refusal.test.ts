@@ -44,6 +44,7 @@ import { buildToolTable } from "../../src/mcp/tools.ts";
 import type { ServerContext, ToolDefinition } from "../../src/mcp/tool-contract.ts";
 import { MCPServer, type JsonRpcResponse } from "../../src/mcp/server.ts";
 import { toPosix } from "../../src/core/path-safety.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 const OWNER_A = "agent-a";
 const OWNER_B = "agent-b";
@@ -127,7 +128,7 @@ beforeEach(() => {
   // states rather than one a write-time gate stamped.
   makePref("shared");
   makePref("owned-by-a", OWNER_A);
-  ctx = { vault, configPath, repoRoot: null, agentName: OWNER_B };
+  ctx = { protectToOwner: restrictToOwner, vault, configPath, repoRoot: null, agentName: OWNER_B };
 });
 
 afterEach(() => {

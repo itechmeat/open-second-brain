@@ -54,6 +54,8 @@ import {
   type DreamEnv,
 } from "./fixtures/dream.ts";
 import { writeSource } from "./fixtures/projection.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -166,10 +168,17 @@ const CALLERS: ReadonlyArray<readonly [string, (d: DreamEnv) => Promise<unknown>
     "the maintenance lane's dream task",
     async (d) => {
       const tasks = buildLaneTasks({
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         env: process.env,
         vault: d.e.vault,
         configPath: d.e.configPath,
-        searchConfig: resolveSearchConfig({ vault: d.e.vault, configPath: d.e.configPath }),
+        searchConfig: resolveSearchConfig({
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          vault: d.e.vault,
+          configPath: d.e.configPath,
+        }),
         now: new Date(),
         forceCost: false,
         safeguardFor: () => ({ operation: "dream", timeoutMs: 60_000, checkpoint: () => {} }),
@@ -205,7 +214,11 @@ describe("the reads stay out of the front door and never fail the pass (14.0)", 
     const { d } = relayedBoard("o2b-reads-front-door-");
     const enumerate = watch(sessionLogs, "enumerateSessionLogs");
     const turns = watch(provenance, "readSessionTurns");
-    await prepareClosedQuestions(d.e.vault, { configPath: d.e.configPath });
+    await prepareClosedQuestions(d.e.vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      configPath: d.e.configPath,
+    });
     expect([enumerate.mock.calls.length, turns.mock.calls.length]).toEqual([0, 0]);
   });
 

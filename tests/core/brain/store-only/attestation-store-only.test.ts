@@ -47,6 +47,9 @@ import { shippedFormatDoc } from "../../../../src/core/store/format-doc.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { partitionRecords, switchDevice } from "./fixtures.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
 
 let env: StoreEnv | undefined;
 
@@ -60,11 +63,15 @@ const T1 = new Date("2026-11-06T10:00:00.100Z");
 const T2 = new Date("2026-11-06T11:00:00.200Z");
 
 function signed(vault: string, now: Date, deviceId = "dev-a"): AttestationRecord {
-  const sealed = buildAttestationRecord(vault, collectAttestationManifest(vault), {
-    now,
-    deviceId,
-  });
-  return signAttestationRecord(sealed, vault);
+  const sealed = buildAttestationRecord(
+    vault,
+    collectAttestationManifest(vault, { readIndexStamp: attestationIndexStamp }),
+    {
+      now,
+      deviceId,
+    },
+  );
+  return signAttestationRecord(sealed, vault, { protectToOwner: restrictToOwner });
 }
 
 function attestationRecords(e: StoreEnv, partition: "shared" | "private") {
@@ -75,13 +82,15 @@ describe("attestations once switched", () => {
   test("a signed attestation is one shared store record and nothing under the vault", () => {
     env = makeStoreEnv("o2b-wp7a-attest-", { dualWrite: false });
     switchDevice(env.storeRoot);
-    generateAttestationKeypair(env.vault);
+    generateAttestationKeypair(env.vault, { protectToOwner: restrictToOwner });
     const keys = attestationKeyPaths(env.vault);
     expect(isPathInsideResolved(keys.privatePath, env.vault, process.platform)).toBe(false);
 
     const before = digestVaultTree(env.vault);
     const record = signed(env.vault, T1);
-    const { path } = writeAttestationRecord(env.vault, record);
+    const { path } = writeAttestationRecord(env.vault, record, {
+      platformDirsEnv: processDirsEnv(),
+    });
     expect(digestVaultTree(env.vault)).toBe(before);
     expect(isPathInsideResolved(path, env.storeRoot, process.platform)).toBe(true);
 
@@ -100,17 +109,19 @@ describe("attestations once switched", () => {
   test("the same attestation id is refused a second time", () => {
     env = makeStoreEnv("o2b-wp7a-attest-dup-", { dualWrite: false });
     switchDevice(env.storeRoot);
-    generateAttestationKeypair(env.vault);
+    generateAttestationKeypair(env.vault, { protectToOwner: restrictToOwner });
     const record = signed(env.vault, T1);
-    writeAttestationRecord(env.vault, record);
-    expect(() => writeAttestationRecord(env!.vault, record)).toThrow(/already/);
+    writeAttestationRecord(env.vault, record, { platformDirsEnv: processDirsEnv() });
+    expect(() =>
+      writeAttestationRecord(env!.vault, record, { platformDirsEnv: processDirsEnv() }),
+    ).toThrow(/already/);
     expect(attestationRecords(env, "shared")).toHaveLength(1);
   });
 
   test("another device's record and a device-local file list together, oldest first", () => {
     env = makeStoreEnv("o2b-wp7a-attest-peer-", { dualWrite: false });
     switchDevice(env.storeRoot);
-    generateAttestationKeypair(env.vault);
+    generateAttestationKeypair(env.vault, { protectToOwner: restrictToOwner });
     // A file restored into device-local state from the migration backup.
     const older = signed(env.vault, T1);
     const localFile = join(attestationsDir(env.vault), `${older.id}.json`);
@@ -152,6 +163,9 @@ function doctorFindings(vault: string, now: Date, configPath?: string): DoctorFi
   const out: DoctorFindings = { issues: [], uncertain: [] };
   attestationCheck.run(
     {
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      protectToOwner: restrictToOwner,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       vault,
       now,
@@ -185,13 +199,19 @@ describe("attestations once switched, what cannot be read or checked", () => {
     () => {
       env = makeStoreEnv("o2b-attest-unreadable-", { dualWrite: false });
       switchDevice(env.storeRoot);
-      generateAttestationKeypair(env.vault);
-      const { path } = writeAttestationRecord(env.vault, signed(env.vault, T1));
-      // A record another device signed stays readable next to the damage.
-      const peer = buildAttestationRecord(env.vault, collectAttestationManifest(env.vault), {
-        now: T2,
-        deviceId: "dev-b",
+      generateAttestationKeypair(env.vault, { protectToOwner: restrictToOwner });
+      const { path } = writeAttestationRecord(env.vault, signed(env.vault, T1), {
+        platformDirsEnv: processDirsEnv(),
       });
+      // A record another device signed stays readable next to the damage.
+      const peer = buildAttestationRecord(
+        env.vault,
+        collectAttestationManifest(env.vault, { readIndexStamp: attestationIndexStamp }),
+        {
+          now: T2,
+          deviceId: "dev-b",
+        },
+      );
       appendPeerAttestation(env, { ...peer, signature: "AAAA" });
       const copy = `${path}.orig`;
       renameSync(path, copy);
@@ -213,6 +233,7 @@ describe("attestations once switched, what cannot be read or checked", () => {
         writeAttestationRecord(
           env!.vault,
           signed(env!.vault, new Date("2026-11-06T12:00:00.300Z")),
+          { platformDirsEnv: processDirsEnv() },
         ),
       ).toThrow(/could not all be read/);
       const findings = doctorFindings(env.vault, new Date("2026-11-07T00:00:00Z"));
@@ -223,12 +244,16 @@ describe("attestations once switched, what cannot be read or checked", () => {
   test("a corrupt attestation line before a readable one lists as unreadable, and signing refuses", () => {
     env = makeStoreEnv("o2b-attest-corrupt-line-", { dualWrite: false });
     switchDevice(env.storeRoot);
-    generateAttestationKeypair(env.vault);
-    writeAttestationRecord(env.vault, signed(env.vault, T1));
-    const peer = buildAttestationRecord(env.vault, collectAttestationManifest(env.vault), {
-      now: T2,
-      deviceId: "dev-b",
-    });
+    generateAttestationKeypair(env.vault, { protectToOwner: restrictToOwner });
+    writeAttestationRecord(env.vault, signed(env.vault, T1), { platformDirsEnv: processDirsEnv() });
+    const peer = buildAttestationRecord(
+      env.vault,
+      collectAttestationManifest(env.vault, { readIndexStamp: attestationIndexStamp }),
+      {
+        now: T2,
+        deviceId: "dev-b",
+      },
+    );
     appendPeerAttestation(env, { ...peer, signature: "AAAA" });
     // A later record of dev-b's shard stays readable.
     appendRecord(openStore({ root: env.storeRoot, device: "dev-b" }), {
@@ -246,32 +271,40 @@ describe("attestations once switched, what cannot be read or checked", () => {
     const entries = listAttestationRecordFiles(env.vault);
     expect(entries.some((e) => e.name.includes("shared/events/dev-b/"))).toBe(true);
     expect(() =>
-      writeAttestationRecord(env!.vault, signed(env!.vault, new Date("2026-11-06T12:00:00.300Z"))),
+      writeAttestationRecord(env!.vault, signed(env!.vault, new Date("2026-11-06T12:00:00.300Z")), {
+        platformDirsEnv: processDirsEnv(),
+      }),
     ).toThrow(/could not all be read/);
   });
 
   test("an id a device-local file already holds is refused", () => {
     env = makeStoreEnv("o2b-attest-dup-file-", { dualWrite: false });
     switchDevice(env.storeRoot);
-    generateAttestationKeypair(env.vault);
+    generateAttestationKeypair(env.vault, { protectToOwner: restrictToOwner });
     const record = signed(env.vault, T1);
     const localFile = join(attestationsDir(env.vault), `${record.id}.json`);
     mkdirSync(dirname(localFile), { recursive: true });
     writeFileSync(localFile, `${JSON.stringify(record, null, 2)}\n`);
-    expect(() => writeAttestationRecord(env!.vault, record)).toThrow(/already/);
+    expect(() =>
+      writeAttestationRecord(env!.vault, record, { platformDirsEnv: processDirsEnv() }),
+    ).toThrow(/already/);
     expect(attestationRecords(env, "shared")).toEqual([]);
   });
 
   test("a newer attestation another device signed is no signature finding here", () => {
     env = makeStoreEnv("o2b-attest-peer-doctor-", { dualWrite: false });
     switchDevice(env.storeRoot);
-    generateAttestationKeypair(env.vault);
-    writeAttestationRecord(env.vault, signed(env.vault, T1));
+    generateAttestationKeypair(env.vault, { protectToOwner: restrictToOwner });
+    writeAttestationRecord(env.vault, signed(env.vault, T1), { platformDirsEnv: processDirsEnv() });
     // dev-b signs with its own key: a record this machine's key cannot verify.
-    const peer = buildAttestationRecord(env.vault, collectAttestationManifest(env.vault), {
-      now: T2,
-      deviceId: "dev-b",
-    });
+    const peer = buildAttestationRecord(
+      env.vault,
+      collectAttestationManifest(env.vault, { readIndexStamp: attestationIndexStamp }),
+      {
+        now: T2,
+        deviceId: "dev-b",
+      },
+    );
     appendPeerAttestation(env, { ...peer, signature: "AAAA" });
     const findings = doctorFindings(env.vault, new Date("2026-11-07T00:00:00Z"));
     expect(findings.issues.map((i) => i.message).join("\n")).not.toContain("signature");
@@ -284,7 +317,7 @@ describe("attestations once switched, what cannot be read or checked", () => {
       eventType: "note",
       body: { text: "before the switch", agent: "@tester" },
     });
-    generateAttestationKeypair(env.vault);
+    generateAttestationKeypair(env.vault, { protectToOwner: restrictToOwner });
     const before = signed(env.vault, T1);
     expect(Object.keys(before.manifest.logHeads).length).toBeGreaterThan(0);
     switchDevice(env.storeRoot);
@@ -310,7 +343,7 @@ describe("attestations once switched, what cannot be read or checked", () => {
       eventType: "note",
       body: { text: "before the switch", agent: "@tester" },
     });
-    generateAttestationKeypair(env.vault);
+    generateAttestationKeypair(env.vault, { protectToOwner: restrictToOwner });
     const before = signed(env.vault, T1);
     switchDevice(env.storeRoot);
     rmSync(join(env.vault, "Brain", "log"), { recursive: true, force: true });
@@ -335,9 +368,11 @@ describe("attestations once switched, what cannot be read or checked", () => {
 describe("attestations on an unswitched machine", () => {
   test("stay one file under the vault, with no store record", () => {
     env = makeStoreEnv("o2b-wp7a-attest-legacy-");
-    generateAttestationKeypair(env.vault);
+    generateAttestationKeypair(env.vault, { protectToOwner: restrictToOwner });
     const record = signed(env.vault, T1);
-    const { path } = writeAttestationRecord(env.vault, record);
+    const { path } = writeAttestationRecord(env.vault, record, {
+      platformDirsEnv: processDirsEnv(),
+    });
     expect(isPathInsideResolved(path, env.vault, process.platform)).toBe(true);
     expect(attestationRecords(env, "shared")).toEqual([]);
     const [entry] = listAttestationRecordFiles(env.vault);

@@ -36,6 +36,9 @@ import { brainTreeDigest, ledgerRows, partitionRecords, switchDevice } from "./f
 import { digestVaultTree } from "../../../helpers/vault-digest.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -335,6 +338,9 @@ describe("doctor on a machine whose fail-open writes did not land", () => {
     // The doctor reads a vault with a legacy tree; the counter is device-local.
     mkdirSync(join(env.vault, "Brain"), { recursive: true });
     const report = runDoctor(env.vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

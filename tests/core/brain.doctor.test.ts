@@ -32,6 +32,9 @@ import { runDoctor } from "../../src/core/brain/doctor.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { writeCaptureNote } from "../../src/core/brain/capture/capture-note.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../src/core/search/attestation-index-stamp.ts";
 
 let tmp: string;
 
@@ -65,6 +68,9 @@ afterEach(() => {
 describe("clean vault", () => {
   test("brain layer with only the bootstrap config reports zero issues", () => {
     const res = runDoctor(tmp, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -84,6 +90,9 @@ describe("clean vault", () => {
     const fresh = mkdtempSync(join(tmpdir(), "o2b-doctor-no-brain-"));
     try {
       const res = runDoctor(fresh, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -128,6 +137,9 @@ describe("status-vs-folder mismatch", () => {
       "utf8",
     );
     const res = runDoctor(tmp, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -149,6 +161,9 @@ describe("broken wikilinks", () => {
       evidenced_by: ["[[sig-never-existed]]"],
     });
     const res = runDoctor(tmp, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -182,6 +197,9 @@ describe("broken wikilinks", () => {
       evidenced_by: ["[[sig-2026-05-13-alpha]]"],
     });
     const res = runDoctor(tmp, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -230,6 +248,9 @@ describe("duplicate id", () => {
       "utf8",
     );
     const res = runDoctor(tmp, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -266,6 +287,9 @@ describe("invalid ISO", () => {
       "utf8",
     );
     const res = runDoctor(tmp, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -300,6 +324,9 @@ describe("malformed log header", () => {
       "utf8",
     );
     const res = runDoctor(tmp, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -334,6 +361,9 @@ describe("schema_version", () => {
       ].join("\n"),
     );
     const res = runDoctor(tmp, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -371,6 +401,9 @@ describe("required fields per kind", () => {
       "utf8",
     );
     const res = runDoctor(tmp, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -433,6 +466,9 @@ describe("retired entries", () => {
       "utf8",
     );
     const res = runDoctor(tmp, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -447,6 +483,9 @@ describe("missing config", () => {
     // Remove the config that beforeEach() wrote.
     rmSync(brainConfigPath(tmp));
     const res = runDoctor(tmp, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -482,6 +521,9 @@ describe("duplicate-preferences lint", () => {
       scope: "writing",
     });
     const res = runDoctor(tmp, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -516,6 +558,9 @@ describe("duplicate-preferences lint", () => {
       applied_count: 3,
     });
     const res = runDoctor(tmp, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -540,6 +585,9 @@ describe("low-evidence-confirmed lint", () => {
     });
     const now = new Date("2026-05-15T00:00:00Z"); // 40 days past confirmed_at
     const res = runDoctor(tmp, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -564,6 +612,9 @@ describe("low-evidence-confirmed lint", () => {
     });
     const now = new Date("2026-05-12T00:00:00Z"); // 2 days past confirmed
     const res = runDoctor(tmp, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -589,6 +640,9 @@ describe("pinned-without-recent-evidence lint", () => {
       pinned: true,
     });
     const res = runDoctor(tmp, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -615,6 +669,9 @@ describe("pinned-without-recent-evidence lint", () => {
     });
     const now = new Date("2026-05-15T00:00:00Z"); // 125 days past last evidence
     const res = runDoctor(tmp, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -639,6 +696,9 @@ describe("pinned-without-recent-evidence lint", () => {
     });
     const now = new Date("2026-05-15T00:00:00Z");
     const res = runDoctor(tmp, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -672,6 +732,9 @@ tags: [brain, brain/log]
       "utf8",
     );
     const res = runDoctor(tmp, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -709,6 +772,9 @@ tags: [brain, brain/log]
       "utf8",
     );
     const res = runDoctor(tmp, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -739,6 +805,9 @@ tags: [brain, brain/log]
       "utf8",
     );
     const res = runDoctor(tmp, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -763,6 +832,9 @@ describe("broken backlinks", () => {
     });
 
     const res = runDoctor(tmp, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -794,6 +866,9 @@ describe("broken backlinks", () => {
       evidenced_by: ["[[sig-2026-05-01-present]]"],
     });
     const res = runDoctor(tmp, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -816,6 +891,9 @@ describe("broken backlinks", () => {
       evidenced_by: [],
     });
     const res = runDoctor(tmp, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -836,6 +914,9 @@ vault:
 `,
     );
     const res = runDoctor(tmp, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -864,6 +945,9 @@ vault:
 `,
     );
     const res = runDoctor(tmp, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -874,6 +958,9 @@ vault:
   test("does NOT warn when the vault block is absent (defaults source)", () => {
     atomicWriteFileSync(brainConfigPath(tmp), `schema_version: 1\n`);
     const res = runDoctor(tmp, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -895,6 +982,9 @@ vault:
 `,
     );
     const res = runDoctor(tmp, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -924,6 +1014,9 @@ vault:
 `,
     );
     const res = runDoctor(tmp, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -946,6 +1039,9 @@ vault:
 `,
     );
     const res = runDoctor(tmp, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -967,6 +1063,9 @@ vault:
 `,
     );
     const res = runDoctor(tmp, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -984,6 +1083,9 @@ vault:
 `,
     );
     const res = runDoctor(tmp, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -1023,6 +1125,9 @@ describe("corrupted principle frontmatter", () => {
       "utf8",
     );
     const res = runDoctor(tmp, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -1044,6 +1149,9 @@ describe("corrupted principle frontmatter", () => {
       evidenced_by: [],
     });
     const res = runDoctor(tmp, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -1073,6 +1181,9 @@ describe("doctor registry order: planted-structure-rows after privacy-marker-uns
       provenance: { source: "telegram", sender: "1", capturedAt: "2026-09-01T08:00:00Z" },
     });
     const res = runDoctor(tmp, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -1094,6 +1205,9 @@ describe("doctor registry order: planted-structure-rows after privacy-marker-uns
       evidenced_by: [],
     });
     const res = runDoctor(tmp, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

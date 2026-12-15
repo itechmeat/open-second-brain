@@ -25,6 +25,9 @@ import { budgetActiveBody } from "../../../src/core/brain/active-budget.ts";
 import { runDoctor } from "../../../src/core/brain/doctor.ts";
 import { brainActivePath, brainDirs } from "../../../src/core/brain/paths.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 /** A full rendered active.md body across every known section. */
 function body(): string {
@@ -363,6 +366,9 @@ describe("runDoctor active-budget-pressure check", () => {
       writeBrainConfig(vault, 100_000);
       writeActive(vault, body());
       const result = runDoctor(vault, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -383,6 +389,9 @@ describe("runDoctor active-budget-pressure check", () => {
       const before = readFileSync(brainActivePath(vault), "utf8");
 
       const result = runDoctor(vault, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -431,6 +440,9 @@ describe("runDoctor active-budget-pressure check", () => {
       writeActive(vault, bodyText);
 
       const result = runDoctor(vault, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -465,6 +477,9 @@ describe("runDoctor active-budget-pressure check", () => {
       writeActive(vault, bodyText);
 
       const result = runDoctor(vault, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -484,6 +499,9 @@ describe("runDoctor active-budget-pressure check", () => {
     try {
       writeBrainConfig(vault, 500);
       const result = runDoctor(vault, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

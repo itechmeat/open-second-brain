@@ -16,6 +16,7 @@ import {
   collectMaintenanceActions,
   type MaintenanceCollectError,
 } from "../../../src/core/brain/maintenance/collect.ts";
+import { storePagesIn } from "../../../src/core/brain/memory-pages.ts";
 
 let tmp: string;
 let vault: string;
@@ -39,7 +40,10 @@ describe("collectMaintenanceActions", () => {
     writePref("b", "the rule", "duplicate of the rule");
 
     const errors: MaintenanceCollectError[] = [];
-    const actions = collectMaintenanceActions(vault, { onError: (e) => errors.push(e) });
+    const actions = collectMaintenanceActions(vault, {
+      storePagesIn,
+      onError: (e) => errors.push(e),
+    });
 
     expect(errors).toEqual([]);
     expect(actions.some((a) => a.category === "dedup")).toBe(true);
@@ -52,7 +56,10 @@ describe("collectMaintenanceActions", () => {
     writeFileSync(join(vault, "Brain", "preferences"), "not a directory", "utf8");
 
     const errors: MaintenanceCollectError[] = [];
-    const actions = collectMaintenanceActions(vault, { onError: (e) => errors.push(e) });
+    const actions = collectMaintenanceActions(vault, {
+      storePagesIn,
+      onError: (e) => errors.push(e),
+    });
 
     const dedup = errors.find((e) => e.signal === "dedup");
     expect(dedup).toBeDefined();
@@ -70,7 +77,7 @@ describe("collectMaintenanceActions", () => {
     writeFileSync(join(vault, "Brain", "inbox"), "not a directory", "utf8");
 
     const errors: MaintenanceCollectError[] = [];
-    collectMaintenanceActions(vault, { onError: (e) => errors.push(e) });
+    collectMaintenanceActions(vault, { storePagesIn, onError: (e) => errors.push(e) });
 
     const signals = errors.map((e) => e.signal).toSorted();
     expect(signals).toContain("dedup");
@@ -97,6 +104,7 @@ describe("collectMaintenanceActions — the visibility predicate applies before 
     for (let i = 0; i < 12; i += 1) writeStale(`theirs-${i}`, "2020-01-01T00:00:00Z", "agent-a");
     for (let i = 0; i < 10; i += 1) writeStale(`ours-${i}`, "2024-01-01T00:00:00Z");
     const actions = collectMaintenanceActions(vault, {
+      storePagesIn,
       visible: (ref) => !(ref ?? "").includes("theirs"),
     });
     expect(actions).toHaveLength(10);
@@ -111,6 +119,7 @@ describe("collectMaintenanceActions — the visibility predicate applies before 
     writeStale("dup-visible", "2025-02-01T00:00:00Z", undefined, "shared", "the shared principle");
     writeStale("dup-hidden", "2025-03-01T00:00:00Z", "agent-a", "shared", "the shared principle");
     const actions = collectMaintenanceActions(vault, {
+      storePagesIn,
       visible: (ref) => !(ref ?? "").includes("hidden"),
     });
     const dedup = actions.find((a) => a.category === "dedup");
@@ -128,8 +137,8 @@ describe("collectMaintenanceActions — the visibility predicate applies before 
     writeStale("lone", "2020-01-01T00:00:00Z", "agent-a");
     writeStale("other", "2024-01-01T00:00:00Z");
 
-    const plain = collectMaintenanceActions(vault);
-    const open = collectMaintenanceActions(vault, { visible: () => true });
+    const plain = collectMaintenanceActions(vault, { storePagesIn });
+    const open = collectMaintenanceActions(vault, { storePagesIn, visible: () => true });
     expect(JSON.stringify(open)).toBe(JSON.stringify(plain));
     expect(plain.length).toBeGreaterThan(0);
     expect(plain.some((a) => a.target === "pref-lone")).toBe(true);

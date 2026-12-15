@@ -15,6 +15,8 @@ import {
 import type { RecallAdequacyLevel } from "../core/brain/recall-adequacy.ts";
 import { resolveSearchConfig } from "../core/search/index.ts";
 import type { ServerContext } from "./tool-contract.ts";
+import { restrictToOwner } from "../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../core/platform-dirs.ts";
 
 export type DecisionAnswerableOutcome =
   | { readonly kind: "annotated"; readonly verdict: DecisionAnswerableVerdict }
@@ -33,6 +35,8 @@ export function decisionAnswerableFor(
   let mode: ReturnType<typeof answerableModeFor> = "off";
   try {
     const config = resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       vault: ctx.vault,
       configPath: ctx.configPath ?? undefined,
     });

@@ -25,6 +25,7 @@ import { buildToolTable, findTool } from "../../src/mcp/tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -151,7 +152,7 @@ test("--help prints the verb's own usage", async () => {
 });
 
 test("the MCP tool answers both phases over the same core", async () => {
-  const ctx: ServerContext = { vault, configPath, repoRoot: null };
+  const ctx: ServerContext = { protectToOwner: restrictToOwner, vault, configPath, repoRoot: null };
   const tool = findTool(buildToolTable("full"), "brain_design_note");
 
   const planned = (await tool.handler(ctx, { topic: TOPIC })) as {

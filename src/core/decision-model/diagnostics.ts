@@ -36,8 +36,9 @@ import type { ContinuityRecord } from "../brain/continuity/types.ts";
 import { DECISION_THRESHOLD_PROFILES } from "./questions.ts";
 import { decisionEvalSpecFor, decisionEvalSpecHash, type DecisionEvalSpec } from "./eval-spec.ts";
 import { validatedTuningMark } from "./eval/mark.ts";
-import { processDirsEnv, type PlatformDirsEnv } from "../platform-dirs.ts";
-import { USE_REPORTS } from "./reports/index.ts";
+import type { PlatformDirsEnv } from "../paths/index.ts";
+import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
+import { USE_REPORTS, type ReportReads } from "./reports/index.ts";
 
 /**
  * Warnings the vault's `_brain.yaml` parser raised about its
@@ -144,6 +145,10 @@ export interface DecisionModelCheckReport {
 }
 
 export interface DecisionModelCheckOptions {
+  /** Owner protection for the check's custody reads, supplied by host or entry code. */
+  readonly protectToOwner: OwnerProtection;
+  /** Platform directories of the host, for the tuning-mark reads. */
+  readonly platformDirsEnv: PlatformDirsEnv;
   readonly config: Readonly<Record<string, string>>;
   readonly vault: string | null;
   readonly env?: NodeJS.ProcessEnv;
@@ -234,7 +239,7 @@ export interface MeasuredTuning {
  */
 export function measuredTuning(
   cfg: ResolvedDecisionModelConfig,
-  source: PlatformDirsEnv = processDirsEnv(),
+  source: PlatformDirsEnv,
 ): MeasuredTuning {
   const profile = cfg.thresholdProfile ?? null;
   // A profile name the source table does not carry (a self-hosted family
@@ -365,6 +370,8 @@ export async function buildDecisionModelCheck(
     env,
     config: opts.config,
     vault: opts.vault,
+    protectToOwner: opts.protectToOwner,
+    platformDirsEnv: opts.platformDirsEnv,
     secretsVault: opts.vault ?? undefined,
     ...(opts.thresholdsPath !== undefined ? { thresholdsPath: opts.thresholdsPath } : {}),
   });
@@ -449,10 +456,7 @@ export async function buildDecisionModelCheck(
   // a profile resolves - the same condition under which the resolver
   // consulted the marks - so a disabled install pays no file reads.
   const tuning = cfg.enabled
-    ? measuredTuning(
-        cfg,
-        opts.markSource === null ? processDirsEnv() : (opts.markSource ?? processDirsEnv()),
-      )
+    ? measuredTuning(cfg, opts.markSource ?? opts.platformDirsEnv)
     : {
         profile: cfg.thresholdProfile ?? null,
         state: "none" as const,
@@ -574,6 +578,7 @@ export async function buildDecisionModelCheck(
         entry,
         { allowInsecureHttp: cfg.allowInsecureHttp, timeoutMs: cfg.timeoutMs },
         env,
+        opts.protectToOwner,
         opts.vault ?? undefined,
       );
     } catch (err) {
@@ -857,7 +862,9 @@ export function buildDecisionModelReport(
     readonly useReport?: boolean;
     /** The resolved config, for the shadow section; absent on record-only callers. */
     readonly config?: ResolvedDecisionModelConfig;
-  } = {},
+    /** The subject reads the use report joins against; supplied by the command. */
+    readonly reads: ReportReads;
+  },
 ): DecisionModelReport {
   const records = listDecisionModelCalls(vault, opts.since).filter(
     (r) =>
@@ -951,7 +958,7 @@ export function buildDecisionModelReport(
   return {
     ...summary,
     ...(evalSection !== undefined ? { eval: evalSection } : {}),
-    use_report: { use: opts.use, report: entry.build(vault, since) },
+    use_report: { use: opts.use, report: entry.build(vault, since, opts.reads) },
   };
 }
 

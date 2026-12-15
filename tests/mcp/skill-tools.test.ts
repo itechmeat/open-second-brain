@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { SKILL_TOOLS } from "../../src/mcp/skill-tools.ts";
 import { buildToolTable, findTool } from "../../src/mcp/tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 let tmp: string;
 let ctx: ServerContext;
@@ -25,7 +26,7 @@ beforeEach(() => {
   mkdirSync(vault, { recursive: true });
   writeSkill(tmp, "demo-skill", "Demonstration skill.", "# Demo\n\nUse wisely.");
   writeSkill(tmp, "other-skill", "Another skill.", "# Other");
-  ctx = { vault, configPath: null, repoRoot: tmp };
+  ctx = { protectToOwner: restrictToOwner, vault, configPath: null, repoRoot: tmp };
 });
 
 afterEach(() => {
@@ -48,7 +49,12 @@ test("list_skills returns sorted names with descriptions and paths", async () =>
 });
 
 test("list_skills with no roots fails soft to an empty list", async () => {
-  const bare: ServerContext = { vault: join(tmp, "ghost"), configPath: null, repoRoot: null };
+  const bare: ServerContext = {
+    protectToOwner: restrictToOwner,
+    vault: join(tmp, "ghost"),
+    configPath: null,
+    repoRoot: null,
+  };
   const result = (await tool("list_skills").handler(bare, {})) as { count: number };
   expect(result.count).toBe(0);
 });

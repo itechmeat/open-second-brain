@@ -23,7 +23,7 @@
  *     every ambiguous case.
  */
 
-import type { GitWorkspaceIdentity } from "../git/reader.ts";
+import type { GitWorkspaceIdentity } from "./git-identity.ts";
 
 export type SessionLineageSource = "payload" | "identity" | "crutch" | "flat";
 

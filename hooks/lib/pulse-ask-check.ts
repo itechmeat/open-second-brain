@@ -143,6 +143,8 @@ import { resolveHookModelVault } from "./hook-vault.ts";
 import type { HookPayloadBase } from "./stdin.ts";
 import type { DecisionProvider } from "../../src/core/decision-model/contract.ts";
 import type { ToolResult, TurnSignal } from "./transcript.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 /** The item kind whose token covers no question: a notice asks the owner nothing. */
 const NOTICE_KIND = "notice";
@@ -676,7 +678,9 @@ export async function pulseAskVerdict(
       options.vault === undefined && options.vaultUnexaminable === undefined
         ? resolveHookModelVault(configPath)
         : { vault: options.vault ?? null, examinable: options.vaultUnexaminable !== true };
-    const config = examinable ? askVerdictConfig(configPath, vault, options.env) : null;
+    const config = examinable
+      ? askVerdictConfig(configPath, vault, restrictToOwner, processDirsEnv(), options.env)
+      : null;
     const modelOn = config !== null && decisionModelModeFor(config, "pulse_ask") !== "off";
     if (questions.length === 0 && !modelOn) return null;
     const [{ openPulseStore }, { pulseSnapshotCurrent, readPulseSnapshot }] = await Promise.all([
@@ -726,7 +730,7 @@ export async function pulseAskVerdict(
     // Only now, with the model to be asked, is the text prepared, as the
     // request prepares it (`askVerdictRequest`): nothing of it means no
     // request.
-    const prepared = askVerdictRequest(message, turn?.userPrompt ?? null);
+    const prepared = askVerdictRequest(message, turn?.userPrompt ?? null, restrictToOwner);
     const input = prepared.input;
     if (input.closing === "") return null;
     // A closing line that names an ask's token carries that ask: no prose

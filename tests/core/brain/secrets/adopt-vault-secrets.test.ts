@@ -15,6 +15,7 @@ import { secretsDir } from "../../../../src/core/brain/secrets/store.ts";
 import { machineStatePath } from "../../../../src/core/state/machine-state.ts";
 import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -35,13 +36,13 @@ test.skipIf(CHMOD_CANNOT_DENY)("a failed adoption leaves nothing, and the next r
   writeFileSync(join(legacy, "secrets.json"), "{}");
   chmodSync(join(legacy, "secrets.json"), 0o000);
   try {
-    expect(() => secretsDir(env!.vault)).toThrow();
+    expect(() => secretsDir(env!.vault, restrictToOwner)).toThrow();
     // No half-adopted folder: a later key mint would otherwise replace the key.
     expect(existsSync(relocated)).toBe(false);
   } finally {
     chmodSync(join(legacy, "secrets.json"), 0o600);
   }
-  const dir = secretsDir(env.vault);
+  const dir = secretsDir(env.vault, restrictToOwner);
   expect(readFileSync(join(dir, "keyfile"), "utf8")).toBe("key-bytes");
   expect(readFileSync(join(dir, "secrets.json"), "utf8")).toBe("{}");
 });

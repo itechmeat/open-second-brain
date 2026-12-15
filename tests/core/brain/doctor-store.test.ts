@@ -78,6 +78,9 @@ import { SETTING_SET_KIND } from "../../../src/core/store/constants.ts";
 import { dualWriteStatusPath, shardPath } from "../../../src/core/store/store-paths.ts";
 import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../../helpers/platform.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 const ENV_KEYS = [
   STORE_DUAL_WRITE_ENV,
@@ -125,6 +128,9 @@ afterEach(() => {
 
 function storeCodes(): string[] {
   const report = runDoctor(vault, {
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    readIndexStamp: attestationIndexStamp,
     configPath: defaultConfigPath(),
     env: process.env,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -188,6 +194,9 @@ describe("store in use", () => {
     process.env[STORE_ROOT_ENV] = storeRoot;
     writeFailureCounter(3);
     const report = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -205,6 +214,9 @@ describe("store in use", () => {
     process.env[STORE_DUAL_WRITE_ENV] = "1";
     process.env[STORE_ROOT_ENV] = storeRoot;
     const report = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -223,6 +235,9 @@ describe("store in use", () => {
     writeFileSync(path, JSON.stringify({ failures: 0, skipped_no_store: 4 }));
     machine("dev-a"); // the store exists now; the skipped records are still missing
     const report = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -240,6 +255,9 @@ describe("store in use", () => {
     openStore({ root: storeRoot, device: "dev-a" });
     rmSync(join(storeRoot, "private", "store.json"));
     const report = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -259,6 +277,9 @@ describe("store in use", () => {
     rmSync(join(storeRoot, "private", "store.json"));
     const lostOf = (opts: { withholdsPrivate?: true; reach?: "remote" }) =>
       runDoctor(vault, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -292,6 +313,9 @@ describe("store in use", () => {
     const otherId = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
     const invalidOf = (opts: { withholdsPrivate?: true; reach?: "remote" }) =>
       runDoctor(vault, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -324,6 +348,9 @@ describe("store in use", () => {
     rmSync(join(storeRoot, "private", "store.json"));
     const unreadableOf = (opts: { withholdsPrivate?: true; reach?: "remote" }) =>
       runDoctor(vault, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -347,6 +374,9 @@ describe("store in use", () => {
       // store root).
       const whole = JSON.stringify(
         runDoctor(vault, {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
           configPath: defaultConfigPath(),
           env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -383,6 +413,9 @@ describe("store in use", () => {
     symlinkSync(vault, linked, "junction");
     process.env[STORE_ROOT_ENV] = join(vault, "store");
     const report = runDoctor(linked, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -451,6 +484,9 @@ describe("store in use", () => {
       let report: ReturnType<typeof runDoctor>;
       try {
         report = runDoctor(vault, {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
           configPath: defaultConfigPath(),
           env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -508,6 +544,9 @@ describe("store in use", () => {
     expect(storeCodes()).not.toContain(STORE_SHARD_TAIL_HELD_CODE);
     touch(NOW - 2 * 60 * 60 * 1000);
     const report = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -598,6 +637,9 @@ describe("store in use", () => {
     mkdirSync(dirname(copy), { recursive: true });
     appendFileSync(copy, `${JSON.stringify(forged)}\n`);
     const report = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -621,6 +663,9 @@ describe("what a synced peer can deliver", () => {
     mkdirSync(dirname(copy), { recursive: true });
     appendFileSync(copy, `${JSON.stringify(written.record)}\n`);
     const report = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -642,6 +687,9 @@ describe("what a synced peer can deliver", () => {
       mkdirSync(dirname(link), { recursive: true });
       symlinkSync(outside, link);
       const report = runDoctor(vault, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -666,6 +714,9 @@ describe("what a synced peer can deliver", () => {
     expect(readStreamRecords(storeRoot, "shared", { stream: "events" }).unreadable).toEqual([]);
     rmSync(shard);
     const report = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -732,6 +783,9 @@ describe.skipIf(IS_WINDOWS)("modes of the store", () => {
     expect(storeCodes()).not.toContain(STORE_MODE_LOOSE_CODE);
     chmodSync(written.path, 0o644);
     const report = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -759,6 +813,9 @@ describe("clocks ahead of now", () => {
     const newest = write(broken, NOW + 3 * DAY);
     write(machine("dev-ok"), NOW - 1000);
     const report = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -774,6 +831,9 @@ describe("clocks ahead of now", () => {
     process.env[STORE_ROOT_ENV] = storeRoot;
     write(machine("dev-a"), NOW + DAY - 60_000);
     const report = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -811,6 +871,9 @@ describe("retired devices", () => {
     expect(storeCodes()).not.toContain(STORE_DEVICE_RETIRED_RETURNED_CODE);
     note("dev-b", NOW - 1000);
     const report = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -856,6 +919,9 @@ describe("removed content awaiting compaction", () => {
       { now: at(NOW - 2000) },
     );
     const report = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -901,6 +967,9 @@ describe("shards read only in part", () => {
 
   function findings(code: string, now = NOW + 10) {
     const report = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -1071,6 +1140,9 @@ describe("shards read only in part", () => {
     threeNotes();
     const doctor = (opts: { withholdsPrivate?: true; reach?: "remote" } = {}) =>
       runDoctor(vault, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -1150,6 +1222,9 @@ describe("failed writes below local reach", () => {
   const CODES = [STORE_DUAL_WRITE_FAILURES_CODE, STORE_WRITE_FAIL_OPEN_CODE];
   const failuresOf = (opts: { withholdsPrivate?: true; reach?: "remote" } = {}) =>
     runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

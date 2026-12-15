@@ -29,6 +29,9 @@ import {
   runThresholdFit,
 } from "../../../src/core/decision-model/thresholds-fit.ts";
 import { emitDecisionModelCall } from "../../../src/core/decision-model/record.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { REPORT_READS } from "../../helpers/report-reads.ts";
 
 function tempVault(): string {
   const v = mkdtempSync(join(tmpdir(), "o2b-dm-thr-vault-"));
@@ -87,6 +90,8 @@ const COMPATIBLE_ENFORCE = {
 
 function resolveWithStore(config: Record<string, string>, vault: string | null = null) {
   return resolveDecisionModelConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
     env: { O2B_TEST_THR_KEY: "unused" } as NodeJS.ProcessEnv,
     config,
     vault,
@@ -239,6 +244,8 @@ describe("the enforce gate keys on the model id", () => {
 
   test("the baseline family keeps enforcing with no store at all", () => {
     const cfg = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: { TYPESAFE_API_KEY: "unused" } as NodeJS.ProcessEnv,
       config: {
         decision_model_enabled: "true",
@@ -285,6 +292,8 @@ describe("the enforce gate keys on the model id", () => {
       source: "set",
     });
     const cfg = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: { O2B_TEST_THR_KEY: "unused" } as NodeJS.ProcessEnv,
       config: COMPATIBLE_ENFORCE,
       vault: null,
@@ -354,7 +363,7 @@ describe("the threshold fit", () => {
         },
       });
     }
-    const result = runThresholdFit(storePath, { vault, use: "dedup" });
+    const result = runThresholdFit(storePath, { reads: REPORT_READS, vault, use: "dedup" });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.model).toBe("fit-model-1");
@@ -417,7 +426,12 @@ describe("the threshold fit", () => {
       });
     }
     const before = existsSync(storePath) ? readThresholdsStore(storePath) : EMPTY_THRESHOLD_STORE;
-    const result = runThresholdFit(storePath, { vault, use: "dedup", target: 0.01 });
+    const result = runThresholdFit(storePath, {
+      reads: REPORT_READS,
+      vault,
+      use: "dedup",
+      target: 0.01,
+    });
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.note).toContain("no threshold meets");
@@ -453,7 +467,7 @@ describe("the threshold fit", () => {
         },
       });
     }
-    const result = runThresholdFit(storePath, { vault, use: "dedup" });
+    const result = runThresholdFit(storePath, { reads: REPORT_READS, vault, use: "dedup" });
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.note).toContain("several models");
@@ -463,7 +477,7 @@ describe("the threshold fit", () => {
 
   test("a use without a labelled report is refused by name", () => {
     const vault = tempVault();
-    const result = runThresholdFit(storePath, { vault, use: "rerank" });
+    const result = runThresholdFit(storePath, { reads: REPORT_READS, vault, use: "rerank" });
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.note).toContain("no labelled report");

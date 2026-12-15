@@ -19,6 +19,8 @@ import { fakeCredential } from "../helpers/fake-credentials.ts";
 import { plantAgentToken } from "../helpers/mcp-tokens.ts";
 import { listAgentTokens, resolveAgentForToken } from "../../src/core/brain/secrets/token-store.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { defaultConfigPath } from "../../src/core/config.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -77,12 +79,14 @@ describe("o2b mcp token mint", () => {
     expect(countOccurrences(r.stdout, tokenMaterial)).toBe(1);
     expect(r.stderr).not.toContain(tokenMaterial);
 
-    const store = listAgentTokens(vault);
+    const store = listAgentTokens(vault, defaultConfigPath(), restrictToOwner);
     expect(store).toHaveLength(1);
     expect(store[0]!.name).toBe("mcp_token_bob");
     expect(store[0]!.agent).toBe("bob");
     expect(store[0]!.status).toBe("active");
-    expect(resolveAgentForToken(vault, tokenMaterial)).toEqual({
+    expect(
+      resolveAgentForToken(vault, tokenMaterial, defaultConfigPath(), restrictToOwner),
+    ).toEqual({
       agent: "bob",
       name: "mcp_token_bob",
     });
@@ -95,7 +99,9 @@ describe("o2b mcp token mint", () => {
     const r = await runCli(tokenArgs(["mint", "--agent", "grok"]));
     expect(r.returncode).toBe(0);
     expect(r.stdout).toContain("mcp_token_grok");
-    expect(listAgentTokens(vault).map((t) => t.name)).toEqual(["mcp_token_grok"]);
+    expect(listAgentTokens(vault, defaultConfigPath(), restrictToOwner).map((t) => t.name)).toEqual(
+      ["mcp_token_grok"],
+    );
   });
 
   test("an explicit --name that breaks the grammar is a usage refusal", async () => {
@@ -126,7 +132,7 @@ describe("o2b mcp token mint", () => {
     );
     // Nothing was minted: no material on stdout, no record, no audit row.
     expect(r.stdout).not.toContain("o2bt_");
-    expect(listAgentTokens(vault)).toEqual([]);
+    expect(listAgentTokens(vault, defaultConfigPath(), restrictToOwner)).toEqual([]);
     expect(custodyAuditRows()).toEqual([]);
   });
 });
@@ -135,7 +141,7 @@ describe("o2b mcp token rotate", () => {
   test("replaces the material under the same name; the previous material stays live through the grace window named in the output", async () => {
     const first = await runCli(tokenArgs(["mint", "--agent", "bob"]));
     const oldMaterial = printedMaterial(first.stdout);
-    const before = listAgentTokens(vault)[0]!;
+    const before = listAgentTokens(vault, defaultConfigPath(), restrictToOwner)[0]!;
 
     const second = await runCli(tokenArgs(["rotate", "--name", "mcp_token_bob"]));
     expect(second.returncode).toBe(0);
@@ -148,18 +154,18 @@ describe("o2b mcp token rotate", () => {
     expect(second.stdout).toContain("keeps authenticating");
     expect(second.stdout).toContain("minutes");
 
-    const after = listAgentTokens(vault)[0]!;
+    const after = listAgentTokens(vault, defaultConfigPath(), restrictToOwner)[0]!;
     expect(after.name).toBe("mcp_token_bob");
     expect(after.token_hash).not.toBe(before.token_hash);
     expect(after.rotated_at).toBeDefined();
     // Placement grace: the old material still authenticates right after
     // the rotation (the store suite walks its expiry with an injected
     // clock); the new one authenticates beside it.
-    expect(resolveAgentForToken(vault, oldMaterial)).toEqual({
+    expect(resolveAgentForToken(vault, oldMaterial, defaultConfigPath(), restrictToOwner)).toEqual({
       agent: "bob",
       name: "mcp_token_bob",
     });
-    expect(resolveAgentForToken(vault, newMaterial)).toEqual({
+    expect(resolveAgentForToken(vault, newMaterial, defaultConfigPath(), restrictToOwner)).toEqual({
       agent: "bob",
       name: "mcp_token_bob",
     });
@@ -185,7 +191,9 @@ describe("o2b mcp token revoke", () => {
     const revoked = await runCli(tokenArgs(["revoke", "--name", "mcp_token_bob"]));
     expect(revoked.returncode).toBe(0);
     expect(revoked.stdout).toContain("revoked");
-    expect(resolveAgentForToken(vault, tokenMaterial)).toBeNull();
+    expect(
+      resolveAgentForToken(vault, tokenMaterial, defaultConfigPath(), restrictToOwner),
+    ).toBeNull();
 
     const again = await runCli(tokenArgs(["revoke", "--name", "mcp_token_bob"]));
     expect(again.returncode).toBe(1);
@@ -254,7 +262,12 @@ describe("o2b mcp token dispatch", () => {
 
   test("an unresolvable presented material still answers null after all of the above", () => {
     expect(
-      resolveAgentForToken(vault, fakeCredential("o2bt_", "absent-material-value")),
+      resolveAgentForToken(
+        vault,
+        fakeCredential("o2bt_", "absent-material-value"),
+        defaultConfigPath(),
+        restrictToOwner,
+      ),
     ).toBeNull();
   });
 });

@@ -40,7 +40,7 @@ import { SECRET_CUSTODY_AUDIT_DIR } from "../audit-dirs.ts";
 import { brainDirsForWrite } from "../paths.ts";
 import { isoSecond } from "../time.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
-import { restrictToOwner } from "../../runtime/owner-acl.ts";
+import { requireOwnerProtection, type OwnerProtection } from "./owner-protection.ts";
 import { withLocalLock } from "../../store/local-lock.ts";
 import { isStoreOnly } from "../../store/store-only.ts";
 import { deviceTokenStorePath } from "./device-token-path.ts";
@@ -48,19 +48,20 @@ import { tokenStorePath, withSecretsLock } from "./store.ts";
 
 /**
  * Whether the token map of `vault` lives in device config on the machine
- * `configPath` names (the process's default config when absent). Fails
+ * `configPath` names (entry code resolves the default location and hands
+ * it over). Fails
  * closed: a mode check that throws propagates, so a revocation is never
  * written to the per-vault map while the server reads the device copy.
  */
-function tokensInDeviceConfig(vault: string, configPath: string | undefined): boolean {
-  return isStoreOnly({ vault, ...(configPath !== undefined ? { configPath } : {}) });
+function tokensInDeviceConfig(vault: string, configPath: string): boolean {
+  return isStoreOnly({ vault, configPath });
 }
 
 /** The token file the writers write: the device-config copy once switched. */
-function writePath(vault: string, configPath: string | undefined): string {
+function writePath(vault: string, configPath: string, protectToOwner: OwnerProtection): string {
   return tokensInDeviceConfig(vault, configPath)
     ? deviceTokenStorePath(configPath)
-    : tokenStorePath(vault);
+    : tokenStorePath(vault, protectToOwner);
 }
 
 /**
@@ -71,23 +72,32 @@ function writePath(vault: string, configPath: string | undefined): string {
  * the MCP transport (`mcp/token-source.ts`) share, so they always name
  * the same file for one machine config.
  */
-export function tokenMapReadPath(vault: string | null, configPath?: string | null): string | null {
-  const config = configPath ?? undefined;
-  const device = deviceTokenStorePath(config);
+export function tokenMapReadPath(
+  vault: string | null,
+  configPath: string,
+  protectToOwner: OwnerProtection,
+): string | null {
+  requireOwnerProtection(protectToOwner);
+  const device = deviceTokenStorePath(configPath);
   if (vault === null) return existsSync(device) ? device : null;
-  if (!tokensInDeviceConfig(vault, config)) return tokenStorePath(vault);
-  return existsSync(device) ? device : tokenStorePath(vault);
+  if (!tokensInDeviceConfig(vault, configPath)) return tokenStorePath(vault, protectToOwner);
+  return existsSync(device) ? device : tokenStorePath(vault, protectToOwner);
 }
 
-function readPath(vault: string, configPath: string | undefined): string {
-  return tokenMapReadPath(vault, configPath)!;
+function readPath(vault: string, configPath: string, protectToOwner: OwnerProtection): string {
+  return tokenMapReadPath(vault, configPath, protectToOwner)!;
 }
 
 /** The write guard and lock of a token write, by where the map lives. */
-function withTokenWrite<T>(vault: string, configPath: string | undefined, fn: () => T): T {
+function withTokenWrite<T>(
+  vault: string,
+  configPath: string,
+  protectToOwner: OwnerProtection,
+  fn: () => T,
+): T {
   if (!tokensInDeviceConfig(vault, configPath)) {
     assertVaultIdentityForWrite(vault);
-    return withSecretsLock(vault, fn);
+    return withSecretsLock(vault, fn, protectToOwner);
   }
   const path = deviceTokenStorePath(configPath);
   mkdirSync(dirname(path), { recursive: true });
@@ -211,8 +221,10 @@ export function mintAgentToken(
   vault: string,
   name: string,
   agent: string,
-  configPath?: string,
+  configPath: string,
+  protectToOwner: OwnerProtection,
 ): { tokenMaterial: string; record: McpTokenRecord } {
+  requireOwnerProtection(protectToOwner);
   const cleanName = validatedName(name);
   const cleanAgent = validatedAgent(cleanName, agent);
   const tokenMaterial = mintMaterial();
@@ -224,14 +236,14 @@ export function mintAgentToken(
     token_prefix: tokenMaterial.slice(0, TOKEN_PREFIX_LENGTH),
     created_at: isoSecond(),
   };
-  withTokenWrite(vault, configPath, () => {
-    const file = readTokenStore(vault, configPath);
+  withTokenWrite(vault, configPath, protectToOwner, () => {
+    const file = readTokenStore(vault, configPath, protectToOwner);
     if (file.tokens[cleanName] !== undefined) {
       throw new McpTokenStoreError(
         `token ${JSON.stringify(cleanName)} already exists; use rotate to replace its material`,
       );
     }
-    writeTokenStore(vault, configPath, {
+    writeTokenStore(vault, configPath, protectToOwner, {
       version: MCP_TOKENS_SCHEMA_VERSION,
       tokens: { ...file.tokens, [cleanName]: record },
     });
@@ -253,13 +265,15 @@ export function mintAgentToken(
 export function rotateAgentToken(
   vault: string,
   name: string,
-  configPath?: string,
+  configPath: string,
+  protectToOwner: OwnerProtection,
 ): { tokenMaterial: string; record: McpTokenRecord } {
+  requireOwnerProtection(protectToOwner);
   const cleanName = validatedName(name);
   const tokenMaterial = mintMaterial();
   let agent = "";
-  withTokenWrite(vault, configPath, () => {
-    const file = readTokenStore(vault, configPath);
+  withTokenWrite(vault, configPath, protectToOwner, () => {
+    const file = readTokenStore(vault, configPath, protectToOwner);
     const existing = file.tokens[cleanName];
     if (existing === undefined) {
       throw new McpTokenStoreError(`unknown token: ${JSON.stringify(cleanName)}`);
@@ -270,7 +284,7 @@ export function rotateAgentToken(
       );
     }
     agent = existing.agent;
-    writeTokenStore(vault, configPath, {
+    writeTokenStore(vault, configPath, protectToOwner, {
       version: MCP_TOKENS_SCHEMA_VERSION,
       tokens: {
         ...file.tokens,
@@ -287,21 +301,27 @@ export function rotateAgentToken(
   auditToken(vault, "mcp_token_rotated", cleanName, { agent, replaced: true });
   return {
     tokenMaterial,
-    record: readTokenStore(vault, configPath).tokens[cleanName]!,
+    record: readTokenStore(vault, configPath, protectToOwner).tokens[cleanName]!,
   };
 }
 
 /** Revoke one token: the record stays (history), the material stops resolving. */
-export function revokeAgentToken(vault: string, name: string, configPath?: string): boolean {
+export function revokeAgentToken(
+  vault: string,
+  name: string,
+  configPath: string,
+  protectToOwner: OwnerProtection,
+): boolean {
+  requireOwnerProtection(protectToOwner);
   const cleanName = validatedName(name);
   let revoked = false;
   let agent = "";
-  withTokenWrite(vault, configPath, () => {
-    const file = readTokenStore(vault, configPath);
+  withTokenWrite(vault, configPath, protectToOwner, () => {
+    const file = readTokenStore(vault, configPath, protectToOwner);
     const existing = file.tokens[cleanName];
     if (existing === undefined || existing.status === "revoked") return;
     agent = existing.agent;
-    writeTokenStore(vault, configPath, {
+    writeTokenStore(vault, configPath, protectToOwner, {
       version: MCP_TOKENS_SCHEMA_VERSION,
       tokens: { ...file.tokens, [cleanName]: { ...existing, status: "revoked" } },
     });
@@ -314,8 +334,13 @@ export function revokeAgentToken(vault: string, name: string, configPath?: strin
 // ----- Readers ---------------------------------------------------------------
 
 /** Every record, sorted by name. Metadata only - never the material. */
-export function listAgentTokens(vault: string, configPath?: string): McpTokenRecord[] {
-  return listAgentTokensAt(readPath(vault, configPath));
+export function listAgentTokens(
+  vault: string,
+  configPath: string,
+  protectToOwner: OwnerProtection,
+): McpTokenRecord[] {
+  requireOwnerProtection(protectToOwner);
+  return listAgentTokensAt(readPath(vault, configPath, protectToOwner), protectToOwner);
 }
 
 /**
@@ -323,8 +348,9 @@ export function listAgentTokens(vault: string, configPath?: string): McpTokenRec
  * file, or the device-config copy a machine with no vault serves
  * ({@link tokenMapReadPath}).
  */
-export function listAgentTokensAt(path: string): McpTokenRecord[] {
-  return Object.values(readTokenStoreAt(path).tokens).toSorted((a, b) =>
+export function listAgentTokensAt(path: string, protectToOwner: OwnerProtection): McpTokenRecord[] {
+  requireOwnerProtection(protectToOwner);
+  return Object.values(readTokenStoreAt(path, protectToOwner).tokens).toSorted((a, b) =>
     a.name.localeCompare(b.name),
   );
 }
@@ -336,8 +362,13 @@ export function listAgentTokensAt(path: string): McpTokenRecord[] {
  * {@link resolveAgentForToken}, so minting the first token tightens a
  * running server without a restart.
  */
-export function hasAnyAgentToken(vault: string, configPath?: string): boolean {
-  return hasAnyAgentTokenAt(readPath(vault, configPath));
+export function hasAnyAgentToken(
+  vault: string,
+  configPath: string,
+  protectToOwner: OwnerProtection,
+): boolean {
+  requireOwnerProtection(protectToOwner);
+  return hasAnyAgentTokenAt(readPath(vault, configPath, protectToOwner), protectToOwner);
 }
 
 /**
@@ -345,8 +376,9 @@ export function hasAnyAgentToken(vault: string, configPath?: string): boolean {
  * file, or the device-config copy a server with no vault reads (design
  * D14 item 15, `src/core/serving/token-source.ts`).
  */
-export function hasAnyAgentTokenAt(path: string): boolean {
-  return activeHashIndex(path).size > 0;
+export function hasAnyAgentTokenAt(path: string, protectToOwner: OwnerProtection): boolean {
+  requireOwnerProtection(protectToOwner);
+  return activeHashIndex(path, protectToOwner).size > 0;
 }
 
 /**
@@ -362,18 +394,26 @@ export function hasAnyAgentTokenAt(path: string): boolean {
 export function resolveAgentForToken(
   vault: string,
   presented: string,
-  configPath?: string,
+  configPath: string,
+  protectToOwner: OwnerProtection,
 ): { agent: string; name: string } | null {
-  return resolveAgentForTokenAt(readPath(vault, configPath), presented);
+  requireOwnerProtection(protectToOwner);
+  return resolveAgentForTokenAt(
+    readPath(vault, configPath, protectToOwner),
+    presented,
+    protectToOwner,
+  );
 }
 
 /** {@link resolveAgentForToken} for the token file at `path` (see {@link hasAnyAgentTokenAt}). */
 export function resolveAgentForTokenAt(
   path: string,
   presented: string,
+  protectToOwner: OwnerProtection,
 ): { agent: string; name: string } | null {
+  requireOwnerProtection(protectToOwner);
   if (typeof presented !== "string" || presented.length === 0) return null;
-  const index = activeHashIndex(path);
+  const index = activeHashIndex(path, protectToOwner);
   const digest = hashOf(presented);
   const now = nowMs();
   for (const [storedHash, entry] of index) {
@@ -441,15 +481,19 @@ function hashOf(material: string): string {
   return createHash("sha256").update(material).digest("hex");
 }
 
-function readTokenStore(vault: string, configPath: string | undefined): TokenStoreFile {
-  return readTokenStoreAt(readPath(vault, configPath));
+function readTokenStore(
+  vault: string,
+  configPath: string,
+  protectToOwner: OwnerProtection,
+): TokenStoreFile {
+  return readTokenStoreAt(readPath(vault, configPath, protectToOwner), protectToOwner);
 }
 
-function readTokenStoreAt(path: string): TokenStoreFile {
+function readTokenStoreAt(path: string, protectToOwner: OwnerProtection): TokenStoreFile {
   if (!existsSync(path)) return EMPTY_STORE;
   // Same custody posture as `secrets.json`: a store that arrived by copy
   // keeps whatever ACL it came with, and the read re-applies owner-only.
-  if (process.platform === "win32") restrictToOwner(path, "file");
+  if (process.platform === "win32") protectToOwner(path, "file");
   const parsed: unknown = JSON.parse(readFileSync(path, "utf8"));
   if (
     parsed === null ||
@@ -489,14 +533,15 @@ function readTokenStoreAt(path: string): TokenStoreFile {
 
 function writeTokenStore(
   vault: string,
-  configPath: string | undefined,
+  configPath: string,
+  protectToOwner: OwnerProtection,
   file: TokenStoreFile,
 ): void {
-  const path = writePath(vault, configPath);
+  const path = writePath(vault, configPath, protectToOwner);
   const tmp = `${path}.tmp`;
   writeFileSync(tmp, JSON.stringify(file, null, 2) + "\n", { mode: 0o600 });
   renameWithRetry(tmp, path);
-  if (process.platform === "win32") restrictToOwner(path, "file");
+  if (process.platform === "win32") protectToOwner(path, "file");
   // The writer is the one reader whose cache must not survive its own
   // write: dropping the entry makes the next resolve re-stat, so an
   // in-process rotation takes effect even where the filesystem's mtime
@@ -530,7 +575,10 @@ const cacheByPath = new Map<string, CacheEntry>();
 
 const EMPTY_INDEX: ReadonlyMap<string, HashIndexEntry> = new Map();
 
-function activeHashIndex(path: string): ReadonlyMap<string, HashIndexEntry> {
+function activeHashIndex(
+  path: string,
+  protectToOwner: OwnerProtection,
+): ReadonlyMap<string, HashIndexEntry> {
   if (!existsSync(path)) {
     cacheByPath.delete(path);
     return EMPTY_INDEX;
@@ -542,7 +590,7 @@ function activeHashIndex(path: string): ReadonlyMap<string, HashIndexEntry> {
     return cached.index;
   }
   const index = new Map<string, HashIndexEntry>();
-  for (const record of Object.values(readTokenStoreAt(path).tokens)) {
+  for (const record of Object.values(readTokenStoreAt(path, protectToOwner).tokens)) {
     if (record.status !== "active") continue;
     const entry: HashIndexEntry = { agent: record.agent, name: record.name };
     index.set(record.token_hash, entry);

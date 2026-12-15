@@ -18,6 +18,8 @@ import { DECISION_MODEL_USES } from "../../../src/core/decision-model/contract.t
 import * as thresholds from "../../../src/core/decision-model/thresholds.ts";
 import { askVerdictConfig } from "../../../src/core/pulse/ask-verdict.ts";
 import { FAKE_DECISION_KEY } from "../../helpers/fake-credentials.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 const KEY_VAR = "O2B_TEST_PULSE_ASK_DEFAULT_KEY";
 const WITH_KEY = { [KEY_VAR]: FAKE_DECISION_KEY } as NodeJS.ProcessEnv;
@@ -31,7 +33,16 @@ const enabled = (uses?: string): Record<string, string> => ({
 });
 
 const mode = (config: Record<string, string>, env: NodeJS.ProcessEnv = WITH_KEY): string =>
-  decisionModelModeFor(resolveDecisionModelConfig({ env, config, vault: null }), "pulse_ask");
+  decisionModelModeFor(
+    resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      env,
+      config,
+      vault: null,
+    }),
+    "pulse_ask",
+  );
 
 describe("the default mode of pulse_ask", () => {
   test("where a decision model is enabled and the setting leaves the use out, it is enforce", () => {
@@ -45,7 +56,13 @@ describe("the default mode of pulse_ask", () => {
     expect(mode({ ...enabled(), decision_model_enabled: "false" })).toBe("off");
     // And it is no reason for the config to be invalid or to send anything
     // when the model is off.
-    const cfg = resolveDecisionModelConfig({ env: {}, config: enabled(), vault: null });
+    const cfg = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      env: {},
+      config: enabled(),
+      vault: null,
+    });
     expect(cfg.status).toBe("no_key");
     expect(cfg.errors).toEqual([]);
   });
@@ -58,6 +75,8 @@ describe("the default mode of pulse_ask", () => {
 
   test("the default leaves every other use off, and a check names the default as it runs", () => {
     const cfg = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: WITH_KEY,
       config: enabled("rerank:shadow"),
       vault: null,
@@ -86,6 +105,8 @@ describe("the default mode of pulse_ask", () => {
   test("its enforce is not held to shadow for want of tuned thresholds", () => {
     // `laya` names no threshold profile: every other use is held to shadow.
     const cfg = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: WITH_KEY,
       config: { ...enabled("pulse_ask:enforce,rerank:enforce"), decision_model_provider: "laya" },
       vault: null,
@@ -104,11 +125,23 @@ describe("the cost of the default", () => {
   test("an install whose only enforce is the default of pulse_ask reads no thresholds store", () => {
     const read = spyOn(thresholds, "readThresholdsStore");
     try {
-      const cfg = resolveDecisionModelConfig({ env: WITH_KEY, config: enabled(), vault: null });
+      const cfg = resolveDecisionModelConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env: WITH_KEY,
+        config: enabled(),
+        vault: null,
+      });
       expect(decisionModelModeFor(cfg, "pulse_ask")).toBe("enforce");
       expect(read).not.toHaveBeenCalled();
       // A use the operator sets to enforce still reads it.
-      resolveDecisionModelConfig({ env: WITH_KEY, config: enabled("rerank:enforce"), vault: null });
+      resolveDecisionModelConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env: WITH_KEY,
+        config: enabled("rerank:enforce"),
+        vault: null,
+      });
       expect(read).toHaveBeenCalled();
     } finally {
       read.mockRestore();
@@ -125,7 +158,7 @@ describe("the thresholds store the use reads", () => {
         config,
         `decision_model_enabled: "true"\ndecision_model_provider: "typesafe"\ndecision_model_env_key: ${KEY_VAR}\n`,
       );
-      const cfg = askVerdictConfig(config, null, WITH_KEY);
+      const cfg = askVerdictConfig(config, null, restrictToOwner, processDirsEnv(), WITH_KEY);
       expect(cfg?.thresholdsPath).toBe(thresholds.decisionThresholdsPath(config));
     } finally {
       rmSync(dir, { recursive: true, force: true });

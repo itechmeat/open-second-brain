@@ -36,6 +36,9 @@ import { brainConfigPath } from "../../../src/core/brain/paths.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 let vault: string;
 
@@ -69,6 +72,9 @@ describe("storageCapacityCheck", () => {
   test("an unbounded vault is silent - no cap, nothing to report", () => {
     writePage(50_000);
     const result = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -81,6 +87,9 @@ describe("storageCapacityCheck", () => {
     configureCap(1_000_000);
     writePage(10_000);
     const result = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -93,6 +102,9 @@ describe("storageCapacityCheck", () => {
     configureCap(10_000);
     writePage(9_000);
     const result = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -106,6 +118,9 @@ describe("storageCapacityCheck", () => {
     configureCap(10_000);
     writePage(20_000);
     const result = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -120,6 +135,9 @@ describe("storageCapacityCheck", () => {
     configureCap(10_000);
     writePage(20_000);
     const result = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -142,6 +160,9 @@ describe("storageCapacityCheck", () => {
     writePage(20_000);
     for (const reach of [TRANSPORT_REACH.local, undefined]) {
       const result = runDoctor(vault, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         ...(reach === undefined ? {} : { reach }),
@@ -167,6 +188,9 @@ describe("storageCapacityCheck", () => {
     const dbPath = join(vault, "elsewhere.sqlite");
     writeFileSync(dbPath, Buffer.alloc(20_000, 0x78), "utf8");
     const result = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -187,6 +211,9 @@ describe("storageCapacityCheck", () => {
       chmodSync(join(vault, "Brain", ".artifacts"), 0o000);
       try {
         const result = runDoctor(vault, {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
           configPath: defaultConfigPath(),
           env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

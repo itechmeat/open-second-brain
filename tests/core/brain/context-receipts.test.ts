@@ -22,6 +22,8 @@ import { buildPreCompressPack } from "../../../src/core/brain/pre-compress-pack.
 import { writePreference } from "../../../src/core/brain/preference.ts";
 import { BRAIN_CONFIDENCE, BRAIN_PREFERENCE_STATUS } from "../../../src/core/brain/types.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 let vault: string;
 
@@ -41,6 +43,8 @@ describe("context receipts", () => {
     writePref("alpha", "alpha topic", "Keep answers short", "Body with token=secret-value");
 
     const pack = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       maxTokens: 10_000,
       receipt: {
         host: "unit-test",

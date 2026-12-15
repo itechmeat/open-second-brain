@@ -117,6 +117,7 @@ const ALLOWLIST: Readonly<Record<string, string>> = Object.freeze({
   "src/core/brain/extract-signals.ts": LABEL,
   "src/core/brain/git/decisions.ts": LANE,
   "src/core/brain/git/store.ts": LEDGER,
+  "src/core/brain/attestation/store-facts.ts": LEDGER,
   "src/core/brain/handoff.ts": LANE,
   "src/core/brain/heal-run.ts": LABEL,
   "src/core/brain/hygiene/apply.ts": LABEL,

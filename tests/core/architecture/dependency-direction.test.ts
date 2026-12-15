@@ -3011,7 +3011,7 @@ const CHILD_PROCESS = "node:child_process";
 
 /** The child-process sources OpenClaw reaches at run time, each with its callers in that reach. */
 const OPENCLAW_M3_CHILD_PROCESS: Readonly<Record<string, ReadonlyArray<string>>> = {
-  "src/core/runtime/owner-acl.ts": ["src/core/brain/secrets/envelope.ts"],
+  "src/core/runtime/owner-acl.ts": ["src/openclaw/index.ts"],
 };
 
 /** The modules of the Node bundle that load the child-process built-in, and the only ones using what it binds. */

@@ -29,6 +29,8 @@ import { acquireWriterLease } from "../../../src/core/search/store/writer-lock.t
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { switchDevice } from "../brain/fixtures/memory-twins.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 // The build runs in a spawned o2b; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -44,7 +46,12 @@ test("the first search after the switch starts the background build and answers 
   switchDevice(env);
   mkdirSync(join(env.vault, "Notes"), { recursive: true });
   writeFileSync(join(env.vault, "Notes", "godwit.md"), "# Godwit\n\nBar-tailed godwit notes.\n");
-  const config = resolveSearchConfig({ vault: env.vault, configPath: env.configPath });
+  const config = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault: env.vault,
+    configPath: env.configPath,
+  });
   expect(config.brainStore).not.toBeNull();
   expect(existsSync(config.dbPath)).toBe(false);
 
@@ -90,7 +97,12 @@ test("a search whose own settings differ from the config file builds the index i
   switchDevice(env);
   mkdirSync(join(env.vault, "Notes"), { recursive: true });
   writeFileSync(join(env.vault, "Notes", "godwit.md"), "# Godwit\n\nBar-tailed godwit notes.\n");
-  const resolved = resolveSearchConfig({ vault: env.vault, configPath: env.configPath });
+  const resolved = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault: env.vault,
+    configPath: env.configPath,
+  });
   // Same index path, other chunking: a child reading the config file
   // would build an index this search does not expect.
   const config = { ...resolved, chunkSize: resolved.chunkSize + 7 };
@@ -110,7 +122,12 @@ test("a search waits for the staging file a running build announced instead of r
   switchDevice(env);
   mkdirSync(join(env.vault, "Notes"), { recursive: true });
   writeFileSync(join(env.vault, "Notes", "godwit.md"), "# Godwit\n\nBar-tailed godwit notes.\n");
-  const config = resolveSearchConfig({ vault: env.vault, configPath: env.configPath });
+  const config = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault: env.vault,
+    configPath: env.configPath,
+  });
   expect(existsSync(config.dbPath)).toBe(false);
 
   // A build that has announced its staging file, whose file cannot be

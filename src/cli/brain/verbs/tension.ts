@@ -33,6 +33,8 @@ import {
 import { verifyTensions } from "../../../core/brain/tension-verdicts.ts";
 import { verdictFields, verdictLine } from "../../../core/decision-model/pair-verdict.ts";
 import { normalizeFlagString, ok, okJson, parse, resolveBrainVault } from "../helpers.ts";
+import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
 
 const USAGE_ERROR_EXIT = 2;
 
@@ -190,7 +192,11 @@ export async function cmdBrainTension(argv: string[]): Promise<number> {
         } else {
           records = listUnresolvedTensions(vault);
         }
-        const verified = await verifyTensions(vault, records, { configPath: config });
+        const verified = await verifyTensions(vault, records, {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          configPath: config,
+        });
         if (wantsJson) {
           okJson({
             available: verified.available,

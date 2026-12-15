@@ -27,6 +27,9 @@ import { writePreference } from "../../../src/core/brain/preference.ts";
 import type { DoctorIssue } from "../../../src/core/brain/types.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 let tmp: string;
 
@@ -77,6 +80,9 @@ function seedDeadEvidence(slug: string, target: string): void {
 
 function doctorIssues(): ReadonlyArray<DoctorIssue> {
   const report = runDoctor(tmp, {
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    readIndexStamp: attestationIndexStamp,
     configPath: defaultConfigPath(),
     env: process.env,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -89,8 +95,21 @@ describe("planRepair derives its plan from the findings it is given", () => {
     writeDanglingWorkrun("run-same");
     seedDeadEvidence("alpha", "sig-never-existed");
 
-    expect(planRepair(tmp, { env: process.env, issues: doctorIssues() })).toEqual(
-      planRepair(tmp, { env: process.env }),
+    expect(
+      planRepair(tmp, {
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        protectToOwner: restrictToOwner,
+        env: process.env,
+        issues: doctorIssues(),
+      }),
+    ).toEqual(
+      planRepair(tmp, {
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        protectToOwner: restrictToOwner,
+        env: process.env,
+      }),
     );
   });
 
@@ -99,7 +118,13 @@ describe("planRepair derives its plan from the findings it is given", () => {
     seedDeadEvidence("alpha", "sig-never-existed");
 
     const withoutWalGap = doctorIssues().filter((issue) => issue.code !== "dangling-workrun");
-    const plan = planRepair(tmp, { env: process.env, issues: withoutWalGap });
+    const plan = planRepair(tmp, {
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      protectToOwner: restrictToOwner,
+      env: process.env,
+      issues: withoutWalGap,
+    });
 
     // The dangling workrun is still on disk. A planner that re-scanned
     // would find it; one that consumes findings cannot.
@@ -114,8 +139,21 @@ describe("planRepair derives its plan from the findings it is given", () => {
     unlinkSync(dreamWorkrunPath(tmp, "run-vanished"));
 
     // A fresh scan now finds nothing; the captured finding still names it.
-    expect(planRepair(tmp, { env: process.env }).fixes).toEqual([]);
-    const fromCaptured = planRepair(tmp, { env: process.env, issues: captured }).fixes;
+    expect(
+      planRepair(tmp, {
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        protectToOwner: restrictToOwner,
+        env: process.env,
+      }).fixes,
+    ).toEqual([]);
+    const fromCaptured = planRepair(tmp, {
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      protectToOwner: restrictToOwner,
+      env: process.env,
+      issues: captured,
+    }).fixes;
     expect(fromCaptured).toHaveLength(1);
     expect(fromCaptured[0]!.code).toBe(REPAIR_CODE.walGap);
     expect(fromCaptured[0]!.target).toContain("run-vanished");
@@ -126,7 +164,13 @@ describe("planRepair derives its plan from the findings it is given", () => {
       { severity: "error", code: "duplicate-id", path: join(tmp, "a.md"), message: "seeded" },
       { severity: "error", code: "duplicate-id", path: join(tmp, "b.md"), message: "seeded" },
     ];
-    const plan = planRepair(tmp, { env: process.env, issues });
+    const plan = planRepair(tmp, {
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      protectToOwner: restrictToOwner,
+      env: process.env,
+      issues,
+    });
     expect(plan.fixes).toEqual([]);
     expect(plan.unfixable).toHaveLength(1);
     expect(plan.unfixable[0]!.code).toBe("duplicate-id");
@@ -139,9 +183,15 @@ describe("a finding that cannot carry a fixer's input is named, not skipped", ()
     const issues: ReadonlyArray<DoctorIssue> = [
       { severity: "warning", code: "dangling-workrun", message: "no path on this one" },
     ];
-    expect(() => planRepair(tmp, { env: process.env, issues })).toThrow(
-      MalformedDoctorFindingError,
-    );
+    expect(() =>
+      planRepair(tmp, {
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        protectToOwner: restrictToOwner,
+        env: process.env,
+        issues,
+      }),
+    ).toThrow(MalformedDoctorFindingError);
   });
 
   test("a broken-wikilink finding with no target raises", () => {
@@ -154,9 +204,15 @@ describe("a finding that cannot carry a fixer's input is named, not skipped", ()
         message: "no target on this one",
       },
     ];
-    expect(() => planRepair(tmp, { env: process.env, issues })).toThrow(
-      MalformedDoctorFindingError,
-    );
+    expect(() =>
+      planRepair(tmp, {
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        protectToOwner: restrictToOwner,
+        env: process.env,
+        issues,
+      }),
+    ).toThrow(MalformedDoctorFindingError);
   });
 });
 
@@ -173,9 +229,12 @@ describe("plans for the existing fixable classes are unchanged", () => {
       supersedes: "[[pref-gone]]",
     });
 
-    const fixes = planRepair(tmp, { env: process.env }).fixes.filter(
-      (f) => f.code === REPAIR_CODE.orphanedReference,
-    );
+    const fixes = planRepair(tmp, {
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      protectToOwner: restrictToOwner,
+      env: process.env,
+    }).fixes.filter((f) => f.code === REPAIR_CODE.orphanedReference);
     const evidence = fixes.find((f) => f.target.includes("sig-gone"))!;
     const structural = fixes.find((f) => f.target.includes("pref-gone"))!;
 
@@ -201,9 +260,12 @@ describe("plans for the existing fixable classes are unchanged", () => {
       evidenced_by: ["[[src/some/code.ts]]"],
     });
     expect(
-      planRepair(tmp, { env: process.env }).fixes.filter(
-        (f) => f.code === REPAIR_CODE.orphanedReference,
-      ),
+      planRepair(tmp, {
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        protectToOwner: restrictToOwner,
+        env: process.env,
+      }).fixes.filter((f) => f.code === REPAIR_CODE.orphanedReference),
     ).toEqual([]);
   });
 });

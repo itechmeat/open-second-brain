@@ -39,6 +39,9 @@ import {
   type MigrationBench,
 } from "./fixtures/migration-env.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 const AUTO_ENV = "OPEN_SECOND_BRAIN_AUTO_STORE_MIGRATION";
 /** A fixed clock: the report reads it, never advances it. */
@@ -105,6 +108,9 @@ describe("autoMigrationReport", () => {
               report: autoMigrationReport({ vault: bench.vault, now: claimedAt }),
               doctor: JSON.stringify(
                 runDoctor(bench.vault, {
+                  protectToOwner: restrictToOwner,
+                  platformDirsEnv: processDirsEnv(),
+                  readIndexStamp: attestationIndexStamp,
                   configPath: defaultConfigPath(),
                   env: process.env,
                   readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -207,6 +213,9 @@ function stopAfterSwitch(step: string): void {
 
 const doctorFindings = () => {
   const result = runDoctor(bench.vault, {
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    readIndexStamp: attestationIndexStamp,
     configPath: defaultConfigPath(),
     env: process.env,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -242,6 +251,9 @@ describe("a switched machine whose vault is not bound", () => {
         now: NOW,
       });
       const warning = runDoctor(bench.vault, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

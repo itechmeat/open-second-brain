@@ -48,6 +48,12 @@ import {
 import type { PlatformDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { decisionModelStateDir } from "../../../src/core/platform-dirs.ts";
 import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { recallInjectFilterOutcome } from "../../../src/core/brain/recall-inject.ts";
+
+/** The host inputs entry code supplies: owner protection and the platform directories. */
+const host = () => ({ protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() });
 
 let tmp: string;
 let vault: string;
@@ -232,6 +238,8 @@ describe("retractTuningMark", () => {
 describe("validatedTuningMark", () => {
   test("accepts a mark that matches the installed spec on every axis", async () => {
     await runDecisionModelEval("rerank", {
+      recallInjectFilterOutcome,
+      protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
       markSource: stateEnv,
@@ -244,6 +252,8 @@ describe("validatedTuningMark", () => {
 
   test("fails closed on a foreign spec hash, a changed fixture hash or drifted thresholds", async () => {
     await runDecisionModelEval("rerank", {
+      recallInjectFilterOutcome,
+      protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
       markSource: stateEnv,
@@ -301,6 +311,8 @@ describe("validatedTuningMark", () => {
     // A real promote mark for (laya, rerank) is on disk; every refusal
     // below is the acceptance check's, not the mere absence of a file.
     await runDecisionModelEval("rerank", {
+      recallInjectFilterOutcome,
+      protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
       markSource: stateEnv,
@@ -335,6 +347,8 @@ describe("validatedTuningMark", () => {
 describe("the eval runner writes the mark only on a promote", () => {
   test("a promote writes a validating mark", async () => {
     const result = await runDecisionModelEval("rerank", {
+      recallInjectFilterOutcome,
+      protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
       markSource: stateEnv,
@@ -346,6 +360,8 @@ describe("the eval runner writes the mark only on a promote", () => {
 
   test("the mark records the provider, model and base-URL hash that earned it", async () => {
     await runDecisionModelEval("rerank", {
+      recallInjectFilterOutcome,
+      protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
       markSource: stateEnv,
@@ -362,6 +378,8 @@ describe("the eval runner writes the mark only on a promote", () => {
 
   test("a hold writes nothing", async () => {
     const result = await runDecisionModelEval("rerank", {
+      recallInjectFilterOutcome,
+      protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: INVERTED }),
       markSource: stateEnv,
@@ -378,6 +396,8 @@ describe("the eval runner writes the mark only on a promote", () => {
       min_counted: registry.receipt.counted.length + 1,
     };
     const short = await runDecisionModelEval("rerank", {
+      recallInjectFilterOutcome,
+      protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
       markSource: stateEnv,
@@ -387,6 +407,8 @@ describe("the eval runner writes the mark only on a promote", () => {
     expect(short.mark_written).toBe(false);
 
     const profileless = await runDecisionModelEval("rerank", {
+      recallInjectFilterOutcome,
+      protectToOwner: restrictToOwner,
       config: evalConfig(null),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
       markSource: stateEnv,
@@ -414,6 +436,7 @@ describe("the measured gate", () => {
 
   test("with no mark the use stays shadow exactly as today", () => {
     const cfg = resolveDecisionModelConfig({
+      ...host(),
       env: {},
       config: CONFIG,
       vault,
@@ -428,12 +451,15 @@ describe("the measured gate", () => {
 
   test("a valid mark lets the previously shadow-only use run enforce", async () => {
     await runDecisionModelEval("rerank", {
+      recallInjectFilterOutcome,
+      protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
       markSource: stateEnv,
     });
     const reader = machineTunedMarkReader(ENDPOINT, stateEnv);
     const cfg = resolveDecisionModelConfig({
+      ...host(),
       env: {},
       config: CONFIG,
       vault,
@@ -446,6 +472,7 @@ describe("the measured gate", () => {
     // Only the marked use is measured: an untuned use without a mark
     // stays shadow.
     const both = resolveDecisionModelConfig({
+      ...host(),
       env: {},
       config: { ...CONFIG, decision_model_uses: "rerank:enforce,dedup:enforce" },
       vault,
@@ -461,6 +488,8 @@ describe("the measured gate", () => {
     // The default reader path is the point: config.ts must bind the
     // reader to the endpoint it just resolved.
     await runDecisionModelEval("rerank", {
+      recallInjectFilterOutcome,
+      protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
       markSource: stateEnv,
@@ -469,7 +498,7 @@ describe("the measured gate", () => {
     process.env["XDG_STATE_HOME"] = stateEnv.env["XDG_STATE_HOME"]!;
     try {
       const resolve = (config: Record<string, string>) =>
-        resolveDecisionModelConfig({ env: {}, config, vault, thresholdsPath: null });
+        resolveDecisionModelConfig({ ...host(), env: {}, config, vault, thresholdsPath: null });
       expect(resolve(CONFIG).uses["rerank"]).toBe("enforce");
 
       // A model that was never measured runs shadow.
@@ -497,6 +526,8 @@ describe("the measured gate", () => {
     // A pre-binding mark carries no provider/model/base-URL hash: it
     // cannot prove which endpoint earned it, so it is no mark at all.
     await runDecisionModelEval("rerank", {
+      recallInjectFilterOutcome,
+      protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
       markSource: stateEnv,
@@ -510,6 +541,7 @@ describe("the measured gate", () => {
     resetTuningMarkCache();
     expect(validatedTuningMark("laya", "rerank", stateEnv)).toBeNull();
     const cfg = resolveDecisionModelConfig({
+      ...host(),
       env: {},
       config: CONFIG,
       vault,
@@ -522,6 +554,8 @@ describe("the measured gate", () => {
   test("a completed hold retracts the mark; a refused run keeps it", async () => {
     const run = (provider: FakeDecisionProvider, spec?: DecisionEvalSpec) =>
       runDecisionModelEval("rerank", {
+        recallInjectFilterOutcome,
+        protectToOwner: restrictToOwner,
         config: evalConfig(),
         provider,
         markSource: stateEnv,
@@ -530,6 +564,7 @@ describe("the measured gate", () => {
     const reader = machineTunedMarkReader(ENDPOINT, stateEnv);
     const gated = () =>
       resolveDecisionModelConfig({
+        ...host(),
         env: {},
         config: CONFIG,
         vault,
@@ -569,6 +604,8 @@ describe("the measured gate", () => {
 
   test("a tampered mark fails closed to shadow", async () => {
     await runDecisionModelEval("rerank", {
+      recallInjectFilterOutcome,
+      protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
       markSource: stateEnv,
@@ -578,6 +615,7 @@ describe("the measured gate", () => {
     writeFileSync(path, JSON.stringify({ ...valid, spec_hash: "0".repeat(64) }), "utf8");
     resetTuningMarkCache();
     const cfg = resolveDecisionModelConfig({
+      ...host(),
       env: {},
       config: CONFIG,
       vault,
@@ -592,19 +630,22 @@ describe("the measured gate", () => {
     const previous = process.env["XDG_STATE_HOME"];
     process.env["XDG_STATE_HOME"] = stateEnv.env["XDG_STATE_HOME"]!;
     try {
-      const before = resolveDecisionModelConfig({ env: {}, config: CONFIG, vault });
+      const before = resolveDecisionModelConfig({ ...host(), env: {}, config: CONFIG, vault });
       expect(before.shadowOnlyUses).toEqual(["rerank"]);
       await runDecisionModelEval("rerank", {
+        recallInjectFilterOutcome,
+        protectToOwner: restrictToOwner,
         config: evalConfig(),
         provider: new FakeDecisionProvider({ answer: byLabelRule }),
         markSource: stateEnv,
       });
       resetTuningMarkCache();
-      const after = resolveDecisionModelConfig({ env: {}, config: CONFIG, vault });
+      const after = resolveDecisionModelConfig({ ...host(), env: {}, config: CONFIG, vault });
       expect(after.shadowOnlyUses).toEqual([]);
       expect(after.uses["rerank"]).toBe("enforce");
       // An explicit null reader is today's hand-edit behavior.
       const disabled = resolveDecisionModelConfig({
+        ...host(),
         env: {},
         config: CONFIG,
         vault,
@@ -619,11 +660,14 @@ describe("the measured gate", () => {
 
   test("the uncalibrated-provider refusal stands even with a valid mark", async () => {
     await runDecisionModelEval("rerank", {
+      recallInjectFilterOutcome,
+      protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
       markSource: stateEnv,
     });
     const cfg = resolveDecisionModelConfig({
+      ...host(),
       env: {},
       config: {
         decision_model_enabled: "true",

@@ -89,6 +89,8 @@ import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 import { buildToolTable } from "../../src/mcp/tools.ts";
 import type { ServerContext, ToolDefinition } from "../../src/mcp/tool-contract.ts";
 import type { TransportReach } from "../../src/core/graph/transport-reach.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 /**
  * HOME is pinned for THIS file, and nothing pins it globally.
@@ -138,8 +140,16 @@ beforeEach(async () => {
   writeFileSync(join(vault, "notes", "shared.md"), `# Shared\n\n${QUERY} ${PROBE_TERMS} shared\n`);
   makePref("shared");
   makePref("owned-by-a", OWNER_A);
-  ctx = { vault, configPath, repoRoot: null, agentName: OWNER_B };
-  await indexVault(resolveSearchConfig({ vault, configPath }), {});
+  ctx = { protectToOwner: restrictToOwner, vault, configPath, repoRoot: null, agentName: OWNER_B };
+  await indexVault(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath,
+    }),
+    {},
+  );
 });
 
 afterEach(() => {
@@ -381,7 +391,12 @@ test("brain_retrieval_plan refuses a caller that names another owner", async () 
 // ----- ungated search-backed surfaces ---------------------------------------
 
 test("brain_search_expand refuses another owner's chunk as if it were absent", async () => {
-  const config = resolveSearchConfig({ vault, configPath: ctx.configPath ?? undefined });
+  const config = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault,
+    configPath: ctx.configPath ?? undefined,
+  });
   const hit = (await search(config, { query: QUERY, limit: 20 })).results.find(
     (r) => r.path === "notes/owned-a.md",
   );
@@ -691,9 +706,17 @@ async function seedTwoOwnerFixture(): Promise<void> {
     );
   }
 
-  await indexVault(resolveSearchConfig({ vault, configPath: ctx.configPath ?? undefined }), {
-    force: true,
-  });
+  await indexVault(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath: ctx.configPath ?? undefined,
+    }),
+    {
+      force: true,
+    },
+  );
 }
 
 /**

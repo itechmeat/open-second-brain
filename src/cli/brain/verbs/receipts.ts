@@ -29,6 +29,9 @@ import {
   type ReceiptShardRef,
 } from "../../../core/brain/receipts/types.ts";
 import { brainVerbContext, fail, parse, resolveBrainAgent } from "../helpers.ts";
+import { resolveAgentName } from "../../../core/config.ts";
+import { refuseDocumentDeny } from "../../../core/brain/write-disposition.ts";
+import { withDestructiveSnapshot } from "../../../core/brain/snapshot-gate.ts";
 
 export const RECEIPTS_USAGE =
   `usage: o2b brain receipts <${RECEIPT_MODES.join("|")}> [options]\n` +
@@ -187,6 +190,9 @@ export async function cmdBrainReceipts(argv: string[]): Promise<number> {
       strict: flags["strict"] === true,
       subject: { agent: resolveBrainAgent(flags, config), via: "config" },
       configPath: config,
+      resolveAgent: () => resolveAgentName(config),
+      refuseDocumentDeny,
+      withDestructiveSnapshot,
     });
   } catch (exc) {
     return fail(`receipt compaction failed: ${(exc as Error).message ?? exc}`);

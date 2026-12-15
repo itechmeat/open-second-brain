@@ -25,6 +25,8 @@ import {
 import type { ContextPackItem, ContextPackReport } from "../../../src/core/brain/context-pack.ts";
 import type { TokenImpactSummary } from "../../../src/core/brain/token-impact.ts";
 import type { McpRouteLatencySummary } from "../../../src/core/brain/mcp-route-metrics.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 function packItem(id: string, density: number, tokens: number): ContextPackItem {
   return {
@@ -109,6 +111,8 @@ const DENSITIES = [packItem("a", 0.5, 100), packItem("b", 0.3, 100), packItem("c
 
 function planWith(question: string, p95: number, budget = 2000) {
   return buildRetrievalPlan("/tmp/does-not-matter", question, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
     tokenBudget: budget,
     surfaceVocabulary: new Set(["summary"]),
     pack: () => packReport(DENSITIES, budget),
@@ -215,6 +219,8 @@ test("the advisor's own stop is the predicate over the pack curve", () => {
 
 test("no route data yields null reliability without throwing", () => {
   const plan = buildRetrievalPlan("/tmp/x", "staging deploys", {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
     pack: () => packReport(DENSITIES, 2000),
     tokenImpact: () => tokenImpact(null),
     routeLatency: () => routeLatency(0, 0, 0),
@@ -249,6 +255,8 @@ function listing(root: string): Array<[string, number]> {
 test("the real composition is read-only (no config or store writes)", () => {
   const before = listing(vault);
   const plan = buildRetrievalPlan(vault, "how do i configure staging deploys", {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
     tokenBudget: 1500,
   });
   expect(plan.question).toBe("how do i configure staging deploys");

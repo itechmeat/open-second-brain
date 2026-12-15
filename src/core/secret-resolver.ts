@@ -22,7 +22,7 @@
 
 import { existsSync } from "node:fs";
 
-import { installNamedSecretResolver } from "./config.ts";
+import { requireOwnerProtection, type OwnerProtection } from "./brain/secrets/owner-protection.ts";
 import {
   isSecretReferenceValue,
   parseSecretReference,
@@ -66,25 +66,6 @@ function custodyStore(): CustodyStore {
 }
 
 /**
- * The device config, joined at CALL time rather than at module load - the
- * same sanctioned lazy require as the custody store above (`config.ts`
- * resolves credentials through THIS module, so a static import here would
- * close the same cycle). Needed only when the env legs of the config's
- * `$secret:` references feed the egress literal set.
- */
-type ConfigModule = typeof import("./config.ts");
-
-let configModule: ConfigModule | undefined;
-
-function discoverDeviceConfig(): ReturnType<ConfigModule["discoverConfig"]> {
-  if (configModule === undefined) {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    configModule = require("./config.ts") as ConfigModule;
-  }
-  return configModule.discoverConfig();
-}
-
-/**
  * The store leg of the merged provider: one name's custody answer, or
  * undefined when the store does not hold it (the caller falls back to the
  * environment). Probing is on demand - a name the store does not hold costs
@@ -93,14 +74,18 @@ function discoverDeviceConfig(): ReturnType<ConfigModule["discoverConfig"]> {
  * a locked envelope raises the named locked-store refusal, never a silent
  * env fallback.
  */
-function storeValue(vault: string | null, name: string): string | undefined {
+function storeValue(
+  vault: string | null,
+  name: string,
+  protectToOwner: OwnerProtection,
+): string | undefined {
   // The custody store is the vault's; with no vault only the environment answers.
   if (vault === null) return undefined;
   const held = custodyStore()
-    .listSecrets(vault)
+    .listSecrets(vault, protectToOwner)
     .some((meta) => meta.name === name);
   if (!held) return undefined;
-  return custodyStore().resolveSecretReadOnly(vault, name).value;
+  return custodyStore().resolveSecretReadOnly(vault, name, protectToOwner).value;
 }
 
 /**
@@ -114,16 +99,23 @@ function storeValue(vault: string | null, name: string): string | undefined {
  * the store's plaintext is handed to the caller exactly where the value is
  * used.
  */
-export function secretProvider(vault: string | null): SecretProvider {
+export function secretProvider(
+  vault: string | null,
+  protectToOwner: OwnerProtection,
+): SecretProvider {
+  requireOwnerProtection(protectToOwner);
   const env = process.env;
   return new Proxy(env as SecretProvider, {
     get(_target, prop) {
       if (typeof prop !== "string") return undefined;
-      return storeValue(vault, storeSecretName(prop)) ?? env[prop];
+      return storeValue(vault, storeSecretName(prop), protectToOwner) ?? env[prop];
     },
     has(_target, prop) {
       if (typeof prop !== "string") return Reflect.has(env, prop);
-      return storeValue(vault, storeSecretName(prop)) !== undefined || Reflect.has(env, prop);
+      return (
+        storeValue(vault, storeSecretName(prop), protectToOwner) !== undefined ||
+        Reflect.has(env, prop)
+      );
     },
   });
 }
@@ -134,9 +126,14 @@ export function secretProvider(vault: string | null): SecretProvider {
  * reference that resolves nowhere keeps the existing
  * `SecretReferenceError` behavior.
  */
-export function resolveNamedSecret(vault: string | null, value: string): string {
+export function resolveNamedSecret(
+  vault: string | null,
+  value: string,
+  protectToOwner: OwnerProtection,
+): string {
+  requireOwnerProtection(protectToOwner);
   if (!isSecretReferenceValue(value)) return value;
-  return resolveSecretReference(value.trim(), secretProvider(vault));
+  return resolveSecretReference(value.trim(), secretProvider(vault, protectToOwner));
 }
 
 /**
@@ -148,9 +145,11 @@ export function resolveMergedValue(
   vault: string,
   env: Readonly<Record<string, string | undefined>>,
   key: string,
+  protectToOwner: OwnerProtection,
 ): string | undefined {
-  if (isSecretReferenceValue(key)) return resolveNamedSecret(vault, key.trim());
-  return storeValue(vault, key) ?? env[key];
+  requireOwnerProtection(protectToOwner);
+  if (isSecretReferenceValue(key)) return resolveNamedSecret(vault, key.trim(), protectToOwner);
+  return storeValue(vault, key, protectToOwner) ?? env[key];
 }
 
 /**
@@ -160,10 +159,15 @@ export function resolveMergedValue(
  * time), or the environment carries it verbatim, case-sensitively. Backs
  * `o2b secrets status`.
  */
-export function namedSecretAvailable(vault: string, name: string): boolean {
+export function namedSecretAvailable(
+  vault: string,
+  name: string,
+  protectToOwner: OwnerProtection,
+): boolean {
+  requireOwnerProtection(protectToOwner);
   return (
     custodyStore()
-      .listSecrets(vault)
+      .listSecrets(vault, protectToOwner)
       .some((meta) => meta.name === storeSecretName(name)) || Boolean(process.env[name])
   );
 }
@@ -177,10 +181,12 @@ export function namedSecretAvailable(vault: string, name: string): boolean {
 export function listNamedSecretAvailability(
   vault: string,
   data: Readonly<Record<string, unknown>>,
+  protectToOwner: OwnerProtection,
 ): ReadonlyArray<SecretReferenceStatus> {
+  requireOwnerProtection(protectToOwner);
   const held = new Set(
     custodyStore()
-      .listSecrets(vault)
+      .listSecrets(vault, protectToOwner)
       .map((meta) => meta.name),
   );
   const out: SecretReferenceStatus[] = [];
@@ -223,11 +229,12 @@ export function listNamedSecretAvailability(
  * exactly as egress-relevant as a store value and was invisible here before.
  * A name the store DOES hold never falls back to the environment (store
  * first; a locked envelope refuses rather than falling back), so its env
- * entry, if any, is not a resolved credential and is excluded. The config is
- * discovered the way every default-path consumer discovers it
- * (`discoverConfig()`, honoring `OPEN_SECOND_BRAIN_CONFIG`); a boundary
- * handed an explicit config path that differs is a wiring decision this
- * docblock hands to the next change. Candidates shorter than
+ * entry, if any, is not a resolved credential and is excluded. The caller
+ * hands in the device config data it discovered (at the default path,
+ * honoring `OPEN_SECOND_BRAIN_CONFIG`, or at its own explicit path where
+ * it holds one); an absent or unreadable config hands in no data and
+ * contributes no env legs, exactly as the in-module discovery degraded
+ * before. Candidates shorter than
  * `MIN_REDACTED_LITERAL_LENGTH` are dropped downstream by
  * {@link sortedDistinctLiterals} - the over-redaction guard, with its
  * trade-off stated there.
@@ -248,47 +255,48 @@ export function listNamedSecretAvailability(
  * never mints: a lost keyfile is skipped rather than regenerated, so a
  * scan leaves no custody state behind.
  */
-export function resolvedSecretLiterals(vault: string): string[] {
+export function resolvedSecretLiterals(
+  vault: string,
+  configData: Readonly<Record<string, unknown>>,
+  protectToOwner: OwnerProtection,
+): string[] {
+  requireOwnerProtection(protectToOwner);
   const store = custodyStore();
   let held: ReadonlyArray<{ readonly name: string }>;
   try {
-    held = store.listSecrets(vault);
+    held = store.listSecrets(vault, protectToOwner);
   } catch {
     // An unreadable store is not a redactable store: contribute nothing.
     return [];
   }
   const heldNames = new Set(held.map((meta) => meta.name));
   const out: string[] = [];
-  if (held.length > 0 && existsSync(store.keyPath(vault))) {
+  if (held.length > 0 && existsSync(store.keyPath(vault, protectToOwner))) {
     for (const meta of held) {
       try {
-        out.push(store.resolveSecretReadOnly(vault, meta.name).value);
+        out.push(store.resolveSecretReadOnly(vault, meta.name, protectToOwner).value);
       } catch {
         // The locked envelope lands here (the named refusal), as does an
         // entry that cannot be decrypted; each contributes nothing.
       }
     }
   }
-  out.push(...envReferenceLiterals(vault, heldNames));
+  out.push(...envReferenceLiterals(configData, heldNames));
   return out;
 }
 
 /**
  * The environment legs of the device config's `$secret:` references: for a
  * reference-shaped config value whose name the store does not hold, the
- * environment value the use-site resolution would answer with. An unreadable
- * or absent config contributes nothing - degradation, not refusal - exactly
- * like the store legs above.
+ * environment value the use-site resolution would answer with. The caller
+ * hands in the discovered config data (no data when the config is absent
+ * or unreadable), so degradation stays with the discovery that produced
+ * it, exactly like the store legs above.
  */
-function envReferenceLiterals(vault: string, heldNames: ReadonlySet<string>): string[] {
-  let data: Readonly<Record<string, unknown>>;
-  try {
-    const discovery = discoverDeviceConfig();
-    if (!discovery.exists) return [];
-    data = discovery.data;
-  } catch {
-    return [];
-  }
+function envReferenceLiterals(
+  data: Readonly<Record<string, unknown>>,
+  heldNames: ReadonlySet<string>,
+): string[] {
   const out: string[] = [];
   for (const value of Object.values(data)) {
     const ref = parseSecretReference(value);
@@ -303,16 +311,15 @@ function envReferenceLiterals(vault: string, heldNames: ReadonlySet<string>): st
 }
 
 /**
- * Install THIS module as the adapter behind config's resolver port (see
- * {@link installNamedSecretResolver}). Config values carrying a
- * `$secret:` reference resolve through the custody store from here, and
- * the dependency points resolver -> config - the direction that keeps
- * the six-module cycle (config -> resolver -> custody store -> audit ->
- * ledger-shards -> config) cut. Every production entry (the CLI's
- * command body `dispatch.ts`, loaded by `main.ts` before any command it
- * dispatches; the MCP server; the OpenClaw bridge) imports this module
- * statically, which is what wires the port before any command runs; the
- * forms the thin `main.ts` answers itself resolve no secret. A test exercising the reference branch of a config resolver
- * imports this module for the same side effect.
+ * Wiring: this module is the adapter behind config's resolver port (see
+ * `installNamedSecretResolver` in `core/config.ts`). Config values carrying
+ * a `$secret:` reference resolve through the custody store from here. This
+ * module imports no host code: every production entry (the CLI's command
+ * body `dispatch.ts`, loaded by `main.ts` before any command it
+ * dispatches; the MCP server and its tool table; the OpenClaw bridge)
+ * imports it statically and installs {@link resolveNamedSecret} into the
+ * port when it loads, which wires the port before any command runs; the
+ * forms the thin `main.ts` answers itself resolve no secret. A test
+ * exercising the reference branch of a config resolver installs it the
+ * same way.
  */
-installNamedSecretResolver({ resolveNamedSecret });

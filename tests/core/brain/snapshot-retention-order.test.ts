@@ -34,6 +34,18 @@ import { promoteHostMemory } from "../../../src/core/brain/continuity/promote-ho
 import { recordHostMemoryWrite } from "../../../src/core/brain/host-memory-write.ts";
 import { applyUpgrade } from "../../../src/core/brain/upgrade.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
+import {
+  loadPromotionsManifest,
+  savePromotionsManifest,
+} from "../../../src/core/brain/host-memory-promotions.ts";
+import { preferencesStoreOnly } from "../../../src/core/brain/preference-store.ts";
+import { preferencePresence, resolvedOwnerFor } from "../../../src/core/brain/preference.ts";
+import {
+  existingPreferencePageText,
+  writePreferencePageText,
+} from "../../../src/core/brain/preference-page-write.ts";
+import { takeSnapshot } from "../../../src/core/brain/snapshot-gate.ts";
+import { resolveAgentName } from "../../../src/core/config.ts";
 
 let root: string;
 let vault: string;
@@ -250,7 +262,20 @@ describe("promote snapshots obey retention", () => {
       createdAt: "2026-06-20T10:00:00Z",
     });
 
-    const res = promoteHostMemory({ vault, mode: "apply", now: new Date("2026-07-01T12:00:00Z") });
+    const res = promoteHostMemory({
+      resolveAgent: () => resolveAgentName(),
+      loadManifest: loadPromotionsManifest,
+      saveManifest: savePromotionsManifest,
+      preferencesStoreOnly,
+      preferencePresence,
+      resolvedOwnerFor,
+      existingPreferencePageText,
+      writePreferencePageText,
+      takeSnapshot,
+      vault,
+      mode: "apply",
+      now: new Date("2026-07-01T12:00:00Z"),
+    });
 
     expect(res.snapshotRunId).toStartWith("promote-host-memory-");
     expect(runIds()).toEqual([res.snapshotRunId!]);

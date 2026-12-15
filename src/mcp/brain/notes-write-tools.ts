@@ -64,6 +64,8 @@ import {
   rpcCodeFor,
   writeBatchErrorToMcp,
 } from "./notes-shared.ts";
+import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../core/platform-dirs.ts";
 
 /**
  * Read the occupied-target policy. An unrecognised value is refused
@@ -147,7 +149,14 @@ export async function toolBrainCreateNote(
     // non-default config's index path and freshen settings are the ones
     // the evidence reads and the child spawns with.
     const claim = res.created
-      ? await claimNoteWriteRefresh(ctx.vault, undefined, undefined, ctx.configPath ?? undefined)
+      ? await claimNoteWriteRefresh(
+          ctx.vault,
+          ctx.protectToOwner,
+          processDirsEnv(),
+          undefined,
+          undefined,
+          ctx.configPath ?? undefined,
+        )
       : null;
     return await noteWriteResult(ctx, res.created ? [res.path] : [], {
       created: res.created,
@@ -271,7 +280,14 @@ export async function toolBrainUpdateNote(
   // The claim resolves through the server's own config path, like every
   // other search-resolving call here.
   const claim = result.updated
-    ? await claimNoteWriteRefresh(ctx.vault, undefined, undefined, ctx.configPath ?? undefined)
+    ? await claimNoteWriteRefresh(
+        ctx.vault,
+        ctx.protectToOwner,
+        processDirsEnv(),
+        undefined,
+        undefined,
+        ctx.configPath ?? undefined,
+      )
     : null;
   return noteWriteResult(ctx, result.updated ? [result.path] : [], {
     updated: result.updated,
@@ -304,7 +320,14 @@ export async function toolBrainAppendNote(
   // resolves through the server's own config path, like every other
   // search-resolving call here.
   const claim = result.appended
-    ? await claimNoteWriteRefresh(ctx.vault, undefined, undefined, ctx.configPath ?? undefined)
+    ? await claimNoteWriteRefresh(
+        ctx.vault,
+        ctx.protectToOwner,
+        processDirsEnv(),
+        undefined,
+        undefined,
+        ctx.configPath ?? undefined,
+      )
     : null;
   return noteWriteResult(ctx, result.appended ? [result.path] : [], {
     appended: result.appended,
@@ -480,7 +503,12 @@ export async function widenNearDuplicates(
   if (!resolveNearDuplicateWriteWideningEnabled(configPath)) return undefined;
   let config: ResolvedSearchConfig;
   try {
-    config = resolveSearchConfig({ vault: ctx.vault, configPath });
+    config = resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault: ctx.vault,
+      configPath,
+    });
   } catch (err) {
     return wideningUnavailable(err);
   }

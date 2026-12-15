@@ -1,6 +1,7 @@
 import { isOwnerVisible, normalizeAgentScope } from "../../graph/agent-scope.ts";
 import type { ArtifactRefView } from "../artifact-ref-view.ts";
 import { collectAgentSourceContributions, summarizeAgentSources } from "./registry.ts";
+import type { VaultProviderDeps } from "./vault-provider.ts";
 import { summarizeAgentContributions } from "./summary.ts";
 import type {
   AgentSourceContribution,
@@ -56,6 +57,7 @@ const DEFAULT_LIMIT = 50;
 
 export function queryAgentSources(
   vault: string,
+  deps: VaultProviderDeps,
   opts: AgentSourceQueryOptions = {},
 ): AgentSourceQueryResult {
   const ownerScope = normalizeAgentScope(opts.ownerScope);
@@ -69,7 +71,7 @@ export function queryAgentSources(
   // A contribution read from the store's `private` partition is withheld
   // below local reach whatever it names, and the mark itself never leaves.
   const withholdsPrivate = opts.view?.withholdsPrivate === true;
-  const visible = collectAgentSourceContributions(vault)
+  const visible = collectAgentSourceContributions(vault, deps)
     .filter(
       (contribution) =>
         !(withholdsPrivate && contribution.fromPrivatePartition === true) &&

@@ -44,6 +44,8 @@ import {
   type OldDefaultMachine,
 } from "../store/fixtures/old-default-store.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -76,10 +78,19 @@ describe("a machine whose store 2.0.0 left outside the vault", () => {
     const { a } = machine;
     staleHandle(a);
     // The start's own work, in this process (the worker logic included).
-    await ensureVaultCurrent(a.vault, { background: false, configPath: configOf(machine) });
+    await ensureVaultCurrent(a.vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      background: false,
+      configPath: configOf(machine),
+    });
     expectNotMoved(machine);
 
-    const first = collectRuntimeNotices(a.vault, { oneTime: true });
+    const first = collectRuntimeNotices(a.vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      oneTime: true,
+    });
     const line = first.find((n) => n.code === "store_outside_vault");
     expect(line?.severity).toBe("warning");
     expect(line?.message).toContain(a.externalStore);
@@ -87,16 +98,26 @@ describe("a machine whose store 2.0.0 left outside the vault", () => {
     expect(line?.message).toContain("o2b store move-into-vault");
     expect(line?.message).toContain("close every agent session");
     // Once a day at a session start.
-    const again = collectRuntimeNotices(a.vault, { oneTime: true });
+    const again = collectRuntimeNotices(a.vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      oneTime: true,
+    });
     expect(again.some((n) => n.code === "store_outside_vault")).toBe(false);
     // Every time in the status block and the doctor.
-    const block = buildStoreStatusBlock({ vault: a.vault, configPath: null });
+    const block = buildStoreStatusBlock(
+      { vault: a.vault, configPath: null },
+      { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
+    );
     const relocation = (block["migration"] as Record<string, Record<string, unknown>>)[
       "relocation"
     ]!;
     expect(relocation["pending"]).toBe(true);
     expect(relocation["command"]).toBe("o2b store move-into-vault");
     const report = runDoctor(a.vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -198,9 +219,11 @@ describe("what an older process writes to the old root after the move", () => {
     appendFileSync(old, lateLine(old, late));
     a.use();
     expect(relocationSurface()?.code).toBe("store_late_writes");
-    const line = collectRuntimeNotices(a.vault, { oneTime: true }).find(
-      (n) => n.code === "store_late_writes",
-    );
+    const line = collectRuntimeNotices(a.vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      oneTime: true,
+    }).find((n) => n.code === "store_late_writes");
     expect(line?.message).toContain("o2b store move-into-vault again");
     // A session start carries nothing.
     expect(recordIds(a.vaultStore)).not.toContain(late);

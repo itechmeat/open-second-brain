@@ -43,6 +43,7 @@ import { PAGE_LINT_KEY, UNDATED_QUANTITY_CODE } from "../../src/core/brain/page-
 import { INVALID_PARAMS, MCPError } from "../../src/mcp/protocol.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 /**
  * Shape of a note-write id, as `noteWriteId` spells it (who-wrote-what,
@@ -61,7 +62,7 @@ beforeEach(() => {
   const configPath = join(configHome, "config.yaml");
   atomicWriteFileSync(configPath, `vault: ${vault}\nagent_name: claude\n`);
   bootstrapBrain(vault, { configPath });
-  ctx = { vault, configPath, repoRoot: null };
+  ctx = { protectToOwner: restrictToOwner, vault, configPath, repoRoot: null };
 });
 
 afterEach(() => {

@@ -27,6 +27,9 @@ import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import { setSilenceDays } from "./fixtures/silence.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 // Tests here run full migrations and the doctor, seconds each on a loaded
 // machine; see tests/helpers/cli-timeout.ts.
@@ -59,6 +62,9 @@ describe("doctor on the migration cohort", () => {
   test("lists each device: switched, pending with its date, retired by silence with the threshold", () => {
     const a = migrated();
     const result = runDoctor(a.vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -80,6 +86,9 @@ describe("doctor on the migration cohort", () => {
     const a = migrated();
     setSilenceDays(a, 10);
     const result = runDoctor(a.vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -101,6 +110,9 @@ describe("doctor on the migration cohort", () => {
     setSilenceDays(a, 10);
     const before =
       runDoctor(a.vault, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -116,6 +128,9 @@ describe("doctor on the migration cohort", () => {
     );
     const uncertain =
       runDoctor(a.vault, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -132,7 +147,10 @@ describe("the store status block on the migration cohort", () => {
     const a = migrated();
     // 10 days: both dated devices are older than that before NOW.
     setSilenceDays(a, 10);
-    const block = buildStoreStatusBlock({ vault: a.vault, configPath: null });
+    const block = buildStoreStatusBlock(
+      { vault: a.vault, configPath: null },
+      { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
+    );
     const migration = block["migration"] as Record<string, unknown>;
     expect(migration["cohort"]).toMatchObject({
       threshold_days: 10,
@@ -150,7 +168,10 @@ describe("the store status block on the migration cohort", () => {
     fleet = makeFleet(["dev-a"]);
     const a = fleet.machine("dev-a");
     a.use();
-    const block = buildStoreStatusBlock({ vault: a.vault, configPath: null });
+    const block = buildStoreStatusBlock(
+      { vault: a.vault, configPath: null },
+      { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
+    );
     expect((block["migration"] as Record<string, unknown>)["cohort"]).toBeNull();
   });
 });

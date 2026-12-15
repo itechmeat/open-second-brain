@@ -28,6 +28,8 @@ import { runDecision } from "../../../src/core/decision-model/run.ts";
 import { listDecisionModelCalls } from "../../../src/core/decision-model/record.ts";
 import { FAKE_DECISION_KEY, fakeCredential } from "../../helpers/fake-credentials.ts";
 import { startFakeSystemOne } from "../../helpers/fake-decision-provider.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 const KEY_VAR = "O2B_TEST_CHAIN_LOCAL_KEY";
 const FALLBACK_KEY_VAR = "O2B_TEST_CHAIN_FALLBACK_KEY";
@@ -75,7 +77,13 @@ const QUESTIONS = () => ({ rel_0: { type: "noul" as const, instructions: "releva
 
 describe("decision_model_providers resolution", () => {
   test("the list resolves in order; the first entry reads the global endpoint keys", () => {
-    const cfg = resolveDecisionModelConfig({ env: CHAIN_ENV, config: chainConfig(), vault: null });
+    const cfg = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      env: CHAIN_ENV,
+      config: chainConfig(),
+      vault: null,
+    });
     expect(cfg.status).toBe("active");
     expect(cfg.provider).toBe("compatible");
     expect(cfg.baseUrl).toBe("http://127.0.0.1:8080");
@@ -91,6 +99,8 @@ describe("decision_model_providers resolution", () => {
 
   test("a single decision_model_provider resolves as a one-entry chain", () => {
     const cfg = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: CHAIN_ENV,
       config: {
         decision_model_enabled: "true",
@@ -106,6 +116,8 @@ describe("decision_model_providers resolution", () => {
 
   test("the list wins over decision_model_provider, with a note naming both", () => {
     const cfg = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: CHAIN_ENV,
       config: chainConfig({ decision_model_provider: "openrouter" }),
       vault: null,
@@ -117,6 +129,8 @@ describe("decision_model_providers resolution", () => {
 
   test("an unknown preset and a duplicate are errors naming the new key", () => {
     const unknown = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: CHAIN_ENV,
       config: chainConfig({ decision_model_providers: "compatible,somewhere" }),
       vault: null,
@@ -125,6 +139,8 @@ describe("decision_model_providers resolution", () => {
     expect(unknown.errors.join()).toContain("decision_model_providers");
     expect(unknown.errors.join()).toContain("'somewhere'");
     const duplicate = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: CHAIN_ENV,
       config: chainConfig({ decision_model_providers: "typesafe,typesafe" }),
       vault: null,
@@ -135,6 +151,8 @@ describe("decision_model_providers resolution", () => {
 
   test("an empty list is an error naming the key", () => {
     const cfg = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: CHAIN_ENV,
       config: chainConfig({ decision_model_providers: " , " }),
       vault: null,
@@ -145,6 +163,8 @@ describe("decision_model_providers resolution", () => {
 
   test("a later entry without any endpoint is an error naming its per-entry key", () => {
     const cfg = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: CHAIN_ENV,
       config: chainConfig({ decision_model_providers: "typesafe,compatible" }),
       vault: null,
@@ -155,6 +175,8 @@ describe("decision_model_providers resolution", () => {
 
   test("per-entry endpoint keys configure a later slot", () => {
     const cfg = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: CHAIN_ENV,
       config: chainConfig({
         decision_model_providers: "typesafe,compatible",
@@ -173,12 +195,16 @@ describe("decision_model_providers resolution", () => {
 
   test("no_key only when no entry is configured; a keyed later entry keeps the feature on", () => {
     const none = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: {},
       config: chainConfig(),
       vault: null,
     });
     expect(none.status).toBe("no_key");
     const secondHasKey = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: { TYPESAFE_API_KEY: fakeCredential("O2B_TEST_CHAIN") } as NodeJS.ProcessEnv,
       config: chainConfig(),
       vault: null,
@@ -191,6 +217,8 @@ describe("decision_model_providers resolution", () => {
 
   test("enforce is held per entry: the baseline fallback enforces where an unknown model cannot", () => {
     const cfg = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: CHAIN_ENV,
       config: chainConfig(),
       vault: null,
@@ -218,6 +246,8 @@ describe("chain fallback in runDecision", () => {
     const server = await startFakeSystemOne();
     try {
       const cfg = resolveDecisionModelConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
         env: CHAIN_ENV,
         config: chainConfig({
           decision_model_base_url: "http://127.0.0.1:1",
@@ -229,7 +259,11 @@ describe("chain fallback in runDecision", () => {
         vault,
       });
       expect(cfg.status).toBe("active");
-      const result = await runDecision("rerank", build, QUESTIONS, { config: cfg, env: CHAIN_ENV });
+      const result = await runDecision("rerank", build, QUESTIONS, {
+        protectToOwner: restrictToOwner,
+        config: cfg,
+        env: CHAIN_ENV,
+      });
       expect(result.status).toBe("ok");
       // The result names the entry that answered, not the first one.
       if (result.status === "ok") {
@@ -258,6 +292,8 @@ describe("chain fallback in runDecision", () => {
     hang.setReply(() => ({ hang: true }));
     try {
       const cfg = resolveDecisionModelConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
         env: CHAIN_ENV,
         config: chainConfig({
           decision_model_base_url: hang.url,
@@ -269,7 +305,11 @@ describe("chain fallback in runDecision", () => {
         vault,
       });
       const started = Date.now();
-      const result = await runDecision("rerank", build, QUESTIONS, { config: cfg, env: CHAIN_ENV });
+      const result = await runDecision("rerank", build, QUESTIONS, {
+        protectToOwner: restrictToOwner,
+        config: cfg,
+        env: CHAIN_ENV,
+      });
       const elapsed = Date.now() - started;
       expect(result.status).toBe("ok");
       // The whole chain shares the one budget: two entries, 500 ms, so
@@ -295,6 +335,8 @@ describe("chain fallback in runDecision", () => {
     hang.setReply(() => ({ hang: true }));
     try {
       const cfg = resolveDecisionModelConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
         env: CHAIN_ENV,
         config: chainConfig({
           decision_model_base_url: hang.url,
@@ -308,6 +350,7 @@ describe("chain fallback in runDecision", () => {
       // less than the floor. The first entry gets the whole budget, and
       // once it hangs through it nothing is left for the second.
       const result = await runDecision("rerank", build, QUESTIONS, {
+        protectToOwner: restrictToOwner,
         config: cfg,
         env: CHAIN_ENV,
         timeoutMs: MIN_REQUEST_MS * 2 - 1,
@@ -332,6 +375,8 @@ describe("chain fallback in runDecision", () => {
     refusing.setReply(() => ({ status: 401 }));
     try {
       const cfg = resolveDecisionModelConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
         env: CHAIN_ENV,
         config: chainConfig({
           decision_model_base_url: refusing.url,
@@ -341,7 +386,11 @@ describe("chain fallback in runDecision", () => {
         }),
         vault,
       });
-      const result = await runDecision("rerank", build, QUESTIONS, { config: cfg, env: CHAIN_ENV });
+      const result = await runDecision("rerank", build, QUESTIONS, {
+        protectToOwner: restrictToOwner,
+        config: cfg,
+        env: CHAIN_ENV,
+      });
       expect(result).toMatchObject({ status: "degraded", reason: "http_401" });
       expect(next.requests).toHaveLength(0);
       expect(listDecisionModelCalls(vault)).toHaveLength(1);
@@ -356,6 +405,8 @@ describe("chain fallback in runDecision", () => {
     const server = await startFakeSystemOne();
     try {
       const cfg = resolveDecisionModelConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
         env: { TYPESAFE_API_KEY: fakeCredential("O2B_TEST_CHAIN") } as NodeJS.ProcessEnv,
         config: chainConfig({
           decision_model_providers: "compatible,typesafe",
@@ -370,6 +421,7 @@ describe("chain fallback in runDecision", () => {
       });
       expect(cfg.status).toBe("active");
       const result = await runDecision("rerank", build, QUESTIONS, {
+        protectToOwner: restrictToOwner,
         config: cfg,
         env: { TYPESAFE_API_KEY: fakeCredential("O2B_TEST_CHAIN") } as NodeJS.ProcessEnv,
       });
@@ -386,6 +438,8 @@ describe("chain fallback in runDecision", () => {
 describe("check with a chain", () => {
   test("the report lists the order and per-entry key state without any request", async () => {
     const report = await buildDecisionModelCheck({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       config: chainConfig(),
       vault: null,
       env: CHAIN_ENV,
@@ -407,6 +461,8 @@ describe("check with a chain", () => {
     const live = await startFakeSystemOne();
     try {
       const report = await buildDecisionModelCheck({
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         config: chainConfig({
           decision_model_base_url: deadUrl,
           decision_model_providers_typesafe_base_url: live.url,
@@ -436,6 +492,8 @@ describe("check with a chain", () => {
     const deadUrl = dead.url;
     await dead.close();
     const report = await buildDecisionModelCheck({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       config: chainConfig({
         decision_model_base_url: deadUrl,
         decision_model_providers_typesafe_base_url: deadUrl,

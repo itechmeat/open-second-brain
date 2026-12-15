@@ -46,6 +46,8 @@ import { TRANSPORT_REACH } from "../../../../src/core/graph/transport-reach.ts";
 import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../../../src/mcp/index.ts";
 import { withDeviceId } from "../../../helpers/device-id.ts";
 import { runCli } from "../../../helpers/run-cli.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 
 let tmp: string;
 let vault: string;
@@ -232,10 +234,17 @@ describe("a device that is not the owner", () => {
     let otherRan = false;
     const calls = await countingDecides(async () => {
       const set = buildLaneTasks({
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         env: process.env,
         vault,
         configPath,
-        searchConfig: resolveSearchConfig({ vault, configPath }),
+        searchConfig: resolveSearchConfig({
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          vault,
+          configPath,
+        }),
         now: new Date(),
         forceCost: false,
         safeguardFor: () => ({ operation: "dream", timeoutMs: 60_000, checkpoint: () => {} }),
@@ -286,10 +295,17 @@ describe("the owner's lane task when the role moves during the verdicts", () => 
     );
     try {
       const set = buildLaneTasks({
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         env: process.env,
         vault,
         configPath,
-        searchConfig: resolveSearchConfig({ vault, configPath }),
+        searchConfig: resolveSearchConfig({
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          vault,
+          configPath,
+        }),
         now: new Date(),
         forceCost: false,
         safeguardFor: () => ({ operation: "dream", timeoutMs: 60_000, checkpoint: () => {} }),

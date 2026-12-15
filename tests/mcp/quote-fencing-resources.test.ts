@@ -34,6 +34,7 @@ import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/trans
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { UNTRUSTED_SOURCE_TAG } from "../../src/core/brain/untrusted-source.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 const PRINCIPLE = "Prefer zzwholepagedoczz prose when rendering digests.";
 const FRESH_PRINCIPLE = "Prefer zzfreshdigestzz same-day evidence for the digest window.";
@@ -51,7 +52,7 @@ const contextTool = () => CONTEXT_TOOLS.find((t) => t.name === "brain_context")!
 const pinnedTool = () => CONTEXT_TOOLS.find((t) => t.name === "brain_pinned_context")!;
 
 function serverCtx(reach: TransportReach): ServerContext {
-  return { vault, configPath, repoRoot: null, reach };
+  return { protectToOwner: restrictToOwner, vault, configPath, repoRoot: null, reach };
 }
 
 function resourceCtx(reach: TransportReach): ResourceContext {

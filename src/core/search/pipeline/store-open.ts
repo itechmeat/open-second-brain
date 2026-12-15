@@ -115,7 +115,12 @@ async function backgroundBuildTarget(
   const { resolveSearchConfig } = await import("../index.ts");
   const configPath = config.configPath ?? defaultConfigPath();
   try {
-    const child = resolveSearchConfig({ vault: config.vault, configPath });
+    const child = resolveSearchConfig({
+      vault: config.vault,
+      configPath,
+      protectToOwner: config.ownerProtection,
+      platformDirsEnv: config.platformDirsEnv,
+    });
     return indexShape(child) === indexShape(config) ? { vault: config.vault, configPath } : null;
   } catch {
     return null;

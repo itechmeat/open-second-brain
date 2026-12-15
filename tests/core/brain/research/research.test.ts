@@ -25,6 +25,7 @@ import {
 import { fakeCredential } from "../../../helpers/fake-credentials.ts";
 import { capitalised, wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
 import { acquireDirLock, STORE_LOCK_STALE_MS } from "../../../../src/core/store/local-lock.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 
 let vault: string;
 let configHome: string;
@@ -250,9 +251,14 @@ describe("resolveResearchPoolEnv", () => {
   const NOW = new Date("2026-06-13T12:00:00Z");
 
   test("a reference as a provider key resolves through the custody store", () => {
-    setSecret(vault, { name: "brave_key", value: STORED_BRAVE_KEY, agent: "tester", now: NOW });
+    setSecret(
+      vault,
+      { name: "brave_key", value: STORED_BRAVE_KEY, agent: "tester", now: NOW },
+      restrictToOwner,
+    );
     const resolved = resolveResearchPoolEnv(
       { [BRAVE_API_KEY_ENV]: "$secret:brave_key", [TAVILY_API_KEY_ENV]: "" },
+      restrictToOwner,
       vault,
     );
     expect(resolved.braveApiKey).toBe(STORED_BRAVE_KEY);
@@ -262,6 +268,7 @@ describe("resolveResearchPoolEnv", () => {
   test("plain env values pass through byte-identically", () => {
     const resolved = resolveResearchPoolEnv(
       { [BRAVE_API_KEY_ENV]: "  b  ", [TAVILY_API_KEY_ENV]: "t" },
+      restrictToOwner,
       vault,
     );
     expect(resolved).toEqual({ braveApiKey: "b", tavilyApiKey: "t" });
@@ -269,7 +276,11 @@ describe("resolveResearchPoolEnv", () => {
 
   test("an unresolvable reference throws the named resolver error", () => {
     expect(() =>
-      resolveResearchPoolEnv({ [BRAVE_API_KEY_ENV]: "$secret:absent_name" }, vault),
+      resolveResearchPoolEnv(
+        { [BRAVE_API_KEY_ENV]: "$secret:absent_name" },
+        restrictToOwner,
+        vault,
+      ),
     ).toThrow(SecretReferenceError);
   });
 });

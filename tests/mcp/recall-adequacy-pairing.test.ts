@@ -27,6 +27,7 @@ import { MATCH_QUALITY_ARG_NAME, RECALL_SCORES_SCHEMA } from "../../src/mcp/coer
 import { INVALID_PARAMS, MCPError } from "../../src/mcp/protocol.ts";
 import { buildToolTable } from "../../src/mcp/tools.ts";
 import type { ServerContext, ToolDefinition } from "../../src/mcp/tool-contract.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 /**
  * Tools known to enforce the pairing today.
@@ -56,7 +57,7 @@ afterEach(() => {
 });
 
 function ctx(): ServerContext {
-  return { vault, configPath, repoRoot: null };
+  return { protectToOwner: restrictToOwner, vault, configPath, repoRoot: null };
 }
 
 function properties(schema: Schema): Record<string, Schema> {

@@ -6,6 +6,9 @@ import {
 } from "../../../core/brain/operator-snapshot.ts";
 import { brainVerbContext, fail, parse } from "../helpers.ts";
 import { runDoctor } from "../../../core/brain/doctor.ts";
+import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../core/search/attestation-index-stamp.ts";
 
 /**
  * `o2b brain status` - unified operator status snapshot (O3). Composes
@@ -25,6 +28,8 @@ export async function cmdBrainStatus(argv: string[]): Promise<number> {
   let snapshot;
   try {
     snapshot = await buildOperatorSnapshot(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       ...(config ? { configPath: config } : {}),
       doctorPass: (target, options) =>
         runDoctor(target, {
@@ -32,6 +37,9 @@ export async function cmdBrainStatus(argv: string[]): Promise<number> {
           env: process.env,
           ...options,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
         }),
     });
   } catch (exc) {

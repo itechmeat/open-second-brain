@@ -29,6 +29,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { packContext } from "../../../src/core/brain/context-pack.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 let vault: string;
 
@@ -85,8 +87,15 @@ function writeThreeCorePreferences(): void {
 describe("context pack ranked query mode", () => {
   test("an absent queryMode is byte-identical to the substring default", () => {
     writeThreeCorePreferences();
-    const absent = packContext(vault, { maxTokens: 10_000, query: "pricing" });
+    const absent = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      maxTokens: 10_000,
+      query: "pricing",
+    });
     const explicit = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       maxTokens: 10_000,
       query: "pricing",
       queryMode: "substring",
@@ -98,7 +107,12 @@ describe("context pack ranked query mode", () => {
 
   test("substring mode misses every candidate on a natural-language turn", () => {
     writeThreeCorePreferences();
-    const r = packContext(vault, { maxTokens: 10_000, query: PRICING_TURN });
+    const r = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      maxTokens: 10_000,
+      query: PRICING_TURN,
+    });
     expect(r.items).toEqual([]);
     expect(r.skipped.every((s) => s.reason === "filter-miss")).toBe(true);
     expect(r.skipped.length).toBe(3);
@@ -107,6 +121,8 @@ describe("context pack ranked query mode", () => {
   test("ranked mode excludes nothing and orders the relevant page first", () => {
     writeThreeCorePreferences();
     const r = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       maxTokens: 10_000,
       query: PRICING_TURN,
       queryMode: "ranked",
@@ -127,6 +143,8 @@ describe("context pack ranked query mode", () => {
       tier: "core",
     });
     const r = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       maxTokens: 10_000,
       query: PRICING_TURN,
       queryMode: "ranked",
@@ -137,12 +155,16 @@ describe("context pack ranked query mode", () => {
   test("a budget that fits one page is spent on the relevant page", () => {
     writeThreeCorePreferences();
     const full = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       maxTokens: 10_000,
       query: PRICING_TURN,
       queryMode: "ranked",
     });
     const pricingTokens = full.items.find((i) => i.id === "pref-pricing")!.tokens;
     const r = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       maxTokens: pricingTokens,
       query: PRICING_TURN,
       queryMode: "ranked",
@@ -153,14 +175,25 @@ describe("context pack ranked query mode", () => {
 
   test("ranked mode with no query leaves the default ordering untouched", () => {
     writeThreeCorePreferences();
-    const plain = packContext(vault, { maxTokens: 10_000 });
-    const ranked = packContext(vault, { maxTokens: 10_000, queryMode: "ranked" });
+    const plain = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      maxTokens: 10_000,
+    });
+    const ranked = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      maxTokens: 10_000,
+      queryMode: "ranked",
+    });
     expect(JSON.stringify(ranked)).toBe(JSON.stringify(plain));
   });
 
   test("the receipt and the character budget survive ranked mode", () => {
     writeThreeCorePreferences();
     const r = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       maxTokens: 10_000,
       query: PRICING_TURN,
       queryMode: "ranked",

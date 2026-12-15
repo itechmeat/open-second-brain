@@ -25,6 +25,8 @@ import {
 import { startFakeSystemOne, type FakeSystemOne } from "../../helpers/fake-decision-provider.ts";
 import { createTempVault } from "../../helpers/search-fixtures.ts";
 import { REDACTION_PLACEHOLDER } from "../../../src/core/redactor.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 const KEY_VAR = "O2B_TEST_CONVERSE_KEY";
 
@@ -411,12 +413,18 @@ describe("converse records and the daily cost gate", () => {
         { usage: { inputTokens: 1000, outputTokens: 200 } },
       ),
     );
-    const cfg = resolveDecisionModelConfig({ env: ENV, config: routeConfig(extra), vault });
+    const cfg = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      env: ENV,
+      config: routeConfig(extra),
+      vault,
+    });
     const result = await runDecision(
       "rerank",
       () => ({ kind: "ok", state: { text: "alpha" }, candidateCount: 1, context: null }),
       () => ({ pick: { type: "noul", instructions: "pick?" } }),
-      { config: cfg, env: ENV },
+      { protectToOwner: restrictToOwner, config: cfg, env: ENV },
     );
     expect(result.status).toBe("ok");
     const records = listDecisionModelCalls(vault);
@@ -438,6 +446,8 @@ describe("converse records and the daily cost gate", () => {
     // Converse is chat-shaped: an input price alone stays unknown, and the
     // note names the output setting the route is waiting on.
     const inputOnly = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: ENV,
       config: routeConfig({ decision_model_input_price_usd_per_mtok: "1" }),
       vault,

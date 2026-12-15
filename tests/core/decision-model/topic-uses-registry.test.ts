@@ -34,6 +34,8 @@ import {
   writeThresholdEntry,
 } from "../../../src/core/decision-model/thresholds.ts";
 import { FAKE_DECISION_KEY } from "../../helpers/fake-credentials.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 const BASELINE_USES = [
   "rerank",
@@ -131,6 +133,8 @@ describe("the shipped baseline covers the eight original uses only", () => {
 
   test("a new use set to enforce runs shadow on jev-1.13 without a store entry", () => {
     const cfg = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: ENV,
       config: typesafeConfig(allNineEnforce),
       vault: null,
@@ -151,6 +155,8 @@ describe("the shipped baseline covers the eight original uses only", () => {
   test("the eight original uses still enforce on jev-1.13", () => {
     const allEnforce = `${DECISION_MODEL_USES.map((use) => `${use}:enforce`).join(",")}`;
     const cfg = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: ENV,
       config: typesafeConfig(allEnforce),
       vault: null,
@@ -166,6 +172,8 @@ describe("the shipped baseline covers the eight original uses only", () => {
     // The store keys on the model id the server reports (here the hosted
     // baseline family's), never the preset name.
     const probe = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: ENV,
       config: typesafeConfig("topic_route:enforce"),
       vault: null,
@@ -177,6 +185,8 @@ describe("the shipped baseline covers the eight original uses only", () => {
     });
     resetThresholdsStoreCache();
     const cfg = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: ENV,
       config: typesafeConfig("topic_route:enforce"),
       vault: null,

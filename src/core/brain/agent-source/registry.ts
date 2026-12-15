@@ -1,5 +1,5 @@
-import { isConfiguredAgentName } from "../../config.ts";
-import { vaultAgentSourceProvider } from "./vault-provider.ts";
+import { isConfiguredAgentName } from "../../paths/index.ts";
+import { makeVaultAgentSourceProvider, type VaultProviderDeps } from "./vault-provider.ts";
 import type {
   AgentSourceContribution,
   AgentSourceContributionKind,
@@ -8,23 +8,24 @@ import type {
 } from "./types.ts";
 import { deepFreeze } from "./freeze.ts";
 
-export const AGENT_SOURCE_PROVIDERS: ReadonlyArray<AgentSourceProvider> = Object.freeze([
-  vaultAgentSourceProvider,
-]);
-
 export function collectAgentSourceContributions(
   vault: string,
+  deps: VaultProviderDeps,
 ): ReadonlyArray<AgentSourceContribution> {
+  const providers: ReadonlyArray<AgentSourceProvider> = [makeVaultAgentSourceProvider(deps)];
   const contributions: AgentSourceContribution[] = [];
-  for (const provider of AGENT_SOURCE_PROVIDERS) {
+  for (const provider of providers) {
     contributions.push(...provider.collect(vault));
   }
   contributions.sort(compareContributions);
   return deepFreeze(contributions);
 }
 
-export function listAgentSources(vault: string): ReadonlyArray<AgentSourceSummary> {
-  return summarizeAgentSources(collectAgentSourceContributions(vault));
+export function listAgentSources(
+  vault: string,
+  deps: VaultProviderDeps,
+): ReadonlyArray<AgentSourceSummary> {
+  return summarizeAgentSources(collectAgentSourceContributions(vault, deps));
 }
 
 /**

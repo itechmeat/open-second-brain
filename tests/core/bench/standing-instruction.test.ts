@@ -36,6 +36,8 @@ import {
   type BenchFixture,
   type BenchPinnedKnobs,
 } from "../../../src/core/bench/types.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 let runsDir: string;
 
@@ -242,7 +244,12 @@ function keywordFixture(): BenchFixture {
 
 describe("bench standing_instruction category", () => {
   test("reports without the new category serialize byte-identically", async () => {
-    const report = await runMemoryBench({ fixture: keywordFixture(), runsDir });
+    const report = await runMemoryBench({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      fixture: keywordFixture(),
+      runsDir,
+    });
     const serialized = JSON.stringify(report, null, 2);
     // No standing_instruction key anywhere: the category is absent from
     // the quality buckets, the questions and every other family, so a
@@ -266,7 +273,12 @@ describe("bench standing_instruction category", () => {
   }, 30_000);
 
   test("the standing_instruction question asserts the preference id plus origin turn", async () => {
-    const report = await runMemoryBench({ fixture: standingFixture(), runsDir });
+    const report = await runMemoryBench({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      fixture: standingFixture(),
+      runsDir,
+    });
     expect(report.quality.by_category["standing_instruction"]).toEqual({ passed: 1, total: 2 });
     const passing = report.questions.find((question) => question.id === "q-standing")!;
     expect(passing.category).toBe("standing_instruction");
@@ -277,7 +289,12 @@ describe("bench standing_instruction category", () => {
   }, 30_000);
 
   test("an unresolved preference fails its question by name", async () => {
-    const report = await runMemoryBench({ fixture: standingFixture(), runsDir });
+    const report = await runMemoryBench({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      fixture: standingFixture(),
+      runsDir,
+    });
     const unresolved = report.questions.find(
       (question) => question.id === "q-standing-unresolved",
     )!;
@@ -317,7 +334,12 @@ describe("bench standing_instruction category", () => {
         },
       ],
     });
-    const report = await runMemoryBench({ fixture: nearMiss, runsDir });
+    const report = await runMemoryBench({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      fixture: nearMiss,
+      runsDir,
+    });
     const failing = report.questions.find((question) => question.id === "q-standing")!;
     expect(failing.pass).toBe(false);
     expect(failing.failure).toContain("earliest cited turn bench-session.json#t1");
@@ -328,7 +350,12 @@ describe("bench standing_instruction category", () => {
   });
 
   test("standing_instruction questions never shift the headline pass rate", async () => {
-    const report = await runMemoryBench({ fixture: mixedFixture(), runsDir });
+    const report = await runMemoryBench({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      fixture: mixedFixture(),
+      runsDir,
+    });
     // The retrieval question alone is the headline: both facet questions
     // fail, yet passed/total/pass_rate count only q-coffee. Adding facet
     // questions to a fixture cannot move the rate a baseline compares.
@@ -349,6 +376,8 @@ describe("bench standing_instruction category", () => {
       standingInstructionFacets: false,
     };
     const report = await runMemoryBench({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       fixture: standingFixture(),
       runsDir,
       pinnedKnobs: laneOffPin,
@@ -374,6 +403,8 @@ describe("bench standing_instruction category", () => {
       standingInstructionFacets: true,
     };
     const first = await runMemoryBench({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       fixture: standingFixture(),
       runsDir,
       pinnedKnobs: laneOnPin,
@@ -388,10 +419,18 @@ describe("bench standing_instruction category", () => {
     });
     // ... so a resumed run under the plain pin fails the identity guard ...
     await expect(
-      runMemoryBench({ fixture: standingFixture(), runsDir, resume: first.run_id }),
+      runMemoryBench({
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        fixture: standingFixture(),
+        runsDir,
+        resume: first.run_id,
+      }),
     ).rejects.toThrow(/run identity mismatch/);
     // ... and resuming under the same marker reuses the run.
     const resumed = await runMemoryBench({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       fixture: standingFixture(),
       runsDir,
       resume: first.run_id,

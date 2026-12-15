@@ -12,6 +12,7 @@ import { listContinuityRecords } from "../../src/core/brain/continuity/store.ts"
 import { listGateTelemetry } from "../../src/core/brain/gate-telemetry.ts";
 import { buildToolTable, findTool } from "../../src/mcp/tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 let tmp: string;
 let vault: string;
@@ -30,7 +31,7 @@ afterEach(() => {
 });
 
 function ctx(): ServerContext {
-  return { vault, configPath, repoRoot: null };
+  return { protectToOwner: restrictToOwner, vault, configPath, repoRoot: null };
 }
 
 function tool(name: string) {

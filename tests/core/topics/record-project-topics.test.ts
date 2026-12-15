@@ -24,6 +24,8 @@ import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { lowestTopicBar } from "../../helpers/topic-bar.ts";
 import { makeFleet, type Fleet, type Machine } from "../store-migration/fixtures/fleet.ts";
 import { callTool, serverIn, stampedProjects, switchedMachine } from "./fixtures/record-project.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -146,7 +148,10 @@ test("records that name no project, from two sessions, form a topic with no proj
   // Made of shared records, the topic is shared: the human view shows it.
   expect(report.shared.created).toBe(1);
 
-  const block = buildStoreStatusBlock({ vault: a.vault, configPath: null }) as {
+  const block = buildStoreStatusBlock(
+    { vault: a.vault, configPath: null },
+    { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
+  ) as {
     topics: { created: number; unassigned: number; without_project: number };
   };
   expect(block.topics.created).toBe(1);

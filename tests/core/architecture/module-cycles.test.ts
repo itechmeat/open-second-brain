@@ -201,6 +201,9 @@ const FINISHED: ReadonlyArray<Row> = [
   "core/egress",
   "core/machine",
   "cli",
+  "core/brain/secrets",
+  "core/audit",
+  "core/decision-model",
 ];
 
 const RECORDED = "2026-12-14";
@@ -353,14 +356,9 @@ const HELD_BY_SHIMS: ReadonlyArray<PairRecord> = [
 const UNLISTED: ReadonlyArray<PairRecord> = [
   pair("module", "src/core/brain/anticipatory-queue.ts", "src/core/runtime/process-alive.ts"),
   pair("module", "src/core/brain/anticipatory-queue.ts", "src/core/runtime/process-identity.ts"),
-  pair("module", "src/core/brain/attestation/signing.ts", "src/core/runtime/owner-acl.ts"),
   pair("module", "src/core/brain/dream-trigger/due.ts", "src/core/runtime/process-alive.ts"),
   pair("module", "src/core/brain/dream-trigger/outcome.ts", "src/core/runtime/process-alive.ts"),
   pair("module", "src/core/brain/lessons.ts", "src/core/brain/store-record-visibility.ts"),
-  pair("module", "src/core/brain/secrets/crypto.ts", "src/core/runtime/owner-acl.ts"),
-  pair("module", "src/core/brain/secrets/envelope.ts", "src/core/runtime/owner-acl.ts"),
-  pair("module", "src/core/brain/secrets/store.ts", "src/core/runtime/owner-acl.ts"),
-  pair("module", "src/core/brain/secrets/token-store.ts", "src/core/runtime/owner-acl.ts"),
   pair("module", "src/core/pulse/outdated-facts.ts", "src/core/runtime/process-identity.ts"),
   pair("module", "src/core/pulse/outdated-marks.ts", "src/core/runtime/process-alive.ts"),
   pair("module", "src/core/pulse/outdated-marks.ts", "src/core/runtime/process-identity.ts"),

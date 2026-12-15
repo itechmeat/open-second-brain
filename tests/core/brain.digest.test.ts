@@ -22,6 +22,7 @@ import {
   writePreference,
   type WritePreferenceInput,
 } from "../../src/core/brain/preference.ts";
+import { storePagesIn } from "../../src/core/brain/memory-pages.ts";
 
 let tmp: string;
 
@@ -72,13 +73,14 @@ function basePref(
 
 describe("empty-window", () => {
   test("collapses to a single-line Markdown notice and reports `empty: true`", () => {
-    const res = renderDigest(tmp, { since: SINCE, until: UNTIL });
+    const res = renderDigest(tmp, { storePagesIn, since: SINCE, until: UNTIL });
     expect(res.empty).toBe(true);
     expect(res.content).toMatch(/^Brain digest — 2026-05-14: no changes\n$/);
   });
 
   test("JSON form sets `summary.empty: true` and emits empty arrays for all sections", () => {
     const res = renderDigest(tmp, {
+      storePagesIn,
       since: SINCE,
       until: UNTIL,
       format: "json",
@@ -106,7 +108,7 @@ describe("empty-window", () => {
 describe("New (unconfirmed, in trial) section", () => {
   test("includes unconfirmed prefs created in the window with signal count and trial deadline", () => {
     writePreference(tmp, basePref("no-internal-abbrev"));
-    const res = renderDigest(tmp, { since: SINCE, until: UNTIL });
+    const res = renderDigest(tmp, { storePagesIn, since: SINCE, until: UNTIL });
     expect(res.empty).toBe(false);
     expect(res.content).toContain("## New (unconfirmed, in trial)");
     expect(res.content).toContain(
@@ -116,7 +118,7 @@ describe("New (unconfirmed, in trial) section", () => {
 
   test("omits unconfirmed prefs created outside the window", () => {
     writePreference(tmp, basePref("old", { created_at: "2026-04-01T00:00:00Z" }));
-    const res = renderDigest(tmp, { since: SINCE, until: UNTIL });
+    const res = renderDigest(tmp, { storePagesIn, since: SINCE, until: UNTIL });
     expect(res.empty).toBe(true);
     expect(res.content).not.toMatch(/\[\[pref-old[\]|]/);
   });
@@ -143,7 +145,7 @@ describe("Confirmed section", () => {
         result: "applied",
       },
     });
-    const res = renderDigest(tmp, { since: SINCE, until: UNTIL });
+    const res = renderDigest(tmp, { storePagesIn, since: SINCE, until: UNTIL });
     expect(res.content).toContain("## Confirmed");
     expect(res.content).toContain(
       "[[pref-prefer-typed-errors|Principle for prefer-typed-errors]] — writing, first applied in [[Daily/2026.05.14]]",
@@ -166,7 +168,7 @@ describe("Retired section", () => {
       now: new Date("2026-05-14T05:00:00Z"),
       retired_by: "[[Brain/log/2026-05-14]]",
     });
-    const res = renderDigest(tmp, { since: SINCE, until: UNTIL });
+    const res = renderDigest(tmp, { storePagesIn, since: SINCE, until: UNTIL });
     expect(res.content).toContain("## Retired");
     // 2026-02-12 → 2026-05-14 = 91 days.
     expect(res.content).toMatch(
@@ -180,7 +182,7 @@ describe("Retired section", () => {
       now: new Date("2026-05-14T05:00:00Z"),
       retired_by: "[[Brain/log/2026-05-14]]",
     });
-    const res = renderDigest(tmp, { since: SINCE, until: UNTIL });
+    const res = renderDigest(tmp, { storePagesIn, since: SINCE, until: UNTIL });
     expect(res.content).toContain("[[ret-rebut-me|Principle for rebut-me]] — writing, rebutted");
     expect(res.content).not.toMatch(/rebutted\s*\(\d+ days\)/);
   });
@@ -216,8 +218,9 @@ describe("Markdown ↔ JSON parity", () => {
       retired_by: "[[Brain/log/2026-05-14]]",
     });
 
-    const md = renderDigest(tmp, { since: SINCE, until: UNTIL });
+    const md = renderDigest(tmp, { storePagesIn, since: SINCE, until: UNTIL });
     const j = renderDigest(tmp, {
+      storePagesIn,
       since: SINCE,
       until: UNTIL,
       format: "json",
@@ -240,7 +243,7 @@ describe("window filtering", () => {
   test("entries timestamped before `since` are excluded", () => {
     writePreference(tmp, basePref("before-window", { created_at: "2026-04-01T00:00:00Z" }));
     writePreference(tmp, basePref("inside-window"));
-    const res = renderDigest(tmp, { since: SINCE, until: UNTIL });
+    const res = renderDigest(tmp, { storePagesIn, since: SINCE, until: UNTIL });
     expect(res.content).toContain("[[pref-inside-window|");
     expect(res.content).not.toMatch(/\[\[pref-before-window[\]|]/);
   });
@@ -248,7 +251,7 @@ describe("window filtering", () => {
   test("the upper bound is exclusive — until timestamp itself is dropped", () => {
     // created_at = until exactly → must be excluded.
     writePreference(tmp, basePref("on-the-edge", { created_at: UNTIL.toISOString() }));
-    const res = renderDigest(tmp, { since: SINCE, until: UNTIL });
+    const res = renderDigest(tmp, { storePagesIn, since: SINCE, until: UNTIL });
     expect(res.empty).toBe(true);
   });
 });
@@ -267,7 +270,7 @@ describe("graceful degradation for confidence shifts / contradictions", () => {
         new_unconfirmed: ["[[pref-x]]"],
       },
     });
-    const res = renderDigest(tmp, { since: SINCE, until: UNTIL });
+    const res = renderDigest(tmp, { storePagesIn, since: SINCE, until: UNTIL });
     // Not empty — the dream event produces an agent_summary entry
     // (attributed to "unknown" since no agent field is present).
     expect(res.empty).toBe(false);
@@ -285,6 +288,7 @@ describe("graceful degradation for confidence shifts / contradictions", () => {
       },
     });
     const res = renderDigest(tmp, {
+      storePagesIn,
       since: SINCE,
       until: UNTIL,
       format: "json",
@@ -303,8 +307,9 @@ describe("graceful degradation for confidence shifts / contradictions", () => {
 describe("`empty` flag semantics", () => {
   test("non-empty data yields empty=false; CLI can use this to skip output", () => {
     writePreference(tmp, basePref("alpha"));
-    const md = renderDigest(tmp, { since: SINCE, until: UNTIL });
+    const md = renderDigest(tmp, { storePagesIn, since: SINCE, until: UNTIL });
     const js = renderDigest(tmp, {
+      storePagesIn,
       since: SINCE,
       until: UNTIL,
       format: "json",
@@ -318,7 +323,7 @@ describe("`empty` flag semantics", () => {
     const now = new Date("2026-05-14T20:00:00Z");
     writePreference(tmp, basePref("recent", { created_at: "2026-05-14T15:00:00Z" }));
     writePreference(tmp, basePref("old", { created_at: "2026-04-01T00:00:00Z" }));
-    const res = renderDigest(tmp, { until: now });
+    const res = renderDigest(tmp, { storePagesIn, until: now });
     expect(res.content).toContain("[[pref-recent|");
     expect(res.content).not.toMatch(/\[\[pref-old[\]|]/);
   });
@@ -328,6 +333,7 @@ describe("validation", () => {
   test("rejects `since > until`", () => {
     expect(() =>
       renderDigest(tmp, {
+        storePagesIn,
         since: new Date("2026-05-15T00:00:00Z"),
         until: new Date("2026-05-14T00:00:00Z"),
       }),
@@ -379,6 +385,7 @@ describe("top_applied / top_referenced sections", () => {
     // sections only render when there were window-changes — confirmed
     // earlier in this same window provides that.).
     const r = renderDigest(tmp, {
+      storePagesIn,
       since: new Date("2026-04-30T00:00:00Z"),
       until: new Date("2026-05-05T00:00:00Z"),
       format: "json",
@@ -413,7 +420,7 @@ describe("top_applied / top_referenced sections", () => {
         violated_count: 4,
       }),
     );
-    const r = renderDigest(tmp, { since: SINCE, until: UNTIL, format: "markdown" });
+    const r = renderDigest(tmp, { storePagesIn, since: SINCE, until: UNTIL, format: "markdown" });
     expect(r.content).toContain("## Top applied (2)");
     expect(r.content).toContain("[[pref-hot|");
     expect(r.content).toContain("[[pref-quar|");
@@ -447,7 +454,7 @@ describe("top_applied / top_referenced sections", () => {
         evidenced_by: ["[[pref-target]]"],
       }),
     );
-    const r = renderDigest(tmp, { since: SINCE, until: UNTIL, format: "json" });
+    const r = renderDigest(tmp, { storePagesIn, since: SINCE, until: UNTIL, format: "json" });
     const json = JSON.parse(r.content) as DigestJson;
     const targetEntry = json.top_referenced.find((x) => x.id === "pref-target");
     expect(targetEntry).toBeDefined();
@@ -496,13 +503,13 @@ describe("merge_suggestions section (§12)", () => {
       }),
     );
 
-    const md = renderDigest(tmp, { since: SINCE, until: UNTIL, format: "markdown" });
+    const md = renderDigest(tmp, { storePagesIn, since: SINCE, until: UNTIL, format: "markdown" });
     expect(md.content).toContain("## Merge suggestions");
     expect(md.content).toContain("[[pref-imperative-a|");
     expect(md.content).toContain("[[pref-imperative-b|");
     expect(md.content).toContain("topic 'commits'");
 
-    const json = renderDigest(tmp, { since: SINCE, until: UNTIL, format: "json" });
+    const json = renderDigest(tmp, { storePagesIn, since: SINCE, until: UNTIL, format: "json" });
     const parsed = JSON.parse(json.content) as DigestJson;
     expect(parsed.merge_suggestions.length).toBeGreaterThanOrEqual(1);
     const pair = parsed.merge_suggestions[0]!;
@@ -521,9 +528,9 @@ describe("merge_suggestions section (§12)", () => {
         applied_count: 1,
       }),
     );
-    const md = renderDigest(tmp, { since: SINCE, until: UNTIL, format: "markdown" });
+    const md = renderDigest(tmp, { storePagesIn, since: SINCE, until: UNTIL, format: "markdown" });
     expect(md.content).not.toContain("## Merge suggestions");
-    const json = renderDigest(tmp, { since: SINCE, until: UNTIL, format: "json" });
+    const json = renderDigest(tmp, { storePagesIn, since: SINCE, until: UNTIL, format: "json" });
     const parsed = JSON.parse(json.content) as DigestJson;
     expect(parsed.merge_suggestions).toEqual([]);
   });
@@ -555,7 +562,7 @@ describe("merge_suggestions section (§12)", () => {
         confidence: "high",
       }),
     );
-    const r = renderDigest(tmp, { since: SINCE, until: UNTIL, format: "markdown" });
+    const r = renderDigest(tmp, { storePagesIn, since: SINCE, until: UNTIL, format: "markdown" });
     expect(r.empty).toBe(true);
     expect(r.content).toMatch(/^Brain digest — \d{4}-\d{2}-\d{2}: no changes\n$/);
   });

@@ -92,6 +92,8 @@ import {
   pulseWatchUnitLeftAlone,
   pulseWatchUnitUpkeep,
 } from "./pulse-watch-unit.ts";
+import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../core/platform-dirs.ts";
 
 /**
  * Every code this verb can return, named once so the docblock above, the
@@ -270,6 +272,8 @@ function loadPayload(args: ParsedInstallArgs, env: InstallEnv) {
  */
 function ownershipFor(env: InstallEnv, configPath: string): DataOwnership {
   return measureDataOwnership({
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
     vault: env.vault,
     configPath,
     adapterTargets: defaultRegistry.targets(),

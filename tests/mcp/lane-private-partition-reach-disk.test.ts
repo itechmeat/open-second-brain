@@ -25,6 +25,7 @@ import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import { REGION } from "./lane-private-partition-reach-writes-fixture.ts";
 import { dropPrivateEvents } from "./lane-private-partition-reach-store-fixture.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 let lane: LaneEnv | null = null;
 afterEach(() => {
@@ -39,6 +40,7 @@ function env(): LaneEnv {
 
 function context(e: LaneEnv): ServerContext {
   return {
+    protectToOwner: restrictToOwner,
     vault: e.vault,
     vaultOrNull: e.vault,
     configPath: e.env.configPath,

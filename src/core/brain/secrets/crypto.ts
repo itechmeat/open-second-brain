@@ -30,7 +30,7 @@ import {
 import { dirname, join } from "node:path";
 
 import { heldKeyOrRefusal, isEnvelopeBytes } from "./envelope.ts";
-import { restrictToOwner } from "../../runtime/owner-acl.ts";
+import { requireOwnerProtection, type OwnerProtection } from "./owner-protection.ts";
 
 /**
  * The per-value cipher is re-exported from the leaf `value-cipher.ts` so
@@ -90,15 +90,16 @@ function ensureSyncExclusionMarker(dir: string): void {
 }
 
 /** Load the keyfile, creating it 0600 with 32 random bytes on first use. */
-export function loadOrCreateKey(keyPath: string): Buffer {
+export function loadOrCreateKey(keyPath: string, protectToOwner: OwnerProtection): Buffer {
+  requireOwnerProtection(protectToOwner);
   const keyDir = dirname(keyPath);
   if (existsSync(keyPath)) {
     // On Windows the owner-only ACL is (re)applied on load too, not only
     // at creation: a secrets directory that came in with a copied or
     // restored vault carries whatever ACL it inherited at its new place.
     // `restrictToOwner` is idempotent and runs once per path per process.
-    restrictToOwner(keyDir, "directory");
-    restrictToOwner(keyPath, "file");
+    protectToOwner(keyDir, "directory");
+    protectToOwner(keyPath, "file");
     // The POSIX mirror of that re-application: mode bits are set only at
     // creation, so a keyfile that arrived with a copy or a tar restore
     // keeps whatever mode the copy gave it - 0644 included - forever,
@@ -134,7 +135,7 @@ export function loadOrCreateKey(keyPath: string): Buffer {
   // creates. Windows ignores the mode; `restrictToOwner` sets the
   // equivalent ACL there, whoever created the directory.
   mkdirSync(keyDir, { recursive: true, mode: 0o700 });
-  restrictToOwner(keyDir, "directory");
+  protectToOwner(keyDir, "directory");
   ensureSyncExclusionMarker(keyDir);
   const key = randomBytes(KEY_BYTES);
   // Exclusive create: two concurrent first-writers cannot truncate
@@ -143,7 +144,9 @@ export function loadOrCreateKey(keyPath: string): Buffer {
   try {
     fd = openSync(keyPath, "wx", 0o600);
   } catch (exc) {
-    if ((exc as NodeJS.ErrnoException).code === "EEXIST") return loadOrCreateKey(keyPath);
+    if ((exc as NodeJS.ErrnoException).code === "EEXIST") {
+      return loadOrCreateKey(keyPath, protectToOwner);
+    }
     throw exc;
   }
   try {
@@ -151,6 +154,6 @@ export function loadOrCreateKey(keyPath: string): Buffer {
   } finally {
     closeSync(fd);
   }
-  restrictToOwner(keyPath, "file");
+  protectToOwner(keyPath, "file");
   return key;
 }

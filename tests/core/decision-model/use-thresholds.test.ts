@@ -19,6 +19,8 @@ import {
 } from "../../../src/core/decision-model/thresholds.ts";
 import { appliedThreshold } from "../../../src/core/decision-model/use-thresholds.ts";
 import { FAKE_DECISION_KEY } from "../../helpers/fake-credentials.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -33,6 +35,8 @@ function configWith(values: Record<string, number>) {
   writeThresholdEntry(path, "kind-model", "event_kind", { values, source: "set" });
   resetThresholdsStoreCache();
   return resolveDecisionModelConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
     env: { O2B_TEST_UT_KEY: FAKE_DECISION_KEY } as NodeJS.ProcessEnv,
     config: {
       decision_model_enabled: "true",

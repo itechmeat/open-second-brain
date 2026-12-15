@@ -29,6 +29,11 @@ import { deliveryView, recordReadable, requestRefView } from "./reach-events.ts"
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { cursorOffsetArg } from "./pagination.ts";
 import { shapeContribution } from "./query-serialize.ts";
+import { readAllLogEntries } from "../../core/brain/query.ts";
+import { memoryFolderPages } from "../../core/brain/memory-pages.ts";
+import { parseSignalPage } from "../../core/brain/signal.ts";
+import { parsePreferenceMeta, parseRetiredMeta } from "../../core/brain/preference.ts";
+import { preferenceOwner } from "../../core/brain/owner-scoped-facts.ts";
 
 export async function toolBrainAgentDiff(
   ctx: ServerContext,
@@ -53,16 +58,27 @@ export async function toolBrainAgentDiff(
   // topic map, shared/unique topics) are computed over the whole matched
   // set, so they do not move between pages: the limit bounds the
   // returned contributions and the paging, never the comparison.
-  const result = diffAgentSources(ctx.vault, {
-    ...(mode !== null ? { mode } : {}),
-    ...(ownerScope !== null ? { ownerScope } : {}),
-    view: reachView(ctx.vault, contextReach(ctx)),
-    agents: coerceStrList(args, "agents"),
-    ...(topic !== null ? { topic } : {}),
-    ...(query !== null ? { query } : {}),
-    ...(kind !== null ? { kind } : {}),
-    limit: Number.MAX_SAFE_INTEGER,
-  });
+  const result = diffAgentSources(
+    ctx.vault,
+    {
+      readAllLogEntries,
+      memoryFolderPages,
+      parseSignalPage,
+      parsePreferenceMeta,
+      parseRetiredMeta,
+      preferenceOwner,
+    },
+    {
+      ...(mode !== null ? { mode } : {}),
+      ...(ownerScope !== null ? { ownerScope } : {}),
+      view: reachView(ctx.vault, contextReach(ctx)),
+      agents: coerceStrList(args, "agents"),
+      ...(topic !== null ? { topic } : {}),
+      ...(query !== null ? { query } : {}),
+      ...(kind !== null ? { kind } : {}),
+      limit: Number.MAX_SAFE_INTEGER,
+    },
+  );
   const page = pageSlice(result.contributions, offset, limit);
   // Delivery shaping (delivery-trust, lane A): the same rule the twin
   // query tool applies, through the request's one binding.

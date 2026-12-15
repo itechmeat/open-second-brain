@@ -52,6 +52,9 @@ import { machineStateRoot } from "../../../src/core/state/machine-state.ts";
 import { makeStoreEnv } from "../store/fixtures/store-env.ts";
 import { switchDevice } from "./store-only/fixtures.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 let vault: string;
 
@@ -359,6 +362,9 @@ describe("the configured store location", () => {
     const out: DoctorFindings = { issues: [], uncertain: [] };
     storageCapacityCheck.run(
       {
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        protectToOwner: restrictToOwner,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         vault,
         now: NOW,

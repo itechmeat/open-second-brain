@@ -34,6 +34,9 @@ import { runDoctor } from "../../../src/core/brain/doctor.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { normaliseWikilinkTarget } from "../../../src/core/brain/wikilink.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 const DEVICE_ID = "fixturedev";
 
@@ -104,6 +107,9 @@ function assertProvenanceResolves(retiredBy: string): void {
   expect(existsSync(join(brainDirs(vault).log, `${target}.md`))).toBe(true);
 
   const doc = runDoctor(vault, {
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    readIndexStamp: attestationIndexStamp,
     configPath: defaultConfigPath(),
     env: process.env,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

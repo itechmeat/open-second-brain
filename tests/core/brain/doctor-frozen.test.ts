@@ -21,6 +21,9 @@ import { freezeVault, unfreezeVault } from "../../../src/core/brain/freeze.ts";
 import { frozenMarkerPath, resetFreezeMarkerCache } from "../../../src/core/brain/freeze-marker.ts";
 import { resetVaultIdentityPins } from "../../../src/core/brain/vault-identity.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 let tmp: string;
 let vault: string;
@@ -45,6 +48,9 @@ afterEach(() => {
 describe("the frozen-vault check", () => {
   test("says nothing about a vault nobody froze", async () => {
     const report = await runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -55,6 +61,9 @@ describe("the frozen-vault check", () => {
   test("warns while the marker stands, naming who froze it and why", async () => {
     freezeVault(vault, { agent: "@operator", deviceId: "test-device", reason: "migrating" });
     const report = await runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -71,6 +80,9 @@ describe("the frozen-vault check", () => {
     freezeVault(vault, { agent: "@operator", deviceId: "test-device", reason: "migrating" });
     unfreezeVault(vault, { agent: "@operator" });
     const report = await runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -82,6 +94,9 @@ describe("the frozen-vault check", () => {
     mkdirSync(join(vault, "Brain", ".state"), { recursive: true });
     writeFileSync(frozenMarkerPath(vault), "{ not json", "utf8");
     const report = await runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

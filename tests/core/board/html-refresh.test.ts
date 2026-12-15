@@ -36,6 +36,7 @@ import {
   writeAlways,
 } from "./fixtures/html-publish.ts";
 import { card, pledge, writeSource } from "./fixtures/projection.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 
 const REPO = join(import.meta.dir, "..", "..", "..");
 
@@ -177,6 +178,7 @@ describe("remote callers", () => {
     const before = pageState(paths);
     const id = /(c-[0-9a-z]{8})/u.exec(page(paths))![1]!;
     const ctx = {
+      protectToOwner: restrictToOwner,
       vault: e.vault,
       configPath: e.configPath,
       repoRoot: null,

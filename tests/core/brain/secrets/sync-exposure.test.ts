@@ -38,6 +38,9 @@ import { fakeCredential } from "../../../helpers/fake-credentials.ts";
 import { runCli } from "../../../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -59,7 +62,7 @@ afterEach(() => {
 });
 
 function withSecrets(): void {
-  loadOrCreateKey(join(secretsDir(vault), "keyfile"));
+  loadOrCreateKey(join(secretsDir(vault, restrictToOwner), "keyfile"), restrictToOwner);
 }
 
 function syncthingFolder(root: string, stignore: string | null): void {
@@ -69,6 +72,9 @@ function syncthingFolder(root: string, stignore: string | null): void {
 
 async function exposureFindings(): Promise<ReadonlyArray<{ message: string; path?: string }>> {
   const report = await runDoctor(vault, {
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    readIndexStamp: attestationIndexStamp,
     configPath: defaultConfigPath(),
     env: process.env,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -153,7 +159,7 @@ describe("the attestation keys directory under the same sweep", () => {
 
   test("warns with the exact line once keygen creates the key, under the same doctor code", async () => {
     syncthingFolder(tmp, null);
-    generateAttestationKeypair(vault);
+    generateAttestationKeypair(vault, { protectToOwner: restrictToOwner });
     const exposure = attestationKeysSyncExposure(vault);
     expect(exposure).not.toBeNull();
     const message = formatAttestationKeysSyncExposure(exposure!);
@@ -168,7 +174,7 @@ describe("the attestation keys directory under the same sweep", () => {
 
   test("is quiet once .stignore covers the keys directory", () => {
     syncthingFolder(tmp, "/vault/.open-second-brain/keys/attestation\n");
-    generateAttestationKeypair(vault);
+    generateAttestationKeypair(vault, { protectToOwner: restrictToOwner });
     expect(attestationKeysSyncExposure(vault)).toBeNull();
   });
 });
@@ -242,13 +248,13 @@ describe("a vault reached through a symbolic link", () => {
     syncthingFolder(folder, null);
     const linked = join(tmp, "linked");
     symlinkSync(real, linked, "dir");
-    loadOrCreateKey(join(secretsDir(linked), "keyfile"));
+    loadOrCreateKey(join(secretsDir(linked, restrictToOwner), "keyfile"), restrictToOwner);
     return { linked, folder };
   }
 
   test("is reported against the folder its target sits in", () => {
     const { linked, folder } = linkedVault();
-    const exposure = secretsSyncExposure(linked);
+    const exposure = secretsSyncExposure(linked, restrictToOwner);
     expect(exposure).not.toBeNull();
     expect(exposure!.stignorePath).toBe(join(realpathOf(folder), ".stignore"));
     expect(exposure!.suggestedPattern).toBe("/notes/vault/.open-second-brain/secrets");
@@ -256,9 +262,9 @@ describe("a vault reached through a symbolic link", () => {
 
   test("is quiet once that folder's .stignore covers the directory", () => {
     const { linked, folder } = linkedVault();
-    const exposure = secretsSyncExposure(linked)!;
+    const exposure = secretsSyncExposure(linked, restrictToOwner)!;
     writeFileSync(join(folder, ".stignore"), `${exposure.suggestedPattern}\n`);
-    expect(secretsSyncExposure(linked)).toBeNull();
+    expect(secretsSyncExposure(linked, restrictToOwner)).toBeNull();
   });
 });
 

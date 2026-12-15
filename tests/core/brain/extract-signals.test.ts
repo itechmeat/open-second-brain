@@ -81,6 +81,8 @@ import type { DedupIndexEntry } from "../../../src/core/brain/dedup-hash.ts";
 import { parseSignal } from "../../../src/core/brain/signal.ts";
 import { BRAIN_SIGNAL_SOURCE_TYPE } from "../../../src/core/brain/types.ts";
 import type { SessionTurn } from "../../../src/core/brain/sessions/types.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 let vault: string;
 const NOW = new Date("2026-08-22T10:00:00Z");
@@ -637,6 +639,8 @@ function seedTombstone(): void {
 test("a matching tombstone suppresses the plan with the recorded breakdown", async () => {
   seedTombstone();
   const plan = await planExtractSignalsPrefiltered(vault, SESSION, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
     now: NOW,
     decisionModel: null,
   });
@@ -648,6 +652,8 @@ test("a matching tombstone suppresses the plan with the recorded breakdown", asy
   expect(plan.turnsMined).toEqual([]);
   // Unchanged content stays suppressed on every later scan.
   const again = await planExtractSignalsPrefiltered(vault, SESSION, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
     now: NOW,
     decisionModel: null,
   });
@@ -658,6 +664,8 @@ test("a re-import that changes the turns re-opens the session", async () => {
   seedTombstone();
   importTurns(SESSION, [turn("t9", "user", "A turn imported after the barren mine.")]);
   const plan = await planExtractSignalsPrefiltered(vault, SESSION, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
     now: NOW,
     decisionModel: null,
   });
@@ -671,7 +679,12 @@ test("a corrupt mining ledger refuses the plan by name", async () => {
   const path = sessionMiningLedgerPath(vault);
   writeFileSync(path, "{ truncated");
   try {
-    await planExtractSignalsPrefiltered(vault, SESSION, { now: NOW, decisionModel: null });
+    await planExtractSignalsPrefiltered(vault, SESSION, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      now: NOW,
+      decisionModel: null,
+    });
     throw new Error("expected the plan to refuse");
   } catch (err) {
     expect((err as Error).message).toContain("session mining ledger is corrupted JSON");
@@ -846,6 +859,8 @@ test("a turn imported between plan and commit is not suppressed unseen", async (
   // The tombstone covers the old material only, so the next plan still
   // offers the new turn to a model.
   const next = await planExtractSignalsPrefiltered(vault, SESSION, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
     now: NOW,
     decisionModel: null,
   });
@@ -855,7 +870,12 @@ test("a turn imported between plan and commit is not suppressed unseen", async (
 
 /** The plan phase both surfaces run: it records the survey it hands out. */
 function surfacePlan(): ReturnType<typeof planExtractSignalsPrefiltered> {
-  return planExtractSignalsPrefiltered(vault, SESSION, { now: NOW, decisionModel: null });
+  return planExtractSignalsPrefiltered(vault, SESSION, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+    now: NOW,
+    decisionModel: null,
+  });
 }
 
 /** A commit that relays no plan hash, as the documented flow does. */
@@ -1057,6 +1077,8 @@ test("below local reach a survey store failure names no host path", async () => 
   mkdirSync(dirname(sessionMiningSurveysPath(vault)), { recursive: true });
   writeFileSync(sessionMiningSurveysPath(vault), "{ truncated");
   const plan = await planExtractSignalsPrefiltered(vault, SESSION, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
     now: NOW,
     decisionModel: null,
     closeHostErrors: true,

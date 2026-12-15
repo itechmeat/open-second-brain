@@ -44,6 +44,8 @@ import type { Store } from "../../../src/core/search/store.ts";
 import { makeConfig } from "../../helpers/search-fixtures.ts";
 import { startFakeHttp, type FakeHttp } from "../../helpers/fake-http.ts";
 import { FAKE_PROVIDER_KEY } from "../../helpers/fake-credentials.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 /**
  * A store that holds vectors and has the extension, so the runtime
@@ -267,6 +269,8 @@ describe("the decline at provider construction", () => {
       writeFileSync(fAmbient.configPath, "search_semantic_enabled: false\n");
       process.env["OPEN_SECOND_BRAIN_CONFIG"] = fAmbient.configPath;
       const provider = resolveConfiguredEmbeddingProvider(fNamed.dir, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         configPath: fNamed.configPath,
       });
       expect(provider !== null).toBe(true);

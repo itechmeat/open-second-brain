@@ -165,6 +165,7 @@ export const attestationCheck: DoctorCheck = {
     try {
       verification = verifyAttestation(ctx.vault, record, {
         publicPath: attestationKeyPaths(ctx.vault).publicPath,
+        readIndexStamp: ctx.readIndexStamp,
       });
     } catch {
       pushUncertain(out.uncertain, {

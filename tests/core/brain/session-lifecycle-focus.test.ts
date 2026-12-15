@@ -11,6 +11,8 @@ import {
   writeSessionFocus,
 } from "../../../src/core/search/session-focus.ts";
 import { resolveSearchConfig } from "../../../src/core/search/index.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 const NOW = 1_750_000_000_000;
 
@@ -26,7 +28,11 @@ afterEach(() => {
 });
 
 test("SessionEnd auto-clears that session's scoped focus only", async () => {
-  const cfg = resolveSearchConfig({ vault });
+  const cfg = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault,
+  });
   writeSessionFocus(cfg, normalizeSessionFocus({ query: "mine" }, NOW), "sess-end-1");
   writeSessionFocus(cfg, normalizeSessionFocus({ query: "other" }, NOW), "sess-end-2");
   writeSessionFocus(cfg, normalizeSessionFocus({ query: "global" }, NOW));
@@ -34,7 +40,13 @@ test("SessionEnd auto-clears that session's scoped focus only", async () => {
   const result = await captureSessionLifecycleEvent(
     vault,
     { hook_event_name: "SessionEnd", session_id: "sess-end-1" },
-    { configPath: defaultConfigPath(), env: process.env, agent: "test-agent" },
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "test-agent",
+    },
   );
 
   expect(result.focus_cleared).toBe(true);
@@ -44,12 +56,22 @@ test("SessionEnd auto-clears that session's scoped focus only", async () => {
 });
 
 test("non-SessionEnd events never clear focus", async () => {
-  const cfg = resolveSearchConfig({ vault });
+  const cfg = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault,
+  });
   writeSessionFocus(cfg, normalizeSessionFocus({ query: "mine" }, NOW), "sess-live");
   const result = await captureSessionLifecycleEvent(
     vault,
     { hook_event_name: "UserPromptSubmit", session_id: "sess-live", prompt: "hello" },
-    { configPath: defaultConfigPath(), env: process.env, agent: "test-agent" },
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "test-agent",
+    },
   );
   expect(result.focus_cleared).toBeUndefined();
   expect(readSessionFocus(cfg, NOW, "sess-live")?.query).toBe("mine");

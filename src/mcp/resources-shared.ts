@@ -13,6 +13,7 @@ import { everyArtifactRefView, type ArtifactRefView } from "../core/brain/artifa
 import { reachView } from "../core/brain/reach-view.ts";
 import { resolvedTransportReach, type TransportReach } from "../core/graph/transport-reach.ts";
 import { deliveryView } from "./brain/reach-events.ts";
+import { restrictToOwner } from "../core/runtime/owner-acl.ts";
 import { INTERNAL_ERROR, INVALID_PARAMS, MCPError } from "./protocol.ts";
 import { spellingsOf } from "../core/short-name.ts";
 
@@ -131,7 +132,13 @@ export function deliveryFor(
   ctx: ResourceContext,
   view: RequestView,
 ): ReturnType<typeof deliveryView> {
-  return deliveryView({ vault: ctx.vault, configPath: null, repoRoot: null, reach: view.reach });
+  return deliveryView({
+    vault: ctx.vault,
+    configPath: null,
+    repoRoot: null,
+    reach: view.reach,
+    protectToOwner: restrictToOwner,
+  });
 }
 
 // ----- URI parsing ---------------------------------------------------------

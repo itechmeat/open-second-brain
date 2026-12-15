@@ -54,6 +54,8 @@ import {
   NoteTitleResolutionError,
   resolveNoteTarget as resolveNoteTitle,
 } from "./note-title-resolver.ts";
+import type { OwnerProtection } from "../secrets/owner-protection.ts";
+import type { PlatformDirsEnv } from "../../paths/index.ts";
 
 // ----- Why a dangling scan could not answer ---------------------------------
 
@@ -136,6 +138,8 @@ function refusal(state: DanglingScan, detail: string): DanglingScanResult {
 }
 
 export interface ListDanglingOptions {
+  readonly protectToOwner: OwnerProtection;
+  readonly platformDirsEnv: PlatformDirsEnv;
   /** Maximum targets returned. Defaults to {@link DANGLING_SCAN_DEFAULT_LIMIT}. */
   readonly limit?: number;
   /**
@@ -173,7 +177,7 @@ export interface ListDanglingOptions {
  */
 export async function listDanglingTargets(
   vault: string,
-  opts: ListDanglingOptions = {},
+  opts: ListDanglingOptions,
 ): Promise<DanglingScanResult> {
   const limit = Math.max(0, Math.floor(opts.limit ?? DANGLING_SCAN_DEFAULT_LIMIT));
   const { existsSync } = await import("node:fs");
@@ -183,7 +187,11 @@ export async function listDanglingTargets(
 
   let config;
   try {
-    config = resolveSearchConfig({ vault });
+    config = resolveSearchConfig({
+      vault,
+      protectToOwner: opts.protectToOwner,
+      platformDirsEnv: opts.platformDirsEnv,
+    });
   } catch (err) {
     return refusal(DANGLING_SCAN.indexUnreadable, hostPathFree(err, vault, null));
   }

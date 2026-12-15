@@ -19,6 +19,8 @@ import { INVALID_PARAMS, MCPError } from "./protocol.ts";
 import { coerceBool, coerceStr } from "./coerce.ts";
 import { MCP_PREVIEW_BUDGET } from "./preview-budget.ts";
 import { contextReach, type ServerContext, type ToolDefinition } from "./tool-contract.ts";
+import { restrictToOwner } from "../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../core/platform-dirs.ts";
 
 /**
  * The pages a schema finding names, as references the reach view judges.
@@ -59,8 +61,12 @@ const SCHEMA_INSPECT_VIEWS: Readonly<
   graph: (ctx: ServerContext) => buildSchemaGraph(ctx.vault),
   lint: (ctx: ServerContext) => {
     const lint = buildSchemaLint(ctx.vault, {
-      dbPath: resolveSearchConfig({ vault: ctx.vault, configPath: ctx.configPath ?? undefined })
-        .dbPath,
+      dbPath: resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault: ctx.vault,
+        configPath: ctx.configPath ?? undefined,
+      }).dbPath,
     });
     return { ...lint, findings: visibleFindings(ctx, lint.findings) };
   },

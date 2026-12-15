@@ -18,6 +18,9 @@ import { MCPServer } from "../../../src/mcp/server.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -36,7 +39,16 @@ beforeEach(() => {
   derived = join(vault, ".open-second-brain");
   // The surfaces below resolve the index path themselves; the state file
   // has to sit where they look.
-  expect(dirname(resolveSearchConfig({ vault, configPath }).dbPath)).toBe(derived);
+  expect(
+    dirname(
+      resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault,
+        configPath,
+      }).dbPath,
+    ),
+  ).toBe(derived);
   mkdirSync(derived, { recursive: true });
 });
 
@@ -56,6 +68,9 @@ function failures(n: number): void {
 
 function freshenWarnings() {
   return runDoctor(vault, {
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    readIndexStamp: attestationIndexStamp,
     configPath: defaultConfigPath(),
     env: process.env,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -83,6 +98,9 @@ test("no state file is no warning", () => {
 test("the repair plan lists a failing freshen as not auto-repairable", () => {
   failures(3);
   const outcome = applyRepair(vault, {
+    platformDirsEnv: processDirsEnv(),
+    readIndexStamp: attestationIndexStamp,
+    protectToOwner: restrictToOwner,
     env: process.env,
     dryRun: true,
     dbPath: join(derived, "brain.sqlite"),

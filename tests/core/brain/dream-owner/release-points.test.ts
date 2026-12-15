@@ -20,6 +20,8 @@ import { ensureVaultCurrent } from "../../../../src/core/maintenance/ensure-curr
 import { STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
 import { initStore } from "../../../../src/core/store/store-init.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 
 let tmp: string;
 let vault: string;
@@ -62,7 +64,12 @@ const ownerDevice = () =>
 
 describe("release points", () => {
   test("the background maintenance on the owner's device releases a pending request", async () => {
-    const result = await ensureVaultCurrent(vault, { background: false, configPath });
+    const result = await ensureVaultCurrent(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      background: false,
+      configPath,
+    });
     expect(result.errors.filter((e) => e.startsWith("dream-owner"))).toEqual([]);
     expect(ownerDevice()).toBe("dev-b");
   });

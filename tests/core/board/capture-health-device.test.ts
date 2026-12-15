@@ -35,6 +35,9 @@ import { agentCapture, capture, captured } from "./fixtures/capture.ts";
 import { MARKER, seedSessions } from "./fixtures/capture-health.ts";
 import { writeSource } from "./fixtures/projection.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 const restores: Array<() => void> = [];
 let env: StoreEnv | undefined;
@@ -81,6 +84,9 @@ function setup(prefix: string, isSwitched: boolean, ago: number): StoreEnv {
 /** The capture-silent findings of a doctor pass on the vault of `e`. */
 const silentFindings = (e: StoreEnv) => {
   const result = runDoctor(e.vault, {
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    readIndexStamp: attestationIndexStamp,
     env: process.env,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     configPath: e.configPath,

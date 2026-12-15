@@ -26,6 +26,8 @@ import {
 } from "../../core/brain/dream-trigger/status.ts";
 import { CliError, parseFlags } from "../argparse.ts";
 import { sortedReplacer } from "../helpers.ts";
+import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../core/platform-dirs.ts";
 
 export const DREAM_STATUS_USAGE =
   "usage: o2b dream status [--vault <path>] [--config <file>] [--json]";
@@ -41,8 +43,16 @@ export function cmdStatus(argv: ReadonlyArray<string>): number {
   const configOpt = configPath !== undefined ? { configPath } : {};
   const vault = (flags["vault"] as string | undefined) ?? resolveVault(configPath);
   const day = dreamDayStatus(vault, configOpt);
-  const queue = queueStatus(vault, configOpt);
-  const waiting = waitingByOperation(queue, configOpt);
+  const queue = queueStatus(vault, {
+    ...configOpt,
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+  });
+  const waiting = waitingByOperation(queue, {
+    ...configOpt,
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+  });
   const replay = replayStatus(vault, { ...configOpt, queue });
   if (flags["json"] === true) {
     process.stdout.write(

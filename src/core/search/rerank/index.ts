@@ -36,6 +36,7 @@ import {
 } from "./failure.ts";
 import { classifyRerankSunset, rerankSunsetHasPassed } from "./sunset.ts";
 import type { EmbeddingSunsetSurvey } from "../embeddings/sunset.ts";
+import type { OwnerProtection } from "../../brain/secrets/owner-protection.ts";
 
 /** Fixed-precision so the reason string is stable for a given score. */
 function fmtScore(x: number): string {
@@ -64,6 +65,7 @@ export interface RerankErrorEvent extends RerankTelemetryBase {
 export type RerankTelemetryEvent = RerankAppliedEvent | RerankErrorEvent;
 
 export interface ApplyCrossEncoderRerankOptions {
+  readonly protectToOwner: OwnerProtection;
   /** Inject a provider (tests / alternate backends). Defaults to the HTTP one. */
   readonly provider?: RerankProvider;
   /** Environment map for env-key resolution; defaults to `process.env`. */
@@ -181,7 +183,7 @@ export async function applyCrossEncoderRerank(
   results: ReadonlyArray<BrainSearchResult>,
   query: string,
   config: ResolvedRerankConfig,
-  opts: ApplyCrossEncoderRerankOptions = {},
+  opts: ApplyCrossEncoderRerankOptions,
 ): Promise<ReadonlyArray<BrainSearchResult>> {
   // Invariant 1: disabled -> zero-cost no-op, byte-identical input.
   if (!config.enabled) return results;
@@ -198,6 +200,7 @@ export async function applyCrossEncoderRerank(
     const { applyDecisionModelRerank } =
       require("./decision-model.ts") as typeof import("./decision-model.ts");
     return applyDecisionModelRerank(results, query, config, {
+      protectToOwner: opts.protectToOwner,
       ...(opts.resolveVisibility !== undefined
         ? { resolveVisibility: opts.resolveVisibility }
         : {}),
@@ -235,7 +238,7 @@ export async function applyCrossEncoderRerank(
           model: config.model,
           envKey: config.envKey,
           apiKey: config.apiKey,
-          env: opts.env,
+          ...(opts.env !== undefined ? { env: opts.env } : {}),
           ...(config.allowInsecureHttp === true ? { allowInsecureHttp: true } : {}),
         },
         "search_rerank",

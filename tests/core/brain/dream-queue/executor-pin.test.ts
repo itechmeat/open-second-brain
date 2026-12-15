@@ -39,6 +39,8 @@ import { produceTopicQuestions } from "../../../../src/core/topics/decide-produc
 import { openDreamExecutor } from "../../../../src/mcp/dream-executor.ts";
 import { FakeDecisionProvider } from "../../../helpers/fake-decision-provider.ts";
 import { closedFixture, type ClosedFixture } from "../../topics/fixtures/closed-fixture.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 
 const SEVEN = [
   "topic-route",
@@ -171,6 +173,8 @@ function served(): Record<string, { question: unknown; shape: unknown; options: 
 async function decided(env: Record<string, string | undefined>): Promise<string[] | string> {
   const provider = new FakeDecisionProvider({ answer: () => ({ invalid: true }) });
   const result = await runDecisionExecutor(f.queue, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
     until: Number.POSITIVE_INFINITY,
     clock: f.still,
     configPath: f.configPath,
@@ -183,7 +187,7 @@ async function decided(env: Record<string, string | undefined>): Promise<string[
 
 /** The seven, as `agentOperations` offers them under `env`. */
 function offered(env: Record<string, string | undefined>): string[] {
-  return agentOperations(f.configPath, env).filter((op) =>
+  return agentOperations(f.configPath, env, restrictToOwner, processDirsEnv()).filter((op) =>
     (SEVEN as readonly string[]).includes(op),
   );
 }
@@ -191,6 +195,8 @@ function offered(env: Record<string, string | undefined>): string[] {
 /** The status view of the seven under `env`: use, reasons and executor per operation. */
 function viewed(env: Record<string, string | undefined>): Record<string, unknown> {
   const groups = waitingByOperation(queueStatusAt(f.m.root("dev-a"), { now: f.still() }), {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
     configPath: f.configPath,
     env,
     now: f.still(),
@@ -204,7 +210,12 @@ function viewed(env: Record<string, string | undefined>): Record<string, unknown
           use: g.use,
           count: g.count,
           reasons: g.reasons,
-          executor: executorFor(g.operation, { configPath: f.configPath, env }),
+          executor: executorFor(g.operation, {
+            platformDirsEnv: processDirsEnv(),
+            protectToOwner: restrictToOwner,
+            configPath: f.configPath,
+            env,
+          }),
         },
       ]),
   );

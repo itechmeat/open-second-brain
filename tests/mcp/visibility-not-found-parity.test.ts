@@ -38,6 +38,7 @@ import { BRAIN_TOOLS } from "../../src/mcp/brain-tools.ts";
 import { listRecallTelemetry } from "../../src/core/brain/recall-telemetry.ts";
 import type { ServerContext, ToolDefinition } from "../../src/mcp/tool-contract.ts";
 import { pinHome, tempDirs } from "../helpers/temp-dir.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 const mkTemp = tempDirs();
 
@@ -220,7 +221,13 @@ describe("brain_query mode=preference", () => {
   const brainQuery = (): ToolDefinition => BRAIN_TOOLS.find((t) => t.name === "brain_query")!;
 
   const ask = async (preference: string, reach: TransportReach): Promise<string> => {
-    const ctx: ServerContext = { vault, reach, configPath: null, repoRoot: null };
+    const ctx: ServerContext = {
+      protectToOwner: restrictToOwner,
+      vault,
+      reach,
+      configPath: null,
+      repoRoot: null,
+    };
     try {
       await brainQuery().handler(ctx, { preference });
       return "returned";
@@ -249,6 +256,7 @@ describe("brain_query mode=preference", () => {
     // is a count oracle reached through a second tool. The `since` branch
     // recounted after filtering; the topic branch did not.
     const ctx: ServerContext = {
+      protectToOwner: restrictToOwner,
       vault,
       reach: TRANSPORT_REACH.remote,
       configPath: null,
@@ -266,7 +274,13 @@ describe("brain_query mode=preference", () => {
 
   test("that topic really does have a row to withhold, so the count above is not trivially equal", async () => {
     const rows = async (reach: TransportReach): Promise<number> => {
-      const ctx: ServerContext = { vault, reach, configPath: null, repoRoot: null };
+      const ctx: ServerContext = {
+        protectToOwner: restrictToOwner,
+        vault,
+        reach,
+        configPath: null,
+        repoRoot: null,
+      };
       const out = (await brainQuery().handler(ctx, { topic: SHARED_TOPIC })) as {
         signals: unknown[];
         all_log_events: unknown[];

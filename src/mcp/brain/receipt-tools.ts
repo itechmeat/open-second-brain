@@ -43,6 +43,8 @@ import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { COUNT_GUARD_WIRE_CODE } from "../tool-error-codes.ts";
 import { contextReach, type ServerContext, type ToolDefinition } from "../tool-contract.ts";
 import { readCountGuardArgs } from "./shared.ts";
+import { refuseDocumentDeny } from "../../core/brain/write-disposition.ts";
+import { withDestructiveSnapshot } from "../../core/brain/snapshot-gate.ts";
 
 /** Read and bound the age-threshold argument. */
 function readOlderThanDays(args: Record<string, unknown>): number {
@@ -156,6 +158,9 @@ async function toolBrainReceipts(
         via: "config",
       },
       configPath: ctx.configPath ?? undefined,
+      resolveAgent: () => resolveAgentName(ctx.configPath ?? undefined),
+      refuseDocumentDeny,
+      withDestructiveSnapshot,
     });
     return compactView(result);
   } catch (err) {

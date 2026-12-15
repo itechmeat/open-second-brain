@@ -91,6 +91,7 @@ const DIRECT_STORE_READERS: Readonly<Record<string, string>> = Object.freeze({
     "complement the two recorded sets fold against.",
   "src/core/brain/context-pack-outcome.ts": "reads `context_pack_outcome` for the outcome ledger.",
   "src/core/brain/context-receipts.ts": "reads `context_receipt` for list, summary and show.",
+  "src/core/brain/continuity/telemetry-facts.ts": "reads `recall_telemetry` for list and summary.",
   "src/core/brain/continuity/promote-host-memory.ts":
     "counts the `private` `host_memory_write` rows the read-model drops, so the " +
     "promote report states how many records it did not see instead of silently " +
@@ -131,7 +132,6 @@ const DIRECT_STORE_READERS: Readonly<Record<string, string>> = Object.freeze({
     "reads `post_compact_audit` for the append-time dedupe-key lookup.",
   "src/core/brain/pre-compact-extract.ts":
     "reads `pre_compact_extract` for the append-time dedupe-key lookup.",
-  "src/core/brain/recall-telemetry.ts": "reads `recall_telemetry` for list and summary.",
   "src/core/brain/recent-turns.ts": "reads `recent_turn` for the sequence counter and the window.",
   "src/core/brain/session-recall.ts":
     "reads the WHOLE store for `session_turn` / `session_summary_node`, plus a " +

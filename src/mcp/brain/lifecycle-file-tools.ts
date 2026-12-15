@@ -60,6 +60,8 @@ import { coerceBoolOptional, coerceStr, unknownOperationError } from "../coerce.
 import { coerceNonNegativeInteger, readCountGuardArgs } from "./shared.ts";
 import { readableAtContextReach, readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { cursorOffsetArg, CURSOR_SCHEMA } from "./pagination.ts";
+import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../core/platform-dirs.ts";
 
 const TOOL = "brain_note_lifecycle";
 
@@ -212,6 +214,8 @@ async function toolBrainNoteLifecycle(
         );
       }
       const res = await folderLifecycle(ctx.vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         action,
         path,
         ...(to !== undefined ? { to } : {}),
@@ -228,6 +232,8 @@ async function toolBrainNoteLifecycle(
       return renderFolderResult(res);
     }
     const res = await noteLifecycle(ctx.vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action,
       path,
       ...(to !== undefined ? { to } : {}),
@@ -391,6 +397,8 @@ async function toolBrainScaffoldStub(
     // the walk (null when exhausted).
     const readable = readableAtContextReachOrUndefined(ctx);
     const scan = await listDanglingTargets(ctx.vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       limit: Number.MAX_SAFE_INTEGER,
       ownerScope: gatedOwnerScopeView(ctx.vault, ctx.agentName).scope,
       ...(readable !== undefined ? { readable } : {}),

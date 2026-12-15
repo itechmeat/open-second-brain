@@ -11,6 +11,8 @@
 import { TRANSPORT_REACH, type TransportReach } from "../../graph/transport-reach.ts";
 import { resolveSearchConfig } from "../index.ts";
 import { brainChanges, type BrainChanges } from "./changes.ts";
+import type { OwnerProtection } from "../../brain/secrets/owner-protection.ts";
+import type { PlatformDirsEnv } from "../../paths/index.ts";
 
 /** The reason a probe below local reach names. */
 export const CHANGES_REACH_REASON = "reach" as const;
@@ -25,6 +27,8 @@ export interface BrainChangesRefusal {
 export type BrainChangesView = (BrainChanges & { readonly measured: true }) | BrainChangesRefusal;
 
 export interface BuildBrainChangesOptions {
+  readonly protectToOwner: OwnerProtection;
+  readonly platformDirsEnv: PlatformDirsEnv;
   /** The vault, or `null` with none: the index is then keyed by the store id (D14). */
   readonly vault: string | null;
   readonly reach: TransportReach;
@@ -45,6 +49,8 @@ export async function buildBrainChanges(opts: BuildBrainChangesOptions): Promise
   const config = resolveSearchConfig({
     vault: opts.vault,
     ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
+    protectToOwner: opts.protectToOwner,
+    platformDirsEnv: opts.platformDirsEnv,
   });
   const changes = await brainChanges(config, {
     ...(opts.since !== undefined ? { since: opts.since } : {}),

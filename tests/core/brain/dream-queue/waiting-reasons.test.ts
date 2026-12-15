@@ -30,6 +30,8 @@ import { recordDreamAgentVerification } from "../../../../src/core/brain/dream-q
 import { FakeDecisionProvider } from "../../../helpers/fake-decision-provider.ts";
 import { closedFixture, type ClosedFixture } from "../../topics/fixtures/closed-fixture.ts";
 import { ask } from "../../topics/fixtures/closed-run.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 
 let f: ClosedFixture;
 
@@ -46,6 +48,8 @@ afterEach(() => {
 function groups(uses: string | null) {
   const status = queueStatusAt(f.m.root("dev-a"), { now: f.still() });
   return waitingByOperation(status, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
     configPath: f.configPath,
     env: uses === null ? {} : f.env(uses),
     now: f.still(),
@@ -146,7 +150,7 @@ function facts(uses: string, extra: Record<string, string> = {}) {
   const saved = { ...process.env };
   Object.assign(process.env, f.env(uses), extra);
   try {
-    return readQueueFacts(null, f.configPath, f.still()).facts!;
+    return readQueueFacts(null, f.configPath, f.still(), restrictToOwner, processDirsEnv()).facts!;
   } finally {
     for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k];
     Object.assign(process.env, saved);

@@ -24,6 +24,8 @@ import {
 import { SearchError } from "../../../src/core/search/types.ts";
 import { SecretReferenceError } from "../../../src/core/secret-ref.ts";
 import { fakeCredential } from "../../helpers/fake-credentials.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 const NIM_KEY = fakeCredential("secret-", "123");
 
@@ -96,7 +98,12 @@ test("removing an absent profile reports removed:false", () => {
 
 test("expandRegisteredProvider resolves to openai-compat with the env key", () => {
   const registry = addProviderProfile(vault, nim);
-  const expanded = expandRegisteredProvider("nvidia-nim", registry, { NIM_API_KEY: NIM_KEY });
+  const expanded = expandRegisteredProvider(
+    "nvidia-nim",
+    registry,
+    { NIM_API_KEY: NIM_KEY },
+    { protectToOwner: restrictToOwner },
+  );
   expect(expanded).toEqual({
     provider: "openai-compat",
     baseUrl: nim.baseUrl,
@@ -108,7 +115,12 @@ test("expandRegisteredProvider resolves to openai-compat with the env key", () =
 
 test("expandRegisteredProvider yields a null apiKey when the env var is unset", () => {
   const registry = addProviderProfile(vault, nim);
-  const expanded = expandRegisteredProvider("nvidia-nim", registry, {});
+  const expanded = expandRegisteredProvider(
+    "nvidia-nim",
+    registry,
+    {},
+    { protectToOwner: restrictToOwner },
+  );
   expect(expanded?.apiKey).toBeNull();
   expect(expanded?.apiKeys).toEqual([]);
 });
@@ -119,10 +131,15 @@ test("a profile envKey may be an ordered probe list; the first present key wins"
     envKey: ["NIM_PRIMARY", "NIM_SECONDARY", "NIM_TERTIARY"],
   });
   // primary unset, secondary + tertiary set -> secondary wins, tertiary is the fallback.
-  const expanded = expandRegisteredProvider("nvidia-nim", registry, {
-    NIM_SECONDARY: "key-b",
-    NIM_TERTIARY: "key-c",
-  });
+  const expanded = expandRegisteredProvider(
+    "nvidia-nim",
+    registry,
+    {
+      NIM_SECONDARY: "key-b",
+      NIM_TERTIARY: "key-c",
+    },
+    { protectToOwner: restrictToOwner },
+  );
   expect(expanded?.apiKey).toBe("key-b");
   expect(expanded?.apiKeys).toEqual(["key-b", "key-c"]);
 });
@@ -139,7 +156,9 @@ test("an empty probe list is rejected", () => {
 });
 
 test("expandRegisteredProvider returns null for an unknown name", () => {
-  expect(expandRegisteredProvider("missing", [], {})).toBeNull();
+  expect(
+    expandRegisteredProvider("missing", [], {}, { protectToOwner: restrictToOwner }),
+  ).toBeNull();
 });
 
 test("a malformed registry file degrades to empty, never throws", () => {
@@ -168,7 +187,11 @@ const PROBE_NOW = new Date("2026-06-05T10:00:00Z");
 const probeProfile = { ...nim, envKey: "embed_key" };
 
 function storeProbeKey(name = "embed_key"): void {
-  setSecret(vault, { name, value: STORED_PROBE_KEY, agent: "tester", now: PROBE_NOW });
+  setSecret(
+    vault,
+    { name, value: STORED_PROBE_KEY, agent: "tester", now: PROBE_NOW },
+    restrictToOwner,
+  );
 }
 
 /** A machine config selecting `provider`, so the resolver expands the registry. */
@@ -193,6 +216,7 @@ test("a store-held probe name answers ahead of the environment", () => {
   storeProbeKey();
   withEnvKey("embed_key", ENV_PROBE_KEY, () => {
     const expanded = expandRegisteredProvider("nvidia-nim", [probeProfile], process.env, {
+      protectToOwner: restrictToOwner,
       secretsVault: vault,
     });
     expect(expanded?.apiKey).toBe(STORED_PROBE_KEY);
@@ -206,15 +230,18 @@ test("a probe entry written as a reference resolves through the store", () => {
     "nvidia-nim",
     [{ ...nim, envKey: EMBED_KEY_REF }],
     {},
-    { secretsVault: vault },
+    { protectToOwner: restrictToOwner, secretsVault: vault },
   );
   expect(expanded?.apiKey).toBe(STORED_PROBE_KEY);
 });
 
 test("plain env probing is byte-identical with and without a custody vault", () => {
   withEnvKey("embed_key", ENV_PROBE_KEY, () => {
-    const plain = expandRegisteredProvider("nvidia-nim", [probeProfile], process.env);
+    const plain = expandRegisteredProvider("nvidia-nim", [probeProfile], process.env, {
+      protectToOwner: restrictToOwner,
+    });
     const routed = expandRegisteredProvider("nvidia-nim", [probeProfile], process.env, {
+      protectToOwner: restrictToOwner,
       secretsVault: vault,
     });
     expect(routed).toEqual(plain);
@@ -228,7 +255,7 @@ test("an unresolvable reference probe surfaces the named resolver error", () => 
       "nvidia-nim",
       [{ ...nim, envKey: ABSENT_EMBED_REF }],
       {},
-      { secretsVault: vault },
+      { protectToOwner: restrictToOwner, secretsVault: vault },
     ),
   ).toThrow(SecretReferenceError);
 });
@@ -237,7 +264,10 @@ test("resolution through the probe does not mutate the custody store", () => {
   storeProbeKey();
   const storePath = join(vault, ".open-second-brain", "secrets", "secrets.json");
   const before = readFileSync(storePath, "utf8");
-  expandRegisteredProvider("nvidia-nim", [probeProfile], process.env, { secretsVault: vault });
+  expandRegisteredProvider("nvidia-nim", [probeProfile], process.env, {
+    protectToOwner: restrictToOwner,
+    secretsVault: vault,
+  });
   expect(readFileSync(storePath, "utf8")).toBe(before);
 });
 
@@ -256,7 +286,12 @@ describe("resolveSearchConfig probes a registered provider through the store", (
     // just the resolution claim: the store answers ahead of the
     // environment through the full config resolution too.
     withEnvKey("embed_key", ENV_PROBE_KEY, () => {
-      const cfg = resolveSearchConfig({ vault, configPath: configWithProvider("nvidia-nim") });
+      const cfg = resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault,
+        configPath: configWithProvider("nvidia-nim"),
+      });
       expect(cfg.semantic.provider).toBe("openai-compat");
       expect(cfg.semantic.apiKey).toBe(STORED_PROBE_KEY);
       expect(cfg.semantic.apiKeys).toEqual([STORED_PROBE_KEY]);
@@ -266,14 +301,24 @@ describe("resolveSearchConfig probes a registered provider through the store", (
   test("a reference-shaped envKey resolves through the full config resolution", () => {
     addProviderProfile(vault, { ...probeProfile, envKey: EMBED_KEY_REF });
     storeProbeKey();
-    const cfg = resolveSearchConfig({ vault, configPath: configWithProvider("nvidia-nim") });
+    const cfg = resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath: configWithProvider("nvidia-nim"),
+    });
     expect(cfg.semantic.apiKey).toBe(STORED_PROBE_KEY);
   });
 
   test("a plain env key resolves identically through the vault-joined probe", () => {
     addProviderProfile(vault, probeProfile);
     withEnvKey("embed_key", ENV_PROBE_KEY, () => {
-      const cfg = resolveSearchConfig({ vault, configPath: configWithProvider("nvidia-nim") });
+      const cfg = resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault,
+        configPath: configWithProvider("nvidia-nim"),
+      });
       expect(cfg.semantic.apiKey).toBe(ENV_PROBE_KEY);
     });
   });
@@ -285,12 +330,17 @@ describe("resolveSearchConfig probes a registered provider through the store", (
     // (fix the provider name) pointing the wrong way.
     addProviderProfile(vault, probeProfile);
     storeProbeKey();
-    const kp = join(secretsDir(vault), "keyfile");
-    wrapKeyfile(kp, LOCK_PASSPHRASE, loadOrCreateKey(kp));
+    const kp = join(secretsDir(vault, restrictToOwner), "keyfile");
+    wrapKeyfile(kp, LOCK_PASSPHRASE, loadOrCreateKey(kp, restrictToOwner), restrictToOwner);
     clearHeldKey(kp);
     try {
       expect(() =>
-        resolveSearchConfig({ vault, configPath: configWithProvider("nvidia-nim") }),
+        resolveSearchConfig({
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          vault,
+          configPath: configWithProvider("nvidia-nim"),
+        }),
       ).toThrow(SecretStoreLockedError);
     } finally {
       clearHeldKey(kp);
@@ -300,7 +350,12 @@ describe("resolveSearchConfig probes a registered provider through the store", (
   test("a malformed reference probe surfaces the named reference error through the full resolution", () => {
     addProviderProfile(vault, { ...probeProfile, envKey: SPACED_EMBED_REF });
     expect(() =>
-      resolveSearchConfig({ vault, configPath: configWithProvider("nvidia-nim") }),
+      resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault,
+        configPath: configWithProvider("nvidia-nim"),
+      }),
     ).toThrow(SecretReferenceError);
   });
 
@@ -311,9 +366,14 @@ describe("resolveSearchConfig probes a registered provider through the store", (
     // unregistered, with the remedy pointing the wrong way.
     addProviderProfile(vault, probeProfile);
     storeProbeKey();
-    rmSync(join(secretsDir(vault), "keyfile"));
+    rmSync(join(secretsDir(vault, restrictToOwner), "keyfile"));
     expect(() =>
-      resolveSearchConfig({ vault, configPath: configWithProvider("nvidia-nim") }),
+      resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault,
+        configPath: configWithProvider("nvidia-nim"),
+      }),
     ).toThrow(SecretStoreKeyfileMissingError);
   });
 
@@ -323,6 +383,8 @@ describe("resolveSearchConfig probes a registered provider through the store", (
     // probe beside it resolved.
     storeProbeKey();
     const cfg = resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       vault,
       configPath: configWithProvider(
         "openai-compat",
@@ -338,6 +400,8 @@ describe("resolveSearchConfig probes a registered provider through the store", (
     storeProbeKey();
     withEnvKey("rerank_key_var", EMBED_KEY_REF, () => {
       const cfg = resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
         vault,
         configPath: configWithProvider(
           "openai-compat",
@@ -352,6 +416,8 @@ describe("resolveSearchConfig probes a registered provider through the store", (
   test("a plain explicit and rerank key pass through byte-identically", () => {
     withEnvKey("rerank_key_var", ENV_PROBE_KEY, () => {
       const cfg = resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
         vault,
         configPath: configWithProvider(
           "openai-compat",

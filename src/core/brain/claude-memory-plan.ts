@@ -1,26 +1,11 @@
-export type PlanAction = "CREATE" | "UPDATE" | "RECREATE" | "SKIP_UNCHANGED" | "CONFLICT";
+/**
+ * The plan vocabulary and planner live in `core/paths/host-memory-facts.ts` (cut-remaining-cycles group 2); this file keeps its exports by
+ * name so its importers are unchanged.
+ */
 
-export interface PlanActionInput {
-  readonly basename: string;
-  readonly prefId: string;
-  readonly sha256: string;
-  readonly inManifest: { sha256: string } | null;
-  readonly prefExists: boolean;
-}
-
-export interface PlannedFile {
-  readonly basename: string;
-  readonly prefId: string;
-  readonly action: PlanAction;
-}
-
-export function planAction(input: PlanActionInput): PlannedFile {
-  const { basename, prefId, sha256, inManifest, prefExists } = input;
-  if (inManifest === null) {
-    return { basename, prefId, action: prefExists ? "CONFLICT" : "CREATE" };
-  }
-  if (inManifest.sha256 === sha256) {
-    return { basename, prefId, action: prefExists ? "SKIP_UNCHANGED" : "RECREATE" };
-  }
-  return { basename, prefId, action: prefExists ? "UPDATE" : "CREATE" };
-}
+export {
+  type PlanAction,
+  type PlanActionInput,
+  type PlannedFile,
+  planAction,
+} from "../paths/index.ts";

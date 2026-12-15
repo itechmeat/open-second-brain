@@ -64,6 +64,11 @@ import {
   toolBrainWrites,
 } from "./query-writes-tools.ts";
 import { toolBrainUnlinkedMentions } from "./query-unlinked-tools.ts";
+import { readAllLogEntries } from "../../core/brain/query.ts";
+import { memoryFolderPages } from "../../core/brain/memory-pages.ts";
+import { parseSignalPage } from "../../core/brain/signal.ts";
+import { parsePreferenceMeta, parseRetiredMeta } from "../../core/brain/preference.ts";
+import { preferenceOwner } from "../../core/brain/owner-scoped-facts.ts";
 
 // ----- delivery shaping (delivery-trust, lane A) ----------------------------
 //
@@ -325,18 +330,29 @@ async function toolBrainAgentQuery(
   // Cursor paging is cut at this layer: the core query slices from the
   // first match, so the full matched set is fetched (the collection pass
   // already reads every page) and one offset window is taken here.
-  const full = queryAgentSources(ctx.vault, {
-    agents: coerceStrList(args, "agents"),
-    ...(topic !== null ? { topic } : {}),
-    ...(query !== null ? { query } : {}),
-    ...(kind !== null ? { kind } : {}),
-    ...(ownerScope !== undefined ? { ownerScope } : {}),
-    // A note contribution echoes the write event's body, which carries
-    // the page's digest and size: a page the caller may not read at its
-    // reach is withheld exactly as an absent one.
-    view: reachView(ctx.vault, contextReach(ctx)),
-    limit: Number.MAX_SAFE_INTEGER,
-  });
+  const full = queryAgentSources(
+    ctx.vault,
+    {
+      readAllLogEntries,
+      memoryFolderPages,
+      parseSignalPage,
+      parsePreferenceMeta,
+      parseRetiredMeta,
+      preferenceOwner,
+    },
+    {
+      agents: coerceStrList(args, "agents"),
+      ...(topic !== null ? { topic } : {}),
+      ...(query !== null ? { query } : {}),
+      ...(kind !== null ? { kind } : {}),
+      ...(ownerScope !== undefined ? { ownerScope } : {}),
+      // A note contribution echoes the write event's body, which carries
+      // the page's digest and size: a page the caller may not read at its
+      // reach is withheld exactly as an absent one.
+      view: reachView(ctx.vault, contextReach(ctx)),
+      limit: Number.MAX_SAFE_INTEGER,
+    },
+  );
   const page = pageSlice(full.contributions, offset, limit);
   // Delivery shaping (delivery-trust, lane A): the note-write bodies and
   // the principle echoes ride the request's one binding; log rows pass

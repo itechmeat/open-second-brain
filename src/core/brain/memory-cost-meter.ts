@@ -29,8 +29,12 @@
  */
 
 import { listContinuityRecords } from "./continuity/store.ts";
-import { HOST_MEMORY_WRITE_KIND } from "./host-memory-write.ts";
-import { summarizeRecallTelemetry, type RecallTelemetryMode } from "./recall-telemetry.ts";
+import { HOST_MEMORY_WRITE_KIND } from "../paths/index.ts";
+import {
+  type RecallTelemetryMode,
+  listRecallTelemetry,
+  summarizeRecallTelemetryRecords,
+} from "./continuity/telemetry-facts.ts";
 import { logDayReader } from "./log-days.ts";
 import { withoutPrivateEntries } from "./log-events-at-reach.ts";
 
@@ -182,7 +186,7 @@ export function computeMemoryCostMeter(
     ...filter,
     withholdsPrivate: options.withholdsPrivate === true,
   });
-  const readSummary = summarizeRecallTelemetry(vault, filter);
+  const readSummary = summarizeRecallTelemetryRecords(listRecallTelemetry(vault, filter));
   const reads = { total: readSummary.total, by_mode: readSummary.by_mode };
 
   const weights = resolveWeights(options.weights);

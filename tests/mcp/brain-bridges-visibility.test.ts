@@ -31,6 +31,8 @@ import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/trans
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/graph/visibility.ts";
 import { BRAIN_TOOLS } from "../../src/mcp/brain-tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 const RESERVED = "beta-deploy.md";
 const OPEN = "alpha-deploy.md";
@@ -63,7 +65,15 @@ beforeEach(async () => {
     join(vault, RESERVED),
     `---\nvisibility: [${REMOTE_DENY_VISIBILITY_TOKEN}]\n---\n\n# Deployment safety checklist\n\nCanary release first: one production instance, watch error rates, expand deployment gradually, roll back the release on regression.\n`,
   );
-  await indexVault(resolveSearchConfig({ vault, configPath }), { embeddings: true });
+  await indexVault(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath,
+    }),
+    { embeddings: true },
+  );
 });
 
 afterEach(() => {
@@ -73,7 +83,13 @@ afterEach(() => {
 
 async function discover(reach: TransportReach): Promise<string> {
   const tool = BRAIN_TOOLS.find((t) => t.name === "brain_bridges")!;
-  const ctx: ServerContext = { vault, reach, configPath, repoRoot: null };
+  const ctx: ServerContext = {
+    protectToOwner: restrictToOwner,
+    vault,
+    reach,
+    configPath,
+    repoRoot: null,
+  };
   return JSON.stringify(await tool.handler(ctx, { operation: "discover", min_similarity: 0.5 }));
 }
 
@@ -123,7 +139,13 @@ describe("brain_bridges list reads the artifact discover wrote", () => {
       { now: new Date("2026-06-04T12:00:00Z") },
     );
     const tool = BRAIN_TOOLS.find((t) => t.name === "brain_bridges")!;
-    const ctx: ServerContext = { vault, reach: TRANSPORT_REACH.local, configPath, repoRoot: null };
+    const ctx: ServerContext = {
+      protectToOwner: restrictToOwner,
+      vault,
+      reach: TRANSPORT_REACH.local,
+      configPath,
+      repoRoot: null,
+    };
     const out = (await tool.handler(ctx, { operation: "list" })) as Record<string, unknown>;
     expect(out["exists"]).toBe(true);
     expect(out["proposals"]).toBe(1);
@@ -143,12 +165,25 @@ describe("brain_clusters operation=run", () => {
         name === RESERVED ? `---\nvisibility: [${REMOTE_DENY_VISIBILITY_TOKEN}]\n---\n\n` : "";
       writeFileSync(join(vault, `${name}.md`), `${frontmatter}# ${name}\n\nSee ${others}.\n`);
     }
-    await indexVault(resolveSearchConfig({ vault, configPath }));
+    await indexVault(
+      resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault,
+        configPath,
+      }),
+    );
   }
 
   async function clusters(reach: TransportReach): Promise<Record<string, unknown>> {
     const tool = BRAIN_TOOLS.find((t) => t.name === "brain_clusters")!;
-    const ctx: ServerContext = { vault, reach, configPath, repoRoot: null };
+    const ctx: ServerContext = {
+      protectToOwner: restrictToOwner,
+      vault,
+      reach,
+      configPath,
+      repoRoot: null,
+    };
     return (await tool.handler(ctx, { operation: "run", batch_size: 1 })) as Record<
       string,
       unknown
@@ -201,7 +236,15 @@ describe("brain_bridges under integrity.owner_scope_delivery: fail", () => {
     for (const name of [OWNED_A, OWNED_B]) {
       writeFileSync(join(vault, name), `---\nowner: ${OWNER_A}\n---\n\n# ${name}\n\n${body}\n`);
     }
-    await indexVault(resolveSearchConfig({ vault, configPath }), { embeddings: true });
+    await indexVault(
+      resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault,
+        configPath,
+      }),
+      { embeddings: true },
+    );
   }
 
   function setGateFail(): void {
@@ -212,7 +255,7 @@ describe("brain_bridges under integrity.owner_scope_delivery: fail", () => {
   }
 
   function ctxFor(reach: TransportReach, agentName?: string): ServerContext {
-    return { vault, reach, configPath, repoRoot: null, agentName };
+    return { protectToOwner: restrictToOwner, vault, reach, configPath, repoRoot: null, agentName };
   }
 
   function bridgesTool() {
@@ -289,7 +332,15 @@ describe("brain_bridges under integrity.owner_scope_delivery: fail", () => {
         `---\nowner: ${CALLER}\n---\n\n# ${name}\n\n${sharedBody}\n`,
       );
     }
-    await indexVault(resolveSearchConfig({ vault, configPath }), { embeddings: true });
+    await indexVault(
+      resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault,
+        configPath,
+      }),
+      { embeddings: true },
+    );
     setGateFail();
     await bridges.handler(ctxFor(TRANSPORT_REACH.local, OWNER_A), {
       operation: "discover",

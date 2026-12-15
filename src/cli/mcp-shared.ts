@@ -29,6 +29,8 @@ import { fileURLToPath } from "node:url";
 import { defaultConfigPath, resolveMcpSharedIdleExitS } from "../core/config.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../core/version.ts";
 import { parseFlags } from "./argparse.ts";
+import { restrictToOwner } from "../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../core/platform-dirs.ts";
 
 export { privateFolder };
 
@@ -210,7 +212,12 @@ export async function runSharedProcess(
             const vault = launch.vault;
             await import("../core/maintenance/ensure-current.ts")
               .then((maintenance) =>
-                maintenance.ensureVaultCurrent(vault, { background: true, configPath }),
+                maintenance.ensureVaultCurrent(vault, {
+                  platformDirsEnv: processDirsEnv(),
+                  protectToOwner: restrictToOwner,
+                  background: true,
+                  configPath,
+                }),
               )
               .catch(() => {
                 // best-effort, as on a process of its own

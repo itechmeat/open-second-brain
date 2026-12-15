@@ -17,6 +17,8 @@ import { resolveSearchConfig } from "../../src/core/search/index.ts";
 import { SEARCH_TOOLS } from "../../src/mcp/search-tools.ts";
 import { MCPError } from "../../src/mcp/protocol.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 let vault: string;
 let configHome: string;
@@ -34,8 +36,15 @@ beforeEach(async () => {
     join(vault, "Brain", "notes", "auth-decision.md"),
     "# Auth decision\n\nWe refactored auth-token.ts to rotate keys hourly.\n",
   );
-  await indexVault(resolveSearchConfig({ vault, configPath }));
-  ctx = { vault, configPath, repoRoot: null };
+  await indexVault(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath,
+    }),
+  );
+  ctx = { protectToOwner: restrictToOwner, vault, configPath, repoRoot: null };
 });
 
 afterEach(() => {

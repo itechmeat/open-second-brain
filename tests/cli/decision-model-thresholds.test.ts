@@ -25,6 +25,9 @@ import {
 import { emitDecisionModelCall } from "../../src/core/decision-model/record.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { REPORT_READS } from "../helpers/report-reads.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -409,6 +412,8 @@ describe("o2b decision-model thresholds fit", () => {
 describe("shadow messaging", () => {
   test("check names the model without stored thresholds and the tuning command", async () => {
     const report = await buildDecisionModelCheck({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       config: {
         decision_model_enabled: "true",
         decision_model_provider: "compatible",
@@ -448,6 +453,8 @@ describe("shadow messaging", () => {
     );
     expect(set.returncode).toBe(0);
     const report = await buildDecisionModelCheck({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       config: {
         decision_model_enabled: "true",
         decision_model_provider: "compatible",
@@ -467,6 +474,8 @@ describe("shadow messaging", () => {
     // Another model on the same preset is still shadow: the key is the
     // model id, never the provider preset.
     const other = await buildDecisionModelCheck({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       config: {
         decision_model_enabled: "true",
         decision_model_provider: "compatible",
@@ -496,6 +505,7 @@ describe("shadow messaging", () => {
       outcome: "ok",
     });
     const report = buildDecisionModelReport(vault, {
+      reads: REPORT_READS,
       config: {
         status: "active",
         errors: [],

@@ -41,6 +41,9 @@ import {
   usageError,
   requireBrainVaultFor,
 } from "../helpers.ts";
+import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../core/search/attestation-index-stamp.ts";
 
 /**
  * One reported issue, machine-readable: the record the doctor produced
@@ -143,7 +146,12 @@ const EMPTY_ARCHIVE_SECTION: ArchiveSection = Object.freeze({
  */
 function doctorDbPath(vault: string | null, config: string | null): string | undefined {
   try {
-    return resolveSearchConfig({ vault, configPath: config ?? undefined }).dbPath;
+    return resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath: config ?? undefined,
+    }).dbPath;
   } catch (err) {
     if (err instanceof VaultUnexaminableError) return undefined;
     throw err;
@@ -237,11 +245,19 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
           );
         } else {
           const preview = applyRepair(requireBrainVaultFor(verbContext, "doctor --repair"), {
+            platformDirsEnv: processDirsEnv(),
+            protectToOwner: restrictToOwner,
+            readIndexStamp: attestationIndexStamp,
             env: process.env,
             dryRun: true,
             agent: resolveBrainAgent(flags, config),
             configPath: config ?? defaultConfigPath(),
-            dbPath: resolveSearchConfig({ vault, configPath: config ?? undefined }).dbPath,
+            dbPath: resolveSearchConfig({
+              protectToOwner: restrictToOwner,
+              platformDirsEnv: processDirsEnv(),
+              vault,
+              configPath: config ?? undefined,
+            }).dbPath,
           });
           // M6: nothing to fix, nothing to approve - a prompt over an
           // empty preview asks consent for a no-op. Skip straight to the
@@ -263,11 +279,19 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
         }
       }
       const outcome = applyRepair(requireBrainVaultFor(verbContext, "doctor --repair"), {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        readIndexStamp: attestationIndexStamp,
         env: process.env,
         dryRun,
         agent: resolveBrainAgent(flags, config),
         configPath: config ?? defaultConfigPath(),
-        dbPath: resolveSearchConfig({ vault, configPath: config ?? undefined }).dbPath,
+        dbPath: resolveSearchConfig({
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          vault,
+          configPath: config ?? undefined,
+        }).dbPath,
         ...(consent === undefined ? {} : { consent }),
         ...(approvedTargets === undefined ? {} : { approvedTargets }),
       });
@@ -283,6 +307,9 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
       env: process.env,
       strict: Boolean(flags["strict"]),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       dbPath: doctorDbPath(vault, config),
       // Checks that read a config gate (the recall-channel coverage check reads
       // whether prompt-side recall injection is enabled) must read the SAME
@@ -367,7 +394,11 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
   const aliasVerdicts =
     vault === null
       ? null
-      : await annotateEntityAliasIssues(vault, result.warnings, { configPath: config });
+      : await annotateEntityAliasIssues(vault, result.warnings, {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          configPath: config,
+        });
   const warnings = aliasVerdicts === null ? result.warnings : aliasVerdicts.map((a) => a.item);
   const warningExtra = new Map<DoctorIssue, ReturnType<typeof verdictFields>>();
   const warningLine = new Map<DoctorIssue, string>();

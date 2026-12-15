@@ -188,7 +188,12 @@ export function makeEmbeddingSunsetCheck(
     run(ctx: DoctorCheckContext, out: DoctorFindings): void {
       let semantic;
       try {
-        semantic = resolveSearchConfig({ vault: ctx.vault, configPath: ctx.configPath }).semantic;
+        semantic = resolveSearchConfig({
+          vault: ctx.vault,
+          configPath: ctx.configPath,
+          protectToOwner: ctx.protectToOwner,
+          platformDirsEnv: ctx.platformDirsEnv,
+        }).semantic;
       } catch (err) {
         pushUncertain(out.uncertain, {
           code: EMBEDDING_MODEL_SUNSET_UNDETERMINED_CODE,

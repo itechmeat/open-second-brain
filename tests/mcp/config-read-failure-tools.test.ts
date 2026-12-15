@@ -30,6 +30,7 @@ import { PARTNER_CODEGRAPH_DISABLED_ENV } from "../../src/core/config.ts";
 import { CONFIG_UNREADABLE_REASON } from "../../src/core/runtime/vault-path-field.ts";
 import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 import { pinHome } from "../helpers/temp-dir.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 // The doctor's `cli_launcher` check reads the bin folder of the home HOME names.
 pinHome("o2b-config-failure-tools-home-");
@@ -86,7 +87,7 @@ afterEach(() => {
  * handler ran, which made both payloads unobservable through `tools/call`.
  */
 async function callTool(name: string): Promise<Record<string, unknown>> {
-  const ctx: ServerContext = { vault, configPath, repoRoot: null };
+  const ctx: ServerContext = { protectToOwner: restrictToOwner, vault, configPath, repoRoot: null };
   const tool = findTool(buildToolTable(), name);
   chmodSync(configPath, 0o000);
   try {

@@ -41,6 +41,8 @@ import { isContextEventName } from "./lib/context-events.ts";
 import { resolveHookVault } from "./lib/hook-vault.ts";
 import { fitHostContextFor } from "./lib/host-context-ceiling.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
+import { restrictToOwner } from "../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../src/core/platform-dirs.ts";
 
 /** Namespaced cadence stamp key (binding D1 convention). */
 const NAV_TIER_STAMP_KEY = "o2b.nav_tier.last_injected";
@@ -100,7 +102,10 @@ async function main(): Promise<void> {
     let block = "";
     if (!cadenceActive) {
       try {
-        const navmap = await buildNavmap(vault, defaultConfigPath());
+        const navmap = await buildNavmap(vault, defaultConfigPath(), {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+        });
         block = navmap === null ? "" : renderNavmap(navmap);
       } catch {
         block = "";

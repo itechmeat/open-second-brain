@@ -71,6 +71,8 @@ import { isMergeResolved, mergePointerLookup, readMergedInto } from "../../page-
 import { DEDUP_EMBEDDING_THRESHOLD, DEDUP_LEXICAL_THRESHOLD, type DedupMethod } from "./dedup.ts";
 import { hygieneFindingId } from "./id.ts";
 import type { HygieneDetectorContext, HygieneFinding } from "../types.ts";
+import type { OwnerProtection } from "../../secrets/owner-protection.ts";
+import type { PlatformDirsEnv } from "../../../paths/index.ts";
 
 /** Inclusive token-jaccard lower bound for nominating a document pair. */
 export const DOCUMENT_DEDUP_LEXICAL_THRESHOLD = DEDUP_LEXICAL_THRESHOLD;
@@ -112,6 +114,8 @@ export interface SemanticDocumentDedupOptions {
   readonly provider?: EmbeddingProvider | null;
   readonly threshold?: number;
   readonly lexicalThreshold?: number;
+  readonly protectToOwner: OwnerProtection;
+  readonly platformDirsEnv: PlatformDirsEnv;
   /**
    * The caller's reach predicate, the same admission filter the lexical
    * layer applies: a page it refuses is absent - never embedded, never
@@ -479,9 +483,13 @@ export function detectDocumentDedup(
   );
 }
 
-function resolveConfiguredProvider(vault: string): EmbeddingProvider | null {
+function resolveConfiguredProvider(
+  vault: string,
+  protectToOwner: OwnerProtection,
+  platformDirsEnv: PlatformDirsEnv,
+): EmbeddingProvider | null {
   try {
-    const config = resolveSearchConfig({ vault });
+    const config = resolveSearchConfig({ vault, protectToOwner, platformDirsEnv });
     // The consent travels with the configuration that would spend it:
     // this semantic configuration was resolved env-only (no config path),
     // so the consent reads the same source instead of whatever file the
@@ -521,9 +529,12 @@ function cosine(a: ReadonlyArray<number>, b: ReadonlyArray<number>): number {
  */
 export async function detectSemanticDocumentDedup(
   vault: string,
-  opts: SemanticDocumentDedupOptions = {},
+  opts: SemanticDocumentDedupOptions,
 ): Promise<SemanticDocumentDedupResult> {
-  const provider = opts.provider === undefined ? resolveConfiguredProvider(vault) : opts.provider;
+  const provider =
+    opts.provider === undefined
+      ? resolveConfiguredProvider(vault, opts.protectToOwner, opts.platformDirsEnv)
+      : opts.provider;
   const lexical = (): SemanticDocumentDedupResult =>
     Object.freeze({
       method: "lexical" as const,

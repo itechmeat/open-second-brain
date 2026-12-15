@@ -33,6 +33,7 @@ import {
   rotateAgentToken,
 } from "../../core/brain/secrets/token-store.ts";
 import { CliError, parseFlags } from "../argparse.ts";
+import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
 
 /** Every code this dispatcher can return, named once. */
 export const TOKEN_EXIT = Object.freeze({
@@ -167,7 +168,13 @@ function tokenMint(argv: string[]): number {
   let tokenMaterial: string;
   let record: ReturnType<typeof mintAgentToken>["record"];
   try {
-    ({ tokenMaterial, record } = mintAgentToken(vault, name, agent, configFlag(flags)));
+    ({ tokenMaterial, record } = mintAgentToken(
+      vault,
+      name,
+      agent,
+      configFlag(flags) ?? defaultConfigPath(),
+      restrictToOwner,
+    ));
   } catch (e) {
     return storeFailure(e);
   }
@@ -200,7 +207,12 @@ function tokenRotate(argv: string[]): number {
   let tokenMaterial: string;
   let record: ReturnType<typeof rotateAgentToken>["record"];
   try {
-    ({ tokenMaterial, record } = rotateAgentToken(vault, name, configFlag(flags)));
+    ({ tokenMaterial, record } = rotateAgentToken(
+      vault,
+      name,
+      configFlag(flags) ?? defaultConfigPath(),
+      restrictToOwner,
+    ));
   } catch (e) {
     return storeFailure(e);
   }
@@ -234,7 +246,12 @@ function tokenRevoke(argv: string[]): number {
   if (name === "") return usage("o2b mcp token revoke requires --name <mcp_token_...>");
   let revoked: boolean;
   try {
-    revoked = revokeAgentToken(vault, name, configFlag(flags));
+    revoked = revokeAgentToken(
+      vault,
+      name,
+      configFlag(flags) ?? defaultConfigPath(),
+      restrictToOwner,
+    );
   } catch (e) {
     return storeFailure(e);
   }
@@ -261,7 +278,7 @@ function tokenList(argv: string[]): number {
   }
   const vault = vaultFromFlags(flags);
   if (vault === "") return usage(`o2b mcp token list: ${VAULT_NOT_CONFIGURED_REASON}`);
-  const records = listAgentTokens(vault, configFlag(flags));
+  const records = listAgentTokens(vault, configFlag(flags) ?? defaultConfigPath(), restrictToOwner);
   if (records.length === 0) {
     process.stdout.write("tokens: no tokens minted\n");
     return TOKEN_EXIT.ok;

@@ -15,7 +15,7 @@ import { join } from "node:path";
 
 import { storeLogDays } from "./log-days.ts";
 import { withoutPrivateEntries } from "./log-events-at-reach.ts";
-import { memoryFromStore, storePagesIn } from "./memory-pages.ts";
+import { memoryFromStore } from "../store/read/memory-ids.ts";
 import { BRAIN_ROOT_REL, brainDirs } from "./paths.ts";
 import { estimateTokens } from "./text/tokenizer.ts";
 
@@ -72,7 +72,11 @@ function sumDir(dir: string): { tokens: number; files: number } {
 }
 
 /** {@link sumDir} over the store's records whose page sat in `dir`. */
-function sumStorePages(vault: string, dir: string): { tokens: number; files: number } {
+function sumStorePages(
+  vault: string,
+  dir: string,
+  storePagesIn: ComputeTokenFootprintOptions["storePagesIn"],
+): { tokens: number; files: number } {
   const pages = storePagesIn(vault, dir);
   return {
     tokens: pages.reduce((sum, page) => sum + estimateTokens(page.text), 0),
@@ -122,11 +126,13 @@ export interface ComputeTokenFootprintOptions {
    * aggregates and count every page. Default false.
    */
   readonly withholdsPrivate?: boolean;
+  /** The store pages that would sit in one legacy folder; supplied by the caller. */
+  readonly storePagesIn: (vault: string, dir: string) => ReadonlyArray<{ readonly text: string }>;
 }
 
 export function computeTokenFootprint(
   vault: string,
-  opts: ComputeTokenFootprintOptions = {},
+  opts: ComputeTokenFootprintOptions,
 ): TokenFootprintReport {
   const dirs = brainDirs(vault);
   const tracked: Array<[name: string, path: string]> = [
@@ -148,7 +154,7 @@ export function computeTokenFootprint(
     let measured: { tokens: number; files: number };
     if (!fromStore) measured = sumDir(path);
     else if (name === "log") measured = sumStoreLog(vault, opts.withholdsPrivate === true);
-    else measured = sumStorePages(vault, path);
+    else measured = sumStorePages(vault, path, opts.storePagesIn);
     const { tokens, files } = measured;
     byCategory.push({ name, tokens, files });
     total += tokens;

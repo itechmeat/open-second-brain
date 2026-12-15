@@ -19,6 +19,9 @@ import {
 } from "../../../core/egress/guard.ts";
 import { brainVerbContext, fail, info, ok, parse } from "../helpers.ts";
 import { runDoctor } from "../../../core/brain/doctor.ts";
+import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../core/search/attestation-index-stamp.ts";
 
 /** How many unreadable files the refusal names before it stops listing. */
 const MAX_NAMED_PARSE_FAILURES = 10;
@@ -51,7 +54,10 @@ function parseFailureDetail(failures: ReadonlyArray<ExplorerParseFailure>): stri
  * vault the same way.
  */
 function collectOrRefuse(vault: string): ExplorerGraph | number {
-  const graph = collectExplorerData(vault);
+  const graph = collectExplorerData(vault, {
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+  });
   if (graph.parse_failures.length > 0) return fail(parseFailureDetail(graph.parse_failures));
   return graph;
 }
@@ -125,6 +131,8 @@ export async function cmdBrainExplorer(argv: string[]): Promise<number> {
   let server: LiveServerHandle;
   try {
     server = buildLiveServer(vault, port, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       ...(config ? { configPath: config } : {}),
       doctorPass: (target, options) =>
         runDoctor(target, {
@@ -132,6 +140,9 @@ export async function cmdBrainExplorer(argv: string[]): Promise<number> {
           env: process.env,
           ...options,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
         }),
     });
   } catch (err) {

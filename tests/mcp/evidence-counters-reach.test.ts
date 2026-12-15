@@ -14,6 +14,8 @@ import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/trans
 import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { switchDevice } from "../core/brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 let env: StoreEnv;
 beforeEach(() => {
@@ -148,7 +150,15 @@ describe("the brain_context digest", () => {
 // rule did not open a path through the index.
 describe("indexed reads below local reach (regression guard)", () => {
   test("serve neither the private evidence record nor a counter that counts it", async () => {
-    await indexVault(resolveSearchConfig({ vault: env.vault, configPath: env.configPath }), {});
+    await indexVault(
+      resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault: env.vault,
+        configPath: env.configPath,
+      }),
+      {},
+    );
     // The index holds records, not the counters derived from them: a
     // preference record's fields never carry one (FORMAT.md).
     const hits = async (reach: TransportReach, query: string): Promise<string> =>

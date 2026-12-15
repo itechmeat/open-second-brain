@@ -22,6 +22,21 @@
 
 import type { ContinuityRecordKind } from "../continuity/types.ts";
 
+/**
+ * The subject one write answers for. The permissions substrate's subject
+ * with the transport's shared-key credential spelling added: the
+ * substrate never reads `via` (no verdict depends on it - it only rides
+ * the decision into the ledger row), so the credential path a request
+ * arrived by is carried verbatim rather than flattened at the boundary.
+ * Narrow back to the substrate's own type with
+ * {@link substrateSubject}, the one conversion {@link resolvePermission}
+ * needs.
+ */
+export type WriteSubject = {
+  agent: string;
+  via: "token" | "config" | "operator" | "shared-key";
+};
+
 /** The two receipt-ledger families the scan inventories and the fold rewrites. */
 export const RECEIPT_LEDGER_FAMILY = Object.freeze({
   continuity: "continuity",

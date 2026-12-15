@@ -53,6 +53,8 @@ import { Store } from "../../search/store.ts";
 import type { BrainSearchResult, ResolvedSearchConfig } from "../../search/types.ts";
 import type { RecallCandidate } from "../recall-inject.ts";
 import type { GapRecallRetriever } from "./gap-loop.ts";
+import type { OwnerProtection } from "../secrets/owner-protection.ts";
+import type { PlatformDirsEnv } from "../../paths/index.ts";
 
 /** Admitted rows one gap recall reports; the gate only needs a handful. */
 export const GAP_RECALL_MAX_ROWS = 4;
@@ -88,15 +90,27 @@ export const GAP_RECALL_OVERFETCH = 4;
 export function gapScopedRecallRetriever(
   configPath: string,
   vault: string,
+  protectToOwner: OwnerProtection,
+  platformDirsEnv: PlatformDirsEnv,
   limit: number = GAP_RECALL_MAX_ROWS,
 ): GapRecallRetriever {
   const activeVault = resolve(vault);
   return async (topic, admits) => {
-    const config = resolveSearchConfig({ vault: activeVault, configPath });
+    const config = resolveSearchConfig({
+      vault: activeVault,
+      configPath,
+      protectToOwner,
+      platformDirsEnv,
+    });
     const outcome = await searchAcrossVaults(
       configPath,
       activeVault,
-      { query: topic, limit: Math.max(1, limit) * GAP_RECALL_OVERFETCH },
+      {
+        query: topic,
+        limit: Math.max(1, limit) * GAP_RECALL_OVERFETCH,
+        protectToOwner,
+        platformDirsEnv,
+      },
       config,
     );
     const admitted = outcome.results
