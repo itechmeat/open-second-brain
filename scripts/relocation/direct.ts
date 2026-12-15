@@ -36,7 +36,7 @@ import {
   walkTopTs,
   writeEdited,
 } from "./direct-stage.ts";
-import { readAnyPlan, readDirectPlan } from "./plan.ts";
+import { readAnyPlan, readDirectPlan, type AnyPlan } from "./plan.ts";
 import {
   disjointEdits,
   isTestSource,
@@ -49,7 +49,7 @@ import {
   wholePathEdits,
   type ReferenceEdit,
 } from "./references.ts";
-import { StepLog, importersOf } from "./steps.ts";
+import { StepLog, importersOf, overlapRefusals, pendingRun, type PendingRun } from "./steps.ts";
 import {
   codeFacts,
   literalContent,
@@ -76,7 +76,7 @@ import {
   type ResourceMove,
 } from "./types.ts";
 import { bytesOf, isShimBytes, sameBytes, textOf, Workspace } from "./workspace.ts";
-import type { RunResult } from "./run.ts";
+import { computePlan, pendingOutcome, type RunResult } from "./run.ts";
 
 /** What the direct relocation was asked to do. */
 export interface DirectOptions {
@@ -410,7 +410,7 @@ export function runDirect(options: DirectOptions): RunResult {
     };
   }
   const plan = read.plan;
-  const otherEndpoints = new Map<string, string>();
+  const others: Array<{ readonly label: string; readonly plan: AnyPlan }> = [];
   for (const file of options.otherFiles) {
     const other = readAnyPlan(file);
     if ("error" in other) {
@@ -422,17 +422,7 @@ export function runDirect(options: DirectOptions): RunResult {
         },
       };
     }
-    const otherPlan = other.plan;
-    for (const move of otherPlan.moves) {
-      otherEndpoints.set(move.from, file);
-      otherEndpoints.set(move.to, file);
-    }
-    if (other.kind === "direct") {
-      for (const resource of other.plan.resources) {
-        otherEndpoints.set(resource.from, file);
-        otherEndpoints.set(resource.to, file);
-      }
-    }
+    others.push({ label: file, plan: other });
   }
   let facts: TreeFacts;
   let workspace: Workspace;
@@ -450,6 +440,62 @@ export function runDirect(options: DirectOptions): RunResult {
       },
     };
   }
+  const outcome = computeDirect(options.root, facts, workspace, plan);
+  const pending = others.map(({ label, plan: other }) => ({
+    label,
+    pending:
+      other.kind === "direct"
+        ? pendingDirect(
+            other.plan,
+            computeDirect(options.root, facts, new Workspace(options.root), other.plan),
+          )
+        : pendingOutcome(computePlan(facts, other.plan, "move")),
+  }));
+  const { rows, log, importers, prefixes } = outcome;
+  const refusals = [...outcome.refusals, ...overlapRefusals(pendingDirect(plan, outcome), pending)];
+  const report = assembleReport(
+    options,
+    rows,
+    refusals,
+    workspace,
+    log,
+    importers,
+    prefixes,
+    plan,
+    facts,
+  );
+  if (refusals.length > 0) return { exitCode: EXIT_REFUSED, report };
+  if (!options.dryRun) workspace.apply();
+  return { exitCode: EXIT_OK, report };
+}
+
+/** What one direct plan would do to the tree, computed in memory. */
+interface DirectOutcome {
+  readonly rows: MoveRow[];
+  readonly refusals: Refusal[];
+  readonly workspace: Workspace;
+  readonly log: StepLog;
+  readonly importers: ImporterPair[];
+  readonly prefixes: string[];
+}
+
+/** The pending form of a computed direct plan, for the overlap comparison. */
+function pendingDirect(plan: DirectPlan, outcome: DirectOutcome): PendingRun {
+  return pendingRun(
+    [...plan.moves, ...plan.resources],
+    outcome.refusals,
+    outcome.workspace,
+    outcome.log,
+  );
+}
+
+/** Classify, stage and check one direct plan on `workspace`; nothing is written to disk. */
+function computeDirect(
+  root: string,
+  facts: TreeFacts,
+  workspace: Workspace,
+  plan: DirectPlan,
+): DirectOutcome {
   const targets = new Map(plan.moves.map((move) => [move.from, move.to]));
   const resourceTargets = new Map(plan.resources.map((resource) => [resource.from, resource.to]));
   const targetsAll = new Map<string, string>([...targets, ...resourceTargets]);
@@ -470,7 +516,7 @@ export function runDirect(options: DirectOptions): RunResult {
       appliedMoves.push(move);
       continue;
     }
-    const fresh = freshRefusal(options.root, facts, workspace, targetsAll, plan, move);
+    const fresh = freshRefusal(root, facts, workspace, targetsAll, plan, move);
     if (fresh !== null) refusals.push(fresh);
     else freshMoves.push(move);
   }
@@ -531,19 +577,6 @@ export function runDirect(options: DirectOptions): RunResult {
       });
     }
   }
-  for (const [endpoint, label] of otherEndpoints) {
-    const primaryFrom = plan.moves
-      .filter((move) => move.from === endpoint || move.to === endpoint)
-      .map((move) => move.from)[0];
-    const primaryResource = plan.resources
-      .filter((resource) => resource.from === endpoint || resource.to === endpoint)
-      .map((resource) => resource.from)[0];
-    const from = primaryFrom ?? primaryResource;
-    if (from !== undefined) {
-      refusals.push({ from, code: "overlap", detail: `${label}: ${endpoint}` });
-      break;
-    }
-  }
   const log = new StepLog();
   const importers: ImporterPair[] = [];
   if (refusals.length === 0) {
@@ -567,7 +600,7 @@ export function runDirect(options: DirectOptions): RunResult {
     );
     // Every candidate file is rewritten, not only graph importers: a
     // literal require() of a moved file is no import edge of the graph.
-    const importerSet = walkTopTs(options.root, CODE_ROOTS);
+    const importerSet = walkTopTs(root, CODE_ROOTS);
     for (const importer of importerSet) {
       const stagedPath = targetsAll.get(importer) ?? importer;
       const bytes = workspace.read(stagedPath);
@@ -660,27 +693,14 @@ export function runDirect(options: DirectOptions): RunResult {
         }
       }
     }
-    rekeyDeclarations(options.root, facts, workspace, targetsAll, resourceEnds, log, refusals);
+    rekeyDeclarations(root, facts, workspace, targetsAll, resourceEnds, log, refusals);
     for (const move of freshMoves) workspace.delete(move.from);
     for (const resource of freshResources) workspace.delete(resource.from);
   }
   const prefixes =
-    refusals.length === 0 ? prefixLines(options.root, workspace, facts, plan, targetsAll) : [];
+    refusals.length === 0 ? prefixLines(root, workspace, facts, plan, targetsAll) : [];
   if (refusals.length === 0) refusals.push(...stagedRefusals(facts, workspace, targetsAll));
-  const report = assembleReport(
-    options,
-    rows,
-    refusals,
-    workspace,
-    log,
-    importers,
-    prefixes,
-    plan,
-    facts,
-  );
-  if (refusals.length > 0) return { exitCode: EXIT_REFUSED, report };
-  if (!options.dryRun) workspace.apply();
-  return { exitCode: EXIT_OK, report };
+  return { rows, refusals, workspace, log, importers, prefixes };
 }
 
 /** The refusal of an edit to a file that the plan moves as a resource. */

@@ -730,4 +730,47 @@ describe("direct overlap with another plan", () => {
     expect(result.report.refusals.map((r) => r.code)).toContain("overlap");
     expect(snapshotTree(root)).toEqual(before);
   });
+
+  const B = "src/core/old/b.ts";
+  const B_NEW = "src/core/new/b.ts";
+  const USER = "tests/use.test.ts";
+
+  test("an importer both pending plans would edit is overlap", () => {
+    const root = tree({
+      [A]: BODY,
+      [B]: BODY,
+      [USER]: `import "../src/core/old/a.ts";\nimport "../src/core/old/b.ts";\n`,
+    });
+    const before = snapshotTree(root);
+    const other = planFile(dplan([[B, B_NEW]]));
+    const result = relocate(
+      ["direct", "--plan", planFile(dplan([[A, A_NEW]])), "--other", other, "--root", root],
+      root,
+    );
+    expect(result.exitCode).toBe(1);
+    expect(result.report.refusals).toEqual([
+      { from: A, code: "overlap", detail: `${other}: ${USER}` },
+    ]);
+    expect(snapshotTree(root)).toEqual(before);
+  });
+
+  test("an applied plan overlaps nothing, even with a shared endpoint", () => {
+    const root = tree({ [A]: BODY });
+    const applied = dplan([[A, A_NEW]]);
+    expect(runDirect(root, applied).exitCode).toBe(0);
+    const result = relocate(
+      [
+        "direct",
+        "--plan",
+        planFile(dplan([[A_NEW, "src/core/final/a.ts"]])),
+        "--other",
+        planFile(applied),
+        "--root",
+        root,
+      ],
+      root,
+    );
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
+  });
 });
