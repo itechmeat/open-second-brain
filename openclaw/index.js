@@ -5702,22 +5702,22 @@ function sleepSyncMs(ms) {
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
     return;
   } catch {}
-  const until = Date.now() + ms;
-  while (Date.now() < until) {}
+  const until = performance.now() + ms;
+  while (performance.now() < until) {}
 }
 function renameOver(from, to) {
   if (process.platform !== "win32") {
     renameSync2(from, to);
     return;
   }
-  const deadline = Date.now() + 2000;
+  const deadline = performance.now() + RENAME_RETRY_BUDGET_MS;
   for (;; ) {
     try {
       renameSync2(from, to);
       return;
     } catch (err) {
       const code = err.code;
-      if (code === undefined || !RENAME_RETRY_CODES.has(code) || Date.now() >= deadline) {
+      if (code === undefined || !RENAME_RETRY_CODES.has(code) || performance.now() >= deadline) {
         throw err;
       }
       sleepSyncMs(10);
@@ -5755,7 +5755,7 @@ function publishTextMode(target, text, mode) {
     }
   }
 }
-var RENAME_RETRY_CODES;
+var RENAME_RETRY_CODES, RENAME_RETRY_BUDGET_MS = 2000;
 var init_atomic = __esm(() => {
   RENAME_RETRY_CODES = new Set(["EPERM", "EBUSY", "EACCES"]);
 });
@@ -7409,7 +7409,7 @@ function stampOf(stat) {
   const big = stat;
   return { size: Number(big.size), mtimeNs: big.mtimeNs, ctimeNs: big.ctimeNs };
 }
-function appendLine(w, partitionRoot, path, bytes) {
+function appendLine(w, partitionRoot, path, bytes, onDurable) {
   ensureStoreDir(partitionRoot, dirname14(path));
   const fd = openShardForAppend(path);
   let created = false;
@@ -7429,6 +7429,7 @@ function appendLine(w, partitionRoot, path, bytes) {
       written += writeSync4(fd, payload, written, payload.length - written);
     }
     fsyncSync5(fd);
+    onDurable();
     const post = fstatSync6(fd, { bigint: true });
     noteOwnAppend(w.resources, path, stampOf(pre), stampOf(post));
   } finally {
@@ -7561,10 +7562,11 @@ function appendRecords(handle, inputs) {
                 processId: state.lock.processId
               });
             }
-            appendLine(w, partitionDir(target.root, first.partition), first.result.path, Buffer.concat(group.map((line) => line.bytes)));
-            for (const line of group)
-              results[lines.indexOf(line)] = line.result;
-            done += group.length;
+            appendLine(w, partitionDir(target.root, first.partition), first.result.path, Buffer.concat(group.map((line) => line.bytes)), () => {
+              for (const line of group)
+                results[lines.indexOf(line)] = line.result;
+              done += group.length;
+            });
             return true;
           });
         }
