@@ -131,6 +131,38 @@ describe("a content write through the door refuses on a pending marker and moves
   }
 });
 
+describe("a marker that appears in a pending source after an append still refuses", () => {
+  test("an append before the marker in the folder of all stores leaves no cached pass", () => {
+    const s = switched("o2b-freeze-pending-later-");
+    const store = openStore({ root: s.e.storeRoot, device: "dev-a" });
+    const note = (text: string) =>
+      appendRecord(store, {
+        partition: "shared",
+        stream: "events",
+        kind: "note-set",
+        agent: "tester",
+        body: { text },
+      });
+    note("before");
+    const copy = join(migrationLocalRoot(null), MARKER_REL);
+    writeMarker(copy, "@later");
+    let caught: unknown;
+    try {
+      note("after");
+    } catch (err) {
+      caught = err;
+    }
+    expect(caught).toBeInstanceOf(VaultFrozenError);
+    expect((caught as VaultFrozenError).by).toBe("@later");
+    const texts = partitionRecords(s.e.storeRoot, "shared")
+      .filter((r) => r.kind === "note-set")
+      .map((r) => (r.body as { text: string }).text);
+    expect(texts).toEqual(["before"]);
+    expect(existsSync(copy)).toBe(true);
+    expect(existsSync(join(s.local, MARKER_REL))).toBe(false);
+  });
+});
+
 describe("the door admission judges the freeze of the store it writes", () => {
   test("a marker in the written store's state refuses; one in another store's state does not", () => {
     const s = switched("o2b-freeze-target-");

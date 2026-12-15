@@ -230,20 +230,6 @@ const MARKER_STAMPS = new Map<string, MarkerStamp>();
 const MARKER_PATHS = new Map<string, string>();
 
 /**
- * Marker path per root for the peeked read, kept only for a relocated
- * root found with no pending source. The settling read settles a
- * relocated root once per process and then keeps its path
- * ({@link MARKER_PATHS}), so the peeked read looks for pending sources of
- * such a root until it first finds none, and not after that, as the
- * settling read would. Kept apart from {@link MARKER_PATHS}, which the
- * settling read takes as already settled.
- */
-const PEEKED_PATHS = new Map<string, string>();
-
-/** The prefix of a {@link PEEKED_PATHS} key that names a store's device state, not a vault root. */
-const STORE_PEEK_KEY = "store:";
-
-/**
  * How many times the marker's BYTES have been read and parsed, process
  * wide.
  *
@@ -265,7 +251,6 @@ export function freezeMarkerReloadCount(): number {
 export function resetFreezeMarkerCache(): void {
   MARKER_STAMPS.clear();
   MARKER_PATHS.clear();
-  PEEKED_PATHS.clear();
 }
 
 /** Parse the marker's bytes, or report the unreadable collapse. */
@@ -369,7 +354,7 @@ export function readFreezeMarker(vault: string): FreezeMarker | null {
  */
 export function readFreezeMarkerPeeked(vault: string): FreezeMarker | null {
   const root = resolve(vault);
-  return peekedMarker(root, () => pendingStateSources(root));
+  return peekedMarker(() => pendingStateSources(root));
 }
 
 /**
@@ -384,30 +369,22 @@ export function readStoreFreezeMarkerPeeked(
   storeId: string,
 ): FreezeMarker | null {
   const dir = resolve(storeStateDir);
-  return peekedMarker(`${STORE_PEEK_KEY}${dir}`, () => pendingStoreStateSources(dir, storeId));
+  return peekedMarker(() => pendingStoreStateSources(dir, storeId));
 }
 
 /**
- * The peeked marker of the location `pending` names, kept by `key`: the
- * marker at that location, or else at the first pending source holding a
- * copy of it.
+ * The peeked marker of the location `pending` names: the marker at that
+ * location, or else at the first pending source holding a copy of it.
+ * The sources are looked up on every read, never skipped because an
+ * earlier read found none: a source another process creates later (the
+ * folder of all stores) still refuses, as it would on a first read. Only
+ * the parsed marker is cached, by its file stamp.
  */
-function peekedMarker(
-  key: string,
-  pending: () => ReturnType<typeof pendingStateSources>,
-): FreezeMarker | null {
-  // Its own path cache: the settling read takes a cached path as settled,
-  // so a path this read resolved without settling must never stand there.
-  const known = PEEKED_PATHS.get(key);
-  if (known !== undefined) return markerAt(known);
+function peekedMarker(pending: () => ReturnType<typeof pendingStateSources>): FreezeMarker | null {
   const { location, sources } = pending();
   const target = markerPathIn(location.root);
   const marker = markerAt(target);
   if (marker !== null) return marker;
-  if (location.relocated && sources.length === 0) {
-    PEEKED_PATHS.set(key, target);
-    return null;
-  }
   for (const source of sources) {
     const rel = relative(source.to, target);
     if (rel === "" || rel.startsWith("..") || isAbsolute(rel)) continue;
