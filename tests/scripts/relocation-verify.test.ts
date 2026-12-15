@@ -411,6 +411,24 @@ describe("verify negative controls", () => {
     }
   });
 
+  test.each([
+    ["a document", "docs/guide.md", `See ${A}.\n`],
+    [
+      "a fault patch",
+      "verification/pulse/faults/x.patch",
+      `--- a/${A}\n+++ b/${A}\n@@ -1 +1 @@\n-old\n+new\n`,
+    ],
+  ])("a reference restored to its base bytes: %s", (_, path, text) => {
+    const root = repo({ ...baseTree(), [path]: text });
+    direct(root);
+    write(root, path, text);
+    const result = verify(root);
+    expect(result.exitCode).toBe(1);
+    expect(result.report.refusals).toContainEqual(
+      expect.objectContaining({ from: path, code: "reference" }),
+    );
+  });
+
   test("a packaged resource that disappears", () => {
     const root = repo(baseTree());
     direct(root);
@@ -740,6 +758,12 @@ describe("verify classes for hand and generated files", () => {
     const bad = verify(root, plan);
     expect(bad.exitCode).toBe(1);
     expect(codes(bad)).toContain("declared");
+    write(root, "src/core/alpha/module.json", `${JSON.stringify(declaration, null, 2)}\n`);
+    const unchanged = verify(root, plan);
+    expect(unchanged.exitCode).toBe(1);
+    expect(unchanged.report.refusals).toContainEqual(
+      expect.objectContaining({ from: "src/core/alpha/module.json", code: "declared" }),
+    );
   });
 
   test("an unmoved exception stays as written and a moved one changes only its path and until", () => {

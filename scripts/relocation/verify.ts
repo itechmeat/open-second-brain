@@ -81,6 +81,11 @@ function isChangePath(path: string): boolean {
   return path.startsWith("openspec/changes/") || path.startsWith("openspec/specs/");
 }
 
+/** Whether a path is the declaration of a module. */
+function isDeclarationPath(path: string): boolean {
+  return path.startsWith("src/") && path.endsWith("/module.json");
+}
+
 function isRecordPath(path: string): boolean {
   return RECORD_FILES.has(path) || path.startsWith("boundaries/");
 }
@@ -473,7 +478,29 @@ function compareTrees(
     }
     const baseBytes = baseInventory.has(path) ? readBytes(baseDir, path) : null;
     const headBytes = headInventory.has(path) ? readBytes(headRoot, path) : null;
-    if (baseBytes !== null && headBytes !== null && sameBytes(baseBytes, headBytes)) continue;
+    if (baseBytes !== null && headBytes !== null && sameBytes(baseBytes, headBytes)) {
+      // An unchanged file is equivalent only when the mapping leaves it
+      // unchanged too: a declaration or a reference that should follow a
+      // moved path and still names the old one is a finding. A source
+      // file is held to its literals by the stale scan, not to comments.
+      const unchangedText = textOf(baseBytes);
+      if (unchangedText === null || manualSet.has(path)) continue;
+      if (isDeclarationPath(path)) {
+        const problem = compareDeclared(path, unchangedText, unchangedText, targetsAll, null);
+        if (problem !== null) {
+          count("declared");
+          finding("declared", path, problem);
+        }
+      } else if (
+        !path.endsWith(".ts") &&
+        isReferenceLocation(path) &&
+        mappedText(unchangedText, targetsAll) !== unchangedText
+      ) {
+        count("reference");
+        finding("reference", path, `${path} still names a moved path`);
+      }
+      continue;
+    }
     if (isRecordPath(path)) {
       count("record");
       continue;
@@ -487,7 +514,7 @@ function compareTrees(
       }
       continue;
     }
-    if (path.startsWith("src/") && path.endsWith("/module.json")) {
+    if (isDeclarationPath(path)) {
       count("declared");
       const baseText = baseBytes === null ? null : textOf(baseBytes);
       const headText = headBytes === null ? null : textOf(headBytes);
