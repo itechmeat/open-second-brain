@@ -363,7 +363,8 @@ export function appendRecords(handle: StoreHandle, inputs: readonly AppendInput[
     {
       root: target.root,
       storeId: state.storeId,
-      partitions: target.held,
+      // A copy: the set the batch is checked against below stays private.
+      partitions: new Set(target.held),
       device: w.device,
       deviceStateDir: w.deviceStateDir,
     },

@@ -314,6 +314,29 @@ describe("a batch is refused before anything is published", () => {
     f.resources.close();
   });
 
+  test("an admission that adds a partition to the set it is handed confers no write to it", () => {
+    const f = fixture("o2b-door-batch-admission-mutation-", ["shared"]);
+    const handle = f.open({
+      admission: {
+        assertWriteAllowed: (target) => {
+          (target.partitions as Set<string>).add("private");
+          return true;
+        },
+      },
+    });
+    try {
+      const before = snapshot(join(f.where.root, ".."));
+      expect(() => appendRecord(handle, input({ partition: "private" }))).toThrow(
+        PartitionUnavailableError,
+      );
+      expect(snapshot(join(f.where.root, ".."))).toEqual(before);
+      expect(() => readShard(handle, "private", REL)).toThrow(PartitionUnavailableError);
+    } finally {
+      handle.close();
+    }
+    f.resources.close();
+  });
+
   test("every operation on a closed handle refuses, and close is idempotent", () => {
     const f = fixture("o2b-door-batch-closed-");
     const handle = f.open();
