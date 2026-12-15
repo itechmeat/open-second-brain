@@ -110,10 +110,15 @@ describe("direct moves files and rewrites every importer", () => {
       [A]: BODY,
       "src/core/old/b.ts": BODY,
       "src/core/old/c.ts": BODY,
+      "src/core/old/d.ts": BODY,
+      "src/core/old/e.ts": BODY,
       "src/cli/r.ts": [
+        `import { createRequire as makeRequire } from "node:module";`,
         `export function load() { return require("../core/old/a.ts"); }`,
         `export function load2() { return module.require("../core/old/b.ts"); }`,
         `export const load3 = () => createRequire(import.meta.url)("../core/old/c.ts");`,
+        `export function load4() { return module["require"]("../core/old/d.ts"); }`,
+        `export const load5 = () => makeRequire(import.meta.url)("../core/old/e.ts");`,
       ].join("\n"),
     });
     const result = runDirect(
@@ -122,6 +127,8 @@ describe("direct moves files and rewrites every importer", () => {
         [A, A_NEW],
         ["src/core/old/b.ts", "src/core/new/b.ts"],
         ["src/core/old/c.ts", "src/core/new/c.ts"],
+        ["src/core/old/d.ts", "src/core/new/d.ts"],
+        ["src/core/old/e.ts", "src/core/new/e.ts"],
       ]),
     );
     expect(result.exitCode).toBe(0);
@@ -129,6 +136,8 @@ describe("direct moves files and rewrites every importer", () => {
     expect(text).toContain(`require("../core/new/a.ts")`);
     expect(text).toContain(`module.require("../core/new/b.ts")`);
     expect(text).toContain(`createRequire(import.meta.url)("../core/new/c.ts")`);
+    expect(text).toContain(`module["require"]("../core/new/d.ts")`);
+    expect(text).toContain(`makeRequire(import.meta.url)("../core/new/e.ts")`);
   });
 
   test("mock.module paths, as a literal and as a constant", () => {

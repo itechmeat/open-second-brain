@@ -81,7 +81,7 @@ export function isDynamicImport(node: ts.CallExpression): boolean {
 }
 
 /** The local names an import of `createRequire` from the module module binds. */
-function createRequireNames(sourceFile: ts.SourceFile): ReadonlySet<string> {
+export function createRequireNames(sourceFile: ts.SourceFile): ReadonlySet<string> {
   const names = new Set<string>([CREATE_REQUIRE]);
   for (const statement of sourceFile.statements) {
     if (!ts.isImportDeclaration(statement)) continue;
@@ -110,6 +110,26 @@ function loadingFormOf(call: ts.CallExpression, creators: ReadonlySet<string>): 
     return "module.require";
   }
   return isImportMeta(member.object) ? "import.meta.require" : null;
+}
+
+/**
+ * Whether a call loads the module its first argument names: `require`,
+ * `module.require` and `import.meta.require` in any member spelling,
+ * and the function a call of `createRequire` (by any bound name) returns.
+ */
+export function loadsFirstArgument(
+  call: ts.CallExpression,
+  creators: ReadonlySet<string>,
+): boolean {
+  const callee = skipParentheses(call.expression);
+  if (ts.isIdentifier(callee)) return callee.text === REQUIRE;
+  if (ts.isCallExpression(callee)) return loadingFormOf(callee, creators) === "createRequire";
+  const member = memberAccess(callee);
+  if (member === null || member.name !== REQUIRE) return false;
+  return (
+    (ts.isIdentifier(member.object) && member.object.text === MODULE_OBJECT) ||
+    isImportMeta(member.object)
+  );
 }
 
 /**

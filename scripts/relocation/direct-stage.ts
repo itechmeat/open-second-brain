@@ -11,7 +11,12 @@ import ts from "typescript";
 
 import { PERMITTED } from "../boundaries/allow.ts";
 import { isFlatRootFile, type Catalogue } from "../boundaries/catalogue.ts";
-import { rawImportOf, skipParentheses } from "../boundaries/imports.ts";
+import {
+  createRequireNames,
+  loadsFirstArgument,
+  rawImportOf,
+  skipParentheses,
+} from "../boundaries/imports.ts";
 import { isRelativeSpecifier, resolveSpecifier } from "../boundaries/resolve.ts";
 import type { EdgeKind, ImportForm } from "../boundaries/types.ts";
 import { unitOf } from "../boundaries/units.ts";
@@ -55,25 +60,9 @@ export function mappedPath(path: string, targetsAll: ReadonlyMap<string, string>
 /** The literal specifiers of the alternate loading forms of rule L1. */
 export function requireSites(sourceFile: ts.SourceFile): SpecifierSite[] {
   const sites: SpecifierSite[] = [];
-  const isRequireCallee = (node: ts.Node): boolean => {
-    const expr = skipParentheses(node as ts.Expression);
-    if (ts.isIdentifier(expr)) return expr.text === "require";
-    if (ts.isPropertyAccessExpression(expr) && expr.name.text === "require") {
-      const object = skipParentheses(expr.expression);
-      if (ts.isIdentifier(object) && object.text === "module") return true;
-      return (
-        ts.isMetaProperty(object) &&
-        object.keywordToken === ts.SyntaxKind.ImportKeyword &&
-        object.name.text === "meta"
-      );
-    }
-    if (ts.isCallExpression(expr) && ts.isIdentifier(expr.expression)) {
-      return expr.expression.text === "createRequire";
-    }
-    return false;
-  };
+  const creators = createRequireNames(sourceFile);
   const visit = (node: ts.Node): void => {
-    if (ts.isCallExpression(node) && isRequireCallee(node.expression)) {
+    if (ts.isCallExpression(node) && loadsFirstArgument(node, creators)) {
       const first = node.arguments[0];
       if (first !== undefined && ts.isStringLiteral(first)) {
         sites.push({ node, specifier: first.text, ...stringLiteralSpan(first, sourceFile) });
