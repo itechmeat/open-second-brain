@@ -11,11 +11,10 @@ import {
   type TopicActionInput,
   type TopicShowPage,
 } from "../topics/actions.ts";
+import { TOPIC_TEXT_ORIGIN } from "../topics/constants.ts";
 import { VIEW_STRINGS } from "./i18n.ts";
 import { isTopicMainPage } from "./page-path.ts";
 import { topicPages } from "./topic-pages.ts";
-
-const TOPIC_TEXT_ORIGIN = "stored text: agent-authored (topic records)";
 
 /** The Markdown of one topic's page, delivered as the caller's reach allows. */
 export function renderTopicShowPage(page: TopicShowPage): string {

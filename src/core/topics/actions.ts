@@ -31,6 +31,7 @@ import {
   TOPIC_RENAME_KIND,
   TOPIC_SPLIT_KIND,
   TOPIC_STATUS_KIND,
+  TOPIC_TEXT_ORIGIN,
   TOPIC_UNASSIGN_KIND,
   TOPIC_UNDO_KIND,
   type TopicRecordKind,
@@ -297,9 +298,6 @@ function splitEvents(
       .map(([id, items]) => event(id, { into, items })),
   ];
 }
-
-/** The fence origin of topic text below local reach. */
-const TOPIC_TEXT_ORIGIN = "stored text: agent-authored (topic records)";
 
 /**
  * Topic text as the caller of the work running now may be handed it:

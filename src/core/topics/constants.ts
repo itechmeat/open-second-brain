@@ -185,3 +185,6 @@ export const VIEW_WRITER_REQUEST_KIND = "view-writer-request";
 export const VIEW_WRITER_RELEASED_KIND = "view-writer-released";
 /** Names Windows reserves for devices, refused with any extension. */
 export const RESERVED_DEVICE_NAME_RE = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i;
+
+/** The fence origin of topic text below local reach. */
+export const TOPIC_TEXT_ORIGIN = "stored text: agent-authored (topic records)";
