@@ -17,6 +17,8 @@ import type { ParkedIndexTarget } from "../../core/search/parked-index.ts";
 import { CliError, type FlagsSchema } from "../argparse.ts";
 import { NoVaultConfiguredError, requireVaultFor, resolveOptionalVault } from "../helpers.ts";
 import type { AdvisoryStream } from "../advisory-rail.ts";
+import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../core/platform-dirs.ts";
 
 /** Parsed flags shape every search verb receives from `parseFlags`. */
 export type SearchVerbFlags = Record<string, string | boolean | string[] | undefined>;
@@ -105,7 +107,13 @@ export function resolveConfig(flags: SearchVerbFlags): ResolvedSearchConfig {
       ? { semantic: { concurrency: Number(concurrencyFlag) } }
       : {}),
   };
-  return resolveSearchConfig({ vault, configPath, overrides });
+  return resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault,
+    configPath,
+    overrides,
+  });
 }
 
 /** The vault of `config`, or the refusal naming `command` when there is none. */
@@ -135,6 +143,8 @@ export function resolveParkedTarget(cfg: ResolvedSearchConfig): ParkedIndexTarge
   let defaultVaultPath: string | null = null;
   try {
     const plain = resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       vault: resolveVault(configPath),
       configPath,
     });

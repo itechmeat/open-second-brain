@@ -40,6 +40,8 @@ import { appendAuditRecord } from "../../../../src/core/reliability/audit.ts";
 import { appendContinuityRecord } from "../../../../src/core/brain/continuity/store.ts";
 import { noopSafeguard, SafeguardAbortError } from "../../../../src/core/brain/safeguard.ts";
 import { gitStoreDir } from "../../../../src/core/brain/git/store.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
 
 const DATE = "2026-06-03";
 
@@ -74,13 +76,13 @@ function append(count: number, deviceId = ""): void {
 
 /** A signed attestation over the store as it stands right now. */
 function signedRecord() {
-  generateAttestationKeypair(vault);
-  const manifest = collectAttestationManifest(vault);
+  generateAttestationKeypair(vault, { protectToOwner: restrictToOwner });
+  const manifest = collectAttestationManifest(vault, { readIndexStamp: attestationIndexStamp });
   const record = buildAttestationRecord(vault, manifest, {
     deviceId: "test-device",
     now: new Date("2026-06-03T10:05:00Z"),
   });
-  return signAttestationRecord(record, vault);
+  return signAttestationRecord(record, vault, { protectToOwner: restrictToOwner });
 }
 
 function shardState(result: ReturnType<typeof verifyAttestation>, shardId: string): string {
@@ -94,7 +96,7 @@ describe("verifyAttestation", () => {
     append(2);
     append(1, "device-b");
     const record = signedRecord();
-    const result = verifyAttestation(vault, record);
+    const result = verifyAttestation(vault, record, { readIndexStamp: attestationIndexStamp });
     expect(result.recordId).toBe(record.id);
     expect(result.createdAt).toBe(record.createdAt);
     expect(result.signatureValid).toBe(true);
@@ -107,7 +109,7 @@ describe("verifyAttestation", () => {
     const record = signedRecord();
     append(1);
     append(1, "device-b");
-    const result = verifyAttestation(vault, record);
+    const result = verifyAttestation(vault, record, { readIndexStamp: attestationIndexStamp });
     expect(result.signatureValid).toBe(true);
     expect(shardState(result, `${DATE}.jsonl`)).toBe("appended");
     // The device-b shard was created AFTER the attestation: it is not an
@@ -133,7 +135,7 @@ describe("verifyAttestation", () => {
     (row["payload"] as Record<string, unknown>)["text"] = "forged after signing";
     lines[1] = JSON.stringify(row);
     writeFileSync(path, `${lines.join("\n")}\n`, "utf8");
-    const result = verifyAttestation(vault, record);
+    const result = verifyAttestation(vault, record, { readIndexStamp: attestationIndexStamp });
     expect(shardState(result, `${DATE}.jsonl`)).toBe("diverged");
     expect(result.storeDigestMatches).toBe(false);
   });
@@ -146,7 +148,7 @@ describe("verifyAttestation", () => {
     const lines = readFileSync(path, "utf8").trim().split("\n");
     lines.splice(1, 1);
     writeFileSync(path, `${lines.join("\n")}\n`, "utf8");
-    const result = verifyAttestation(vault, record);
+    const result = verifyAttestation(vault, record, { readIndexStamp: attestationIndexStamp });
     expect(shardState(result, `${DATE}.jsonl`)).toBe("diverged");
   });
 
@@ -163,7 +165,7 @@ describe("verifyAttestation", () => {
     (row["payload"] as Record<string, unknown>)["text"] = "rewritten after signing";
     lines[0] = JSON.stringify(row);
     writeFileSync(path, `${lines.join("\n")}\n`, "utf8");
-    const result = verifyAttestation(vault, record);
+    const result = verifyAttestation(vault, record, { readIndexStamp: attestationIndexStamp });
     expect(shardState(result, `${DATE}.jsonl`)).toBe("diverged");
   });
 
@@ -177,7 +179,7 @@ describe("verifyAttestation", () => {
     // point is an edit the walk must not skip past.
     lines[1] = lines[1]!.slice(0, Math.floor(lines[1]!.length / 2));
     writeFileSync(path, `${lines.join("\n")}\n`, "utf8");
-    const result = verifyAttestation(vault, record);
+    const result = verifyAttestation(vault, record, { readIndexStamp: attestationIndexStamp });
     expect(shardState(result, `${DATE}.jsonl`)).toBe("diverged");
   });
 
@@ -191,7 +193,7 @@ describe("verifyAttestation", () => {
     // point itself still links up.
     lines.unshift("{not json");
     writeFileSync(path, `${lines.join("\n")}\n`, "utf8");
-    const result = verifyAttestation(vault, record);
+    const result = verifyAttestation(vault, record, { readIndexStamp: attestationIndexStamp });
     expect(shardState(result, `${DATE}.jsonl`)).toBe("intact");
   });
 
@@ -206,7 +208,7 @@ describe("verifyAttestation", () => {
       `${JSON.stringify({ ts: `${DATE}T10:00:00Z`, kind: "note", payload: { text: "x" }, prev: null, h: "f".repeat(64) })}\n`,
       "utf8",
     );
-    const result = verifyAttestation(vault, record);
+    const result = verifyAttestation(vault, record, { readIndexStamp: attestationIndexStamp });
     expect(shardState(result, `${DATE}.jsonl`)).toBe("diverged");
   });
 
@@ -215,7 +217,7 @@ describe("verifyAttestation", () => {
     append(1, "device-b");
     const record = signedRecord();
     rmSync(logShardJsonlPath(vault, DATE, "device-b"));
-    const result = verifyAttestation(vault, record);
+    const result = verifyAttestation(vault, record, { readIndexStamp: attestationIndexStamp });
     expect(shardState(result, `${DATE}.device-b.jsonl`)).toBe("missing");
     expect(shardState(result, `${DATE}.jsonl`)).toBe("intact");
   });
@@ -224,7 +226,7 @@ describe("verifyAttestation", () => {
     append(1);
     const record = signedRecord();
     const forged = { ...record, signature: "A".repeat(88) };
-    const result = verifyAttestation(vault, forged);
+    const result = verifyAttestation(vault, forged, { readIndexStamp: attestationIndexStamp });
     expect(result.signatureValid).toBe(false);
     expect(shardState(result, `${DATE}.jsonl`)).toBe("intact");
   });
@@ -239,7 +241,7 @@ describe("verifyAttestation", () => {
     try {
       let result: ReturnType<typeof verifyAttestation> | null = null;
       expect(() => {
-        result = verifyAttestation(vault, record);
+        result = verifyAttestation(vault, record, { readIndexStamp: attestationIndexStamp });
       }).not.toThrow();
       expect(result).not.toBeNull();
       expect(result!.signatureValid).toBe(true);
@@ -257,7 +259,7 @@ describe("verifyAttestation", () => {
         (dir) => (existsSync(dir) ? [...readdirSync(dir)] : []),
       ),
     );
-    verifyAttestation(vault, record);
+    verifyAttestation(vault, record, { readIndexStamp: attestationIndexStamp });
     const after = new Set(
       [join(vault, "Brain", "log"), join(vault, ".open-second-brain", "attestations")].flatMap(
         (dir) => (existsSync(dir) ? [...readdirSync(dir)] : []),
@@ -285,7 +287,7 @@ describe("verifyAttestation", () => {
       target: "session-2",
       ok: true,
     });
-    const result = verifyAttestation(vault, record);
+    const result = verifyAttestation(vault, record, { readIndexStamp: attestationIndexStamp });
     expect(result.signatureValid).toBe(true);
     expect(result.unexplainedDrift).toBe(false);
     expect(result.storeDigestMatches).toBe(false);
@@ -301,7 +303,7 @@ describe("verifyAttestation", () => {
     });
     const record = signedRecord();
     writeFileSync(join(hookAuditDir(vault), "not-a-week.jsonl"), "{}\n", "utf8");
-    const result = verifyAttestation(vault, record);
+    const result = verifyAttestation(vault, record, { readIndexStamp: attestationIndexStamp });
     expect(result.unexplainedDrift).toBe(true);
   });
 
@@ -321,7 +323,7 @@ describe("verifyAttestation", () => {
     const impostor = join(hookAuditDir(vault), "2026-W45.jsonl");
     mkdirSync(impostor, { recursive: true });
     writeFileSync(join(impostor, "planted.txt"), "arbitrary bytes\n", "utf8");
-    const result = verifyAttestation(vault, record);
+    const result = verifyAttestation(vault, record, { readIndexStamp: attestationIndexStamp });
     expect(result.unexplainedDrift).toBe(true);
   });
 
@@ -335,7 +337,7 @@ describe("verifyAttestation", () => {
     });
     const record = signedRecord();
     rmSync(file);
-    const result = verifyAttestation(vault, record);
+    const result = verifyAttestation(vault, record, { readIndexStamp: attestationIndexStamp });
     expect(result.unexplainedDrift).toBe(true);
   });
 
@@ -350,7 +352,7 @@ describe("verifyAttestation", () => {
       createdAt: `${DATE}T10:30:00Z`,
       payload: { text: "the first continuity record" },
     });
-    const result = verifyAttestation(vault, record);
+    const result = verifyAttestation(vault, record, { readIndexStamp: attestationIndexStamp });
     expect(result.signatureValid).toBe(true);
     expect(result.unexplainedDrift).toBe(false);
     expect(result.storeDigestMatches).toBe(false);
@@ -376,7 +378,7 @@ describe("verifyAttestation", () => {
     );
     writeFileSync(join(store, "digest.md"), "# some-repo\n\nthe digest projection\n", "utf8");
     writeFileSync(join(store, "commits.jsonl"), "", "utf8");
-    const result = verifyAttestation(vault, record);
+    const result = verifyAttestation(vault, record, { readIndexStamp: attestationIndexStamp });
     expect(result.signatureValid).toBe(true);
     expect(result.unexplainedDrift).toBe(false);
     expect(result.storeDigestMatches).toBe(false);
@@ -389,7 +391,7 @@ describe("verifyAttestation", () => {
     // a directory. A vault signed with it present is healthy, not drift.
     recordWorkIdentityMarker(vault, "/tmp/worktree-a", { workId: "wid-a" });
     const record = signedRecord();
-    const result = verifyAttestation(vault, record);
+    const result = verifyAttestation(vault, record, { readIndexStamp: attestationIndexStamp });
     expect(result.signatureValid).toBe(true);
     expect(result.unexplainedDrift).toBe(false);
     expect(result.storeDigestMatches).toBe(true);
@@ -401,7 +403,7 @@ describe("verifyAttestation", () => {
     // normal Tuesday, and the producer's own shape for the name.
     const record = signedRecord();
     recordWorkIdentityMarker(vault, "/tmp/worktree-b", { workId: "wid-b" });
-    const result = verifyAttestation(vault, record);
+    const result = verifyAttestation(vault, record, { readIndexStamp: attestationIndexStamp });
     expect(result.signatureValid).toBe(true);
     expect(result.unexplainedDrift).toBe(false);
     expect(result.storeDigestMatches).toBe(false);
@@ -423,7 +425,7 @@ describe("verifyAttestation", () => {
       hash_before: null,
       hash_after: "a".repeat(64),
     });
-    const result = verifyAttestation(vault, record);
+    const result = verifyAttestation(vault, record, { readIndexStamp: attestationIndexStamp });
     expect(result.signatureValid).toBe(true);
     expect(result.unexplainedDrift).toBe(false);
     expect(result.storeDigestMatches).toBe(false);
@@ -438,7 +440,7 @@ describe("verifyAttestation", () => {
     const record = signedRecord();
     mkdirSync(join(vault, "Brain", "metrics"), { recursive: true });
     writeFileSync(join(vault, "Brain", "metrics", "recall_latency.jsonl"), "", "utf8");
-    const result = verifyAttestation(vault, record);
+    const result = verifyAttestation(vault, record, { readIndexStamp: attestationIndexStamp });
     expect(result.signatureValid).toBe(true);
     expect(result.unexplainedDrift).toBe(false);
     expect(result.storeDigestMatches).toBe(false);
@@ -456,7 +458,7 @@ describe("verifyAttestation", () => {
     const twin = join(vault, "Brain", "log", `${DATE}.device-b.md`);
     rmSync(twin);
     mkdirSync(twin, { recursive: true });
-    const result = verifyAttestation(vault, record);
+    const result = verifyAttestation(vault, record, { readIndexStamp: attestationIndexStamp });
     expect(result.unexplainedDrift).toBe(true);
   });
 
@@ -476,7 +478,7 @@ describe("verifyAttestation", () => {
     });
     const record = signedRecord();
     symlinkSync(shard, join(hookAuditDir(vault), "2026-W45.jsonl"));
-    const result = verifyAttestation(vault, record);
+    const result = verifyAttestation(vault, record, { readIndexStamp: attestationIndexStamp });
     expect(result.unexplainedDrift).toBe(true);
   });
 
@@ -488,7 +490,7 @@ describe("verifyAttestation", () => {
     writeFileSync(join(store, "digest.md"), "# some-repo\n", "utf8");
     writeFileSync(join(store, "commits.jsonl"), "", "utf8");
     writeFileSync(join(store, "notes.txt"), "planted\n", "utf8");
-    const result = verifyAttestation(vault, record);
+    const result = verifyAttestation(vault, record, { readIndexStamp: attestationIndexStamp });
     expect(result.unexplainedDrift).toBe(true);
   });
 
@@ -503,7 +505,7 @@ describe("verifyAttestation", () => {
     writeFileSync(join(store, "digest.md"), "# some-repo\n", "utf8");
     writeFileSync(join(store, "commits.jsonl"), "", "utf8");
     writeFileSync(join(store, "digest.evil.md"), "planted\n", "utf8");
-    const result = verifyAttestation(vault, record);
+    const result = verifyAttestation(vault, record, { readIndexStamp: attestationIndexStamp });
     expect(result.unexplainedDrift).toBe(true);
   });
 
@@ -518,7 +520,7 @@ describe("verifyAttestation", () => {
       join(vault, "Brain", "preferences", "pref-two.md"),
       "---\ntitle: two\n---\n\nx\n",
     );
-    const result = verifyAttestation(vault, record);
+    const result = verifyAttestation(vault, record, { readIndexStamp: attestationIndexStamp });
     expect(result.unexplainedDrift).toBe(true);
   });
 
@@ -536,6 +538,7 @@ describe("verifyAttestation", () => {
       },
     });
     const result = verifyAttestation(vault, record, {
+      readIndexStamp: attestationIndexStamp,
       safeguard: guarded,
       onProgress: () => {},
     });
@@ -564,7 +567,10 @@ describe("verifyAttestation", () => {
     });
     let thrown: unknown = null;
     try {
-      verifyAttestation(vault, record, { safeguard: aborting });
+      verifyAttestation(vault, record, {
+        readIndexStamp: attestationIndexStamp,
+        safeguard: aborting,
+      });
     } catch (err) {
       thrown = err;
     }

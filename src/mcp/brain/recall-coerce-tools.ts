@@ -45,6 +45,7 @@ import type { ServerContext } from "../tool-contract.ts";
 import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
 import { coercePositiveInteger, optionalStringArg, requiredStringArg } from "./shared.ts";
 import { coerceAgentScope, unknownOperationError } from "../coerce.ts";
+import { processDirsEnv } from "../../core/platform-dirs.ts";
 
 export function coerceNonNegativeNumber(name: string, raw: unknown): number | undefined {
   if (raw === undefined || raw === null) return undefined;
@@ -149,6 +150,8 @@ export async function toolBrainRetrievalPlan(
   );
   const agentScope = coerceAgentScope(ctx, args, true);
   const plan = buildRetrievalPlan(ctx.vault, question, {
+    protectToOwner: ctx.protectToOwner,
+    platformDirsEnv: processDirsEnv(),
     ...(tokenBudget !== undefined ? { tokenBudget } : {}),
     ...(agentScope !== undefined ? { agentScope } : {}),
   });

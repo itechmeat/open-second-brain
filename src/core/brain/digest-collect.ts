@@ -60,6 +60,7 @@ export function collectDigestData(
   until: Date,
   agentScope: string | undefined,
   refs: ArtifactRefView,
+  storePagesIn: (vault: string, dir: string) => ReadonlyArray<{ readonly text: string }>,
 ): DigestData {
   const sinceMs = since.getTime();
   const untilMs = until.getTime();
@@ -258,6 +259,7 @@ export function collectDigestData(
         onError: (e) => collectErrors.push(e),
         visible: scopedRefs.visible,
         withholdsPrivate: refs.withholdsPrivate === true,
+        storePagesIn,
       }),
       (action) => [action.target],
     ),

@@ -17,6 +17,10 @@ import { runDoctor } from "../../../src/core/brain/doctor.ts";
 import type { DreamRunSummary } from "../../../src/core/brain/dream.ts";
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
+import { storePagesIn } from "../../../src/core/brain/memory-pages.ts";
 
 let vault: string;
 
@@ -49,6 +53,9 @@ afterEach(() => {
 describe("digest trust integration", () => {
   test("JSON: trust_verdict + counts populate when inputs supplied", () => {
     const doctor = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -66,6 +73,7 @@ describe("digest trust integration", () => {
       ] as DreamRunSummary["quarantined"],
     });
     const r = renderDigest(vault, {
+      storePagesIn,
       format: "json",
       doctorResult: doctor,
       dreamSummary: dream,
@@ -78,12 +86,16 @@ describe("digest trust integration", () => {
 
   test("markdown shows the Trust section when input supplied", () => {
     const doctor = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     const dream = emptyDream();
     const r = renderDigest(vault, {
+      storePagesIn,
       format: "markdown",
       doctorResult: doctor,
       dreamSummary: dream,
@@ -93,7 +105,7 @@ describe("digest trust integration", () => {
   });
 
   test("no trust inputs: digest stays bit-identical to v0.10.15 surface", () => {
-    const r = renderDigest(vault, { format: "json" });
+    const r = renderDigest(vault, { storePagesIn, format: "json" });
     const payload = JSON.parse(r.content) as DigestJson;
     expect(payload.trust_verdict).toBeUndefined();
     expect(payload.uncertain_count).toBe(0);

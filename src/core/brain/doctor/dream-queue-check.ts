@@ -55,6 +55,8 @@ export const dreamQueueCheck: StoreSideDoctorCheck = {
   failSoft: true,
   run(ctx: StoreSideCheckContext, out: DoctorFindings): void {
     const status = queueStatus(ctx.vault, {
+      protectToOwner: ctx.protectToOwner,
+      platformDirsEnv: ctx.platformDirsEnv,
       ...(ctx.configPath !== undefined ? { configPath: ctx.configPath } : {}),
       now: ctx.now.getTime(),
       withholdPrivate: ctx.withholdsPrivate === true,
@@ -82,6 +84,8 @@ export const dreamQueueCheck: StoreSideDoctorCheck = {
     const waiting = waitingByOperation(status, {
       ...(ctx.configPath !== undefined ? { configPath: ctx.configPath } : {}),
       now: ctx.now.getTime(),
+      protectToOwner: ctx.protectToOwner,
+      platformDirsEnv: ctx.platformDirsEnv,
     });
     let agentWork = 0;
     for (const group of waiting) {

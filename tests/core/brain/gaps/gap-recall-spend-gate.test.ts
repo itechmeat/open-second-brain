@@ -34,6 +34,8 @@ import { writeFrontmatterAtomic } from "../../../../src/core/vault.ts";
 import { FAKE_PROVIDER_KEY } from "../../../helpers/fake-credentials.ts";
 import { startFakeHttp, type FakeHttp } from "../../../helpers/fake-http.ts";
 import { sqliteVecLoadable } from "../../../helpers/sqlite-vec.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 
 let tmp: string;
 let vault: string;
@@ -64,7 +66,15 @@ beforeEach(async () => {
     ].join("\n");
   atomicWriteFileSync(configPath, lines(0));
   if (sqliteVecLoadable()) {
-    await indexVault(resolveSearchConfig({ vault, configPath }), { embeddings: true });
+    await indexVault(
+      resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault,
+        configPath,
+      }),
+      { embeddings: true },
+    );
   }
   atomicWriteFileSync(configPath, lines(1));
 });
@@ -78,7 +88,12 @@ test.skipIf(!sqliteVecLoadable())(
   "a gated gap recall sends no embed and names the refusal on its result",
   async () => {
     const before = server.callCount();
-    const set = await gapScopedRecallRetriever(configPath, vault)("quarterly ledger", () => true);
+    const set = await gapScopedRecallRetriever(
+      configPath,
+      vault,
+      restrictToOwner,
+      processDirsEnv(),
+    )("quarterly ledger", () => true);
     expect(server.callCount()).toBe(before);
     expect(set.candidates.map((c) => c.path.replaceAll("\\", "/"))).toContain("Notes/ledger.md");
     expect(set.degraded).toContain(RETRIEVAL_DEGRADATION.semanticCostUnpriced);
@@ -124,9 +139,13 @@ test.skipIf(!sqliteVecLoadable())(
   async () => {
     writeOpenTask("gap-ledger", "quarterly ledger");
     const before = server.callCount();
-    const result = await autoCloseRecalledGaps(vault, gapScopedRecallRetriever(configPath, vault), {
-      now: NOW,
-    });
+    const result = await autoCloseRecalledGaps(
+      vault,
+      gapScopedRecallRetriever(configPath, vault, restrictToOwner, processDirsEnv()),
+      {
+        now: NOW,
+      },
+    );
     expect(server.callCount()).toBe(before);
     expect(result.retrievalDegraded).toContain(RETRIEVAL_DEGRADATION.semanticCostUnpriced);
     expect(result.closed.length + result.kept.length).toBe(1);

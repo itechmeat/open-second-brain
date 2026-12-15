@@ -40,6 +40,8 @@ import { registerAllAdapters } from "../../src/core/install/adapters/all.ts";
 import { manifestPath } from "../../src/core/install/manifest.ts";
 import { WRITEBACK_CONTRACT_RECOVERY } from "../../src/core/brain/writeback-contract.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../../src/core/version.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 // The probes read the embedding config through `resolveSearchConfig`, which
 // consults `process.env` before the config file. Clear the embedding env keys
@@ -87,7 +89,15 @@ function writeConfig(body: string): void {
 
 /** The install-state probe's fixed inputs: this vault, this fake HOME. */
 function installedRuntimeOpts() {
-  return { vault: tmp, config: configPath, home, cwd: tmp, env: {} };
+  return {
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault: tmp,
+    config: configPath,
+    home,
+    cwd: tmp,
+    env: {},
+  };
 }
 
 /** Write the sidecar install manifest verbatim (valid JSON or not). */
@@ -147,14 +157,24 @@ function writeManifestEntries(installs: Record<string, unknown>): void {
 describe("probeLlmKey", () => {
   test("skipped when semantic search is disabled", async () => {
     writeConfig("");
-    const v = await probeLlmKey({ vault: tmp, config: configPath });
+    const v = await probeLlmKey({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault: tmp,
+      config: configPath,
+    });
     expect(v.status).toBe("skipped");
     expect(v.detail.toLowerCase()).toContain("disabled");
   });
 
   test("skipped for a provider that needs no key", async () => {
     writeConfig("search_semantic_enabled: true\nembedding_provider: local\n");
-    const v = await probeLlmKey({ vault: tmp, config: configPath });
+    const v = await probeLlmKey({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault: tmp,
+      config: configPath,
+    });
     expect(v.status).toBe("skipped");
     expect(v.detail.toLowerCase()).toContain("no api key");
   });
@@ -167,7 +187,12 @@ describe("probeLlmKey", () => {
         "embedding_model: test-model\n" +
         'embedding_api_key: "sk-test-123"\n',
     );
-    const v = await probeLlmKey({ vault: tmp, config: configPath });
+    const v = await probeLlmKey({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault: tmp,
+      config: configPath,
+    });
     expect(v.status).toBe("pass");
   });
 
@@ -178,7 +203,12 @@ describe("probeLlmKey", () => {
         "embedding_base_url: https://example.invalid/v1\n" +
         "embedding_model: test-model\n",
     );
-    const v = await probeLlmKey({ vault: tmp, config: configPath });
+    const v = await probeLlmKey({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault: tmp,
+      config: configPath,
+    });
     expect(v.status).toBe("fail");
     expect(v.detail.toLowerCase()).toContain("key");
   });
@@ -187,13 +217,23 @@ describe("probeLlmKey", () => {
 describe("probeEmbeddingProvider", () => {
   test("skipped when semantic search is disabled", async () => {
     writeConfig("");
-    const v = await probeEmbeddingProvider({ vault: tmp, config: configPath });
+    const v = await probeEmbeddingProvider({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      vault: tmp,
+      config: configPath,
+    });
     expect(v.status).toBe("skipped");
   });
 
   test("pass for the offline local provider with model and dims", async () => {
     writeConfig("search_semantic_enabled: true\nembedding_provider: local\n");
-    const v = await probeEmbeddingProvider({ vault: tmp, config: configPath });
+    const v = await probeEmbeddingProvider({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      vault: tmp,
+      config: configPath,
+    });
     expect(v.status).toBe("pass");
     expect(v.detail).toContain("local");
     // Model name and a positive dimension both appear in the detail.
@@ -228,7 +268,12 @@ describe("ReadinessStatus vocabulary", () => {
 describe("probeRuntimeAdapterWiring", () => {
   test("pass: the adapter registry is populated and the payload wires", async () => {
     writeConfig("");
-    const v = await probeRuntimeAdapterWiring({ vault: tmp, config: configPath });
+    const v = await probeRuntimeAdapterWiring({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      vault: tmp,
+      config: configPath,
+    });
     expect(v.status).toBe("pass");
     expect(v.detail).toMatch(/adapter/);
   });
@@ -237,7 +282,12 @@ describe("probeRuntimeAdapterWiring", () => {
     // The defect this replaced: "N runtime adapter(s) wired" on a machine
     // where nothing is installed, which reads as an install verdict.
     writeConfig("");
-    const v = await probeRuntimeAdapterWiring({ vault: tmp, config: configPath });
+    const v = await probeRuntimeAdapterWiring({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      vault: tmp,
+      config: configPath,
+    });
     expect(v.detail).toContain("no disk state read");
     expect(v.detail).toContain(READINESS_PROBE.installedRuntimes);
   });
@@ -337,7 +387,14 @@ describe("runReadinessProbes", () => {
     // cwd pins the workspace the writeback-contract probe audits: without
     // it the run would read the checkout's real instruction files and the
     // fixture's "nothing failed" expectation would depend on the host.
-    const report = await runReadinessProbes({ vault: tmp, config: configPath, home, cwd: tmp });
+    const report = await runReadinessProbes({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      vault: tmp,
+      config: configPath,
+      home,
+      cwd: tmp,
+    });
     expect(report.probes.length).toBe(Object.keys(READINESS_PROBE).length);
     const names = report.probes.map((p) => p.name);
     expect(names).toContain(READINESS_PROBE.llmKey);
@@ -361,7 +418,15 @@ describe("runReadinessProbes", () => {
       name: "mute_unit_probe",
       fn: async () => ({ status: READINESS_STATUS.pass, detail: "   " }),
     };
-    const report = await runReadinessProbes({ vault: tmp, config: configPath }, [muteProbe]);
+    const report = await runReadinessProbes(
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        vault: tmp,
+        config: configPath,
+      },
+      [muteProbe],
+    );
     expect(report.probes[0]!.status).toBe(READINESS_STATUS.unknown);
     expect(report.probes[0]!.detail).toContain("mute_unit_probe");
   });
@@ -371,7 +436,15 @@ describe("runReadinessProbes", () => {
       name: "unknown_unit_probe",
       fn: async () => ({ status: READINESS_STATUS.unknown, detail: "could not measure: no disk" }),
     };
-    const report = await runReadinessProbes({ vault: tmp, config: configPath }, [unknownProbe]);
+    const report = await runReadinessProbes(
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        vault: tmp,
+        config: configPath,
+      },
+      [unknownProbe],
+    );
     expect(report.probes[0]!.status).toBe(READINESS_STATUS.unknown);
     expect(report.failed).toBe(0);
     expect(report.unknown).toBe(1);
@@ -389,7 +462,13 @@ describe("runReadinessProbes", () => {
         ),
     };
     const report = await runReadinessProbes(
-      { vault: tmp, config: configPath, perCheckTimeoutMs: 5 },
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        vault: tmp,
+        config: configPath,
+        perCheckTimeoutMs: 5,
+      },
       [slowProbe],
     );
     expect(report.failed).toBe(0);
@@ -416,7 +495,13 @@ describe("runReadinessProbes", () => {
       }),
     };
     const report = await runReadinessProbes(
-      { vault: tmp, config: configPath, perCheckTimeoutMs: 5 },
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        vault: tmp,
+        config: configPath,
+        perCheckTimeoutMs: 5,
+      },
       [slowProbe, brokenProbe],
     );
     const [timedOut, broken] = report.probes;
@@ -438,7 +523,15 @@ describe("runReadinessProbes", () => {
         throw new Error("EACCES: permission denied");
       },
     };
-    const report = await runReadinessProbes({ vault: tmp, config: configPath }, [throwingProbe]);
+    const report = await runReadinessProbes(
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        vault: tmp,
+        config: configPath,
+      },
+      [throwingProbe],
+    );
     expect(report.probes[0]!.status).toBe(READINESS_STATUS.unknown);
     expect(report.probes[0]!.detail).toContain("EACCES");
     expect(report.failed).toBe(0);
@@ -868,7 +961,13 @@ describe("probeRegisteredCommands", () => {
 
   test("a default readiness run includes the probe verdict", async () => {
     writeConfig("");
-    const report = await runReadinessProbes({ vault: tmp, config: configPath, home });
+    const report = await runReadinessProbes({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      vault: tmp,
+      config: configPath,
+      home,
+    });
     const probe = report.probes.find((p) => p.name === READINESS_PROBE.registeredCommands);
     expect(probe).toBeDefined();
     expect(probe!.status).toBe(READINESS_STATUS.skipped);
@@ -1058,7 +1157,14 @@ describe("probeWritebackContract", () => {
     writeConfig("");
     writeFileSync(join(tmp, "AGENTS.md"), `# W\n\n${CONFORMING_BLOCK}\n`);
     writeFileSync(join(tmp, "CLAUDE.md"), "plain\n");
-    const report = await runReadinessProbes({ vault: tmp, config: configPath, home, cwd: tmp });
+    const report = await runReadinessProbes({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      vault: tmp,
+      config: configPath,
+      home,
+      cwd: tmp,
+    });
     const probe = report.probes.find((p) => p.name === READINESS_PROBE.writebackContract);
     expect(probe!.status).toBe(READINESS_STATUS.fail);
     expect(report.failed).toBeGreaterThanOrEqual(1);
@@ -1118,6 +1224,8 @@ describe("probeWritebackContract", () => {
   test("a default readiness run includes the probe verdict", async () => {
     writeConfig("");
     const report = await runReadinessProbes({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       vault: tmp,
       config: configPath,
       home,

@@ -36,6 +36,8 @@ import {
   rotateAgentToken,
 } from "../../src/core/brain/secrets/token-store.ts";
 import { MCP_ASSEMBLY } from "../../src/mcp/server.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { defaultConfigPath } from "../../src/core/config.ts";
 
 let vault: string;
 let handle: HttpServerHandle | null = null;
@@ -138,7 +140,13 @@ function corruptTokenStore(): void {
 
 describe("HTTP token authentication", () => {
   test("a valid token authenticates with per-caller identity", async () => {
-    const { tokenMaterial } = mintAgentToken(vault, "mcp_token_edge", "edge-agent");
+    const { tokenMaterial } = mintAgentToken(
+      vault,
+      "mcp_token_edge",
+      "edge-agent",
+      defaultConfigPath(),
+      restrictToOwner,
+    );
     // Preferences land before any gate exists, so their owners are the
     // ones this fixture states rather than ones a write-time gate stamped.
     makePref("shared-pref");
@@ -161,7 +169,13 @@ describe("HTTP token authentication", () => {
   });
 
   test("a foreign scope under the fail gate is refused, naming the token's agent", async () => {
-    const { tokenMaterial } = mintAgentToken(vault, "mcp_token_edge", "edge-agent");
+    const { tokenMaterial } = mintAgentToken(
+      vault,
+      "mcp_token_edge",
+      "edge-agent",
+      defaultConfigPath(),
+      restrictToOwner,
+    );
     setGate(GATE_MODE.fail);
     await start({});
     const body = await postJson(
@@ -178,8 +192,20 @@ describe("HTTP token authentication", () => {
   });
 
   test("concurrent requests with different tokens never observe each other's identity", async () => {
-    const a = mintAgentToken(vault, "mcp_token_caller_a", "caller-a").tokenMaterial;
-    const b = mintAgentToken(vault, "mcp_token_caller_b", "caller-b").tokenMaterial;
+    const a = mintAgentToken(
+      vault,
+      "mcp_token_caller_a",
+      "caller-a",
+      defaultConfigPath(),
+      restrictToOwner,
+    ).tokenMaterial;
+    const b = mintAgentToken(
+      vault,
+      "mcp_token_caller_b",
+      "caller-b",
+      defaultConfigPath(),
+      restrictToOwner,
+    ).tokenMaterial;
     setGate(GATE_MODE.fail);
     await start({});
     // Eight rounds of two in-flight requests whose refusal messages would
@@ -222,7 +248,13 @@ describe("HTTP token authentication", () => {
 
   test("the token map is consulted before the shared key", async () => {
     const sharedKey = fakeCredential("shared", "-master-", "77f1");
-    const { tokenMaterial } = mintAgentToken(vault, "mcp_token_edge", "edge-agent");
+    const { tokenMaterial } = mintAgentToken(
+      vault,
+      "mcp_token_edge",
+      "edge-agent",
+      defaultConfigPath(),
+      restrictToOwner,
+    );
     setGate(GATE_MODE.fail);
     await start({ apiKey: sharedKey });
     const identity = await resolvedIdentityInRefusal(tokenMaterial, "someone-else");
@@ -232,11 +264,17 @@ describe("HTTP token authentication", () => {
 
   test("a revoked token answers the same generic 401 as an unknown one", async () => {
     const sharedKey = fakeCredential("shared", "-master-", "77f1");
-    const minted = mintAgentToken(vault, "mcp_token_edge", "edge-agent");
+    const minted = mintAgentToken(
+      vault,
+      "mcp_token_edge",
+      "edge-agent",
+      defaultConfigPath(),
+      restrictToOwner,
+    );
     await start({ apiKey: sharedKey });
     // Revocation, not rotation: the rotation grace window does not apply
     // here - a withdrawn credential dies immediately.
-    revokeAgentToken(vault, "mcp_token_edge");
+    revokeAgentToken(vault, "mcp_token_edge", defaultConfigPath(), restrictToOwner);
     const revoked = await post(rpc("ping", 1), { key: minted.tokenMaterial });
     const unknown = await post(rpc("ping", 2), {
       key: fakeCredential("o2bt_", "never-minted"),
@@ -247,7 +285,13 @@ describe("HTTP token authentication", () => {
   });
 
   test("mcp_tokens_required with a non-empty map refuses credential-less and invalid calls", async () => {
-    const { tokenMaterial } = mintAgentToken(vault, "mcp_token_edge", "edge-agent");
+    const { tokenMaterial } = mintAgentToken(
+      vault,
+      "mcp_token_edge",
+      "edge-agent",
+      defaultConfigPath(),
+      restrictToOwner,
+    );
     await start({ tokensRequired: true });
     const missing = await post(rpc("ping", 1));
     const invalid = await post(rpc("ping", 2), { key: fakeCredential("o2bt_", "garbage") });
@@ -270,7 +314,7 @@ describe("HTTP token authentication", () => {
     // tokens, come on in" - the probe fails closed, so the anonymous
     // request is refused with the same generic 401, and the loss is named
     // on stderr.
-    mintAgentToken(vault, "mcp_token_edge", "edge-agent");
+    mintAgentToken(vault, "mcp_token_edge", "edge-agent", defaultConfigPath(), restrictToOwner);
     corruptTokenStore();
     const warnings: string[] = [];
     const original = process.stderr.write.bind(process.stderr);
@@ -290,7 +334,13 @@ describe("HTTP token authentication", () => {
   });
 
   test("a non-loopback bind accepts a token map without an api key", async () => {
-    const { tokenMaterial } = mintAgentToken(vault, "mcp_token_edge", "edge-agent");
+    const { tokenMaterial } = mintAgentToken(
+      vault,
+      "mcp_token_edge",
+      "edge-agent",
+      defaultConfigPath(),
+      restrictToOwner,
+    );
     handle = await startHttp(MCP_ASSEMBLY, { vault }, { host: "0.0.0.0", port: 0 });
     const keyless = await post(rpc("ping", 1));
     expect(keyless.status).toBe(401);
@@ -299,10 +349,16 @@ describe("HTTP token authentication", () => {
   });
 
   test("a rotation takes effect on the next request with no server restart", async () => {
-    const first = mintAgentToken(vault, "mcp_token_edge", "edge-agent");
+    const first = mintAgentToken(
+      vault,
+      "mcp_token_edge",
+      "edge-agent",
+      defaultConfigPath(),
+      restrictToOwner,
+    );
     await start({ tokensRequired: true });
     expect((await post(rpc("ping", 1), { key: first.tokenMaterial })).status).toBe(200);
-    const second = rotateAgentToken(vault, "mcp_token_edge");
+    const second = rotateAgentToken(vault, "mcp_token_edge", defaultConfigPath(), restrictToOwner);
     // Inside the rotation grace window the PREVIOUS material keeps
     // authenticating beside the new one, so the caller holding it does
     // not fail while the new material is being placed.
@@ -311,7 +367,13 @@ describe("HTTP token authentication", () => {
   });
 
   test("a token is accepted through the x-api-key header too", async () => {
-    const { tokenMaterial } = mintAgentToken(vault, "mcp_token_edge", "edge-agent");
+    const { tokenMaterial } = mintAgentToken(
+      vault,
+      "mcp_token_edge",
+      "edge-agent",
+      defaultConfigPath(),
+      restrictToOwner,
+    );
     await start({ tokensRequired: true });
     const res = await post(rpc("ping", 1), { key: tokenMaterial, header: "x-api-key" });
     expect(res.status).toBe(200);
@@ -319,7 +381,13 @@ describe("HTTP token authentication", () => {
 
   test("a corrupt token store never widens the gate: the token fails closed, the key still answers", async () => {
     const sharedKey = fakeCredential("shared", "-master-", "77f1");
-    const { tokenMaterial } = mintAgentToken(vault, "mcp_token_edge", "edge-agent");
+    const { tokenMaterial } = mintAgentToken(
+      vault,
+      "mcp_token_edge",
+      "edge-agent",
+      defaultConfigPath(),
+      restrictToOwner,
+    );
     corruptTokenStore();
     const warnings: string[] = [];
     const original = process.stderr.write.bind(process.stderr);
@@ -346,7 +414,7 @@ describe("HTTP token authentication", () => {
   });
 
   test("a corrupt map never opens a key-less exposed bind: the bind refuses to start", async () => {
-    mintAgentToken(vault, "mcp_token_edge", "edge-agent");
+    mintAgentToken(vault, "mcp_token_edge", "edge-agent", defaultConfigPath(), restrictToOwner);
     corruptTokenStore();
     const warnings: string[] = [];
     const original = process.stderr.write.bind(process.stderr);
@@ -371,7 +439,7 @@ describe("HTTP token authentication", () => {
     // under the running server. The exposed bind's requirement is the bind
     // itself, not the map's current readability, so credential-less calls
     // stay refused.
-    mintAgentToken(vault, "mcp_token_edge", "edge-agent");
+    mintAgentToken(vault, "mcp_token_edge", "edge-agent", defaultConfigPath(), restrictToOwner);
     handle = await startHttp(MCP_ASSEMBLY, { vault }, { host: "0.0.0.0", port: 0 });
     corruptTokenStore();
     const anonymous = await post(rpc("ping", 1));

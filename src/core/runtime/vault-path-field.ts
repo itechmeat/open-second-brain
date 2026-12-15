@@ -38,6 +38,7 @@ import {
 import { SecretReferenceError } from "../secret-ref.ts";
 import { escapeRegex } from "../strings.ts";
 import type { UnresolvedField } from "../vault-presence.ts";
+import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
 
 /**
  * The one field the path POLICY reads: which config decides it.
@@ -55,6 +56,8 @@ import type { UnresolvedField } from "../vault-presence.ts";
  */
 export interface HostPathPolicySource {
   readonly configPath?: string | null;
+  /** Owner protection for the custody read, supplied by host or entry code. */
+  readonly protectToOwner: OwnerProtection;
 }
 
 /** The policy source plus the vault {@link vaultPathField} renders. */
@@ -151,7 +154,9 @@ export function hostPathReference(
 ): string | UnresolvedField {
   const configPath = source.configPath ?? undefined;
   try {
-    return resolveExposeHostPaths(configPath) ? path : vaultStoreReference(path, configPath);
+    return resolveExposeHostPaths(configPath)
+      ? path
+      : vaultStoreReference(path, configPath, source.protectToOwner);
   } catch (err) {
     if (err instanceof ConfigReadError) return { error: CONFIG_UNREADABLE_REASON };
     if (err instanceof SecretStoreLockedError) return { error: SECRET_STORE_LOCKED_REASON };

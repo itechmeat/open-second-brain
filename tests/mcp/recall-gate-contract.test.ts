@@ -28,6 +28,7 @@ import { assertOutputContract } from "../../src/mcp/output-contract.ts";
 import { MCPError } from "../../src/mcp/protocol.ts";
 import { buildToolTable, findTool } from "../../src/mcp/tools.ts";
 import type { ServerContext, ToolDefinition } from "../../src/mcp/tool-contract.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 const TOOL_NAME = "brain_recall_gate";
 const SCORES_ARG_NAME = "scores";
@@ -49,7 +50,7 @@ afterEach(() => {
 });
 
 function ctx(): ServerContext {
-  return { vault, configPath, repoRoot: null };
+  return { protectToOwner: restrictToOwner, vault, configPath, repoRoot: null };
 }
 
 function gate(): ToolDefinition {

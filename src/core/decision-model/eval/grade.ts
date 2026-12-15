@@ -60,11 +60,10 @@ import {
   type DecisionEvalVerdict,
 } from "../eval-spec.ts";
 import { RECALL_INJECT_QUESTIONS, RERANK_QUESTIONS } from "../questions.ts";
-import { recallInjectFilterOutcome } from "../../brain/recall-inject.ts";
 import { emitDecisionModelEvalGrade, listDecisionModelCalls, todaySpendUsd } from "../record.ts";
 import { runDecision } from "../run.ts";
 import { clip } from "../state.ts";
-import type { PlatformDirsEnv } from "../../platform-dirs.ts";
+import type { PlatformDirsEnv } from "../../paths/index.ts";
 import {
   decisionModelBaseUrlHash,
   decisionModelTuningMarkPath,
@@ -73,6 +72,7 @@ import {
   type DecisionTuningMark,
 } from "./mark.ts";
 import { loadDecisionEvalFixture, verifyEvalTake, type DecisionEvalItem } from "./take.ts";
+import type { OwnerProtection } from "../../brain/secrets/owner-protection.ts";
 
 type ItemAnswers = Readonly<
   Record<string, { readonly valid: boolean; readonly value: number | string }>
@@ -120,7 +120,21 @@ export interface DecisionEvalRunResult {
   readonly mark_note: string | null;
 }
 
+/** The recall-inject filter outcome read the eval scores against. */
+export type RecallInjectFilterOutcomeOp = (
+  helps: ReadonlyArray<number | null>,
+  sent: ReadonlyArray<boolean>,
+  injectAny: number | null,
+) => { readonly abstain: boolean; readonly keep: ReadonlyArray<boolean> };
+
 export interface DecisionEvalRunOptions {
+  /** Owner protection for the run's custody reads, supplied by host or entry code. */
+  readonly protectToOwner: OwnerProtection;
+  /**
+   * The recall-inject filter outcome read, supplied by the entry command:
+   * whether the sent injection would have helped, per evaluated reply.
+   */
+  readonly recallInjectFilterOutcome: RecallInjectFilterOutcomeOp;
   /** The resolved decision-model config; must be `active` to send anything. */
   readonly config: ResolvedDecisionModelConfig;
   /** Injected provider (tests). Defaults to the configured adapter. */
@@ -213,6 +227,7 @@ function scoreRerank(
 export function scoreRecall(
   item: Extract<DecisionEvalItem, { kind: "recall_inject" }>,
   answers: ItemAnswers,
+  recallInjectFilterOutcome: RecallInjectFilterOutcomeOp,
 ): { verdict: boolean; baseline: boolean; degraded: boolean } {
   // The deterministic baseline drops nothing: its regret is zero by
   // construction, which is exactly the bar the decision arm must meet.
@@ -340,6 +355,7 @@ export async function runDecisionModelEval(
       () => questions,
       {
         config: evalCfg,
+        protectToOwner: opts.protectToOwner,
         ...(opts.provider !== undefined ? { provider: opts.provider } : {}),
         ...(opts.env !== undefined ? { env: opts.env } : {}),
         // The eval measures what `enforce` would do, whatever the operator
@@ -353,7 +369,7 @@ export async function runDecisionModelEval(
       result.status === "ok"
         ? item.kind === "rerank"
           ? scoreRerank(item, result.response.answers)
-          : scoreRecall(item, result.response.answers)
+          : scoreRecall(item, result.response.answers, opts.recallInjectFilterOutcome)
         : {
             verdict: false,
             baseline: item.kind === "rerank" ? item.candidates[0]!.relevant : true,

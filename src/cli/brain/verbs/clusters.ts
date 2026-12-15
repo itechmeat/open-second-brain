@@ -54,6 +54,8 @@ import {
   listLaneFiles,
   parseLanePage,
 } from "../../../core/store/lane-pages.ts";
+import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
 
 const USAGE =
   "usage: o2b brain clusters run [--min-size N] [--batch-size N] [--if-stale] [--progress] | " +
@@ -241,7 +243,12 @@ export async function cmdBrainClusters(argv: string[]): Promise<number> {
       }
     }
 
-    const searchConfig = resolveSearchConfig({ vault, configPath: config ?? undefined });
+    const searchConfig = resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath: config ?? undefined,
+    });
     let store: Store;
     try {
       store = await Store.open(searchConfig, { mode: "read" });

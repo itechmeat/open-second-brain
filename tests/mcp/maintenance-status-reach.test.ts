@@ -36,6 +36,8 @@ import { resolveSearchConfig } from "../../src/core/search/index.ts";
 import { ADMIN_TOOLS } from "../../src/mcp/brain/admin-tools.ts";
 import { HEALTH_TOOLS } from "../../src/mcp/brain/health-tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 const maintenance = ADMIN_TOOLS.find((tool) => tool.name === "brain_maintenance")!.handler;
 const brainStatus = HEALTH_TOOLS.find((tool) => tool.name === "brain_status")!.handler;
@@ -50,7 +52,12 @@ beforeEach(() => {
   configHome = mkdtempSync(join(tmpdir(), "o2b-maint-status-reach-cfg-"));
   atomicWriteFileSync(join(configHome, "config.yaml"), `vault: ${vault}\n`);
   bootstrapBrain(vault, { configPath: join(configHome, "config.yaml") });
-  ctx = { vault, configPath: join(configHome, "config.yaml"), repoRoot: null };
+  ctx = {
+    protectToOwner: restrictToOwner,
+    vault,
+    configPath: join(configHome, "config.yaml"),
+    repoRoot: null,
+  };
   appendJournal(vault, {
     ts: "2026-10-15T12:00:00Z",
     holder: "worker-a",
@@ -211,7 +218,7 @@ describe("brain_status store group at the caller's reach (t_cfe2ce5d)", () => {
     // throw shape (ELOOP, beside the EACCES the audit quotes) and the
     // snapshot reads it `unknown` with the reason carrying the fs error -
     // whose message embeds the full host path.
-    const lockPath = `${resolveSearchConfig({ vault, configPath: ctx.configPath ?? undefined }).dbPath}.lock`;
+    const lockPath = `${resolveSearchConfig({ protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv(), vault, configPath: ctx.configPath ?? undefined }).dbPath}.lock`;
     mkdirSync(dirname(lockPath), { recursive: true });
     symlinkSync(lockPath, lockPath);
 

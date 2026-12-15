@@ -50,6 +50,8 @@ import { moveStoreIntoVault } from "../../../src/core/store-migration/move-into-
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { makeVaultFleet, type VaultFleet, type VaultMachine } from "./fixtures/vault-fleet.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 // Whole migrations run here; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -317,18 +319,34 @@ describe("a transport that drops hidden folders", () => {
     expect(existsSync(b.vaultStore)).toBe(false);
 
     b.use();
-    const first = collectRuntimeNotices(b.vault, { oneTime: true });
+    const first = collectRuntimeNotices(b.vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      oneTime: true,
+    });
     const line = first.find((n) => n.code === "store_migration_waiting");
     expect(line?.message).toContain(STORE_VAULT_DIR);
     expect(line?.message).toContain("hidden folders");
     expect(line?.message).toContain("dev-a");
     // Once a day: the next session start the same day says nothing more.
-    const second = collectRuntimeNotices(b.vault, { oneTime: true });
+    const second = collectRuntimeNotices(b.vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      oneTime: true,
+    });
     expect(second.some((n) => n.code === "store_migration_waiting")).toBe(false);
     // The status block and the doctor say it every time.
-    const status = JSON.stringify(buildStoreStatusBlock({ vault: b.vault, configPath: null }));
+    const status = JSON.stringify(
+      buildStoreStatusBlock(
+        { vault: b.vault, configPath: null },
+        { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
+      ),
+    );
     expect(status).toContain("hidden folders");
     const report = await runDoctor(b.vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

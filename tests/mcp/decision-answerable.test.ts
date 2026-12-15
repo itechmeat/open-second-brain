@@ -21,6 +21,7 @@ import { INVALID_PARAMS, MCPError } from "../../src/mcp/protocol.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { buildToolTable, findTool } from "../../src/mcp/tools.ts";
 import { FAKE_DECISION_KEY } from "../helpers/fake-credentials.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 const KEY_VAR = "O2B_TEST_DECISION_ANSWERABLE_KEY";
 
@@ -69,7 +70,7 @@ function activeWith(answerable: "off" | "shadow" | "enforce"): void {
 }
 
 function ctx(): ServerContext {
-  return { vault, configPath, repoRoot: null };
+  return { protectToOwner: restrictToOwner, vault, configPath, repoRoot: null };
 }
 
 function tool(name: string) {

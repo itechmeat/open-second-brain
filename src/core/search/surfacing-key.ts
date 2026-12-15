@@ -34,42 +34,15 @@
  * binary decision.
  */
 
-import type { RecallChannel } from "../brain/recall-telemetry.ts";
+import type { RecallChannel } from "../brain/gate-telemetry.ts";
+import { SURFACING_TIER } from "../brain/gate-telemetry.ts";
 
-/**
- * The graded tier vocabulary, weakest to strongest admission.
- *
- * `explicit` and `suppressed` are the gate's structural outcomes (an
- * explicit recall request; a named short-circuit). `admitted`,
- * `below_floor` and `unmeasurable_quality` are this calculator's
- * measured outcomes, and the latter two are members of the decision
- * core's `RecallAbstainReason` vocabulary verbatim, so a tier boundary
- * surfaces the SAME reason on every channel.
- */
-export const SURFACING_TIER = Object.freeze({
-  explicit: "explicit",
-  suppressed: "suppressed",
-  admitted: "admitted",
-  belowFloor: "below_floor",
-  unmeasurable: "unmeasurable_quality",
-} as const);
-
-/** Closed union over {@link SURFACING_TIER}. */
-export type SurfacingTier = (typeof SURFACING_TIER)[keyof typeof SURFACING_TIER];
-
-/** Membership list; every surface renders its enum from this array. */
-export const SURFACING_TIERS: ReadonlyArray<SurfacingTier> = Object.freeze([
-  SURFACING_TIER.explicit,
-  SURFACING_TIER.suppressed,
-  SURFACING_TIER.admitted,
-  SURFACING_TIER.belowFloor,
-  SURFACING_TIER.unmeasurable,
-]);
-
-/** Narrow a value read back off disk or across a tool boundary. */
-export function isSurfacingTier(value: unknown): value is SurfacingTier {
-  return typeof value === "string" && (SURFACING_TIERS as ReadonlyArray<string>).includes(value);
-}
+export {
+  SURFACING_TIER,
+  SURFACING_TIERS,
+  type SurfacingTier,
+  isSurfacingTier,
+} from "../brain/gate-telemetry.ts";
 
 /**
  * Per-channel admission floors over absolute match quality, in [0,1].

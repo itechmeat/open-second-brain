@@ -63,6 +63,8 @@ import {
   type DreamQueue,
   type TakenItem,
 } from "./queue.ts";
+import type { OwnerProtection } from "../secrets/owner-protection.ts";
+import type { PlatformDirsEnv } from "../../paths/index.ts";
 
 /** The agent an answer of this executor names. */
 export const DECISION_EXECUTOR_AGENT = "decision-model";
@@ -73,6 +75,8 @@ export const RELEASE_EGRESS_REFUSED = "egress-refused";
 export const RELEASE_COST_GATE = "cost_gate";
 
 export interface DecisionExecutorOptions {
+  readonly protectToOwner: OwnerProtection;
+  readonly platformDirsEnv: PlatformDirsEnv;
   /** No request starts at or after this moment of `clock`. */
   readonly until: number;
   /** Wall clock (default `Date.now`). */
@@ -282,6 +286,8 @@ export async function runDecisionExecutor(
     env: options.env ?? process.env,
     config: discoverConfig(options.configPath).data,
     vault: queue.vault ?? resolveVault(options.configPath),
+    protectToOwner: options.protectToOwner,
+    platformDirsEnv: options.platformDirsEnv,
   });
   if (cfg.status !== "active") return { status: "not-configured" };
   const run = options.run ?? randomUUID();
@@ -339,6 +345,7 @@ export async function runDecisionExecutor(
       () => ({ [built.id]: built.question }),
       {
         config: cfg,
+        protectToOwner: options.protectToOwner,
         onRequest: () => {
           asked[operation] += 1;
         },

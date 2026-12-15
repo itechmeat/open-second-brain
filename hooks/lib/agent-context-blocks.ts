@@ -50,6 +50,8 @@ import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import type { InjectionMeter } from "./standing-block.ts";
 import { LANE_BUDGETED } from "./standing-block.ts";
 import type { InjectionLimits } from "./active-context.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 /** The `head_select` options the glue hands on (an injected provider in tests). */
 export interface AgentContextBlocksOptions {
@@ -231,10 +233,13 @@ async function buildHeads(
     // request) keeps the deterministic order: the heads still show.
     try {
       const config = resolveDecisionModelConfig({
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         config: discoverConfig(options.configPath).data,
         vault: options.vault,
       });
       const select = runHeadSelect({
+        protectToOwner: restrictToOwner,
         config,
         heads: candidates,
         request: { project, branch: workspaceBranch(options.workspaceDir) },

@@ -24,6 +24,8 @@ import {
 import type { MCPServer } from "../../src/mcp/server.ts";
 import type { LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import { REGION, call, localServer } from "./lane-private-partition-reach-writes-fixture.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 const NOW = new Date("2026-11-20T10:00:00Z");
 
@@ -143,9 +145,17 @@ export async function seedBridgeIndex(
     join(vault, "Notes", "beta-deploy.md"),
     `---\nvisibility: [${REMOTE_DENY_VISIBILITY_TOKEN}]\n---\n\n# Deployment checklist\n\n${text}\n`,
   );
-  await indexVault(resolveSearchConfig({ vault, configPath: e.env.configPath }), {
-    embeddings: true,
-  });
+  await indexVault(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath: e.env.configPath,
+    }),
+    {
+      embeddings: true,
+    },
+  );
   return {
     privatePair: ["Notes/alpha-deploy.md", "Notes/beta-deploy.md"],
     openPair: ["Notes/alpha-deploy.md", "Notes/gamma-deploy.md"],

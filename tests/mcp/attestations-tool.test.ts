@@ -38,6 +38,9 @@ import { BRAIN_TOOLS } from "../../src/mcp/brain-tools.ts";
 import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { buildToolTable } from "../../src/mcp/tools.ts";
 import { useUnshardedLegacyLog } from "../helpers/device-id.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../src/core/search/attestation-index-stamp.ts";
 
 // The legacy day log and ledgers are read under their un-sharded names.
 useUnshardedLegacyLog();
@@ -91,11 +94,19 @@ function append(count: number): void {
 
 /** Keygen, sign and write one fixture attestation over the store as it stands. */
 function writeFixtureAttestation(): string {
-  generateAttestationKeypair(vault);
-  const record = buildAttestationRecord(vault, collectAttestationManifest(vault), {
-    now: new Date("2026-06-03T10:05:00Z"),
-  });
-  return writeAttestationRecord(vault, signAttestationRecord(record, vault)).path;
+  generateAttestationKeypair(vault, { protectToOwner: restrictToOwner });
+  const record = buildAttestationRecord(
+    vault,
+    collectAttestationManifest(vault, { readIndexStamp: attestationIndexStamp }),
+    {
+      now: new Date("2026-06-03T10:05:00Z"),
+    },
+  );
+  return writeAttestationRecord(
+    vault,
+    signAttestationRecord(record, vault, { protectToOwner: restrictToOwner }),
+    { platformDirsEnv: processDirsEnv() },
+  ).path;
 }
 
 interface CallOutcome {

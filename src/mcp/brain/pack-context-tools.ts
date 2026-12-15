@@ -70,6 +70,8 @@ import {
   vaultRelative,
   withSearchErrorsOnWire,
 } from "./pack-shared.ts";
+import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../core/platform-dirs.ts";
 
 export async function toolBrainContextPack(
   ctx: ServerContext,
@@ -255,6 +257,8 @@ export async function toolBrainContextPack(
     const focusSession = coerceStr(args, "focus_session", false) ?? undefined;
     try {
       const searchConfig = resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
         vault: ctx.vault,
         configPath: ctx.configPath ?? undefined,
       });
@@ -305,7 +309,12 @@ export async function toolBrainContextPack(
             resolveOwnerScopeDelivery(ctx.vault, agentScope).enforcedScope,
           );
           return loadBeliefSemanticRelevance(
-            resolveSearchConfig({ vault: ctx.vault, configPath: ctx.configPath ?? undefined }),
+            resolveSearchConfig({
+              protectToOwner: restrictToOwner,
+              platformDirsEnv: processDirsEnv(),
+              vault: ctx.vault,
+              configPath: ctx.configPath ?? undefined,
+            }),
             query,
             { reach: view.reach, inView: (rel) => view.visible(rel) && owners.visible(rel) },
           );
@@ -316,6 +325,8 @@ export async function toolBrainContextPack(
     report = await withSearchErrorsOnWire(
       async () =>
         packContext(ctx.vault, {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
           ...(remote
             ? { visible: (abs: string) => view.visible(vaultRelative(ctx.vault, abs)) }
             : {}),

@@ -26,6 +26,9 @@ import {
   releaseAutoMigrationLock,
 } from "../../../src/core/store-migration/auto-state.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 const AUTO_ENV = "OPEN_SECOND_BRAIN_AUTO_STORE_MIGRATION";
 const ENV_KEYS = [
@@ -75,6 +78,9 @@ afterEach(() => {
 
 function codes(now: Date = NOW) {
   const result = runDoctor(vault, {
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    readIndexStamp: attestationIndexStamp,
     configPath: defaultConfigPath(),
     env: process.env,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -131,7 +137,10 @@ describe("the doctor's migration finding", () => {
 
 describe("the store status block", () => {
   test("carries the automatic migration's report", () => {
-    const block = buildStoreStatusBlock({ vault, configPath: null });
+    const block = buildStoreStatusBlock(
+      { vault, configPath: null },
+      { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
+    );
     const migration = block["migration"] as { automatic: { state: string; next_start: string } };
     expect(migration.automatic.state).toBe("pending");
     expect(migration.automatic.next_start).toContain("runs the migration");
@@ -139,7 +148,10 @@ describe("the store status block", () => {
 
   test("names an unrecognised opt-out value", () => {
     process.env[AUTO_ENV] = "nope";
-    const block = buildStoreStatusBlock({ vault, configPath: null });
+    const block = buildStoreStatusBlock(
+      { vault, configPath: null },
+      { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
+    );
     const migration = block["migration"] as {
       automatic: { state: string; automatic: boolean; setting_problem?: string };
     };

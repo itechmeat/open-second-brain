@@ -23,14 +23,29 @@
  * Read-only.
  */
 
-import { normalizeEntityName } from "../../brain/entities/canonical.ts";
-import { buildEntityIndex } from "../../brain/entities/index-builder.ts";
-import { ENTITY_STATUS_SCOPE, entityStatusInScope } from "../../brain/entities/status-scope.ts";
-import type { BrainEntity } from "../../brain/entities/types.ts";
-import { preferencePresence } from "../../brain/preference.ts";
-import { showTension } from "../../brain/tensions.ts";
 import type { ContinuityRecord } from "../../brain/continuity/types.ts";
 import { listDecisionModelCalls } from "../record.ts";
+
+/** One entity row as the outcome join reads it. */
+export interface PairVerdictEntity {
+  readonly id: string;
+  readonly name: string;
+  readonly status: string;
+  readonly aliases: ReadonlyArray<string>;
+}
+
+/**
+ * The vault reads the pair verdicts join against, supplied by the
+ * caller (the command that runs the report) so this module imports no
+ * later domain module (cut-remaining-cycles group 2).
+ */
+export interface PairVerdictReads {
+  readonly normalizeEntityName: (name: string) => string;
+  readonly buildEntities: (vault: string) => ReadonlyArray<PairVerdictEntity>;
+  readonly isCanonicalStatus: (status: string) => boolean;
+  readonly preferencePresence: (vault: string, slug: string) => "active" | "retired" | "absent";
+  readonly tensionStatus: (vault: string, id: string) => string | null;
+}
 
 export type PairOutcome = "merged" | "resolved" | "dismissed" | "confirmed" | "open" | "missing";
 
@@ -95,45 +110,54 @@ function recordedPairs(record: ContinuityRecord): RecordedPair[] {
   return out;
 }
 
-function preferenceState(vault: string, id: string): "active" | "retired" | "missing" {
+function preferenceState(
+  vault: string,
+  id: string,
+  reads: PairVerdictReads,
+): "active" | "retired" | "missing" {
   if (!/^pref-[A-Za-z0-9._-]+$/u.test(id) || id.includes("..")) return "missing";
-  // Both modes: `preferencePresence` picks the source (the pages, or the
+  // Both modes: the presence read picks the source (the pages, or the
   // fold once switched).
-  const presence = preferencePresence(vault, id.slice("pref-".length));
+  const presence = reads.preferencePresence(vault, id.slice("pref-".length));
   return presence === "absent" ? "missing" : presence;
 }
 
-function preferenceOutcome(vault: string, pair: RecordedPair): PairOutcome {
-  const a = preferenceState(vault, pair.a);
-  const b = preferenceState(vault, pair.b);
+function preferenceOutcome(
+  vault: string,
+  pair: RecordedPair,
+  reads: PairVerdictReads,
+): PairOutcome {
+  const a = preferenceState(vault, pair.a, reads);
+  const b = preferenceState(vault, pair.b, reads);
   if (a === "retired" || b === "retired") return "merged";
   if (a === "active" && b === "active") return "open";
   return "missing";
 }
 
-function canonical(e: BrainEntity): boolean {
-  return entityStatusInScope(e.status, ENTITY_STATUS_SCOPE.canonical);
+function canonical(e: PairVerdictEntity, reads: PairVerdictReads): boolean {
+  return reads.isCanonicalStatus(e.status);
 }
 
-function aliasOf(e: BrainEntity, other: BrainEntity): boolean {
-  return e.aliases.some((alias) => normalizeEntityName(alias) === normalizeEntityName(other.name));
+function aliasOf(e: PairVerdictEntity, other: PairVerdictEntity, reads: PairVerdictReads): boolean {
+  return e.aliases.some(
+    (alias) => reads.normalizeEntityName(alias) === reads.normalizeEntityName(other.name),
+  );
 }
 
-function entityOutcome(entities: Map<string, BrainEntity>, pair: RecordedPair): PairOutcome {
+function entityOutcome(
+  entities: ReadonlyMap<string, PairVerdictEntity>,
+  pair: RecordedPair,
+  reads: PairVerdictReads,
+): PairOutcome {
   const a = entities.get(pair.a);
   const b = entities.get(pair.b);
   if (a === undefined || b === undefined) return "merged";
-  if (!canonical(a) || !canonical(b)) return "merged";
-  return aliasOf(a, b) || aliasOf(b, a) ? "merged" : "open";
+  if (!canonical(a, reads) || !canonical(b, reads)) return "merged";
+  return aliasOf(a, b, reads) || aliasOf(b, a, reads) ? "merged" : "open";
 }
 
-function tensionOutcome(vault: string, pair: RecordedPair): PairOutcome {
-  let status: string | null;
-  try {
-    status = showTension(vault, pair.id)?.status ?? null;
-  } catch {
-    status = null;
-  }
+function tensionOutcome(vault: string, pair: RecordedPair, reads: PairVerdictReads): PairOutcome {
+  const status = reads.tensionStatus(vault, pair.id);
   if (status === "resolved" || status === "dismissed" || status === "confirmed") return status;
   if (status === "open") return "open";
   return "missing";
@@ -160,7 +184,8 @@ export interface PairVerdictSample {
 export function buildPairVerdictSamples(
   vault: string,
   use: "dedup" | "tension",
-  opts: { readonly since?: string } = {},
+  opts: { readonly since?: string },
+  reads: PairVerdictReads,
 ): { readonly samples: ReadonlyArray<PairVerdictSample> } {
   const latest = new Map<string, RecordedPair>();
   for (const record of listDecisionModelCalls(vault, opts.since)) {
@@ -173,15 +198,15 @@ export function buildPairVerdictSamples(
       if (seen === undefined || seen.createdAt <= pair.createdAt) latest.set(key, pair);
     }
   }
-  let entities: Map<string, BrainEntity> | null = null;
+  let entities: ReadonlyMap<string, PairVerdictEntity> | null = null;
   const samples: PairVerdictSample[] = [];
   for (const pair of latest.values()) {
     let outcome: PairOutcome;
-    if (pair.kind === "tension") outcome = tensionOutcome(vault, pair);
+    if (pair.kind === "tension") outcome = tensionOutcome(vault, pair, reads);
     else if (pair.kind === "entity") {
-      entities ??= new Map(buildEntityIndex(vault).entities.map((e) => [e.id, e]));
-      outcome = entityOutcome(entities, pair);
-    } else outcome = preferenceOutcome(vault, pair);
+      entities ??= new Map(reads.buildEntities(vault).map((e) => [e.id, e]));
+      outcome = entityOutcome(entities, pair, reads);
+    } else outcome = preferenceOutcome(vault, pair, reads);
     samples.push({
       probability: pair.probability,
       verdict: pair.verdict,
@@ -196,9 +221,10 @@ export function buildPairVerdictSamples(
 export function buildPairVerdictReport(
   vault: string,
   use: "dedup" | "tension",
-  opts: { readonly since?: string } = {},
+  opts: { readonly since?: string },
+  reads: PairVerdictReads,
 ): PairVerdictUseReport {
-  const { samples } = buildPairVerdictSamples(vault, use, opts);
+  const { samples } = buildPairVerdictSamples(vault, use, opts, reads);
   const bands = new Map<string, Record<PairOutcome, number>>();
   for (const sample of samples) {
     const key = band(sample.verdict, sample.probability);

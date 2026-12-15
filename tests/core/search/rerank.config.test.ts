@@ -14,6 +14,8 @@ import { resolveSearchConfig } from "../../../src/core/search/index.ts";
 import { addRerankProviderProfile } from "../../../src/core/search/rerank/registry.ts";
 import { SearchError } from "../../../src/core/search/types.ts";
 import { fakeCredential } from "../../helpers/fake-credentials.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 let tmp: string;
 let configPath: string;
@@ -49,7 +51,12 @@ afterEach(() => {
 
 test("default: rerank disabled, byte-identical zero-cost stage", () => {
   writeFileSync(configPath, "vault: " + tmp + "\n");
-  const cfg = resolveSearchConfig({ vault: tmp, configPath });
+  const cfg = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault: tmp,
+    configPath,
+  });
   expect(cfg.rerank.enabled).toBe(false);
   expect(cfg.rerank.baseUrl).toBeNull();
   expect(cfg.rerank.topK).toBe(20);
@@ -70,7 +77,12 @@ test("explicit config keys resolve, with the api key read from env-key", () => {
       "search_rerank_min_score: 0.25",
     ].join("\n") + "\n",
   );
-  const cfg = resolveSearchConfig({ vault: tmp, configPath });
+  const cfg = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault: tmp,
+    configPath,
+  });
   expect(cfg.rerank).toEqual({
     enabled: true,
     kind: "openai-compat",
@@ -96,7 +108,12 @@ test("a registered provider name supplies endpoint defaults", () => {
     ["vault: " + tmp, "search_rerank_enabled: true", "search_rerank_provider: jina"].join("\n") +
       "\n",
   );
-  const cfg = resolveSearchConfig({ vault: tmp, configPath });
+  const cfg = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault: tmp,
+    configPath,
+  });
   expect(cfg.rerank.baseUrl).toBe("https://api.jina.ai/v1");
   expect(cfg.rerank.model).toBe("jina-reranker-v2");
   expect(cfg.rerank.envKey).toBe("MY_RERANK_KEY");
@@ -119,7 +136,12 @@ test("explicit keys win over a registered provider profile", () => {
       "search_rerank_model: override-model",
     ].join("\n") + "\n",
   );
-  const cfg = resolveSearchConfig({ vault: tmp, configPath });
+  const cfg = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault: tmp,
+    configPath,
+  });
   expect(cfg.rerank.model).toBe("override-model");
   expect(cfg.rerank.baseUrl).toBe("https://api.jina.ai/v1"); // still from profile
 });
@@ -127,13 +149,25 @@ test("explicit keys win over a registered provider profile", () => {
 test("env var overrides the config file", () => {
   writeFileSync(configPath, ["vault: " + tmp, "search_rerank_top_k: 5"].join("\n") + "\n");
   process.env["OPEN_SECOND_BRAIN_SEARCH_RERANK_TOP_K"] = "12";
-  const cfg = resolveSearchConfig({ vault: tmp, configPath });
+  const cfg = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault: tmp,
+    configPath,
+  });
   expect(cfg.rerank.topK).toBe(12);
 });
 
 test("a non-integer top_k fails closed", () => {
   writeFileSync(configPath, ["vault: " + tmp, "search_rerank_top_k: notanumber"].join("\n") + "\n");
-  expect(() => resolveSearchConfig({ vault: tmp, configPath })).toThrow(SearchError);
+  expect(() =>
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault: tmp,
+      configPath,
+    }),
+  ).toThrow(SearchError);
 });
 
 test("overrides.rerank accepts a partial config and merges it over the base", () => {
@@ -154,7 +188,13 @@ test("overrides.rerank accepts a partial config and merges it over the base", ()
       "search_rerank_min_score: 0",
     ].join("\n") + "\n",
   );
-  const cfg = resolveSearchConfig({ vault: tmp, configPath, overrides: { rerank: { topK: 5 } } });
+  const cfg = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault: tmp,
+    configPath,
+    overrides: { rerank: { topK: 5 } },
+  });
   expect(cfg.rerank.topK).toBe(5);
   expect(cfg.rerank.baseUrl).toBe("https://api.example.com/v1/");
   expect(cfg.rerank.model).toBe("rerank-1");

@@ -25,6 +25,8 @@ import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { coerceIsoDate } from "../coerce.ts";
 import { toolSafeguard } from "./shared.ts";
+import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../core/platform-dirs.ts";
 
 /**
  * What this caller may see over the ids and paths a review row names:
@@ -105,6 +107,8 @@ async function toolBrainReviewCandidates(
   let searchConfig: ReturnType<typeof resolveSearchConfig> | undefined;
   try {
     searchConfig = resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       vault: ctx.vault,
       configPath: ctx.configPath ?? undefined,
     });

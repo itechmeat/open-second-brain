@@ -14,11 +14,14 @@ import { resolveTelegramBotToken, resolveTelegramCaptureAllowlist } from "../../
 import { redactConfigMapping } from "../../src/core/egress/guard.ts";
 import { SecretReferenceError } from "../../src/core/secret-ref.ts";
 import { REDACTION_PLACEHOLDER } from "../../src/core/redactor.ts";
-// The entry scripts load the named-secret resolver at startup, which is
-// what fills config's resolver port; the `$secret:` cases below need the
-// same wiring in this process.
-import "../../src/core/secret-resolver.ts";
+import { resolveNamedSecret } from "../../src/core/secret-resolver.ts";
+import { installNamedSecretResolver } from "../../src/core/config.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+
+// The entry scripts install the named-secret resolver into config's port
+// at startup; the `$secret:` cases below need the same wiring here.
+installNamedSecretResolver({ resolveNamedSecret });
 
 let tmp: string;
 let custodyVault: string;
@@ -51,10 +54,14 @@ function cfg(body: string): string {
 }
 
 test("token resolves from config and env, defaulting to null", () => {
-  expect(resolveTelegramBotToken(cfg("vault: /x\n"))).toBeNull();
-  expect(resolveTelegramBotToken(cfg("telegram_bot_token: abc123\n"))).toBe("abc123");
+  expect(resolveTelegramBotToken(cfg("vault: /x\n"), undefined, restrictToOwner)).toBeNull();
+  expect(
+    resolveTelegramBotToken(cfg("telegram_bot_token: abc123\n"), undefined, restrictToOwner),
+  ).toBe("abc123");
   process.env["TELEGRAM_BOT_TOKEN"] = "env-token";
-  expect(resolveTelegramBotToken(cfg("telegram_bot_token: abc123\n"))).toBe("env-token");
+  expect(
+    resolveTelegramBotToken(cfg("telegram_bot_token: abc123\n"), undefined, restrictToOwner),
+  ).toBe("env-token");
 });
 
 test("allowlist parses a comma-separated list, defaulting to empty", () => {
@@ -70,8 +77,12 @@ test("a numeric YAML token value degrades safely and never throws", () => {
   // parseSimpleYaml reads every scalar as a string, so a numeric (or boolean)
   // token becomes its string form; the resolvers only ever call .trim() on a
   // string (or undefined, guarded by ?.), so neither resolver throws.
-  expect(() => resolveTelegramBotToken(cfg("telegram_bot_token: 12345\n"))).not.toThrow();
-  expect(resolveTelegramBotToken(cfg("telegram_bot_token: 12345\n"))).toBe("12345");
+  expect(() =>
+    resolveTelegramBotToken(cfg("telegram_bot_token: 12345\n"), undefined, restrictToOwner),
+  ).not.toThrow();
+  expect(
+    resolveTelegramBotToken(cfg("telegram_bot_token: 12345\n"), undefined, restrictToOwner),
+  ).toBe("12345");
   expect(() =>
     resolveTelegramCaptureAllowlist(cfg("telegram_chat_allowlist: 100\n")),
   ).not.toThrow();
@@ -101,37 +112,53 @@ const STORED_TOKEN = fakeCredential("stored-", "tg-token-61be");
 const TOKEN_NOW = new Date("2026-06-05T10:00:00Z");
 
 function storeBotToken(): void {
-  setSecret(custodyVault, {
-    name: "telegram_bot_token",
-    value: STORED_TOKEN,
-    agent: "tester",
-    now: TOKEN_NOW,
-  });
+  setSecret(
+    custodyVault,
+    {
+      name: "telegram_bot_token",
+      value: STORED_TOKEN,
+      agent: "tester",
+      now: TOKEN_NOW,
+    },
+    restrictToOwner,
+  );
 }
 
 test("a reference token resolves through the custody store from config", () => {
   storeBotToken();
   expect(
-    resolveTelegramBotToken(cfg(`telegram_bot_token: "${STORED_TOKEN_REF}"\n`), custodyVault),
+    resolveTelegramBotToken(
+      cfg(`telegram_bot_token: "${STORED_TOKEN_REF}"\n`),
+      custodyVault,
+      restrictToOwner,
+    ),
   ).toBe(STORED_TOKEN);
 });
 
 test("a reference token resolves through the custody store from env", () => {
   storeBotToken();
   process.env["TELEGRAM_BOT_TOKEN"] = STORED_TOKEN_REF;
-  expect(resolveTelegramBotToken(cfg("vault: /x\n"), custodyVault)).toBe(STORED_TOKEN);
+  expect(resolveTelegramBotToken(cfg("vault: /x\n"), custodyVault, restrictToOwner)).toBe(
+    STORED_TOKEN,
+  );
 });
 
 test("a plain token keeps resolving byte-identically with a custody vault passed", () => {
-  expect(resolveTelegramBotToken(cfg("telegram_bot_token: abc123\n"), custodyVault)).toBe("abc123");
+  expect(
+    resolveTelegramBotToken(cfg("telegram_bot_token: abc123\n"), custodyVault, restrictToOwner),
+  ).toBe("abc123");
   process.env["TELEGRAM_BOT_TOKEN"] = "env-token";
-  expect(resolveTelegramBotToken(cfg("telegram_bot_token: abc123\n"), custodyVault)).toBe(
-    "env-token",
-  );
+  expect(
+    resolveTelegramBotToken(cfg("telegram_bot_token: abc123\n"), custodyVault, restrictToOwner),
+  ).toBe("env-token");
 });
 
 test("an unresolvable reference token refuses with the named resolver error", () => {
   expect(() =>
-    resolveTelegramBotToken(cfg(`telegram_bot_token: "${ABSENT_TOKEN_REF}"\n`), custodyVault),
+    resolveTelegramBotToken(
+      cfg(`telegram_bot_token: "${ABSENT_TOKEN_REF}"\n`),
+      custodyVault,
+      restrictToOwner,
+    ),
   ).toThrow(SecretReferenceError);
 });

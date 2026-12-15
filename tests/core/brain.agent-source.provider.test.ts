@@ -19,6 +19,11 @@ import { appendLogEvent } from "../../src/core/brain/log.ts";
 import { brainDirs } from "../../src/core/brain/paths.ts";
 import { writePreference } from "../../src/core/brain/preference.ts";
 import { writeSignal } from "../../src/core/brain/signal.ts";
+import { readAllLogEntries } from "../../src/core/brain/query.ts";
+import { memoryFolderPages } from "../../src/core/brain/memory-pages.ts";
+import { parseSignalPage } from "../../src/core/brain/signal.ts";
+import { parsePreferenceMeta, parseRetiredMeta } from "../../src/core/brain/preference.ts";
+import { preferenceOwner } from "../../src/core/brain/owner-scoped-facts.ts";
 
 let tmp: string;
 
@@ -91,7 +96,14 @@ describe("vault agent-source provider", () => {
   test("lists agents from normalized vault contributions", () => {
     seedVault();
 
-    const agents = listAgentSources(tmp);
+    const agents = listAgentSources(tmp, {
+      readAllLogEntries,
+      memoryFolderPages,
+      parseSignalPage,
+      parsePreferenceMeta,
+      parseRetiredMeta,
+      preferenceOwner,
+    });
 
     expect(agents.map((a) => a.id)).toEqual(["claude", "codex", "hermes"]);
     expect(agents.find((a) => a.id === "claude")?.contribution_count).toBe(2);
@@ -103,7 +115,14 @@ describe("vault agent-source provider", () => {
     seedVault();
     const beforeInbox = readdirSync(brainDirs(tmp).inbox).toSorted();
 
-    const contributions = collectAgentSourceContributions(tmp);
+    const contributions = collectAgentSourceContributions(tmp, {
+      readAllLogEntries,
+      memoryFolderPages,
+      parseSignalPage,
+      parsePreferenceMeta,
+      parseRetiredMeta,
+      preferenceOwner,
+    });
 
     expect(Object.isFrozen(contributions)).toBe(true);
     expect(contributions.map((c) => `${c.kind}:${c.id}`)).toEqual([
@@ -163,7 +182,14 @@ describe("note-write events as contributions of kind note", () => {
 
   test("the write becomes a note contribution keyed by its write id", () => {
     seedNoteWrite();
-    const note = collectAgentSourceContributions(tmp).find((c) => c.kind === "note");
+    const note = collectAgentSourceContributions(tmp, {
+      readAllLogEntries,
+      memoryFolderPages,
+      parseSignalPage,
+      parsePreferenceMeta,
+      parseRetiredMeta,
+      preferenceOwner,
+    }).find((c) => c.kind === "note");
     expect(note).toBeDefined();
     expect(note!.id).toBe("nw_20260524100000_0123456789abcdef");
     expect(note!.agents).toEqual(["claude"]);
@@ -175,7 +201,14 @@ describe("note-write events as contributions of kind note", () => {
 
   test("the roster reports the kind, so an agent's notes are one filter away", () => {
     seedNoteWrite();
-    const claude = listAgentSources(tmp).find((a) => a.id === "claude");
+    const claude = listAgentSources(tmp, {
+      readAllLogEntries,
+      memoryFolderPages,
+      parseSignalPage,
+      parsePreferenceMeta,
+      parseRetiredMeta,
+      preferenceOwner,
+    }).find((a) => a.id === "claude");
     expect(claude?.kinds).toContain("note");
   });
 
@@ -192,7 +225,14 @@ describe("note-write events as contributions of kind note", () => {
       },
       { deviceId: "" },
     );
-    const kinds = collectAgentSourceContributions(tmp).map((c) => c.kind);
+    const kinds = collectAgentSourceContributions(tmp, {
+      readAllLogEntries,
+      memoryFolderPages,
+      parseSignalPage,
+      parsePreferenceMeta,
+      parseRetiredMeta,
+      preferenceOwner,
+    }).map((c) => c.kind);
     expect(kinds).toContain("log");
     expect(kinds).not.toContain("note");
   });

@@ -39,6 +39,8 @@ import { buildReviewCandidates } from "./review-candidates.ts";
 import { describeManualRevisionAhead, manualRevisionAhead } from "./templates.ts";
 import { buildTimelineIndex } from "./temporal/build-index.ts";
 import { findStaleEntries } from "./temporal/stale-watch.ts";
+import type { OwnerProtection } from "./secrets/owner-protection.ts";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 
 /** One problem line: an issue class, its summary, and the next command. */
 export interface SnapshotProblem {
@@ -208,6 +210,8 @@ export type SnapshotDoctorPass = (
 export interface BuildOperatorSnapshotOptions {
   /** The doctor pass, bound by entry composition. */
   readonly doctorPass: SnapshotDoctorPass;
+  readonly protectToOwner: OwnerProtection;
+  readonly platformDirsEnv: PlatformDirsEnv;
   /** Config path for the search-index and profile lookups. */
   readonly configPath?: string;
   /** Wall clock for stale/review scans. Defaults to `new Date()`. */
@@ -280,7 +284,12 @@ async function buildOperatorSnapshotBody(
   const configPresent = brainConfigExists(vault);
   let searchDbPath: string | null = null;
   try {
-    searchDbPath = resolveSearchConfig({ vault, configPath: opts.configPath ?? undefined }).dbPath;
+    searchDbPath = resolveSearchConfig({
+      vault,
+      configPath: opts.configPath ?? undefined,
+      protectToOwner: opts.protectToOwner,
+      platformDirsEnv: opts.platformDirsEnv,
+    }).dbPath;
   } catch {
     searchDbPath = null;
   }

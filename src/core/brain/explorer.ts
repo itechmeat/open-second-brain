@@ -47,6 +47,8 @@ import { collectExplorerConsole } from "./explorer-console.ts";
 import { buildOperatorSnapshot, type SnapshotDoctorPass } from "./operator-snapshot.ts";
 import { redactRawOutput } from "../redactor.ts";
 import { sortedDistinctLiterals } from "../secret-ref.ts";
+import type { OwnerProtection } from "./secrets/owner-protection.ts";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 
 export const EXPLORER_SCHEMA_VERSION = 1 as const;
 
@@ -112,6 +114,12 @@ export interface ExplorerGraph {
 export interface CollectExplorerDataOptions {
   /** Wall clock for `generated_at`. Defaults to `new Date()`. */
   readonly now?: Date;
+  /**
+   * Owner protection and platform directories for the operator snapshot's
+   * search resolution, supplied by host or entry code.
+   */
+  readonly protectToOwner: OwnerProtection;
+  readonly platformDirsEnv: PlatformDirsEnv;
 }
 
 /**
@@ -164,7 +172,7 @@ export function collectExplorerDenials(vault: string): ReadonlyArray<PreferenceD
 
 export function collectExplorerData(
   vault: string,
-  opts: CollectExplorerDataOptions = {},
+  opts: CollectExplorerDataOptions,
 ): ExplorerGraph {
   // Build the backlink index first so node factories can stamp the
   // final count in one pass — avoids the prior write-then-overwrite
@@ -429,6 +437,8 @@ export interface LiveServerHandle {
  * passes nothing behaves exactly as before.
  */
 export interface LiveServerOptions {
+  readonly protectToOwner: OwnerProtection;
+  readonly platformDirsEnv: PlatformDirsEnv;
   readonly configPath?: string;
   /** The doctor pass of the snapshot route, bound by entry composition. */
   readonly doctorPass: SnapshotDoctorPass;
@@ -465,6 +475,8 @@ export function buildLiveServer(
   const configPath = options.configPath;
   const snapshotOptions = {
     doctorPass: options.doctorPass,
+    protectToOwner: options.protectToOwner,
+    platformDirsEnv: options.platformDirsEnv,
     ...(configPath === undefined ? {} : { configPath }),
   };
   const server = Bun.serve({
@@ -508,14 +520,14 @@ export function buildLiveServer(
       }
       const url = new URL(req.url);
       if (url.pathname === "/" || url.pathname === "/index.html") {
-        const graph = collectExplorerData(vault);
+        const graph = collectExplorerData(vault, snapshotOptions);
         const html = renderExportedHtml(graph, vault);
         return new Response(html, {
           headers: { "content-type": "text/html; charset=utf-8" },
         });
       }
       if (url.pathname === "/data.json") {
-        const graph = collectExplorerData(vault);
+        const graph = collectExplorerData(vault, snapshotOptions);
         return new Response(JSON.stringify(graph), {
           headers: { "content-type": "application/json; charset=utf-8" },
         });

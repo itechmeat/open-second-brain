@@ -30,6 +30,8 @@ import { packContext } from "../../../core/brain/context-pack.ts";
 import { loadBrainConfig } from "../../../core/brain/policy.ts";
 import { RECALL_CHANNEL } from "../../../core/brain/recall-telemetry.ts";
 import { brainVerbContext, fail, okJson, parse } from "../helpers.ts";
+import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
 
 export async function cmdBrainContextPack(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {
@@ -105,6 +107,8 @@ export async function cmdBrainContextPack(argv: string[]): Promise<number> {
   let report;
   try {
     report = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       maxTokens,
       ...(flags["query"] ? { query: flags["query"] as string } : {}),
       ...(flags["lanes"] === true ? { includeLanes: true } : {}),

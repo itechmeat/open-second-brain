@@ -18,6 +18,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
 import { resolveMergedValue } from "../../secret-resolver.ts";
+import type { OwnerProtection } from "../../brain/secrets/owner-protection.ts";
 import { SearchError } from "../types.ts";
 import { BRAIN_ROOT_REL } from "../../brain/path-constants.ts";
 import { assertNoMigrationInProgress } from "../../migration-gate.ts";
@@ -193,6 +194,8 @@ export interface ExpandRegisteredProviderOptions {
    * no usage stamp). Absent, the probe reads `env` exactly as before.
    */
   readonly secretsVault?: string;
+  /** Owner protection for the custody probe, supplied by host or entry code. */
+  readonly protectToOwner: OwnerProtection;
 }
 
 /**
@@ -206,7 +209,7 @@ export function expandRegisteredProvider(
   name: string,
   registry: ReadonlyArray<ProviderProfile>,
   env: Readonly<Record<string, string | undefined>>,
-  opts: ExpandRegisteredProviderOptions = {},
+  opts: ExpandRegisteredProviderOptions,
 ): ExpandedProvider | null {
   const profile = registry.find((p) => p.name === name);
   if (!profile) return null;
@@ -214,7 +217,7 @@ export function expandRegisteredProvider(
     .map((varName) =>
       opts.secretsVault === undefined
         ? env[varName]
-        : resolveMergedValue(opts.secretsVault, env, varName),
+        : resolveMergedValue(opts.secretsVault, env, varName, opts.protectToOwner),
     )
     .filter((v): v is string => v !== undefined && v !== "");
   return Object.freeze({

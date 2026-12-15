@@ -19,6 +19,8 @@ import { parseFrontmatter, writeFrontmatterAtomic } from "../../../core/vault.ts
 import type { FrontmatterMap } from "../../../core/types.ts";
 import { emitNextSteps } from "../../advisory-rail.ts";
 import { brainVerbContext, fail, ok, okJson, parse } from "../helpers.ts";
+import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
 
 const USAGE =
   "usage: o2b brain tiers check | " +
@@ -45,7 +47,12 @@ export async function cmdBrainTiers(argv: string[]): Promise<number> {
   }
 
   const { config, vault } = brainVerbContext(flags);
-  const searchConfig = resolveSearchConfig({ vault, configPath: config ?? undefined });
+  const searchConfig = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault,
+    configPath: config ?? undefined,
+  });
   const field = (flags["field"] as string | undefined)?.trim();
 
   try {

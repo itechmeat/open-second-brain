@@ -48,6 +48,8 @@ import {
   resolveSurfaceModelWindow,
   vaultRelative,
 } from "./pack-shared.ts";
+import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../core/platform-dirs.ts";
 
 export async function toolBrainContextPresets(
   _ctx: ServerContext,
@@ -259,6 +261,8 @@ export async function toolBrainAnticipatoryContext(
     // a plain read has no cached signal to reuse here.
     const signal = coerceBool(args, "refresh") === true ? coerceStr(args, "signal_text") : null;
     const result = buildReaderAnticipatoryContext(ctx.vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       sessionId,
       now,
       visible: (abs: string) => view.visible(vaultRelative(ctx.vault, abs)),
@@ -271,6 +275,8 @@ export async function toolBrainAnticipatoryContext(
   if (coerceBool(args, "refresh") === true) {
     const signal = coerceStr(args, "signal_text");
     refreshAnticipatoryCache(ctx.vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       sessionId,
       ...(anticipatoryScope !== undefined ? { agentScope: anticipatoryScope } : {}),
       ...(typeof signal === "string" && signal.trim() !== "" ? { signalText: signal } : {}),
@@ -280,6 +286,8 @@ export async function toolBrainAnticipatoryContext(
     });
   }
   const result = readAnticipatoryContext(ctx.vault, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
     sessionId,
     now,
     ...(anticipatoryScope !== undefined ? { agentScope: anticipatoryScope } : {}),

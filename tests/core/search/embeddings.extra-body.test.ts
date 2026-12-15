@@ -23,6 +23,8 @@ import { startFakeHttp, type FakeHttp } from "../../helpers/fake-http.ts";
 import { makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
 import { sqliteVecLoadable } from "../../helpers/sqlite-vec.ts";
 import { FAKE_PROVIDER_KEY } from "../../helpers/fake-credentials.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 let server: FakeHttp;
 let tmp: string;
@@ -78,7 +80,12 @@ function captureBodies(bodies: unknown[], width = 4) {
 function resolveWith(lines: string[], envValue?: string): ResolvedSearchConfig {
   writeFileSync(configPath, [`vault: "${tmp}"`, ...lines, ""].join("\n"));
   if (envValue !== undefined) process.env[EXTRA_BODY_ENV] = envValue;
-  return resolveSearchConfig({ vault: tmp, configPath });
+  return resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault: tmp,
+    configPath,
+  });
 }
 
 function refusal(lines: string[], envValue?: string): SearchError {
@@ -252,7 +259,13 @@ test("a dimensions field in another spelling is checked by its spelling", () => 
 function overrideRefusal(semantic: Partial<ResolvedEmbeddingConfig>): SearchError {
   writeFileSync(configPath, [`vault: "${tmp}"`, ""].join("\n"));
   try {
-    resolveSearchConfig({ vault: tmp, configPath, overrides: { semantic } });
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault: tmp,
+      configPath,
+      overrides: { semantic },
+    });
   } catch (e) {
     if (e instanceof SearchError) return e;
     throw e;

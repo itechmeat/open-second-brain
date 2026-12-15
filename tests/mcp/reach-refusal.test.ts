@@ -34,6 +34,7 @@ import { STDIO_TRANSPORT_REACH, serveStdio } from "../../src/core/serving/stdio.
 import { contextReach } from "../../src/mcp/tool-contract.ts";
 import type { ToolDefinition } from "../../src/mcp/tool-contract.ts";
 import { MCP_ASSEMBLY } from "../../src/mcp/server.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 let vault: string;
 
@@ -47,7 +48,9 @@ describe("a context with no minted reach", () => {
     // A hand-built context - an embedded caller, a test - established
     // nothing about who is asking, and an unestablished reach is not the
     // absence of one.
-    expect(contextReach({ vault, configPath: null, repoRoot: null })).toBe(TRANSPORT_REACH.remote);
+    expect(
+      contextReach({ protectToOwner: restrictToOwner, vault, configPath: null, repoRoot: null }),
+    ).toBe(TRANSPORT_REACH.remote);
   });
 
   test("is what a server built without a transport reports", () => {

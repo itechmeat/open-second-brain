@@ -9,7 +9,7 @@
  * `secret_exec_denied`.
  */
 
-import { callerSpawnCwd } from "../../runtime/connection-context.ts";
+import { requireOwnerProtection, type OwnerProtection } from "./owner-protection.ts";
 import { redactRawOutput } from "../../redactor.ts";
 import { appendAuditRecord } from "../../reliability/audit.ts";
 import { escapeRegex } from "../../strings.ts";
@@ -120,7 +120,10 @@ export async function runWithSecret(
   name: string,
   argv: ReadonlyArray<string>,
   ctx: SecretAuditContext,
+  protectToOwner: OwnerProtection,
+  spawnCwd: Readonly<{ readonly cwd?: string }>,
 ): Promise<RunWithSecretResult> {
+  requireOwnerProtection(protectToOwner);
   if (argv.length === 0) throw new Error("secret run: a command is required after --");
   const command = argv.join(" ");
   // The audit trail is long-lived. The custody store's own secret never
@@ -134,7 +137,7 @@ export async function runWithSecret(
     redactInfra: true,
     maxInput: Number.POSITIVE_INFINITY,
   });
-  const resolved = resolveSecretForExec(vault, name, ctx);
+  const resolved = resolveSecretForExec(vault, name, ctx, protectToOwner);
   if (!matchesAllowlist(resolved.allow, argv)) {
     appendAuditRecord(
       join(brainDirsForWrite(vault).log, SECRET_CUSTODY_AUDIT_DIR),
@@ -173,7 +176,7 @@ export async function runWithSecret(
   const proc = Bun.spawn([...argv], {
     env: childEnv,
     // The session's folder in the shared MCP process; inherited elsewhere.
-    ...callerSpawnCwd(),
+    ...spawnCwd,
     stdout: "pipe",
     stderr: "pipe",
   });

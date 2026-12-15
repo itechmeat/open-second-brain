@@ -42,6 +42,8 @@ import { MCP_PREVIEW_BUDGET } from "./preview-budget.ts";
 import { INVALID_PARAMS, MCPError } from "./protocol.ts";
 import { contextVault, type ServerContext, type ToolDefinition } from "./tool-contract.ts";
 import { TOOL_ERROR_CODE, type ToolErrorCode } from "./tool-error-codes.ts";
+import { restrictToOwner } from "../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../core/platform-dirs.ts";
 
 /**
  * The wire code for each `SkillError` kind. Total over the core union, so
@@ -131,6 +133,8 @@ function toolGetSkill(ctx: ServerContext, args: Record<string, unknown>): Record
 function skillsDecisionConfig(ctx: ServerContext): ResolvedDecisionModelConfig | null {
   try {
     const cfg = resolveDecisionModelConfig({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       config: discoverConfig(ctx.configPath ?? undefined).data,
       // With no vault there is no vault opt-out to read; `ctx.vault` would
       // refuse there and the catch below would turn the use off.
@@ -198,6 +202,7 @@ function toolSkillsAttach(
         )
       : undefined;
   const attachmentOpts = {
+    protectToOwner: ctx.protectToOwner,
     query,
     skills,
     maxSkills,

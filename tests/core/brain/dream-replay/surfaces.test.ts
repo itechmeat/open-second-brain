@@ -24,6 +24,7 @@ import {
   type DreamReplayFixture,
 } from "../../../helpers/dream-replay-fixtures.ts";
 import { at, dateOf } from "../../../helpers/dream-replay-scenarios.ts";
+import { storePagesIn } from "../../../../src/core/brain/memory-pages.ts";
 
 let fx: DreamReplayFixture | null = null;
 afterEach(() => {
@@ -159,6 +160,7 @@ describe("dream replay: the digest", () => {
     }
     dream(fx.vault, { now: end(3) });
     const digest = renderDigest(fx.vault, {
+      storePagesIn,
       now: end(3),
       since: new Date(`${dateOf(0)}T00:00:00Z`),
       until: end(4),

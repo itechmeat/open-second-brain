@@ -13,6 +13,7 @@ import { computeSkillOfferId } from "../../src/core/surface/skill-offer.ts";
 import { SKILL_TOOLS } from "../../src/mcp/skill-tools.ts";
 import { buildToolTable, findTool } from "../../src/mcp/tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 let tmp: string;
 let configPath: string;
@@ -31,7 +32,7 @@ beforeEach(() => {
     join(skillDir, "SKILL.md"),
     "---\nname: embeddings-setup\ndescription: Configure embedding providers for semantic search.\n---\n\n# Embeddings",
   );
-  ctx = { vault, configPath, repoRoot: tmp };
+  ctx = { protectToOwner: restrictToOwner, vault, configPath, repoRoot: tmp };
 });
 
 afterEach(() => {

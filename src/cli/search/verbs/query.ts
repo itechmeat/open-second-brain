@@ -40,6 +40,8 @@ import {
   DISCLOSURE_MODES,
   isDisclosureMode,
 } from "../../../core/search/disclosure-mode.ts";
+import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
 
 /** Both malformed `--property` shapes report the same way. */
 function propertyFormatError(entry: string): CliError {
@@ -178,6 +180,8 @@ export async function cmdSearchQuery(argv: ReadonlyArray<string>): Promise<numbe
   let laneTiming: SearchLaneTiming | undefined;
   const searchOpts = {
     query,
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
     limit: limitNum,
     semantic: semanticOverride,
     keywordOnly: flagBoolean(flags, "keyword-only"),

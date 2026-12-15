@@ -26,6 +26,9 @@ import { runMigration } from "../../../src/core/store-migration/migrate.ts";
 import { makeFleet, type Fleet } from "../store-migration/fixtures/fleet.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 // A full migration and two doctor passes, seconds on a loaded machine.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -75,6 +78,9 @@ test("the archived tree is not walked or judged; the store and the cohort still 
   });
 
   const result = runDoctor(a.vault, {
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    readIndexStamp: attestationIndexStamp,
     configPath: defaultConfigPath(),
     env: process.env,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -107,6 +113,9 @@ test("the archived pass names a live token minted under a placeholder agent name
   // until a writer first writes the device copy.
   plantAgentToken(vault, "mcp_token_codex", "codex");
   const result = runDoctor(vault, {
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    readIndexStamp: attestationIndexStamp,
     configPath: defaultConfigPath(),
     env: process.env,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -120,6 +129,9 @@ test("the archived pass counts the dream verification and the instruction ceilin
   const vault = archived();
   writeFileSync(join(vault, "CLAUDE.md"), "x\n".repeat(300));
   const result = runDoctor(vault, {
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    readIndexStamp: attestationIndexStamp,
     configPath: defaultConfigPath(),
     env: process.env,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -157,6 +169,9 @@ test.skipIf(IS_WINDOWS)(
     mkdirSync(log, { recursive: true });
     writeFileSync(join(log, "2026-05-25.sync-conflict-20260525-101010-ABCDEFG.md"), "# copy\n");
     const result = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -175,6 +190,9 @@ test("the archived pass still validates the settings in force", () => {
   // Snapshot retention is a device-local setting of the machine config.
   appendFileSync(config, "brain_snapshots_retention_count: 0\n");
   const result = runDoctor(vault, {
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    readIndexStamp: attestationIndexStamp,
     configPath: defaultConfigPath(),
     env: process.env,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

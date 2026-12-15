@@ -132,6 +132,8 @@ import {
 // content-update writers do.
 import { claimPostWriteRefresh } from "./index-refresh.ts";
 import { CreateNoteError, NOTE_CONFIG_INVALID_CODE } from "./create-note.ts";
+import type { OwnerProtection } from "../secrets/owner-protection.ts";
+import type { PlatformDirsEnv } from "../../paths/index.ts";
 
 // ----- What a caller may ask for --------------------------------------------
 
@@ -219,6 +221,12 @@ export interface FolderLifecycleInput {
    * through - the caller's `--config` (or the MCP server's config path).
    */
   readonly refreshConfigPath?: string;
+  /**
+   * Owner protection and platform directories for the post-write refresh's
+   * search-config resolution, supplied by host or entry code.
+   */
+  readonly protectToOwner: OwnerProtection;
+  readonly platformDirsEnv: PlatformDirsEnv;
 }
 
 /** One file that relocated. */
@@ -1302,7 +1310,13 @@ export async function folderLifecycle(
     },
   });
 
-  const index: IndexEvidence = await readIndexEvidence(vault, apply, input.refreshConfigPath);
+  const index: IndexEvidence = await readIndexEvidence(
+    vault,
+    apply,
+    input.refreshConfigPath,
+    input.protectToOwner,
+    input.platformDirsEnv,
+  );
   // The refresh claim trails the evidence read on purpose: the evidence
   // must describe the index as this call left it, and the claim starts a
   // DETACHED run that will not have landed by any instant this call can
@@ -1313,6 +1327,8 @@ export async function folderLifecycle(
     const claim = await claimPostWriteRefresh(
       vault,
       index,
+      input.protectToOwner,
+      input.platformDirsEnv,
       input.refreshSpawn,
       input.now,
       input.refreshConfigPath,

@@ -75,6 +75,7 @@ export type {
 } from "./transport-contract.ts";
 export { loadHttpTransport, loadStdioTransport, mcpTokenMinted } from "./load-transports.ts";
 export type { HttpTransport } from "./load-transports.ts";
+export type { TokenSourceContext } from "./token-source.ts";
 export {
   findHandedOverProcesses,
   loadSharedListener,

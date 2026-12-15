@@ -40,6 +40,8 @@ import {
   RETIRED_SLUG,
   type ReachLogFixture as Fixture,
 } from "../helpers/reach-log-fixture.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 const WITHHELD_PREFIX = "zzwithheld-stale";
 const READABLE_SLUG = "public-stale";
@@ -335,7 +337,12 @@ describe("brain_review_candidates retire_siblings answer at the caller's reach",
   test("an index that will not open keeps the lexical pairs and names the failure", async () => {
     process.env[SIBLINGS_FLAG] = "1";
     const f = siblingFixture(false);
-    const { dbPath } = resolveSearchConfig({ vault: f.vault, configPath: f.configPath });
+    const { dbPath } = resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault: f.vault,
+      configPath: f.configPath,
+    });
     mkdirSync(dirname(dbPath), { recursive: true });
     writeFileSync(dbPath, "not a database");
     const local = await answer(f, "brain_review_candidates", TRANSPORT_REACH.local);

@@ -44,7 +44,7 @@ import {
   queryByRuleTopic,
   readAllLogEntries,
 } from "../../../../src/core/brain/query.ts";
-import { vaultAgentSourceProvider as vaultProvider } from "../../../../src/core/brain/agent-source/vault-provider.ts";
+import { makeVaultAgentSourceProvider } from "../../../../src/core/brain/agent-source/vault-provider.ts";
 import { parseFrontmatterText } from "../../../../src/core/vault.ts";
 import { readResource } from "../../../../src/mcp/resources.ts";
 import { MCPServer } from "../../../../src/mcp/server.ts";
@@ -60,6 +60,10 @@ import {
   onBoth,
   useEnv,
 } from "../fixtures/memory-twins.ts";
+import { storePagesIn } from "../../../../src/core/brain/memory-pages.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { VAULT_PROVIDER_DEPS } from "../../../helpers/report-reads.ts";
 
 let twins: MemoryTwins;
 beforeAll(() => {
@@ -132,6 +136,7 @@ const READERS: ReadonlyArray<Reader> = [
         ...rest
       } = JSON.parse(
         renderDigest(env.vault, {
+          storePagesIn,
           format: "json",
           since: new Date("2026-10-01T00:00:00Z"),
           until: new Date("2026-11-07T00:00:00Z"),
@@ -167,7 +172,11 @@ const READERS: ReadonlyArray<Reader> = [
   {
     name: "context pack",
     read: (env) => {
-      const pack = packContext(env.vault, { maxTokens: 4000 });
+      const pack = packContext(env.vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 4000,
+      });
       // Token estimates count characters: the switched twin's signal ids
       // carry its mint tag, so they are compared without the estimates.
       return JSON.parse(
@@ -218,7 +227,11 @@ const READERS: ReadonlyArray<Reader> = [
   },
   {
     name: "explorer graph",
-    read: (env) => collectExplorerData(env.vault).nodes.map((n) => n.id),
+    read: (env) =>
+      collectExplorerData(env.vault, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+      }).nodes.map((n) => n.id),
     holdsData: mentions(FIXTURE.confirmed, "ret-oldrule"),
   },
   {
@@ -228,7 +241,7 @@ const READERS: ReadonlyArray<Reader> = [
   },
   {
     name: "agent source",
-    read: (env) => vaultProvider.collect(env.vault),
+    read: (env) => makeVaultAgentSourceProvider(VAULT_PROVIDER_DEPS).collect(env.vault),
     holdsData: mentions(FIXTURE.confirmed, FIXTURE.activeSignals[0]!),
   },
   {

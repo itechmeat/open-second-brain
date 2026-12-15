@@ -16,6 +16,8 @@ import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/graph/visibility.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 let vault: string;
 let configHome: string;
@@ -38,9 +40,14 @@ beforeEach(async () => {
     join(vault, "notes", "secret.md"),
     "---\nvisibility: [private]\n---\n# Secret\n\nclassified lattice notes about widgets",
   );
-  ctx = { vault, configPath, repoRoot: null };
+  ctx = { protectToOwner: restrictToOwner, vault, configPath, repoRoot: null };
   localCtx = { ...ctx, reach: TRANSPORT_REACH.local };
-  const config = resolveSearchConfig({ vault, configPath });
+  const config = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault,
+    configPath,
+  });
   await indexVault(config, {});
 });
 
@@ -105,7 +112,12 @@ describe("brain_search visibility scope", () => {
       join(vault, "notes", "internal.md"),
       "---\nvisibility: [team]\n---\n\nteam lattice notes about widgets",
     );
-    const config = resolveSearchConfig({ vault, configPath: join(configHome, "config.yaml") });
+    const config = resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath: join(configHome, "config.yaml"),
+    });
     await indexVault(config, {});
     const out = (await brainSearch().handler(ctx, {
       query: "lattice widgets",
@@ -148,7 +160,12 @@ describe("a public page written over a private page's indexed path", () => {
   });
 
   test("the remote chunk drill-down refuses the stale private chunk", async () => {
-    const config = resolveSearchConfig({ vault, configPath: join(configHome, "config.yaml") });
+    const config = resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath: join(configHome, "config.yaml"),
+    });
     const store = await Store.open(config, { mode: "read" });
     let chunkId: number;
     try {

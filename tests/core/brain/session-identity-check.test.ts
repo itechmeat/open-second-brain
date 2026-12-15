@@ -64,6 +64,9 @@ import { bootstrapBrain } from "../../../src/core/brain/init.ts";
 import type { DoctorIssue } from "../../../src/core/brain/types.ts";
 import { SOURCE_SCAN_BUDGET_MS } from "../../helpers/source-scan-timeout.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 // A test here reads the whole source tree; see tests/helpers/source-scan-timeout.ts.
 setDefaultTimeout(SOURCE_SCAN_BUDGET_MS);
@@ -217,6 +220,9 @@ describe("blank-session-identity skips the sessionless-by-design kinds", () => {
     expect(issues).toEqual([]);
 
     const result = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -250,6 +256,9 @@ describe("blank-session-identity runs in the pass", () => {
   test("runDoctor reports the count with zero config", () => {
     seed({ turn_id: "t1", text: "names no session" });
     const result = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -261,6 +270,9 @@ describe("blank-session-identity runs in the pass", () => {
 
   test("a clean vault stays clean", () => {
     const result = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

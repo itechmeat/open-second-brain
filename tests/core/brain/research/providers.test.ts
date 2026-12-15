@@ -28,6 +28,7 @@ import {
   resolveResearchPoolEnv,
   runResearchPool,
 } from "../../../../src/core/brain/research/research.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 
 function jsonResponse(status: number, payload: unknown): ExternalFetchResponse {
   return {
@@ -86,7 +87,10 @@ describe("providers parse mocked responses", () => {
 
 describe("pool env gating", () => {
   test("resolveResearchPoolEnv reads both key envs", () => {
-    const env = resolveResearchPoolEnv({ [BRAVE_API_KEY_ENV]: "b", [TAVILY_API_KEY_ENV]: "t" });
+    const env = resolveResearchPoolEnv(
+      { [BRAVE_API_KEY_ENV]: "b", [TAVILY_API_KEY_ENV]: "t" },
+      restrictToOwner,
+    );
     expect(env.braveApiKey).toBe("b");
     expect(env.tavilyApiKey).toBe("t");
   });

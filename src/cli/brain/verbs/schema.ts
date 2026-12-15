@@ -28,6 +28,8 @@ import {
 import { SCHEMA_VOCAB_CATEGORIES } from "../../../core/brain/schema-vocab.ts";
 import { isStoreOnly } from "../../../core/store/store-only.ts";
 import { fail, parse, resolveBrainVault } from "../helpers.ts";
+import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
 
 export async function cmdBrainSchema(argv: string[]): Promise<number> {
   const subcommands = new Set([
@@ -84,7 +86,12 @@ export async function cmdBrainSchema(argv: string[]): Promise<number> {
       case "lint":
         return writeResult(
           buildSchemaLint(vault, {
-            dbPath: resolveSearchConfig({ vault, configPath: config ?? undefined }).dbPath,
+            dbPath: resolveSearchConfig({
+              protectToOwner: restrictToOwner,
+              platformDirsEnv: processDirsEnv(),
+              vault,
+              configPath: config ?? undefined,
+            }).dbPath,
           }),
           Boolean(flags["json"]),
           renderGenericText,

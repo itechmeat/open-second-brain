@@ -65,6 +65,8 @@ import {
   type DreamRunOutcome,
   type DreamTriggerRecord,
 } from "./record.ts";
+import type { OwnerProtection } from "../secrets/owner-protection.ts";
+import type { PlatformDirsEnv } from "../../paths/index.ts";
 
 /** What the replay says after a pass; `null` for a brain the replay does not serve. */
 export type ReplayFacts =
@@ -325,14 +327,22 @@ export function readQueueFacts(
   vault: string | null,
   configPath: string | undefined,
   now: number,
+  protectToOwner: OwnerProtection,
+  platformDirsEnv: PlatformDirsEnv,
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): { readonly facts: QueueFacts; readonly note: string | null } {
   const configOpt = configPath !== undefined ? { configPath } : {};
-  const status = queueStatus(vault, { ...configOpt, now });
+  const status = queueStatus(vault, { ...configOpt, now, protectToOwner, platformDirsEnv });
   if (!status.available) return { facts: null, note: null };
   // Per item, by why it waits: a use in shadow or private evidence the
   // chain may not receive is not answered by another pass.
-  const { answerable, unanswerable } = readyByAnswerability(status, { ...configOpt, env, now });
+  const { answerable, unanswerable } = readyByAnswerability(status, {
+    ...configOpt,
+    env,
+    now,
+    protectToOwner,
+    platformDirsEnv,
+  });
   const facts = {
     unreadable: status.unreadable,
     privateUnknown: status.private === "unknown",
@@ -340,9 +350,13 @@ export function readQueueFacts(
     unanswerable,
   };
   if (Object.keys(unanswerable).length === 0) return { facts, note: null };
-  const groups = waitingByOperation(status, { ...configOpt, env, now }).filter(
-    (g) => unanswerable[g.operation] !== undefined,
-  );
+  const groups = waitingByOperation(status, {
+    ...configOpt,
+    env,
+    now,
+    protectToOwner,
+    platformDirsEnv,
+  }).filter((g) => unanswerable[g.operation] !== undefined);
   const note =
     "Dream closed the day with work nothing on this machine answers: " +
     groups.map((g) => describeWaitingGroup(g)).join("; ") +
@@ -491,6 +505,8 @@ function message(err: unknown): string {
 }
 
 export interface RecordDreamOutcomeOptions {
+  readonly protectToOwner: OwnerProtection;
+  readonly platformDirsEnv: PlatformDirsEnv;
   readonly configPath?: string;
   /** Wall clock when the pass started (its day is the day closed). */
   readonly startedAt: Date;
@@ -577,7 +593,13 @@ export function recordDreamOutcomeResult(
             : { kind: "threw", message: message(result.threw) };
       } else {
         try {
-          const queue = readQueueFacts(vault, options.configPath, endedAt.getTime());
+          const queue = readQueueFacts(
+            vault,
+            options.configPath,
+            endedAt.getTime(),
+            options.protectToOwner,
+            options.platformDirsEnv,
+          );
           const completion = dayCompletion(
             readReplayFacts(vault, options.configPath, options.startedAt),
             queue.facts,

@@ -16,6 +16,7 @@ import {
   VISIBILITY_SURFACE_KIND,
   VISIBILITY_SURFACE_REGISTRY,
 } from "../../src/core/search/visibility-surface-registry.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 let tmp: string;
 let vault: string;
@@ -36,7 +37,7 @@ afterEach(() => {
 });
 
 function ctx(): ServerContext {
-  return { vault, configPath, repoRoot: null };
+  return { protectToOwner: restrictToOwner, vault, configPath, repoRoot: null };
 }
 
 function tool() {

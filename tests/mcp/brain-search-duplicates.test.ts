@@ -22,6 +22,8 @@ import { join } from "node:path";
 import { SEARCH_TOOLS } from "../../src/mcp/search-tools.ts";
 import { indexVault, resolveSearchConfig } from "../../src/core/search/index.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 /** The passage duplicated verbatim across files below. */
 const PASSAGE =
@@ -57,7 +59,15 @@ function writeNote(rel: string, body: string): void {
 }
 
 async function reindex(): Promise<void> {
-  await indexVault(resolveSearchConfig({ vault, configPath: ctx.configPath }), {});
+  await indexVault(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath: ctx.configPath,
+    }),
+    {},
+  );
 }
 
 async function runSearch(query: string): Promise<SearchOut> {

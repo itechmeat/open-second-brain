@@ -424,6 +424,14 @@ const DECLARED_SITES: ReadonlyMap<string, string> = new Map([
   ],
   ["cli/bootstrap/receipt.ts", "bootstraps the bootstrap lockfile under the store"],
   [
+    "core/brain/attestation/store-facts.ts",
+    "names the derived-store paths of the attestation index facts and the watchdog audit fallback under the store; it names them and writes nothing",
+  ],
+  [
+    "core/brain/secrets/attestation-paths.ts",
+    "names the attestation file paths under the secrets directory; paths only, writes nothing",
+  ],
+  [
     "core/state/machine-state.ts",
     "names the derived-store tree the machine-state resolver maps into device-local state",
   ],
@@ -489,7 +497,6 @@ const DECLARED_SITES: ReadonlyMap<string, string> = new Map([
     "core/brain/temporal/weekly-brief.ts",
     "weekly brief EXCLUDES the store by directory name, it writes nothing there",
   ],
-  ["core/brain/watchdog.ts", "watchdog audit fallback under the store"],
   ["core/derived-store-guard.ts", "the symlink guard over the store directory itself"],
   ["core/doctor-selftest.ts", "doctor self-test writing probe state under the store"],
   [

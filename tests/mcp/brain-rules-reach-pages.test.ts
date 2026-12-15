@@ -24,6 +24,7 @@ import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 import { repairsOn } from "../core/repairs/helpers.ts";
 import { page, render, section, seedRules } from "../core/repairs/long-lived-brain.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 let env: StoreEnv;
 let store: StoreHandle;
@@ -45,6 +46,7 @@ afterEach(() => {
 
 function ctx(): ServerContext {
   return {
+    protectToOwner: restrictToOwner,
     vault: env.vault,
     vaultOrNull: env.vault,
     configPath: env.configPath,

@@ -32,6 +32,8 @@ import { readSelfHealReindexRows } from "../../../src/core/maintenance/self-heal
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { CLI_CHILD_LIMIT_MS, CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { waitForSelfHealChildren } from "../../helpers/self-heal-children.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 // A test here starts the detached self-heal worker and waits for it;
 // see tests/helpers/cli-timeout.ts.
@@ -68,7 +70,12 @@ afterEach(async () => {
 }, CLI_SPAWN_BUDGET_MS);
 
 function dbPath(): string {
-  return resolveSearchConfig({ vault, configPath }).dbPath;
+  return resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault,
+    configPath,
+  }).dbPath;
 }
 
 function indexSchema(): number {
@@ -145,7 +152,12 @@ test("a background start starts no rebuild for an index an in-place upgrade repa
   await bootstrapBrain(vault);
   buildIndexAtVersion(LATEST_SCHEMA_VERSION - 1);
 
-  const result = await ensureVaultCurrent(vault, { background: true, configPath });
+  const result = await ensureVaultCurrent(vault, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+    background: true,
+    configPath,
+  });
 
   // No child was started: an in-place upgrade exists, and the read that
   // meets the old index performs it.
@@ -160,7 +172,12 @@ test("a background start keeps the repair an older schema still owes beyond the 
   // the whole repair, so the background heal still owns one.
   buildIndexAtVersion(LATEST_SCHEMA_VERSION - 1, "3");
 
-  const result = await ensureVaultCurrent(vault, { background: true, configPath });
+  const result = await ensureVaultCurrent(vault, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+    background: true,
+    configPath,
+  });
 
   // The child starts: it upgrades the schema, re-plans and refreshes the
   // entity rows. A schema-only old index starts nothing (the read that
@@ -184,7 +201,14 @@ test("an older schema with entity rows of the older rule ends current on both co
   await bootstrapBrain(vault);
   buildIndexAtVersion(LATEST_SCHEMA_VERSION - 1, "3");
 
-  const healed = await healIndex(resolveSearchConfig({ vault, configPath }));
+  const healed = await healIndex(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath,
+    }),
+  );
 
   expect(healed.kind).toBe("migrated");
   expect(indexSchema()).toBe(LATEST_SCHEMA_VERSION);
@@ -195,9 +219,17 @@ test("the read that meets the old index upgrades it in place", async () => {
   await bootstrapBrain(vault);
   buildIndexAtVersion(LATEST_SCHEMA_VERSION - 1);
 
-  const store = await openReadOrSelfHeal(resolveSearchConfig({ vault, configPath }), {
-    serveBuilding: true,
-  });
+  const store = await openReadOrSelfHeal(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath,
+    }),
+    {
+      serveBuilding: true,
+    },
+  );
   await store.close();
 
   expect(indexSchema()).toBe(LATEST_SCHEMA_VERSION);

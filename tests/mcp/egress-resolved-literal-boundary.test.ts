@@ -30,12 +30,17 @@ import { internalErrorResponse, MCPServer } from "../../src/mcp/server.ts";
 import { REDACTION_PLACEHOLDER } from "../../src/core/redactor.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 const NOW = new Date("2026-06-05T10:00:00Z");
 // Quiet shapes on purpose: no vendor prefix, no long digit run, so the
 // structural passes alone leave the value untouched and the test isolates
 // the literal pass.
 const STORED = fakeCredential("alpha-gamma-", "epsilon-theta-eta-iota");
+// The same quiet shape, resolved through the environment leg of a
+// `$secret:` reference the custody store does not hold.
+const ENV_LEG = fakeCredential("kappa-lambda-", "omicron-sigma-tau-upsilon");
+const ENV_LEG_NAME = "BOUNDARY_ENV_LEG";
 
 let tmp: string;
 let vault: string;
@@ -53,6 +58,7 @@ beforeEach(() => {
     "OPEN_SECOND_BRAIN_CONFIG",
     "OPEN_SECOND_BRAIN_EXPOSE_HOST_PATHS",
     "OPEN_SECOND_BRAIN_MCP_ROUTE_METRICS_ENABLED",
+    ENV_LEG_NAME,
   ]) {
     savedEnv[k] = process.env[k];
     delete process.env[k];
@@ -68,7 +74,11 @@ afterEach(() => {
 });
 
 function storeCredential(): void {
-  setSecret(vault, { name: "quiet_value", value: STORED, agent: "tester", now: NOW });
+  setSecret(
+    vault,
+    { name: "quiet_value", value: STORED, agent: "tester", now: NOW },
+    restrictToOwner,
+  );
 }
 
 function writeMachineConfig(body: string): void {
@@ -125,8 +135,8 @@ describe("the JSON-RPC internal error boundary (real composition)", () => {
   test("a locked store contributes nothing: the answer is byte-identical to the bare redactor", () => {
     storeCredential();
     const passphrase = fakeCredential("boundary-wrap-", "phrase-5c2a");
-    unlockSecretKeyfile(vault, passphrase, { agent: "tester", now: NOW });
-    lockSecretKeyfile(vault, { agent: "tester", now: NOW });
+    unlockSecretKeyfile(vault, passphrase, { agent: "tester", now: NOW }, restrictToOwner);
+    lockSecretKeyfile(vault, { agent: "tester", now: NOW }, restrictToOwner);
     const raw = `upstream probe failed: ${STORED} refused`;
     const response = internalErrorResponse("err-2", new Error(raw), vault, TRANSPORT_REACH.remote);
     // A boundary that cannot know the values (the store is locked) must
@@ -144,14 +154,14 @@ describe("the JSON-RPC internal error boundary (real composition)", () => {
     // per-entry refusal, and the boundary answers byte-identically to the
     // bare redactor - leaving no custody state behind.
     storeCredential();
-    rmSync(join(secretsDir(vault), "keyfile"));
+    rmSync(join(secretsDir(vault, restrictToOwner), "keyfile"));
     const raw = `upstream probe failed: ${STORED} refused`;
     const response = internalErrorResponse("err-3", new Error(raw), vault, TRANSPORT_REACH.remote);
     expect(response.error?.message).toBe(
       `internal error: ${redactErrorForCaller(raw, vault, TRANSPORT_REACH.remote)}`,
     );
     expect(response.error?.message).toContain(STORED);
-    expect(existsSync(join(secretsDir(vault), "keyfile"))).toBe(false);
+    expect(existsSync(join(secretsDir(vault, restrictToOwner), "keyfile"))).toBe(false);
   });
 
   test("an empty store contributes nothing: the answer is byte-identical to the bare redactor", () => {
@@ -180,6 +190,52 @@ describe("the JSON-RPC internal error boundary (real composition)", () => {
     });
     const rendered = JSON.stringify(response);
     expect(rendered).not.toContain(STORED);
+    expect(rendered).toContain(REDACTION_PLACEHOLDER);
+  });
+});
+
+/** A device config whose `$secret:` reference resolves from the environment. */
+function writeEnvLegConfig(extra: string): void {
+  writeMachineConfig(
+    `vault: ${JSON.stringify(vault)}\nquiet_ref: "$secret:${ENV_LEG_NAME}"\n${extra}`,
+  );
+  process.env["OPEN_SECOND_BRAIN_CONFIG"] = configPath;
+  process.env[ENV_LEG_NAME] = ENV_LEG;
+}
+
+/**
+ * The environment legs of the device config's `$secret:` references join
+ * the literal set at the boundaries themselves: each boundary reads the
+ * device config (the default path, honoring `OPEN_SECOND_BRAIN_CONFIG`)
+ * and hands its data to the scan, with no custody store involved.
+ */
+describe("the env legs of the device config's references (real boundaries)", () => {
+  test("second_brain_status scrubs an env-resolved value from the config mapping", async () => {
+    writeEnvLegConfig(`quiet_note: ${JSON.stringify(ENV_LEG)}\n`);
+    const server = new MCPServer({ vault, configPath });
+    const response = await server.handleRequest({
+      jsonrpc: "2.0",
+      id: "status-env-1",
+      method: "tools/call",
+      params: { name: "second_brain_status", arguments: {} },
+    });
+    const rendered = JSON.stringify(response);
+    expect(rendered).toContain("quiet_note");
+    expect(rendered).not.toContain(ENV_LEG);
+    expect(rendered).toContain(REDACTION_PLACEHOLDER);
+  });
+
+  test("the internal error boundary scrubs an env-resolved value", () => {
+    writeEnvLegConfig("");
+    const response = internalErrorResponse(
+      "err-env-1",
+      new Error(`upstream probe failed: ${ENV_LEG} refused`),
+      vault,
+      TRANSPORT_REACH.remote,
+    );
+    const rendered = JSON.stringify(response);
+    expect(rendered).toContain("upstream probe failed");
+    expect(rendered).not.toContain(ENV_LEG);
     expect(rendered).toContain(REDACTION_PLACEHOLDER);
   });
 });

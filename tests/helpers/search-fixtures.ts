@@ -17,6 +17,8 @@ import type {
   ResolvedRerankConfig,
 } from "../../src/core/search/types.ts";
 import { DEFAULT_FTS_TOKENIZE } from "../../src/core/search/schema.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 export function createTempVault(prefix: string): {
   vault: string;
@@ -155,6 +157,8 @@ export function makeConfig(opts: {
         : Object.freeze(opts.includePaths.map(classifyVaultPathRule)),
   });
   return Object.freeze({
+    ownerProtection: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
     vault: opts.vault,
     dbPath: opts.dbPath,
     scopeRules,

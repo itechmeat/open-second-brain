@@ -51,6 +51,8 @@ import { SearchError } from "../../../src/core/search/types.ts";
 import type { ResolvedSearchConfig } from "../../../src/core/search/types.ts";
 import { startFakeHttp, type FakeHttp } from "../../helpers/fake-http.ts";
 import { FAKE_PROVIDER_KEY } from "../../helpers/fake-credentials.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 /** The builtin quote of the table model the gate fixtures price against. */
 const TABLE_QUOTE: KnownPriceQuote = (() => {
@@ -83,7 +85,12 @@ function configWith(embedding: Record<string, string>): ResolvedSearchConfig {
         .join("\n") +
       "\n",
   );
-  return resolveSearchConfig({ vault, configPath });
+  return resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault,
+    configPath,
+  });
 }
 
 /** A store holding one document of `chunks` vectorless chunks; closed on exit. */
@@ -389,7 +396,12 @@ test("embeddingSpendOf reads the receipt off a completed run's stats", async () 
       "embedding_provider: openai-compat\nembedding_base_url: https://x/v1\n" +
       "embedding_model: text-embedding-3-small\n",
   );
-  const offlineConfig = resolveSearchConfig({ vault: offlineVault, configPath: offlinePath });
+  const offlineConfig = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault: offlineVault,
+    configPath: offlinePath,
+  });
   writeFileSync(join(offlineVault, "Brain", "offline.md"), "more prose for the offline run.\n");
   const offlineStats = await indexVault(offlineConfig, {});
   expect(offlineStats.backend).toBe("offline");

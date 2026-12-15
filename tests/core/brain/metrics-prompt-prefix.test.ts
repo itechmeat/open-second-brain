@@ -24,6 +24,8 @@ import { packContext } from "../../../src/core/brain/context-pack.ts";
 import { listMetrics, METRICS_SCHEMA_VERSION } from "../../../src/core/brain/metrics.ts";
 import { PROMPT_PREFIX_SURFACE } from "../../../src/core/brain/prompt-prefix.ts";
 import { useUnshardedLegacyLog } from "../../helpers/device-id.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 // The legacy day log and ledgers are read under their un-sharded names.
 useUnshardedLegacyLog();
@@ -135,8 +137,18 @@ test("context-pack default path is byte-identical and writes no metric", () => {
     join(vault, "Brain", "preferences", "pref-x.md"),
     ["---", "id: pref-x", "topic: T", "principle: P", "tier: core", "---", "", "body"].join("\n"),
   );
-  const baseline = packContext(vault, { maxTokens: 1000, query: "T" });
-  const again = packContext(vault, { maxTokens: 1000, query: "T" });
+  const baseline = packContext(vault, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+    maxTokens: 1000,
+    query: "T",
+  });
+  const again = packContext(vault, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+    maxTokens: 1000,
+    query: "T",
+  });
   expect(again).toEqual(baseline);
   expect(existsSync(metricPath())).toBe(false);
 });
@@ -146,8 +158,19 @@ test("context-pack with the gate on emits a single-call prompt_prefix pass", () 
     join(vault, "Brain", "preferences", "pref-x.md"),
     ["---", "id: pref-x", "topic: T", "principle: P", "tier: core", "---", "", "body"].join("\n"),
   );
-  const withGate = packContext(vault, { maxTokens: 1000, query: "T", promptPrefix: true });
-  const withoutGate = packContext(vault, { maxTokens: 1000, query: "T" });
+  const withGate = packContext(vault, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+    maxTokens: 1000,
+    query: "T",
+    promptPrefix: true,
+  });
+  const withoutGate = packContext(vault, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+    maxTokens: 1000,
+    query: "T",
+  });
   // The report itself is unchanged by the opt-in metric.
   expect(withGate).toEqual(withoutGate);
 

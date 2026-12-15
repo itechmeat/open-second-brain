@@ -70,6 +70,9 @@ import { writeSignal } from "../../../src/core/brain/signal.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 // U+2018/U+2019 SINGLE, U+201C/U+201D DOUBLE, U+00AB/U+00BB GUILLEMET.
 const SINGLE_TYPO = "use-‘strict’";
@@ -322,6 +325,9 @@ describe("o2b brain doctor can find the pair the warning names", () => {
 
   function collisionIssues() {
     const report = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

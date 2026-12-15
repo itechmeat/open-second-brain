@@ -74,6 +74,8 @@ import {
   RECEIPT_ITEM_SCOPED_RULES,
 } from "../../src/core/brain/context-receipts.ts";
 import type { BrainConfig } from "../../src/core/brain/types.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 /** Sub-body identifiers recorded per injection. Structural, not content-derived. */
 export const SOURCE_SCOPED_RULES = RECEIPT_ITEM_SCOPED_RULES;
@@ -380,6 +382,8 @@ export function assembleActiveContext(
   if (startsSession) recoverClaimedAutoMigrationNotices(vault);
   const pending = startsSession ? readAutoMigrationNotice(vault) : null;
   const notices = collectRuntimeNotices(vault, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
     oneTime: startsSession,
     ...(opts.missing !== undefined ? { missing: opts.missing } : {}),
   });

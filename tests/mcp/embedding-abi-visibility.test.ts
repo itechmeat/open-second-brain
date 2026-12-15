@@ -36,6 +36,8 @@ import {
 import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { startFakeHttp, type FakeHttp } from "../helpers/fake-http.ts";
 import { sqliteVecLoadable } from "../helpers/sqlite-vec.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 const QUERY = "lattice widgets";
 
@@ -128,7 +130,15 @@ function extractToolResult(resp: unknown): Record<string, unknown> {
 /** Index one embedded note so there are stored vectors to be wrong about. */
 async function indexOneEmbeddedNote(): Promise<void> {
   writeMd("notes/a.md", `# A\n\n${QUERY} in a note with vectors.\n`);
-  await indexVault(resolveSearchConfig({ vault, configPath }), { embeddings: true });
+  await indexVault(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath,
+    }),
+    { embeddings: true },
+  );
 }
 
 /**
@@ -137,7 +147,15 @@ async function indexOneEmbeddedNote(): Promise<void> {
  * survives the close - the shape of a store written by another build.
  */
 async function tamper(edit: (store: Store) => void): Promise<void> {
-  const store = await Store.open(resolveSearchConfig({ vault, configPath }), { mode: "write" });
+  const store = await Store.open(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath,
+    }),
+    { mode: "write" },
+  );
   edit(store);
   await store.close();
 }

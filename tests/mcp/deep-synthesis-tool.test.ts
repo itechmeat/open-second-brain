@@ -13,6 +13,8 @@ import { listTriggers } from "../../src/core/brain/triggers/store.ts";
 import { buildToolTable, findTool } from "../../src/mcp/tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { writeMd } from "../helpers/search-fixtures.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 let tmp: string;
 let vault: string;
@@ -30,8 +32,15 @@ beforeEach(async () => {
     "---\ncontradicts: [[counter]]\n---\n# Claim\n\nWyverns roost in cliffs. See [[lost-note]].",
   );
   writeMd(vault, "Brain/notes/counter.md", "# Counter\n\nWyverns roost in forests.");
-  await indexVault(resolveSearchConfig({ vault, configPath }));
-  ctx = { vault, configPath, repoRoot: null };
+  await indexVault(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath,
+    }),
+  );
+  ctx = { protectToOwner: restrictToOwner, vault, configPath, repoRoot: null };
 });
 
 afterEach(() => {

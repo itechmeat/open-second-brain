@@ -20,6 +20,8 @@ import { addProviderProfile } from "../../../../src/core/search/embeddings/regis
 import { resolveSearchConfig } from "../../../../src/core/search/index.ts";
 import { CrossEncoderRerankProvider } from "../../../../src/core/search/rerank/cross-encoder.ts";
 import { SearchError } from "../../../../src/core/search/types.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 
 /**
  * The operator's per-endpoint plain-http opt-out.
@@ -69,7 +71,12 @@ describe("the plain-http opt-out, end to end through config resolution", () => {
 
   function config(lines: ReadonlyArray<string>) {
     writeFileSync(configPath, [`vault: "${tmp}"`, ...lines].join("\n") + "\n");
-    return resolveSearchConfig({ vault: tmp, configPath });
+    return resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault: tmp,
+      configPath,
+    });
   }
 
   const EMBEDDING = ["embedding_base_url: " + LAN, "embedding_model: m", "embedding_api_key: k"];
@@ -119,6 +126,7 @@ describe("the plain-http opt-out, end to end through config resolution", () => {
     const endpointOf = (cfg: ReturnType<typeof config>) =>
       resolveOpenAiCompatEndpoint(
         {
+          env: process.env,
           enabled: true,
           baseUrl: cfg.rerank.baseUrl,
           model: cfg.rerank.model,

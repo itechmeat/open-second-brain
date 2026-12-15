@@ -58,9 +58,9 @@ export function formatPlaceholderAgentTokens(named: ReadonlyArray<string>, total
 export const mcpTokenAgentCheck: StoreSideDoctorCheck = {
   failSoft: true,
   run(ctx: StoreSideCheckContext, out: DoctorFindings): void {
-    const map = tokenMapReadPath(ctx.vault, ctx.configPath);
+    const map = tokenMapReadPath(ctx.vault, ctx.configPath, ctx.protectToOwner);
     if (map === null) return;
-    const flagged = listAgentTokensAt(map).filter(
+    const flagged = listAgentTokensAt(map, ctx.protectToOwner).filter(
       (record) => record.status === "active" && isPlaceholderAgentName(record.agent),
     );
     if (flagged.length === 0) return;

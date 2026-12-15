@@ -35,6 +35,8 @@ import {
 import { FAKE_PROVIDER_KEY } from "../../helpers/fake-credentials.ts";
 import { startFakeHttp, type FakeHttp } from "../../helpers/fake-http.ts";
 import { sqliteVecLoadable } from "../../helpers/sqlite-vec.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 const UNPRICED = RETRIEVAL_DEGRADATION.semanticCostUnpriced;
 const HYBRID = RETRIEVAL_DEGRADATION.hybridDegraded;
@@ -174,7 +176,15 @@ describe("the default retriever under a positive gate and an unpriced model", ()
       ].join("\n");
     atomicWriteFileSync(configPath, lines(0));
     if (sqliteVecLoadable()) {
-      await indexVault(resolveSearchConfig({ vault, configPath }), { embeddings: true });
+      await indexVault(
+        resolveSearchConfig({
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          vault,
+          configPath,
+        }),
+        { embeddings: true },
+      );
     }
     atomicWriteFileSync(configPath, lines(1));
   });
@@ -188,7 +198,12 @@ describe("the default retriever under a positive gate and an unpriced model", ()
     "sends no embed, returns keyword candidates and names the refusal",
     async () => {
       const before = server.callCount();
-      const set = await defaultRecallRetriever(configPath, vault)("quarterly ledger");
+      const set = await defaultRecallRetriever(
+        configPath,
+        vault,
+        restrictToOwner,
+        processDirsEnv(),
+      )("quarterly ledger");
       expect(server.callCount()).toBe(before);
       expect(set.candidates.map((c) => c.path.replaceAll("\\", "/"))).toContain("Notes/ledger.md");
       expect(set.degraded).toContain(UNPRICED);
@@ -196,7 +211,7 @@ describe("the default retriever under a positive gate and an unpriced model", ()
 
       const decision = await decideRecallInject(
         "quarterly ledger",
-        defaultRecallRetriever(configPath, vault),
+        defaultRecallRetriever(configPath, vault, restrictToOwner, processDirsEnv()),
         { confidenceFloor: 0 },
       );
       expect(recallInjectAuditDetails(decision)["retrieval_degraded"]).toContain(UNPRICED);

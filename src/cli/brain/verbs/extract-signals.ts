@@ -61,6 +61,8 @@ import {
   resolveBrainAgent,
   usageError,
 } from "../helpers.ts";
+import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
 
 const USAGE =
   "usage: o2b brain extract-signals <session-ref> [--payload <json> | --payload-file <path>] " +
@@ -102,9 +104,16 @@ export async function cmdBrainExtractSignals(argv: string[]): Promise<number> {
           ? readFileSync(flags["payload-file"] as string, "utf8")
           : null;
 
-    const decisionModel = resolveExtractPrefilterConfig(vault, config);
+    const decisionModel = resolveExtractPrefilterConfig(
+      vault,
+      config,
+      restrictToOwner,
+      processDirsEnv(),
+    );
     if (rawPayload === null) {
       const plan = await planExtractSignalsPrefiltered(vault, sessionRef, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         now: new Date(),
         decisionModel,
         tokenImpactEnabled: decisionModel !== null && resolveTokenImpactLedgerEnabled(config),

@@ -50,6 +50,8 @@ import {
   type NoteReferenceReport,
 } from "../../../core/brain/notes/lifecycle.ts";
 import { normalizeFlagString, ok, okJson, parse, resolveBrainVault } from "../helpers.ts";
+import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
 
 const USAGE_ERROR_EXIT = 2;
 
@@ -315,6 +317,8 @@ export async function cmdBrainNoteLifecycle(argv: string[]): Promise<number> {
         );
       }
       const res = await folderLifecycle(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         action,
         path,
         ...(to !== undefined ? { to } : {}),
@@ -331,6 +335,8 @@ export async function cmdBrainNoteLifecycle(argv: string[]): Promise<number> {
       return 0;
     }
     const res = await noteLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action,
       path,
       ...(to !== undefined ? { to } : {}),

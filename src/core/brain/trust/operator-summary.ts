@@ -123,6 +123,8 @@ export interface BuildOperatorSummaryOptions {
   readonly guardrails?: ResolvedBrainGuardrailConfig;
   /** Top-N cap on the maintenance action list. */
   readonly topActionsN?: number;
+  /** The store pages that would sit in one legacy folder; supplied by the caller. */
+  readonly storePagesIn: (vault: string, dir: string) => ReadonlyArray<{ readonly text: string }>;
   /** The doctor pass, bound by entry composition. */
   readonly doctorPass: SummaryDoctorPass;
   /**
@@ -206,6 +208,7 @@ export function buildOperatorSummary(
     opts.readable !== undefined,
     opts.visibleRef,
     opts.withholdsPrivate === true,
+    opts.storePagesIn,
   );
 
   const trust = computeTrustVerdict({
@@ -412,8 +415,9 @@ function safeTopActions(
   keepAction: BuildOperatorSummaryOptions["keepAction"],
   collectErrors: { scan: MaintenanceCollectSignal; message: string }[],
   restricted: boolean,
-  visibleRef?: BuildOperatorSummaryOptions["visibleRef"],
-  withholdsPrivate = false,
+  visibleRef: BuildOperatorSummaryOptions["visibleRef"],
+  withholdsPrivate: boolean,
+  pagesInFolder: BuildOperatorSummaryOptions["storePagesIn"],
 ): ReadonlyArray<ActionItem> {
   try {
     const all = collectMaintenanceActions(vault, {
@@ -429,6 +433,7 @@ function safeTopActions(
       // caller is shown.
       ...(visibleRef !== undefined ? { visible: visibleRef } : {}),
       withholdsPrivate,
+      storePagesIn: pagesInFolder,
     });
     const kept = keepAction === undefined ? all : all.filter(keepAction);
     return Object.freeze(kept.slice(0, Math.max(0, topN)));

@@ -9,17 +9,18 @@ import { mkdtempSync, rmSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { BRAIN_TOOLS } from "../../src/mcp/brain-tools.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
 
 const LEAK_CANARY = fakeCredential("sk-", "leak-me-please-987");
 
 let vault: string;
-let ctx: { vault: string };
+let ctx: { vault: string; protectToOwner: typeof restrictToOwner };
 
 beforeEach(() => {
   vault = mkdtempSync(join(tmpdir(), "o2b-landscape-"));
-  ctx = { vault };
+  ctx = { vault, protectToOwner: restrictToOwner };
 });
 afterEach(() => rmSync(vault, { recursive: true, force: true }));
 

@@ -57,6 +57,8 @@ import { RECOVERABILITY_STATE } from "../../../../src/core/brain/gates/recoverab
 import { writePreference } from "../../../../src/core/brain/preference.ts";
 import { writeSignal } from "../../../../src/core/brain/signal.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 
 let vault: string;
 let configHome: string;
@@ -138,6 +140,8 @@ describe("the flag is opt-in", () => {
   test("a delete without it computes no cascade and touches no derived file", async () => {
     const { solelyDerived } = seed();
     const res = await noteLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.delete,
       path: TARGET,
       apply: true,
@@ -152,6 +156,8 @@ describe("the flag is opt-in", () => {
     seed();
     await expect(
       noteLifecycle(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.rename,
         path: TARGET,
         to: "Imports/Renamed.md",
@@ -167,6 +173,8 @@ describe("the dry run", () => {
   test("lists the deletion set and the report-only references separately", async () => {
     const { solelyDerived, shared } = seed();
     const res = await noteLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.delete,
       path: TARGET,
       deleteLinked: true,
@@ -198,6 +206,8 @@ describe("the dry run", () => {
   test("names the scope the derived-set fold actually walked", async () => {
     seed();
     const res = await noteLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.delete,
       path: TARGET,
       deleteLinked: true,
@@ -237,6 +247,8 @@ describe("a prose mention is not a derivation", () => {
     seed();
     seedProseMention();
     const res = await noteLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.delete,
       path: TARGET,
       deleteLinked: true,
@@ -250,6 +262,8 @@ describe("a prose mention is not a derivation", () => {
     const { solelyDerived } = seed();
     seedProseMention();
     const res = await noteLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.delete,
       path: TARGET,
       deleteLinked: true,
@@ -269,6 +283,8 @@ describe("confirm", () => {
   test("removes exactly the listed set and preserves every shared reference", async () => {
     const { solelyDerived, shared } = seed();
     const plan = await noteLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.delete,
       path: TARGET,
       deleteLinked: true,
@@ -277,6 +293,8 @@ describe("confirm", () => {
     const planned = [...plan.cascade!.deletionSet];
 
     const res = await noteLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.delete,
       path: TARGET,
       deleteLinked: true,
@@ -297,6 +315,8 @@ describe("confirm", () => {
   test("takes ONE recovery point and says what it does not cover", async () => {
     seed();
     const res = await noteLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.delete,
       path: TARGET,
       deleteLinked: true,
@@ -317,6 +337,8 @@ describe("the count guard", () => {
     const { solelyDerived } = seed();
     await expect(
       noteLifecycle(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.delete,
         path: TARGET,
         deleteLinked: true,
@@ -330,12 +352,16 @@ describe("the count guard", () => {
     expect(existsSync(solelyDerived)).toBe(true);
 
     const plan = await noteLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.delete,
       path: TARGET,
       deleteLinked: true,
       now: NOW,
     });
     const res = await noteLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.delete,
       path: TARGET,
       deleteLinked: true,

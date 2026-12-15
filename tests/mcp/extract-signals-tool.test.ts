@@ -33,6 +33,7 @@ import { buildToolTable, findTool } from "../../src/mcp/tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -77,7 +78,7 @@ beforeEach(() => {
     ],
     createdAt: "2026-08-22T10:00:00Z",
   });
-  ctx = { vault, configPath, repoRoot: null };
+  ctx = { protectToOwner: restrictToOwner, vault, configPath, repoRoot: null };
 });
 
 afterEach(() => {

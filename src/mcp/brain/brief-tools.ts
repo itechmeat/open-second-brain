@@ -25,6 +25,9 @@ import {
   toolBrainWeeklySynthesis,
 } from "./brief-view-tools.ts";
 import { callerEnv } from "../../core/runtime/connection-context.ts";
+import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../core/search/attestation-index-stamp.ts";
 
 /** What a reader outside the operator's queue is told about it: nothing. */
 const BRIEF_VIEW_HANDLERS: Readonly<
@@ -50,6 +53,9 @@ const BRIEF_VIEW_HANDLERS: Readonly<
           env: callerEnv(),
           ...options,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
         }),
       ctx,
       args,

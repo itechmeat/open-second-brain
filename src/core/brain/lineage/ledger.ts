@@ -73,7 +73,7 @@ import {
   type DegradationNotice,
   degradationNotice,
 } from "../../integrity/degradation.ts";
-import { canonicalizeGitRemote, type GitWorkspaceIdentity } from "../git/reader.ts";
+import { canonicalizeGitRemote, type GitWorkspaceIdentity } from "./git-identity.ts";
 import { computePayloadHash } from "../idempotency-ledger.ts";
 import {
   jsonlLedgerGrammar,

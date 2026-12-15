@@ -5,7 +5,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -48,6 +48,20 @@ function writeHostMemory(v: string, content: string, createdAt: string) {
 const PROMOTE = ["brain", "continuity", "promote"];
 
 describe("o2b brain continuity promote", () => {
+  test("a dry run resolves no agent name, so an unreadable config does not stop it", async () => {
+    // The agent name is read only when an apply run writes its log event.
+    // With the vault named by VAULT_DIR, a config path that is present but
+    // not a regular file is never read on the dry-run path.
+    const unreadable = join(tmp, "config-as-directory.yaml");
+    mkdirSync(unreadable);
+    const out = await runCli([...PROMOTE], {
+      env: { VAULT_DIR: vault, OPEN_SECOND_BRAIN_CONFIG: unreadable },
+    });
+    expect(out.stderr).not.toContain("not a regular file");
+    expect(out.returncode).toBe(0);
+    expect(out.stdout).toContain("promote plan: 1 actionable, 0 skipped");
+  });
+
   test("dry-run default leaves the vault untouched and prints plan plus digest", async () => {
     const out = await runCli([...PROMOTE], { env: env() });
     expect(out.returncode).toBe(0);

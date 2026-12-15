@@ -18,6 +18,7 @@ import { join } from "node:path";
 import { SKILL_TOOLS } from "../../src/mcp/skill-tools.ts";
 import { isSkillOfferId, SKILL_OFFER_ID_KEY } from "../../src/core/surface/skill-offer.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 let tmp: string;
 let vault: string;
@@ -41,7 +42,7 @@ beforeEach(() => {
   configPath = join(tmp, "config.yaml");
   writeFileSync(configPath, `vault: "${vault}"\nskill_auto_attach: "true"\n`);
   writeSkill(join(tmp, "skills"), "embeddings-setup", "embeddings-setup", "Configure embeddings.");
-  ctx = { vault, configPath, repoRoot: tmp };
+  ctx = { protectToOwner: restrictToOwner, vault, configPath, repoRoot: tmp };
 });
 
 afterEach(() => {

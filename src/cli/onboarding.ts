@@ -40,6 +40,8 @@ import {
 } from "../core/brain/runtime-notices.ts";
 import { storeRecordPages } from "../core/brain/memory-pages.ts";
 import { storeOnlyMode } from "../core/store/store-only.ts";
+import { restrictToOwner } from "../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../core/platform-dirs.ts";
 
 export interface OnboardingStep {
   readonly id: string;
@@ -104,7 +106,14 @@ function countMarkdown(dir: string): number {
  * One predicate, one answer.
  */
 export function searchIndexExists(vault: string, configPath?: string): boolean {
-  return existsSync(resolveSearchConfig({ vault, configPath }).dbPath);
+  return existsSync(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath,
+    }).dbPath,
+  );
 }
 
 /**
@@ -117,7 +126,12 @@ export function buildOnboardingChecklist(
 ): OnboardingChecklist {
   if (vault === null) return buildStoreOnlyChecklist(opts);
   const config = discoverConfig(opts.configPath).data;
-  const search = resolveSearchConfig({ vault, configPath: opts.configPath });
+  const search = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault,
+    configPath: opts.configPath,
+  });
 
   const vaultConfigured = typeof config["vault"] === "string" && config["vault"].length > 0;
   // A switched machine keeps its brain in the store: the store is the
@@ -219,6 +233,8 @@ export function buildOnboardingChecklist(
 
   const complete = steps.every((s) => s.optional || s.done);
   const notices = collectRuntimeNotices(vault, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
     ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
     ...(opts.env !== undefined ? { env: opts.env } : {}),
   });
@@ -228,6 +244,8 @@ export function buildOnboardingChecklist(
   // landed or which outbound integrations are configured. This checklist
   // supplies only the vault and the live adapter registry.
   const data_ownership = measureDataOwnership({
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
     vault,
     ...(opts.configPath === undefined ? {} : { configPath: opts.configPath }),
     adapterTargets: defaultRegistry.targets(),

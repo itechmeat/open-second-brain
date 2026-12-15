@@ -28,6 +28,8 @@ import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { indexVault, resolveSearchConfig } from "../../src/core/search/index.ts";
 import { listRecallTelemetry } from "../../src/core/brain/recall-telemetry.ts";
 import { SEARCH_TOOLS } from "../../src/mcp/search-tools.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 const QUERY = "widget calibration";
 const TELEMETRY_HOST = "mcp-recall-signals";
@@ -114,7 +116,15 @@ beforeEach(async () => {
   const configPath = join(configHome, "config.yaml");
   atomicWriteFileSync(configPath, `vault: ${vault}\n`);
   ctx = { vault, configPath };
-  await indexVault(resolveSearchConfig({ vault, configPath }), {});
+  await indexVault(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath,
+    }),
+    {},
+  );
 });
 
 afterEach(() => {

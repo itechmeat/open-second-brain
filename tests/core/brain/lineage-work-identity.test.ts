@@ -65,6 +65,9 @@ import {
 import { verifyLineageLedger } from "../../../src/core/brain/lineage/verify.ts";
 import { captureSessionLifecycleEvent } from "../../../src/core/brain/session-lifecycle.ts";
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { discoverConfig } from "../../../src/core/config.ts";
 
 let tmp: string;
 
@@ -123,7 +126,7 @@ describe("resolveWorkIdentity - declared, in strict precedence", () => {
       payloadLaneId: LANE_A,
       worktree: WORKTREE_A,
       env: { [WORK_ID_ENV_KEY]: "w-env", [LANE_ID_ENV_KEY]: LANE_B },
-      configPath: writeConfig({ work_id: "w-config" }),
+      configData: discoverConfig(writeConfig({ work_id: "w-config" })).data,
     });
     expect(identity).toEqual({
       workId: WORK_ID,
@@ -138,7 +141,7 @@ describe("resolveWorkIdentity - declared, in strict precedence", () => {
       vault: tmp,
       worktree: WORKTREE_A,
       env: { [WORK_ID_ENV_KEY]: WORK_ID, [LANE_ID_ENV_KEY]: LANE_A },
-      configPath: writeConfig({ work_id: "w-config", lane_id: LANE_B }),
+      configData: discoverConfig(writeConfig({ work_id: "w-config", lane_id: LANE_B })).data,
     });
     expect(identity).toEqual({
       workId: WORK_ID,
@@ -153,7 +156,7 @@ describe("resolveWorkIdentity - declared, in strict precedence", () => {
       vault: tmp,
       worktree: WORKTREE_A,
       env: {},
-      configPath: writeConfig({ work_id: WORK_ID, lane_id: LANE_A }),
+      configData: discoverConfig(writeConfig({ work_id: WORK_ID, lane_id: LANE_A })).data,
     });
     expect(identity).toEqual({
       workId: WORK_ID,
@@ -168,7 +171,7 @@ describe("resolveWorkIdentity - declared, in strict precedence", () => {
       vault: tmp,
       worktree: WORKTREE_A,
       env: {},
-      configPath: writeConfig({}),
+      configData: discoverConfig(writeConfig({})).data,
     });
     expect(identity).toEqual({
       workId: WORK_ID,
@@ -183,7 +186,7 @@ describe("resolveWorkIdentity - declared, in strict precedence", () => {
       payloadWorkId: WORK_ID,
       worktree: WORKTREE_A,
       env: { [LANE_ID_ENV_KEY]: LANE_B },
-      configPath: writeConfig({}),
+      configData: discoverConfig(writeConfig({})).data,
     });
     expect(identity).toEqual({ workId: WORK_ID, source: WORK_IDENTITY_SOURCE.payload });
   });
@@ -194,7 +197,7 @@ describe("resolveWorkIdentity - declared, in strict precedence", () => {
       payloadLaneId: LANE_A,
       worktree: WORKTREE_A,
       env: {},
-      configPath: writeConfig({}),
+      configData: discoverConfig(writeConfig({})).data,
     });
     expect(identity).toEqual({ laneId: LANE_A, source: WORK_IDENTITY_SOURCE.payload });
   });
@@ -205,7 +208,7 @@ describe("resolveWorkIdentity - declared, in strict precedence", () => {
         vault: tmp,
         worktree: WORKTREE_A,
         env: {},
-        configPath: writeConfig({}),
+        configData: discoverConfig(writeConfig({})).data,
       }),
     ).toBeNull();
   });
@@ -218,7 +221,7 @@ describe("resolveWorkIdentity - declared, in strict precedence", () => {
         payloadLaneId: "",
         worktree: WORKTREE_A,
         env: { [WORK_ID_ENV_KEY]: " " },
-        configPath: writeConfig({}),
+        configData: discoverConfig(writeConfig({})).data,
       }),
     ).toBeNull();
   });
@@ -250,7 +253,7 @@ describe("resolveWorkIdentity - declared, in strict precedence", () => {
       vault: tmp,
       worktree: WORKTREE_A,
       env: { [WORK_ID_ENV_KEY]: WORK_ID },
-      configPath: writeConfig({ lane_id: LANE_B }),
+      configData: discoverConfig(writeConfig({ lane_id: LANE_B })).data,
     });
     // A composite nobody declared - shell work id + file lane - is exactly
     // what the rung boundary exists to prevent, and a lane is a hard
@@ -263,7 +266,7 @@ describe("resolveWorkIdentity - declared, in strict precedence", () => {
       vault: tmp,
       worktree: WORKTREE_A,
       env: {},
-      configPath: writeConfig({ work_id: WORK_ID, lane_id: LANE_A }),
+      configData: discoverConfig(writeConfig({ work_id: WORK_ID, lane_id: LANE_A })).data,
     });
     expect(identity).toEqual({
       workId: WORK_ID,
@@ -297,7 +300,7 @@ describe("the marker rung expires; a declaration does not", () => {
         payloadWorkId: WORK_ID,
         worktree: WORKTREE_A,
         env: {},
-        configPath: writeConfig({}),
+        configData: discoverConfig(writeConfig({})).data,
         nowMs,
       }),
     ).toEqual({ workId: WORK_ID, source: WORK_IDENTITY_SOURCE.payload });
@@ -306,7 +309,7 @@ describe("the marker rung expires; a declaration does not", () => {
         vault: tmp,
         worktree: WORKTREE_A,
         env: { [WORK_ID_ENV_KEY]: WORK_ID },
-        configPath: writeConfig({}),
+        configData: discoverConfig(writeConfig({})).data,
         nowMs,
       }),
     ).toEqual({ workId: WORK_ID, source: WORK_IDENTITY_SOURCE.environment });
@@ -747,7 +750,14 @@ describe("captureSessionLifecycleEvent - sourcing the declaration", () => {
         lane_id: LANE_A,
         prompt: "hi",
       },
-      { configPath: defaultConfigPath(), env: process.env, agent: "tester", now: new Date(T0) },
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "tester",
+        now: new Date(T0),
+      },
     );
     const entry = readLineageLedger(vault).get("c-1");
     expect(entry?.workId).toBe(WORK_ID);
@@ -765,7 +775,14 @@ describe("captureSessionLifecycleEvent - sourcing the declaration", () => {
         lane_id: LANE_A,
         prompt: "hi",
       },
-      { configPath: defaultConfigPath(), env: process.env, agent: "tester", now: new Date(T0) },
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "tester",
+        now: new Date(T0),
+      },
     );
     expect(readWorkIdentityMarker(vault, WORKTREE_A, { nowMs: T0 })).toEqual({
       workId: WORK_ID,
@@ -784,12 +801,21 @@ describe("captureSessionLifecycleEvent - sourcing the declaration", () => {
         work_id: WORK_ID,
         prompt: "hi",
       },
-      { configPath: defaultConfigPath(), env: process.env, agent: "tester", now: new Date(T0) },
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "tester",
+        now: new Date(T0),
+      },
     );
     const result = await captureSessionLifecycleEvent(
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "c-2", cwd: WORKTREE_A, prompt: "again" },
       {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: "tester",
@@ -814,12 +840,21 @@ describe("captureSessionLifecycleEvent - sourcing the declaration", () => {
         work_id: WORK_ID,
         prompt: "hi",
       },
-      { configPath: defaultConfigPath(), env: process.env, agent: "tester", now: new Date(T0) },
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "tester",
+        now: new Date(T0),
+      },
     );
     const result = await captureSessionLifecycleEvent(
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "c-2", cwd: WORKTREE_A, prompt: "again" },
       {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: "tester",
@@ -836,7 +871,14 @@ describe("captureSessionLifecycleEvent - sourcing the declaration", () => {
     await captureSessionLifecycleEvent(
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "c-1", cwd: WORKTREE_A, prompt: "hi" },
-      { configPath: defaultConfigPath(), env: process.env, agent: "tester", now: new Date(T0) },
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "tester",
+        now: new Date(T0),
+      },
     );
     expect(readWorkIdentityMarker(vault, WORKTREE_A)).toBeNull();
     const raw = readFileSync(sessionLineageLedgerPath(vault), "utf8").trim();

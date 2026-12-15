@@ -1,9 +1,5 @@
+import type { FrontmatterMap } from "../../text/index.ts";
 import type { BrainLogEntry } from "../log.ts";
-import { readAllLogEntries } from "../query.ts";
-import { preferenceOwner } from "../owner-scoped-facts.ts";
-import { memoryFolderPages, type MemoryFolder } from "../memory-pages.ts";
-import { parsePreferenceMeta, parseRetiredMeta } from "../preference.ts";
-import { parseSignalPage } from "../signal.ts";
 import {
   BRAIN_LOG_EVENT_KIND,
   type BrainPreference,
@@ -16,26 +12,57 @@ import type { AgentSourceContribution, AgentSourceProvider } from "./types.ts";
 
 const PROVIDER_ID = "vault";
 
-export const vaultAgentSourceProvider: AgentSourceProvider = Object.freeze({
-  id: PROVIDER_ID,
-  label: "Brain vault provenance",
-  collect(vault: string): ReadonlyArray<AgentSourceContribution> {
-    return collectVaultContributions(vault);
-  },
-});
+export type VaultMemoryFolder = "inbox" | "processed" | "archived" | "preferences" | "retired";
 
-function collectVaultContributions(vault: string): ReadonlyArray<AgentSourceContribution> {
-  const signals = collectSignals(vault, "inbox", "processed", "archived");
+export interface VaultMemoryPage {
+  readonly name: string;
+  readonly path: string;
+  readonly read: () => readonly [FrontmatterMap, string];
+}
+
+/**
+ * The vault reads the vault provider folds into contributions, supplied
+ * by the caller (host or entry code) so this module imports no later
+ * domain module (cut-remaining-cycles group 2).
+ */
+export interface VaultProviderDeps {
+  readonly readAllLogEntries: (vault: string) => ReadonlyArray<BrainLogEntry>;
+  readonly memoryFolderPages: (
+    vault: string,
+    folder: VaultMemoryFolder,
+    options: { readonly regularFilesOnly: true },
+  ) => ReadonlyArray<VaultMemoryPage>;
+  readonly parseSignalPage: (meta: FrontmatterMap, body: string, path: string) => BrainSignal;
+  readonly parsePreferenceMeta: (meta: FrontmatterMap, path: string) => BrainPreference;
+  readonly parseRetiredMeta: (meta: FrontmatterMap, path: string) => BrainRetired;
+  readonly preferenceOwner: (record: Pick<BrainPreference, "owner">) => string | null;
+}
+
+export function makeVaultAgentSourceProvider(deps: VaultProviderDeps): AgentSourceProvider {
+  return Object.freeze({
+    id: PROVIDER_ID,
+    label: "Brain vault provenance",
+    collect(vault: string): ReadonlyArray<AgentSourceContribution> {
+      return collectVaultContributions(vault, deps);
+    },
+  });
+}
+
+function collectVaultContributions(
+  vault: string,
+  deps: VaultProviderDeps,
+): ReadonlyArray<AgentSourceContribution> {
+  const signals = collectSignals(vault, deps, "inbox", "processed", "archived");
   const signalAgentById = new Map(signals.map((signal) => [signal.id, signal.agent]));
 
   const contributions: AgentSourceContribution[] = [];
   for (const signal of signals) {
     contributions.push(signalContribution(signal));
   }
-  for (const owned of collectPreferences(vault)) {
+  for (const owned of collectPreferences(vault, deps)) {
     contributions.push(preferenceContribution(owned, signalAgentById));
   }
-  for (const entry of readAllLogEntries(vault)) {
+  for (const entry of deps.readAllLogEntries(vault)) {
     const contribution = logContribution(entry);
     if (contribution !== null) contributions.push(contribution);
   }
@@ -50,19 +77,23 @@ function collectVaultContributions(vault: string): ReadonlyArray<AgentSourceCont
 }
 
 /** The signal pages of the folders: files when unswitched, the signal fold once switched. */
-function collectSignals(vault: string, ...folders: MemoryFolder[]): BrainSignal[] {
+function collectSignals(
+  vault: string,
+  deps: VaultProviderDeps,
+  ...folders: VaultMemoryFolder[]
+): BrainSignal[] {
   const signals: BrainSignal[] = [];
   for (const folder of folders) {
-    const entries = memoryFolderPages(vault, folder, { regularFilesOnly: true }).toSorted((a, b) =>
-      a.name.localeCompare(b.name),
-    );
+    const entries = deps
+      .memoryFolderPages(vault, folder, { regularFilesOnly: true })
+      .toSorted((a, b) => a.name.localeCompare(b.name));
     for (const entry of entries) {
       if (!entry.name.startsWith("sig-") || !entry.name.endsWith(".md")) {
         continue;
       }
       try {
         const [meta, body] = entry.read();
-        signals.push(parseSignalPage(meta, body, entry.path));
+        signals.push(deps.parseSignalPage(meta, body, entry.path));
       } catch {
         continue;
       }
@@ -83,22 +114,23 @@ interface OwnedRecord {
   readonly owner: string | null;
 }
 
-function collectPreferences(vault: string): OwnedRecord[] {
+function collectPreferences(vault: string, deps: VaultProviderDeps): OwnedRecord[] {
   return [
-    ...collectPreferenceDir(vault, "preferences", "pref-"),
-    ...collectPreferenceDir(vault, "retired", "ret-"),
+    ...collectPreferenceDir(vault, deps, "preferences", "pref-"),
+    ...collectPreferenceDir(vault, deps, "retired", "ret-"),
   ];
 }
 
 function collectPreferenceDir(
   vault: string,
+  deps: VaultProviderDeps,
   folder: "preferences" | "retired",
   prefix: "pref-" | "ret-",
 ): OwnedRecord[] {
   const out: OwnedRecord[] = [];
-  const entries = memoryFolderPages(vault, folder, { regularFilesOnly: true }).toSorted((a, b) =>
-    a.name.localeCompare(b.name),
-  );
+  const entries = deps
+    .memoryFolderPages(vault, folder, { regularFilesOnly: true })
+    .toSorted((a, b) => a.name.localeCompare(b.name));
   for (const entry of entries) {
     if (!entry.name.startsWith(prefix) || !entry.name.endsWith(".md")) {
       continue;
@@ -107,8 +139,10 @@ function collectPreferenceDir(
     try {
       const [meta] = entry.read();
       const record =
-        prefix === "pref-" ? parsePreferenceMeta(meta, path) : parseRetiredMeta(meta, path);
-      out.push({ record, owner: preferenceOwner(record) });
+        prefix === "pref-"
+          ? deps.parsePreferenceMeta(meta, path)
+          : deps.parseRetiredMeta(meta, path);
+      out.push({ record, owner: deps.preferenceOwner(record) });
     } catch {
       continue;
     }

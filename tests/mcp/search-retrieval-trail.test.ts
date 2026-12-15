@@ -32,6 +32,8 @@ import {
   RETRIEVAL_TRAIL_KEY,
 } from "../../src/core/search/retrieval-trail.ts";
 import { writeMd } from "../helpers/search-fixtures.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 function searchOutputSchema(): OutputSchema {
   const tool = buildToolTable().find((t) => t.name === "brain_search");
@@ -110,7 +112,14 @@ beforeAll(async () => {
   wideConfigPath = join(tmp, "wide.yaml");
   atomicWriteFileSync(narrowConfigPath, `vault: "${vault}"\n`);
   atomicWriteFileSync(wideConfigPath, `vault: "${vault}"\nsearch_pool_multiplier: 10\n`);
-  await indexVault(resolveSearchConfig({ vault, configPath: narrowConfigPath }));
+  await indexVault(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath: narrowConfigPath,
+    }),
+  );
 });
 
 afterAll(() => {

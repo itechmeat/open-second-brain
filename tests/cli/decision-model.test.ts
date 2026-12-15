@@ -28,6 +28,8 @@ import {
 } from "../helpers/fake-decision-provider.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -105,7 +107,13 @@ describe("o2b decision-model check", () => {
     writeConfig({ ...ENABLED, decision_model_base_url: server.url });
     const res = await check();
     expect(res.stdout).toContain("warning: vault: decision_model.enabled: true ignored");
-    const verdict = await probeDecisionModel({ vault, config: configPath, env: {} });
+    const verdict = await probeDecisionModel({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      vault,
+      config: configPath,
+      env: {},
+    });
     expect(verdict.detail).toContain("decision_model.enabled: true ignored");
   });
 
@@ -212,16 +220,32 @@ describe("o2b decision-model report", () => {
 describe("doctor readiness line", () => {
   test("off, no key, active and invalid", async () => {
     writeConfig({});
-    expect((await probeDecisionModel({ vault, config: configPath, env: {} })).status).toBe(
-      "skipped",
-    );
+    expect(
+      (
+        await probeDecisionModel({
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          vault,
+          config: configPath,
+          env: {},
+        })
+      ).status,
+    ).toBe("skipped");
 
     writeConfig({ ...ENABLED, decision_model_base_url: server.url });
-    const noKey = await probeDecisionModel({ vault, config: configPath, env: {} });
+    const noKey = await probeDecisionModel({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      vault,
+      config: configPath,
+      env: {},
+    });
     expect(noKey.status).toBe("skipped");
     expect(noKey.detail).toContain(KEY_VAR);
 
     const active = await probeDecisionModel({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       vault,
       config: configPath,
       env: { [KEY_VAR]: FAKE_DECISION_KEY },
@@ -231,6 +255,8 @@ describe("doctor readiness line", () => {
 
     writeConfig({ ...ENABLED, decision_model_base_url: "http://decisions.example.com" });
     const invalid = await probeDecisionModel({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       vault,
       config: configPath,
       env: { [KEY_VAR]: FAKE_DECISION_KEY },

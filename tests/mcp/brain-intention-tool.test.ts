@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { buildToolTable, findTool } from "../../src/mcp/tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 let tmp: string;
 let ctx: ServerContext;
@@ -15,7 +16,13 @@ beforeEach(() => {
   mkdirSync(join(tmp, "Brain"), { recursive: true });
   // The operator's own shell: a remote caller is answered without the
   // archive name (tests/mcp/obligation-reach.test.ts, intention-reach).
-  ctx = { vault: tmp, configPath: null, repoRoot: null, reach: TRANSPORT_REACH.local };
+  ctx = {
+    protectToOwner: restrictToOwner,
+    vault: tmp,
+    configPath: null,
+    repoRoot: null,
+    reach: TRANSPORT_REACH.local,
+  };
 });
 
 afterEach(() => {

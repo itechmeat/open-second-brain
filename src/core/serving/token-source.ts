@@ -25,6 +25,7 @@ import {
   resolveAgentForTokenAt,
   tokenMapReadPath,
 } from "../brain/secrets/token-store.ts";
+import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
 
 export { DEVICE_TOKEN_FILE, deviceTokenStorePath } from "../brain/secrets/device-token-path.ts";
 
@@ -33,7 +34,9 @@ export interface TokenSourceContext {
   /** The vault served, or `null` for none. */
   readonly vault: string | null;
   /** The machine config; its directory holds the device-config token map. */
-  readonly configPath?: string | null;
+  readonly configPath: string;
+  /** Owner protection for the token map reads, supplied by host or entry code. */
+  readonly protectToOwner: OwnerProtection;
 }
 
 /**
@@ -43,13 +46,13 @@ export interface TokenSourceContext {
  * refuses the request rather than read a map a revocation may have missed.
  */
 export function tokenSourcePath(context: TokenSourceContext): string | null {
-  return tokenMapReadPath(context.vault, context.configPath);
+  return tokenMapReadPath(context.vault, context.configPath, context.protectToOwner);
 }
 
 /** Whether any agent token is minted in the token map the transport reads. */
 export function hasAnyMcpToken(context: TokenSourceContext): boolean {
   const path = tokenSourcePath(context);
-  return path !== null && hasAnyAgentTokenAt(path);
+  return path !== null && hasAnyAgentTokenAt(path, context.protectToOwner);
 }
 
 /** Resolve a presented credential against the token map the transport reads. */
@@ -58,5 +61,5 @@ export function resolveMcpToken(
   presented: string,
 ): { agent: string; name: string } | null {
   const path = tokenSourcePath(context);
-  return path === null ? null : resolveAgentForTokenAt(path, presented);
+  return path === null ? null : resolveAgentForTokenAt(path, presented, context.protectToOwner);
 }

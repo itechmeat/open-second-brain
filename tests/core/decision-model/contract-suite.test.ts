@@ -25,6 +25,7 @@ import {
   startFakeSystemOne,
   type FakeSystemOne,
 } from "../../helpers/fake-decision-provider.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 
 const KEY_VAR = "O2B_TEST_DECISION_CONTRACT_KEY";
 const ENV = { [KEY_VAR]: FAKE_DECISION_KEY };
@@ -277,7 +278,7 @@ function providerFor(route: Route, timeoutMs = 2000): DecisionProvider {
     calibrated: route.calibrated,
     timeoutMs,
   });
-  const provider = makeDecisionProvider(cfg, ENV);
+  const provider = makeDecisionProvider(cfg, ENV, restrictToOwner);
   if (provider === null) throw new Error(`no provider for ${route.adapter}`);
   return provider;
 }
@@ -391,7 +392,7 @@ for (const route of ROUTES) {
         calibrated: route.calibrated,
         maxChoiceOptions: 2,
       });
-      const provider = makeDecisionProvider(cfg, ENV)!;
+      const provider = makeDecisionProvider(cfg, ENV, restrictToOwner)!;
       const wide: DecisionRequest = {
         ...REQUEST,
         questions: {

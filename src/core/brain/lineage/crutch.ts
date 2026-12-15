@@ -80,7 +80,7 @@
  * path in `resolve.ts` already takes precedence.
  */
 
-import type { GitWorkspaceIdentity } from "../git/reader.ts";
+import type { GitWorkspaceIdentity } from "./git-identity.ts";
 import {
   CRUTCH_LINK_WINDOW_MS,
   type LineageLedgerEntry,

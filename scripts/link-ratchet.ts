@@ -49,6 +49,8 @@ import {
   type LinkRatchetCeiling,
   type LinkRatchetVerdict,
 } from "../src/core/search/link-ratchet.ts";
+import { restrictToOwner } from "../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../src/core/platform-dirs.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -130,7 +132,7 @@ export async function runLinkRatchet(opts: LinkRatchetRunOptions): Promise<LinkR
       judgeSubject(
         subject.path,
         subject.dangling,
-        await measureVault(join(opts.root, subject.path)),
+        await measureVault(join(opts.root, subject.path), restrictToOwner, processDirsEnv()),
         { comparable },
       ),
     ),

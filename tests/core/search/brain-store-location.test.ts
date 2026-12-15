@@ -30,6 +30,8 @@ import {
   makeStoreIndexFixture,
   type StoreIndexFixture,
 } from "./fixtures/brain-store-index.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 let fx: StoreIndexFixture;
 beforeEach(() => {
@@ -133,14 +135,22 @@ describe("resolveSearchConfig", () => {
     process.env[STORE_ROOT_ENV] = fx.root;
     process.env["XDG_STATE_HOME"] = env["XDG_STATE_HOME"];
     process.env["LOCALAPPDATA"] = env["LOCALAPPDATA"];
-    const config = resolveSearchConfig({ vault: fx.vault });
+    const config = resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault: fx.vault,
+    });
     expect(config.brainStore?.root).toBe(fx.root);
     expect(config.dbPath.startsWith(config.brainStore!.deviceStateDir)).toBe(true);
   });
 
   test("without a store the config carries none and the index stays in the vault", () => {
     process.env[STORE_ROOT_ENV] = fx.root;
-    const config = resolveSearchConfig({ vault: fx.vault });
+    const config = resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault: fx.vault,
+    });
     expect(config.brainStore).toBeNull();
     expect(config.brainStoreUnknown).toBeUndefined();
     expect(config.dbPath).toBe(legacyPath(fx.vault));
@@ -152,12 +162,20 @@ describe("resolveSearchConfig", () => {
     process.env[STORE_ROOT_ENV] = fx.root;
     process.env["XDG_STATE_HOME"] = env["XDG_STATE_HOME"];
     process.env["LOCALAPPDATA"] = env["LOCALAPPDATA"];
-    const known = resolveSearchConfig({ vault: fx.vault }).dbPath;
+    const known = resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault: fx.vault,
+    }).dbPath;
     mkdirSync(dirname(known), { recursive: true });
     writeFileSync(known, "");
     // A sync tool mid-rewrite of store.json.
     writeFileSync(join(fx.root, "shared", STORE_IDENTITY_FILE), "{");
-    const config = resolveSearchConfig({ vault: fx.vault });
+    const config = resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault: fx.vault,
+    });
     expect(config.brainStore).toBeNull();
     expect(config.brainStoreUnknown).toBe(true);
     expect(config.dbPath).toBe(known);
@@ -170,7 +188,11 @@ describe("resolveSearchConfig", () => {
     process.env[STORE_ROOT_ENV] = fx.root;
     process.env["XDG_STATE_HOME"] = env["XDG_STATE_HOME"];
     process.env["LOCALAPPDATA"] = env["LOCALAPPDATA"];
-    const retired = resolveSearchConfig({ vault: fx.vault }).dbPath;
+    const retired = resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault: fx.vault,
+    }).dbPath;
     mkdirSync(dirname(retired), { recursive: true });
     writeFileSync(retired, "");
     // The root moved; the new store's store.json is mid-write.
@@ -178,7 +200,11 @@ describe("resolveSearchConfig", () => {
     mkdirSync(join(moved, "shared"), { recursive: true });
     writeFileSync(join(moved, "shared", STORE_IDENTITY_FILE), "{");
     process.env[STORE_ROOT_ENV] = moved;
-    const config = resolveSearchConfig({ vault: fx.vault });
+    const config = resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault: fx.vault,
+    });
     expect(config.brainStoreUnknown).toBe(true);
     expect(config.dbPath).toBe(legacyPath(fx.vault));
   });
@@ -190,18 +216,31 @@ describe("resolveSearchConfig", () => {
     process.env["XDG_STATE_HOME"] = env["XDG_STATE_HOME"];
     process.env["LOCALAPPDATA"] = env["LOCALAPPDATA"];
     writeFileSync(join(fx.root, "shared", STORE_IDENTITY_FILE), "{");
-    expect(resolveSearchConfig({ vault: fx.vault }).dbPath).toBe(legacyPath(fx.vault));
+    expect(
+      resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault: fx.vault,
+      }).dbPath,
+    ).toBe(legacyPath(fx.vault));
   });
 
   test("a partition this machine held that lost its identity file says the store is unknown", () => {
     process.env[STORE_ROOT_ENV] = fx.root;
     fx.open(LOCAL_DEVICE); // initialised on this machine: both partitions listed
-    expect(resolveSearchConfig({ vault: fx.vault }).brainStore?.partitions).toEqual([
-      "shared",
-      "private",
-    ]);
+    expect(
+      resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault: fx.vault,
+      }).brainStore?.partitions,
+    ).toEqual(["shared", "private"]);
     rmSync(join(fx.root, "private", STORE_IDENTITY_FILE));
-    const config = resolveSearchConfig({ vault: fx.vault });
+    const config = resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault: fx.vault,
+    });
     expect(config.brainStore).toBeNull();
     expect(config.brainStoreUnknown).toBe(true);
   });
@@ -210,7 +249,11 @@ describe("resolveSearchConfig", () => {
     mkdirSync(join(fx.root, "shared"), { recursive: true });
     writeFileSync(join(fx.root, "shared", STORE_IDENTITY_FILE), "{");
     process.env[STORE_ROOT_ENV] = fx.root;
-    const config = resolveSearchConfig({ vault: fx.vault });
+    const config = resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault: fx.vault,
+    });
     expect(config.brainStore).toBeNull();
     expect(config.brainStoreUnknown).toBe(true);
   });

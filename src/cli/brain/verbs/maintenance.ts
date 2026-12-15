@@ -74,6 +74,8 @@ import { resolveSearchConfig } from "../../../core/search/index.ts";
 import { onInterrupt } from "../../interrupt.ts";
 import { attachProgress, reportProgressRefusal } from "../../progress-rail.ts";
 import { MAINTENANCE_USAGE, brainVerbContext, fail, ok, okJson, parse } from "../helpers.ts";
+import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
 
 /**
  * What this verb's exit code says, and why a refusal has its own number.
@@ -336,7 +338,12 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
     // process-global listeners and settles a signal nobody acted on - and
     // a throw between `onInterrupt()` and the `try` would skip it. This
     // was the one verb of the six that had the ordering wrong.
-    const searchConfig = resolveSearchConfig({ vault, configPath: config ?? undefined });
+    const searchConfig = resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath: config ?? undefined,
+    });
     // Ctrl-C reaches the lane between tasks: `runMaintenance` awaits each
     // one, so a signal delivered during a task is dispatched before the
     // next task's first checkpoint. The lane records the abort as that
@@ -378,6 +385,8 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
         vault,
         ...(config ? { configPath: config } : {}),
         searchConfig,
+        protectToOwner: searchConfig.ownerProtection,
+        platformDirsEnv: searchConfig.platformDirsEnv,
         now,
         forceCost: flags["force-cost"] === true,
         relinkApply: flags["relink-apply"] === true,

@@ -45,6 +45,7 @@ import { HEALTH_TOOLS } from "../../src/mcp/brain/health-tools.ts";
 import { STORAGE_REACH_REASON } from "../../src/core/brain/storage/report.ts";
 import { STORAGE_TOOLS } from "../../src/mcp/brain/storage-tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 const storage = STORAGE_TOOLS.find((tool) => tool.name === "brain_storage")!.handler;
 const doctor = HEALTH_TOOLS.find((tool) => tool.name === "brain_doctor")!.handler;
@@ -59,7 +60,12 @@ beforeEach(() => {
   configHome = mkdtempSync(join(tmpdir(), "o2b-storage-reach-cfg-"));
   atomicWriteFileSync(join(configHome, "config.yaml"), `vault: ${vault}\n`);
   bootstrapBrain(vault, { configPath: join(configHome, "config.yaml") });
-  ctx = { vault, configPath: join(configHome, "config.yaml"), repoRoot: null };
+  ctx = {
+    protectToOwner: restrictToOwner,
+    vault,
+    configPath: join(configHome, "config.yaml"),
+    repoRoot: null,
+  };
 });
 
 afterEach(() => {

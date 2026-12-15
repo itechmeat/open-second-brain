@@ -29,6 +29,7 @@ import { resolveInstallationSecret } from "../../src/core/config.ts";
 import { writeVaultPointer } from "../../src/core/brain/portability/pointer.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 let tmp: string;
 let vault: string;
@@ -242,7 +243,7 @@ describe("brain_context scoped rules - host axis", () => {
       // cannot be written, so the first-use id cannot be persisted: the
       // call still succeeds and says host-scoped rules were not applied.
       delete process.env["O2B_DEVICE_ID"];
-      resolveInstallationSecret(configPath);
+      resolveInstallationSecret(configPath, undefined, restrictToOwner);
       writeScoped("host", "aaaa0001", MARKER);
       chmodSync(configHome, 0o555);
       try {

@@ -59,6 +59,7 @@ import { dayFromToday } from "../core/board/fixtures/actions.ts";
 import { card, treeState, writeSource } from "../core/board/fixtures/projection.ts";
 import { restoreShowEnv, showMachine } from "../core/board/fixtures/show.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 // The project cases start git processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -90,7 +91,14 @@ const handler = TOOL.handler;
 
 /** A server context at `reach` over the store environment `e`. */
 function ctxOf(e: StoreEnv, reach: TransportReach = TRANSPORT_REACH.local): ServerContext {
-  return { vault: e.vault, configPath: e.configPath, repoRoot: null, reach, agentName: "agent-a" };
+  return {
+    protectToOwner: restrictToOwner,
+    vault: e.vault,
+    configPath: e.configPath,
+    repoRoot: null,
+    reach,
+    agentName: "agent-a",
+  };
 }
 
 type Answer = {

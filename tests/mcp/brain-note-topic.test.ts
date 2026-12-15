@@ -22,6 +22,7 @@ import { FEEDBACK_TOOLS } from "../../src/mcp/brain/feedback-tools.ts";
 import { MCPError } from "../../src/mcp/protocol.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 let env: StoreEnv;
 let ctx: ServerContext;
@@ -39,6 +40,7 @@ beforeEach(() => {
   env = makeStoreEnv("o2b-note-topic-", { legacyTree: false });
   workspace = atlasCheckout(env.parent);
   ctx = {
+    protectToOwner: restrictToOwner,
     vault: env.vault,
     configPath: env.configPath,
     repoRoot: null,

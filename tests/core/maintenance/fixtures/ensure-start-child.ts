@@ -14,6 +14,8 @@
 import { existsSync, writeFileSync } from "node:fs";
 
 import { ensureVaultCurrent } from "../../../../src/core/maintenance/ensure-current.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 
 const [vault, configPath, barrier] = process.argv.slice(2) as [string, string, string];
 writeFileSync(`${barrier}.ready-${process.pid}`, "");
@@ -28,5 +30,10 @@ while (!existsSync(barrier)) {
   // eslint-disable-next-line no-await-in-loop
   await Bun.sleep(5);
 }
-const result = await ensureVaultCurrent(vault, { background: true, configPath });
+const result = await ensureVaultCurrent(vault, {
+  platformDirsEnv: processDirsEnv(),
+  protectToOwner: restrictToOwner,
+  background: true,
+  configPath,
+});
 process.stdout.write(`${result.migrationSpawn}\n`);

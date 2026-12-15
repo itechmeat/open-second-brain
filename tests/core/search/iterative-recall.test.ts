@@ -31,6 +31,8 @@ import type {
   ResolvedSearchConfig,
   StructuredRecallQueryDocument,
 } from "../../../src/core/search/types.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 let vault: string;
 let dbPath: string;
@@ -910,7 +912,11 @@ describe("runIterativeRecall (driver, over an open store)", () => {
 
 describe("iterative knob resolution", () => {
   test("defaults off and resolves the env pair, refusing an out-of-range cap by name", () => {
-    const config = resolveSearchConfig({ vault });
+    const config = resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+    });
     expect(config.recall.iterativeRecallEnabled ?? false).toBe(false);
     // Snapshot the twins themselves, not the whole env: keys this test
     // ADDS are absent from a whole-env snapshot, so a keys-of-saved
@@ -921,16 +927,32 @@ describe("iterative knob resolution", () => {
     try {
       process.env["OPEN_SECOND_BRAIN_SEARCH_ITERATIVE"] = "true";
       process.env["OPEN_SECOND_BRAIN_SEARCH_ITERATIVE_MAX_ROUNDS"] = "4";
-      const on = resolveSearchConfig({ vault });
+      const on = resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault,
+      });
       expect(on.recall.iterativeRecallEnabled).toBe(true);
       expect(on.recall.iterativeRecallMaxRounds).toBe(4);
       expect(ITERATIVE_RECALL_MAX_ROUNDS_DEFAULT).toBe(2);
       expect(ITERATIVE_RECALL_MAX_ROUNDS_CAP).toBe(8);
       // The resolver refuses rather than clamps, like every knob bound.
       process.env["OPEN_SECOND_BRAIN_SEARCH_ITERATIVE_MAX_ROUNDS"] = "99";
-      expect(() => resolveSearchConfig({ vault })).toThrow(/search_iterative_recall_max_rounds/);
+      expect(() =>
+        resolveSearchConfig({
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          vault,
+        }),
+      ).toThrow(/search_iterative_recall_max_rounds/);
       process.env["OPEN_SECOND_BRAIN_SEARCH_ITERATIVE_MAX_ROUNDS"] = "0";
-      expect(() => resolveSearchConfig({ vault })).toThrow(/search_iterative_recall_max_rounds/);
+      expect(() =>
+        resolveSearchConfig({
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          vault,
+        }),
+      ).toThrow(/search_iterative_recall_max_rounds/);
     } finally {
       if (savedIterative === undefined) {
         delete process.env["OPEN_SECOND_BRAIN_SEARCH_ITERATIVE"];

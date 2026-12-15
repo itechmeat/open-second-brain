@@ -19,6 +19,9 @@
  * directory that IS there and cannot be enumerated is neither.
  */
 
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   chmodSync,
@@ -87,10 +90,19 @@ interface RunResult {
 function run(now: Date = NOW): RunResult {
   const issues: DoctorIssue[] = [];
   const uncertain: DoctorUncertainEntry[] = [];
-  recoveryPointLivenessCheck.run({ vault, now } as unknown as DoctorCheckContext, {
-    issues,
-    uncertain,
-  });
+  recoveryPointLivenessCheck.run(
+    {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      vault,
+      now,
+    } as unknown as DoctorCheckContext,
+    {
+      issues,
+      uncertain,
+    },
+  );
   return { issues, uncertain };
 }
 

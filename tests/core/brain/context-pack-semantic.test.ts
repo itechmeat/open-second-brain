@@ -36,6 +36,8 @@ import {
 } from "../../../src/core/brain/context-pack.ts";
 import { listContextReceipts } from "../../../src/core/brain/context-receipts.ts";
 import { SearchError } from "../../../src/core/search/search-error.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 let vault: string;
 
@@ -99,6 +101,8 @@ describe("packContext semantic mode", () => {
   test("a zero-overlap paraphrase orders the closest belief first within its tier", () => {
     writeBeliefs();
     const ranked = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       maxTokens: 10_000,
       query: PARAPHRASE,
       queryMode: "ranked",
@@ -106,6 +110,8 @@ describe("packContext semantic mode", () => {
     expect(ranked.items[0]!.id).toBe("pref-deploy");
 
     const report = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       maxTokens: 10_000,
       query: PARAPHRASE,
       queryMode: "semantic",
@@ -133,6 +139,8 @@ describe("packContext semantic mode", () => {
       created_at: "2026-01-02T00:00:00Z",
     });
     const report = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       maxTokens: 10_000,
       query: PARAPHRASE,
       queryMode: "semantic",
@@ -159,6 +167,8 @@ describe("packContext semantic mode", () => {
       created_at: "2026-01-09T00:00:00Z",
     });
     const report = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       maxTokens: 10_000,
       query: PARAPHRASE,
       queryMode: "semantic",
@@ -172,6 +182,8 @@ describe("packContext semantic mode", () => {
     writeBeliefs();
     const withheld = join(vault, rel("brevity"));
     const report = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       maxTokens: 10_000,
       query: PARAPHRASE,
       queryMode: "semantic",
@@ -182,6 +194,8 @@ describe("packContext semantic mode", () => {
     expect(report.semantic).toEqual({ scored: 2, unembedded: ["pref-imports"] });
 
     const hiddenUnembedded = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       maxTokens: 10_000,
       query: PARAPHRASE,
       queryMode: "semantic",
@@ -194,7 +208,13 @@ describe("packContext semantic mode", () => {
   test("a semantic call without a relevance map throws a named error", () => {
     writeBeliefs();
     expect(() =>
-      packContext(vault, { maxTokens: 10_000, query: PARAPHRASE, queryMode: "semantic" }),
+      packContext(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+        query: PARAPHRASE,
+        queryMode: "semantic",
+      }),
     ).toThrow(ContextPackSemanticRelevanceMissingError);
   });
 
@@ -204,6 +224,8 @@ describe("packContext semantic mode", () => {
     const refusal = (() => {
       try {
         packContext(vault, {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
           maxTokens: 10_000,
           query: PARAPHRASE,
           queryMode: "semantic",
@@ -226,6 +248,8 @@ describe("packContext semantic mode", () => {
 
     // Control: the same call with the scored page in reach does write one.
     packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       maxTokens: 10_000,
       query: PARAPHRASE,
       queryMode: "semantic",
@@ -237,6 +261,8 @@ describe("packContext semantic mode", () => {
 
   test("an empty candidate set is an empty pack, not a refusal", () => {
     const report = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       maxTokens: 10_000,
       query: PARAPHRASE,
       queryMode: "semantic",
@@ -249,7 +275,13 @@ describe("packContext semantic mode", () => {
   test("substring and ranked carry no semantic report", () => {
     writeBeliefs();
     for (const queryMode of ["substring", "ranked"] as const) {
-      const report = packContext(vault, { maxTokens: 10_000, query: "short", queryMode });
+      const report = packContext(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+        query: "short",
+        queryMode,
+      });
       expect("semantic" in report).toBe(false);
     }
   });

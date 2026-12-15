@@ -25,6 +25,8 @@ import { join, relative } from "node:path";
 import { resolveSearchConfig } from "../../src/core/search/index.ts";
 import { indexVault } from "../../src/core/search/indexer.ts";
 import { Store } from "../../src/core/search/store.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 function writeBytes(): number {
   const m = /write_bytes:\s+(\d+)/.exec(readFileSync("/proc/self/io", "utf8"));
@@ -68,7 +70,13 @@ async function measured(label: string, vault: string): Promise<void> {
   tally.clear();
   const before = writeBytes();
   const t0 = performance.now();
-  const stats = await indexVault(resolveSearchConfig({ vault }));
+  const stats = await indexVault(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+    }),
+  );
   const total = writeBytes() - before;
   const ms = Math.round(performance.now() - t0);
   console.log(
@@ -104,7 +112,13 @@ try {
       (!src.includes(".") || src.endsWith(".md") || src.endsWith("_brain.yaml")),
   });
   console.log(`copied ${source} -> ${vault}; building the index...`);
-  await indexVault(resolveSearchConfig({ vault }));
+  await indexVault(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+    }),
+  );
 
   await measured("1. no change", vault);
 

@@ -21,6 +21,8 @@ import { dirname } from "node:path";
 
 import { requireNextStep } from "../next-step.ts";
 import { SEARCH_INDEX_MISSING_CODE } from "../policy/signals/codes.ts";
+import type { OwnerProtection } from "../secrets/owner-protection.ts";
+import type { PlatformDirsEnv } from "../../paths/index.ts";
 
 // ----- How stale the derived index is ---------------------------------------
 
@@ -144,7 +146,9 @@ const REINDEX_COMMAND = requireNextStep(SEARCH_INDEX_MISSING_CODE).nextCommand;
 export async function readIndexEvidence(
   vault: string,
   wrote: boolean,
-  configPath?: string,
+  configPath: string | undefined,
+  protectToOwner: OwnerProtection,
+  platformDirsEnv: PlatformDirsEnv,
 ): Promise<IndexEvidence> {
   try {
     const { resolveSearchConfig } = await import("../../search/index.ts");
@@ -152,6 +156,8 @@ export async function readIndexEvidence(
     const config = resolveSearchConfig({
       vault,
       ...(configPath !== undefined ? { configPath } : {}),
+      protectToOwner,
+      platformDirsEnv,
     });
     if (!existsSync(config.dbPath)) {
       return Object.freeze({
@@ -256,6 +262,8 @@ const NO_INDEX_CLAIM: PostWriteRefreshClaim = Object.freeze({
 export async function claimPostWriteRefresh(
   vault: string,
   index: IndexEvidence,
+  protectToOwner: OwnerProtection,
+  platformDirsEnv: PlatformDirsEnv,
   spawn?: (argv: string[]) => void,
   now?: Date,
   configPath?: string,
@@ -265,6 +273,8 @@ export async function claimPostWriteRefresh(
     const config = resolveSearchConfig({
       vault,
       ...(configPath !== undefined ? { configPath } : {}),
+      protectToOwner,
+      platformDirsEnv,
     });
     const { invalidateIndexBehindMemo } = await import("../../search/search.ts");
     invalidateIndexBehindMemo(config);
@@ -337,10 +347,20 @@ export async function claimPostWriteRefresh(
  */
 export async function claimNoteWriteRefresh(
   vault: string,
+  protectToOwner: OwnerProtection,
+  platformDirsEnv: PlatformDirsEnv,
   spawn?: (argv: string[]) => void,
   now?: Date,
   configPath?: string,
 ): Promise<PostWriteRefreshClaim> {
-  const index = await readIndexEvidence(vault, true, configPath);
-  return claimPostWriteRefresh(vault, index, spawn, now, configPath);
+  const index = await readIndexEvidence(vault, true, configPath, protectToOwner, platformDirsEnv);
+  return claimPostWriteRefresh(
+    vault,
+    index,
+    protectToOwner,
+    platformDirsEnv,
+    spawn,
+    now,
+    configPath,
+  );
 }

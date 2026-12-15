@@ -26,6 +26,8 @@ import { assertVaultIdentityForWrite } from "../../core/brain/vault-identity.ts"
 import { loadSchemaPack } from "../../core/brain/schema-pack.ts";
 import { listSecrets } from "../../core/brain/secrets/store.ts";
 import { runWithSecret, SecretExecDeniedError } from "../../core/brain/secrets/exec.ts";
+import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
+import { callerSpawnCwd } from "../../core/runtime/connection-context.ts";
 import { readableAtContextReach, readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { requiredStringArg } from "./shared.ts";
 import { writeFrontmatterAtomic } from "../../core/vault.ts";
@@ -37,6 +39,8 @@ import { coerceStrList, unknownOperationError } from "../coerce.ts";
 import { INVALID_PARAMS, MCPError } from "../protocol.ts";
 import type { ServerContext } from "../tool-contract.ts";
 import { contextReach } from "../tool-contract.ts";
+import { processDirsEnv } from "../../core/platform-dirs.ts";
+import { defaultConfigPath } from "../../core/config.ts";
 
 /**
  * `brain_labels suggest`: advisory decision-model suggestions (use
@@ -57,9 +61,11 @@ export async function labelsSuggest(
   const dimensions = coerceStrList(args, "dimensions");
   try {
     const result = await suggestNoteLabels(ctx.vault, path, {
+      protectToOwner: ctx.protectToOwner,
+      platformDirsEnv: processDirsEnv(),
       pack: loadSchemaPack(ctx.vault),
       ...(dimensions.length > 0 ? { dimensions } : {}),
-      configPath: ctx.configPath,
+      configPath: ctx.configPath ?? defaultConfigPath(),
     });
     return { ...result };
   } catch (exc) {
@@ -166,6 +172,8 @@ export async function toolBrainTiers(
     throw unknownOperationError("brain_tiers: operation must be check|restore|accept");
   }
   const searchConfig = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
     vault: ctx.vault,
     configPath: ctx.configPath ?? undefined,
   });
@@ -286,7 +294,7 @@ export async function toolBrainSecrets(
     throw unknownOperationError("brain_secrets: operation must be list|run");
   }
   if (op === "list") {
-    return { secrets: listSecrets(ctx.vault) };
+    return { secrets: listSecrets(ctx.vault, restrictToOwner) };
   }
   const name = args["name"];
   if (typeof name !== "string" || name.trim() === "") {
@@ -308,7 +316,14 @@ export async function toolBrainSecrets(
     normalizeAgentArgument(typeof agentArg === "string" ? agentArg : null) ??
     resolveAgentName(ctx.configPath ?? undefined);
   try {
-    const result = await runWithSecret(ctx.vault, name, command, { agent, now: new Date() });
+    const result = await runWithSecret(
+      ctx.vault,
+      name,
+      command,
+      { agent, now: new Date() },
+      restrictToOwner,
+      callerSpawnCwd(),
+    );
     return { exit_code: result.exitCode, stdout: result.stdout, stderr: result.stderr };
   } catch (exc) {
     if (exc instanceof SecretExecDeniedError) {

@@ -26,6 +26,8 @@ import { rewindToPreV14Schema, stampSchemaVersion } from "../../helpers/schema-r
 import { makeConfig } from "../../helpers/search-fixtures.ts";
 import { sqliteVecLoadable } from "../../helpers/sqlite-vec.ts";
 import { ideographs } from "../../helpers/unicode-samples.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 let vault: string;
 let configHome: string;
@@ -50,7 +52,12 @@ afterEach(() => {
 });
 
 function dbPath(): string {
-  return resolveSearchConfig({ vault, configPath }).dbPath;
+  return resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault,
+    configPath,
+  }).dbPath;
 }
 function indexSchema(): number {
   const db = new Database(dbPath(), { readonly: true });
@@ -63,7 +70,11 @@ function indexSchema(): number {
 
 describe("ensureVaultCurrent", () => {
   test("skips an uninitialised vault (no _brain.yaml)", async () => {
-    const r = await ensureVaultCurrent(vault, { background: false });
+    const r = await ensureVaultCurrent(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      background: false,
+    });
     expect(r.skipped).toBe("not-initialized");
     expect(r.errors).toEqual([]);
   });
@@ -74,7 +85,11 @@ describe("ensureVaultCurrent", () => {
     atomicWriteFileSync(brainConfigPath(vault), "schema_version: 1\n");
     expect(planUpgrade(vault).pending).toBeGreaterThan(0);
 
-    const r = await ensureVaultCurrent(vault, { background: false });
+    const r = await ensureVaultCurrent(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      background: false,
+    });
 
     expect(r.errors).toEqual([]);
     expect(r.brainUpgraded.length).toBeGreaterThan(0);
@@ -86,8 +101,16 @@ describe("ensureVaultCurrent", () => {
 
   test("is a no-op on a second run (idempotent)", async () => {
     bootstrapBrain(vault, { configPath });
-    await ensureVaultCurrent(vault, { background: false }); // builds index, brain current
-    const r = await ensureVaultCurrent(vault, { background: false });
+    await ensureVaultCurrent(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      background: false,
+    }); // builds index, brain current
+    const r = await ensureVaultCurrent(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      background: false,
+    });
     expect(r.brainUpgraded).toEqual([]);
     expect(r.reindexTriggered).toBe(false);
     expect(r.errors).toEqual([]);
@@ -95,10 +118,18 @@ describe("ensureVaultCurrent", () => {
 
   test("rebuilds an index stamped by a newer schema", async () => {
     bootstrapBrain(vault, { configPath });
-    await ensureVaultCurrent(vault, { background: false }); // build a current index
+    await ensureVaultCurrent(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      background: false,
+    }); // build a current index
     stampSchemaVersion(dbPath(), LATEST_SCHEMA_VERSION + 1);
 
-    const r = await ensureVaultCurrent(vault, { background: false });
+    const r = await ensureVaultCurrent(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      background: false,
+    });
     expect(r.reindexTriggered).toBe(true);
     expect(indexSchema()).toBe(LATEST_SCHEMA_VERSION);
   });
@@ -144,7 +175,11 @@ describe("ensureVaultCurrent", () => {
 
         // The session-start config is keyword-only: it must not touch the
         // embedding identity while it upgrades the index.
-        const r = await ensureVaultCurrent(vault, { background: false });
+        const r = await ensureVaultCurrent(vault, {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          background: false,
+        });
 
         expect(r.errors).toEqual([]);
         expect(r.indexUpgraded).toBe(true);
@@ -164,7 +199,12 @@ describe("ensureVaultCurrent", () => {
     const altDb = join(configHome, "alt-index.sqlite");
     atomicWriteFileSync(altConfig, `vault: ${vault}\nsearch_db_path: ${altDb}\n`);
 
-    const r = await ensureVaultCurrent(vault, { background: false, configPath: altConfig });
+    const r = await ensureVaultCurrent(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      background: false,
+      configPath: altConfig,
+    });
     expect(r.reindexTriggered).toBe(true);
     // The index was built at the caller's configured path, not the default one.
     expect(existsSync(altDb)).toBe(true);
@@ -174,7 +214,11 @@ describe("ensureVaultCurrent", () => {
   test("never throws on a malformed _brain.yaml", async () => {
     bootstrapBrain(vault, { configPath });
     atomicWriteFileSync(brainConfigPath(vault), ":\n  not: [valid\n"); // malformed
-    const r = await ensureVaultCurrent(vault, { background: false });
+    const r = await ensureVaultCurrent(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      background: false,
+    });
     // Brain upgrade is skipped (plan has errors), but the call still succeeds.
     expect(r.skipped).toBe("");
     expect(Array.isArray(r.errors)).toBe(true);
@@ -236,19 +280,34 @@ describe("ensureVaultCurrent: chunks cut by older chunking rules (#186)", () => 
   test("an index from before the chunker stamp is rebuilt exactly once", async () => {
     bootstrapBrain(vault, { configPath });
     atomicWriteFileSync(join(vault, "ideographs.md"), UNSPACED + "\n");
-    await ensureVaultCurrent(vault, { background: false }); // a current index
+    await ensureVaultCurrent(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      background: false,
+    }); // a current index
     expect(chunkerStamp()).toBe(String(CHUNKER_VERSION));
 
     makePreFixIndex();
     expect(chunkRows().length).toBe(1);
 
     // An incremental run skips the unchanged note and cannot heal it...
-    await indexVault(resolveSearchConfig({ vault, configPath }));
+    await indexVault(
+      resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault,
+        configPath,
+      }),
+    );
     expect(chunkRows().length).toBe(1);
     expect(chunkerStamp()).toBeNull();
 
     // ...the self-heal rebuild does, once.
-    const first = await ensureVaultCurrent(vault, { background: false });
+    const first = await ensureVaultCurrent(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      background: false,
+    });
     expect(first.errors).toEqual([]);
     expect(first.reindexTriggered).toBe(true);
     expect(chunkerStamp()).toBe(String(CHUNKER_VERSION));
@@ -256,16 +315,31 @@ describe("ensureVaultCurrent: chunks cut by older chunking rules (#186)", () => 
     expect(rows.length).toBeGreaterThan(1);
     for (const r of rows) expect(r.token_count).toBeLessThanOrEqual(800);
 
-    const second = await ensureVaultCurrent(vault, { background: false });
+    const second = await ensureVaultCurrent(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      background: false,
+    });
     expect(second.reindexTriggered).toBe(false);
   });
 
   test("an index first built by an incremental run is current, not stale", async () => {
     bootstrapBrain(vault, { configPath });
     atomicWriteFileSync(join(vault, "ideographs.md"), UNSPACED + "\n");
-    await indexVault(resolveSearchConfig({ vault, configPath }));
+    await indexVault(
+      resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault,
+        configPath,
+      }),
+    );
     expect(chunkerStamp()).toBe(String(CHUNKER_VERSION));
-    const r = await ensureVaultCurrent(vault, { background: false });
+    const r = await ensureVaultCurrent(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      background: false,
+    });
     expect(r.reindexTriggered).toBe(false);
   });
 });
@@ -299,17 +373,35 @@ describe("ensureVaultCurrent: freshen on session start", () => {
 
   test("a current index that has gone stale is caught up in the background", async () => {
     bootstrapBrain(vault, { configPath });
-    await ensureVaultCurrent(vault, { background: false });
+    await ensureVaultCurrent(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      background: false,
+    });
     ageIndex(300);
-    const r = await ensureVaultCurrent(vault, { background: false, freshenSpawn });
+    const r = await ensureVaultCurrent(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      background: false,
+      freshenSpawn,
+    });
     expect(r.freshen).toBe("spawned");
     expect(calls).toHaveLength(1);
   });
 
   test("a fresh index starts nothing", async () => {
     bootstrapBrain(vault, { configPath });
-    await ensureVaultCurrent(vault, { background: false });
-    const r = await ensureVaultCurrent(vault, { background: false, freshenSpawn });
+    await ensureVaultCurrent(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      background: false,
+    });
+    const r = await ensureVaultCurrent(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      background: false,
+      freshenSpawn,
+    });
     expect(r.freshen).toBe("fresh");
     expect(calls).toHaveLength(0);
   });
@@ -320,10 +412,19 @@ describe("ensureVaultCurrent: freshen on session start", () => {
       // The in-place upgrade touches no document, so it must not stand in
       // for the incremental run the old full rebuild used to be.
       bootstrapBrain(vault, { configPath });
-      await ensureVaultCurrent(vault, { background: false });
+      await ensureVaultCurrent(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        background: false,
+      });
       ageIndex(300);
       rewindToPreV14Schema(dbPath());
-      const r = await ensureVaultCurrent(vault, { background: false, freshenSpawn });
+      const r = await ensureVaultCurrent(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        background: false,
+        freshenSpawn,
+      });
       expect(r.indexUpgraded).toBe(true);
       expect(r.reindexTriggered).toBe(false);
       expect(r.freshen).toBe("spawned");
@@ -333,9 +434,18 @@ describe("ensureVaultCurrent: freshen on session start", () => {
 
   test("an index that needs a rebuild is left to self-heal, not freshened", async () => {
     bootstrapBrain(vault, { configPath });
-    await ensureVaultCurrent(vault, { background: false });
+    await ensureVaultCurrent(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      background: false,
+    });
     stampSchemaVersion(dbPath(), LATEST_SCHEMA_VERSION + 1);
-    const r = await ensureVaultCurrent(vault, { background: false, freshenSpawn });
+    const r = await ensureVaultCurrent(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      background: false,
+      freshenSpawn,
+    });
     expect(r.reindexTriggered).toBe(true);
     expect(r.freshen).toBeNull();
     expect(calls).toHaveLength(0);

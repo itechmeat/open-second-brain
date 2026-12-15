@@ -33,6 +33,8 @@ import type {
 } from "../../../src/core/search/types.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
 import { FAKE_PROVIDER_KEY } from "../../helpers/fake-credentials.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 const ENV_KEY = "OPEN_SECOND_BRAIN_EMBEDDING_INPUT_WINDOW_TOKENS";
 
@@ -108,16 +110,35 @@ function indexCfg(overrides: Partial<ResolvedEmbeddingConfig> = {}): ResolvedSea
 
 test("an absent key leaves the field absent", () => {
   writeConfig();
-  const resolved = resolveSearchConfig({ vault, configPath }).semantic;
+  const resolved = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault,
+    configPath,
+  }).semantic;
   expect("inputWindowTokens" in resolved).toBe(false);
   expect(JSON.stringify(resolved)).not.toContain("inputWindowTokens");
 });
 
 test("the key resolves from config, and the env variable beats config", () => {
   writeConfig(`${INPUT_WINDOW_TOKENS_KEY}: "300"\n`);
-  expect(resolveSearchConfig({ vault, configPath }).semantic.inputWindowTokens).toBe(300);
+  expect(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath,
+    }).semantic.inputWindowTokens,
+  ).toBe(300);
   process.env[ENV_KEY] = "700";
-  expect(resolveSearchConfig({ vault, configPath }).semantic.inputWindowTokens).toBe(700);
+  expect(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath,
+    }).semantic.inputWindowTokens,
+  ).toBe(700);
 });
 
 test("zero, a fraction and a blank value are refused from the string, naming the key", () => {
@@ -125,7 +146,12 @@ test("zero, a fraction and a blank value are refused from the string, naming the
     writeConfig(`${INPUT_WINDOW_TOKENS_KEY}: "${raw}"\n`);
     let caught: unknown = null;
     try {
-      resolveSearchConfig({ vault, configPath });
+      resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault,
+        configPath,
+      });
     } catch (e) {
       caught = e;
     }
@@ -137,7 +163,14 @@ test("zero, a fraction and a blank value are refused from the string, naming the
 test("a blank env value is refused, naming the key", () => {
   writeConfig();
   process.env[ENV_KEY] = "";
-  expect(() => resolveSearchConfig({ vault, configPath })).toThrow(INPUT_WINDOW_TOKENS_KEY);
+  expect(() =>
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath,
+    }),
+  ).toThrow(INPUT_WINDOW_TOKENS_KEY);
 });
 
 test("zero, a fraction and a non-number are refused from an override, naming the key", () => {
@@ -146,6 +179,8 @@ test("zero, a fraction and a non-number are refused from an override, naming the
     let caught: unknown = null;
     try {
       resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
         vault,
         configPath,
         overrides: { semantic: { inputWindowTokens: bad } },
@@ -162,7 +197,12 @@ test("the key is refused for the offline local embedder, naming the provider", (
   writeConfig(`embedding_provider: local\n${INPUT_WINDOW_TOKENS_KEY}: "512"\n`);
   let caught: unknown = null;
   try {
-    resolveSearchConfig({ vault, configPath });
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath,
+    });
   } catch (e) {
     caught = e;
   }
@@ -175,6 +215,8 @@ test("an override cannot pair the local embedder with a window", () => {
   writeConfig();
   expect(() =>
     resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       vault,
       configPath,
       overrides: { semantic: { provider: "local", inputWindowTokens: 64 } },
@@ -185,7 +227,14 @@ test("an override cannot pair the local embedder with a window", () => {
 test("the key resolves for every provider that reads it", () => {
   for (const provider of ["openai-compat", "zeroentropy"]) {
     writeConfig(`embedding_provider: ${provider}\n${INPUT_WINDOW_TOKENS_KEY}: "512"\n`);
-    expect(resolveSearchConfig({ vault, configPath }).semantic.inputWindowTokens).toBe(512);
+    expect(
+      resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault,
+        configPath,
+      }).semantic.inputWindowTokens,
+    ).toBe(512);
   }
 });
 

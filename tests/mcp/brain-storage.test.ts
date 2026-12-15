@@ -35,6 +35,7 @@ import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { STORAGE_TOOLS } from "../../src/mcp/brain/storage-tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 const storage = STORAGE_TOOLS.find((tool) => tool.name === "brain_storage")!.handler;
 
@@ -52,6 +53,7 @@ beforeEach(() => {
   savedConfigEnv = process.env["OPEN_SECOND_BRAIN_CONFIG"];
   process.env["OPEN_SECOND_BRAIN_CONFIG"] = join(configHome, "config.yaml");
   ctx = {
+    protectToOwner: restrictToOwner,
     vault,
     configPath: join(configHome, "config.yaml"),
     repoRoot: null,
@@ -238,6 +240,7 @@ describe("brain_storage", () => {
     mkdirSync(join(bare, "Brain"));
     try {
       const bareCtx: ServerContext = {
+        protectToOwner: restrictToOwner,
         vault: bare,
         configPath: null,
         repoRoot: null,

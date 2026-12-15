@@ -13,6 +13,8 @@ import { SEARCH_TOOLS } from "../../src/mcp/search-tools.ts";
 import { indexVault, resolveSearchConfig } from "../../src/core/search/index.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 /** A round commit token shared by the partition probes; assembled from parts. */
 const COMMIT_TOKEN = fakeCredential("drt", "-3-abc");
@@ -32,7 +34,12 @@ beforeEach(async () => {
     "---\ntitle: Alpha\n---\n\nThe quick brown fox jumps over the lazy dog.\n",
   );
   ctx = { vault, configPath };
-  const config = resolveSearchConfig({ vault, configPath: ctx.configPath });
+  const config = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault,
+    configPath: ctx.configPath,
+  });
   await indexVault(config, {});
 });
 
@@ -78,7 +85,12 @@ describe("brain_search iterative cache keys", () => {
   async function keyFor(opts: Record<string, unknown>): Promise<string> {
     const { Store } = await import("../../src/core/search/store.ts");
     const { probeQueryCache } = await import("../../src/core/search/pipeline/cache-slot.ts");
-    const config = resolveSearchConfig({ vault, configPath: ctx.configPath });
+    const config = resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath: ctx.configPath,
+    });
     const store = await Store.open(config, { mode: "read", loadVec: false });
     try {
       const probe = probeQueryCache({
@@ -154,7 +166,12 @@ describe("brain_search iterative cache keys", () => {
       readIterativeTokenRecord,
       releaseIterativeToken,
     } = await import("../../src/core/search/pipeline/cache-slot.ts");
-    const config = resolveSearchConfig({ vault, configPath: ctx.configPath });
+    const config = resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath: ctx.configPath,
+    });
     const store = await Store.open(config, { mode: "read", loadVec: false });
     try {
       const now = 1_750_000_000_000;

@@ -28,6 +28,8 @@ import { rankResults } from "../../../src/core/search/ranker.ts";
 import { resolveSearchConfig } from "../../../src/core/search/index.ts";
 import type { HydratedChunk, SemanticHit } from "../../../src/core/search/store.ts";
 import type { RankerInputs, RankerOptions } from "../../../src/core/search/ranker.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Ranker layer
@@ -215,12 +217,22 @@ afterEach(() => {
 
 test("search_metadata_boost_gate resolves, default off", () => {
   writeFileSync(configPath, `vault: ${tmp}\n`);
-  const cfg = resolveSearchConfig({ vault: tmp, configPath });
+  const cfg = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault: tmp,
+    configPath,
+  });
   expect(cfg.recall.metadataBoostGateEnabled).toBe(false);
 });
 
 test("search_metadata_boost_gate: true resolves onto the recall config", () => {
   writeFileSync(configPath, `vault: ${tmp}\nsearch_metadata_boost_gate: true\n`);
-  const cfg = resolveSearchConfig({ vault: tmp, configPath });
+  const cfg = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault: tmp,
+    configPath,
+  });
   expect(cfg.recall.metadataBoostGateEnabled).toBe(true);
 });

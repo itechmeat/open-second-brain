@@ -30,11 +30,15 @@ import type { DecisionProvider } from "../decision-model/contract.ts";
 import { readTopicQuestionState } from "./decide-operations.ts";
 import { withBackgroundLockWait } from "../store/local-lock.ts";
 import { produceTopicQuestions } from "./decide-produce.ts";
+import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 
 /** The model budget of a live pass when `dream.model_budget_ms` is unset. */
 export const DREAM_MODEL_BUDGET_MS = 20_000;
 
 export interface PrepareClosedQuestionsOptions {
+  readonly protectToOwner: OwnerProtection;
+  readonly platformDirsEnv: PlatformDirsEnv;
   /** The machine config naming the store (absent: the process's own). */
   readonly configPath?: string;
   /** Wall clock (default `Date.now`): the budget runs on it. */
@@ -93,7 +97,7 @@ export function dreamModelBudgetMs(vault: string | null): number {
  */
 export async function prepareClosedQuestions(
   vault: string | null,
-  options: PrepareClosedQuestionsOptions = {},
+  options: PrepareClosedQuestionsOptions,
 ): Promise<ClosedQuestionsRun | undefined> {
   try {
     const configOpt = options.configPath !== undefined ? { configPath: options.configPath } : {};
@@ -122,6 +126,8 @@ export async function prepareClosedQuestions(
     const executed = await runDecisionExecutor(queue, {
       until,
       clock,
+      protectToOwner: options.protectToOwner,
+      platformDirsEnv: options.platformDirsEnv,
       ...configOpt,
       ...(options.env !== undefined ? { env: options.env } : {}),
       ...(options.provider !== undefined ? { provider: options.provider } : {}),
@@ -130,6 +136,8 @@ export async function prepareClosedQuestions(
     // only an agent may answer, under its own budget, clamped to what the
     // caller has left.
     const agent = await runAgentExecutor(queue, gate.owner, {
+      protectToOwner: options.protectToOwner,
+      platformDirsEnv: options.platformDirsEnv,
       ...configOpt,
       ...(options.env !== undefined ? { env: options.env } : {}),
       ...(options.agentBudgetMs !== undefined ? { budgetMs: options.agentBudgetMs } : {}),

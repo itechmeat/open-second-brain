@@ -35,6 +35,20 @@ import { budgetCutLine } from "../agent-context/budget-line.ts";
 import { RECALL_INJECT_ANY_MIN, RECALL_INJECT_NOTE_MIN } from "../decision-model/questions.ts";
 import { estimateTokens } from "./text/tokenizer.ts";
 import type { RecallSliceSpec } from "./types.ts";
+import type { OwnerProtection } from "./secrets/owner-protection.ts";
+import type { PlatformDirsEnv } from "../paths/index.ts";
+
+import {
+  RECALL_INJECT_FAULT,
+  type RecallInjectFault,
+} from "../decision-model/reports/recall-inject.ts";
+
+export {
+  RECALL_INJECT_FAULT,
+  RECALL_INJECT_FAULTS,
+  type RecallInjectFault,
+  isRecallInjectFault,
+} from "../decision-model/reports/recall-inject.ts";
 
 /** `origin` label stamped on the recall brief's untrusted-content fence. */
 const RECALL_FENCE_ORIGIN = "recall-inject";
@@ -301,51 +315,6 @@ export type RecallAbstainReason =
    * abstention always names the layer that refused it.
    */
   | "structural";
-
-/**
- * Why an attempt failed, as a closed vocabulary rather than as prose.
- *
- * The error decision used to carry the retriever's RAW `Error.message`,
- * and the hook copied it onto the recall-telemetry record - a synced
- * continuity payload that `brain_recall_telemetry` returns verbatim to a
- * model. A SQLite, store or config failure names the index file or the
- * config path, and the shared redactor strips secret-shaped tokens, not
- * paths. Every other producer in this tree already refuses exactly that:
- * the trigram lane classifies its fault to a code, cross-vault replaces
- * a failing origin's message with one, and the semantic phase carries a
- * category.
- *
- * Three members because three things can fail, and each has a different
- * repair: the corpus is too slow, the retriever is broken, or the host
- * killed the hook before either could answer. The message itself is not
- * discarded - it rides on {@link RecallInjectDecision.detail}, which
- * only the local audit file is allowed to read.
- */
-export const RECALL_INJECT_FAULT = Object.freeze({
-  /** Retrieval outlived {@link RECALL_INJECT_TIME_BUDGET_MS}. */
-  timeout: "timeout",
-  /** The retriever threw; `detail` carries what it said. */
-  retrieverFailed: "retriever_failed",
-  /** The hook's own self-watchdog fired before a decision was reached. */
-  hookCeilingExceeded: "hook_ceiling_exceeded",
-} as const);
-
-/** Closed union over {@link RECALL_INJECT_FAULT}. */
-export type RecallInjectFault = (typeof RECALL_INJECT_FAULT)[keyof typeof RECALL_INJECT_FAULT];
-
-/** Membership list; every surface renders its vocabulary from this array. */
-export const RECALL_INJECT_FAULTS: ReadonlyArray<RecallInjectFault> = Object.freeze([
-  RECALL_INJECT_FAULT.timeout,
-  RECALL_INJECT_FAULT.retrieverFailed,
-  RECALL_INJECT_FAULT.hookCeilingExceeded,
-]);
-
-/** Narrow a string read back off disk or across a tool boundary. */
-export function isRecallInjectFault(value: unknown): value is RecallInjectFault {
-  return (
-    typeof value === "string" && (RECALL_INJECT_FAULTS as ReadonlyArray<string>).includes(value)
-  );
-}
 
 export type RecallInjectDecision =
   | {
@@ -1380,6 +1349,8 @@ async function withTimeBudget<T>(promise: Promise<T>, budgetMs: number): Promise
 export function defaultRecallRetriever(
   configPath: string,
   vault: string,
+  protectToOwner: OwnerProtection,
+  platformDirsEnv: PlatformDirsEnv,
   limitOrFilter: number | RecallRetrieverFilter = RECALL_INJECT_MAX_NOTES,
 ): RecallRetriever {
   const filter: RecallRetrieverFilter =
@@ -1393,6 +1364,8 @@ export function defaultRecallRetriever(
     const outcome = await searchAcrossVaults(configPath, vault, {
       query,
       limit,
+      protectToOwner,
+      platformDirsEnv,
       skipDecisionModelRerank: true,
       ...(filter.pathPrefix !== undefined ? { pathPrefix: filter.pathPrefix } : {}),
       ...(types.length > 0 ? { properties: new Map([["type", types]]) } : {}),

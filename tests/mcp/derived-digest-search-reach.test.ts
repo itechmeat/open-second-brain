@@ -37,6 +37,8 @@ import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/graph/visibility.ts
 import { indexVault, resolveSearchConfig } from "../../src/core/search/index.ts";
 import { isPathReadableAtReach } from "../../src/core/search/result-filters.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 const MARKER = "zzderiveddigestprobezz";
 const PRIVATE_PATH = "Brain/preferences/pref-withheld.md";
@@ -95,7 +97,15 @@ async function fixture(reserved = true): Promise<Fixture> {
   mkdirSync(join(vault, "Notes"), { recursive: true });
   writeFileSync(join(vault, OPEN_PATH), `# Open\n\nThis page mentions ${OPEN_MARKER}.\n`);
   regenerateActive(vault);
-  await indexVault(resolveSearchConfig({ vault, configPath }), { force: true });
+  await indexVault(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath,
+    }),
+    { force: true },
+  );
   return { configPath, vault };
 }
 
@@ -191,7 +201,15 @@ async function rootFixture(withReservedPage: boolean): Promise<Fixture> {
       `---\n${RESERVE_LINE}\n---\n# Reserved\n\nA reserved journal entry.\n`,
     );
   }
-  await indexVault(resolveSearchConfig({ vault, configPath }), { force: true });
+  await indexVault(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath,
+    }),
+    { force: true },
+  );
   return { configPath, vault };
 }
 

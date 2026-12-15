@@ -37,8 +37,7 @@
 import { fenceUntrustedContent } from "../brain/untrusted-source.ts";
 import { redactForEgress } from "../egress/guard.ts";
 import { sha256Hex } from "../integrity/digest.ts";
-import { assertHttpEgressEndpoint } from "../search/embeddings/http-util.ts";
-import { resolveOpenAiCompatEndpoint } from "../search/embeddings/provider-resolve.ts";
+import { assertHttpEgressEndpoint, resolveOpenAiCompatEndpoint } from "../egress/http-endpoint.ts";
 import { CHOICE_MAX_OPTIONS, questionLimitViolation, recomputeConfidence } from "./answers.ts";
 import {
   DecisionProviderError,
@@ -80,6 +79,8 @@ const LLM_EMULATION_SYSTEM_PROMPT =
   "explanation and no other text.";
 
 export interface LlmEmulationEndpoint {
+  /** Environment the endpoint resolution reads, supplied by the factory. */
+  readonly env: Readonly<Record<string, string | undefined>>;
   readonly name: string;
   /** OpenAI-compatible base URL, such as `https://api.example.com/v1`. */
   readonly baseUrl: string;
@@ -256,6 +257,7 @@ export class LlmEmulationDecisionProvider implements DecisionProvider {
         baseUrl: endpoint.baseUrl,
         model: endpoint.model,
         apiKey: endpoint.apiKey,
+        env: endpoint.env,
         ...(endpoint.allowInsecureHttp === true ? { allowInsecureHttp: true } : {}),
       },
       "decision_model",

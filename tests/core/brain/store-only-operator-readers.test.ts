@@ -56,6 +56,11 @@ import {
   type MemoryMode,
 } from "./fixtures/memory-twins.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
+import { storePagesIn } from "../../../src/core/brain/memory-pages.ts";
+import { REPORT_READS } from "../../helpers/report-reads.ts";
 
 type Reader = (vault: string) => unknown;
 
@@ -104,6 +109,9 @@ const READERS: ReadonlyArray<readonly [string, Reader]> = [
     "doctor issues",
     (vault) => {
       const result = runDoctor(vault, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -125,7 +133,7 @@ const READERS: ReadonlyArray<readonly [string, Reader]> = [
   [
     "token-footprint computeTokenFootprint (files and tokens per category)",
     (vault) =>
-      computeTokenFootprint(vault)
+      computeTokenFootprint(vault, { storePagesIn })
         .byCategory.filter((c) => c.name !== "log" && c.name !== "other")
         // Token estimates count characters, and signal ids (in signal pages
         // and in the preferences evidenced by them) carry the mint tag once
@@ -303,7 +311,7 @@ const READERS: ReadonlyArray<readonly [string, Reader]> = [
           ],
         },
       });
-      return buildPairVerdictSamples(vault, "dedup")
+      return buildPairVerdictSamples(vault, "dedup", {}, REPORT_READS.pair)
         .samples.map((sample) => `${sample.verdict}:${sample.outcome}`)
         .toSorted();
     },
@@ -336,8 +344,13 @@ async function snapshotCounts(mode: MemoryMode, seed = true): Promise<unknown> {
     async (env) =>
       (
         await buildOperatorSnapshot(env.vault, {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
           doctorPass: (target, options) =>
             runDoctor(target, {
+              protectToOwner: restrictToOwner,
+              platformDirsEnv: processDirsEnv(),
+              readIndexStamp: attestationIndexStamp,
               configPath: defaultConfigPath(),
               env: process.env,
               ...options,

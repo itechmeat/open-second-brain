@@ -37,6 +37,7 @@ import {
   EMBEDDING_VEC_VERSION_STATE_KEY,
   setState,
 } from "../../../../src/core/search/store/state.ts";
+import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
 
 const DATE = "2026-06-03";
 
@@ -172,7 +173,7 @@ describe("collectLogShardHeads", () => {
 describe("collectAttestationManifest", () => {
   test("carries the manifest schema version and the vault identity id", () => {
     const identity = writeVaultIdentity(vault);
-    const manifest = collectAttestationManifest(vault);
+    const manifest = collectAttestationManifest(vault, { readIndexStamp: attestationIndexStamp });
     expect(manifest.schemaVersion).toBe(ATTESTATION_MANIFEST_SCHEMA_VERSION);
     expect(ATTESTATION_MANIFEST_SCHEMA_VERSION).toBe("o2b.attestation.manifest.v1");
     expect(manifest.vaultIdentityId).toBe(identity.vault_id);
@@ -180,18 +181,22 @@ describe("collectAttestationManifest", () => {
 
   test("binds the log head map and reports no index stamp when no store exists", () => {
     append(1, "device-b");
-    const manifest = collectAttestationManifest(vault);
+    const manifest = collectAttestationManifest(vault, { readIndexStamp: attestationIndexStamp });
     expect(manifest.logHeads).toEqual(collectLogShardHeads(vault));
     expect(manifest.indexStamp).toBeNull();
   });
 
   test("the index stamp is the store's current stamp token, and moves when the store restamps", () => {
     seedIndex("model-a");
-    const before = collectAttestationManifest(vault);
+    const before = collectAttestationManifest(vault, { readIndexStamp: attestationIndexStamp });
     expect(before.indexStamp).toMatch(/^[0-9a-f]{64}$/);
-    expect(collectAttestationManifest(vault).indexStamp).toBe(before.indexStamp);
+    expect(
+      collectAttestationManifest(vault, { readIndexStamp: attestationIndexStamp }).indexStamp,
+    ).toBe(before.indexStamp);
     seedIndex("model-b");
-    expect(collectAttestationManifest(vault).indexStamp).not.toBe(before.indexStamp);
+    expect(
+      collectAttestationManifest(vault, { readIndexStamp: attestationIndexStamp }).indexStamp,
+    ).not.toBe(before.indexStamp);
   });
 
   test("ledger inventories list exactly the doctor-swept ledger directories' files", () => {
@@ -204,7 +209,9 @@ describe("collectAttestationManifest", () => {
     mkdirSync(join(vault, "Brain", "entities", "topic"), { recursive: true });
     writeFileSync(join(vault, "Brain", "entities", "topic", "idea.md"), "x\n", "utf8");
 
-    const inventories = collectAttestationManifest(vault).ledgerInventories;
+    const inventories = collectAttestationManifest(vault, {
+      readIndexStamp: attestationIndexStamp,
+    }).ledgerInventories;
     const keys = Object.keys(inventories).toSorted();
     expect(keys).toContain("Brain/log");
     expect(keys).toContain("Brain/.state");
@@ -226,7 +233,9 @@ describe("collectAttestationManifest", () => {
     mkdirSync(join(gitRoot, "repo-one"), { recursive: true });
     writeFileSync(join(gitRoot, "repo-one", "commits-2026-06-03.jsonl"), "{}\n", "utf8");
     writeFileSync(join(gitRoot, "stray.jsonl"), "{}\n", "utf8");
-    const inventories = collectAttestationManifest(vault).ledgerInventories;
+    const inventories = collectAttestationManifest(vault, {
+      readIndexStamp: attestationIndexStamp,
+    }).ledgerInventories;
     expect(Object.keys(inventories)).not.toContain("Brain/projects/git");
     expect(inventories["Brain/projects/git/repo-one"]).toEqual(["commits-2026-06-03.jsonl"]);
     expect(JSON.stringify(inventories)).not.toContain("stray.jsonl");
@@ -234,25 +243,31 @@ describe("collectAttestationManifest", () => {
 
   test("an index that exists but cannot be read refuses the manifest instead of reading as absent", () => {
     mkdirSync(join(vault, ".open-second-brain", "brain.sqlite"), { recursive: true });
-    expect(() => collectAttestationManifest(vault)).toThrow(/could not be read/);
+    expect(() =>
+      collectAttestationManifest(vault, { readIndexStamp: attestationIndexStamp }),
+    ).toThrow(/could not be read/);
   });
 
   test("the store digest is stable while the store stands still and moves with a shard head", () => {
     append(1);
-    const first = collectAttestationManifest(vault);
+    const first = collectAttestationManifest(vault, { readIndexStamp: attestationIndexStamp });
     expect(attestationStoreDigest(first)).toBe(
-      attestationStoreDigest(collectAttestationManifest(vault)),
+      attestationStoreDigest(
+        collectAttestationManifest(vault, { readIndexStamp: attestationIndexStamp }),
+      ),
     );
     append(1);
-    expect(attestationStoreDigest(collectAttestationManifest(vault))).not.toBe(
-      attestationStoreDigest(first),
-    );
+    expect(
+      attestationStoreDigest(
+        collectAttestationManifest(vault, { readIndexStamp: attestationIndexStamp }),
+      ),
+    ).not.toBe(attestationStoreDigest(first));
   });
 
   test("the digest is sha256Hex(canonicalJson(manifest)) byte-for-byte", () => {
     append(1);
     seedIndex("model-a");
-    const manifest = collectAttestationManifest(vault);
+    const manifest = collectAttestationManifest(vault, { readIndexStamp: attestationIndexStamp });
     expect(attestationStoreDigest(manifest)).toBe(sha256Hex(canonicalJson(manifest)));
   });
 
@@ -268,7 +283,10 @@ describe("collectAttestationManifest", () => {
         base.checkpoint();
       },
     });
-    collectAttestationManifest(vault, { safeguard: guarded });
+    collectAttestationManifest(vault, {
+      readIndexStamp: attestationIndexStamp,
+      safeguard: guarded,
+    });
     expect(checkpoints).toBeGreaterThanOrEqual(1);
   });
 });

@@ -32,6 +32,7 @@ import {
 import { treeEntries, digestVaultTree } from "../../../helpers/vault-digest.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { ledgerRows, switchDevice } from "./fixtures.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 
 let env: StoreEnv | undefined;
 
@@ -127,7 +128,11 @@ describe("a switched machine writes nothing under the vault", () => {
   test("a secret custody event", () => {
     env = switchedEnv();
     const before = digestVaultTree(env.vault);
-    setSecret(env.vault, { name: "api_key", value: "s3cret", agent: "tester", now: NOW });
+    setSecret(
+      env.vault,
+      { name: "api_key", value: "s3cret", agent: "tester", now: NOW },
+      restrictToOwner,
+    );
     expect(digestVaultTree(env.vault)).toBe(before);
     const audit = rows(env, "reliability-audit") as Array<{
       audit_dir: string;
@@ -156,7 +161,11 @@ describe("the device-local surfaces live in the machine state", () => {
     const before = digestVaultTree(env.vault);
     seedPromotion(env.vault);
     recordRecallFeedback(env.vault, EVENT);
-    setSecret(env.vault, { name: "api_key", value: "s3cret", agent: "tester", now: NOW });
+    setSecret(
+      env.vault,
+      { name: "api_key", value: "s3cret", agent: "tester", now: NOW },
+      restrictToOwner,
+    );
     expect(dream(env.vault, { now: NOW }).changed).toBe(true);
     expect(digestVaultTree(env.vault)).toBe(before);
     expect(existsSync(join(env.vault, "Brain"))).toBe(false);
@@ -170,7 +179,11 @@ describe("an unswitched machine keeps its vault files", () => {
     recordRecallFeedback(env.vault, EVENT);
     expect(readdirSync(feedbackDir(env.vault))).toHaveLength(1);
     expect(existsSync(learnedWeightsPath(env.vault))).toBe(true);
-    setSecret(env.vault, { name: "api_key", value: "s3cret", agent: "tester", now: NOW });
+    setSecret(
+      env.vault,
+      { name: "api_key", value: "s3cret", agent: "tester", now: NOW },
+      restrictToOwner,
+    );
     expect(
       readdirSync(join(env.vault, "Brain", "log", SECRET_CUSTODY_AUDIT_DIR)).length,
     ).toBeGreaterThan(0);

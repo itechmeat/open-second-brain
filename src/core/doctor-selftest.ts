@@ -57,6 +57,8 @@ import { isWriterLockHeld } from "./search/store/writer-lock.ts";
 import { Store, type DocumentInput, type KeywordHit } from "./search/store.ts";
 import { planTrigramPrefilter } from "./search/trigram-prefilter.ts";
 import type { ResolvedSearchConfig } from "./search/types.ts";
+import type { OwnerProtection } from "./brain/secrets/owner-protection.ts";
+import type { PlatformDirsEnv } from "./paths/index.ts";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Constants
@@ -231,6 +233,10 @@ export interface SelftestContext {
   walMode: string | null;
   /** A write store handed from the delete stage to the close stage. */
   heldStore: Store | null;
+  /** Owner protection handed to the run, for the store-open stage's resolution. */
+  protectToOwner: OwnerProtection;
+  /** Platform directories handed to the run, likewise. */
+  platformDirsEnv: PlatformDirsEnv;
 }
 
 /** What a passing stage reports back. */
@@ -281,6 +287,8 @@ export interface SelftestReport {
 }
 
 export interface SelftestRunOptions {
+  readonly protectToOwner: OwnerProtection;
+  readonly platformDirsEnv: PlatformDirsEnv;
   /**
    * Stage list override. The default list is {@link SELFTEST_STAGES}; the
    * broken-stage test (and any future fault-injection diagnostic) drives
@@ -414,6 +422,8 @@ const storeOpenStage: SelftestStageSpec = {
     const resolved = resolveSearchConfig({
       vault: ctx.vault,
       configPath: ctx.configPath,
+      protectToOwner: ctx.protectToOwner,
+      platformDirsEnv: ctx.platformDirsEnv,
       overrides: {
         dbPath: ctx.dbPath,
         semantic: { enabled: false },
@@ -764,7 +774,7 @@ export const SELFTEST_STAGE_NAMES: ReadonlyArray<string> = Object.freeze(
  * entries. Never throws: stage faults become failed stage entries, and the
  * temp tree is removed on every path.
  */
-export async function runDoctorSelftest(opts: SelftestRunOptions = {}): Promise<SelftestReport> {
+export async function runDoctorSelftest(opts: SelftestRunOptions): Promise<SelftestReport> {
   const stages = opts.stages ?? SELFTEST_STAGES;
   const ctx: SelftestContext = {
     tempRoot: "",
@@ -774,6 +784,8 @@ export async function runDoctorSelftest(opts: SelftestRunOptions = {}): Promise<
     config: null,
     walMode: null,
     heldStore: null,
+    protectToOwner: opts.protectToOwner,
+    platformDirsEnv: opts.platformDirsEnv,
   };
   const results: SelftestStage[] = [];
   let harnessRan = false;

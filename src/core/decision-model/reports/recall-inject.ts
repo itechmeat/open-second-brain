@@ -13,9 +13,55 @@
  */
 
 import type { ContinuityRecord } from "../../brain/continuity/types.ts";
-import { RECALL_INJECT_FAULT } from "../../brain/recall-inject.ts";
-import { listRecallTelemetry, RECALL_CHANNEL } from "../../brain/recall-telemetry.ts";
+import { listRecallTelemetry } from "../../brain/continuity/telemetry-facts.ts";
+import { RECALL_CHANNEL } from "../../brain/gate-telemetry.ts";
 import { DECISION_MODEL_CALL_KIND, listDecisionModelCalls } from "../record.ts";
+
+/**
+ * Why an attempt failed, as a closed vocabulary rather than as prose.
+ *
+ * The error decision used to carry the retriever's RAW `Error.message`,
+ * and the hook copied it onto the recall-telemetry record - a synced
+ * continuity payload that `brain_recall_telemetry` returns verbatim to a
+ * model. A SQLite, store or config failure names the index file or the
+ * config path, and the shared redactor strips secret-shaped tokens, not
+ * paths. Every other producer in this tree already refuses exactly that:
+ * the trigram lane classifies its fault to a code, cross-vault replaces
+ * a failing origin's message with one, and the semantic phase carries a
+ * category.
+ *
+ * Three members because three things can fail, and each has a different
+ * repair: the corpus is too slow, the retriever is broken, or the host
+ * killed the hook before either could answer. The message itself is not
+ * discarded - it rides on `RecallInjectDecision.detail` in
+ * `core/brain/recall-inject.ts`, which only the local audit file is
+ * allowed to read.
+ */
+export const RECALL_INJECT_FAULT = Object.freeze({
+  /** Retrieval outlived `RECALL_INJECT_TIME_BUDGET_MS` in `core/brain/recall-inject.ts`. */
+  timeout: "timeout",
+  /** The retriever threw; `detail` carries what it said. */
+  retrieverFailed: "retriever_failed",
+  /** The hook's own self-watchdog fired before a decision was reached. */
+  hookCeilingExceeded: "hook_ceiling_exceeded",
+} as const);
+
+/** Closed union over {@link RECALL_INJECT_FAULT}. */
+export type RecallInjectFault = (typeof RECALL_INJECT_FAULT)[keyof typeof RECALL_INJECT_FAULT];
+
+/** Membership list; every surface renders its vocabulary from this array. */
+export const RECALL_INJECT_FAULTS: ReadonlyArray<RecallInjectFault> = Object.freeze([
+  RECALL_INJECT_FAULT.timeout,
+  RECALL_INJECT_FAULT.retrieverFailed,
+  RECALL_INJECT_FAULT.hookCeilingExceeded,
+]);
+
+/** Narrow a string read back off disk or across a tool boundary. */
+export function isRecallInjectFault(value: unknown): value is RecallInjectFault {
+  return (
+    typeof value === "string" && (RECALL_INJECT_FAULTS as ReadonlyArray<string>).includes(value)
+  );
+}
 
 export interface RecallInjectUseReport {
   readonly use: "recall_inject";

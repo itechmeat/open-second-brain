@@ -29,6 +29,8 @@ import {
 } from "../../../src/core/search/index.ts";
 import { DEFAULT_RECENCY } from "../../../src/core/search/recency.ts";
 import { createTempVault, writeMd, makeConfig } from "../../helpers/search-fixtures.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 /**
  * The queries driven through the pipeline. Four rather than one, and each
@@ -72,7 +74,11 @@ describe("keyword-lane top score", () => {
     // install ships, and a fixture asserting against itself would prove
     // nothing. The fixture is then held to the same values, so a drifted
     // fixture cannot make the measurement below describe another vault.
-    const resolved = resolveSearchConfig({ vault });
+    const resolved = resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+    });
     expect(resolved.keywordWeight).toBe(DEFAULT_KEYWORD_WEIGHT);
     expect(resolved.recall.recencyAmplitude).toBe(DEFAULT_RECENCY.amplitude);
     expect(config.keywordWeight).toBe(resolved.keywordWeight);

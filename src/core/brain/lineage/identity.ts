@@ -87,7 +87,6 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 
-import { discoverConfig } from "../../config.ts";
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
 import type { LedgerShardGrammar } from "../ledger-shards.ts";
 import { ensureInsideVault } from "../paths.ts";
@@ -133,8 +132,8 @@ export interface ResolveWorkIdentityInput extends WorkIdentityClockOptions {
   readonly worktree?: string;
   /** Injected environment. Defaults to the process environment. */
   readonly env?: Readonly<Record<string, string | undefined>>;
-  /** Plugin config file, threaded to `discoverConfig`. */
-  readonly configPath?: string;
+  /** The discovered configuration data the config rung reads; required. */
+  readonly configData: Readonly<Record<string, string>>;
 }
 
 /** What a caller declares when it records a marker. */
@@ -241,7 +240,7 @@ export function resolveWorkIdentity(input: ResolveWorkIdentityInput): DeclaredWo
   );
   if (declaredEnv !== null) return declaredEnv;
 
-  const config = discoverConfig(input.configPath).data;
+  const config = input.configData;
   const declaredConfig = compose(
     config[WORK_ID_CONFIG_KEY],
     config[LANE_ID_CONFIG_KEY],

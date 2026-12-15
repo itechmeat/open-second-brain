@@ -20,6 +20,7 @@ import { emitIngestDedupReport } from "../../src/core/brain/dedup-telemetry.ts";
 import { bootstrapBrain } from "../../src/core/brain/init.ts";
 import { writePreference } from "../../src/core/brain/preference.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { buildToolTable, findTool } from "../../src/mcp/tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 
@@ -47,7 +48,7 @@ beforeEach(() => {
     status: "confirmed",
     evidenced_by: [],
   });
-  ctx = { vault, configPath } as unknown as ServerContext;
+  ctx = { vault, configPath, protectToOwner: restrictToOwner } as unknown as ServerContext;
 });
 
 afterEach(() => {

@@ -19,6 +19,8 @@ import { SEARCH_TOOLS } from "../../src/mcp/search-tools.ts";
 import { MCPError } from "../../src/mcp/protocol.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { writeMd } from "../helpers/search-fixtures.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 const tool = SEARCH_TOOLS.find((t) => t.name === "brain_search")!;
 
@@ -31,8 +33,15 @@ beforeEach(async () => {
   mkdirSync(join(vault, "Brain"), { recursive: true });
   const configPath = join(tmp, "config.yaml");
   writeMd(vault, "Brain/notes/lair.md", "# Lair\n\nA chimera sleeps in the lair.");
-  await indexVault(resolveSearchConfig({ vault, configPath }));
-  ctx = { vault, configPath, repoRoot: null };
+  await indexVault(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath,
+    }),
+  );
+  ctx = { protectToOwner: restrictToOwner, vault, configPath, repoRoot: null };
 });
 
 afterEach(() => {

@@ -27,8 +27,9 @@
 
 import { appendContinuityRecord, appendContinuityRecords } from "./continuity/store.ts";
 import type { AppendContinuityRecordInput, ContinuityRecord } from "./continuity/types.ts";
+import { HOST_MEMORY_WRITE_KIND } from "../paths/index.ts";
 
-export const HOST_MEMORY_WRITE_KIND = "host_memory_write" as const;
+export { HOST_MEMORY_WRITE_KIND } from "../paths/index.ts";
 
 /** Actions Hermes bridges to providers. `remove` is filtered out host-side. */
 const BRIDGED_ACTIONS = Object.freeze(new Set(["add", "replace"]));

@@ -47,6 +47,8 @@ import { fixtureHash, loadBenchFixture } from "../../../src/core/bench/fixture.t
 import { runMemoryBench } from "../../../src/core/bench/phases.ts";
 import { loadReplayBenchFixture } from "../../../src/core/bench/replay.ts";
 import type { BenchReport } from "../../../src/core/bench/types.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 const FIXTURE_DIR = join("tests", "fixtures", "bench");
 const FIXTURE_PATH = join(FIXTURE_DIR, "failure-modes.json");
@@ -86,7 +88,12 @@ function comparable(report: BenchReport): Record<string, unknown> {
 
 describe("failure-mode baseline", () => {
   test("the committed report still describes what the code does", async () => {
-    const report = await runMemoryBench({ fixture: loadBenchFixture(FIXTURE_PATH), runsDir });
+    const report = await runMemoryBench({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      fixture: loadBenchFixture(FIXTURE_PATH),
+      runsDir,
+    });
     const baseline = JSON.parse(readFileSync(BASELINE_PATH, "utf8")) as Record<string, unknown>;
     expect(comparable(report)).toEqual(baseline);
   }, 60_000);
@@ -115,10 +122,17 @@ describe("failure-mode baseline", () => {
     // the floor 0 arm shows the corpus can tell an always-inject strategy
     // apart, so the calibrated zero is a measured bound, not silence.
     const fixture = loadReplayBenchFixture(join(FIXTURE_DIR, "surfacing-replay-sample.json"));
-    const calibrated = await runMemoryBench({ fixture, runsDir });
+    const calibrated = await runMemoryBench({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      fixture,
+      runsDir,
+    });
     expect(calibrated.context_cost.avg_injected_tokens).toBeGreaterThan(0);
     expect(calibrated.failure_modes.false_fire_rate).toBe(0);
     const permissive = await runMemoryBench({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       fixture,
       runsDir: join(runsDir, "permissive"),
       recallFloor: 0,

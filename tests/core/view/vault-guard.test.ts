@@ -16,6 +16,8 @@ import { folderLifecycle } from "../../../src/core/brain/notes/folder-lifecycle.
 import { NOTE_LIFECYCLE_ACTION } from "../../../src/core/brain/notes/lifecycle.ts";
 import { VIEW_TARGET_ENV } from "../../../src/core/view/constants.ts";
 import { isInViewFolder } from "../../../src/core/view/vault-guard.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 let parent: string;
 let vault: string;
@@ -62,6 +64,8 @@ describe("a view folder inside the vault", () => {
     for (const path of ["Views/brain", "Views"]) {
       await expect(
         folderLifecycle(vault, {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.renameFolder,
           path,
           to: "Moved",
@@ -75,6 +79,8 @@ describe("a view folder inside the vault", () => {
     writeFileSync(join(vault, "Projects", "A", "a.md"), "a\n");
     await expect(
       folderLifecycle(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.moveFolder,
         path: "Projects/A",
         to: "Views/brain",
@@ -82,6 +88,8 @@ describe("a view folder inside the vault", () => {
       }),
     ).rejects.toThrow(/human view folder/);
     await folderLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
       path: "Projects/A",
       to: "Views",

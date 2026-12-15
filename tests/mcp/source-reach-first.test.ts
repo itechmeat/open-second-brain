@@ -29,6 +29,7 @@ import { NER_TOOLS } from "../../src/mcp/brain/ner-tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 const PRIVATE_PATH = "Notes/secret.md";
 const ABSENT = "Notes/absent.md";
@@ -46,7 +47,7 @@ beforeEach(() => {
   const configPath = join(configHome, "config.yaml");
   atomicWriteFileSync(configPath, `vault: ${vault}\nagent_name: claude\n`);
   bootstrapBrain(vault, { configPath });
-  ctx = { vault, configPath, repoRoot: null };
+  ctx = { protectToOwner: restrictToOwner, vault, configPath, repoRoot: null };
   mkdirSync(join(vault, "Notes"), { recursive: true });
   writeFileSync(join(vault, OPEN), "open\n");
 });

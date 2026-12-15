@@ -27,6 +27,7 @@ import { REMOTE_DENY_VISIBILITY_TOKEN } from "../graph/visibility.ts";
 import { privateRegionTexts } from "../redactor.ts";
 import type { TopicState } from "../topics/fold.ts";
 import { mayShareRecord, shareableHeadFields } from "../decision-model/egress-guard.ts";
+import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
 
 export interface HeadSelectRequest {
   /** The session's project key (the scoped-rule key), or null without a project. */
@@ -86,6 +87,8 @@ function cappedHeads(
  * fallback order unless `head_select` answered in `enforce`.
  */
 export async function runHeadSelect(input: {
+  /** Owner protection for the run's custody reads, supplied by host or entry code. */
+  readonly protectToOwner: OwnerProtection;
   readonly config: ResolvedDecisionModelConfig | null | undefined;
   readonly heads: ReadonlyArray<TopicState>;
   readonly request: HeadSelectRequest;
@@ -141,6 +144,7 @@ export async function runHeadSelect(input: {
     },
     {
       config: cfg,
+      protectToOwner: input.protectToOwner,
       timeoutMs: budgetMs,
       // The floor holds for each attempt of the chain, not only here.
       requestFloor: true,

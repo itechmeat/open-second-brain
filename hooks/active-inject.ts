@@ -151,6 +151,8 @@ import { readRuleSummary, ruleSessionLines } from "../src/core/brain/rule-subjec
 import { configuredStore } from "../src/core/store/read/store-entities.ts";
 import { deviceStateDirFor } from "../src/core/store/store-paths.ts";
 import { resolveAgentName } from "../src/core/config.ts";
+import { restrictToOwner } from "../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../src/core/platform-dirs.ts";
 
 /** The session notices of the rule subjects; none on any failure. */
 function ruleSubjectNotices(
@@ -301,7 +303,11 @@ async function main(): Promise<void> {
     if (hookEventName === "SessionStart" && hasVault && target.missing === undefined) {
       // Fire-and-forget: never put maintenance on the hook's critical path.
       // background:true spawns the reindex detached; we do not await the result.
-      void ensureVaultCurrent(vault, { background: true }).catch(() => {
+      void ensureVaultCurrent(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        background: true,
+      }).catch(() => {
         // opportunistic; must never disrupt the session
       });
     }

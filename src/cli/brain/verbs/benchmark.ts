@@ -18,6 +18,8 @@ import { resolveSearchConfig } from "../../../core/search/index.ts";
 import { SearchError } from "../../../core/search/types.ts";
 import { brainVerbContext, fail, ok, okJson, parse } from "../helpers.ts";
 import { CLI_TRANSPORT_REACH } from "../../transport-reach.ts";
+import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
 
 const USAGE =
   "usage: o2b brain benchmark run --dataset <path> [--k N] [--expand]  [--vault <path>] [--json]";
@@ -55,7 +57,12 @@ export async function cmdBrainBenchmark(argv: string[]): Promise<number> {
       return 2;
     }
     const dataset = parseRecallBenchmarkDataset(raw);
-    const searchConfig = resolveSearchConfig({ vault, configPath: config ?? undefined });
+    const searchConfig = resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath: config ?? undefined,
+    });
     const now = new Date();
     const report = await runRecallBenchmark(searchConfig, dataset, {
       ...(k !== undefined ? { k } : {}),

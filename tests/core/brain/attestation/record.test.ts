@@ -35,6 +35,8 @@ import { attestationsDir } from "../../../../src/core/brain/attestation/record.t
 import { collectAttestationManifest } from "../../../../src/core/brain/attestation/digest.ts";
 import { writeVaultIdentity } from "../../../../src/core/brain/vault-identity.ts";
 import { digestVerifies, sealWithDigest } from "../../../../src/core/integrity/digest.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
 
 let tmp: string;
 let vault: string;
@@ -53,7 +55,7 @@ afterEach(() => {
 
 describe("buildAttestationRecord", () => {
   test("seals the body: the digest field verifies over the record without it", () => {
-    const manifest = collectAttestationManifest(vault);
+    const manifest = collectAttestationManifest(vault, { readIndexStamp: attestationIndexStamp });
     const record = buildAttestationRecord(vault, manifest, {
       deviceId: "test-device",
       now: new Date("2026-06-03T10:00:00Z"),
@@ -66,7 +68,7 @@ describe("buildAttestationRecord", () => {
   });
 
   test("a tampered body fails the seal", () => {
-    const manifest = collectAttestationManifest(vault);
+    const manifest = collectAttestationManifest(vault, { readIndexStamp: attestationIndexStamp });
     const record = buildAttestationRecord(vault, manifest, {
       deviceId: "test-device",
       now: new Date("2026-06-03T10:00:00Z"),
@@ -77,7 +79,7 @@ describe("buildAttestationRecord", () => {
   });
 
   test("the id and file name derive from the created-at instant, compact UTC", () => {
-    const manifest = collectAttestationManifest(vault);
+    const manifest = collectAttestationManifest(vault, { readIndexStamp: attestationIndexStamp });
     const record = buildAttestationRecord(vault, manifest, {
       deviceId: "test-device",
       now: new Date("2026-06-03T10:00:00.500Z"),
@@ -88,12 +90,12 @@ describe("buildAttestationRecord", () => {
 
 describe("writeAttestationRecord", () => {
   test("lands one JSON file under the attestations directory that re-reads sealed", () => {
-    const manifest = collectAttestationManifest(vault);
+    const manifest = collectAttestationManifest(vault, { readIndexStamp: attestationIndexStamp });
     const record = buildAttestationRecord(vault, manifest, {
       deviceId: "test-device",
       now: new Date("2026-06-03T10:00:00Z"),
     });
-    const { path } = writeAttestationRecord(vault, record);
+    const { path } = writeAttestationRecord(vault, record, { platformDirsEnv: processDirsEnv() });
     expect(path.startsWith(attestationsDir(vault))).toBe(true);
     expect(path.endsWith(`${record.id}.json`)).toBe(true);
     expect(existsSync(join(vault, ".open-second-brain", ATTESTATIONS_REL))).toBe(true);
@@ -105,12 +107,12 @@ describe("writeAttestationRecord", () => {
   });
 
   test("an unknown schema_version is refused by name", () => {
-    const manifest = collectAttestationManifest(vault);
+    const manifest = collectAttestationManifest(vault, { readIndexStamp: attestationIndexStamp });
     const record = buildAttestationRecord(vault, manifest, {
       deviceId: "test-device",
       now: new Date("2026-06-03T10:00:00Z"),
     });
-    const { path } = writeAttestationRecord(vault, record);
+    const { path } = writeAttestationRecord(vault, record, { platformDirsEnv: processDirsEnv() });
     const forged = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
     forged["schemaVersion"] = "o2b.attestation.v0";
     writeFileSync(path, JSON.stringify(forged, null, 2), "utf8");
@@ -118,12 +120,12 @@ describe("writeAttestationRecord", () => {
   });
 
   test("a manifest naming shards outside the log grammar is refused by name", () => {
-    const manifest = collectAttestationManifest(vault);
+    const manifest = collectAttestationManifest(vault, { readIndexStamp: attestationIndexStamp });
     const record = buildAttestationRecord(vault, manifest, {
       deviceId: "test-device",
       now: new Date("2026-06-03T10:00:00Z"),
     });
-    const { path } = writeAttestationRecord(vault, record);
+    const { path } = writeAttestationRecord(vault, record, { platformDirsEnv: processDirsEnv() });
     const forged = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
     const manifestField = forged["manifest"] as Record<string, unknown>;
     manifestField["logHeads"] = { "../../outside/2026-06-03.jsonl": "a".repeat(64) };
@@ -132,12 +134,12 @@ describe("writeAttestationRecord", () => {
   });
 
   test("a record without a readable manifest is refused, not verified into a crash", () => {
-    const manifest = collectAttestationManifest(vault);
+    const manifest = collectAttestationManifest(vault, { readIndexStamp: attestationIndexStamp });
     const record = buildAttestationRecord(vault, manifest, {
       deviceId: "test-device",
       now: new Date("2026-06-03T10:00:00Z"),
     });
-    const { path } = writeAttestationRecord(vault, record);
+    const { path } = writeAttestationRecord(vault, record, { platformDirsEnv: processDirsEnv() });
     const forged = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
     delete forged["manifest"];
     writeFileSync(path, JSON.stringify(forged, null, 2), "utf8");
@@ -145,7 +147,7 @@ describe("writeAttestationRecord", () => {
   });
 
   test("the write refuses an id that does not answer to its own naming", () => {
-    const manifest = collectAttestationManifest(vault);
+    const manifest = collectAttestationManifest(vault, { readIndexStamp: attestationIndexStamp });
     const record = buildAttestationRecord(vault, manifest, {
       deviceId: "test-device",
       now: new Date("2026-06-03T10:00:00Z"),
@@ -154,26 +156,30 @@ describe("writeAttestationRecord", () => {
     // Re-sealed, so the refusal the writer names is the id shape, not a
     // broken seal.
     const forged = sealWithDigest({ ...body, id: "../outside" });
-    expect(() => writeAttestationRecord(vault, forged)).toThrow(/does not name a file inside/);
+    expect(() =>
+      writeAttestationRecord(vault, forged, { platformDirsEnv: processDirsEnv() }),
+    ).toThrow(/does not name a file inside/);
   });
 
   test("a concurrent second write of the same instant is refused, not overwritten", () => {
-    const manifest = collectAttestationManifest(vault);
+    const manifest = collectAttestationManifest(vault, { readIndexStamp: attestationIndexStamp });
     const record = buildAttestationRecord(vault, manifest, {
       deviceId: "test-device",
       now: new Date("2026-06-03T10:00:00Z"),
     });
-    writeAttestationRecord(vault, record);
-    expect(() => writeAttestationRecord(vault, record)).toThrow(FileAlreadyExistsError);
+    writeAttestationRecord(vault, record, { platformDirsEnv: processDirsEnv() });
+    expect(() =>
+      writeAttestationRecord(vault, record, { platformDirsEnv: processDirsEnv() }),
+    ).toThrow(FileAlreadyExistsError);
   });
 
   test("the write asserts the vault identity: a swapped marker refuses the write", () => {
-    const manifest = collectAttestationManifest(vault);
+    const manifest = collectAttestationManifest(vault, { readIndexStamp: attestationIndexStamp });
     const record = buildAttestationRecord(vault, manifest, {
       deviceId: "test-device",
       now: new Date("2026-06-03T10:00:00Z"),
     });
-    writeAttestationRecord(vault, record);
+    writeAttestationRecord(vault, record, { platformDirsEnv: processDirsEnv() });
     // The first write pinned this process's identity for the root; a
     // marker that now names a different vault is exactly what the guard
     // exists to catch.
@@ -190,17 +196,20 @@ describe("writeAttestationRecord", () => {
       deviceId: "test-device",
       now: new Date("2026-06-03T10:00:01Z"),
     });
-    expect(() => writeAttestationRecord(vault, next)).toThrow(/not the one this process opened/);
+    expect(() =>
+      writeAttestationRecord(vault, next, { platformDirsEnv: processDirsEnv() }),
+    ).toThrow(/not the one this process opened/);
   });
 
   test("listAttestationRecordFiles names every record file, oldest written last", () => {
-    const manifest = collectAttestationManifest(vault);
+    const manifest = collectAttestationManifest(vault, { readIndexStamp: attestationIndexStamp });
     writeAttestationRecord(
       vault,
       buildAttestationRecord(vault, manifest, {
         deviceId: "test-device",
         now: new Date("2026-06-03T10:00:00Z"),
       }),
+      { platformDirsEnv: processDirsEnv() },
     );
     writeAttestationRecord(
       vault,
@@ -208,6 +217,7 @@ describe("writeAttestationRecord", () => {
         deviceId: "test-device",
         now: new Date("2026-06-03T10:00:01Z"),
       }),
+      { platformDirsEnv: processDirsEnv() },
     );
     const files = listAttestationRecordFiles(vault);
     expect(files.length).toBe(2);

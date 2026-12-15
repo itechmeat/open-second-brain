@@ -20,6 +20,9 @@ import { LOG_CHAIN_BROKEN_CODE } from "../../../src/core/brain/doctor/log-chain-
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
 import { logJsonlPath, logShardJsonlPath } from "../../../src/core/brain/paths.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 const DATE = "2026-06-02";
 
@@ -64,6 +67,9 @@ describe("the log-chain check", () => {
   test("says nothing about a log nobody edited", async () => {
     appendMany(3);
     const report = await runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -79,6 +85,9 @@ describe("the log-chain check", () => {
       "utf8",
     );
     const report = await runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -91,6 +100,9 @@ describe("the log-chain check", () => {
     dropLine(logJsonlPath(vault, DATE), 2);
 
     const report = await runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -110,6 +122,9 @@ describe("the log-chain check", () => {
     dropLine(logShardJsonlPath(vault, DATE, "devbeta"), 2);
 
     const report = await runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -130,6 +145,9 @@ describe("the log-chain check", () => {
     dropLine(logShardJsonlPath(vault, DATE, "devalpha"), 2);
 
     const report = await runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

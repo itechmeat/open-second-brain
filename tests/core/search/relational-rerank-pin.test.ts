@@ -32,6 +32,8 @@ import {
   type FakeRequest,
   type FakeResponseSpec,
 } from "../../helpers/fake-http.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Pure protect rule
@@ -130,7 +132,12 @@ afterEach(() => {
 
 test("search_relational_rerank_pin resolves, default off", () => {
   writeFileSync(configPath, `vault: ${tmp}\n`);
-  const cfg = resolveSearchConfig({ vault: tmp, configPath });
+  const cfg = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault: tmp,
+    configPath,
+  });
   // Absent reads as off: the resolved rerank config keeps its exact shipped
   // shape when the knob is unset (pinned by rerank.config.test.ts), and
   // every consumer reads the pin through `=== true`.
@@ -139,7 +146,12 @@ test("search_relational_rerank_pin resolves, default off", () => {
 
 test("search_relational_rerank_pin: true resolves onto the rerank config", () => {
   writeFileSync(configPath, `vault: ${tmp}\nsearch_relational_rerank_pin: true\n`);
-  const cfg = resolveSearchConfig({ vault: tmp, configPath });
+  const cfg = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault: tmp,
+    configPath,
+  });
   expect(cfg.rerank.relationalRerankPin).toBe(true);
 });
 

@@ -20,6 +20,7 @@ import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { INVALID_PARAMS } from "../../src/mcp/protocol.ts";
 import { buildToolTable } from "../../src/mcp/tools.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 let tmp: string;
 let vault: string;
@@ -591,7 +592,14 @@ describe("brain_recall_telemetry under integrity.owner_scope_delivery: fail", ()
   function callAs(args: Record<string, unknown>, agentName?: string) {
     const tool = buildToolTable("full").find((t) => t.name === "brain_recall_telemetry")!;
     return tool.handler(
-      { vault, configPath, repoRoot: null, agentName, reach: TRANSPORT_REACH.local },
+      {
+        protectToOwner: restrictToOwner,
+        vault,
+        configPath,
+        repoRoot: null,
+        agentName,
+        reach: TRANSPORT_REACH.local,
+      },
       args,
     );
   }

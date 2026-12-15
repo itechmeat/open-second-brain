@@ -49,6 +49,8 @@ import { captureSessionLifecycleEvent } from "../../../src/core/brain/session-li
 import { processStartIdentity } from "../../../src/core/runtime/process-identity.ts";
 import { makeStoreEnv, type StoreEnv } from "../../core/store/fixtures/store-env.ts";
 import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../../helpers/platform.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -132,7 +134,12 @@ function recordingRefresh(onCall?: (index: number) => void): {
  * flag (`queued: true`): never debounced, never back in event time.
  */
 const queuedRefresh: AnticipatoryRefresh = (vault, request) => {
-  refreshAnticipatoryCache(vault, { ...request, queued: true });
+  refreshAnticipatoryCache(vault, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+    ...request,
+    queued: true,
+  });
 };
 
 function workerHolderPath(vault: string): string {
@@ -362,7 +369,13 @@ describe("drainAnticipatoryQueue", () => {
     // Inline, on a twin vault: built by the same fixture with the same
     // stamp file times, so its pack stamps and reads the same.
     const twin = vaultEnv();
-    expect(refreshAnticipatoryCache(twin.vault, request).refreshed).toBe(true);
+    expect(
+      refreshAnticipatoryCache(twin.vault, {
+        ...request,
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+      }).refreshed,
+    ).toBe(true);
     const inlineBytes = readFileSync(cachePath(twin.vault), "utf8");
     expect(cacheSignal(twin.vault)).toBe("debugging the indexer");
     twin.cleanup();
@@ -418,8 +431,13 @@ describe("drainAnticipatoryQueue", () => {
       // An inline refresh (the dedup worker, the CLI) for the later event.
       const later = new Date(T0.getTime() + 120_000);
       expect(
-        refreshAnticipatoryCache(vault, { sessionId: SESSION, signalText: "later", now: later })
-          .refreshed,
+        refreshAnticipatoryCache(vault, {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          sessionId: SESSION,
+          signalText: "later",
+          now: later,
+        }).refreshed,
       ).toBe(true);
       const before = readFileSync(cachePath(vault), "utf8");
       const earlier = new Date(T0.getTime() + 60_000);
@@ -782,10 +800,13 @@ describe("captureSessionLifecycleEvent with deferAnticipatoryRefresh", () => {
   test("a callback that takes the request saves the inline refresh", async () => {
     const { vault } = vaultEnv();
     const seen: unknown[] = [];
+    const dirs = processDirsEnv();
     await captureSessionLifecycleEvent(
       vault,
       { ...prompt, cwd: vault },
       {
+        platformDirsEnv: dirs,
+        protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: "claude",
@@ -796,7 +817,15 @@ describe("captureSessionLifecycleEvent with deferAnticipatoryRefresh", () => {
         },
       },
     );
-    expect(seen).toEqual([{ sessionId: SESSION, signalText: prompt.prompt, now: T0 }]);
+    expect(seen).toEqual([
+      {
+        sessionId: SESSION,
+        signalText: prompt.prompt,
+        now: T0,
+        platformDirsEnv: dirs,
+        protectToOwner: restrictToOwner,
+      },
+    ]);
     // The fixture's lineage: the session's root is `root-1`.
     expect(existsSync(anticipatoryCachePath(vault, "root-1"))).toBe(false);
   });
@@ -807,6 +836,8 @@ describe("captureSessionLifecycleEvent with deferAnticipatoryRefresh", () => {
       vault,
       { ...prompt, cwd: vault },
       {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: "claude",

@@ -33,6 +33,10 @@ import { assertUpsertsAtReach, upsertEntity } from "./entities/registry.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
 import type { SchemaPack } from "./schema-pack.ts";
 
+import { readLabels } from "../decision-model/reports/labels.ts";
+
+export { readLabels } from "../decision-model/reports/labels.ts";
+
 export const LABEL_ENTITY_CATEGORY = "label";
 
 /**
@@ -239,13 +243,6 @@ export function removeNoteLabel(
     writeFrontmatterAtomic(path, nextMetadata, body, { overwrite: true });
   }
   return { path: relPath, labels: next, changed: removed, removed };
-}
-
-/** Read the validated string entries of a note's `labels` array. */
-export function readLabels(metadata: Record<string, unknown>): string[] {
-  const raw = metadata["labels"];
-  if (!Array.isArray(raw)) return [];
-  return raw.filter((entry): entry is string => typeof entry === "string");
 }
 
 function sameLabels(left: ReadonlyArray<string>, right: ReadonlyArray<string>): boolean {

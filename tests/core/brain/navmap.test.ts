@@ -9,6 +9,8 @@ import {
   renderNavmap,
   type Navmap,
 } from "../../../src/core/brain/navmap.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 let vault: string;
 
@@ -81,7 +83,10 @@ describe("renderNavmap", () => {
 describe("buildNavmap", () => {
   test("returns null on a vault with no search index (fail-open)", async () => {
     const configPath = join(vault, "config.yaml");
-    const navmap = await buildNavmap(vault, configPath);
+    const navmap = await buildNavmap(vault, configPath, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+    });
     expect(navmap).toBeNull();
   });
 });

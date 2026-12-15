@@ -52,6 +52,8 @@ import {
   queueSummaryJson,
   waitingByOperation,
 } from "../../core/brain/dream-queue/status-view.ts";
+import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../core/platform-dirs.ts";
 
 const USAGE = [
   "usage: o2b dream owner [--vault <path>] [--config <file>] [--json]",
@@ -152,8 +154,16 @@ function cmdOwner(argv: ReadonlyArray<string>): number {
 
   if (!here && !release) {
     const status = dreamOwnerStatus(vault, { ...configOpt, look: true });
-    const queue = queueStatus(vault, configOpt);
-    const waiting = waitingByOperation(queue, configOpt);
+    const queue = queueStatus(vault, {
+      ...configOpt,
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+    });
+    const waiting = waitingByOperation(queue, {
+      ...configOpt,
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+    });
     const replay = replayStatus(vault, { ...configOpt, queue });
     if (json)
       writeJson({

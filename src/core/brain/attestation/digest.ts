@@ -29,23 +29,24 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
-import { peekEmbeddingAbiSync } from "../../search/store/embedding-abi.ts";
-import { resolveConfiguredIndexPath } from "../../search/paths.ts";
 import { canonicalJson, sha256Hex } from "../../integrity/digest.ts";
 import { AUDIT_WEEK_SHARD_GRAMMAR } from "../../reliability/audit.ts";
 import { BRAIN_LOG_AUDIT_DIRS } from "../audit-dirs.ts";
 import { parseShardedName, type LedgerShardGrammar } from "../ledger-shards.ts";
 import { CONTINUITY_GRAMMAR, continuityLogDir } from "../continuity/store.ts";
-import { gitStoreRootDir, STORE_LAYOUT_GRAMMARS } from "../git/store.ts";
+import {
+  PREF_AUDIT_GRAMMAR,
+  STORE_LAYOUT_GRAMMARS,
+  gitStoreRootDir,
+  schemaMutationAuditDir,
+  watchdogFallbackAuditDir,
+} from "./store-facts.ts";
 import { IDEMPOTENCY_GRAMMAR, idempotencyLogDir } from "../idempotency-ledger.ts";
 import { LINEAGE_STATE_GRAMMARS, brainStateDirPath } from "../lineage/ledger.ts";
 import { WORK_IDENTITY_MARKER_DIR, WORK_IDENTITY_MARKER_GRAMMAR } from "../lineage/identity.ts";
 import { ANY_SURFACE_GRAMMAR, metricsDir } from "../metrics.ts";
 import { BRAIN_SKILL_PROPOSALS_REL } from "../path-constants.ts";
 import { brainDirs, hookAuditDir, prefAuditDir } from "../paths.ts";
-import { PREF_AUDIT_GRAMMAR } from "../pref-audit.ts";
-import { schemaMutationAuditDir } from "../schema-integrity.ts";
-import { watchdogFallbackAuditDir } from "../watchdog.ts";
 import type { Safeguard } from "../safeguard.ts";
 import type { ProgressSink } from "../progress.ts";
 import { readVaultIdentity } from "../vault-identity.ts";
@@ -108,6 +109,14 @@ export interface CollectAttestationManifestOptions {
    * opens to attestation.
    */
   readonly onProgress?: ProgressSink;
+  /**
+   * The search index stamp read, supplied by host or entry code: the
+   * recorded embedding-ABI stamp of `vault`'s index, hashed to one
+   * token, or null when no index exists. An index that exists but
+   * cannot be read refuses by throwing, exactly as the in-module peek
+   * refused before.
+   */
+  readonly readIndexStamp: (vault: string) => string | null;
 }
 
 /**
@@ -272,13 +281,16 @@ function inventoryKey(vault: string, dir: string): string {
  * digest-identical to a vault with no index, and the recomputed
  * manifest at verify time would call the same corruption a match.
  */
-function indexStampToken(vault: string): string | null {
-  const peek = peekEmbeddingAbiSync(resolveConfiguredIndexPath(vault));
-  if (peek.kind === "absent") return null;
-  if (peek.kind === "unreadable") {
-    throw new Error(`attestation: the search index exists but could not be read: ${peek.detail}`);
+function indexStampToken(
+  vault: string,
+  readIndexStamp: (vault: string) => string | null,
+): string | null {
+  if (typeof readIndexStamp !== "function") {
+    throw new Error(
+      "attestation: the index stamp read is required; supply it from host or entry code",
+    );
   }
-  return sha256Hex(canonicalJson(peek.value));
+  return readIndexStamp(vault);
 }
 
 /**
@@ -314,7 +326,7 @@ export function assertAttestationMeasurable(vault: string): void {
  */
 export function collectAttestationManifest(
   vault: string,
-  opts: CollectAttestationManifestOptions = {},
+  opts: CollectAttestationManifestOptions,
 ): AttestationManifest {
   const checkpoint = (): void => opts.safeguard?.checkpoint();
   checkpoint();
@@ -329,7 +341,7 @@ export function collectAttestationManifest(
     ledgerInventories[inventoryKey(vault, dir)] = inventory;
   }
   checkpoint();
-  const indexStamp = indexStampToken(vault);
+  const indexStamp = indexStampToken(vault, opts.readIndexStamp);
   return Object.freeze({
     schemaVersion: ATTESTATION_MANIFEST_SCHEMA_VERSION,
     vaultIdentityId: identity?.vault_id ?? "",

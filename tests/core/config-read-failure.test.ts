@@ -40,6 +40,7 @@ import { receiptShardPath } from "../../src/core/brain/decisions/receipts.ts";
 import { claimShardPath } from "../../src/core/brain/truth/store.ts";
 import { CHMOD_CANNOT_DENY, homeEnv } from "../helpers/platform.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -354,7 +355,9 @@ describe("identity resolution refuses rather than minting a new identity", () =>
   test.skipIf(CHMOD_CANNOT_DENY)("resolveInstallationSecret raises and persists nothing", () => {
     const path = brokenConfig();
     try {
-      expect(() => resolveInstallationSecret(path)).toThrow(ConfigReadError);
+      expect(() => resolveInstallationSecret(path, undefined, restrictToOwner)).toThrow(
+        ConfigReadError,
+      );
     } finally {
       chmodSync(path, 0o600);
     }

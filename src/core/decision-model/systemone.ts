@@ -35,7 +35,7 @@
 
 import { sha256Hex } from "../integrity/digest.ts";
 import { redactForEgress } from "../egress/guard.ts";
-import { assertHttpEgressEndpoint } from "../search/embeddings/http-util.ts";
+import { assertHttpEgressEndpoint } from "../egress/http-endpoint.ts";
 import { CHOICE_MAX_OPTIONS, questionLimitViolation, validateAnswer } from "./answers.ts";
 import {
   DecisionProviderError,

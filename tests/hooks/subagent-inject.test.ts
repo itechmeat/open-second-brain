@@ -55,6 +55,8 @@ import { parseFrontmatterText } from "../../src/core/vault.ts";
 import { CHMOD_CANNOT_DENY, homeEnv } from "../helpers/platform.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { wordsOutsideLatin } from "../helpers/unicode-samples.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -483,7 +485,12 @@ describe("subagent-inject hook", () => {
     const out = deliveredContext(r.stdout);
     // The same notices the session-start preamble carries, in the same
     // place: after the rules lanes, ahead of nothing (no active.md here).
-    const noticesBlock = renderRuntimeNotices(collectRuntimeNotices(vault));
+    const noticesBlock = renderRuntimeNotices(
+      collectRuntimeNotices(vault, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+      }),
+    );
     expect(noticesBlock).not.toBe("");
     expect(out.additionalContext).toBe(
       [renderStandingBlock(vault, STANDING_RULES_MAX_CHARS_DEFAULT), noticesBlock].join("\n\n"),

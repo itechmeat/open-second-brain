@@ -45,6 +45,7 @@ import {
   configuredVaultKey,
   defaultConfigPath,
   discoverConfig,
+  installNamedSecretResolver,
   resolveMcpToolProfile,
   resolveVault,
   setConfigValue,
@@ -52,15 +53,21 @@ import {
 } from "../core/config.ts";
 import { BrainConfigError } from "../core/brain/policy/errors.ts";
 import { EGRESS_OUTCOME, redactForEgress } from "../core/egress/guard.ts";
-// Not for a name: importing this module installs the named-secret
-// resolver into `config.ts`'s port (`installNamedSecretResolver`), which
-// `resolveInstallationSecret` and `resolveTelegramBotToken` go through
-// wherever a `$secret:` reference is met. The entry's static graph used to
-// load it for every command; the body does now, for every command the
-// entry dispatches. The forms the entry answers itself (`--version`,
-// `--help`, the per-command help line) resolve no secret.
-import "../core/secret-resolver.ts";
-import { listNamedSecretAvailability, namedSecretAvailable } from "../core/secret-resolver.ts";
+// The named-secret resolver fills `config.ts`'s port
+// (`installNamedSecretResolver`), which `resolveInstallationSecret` and
+// `resolveTelegramBotToken` go through wherever a `$secret:` reference is
+// met. The install happens here, in entry code, when this module loads:
+// the entry's static graph used to load it for every command; the body
+// does now, for every command the entry dispatches, before any
+// configuration use or launch resolution. The forms the entry answers
+// itself (`--version`, `--help`, the per-command help line) resolve no
+// secret.
+import {
+  listNamedSecretAvailability,
+  namedSecretAvailable,
+  resolveNamedSecret,
+} from "../core/secret-resolver.ts";
+import { restrictToOwner } from "../core/runtime/owner-acl.ts";
 import { listSecretReferences } from "../core/secret-ref.ts";
 import type { ReadinessReport, ReadinessStatus } from "../core/doctor-readiness.ts";
 import type { SelftestReport } from "../core/doctor-selftest.ts";
@@ -104,6 +111,9 @@ import {
   MigrationInProgressError,
 } from "../core/migration-gate.ts";
 
+// Wire the named-secret resolver port (see the import above).
+installNamedSecretResolver({ resolveNamedSecret });
+
 // ── Subcommands ─────────────────────────────────────────────────────────────
 
 /** The vault `o2b status` looks at for the store block: the flag, else the configured one, when it is a directory. */
@@ -141,13 +151,16 @@ async function cmdStatus(argv: string[]): Promise<number> {
   // file) degrades to its error, never a crash of the config report.
   let store: Record<string, unknown>;
   try {
-    store = buildStoreStatusBlock({
-      vault: statusVault(
-        flags["vault"] as string | undefined,
-        flags["config"] as string | undefined,
-      ),
-      configPath: (flags["config"] as string | undefined) ?? null,
-    });
+    store = buildStoreStatusBlock(
+      {
+        vault: statusVault(
+          flags["vault"] as string | undefined,
+          flags["config"] as string | undefined,
+        ),
+        configPath: (flags["config"] as string | undefined) ?? null,
+      },
+      { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
+    );
   } catch (exc) {
     store = { error: exc instanceof Error ? exc.message : String(exc) };
   }
@@ -647,7 +660,13 @@ async function cmdDoctor(argv: string[]): Promise<number> {
       [READINESS_STATUS.unknown]: "UNKNOWN",
     };
     try {
-      readiness = await runReadinessProbes({ vault, config, cwd: process.cwd() });
+      readiness = await runReadinessProbes({
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        vault,
+        config,
+        cwd: process.cwd(),
+      });
     } catch (exc) {
       process.stderr.write(`error: doctor readiness failed: ${(exc as Error).message ?? exc}\n`);
       // The readiness run itself did not complete, so it established
@@ -788,7 +807,10 @@ async function cmdDoctorSelftest(json: boolean): Promise<number> {
     await import("../core/doctor-selftest.ts");
   let report: SelftestReport;
   try {
-    report = await runDoctorSelftest();
+    report = await runDoctorSelftest({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+    });
   } catch (exc) {
     // Stage faults are caught inside the harness; a throw here means the
     // harness could not even assemble a report, which is the run-incomplete
@@ -930,7 +952,7 @@ function cmdSecretsList(argv: string[]): number {
   const vault = normalizeFlagString(flags["vault"]);
   const refs =
     vault !== null
-      ? listNamedSecretAvailability(vault, discovery.data)
+      ? listNamedSecretAvailability(vault, discovery.data, restrictToOwner)
       : listSecretReferences(discovery.data, process.env);
   if (flags["json"]) {
     process.stdout.write(
@@ -979,7 +1001,10 @@ function cmdSecretsStatus(argv: string[]): number {
   // env-only lookup exactly as before. The exit-code contract is
   // unchanged: available exits 0, missing exits 1.
   const vault = normalizeFlagString(flags["vault"]);
-  const available = vault !== null ? namedSecretAvailable(vault, name) : Boolean(process.env[name]);
+  const available =
+    vault !== null
+      ? namedSecretAvailable(vault, name, restrictToOwner)
+      : Boolean(process.env[name]);
   if (flags["json"]) {
     process.stdout.write(JSON.stringify({ name, available }, null, 2) + "\n");
   } else {
@@ -1059,6 +1084,8 @@ function quoteRefusedValue(value: string): string {
 
 export type { McpLaunch } from "../core/serving/index.ts";
 import type { McpSharedOps } from "./mcp-shared.ts";
+import { processDirsEnv } from "../core/platform-dirs.ts";
+import type { TokenSourceContext } from "../core/serving/index.ts";
 
 /**
  * The bound shared-process operations for the pulse watch start: this
@@ -1236,7 +1263,11 @@ export async function resolveMcpLaunch(
     if (
       !http.isLoopbackHost(host) &&
       (apiKey === undefined || apiKey === "") &&
-      !(await mintedTokenKnown({ vault: mapVault, configPath: config }))
+      !(await mintedTokenKnown({
+        vault: mapVault,
+        configPath: config,
+        protectToOwner: restrictToOwner,
+      }))
     ) {
       err(
         "o2b mcp: --api-key (or OPEN_SECOND_BRAIN_MCP_API_KEY) or at least one minted agent token " +
@@ -1386,7 +1417,12 @@ async function cmdMcp(argv: string[]): Promise<number> {
       // waits for the hand-off before it returns.
       vaultRefresh = import("../core/maintenance/ensure-current.ts")
         .then((maintenance) =>
-          maintenance.ensureVaultCurrent(vault, { background: true, configPath: config }),
+          maintenance.ensureVaultCurrent(vault, {
+            platformDirsEnv: processDirsEnv(),
+            protectToOwner: restrictToOwner,
+            background: true,
+            configPath: config,
+          }),
         )
         .then(() => undefined)
         .catch(() => {
@@ -1406,7 +1442,7 @@ async function cmdMcp(argv: string[]): Promise<number> {
       // an operator one mint away from the posture they asked for.
       if (
         http.resolveMcpTokensRequired(config) &&
-        !(await mintedTokenKnown({ vault, configPath: config }))
+        !(await mintedTokenKnown({ vault, configPath: config, protectToOwner: restrictToOwner }))
       ) {
         process.stderr.write(
           "o2b mcp: mcp_tokens_required is on, but no agent token is minted for this server yet; " +
@@ -1527,10 +1563,7 @@ async function cmdMcp(argv: string[]): Promise<number> {
  * here, so a non-loopback bind still needs the shared key, and every HTTP
  * request reads the map again and is refused while it cannot be read.
  */
-async function mintedTokenKnown(context: {
-  vault: string | null;
-  configPath: string;
-}): Promise<boolean> {
+async function mintedTokenKnown(context: TokenSourceContext): Promise<boolean> {
   try {
     return await mcpTokenMinted(context);
   } catch (err) {

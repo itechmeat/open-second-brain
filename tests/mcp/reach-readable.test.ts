@@ -17,6 +17,7 @@ import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { IS_WINDOWS } from "../helpers/platform.ts";
 import { pinHome, tempDirs } from "../helpers/temp-dir.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -36,7 +37,14 @@ beforeEach(() => {
 });
 
 function ctx(reach: ServerContext["reach"], agentName = "me-agent"): ServerContext {
-  return { vault, configPath: null, repoRoot: null, agentName, ...(reach ? { reach } : {}) };
+  return {
+    protectToOwner: restrictToOwner,
+    vault,
+    configPath: null,
+    repoRoot: null,
+    agentName,
+    ...(reach ? { reach } : {}),
+  };
 }
 
 /** A public page in a fresh directory beside the vault, and its path from the vault. */

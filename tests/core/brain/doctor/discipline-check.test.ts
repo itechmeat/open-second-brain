@@ -3,6 +3,9 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
 
 let tmp: string;
 
@@ -129,6 +132,9 @@ describe("legacy discipline jobs check", () => {
         const findings = { warnings: [], errors: [], uncertain: [] as Array<{ code: string }> };
         legacyDisciplineJobsCheck.run(
           {
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            protectToOwner: restrictToOwner,
             vault: tmp,
             now: new Date(),
             dbPath: undefined,

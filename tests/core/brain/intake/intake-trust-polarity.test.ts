@@ -48,6 +48,7 @@ import { NER_TOOLS } from "../../../../src/mcp/brain/ner-tools.ts";
 import { MCPError } from "../../../../src/mcp/protocol.ts";
 import type { ServerContext } from "../../../../src/mcp/tool-contract.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 
 let vault: string;
 let configHome: string;
@@ -77,7 +78,7 @@ beforeEach(() => {
   const configPath = join(configHome, "config.yaml");
   atomicWriteFileSync(configPath, `vault: ${vault}\nagent_name: claude\n`);
   bootstrapBrain(vault, { configPath });
-  ctx = { vault, configPath, repoRoot: null };
+  ctx = { protectToOwner: restrictToOwner, vault, configPath, repoRoot: null };
 });
 
 afterEach(() => {

@@ -38,7 +38,7 @@
 import { existsSync, statfsSync } from "node:fs";
 import { dirname } from "node:path";
 
-import { resolveAgentName, UNCONFIGURED_AGENT_NAME } from "../config.ts";
+import { defaultConfigPath, resolveAgentName, UNCONFIGURED_AGENT_NAME } from "../config.ts";
 import { claimDreamOwner } from "../brain/dream-owner/owner.ts";
 import { resolveAppendShardId } from "../brain/ledger-shards.ts";
 import { readVaultIdentity, writeVaultIdentity } from "../brain/vault-identity.ts";
@@ -997,7 +997,7 @@ export function runMigration(vault: string, options: MigrationOptions = {}): Mig
     // so neither falls back to a default once the vault's files stop
     // counting (D14 items 3 and 15).
     const deviceConfig = writeDeviceSettings(settings.device, options.configPath);
-    const deviceTokens = placeDeviceTokens(vault, options.configPath, dir);
+    const deviceTokens = placeDeviceTokens(vault, options.configPath ?? defaultConfigPath(), dir);
     // Only the first machine records the completion and its cut, once: a
     // resumed run that recorded it keeps that record.
     const done = later

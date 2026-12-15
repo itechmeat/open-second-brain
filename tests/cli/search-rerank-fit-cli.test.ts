@@ -14,6 +14,8 @@ import { indexVault } from "../../src/core/search/indexer.ts";
 import { recordQueryDemand } from "../../src/core/brain/query-demand.ts";
 import { resolveSearchConfig } from "../../src/core/search/index.ts";
 import { createTempVault, writeMd } from "../helpers/search-fixtures.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 let vault: string;
 let configPath: string;
@@ -50,7 +52,14 @@ function writeConfig(rerankEnabled: boolean): void {
 test("a rerankerless vault reports inapplicable (exit 0)", async () => {
   writeConfig(false);
   writeMd(vault, "a.md", "# A\n\nalpha beta gamma content.\n");
-  await indexVault(resolveSearchConfig({ vault, configPath }));
+  await indexVault(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath,
+    }),
+  );
   const code = await handleSearchSubcommand([
     "rerank-fit",
     "--vault",
@@ -77,7 +86,14 @@ test("an enabled reranker over recorded queries reports an applicable verdict", 
     "# B\n\nalpha beta gamma with a moderate amount of surrounding words about deploy staging pipelines and config notes here today.\n",
   );
   writeMd(vault, "c.md", `# C\n\nalpha beta gamma then a long tail ${"lorem ipsum ".repeat(20)}\n`);
-  await indexVault(resolveSearchConfig({ vault, configPath }));
+  await indexVault(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath,
+    }),
+  );
   recordQueryDemand(vault, { query: "alpha beta gamma", resultCount: 3 });
   recordQueryDemand(vault, { query: "alpha beta gamma", resultCount: 3 });
   const code = await handleSearchSubcommand([

@@ -23,6 +23,9 @@ import { PRIVACY_MARKER_UNSTAMPED_CODE } from "../../../src/core/brain/doctor/pr
 import { planPrivacyMarkerRestamp } from "../../../src/core/brain/privacy-marker-restamp.ts";
 import { resetVaultIdentityPins } from "../../../src/core/brain/vault-identity.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 let tmp: string;
 let vault: string;
@@ -50,6 +53,9 @@ afterEach(() => {
 
 async function findings() {
   const report = await runDoctor(vault, {
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    readIndexStamp: attestationIndexStamp,
     configPath: defaultConfigPath(),
     env: process.env,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

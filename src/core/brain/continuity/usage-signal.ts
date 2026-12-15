@@ -21,7 +21,7 @@
  */
 
 import { clamp01 } from "../../math.ts";
-import { listRecallTelemetry } from "../recall-telemetry.ts";
+import { listRecallTelemetry } from "./telemetry-facts.ts";
 import type { NormalizedContinuityRecord } from "./read-model.ts";
 
 const DAY_MS = 86_400_000;

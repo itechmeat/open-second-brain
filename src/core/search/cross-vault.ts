@@ -47,6 +47,8 @@ import type {
   SearchOptions,
   SearchOutcome,
 } from "./types.ts";
+import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 
 /**
  * The config a read-only origin is searched with. The brain store is
@@ -181,7 +183,10 @@ function compareMerged(a: MergeKey, b: MergeKey): number {
 export async function searchAcrossVaults(
   configPath: string,
   activeVault: string,
-  opts: SearchOptions,
+  opts: SearchOptions & {
+    readonly protectToOwner: OwnerProtection;
+    readonly platformDirsEnv: PlatformDirsEnv;
+  },
   /**
    * Caller-resolved config for the ACTIVE origin (preserves CLI
    * overrides like --db / --keyword-weight in global mode). Non-active
@@ -224,7 +229,13 @@ export async function searchAcrossVaults(
   if (sessionFocus === undefined) {
     try {
       const focusConfig =
-        activeConfig ?? resolveSearchConfig({ vault: resolve(activeVault), configPath });
+        activeConfig ??
+        resolveSearchConfig({
+          vault: resolve(activeVault),
+          configPath,
+          protectToOwner: opts.protectToOwner,
+          platformDirsEnv: opts.platformDirsEnv,
+        });
       sessionFocus = readActiveSessionFocus(focusConfig, opts.focusSession, Date.now());
     } catch {
       sessionFocus = null;
@@ -236,7 +247,13 @@ export async function searchAcrossVaults(
   // when the union short-circuits. External origins resolve fresh and their
   // own knob never gates the union. Resolved once, before the loop.
   const activeRecall = (
-    activeConfig ?? resolveSearchConfig({ vault: resolve(activeVault), configPath })
+    activeConfig ??
+    resolveSearchConfig({
+      vault: resolve(activeVault),
+      configPath,
+      protectToOwner: opts.protectToOwner,
+      platformDirsEnv: opts.platformDirsEnv,
+    })
   ).recall;
 
   let chainStop: SearchOutcome["chainStop"];
@@ -266,7 +283,12 @@ export async function searchAcrossVaults(
       const resolved =
         isActive && activeConfig !== undefined
           ? activeConfig
-          : resolveSearchConfig({ vault: origin.vault, configPath });
+          : resolveSearchConfig({
+              vault: origin.vault,
+              configPath,
+              protectToOwner: activeConfig?.ownerProtection ?? opts.protectToOwner,
+              platformDirsEnv: activeConfig?.platformDirsEnv ?? opts.platformDirsEnv,
+            });
       const base = isActive ? resolved : readOnlyOriginConfig(resolved);
       // Never write cache rows into a read-only external index.
       const config = isActive

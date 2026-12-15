@@ -20,6 +20,8 @@ import {
   makeMigrationBench,
   type MigrationBench,
 } from "../store-migration/fixtures/migration-env.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -44,6 +46,8 @@ test.skipIf(CHMOD_CANNOT_DENY)(
     const vault = join(locked, "vault");
     mkdirSync(vault);
     const config = resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       vault,
       configPath: bench.env["OPEN_SECOND_BRAIN_CONFIG"],
     });

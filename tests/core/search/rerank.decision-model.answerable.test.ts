@@ -29,6 +29,8 @@ import {
   type FakeSystemOne,
 } from "../../helpers/fake-decision-provider.ts";
 import { createTempVault, writeMd } from "../../helpers/search-fixtures.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 const KEY_VAR = "O2B_TEST_DECISION_ANSWERABLE_SEARCH_KEY";
 
@@ -70,7 +72,13 @@ function resolve(entries: Record<string, string>): ResolvedSearchConfig {
       .map(([k, v]) => `${k}: "${v}"`)
       .join("\n") + "\n",
   );
-  return resolveSearchConfig({ vault, configPath, overrides: { dbPath } });
+  return resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault,
+    configPath,
+    overrides: { dbPath },
+  });
 }
 
 function active(uses: string, extra: Record<string, string> = {}): ResolvedSearchConfig {
@@ -90,10 +98,10 @@ function active(uses: string, extra: Record<string, string> = {}): ResolvedSearc
 
 async function brainSearch(): Promise<Record<string, unknown>> {
   const t = findTool(buildToolTable("full"), "brain_search");
-  const out = (await t.handler({ vault, configPath, repoRoot: null }, { query: "fox" })) as Record<
-    string,
-    unknown
-  >;
+  const out = (await t.handler(
+    { protectToOwner: restrictToOwner, vault, configPath, repoRoot: null },
+    { query: "fox" },
+  )) as Record<string, unknown>;
   assertOutputContract(t.name, t.outputSchema, out);
   return out;
 }
@@ -135,7 +143,13 @@ describe("search surfaces the answerable signal", () => {
   test("enabled without the key: nothing is sent and no field appears", async () => {
     const cfg = active("rerank:shadow,answerable:shadow");
     delete process.env[KEY_VAR];
-    const inactive = resolveSearchConfig({ vault, configPath, overrides: { dbPath } });
+    const inactive = resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath,
+      overrides: { dbPath },
+    });
     await indexVault(cfg);
     const out = await search(inactive, { query: "fox", limit: 10 });
     expect(out.decisionModel).toBeUndefined();

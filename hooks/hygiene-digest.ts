@@ -73,6 +73,8 @@ import { readTranscript } from "./lib/transcript.ts";
 import { resolveHookVault } from "./lib/hook-vault.ts";
 import { fitHostContextFor } from "./lib/host-context-ceiling.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
+import { restrictToOwner } from "../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../src/core/platform-dirs.ts";
 
 async function main(): Promise<void> {
   armHookLockWait("end");
@@ -176,7 +178,13 @@ async function computeDigest(payload: HookPayloadBase): Promise<HygieneDigest | 
   // composition the hygiene tool makes (measured:false with a reason).
   let danglingLinks: number | null = null;
   try {
-    const measurement = await measureFromIndex(resolveSearchConfig({ vault }));
+    const measurement = await measureFromIndex(
+      resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault,
+      }),
+    );
     danglingLinks = measurement.measurable ? measurement.dangling : null;
   } catch {
     // Absorbed: the count is unmeasured, the findings still surface.

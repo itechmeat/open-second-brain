@@ -66,6 +66,8 @@ import {
   type DreamRunCall,
 } from "./run-record.ts";
 import { closeStaleWork, serveReadyWork } from "./serve.ts";
+import type { OwnerProtection } from "../secrets/owner-protection.ts";
+import type { PlatformDirsEnv } from "../../paths/index.ts";
 
 /** Time kept back from the caller's deadline for the pass that follows. */
 export const DREAM_AGENT_RESERVE_MS = 90_000;
@@ -80,6 +82,8 @@ const AGENT_SERVE_FAILED_LINE =
   "o2b dream: a work item could not be served for the dream agent; a later take serves it";
 
 export interface AgentExecutorOptions {
+  readonly protectToOwner: OwnerProtection;
+  readonly platformDirsEnv: PlatformDirsEnv;
   readonly configPath?: string;
   /** Environment of the settings and of the started program (default `process.env`). */
   readonly env?: Readonly<Record<string, string | undefined>>;
@@ -127,11 +131,15 @@ export type AgentExecutorResult =
 export function agentOperations(
   configPath: string | undefined,
   env: Readonly<Record<string, string | undefined>>,
+  protectToOwner: OwnerProtection,
+  platformDirsEnv: PlatformDirsEnv,
 ): string[] {
   const cfg = resolveDecisionModelConfig({
     env,
     config: discoverConfig(configPath).data,
     vault: resolveVault(configPath),
+    protectToOwner,
+    platformDirsEnv,
   });
   const closed = askedOperationNames().filter((op) => {
     if (isTextOperation(op)) return false;
@@ -290,7 +298,7 @@ function endedAtItemBudget(session: AgentSessionRun): boolean {
 export async function runAgentExecutor(
   queue: DreamQueue,
   owner: DreamOwner,
-  options: AgentExecutorOptions = {},
+  options: AgentExecutorOptions,
 ): Promise<AgentExecutorResult> {
   const env = options.env ?? process.env;
   // No recursion: a dream session never starts another one.
@@ -320,7 +328,9 @@ export async function runAgentExecutor(
   };
   const configured =
     options.commands ?? (cfg.command === null ? [] : [cfg.command, ...cfg.fallbacks]);
-  const operations = options.operations ?? agentOperations(options.configPath, env);
+  const operations =
+    options.operations ??
+    agentOperations(options.configPath, env, options.protectToOwner, options.platformDirsEnv);
   const allowed = new Set(operations);
   // Ready work the session could be handed now: an item of an operation that
   // serves only once its serve built what it is handed, a stale one closed,

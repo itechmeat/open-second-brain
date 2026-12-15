@@ -32,6 +32,9 @@ import {
   type OwnerScopeDelivery,
 } from "../../../src/core/brain/preferences-collect.ts";
 import { BRAIN_CONFIDENCE, BRAIN_PREFERENCE_STATUS } from "../../../src/core/brain/types.ts";
+import { storePagesIn } from "../../../src/core/brain/memory-pages.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 const OWNER_A = "agent-a";
 const OWNER_B = "agent-b";
@@ -96,11 +99,17 @@ function renderAll(agentScope?: string): Record<string, string> {
   const active = renderActive(vault, { now: NOW, ...scopeArg(agentScope) });
   return {
     pack: JSON.stringify(
-      packContext(vault, { maxTokens: 4000, ...scopeArg(agentScope) }).items.map((i) => i.id),
+      packContext(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 4000,
+        ...scopeArg(agentScope),
+      }).items.map((i) => i.id),
     ),
     preCompress: buildPreCompressPack(vault, { topK: 10, ...scopeArg(agentScope) }).text,
     morningBrief: buildMorningBrief(vault, { now: NOW, topK: 10, ...scopeArg(agentScope) }).text,
     digest: renderDigest(vault, {
+      storePagesIn,
       now: NOW,
       until: NOW,
       format: "json",
@@ -181,11 +190,20 @@ test("gate warn reports the isolation without withholding anything", () => {
   makePref("shared");
   makePref("owned-by-a", OWNER_A);
 
-  const warned = packContext(vault, { maxTokens: 4000, agentScope: OWNER_B });
+  const warned = packContext(vault, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+    maxTokens: 4000,
+    agentScope: OWNER_B,
+  });
   expect(warned.items.map((i) => i.id)).toContain("pref-owned-by-a");
   expect((warned.warnings ?? []).join("\n")).toContain("owner");
 
-  const off = packContext(vault, { maxTokens: 4000 });
+  const off = packContext(vault, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+    maxTokens: 4000,
+  });
   expect(off.warnings).toBeUndefined();
 });
 
@@ -294,7 +312,8 @@ test("a retired memory keeps its owner on every delivery surface", () => {
   expect(asB.document).not.toContain("owned-by-a");
   expect(asB.counts.retired_recent).toBe(0);
   expect(
-    renderDigest(vault, { now: NOW, until: NOW, format: "json", agentScope: OWNER_B }).content,
+    renderDigest(vault, { storePagesIn, now: NOW, until: NOW, format: "json", agentScope: OWNER_B })
+      .content,
   ).not.toContain("owned-by-a");
 
   // Its own owner still sees it - the memory is withheld, not destroyed.

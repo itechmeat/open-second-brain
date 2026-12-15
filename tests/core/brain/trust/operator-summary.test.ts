@@ -12,6 +12,10 @@ import {
 } from "../../../../src/core/brain/trust/operator-summary.ts";
 import { runDoctor } from "../../../../src/core/brain/doctor.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
+import { storePagesIn } from "../../../../src/core/brain/memory-pages.ts";
 
 let vault: string;
 
@@ -44,8 +48,12 @@ function emptyDream(over: Partial<DreamRunSummary> = {}): DreamRunSummary {
 describe("buildOperatorSummary - structural envelope", () => {
   test("clean vault produces all-zero envelope with trust=clean", () => {
     const r = buildOperatorSummary(vault, {
+      storePagesIn,
       doctorPass: (target, options) =>
         runDoctor(target, {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
           configPath: defaultConfigPath(),
           env: process.env,
           ...options,
@@ -76,8 +84,12 @@ describe("buildOperatorSummary - structural envelope", () => {
       "---\norigin_channel: cli\n---\n" + "line\n".repeat(300),
     );
     const r = buildOperatorSummary(vault, {
+      storePagesIn,
       doctorPass: (target, options) =>
         runDoctor(target, {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
           configPath: defaultConfigPath(),
           env: process.env,
           ...options,
@@ -108,8 +120,12 @@ describe("buildOperatorSummary - structural envelope", () => {
 
   test("without dream summary, verification delta is empty and trust is clean", () => {
     const r = buildOperatorSummary(vault, {
+      storePagesIn,
       doctorPass: (target, options) =>
         runDoctor(target, {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
           configPath: defaultConfigPath(),
           env: process.env,
           ...options,
@@ -123,8 +139,12 @@ describe("buildOperatorSummary - structural envelope", () => {
 
   test("returned object is frozen", () => {
     const r = buildOperatorSummary(vault, {
+      storePagesIn,
       doctorPass: (target, options) =>
         runDoctor(target, {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
           configPath: defaultConfigPath(),
           env: process.env,
           ...options,
@@ -144,8 +164,12 @@ describe("buildOperatorSummary - collect_errors (review M10)", () => {
     writeFileSync(join(vault, "Brain", "preferences"), "not a directory", "utf8");
 
     const r = buildOperatorSummary(vault, {
+      storePagesIn,
       doctorPass: (target, options) =>
         runDoctor(target, {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
           configPath: defaultConfigPath(),
           env: process.env,
           ...options,
@@ -168,8 +192,12 @@ describe("buildOperatorSummary - collect_errors (review M10)", () => {
     writeFileSync(join(vault, "Brain", "preferences"), "not a directory", "utf8");
 
     const r = buildOperatorSummary(vault, {
+      storePagesIn,
       doctorPass: (target, options) =>
         runDoctor(target, {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
           configPath: defaultConfigPath(),
           env: process.env,
           ...options,
@@ -187,8 +215,12 @@ describe("buildOperatorSummary - collect_errors (review M10)", () => {
 
   test("a healthy vault carries no collect_errors row", () => {
     const r = buildOperatorSummary(vault, {
+      storePagesIn,
       doctorPass: (target, options) =>
         runDoctor(target, {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
           configPath: defaultConfigPath(),
           env: process.env,
           ...options,
@@ -204,8 +236,12 @@ describe("buildOperatorSummary - collect_errors (review M10)", () => {
 
     const md = renderOperatorSummaryMarkdown(
       buildOperatorSummary(vault, {
+        storePagesIn,
         doctorPass: (target, options) =>
           runDoctor(target, {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
             configPath: defaultConfigPath(),
             env: process.env,
             ...options,
@@ -221,8 +257,12 @@ describe("buildOperatorSummary - collect_errors (review M10)", () => {
 describe("renderOperatorSummaryMarkdown", () => {
   test("markdown contains the three signal sections", () => {
     const r = buildOperatorSummary(vault, {
+      storePagesIn,
       doctorPass: (target, options) =>
         runDoctor(target, {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
           configPath: defaultConfigPath(),
           env: process.env,
           ...options,
@@ -240,8 +280,12 @@ describe("renderOperatorSummaryMarkdown", () => {
   test("markdown lists instruction-file warnings when present", () => {
     writeFileSync(join(vault, "CLAUDE.md"), "x\n".repeat(300));
     const r = buildOperatorSummary(vault, {
+      storePagesIn,
       doctorPass: (target, options) =>
         runDoctor(target, {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
           configPath: defaultConfigPath(),
           env: process.env,
           ...options,

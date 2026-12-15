@@ -84,6 +84,8 @@ import { recordSkippedWrite } from "../src/core/store/store-write.ts";
 import { normalizeHookPayload, readHookInput } from "./lib/stdin.ts";
 import { resolveHookTarget } from "./lib/hook-vault.ts";
 import { armHookLockWait, hookLockClassOf } from "./lib/lock-wait.ts";
+import { restrictToOwner } from "../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../src/core/platform-dirs.ts";
 
 const DEFERRED_FLAG = "--deferred";
 const ANTICIPATE_FLAG = "--anticipate";
@@ -154,7 +156,12 @@ function handOff(payload: unknown): boolean {
  * back in event time).
  */
 const queuedRefresh: AnticipatoryRefresh = (vault, request) => {
-  refreshAnticipatoryCache(vault, { ...request, queued: true });
+  refreshAnticipatoryCache(vault, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+    ...request,
+    queued: true,
+  });
 };
 
 function lockPath(vault: string): string {
@@ -236,6 +243,8 @@ async function capture(
   // lifecycle capture reads the same fields it does for Claude Code and Codex.
   try {
     await captureSessionLifecycleEvent(vault, normalizeHookPayload(payload), {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       agent: resolveAgentName(),
       configPath: defaultConfigPath(),
       env: process.env,

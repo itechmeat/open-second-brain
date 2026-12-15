@@ -33,6 +33,8 @@ import { FAKE_DECISION_KEY } from "../helpers/fake-credentials.ts";
 import { homeEnv } from "../helpers/platform.ts";
 import { createTempVault, writeMd } from "../helpers/search-fixtures.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -121,7 +123,14 @@ beforeEach(async () => {
   writeMd(vault, "notes/grocery.md", `# Groceries\n\n${GROCERY} Schedule a heron migration trip.`);
   configPath = join(vault, ".o2b-test-config.yaml");
   writeConfig({});
-  await indexVault(resolveSearchConfig({ vault, configPath }));
+  await indexVault(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath,
+    }),
+  );
   server.requests.length = 0;
   server.delayMs = 0;
   server.lowFor = null;

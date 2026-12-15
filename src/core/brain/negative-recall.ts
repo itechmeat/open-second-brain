@@ -109,116 +109,26 @@
 
 import { canonicalJson, sha256Hex } from "../integrity/digest.ts";
 import type { ClaimNode } from "./claim-graph.ts";
+import {
+  type CoverageReceipt,
+  NEGATIVE_RECALL_STATE,
+  NEGATIVE_RECALL_UNKNOWN_REASON,
+  type NegativeRecallUnknownReason,
+  type NegativeRecallVerdict,
+} from "./gate-telemetry.ts";
 
-/** The three answers a negative recall can honestly give. */
-export const NEGATIVE_RECALL_STATE = Object.freeze({
-  /** The searched index was admissible (module docblock) and held no match. */
-  notFound: "not_found",
-  /** No claim about the corpus could be made; `unknown_reason` says why. */
-  unknown: "unknown",
-  /**
-   * Stored evidence attests non-occurrence and the caller claimed it;
-   * never inferred from absence and never from evidence alone.
-   */
-  didNotHappen: "did_not_happen",
-} as const);
-
-/** Closed union over {@link NEGATIVE_RECALL_STATE}. */
-export type NegativeRecallState =
-  (typeof NEGATIVE_RECALL_STATE)[keyof typeof NEGATIVE_RECALL_STATE];
-
-/** Membership list, ordered from weakest to strongest claim. */
-export const NEGATIVE_RECALL_STATES: ReadonlyArray<NegativeRecallState> = Object.freeze([
-  NEGATIVE_RECALL_STATE.notFound,
-  NEGATIVE_RECALL_STATE.unknown,
-  NEGATIVE_RECALL_STATE.didNotHappen,
-]);
-
-/** Narrow a string read back off disk or across a tool boundary. */
-export function isNegativeRecallState(value: unknown): value is NegativeRecallState {
-  return (
-    typeof value === "string" && (NEGATIVE_RECALL_STATES as ReadonlyArray<string>).includes(value)
-  );
-}
-
-/**
- * Why no claim about the corpus could be made. Each member is a fact
- * about this vault's index, never a guess: none of them is a softer way
- * of saying `not_found`.
- */
-export const NEGATIVE_RECALL_UNKNOWN_REASON = Object.freeze({
-  /** There is no index, so nothing was searched and nothing can be attested. */
-  indexAbsent: "index-absent",
-  /**
-   * The index exists but is not current: it carries embeddings that no
-   * longer match their chunks, it has never recorded a completed run, or
-   * the grounding evidence postdates the last run. A search over it may
-   * simply not have seen the document.
-   */
-  indexStale: "index-stale",
-  /**
-   * The index does not cover every authorized note root; the uncovered
-   * roots are named in {@link CoverageReceipt.unindexed_roots}. Part of
-   * the corpus the operator authorized was never searched.
-   */
-  coverageDivergent: "coverage-divergent",
-  /**
-   * The index facts themselves could not be read, so not even the
-   * absent/stale distinction could be drawn. Deliberately NOT
-   * `index-absent` - an unreadable index is not a missing one.
-   */
-  coverageUnavailable: "coverage-unavailable",
-  /**
-   * The index recorded a completed run but stamped it with an instant no
-   * calendar can read. Deliberately NOT `index-stale`: that reason means
-   * the index is measurably behind, whereas this one means the
-   * measurement is impossible, and every comparison this module makes
-   * against the index instant is unsatisfiable while it holds.
-   */
-  indexInstantUnusable: "index-instant-unusable",
-  /**
-   * The index records an embedding model and holds fewer vectors than
-   * chunks, so that model's run did not finish and part of the corpus is
-   * reachable only by keyword while the rest is reachable both ways. No
-   * negative over a half-converted index is well-founded.
-   *
-   * Deliberately NOT raised when no model was recorded at all: running
-   * without embeddings is a supported configuration rather than an
-   * unfinished job, and refusing it would leave such a vault permanently
-   * unable to receive a `not_found`. The vector count and the signature
-   * are in the receipt and in its digest either way, so the narrower
-   * keyword-only negative is visible to whoever reads it.
-   *
-   * `staleEmbeddings` cannot report this case: a chunk with no embedding
-   * row at all has no stored vector to be stale against.
-   */
-  embeddingsIncomplete: "embeddings-incomplete",
-} as const);
-
-/** Closed union over {@link NEGATIVE_RECALL_UNKNOWN_REASON}. */
-export type NegativeRecallUnknownReason =
-  (typeof NEGATIVE_RECALL_UNKNOWN_REASON)[keyof typeof NEGATIVE_RECALL_UNKNOWN_REASON];
-
-/** Membership list for {@link NEGATIVE_RECALL_UNKNOWN_REASON}. */
-export const NEGATIVE_RECALL_UNKNOWN_REASONS: ReadonlyArray<NegativeRecallUnknownReason> =
-  Object.freeze([
-    NEGATIVE_RECALL_UNKNOWN_REASON.indexAbsent,
-    NEGATIVE_RECALL_UNKNOWN_REASON.indexStale,
-    NEGATIVE_RECALL_UNKNOWN_REASON.coverageDivergent,
-    NEGATIVE_RECALL_UNKNOWN_REASON.coverageUnavailable,
-    NEGATIVE_RECALL_UNKNOWN_REASON.indexInstantUnusable,
-    NEGATIVE_RECALL_UNKNOWN_REASON.embeddingsIncomplete,
-  ]);
-
-/** Narrow a string read back off disk or across a tool boundary. */
-export function isNegativeRecallUnknownReason(
-  value: unknown,
-): value is NegativeRecallUnknownReason {
-  return (
-    typeof value === "string" &&
-    (NEGATIVE_RECALL_UNKNOWN_REASONS as ReadonlyArray<string>).includes(value)
-  );
-}
+export {
+  type CoverageReceipt,
+  NEGATIVE_RECALL_STATE,
+  NEGATIVE_RECALL_STATES,
+  NEGATIVE_RECALL_UNKNOWN_REASON,
+  NEGATIVE_RECALL_UNKNOWN_REASONS,
+  type NegativeRecallState,
+  type NegativeRecallUnknownReason,
+  type NegativeRecallVerdict,
+  isNegativeRecallState,
+  isNegativeRecallUnknownReason,
+} from "./gate-telemetry.ts";
 
 /**
  * Which stored edge carries the non-occurrence. The values are the
@@ -327,38 +237,6 @@ export interface CoverageScope {
   readonly indexedRoots: ReadonlyArray<string>;
 }
 
-/** A digest-bound attestation of the corpus a negative was drawn from. */
-export interface CoverageReceipt {
-  /** SHA-256 over {@link COVERAGE_DIGEST_FIELDS}, lowercase hex. */
-  readonly digest: string;
-  readonly documents: number;
-  readonly chunks: number;
-  /**
-   * Stored embedding rows. Reported beside `chunks` because the two
-   * together, and only together, say how much of the index a semantic
-   * query could reach: `embeddings` below `chunks` is a keyword-only or
-   * half-embedded corpus, which supports a narrower negative.
-   */
-  readonly embeddings: number;
-  readonly index_path: string;
-  readonly schema_version: number | null;
-  readonly embedding_signature: string | null;
-  readonly last_indexed_at: string | null;
-  /**
-   * Authorized note roots the index carries AT LEAST ONE document under,
-   * sorted and deduplicated. Presence, never exhaustiveness: the index
-   * cannot know how many documents the folder holds on disk, so a root
-   * listed here is one the index reached, not one it read out. `documents`
-   * above is what a reader weighs that against.
-   */
-  readonly scope: ReadonlyArray<string>;
-  /**
-   * Authorized roots the index holds no document under at all, sorted and
-   * deduplicated - the complement of `scope` over the authorized set.
-   */
-  readonly unindexed_roots: ReadonlyArray<string>;
-}
-
 /** Stored positive evidence that something did not occur. */
 export interface RetractionEvidence {
   /** Identifier of the claim the evidence hangs off. */
@@ -368,24 +246,6 @@ export interface RetractionEvidence {
   readonly recorded_at: string;
   /** Successor id, present only for {@link RETRACTION_EVIDENCE_KIND.supersededBy}. */
   readonly replaced_by?: string;
-}
-
-/** The verdict on one negative recall. */
-export interface NegativeRecallVerdict {
-  readonly state: NegativeRecallState;
-  /**
-   * True only when the verdict rests on a receipt over an ADMISSIBLE
-   * index, in the sense the module docblock spells out - which is a
-   * statement about what the index reports about itself, never a promise
-   * that every authored note reached it. Never true alongside `unknown`.
-   */
-  readonly complete: boolean;
-  /** Present whenever a receipt could be built - absent, never null. */
-  readonly coverage?: CoverageReceipt;
-  /** Machine-independent explanation, built from identifiers and integers. */
-  readonly reason: string;
-  /** Present exactly when `state` is `unknown`. */
-  readonly unknown_reason?: NegativeRecallUnknownReason;
 }
 
 /** Everything {@link classifyNegativeRecall} needs to reach a verdict. */

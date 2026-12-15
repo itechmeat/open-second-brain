@@ -32,6 +32,8 @@ import {
   detectSemanticDocumentDedup,
 } from "../../../src/core/brain/hygiene/detectors/document-dedup.ts";
 import { hygieneFindingId } from "../../../src/core/brain/hygiene/detectors/id.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 let vault: string;
 
@@ -402,7 +404,11 @@ describe("detectSemanticDocumentDedup", () => {
       [NEAR_B]: [0.999, 0.0447, 0],
       [UNRELATED]: [0, 1, 0],
     });
-    const result = await detectSemanticDocumentDedup(vault, { provider });
+    const result = await detectSemanticDocumentDedup(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      provider,
+    });
     expect(result.method).toBe("embedding");
     expect(result.findings).toHaveLength(1);
     const finding = result.findings[0]!;
@@ -423,7 +429,11 @@ describe("detectSemanticDocumentDedup", () => {
       embed: () => Promise.reject(new Error("provider down")),
       ping: () => Promise.resolve({ ok: false as const, reason: "down" }),
     };
-    const result = await detectSemanticDocumentDedup(vault, { provider: broken });
+    const result = await detectSemanticDocumentDedup(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      provider: broken,
+    });
     expect(result.method).toBe("lexical");
     expect(result.findings).toHaveLength(1);
     expect(result.findings[0]!.evidence["method"]).toBe("lexical");
@@ -446,7 +456,11 @@ describe("detectSemanticDocumentDedup", () => {
       embed: () => Promise.reject(new Error("provider down")),
       ping: () => Promise.resolve({ ok: false as const, reason: "down" }),
     };
-    const result = await detectSemanticDocumentDedup(vault, { provider: broken });
+    const result = await detectSemanticDocumentDedup(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      provider: broken,
+    });
     expect(result.method).toBe("lexical");
     const notices = result.findings.filter(
       (f) => (f.evidence as Record<string, unknown>)["candidate_cap_reached"] === true,
@@ -455,7 +469,11 @@ describe("detectSemanticDocumentDedup", () => {
   });
 
   test("no usable provider means the lexical layer", async () => {
-    const result = await detectSemanticDocumentDedup(vault, { provider: null });
+    const result = await detectSemanticDocumentDedup(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      provider: null,
+    });
     expect(result.method).toBe("lexical");
     expect(result.findings).toHaveLength(0);
   });
@@ -473,6 +491,8 @@ describe("detectSemanticDocumentDedup", () => {
     });
 
     const result = await detectSemanticDocumentDedup(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       provider,
       readable: (rel) => rel !== hidden,
     });
@@ -498,7 +518,11 @@ describe("detectSemanticDocumentDedup", () => {
       [NEAR_B]: [1, 0, 0],
     });
 
-    const result = await detectSemanticDocumentDedup(vault, { provider });
+    const result = await detectSemanticDocumentDedup(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      provider,
+    });
 
     expect(result.method).toBe("embedding");
     expect(result.findings).toHaveLength(0);
@@ -518,7 +542,11 @@ describe("detectSemanticDocumentDedup", () => {
       ping: () => Promise.resolve({ ok: true as const, dimension: 3 }),
     };
 
-    const result = await detectSemanticDocumentDedup(vault, { provider: ragged });
+    const result = await detectSemanticDocumentDedup(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      provider: ragged,
+    });
 
     expect(result.method).toBe("lexical");
     // The fallback still finds the lexical pair - it just never calls

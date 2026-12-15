@@ -119,6 +119,8 @@ import {
 import { emitGateTelemetry, emitNegativeRecallTelemetry } from "../core/brain/gate-telemetry.ts";
 import { emitGatedTelemetry } from "../core/brain/continuity/emit.ts";
 import { recordQueryDemand, recordRecallAdequacyDemand } from "../core/brain/query-demand.ts";
+import { restrictToOwner } from "../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../core/platform-dirs.ts";
 
 /**
  * The longest `query` a recall tool accepts, advertised and enforced from
@@ -1010,6 +1012,8 @@ async function toolBrainSearch(
   const reinforce = parseReinforceArgument(args["reinforce"]);
 
   const config = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
     vault: vault,
     configPath: ctx.configPath ?? undefined,
   });
@@ -1031,6 +1035,8 @@ async function toolBrainSearch(
   const startedAtMs = Date.now();
   const searchOpts = {
     query,
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
     limit,
     semantic: semantic ?? null,
     keywordOnly,
@@ -1484,7 +1490,13 @@ async function toolBrainRecallGate(
 async function assessNegativeRecall(ctx: ServerContext): Promise<NegativeRecallVerdict> {
   const reach = contextReach(ctx);
   const verdict = await probeRetrievalCorpus(
-    () => resolveSearchConfig({ vault: ctx.vault, configPath: ctx.configPath ?? undefined }),
+    () =>
+      resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault: ctx.vault,
+        configPath: ctx.configPath ?? undefined,
+      }),
     reach,
   );
   return corpusVerdictAtReach(verdict, reach);
@@ -1548,6 +1560,8 @@ async function toolBrainRecallFeedback(
     throw new MCPError(INVALID_PARAMS, "argument 'verdict' must be 'up' or 'down'");
   }
   const config = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
     vault: ctx.vault,
     configPath: ctx.configPath ?? undefined,
   });
@@ -1710,6 +1724,8 @@ async function toolBrainEval(
   }
   const expand = coerceBoolOptional(args, "expand") ?? false;
   const config = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
     vault: ctx.vault,
     configPath: ctx.configPath ?? undefined,
   });
@@ -1826,6 +1842,8 @@ async function toolBrainFileContext(
   const minBytes = coerceIntInRange(args, "min_bytes", 0, 10_000_000);
 
   const config = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
     vault: ctx.vault,
     configPath: ctx.configPath ?? undefined,
   });
@@ -1985,6 +2003,8 @@ async function toolBrainSearchExpand(
   const sessionScope = coerceStringOptional(args, "session_scope", 128);
   const projectScope = coerceStringOptional(args, "project_scope", 128);
   const config = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
     vault: ctx.vault,
     configPath: ctx.configPath ?? undefined,
   });
@@ -2128,6 +2148,8 @@ export const SEARCH_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
 export async function buildSearchStatusBlock(ctx: ServerContext): Promise<Record<string, unknown>> {
   try {
     const config = resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       vault: ctx.vault,
       configPath: ctx.configPath ?? undefined,
     });

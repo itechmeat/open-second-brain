@@ -41,6 +41,8 @@ import {
   closingProse as preparedClosing,
   openingProse as preparedOpening,
 } from "./ask-prose.ts";
+import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 
 export { fencedLineMask } from "./ask-prose.ts";
 
@@ -48,6 +50,7 @@ export type AskVerdict = "waiting" | "complete";
 
 /** What the use is asked about. */
 export interface AskVerdictInput {
+  readonly protectToOwner: OwnerProtection;
   /** The closing prose of the agent's last answer (`closingProse`). */
   readonly closing: string;
   /** The owner's last message, or null when the transcript gave none. */
@@ -101,8 +104,12 @@ export const PULSE_ASK_DECISION_WAIT_MS = 1500;
  * the hook and for a measuring run (`scripts/pulse-ask-closings.ts`), so a
  * measured rate is the hook's. Pure.
  */
-export function askVerdictInput(answer: string, prompt: string | null): AskVerdictInput {
-  return askVerdictRequest(answer, prompt).input;
+export function askVerdictInput(
+  answer: string,
+  prompt: string | null,
+  protectToOwner: OwnerProtection,
+): AskVerdictInput {
+  return askVerdictRequest(answer, prompt, protectToOwner).input;
 }
 
 /**
@@ -113,6 +120,7 @@ export function askVerdictInput(answer: string, prompt: string | null): AskVerdi
 export function askVerdictRequest(
   answer: string,
   prompt: string | null,
+  protectToOwner: OwnerProtection,
 ): { readonly input: AskVerdictInput; readonly lastLine: string } {
   const parts = closingParts(answer, PULSE_ASK_LIMITS.answerClipChars);
   return {
@@ -120,6 +128,7 @@ export function askVerdictRequest(
       closing: parts.closing,
       prompt: openingProse(prompt),
       remainingMs: PULSE_ASK_DECISION_WAIT_MS,
+      protectToOwner,
     },
     lastLine: parts.lastLine,
   };
@@ -155,6 +164,7 @@ export async function runAskVerdict(
       () => ({ [PULSE_ASK_QUESTIONS.waitId]: PULSE_ASK_QUESTIONS.wait() }),
       {
         config: cfg,
+        protectToOwner: input.protectToOwner,
         timeoutMs: budgetMs,
         requestFloor: true,
         // The provider resolves a `$secret:NAME` key through the same vault.
@@ -202,11 +212,15 @@ export function judgeAnswer(
   answer: string,
   prompt: string | null,
   options: {
+    readonly protectToOwner: OwnerProtection;
     readonly provider?: DecisionProvider;
     readonly env?: Readonly<Record<string, string | undefined>>;
-  } = {},
+  },
 ): Promise<AskVerdict | null> {
-  return runAskVerdict(cfg, { ...askVerdictInput(answer, prompt), ...options });
+  return runAskVerdict(cfg, {
+    ...askVerdictInput(answer, prompt, options.protectToOwner),
+    ...options,
+  });
 }
 
 /** The verdict of one valid answer under the use's threshold, else null. */
@@ -228,6 +242,8 @@ function modelVerdict(
 export function askVerdictConfig(
   configPath: string | undefined,
   vault: string | null,
+  protectToOwner: OwnerProtection,
+  platformDirsEnv: PlatformDirsEnv,
   env: Readonly<Record<string, string | undefined>> | undefined,
 ): ResolvedDecisionModelConfig | null {
   try {
@@ -235,6 +251,8 @@ export function askVerdictConfig(
     return resolveDecisionModelConfig({
       config: discovered.data,
       vault,
+      protectToOwner,
+      platformDirsEnv,
       // A `$secret:NAME` key value resolves through the vault's custody
       // store; a plain key is unchanged.
       secretsVault: vault,

@@ -14,7 +14,7 @@
 
 import { readFileSync } from "node:fs";
 
-import { discoverConfig } from "../config.ts";
+import { discoverConfigAt } from "../paths/index.ts";
 import { remoteDenyVisibilityTokens } from "../graph/privacy-markers.ts";
 import { privateRegionTexts } from "../redactor.ts";
 import { parseFrontmatter } from "../vault.ts";
@@ -24,13 +24,19 @@ import {
   type ResolvedDecisionModelConfig,
 } from "./config.ts";
 import type { DecisionModelUse, DecisionProvider } from "./contract.ts";
+import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 
 /** Injection points shared by every advisory use (tests pass a fake). */
 export interface AdvisoryDecisionOptions {
+  /** Owner protection for the config resolution's custody reads. */
+  readonly protectToOwner: OwnerProtection;
+  /** Platform directories of the host, for the measured-tune mark reader. */
+  readonly platformDirsEnv: PlatformDirsEnv;
   /** A resolved config; defaults to the operator config for the vault. */
   readonly config?: ResolvedDecisionModelConfig | null;
   /** The operator config file the caller was started against. */
-  readonly configPath?: string | null;
+  readonly configPath: string;
   readonly provider?: DecisionProvider;
   readonly env?: Readonly<Record<string, string | undefined>>;
 }
@@ -45,10 +51,12 @@ export function advisoryDecisionConfig(
 ): ResolvedDecisionModelConfig | null {
   if (opts.config !== undefined) return opts.config;
   try {
-    const data = discoverConfig(opts.configPath ?? undefined).data;
+    const data = discoverConfigAt(opts.configPath).data;
     return resolveDecisionModelConfig({
       config: data,
       vault,
+      protectToOwner: opts.protectToOwner,
+      platformDirsEnv: opts.platformDirsEnv,
       ...(opts.env !== undefined ? { env: opts.env as NodeJS.ProcessEnv } : {}),
     });
   } catch {

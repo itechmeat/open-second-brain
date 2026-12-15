@@ -22,6 +22,7 @@ import {
   buildAnswerableReport,
   renderAnswerableReport,
 } from "../../../src/core/decision-model/reports/answerable.ts";
+import { REPORT_READS } from "../../helpers/report-reads.ts";
 
 let vault: string;
 beforeEach(() => {
@@ -83,7 +84,7 @@ function outcome(sampleId: string, firstPassSuccess: boolean): void {
 
 describe("answerable report", () => {
   test("an empty vault reports zeros and no rates", () => {
-    const report = buildAnswerableReport(vault);
+    const report = buildAnswerableReport(vault, {}, REPORT_READS.answerable);
     expect(report.signal.total).toBe(0);
     expect(report.confusion.total).toBe(0);
     expect(report.outcomes.disagree_poor_rate).toBeNull();
@@ -93,7 +94,7 @@ describe("answerable report", () => {
   test("counts the rerank signal by band, edges in the middle band", () => {
     for (const p of [0.1, 0.3, 0.8, 0.95]) rerankRecord(p);
     rerankRecord(null);
-    const report = buildAnswerableReport(vault);
+    const report = buildAnswerableReport(vault, {}, REPORT_READS.answerable);
     expect(report.signal).toEqual({ total: 4, bands: { low: 1, mid: 2, high: 1 } });
   });
 
@@ -105,7 +106,7 @@ describe("answerable report", () => {
     receipt("insufficient", 0.2);
     // A gate record without the annotation is not counted.
     emitGateTelemetry(vault, { host: "test", prompt: "p", retrieve: true, reason: "r" });
-    const report = buildAnswerableReport(vault);
+    const report = buildAnswerableReport(vault, {}, REPORT_READS.answerable);
     expect(report.confusion.total).toBe(5);
     expect(report.confusion.disagreements).toBe(2);
     expect(report.confusion.rows).toEqual({
@@ -123,7 +124,7 @@ describe("answerable report", () => {
     outcome(disagreeing[1]!, false);
     outcome(agreeing[0]!, true);
     outcome(agreeing[1]!, false);
-    const report = buildAnswerableReport(vault);
+    const report = buildAnswerableReport(vault, {}, REPORT_READS.answerable);
     expect(report.outcomes).toEqual({
       joined: 4,
       disagreeing: { total: 2, poor: 2 },
@@ -138,7 +139,11 @@ describe("answerable report", () => {
 
   test("since excludes older records", () => {
     gateRecord("sufficient", 0.1);
-    const report = buildAnswerableReport(vault, { since: "2999-01-01T00:00:00.000Z" });
+    const report = buildAnswerableReport(
+      vault,
+      { since: "2999-01-01T00:00:00.000Z" },
+      REPORT_READS.answerable,
+    );
     expect(report.confusion.total).toBe(0);
   });
 });

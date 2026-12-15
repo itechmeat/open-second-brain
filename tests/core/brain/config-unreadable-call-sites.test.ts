@@ -32,6 +32,8 @@ import { buildPreCompressPack } from "../../../src/core/brain/pre-compress-pack.
 import { BrainConfigError, brainConfigUnreadableReport } from "../../../src/core/brain/policy.ts";
 import { writePreference } from "../../../src/core/brain/preference.ts";
 import { BRAIN_CONFIDENCE, BRAIN_PREFERENCE_STATUS } from "../../../src/core/brain/types.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 /**
  * Parses as YAML and fails validation. The exact shape the reviewer
@@ -141,14 +143,24 @@ describe("buildPreCompressPack: an unreadable config degrades, it does not refus
 
 describe("packContext: the raise is the contract, and every caller must name it", () => {
   test("absent config: the pack is built on the documented guardrail defaults", () => {
-    expect(() => packContext(vault, { maxTokens: 500 })).not.toThrow();
+    expect(() =>
+      packContext(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 500,
+      }),
+    ).not.toThrow();
   });
 
   test("an unreadable config raises, naming the file", () => {
     breakConfig();
     let caught: unknown;
     try {
-      packContext(vault, { maxTokens: 500 });
+      packContext(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 500,
+      });
     } catch (err) {
       caught = err;
     }
@@ -165,7 +177,12 @@ describe("packContext: the raise is the contract, and every caller must name it"
   test("readAnticipatoryContext propagates the raise rather than swallowing it", () => {
     breakConfig();
     expect(() =>
-      readAnticipatoryContext(vault, { sessionId: "s1", now: new Date("2026-05-02T00:00:00Z") }),
+      readAnticipatoryContext(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        sessionId: "s1",
+        now: new Date("2026-05-02T00:00:00Z"),
+      }),
     ).toThrow(BrainConfigError);
   });
 });

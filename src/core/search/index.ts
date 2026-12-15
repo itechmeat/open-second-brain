@@ -47,6 +47,8 @@ import {
 } from "./embeddings/pricing.ts";
 import { SearchError } from "./types.ts";
 import { isSecretReferenceValue, resolveNamedSecret } from "../secret-resolver.ts";
+import { requireOwnerProtection, type OwnerProtection } from "../brain/secrets/owner-protection.ts";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 import { SecretReferenceError } from "../secret-ref.ts";
 import {
   SecretStoreKeyfileMissingError,
@@ -771,6 +773,7 @@ function resolveRegistryProvider(
   rawProvider: string | null,
   vault: string | null,
   env: NodeJS.ProcessEnv,
+  protectToOwner: OwnerProtection,
 ): ExpandedProvider | null {
   if (rawProvider === null || BUILTIN_PROVIDERS.has(rawProvider)) return null;
   try {
@@ -781,7 +784,7 @@ function resolveRegistryProvider(
       rawProvider,
       loadProviderRegistry(vault),
       env,
-      vault === null ? {} : { secretsVault: vault },
+      vault === null ? { protectToOwner } : { secretsVault: vault, protectToOwner },
     );
   } catch (err) {
     // The resolver's named refusals are ANSWERS, not expansion misses: a
@@ -811,9 +814,13 @@ function resolveRegistryProvider(
  * rerank env-key read go through, so every key inside one resolved
  * config resolves by one rule.
  */
-function resolveCredentialValue(vault: string | null, value: string | null): string | null {
+function resolveCredentialValue(
+  vault: string | null,
+  value: string | null,
+  protectToOwner: OwnerProtection,
+): string | null {
   if (value === null || !isSecretReferenceValue(value)) return value;
-  return resolveNamedSecret(vault, value.trim());
+  return resolveNamedSecret(vault, value.trim(), protectToOwner);
 }
 
 /**
@@ -855,7 +862,16 @@ export function resolveSearchConfig(opts: {
   vault: string | null;
   configPath?: string;
   overrides?: SearchConfigOverrides;
+  /**
+   * Owner protection for the custody reads credential resolution makes,
+   * supplied by host or entry code. Required: resolution refuses by
+   * name without it, before any custody read.
+   */
+  protectToOwner: OwnerProtection;
+  /** Platform directories of the host, for the decision-model mark reader. */
+  platformDirsEnv: PlatformDirsEnv;
 }): ResolvedSearchConfig {
+  requireOwnerProtection(opts.protectToOwner);
   const env = process.env;
   const config: Readonly<Record<string, string>> = opts.configPath
     ? discoverConfig(opts.configPath).data
@@ -935,7 +951,12 @@ export function resolveSearchConfig(opts: {
   // AFTER the built-ins, so it never shadows an explicitly configured
   // built-in. A registered name resolves to openai-compat fields; an
   // unknown name falls through to parseProvider's clear validation error.
-  const registryExpansion = resolveRegistryProvider(rawProvider, opts.vault, env);
+  const registryExpansion = resolveRegistryProvider(
+    rawProvider,
+    opts.vault,
+    env,
+    opts.protectToOwner,
+  );
   const provider = registryExpansion ? "openai-compat" : parseProvider(rawProvider);
   const explicitBaseUrl = envOrConfig(
     env,
@@ -952,6 +973,7 @@ export function resolveSearchConfig(opts: {
   const explicitApiKey = resolveCredentialValue(
     opts.vault,
     envOrConfig(env, config, EMBEDDING_KEY_ENV, EMBEDDING_KEY_CONFIG),
+    opts.protectToOwner,
   );
   // Explicit config/env always wins over the registry profile's fields.
   const baseUrl = explicitBaseUrl ?? registryExpansion?.baseUrl ?? null;
@@ -1149,6 +1171,7 @@ export function resolveSearchConfig(opts: {
   const rerankApiKey = resolveCredentialValue(
     opts.vault,
     rerankEnvKey !== null ? (env[rerankEnvKey] ?? null) : null,
+    opts.protectToOwner,
   );
   const rerankTopK = parseInteger(
     envOrConfig(env, config, "OPEN_SECOND_BRAIN_SEARCH_RERANK_TOP_K", "search_rerank_top_k"),
@@ -1208,7 +1231,13 @@ export function resolveSearchConfig(opts: {
   // byte-identical to rerank off (no request, no record, no warning).
   const rerankDecisionModel =
     rerankKind === "decision-model"
-      ? resolveDecisionModelConfig({ env, config, vault: opts.vault })
+      ? resolveDecisionModelConfig({
+          env,
+          config,
+          vault: opts.vault,
+          protectToOwner: opts.protectToOwner,
+          platformDirsEnv: opts.platformDirsEnv,
+        })
       : null;
   const rerankEffectiveEnabled =
     rerankDecisionModel === null
@@ -1572,6 +1601,8 @@ export function resolveSearchConfig(opts: {
 
   const base: ResolvedSearchConfig = Object.freeze({
     vault: opts.vault,
+    ownerProtection: opts.protectToOwner,
+    platformDirsEnv: opts.platformDirsEnv,
     dbPath,
     brainStore,
     ...(storeProbe.kind === "unknown" ? { brainStoreUnknown: true } : {}),

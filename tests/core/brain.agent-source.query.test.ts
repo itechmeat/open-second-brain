@@ -12,6 +12,7 @@ import { appendLogEvent } from "../../src/core/brain/log.ts";
 import { brainDirs } from "../../src/core/brain/paths.ts";
 import { writePreference } from "../../src/core/brain/preference.ts";
 import { writeSignal } from "../../src/core/brain/signal.ts";
+import { VAULT_PROVIDER_DEPS } from "../helpers/report-reads.ts";
 
 let tmp: string;
 
@@ -82,7 +83,7 @@ describe("queryAgentSources", () => {
   test("returns one agent's contributions with deterministic summary", () => {
     seedVault();
 
-    const result = queryAgentSources(tmp, { agents: ["claude"] });
+    const result = queryAgentSources(tmp, VAULT_PROVIDER_DEPS, { agents: ["claude"] });
 
     expect(result.filters.agents).toEqual(["claude"]);
     expect(result.unknown_agents).toEqual([]);
@@ -97,7 +98,7 @@ describe("queryAgentSources", () => {
   test("filters by kind, topic, free-text query, and limit", () => {
     seedVault();
 
-    const result = queryAgentSources(tmp, {
+    const result = queryAgentSources(tmp, VAULT_PROVIDER_DEPS, {
       agents: ["codex", "claude"],
       kind: "signal",
       topic: "agent-diff",
@@ -114,7 +115,7 @@ describe("queryAgentSources", () => {
   test("reports unknown agents without throwing", () => {
     seedVault();
 
-    const result = queryAgentSources(tmp, { agents: ["copilot"] });
+    const result = queryAgentSources(tmp, VAULT_PROVIDER_DEPS, { agents: ["copilot"] });
 
     expect(result.filters.agents).toEqual(["copilot"]);
     expect(result.unknown_agents).toEqual(["copilot"]);

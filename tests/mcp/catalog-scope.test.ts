@@ -6,11 +6,13 @@ import { buildToolTable, findTool } from "../../src/mcp/tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 const mkTemp = tempDirs();
 
 function ctx(): ServerContext {
   return {
+    protectToOwner: restrictToOwner,
     vault: mkTemp("o2b-catalog-"),
     configPath: null,
     repoRoot: null,

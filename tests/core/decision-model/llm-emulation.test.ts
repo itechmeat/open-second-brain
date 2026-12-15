@@ -26,6 +26,8 @@ import {
 import { REDACTION_PLACEHOLDER } from "../../../src/core/redactor.ts";
 import { startFakeSystemOne, type FakeSystemOne } from "../../helpers/fake-decision-provider.ts";
 import { createTempVault } from "../../helpers/search-fixtures.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 const KEY_VAR = "O2B_TEST_DECISION_EMULATION_KEY";
 const ENV = { [KEY_VAR]: FAKE_DECISION_KEY } as NodeJS.ProcessEnv;
@@ -85,6 +87,7 @@ const REQUEST: DecisionRequest = {
 
 function provider(): LlmEmulationDecisionProvider {
   return new LlmEmulationDecisionProvider({
+    env: process.env,
     name: "llm-emulation",
     baseUrl: `${server.url}/v1`,
     model: "fake-chat-1",
@@ -192,6 +195,7 @@ describe("llm-emulation adapter", () => {
     // about to send, so its egress scan carries it as a resolved literal.
     const quiet = fakeCredential("quiet-key-", "gamma-delta");
     const leaked = new LlmEmulationDecisionProvider({
+      env: process.env,
       name: "llm-emulation",
       baseUrl: `${server.url}/v1`,
       model: "fake-chat-1",
@@ -261,18 +265,26 @@ describe("llm-emulation adapter", () => {
 
 describe("llm-emulation config", () => {
   test("shadow is allowed; the provider is the emulation and uncalibrated", () => {
-    const cfg = resolveDecisionModelConfig({ env: ENV, config: emulationConfig(), vault: null });
+    const cfg = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      env: ENV,
+      config: emulationConfig(),
+      vault: null,
+    });
     expect(cfg.status).toBe("active");
     expect(cfg.adapter).toBe("llm-emulation");
     expect(cfg.calibrated).toBe(false);
     expect(decisionModelModeFor(cfg, "rerank")).toBe("shadow");
-    const p = makeDecisionProvider(cfg, ENV);
+    const p = makeDecisionProvider(cfg, ENV, restrictToOwner);
     expect(p).toBeInstanceOf(LlmEmulationDecisionProvider);
     expect(p!.calibrated).toBe(false);
   });
 
   test("enforce is a config error naming both keys unless explicitly allowed", () => {
     const cfg = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: ENV,
       config: emulationConfig({ decision_model_uses: "rerank:enforce" }),
       vault: null,
@@ -281,11 +293,13 @@ describe("llm-emulation config", () => {
     const error = cfg.errors.join("\n");
     expect(error).toContain("decision_model_uses");
     expect(error).toContain("decision_model_allow_uncalibrated");
-    expect(makeDecisionProvider(cfg, ENV)).toBeNull();
+    expect(makeDecisionProvider(cfg, ENV, restrictToOwner)).toBeNull();
   });
 
   test("allowed but untuned: enforce still runs as shadow", () => {
     const cfg = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: ENV,
       config: emulationConfig({
         decision_model_uses: "rerank:enforce",
@@ -300,29 +314,41 @@ describe("llm-emulation config", () => {
 
   test("never implicit: another provider never builds the emulation", () => {
     const cfg = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: ENV,
       config: { ...emulationConfig(), decision_model_provider: "compatible" },
       vault: null,
     });
-    const provider = makeDecisionProvider(cfg, ENV);
+    const provider = makeDecisionProvider(cfg, ENV, restrictToOwner);
     expect(provider).not.toBeNull();
     expect(provider).not.toBeInstanceOf(LlmEmulationDecisionProvider);
   });
 
   test("without the key variable it is off, like every other route", () => {
-    const cfg = resolveDecisionModelConfig({ env: {}, config: emulationConfig(), vault: null });
+    const cfg = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      env: {},
+      config: emulationConfig(),
+      vault: null,
+    });
     expect(cfg.status).toBe("no_key");
-    expect(makeDecisionProvider(cfg, {})).toBeNull();
+    expect(makeDecisionProvider(cfg, {}, restrictToOwner)).toBeNull();
   });
 
   test("the output price key applies only here; cost needs both prices", () => {
     const one = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: ENV,
       config: emulationConfig({ decision_model_input_price_usd_per_mtok: "1" }),
       vault: null,
     });
     expect(one.inputPriceUsdPerMtok).toBeNull();
     const both = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: ENV,
       config: emulationConfig({
         decision_model_input_price_usd_per_mtok: "1",
@@ -333,6 +359,8 @@ describe("llm-emulation config", () => {
     expect(both.inputPriceUsdPerMtok).toBe(1);
     expect(both.outputPriceUsdPerMtok).toBe(4);
     const other = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: ENV,
       config: {
         ...emulationConfig(),
@@ -362,12 +390,18 @@ describe("llm-emulation records", () => {
     usage?: Parameters<typeof chatReply>[1],
   ): Promise<Record<string, unknown>> {
     server.setReply(() => chatReply({ yes: { p: 0.9 } }, usage));
-    const cfg = resolveDecisionModelConfig({ env: ENV, config: emulationConfig(extra), vault });
+    const cfg = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      env: ENV,
+      config: emulationConfig(extra),
+      vault,
+    });
     const result = await runDecision(
       "rerank",
       () => ({ kind: "ok", state: { text: "alpha" }, candidateCount: 1, context: null }),
       () => ({ yes: REQUEST.questions["yes"]! }),
-      { config: cfg, env: ENV },
+      { protectToOwner: restrictToOwner, config: cfg, env: ENV },
     );
     expect(result.status).toBe("ok");
     const records = listDecisionModelCalls(vault);

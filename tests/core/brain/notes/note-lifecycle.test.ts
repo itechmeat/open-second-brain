@@ -51,6 +51,8 @@ import {
   readFreshenPending,
   settleFreshenPending,
 } from "../../../../src/core/search/freshen.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 
 let vault: string;
 let configHome: string;
@@ -114,6 +116,8 @@ describe("rename", () => {
     );
 
     const res = await noteLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.rename,
       path: "Projects/Old.md",
       to: "Projects/New.md",
@@ -146,6 +150,8 @@ describe("rename", () => {
     note("Projects/Ref.md", "pathed [[Projects/Old]] and suffixed [[Projects/Old.md]]\n");
 
     const res = await noteLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.rename,
       path: "Projects/Old.md",
       to: "Projects/New.md",
@@ -176,6 +182,8 @@ describe("rename", () => {
     note("Brain/reports/weekly.md", "- ref [[Projects/Old]]\n");
 
     const res = await noteLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.rename,
       path: "Projects/Old.md",
       to: "Projects/New.md",
@@ -191,6 +199,8 @@ describe("rename", () => {
     note("Projects/Ref.md", "bare [[Old]]\n");
 
     const res = await noteLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.rename,
       path: "Projects/Old.md",
       to: "Projects/New.md",
@@ -207,6 +217,8 @@ describe("rename", () => {
     note("Projects/Ref.md", "bare [[Old]] and pathed [[Projects/Old]]\n");
 
     const res = await noteLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.rename,
       path: "Projects/Old.md",
       to: "Projects/New.md",
@@ -225,6 +237,8 @@ describe("rename", () => {
     note("Projects/Old.md", "x\n");
     await expect(
       noteLifecycle(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.rename,
         path: "Projects/Old.md",
         to: "Other/Old.md",
@@ -239,6 +253,8 @@ describe("rename", () => {
     note("Projects/New.md", "occupied\n");
     await expect(
       noteLifecycle(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.rename,
         path: "Projects/Old.md",
         to: "Projects/New.md",
@@ -254,6 +270,8 @@ describe("rename", () => {
     // refused for a rename destination too, or the envelope has a hole.
     await expect(
       noteLifecycle(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.rename,
         path: "Projects/Old.md",
         to: "Brain/Sneaky.md",
@@ -262,6 +280,8 @@ describe("rename", () => {
     ).rejects.toThrow();
     await expect(
       noteLifecycle(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.rename,
         path: "Projects/Old.md",
         to: "Projects/../../escape.md",
@@ -274,6 +294,8 @@ describe("rename", () => {
   test("a missing source is a typed refusal, never a silent no-op", async () => {
     await expect(
       noteLifecycle(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.rename,
         path: "Projects/Nope.md",
         to: "Projects/New.md",
@@ -287,6 +309,8 @@ describe("rename", () => {
     note("Projects/Ref.md", "[[Projects/Old]]\n");
 
     const res = await noteLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.rename,
       path: "Projects/Old.md",
       to: "Projects/New.md",
@@ -311,6 +335,8 @@ describe("the freshness of the evidence a rename acted on", () => {
   test("names the search index as absent when the vault has never been indexed", async () => {
     note("Projects/Old.md", "x\n");
     const res = await noteLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.rename,
       path: "Projects/Old.md",
       to: "Projects/New.md",
@@ -326,6 +352,8 @@ describe("the freshness of the evidence a rename acted on", () => {
     note("Projects/Old.md", "x\n");
     note("Projects/Ref.md", "[[Projects/Old]]\n");
     const res = await noteLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.rename,
       path: "Projects/Old.md",
       to: "Projects/New.md",
@@ -339,7 +367,14 @@ describe("the freshness of the evidence a rename acted on", () => {
 async function stampIndex(at: string): Promise<void> {
   const { resolveSearchConfig } = await import("../../../../src/core/search/index.ts");
   const { LAST_INDEXED_AT_STATE_KEY, Store } = await import("../../../../src/core/search/store.ts");
-  const store = await Store.open(resolveSearchConfig({ vault }), { mode: "write" });
+  const store = await Store.open(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+    }),
+    { mode: "write" },
+  );
   store.setState(LAST_INDEXED_AT_STATE_KEY, at);
   await store.close();
 }
@@ -403,6 +438,8 @@ describe("the detached refresh an applied write claims", () => {
     const spawned: string[][] = [];
 
     const res = await noteLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       ...renameInput(true),
       refreshSpawn: (argv: string[]) => spawned.push(argv),
     });
@@ -435,6 +472,8 @@ describe("the detached refresh an applied write claims", () => {
     delete process.env[key];
     try {
       const res = await noteLifecycle(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         ...renameInput(true),
         refreshConfigPath: configPath,
       });
@@ -454,10 +493,14 @@ describe("the detached refresh an applied write claims", () => {
     const second: string[][] = [];
 
     const one = await noteLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       ...renameInput(true),
       refreshSpawn: (argv: string[]) => first.push(argv),
     });
     const two = await noteLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.rename,
       path: "Projects/New.md",
       to: "Projects/Newer.md",
@@ -483,6 +526,8 @@ describe("the detached refresh an applied write claims", () => {
     const spawned: string[][] = [];
 
     const res = await noteLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       ...renameInput(true),
       refreshSpawn: (argv: string[]) => spawned.push(argv),
     });
@@ -501,6 +546,8 @@ describe("the detached refresh an applied write claims", () => {
     const spawned: string[][] = [];
 
     const res = await noteLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       ...renameInput(false),
       refreshSpawn: (argv: string[]) => spawned.push(argv),
     });
@@ -519,6 +566,8 @@ describe("the detached refresh an applied write claims", () => {
     const spawned: string[][] = [];
 
     const res = await noteLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       ...renameInput(true),
       refreshSpawn: (argv: string[]) => spawned.push(argv),
     });
@@ -542,6 +591,8 @@ describe("the detached refresh an applied write claims", () => {
     // a child, so the claim stays held - the shape of a refresh still in
     // flight.
     await noteLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       ...renameInput(true),
       refreshSpawn: (argv: string[]) => first.push(argv),
     });
@@ -549,6 +600,8 @@ describe("the detached refresh an applied write claims", () => {
     // DURING it.
     const scanStart = Date.now();
     const two = await noteLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.rename,
       path: "Projects/New.md",
       to: "Projects/Newer.md",
@@ -561,7 +614,13 @@ describe("the detached refresh an applied write claims", () => {
     // ...but the write is no longer dropped. A durable marker beside the
     // freshen state says a write is pending since that instant.
     const { resolveSearchConfig } = await import("../../../../src/core/search/index.ts");
-    const stateDir = dirname(resolveSearchConfig({ vault }).dbPath);
+    const stateDir = dirname(
+      resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault,
+      }).dbPath,
+    );
     const marker = readFreshenPending(stateDir);
     expect(marker).not.toBeNull();
     expect(marker!.since).toBeGreaterThanOrEqual(scanStart);
@@ -587,12 +646,20 @@ describe("the detached refresh an applied write claims", () => {
     // A held claim, so anything that tried to refresh would answer
     // `claimed` - only config-off stands between this write and it.
     const { resolveSearchConfig } = await import("../../../../src/core/search/index.ts");
-    const stateDir = dirname(resolveSearchConfig({ vault }).dbPath);
+    const stateDir = dirname(
+      resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault,
+      }).dbPath,
+    );
     const { claimFreshen } = await import("../../../../src/core/search/freshen.ts");
     expect(claimFreshen(stateDir, Date.now())).toBeString();
     const spawned: string[][] = [];
 
     const res = await noteLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       ...renameInput(true),
       refreshSpawn: (argv: string[]) => spawned.push(argv),
     });
@@ -613,6 +680,8 @@ describe("the detached refresh an applied write claims", () => {
     note("Projects/Ref.md", "see [[Projects/Old]]\n");
 
     const res = await noteLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       ...renameInput(true),
       refreshSpawn: () => {
         throw new Error("no fork");
@@ -632,6 +701,8 @@ describe("the detached refresh an applied write claims", () => {
     const spawned: string[][] = [];
 
     const res = await noteLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.delete,
       path: "Projects/Gone.md",
       apply: true,
@@ -651,6 +722,8 @@ describe("move", () => {
     note("Inbox/Ref.md", "[[Inbox/Note]]\n");
 
     const res = await noteLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.move,
       path: "Inbox/Note.md",
       to: "Projects/Note.md",
@@ -671,6 +744,8 @@ describe("move", () => {
     note("Inbox/Note.md", "x\n");
     await expect(
       noteLifecycle(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.move,
         path: "Inbox/Note.md",
         to: "Inbox/Other.md",
@@ -685,6 +760,8 @@ describe("archive", () => {
     note("Projects/Done.md", "---\ntitle: Done\n---\n\nbody\n");
 
     const res = await noteLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.archive,
       path: "Projects/Done.md",
       apply: true,
@@ -698,6 +775,8 @@ describe("archive", () => {
   test("destroys nothing, and the verdict says exactly that", async () => {
     note("Projects/Done.md", "x\n");
     const res = await noteLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.archive,
       path: "Projects/Done.md",
       apply: true,
@@ -711,6 +790,8 @@ describe("archive", () => {
     note(`${NOTE_ARCHIVE_ROOT}/Projects/Done.md`, "first\n");
     await expect(
       noteLifecycle(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.archive,
         path: "Projects/Done.md",
         apply: true,
@@ -723,6 +804,8 @@ describe("archive", () => {
     note(`${NOTE_ARCHIVE_ROOT}/Projects/Done.md`, "x\n");
     await expect(
       noteLifecycle(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.archive,
         path: `${NOTE_ARCHIVE_ROOT}/Projects/Done.md`,
         apply: true,
@@ -736,6 +819,8 @@ describe("delete", () => {
     note("Projects/Gone.md", "x\n");
     await expect(
       noteLifecycle(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.delete,
         path: "Projects/Gone.md",
         apply: true,
@@ -747,6 +832,8 @@ describe("delete", () => {
   test("removes the file under an explicit confirm", async () => {
     note("Projects/Gone.md", "x\n");
     const res = await noteLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.delete,
       path: "Projects/Gone.md",
       apply: true,
@@ -760,6 +847,8 @@ describe("delete", () => {
   test("takes a recovery point AND says it does not cover the note", async () => {
     note("Projects/Gone.md", "x\n");
     const res = await noteLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.delete,
       path: "Projects/Gone.md",
       apply: true,
@@ -783,6 +872,8 @@ describe("delete", () => {
 
     await expect(
       noteLifecycle(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.delete,
         path: "Projects/Gone.md",
         apply: true,
@@ -793,6 +884,8 @@ describe("delete", () => {
     expect(existsSync(join(vault, "Projects/Gone.md"))).toBe(true);
 
     const res = await noteLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.delete,
       path: "Projects/Gone.md",
       apply: true,
@@ -806,6 +899,8 @@ describe("delete", () => {
     note("Projects/Gone.md", "x\n");
     note("Projects/A.md", "[[Projects/Gone]]\n");
     const res = await noteLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.delete,
       path: "Projects/Gone.md",
       apply: true,
@@ -819,6 +914,8 @@ describe("delete", () => {
   test("a dry run reports the blast radius and leaves the file alone", async () => {
     note("Projects/Gone.md", "x\n");
     const res = await noteLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.delete,
       path: "Projects/Gone.md",
       confirm: true,

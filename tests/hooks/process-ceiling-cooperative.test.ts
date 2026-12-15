@@ -22,6 +22,8 @@ import { brainDirs } from "../../src/core/brain/paths.ts";
 import { SafeguardTimeoutError } from "../../src/core/brain/safeguard.ts";
 import { captureSessionLifecycleEvent } from "../../src/core/brain/session-lifecycle.ts";
 import { writeSignal } from "../../src/core/brain/signal.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 const NOW = new Date("2026-06-02T10:00:00Z");
 const MARKER_PROMPT =
@@ -83,6 +85,8 @@ describe("the lifecycle capture under the cooperative ceiling", () => {
     const before = inboxCount();
     await expect(
       captureSessionLifecycleEvent(vault, markerEvent(), {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: "claude",
@@ -96,6 +100,8 @@ describe("the lifecycle capture under the cooperative ceiling", () => {
   test("under budget the capture is unchanged", async () => {
     const before = inboxCount();
     const result = await captureSessionLifecycleEvent(vault, markerEvent(), {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "claude",

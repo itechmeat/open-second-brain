@@ -25,6 +25,8 @@ import { isRouteStageName } from "../../src/core/route-scope.ts";
 import { MCPError } from "../../src/mcp/protocol.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 /**
  * Shape of a note-write id, as `noteWriteId` spells it (who-wrote-what,
@@ -43,7 +45,7 @@ beforeEach(() => {
   const configPath = join(configHome, "config.yaml");
   atomicWriteFileSync(configPath, `vault: ${vault}\nagent_name: claude\n`);
   bootstrapBrain(vault, { configPath });
-  ctx = { vault, configPath, repoRoot: null };
+  ctx = { protectToOwner: restrictToOwner, vault, configPath, repoRoot: null };
 });
 
 afterEach(() => {
@@ -57,9 +59,17 @@ const handler = tool.handler;
 /** Stamp the vault's index with an old instant: the claim's stale gate must pass. */
 async function stampIndexStale(): Promise<void> {
   const { LAST_INDEXED_AT_STATE_KEY, Store } = await import("../../src/core/search/store.ts");
-  const store = await Store.open(resolveSearchConfig({ vault, configPath: ctx.configPath! }), {
-    mode: "write",
-  });
+  const store = await Store.open(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath: ctx.configPath!,
+    }),
+    {
+      mode: "write",
+    },
+  );
   store.setState(LAST_INDEXED_AT_STATE_KEY, "2026-08-15T00:00:00.000Z");
   await store.close();
 }
@@ -542,7 +552,15 @@ describe("brain_create_note - widened near-duplicate hint", () => {
 
   async function seedIndexedEarlierPage(): Promise<void> {
     await handler(ctx, { path: "Projects/Earlier.md", frontmatter: { title: "E" }, content: BODY });
-    await indexVault(resolveSearchConfig({ vault, configPath: ctx.configPath! }), { force: true });
+    await indexVault(
+      resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault,
+        configPath: ctx.configPath!,
+      }),
+      { force: true },
+    );
   }
 
   test("with the key on, a create in another folder reports the earlier page", async () => {

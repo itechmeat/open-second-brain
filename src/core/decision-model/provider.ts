@@ -28,6 +28,7 @@ import { resolveNamedSecret } from "../secret-resolver.ts";
 import type { DecisionProvider } from "./contract.ts";
 import { resolvedProviderEntries, type ResolvedDecisionModelConfig } from "./config.ts";
 import type { ResolvedDecisionProvider } from "./config-types.ts";
+import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
 
 /**
  * The transport settings shared by every entry of a chain: the network
@@ -47,7 +48,8 @@ export interface EntryTransportSettings {
 export function makeEntryDecisionProvider(
   entry: ResolvedDecisionProvider,
   shared: EntryTransportSettings,
-  env: Readonly<Record<string, string | undefined>> = process.env,
+  env: Readonly<Record<string, string | undefined>>,
+  protectToOwner: OwnerProtection,
   secretsVault?: string | null,
 ): DecisionProvider | null {
   if (entry.baseUrl === null || entry.model === null) return null;
@@ -57,7 +59,7 @@ export function makeEntryDecisionProvider(
   // to the pre-routing factory.
   const keyValue =
     secretsVault !== undefined && secretsVault !== null && typeof raw === "string"
-      ? resolveNamedSecret(secretsVault, raw.trim())
+      ? resolveNamedSecret(secretsVault, raw.trim(), protectToOwner)
       : raw;
   const apiKey = typeof keyValue === "string" && keyValue.trim() !== "" ? keyValue.trim() : null;
   // Only a loopback server whose preset allows it runs without a key.
@@ -78,7 +80,7 @@ export function makeEntryDecisionProvider(
         // eslint-disable-next-line @typescript-eslint/no-require-imports
         const { LlmEmulationDecisionProvider } =
           require("./llm-emulation.ts") as typeof import("./llm-emulation.ts");
-        return new LlmEmulationDecisionProvider({ ...common, apiKey });
+        return new LlmEmulationDecisionProvider({ ...common, apiKey, env });
       }
       case "vercel-evaluate": {
         // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -118,7 +120,8 @@ export function makeEntryDecisionProvider(
  */
 export function makeDecisionProvider(
   cfg: ResolvedDecisionModelConfig | null | undefined,
-  env: Readonly<Record<string, string | undefined>> = process.env,
+  env: Readonly<Record<string, string | undefined>>,
+  protectToOwner: OwnerProtection,
   secretsVault?: string | null,
 ): DecisionProvider | null {
   if (cfg === null || cfg === undefined || cfg.status !== "active") return null;
@@ -129,6 +132,7 @@ export function makeDecisionProvider(
     first,
     { allowInsecureHttp: cfg.allowInsecureHttp, timeoutMs: cfg.timeoutMs },
     env,
+    protectToOwner,
     secretsVault,
   );
 }

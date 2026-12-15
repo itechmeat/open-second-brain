@@ -78,6 +78,8 @@ import { asHookPayload, readHookInput } from "./lib/stdin.ts";
 import { resolveHookTarget } from "./lib/hook-vault.ts";
 import { fitHostContextFor } from "./lib/host-context-ceiling.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
+import { restrictToOwner } from "../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../src/core/platform-dirs.ts";
 
 /** The whole lane's budget: the decision request gets the rest of it. */
 export const LANE_BUDGET_MS = 1500;
@@ -115,7 +117,11 @@ async function main(): Promise<void> {
     if (sessionId === null) return;
     const prompt = typeof payload.prompt === "string" ? payload.prompt : "";
 
-    const config = resolveSearchConfig({ vault: target.hasVault ? target.vault : null });
+    const config = resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault: target.hasVault ? target.vault : null,
+    });
     const device = readDeviceId();
     if (device === null || device === "") return;
     const agent = resolveAgentName();
@@ -268,7 +274,10 @@ async function main(): Promise<void> {
 
     const remaining = neighbourDecisionWaitMs(ceilingMs, Date.now() - startedAt);
     const decision = await runNeighbourRelevant({
+      protectToOwner: restrictToOwner,
       config: resolveDecisionModelConfig({
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         config: discoverConfig().data,
         vault: target.hasVault ? target.vault : null,
       }),

@@ -32,6 +32,8 @@ import {
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import { writeMd } from "../../helpers/search-fixtures.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 let tmp: string;
 let vault: string;
@@ -73,7 +75,7 @@ function measured(m: LinkRatchetMeasurement): number {
 
 describe("unresolved-after-the-ladder definition", () => {
   test("counts exactly the links the read-time ladder cannot resolve", async () => {
-    const m = await measureVault(vault);
+    const m = await measureVault(vault, restrictToOwner, processDirsEnv());
     expect(m.measurable).toBe(true);
     expect(measured(m)).toBe(2);
     if (m.measurable) {
@@ -84,23 +86,23 @@ describe("unresolved-after-the-ladder definition", () => {
   });
 
   test("a basename wikilink a reader resolves does not raise the count", async () => {
-    const before = await measureVault(vault);
+    const before = await measureVault(vault, restrictToOwner, processDirsEnv());
     // `notes/c.md` exists and its basename is unambiguous, so `[[c]]` is
     // a healthy edit - the exact case that made the SQL predicate fire on
     // a vault written in Obsidian-style basename links.
     writeMd(vault, "notes/d.md", "# D\n\nSee [[c]].\n");
-    const after = await measureVault(vault);
+    const after = await measureVault(vault, restrictToOwner, processDirsEnv());
     expect(measured(after)).toBe(measured(before));
   });
 
   test("an ambiguous basename stays counted - the ladder refuses to guess", async () => {
-    const before = await measureVault(vault);
+    const before = await measureVault(vault, restrictToOwner, processDirsEnv());
     // Two nested documents named `dup` make `[[dup]]` unresolvable at read
     // time, so it is broken by the same definition the reader applies.
     writeMd(vault, "one/dup.md", "# Dup one\n");
     writeMd(vault, "two/dup.md", "# Dup two\n");
     writeMd(vault, "notes/e.md", "# E\n\nSee [[dup]].\n");
-    const after = await measureVault(vault);
+    const after = await measureVault(vault, restrictToOwner, processDirsEnv());
     expect(measured(after)).toBe(measured(before) + 1);
   });
 
@@ -112,7 +114,12 @@ describe("unresolved-after-the-ladder definition", () => {
     writeMd(agree, "x.md", "# X\n\nSee [[y]], [[z.md]] and [[gone]].\n");
     writeMd(agree, "sub/y.md", "# Y\n");
     writeMd(agree, "z.md", "# Z\n");
-    const config = ratchetSearchConfig(agree, join(tmp, "agree.sqlite"));
+    const config = ratchetSearchConfig(
+      agree,
+      join(tmp, "agree.sqlite"),
+      restrictToOwner,
+      processDirsEnv(),
+    );
     await indexVault(config, { force: true });
     const store = await Store.open(config, { mode: "read" });
     try {
@@ -129,14 +136,14 @@ describe("unresolved-after-the-ladder definition", () => {
   test("a vault with no links measures zero, distinctly from unmeasurable", async () => {
     const clean = join(tmp, "clean");
     writeMd(clean, "solo.md", "# Solo\n\nno links here\n");
-    const m = await measureVault(clean);
+    const m = await measureVault(clean, restrictToOwner, processDirsEnv());
     expect(m.measurable).toBe(true);
     expect(measured(m)).toBe(0);
   });
 
   test("measuring never writes into the subject vault", async () => {
     const before = Bun.file(join(vault, "notes/a.md")).size;
-    await measureVault(vault);
+    await measureVault(vault, restrictToOwner, processDirsEnv());
     expect(Bun.file(join(vault, "notes/a.md")).size).toBe(before);
     // The index run appends a metrics record into `<vault>/Brain/metrics`
     // when it is pointed at the subject directly; the hermetic copy is
@@ -147,8 +154,8 @@ describe("unresolved-after-the-ladder definition", () => {
 
 describe("determinism", () => {
   test("two measurements over an unchanged vault produce the same count", async () => {
-    const first = await measureVault(vault);
-    const second = await measureVault(vault);
+    const first = await measureVault(vault, restrictToOwner, processDirsEnv());
+    const second = await measureVault(vault, restrictToOwner, processDirsEnv());
     expect(measured(second)).toBe(measured(first));
     expect(second).toEqual(first);
   });
@@ -157,7 +164,7 @@ describe("determinism", () => {
 describe("full-resolution precondition", () => {
   test("a count after an incremental run is unmeasurable, not clean", async () => {
     const dbPath = join(tmp, "index.sqlite");
-    const config = ratchetSearchConfig(vault, dbPath);
+    const config = ratchetSearchConfig(vault, dbPath, restrictToOwner, processDirsEnv());
     await indexVault(config, { force: true });
     expect(measured(await measureFromIndex(config))).toBe(2);
 
@@ -171,7 +178,12 @@ describe("full-resolution precondition", () => {
   });
 
   test("a missing index is unmeasurable, not clean", async () => {
-    const config = ratchetSearchConfig(vault, join(tmp, "absent.sqlite"));
+    const config = ratchetSearchConfig(
+      vault,
+      join(tmp, "absent.sqlite"),
+      restrictToOwner,
+      processDirsEnv(),
+    );
     const m = await measureFromIndex(config);
     expect(m.measurable).toBe(false);
     if (!m.measurable) expect(m.reason).toBe("index-missing");
@@ -285,7 +297,7 @@ describe("an empty subject is unmeasurable, not clean", () => {
   test("measureVault reports subject-empty rather than zero dangling", async () => {
     const dir = mkdtempSync(join(tmpdir(), "o2b-ratchet-empty-"));
     try {
-      const measurement = await measureVault(dir);
+      const measurement = await measureVault(dir, restrictToOwner, processDirsEnv());
       expect(measurement.measurable).toBe(false);
       if (!measurement.measurable) {
         expect(measurement.reason).toBe("subject-empty");
@@ -306,7 +318,7 @@ describe("an empty subject is unmeasurable, not clean", () => {
       );
       mkdirSync(join(dir, "notes"), { recursive: true });
       writeFileSync(join(dir, "notes", "a.md"), "# A\n\n[[missing]]\n", "utf8");
-      const measurement = await measureVault(dir);
+      const measurement = await measureVault(dir, restrictToOwner, processDirsEnv());
       expect(measurement.measurable).toBe(false);
       if (!measurement.measurable) {
         expect(measurement.reason).toBe("subject-empty");

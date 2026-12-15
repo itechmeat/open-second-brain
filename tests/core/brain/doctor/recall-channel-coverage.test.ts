@@ -10,6 +10,9 @@
  * stream, never the clean one.
  */
 
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -95,10 +98,20 @@ interface RunResult {
 function run(): RunResult {
   const issues: DoctorIssue[] = [];
   const uncertain: DoctorUncertainEntry[] = [];
-  recallChannelCoverageCheck.run({ vault, now: NOW, configPath } as unknown as DoctorCheckContext, {
-    issues,
-    uncertain,
-  });
+  recallChannelCoverageCheck.run(
+    {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      vault,
+      now: NOW,
+      configPath,
+    } as unknown as DoctorCheckContext,
+    {
+      issues,
+      uncertain,
+    },
+  );
   return { issues, uncertain };
 }
 

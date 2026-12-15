@@ -64,12 +64,12 @@ import {
 } from "./ledger-shards.ts";
 import {
   PREF_AUDIT_EXT,
-  PREF_AUDIT_STEM,
   prefAuditDir,
   prefAuditPath,
   prefAuditPrefDir,
   validateSlug,
 } from "./paths.ts";
+import { PREF_AUDIT_GRAMMAR } from "./attestation/store-facts.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
 import { isoSecond } from "./time.ts";
 import { PREF_AUDIT_OP, type PrefAuditOp, type PrefAuditRecord } from "./types.ts";
@@ -310,15 +310,7 @@ export function readPrefAudit(vault: string, prefId: string): ReadPrefAuditResul
 /** The `path` a warning about a store row names: the ledger it came from. */
 const PREF_AUDIT_STORE_SOURCE = `store:ledgers/${DUAL_WRITE_LEDGERS.preferenceAudit}`;
 
-/**
- * The name layout of one preference's shards INSIDE its own directory.
- * The base is the fixed stem, so the directory alone decides which
- * preference a file belongs to and no id can be mistaken for a shard.
- */
-export const PREF_AUDIT_GRAMMAR: LedgerShardGrammar = Object.freeze({
-  base: literalBase(PREF_AUDIT_STEM),
-  extensions: Object.freeze([PREF_AUDIT_EXT]),
-});
+export { PREF_AUDIT_GRAMMAR } from "./attestation/store-facts.ts";
 
 /**
  * The legacy flat layout: `<pref-id>[.<deviceId>].jsonl` beside the

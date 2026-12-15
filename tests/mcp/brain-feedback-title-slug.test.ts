@@ -28,6 +28,7 @@ import {
   rightToLeftLetters,
   wordsOutsideLatin,
 } from "../helpers/unicode-samples.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 let vault: string;
 let configHome: string;
@@ -40,7 +41,7 @@ beforeEach(() => {
   configPath = join(configHome, "config.yaml");
   atomicWriteFileSync(configPath, `vault: ${vault}\nagent_name: claude\n`);
   bootstrapBrain(vault, { configPath });
-  ctx = { vault, configPath, repoRoot: null };
+  ctx = { protectToOwner: restrictToOwner, vault, configPath, repoRoot: null };
 });
 
 afterEach(() => {

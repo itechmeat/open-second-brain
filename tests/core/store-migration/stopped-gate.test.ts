@@ -57,6 +57,8 @@ import {
   makeMigrationBench,
   type MigrationBench,
 } from "./fixtures/migration-env.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 setDefaultTimeout(60_000);
 
@@ -249,6 +251,8 @@ describe("a stopped run's gate the attempt could not open", () => {
 function failureNotice(): string {
   return (
     collectRuntimeNotices(bench.vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       configPath: bench.env["OPEN_SECOND_BRAIN_CONFIG"]!,
       env: {},
       oneTime: false,

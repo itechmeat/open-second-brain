@@ -52,6 +52,9 @@ import { coerceStr, unknownOperationError } from "../coerce.ts";
 import { lanePath, laneVault } from "./lane-vault.ts";
 import { runDoctor } from "../../core/brain/doctor.ts";
 import { callerEnv } from "../../core/runtime/connection-context.ts";
+import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../core/search/attestation-index-stamp.ts";
 
 function toolBrainIntention(
   ctx: ServerContext,
@@ -235,6 +238,9 @@ function toolBrainTrigger(
           env: callerEnv(),
           ...options,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
         }),
       ...(readable !== undefined ? { readable } : {}),
     });

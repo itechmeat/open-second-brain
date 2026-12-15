@@ -45,6 +45,7 @@ import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { listMetrics } from "../../src/core/brain/metrics.ts";
 import { brainPageTexts } from "../helpers/brain-pages.ts";
 import { readRpcErrorCode } from "../helpers/tool-error-envelope.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 const SUMMARY = "Release notes of the capacity widget.";
 
@@ -279,6 +280,7 @@ describe("the admission refusal at the caller's reach", () => {
     // No `reach` field on a hand-built context: nobody established who was
     // asking, so the tool answers at the narrowest reach (fail closed).
     const ctx: ServerContext = {
+      protectToOwner: restrictToOwner,
       vault: f.vault,
       configPath: f.configPath,
       repoRoot: null,

@@ -60,6 +60,7 @@ import { buildCandidateState, clip, mayLeaveMachine } from "../../decision-model
 import type { BrainSearchResult } from "../search-result.ts";
 import type { ResolvedRerankConfig } from "../types.ts";
 import type { RerankProvider } from "./contract.ts";
+import type { OwnerProtection } from "../../brain/secrets/owner-protection.ts";
 
 /** Stands in for a private or unresolvable page in accounting records. */
 const WITHHELD_PATH = "(withheld)";
@@ -90,6 +91,7 @@ interface RerankAnswers {
 }
 
 export interface DecisionModelRerankProviderOptions {
+  readonly protectToOwner: OwnerProtection;
   /** Visibility tokens per document, aligned with `rerank`'s `documents`. */
   readonly visibility: ReadonlyArray<ReadonlyArray<string> | null>;
   /**
@@ -234,6 +236,7 @@ export class DecisionModelRerankProvider implements RerankProvider {
       },
       {
         config: this.cfg,
+        protectToOwner: this.opts.protectToOwner,
         ...(this.cfg.vault !== null ? { secretsVault: this.cfg.vault } : {}),
         ...(this.opts.provider !== undefined ? { provider: this.opts.provider } : {}),
         ...(this.opts.env !== undefined ? { env: this.opts.env } : {}),
@@ -313,6 +316,7 @@ export class DecisionModelRerankProvider implements RerankProvider {
 }
 
 export interface ApplyDecisionModelRerankOptions {
+  readonly protectToOwner: OwnerProtection;
   /** Visibility tokens for a result path, or null when unresolvable. */
   readonly resolveVisibility?: (path: string) => ReadonlyArray<string> | null;
   readonly provider?: DecisionProvider;
@@ -383,7 +387,7 @@ export async function applyDecisionModelRerank(
   results: ReadonlyArray<BrainSearchResult>,
   query: string,
   config: ResolvedRerankConfig,
-  opts: ApplyDecisionModelRerankOptions = {},
+  opts: ApplyDecisionModelRerankOptions,
 ): Promise<ReadonlyArray<BrainSearchResult>> {
   const cfg = config.decisionModel;
   if (cfg === undefined || results.length === 0) return results;
@@ -397,6 +401,7 @@ export async function applyDecisionModelRerank(
     mayLeaveMachine(visibility[i] ?? null) ? (opts.resolvePrivateRegions?.(r.path) ?? null) : null,
   );
   const provider = new DecisionModelRerankProvider(cfg, {
+    protectToOwner: opts.protectToOwner,
     visibility,
     privateRegions,
     paths: head.map((r) => r.path),

@@ -26,6 +26,9 @@ import { tokenStorePath } from "../../../../src/core/brain/secrets/store.ts";
 import type { DoctorIssue } from "../../../../src/core/brain/types.ts";
 import { plantAgentToken } from "../../../helpers/mcp-tokens.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
 
 let vault: string;
 
@@ -41,6 +44,9 @@ afterEach(() => {
 
 function findings(): ReadonlyArray<DoctorIssue> {
   const report = runDoctor(vault, {
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    readIndexStamp: attestationIndexStamp,
     configPath: defaultConfigPath(),
     env: process.env,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -63,7 +69,7 @@ describe("the doctor's row for tokens under a placeholder agent name", () => {
     const found = findings();
     expect(found).toHaveLength(1);
     expect(found[0]!.severity).toBe("warning");
-    expect(found[0]!.path).toBe(tokenStorePath(vault));
+    expect(found[0]!.path).toBe(tokenStorePath(vault, restrictToOwner));
     const message = found[0]!.message;
     expect(message).toContain("mcp_token_codex");
     expect(message).toContain('"codex"');
@@ -85,8 +91,17 @@ describe("the row on a machine whose brain is the store", () => {
     const configPath = join(configDir, "config.yaml");
     // The device copy of the token map, the one a switched machine serves.
     plantAgentToken(vault, "mcp_token_codex", "codex");
-    copyFileSync(tokenStorePath(vault), deviceTokenStorePath(configPath));
-    const report = runStoreSideDoctor({ configPath, env: process.env }, null);
+    copyFileSync(tokenStorePath(vault, restrictToOwner), deviceTokenStorePath(configPath));
+    const report = runStoreSideDoctor(
+      {
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        protectToOwner: restrictToOwner,
+        configPath,
+        env: process.env,
+      },
+      null,
+    );
     const found = [...report.warnings, ...report.errors].filter(
       (issue) => issue.code === MCP_TOKEN_PLACEHOLDER_AGENT_CODE,
     );

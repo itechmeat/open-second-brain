@@ -22,6 +22,8 @@
 import { spawnSync } from "node:child_process";
 import { resolve, win32 } from "node:path";
 
+import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
+
 /** How long `icacls` or `whoami` may take before the protection is reported as failed. */
 const TOOL_TIMEOUT_MS = 10_000;
 
@@ -113,7 +115,7 @@ const restricted = new Set<string>();
  * restored vault carries whatever ACL it inherited at its new place. Each
  * path is set once per process; a failure is retried on the next call.
  */
-export function restrictToOwner(
+function restrictPathToOwner(
   path: string,
   kind: "file" | "directory",
   platform: NodeJS.Platform = process.platform,
@@ -163,3 +165,9 @@ export function restrictToOwner(
   );
   return false;
 }
+
+/**
+ * {@link restrictPathToOwner} as the custody files take it: the only
+ * value of the branded `OwnerProtection` type.
+ */
+export const restrictToOwner = restrictPathToOwner as OwnerProtection;

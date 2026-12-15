@@ -26,6 +26,8 @@ import {
   type SystemOneRequestLog,
 } from "../../helpers/fake-decision-provider.ts";
 import { createTempVault, writeMd } from "../../helpers/search-fixtures.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 const KEY_VAR = "O2B_TEST_DECISION_ADAPTERS_KEY";
 
@@ -71,7 +73,13 @@ function resolve(entries: Record<string, string>): ResolvedSearchConfig {
       .map(([k, v]) => `${k}: "${v}"`)
       .join("\n") + "\n",
   );
-  return resolveSearchConfig({ vault, configPath: path, overrides: { dbPath } });
+  return resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault,
+    configPath: path,
+    overrides: { dbPath },
+  });
 }
 
 const RERANK = { search_rerank_enabled: "true", search_rerank_kind: "decision-model" };

@@ -22,6 +22,8 @@ import {
   type ServerContext,
   type ToolDefinition,
 } from "../tool-contract.ts";
+import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../core/platform-dirs.ts";
 
 async function toolBrainChanges(
   ctx: ServerContext,
@@ -31,6 +33,8 @@ async function toolBrainChanges(
   const limit = coerceInt(args, "limit", CHANGES_DEFAULT_LIMIT, 1, CHANGES_MAX_LIMIT);
   try {
     const view = await buildBrainChanges({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       vault: contextVault(ctx),
       reach: contextReach(ctx),
       ...(ctx.configPath ? { configPath: ctx.configPath } : {}),

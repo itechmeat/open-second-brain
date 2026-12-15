@@ -24,6 +24,7 @@ import {
 } from "../../../src/core/search/rerank/failure.ts";
 import { SearchError } from "../../../src/core/search/types.ts";
 import type { BrainSearchResult, ResolvedRerankConfig } from "../../../src/core/search/types.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 
 function result(id: number, content: string): BrainSearchResult {
   return Object.freeze({
@@ -69,7 +70,9 @@ function stubProvider(scoresByContent: (content: string, i: number) => number): 
 describe("applyCrossEncoderRerank", () => {
   test("disabled (default) returns the exact input reference unchanged", async () => {
     const input = Object.freeze([result(1, "a"), result(2, "b"), result(3, "c")]);
-    const out = await applyCrossEncoderRerank(input, "q", BASE);
+    const out = await applyCrossEncoderRerank(input, "q", BASE, {
+      protectToOwner: restrictToOwner,
+    });
     // Same reference: no allocation, byte-identical ordering.
     expect(out).toBe(input);
   });
@@ -78,7 +81,10 @@ describe("applyCrossEncoderRerank", () => {
     const cfg = Object.freeze({ ...BASE, enabled: true });
     let thrown: unknown;
     try {
-      await applyCrossEncoderRerank([result(1, "a")], "q", cfg, { env: {} });
+      await applyCrossEncoderRerank([result(1, "a")], "q", cfg, {
+        protectToOwner: restrictToOwner,
+        env: {},
+      });
     } catch (e) {
       thrown = e;
     }
@@ -100,7 +106,10 @@ describe("applyCrossEncoderRerank", () => {
     const provider = stubProvider((content) =>
       content === "third" ? 0.99 : content === "first" ? 0.5 : 0.1,
     );
-    const out = await applyCrossEncoderRerank(input, "q", cfg, { provider });
+    const out = await applyCrossEncoderRerank(input, "q", cfg, {
+      protectToOwner: restrictToOwner,
+      provider,
+    });
     expect(out.map((r) => r.documentId)).toEqual([3, 1, 2]);
     // Every reranked hit gains the explainability reason.
     expect(out[0]!.reasons.some((r) => r.startsWith("cross_encoder: "))).toBe(true);
@@ -127,6 +136,7 @@ describe("applyCrossEncoderRerank", () => {
     };
     const events: RerankTelemetryEvent[] = [];
     const out = await applyCrossEncoderRerank(input, "q", cfg, {
+      protectToOwner: restrictToOwner,
       provider,
       onTelemetry: (e) => events.push(e),
     });
@@ -154,7 +164,10 @@ describe("applyCrossEncoderRerank", () => {
     const provider = stubProvider((content) =>
       content === "a" ? 0.1 : content === "b" ? 0.4 : 0.9,
     );
-    const out = await applyCrossEncoderRerank(input, "q", cfg, { provider });
+    const out = await applyCrossEncoderRerank(input, "q", cfg, {
+      protectToOwner: restrictToOwner,
+      provider,
+    });
     // qualifying sorted desc: [3, 2], then below-floor in original order: [1].
     expect(out.map((r) => r.documentId)).toEqual([3, 2, 1]);
   });
@@ -179,7 +192,10 @@ describe("applyCrossEncoderRerank", () => {
         return documents.map((_d, i) => (i === 0 ? 0.1 : 0.9));
       },
     };
-    const out = await applyCrossEncoderRerank(input, "q", cfg, { provider });
+    const out = await applyCrossEncoderRerank(input, "q", cfg, {
+      protectToOwner: restrictToOwner,
+      provider,
+    });
     expect(seenDocs[0]).toEqual(["a", "b"]); // only top-K handed to the model
     expect(out.map((r) => r.documentId)).toEqual([2, 1, 3, 4]);
     // Tail entries are untouched (no cross_encoder reason).
@@ -194,7 +210,10 @@ describe("applyCrossEncoderRerank", () => {
       model: "rerank-1",
       apiKey: "k",
     });
-    const out = await applyCrossEncoderRerank([], "q", cfg, { provider: stubProvider(() => 1) });
+    const out = await applyCrossEncoderRerank([], "q", cfg, {
+      protectToOwner: restrictToOwner,
+      provider: stubProvider(() => 1),
+    });
     expect(out).toEqual([]);
   });
 });

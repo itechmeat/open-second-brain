@@ -11,6 +11,7 @@ import { lintConsolidate } from "../../../core/brain/lint-consolidate.ts";
 import { computeTokenFootprint } from "../../../core/brain/token-footprint.ts";
 import { scoreActions, type ActionInputs } from "../../../core/brain/maintenance/action-scorer.ts";
 import { brainVerbContext, fail, okJson, parse } from "../helpers.ts";
+import { storePagesIn } from "../../../core/brain/memory-pages.ts";
 
 export async function cmdBrainActions(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {
@@ -31,7 +32,7 @@ export async function cmdBrainActions(argv: string[]): Promise<number> {
 
   const dedup = findDuplicateCandidates(vault);
   const lint = lintConsolidate(vault, { apply: false });
-  const footprint = computeTokenFootprint(vault);
+  const footprint = computeTokenFootprint(vault, { storePagesIn });
 
   const inputs: ActionInputs = {
     dedupCandidates: dedup.candidates.map((c) => ({

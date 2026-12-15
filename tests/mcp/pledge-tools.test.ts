@@ -27,6 +27,7 @@ import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { INVALID_PARAMS, INTERNAL_ERROR, MCPError } from "../../src/mcp/protocol.ts";
 import { PLEDGE_TOOLS } from "../../src/mcp/brain/pledge-tools.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 const SOURCE_REL = "notes/team-meeting.md";
 // Frontmatter included: the reach case reserves this page by inserting a
@@ -64,7 +65,13 @@ beforeEach(() => {
   mkdirSync(join(vault, "notes"), { recursive: true });
   writeFileSync(join(vault, SOURCE_REL), SOURCE_TEXT, "utf8");
   // The operator's own shell; the reach cases build their own contexts.
-  ctx = { vault, configPath: null, repoRoot: null, reach: TRANSPORT_REACH.local };
+  ctx = {
+    protectToOwner: restrictToOwner,
+    vault,
+    configPath: null,
+    repoRoot: null,
+    reach: TRANSPORT_REACH.local,
+  };
 });
 
 afterEach(() => {
@@ -296,7 +303,12 @@ test("brain_pledge add refuses a counterparty that is not a canonical entity at 
   expect(overCap.message).toContain(`at most ${MAX_INTAKE_COUNTERPARTIES}`);
 
   // A withheld entity page is not a canonical counterparty at remote reach.
-  const remote: ServerContext = { vault, configPath: null, repoRoot: null };
+  const remote: ServerContext = {
+    protectToOwner: restrictToOwner,
+    vault,
+    configPath: null,
+    repoRoot: null,
+  };
   reserve(ada.path);
   const withheld = await mcpFailure(addWith([ada.id], remote));
   expect(withheld.code).toBe(INVALID_PARAMS);
@@ -306,6 +318,7 @@ test("brain_pledge add refuses a counterparty that is not a canonical entity at 
 
   // The positive control: the canonical, readable entity id is stored.
   const local: ServerContext = {
+    protectToOwner: restrictToOwner,
     vault,
     configPath: null,
     repoRoot: null,
@@ -388,7 +401,12 @@ test("brain_pledge list honors the overdue filter", async () => {
 });
 
 test("brain_pledge honors the readable predicate at remote reach", async () => {
-  const remote: ServerContext = { vault, configPath: null, repoRoot: null };
+  const remote: ServerContext = {
+    protectToOwner: restrictToOwner,
+    vault,
+    configPath: null,
+    repoRoot: null,
+  };
   const pledge = tool("brain_pledge");
   await pledge.handler(ctx, {
     operation: "add",
@@ -554,7 +572,12 @@ test("brain_intake_pledges refuses a malformed item before any write", async () 
 });
 
 test("brain_intake_pledges refuses the whole intake when the source page is withheld", async () => {
-  const remote: ServerContext = { vault, configPath: null, repoRoot: null };
+  const remote: ServerContext = {
+    protectToOwner: restrictToOwner,
+    vault,
+    configPath: null,
+    repoRoot: null,
+  };
   const intake = tool("brain_intake_pledges");
   reserve(join(vault, SOURCE_REL));
   const failure = await mcpFailure(async () =>

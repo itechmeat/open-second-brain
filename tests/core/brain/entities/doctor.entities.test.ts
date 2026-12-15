@@ -22,6 +22,9 @@ import {
   __clearEntityLexiconCache,
 } from "../../../../src/core/brain/entities/lexicon.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
 
 let vault: string;
 let configHome: string;
@@ -78,6 +81,9 @@ describe("doctor entity-label-malformed - lexicon reasons (recall-quality A3)", 
     writeEntityNode("people", "ent-people-junk", "The Of And");
     seedLexicon("the of and the Of and.");
     const doctor = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -95,6 +101,9 @@ describe("doctor entity-label-malformed - lexicon reasons (recall-quality A3)", 
     writeEntityNode("projects", "ent-projects-junk", "MEETING NOTES");
     seedLexicon("Atlas kept the weekly meeting notes about the setup.");
     const doctor = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -109,6 +118,9 @@ describe("doctor entity-label-malformed - lexicon reasons (recall-quality A3)", 
     writeEntityNode("people", "ent-people-ada", "Ada");
     seedLexicon("the of and the Of and. Ada kept the setup.");
     const doctor = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

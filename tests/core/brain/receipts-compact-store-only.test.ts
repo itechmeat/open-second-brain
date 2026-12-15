@@ -16,6 +16,9 @@ import { RECEIPT_LEDGER_FAMILY } from "../../../src/core/brain/receipts/types.ts
 import { digestVaultTree } from "../../helpers/vault-digest.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { switchDevice } from "./store-only/fixtures.ts";
+import { refuseDocumentDeny } from "../../../src/core/brain/write-disposition.ts";
+import { withDestructiveSnapshot } from "../../../src/core/brain/snapshot-gate.ts";
+import { resolveAgentName } from "../../../src/core/config.ts";
 
 const NOW = new Date("2026-09-25T00:00:00Z");
 
@@ -53,6 +56,9 @@ afterEach(() => env.cleanup());
 
 function compact(dryRun: boolean) {
   return compactReceiptLedgers(env.vault, {
+    resolveAgent: () => resolveAgentName(),
+    refuseDocumentDeny,
+    withDestructiveSnapshot,
     shards: [{ family: RECEIPT_LEDGER_FAMILY.continuity, name: shard }],
     now: NOW,
     dryRun,

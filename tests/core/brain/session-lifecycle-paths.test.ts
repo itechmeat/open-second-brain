@@ -28,6 +28,8 @@ import { readLedgerRows } from "../../../src/core/store/read/ledger-rows.ts";
 import { dropPrivateIdentity, handle } from "../board/fixtures/html-publish.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { switchDevice } from "./store-only/fixtures.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 let env: StoreEnv | undefined;
 
@@ -66,6 +68,8 @@ describe("the transcript path a hook was handed (session-log-profiles D5)", () =
   test("an event with a session id and an absolute transcript path writes the entry, stamped at the event", async () => {
     const { e, home } = switchedEnv("o2b-lifecycle-paths-");
     const result = await captureSessionLifecycleEvent(e.vault, handed("s", S), {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -81,6 +85,8 @@ describe("the transcript path a hook was handed (session-log-profiles D5)", () =
   test("the same path an hour later writes nothing; a second absolute path replaces it", async () => {
     const { e, storeId, home } = switchedEnv("o2b-lifecycle-paths-hour-");
     await captureSessionLifecycleEvent(e.vault, handed("s", S), {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -89,6 +95,8 @@ describe("the transcript path a hook was handed (session-log-profiles D5)", () =
     const file = sessionPathsPath(storeId);
     const before = readFileSync(file);
     await captureSessionLifecycleEvent(e.vault, handed("s", S), {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -97,6 +105,8 @@ describe("the transcript path a hook was handed (session-log-profiles D5)", () =
     expect(readFileSync(file)).toEqual(before);
     const other = "/srv/claude/projects/p/s-2.jsonl";
     await captureSessionLifecycleEvent(e.vault, handed("s", other), {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -112,12 +122,16 @@ describe("the transcript path a hook was handed (session-log-profiles D5)", () =
     const { e, storeId } = switchedEnv("o2b-lifecycle-paths-none-");
     const plain = { ...handed("rel", "projects/p/rel.jsonl") };
     await captureSessionLifecycleEvent(e.vault, plain, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
       now: NOW,
     });
     await captureSessionLifecycleEvent(e.vault, handed("dry", S), {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -128,6 +142,8 @@ describe("the transcript path a hook was handed (session-log-profiles D5)", () =
     env!.cleanup();
     const shared = (env = makeStoreEnv("o2b-lifecycle-paths-shared-", { partitions: ["shared"] }));
     const result = await captureSessionLifecycleEvent(shared.vault, handed("shared", S), {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -166,6 +182,8 @@ describe("the transcript path a hook was handed (session-log-profiles D5)", () =
     );
     try {
       await captureSessionLifecycleEvent(e.vault, handed("s", S), {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: "tester",
@@ -185,6 +203,8 @@ describe("the transcript path a hook was handed (session-log-profiles D5)", () =
     process.env["OPEN_SECOND_BRAIN_DREAM_RUN"] = "1";
     try {
       const result = await captureSessionLifecycleEvent(e.vault, handed("dream", S), {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: "tester",
@@ -202,6 +222,8 @@ describe("the transcript path a hook was handed (session-log-profiles D5)", () =
     const { e, storeId } = switchedEnv("o2b-lifecycle-paths-lost-");
     dropPrivateIdentity(e.storeRoot);
     const result = await captureSessionLifecycleEvent(e.vault, handed("lost", S), {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -230,6 +252,8 @@ describe("the transcript path index under its lock (review round 1, findings 3 a
     });
     try {
       const result = await captureSessionLifecycleEvent(e.vault, handed("s", S), {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: "tester",
@@ -256,6 +280,8 @@ describe("the transcript path index under its lock (review round 1, findings 3 a
     try {
       started = Date.now();
       const result = await captureSessionLifecycleEvent(e.vault, handed("s", S), {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: "tester",
@@ -269,6 +295,8 @@ describe("the transcript path index under its lock (review round 1, findings 3 a
     // Skipped, not waited for: well under the hook's host timeout.
     expect(Date.now() - started).toBeLessThan(2_000);
     await captureSessionLifecycleEvent(e.vault, handed("s", S), {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",

@@ -18,6 +18,7 @@ import { humanContext, ok } from "./fixtures/actions.ts";
 import { dreamEnv, onDay, type DreamEnv } from "./fixtures/dream.ts";
 import { card, writeSource } from "./fixtures/projection.ts";
 import { runBoardAction } from "../../../src/core/board/actions.ts";
+import { storePagesIn } from "../../../src/core/brain/memory-pages.ts";
 
 let env: DreamEnv | undefined;
 afterEach(() => {
@@ -67,7 +68,7 @@ describe("the quiet question on a card deferred until a condition", () => {
 
   test("the full digest and the morning brief name keep and bring back for the deferred card, keep, defer and close for the other", () => {
     const { d, todo, deferred } = quietPair("o2b-quiet-deferred-texts-");
-    const digest = renderDigest(d.e.vault, { format: "markdown" }).content;
+    const digest = renderDigest(d.e.vault, { storePagesIn, format: "markdown" }).content;
     const brief = buildMorningBrief(d.e.vault, {
       now: new Date(),
       topK: 10,

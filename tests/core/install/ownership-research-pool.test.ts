@@ -31,6 +31,8 @@ import {
 } from "../../../src/core/brain/secrets/store.ts";
 import { measureDataOwnership } from "../../../src/core/install/ownership-measure.ts";
 import { OUTBOUND_SERVICE, OUTBOUND_STATE } from "../../../src/core/install/ownership.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 /** The env keys this test touches, saved and restored around each test. */
 const TOUCHED_ENV_KEYS = ["TAVILY_API_KEY", "BRAVE_API_KEY", "research-key"];
@@ -66,7 +68,13 @@ afterEach(() => {
 });
 
 function measured() {
-  return measureDataOwnership({ vault: tempVault, configPath, adapterTargets: ["cursor"] });
+  return measureDataOwnership({
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+    vault: tempVault,
+    configPath,
+    adapterTargets: ["cursor"],
+  });
 }
 
 function researchRow() {
@@ -116,12 +124,16 @@ describe("the research measurement never decrypts (PR #248 review M11)", () => {
   /** A custody store holding the research key, plus the reference env. */
   function storeKeyAndReference(): void {
     mkdirSync(join(tempVault, "Brain"), { recursive: true });
-    setSecret(tempVault, {
-      name: "research-key",
-      value: FAKE_RESEARCH_KEY,
-      agent: "tester",
-      now: NOW,
-    });
+    setSecret(
+      tempVault,
+      {
+        name: "research-key",
+        value: FAKE_RESEARCH_KEY,
+        agent: "tester",
+        now: NOW,
+      },
+      restrictToOwner,
+    );
     process.env["TAVILY_API_KEY"] = REFERENCE;
   }
 
@@ -135,8 +147,13 @@ describe("the research measurement never decrypts (PR #248 review M11)", () => {
     // Wrap the keyfile under the passphrase, then drop the held key: the
     // state after `secret unlock` followed by a process restart. The
     // measurement used to decrypt here and abort with the locked refusal.
-    unlockSecretKeyfile(tempVault, VAULT_PASSPHRASE, { agent: "tester", now: NOW });
-    lockSecretKeyfile(tempVault, { agent: "tester", now: NOW });
+    unlockSecretKeyfile(
+      tempVault,
+      VAULT_PASSPHRASE,
+      { agent: "tester", now: NOW },
+      restrictToOwner,
+    );
+    lockSecretKeyfile(tempVault, { agent: "tester", now: NOW }, restrictToOwner);
     const row = researchRow();
     expect(row.state).toBe(OUTBOUND_STATE.unchecked);
     expect(row.reason ?? "").toContain("locked");

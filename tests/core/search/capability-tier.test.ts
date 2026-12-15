@@ -54,6 +54,8 @@ import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtu
 import { startFakeHttp, type FakeHttp } from "../../helpers/fake-http.ts";
 import { sqliteVecLoadable } from "../../helpers/sqlite-vec.ts";
 import { FAKE_PROVIDER_KEY } from "../../helpers/fake-credentials.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 /** An endpoint nothing listens on; used where no call may be made. */
 const REFUSED_ENDPOINT = "http://127.0.0.1:9";
@@ -256,7 +258,12 @@ describe("the four sites agree with the resolver", () => {
       ];
       for (const c of cases) {
         writeFileSync(configPath, `vault: "${tmp}"\n${c.body}`);
-        const verdict = await probeEmbeddingProvider({ vault: tmp, config: configPath });
+        const verdict = await probeEmbeddingProvider({
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          vault: tmp,
+          config: configPath,
+        });
         const blocked = c.tier !== SEMANTIC_CAPABILITY_TIER.configured;
         expect(`${c.tier}: ${verdict.status === "skipped"}`).toBe(`${c.tier}: ${blocked}`);
       }
@@ -404,7 +411,11 @@ describe("the capability predicate replaces the name sentinel", () => {
       writePref("b", "doc-tone", "Do not use exclamation marks in documentation");
 
       const provider = new SentinelNamedProvider();
-      const result = await detectSemanticDedup(prefVault, { provider });
+      const result = await detectSemanticDedup(prefVault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        provider,
+      });
       // Under the old `provider.name === "null"` sentinel this provider
       // passed the guard, embedded both principles, and the report read
       // `embedding`.

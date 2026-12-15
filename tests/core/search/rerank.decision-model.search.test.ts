@@ -32,6 +32,8 @@ import {
 import { createTempVault, writeMd } from "../../helpers/search-fixtures.ts";
 import { parseStructuredRecallQueryDocument } from "../../../src/core/search/structured-query.ts";
 import { RETRIEVAL_DEGRADATION } from "../../../src/core/search/retrieval-trail.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 const KEY_VAR = "O2B_TEST_DECISION_RERANK_KEY";
 
@@ -88,7 +90,13 @@ function configFile(entries: Record<string, string>): string {
 }
 
 function resolve(entries: Record<string, string>): ResolvedSearchConfig {
-  return resolveSearchConfig({ vault, configPath: configFile(entries), overrides: { dbPath } });
+  return resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault,
+    configPath: configFile(entries),
+    overrides: { dbPath },
+  });
 }
 
 const RERANK = { search_rerank_enabled: "true", search_rerank_kind: "decision-model" };
@@ -329,7 +337,12 @@ describe("decision-model rerank: privacy, cache and hook surfaces", () => {
     // A provider that never answers would cost the hook its whole budget.
     server.setReply(() => ({ hang: true }));
     const started = Date.now();
-    const found = await defaultRecallRetriever(configFile(entries), vault)("fox");
+    const found = await defaultRecallRetriever(
+      configFile(entries),
+      vault,
+      restrictToOwner,
+      processDirsEnv(),
+    )("fox");
     expect(Date.now() - started).toBeLessThan(2500);
     expect(found.candidates.length).toBeGreaterThan(0);
     expect(server.requests).toHaveLength(0);

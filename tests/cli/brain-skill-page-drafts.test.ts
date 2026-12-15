@@ -22,6 +22,7 @@ import { buildToolTable, findTool } from "../../src/mcp/tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -156,7 +157,7 @@ test("page-draft without a payload is a usage error", async () => {
 });
 
 test("the MCP tool plans, drafts, and accepts into the configured skills root", async () => {
-  const ctx: ServerContext = { vault, configPath, repoRoot: null };
+  const ctx: ServerContext = { protectToOwner: restrictToOwner, vault, configPath, repoRoot: null };
   const tool = findTool(buildToolTable("full"), "brain_skill_proposals");
 
   const planned = (await tool.handler(ctx, { operation: "page_candidates" })) as {

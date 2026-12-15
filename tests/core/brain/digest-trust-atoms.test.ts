@@ -13,6 +13,7 @@ import { join } from "node:path";
 import type { DigestJson } from "../../../src/core/brain/digest.ts";
 import { renderDigest } from "../../../src/core/brain/digest.ts";
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { storePagesIn } from "../../../src/core/brain/memory-pages.ts";
 
 let vault: string;
 
@@ -27,7 +28,7 @@ afterEach(() => {
 
 describe("DigestJson trust-layer atoms", () => {
   test("clean vault: trust_verdict absent, counts zero", () => {
-    const result = renderDigest(vault, { format: "json" });
+    const result = renderDigest(vault, { storePagesIn, format: "json" });
     const payload = JSON.parse(result.content) as DigestJson;
     expect(payload.trust_verdict).toBeUndefined();
     expect(payload.uncertain_count).toBe(0);
@@ -35,7 +36,7 @@ describe("DigestJson trust-layer atoms", () => {
   });
 
   test("markdown digest still renders without trust fields", () => {
-    const result = renderDigest(vault, { format: "markdown" });
+    const result = renderDigest(vault, { storePagesIn, format: "markdown" });
     expect(typeof result.content).toBe("string");
     // No `## Trust` section appears when no trust input was provided.
     expect(result.content).not.toContain("## Trust");

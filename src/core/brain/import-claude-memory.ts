@@ -2,6 +2,9 @@ import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
 import { existingPreferencePageText, writePreferencePageText } from "./preference-page-write.ts";
+import { mergePreservingEvidence } from "../paths/index.ts";
+
+export { mergePreservingEvidence } from "../paths/index.ts";
 import { preferencesStoreOnly } from "./preference-store.ts";
 
 import { digestVerifies, sealWithDigest, sha256Hex } from "../integrity/digest.ts";
@@ -20,7 +23,6 @@ import type { MemorySourceBackend } from "./agent-backend/types.ts";
 import { BRAIN_PREFERENCES_REL, preferencePath } from "./paths.ts";
 import { preferencePresence, resolvedOwnerFor } from "./preference.ts";
 import { TagSyntaxError } from "./tag-syntax.ts";
-import { matchFrontmatterBlock } from "../vault.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
 
 export interface ImportClaudeMemoryOpts {
@@ -147,54 +149,6 @@ export class ApprovalDigestError extends Error {
     this.approvalDigest = approvalDigest;
     this.planDigest = planDigest;
   }
-}
-
-/**
- * Merge accumulated evidence fields from an existing preference file into a
- * freshly-rendered preference body. Preserves the 8 fields that track
- * evidence history so a re-import does not lose accumulated learning signals.
- *
- * Fields preserved: _applied_count, _violated_count, _evidenced_by,
- * _last_evidence_at, _confirmed_at, unconfirmed_until, pinned, scope.
- *
- * Exported rather than copied because the continuity host-memory promotion
- * renders through the same preference shape and must preserve the same
- * evidence fields on UPDATE; a second copy of this decision is how the
- * two UPDATE paths drift.
- */
-export function mergePreservingEvidence(existingBody: string, freshBody: string): string {
-  const PRESERVED = [
-    "_applied_count",
-    "_violated_count",
-    "_evidenced_by",
-    "_last_evidence_at",
-    "_confirmed_at",
-    "unconfirmed_until",
-    "pinned",
-    "scope",
-  ] as const;
-
-  // Extract key: value lines from the existing frontmatter block. The
-  // block boundary is the shared parser's (`matchFrontmatterBlock`), so
-  // the empty fence pair `formatFrontmatter({})` writes reads back as an
-  // empty block here exactly as it does to the parser - a private regex
-  // would lift `scope` and friends out of a body that merely sits under
-  // such a pair and overwrite the fresh version's own values with them.
-  const fmMatch = matchFrontmatterBlock(existingBody);
-  if (!fmMatch) return freshBody;
-  const existingFm = fmMatch.block;
-
-  let result = freshBody;
-  for (const key of PRESERVED) {
-    // Match `key: <anything up to end-of-line>` (also handles array notation).
-    // Arrays in YAML inline form: `_evidenced_by: ['[[a.md]]', '[[b.md]]']`
-    const existingMatch = existingFm.match(new RegExp(`^${key}:(.*)$`, "m"));
-    if (!existingMatch) continue;
-    const existingLine = `${key}:${existingMatch[1]!}`;
-    // Replace the corresponding line in the fresh body.
-    result = result.replace(new RegExp(`^${key}:.*$`, "m"), existingLine);
-  }
-  return result;
 }
 
 export function importClaudeMemory(opts: ImportClaudeMemoryOpts): ImportClaudeMemoryResult {

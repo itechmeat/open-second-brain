@@ -24,6 +24,8 @@ import {
   hasAnyMcpToken,
   resolveMcpToken,
 } from "../../src/core/serving/token-source.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { defaultConfigPath } from "../../src/core/config.ts";
 
 let parent: string;
 let configPath: string;
@@ -86,7 +88,9 @@ describe("an MCP server with no vault", () => {
 
 describe("the agent token map", () => {
   test("a server with no vault has no tokens until device config holds them", () => {
-    expect(hasAnyMcpToken({ vault: null, configPath })).toBe(false);
+    expect(hasAnyMcpToken({ protectToOwner: restrictToOwner, vault: null, configPath })).toBe(
+      false,
+    );
   });
 
   test("the per-vault file serves a server with the vault, the device-config copy one without", () => {
@@ -94,15 +98,27 @@ describe("the agent token map", () => {
     mkdirSync(vault, { recursive: true });
     writeFileSync(configPath, `vault: ${vault}\nagent_name: tester\n`);
     bootstrapBrain(vault);
-    const { tokenMaterial } = mintAgentToken(vault, "mcp_token_teller", "teller");
-    expect(hasAnyMcpToken({ vault, configPath })).toBe(true);
-    expect(resolveMcpToken({ vault, configPath }, tokenMaterial)).toMatchObject({
+    const { tokenMaterial } = mintAgentToken(
+      vault,
+      "mcp_token_teller",
+      "teller",
+      defaultConfigPath(),
+      restrictToOwner,
+    );
+    expect(hasAnyMcpToken({ protectToOwner: restrictToOwner, vault, configPath })).toBe(true);
+    expect(
+      resolveMcpToken({ protectToOwner: restrictToOwner, vault, configPath }, tokenMaterial),
+    ).toMatchObject({
       agent: "teller",
     });
-    expect(resolveMcpToken({ vault: null, configPath }, tokenMaterial)).toBeNull();
+    expect(
+      resolveMcpToken({ protectToOwner: restrictToOwner, vault: null, configPath }, tokenMaterial),
+    ).toBeNull();
     // As the migration does: the per-vault map copied to device config.
-    copyFileSync(tokenStorePath(vault), deviceTokenStorePath(configPath));
-    expect(resolveMcpToken({ vault: null, configPath }, tokenMaterial)).toMatchObject({
+    copyFileSync(tokenStorePath(vault, restrictToOwner), deviceTokenStorePath(configPath));
+    expect(
+      resolveMcpToken({ protectToOwner: restrictToOwner, vault: null, configPath }, tokenMaterial),
+    ).toMatchObject({
       agent: "teller",
     });
   });
@@ -112,17 +128,33 @@ describe("the agent token map", () => {
     mkdirSync(vault, { recursive: true });
     writeFileSync(configPath, `vault: ${vault}\nagent_name: tester\n`);
     bootstrapBrain(vault);
-    const { tokenMaterial: copied } = mintAgentToken(vault, "mcp_token_teller", "teller");
-    copyFileSync(tokenStorePath(vault), deviceTokenStorePath(configPath));
+    const { tokenMaterial: copied } = mintAgentToken(
+      vault,
+      "mcp_token_teller",
+      "teller",
+      defaultConfigPath(),
+      restrictToOwner,
+    );
+    copyFileSync(tokenStorePath(vault, restrictToOwner), deviceTokenStorePath(configPath));
     // A token minted into the per-vault file after the copy is honoured: the
     // writers write that file, so reading a stale copy would hide new tokens
     // and keep revoked ones valid.
-    const { tokenMaterial: vaultOnly } = mintAgentToken(vault, "mcp_token_edge", "edge");
-    expect(resolveMcpToken({ vault, configPath }, copied)).toMatchObject({ agent: "teller" });
-    expect(resolveMcpToken({ vault, configPath }, vaultOnly)).toMatchObject({ agent: "edge" });
+    const { tokenMaterial: vaultOnly } = mintAgentToken(
+      vault,
+      "mcp_token_edge",
+      "edge",
+      defaultConfigPath(),
+      restrictToOwner,
+    );
+    expect(
+      resolveMcpToken({ protectToOwner: restrictToOwner, vault, configPath }, copied),
+    ).toMatchObject({ agent: "teller" });
+    expect(
+      resolveMcpToken({ protectToOwner: restrictToOwner, vault, configPath }, vaultOnly),
+    ).toMatchObject({ agent: "edge" });
     // An empty device map changes nothing for a server with a vault.
     writeFileSync(deviceTokenStorePath(configPath), JSON.stringify({ tokens: {} }, null, 2));
-    expect(hasAnyMcpToken({ vault, configPath })).toBe(true);
+    expect(hasAnyMcpToken({ protectToOwner: restrictToOwner, vault, configPath })).toBe(true);
   });
 });
 

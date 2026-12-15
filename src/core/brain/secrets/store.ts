@@ -41,9 +41,9 @@ import {
   unwrapKeyfileToRaw,
   wrapKeyfile as wrapKeyfileAtPath,
 } from "./envelope.ts";
-import { restrictToOwner } from "../../runtime/owner-acl.ts";
+import { requireOwnerProtection, type OwnerProtection } from "./owner-protection.ts";
+import { copyOwnerOnly, ensureOwnerOnlyRoot } from "./owner-copy.ts";
 import { machineStatePath } from "../../state/machine-state.ts";
-import { copyOwnerOnly, ensureOwnerOnlyRoot } from "../../store-migration/owner-only-copy.ts";
 import { DERIVED_STORE_DIR } from "../path-constants.ts";
 import { lockDirSync } from "../../fs-lock.ts";
 import { sleepSync } from "../../fs-atomic.ts";
@@ -92,9 +92,10 @@ export interface SecretAuditContext {
   readonly now: Date;
 }
 
-export function secretsDir(vault: string): string {
+export function secretsDir(vault: string, protectToOwner: OwnerProtection): string {
+  requireOwnerProtection(protectToOwner);
   const dir = machineStatePath(vault, DERIVED_STORE_DIR, "secrets");
-  adoptVaultSecrets(join(vault, DERIVED_STORE_DIR, "secrets"), dir);
+  adoptVaultSecrets(join(vault, DERIVED_STORE_DIR, "secrets"), dir, protectToOwner);
   return dir;
 }
 
@@ -114,14 +115,14 @@ export function secretsDir(vault: string): string {
  * fails throws, leaving no folder, so no key is minted over the vault's
  * and the next read adopts again.
  */
-function adoptVaultSecrets(legacy: string, dir: string): void {
+function adoptVaultSecrets(legacy: string, dir: string, protectToOwner: OwnerProtection): void {
   if (legacy === dir || existsSync(dir) || !existsSync(legacy)) return;
   const names = readdirSync(legacy).filter((name) => statSync(join(legacy, name)).isFile());
   if (names.length === 0) return;
   const staging = `${dir}.adopt-${process.pid}`;
   rmSync(staging, { recursive: true, force: true });
   try {
-    ensureOwnerOnlyRoot(staging);
+    ensureOwnerOnlyRoot(staging, protectToOwner);
     for (const name of names) copyOwnerOnly(join(legacy, name), join(staging, name), staging);
     try {
       renameSync(staging, dir);
@@ -133,13 +134,13 @@ function adoptVaultSecrets(legacy: string, dir: string): void {
   }
 }
 
-function storePath(vault: string): string {
-  return join(secretsDir(vault), "secrets.json");
+function storePath(vault: string, protectToOwner: OwnerProtection): string {
+  return join(secretsDir(vault, protectToOwner), "secrets.json");
 }
 
 /** The keyfile path - exported for `./bundle.ts`'s wrap and import paths. */
-export function keyPath(vault: string): string {
-  return join(secretsDir(vault), "keyfile");
+export function keyPath(vault: string, protectToOwner: OwnerProtection): string {
+  return join(secretsDir(vault, protectToOwner), "keyfile");
 }
 
 /**
@@ -149,8 +150,8 @@ export function keyPath(vault: string): string {
  * else about that file - shares one spelling of its location without
  * this module importing back.
  */
-export function tokenStorePath(vault: string): string {
-  return join(secretsDir(vault), "mcp-tokens.json");
+export function tokenStorePath(vault: string, protectToOwner: OwnerProtection): string {
+  return join(secretsDir(vault, protectToOwner), "mcp-tokens.json");
 }
 
 /** The name rule `set` enforces, shared with the bundle importer. */
@@ -186,8 +187,9 @@ export function normalizeAllowPatterns(patterns: ReadonlyArray<string>): string[
  * `./bundle.ts`, whose import path holds the same lock around its own
  * read-collision-write sequence.
  */
-export function withSecretsLock<T>(vault: string, fn: () => T): T {
-  loadOrCreateKey(keyPath(vault));
+export function withSecretsLock<T>(vault: string, fn: () => T, protectToOwner: OwnerProtection): T {
+  requireOwnerProtection(protectToOwner);
+  loadOrCreateKey(keyPath(vault, protectToOwner), protectToOwner);
   // The sync lockfile API has no retry option; spin briefly the same
   // way the search store's writer lock does.
   const maxAttempts = 20;
@@ -195,7 +197,7 @@ export function withSecretsLock<T>(vault: string, fn: () => T): T {
   let lastError: unknown;
   for (let attempt = 0; attempt < maxAttempts && release === null; attempt++) {
     try {
-      release = lockDirSync(secretsDir(vault), { stale: 10_000 });
+      release = lockDirSync(secretsDir(vault, protectToOwner), { stale: 10_000 });
     } catch (exc) {
       if ((exc as NodeJS.ErrnoException).code !== "ELOCKED") throw exc;
       lastError = exc;
@@ -213,7 +215,12 @@ export function withSecretsLock<T>(vault: string, fn: () => T): T {
   }
 }
 
-export function setSecret(vault: string, input: SetSecretInput): SecretMetadata {
+export function setSecret(
+  vault: string,
+  input: SetSecretInput,
+  protectToOwner: OwnerProtection,
+): SecretMetadata {
+  requireOwnerProtection(protectToOwner);
   // Vault-identity write guard (context-integrity-gates, Unit J), AHEAD
   // of `loadOrCreateKey`: that call mints a keyfile and creates the 0700
   // state directory, so a guard sitting on the trailing audit append
@@ -234,7 +241,7 @@ export function setSecret(vault: string, input: SetSecretInput): SecretMetadata 
   }
   const allow = normalizeAllowPatterns(input.allow ?? []);
 
-  const key = loadOrCreateKey(keyPath(vault));
+  const key = loadOrCreateKey(keyPath(vault, protectToOwner), protectToOwner);
   // Custody is a precondition, not a stderr line: on Windows, a keyfile
   // whose ACL restriction failed (a share or FAT volume `icacls` cannot
   // serve, a broken whoami) would hold ciphertext readable by every
@@ -245,33 +252,39 @@ export function setSecret(vault: string, input: SetSecretInput): SecretMetadata 
   if (process.platform === "win32") {
     // Every target is asked (no short-circuit) so each failure is named
     // on stderr before the refusal.
-    const results = custodyTargets(vault).map(([path, kind]) => restrictToOwner(path, kind));
+    const results = custodyTargets(vault, protectToOwner).map(([path, kind]) =>
+      protectToOwner(path, kind),
+    );
     if (results.includes(false)) {
       throw new Error(
         `refusing to store the secret: the secrets directory could not be restricted to the ` +
-          `current user (${secretsDir(vault)}); resolve the icacls warning above and retry`,
+          `current user (${secretsDir(vault, protectToOwner)}); resolve the icacls warning above and retry`,
       );
     }
   }
-  const { next, existing } = withSecretsLock(vault, () => {
-    const file = readStore(vault);
-    const current = file.secrets[name];
-    const updated: SecretsFile = {
-      version: SECRETS_SCHEMA_VERSION,
-      secrets: {
-        ...file.secrets,
-        [name]: {
-          ...encryptValue(key, input.value),
-          env_var: envVar,
-          allow,
-          created_at: current?.created_at ?? isoSecond(input.now),
-          last_used_at: current?.last_used_at ?? null,
+  const { next, existing } = withSecretsLock(
+    vault,
+    () => {
+      const file = readStore(vault, protectToOwner);
+      const current = file.secrets[name];
+      const updated: SecretsFile = {
+        version: SECRETS_SCHEMA_VERSION,
+        secrets: {
+          ...file.secrets,
+          [name]: {
+            ...encryptValue(key, input.value),
+            env_var: envVar,
+            allow,
+            created_at: current?.created_at ?? isoSecond(input.now),
+            last_used_at: current?.last_used_at ?? null,
+          },
         },
-      },
-    };
-    writeStore(vault, updated);
-    return { next: updated, existing: current };
-  });
+      };
+      writeStore(vault, updated, protectToOwner);
+      return { next: updated, existing: current };
+    },
+    protectToOwner,
+  );
   audit(vault, input, "secret_set", name, {
     env_var: envVar,
     allow,
@@ -280,25 +293,36 @@ export function setSecret(vault: string, input: SetSecretInput): SecretMetadata 
   return toMetadata(name, next.secrets[name]!);
 }
 
-export function listSecrets(vault: string): SecretMetadata[] {
-  const file = readStore(vault);
+export function listSecrets(vault: string, protectToOwner: OwnerProtection): SecretMetadata[] {
+  requireOwnerProtection(protectToOwner);
+  const file = readStore(vault, protectToOwner);
   return Object.entries(file.secrets)
     .map(([name, stored]) => toMetadata(name, stored))
     .toSorted((a, b) => a.name.localeCompare(b.name));
 }
 
-export function removeSecret(vault: string, name: string, ctx: SecretAuditContext): boolean {
+export function removeSecret(
+  vault: string,
+  name: string,
+  ctx: SecretAuditContext,
+  protectToOwner: OwnerProtection,
+): boolean {
+  requireOwnerProtection(protectToOwner);
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertVaultIdentityForWrite(vault);
   const normalized = name.trim().toLowerCase();
-  const removed = withSecretsLock(vault, () => {
-    const file = readStore(vault);
-    if (file.secrets[normalized] === undefined) return false;
-    const secrets = { ...file.secrets };
-    delete secrets[normalized];
-    writeStore(vault, { version: SECRETS_SCHEMA_VERSION, secrets });
-    return true;
-  });
+  const removed = withSecretsLock(
+    vault,
+    () => {
+      const file = readStore(vault, protectToOwner);
+      if (file.secrets[normalized] === undefined) return false;
+      const secrets = { ...file.secrets };
+      delete secrets[normalized];
+      writeStore(vault, { version: SECRETS_SCHEMA_VERSION, secrets }, protectToOwner);
+      return true;
+    },
+    protectToOwner,
+  );
   if (removed) audit(vault, ctx, "secret_removed", normalized, {});
   return removed;
 }
@@ -325,10 +349,12 @@ export interface ResolvedSecret {
 export function resolveSecretForExec(
   vault: string,
   name: string,
-  ctx: SecretAuditContext = { agent: "cli", now: new Date() },
+  ctx: SecretAuditContext,
+  protectToOwner: OwnerProtection,
 ): ResolvedSecret {
+  requireOwnerProtection(protectToOwner);
   assertVaultIdentityForWrite(vault);
-  const file = readStore(vault);
+  const file = readStore(vault, protectToOwner);
   const normalized = name.trim().toLowerCase();
   const stored = file.secrets[normalized];
   if (stored === undefined) {
@@ -339,9 +365,9 @@ export function resolveSecretForExec(
     // out of the inventory.
     throw new Error(`unknown secret "${normalized}"`);
   }
-  const key = loadOrCreateKey(keyPath(vault));
+  const key = loadOrCreateKey(keyPath(vault, protectToOwner), protectToOwner);
   const value = decryptValue(key, stored);
-  touchLastUsed(vault, normalized, ctx.now);
+  touchLastUsed(vault, normalized, ctx.now, protectToOwner);
   audit(vault, ctx, "secret_resolved_for_exec", normalized, { env_var: stored.env_var });
   return { name: normalized, env_var: stored.env_var, allow: stored.allow, value };
 }
@@ -364,8 +390,13 @@ export function resolveSecretForExec(
  * stored value. An unknown name fails with the same no-enumeration error
  * the exec resolve uses.
  */
-export function resolveSecretReadOnly(vault: string, name: string): ResolvedSecret {
-  const file = readStore(vault);
+export function resolveSecretReadOnly(
+  vault: string,
+  name: string,
+  protectToOwner: OwnerProtection,
+): ResolvedSecret {
+  requireOwnerProtection(protectToOwner);
+  const file = readStore(vault, protectToOwner);
   const normalized = name.trim().toLowerCase();
   const stored = file.secrets[normalized];
   if (stored === undefined) {
@@ -373,9 +404,9 @@ export function resolveSecretReadOnly(vault: string, name: string): ResolvedSecr
     // discovery surface, so a wrong name learns nothing.
     throw new Error(`unknown secret "${normalized}"`);
   }
-  const kp = keyPath(vault);
+  const kp = keyPath(vault, protectToOwner);
   if (!existsSync(kp)) throw new SecretStoreKeyfileMissingError(kp);
-  const key = loadOrCreateKey(kp);
+  const key = loadOrCreateKey(kp, protectToOwner);
   return {
     name: normalized,
     env_var: stored.env_var,
@@ -398,10 +429,12 @@ export function unlockSecretKeyfile(
   vault: string,
   passphrase: string,
   ctx: SecretAuditContext,
+  protectToOwner: OwnerProtection,
 ): void {
+  requireOwnerProtection(protectToOwner);
   // Guard ahead of the first byte: the wrap below replaces the keyfile.
   assertVaultIdentityForWrite(vault);
-  const kp = keyPath(vault);
+  const kp = keyPath(vault, protectToOwner);
   const wrapped = isEnvelopeFile(kp);
   if (wrapped) {
     unlockKeyfileAtPath(kp, passphrase);
@@ -413,9 +446,15 @@ export function unlockSecretKeyfile(
     // again UNDER the lock, so the loser of the race finds the envelope
     // the winner just wrote and takes the unlock path instead of minting
     // over it.
-    withSecretsLock(vault, () => {
-      if (!isEnvelopeFile(kp)) wrapKeyfileAtPath(kp, passphrase, loadOrCreateKey(kp));
-    });
+    withSecretsLock(
+      vault,
+      () => {
+        if (!isEnvelopeFile(kp)) {
+          wrapKeyfileAtPath(kp, passphrase, loadOrCreateKey(kp, protectToOwner), protectToOwner);
+        }
+      },
+      protectToOwner,
+    );
     // The wrap wrote the envelope but held nothing: verify-and-hold the
     // key here, so the first unlock leaves THIS process unlocked - an
     // unlock that left the process locked would fail the very remedy the
@@ -433,9 +472,14 @@ export function unlockSecretKeyfile(
  * locked` there would record a protection that does not exist, so it
  * refuses by name.
  */
-export function lockSecretKeyfile(vault: string, ctx: SecretAuditContext): void {
+export function lockSecretKeyfile(
+  vault: string,
+  ctx: SecretAuditContext,
+  protectToOwner: OwnerProtection,
+): void {
+  requireOwnerProtection(protectToOwner);
   assertVaultIdentityForWrite(vault);
-  const kp = keyPath(vault);
+  const kp = keyPath(vault, protectToOwner);
   if (!isEnvelopeFile(kp)) {
     throw new Error(`secret lock: the keyfile is not passphrase-wrapped, nothing to lock: ${kp}`);
   }
@@ -450,8 +494,9 @@ export function lockSecretKeyfile(vault: string, ctx: SecretAuditContext): void 
  * passphrase they are about to ingest is needed as the store unlock
  * (and not, say, only the bundle passphrase).
  */
-export function storeLockedForThisProcess(vault: string): boolean {
-  const kp = keyPath(vault);
+export function storeLockedForThisProcess(vault: string, protectToOwner: OwnerProtection): boolean {
+  requireOwnerProtection(protectToOwner);
+  const kp = keyPath(vault, protectToOwner);
   return isEnvelopeFile(kp) && heldUnlockedKey(kp) === null;
 }
 
@@ -471,9 +516,11 @@ export function unwrapSecretKeyfile(
   vault: string,
   passphrase: string,
   ctx: SecretAuditContext,
+  protectToOwner: OwnerProtection,
 ): void {
+  requireOwnerProtection(protectToOwner);
   assertVaultIdentityForWrite(vault);
-  const kp = keyPath(vault);
+  const kp = keyPath(vault, protectToOwner);
   if (!isEnvelopeFile(kp)) {
     throw new Error(
       `secret unwrap: the keyfile is not passphrase-wrapped, nothing to unwrap: ${kp}`,
@@ -497,16 +544,22 @@ export function unwrapSecretKeyfile(
  */
 export function custodyTargets(
   vault: string,
+  protectToOwner: OwnerProtection,
 ): ReadonlyArray<readonly [string, "file" | "directory"]> {
+  requireOwnerProtection(protectToOwner);
   const targets: Array<readonly [string, "file" | "directory"]> = [
-    [secretsDir(vault), "directory"],
-    [keyPath(vault), "file"],
+    [secretsDir(vault, protectToOwner), "directory"],
+    [keyPath(vault, protectToOwner), "file"],
   ];
-  if (existsSync(storePath(vault))) targets.push([storePath(vault), "file"]);
+  if (existsSync(storePath(vault, protectToOwner))) {
+    targets.push([storePath(vault, protectToOwner), "file"]);
+  }
   // Same rule as the ciphertext store: absent until the first mint, and
   // a target from then on, so every later custody write re-applies the
   // owner-only ACL to both files.
-  if (existsSync(tokenStorePath(vault))) targets.push([tokenStorePath(vault), "file"]);
+  if (existsSync(tokenStorePath(vault, protectToOwner))) {
+    targets.push([tokenStorePath(vault, protectToOwner), "file"]);
+  }
   return targets;
 }
 
@@ -522,12 +575,13 @@ function toMetadata(name: string, stored: StoredSecret): SecretMetadata {
   };
 }
 
-export function readStore(vault: string): SecretsFile {
-  const path = storePath(vault);
+export function readStore(vault: string, protectToOwner: OwnerProtection): SecretsFile {
+  requireOwnerProtection(protectToOwner);
+  const path = storePath(vault, protectToOwner);
   if (!existsSync(path)) return { version: SECRETS_SCHEMA_VERSION, secrets: {} };
   // Windows: a store that came in with a copied vault may carry an ACL
   // of its own; the ones this module writes inherit the directory's.
-  restrictToOwner(path, "file");
+  protectToOwner(path, "file");
   // The POSIX mirror (audit M8): mode bits are set only when this module
   // writes the store, so one restored by a copy or a tar keeps whatever
   // mode it arrived with. Warn-and-continue, like the keyfile beside it.
@@ -559,10 +613,15 @@ export function readStore(vault: string): SecretsFile {
   };
 }
 
-export function writeStore(vault: string, file: SecretsFile): void {
+export function writeStore(
+  vault: string,
+  file: SecretsFile,
+  protectToOwner: OwnerProtection,
+): void {
+  requireOwnerProtection(protectToOwner);
   // Key creation also creates the 0700 directory.
-  loadOrCreateKey(keyPath(vault));
-  const path = storePath(vault);
+  loadOrCreateKey(keyPath(vault, protectToOwner), protectToOwner);
+  const path = storePath(vault, protectToOwner);
   const tmp = `${path}.tmp`;
   writeFileSync(tmp, JSON.stringify(file, null, 2) + "\n", { mode: 0o600 });
   renameWithRetry(tmp, path);
@@ -574,18 +633,31 @@ export function writeStore(vault: string, file: SecretsFile): void {
  * at its entry point - the assertion is not repeated here so there stays
  * exactly one guard per public entry point.
  */
-function touchLastUsed(vault: string, name: string, now: Date): void {
+function touchLastUsed(
+  vault: string,
+  name: string,
+  now: Date,
+  protectToOwner: OwnerProtection,
+): void {
   // Re-read under the lock: the snapshot the resolver decrypted from
   // may be stale by the time the usage stamp lands.
-  withSecretsLock(vault, () => {
-    const file = readStore(vault);
-    const stored = file.secrets[name];
-    if (stored === undefined) return;
-    writeStore(vault, {
-      version: SECRETS_SCHEMA_VERSION,
-      secrets: { ...file.secrets, [name]: { ...stored, last_used_at: isoSecond(now) } },
-    });
-  });
+  withSecretsLock(
+    vault,
+    () => {
+      const file = readStore(vault, protectToOwner);
+      const stored = file.secrets[name];
+      if (stored === undefined) return;
+      writeStore(
+        vault,
+        {
+          version: SECRETS_SCHEMA_VERSION,
+          secrets: { ...file.secrets, [name]: { ...stored, last_used_at: isoSecond(now) } },
+        },
+        protectToOwner,
+      );
+    },
+    protectToOwner,
+  );
 }
 
 function audit(

@@ -41,32 +41,28 @@
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { existingPreferencePageText, writePreferencePageText } from "../preference-page-write.ts";
-import { preferencesStoreOnly } from "../preference-store.ts";
-
-import { resolveAgentName } from "../../config.ts";
 import { EGRESS_REDACTION_OPTIONS } from "../../egress/guard.ts";
 import { redactStructured } from "../../redactor.ts";
 import { digestVerifies, sealWithDigest, sha256Hex } from "../../integrity/digest.ts";
 import { loadBrainConfig } from "../policy.ts";
 import { DEFAULT_BRAIN_CONFIG } from "../policy/defaults.ts";
-import { mergePreservingEvidence } from "../import-claude-memory.ts";
-import {
-  loadPromotionsManifest,
-  savePromotionsManifest,
-  type HostMemoryPromotionEntry,
-} from "../host-memory-promotions.ts";
 import { appendLogEvent } from "../log.ts";
 import { BRAIN_PREFERENCES_REL, preferencePath, retiredPath, vaultRelative } from "../paths.ts";
-import { planAction, type PlannedFile } from "../claude-memory-plan.ts";
-import { renderPreferenceFromMemory, slugifyMemoryName } from "../claude-memory-render.ts";
-import { preferencePresence, resolvedOwnerFor } from "../preference.ts";
-import { takeSnapshot } from "../snapshot-gate.ts";
 import { TagSyntaxError } from "../tag-syntax.ts";
 import { isoSecond } from "../time.ts";
-import { BRAIN_LOG_EVENT_KIND, BRAIN_SNAPSHOT_REASON } from "../types.ts";
+import { BRAIN_LOG_EVENT_KIND, BRAIN_SNAPSHOT_REASON, type BrainSnapshotReason } from "../types.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
-import { HOST_MEMORY_WRITE_KIND } from "../host-memory-write.ts";
+import {
+  HOST_MEMORY_WRITE_KIND,
+  type HostMemoryPromotionEntry,
+  type HostMemoryPromotionsManifest,
+  type LoadedPromotionsManifest,
+  type PlannedFile,
+  mergePreservingEvidence,
+  planAction,
+  renderPreferenceFromMemory,
+  slugifyMemoryName,
+} from "../../paths/index.ts";
 import { loadNormalizedContinuityRecords } from "./read-model.ts";
 import { continuityLogPath, isCanonicalUtcTimestamp, listContinuityRecords } from "./store.ts";
 
@@ -85,6 +81,40 @@ export interface PromoteHostMemoryOpts {
    */
   readonly approvalDigest?: string;
   readonly now?: Date;
+  /**
+   * Resolves the agent name the log event records, called only when the
+   * apply run writes that event; supplied by the caller.
+   */
+  readonly resolveAgent: () => string;
+  /** The promotions-manifest load; supplied by the caller. */
+  readonly loadManifest: (vault: string) => LoadedPromotionsManifest;
+  /** The promotions-manifest save; supplied by the caller. */
+  readonly saveManifest: (vault: string, manifest: HostMemoryPromotionsManifest) => void;
+  /** Whether the preferences live store-only in this vault; supplied by the caller. */
+  readonly preferencesStoreOnly: (vault: string) => boolean;
+  /** The fold presence of one preference slug; supplied by the caller. */
+  readonly preferencePresence: (vault: string, slug: string) => "active" | "retired" | "absent";
+  /** The owner a preference write would carry; supplied by the caller. */
+  readonly resolvedOwnerFor: (
+    vault: string,
+    path: string,
+    explicit: string | undefined,
+    configPath: string | undefined,
+  ) => string | undefined;
+  /** The current text of one preference page, or null; supplied by the caller. */
+  readonly existingPreferencePageText: (
+    vault: string,
+    slug: string,
+    readPage: (path: string) => string,
+  ) => string | null;
+  /** Write one preference page; supplied by the caller. */
+  readonly writePreferencePageText: (vault: string, slug: string, text: string) => void;
+  /** Take the pre-write snapshot; supplied by the caller. */
+  readonly takeSnapshot: (
+    vault: string,
+    reason: BrainSnapshotReason,
+    opts: { readonly now: Date },
+  ) => { readonly runId: string };
 }
 
 export interface PromoteHostMemoryResult {
@@ -312,11 +342,11 @@ export function promoteHostMemory(opts: PromoteHostMemoryOpts): PromoteHostMemor
   });
   const privateCount = rawRows.filter((record) => record.private === true).length;
 
-  const manifest = loadPromotionsManifest(opts.vault);
+  const manifest = opts.loadManifest(opts.vault);
   // Store-only (task 2.10): the preferences are records in the append-only
   // store, which needs no snapshot (design D14 item 9), and no page is
   // written under `Brain/`.
-  const storeOnly = preferencesStoreOnly(opts.vault);
+  const storeOnly = opts.preferencesStoreOnly(opts.vault);
   const newPromotions: Record<string, HostMemoryPromotionEntry> = { ...manifest.promotions };
 
   const plans: PlannedFile[] = [];
@@ -412,7 +442,7 @@ export function promoteHostMemory(opts: PromoteHostMemoryOpts): PromoteHostMemor
     const prefFile = preferencePath(opts.vault, slug);
     // Once switched the preference lives in the store's fold, not in the
     // page files: ask the fold whether it is active or retired.
-    const presence = storeOnly ? preferencePresence(opts.vault, slug) : null;
+    const presence = storeOnly ? opts.preferencePresence(opts.vault, slug) : null;
     const retired =
       presence !== null ? presence === "retired" : existsSync(retiredPath(opts.vault, slug));
     if (retired) {
@@ -448,7 +478,7 @@ export function promoteHostMemory(opts: PromoteHostMemoryOpts): PromoteHostMemor
       importedAt: promotedAt,
       unconfirmedUntil,
       bodySha256: contentSha256,
-      owner: resolvedOwnerFor(opts.vault, prefFile, undefined, undefined),
+      owner: opts.resolvedOwnerFor(opts.vault, prefFile, undefined, undefined),
       originLabel: `Promoted from host memory write \`${record.id}\` in the continuity ledger:`,
     };
     // Render BEFORE any plan row exists. A render that refuses THIS
@@ -547,7 +577,7 @@ export function promoteHostMemory(opts: PromoteHostMemoryOpts): PromoteHostMemor
     // derived from the reason (so the archive's filename cannot disagree
     // with its stamped provenance) and `snapshots.retention_count` is
     // enforced around the new archive.
-    snapshotRunId = takeSnapshot(opts.vault, BRAIN_SNAPSHOT_REASON.promoteHostMemory, {
+    snapshotRunId = opts.takeSnapshot(opts.vault, BRAIN_SNAPSHOT_REASON.promoteHostMemory, {
       now,
     }).runId;
   }
@@ -561,7 +591,7 @@ export function promoteHostMemory(opts: PromoteHostMemoryOpts): PromoteHostMemor
     if (plan.action === "UPDATE") {
       // Preserve evidence fields by merging frontmatter: the page, or the
       // preference the store's fold holds once switched.
-      const existing = existingPreferencePageText(opts.vault, slug, (path) =>
+      const existing = opts.existingPreferencePageText(opts.vault, slug, (path) =>
         readFileSync(path, "utf8"),
       );
       // The plan saw the preference: one gone (or retired) since would
@@ -577,7 +607,7 @@ export function promoteHostMemory(opts: PromoteHostMemoryOpts): PromoteHostMemor
     }
     // The page on an unswitched machine (plus the dual write), the
     // preference's records only once switched.
-    writePreferencePageText(opts.vault, slug, finalBody);
+    opts.writePreferencePageText(opts.vault, slug, finalBody);
     newPromotions[plan.basename] = { pref_id: plan.prefId, sha256, promoted_at: promotedAt };
     applied.push(plan);
   }
@@ -588,7 +618,7 @@ export function promoteHostMemory(opts: PromoteHostMemoryOpts): PromoteHostMemor
   // conflict-only run, so the no-op bloat concern is about the sidecar,
   // not the ledger.
   if (applied.length > 0) {
-    savePromotionsManifest(opts.vault, { version: 1, promotions: newPromotions });
+    opts.saveManifest(opts.vault, { version: 1, promotions: newPromotions });
   }
   const didSomething = applied.length > 0 || conflicts.length > 0;
   if (didSomething) {
@@ -613,7 +643,7 @@ export function promoteHostMemory(opts: PromoteHostMemoryOpts): PromoteHostMemor
         private_dropped: String(privateCount),
         redacted: String(redactedCount),
         snapshot: snapshotRunId ?? "none",
-        agent: resolveAgentName(),
+        agent: opts.resolveAgent(),
       },
     });
   }

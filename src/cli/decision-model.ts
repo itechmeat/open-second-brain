@@ -70,6 +70,9 @@ import { decisionEvalSpecFor } from "../core/decision-model/eval-spec.ts";
 import { runDecisionModelEval } from "../core/decision-model/eval/grade.ts";
 import { listDecisionModelEvalGrades } from "../core/decision-model/record.ts";
 import { processDirsEnv } from "../core/platform-dirs.ts";
+import { restrictToOwner } from "../core/runtime/owner-acl.ts";
+import { recallInjectFilterOutcome } from "../core/brain/recall-inject.ts";
+import { REPORT_READS } from "./decision-model-report-reads.ts";
 
 const USAGE =
   "usage: o2b decision-model check [--ping] [--vault <path>] [--config <path>] [--json]\n" +
@@ -108,6 +111,8 @@ async function checkVerb(argv: ReadonlyArray<string>): Promise<number> {
   }
   const { config, vault } = resolveTargets(flags);
   const report = await buildDecisionModelCheck({
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
     config,
     vault,
     ping: flags["ping"] === true,
@@ -148,9 +153,12 @@ function reportVerb(argv: ReadonlyArray<string>): number {
     throw new CliError("no vault configured. Pass --vault <path>.");
   }
   const report = buildDecisionModelReport(vault, {
+    reads: REPORT_READS,
     ...(since !== undefined ? { since } : {}),
     ...(use !== undefined ? { use } : {}),
     config: resolveDecisionModelConfig({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       config,
       vault,
       secretsVault: vault ?? undefined,
@@ -221,6 +229,8 @@ async function evalRunVerb(argv: ReadonlyArray<string>): Promise<number> {
   // The same resolution the check verb reports: an inactive config is a
   // refusal naming the surface that explains it, not a half-run.
   const cfg = resolveDecisionModelConfig({
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
     config,
     vault,
     secretsVault: vault ?? undefined,
@@ -250,6 +260,8 @@ async function evalRunVerb(argv: ReadonlyArray<string>): Promise<number> {
   try {
     result = await runDecisionModelEval(use, {
       config: cfg,
+      protectToOwner: restrictToOwner,
+      recallInjectFilterOutcome,
       markSource: processDirsEnv(),
     });
   } catch (err) {
@@ -365,6 +377,7 @@ function thresholdsFitVerb(argv: ReadonlyArray<string>): number {
   }
   const since = sinceFlag(flags);
   const result = runThresholdFit(decisionThresholdsPath(configPath), {
+    reads: REPORT_READS,
     vault,
     use,
     ...(target !== undefined ? { target } : {}),

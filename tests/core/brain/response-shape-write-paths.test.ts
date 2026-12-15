@@ -34,6 +34,7 @@ import { DERIVE_TOOLS } from "../../../src/mcp/brain/derive-tools.ts";
 import { RESEARCH_TOOLS } from "../../../src/mcp/brain/research-tools.ts";
 import { MCPError } from "../../../src/mcp/protocol.ts";
 import type { ServerContext } from "../../../src/mcp/tool-contract.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 
 let vault: string;
 let configHome: string;
@@ -53,7 +54,7 @@ beforeEach(() => {
   bootstrapBrain(vault, { configPath });
   mkdirSync(join(vault, "Articles"), { recursive: true });
   writeFileSync(join(vault, SOURCE_PATH), "# Src\n\nBody.\n", "utf8");
-  ctx = { vault, configPath, repoRoot: null };
+  ctx = { protectToOwner: restrictToOwner, vault, configPath, repoRoot: null };
 });
 
 afterEach(() => {

@@ -40,6 +40,7 @@ import {
 } from "../helpers/fake-decision-provider.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -77,7 +78,7 @@ beforeEach(() => {
     ],
     createdAt: "2026-09-20T10:00:00Z",
   });
-  ctx = { vault, configPath, repoRoot: null };
+  ctx = { protectToOwner: restrictToOwner, vault, configPath, repoRoot: null };
   process.env[KEY_VAR] = FAKE_DECISION_KEY;
 });
 

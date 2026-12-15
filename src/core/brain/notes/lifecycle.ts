@@ -295,6 +295,8 @@ import {
   type IndexEvidence,
   type IndexRefresh,
 } from "./index-refresh.ts";
+import type { OwnerProtection } from "../secrets/owner-protection.ts";
+import type { PlatformDirsEnv } from "../../paths/index.ts";
 
 /**
  * What a lifecycle call did to the vault's inbound references, and on
@@ -485,6 +487,12 @@ export interface NoteLifecycleInput {
    * resolves from the environment alone.
    */
   readonly refreshConfigPath?: string;
+  /**
+   * Owner protection and platform directories for the post-write refresh's
+   * search-config resolution, supplied by host or entry code.
+   */
+  readonly protectToOwner: OwnerProtection;
+  readonly platformDirsEnv: PlatformDirsEnv;
 }
 
 export interface NoteLifecycleResult {
@@ -1050,10 +1058,18 @@ export async function noteLifecycle(
         },
       );
       snapshot = Object.freeze({ runId: gated.snapshot.runId, path: gated.snapshot.path });
-      const index = await readIndexEvidence(vault, true, input.refreshConfigPath);
+      const index = await readIndexEvidence(
+        vault,
+        true,
+        input.refreshConfigPath,
+        input.protectToOwner,
+        input.platformDirsEnv,
+      );
       const claim = await claimPostWriteRefresh(
         vault,
         index,
+        input.protectToOwner,
+        input.platformDirsEnv,
         input.refreshSpawn,
         input.now,
         input.refreshConfigPath,
@@ -1154,7 +1170,13 @@ export async function noteLifecycle(
     },
   });
 
-  const index = await readIndexEvidence(vault, apply, input.refreshConfigPath);
+  const index = await readIndexEvidence(
+    vault,
+    apply,
+    input.refreshConfigPath,
+    input.protectToOwner,
+    input.platformDirsEnv,
+  );
   // The refresh claim trails the evidence read on purpose: the evidence
   // must describe the index as this call left it, and the claim starts a
   // DETACHED run that will not have landed by any instant this call can
@@ -1164,6 +1186,8 @@ export async function noteLifecycle(
     ? await claimPostWriteRefresh(
         vault,
         index,
+        input.protectToOwner,
+        input.platformDirsEnv,
         input.refreshSpawn,
         input.now,
         input.refreshConfigPath,

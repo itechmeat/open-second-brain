@@ -24,6 +24,8 @@ export { WRITE_LANE } from "./freeze-lane.ts";
 export type { WriteLane } from "./freeze-lane.ts";
 export { HARNESS_ID, HARNESS_IDS, isHarnessId } from "./harness.ts";
 export type { HarnessId } from "./harness.ts";
+export { FRONTMATTER_KEY_RE, KEY_VALUE_RE, matchFrontmatterBlock } from "./frontmatter-block.ts";
+export { resolveNotePath } from "./note-path.ts";
 export type { ResolveNotePathOptions } from "./note-path.ts";
 export {
   hasPrivacyDenyMarker,
@@ -132,3 +134,20 @@ export {
   strictestVisibility,
   strictestVisibilityOf,
 } from "./visibility.ts";
+
+export {
+  HOST_MEMORY_WRITE_KIND,
+  mergePreservingEvidence,
+  planAction,
+  renderPreferenceFromMemory,
+  slugifyMemoryName,
+} from "./host-memory-facts.ts";
+export type {
+  HostMemoryPromotionEntry,
+  HostMemoryPromotionsManifest,
+  LoadedPromotionsManifest,
+  PlanAction,
+  PlanActionInput,
+  PlannedFile,
+  RenderMemoryInput,
+} from "./host-memory-facts.ts";

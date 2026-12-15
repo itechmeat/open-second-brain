@@ -45,6 +45,8 @@ import {
 } from "../view/fixtures/auto-env.ts";
 import { FAKE_DECISION_KEY } from "../../helpers/fake-credentials.ts";
 import { startFakeSystemOne, type FakeSystemOne } from "../../helpers/fake-decision-provider.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 describe("folds never call a model", () => {
   describe("runtime: every fold over an armed store sends nothing", () => {
@@ -129,6 +131,8 @@ describe("folds never call a model", () => {
       resetThresholdsStoreCache();
       // The configuration every call below discovers is the armed one.
       const cfg = resolveDecisionModelConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
         env: process.env,
         config: discoverConfig().data,
         vault: null,

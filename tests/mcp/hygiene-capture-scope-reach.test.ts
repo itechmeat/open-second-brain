@@ -32,6 +32,7 @@ import { RESEARCH_TOOLS } from "../../src/mcp/brain/research-tools.ts";
 import { MCPError } from "../../src/mcp/protocol.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 const WITHHELD_SOURCE = "Notes/withheld.md";
 const ABSENT_SOURCE = "Notes/absent.md";
@@ -46,7 +47,7 @@ beforeEach(() => {
   const configPath = join(configHome, "config.yaml");
   atomicWriteFileSync(configPath, `vault: ${vault}\nagent_name: claude\n`);
   bootstrapBrain(vault, { configPath });
-  ctx = { vault, configPath, repoRoot: null };
+  ctx = { protectToOwner: restrictToOwner, vault, configPath, repoRoot: null };
   mkdirSync(join(vault, "Notes"), { recursive: true });
   writeFileSync(join(vault, WITHHELD_SOURCE), "---\nvisibility: private\n---\nbody\n");
 });

@@ -5,6 +5,8 @@ import { join } from "node:path";
 
 import { resolveSearchConfig } from "../../../src/core/search/index.ts";
 import { SearchError } from "../../../src/core/search/types.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 // The test preload pins the interval to 0 so the suite never spawns a
 // background indexer; these tests own the variable while they run.
@@ -36,7 +38,12 @@ afterEach(() => {
 
 function resolve(extra = ""): ReturnType<typeof resolveSearchConfig> {
   writeFileSync(configPath, `vault: "${tmp}"\n${extra}`);
-  return resolveSearchConfig({ vault: tmp, configPath });
+  return resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault: tmp,
+    configPath,
+  });
 }
 
 test("freshening is on every 60 s by default, keyword-only, with the config path", () => {
@@ -67,5 +74,11 @@ test("background embeddings are opt-in", () => {
 });
 
 test("a config resolved without a file carries no config path", () => {
-  expect(resolveSearchConfig({ vault: tmp }).freshen?.configPath).toBeNull();
+  expect(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault: tmp,
+    }).freshen?.configPath,
+  ).toBeNull();
 });

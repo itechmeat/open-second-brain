@@ -31,6 +31,7 @@ import { redactConfigMapping } from "../../src/core/egress/guard.ts";
 import { REDACTION_PLACEHOLDER } from "../../src/core/redactor.ts";
 import { FAKE_VENDOR_KEY } from "../helpers/fake-credentials.ts";
 import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 let tmp: string;
 const savedEnv: Record<string, string | undefined> = {};
@@ -628,7 +629,7 @@ describe("vaultStoreReference", () => {
   test("has the vault:// prefix and 32 hex chars (128-bit keyed digest)", () => {
     const cfg = join(tmp, "config.yaml");
     writeFileSync(cfg, "vault_path: /tmp/vault\n");
-    const ref = vaultStoreReference("/some/vault", cfg);
+    const ref = vaultStoreReference("/some/vault", cfg, restrictToOwner);
     expect(ref.startsWith(VAULT_STORE_REF_PREFIX)).toBe(true);
     expect(ref).toMatch(/^vault:\/\/[0-9a-f]{32}$/);
   });
@@ -636,7 +637,11 @@ describe("vaultStoreReference", () => {
   test("is stable for the same vault and differs across vaults", () => {
     const cfg = join(tmp, "config.yaml");
     writeFileSync(cfg, "vault_path: /tmp/vault\n");
-    expect(vaultStoreReference("/a/vault", cfg)).toBe(vaultStoreReference("/a/vault", cfg));
-    expect(vaultStoreReference("/a/vault", cfg)).not.toBe(vaultStoreReference("/b/vault", cfg));
+    expect(vaultStoreReference("/a/vault", cfg, restrictToOwner)).toBe(
+      vaultStoreReference("/a/vault", cfg, restrictToOwner),
+    );
+    expect(vaultStoreReference("/a/vault", cfg, restrictToOwner)).not.toBe(
+      vaultStoreReference("/b/vault", cfg, restrictToOwner),
+    );
   });
 });

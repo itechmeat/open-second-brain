@@ -76,6 +76,8 @@ import type { GateNone } from "../store-migration/gate-decision.ts";
 import { gatherGate } from "../store-migration/gate-state.ts";
 import { runAutoStoreMigration } from "../store-migration/auto-worker.ts";
 import { startAutoLegacyRemoval } from "../store-migration/auto-removal.ts";
+import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 
 /**
  * The flag that tells the child to record its own terminal outcome. It
@@ -227,6 +229,8 @@ export interface EnsureCurrentOptions {
   readonly configPath?: string;
   /** Test seam: replaces the detached spawn of a freshen-on-read run. */
   readonly freshenSpawn?: (argv: string[]) => void;
+  readonly protectToOwner: OwnerProtection;
+  readonly platformDirsEnv: PlatformDirsEnv;
 }
 
 function message(e: unknown): string {
@@ -696,7 +700,7 @@ export function startSelfHealReindex(
 
 export async function ensureVaultCurrent(
   vault: string,
-  opts: EnsureCurrentOptions = {},
+  opts: EnsureCurrentOptions,
 ): Promise<EnsureCurrentResult> {
   // A start never queries a process identity, also not to word the refusal
   // of a write the gate turns away on its way (a metrics row).
@@ -848,7 +852,12 @@ async function ensureVaultCurrentJudged(
   //    detached self-heal child applies the same policy.
   try {
     const configPath = opts.configPath ?? defaultConfigPath();
-    const config = resolveSearchConfig({ vault, configPath });
+    const config = resolveSearchConfig({
+      vault,
+      configPath,
+      protectToOwner: opts.protectToOwner,
+      platformDirsEnv: opts.platformDirsEnv,
+    });
     // 3. A current index that has gone stale: catch it up in the
     //    background so the session's first read is not the one that pays.
     const freshenIfStale = (): void => {

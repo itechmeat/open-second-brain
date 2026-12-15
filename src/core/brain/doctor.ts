@@ -735,6 +735,9 @@ function runArchivedTreePass(vault: string, opts: RunDoctorOptions): RunDoctorRe
     ...(opts.reach !== undefined ? { reach: opts.reach } : {}),
     ...(opts.withholdsPrivate === true ? { withholdsPrivate: true } : {}),
     readMarkdownNeutralizeMode: opts.readMarkdownNeutralizeMode,
+    protectToOwner: opts.protectToOwner,
+    platformDirsEnv: opts.platformDirsEnv,
+    readIndexStamp: opts.readIndexStamp,
     // On a switched vault the link targets are the store's record pages
     // plus two directory listings (the Brain/ root and its log folder, the
     // log days a retirement's `retired_by` names); no walk of the tree.
@@ -894,6 +897,9 @@ function resolveContext(
     ...(opts.reach !== undefined ? { reach: opts.reach } : {}),
     ...(opts.withholdsPrivate === true ? { withholdsPrivate: true } : {}),
     readMarkdownNeutralizeMode: opts.readMarkdownNeutralizeMode,
+    protectToOwner: opts.protectToOwner,
+    platformDirsEnv: opts.platformDirsEnv,
+    readIndexStamp: opts.readIndexStamp,
     knownBasenames: collectAllBasenames(vault, {
       site: CONTEXT_SITE,
       consequence:

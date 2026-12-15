@@ -25,7 +25,8 @@
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 
-import { attestationKeyPaths, attestationKeysDir } from "../attestation/signing.ts";
+import { attestationKeyPaths, attestationKeysDir } from "./attestation-paths.ts";
+import { requireOwnerProtection, type OwnerProtection } from "./owner-protection.ts";
 import { secretsDir } from "./store.ts";
 
 /** The marker Syncthing keeps at the root of every synced folder. */
@@ -136,8 +137,12 @@ function isIgnored(patterns: ReadonlyArray<IgnorePattern>, relPath: string): boo
 /**
  * The secrets store's exposure, or null when there is none to report.
  */
-export function secretsSyncExposure(vault: string): SecretsSyncExposure | null {
-  return dirSyncExposure(vault, secretsDir(vault));
+export function secretsSyncExposure(
+  vault: string,
+  protectToOwner: OwnerProtection,
+): SecretsSyncExposure | null {
+  requireOwnerProtection(protectToOwner);
+  return dirSyncExposure(vault, secretsDir(vault, protectToOwner));
 }
 
 /**

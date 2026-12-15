@@ -8,6 +8,8 @@ import { bootstrapBrain } from "../../../src/core/brain/init.ts";
 import { parseSignal } from "../../../src/core/brain/signal.ts";
 import { captureSessionLifecycleEvent } from "../../../src/core/brain/session-lifecycle.ts";
 import { useUnshardedLegacyLog } from "../../helpers/device-id.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 // The legacy day log and ledgers are read under their un-sharded names.
 useUnshardedLegacyLog();
@@ -32,12 +34,16 @@ describe("captureSessionLifecycleEvent", () => {
     };
 
     const first = await captureSessionLifecycleEvent(vault, payload, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
       now: new Date("2026-05-30T10:00:00Z"),
     });
     const second = await captureSessionLifecycleEvent(vault, payload, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -75,6 +81,8 @@ describe("captureSessionLifecycleEvent", () => {
         ].join("\n"),
       },
       {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: "tester",
@@ -105,6 +113,8 @@ describe("captureSessionLifecycleEvent", () => {
         },
       },
       {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: "tester",
@@ -118,6 +128,8 @@ describe("captureSessionLifecycleEvent", () => {
 
   test("records malformed payloads without throwing", async () => {
     const result = await captureSessionLifecycleEvent(vault, null, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -137,6 +149,8 @@ describe("captureSessionLifecycleEvent", () => {
         vault,
         { hook_event_name: event, session_id: "session-lifecycle-only" },
         {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
           configPath: defaultConfigPath(),
           env: process.env,
           agent: "tester",

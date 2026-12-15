@@ -44,6 +44,7 @@ import { makeEntryDecisionProvider } from "./provider.ts";
 import { emitDecisionModelCall, todaySpendUsd } from "./record.ts";
 import { attemptTimeoutMs } from "./request-floor.ts";
 import { estimateTokens } from "./state.ts";
+import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
 
 /** Estimated cost of requests in flight in this process, per vault. */
 const IN_FLIGHT_USD = new Map<string, number>();
@@ -100,6 +101,8 @@ export type DecisionRunResult<C> =
     };
 
 export interface RunDecisionOptions<C> {
+  /** Owner protection for the chain's custody reads, supplied by host or entry code. */
+  readonly protectToOwner: OwnerProtection;
   readonly config: ResolvedDecisionModelConfig | null | undefined;
   /**
    * Injected provider (tests): replaces the whole chain with this one
@@ -173,6 +176,7 @@ function buildChain(
   mode: Exclude<DecisionModelMode, "off">,
   opts: ChainOptions,
   env: Readonly<Record<string, string | undefined>>,
+  protectToOwner: OwnerProtection,
   secretsVault: string | null | undefined,
 ): ReadonlyArray<ChainAttempt> {
   if (opts.provider !== undefined) {
@@ -186,6 +190,7 @@ function buildChain(
       entry,
       { allowInsecureHttp: cfg.allowInsecureHttp, timeoutMs: cfg.timeoutMs },
       env,
+      protectToOwner,
       secretsVault,
     );
     if (adapter === null) continue;
@@ -224,7 +229,7 @@ export async function runDecision<C>(
   // With the floor the budget runs from here, so preparation counts,
   // the construction of the provider chain included.
   const floorDeadline = opts.requestFloor === true ? Date.now() + budgetMs : null;
-  const chain = buildChain(cfg, use, mode, opts, env, opts.secretsVault);
+  const chain = buildChain(cfg, use, mode, opts, env, opts.protectToOwner, opts.secretsVault);
   if (chain.length === 0 || chain[0] === undefined) return { status: "off" };
   const primary = chain[0];
   const now = opts.now ?? (() => new Date());

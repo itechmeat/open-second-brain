@@ -23,6 +23,7 @@ import { parseLogDay } from "../../../src/core/brain/log.ts";
 import { buildToolTable, findTool } from "../../../src/mcp/tools.ts";
 import type { ServerContext } from "../../../src/mcp/tool-contract.ts";
 import { useUnshardedLegacyLog } from "../../helpers/device-id.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 
 // The legacy day log and ledgers are read under their un-sharded names.
 useUnshardedLegacyLog();
@@ -159,7 +160,7 @@ test("appendBrainNote without the key stays silent about mirroring", () => {
 });
 
 test("MCP brain_feedback mirrors the signal and reports mirror: ok", async () => {
-  const ctx: ServerContext = { vault, configPath, repoRoot: null };
+  const ctx: ServerContext = { protectToOwner: restrictToOwner, vault, configPath, repoRoot: null };
   const tool = findTool(buildToolTable("writer"), "brain_feedback");
   const res = (await tool.handler(ctx, {
     topic: "mirror-topic",
@@ -175,7 +176,7 @@ test("MCP brain_feedback mirrors the signal and reports mirror: ok", async () =>
 test("MCP brain_feedback mirror failure never breaks the primary write", async () => {
   rmSync(shared, { recursive: true, force: true });
   writeFileSync(shared, "not a directory");
-  const ctx: ServerContext = { vault, configPath, repoRoot: null };
+  const ctx: ServerContext = { protectToOwner: restrictToOwner, vault, configPath, repoRoot: null };
   const tool = findTool(buildToolTable("writer"), "brain_feedback");
   const res = (await tool.handler(ctx, {
     topic: "mirror-topic",
@@ -193,7 +194,7 @@ test("MCP brain_feedback mirror failure never breaks the primary write", async (
 
 test("unconfigured setups keep the previous result shape (no mirror key)", async () => {
   writeFileSync(configPath, `vault: "${vault}"\n`);
-  const ctx: ServerContext = { vault, configPath, repoRoot: null };
+  const ctx: ServerContext = { protectToOwner: restrictToOwner, vault, configPath, repoRoot: null };
   const tool = findTool(buildToolTable("writer"), "brain_feedback");
   const res = (await tool.handler(ctx, {
     topic: "plain",

@@ -22,6 +22,7 @@ import {
   type FakeSystemOne,
   type SystemOneRequestLog,
 } from "../helpers/fake-decision-provider.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 const KEY_VAR = "O2B_TEST_SKILLS_DECISION_KEY";
 const QUERY = "cut a release and write the changelog";
@@ -82,7 +83,7 @@ function writeConfig(uses: string | null, enabled = true, usage = false): void {
 }
 
 function ctx(): ServerContext {
-  return { vault, configPath, repoRoot: tmp };
+  return { protectToOwner: restrictToOwner, vault, configPath, repoRoot: tmp };
 }
 
 async function attach(): Promise<Record<string, unknown>> {

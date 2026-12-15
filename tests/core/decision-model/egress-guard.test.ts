@@ -25,6 +25,8 @@ import {
 import { runDecision } from "../../../src/core/decision-model/run.ts";
 import { FAKE_DECISION_KEY } from "../../helpers/fake-credentials.ts";
 import { startFakeSystemOne } from "../../helpers/fake-decision-provider.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 const KEY_VAR = "O2B_TEST_EGRESS_KEY";
 const ENV = { [KEY_VAR]: FAKE_DECISION_KEY } as NodeJS.ProcessEnv;
@@ -48,7 +50,13 @@ afterEach(() => {
 });
 
 describe("providerKeepsDataLocal", () => {
-  const cfg = resolveDecisionModelConfig({ env: ENV, config: config(), vault: null });
+  const cfg = resolveDecisionModelConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    env: ENV,
+    config: config(),
+    vault: null,
+  });
 
   test("a loopback entry keeps data local", () => {
     const entry = {
@@ -88,6 +96,8 @@ describe("isLoopbackUrl at the edges", () => {
     try {
       local.setReply(() => ({ status: 302, headers: { location: `${target.url}/v1/systemone` } }));
       const cfg = resolveDecisionModelConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
         env: ENV,
         config: {
           decision_model_enabled: "true",
@@ -109,7 +119,7 @@ describe("isLoopbackUrl at the edges", () => {
           context: null,
         }),
         () => ({ rel_0: { type: "noul", instructions: "relevant?" } }),
-        { config: cfg, env: ENV },
+        { protectToOwner: restrictToOwner, config: cfg, env: ENV },
       );
       expect(result.status).toBe("degraded");
       expect(local.requests).toHaveLength(1);
@@ -123,9 +133,17 @@ describe("isLoopbackUrl at the edges", () => {
 
 describe("mayShareRecord", () => {
   test("a record that is not private may always be sent", () => {
-    const hosted = resolveDecisionModelConfig({ env: ENV, config: config(), vault: null });
+    const hosted = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      env: ENV,
+      config: config(),
+      vault: null,
+    });
     expect(mayShareRecord(hosted, "topic_route", false)).toBe(true);
     const loopback = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: {},
       config: { decision_model_enabled: "true", decision_model_provider: "laya" },
       vault: null,
@@ -135,17 +153,27 @@ describe("mayShareRecord", () => {
 
   test("a private record goes only to a chain that is local end to end", () => {
     const loopback = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: {},
       config: { decision_model_enabled: "true", decision_model_provider: "laya" },
       vault: null,
     });
     expect(mayShareRecord(loopback, "topic_route", true)).toBe(true);
-    const hosted = resolveDecisionModelConfig({ env: ENV, config: config(), vault: null });
+    const hosted = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      env: ENV,
+      config: config(),
+      vault: null,
+    });
     expect(mayShareRecord(hosted, "topic_route", true)).toBe(false);
   });
 
   test("a mixed chain counts as hosted", () => {
     const mixed = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: ENV,
       config: config({
         decision_model_providers: "typesafe,laya",
@@ -158,6 +186,8 @@ describe("mayShareRecord", () => {
 
   test("the opt-in arms one use at a time", () => {
     const opted = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: ENV,
       config: config({
         decision_model_uses: "topic_route:shadow,neighbour_relevant:shadow",
@@ -179,7 +209,13 @@ describe("shareableHeadFields", () => {
   };
 
   test("a private head field of a shared topic stays home with a hosted chain", () => {
-    const hosted = resolveDecisionModelConfig({ env: ENV, config: config(), vault: null });
+    const hosted = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      env: ENV,
+      config: config(),
+      vault: null,
+    });
     expect(shareableHeadFields(hosted, "topic_route", head)).toEqual({
       title: "",
       description: "Shard compaction",
@@ -189,6 +225,8 @@ describe("shareableHeadFields", () => {
 
   test("the opt-in lets the private field go", () => {
     const opted = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: ENV,
       config: config({ decision_model_private_uses: "topic_route" }),
       vault: null,
@@ -200,6 +238,8 @@ describe("shareableHeadFields", () => {
 describe("decision_model_private_uses parsing", () => {
   test("a valid list resolves into privateHostedUses", () => {
     const cfg = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: ENV,
       config: config({ decision_model_private_uses: "topic_route,neighbour_relevant" }),
       vault: null,
@@ -208,12 +248,20 @@ describe("decision_model_private_uses parsing", () => {
   });
 
   test("absent means empty", () => {
-    const cfg = resolveDecisionModelConfig({ env: ENV, config: config(), vault: null });
+    const cfg = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      env: ENV,
+      config: config(),
+      vault: null,
+    });
     expect(cfg.privateHostedUses ?? []).toEqual([]);
   });
 
   test("an unknown use makes the config invalid, naming the key", () => {
     const cfg = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: ENV,
       config: config({ decision_model_private_uses: "topic_route,rerank" }),
       vault: null,
@@ -225,6 +273,8 @@ describe("decision_model_private_uses parsing", () => {
 
   test("the environment override wins over the machine config", () => {
     const cfg = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: { ...ENV, OPEN_SECOND_BRAIN_DECISION_MODEL_PRIVATE_USES: "event_kind" },
       config: config({ decision_model_private_uses: "topic_route" }),
       vault: null,

@@ -22,12 +22,16 @@
  * Reads numbers, closed values and ids only; no record carries text.
  */
 
-import { listContextPackOutcomes } from "../../brain/context-pack-outcome.ts";
 import { listContextReceipts } from "../../brain/context-receipts.ts";
 import type { ContinuityRecord } from "../../brain/continuity/types.ts";
 import { listGateTelemetry } from "../../brain/gate-telemetry.ts";
 import { answerableBand, type AnswerableBand } from "../answerable.ts";
 import { DECISION_MODEL_CALL_KIND, listDecisionModelCalls } from "../record.ts";
+
+/** The outcome read the answerable report joins receipts against, supplied by the caller. */
+export interface AnswerableReads {
+  readonly listContextPackOutcomes: (vault: string) => ReadonlyArray<ContinuityRecord>;
+}
 
 const LEVELS = ["sufficient", "weak", "insufficient"] as const;
 const BANDS: ReadonlyArray<AnswerableBand> = ["low", "mid", "high"];
@@ -89,7 +93,8 @@ function rate(poor: number, total: number): number | null {
 
 export function buildAnswerableReport(
   vault: string,
-  opts: { readonly since?: string } = {},
+  opts: { readonly since?: string },
+  reads: AnswerableReads,
 ): AnswerableReport {
   const since = opts.since;
   const signalBands = emptyBands();
@@ -124,7 +129,7 @@ export function buildAnswerableReport(
 
   // Latest outcome per sample id (the list is newest first).
   const outcomeBySample = new Map<string, ContinuityRecord>();
-  for (const record of listContextPackOutcomes(vault)) {
+  for (const record of reads.listContextPackOutcomes(vault)) {
     const sample = record.payload["sample_id"];
     if (typeof sample === "string" && !outcomeBySample.has(sample)) {
       outcomeBySample.set(sample, record);

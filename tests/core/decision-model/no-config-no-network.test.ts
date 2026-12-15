@@ -19,6 +19,8 @@ import { buildToolTable, findTool } from "../../../src/mcp/tools.ts";
 import { resolveSearchConfig } from "../../../src/core/search/index.ts";
 import type { ServerContext } from "../../../src/mcp/tool-contract.ts";
 import { FAKE_DECISION_KEY } from "../../helpers/fake-credentials.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 const realFetch = globalThis.fetch;
 let fetchCalls = 0;
@@ -51,12 +53,19 @@ afterEach(() => {
 });
 
 function ctx(): ServerContext {
-  return { vault, configPath, repoRoot: null };
+  return { protectToOwner: restrictToOwner, vault, configPath, repoRoot: null };
 }
 
 async function exerciseSurfaces(): Promise<void> {
   const table = buildToolTable("full");
-  await indexVault(resolveSearchConfig({ vault, configPath }));
+  await indexVault(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath,
+    }),
+  );
   await findTool(table, "brain_search").handler(ctx(), { query: "fox" });
   await findTool(table, "skills_attach").handler(ctx(), { query: "cut a release" });
   await findTool(table, "brain_recall_gate").handler(ctx(), {

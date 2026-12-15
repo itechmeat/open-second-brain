@@ -17,6 +17,7 @@ import { MCPServer } from "../../src/mcp/server.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 import { repoProject } from "../core/pulse/fixtures/project.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 let env: StoreEnv;
 let alpha: string;
@@ -92,6 +93,7 @@ describe("brain_context's pulse field", () => {
 
     // A vault whose memory cannot be examined: its Brain/ refuses a stat.
     const ctx: ServerContext = {
+      protectToOwner: restrictToOwner,
       vault: env.vault,
       configPath: env.configPath,
       repoRoot: null,

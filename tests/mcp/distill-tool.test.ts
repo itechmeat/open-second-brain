@@ -28,6 +28,7 @@ import { INVALID_PARAMS, MCPError } from "../../src/mcp/protocol.ts";
 import { PROPERTY_DESCRIPTION_MAX, TOOL_DESCRIPTION_MAX } from "../../src/mcp/registry-guard.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 let vault: string;
 let configHome: string;
@@ -41,7 +42,7 @@ beforeEach(() => {
   bootstrapBrain(vault, { configPath });
   mkdirSync(join(vault, "Articles"), { recursive: true });
   writeFileSync(join(vault, "Articles", "src.md"), "# Src\n\nBody.\n", "utf8");
-  ctx = { vault, configPath, repoRoot: null };
+  ctx = { protectToOwner: restrictToOwner, vault, configPath, repoRoot: null };
 });
 
 afterEach(() => {

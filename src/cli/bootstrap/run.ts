@@ -49,6 +49,7 @@
  */
 
 import { defaultConfigPath, resolveVault } from "../../core/config.ts";
+import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
 import "../../core/install/adapters/all.ts";
 import { buildInstallEnv, VAULT_NOT_CONFIGURED_REASON } from "../../core/install/env.ts";
 import { buildPayload, PayloadError } from "../../core/install/payload.ts";
@@ -259,7 +260,9 @@ export async function cmdBootstrap(argv: string[]): Promise<number> {
   // The record bootstrap is about to mint, rotate, or keep. A live name
   // bound to a DIFFERENT agent refuses: bootstrap would silently rewrite
   // a credential's identity underneath a running agent.
-  const existing = listAgentTokens(vault).find((t) => t.name === name) ?? null;
+  const existing =
+    listAgentTokens(vault, defaultConfigPath(), restrictToOwner).find((t) => t.name === name) ??
+    null;
 
   // The agent identity this run names. Explicit --agent wins; without
   // one, an existing token keeps the identity it was minted under (a
@@ -345,7 +348,9 @@ function runCheck(input: CheckInput): number {
     lines.push("  registration: plugin-managed; verify with `o2b doctor`");
   }
 
-  const record = listAgentTokens(vault).find((t) => t.name === name) ?? null;
+  const record =
+    listAgentTokens(vault, defaultConfigPath(), restrictToOwner).find((t) => t.name === name) ??
+    null;
   if (record === null || record.status !== "active") {
     lines.push(`  token: ${name} is not active; run o2b bootstrap --target ${target} --token`);
     drifted = true;
@@ -429,10 +434,21 @@ function runProvision(input: ProvisionInput): number {
         );
         return BOOTSTRAP_EXIT.runtimeError;
       }
-      tokenMaterial = rotateAgentToken(vault, name).tokenMaterial;
+      tokenMaterial = rotateAgentToken(
+        vault,
+        name,
+        defaultConfigPath(),
+        restrictToOwner,
+      ).tokenMaterial;
       tokenEvent = "rotated";
     } else if (args.token && existing === null) {
-      tokenMaterial = mintAgentToken(vault, name, agent).tokenMaterial;
+      tokenMaterial = mintAgentToken(
+        vault,
+        name,
+        agent,
+        defaultConfigPath(),
+        restrictToOwner,
+      ).tokenMaterial;
       tokenEvent = "minted";
     } else if (existing !== null && existing.status === "revoked") {
       // Revoked is refused for EVERY provision form, not just --token: the
@@ -474,7 +490,9 @@ function runProvision(input: ProvisionInput): number {
     if (tokenEvent === null) {
       const verdict = adapter.verify(env);
       const entry = readBootstrapReceipt(vault).entries[target];
-      const record = listAgentTokens(vault).find((t) => t.name === name) ?? undefined;
+      const record =
+        listAgentTokens(vault, defaultConfigPath(), restrictToOwner).find((t) => t.name === name) ??
+        undefined;
       if (verdict.status === "ok" && receiptTokenMatches(entry, record)) {
         process.stdout.write(
           `bootstrap: ${target} already provisioned; nothing changed\n` +
@@ -548,7 +566,7 @@ function runProvision(input: ProvisionInput): number {
 
   // ----- receipt (no-churn: skip when nothing would change) --------------
   const refreshed =
-    listAgentTokens(vault).find((t) => t.name === name) ??
+    listAgentTokens(vault, defaultConfigPath(), restrictToOwner).find((t) => t.name === name) ??
     (existing !== null && existing.status === "active" ? existing : null);
   const receiptPath = bootstrapReceiptPath(vault);
   if (mode !== "verify-only" || refreshed !== null) {
@@ -708,7 +726,7 @@ function runRemove(input: RemoveInput): number {
   }
 
   if (entry.token !== undefined) {
-    const revoked = revokeAgentToken(vault, entry.token.name);
+    const revoked = revokeAgentToken(vault, entry.token.name, defaultConfigPath(), restrictToOwner);
     out.push(
       `  token: ${entry.token.name} ${revoked ? "revoked" : "was already revoked or absent"}`,
     );

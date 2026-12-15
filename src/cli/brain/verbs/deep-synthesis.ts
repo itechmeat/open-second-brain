@@ -17,6 +17,8 @@ import { createTriggers } from "../../../core/brain/triggers/store.ts";
 import { resolveSearchConfig, SearchError } from "../../../core/search/index.ts";
 import { fail, ok, okJson, parse, resolveBrainVault } from "../helpers.ts";
 import { CLI_TRANSPORT_REACH } from "../../transport-reach.ts";
+import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
 
 export async function cmdBrainDeepSynthesis(argv: string[]): Promise<number> {
   const { flags, positional } = parse(argv, {
@@ -40,7 +42,12 @@ export async function cmdBrainDeepSynthesis(argv: string[]): Promise<number> {
 
   try {
     const vault = resolveBrainVault(flags["vault"] as string | undefined, config);
-    const searchConfig = resolveSearchConfig({ vault, configPath: config });
+    const searchConfig = resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath: config,
+    });
     const now = new Date();
     const report = await deepSynthesis(searchConfig, topic, {
       now,

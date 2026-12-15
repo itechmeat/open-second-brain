@@ -81,6 +81,7 @@ import {
   type SkillAttachment,
 } from "./skill-attach.ts";
 import type { SkillEntry } from "./skills.ts";
+import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
 
 /** Stands in for a skill that may not leave the machine, in records. */
 const WITHHELD_NAME = "(withheld)";
@@ -115,6 +116,7 @@ interface SkillEgressText {
 }
 
 export interface DecisionSkillAttachmentOptions extends BuildSkillAttachmentOptions {
+  readonly protectToOwner: OwnerProtection;
   readonly config: ResolvedDecisionModelConfig | null | undefined;
   /** Injected provider (tests); defaults to the configured adapter. */
   readonly provider?: DecisionProvider;
@@ -360,6 +362,7 @@ export async function buildSkillAttachmentWithDecision(
     }),
     {
       config: cfg,
+      protectToOwner: opts.protectToOwner,
       timeoutMs: cfg.timeoutMs,
       ...(cfg.vault !== null ? { secretsVault: cfg.vault } : {}),
       ...(opts.provider !== undefined ? { provider: opts.provider } : {}),
@@ -469,6 +472,7 @@ export async function buildSkillAttachmentWithDecision(
     },
     {
       config: cfg,
+      protectToOwner: opts.protectToOwner,
       timeoutMs: Math.max(1, deadline - clock()),
       ...(cfg.vault !== null ? { secretsVault: cfg.vault } : {}),
       ...(opts.provider !== undefined ? { provider: opts.provider } : {}),

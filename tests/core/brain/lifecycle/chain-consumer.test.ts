@@ -6,6 +6,8 @@ import { join } from "node:path";
 import { writeFrontmatter } from "../../../../src/core/vault.ts";
 import { packContext } from "../../../../src/core/brain/context-pack.ts";
 import { deriveTrust } from "../../../../src/core/search/enrich.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 
 let vault: string;
 
@@ -41,7 +43,11 @@ test("a chain of three superseding memories injects only the tip by default", ()
   writePref("b", { superseded_by: "[[pref-c]]" });
   writePref("c");
 
-  const report = packContext(vault, { maxTokens: 5000 });
+  const report = packContext(vault, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+    maxTokens: 5000,
+  });
   const ids = report.items.map((i) => i.id);
   expect(ids).toContain("pref-c");
   expect(ids).not.toContain("pref-a");
@@ -53,7 +59,12 @@ test("the explicit historical flag keeps the whole chain", () => {
   writePref("b", { superseded_by: "[[pref-c]]" });
   writePref("c");
 
-  const report = packContext(vault, { maxTokens: 5000, includeHistorical: true });
+  const report = packContext(vault, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+    maxTokens: 5000,
+    includeHistorical: true,
+  });
   const ids = report.items.map((i) => i.id).toSorted();
   expect(ids).toEqual(["pref-a", "pref-b", "pref-c"]);
 });
@@ -62,10 +73,19 @@ test("non-chain memories inject byte-identically with and without tip preference
   writePref("x");
   writePref("y");
 
-  const def = packContext(vault, { maxTokens: 5000 })
+  const def = packContext(vault, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+    maxTokens: 5000,
+  })
     .items.map((i) => i.id)
     .toSorted();
-  const hist = packContext(vault, { maxTokens: 5000, includeHistorical: true })
+  const hist = packContext(vault, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+    maxTokens: 5000,
+    includeHistorical: true,
+  })
     .items.map((i) => i.id)
     .toSorted();
   expect(def).toEqual(["pref-x", "pref-y"]);

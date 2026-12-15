@@ -21,6 +21,8 @@ import {
 } from "../../../core/search/brain-store/changes-probe.ts";
 import { CliError } from "../../argparse.ts";
 import { brainVerbContext, failWith, parse, writeJson } from "../helpers.ts";
+import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
 
 export async function cmdBrainChanges(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {
@@ -41,6 +43,8 @@ export async function cmdBrainChanges(argv: string[]): Promise<number> {
   let view: BrainChangesView;
   try {
     view = await buildBrainChanges({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       vault,
       reach: TRANSPORT_REACH.local,
       configPath: config,
