@@ -167,6 +167,16 @@ describe("direct reads a moved file under its old path in the plan", () => {
     expect(result.report.refusals).toEqual([]);
     expect(result.exitCode).toBe(0);
   });
+
+  test("a read that is missing is a resource refusal, also when the move changes directory", () => {
+    refused(
+      { [A]: `export const LOOKUP = "./web/deleted.png";\n` },
+      dplan([[A, "src/core/new/deeper/a.ts"]], {
+        located: [{ file: A, reads: ["src/core/old/web/deleted.png"], adjusts: false }],
+      }),
+      "resource",
+    );
+  });
 });
 
 describe("direct judges a declared destination after the move", () => {

@@ -195,6 +195,16 @@ function freshRefusal(
   if (code?.readsLocation === true && located === undefined) {
     return bad("path-sensitive", `${move.from} reads its own location and is not listed`);
   }
+  // A read that is missing is judged before its relative path, which
+  // only means something for a path that is there.
+  if (located !== undefined) {
+    for (const read of located.reads) {
+      const resolved = resolveRead(root, workspace, targetsAll, move.from, read);
+      if (!resolved.exists && !targetsAll.has(resolved.path)) {
+        return bad("resource", `${read} neither exists nor is a resource of the plan`);
+      }
+    }
+  }
   if (located !== undefined && !located.adjusts) {
     for (const read of located.reads) {
       const resolved = resolveRead(root, workspace, targetsAll, move.from, read);
@@ -206,14 +216,6 @@ function freshRefusal(
           "path-sensitive",
           `${move.from} reads ${resolved.path}; from ${posixDirname(move.to)} that is ${now}, before it was ${before}`,
         );
-      }
-    }
-  }
-  if (located !== undefined) {
-    for (const read of located.reads) {
-      const resolved = resolveRead(root, workspace, targetsAll, move.from, read);
-      if (!resolved.exists && !targetsAll.has(resolved.path)) {
-        return bad("resource", `${read} neither exists nor is a resource of the plan`);
       }
     }
   }
