@@ -28,14 +28,17 @@ export function sleepSyncMs(ms: number): void {
   } catch {
     // SharedArrayBuffer unavailable: fall through to the timed spin.
   }
-  const until = Date.now() + ms;
-  while (Date.now() < until) {
+  const until = performance.now() + ms;
+  while (performance.now() < until) {
     // Bounded by the deadline above.
   }
 }
 
 /** Error codes of a rename refused because a reader still holds the target (Windows). */
 const RENAME_RETRY_CODES = new Set(["EPERM", "EBUSY", "EACCES"]);
+
+/** How long a Windows rename keeps retrying a sharing refusal. */
+const RENAME_RETRY_BUDGET_MS = 2_000;
 
 /**
  * Rename `from` over `to`, retrying a sharing refusal for up to two
@@ -48,14 +51,15 @@ export function renameOver(from: string, to: string): void {
     renameSync(from, to);
     return;
   }
-  const deadline = Date.now() + 2_000;
+  // A monotonic clock: a wall clock set back must not stretch the budget.
+  const deadline = performance.now() + RENAME_RETRY_BUDGET_MS;
   for (;;) {
     try {
       renameSync(from, to);
       return;
     } catch (err) {
       const code = (err as NodeJS.ErrnoException).code;
-      if (code === undefined || !RENAME_RETRY_CODES.has(code) || Date.now() >= deadline) {
+      if (code === undefined || !RENAME_RETRY_CODES.has(code) || performance.now() >= deadline) {
         throw err;
       }
       sleepSyncMs(10);
