@@ -1716,6 +1716,7 @@ src/core/search/event-time-status.ts
 src/core/search/evidence-pack.ts
 src/core/search/evidence-verification.ts
 src/core/search/explain-envelope.ts
+src/core/search/feedback-capture.ts
 src/core/search/feedback.ts
 src/core/search/freshen.ts
 src/core/search/fts-match-mode.ts
@@ -1725,6 +1726,7 @@ src/core/search/fusion.ts
 src/core/search/graph-phases.ts
 src/core/search/graph-prepass.ts
 src/core/search/index-estimate.ts
+src/core/search/index-repair.ts
 src/core/search/index-watch.ts
 src/core/search/index.ts
 src/core/search/indexer.ts

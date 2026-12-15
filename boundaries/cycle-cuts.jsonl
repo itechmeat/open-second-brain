@@ -1,5 +1,3 @@
-{"level":"file","set":"runTime","from":"src/core/search/feedback.ts","to":"src/core/search/search.ts"}
-{"level":"file","set":"runTime","from":"src/core/search/indexer.ts","to":"src/core/search/self-heal.ts"}
 {"level":"file","set":"runTime","from":"src/core/search/pipeline/store-open.ts","to":"src/core/maintenance/ensure-current.ts"}
 {"level":"file","set":"runTime","from":"src/core/search/pipeline/store-open.ts","to":"src/core/search/index.ts"}
 {"level":"module","set":"all","from":"src/core/bench/failure-modes.ts","to":"src/core/brain/recall-inject.ts"}

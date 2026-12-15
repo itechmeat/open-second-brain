@@ -2622,7 +2622,7 @@ export async function indexStatus(config: ResolvedSearchConfig): Promise<IndexSt
     // stored embedding. An index no upgrade can repair keeps the refusal
     // it always had - the rebuild advice is right for those.
     if (e instanceof SearchError && e.code === "SCHEMA_MISMATCH") {
-      const heal = await import("./self-heal.ts");
+      const heal = await import("./index-repair.ts");
       store = await heal.openReadWithUpgrade(config);
     } else {
       throw e;
