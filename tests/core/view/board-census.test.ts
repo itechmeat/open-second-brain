@@ -116,8 +116,9 @@ describe("the static census", () => {
   });
 
   test("the page, note and base modules import nothing of board-names.ts", () => {
-    for (const file of FAMILY_MODULES.slice(1).filter((f) => existsSync(join(ROOT, f)))) {
+    for (const file of FAMILY_MODULES.slice(2).filter((f) => existsSync(join(ROOT, f)))) {
       expect(importsOf(file)).not.toContain("src/core/view/board-names.ts");
+      expect(importsOf(file)).not.toContain("src/core/board/board-names.ts");
     }
   });
 
