@@ -29,6 +29,8 @@ const SELF_TEST = "verify-self-test";
 const MODEL_STEP = "Model checks";
 const UPLOAD_STEP = "Upload the model check report";
 const TRACE_STEP = "Trace rederivation";
+const SELF_TEST_STEP = "Self-test of the model checks";
+const SELF_TEST_UPLOAD_STEP = "Upload the self-test report";
 /** The steps of a protocol leg that keep this order. */
 const ORDERED_STEPS = [MODEL_STEP, UPLOAD_STEP, TRACE_STEP] as const;
 
@@ -124,8 +126,24 @@ function legProblems(workflow: string): string[] {
     problems.push(`${PROTOCOL} does not rederive traces when the protocol keeps them`);
   }
   const selfTest = jobs.get(SELF_TEST) ?? "";
-  if (!selfTest.includes("bun run verify:models --self-test")) {
-    problems.push(`${SELF_TEST} does not run the self-test`);
+  const selfTestSteps = stepsOf(selfTest);
+  if (!/^ {10}set -o pipefail$/m.test(selfTestSteps.get(SELF_TEST_STEP) ?? "")) {
+    problems.push(`${SELF_TEST} does not keep the exit of the self-test through its log`);
+  }
+  if (
+    !(selfTestSteps.get(SELF_TEST_STEP) ?? "").includes(
+      'bun run verify:models --self-test --json | tee "$RUNNER_TEMP/verification-self-test.json"',
+    )
+  ) {
+    problems.push(`${SELF_TEST} does not log the JSON report of the self-test`);
+  }
+  const selfTestUpload = selfTestSteps.get(SELF_TEST_UPLOAD_STEP) ?? "";
+  if (
+    !/^ {8}if: always\(\)$/m.test(selfTestUpload) ||
+    !selfTestUpload.includes("name: verification-report-self-test") ||
+    !selfTestUpload.includes("path: ${{ runner.temp }}/verification-self-test.json")
+  ) {
+    problems.push(`${SELF_TEST} does not upload its report on failure`);
   }
   for (const [id, job] of [
     [PROTOCOL, protocol],
@@ -213,11 +231,21 @@ describe("the verification jobs", () => {
       `      - name: ${TRACE_STEP}\n`,
       `      - name: ${TRACE_STEP}\n        if: always()\n`,
     );
+    const selfTestUnlogged = workflow.replace(
+      'bun run verify:models --self-test --json | tee "$RUNNER_TEMP/verification-self-test.json"',
+      "bun run verify:models --self-test",
+    );
+    const selfTestUploadOnSuccessOnly = workflow.replace(
+      `      - name: ${SELF_TEST_UPLOAD_STEP}\n        if: always()\n`,
+      `      - name: ${SELF_TEST_UPLOAD_STEP}\n`,
+    );
     const traceMayFail = workflow.replace(
       `      - name: ${TRACE_STEP}\n`,
       `      - name: ${TRACE_STEP}\n        continue-on-error: true\n`,
     );
     for (const changed of [
+      selfTestUnlogged,
+      selfTestUploadOnSuccessOnly,
       uploadOnSuccessOnly,
       alwaysMoved,
       traceMayFail,

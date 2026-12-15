@@ -2147,7 +2147,18 @@ jobs:
           key: ${{ runner.os }}-apalache-0.62.4
 
       - name: Self-test of the model checks
-        run: bun run verify:models --self-test
+        shell: bash
+        run: |
+          set -o pipefail
+          bun run verify:models --self-test --json | tee "$RUNNER_TEMP/verification-self-test.json"
+
+      - name: Upload the self-test report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verification-report-self-test
+          path: ${{ runner.temp }}/verification-self-test.json
+          if-no-files-found: warn
 
   # The aggregate keeps the name `verification`. It runs on `always()`
   # because a job that only needs a failed job is skipped, and a
