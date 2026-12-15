@@ -122,7 +122,11 @@ function legProblems(workflow: string): string[] {
   if (order.join("\n") !== ORDERED_STEPS.join("\n")) {
     problems.push(`${PROTOCOL} does not keep ${ORDERED_STEPS.join(", ")} in this order`);
   }
-  if (!protocol.includes("traces.ts") || !protocol.includes("--check")) {
+  const traceStep = protocolSteps.get(TRACE_STEP) ?? "";
+  if (
+    !traceStep.includes(`traces="tests/verification/$PROTOCOL/${TRACES_SCRIPT}"`) ||
+    !traceStep.includes(`if [ -f "$traces" ]; then bun "$traces" ${CHECK_ARGUMENT}; fi`)
+  ) {
     problems.push(`${PROTOCOL} does not rederive traces when the protocol keeps them`);
   }
   const selfTest = jobs.get(SELF_TEST) ?? "";
@@ -239,11 +243,16 @@ describe("the verification jobs", () => {
       `      - name: ${SELF_TEST_UPLOAD_STEP}\n        if: always()\n`,
       `      - name: ${SELF_TEST_UPLOAD_STEP}\n`,
     );
+    const traceOnlyPrinted = workflow.replace(
+      'then bun "$traces" --check; fi',
+      'then echo "$traces" --check; fi',
+    );
     const traceMayFail = workflow.replace(
       `      - name: ${TRACE_STEP}\n`,
       `      - name: ${TRACE_STEP}\n        continue-on-error: true\n`,
     );
     for (const changed of [
+      traceOnlyPrinted,
       selfTestUnlogged,
       selfTestUploadOnSuccessOnly,
       uploadOnSuccessOnly,
