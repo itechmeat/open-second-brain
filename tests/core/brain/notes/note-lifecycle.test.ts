@@ -138,6 +138,28 @@ describe("required host inputs", () => {
       expect(read("Projects/Ref.md")).toBe("see [[Projects/Old]]\n");
     });
   }
+
+  test("a rename without its effects refuses by name before the move and the link rewrite", async () => {
+    note("Projects/Old.md", "body\n");
+    note("Projects/Ref.md", "see [[Projects/Old]]\n");
+    await expect(
+      noteLifecycle(
+        vault,
+        {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          action: NOTE_LIFECYCLE_ACTION.rename,
+          path: "Projects/Old.md",
+          to: "Projects/New.md",
+          apply: true,
+        },
+        undefined as unknown as Parameters<typeof noteLifecycle>[2],
+      ),
+    ).rejects.toThrow(/noteLifecycle requires .*snapshotGate.*traceNoteDerivations/);
+    expect(read("Projects/Old.md")).toBe("body\n");
+    expect(existsSync(join(vault, "Projects/New.md"))).toBe(false);
+    expect(read("Projects/Ref.md")).toBe("see [[Projects/Old]]\n");
+  });
 });
 
 describe("rename", () => {

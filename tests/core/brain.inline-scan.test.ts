@@ -112,6 +112,20 @@ describe("scanInline empty notes.read_paths", () => {
   });
 });
 
+describe("scanInline required operations", () => {
+  test("a scan without the skill proposal queue refuses by name and writes nothing", async () => {
+    const before =
+      "@o2b feedback negative topic=written-first principle=p\n" +
+      '@o2b skill name="release check" body="run the suite, then the linter"\n';
+    const path = writeMd("Daily/2026-05-16.md", before);
+    await expect(
+      scanInline(tmp, { agent: "test" } as unknown as Parameters<typeof scanInline>[1]),
+    ).rejects.toThrow(/scanInline requires .*skillProposals/);
+    expect(readdirSync(brainDirs(tmp).inbox).filter((n) => n.endsWith(".md"))).toEqual([]);
+    expect(readFileSync(path, "utf8")).toBe(before);
+  });
+});
+
 describe("scanInline", () => {
   test("finds an inline marker in Daily/ and creates a signal in inbox/", async () => {
     writeMd(

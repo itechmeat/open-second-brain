@@ -773,3 +773,29 @@ test("an obligation marker whose title an older release stored under the Latin-o
   expect(report.items[0]!.reason).toContain("obligation already exists: release-checklist");
   expect(listObligations(vault, { now: NOW })).toHaveLength(1);
 });
+
+describe("required operations", () => {
+  const omissions = ["stageIdeaHub", "obligations", "admitIngest"] as const;
+  for (const operation of omissions) {
+    test(`an applied drain without ${operation} refuses by name and routes nothing`, () => {
+      seed();
+      const full = {
+        stageIdeaHub: createIdeaHubStager(),
+        obligations: CAPTURE_DRAIN_OBLIGATIONS,
+        admitIngest: evaluateIngestAdmission,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        apply: true,
+        agent: "tester",
+        now: NOW,
+      };
+      const { [operation]: _omitted, ...partial } = full;
+      expect(() =>
+        drainInbox(vault, partial as unknown as Parameters<typeof drainInbox>[1]),
+      ).toThrow(new RegExp(`drainInbox requires .*${operation}`));
+      expect(listStagedCaptures(vault)).toHaveLength(3);
+      expect(listArchivedCaptures(vault)).toHaveLength(0);
+      expect(existsSync(join(vault, CAPTURED_NOTES_DIR_REL))).toBe(false);
+      expect(listObligations(vault, { now: NOW })).toHaveLength(0);
+    });
+  }
+});

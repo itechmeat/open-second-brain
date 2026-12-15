@@ -121,6 +121,17 @@ export async function scanInline(
   vault: string,
   opts: ScanInlineOptions,
 ): Promise<ScanInlineResult> {
+  // Refused before any marker is read: inside the per-marker isolation a
+  // missing queue would read as one refused skill marker after the
+  // feedback signals of the same run were already written.
+  if (
+    typeof opts?.skillProposals?.draft !== "function" ||
+    typeof opts.skillProposals.preview !== "function"
+  ) {
+    throw new TypeError(
+      "scanInline requires the skill proposal queue (skillProposals) from the entry",
+    );
+  }
   const now = opts.now ?? new Date();
   const errors: ScanInlineErrorEntry[] = [];
   const filesWithMarkers: ScanInlineFileSummary[] = [];

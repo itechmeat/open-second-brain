@@ -894,6 +894,14 @@ export async function noteLifecycle(
   // index after the mutation landed.
   requireOwnerProtection(input.protectToOwner);
   requirePlatformDirsEnv(input.platformDirsEnv, "noteLifecycle");
+  if (
+    typeof effects?.snapshotGate !== "function" ||
+    typeof effects?.traceNoteDerivations !== "function"
+  ) {
+    throw new TypeError(
+      "noteLifecycle requires its effects (snapshotGate, traceNoteDerivations) from the entry",
+    );
+  }
 
   const action = input.action;
   if (

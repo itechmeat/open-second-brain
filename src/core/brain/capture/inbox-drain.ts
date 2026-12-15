@@ -395,8 +395,31 @@ function paragraphBlocks(text: string): string[] {
     .filter((b) => b !== "");
 }
 
+/**
+ * Refuse a drain whose entry did not hand over its operations, by name and
+ * before any capture is classified or routed. Checked here rather than at
+ * the point of use: the stager runs after the idea page is written, and a
+ * missing register would otherwise read as an unknown cadence.
+ */
+function requireDrainOperations(opts: DrainOptions): void {
+  const obligations = opts?.obligations;
+  if (
+    typeof opts?.stageIdeaHub !== "function" ||
+    typeof opts?.admitIngest !== "function" ||
+    typeof obligations?.parseCadence !== "function" ||
+    typeof obligations.existingSlug !== "function" ||
+    typeof obligations.open !== "function" ||
+    typeof obligations.isRefusal !== "function"
+  ) {
+    throw new TypeError(
+      "drainInbox requires its operations (stageIdeaHub, obligations, admitIngest) from the entry",
+    );
+  }
+}
+
 /** Classify and (in apply mode) route every staged capture. */
 export function drainInbox(vault: string, opts: DrainOptions): DrainReport {
+  requireDrainOperations(opts);
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertVaultIdentityForWrite(vault);
   const items: DrainItem[] = [];
