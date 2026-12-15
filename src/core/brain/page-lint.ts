@@ -131,17 +131,15 @@ import {
   normaliseWikilinkTarget,
 } from "./wikilink.ts";
 import { ARTIFACT_MAX_BYTES, validateArtifact } from "./write-session/validate.ts";
+import { PAGE_LINT_MAX_FINDINGS } from "./distill/quote-verdict.ts";
 
 /** The additive JSON key every write surface carries the report in. */
 export const PAGE_LINT_KEY = "lint";
 
-/**
- * Longest finding list a write receipt carries. A write response is read
- * inline by the agent that made the write; past a couple of dozen lines
- * it stops being a fix list and becomes a payload. Everything beyond the
- * cap is still COUNTED - see `total` and `truncated`.
- */
-export const PAGE_LINT_MAX_FINDINGS = 25;
+// The finding cap is a fact the quote verdict of the sources reads as
+// well; it lives in `distill/quote-verdict.ts` and is re-exported here by
+// name.
+export { PAGE_LINT_MAX_FINDINGS } from "./distill/quote-verdict.ts";
 
 /** Code the lint reports itself under when it could not run at all. */
 export const PAGE_LINT_UNAVAILABLE_CODE = "page-lint-unavailable";

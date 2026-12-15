@@ -14,6 +14,7 @@ import { coerceBoolOptional, coerceInt, coerceStr, coerceStrList } from "../coer
 import { type ServerContext } from "../tool-contract.ts";
 import { readableAtContextReach } from "./reach-readable.ts";
 import { DEFAULT_MAX_BATCH_BYTES, DEFAULT_MAX_BATCH_FILES } from "./ingest-source-tools.ts";
+import { censusIngestedPaths } from "../../core/brain/import-census.ts";
 
 export async function toolBrainIngestBatchPlan(
   ctx: ServerContext,
@@ -50,7 +51,9 @@ export async function toolBrainIngestBatchPlan(
   });
   // Reconcile BEFORE any checkpoint clear below, so the gap report reads a live
   // checkpoint. Read-only: it only diffs dispatched vs completed.
-  const report = reconcile ? reconcilePlan(ctx.vault, plan, include) : undefined;
+  const report = reconcile
+    ? reconcilePlan(ctx.vault, plan, censusIngestedPaths, include)
+    : undefined;
   // A resumed plan that comes back empty is fully drained: drop its checkpoint
   // (the content manifest is the authoritative final state from here on).
   if (resume && plan.batches.length === 0) {

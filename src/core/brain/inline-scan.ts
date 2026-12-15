@@ -50,7 +50,12 @@ import { computeDedupHash, type DedupIndexEntry } from "./dedup-hash.ts";
 import { loadDedupIndex } from "./dedup-telemetry.ts";
 import { discoverMarkersDetailed, isFeedbackMarker } from "./inline.ts";
 import { rewriteMarkers, type RewriteOp } from "./inline-rewrite.ts";
-import { previewCaptureMarker, routeCaptureMarker, ROUTED_MARKER_KINDS } from "./marker-routing.ts";
+import {
+  previewCaptureMarker,
+  routeCaptureMarker,
+  ROUTED_MARKER_KINDS,
+  type SkillProposalQueue,
+} from "./marker-routing.ts";
 import { buildNoteWalkRules, resolveNoteRoots, walkMarkdownFiles } from "./notes/note-walk.ts";
 import { writeSignal } from "./signal.ts";
 import { isoDate, isoSecond } from "./time.ts";
@@ -69,6 +74,12 @@ export interface ScanInlineOptions {
   readonly exclude?: ReadonlyArray<string>;
   /** Wall clock for `created_at` / `date` stamping. Tests pin this. */
   readonly now?: Date;
+  /**
+   * The pending skill proposal queue a skill marker is drafted into,
+   * supplied by the entry code (`DECLARED_SKILL_PROPOSALS` in
+   * `skill-proposals.ts`).
+   */
+  readonly skillProposals: SkillProposalQueue;
 }
 
 export interface ScanInlineErrorEntry {
@@ -269,7 +280,11 @@ export async function scanInline(
     // preview: it counts what would be written and reports what would be
     // refused, and writes nothing. Reporting neither, while queueing the
     // writes for the next real run, would be a preview of nothing.
-    const routeCtx = { sourceRef: `[[${vaultRelSource}]]`, now };
+    const routeCtx = {
+      sourceRef: `[[${vaultRelSource}]]`,
+      now,
+      skillProposals: opts.skillProposals,
+    };
     for (const marker of routedMarkers) {
       try {
         const routed = opts.dryRun

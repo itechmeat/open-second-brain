@@ -89,6 +89,7 @@ import {
 } from "./journal.ts";
 import { HOST_PRESSURE, measureHostPressure, type HostPressureReading } from "./host-pressure.ts";
 import type { CustomLaneTask } from "./custom-task-id.ts";
+import { MAINTENANCE_CAPACITY_REMEDY } from "../capture/capacity-remedy.ts";
 
 /** The persisted model-spend receipt; defined beside the row it rides. */
 export type { MaintenanceSpendReceipt } from "./journal.ts";
@@ -339,23 +340,9 @@ export interface RunMaintenanceResult {
   readonly capacity?: MaintenanceCapacityReport;
 }
 
-/**
- * What an operator does about a lane the capacity gate skipped. The
- * reclamation verbs are the remedy, then a re-run; raising the cap is
- * the operator's own decision and names the file only they should edit.
- *
- * The remedy also names pruning the recovery points, because both
- * reclamation verbs archive all of `Brain/` into `Brain/.snapshots/`
- * before they free anything - a compressed copy of the vault lands in a
- * COUNTED surface first - and a remedy that can grow the vault while it
- * shrinks the ledger is not one an operator can follow blind at 96
- * percent.
- */
-export const MAINTENANCE_CAPACITY_REMEDY =
-  "free space by running receipt compaction or retiring near-duplicate copies, " +
-  "then prune the recovery points both write into Brain/.snapshots " +
-  "(snapshots.retention_count bounds them), or raise storage.cap_bytes in " +
-  "Brain/_brain.yaml, then re-run";
+// The remedy is a fact the inbox drain of the sources reads as well; it
+// lives in `capture/capacity-remedy.ts` and is re-exported here by name.
+export { MAINTENANCE_CAPACITY_REMEDY } from "../capture/capacity-remedy.ts";
 
 /** The capacity block both lane front doors attach to a skipped run. */
 export interface MaintenanceCapacityReport {

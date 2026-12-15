@@ -52,6 +52,8 @@ import {
 import { normalizeFlagString, ok, okJson, parse, resolveBrainVault } from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { withDestructiveSnapshot } from "../../../core/brain/snapshot-gate.ts";
+import { traceNoteDerivations } from "../../../core/brain/source-cleanup.ts";
 
 const USAGE_ERROR_EXIT = 2;
 
@@ -334,24 +336,28 @@ export async function cmdBrainNoteLifecycle(argv: string[]): Promise<number> {
       else ok(renderFolderText(res));
       return 0;
     }
-    const res = await noteLifecycle(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      action,
-      path,
-      ...(to !== undefined ? { to } : {}),
-      apply: flags["apply"] === true,
-      confirm: flags["confirm"] === true,
-      deleteLinked: flags["delete-linked"] === true,
-      expect: expectCount,
-      strict: flags["strict"] === true,
-      // The post-write refresh resolves through the config file this
-      // invocation already resolved the vault from, the same rule the
-      // search verbs read (`--config`, else the default): a non-default
-      // config's index path and freshen settings are the ones the claim
-      // reads and the child spawns with.
-      refreshConfigPath: config,
-    });
+    const res = await noteLifecycle(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        action,
+        path,
+        ...(to !== undefined ? { to } : {}),
+        apply: flags["apply"] === true,
+        confirm: flags["confirm"] === true,
+        deleteLinked: flags["delete-linked"] === true,
+        expect: expectCount,
+        strict: flags["strict"] === true,
+        // The post-write refresh resolves through the config file this
+        // invocation already resolved the vault from, the same rule the
+        // search verbs read (`--config`, else the default): a non-default
+        // config's index path and freshen settings are the ones the claim
+        // reads and the child spawns with.
+        refreshConfigPath: config,
+      },
+      { snapshotGate: withDestructiveSnapshot, traceNoteDerivations },
+    );
     if (flags["json"] === true) okJson(renderJson(res));
     else ok(renderText(res));
     return 0;

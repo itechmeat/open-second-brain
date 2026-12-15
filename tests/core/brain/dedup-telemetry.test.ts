@@ -34,6 +34,7 @@ import { captureSessionLifecycleEvent } from "../../../src/core/brain/session-li
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { DECLARED_SKILL_PROPOSALS } from "../../../src/core/brain/skill-proposals.ts";
 
 let vault: string;
 
@@ -259,6 +260,7 @@ describe("scanInline dedup telemetry", () => {
   test("a re-scan that dedupes records the file that is being re-ingested", async () => {
     writeMd("Daily/2026-07-01.md", "@o2b feedback positive topic=telemetry principle=p\n");
     const first = await scanInline(vault, {
+      skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: new Date("2026-07-01T10:00:00Z"),
     });
@@ -270,6 +272,7 @@ describe("scanInline dedup telemetry", () => {
     // A second, identical marker in a DIFFERENT file re-ingests the same rule.
     writeMd("Daily/2026-07-02.md", "@o2b feedback positive topic=telemetry principle=p\n");
     const second = await scanInline(vault, {
+      skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: new Date("2026-07-02T10:00:00Z"),
     });
@@ -286,9 +289,14 @@ describe("scanInline dedup telemetry", () => {
 
   test("a dry run observes but never writes a record", async () => {
     writeMd("Daily/2026-07-01.md", "@o2b feedback positive topic=dry principle=p\n");
-    await scanInline(vault, { agent: "tester", now: new Date("2026-07-01T10:00:00Z") });
+    await scanInline(vault, {
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "tester",
+      now: new Date("2026-07-01T10:00:00Z"),
+    });
     writeMd("Daily/2026-07-02.md", "@o2b feedback positive topic=dry principle=p\n");
     const dry = await scanInline(vault, {
+      skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       dryRun: true,
       now: new Date("2026-07-02T10:00:00Z"),
@@ -300,6 +308,7 @@ describe("scanInline dedup telemetry", () => {
   test("the scan result shape is unchanged by the new record", async () => {
     writeMd("Daily/2026-07-01.md", "@o2b feedback positive topic=shape principle=p\n");
     const result = await scanInline(vault, {
+      skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: new Date("2026-07-01T10:00:00Z"),
     });

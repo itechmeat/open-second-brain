@@ -35,6 +35,7 @@ import { loadPreference, writePreference } from "../../../../src/core/brain/pref
 import { StoreOnlyUndeterminedError } from "../../../../src/core/store/store-only.ts";
 import { IS_WINDOWS } from "../../../helpers/platform.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
+import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -91,7 +92,7 @@ test.skipIf(IS_WINDOWS)(
 
     symlinkSync("Brain", join(vault, "Brain"));
     const confirmed = () =>
-      uninstallKnowledgePack(vault, "team-rules", {
+      uninstallKnowledgePack(vault, "team-rules", SNAPSHOT_GATE, {
         confirm: true,
         now: new Date("2026-11-03T00:00:00Z"),
       });
@@ -99,7 +100,9 @@ test.skipIf(IS_WINDOWS)(
     expect(existsSync(join(vault, staged[0]!))).toBe(true);
     // Neither the dry run nor the listing answers a partial list: without
     // the pack's rules both would read as a pack of one staged page.
-    expect(() => uninstallKnowledgePack(vault, "team-rules")).toThrow(StoreOnlyUndeterminedError);
+    expect(() => uninstallKnowledgePack(vault, "team-rules", SNAPSHOT_GATE)).toThrow(
+      StoreOnlyUndeterminedError,
+    );
     expect(() => listInstalledKnowledgePacks(vault)).toThrow(StoreOnlyUndeterminedError);
 
     rmSync(join(vault, "Brain"));
@@ -120,7 +123,7 @@ test.skipIf(IS_WINDOWS)("a preference the removal refuses is reported, not delet
   rmSync(rule);
   symlinkSync(outside, rule);
 
-  const done = uninstallKnowledgePack(vault, "team-rules", {
+  const done = uninstallKnowledgePack(vault, "team-rules", SNAPSHOT_GATE, {
     confirm: true,
     now: new Date("2026-11-03T00:00:00Z"),
   });

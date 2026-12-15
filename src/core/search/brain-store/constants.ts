@@ -30,18 +30,13 @@ export const STORE_INDEX_ROOT_FILE = "store-root";
 /** Hex characters of the vault path hash that name a vault's index directory. */
 export const STORE_INDEX_VAULT_KEY_LENGTH = 16;
 
-/**
- * First segment of the `documents.path` of every brain record:
- * `.brain-store/<partition>/<record id>`. A dot directory, so no vault
- * note can ever carry the same path: the vault walker skips dot
- * directories.
- */
-export const STORE_RECORD_PATH_PREFIX = ".brain-store";
-
-/** Whether an indexed document path names a brain store record. */
-export function isStoreRecordPath(path: string): boolean {
-  return path.startsWith(`${STORE_RECORD_PATH_PREFIX}/`);
-}
+// The record path prefix is a fact the reach rule of the sources reads as
+// well; it lives in `brain/provenance/store-record-path.ts` and is
+// re-exported here by name.
+export {
+  STORE_RECORD_PATH_PREFIX,
+  isStoreRecordPath,
+} from "../../brain/provenance/store-record-path.ts";
 
 /**
  * Streams whose records are made searchable through the chunk and FTS

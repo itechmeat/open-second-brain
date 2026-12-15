@@ -22,6 +22,7 @@ import {
   VaultBindingMismatchError,
 } from "../../../src/core/vault-adapter/vault-binding.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
+import { SOURCE_CLEANUP_EFFECTS } from "../../helpers/destructive-effects.ts";
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -76,7 +77,11 @@ describe("source cleanup removals once switched", () => {
     mkdirSync(other, { recursive: true });
     bindVaultToStore(other, { configPath: env.configPath });
     expect(() =>
-      deleteBySource(env!.vault, "notes/a.md", { confirm: true, includeOriginals: true, now: NOW }),
+      deleteBySource(env!.vault, "notes/a.md", SOURCE_CLEANUP_EFFECTS, {
+        confirm: true,
+        includeOriginals: true,
+        now: NOW,
+      }),
     ).toThrow(VaultBindingMismatchError);
     expect(existsSync(original)).toBe(true);
   });

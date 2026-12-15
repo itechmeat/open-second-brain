@@ -50,24 +50,13 @@ import { classifyPaths, readManifest } from "./ingest/content-manifest.ts";
 import {
   buildReconciliationReport,
   deriveReconciliationOutcome,
-  type ReconciliationOutcome,
 } from "../reconciliation-report.ts";
 
-/**
- * One import's read-back result, flattened for the result payloads it rides
- * on. `missing` names its keys; there is no constructor here that takes a
- * bare count instead.
- */
-export interface ImportCensus {
-  /** Distinct keys the import claims to have written. */
-  readonly attempted: number;
-  /** Claimed keys a fresh read of the vault can still find. */
-  readonly found: number;
-  /** Every claimed key the read-back could NOT find, named and sorted. */
-  readonly missing: ReadonlyArray<string>;
-  /** `complete` when nothing is missing, `partial` otherwise. */
-  readonly outcome: ReconciliationOutcome;
-}
+// The census shape is a fact the batch reconciliation of the sources
+// reads as well; it lives in `ingest/reconcile.ts` and is re-exported here
+// by name.
+export type { ImportCensus } from "./ingest/reconcile.ts";
+import type { ImportCensus } from "./ingest/reconcile.ts";
 
 /**
  * Build a census from a claim list and a presence test. `claimed` is deduped

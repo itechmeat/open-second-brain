@@ -39,6 +39,15 @@ export function agentNameFrom(
   return UNCONFIGURED_AGENT_NAME;
 }
 
+/** Device-config key naming the shared vault that remember-writes mirror into. */
+export const SHARED_NAMESPACE_KEY = "shared_namespace";
+
+/** The shared-namespace root named in the config data, or null when off. */
+export function sharedNamespaceFrom(data: Readonly<Record<string, string>>): string | null {
+  const value = data[SHARED_NAMESPACE_KEY]?.trim();
+  return value ? value : null;
+}
+
 /** The shape of a device id. */
 export const DEVICE_ID_RE = /^[a-z0-9][a-z0-9-]{0,31}$/;
 

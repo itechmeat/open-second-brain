@@ -59,11 +59,8 @@ import {
   originChannelStamp,
   type OriginChannelStamp,
 } from "../../origin-channel.ts";
-import {
-  CONTENT_CLASS_FIELD,
-  contentClassCreationStamp,
-  withoutCallerContentClass,
-} from "../provenance/content-class.ts";
+import { CONTENT_CLASS_FIELD } from "../../origin-channel.ts";
+import { contentClassCreationStamp, withoutCallerContentClass } from "./content-class-stamp.ts";
 import { isFileAlreadyExists } from "../../fs-atomic.ts";
 import { formatFrontmatter, writeFrontmatterAtomic } from "../../vault.ts";
 import {

@@ -143,8 +143,13 @@ import { type LexedSource, lexSource } from "../../helpers/source-lexer.ts";
 const REPO_ROOT = join(import.meta.dir, "..", "..", "..");
 const BRAIN_ROOT = join(REPO_ROOT, "src", "core", "brain");
 
-/** The gate a site routes through instead of declaring its own story. */
-const GATE_CALL = "withDestructiveSnapshot";
+/**
+ * The gate a site routes through instead of declaring its own story: the
+ * gate itself, or the required `DestructiveSnapshotGate` input
+ * (`notes/destructive-effects.ts`) through which the command line and the
+ * transport hand an operation that same gate.
+ */
+const GATE_CALL = "(?:withDestructiveSnapshot|snapshotGate)";
 
 /** Every TypeScript module extension the runtime will load and run. */
 const MODULE_EXTENSIONS: ReadonlyArray<string> = Object.freeze([".ts", ".mts", ".cts", ".tsx"]);
@@ -358,7 +363,7 @@ function removalSites(code: string, imported: FsImports): RemovalSite[] {
   return sites;
 }
 
-/** `[start, end)` of every `withDestructiveSnapshot(...)` argument list. */
+/** `[start, end)` of every gate call's argument list. */
 function gateSpans(code: string): Array<readonly [number, number]> {
   const spans: Array<readonly [number, number]> = [];
   for (const match of code.matchAll(new RegExp(String.raw`\b${GATE_CALL}\s*\(`, "g"))) {

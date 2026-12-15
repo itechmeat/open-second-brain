@@ -33,6 +33,7 @@ import { PREFERENCE_MARKER_NAMESPACE } from "../../src/mcp/brain/feedback-tool.t
 import { FEEDBACK_TOOLS } from "../../src/mcp/brain/feedback-tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { SOURCE_CLEANUP_EFFECTS } from "../helpers/destructive-effects.ts";
 
 const MASTER_ENV = "OPEN_SECOND_BRAIN_WRITE_APPROVAL_ENABLED";
 
@@ -177,7 +178,10 @@ describe("brain_feedback staged receipt", () => {
     // (the signal's evidence trail names the forgotten source), but the
     // idempotency receipts never expire.
     appendFileSync(join(vault, String(first["signal_path"])), "\n\nSee [[runbook]].\n");
-    deleteBySource(vault, "runbook", { confirm: true, includeOriginals: true });
+    deleteBySource(vault, "runbook", SOURCE_CLEANUP_EFFECTS, {
+      confirm: true,
+      includeOriginals: true,
+    });
     expect(existsSync(join(vault, "Brain", "preferences", `${prefId}.md`))).toBe(false);
 
     // A replay of the same call must NOT resurrect the forgotten rule:

@@ -400,6 +400,25 @@ export function stageHubSelection(vault: string, selection: HubSelection): HubSt
   return { skippedCorrupt: corrupt.length, pruned };
 }
 
+/**
+ * Stage the hub outcome of one idea routed to `target`, returning the
+ * corrupt store lines the stage dropped.
+ */
+export type IdeaHubStager = (vault: string, target: string) => number;
+
+/**
+ * A stager for one drain: the hub page pool is a full-vault parse, so it
+ * is loaded once, on the first idea the drain routes, and reused for
+ * every later idea of the same drain.
+ */
+export function createIdeaHubStager(): IdeaHubStager {
+  let hubPool: HubPagePool | undefined;
+  return (vault, target) => {
+    hubPool ??= loadHubPagePool(vault);
+    return stageHubSelection(vault, selectHubCandidate(vault, target, hubPool)).skippedCorrupt;
+  };
+}
+
 /** The staged candidates and refusals, ready to merge into a lane run. */
 export interface StagedHubRecords {
   readonly candidates: RepairCandidate[];

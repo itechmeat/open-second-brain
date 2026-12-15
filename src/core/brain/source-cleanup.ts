@@ -86,8 +86,7 @@ import {
   type DestructiveBlastRadius,
   type RecoverabilityVerdict,
 } from "./gates/recoverability.ts";
-import { withDestructiveSnapshot } from "./snapshot-gate.ts";
-import { storeUnreachable } from "./governance/store-unreachable.ts";
+import type { SourceCleanupEffects } from "./notes/destructive-effects.ts";
 import { withRuleState } from "./rule-state-place.ts";
 import { stringArrayField, wikilinkTarget } from "./source-links.ts";
 import { BRAIN_SNAPSHOT_REASON } from "./types.ts";
@@ -695,18 +694,10 @@ export function searchBySourceFile(
   return Object.freeze([...derived, ...mentions].toSorted(byPath));
 }
 
-/**
- * The vault-relative root the derived-set fold walks, and the whole of
- * it: `Brain/`.
- *
- * Named rather than implied because a caller reporting an empty derived
- * set has to be able to say whether that is a measurement or a scope
- * boundary. Only `Brain/` holds per-item derivation pages, so a user note
- * outside it is never a candidate for auto-deletion however tightly it
- * references the subject - it is somebody's prose, and this fold does not
- * reach it.
- */
-export const DERIVATION_SCAN_SCOPE = "Brain/";
+// The scope of the derivation fold is a fact the note lifecycle reads as
+// well; it lives in `notes/destructive-effects.ts` and is re-exported here
+// by name.
+export { DERIVATION_SCAN_SCOPE } from "./notes/destructive-effects.ts";
 
 /**
  * Every Brain page tracing back to one NOTE path, classified by the same
@@ -862,6 +853,7 @@ function goneFromStore(vault: string, relPath: string): boolean {
 export function deleteBySource(
   vault: string,
   sourceFile: string,
+  effects: SourceCleanupEffects,
   opts: DeleteBySourceOptions = {},
 ): SourceCleanupPlan {
   const identity = exactSourceIdentity(sourceFile);
@@ -902,7 +894,7 @@ export function deleteBySource(
   const included = (rel: string): boolean => opts.include?.(rel) !== false;
   const traced = traceReferences(vault, identity);
   // Read after the trace, from the folds the trace read.
-  const unreachable = storeUnreachable(vault);
+  const unreachable = effects.storeUnreachable(vault);
   const unreachableField =
     unreachable.length > 0 ? { unreachable: Object.freeze(unreachable) } : {};
   const derived = traced.derived.filter((entry) => included(entry.path));
@@ -1084,12 +1076,10 @@ export function deleteBySource(
   let snapshotArchivePath: string | null = null;
   let recoverability: RecoverabilityVerdict;
   if (hasWork) {
-    const gated = withDestructiveSnapshot(
-      vault,
-      BRAIN_SNAPSHOT_REASON.deleteBySource,
-      runDeletion,
-      { now: opts.now, blastRadius: destroyed },
-    );
+    const gated = effects.snapshotGate(vault, BRAIN_SNAPSHOT_REASON.deleteBySource, runDeletion, {
+      now: opts.now,
+      blastRadius: destroyed,
+    });
     snapshotRunId = gated.snapshot.runId;
     snapshotArchivePath = gated.snapshot.path;
     recoverability = gated.recoverability;

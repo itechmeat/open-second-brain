@@ -52,7 +52,7 @@ import { canonicalJson, sha256Hex } from "../../integrity/digest.ts";
 import type { RecoverabilityVerdict } from "../gates/recoverability.ts";
 import type { BrainLogParseWarning } from "../log.ts";
 import { BRAIN_ROOT_REL, ensureInsideVault, writeImagePath } from "../paths.ts";
-import { withDestructiveSnapshot } from "../snapshot-gate.ts";
+import type { DestructiveSnapshotGate } from "./destructive-effects.ts";
 import { isoSecond } from "../time.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../types.ts";
 import { assertNoteVaultForWrite } from "../../vault-adapter/index.ts";
@@ -635,6 +635,7 @@ export function applyNoteRevert(
   vault: string,
   selector: NoteRevertSelector,
   digest: string,
+  snapshotGate: DestructiveSnapshotGate,
   opts: ApplyNoteRevertOptions = {},
 ): NoteRevertApplyResult {
   // Through the vault adapter (design D14 items 8, 13): a vault is
@@ -685,7 +686,7 @@ export function applyNoteRevert(
     );
   };
 
-  const gated = withDestructiveSnapshot(
+  const gated = snapshotGate(
     vault,
     BRAIN_SNAPSHOT_REASON.noteRevert,
     () => {

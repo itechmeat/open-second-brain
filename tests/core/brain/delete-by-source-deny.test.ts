@@ -55,6 +55,7 @@ import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 import { refuseDocumentDeny } from "../../../src/core/brain/write-disposition.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
+import { SOURCE_CLEANUP_EFFECTS } from "../../helpers/destructive-effects.ts";
 
 // The deny consult and the host reads the schema command supplies (`SchemaMutationHost`).
 const SCHEMA_MUTATION_HOST = {
@@ -122,7 +123,11 @@ describe("deleteBySource deny consult", () => {
         "    action: ingest\n    verdict: deny\n",
     );
     expect(() =>
-      deleteBySource(vault, SOURCE, { confirm: true, subject: SUBJECT, now: NOW }),
+      deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+        confirm: true,
+        subject: SUBJECT,
+        now: NOW,
+      }),
     ).toThrow(WriteRefusedError);
     // Nothing deleted: the derived pages, the manifest entry and the
     // original are all still on disk, and no snapshot exists.
@@ -142,7 +147,11 @@ describe("deleteBySource deny consult", () => {
         "    action: ingest\n    verdict: deny\n",
     );
     try {
-      deleteBySource(vault, SOURCE, { confirm: true, subject: SUBJECT, now: NOW });
+      deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+        confirm: true,
+        subject: SUBJECT,
+        now: NOW,
+      });
       throw new Error("expected WriteRefusedError");
     } catch (err) {
       expect(err).toBeInstanceOf(WriteRefusedError);
@@ -161,7 +170,11 @@ describe("deleteBySource deny consult", () => {
       "version: 1\ndefault_action: allow\nentries:\n  - id: freeze-gemini\n    agent: gemini\n" +
         "    action: ingest\n    verdict: deny\n",
     );
-    const plan = deleteBySource(vault, SOURCE, { confirm: true, subject: SUBJECT, now: NOW });
+    const plan = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+      confirm: true,
+      subject: SUBJECT,
+      now: NOW,
+    });
     expect(plan.deleted.length).toBeGreaterThan(0);
     expect(plan.manifestEntryRemoved).toBe(true);
   });
@@ -174,18 +187,29 @@ describe("deleteBySource deny consult", () => {
         `    action: ingest\n    target: ${SOURCE}\n    verdict: deny\n`,
     );
     expect(() =>
-      deleteBySource(vault, SOURCE, { confirm: true, subject: SUBJECT, now: NOW }),
+      deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+        confirm: true,
+        subject: SUBJECT,
+        now: NOW,
+      }),
     ).toThrow(WriteRefusedError);
     // A source the rule does not name is still cleanable under the same document.
     ingestFixture(other);
-    const plan = deleteBySource(vault, other, { confirm: true, subject: SUBJECT, now: NOW });
+    const plan = deleteBySource(vault, other, SOURCE_CLEANUP_EFFECTS, {
+      confirm: true,
+      subject: SUBJECT,
+      now: NOW,
+    });
     expect(plan.deleted.length).toBeGreaterThan(0);
   });
 
   test("a dry run stays a read and is not gated", () => {
     ingestFixture();
     writeDoc("version: 1\ndefault_action: deny\n");
-    const plan = deleteBySource(vault, SOURCE, { subject: SUBJECT, now: NOW });
+    const plan = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+      subject: SUBJECT,
+      now: NOW,
+    });
     expect(plan.confirmed).toBe(false);
     expect(plan.deleted).toHaveLength(0);
     expect(plan.blastRadius).toBeGreaterThan(0);
@@ -193,7 +217,11 @@ describe("deleteBySource deny consult", () => {
 
   test("an absent document keeps the confirmed cleanup byte-identical", () => {
     ingestFixture();
-    const plan = deleteBySource(vault, SOURCE, { confirm: true, subject: SUBJECT, now: NOW });
+    const plan = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+      confirm: true,
+      subject: SUBJECT,
+      now: NOW,
+    });
     expect(plan.confirmed).toBe(true);
     expect(plan.manifestEntryRemoved).toBe(true);
     expect(listEntities(vault, { category: "concept" })).toHaveLength(0);

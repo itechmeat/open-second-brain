@@ -26,7 +26,7 @@
 import { mkdirSync } from "node:fs";
 import { basename, join } from "node:path";
 
-import type { Store } from "../../search/store.ts";
+import type { LinkGraphStore } from "./graph-store.ts";
 import { getGraphSnapshot } from "./graph-index.ts";
 import { isoSecond } from "../time.ts";
 import { OPERATION, progressCounter, withProgress, type ProgressCounter } from "../progress.ts";
@@ -89,7 +89,10 @@ const COMMUNITY_STAGE = "sweep";
  * Deterministic label propagation over the store's resolved link
  * graph. Read-only.
  */
-export function detectCommunities(store: Store, opts: DetectCommunitiesOptions = {}): Community[] {
+export function detectCommunities(
+  store: LinkGraphStore,
+  opts: DetectCommunitiesOptions = {},
+): Community[] {
   const maxIterations = Math.max(1, opts.maxIterations ?? COMMUNITY_MAX_ITERATIONS);
   const progress = progressCounter(OPERATION.clusters, opts.onProgress);
   // `maxIterations` is a CEILING, not a denominator: propagation stops as
@@ -102,7 +105,7 @@ export function detectCommunities(store: Store, opts: DetectCommunitiesOptions =
 }
 
 function detectCommunitiesRun(
-  store: Store,
+  store: LinkGraphStore,
   opts: DetectCommunitiesOptions,
   progress: ProgressCounter,
   maxIterations: number,
@@ -257,7 +260,7 @@ export interface MaterializeClusterNotesResult {
 }
 
 export interface MaterializeClusterNotesOptions {
-  readonly store: Store;
+  readonly store: LinkGraphStore;
   readonly now: Date;
   /**
    * Opt-in batching for large graphs (t_a286135c): materialize
@@ -374,7 +377,7 @@ export function materializeClusterNotes(
 
 function renderClusterNote(
   community: Community,
-  opts: { readonly store: Store; readonly now: Date },
+  opts: { readonly store: LinkGraphStore; readonly now: Date },
 ): string {
   const entities = sharedEntities(opts.store, community);
   const lines: string[] = [
@@ -413,7 +416,7 @@ function renderClusterNote(
 }
 
 /** Entities appearing in >= 2 member notes, by member count desc. */
-function sharedEntities(store: Store, community: Community): Array<[string, number]> {
+function sharedEntities(store: LinkGraphStore, community: Community): Array<[string, number]> {
   const counts = new Map<string, number>();
   const summaries = store.listDocuments();
   for (const member of community.members) {

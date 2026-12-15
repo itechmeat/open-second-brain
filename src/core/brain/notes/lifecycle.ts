@@ -160,12 +160,15 @@ import { isFileAlreadyExists, renameWithRetry } from "../../fs-atomic.ts";
 import { ensureInsideVault } from "../../path-safety.ts";
 import { pathCovers } from "../../vault-scope/defaults.ts";
 import { assertExpectedCount } from "../count-guard.ts";
-import { DERIVATION_SCAN_SCOPE, traceNoteDerivations } from "../source-cleanup.ts";
+import {
+  DERIVATION_SCAN_SCOPE,
+  type NoteLifecycleEffects,
+  type TraceNoteDerivations,
+} from "./destructive-effects.ts";
 import { BRAIN_LOG_REL, BRAIN_ROOT_REL } from "../path-constants.ts";
 import { classifyRecoverability, type RecoverabilityVerdict } from "../gates/recoverability.ts";
-import { retargetWikilinks, type WikilinkRetarget } from "../page-dedup.ts";
+import { retargetWikilinks, type WikilinkRetarget } from "./wikilink-retarget.ts";
 import { minimalSpellingFor } from "../link-graph/minimal-spelling.ts";
-import { withDestructiveSnapshot } from "../snapshot-gate.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../types.ts";
 import { assertNoteVaultForWrite } from "../../vault-adapter/index.ts";
 import { resolveNoteTarget, type ResolvedNoteTarget } from "./create-note.ts";
@@ -361,7 +364,7 @@ export interface NoteReferenceReport {
 /**
  * The subtree {@link NoteLifecycleInput.deleteLinked}'s fold walks.
  *
- * Re-exported from the module that owns the fold rather than spelled
+ * Re-exported from the one spelling the fold reads rather than spelled
  * again here: the response promises a caller which scope was scanned, and
  * a second copy of that string is a promise that can go stale.
  */
@@ -875,6 +878,7 @@ export function relocateFileBytes(
 export async function noteLifecycle(
   vault: string,
   input: NoteLifecycleInput,
+  effects: NoteLifecycleEffects,
 ): Promise<NoteLifecycleResult> {
   const apply = input.apply === true;
   // Vault-identity write guard (context-integrity-gates, Unit J). Asserted
@@ -996,7 +1000,9 @@ export async function noteLifecycle(
   ).filter(reported);
   const filesScanned = probe.files.filter(reported).length;
 
-  const cascade = deleteLinked ? planCascade(vault, source.relPath, inboundFiles, reported) : null;
+  const cascade = deleteLinked
+    ? planCascade(vault, source.relPath, inboundFiles, reported, effects.traceNoteDerivations)
+    : null;
 
   // The guard asserts what the operation will REMOVE. Without a cascade
   // that is one file and the number worth guarding is the collateral -
@@ -1039,7 +1045,7 @@ export async function noteLifecycle(
       // delete's is `unproven` - the note is still uncovered, and the
       // blockers say so.
       const derivedFiles = cascade === null ? [] : cascade.deletionSet.slice(1);
-      const gated = withDestructiveSnapshot(
+      const gated = effects.snapshotGate(
         vault,
         BRAIN_SNAPSHOT_REASON.noteDelete,
         () => {
@@ -1265,6 +1271,7 @@ function planCascade(
   sourceRel: string,
   inboundFiles: ReadonlyArray<string>,
   readable: (rel: string) => boolean,
+  traceNoteDerivations: TraceNoteDerivations,
 ): NoteDeleteCascade {
   // A page the caller may not read is neither deleted nor reported, as in
   // a vault without it.

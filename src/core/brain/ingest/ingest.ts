@@ -61,8 +61,8 @@ import {
   SourceArchiveError,
   putSourceArchive,
 } from "../provenance/source-archive.ts";
-import type { FrontmatterCache } from "../../search/result-filters.ts";
-import { isPathReadableAtReach } from "../../search/result-filters.ts";
+import type { FrontmatterCache } from "../provenance/reach-read.ts";
+import { isPathReadableAtReach } from "../provenance/reach-read.ts";
 import { TRANSPORT_REACH } from "../../graph/transport-reach.ts";
 import {
   renderProvenanceSection,

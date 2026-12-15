@@ -30,9 +30,35 @@
  * hashes files it is already reporting on and writes nothing.
  */
 
-import { censusIngestedPaths, type ImportCensus } from "../import-census.ts";
+import type { ReconciliationOutcome } from "../../reconciliation-report.ts";
 import type { BatchPlan } from "./batch-plan.ts";
 import { readCheckpoint } from "./checkpoint.ts";
+
+/**
+ * One import's read-back result, flattened for the result payloads it rides
+ * on. `missing` names its keys; there is no constructor here that takes a
+ * bare count instead.
+ */
+export interface ImportCensus {
+  /** Distinct keys the import claims to have written. */
+  readonly attempted: number;
+  /** Claimed keys a fresh read of the vault can still find. */
+  readonly found: number;
+  /** Every claimed key the read-back could NOT find, named and sorted. */
+  readonly missing: ReadonlyArray<string>;
+  /** `complete` when nothing is missing, `partial` otherwise. */
+  readonly outcome: ReconciliationOutcome;
+}
+
+/**
+ * Read back the content-manifest entries of the sources a run claims to
+ * have completed (`censusIngestedPaths` in `import-census.ts`), supplied
+ * by the entry code.
+ */
+export type CensusIngestedPaths = (
+  vault: string,
+  claimedPaths: ReadonlyArray<string>,
+) => ImportCensus;
 
 /** The gap report for one plan: what was dispatched vs what actually ingested. */
 export interface ReconcileReport {
@@ -65,6 +91,7 @@ export interface ReconcileReport {
 export function reconcilePlan(
   vault: string,
   plan: BatchPlan,
+  censusIngestedPaths: CensusIngestedPaths,
   include?: (rel: string) => boolean,
 ): ReconcileReport {
   // The checkpoint may record a source the plan itself left out for this

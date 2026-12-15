@@ -144,13 +144,11 @@ export function linkResolutionCounts(db: Database): LinkResolutionCounts {
   return Object.freeze({ total: row?.total ?? 0, unresolved: row?.unresolved ?? 0 });
 }
 
-/** One unresolved link target and the documents that reference it. */
-export interface DanglingLinkTarget {
-  /** The target spelling the link carried, verbatim. */
-  readonly target: string;
-  /** Vault-relative paths of the referencing documents, sorted. */
-  readonly sources: ReadonlyArray<string>;
-}
+// The dangling target shape is a fact the scaffold verb of the notes reads
+// as well; it lives in `brain/notes/stub-render.ts` and is re-exported
+// here by name.
+export type { DanglingLinkTarget } from "../../brain/notes/stub-render.ts";
+import type { DanglingLinkTarget } from "../../brain/notes/stub-render.ts";
 
 /**
  * The unresolved link targets themselves, grouped by target.

@@ -18,6 +18,7 @@ import { atomicWriteText, sleepSync } from "./fs-atomic.ts";
 import { isSecretReferenceValue, SecretReferenceError } from "./secret-ref.ts";
 import {
   agentNameFrom,
+  sharedNamespaceFrom,
   DEVICE_ID_ENV,
   deviceIdFrom,
   discoverConfigAt,
@@ -374,13 +375,8 @@ export function resolveAgentName(configPath?: string): string {
  * config key (a-label-is-not-a-boundary, U5).
  */
 export function resolveSharedNamespace(configPath?: string | null): string | null {
-  const discovery = discoverConfig(configPath ?? undefined);
-  const value = discovery.data[SHARED_NAMESPACE_KEY]?.trim();
-  return value ? value : null;
+  return sharedNamespaceFrom(discoverConfig(configPath ?? undefined).data);
 }
-
-/** Device-config key naming the shared vault that remember-writes mirror into. */
-const SHARED_NAMESPACE_KEY = "shared_namespace";
 
 /**
  * Stable per-install device identity (Memory Integrity Suite). Keys the

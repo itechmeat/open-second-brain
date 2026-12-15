@@ -64,7 +64,7 @@ import {
 import { removeFile } from "../source-cleanup.ts";
 import { memoryEntities, memoryFoldGap } from "../../store/read/memory-ids.ts";
 import { VaultUnexaminableError } from "../../vault-unexaminable.ts";
-import { topicKey } from "../dream-plan.ts";
+import { topicKey } from "../entities/topic-key.ts";
 import {
   collectExportRowsWithDenials,
   collectPreferenceRows,
@@ -81,7 +81,7 @@ import {
   retiredPath,
 } from "../paths.ts";
 import { guardBrainContextSnippet } from "../safety/context-guard.ts";
-import { withDestructiveSnapshot } from "../snapshot-gate.ts";
+import type { DestructiveSnapshotGate } from "../notes/destructive-effects.ts";
 import { isoSecond } from "../time.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../types.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
@@ -1358,6 +1358,7 @@ export interface UninstallKnowledgePackOptions {
 export function uninstallKnowledgePack(
   vault: string,
   name: string,
+  snapshotGate: DestructiveSnapshotGate,
   opts: UninstallKnowledgePackOptions = {},
 ): KnowledgePackUninstallPlan {
   if (!isKnowledgePackName(name)) {
@@ -1411,7 +1412,7 @@ export function uninstallKnowledgePack(
   // read. Either way no preference is removed this run.
   const foldStale =
     fold !== null && (memoryFoldGap(fold) !== null || memoryEntities({ vault }) !== fold);
-  const gated = withDestructiveSnapshot(
+  const gated = snapshotGate(
     vault,
     BRAIN_SNAPSHOT_REASON.knowledgePackUninstall,
     () => {

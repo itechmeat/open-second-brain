@@ -15,6 +15,7 @@ import { importVaultGraph } from "../../../../src/core/brain/portability/graph.t
 import { scanInline } from "../../../../src/core/brain/inline-scan.ts";
 import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
+import { DECLARED_SKILL_PROPOSALS } from "../../../../src/core/brain/skill-proposals.ts";
 
 let vault: string;
 let configHome: string;
@@ -67,7 +68,11 @@ describe("scan-inline token resolution", () => {
       "@o2b feedback negative topic=tokenised-read-path principle=p\n",
       "utf8",
     );
-    const res = await scanInline(vault, { agent: "test", paths: ["{{projects}}"] });
+    const res = await scanInline(vault, {
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "test",
+      paths: ["{{projects}}"],
+    });
     expect(res.created).toBeGreaterThanOrEqual(1);
   });
 });

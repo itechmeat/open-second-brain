@@ -16,6 +16,7 @@ import { reconcilePlan } from "../../../core/brain/ingest/reconcile.ts";
 import { formatIgnoreWarning } from "../../../core/fs/git-discovery.ts";
 import { serializeBatchPlan } from "../../../core/brain/ingest/batch-plan-wire.ts";
 import { brainVerbContext, fail, info, ok, okJson, parse, usageError } from "../helpers.ts";
+import { censusIngestedPaths } from "../../../core/brain/import-census.ts";
 
 /** Default caps, mirroring the MCP surface (1 MiB / 25 files per batch). */
 const DEFAULT_MAX_BATCH_BYTES = 1024 * 1024;
@@ -66,7 +67,7 @@ export async function cmdBrainBatchPlan(argv: string[]): Promise<number> {
     });
     // The reconcile is read-only: it diffs the plan's dispatched set against the
     // checkpoint and reports the gap; it never re-dispatches.
-    const report = reconcile ? reconcilePlan(vault, plan) : undefined;
+    const report = reconcile ? reconcilePlan(vault, plan, censusIngestedPaths) : undefined;
 
     if (flags["json"]) {
       okJson({

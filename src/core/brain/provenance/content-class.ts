@@ -69,11 +69,7 @@ import { join } from "node:path";
 
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
 import type { FrontmatterMap } from "../../types.ts";
-import {
-  CONTENT_CLASS_FIELD,
-  ORIGIN_CHANNEL,
-  type OriginChannelStamp,
-} from "../../origin-channel.ts";
+import { CONTENT_CLASS_FIELD } from "../../origin-channel.ts";
 
 /** The on-disk key; declared in origin-channel.ts beside its sibling field (see there). */
 export { CONTENT_CLASS_FIELD };
@@ -83,34 +79,26 @@ export { CONTENT_CLASS_FIELD };
 // so they share the constant rather than two spellings of it.
 import { matchFrontmatterBlock, parseFrontmatterText } from "../../vault.ts";
 
+// The vocabulary, its membership list and guard, and the two creation-time
+// rules are facts the note writer reads as well; they live in
+// `notes/content-class-stamp.ts` and are re-exported here by name.
+export {
+  CONTENT_CLASS,
+  CONTENT_CLASSES,
+  contentClassCreationStamp,
+  isContentClass,
+  withoutCallerContentClass,
+  type ContentClass,
+} from "../notes/content-class-stamp.ts";
+import {
+  CONTENT_CLASS,
+  CONTENT_CLASSES,
+  isContentClass,
+  type ContentClass,
+} from "../notes/content-class-stamp.ts";
+
 /** U+FEFF, which may precede a page's opening fence (see vault.ts). */
 const BYTE_ORDER_MARK = 0xfeff;
-
-/**
- * The closed vocabulary. `prompt-derived` names material an agent
- * produced from a prompt: session imports, MCP note writes, and the
- * in-process generation pipelines. The value is an on-disk spelling and
- * is load-bearing; it deliberately shares no substring with the origin
- * channel's field or values, so the two axes cannot be folded by a grep.
- */
-export const CONTENT_CLASS = Object.freeze({
-  promptDerived: "prompt-derived",
-} as const);
-
-export type ContentClass = (typeof CONTENT_CLASS)[keyof typeof CONTENT_CLASS];
-
-/**
- * The membership list, exported so a refusal can NAME the vocabulary
- * instead of restating it - the same rule `ORIGIN_CHANNELS` follows.
- */
-export const CONTENT_CLASSES: ReadonlyArray<ContentClass> = Object.freeze(
-  Object.values(CONTENT_CLASS),
-);
-
-/** Takes `unknown`: a value can arrive from frontmatter or a caller. */
-export function isContentClass(value: unknown): value is ContentClass {
-  return typeof value === "string" && (CONTENT_CLASSES as ReadonlyArray<string>).includes(value);
-}
 
 /** Raised by {@link resolveContentClass} for a value outside the vocabulary. */
 export class ContentClassValueError extends Error {
@@ -143,32 +131,6 @@ export function resolveContentClass(value: unknown): ContentClass {
 export function readContentClass(meta: FrontmatterMap): ContentClass | null {
   const value = meta[CONTENT_CLASS_FIELD];
   return isContentClass(value) ? value : null;
-}
-
-/**
- * The creation stamp for a write whose server-derived channel is known:
- * `prompt-derived` for material that arrived over the MCP transport,
- * `null` - stay unmarked, write no key - for everything else.
- *
- * The channel is the ONLY input. A CLI write and an unclaimed process
- * are the same answer, because the question is about the material, and
- * the channel is the one fact the process cannot be lied to about.
- */
-export function contentClassCreationStamp(channel: OriginChannelStamp): ContentClass | null {
-  return channel === ORIGIN_CHANNEL.mcpTool ? CONTENT_CLASS.promptDerived : null;
-}
-
-/**
- * Drop a caller-named class from frontmatter about to be written. Used
- * at the creation merge so a caller cannot forge the key on the way in;
- * the stamp (when there is one) is merged after it and wins regardless,
- * and on an unmarked write the key is simply absent - the honest byte.
- */
-export function withoutCallerContentClass(frontmatter: FrontmatterMap): FrontmatterMap {
-  if (frontmatter[CONTENT_CLASS_FIELD] === undefined) return frontmatter;
-  const rest = { ...frontmatter };
-  delete rest[CONTENT_CLASS_FIELD];
-  return rest;
 }
 
 /**

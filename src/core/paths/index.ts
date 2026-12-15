@@ -101,6 +101,8 @@ export {
   SKILL_REWRITE_MODE_CONFIG_KEY,
   SKILL_REWRITE_MODE_ENV_KEY,
   SKILL_REWRITE_MODES,
+  SHARED_NAMESPACE_KEY,
+  sharedNamespaceFrom,
   SkillRewriteError,
   skillRewriteModeFrom,
   UNCONFIGURED_AGENT_NAME,

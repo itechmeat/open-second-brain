@@ -20,7 +20,7 @@
 import { existsSync, mkdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { readRegularHeadBytes } from "../../board/regular-file.ts";
+import { readRegularHeadBytes } from "../../fs/index.ts";
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
 import { lockDirSync } from "../../fs-lock.ts";
 

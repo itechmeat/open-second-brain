@@ -81,6 +81,7 @@ import {
 } from "../store/lane-pages.ts";
 import { defaultSkillsDir } from "../surface/skills-dir.ts";
 import { VERIFIER_REJECTION_LEDGER_STEM } from "./path-constants.ts";
+import type { SkillProposalQueue } from "./marker-routing.ts";
 
 /**
  * Pattern kind stamped on a proposal an author DECLARED through an
@@ -2899,3 +2900,12 @@ export function skillProposalSlugFromPath(path: string): string | null {
   if (!name.startsWith("prop-") || !name.endsWith(".md")) return null;
   return name.slice("prop-".length, -".md".length);
 }
+
+/**
+ * The pending proposal queue as a skill marker reaches it: the entry code
+ * hands this to the inline scan, so a skill marker is drafted here.
+ */
+export const DECLARED_SKILL_PROPOSALS: SkillProposalQueue = Object.freeze({
+  draft: draftDeclaredSkillProposal,
+  preview: previewDeclaredSkillProposal,
+});

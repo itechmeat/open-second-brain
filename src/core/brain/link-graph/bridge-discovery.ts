@@ -22,8 +22,8 @@
 
 import { basename, join, relative } from "node:path";
 
-import type { Store } from "../../search/store.ts";
-import { linkConstraintAllows } from "../../search/link-constraints.ts";
+import type { LinkGraphStore } from "./graph-store.ts";
+import { linkConstraintAllows } from "../schema-pack.ts";
 import { assertLaneWriteAtReach } from "../../store/lane-reach-guard.ts";
 import { normalizeRelationTarget } from "../../graph/frontmatter-relations.ts";
 import { toPosix } from "../../path-safety.ts";
@@ -99,7 +99,7 @@ export function bridgePairKey(a: string, b: string): string {
  * index state; performs no writes.
  */
 export function discoverBridges(
-  store: Store,
+  store: LinkGraphStore,
   opts: DiscoverBridgesOptions = {},
 ): BridgeDiscoveryReport {
   const progress = progressCounter(OPERATION.bridges, opts.onProgress);
@@ -108,7 +108,7 @@ export function discoverBridges(
 }
 
 function discoverBridgesRun(
-  store: Store,
+  store: LinkGraphStore,
   opts: DiscoverBridgesOptions,
   progress: ProgressCounter,
 ): BridgeDiscoveryReport {

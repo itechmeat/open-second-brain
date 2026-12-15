@@ -59,7 +59,7 @@ import {
 } from "./apply-evidence.ts";
 import { appendBrainNote, type AppendBrainNoteInput } from "./note.ts";
 import { ORIGIN_CHANNEL, ORIGIN_CHANNEL_FIELD, originChannelStamp } from "../origin-channel.ts";
-import { CONTENT_CLASS_FIELD } from "./provenance/content-class.ts";
+import { CONTENT_CLASS_FIELD } from "../origin-channel.ts";
 import { preferencePath, validateSlug } from "./paths.ts";
 import { refuseDocumentDeny, type WriteSubject } from "./write-disposition.ts";
 import { REVIEW_LANE } from "./write-gate.ts";

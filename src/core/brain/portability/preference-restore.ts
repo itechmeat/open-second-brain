@@ -71,7 +71,7 @@ import {
   type ExportedPreferenceRow,
   type PreferenceParseFailure,
 } from "../export.ts";
-import { topicKey } from "../dream-plan.ts";
+import { topicKey } from "../entities/topic-key.ts";
 import {
   BrainCollisionError,
   BRAIN_COLLISION_KIND,

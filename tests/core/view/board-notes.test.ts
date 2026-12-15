@@ -29,6 +29,7 @@ import { DAY_MS, makeBoardBed, type BoardBed } from "./fixtures/board-family.ts"
 import { seedLaneEntry, seedSetting } from "./fixtures/seed.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { NOTE_LIFECYCLE_EFFECTS } from "../../helpers/destructive-effects.ts";
 
 let bed: BoardBed | undefined;
 let env: StoreEnv | undefined;
@@ -314,14 +315,18 @@ describe("16.1b vault readers and the link retargeting over card notes", () => {
             !rel.endsWith("board-projects"),
         )
         .map((rel) => [rel, readFileSync(join(view, rel), "utf8")]);
-    noteLifecycle(e.vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      action: "rename",
-      path: "notes/OldDoc.md",
-      to: "notes/NewDoc.md",
-      apply: true,
-    });
+    noteLifecycle(
+      e.vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        action: "rename",
+        path: "notes/OldDoc.md",
+        to: "notes/NewDoc.md",
+        apply: true,
+      },
+      NOTE_LIFECYCLE_EFFECTS,
+    );
     // The rename rewrote the link inside the note: a writer the family never reads.
     expect(readFileSync(note, "utf8")).not.toBe(original);
     pass();

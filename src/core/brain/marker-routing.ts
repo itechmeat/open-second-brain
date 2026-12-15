@@ -41,12 +41,6 @@ import {
 } from "./inline.ts";
 import { memoryPageExists } from "./memory-pages.ts";
 import { preferencePath, vaultRelative } from "./paths.ts";
-import {
-  draftDeclaredSkillProposal,
-  previewDeclaredSkillProposal,
-  type DeclaredSkillProposalInput,
-  type DeclaredSkillProposalResult,
-} from "./skill-proposals.ts";
 
 /**
  * The marker kinds this module has a destination for. Callers gate on
@@ -61,6 +55,31 @@ export interface CaptureRouteContext {
   /** Wikilink to the source note, e.g. `[[Daily/2026-07-27]]`. */
   readonly sourceRef: string;
   readonly now: Date;
+  /**
+   * The pending skill proposal queue a skill marker is drafted into,
+   * supplied by the entry code (`DECLARED_SKILL_PROPOSALS` in
+   * `skill-proposals.ts`).
+   */
+  readonly skillProposals: SkillProposalQueue;
+}
+
+/** An author's skill declaration, as the proposal queue receives it. */
+export interface SkillDeclaration {
+  /** Human-facing skill name; its slug is the proposal's identity key. */
+  readonly name: string;
+  /** What the skill does, carried verbatim into the reviewable body. */
+  readonly body: string;
+  /** Where the declaration was found, as wikilinks. */
+  readonly sourceRefs: ReadonlyArray<string>;
+  readonly now?: Date;
+}
+
+/** The pending skill proposal queue, as a skill marker reaches it. */
+export interface SkillProposalQueue {
+  /** Draft a pending proposal from the declaration. */
+  draft(vault: string, input: SkillDeclaration): CaptureRouteResult;
+  /** What {@link SkillProposalQueue.draft} would do, writing nothing. */
+  preview(vault: string, input: SkillDeclaration): CaptureRouteResult;
 }
 
 /**
@@ -118,7 +137,7 @@ export function previewCaptureMarker(
 ): CaptureRouteResult {
   if (isFactMarker(marker)) return previewFactMarker(vault, marker);
   if (isSkillMarker(marker)) {
-    return skillRouteResult(previewDeclaredSkillProposal(vault, skillInput(marker, ctx)));
+    return skillRouteResult(ctx.skillProposals.preview(vault, skillInput(marker, ctx)));
   }
   throw new Error(`no capture route for marker kind: ${marker.kind}`);
 }
@@ -154,11 +173,11 @@ function routeSkillMarker(
   marker: SkillMarker,
   ctx: CaptureRouteContext,
 ): CaptureRouteResult {
-  return skillRouteResult(draftDeclaredSkillProposal(vault, skillInput(marker, ctx)));
+  return skillRouteResult(ctx.skillProposals.draft(vault, skillInput(marker, ctx)));
 }
 
 /** The declaration input, identical for the write and the preview. */
-function skillInput(marker: SkillMarker, ctx: CaptureRouteContext): DeclaredSkillProposalInput {
+function skillInput(marker: SkillMarker, ctx: CaptureRouteContext): SkillDeclaration {
   return {
     name: marker.name,
     body: marker.body,
@@ -168,7 +187,7 @@ function skillInput(marker: SkillMarker, ctx: CaptureRouteContext): DeclaredSkil
 }
 
 /** Carry the queue's own outcome up unchanged; the vocabularies are one. */
-function skillRouteResult(result: DeclaredSkillProposalResult): CaptureRouteResult {
+function skillRouteResult(result: CaptureRouteResult): CaptureRouteResult {
   return result.outcome === "suppressed"
     ? { id: result.id, outcome: "suppressed", reason: result.reason }
     : { id: result.id, outcome: result.outcome };

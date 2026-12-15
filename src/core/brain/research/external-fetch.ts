@@ -26,7 +26,7 @@
 
 import { canonicalJson } from "../../integrity/digest.ts";
 import { redactRawOutput } from "../../redactor.ts";
-import { assertHttpEgressEndpoint } from "../../search/embeddings/http-util.ts";
+import { assertHttpEgressEndpoint } from "../../egress/http-endpoint.ts";
 
 /** Distinct failure kinds a keyed fetch can produce. */
 export type ExternalFetchErrorKind =

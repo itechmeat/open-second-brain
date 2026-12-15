@@ -42,6 +42,7 @@ import { deleteBySource } from "../../../../src/core/brain/source-cleanup.ts";
 import { readManifest } from "../../../../src/core/brain/ingest/content-manifest.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { SOURCE_CLEANUP_EFFECTS } from "../../../helpers/destructive-effects.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -705,7 +706,7 @@ describe("ingestSource under the ingest review gate", () => {
       now: NOW,
     });
     expect(existsSync(join(vault, "Brain/pending/ingest", `${res.pendingId}.md`))).toBe(true);
-    const plan = deleteBySource(vault, INPUT.sourcePath, { confirm: true });
+    const plan = deleteBySource(vault, INPUT.sourcePath, SOURCE_CLEANUP_EFFECTS, { confirm: true });
     // The staged page is derived solely from this source (its bytes carry
     // the same `source_path` the published page would), so the cleanup's
     // trace finds it under Brain/pending/ingest/ and removes it.

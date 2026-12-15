@@ -11,47 +11,29 @@
  * comment styles if needed (e.g. `// >>>` for JS-style configs).
  */
 
+// The markers and the read side of the block are facts the writeback
+// contract of the notes reads as well; they live in
+// `brain/notes/managed-block-read.ts` and are re-exported here by name.
+export {
+  DEFAULT_BEGIN_MARKER,
+  DEFAULT_END_MARKER,
+  extractManagedBlock,
+  hasManagedBlock,
+  type BlockOpts,
+} from "../brain/notes/managed-block-read.ts";
+import {
+  findMarkers,
+  resolve,
+  splitLines,
+  type BlockOpts,
+  type LineMatches,
+} from "../brain/notes/managed-block-read.ts";
+
 export class ManagedBlockError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "ManagedBlockError";
   }
-}
-
-import { DEFAULT_BEGIN_MARKER, DEFAULT_END_MARKER } from "../brain/trust/rules-block-id.ts";
-
-export { DEFAULT_BEGIN_MARKER, DEFAULT_END_MARKER } from "../brain/trust/rules-block-id.ts";
-
-export interface BlockOpts {
-  readonly beginMarker?: string;
-  readonly endMarker?: string;
-}
-
-interface ResolvedOpts {
-  readonly begin: string;
-  readonly end: string;
-}
-
-function resolve(opts: BlockOpts): ResolvedOpts {
-  return {
-    begin: opts.beginMarker ?? DEFAULT_BEGIN_MARKER,
-    end: opts.endMarker ?? DEFAULT_END_MARKER,
-  };
-}
-
-interface LineMatches {
-  readonly beginIdxs: number[];
-  readonly endIdxs: number[];
-}
-
-function findMarkers(lines: ReadonlyArray<string>, opts: ResolvedOpts): LineMatches {
-  const beginIdxs: number[] = [];
-  const endIdxs: number[] = [];
-  for (let i = 0; i < lines.length; i++) {
-    if (lines[i] === opts.begin) beginIdxs.push(i);
-    if (lines[i] === opts.end) endIdxs.push(i);
-  }
-  return { beginIdxs, endIdxs };
 }
 
 function validateMarkers(matches: LineMatches): void {
@@ -82,17 +64,6 @@ function detectLineEnding(text: string): LineEnding {
   const trailing = text.length > 0 && (text.endsWith("\n") || text.endsWith("\r\n"));
   if (text.includes("\r\n")) return { newline: "\r\n", trailing };
   return { newline: "\n", trailing };
-}
-
-function splitLines(text: string): string[] {
-  if (text.length === 0) return [];
-  // Normalise CRLF to LF for processing; we'll restore on join.
-  const normalised = text.replace(/\r\n/g, "\n");
-  const lines = normalised.split("\n");
-  // If the source had a trailing newline, the final split entry is an empty
-  // string. Drop it; we restore the trailing newline on output.
-  if (lines.length > 0 && lines[lines.length - 1] === "") lines.pop();
-  return lines;
 }
 
 function join(lines: ReadonlyArray<string>, ending: LineEnding): string {
@@ -170,22 +141,4 @@ export function removeManagedBlock(current: string, opts: BlockOpts = {}): strin
   }
 
   return join(nextLines, { newline: ending.newline, trailing: ending.trailing });
-}
-
-export function hasManagedBlock(current: string, opts: BlockOpts = {}): boolean {
-  const resolved = resolve(opts);
-  const lines = splitLines(current);
-  const { beginIdxs, endIdxs } = findMarkers(lines, resolved);
-  return beginIdxs.length === 1 && endIdxs.length === 1 && endIdxs[0]! > beginIdxs[0]!;
-}
-
-export function extractManagedBlock(current: string, opts: BlockOpts = {}): string | null {
-  const resolved = resolve(opts);
-  const lines = splitLines(current);
-  const { beginIdxs, endIdxs } = findMarkers(lines, resolved);
-  if (beginIdxs.length !== 1 || endIdxs.length !== 1) return null;
-  const begin = beginIdxs[0]!;
-  const end = endIdxs[0]!;
-  if (end <= begin) return null;
-  return lines.slice(begin + 1, end).join("\n");
 }

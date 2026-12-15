@@ -23,6 +23,7 @@ import {
   makeMigrationBench,
   type MigrationBench,
 } from "../store-migration/fixtures/migration-env.ts";
+import { SOURCE_CLEANUP_EFFECTS } from "../../helpers/destructive-effects.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -89,13 +90,13 @@ test("a lane entry's plan id is the store page's, not a stale legacy file's", ()
 test("delete_by_source removes the derived store records and writes no Brain/", () => {
   bench = switchedBench();
   const { vault } = bench;
-  const preview = deleteBySource(vault, SOURCE, { now: NOW });
+  const preview = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, { now: NOW });
   expect(preview.derived.map((e) => e.path)).toEqual([
     "Brain/inbox/2026-11-10-leaked.md",
     "Brain/sources/leaked.md",
   ]);
 
-  const done = deleteBySource(vault, SOURCE, { confirm: true, now: NOW });
+  const done = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, { confirm: true, now: NOW });
   expect(done.failed).toEqual([]);
   expect([...done.deleted].toSorted()).toEqual([
     "Brain/inbox/2026-11-10-leaked.md",
@@ -155,7 +156,10 @@ test.skipIf(CHMOD_CANNOT_DENY)(
       for (const shard of shards) chmodSync(shard, 0o000);
       // The records derived from the source sit in the unreadable shard:
       // the trace cannot see them, and the run must say so.
-      const done = deleteBySource(bench.vault, SOURCE, { confirm: true, now: NOW });
+      const done = deleteBySource(bench.vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+        confirm: true,
+        now: NOW,
+      });
       expect(done.failed).toEqual([]);
       expect(done.unreachable?.length ?? 0).toBeGreaterThan(0);
       expect(done.unreachable!.every((rel) => rel.startsWith("shared/"))).toBe(true);
@@ -178,7 +182,10 @@ test.skipIf(CHMOD_CANNOT_DENY)(
     }
     // Once the shard reads again, a confirmed run finds and removes what
     // the incomplete one could not, and reports a complete forget.
-    const again = deleteBySource(bench.vault, SOURCE, { confirm: true, now: NOW });
+    const again = deleteBySource(bench.vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+      confirm: true,
+      now: NOW,
+    });
     expect(again.unreachable).toBeUndefined();
     expect([...again.deleted].toSorted()).toEqual([
       "Brain/inbox/2026-11-10-leaked.md",

@@ -28,6 +28,9 @@ import {
 import { IDENTITY_STRENGTH } from "../../../../src/core/brain/link-graph/repair-lane.ts";
 import { BRAIN_INTERNAL_STATE_REL } from "../../../../src/core/brain/path-constants.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { createIdeaHubStager } from "../../../../src/core/brain/link-graph/hub-candidates.ts";
+import { CAPTURE_DRAIN_OBLIGATIONS } from "../../../../src/core/brain/obligations.ts";
+import { evaluateIngestAdmission } from "../../../../src/core/brain/storage/gate.ts";
 
 let vault: string;
 
@@ -80,6 +83,9 @@ describe("drainInbox hub candidates", () => {
       provenance: prov(1),
     });
     const report = drainInbox(vault, {
+      stageIdeaHub: createIdeaHubStager(),
+      obligations: CAPTURE_DRAIN_OBLIGATIONS,
+      admitIngest: evaluateIngestAdmission,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       apply: true,
       agent: "tester",
@@ -104,6 +110,9 @@ describe("drainInbox hub candidates", () => {
       provenance: prov(1),
     });
     drainInbox(vault, {
+      stageIdeaHub: createIdeaHubStager(),
+      obligations: CAPTURE_DRAIN_OBLIGATIONS,
+      admitIngest: evaluateIngestAdmission,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       apply: true,
       agent: "tester",
@@ -126,6 +135,9 @@ describe("drainInbox hub candidates", () => {
       provenance: prov(1),
     });
     drainInbox(vault, {
+      stageIdeaHub: createIdeaHubStager(),
+      obligations: CAPTURE_DRAIN_OBLIGATIONS,
+      admitIngest: evaluateIngestAdmission,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       apply: true,
       agent: "tester",
@@ -150,6 +162,9 @@ describe("drainInbox hub candidates", () => {
       provenance: prov(1),
     });
     const report = drainInbox(vault, {
+      stageIdeaHub: createIdeaHubStager(),
+      obligations: CAPTURE_DRAIN_OBLIGATIONS,
+      admitIngest: evaluateIngestAdmission,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       apply: true,
       agent: "tester",
@@ -172,6 +187,9 @@ describe("drainInbox hub candidates", () => {
       provenance: prov(2),
     });
     const report = drainInbox(vault, {
+      stageIdeaHub: createIdeaHubStager(),
+      obligations: CAPTURE_DRAIN_OBLIGATIONS,
+      admitIngest: evaluateIngestAdmission,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       apply: true,
       agent: "tester",
@@ -189,6 +207,9 @@ describe("drainInbox hub candidates", () => {
       provenance: prov(1),
     });
     const report = drainInbox(vault, {
+      stageIdeaHub: createIdeaHubStager(),
+      obligations: CAPTURE_DRAIN_OBLIGATIONS,
+      admitIngest: evaluateIngestAdmission,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       apply: false,
       agent: "tester",
@@ -210,6 +231,9 @@ describe("drainInbox hub candidates", () => {
     // the capture is still staged, so a rerun re-executes the same route.
     writeFileSync(capturesProcessedDir(vault), "blocker");
     const first = drainInbox(vault, {
+      stageIdeaHub: createIdeaHubStager(),
+      obligations: CAPTURE_DRAIN_OBLIGATIONS,
+      admitIngest: evaluateIngestAdmission,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       apply: true,
       agent: "tester",
@@ -220,6 +244,9 @@ describe("drainInbox hub candidates", () => {
 
     rmSync(capturesProcessedDir(vault), { force: true });
     const rerun = drainInbox(vault, {
+      stageIdeaHub: createIdeaHubStager(),
+      obligations: CAPTURE_DRAIN_OBLIGATIONS,
+      admitIngest: evaluateIngestAdmission,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       apply: true,
       agent: "tester",

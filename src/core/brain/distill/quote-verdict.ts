@@ -16,8 +16,6 @@
  * The check itself lives beside it in `quote-check.ts`.
  */
 
-import { PAGE_LINT_MAX_FINDINGS } from "../page-lint.ts";
-
 /** The closed vocabulary of per-span outcomes. */
 export const QUOTE_CHECK_OUTCOME = Object.freeze({
   /** The span occurs in the block the claim cites. */
@@ -58,6 +56,14 @@ export const VERIFIED_QUOTE_OUTCOMES: ReadonlySet<QuoteCheckOutcome> = new Set([
   QUOTE_CHECK_OUTCOME.verifiedInBlock,
   QUOTE_CHECK_OUTCOME.verifiedInSource,
 ]);
+
+/**
+ * Longest finding list a write receipt carries. A write response is read
+ * inline by the agent that made the write; past a couple of dozen lines
+ * it stops being a fix list and becomes a payload. Everything beyond the
+ * cap is still COUNTED - see `total` and `truncated`.
+ */
+export const PAGE_LINT_MAX_FINDINGS = 25;
 
 /** Findings returned per check: the page-lint cap, one ceiling for both reports. */
 export const QUOTE_FINDINGS_MAX = PAGE_LINT_MAX_FINDINGS;
