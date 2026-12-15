@@ -77,7 +77,7 @@ import {
   type ResourceMove,
 } from "./types.ts";
 import { bytesOf, isShimBytes, sameBytes, textOf, Workspace } from "./workspace.ts";
-import { computePlan, pendingOutcome, type RunResult } from "./run.ts";
+import { computePlan, FOLLOW_UP, needsMirrorSync, pendingOutcome, type RunResult } from "./run.ts";
 
 /** What the direct relocation was asked to do. */
 export interface DirectOptions {
@@ -351,21 +351,20 @@ function followUpFor(
   facts: TreeFacts,
   planFile: string,
   endpoints: ReadonlyArray<string>,
-  changed: number,
+  changed: ReadonlyArray<string>,
 ): string[] {
-  if (changed === 0) return [];
-  const commands = [
-    "bun run fmt",
+  if (changed.length === 0) return [];
+  const commands: string[] = [
+    FOLLOW_UP.format,
     `bun run boundaries:update -- --base origin/main --plan ${planFile}`,
     `bun run boundaries:check -- --base origin/main --plan ${planFile}`,
     "bun run boundaries:catalogue",
-    "bun run catalog:build",
-    "bun run scripts/pack-manifest.ts --write",
+    FOLLOW_UP.catalog,
+    FOLLOW_UP.manifest,
   ];
+  if (changed.some(needsMirrorSync)) commands.push(FOLLOW_UP.mirrors);
   const reachable = facts.openclawReachable();
-  if (endpoints.some((path) => reachable.has(path))) {
-    commands.push("bunx bun@1.4.4 run build:openclaw");
-  }
+  if (endpoints.some((path) => reachable.has(path))) commands.push(FOLLOW_UP.openclaw);
   return commands;
 }
 
@@ -409,7 +408,7 @@ function assembleReport(
     notes: sortedUnique(log.notes),
     resources: plan.resources.map((resource) => `${resource.from} -> ${resource.to}`),
     prefixes: [...prefixes],
-    followUp: followUpFor(facts, options.planFile, endpoints, workspace.changedPaths().length),
+    followUp: followUpFor(facts, options.planFile, endpoints, workspace.changedPaths()),
   };
 }
 

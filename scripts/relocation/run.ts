@@ -56,6 +56,7 @@ export const FOLLOW_UP = {
   openclaw: "bunx bun@1.4.4 run build:openclaw",
 } as const;
 
+/** The root files a Codex mirror copies; a change to one needs the mirrors synced. */
 const MIRROR_SOURCES: ReadonlySet<string> = new Set([
   "hooks/hooks.json",
   "README.md",
@@ -63,6 +64,11 @@ const MIRROR_SOURCES: ReadonlySet<string> = new Set([
   "LICENSE",
   ".codexignore",
 ]);
+
+/** Whether a change to `path` leaves a Codex mirror to regenerate. */
+export function needsMirrorSync(path: string): boolean {
+  return path.startsWith("skills/") || MIRROR_SOURCES.has(path);
+}
 
 /** The computed outcome of one plan, before anything is written. */
 export interface Outcome {
@@ -185,9 +191,7 @@ function followUpOf(facts: TreeFacts, command: Command, outcome: Outcome): strin
   if (moving && changed.some((path) => path.startsWith("docs/catalog/"))) {
     commands.push(FOLLOW_UP.catalog);
   }
-  if (moving && changed.some((path) => path.startsWith("skills/") || MIRROR_SOURCES.has(path))) {
-    commands.push(FOLLOW_UP.mirrors);
-  }
+  if (moving && changed.some(needsMirrorSync)) commands.push(FOLLOW_UP.mirrors);
   const reachable = facts.openclawReachable();
   if (endpointsOf(outcome.plan).some((path) => reachable.has(path))) {
     commands.push(FOLLOW_UP.openclaw);

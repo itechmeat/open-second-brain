@@ -20,6 +20,7 @@ import { moduleCycles, plannedModules, proposals } from "../boundaries/planned.t
 import { EDGE_SET_NAMES } from "../boundaries/cycles.ts";
 import { ENTRY_POINTS } from "../boundaries/load-points.ts";
 import { measureTree } from "../boundaries/measure-save.ts";
+import { MIRRORS, type MirrorSpec } from "../sync-plugin-mirrors.ts";
 import { walkAll, workingFiles } from "./derive.ts";
 import { CODE_ROOTS, joinedPaths, walkTopTs } from "./direct-stage.ts";
 import { readDirectPlan } from "./plan.ts";
@@ -36,7 +37,7 @@ import {
   type Report,
   type ResourceMove,
 } from "./types.ts";
-import { textOf, sameBytes } from "./workspace.ts";
+import { bytesOf, textOf, sameBytes } from "./workspace.ts";
 import {
   compareCatalogue,
   compareDeclared,
@@ -103,6 +104,28 @@ function changeOf(path: string | null): string | null {
 function isChangePath(path: string, change: string | null): boolean {
   if (change === null) return false;
   return path.startsWith(SPECS_DIR) || changeOf(path) === change;
+}
+
+/** The Codex mirror spec that produces `path`, with the source file it copies, or null. */
+function mirrorOf(path: string): { readonly source: string; readonly spec: MirrorSpec } | null {
+  for (const spec of MIRRORS) {
+    if (path === spec.target) return { source: spec.source, spec };
+    if (path.startsWith(`${spec.target}/`)) {
+      return { source: `${spec.source}${path.slice(spec.target.length)}`, spec };
+    }
+  }
+  return null;
+}
+
+/** The bytes the mirror at a path must hold in a tree, or null when its source is gone. */
+function mirrorBytes(
+  root: string,
+  mirror: { readonly source: string; readonly spec: MirrorSpec },
+): Uint8Array | null {
+  const bytes = readBytes(root, mirror.source);
+  if (bytes === null || mirror.spec.transform === undefined) return bytes;
+  const text = textOf(bytes);
+  return text === null ? null : bytesOf(mirror.spec.transform(text));
 }
 
 /** Whether a path is the declaration of a module. */
@@ -513,6 +536,20 @@ function compareTrees(
     }
     const baseBytes = baseInventory.has(path) ? readBytes(baseDir, path) : null;
     const headBytes = headInventory.has(path) ? readBytes(headRoot, path) : null;
+    const mirror = mirrorOf(path);
+    if (mirror !== null) {
+      // A Codex mirror is regenerated from its source: changed or not, it
+      // holds what the sync writes from the head's source.
+      const unchanged = baseBytes !== null && headBytes !== null && sameBytes(baseBytes, headBytes);
+      if (!unchanged) count("record");
+      const expected = mirrorBytes(headRoot, mirror);
+      const synced =
+        expected === null
+          ? headBytes === null
+          : headBytes !== null && sameBytes(expected, headBytes);
+      if (!synced) finding("reference", path, `${path} is no mirror of ${mirror.source}`);
+      continue;
+    }
     if (baseBytes !== null && headBytes !== null && sameBytes(baseBytes, headBytes)) {
       // An unchanged file is equivalent only when the mapping leaves it
       // unchanged too: a declaration or a reference that should follow a

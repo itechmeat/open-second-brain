@@ -172,6 +172,27 @@ describe("verify accepts a direct relocation", () => {
     expect(classCount(result, "registry")).toBe(1);
   });
 
+  test("a Codex mirror is held to its regenerated source", () => {
+    const security = `See ${A}.\n`;
+    const root = repo({
+      ...baseTree(),
+      "SECURITY.md": security,
+      "plugins/codex/SECURITY.md": security,
+    });
+    const directed = relocate(["direct", "--plan", planFile(MOVES), "--root", root], root);
+    expect(directed.exitCode).toBe(0);
+    expect(directed.report.followUp).toContain("bun run sync-plugin-mirrors");
+    const stale = verify(root);
+    expect(stale.exitCode).toBe(1);
+    expect(stale.report.refusals).toEqual([
+      expect.objectContaining({ from: "plugins/codex/SECURITY.md", code: "reference" }),
+    ]);
+    write(root, "plugins/codex/SECURITY.md", readFileSync(join(root, "SECURITY.md"), "utf8"));
+    const synced = verify(root);
+    expect(synced.report.refusals).toEqual([]);
+    expect(synced.exitCode).toBe(0);
+  });
+
   test("a moved entry file stays the same load point", () => {
     const main = "src/cli/main.ts";
     const app = "src/cli/app.ts";
