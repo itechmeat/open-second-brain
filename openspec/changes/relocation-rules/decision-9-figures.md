@@ -64,11 +64,28 @@ predate) plus 281 seconds, about 835 seconds, under the budget
 before the tier 2 protocols are counted. The restructuring of
 Decision 9 is final because the CI sum exceeds the budget.
 
+## Task 5.5: pending
+
 Task 5.5 compares the legs of the split job with the sum of task
-0.4. The split changes only the job shape, so each leg runs the
-same command the single job ran. Locally the leg commands are the
-runs recorded above: model checks, self-test and traces sum to
-about 421 seconds in both shapes. No CI run of the split shape
-exists while the change is unpushed, so the CI comparison rests on
-the step times of the last completed run on main and on the legs
-issuing the same commands.
+0.4, within the spread of three warm runs. That comparison is not
+made yet, and no figure above stands for it:
+
+- the local runs above predate the store append protocol and cover
+  48 checks, while the head lists 65 checks over three protocol
+  folders;
+- task 0.4 has two valid warm runs of the model checks, not three,
+  and one timed run each of the self-test and of the trace
+  rederivation, so no spread of three runs exists to compare
+  within;
+- the head runs each protocol with `--only` in a leg of its own and
+  rederives the traces of the store append protocol as well, which
+  no run above timed;
+- no CI run of the split shape exists while the change is unpushed.
+
+The comparison needs, on the same machine and the same inventory of
+protocols, three warm runs of the single-job shape and three of the
+legs of the split shape (each `--only` run, the self-test and each
+trace rederivation), with the totals of each shape and their spread.
+Until those exist, task 5.5 stays open. The verdict above does not
+depend on it: it rests on the CI step times of the last completed
+run on main.
