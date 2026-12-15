@@ -29,19 +29,18 @@
 
 import { createHash, type Hash } from "node:crypto";
 import { type BigIntStats, closeSync, lstatSync, readSync } from "node:fs";
+import { join } from "node:path";
 
 import { sameDevIno } from "../../fs-identity.ts";
 import { statSettled } from "../../fs-stamp.ts";
 
 import {
   compareHlc,
-  HeldPartitionLostError,
-  NoStoreError,
-  RelocatedStoreUnavailableError,
   noteObservedClock as noteEngineFloor,
   openStoreReadOnly,
   parseHlc,
   readStreamRecords as readStreamRecordsEngine,
+  StoreOpenError,
   type Hlc,
 } from "../../store-engine/index.ts";
 import { COMPACTED_KIND } from "../constants.ts";
@@ -464,6 +463,23 @@ function blobRefSha(body: StoreRecord["body"]): string {
   return body[BLOB_REF_KEY] as string;
 }
 
+/** Whether `value` is a list of non-empty shard paths, as a whole compaction names them. */
+function isShardPaths(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === "string" && item.length > 0);
+}
+
+/**
+ * Whether anything stands at `path` now. A path that cannot be checked
+ * counts as present, so its entry is kept rather than dropped.
+ */
+function pathPresent(path: string): boolean {
+  try {
+    return lstatSync(path, { throwIfNoEntry: false }) !== undefined;
+  } catch {
+    return true;
+  }
+}
+
 /** The partition-relative folder of a stream: `events`, `ledgers/<name>`. */
 function streamPrefix(ref: StreamRef): string {
   return ref.ledger !== undefined ? `${ref.stream}/${ref.ledger}` : ref.stream;
@@ -472,15 +488,16 @@ function streamPrefix(ref: StreamRef): string {
 /**
  * {@link readStreamRecords} through the engine's stream read, or null
  * when the legacy loop below must answer instead: kept tails (the door
- * has none), a partition with no readable identity (the loop lists and
- * scans bare folders the engine's open refuses), a store the engine
- * open refuses for a partition this machine held and lost (the loop
- * never consulted the held ledger), or a root that was relocated (the
- * engine's open follows the move or refuses an unreadable one, while
- * this reader reads `root` as given, as the loop always did). The engine handle records no seen
- * shards, so the legacy ledger is tracked here from the same listing,
- * with the replacements the keep wrapper harvested from every record
- * the scan handed on.
+ * has none), persistent prefix trust (a read-only handle never persists
+ * the prefixes it verified, the loop does), a partition with no readable
+ * identity (the loop lists and scans bare folders the engine's open
+ * refuses), any store the engine open refuses (it inspects every
+ * partition and the held ledger, the loop only the asked partition), or
+ * a root that was relocated (the engine's open follows the move, while
+ * this reader reads `root` as given, as the loop always did). The engine
+ * handle records no seen shards, so the legacy ledger is tracked here
+ * from the same listing, with the replacements of the whole compactions
+ * the keep wrapper harvested from every record the scan handed on.
  */
 function readStreamRecordsEngineAdapter(
   root: string,
@@ -502,16 +519,20 @@ function readStreamRecordsEngineAdapter(
     return null;
   }
   const trust = legacyPrefixTrust();
+  // A read-only handle never persists verified prefixes, while the legacy
+  // reader under persistent trust keeps what it verified: the loop answers.
+  if (trust?.prefixTrust === "persistent") return null;
   const replaced = new Set<string>();
   let floorStore: ReturnType<typeof legacyFloorStore> = null;
   let newest: Hlc | null = null;
   const nativeRoot = nativeStorePath(root);
   const keep = (record: StoreRecord): boolean => {
     if (record.kind === COMPACTED_KIND) {
-      const replaces = record.body["replaces"];
-      if (Array.isArray(replaces)) {
-        for (const rel of replaces) if (typeof rel === "string") replaced.add(rel);
-      }
+      // Only a whole compaction replaces shards, as the scan's own
+      // compactions count it: both lists hold non-empty shard paths.
+      const { replaces, into } = record.body;
+      if (isShardPaths(replaces) && isShardPaths(into))
+        for (const rel of replaces) replaced.add(rel);
     }
     const clock = parseHlc(record.hlc);
     if (clock !== null && (newest === null || compareHlc(clock, newest) > 0)) {
@@ -533,13 +554,10 @@ function readStreamRecordsEngineAdapter(
       onGcHint: () => gcHint(),
     });
   } catch (err) {
-    if (
-      err instanceof NoStoreError ||
-      err instanceof HeldPartitionLostError ||
-      err instanceof RelocatedStoreUnavailableError
-    ) {
-      return null;
-    }
+    // The open inspects every partition and follows a relocation, while
+    // this reader reads only the asked partition at `root`: whatever the
+    // open refuses, the loop answers as it always did.
+    if (err instanceof StoreOpenError) return null;
     throw err;
   }
   if (handle.root !== nativeRoot) {
@@ -551,7 +569,6 @@ function readStreamRecordsEngineAdapter(
   try {
     result = readStreamRecordsEngine(handle, partition, ref, {
       keep,
-      keepTrust: true,
       ...(options.device !== undefined ? { device: options.device } : {}),
       ...(options.month !== undefined ? { month: options.month } : {}),
       ...(options.checkpoint !== undefined ? { checkpoint: options.checkpoint } : {}),
@@ -561,19 +578,27 @@ function readStreamRecordsEngineAdapter(
     handle.close();
   }
   const listedRels = new Set(listed.map((shard) => shard.rel));
+  const prefix = streamPrefix(ref);
   const gone = trackSeenShards(
     partitionRoot,
     {
-      prefix: `${streamPrefix(ref)}/`,
+      prefix: `${prefix}/`,
       ...(options.device !== undefined ? { device: options.device } : {}),
       ...(options.month !== undefined ? { month: options.month } : {}),
     },
     listed.map((shard) => shard.rel),
     replaced,
   );
+  // The engine names its own gone shards from its ledger state; this
+  // reader names them from the legacy ledger above. Every other entry it
+  // names (a stream it could not list, a shard listed only by its own
+  // listing) is kept: a gone shard is one neither listing holds and no
+  // file stands for now.
+  const engineGone = (rel: string): boolean =>
+    rel !== prefix && !listedRels.has(rel) && !pathPresent(join(partitionRoot, ...rel.split("/")));
   return {
     records: result.records,
-    unreadable: [...result.unreadable.filter((rel) => listedRels.has(rel)), ...gone],
+    unreadable: [...result.unreadable.filter((rel) => !engineGone(rel)), ...gone],
     skippedPending: result.skippedPending,
     pendingBlobs: result.pendingBlobs,
     pendingKinds: result.pendingKinds,
