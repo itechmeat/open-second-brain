@@ -1,6 +1,6 @@
 --- a/src/core/store-engine/append.ts
 +++ b/src/core/store-engine/append.ts
-@@ -374,13 +374,6 @@
+@@ -383,13 +383,6 @@
              shardLockTarget(w.deviceStateDir, first.partition, first.result.rel),
              () => {
                if (!targetStands(w, target, first.partition)) return false;

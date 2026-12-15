@@ -212,6 +212,41 @@ describe("failure boundaries of a multi-shard batch", () => {
     f.resources.close();
   });
 
+  test("a failure after the first shard is fsynced still names its landed input", () => {
+    const f = fixture("o2b-door-after-fsync-");
+    const handle = f.open();
+    const boom = new Error("close failed after the flush");
+    const realWrite = fs.writeSync;
+    const realClose = fs.closeSync;
+    let shardFd: number | null = null;
+    const writeSpy = spyOn(fs, "writeSync").mockImplementation(((
+      fd: number,
+      ...rest: unknown[]
+    ) => {
+      const data = rest[0];
+      if (Buffer.isBuffer(data) && data.includes(SECOND_SHARD_TEXT)) shardFd = fd;
+      return (realWrite as (...args: unknown[]) => number)(fd, ...rest);
+    }) as typeof fs.writeSync);
+    const closeSpy = spyOn(fs, "closeSync").mockImplementation((fd: number) => {
+      realClose(fd);
+      if (fd === shardFd) throw boom;
+    });
+    let caught: unknown;
+    try {
+      appendRecords(handle, [input({ body: { text: SECOND_SHARD_TEXT } })]);
+    } catch (err) {
+      caught = err;
+    } finally {
+      writeSpy.mockRestore();
+      closeSpy.mockRestore();
+      handle.close();
+    }
+    expect(caught).toBe(boom);
+    const done = appendedBeforeFailure(caught);
+    expect(done![0]!.record.body).toEqual({ text: SECOND_SHARD_TEXT });
+    f.resources.close();
+  });
+
   test("the legacy afterShard stop through the adapter names the landed input", () => {
     const f = fixture("o2b-door-after-shard-");
     const legacyStore = {

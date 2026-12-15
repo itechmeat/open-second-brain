@@ -157,10 +157,18 @@ function stampOf(stat: ReturnType<typeof fstatSync>): AppendStamp {
 
 /**
  * Append `bytes` to the shard at `path`, first closing a torn last line
- * with a newline, fsynced before this returns. The append is recorded as
- * evidence of `resources` between the stamps it saw and left.
+ * with a newline, fsynced before this returns. `onDurable` runs as soon
+ * as the flush succeeds, so a later bookkeeping failure (the closing
+ * stat or close) still leaves the landed lines named. The append is
+ * recorded as evidence of `resources` between the stamps it saw and left.
  */
-function appendLine(w: WritableState, partitionRoot: string, path: string, bytes: Buffer): void {
+function appendLine(
+  w: WritableState,
+  partitionRoot: string,
+  path: string,
+  bytes: Buffer,
+  onDurable: () => void,
+): void {
   ensureStoreDir(partitionRoot, dirname(path));
   const fd = openShardForAppend(path);
   let created = false;
@@ -179,6 +187,7 @@ function appendLine(w: WritableState, partitionRoot: string, path: string, bytes
       written += writeSync(fd, payload, written, payload.length - written);
     }
     fsyncSync(fd);
+    onDurable();
     const post = fstatSync(fd, { bigint: true });
     noteOwnAppend(w.resources, path, stampOf(pre), stampOf(post));
   } finally {
@@ -386,11 +395,13 @@ export function appendRecords(handle: StoreHandle, inputs: readonly AppendInput[
                 partitionDir(target.root, first.partition),
                 first.result.path,
                 Buffer.concat(group.map((line) => line.bytes)),
+                () => {
+                  // Recorded once the lines are durable: a failure after the
+                  // flush, including the lock release, still names them.
+                  for (const line of group) results[lines.indexOf(line)] = line.result;
+                  done += group.length;
+                },
               );
-              // Recorded before the lock is released: a release that fails
-              // after the line is durable still leaves these records named.
-              for (const line of group) results[lines.indexOf(line)] = line.result;
-              done += group.length;
               return true;
             },
           );
