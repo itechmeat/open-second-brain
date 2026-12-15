@@ -42,7 +42,7 @@ import { isToolResponseError } from "./tool-outcome.ts";
 import { validateBrainFeedbackInput } from "./sessions/validate-feedback.ts";
 import { resolveSearchConfig } from "../search/index.ts";
 import { clearSessionFocus, sessionFocusPath } from "../search/session-focus.ts";
-import { resolveSessionHandoff } from "../config.ts";
+import { discoverConfig, resolveSessionHandoff } from "../config.ts";
 import { writeHandoffNote, type HandoffNoteResult } from "./handoff.ts";
 import { detectAdapterFromHead } from "./sessions/registry.ts";
 import { readSessionDetectHead } from "./sessions/head.ts";
@@ -62,6 +62,8 @@ import { readGitWorkspaceIdentity } from "./git/reader.ts";
 import { type DegradationNotice, formatDegradationNotice } from "../integrity/degradation.ts";
 import { isCompressionEvidenceEvent, type SessionLineage } from "./lineage/types.ts";
 import { refreshAnticipatoryCache } from "./anticipatory-cache.ts";
+import type { OwnerProtection } from "./secrets/owner-protection.ts";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 
 export interface CaptureSessionLifecycleOptions {
   readonly agent: string;
@@ -72,6 +74,8 @@ export interface CaptureSessionLifecycleOptions {
    */
   readonly configPath: string;
   readonly env: Readonly<Record<string, string | undefined>>;
+  readonly protectToOwner: OwnerProtection;
+  readonly platformDirsEnv: PlatformDirsEnv;
   readonly now?: Date;
   readonly dryRun?: boolean;
   /**
@@ -372,6 +376,7 @@ export async function captureSessionLifecycleEvent(
       // leaves every rung below exactly as it was.
       const identity = resolveWorkIdentity({
         vault,
+        readConfigData: () => discoverConfig().data,
         ...(normalized.workId !== undefined ? { payloadWorkId: normalized.workId } : {}),
         ...(normalized.laneId !== undefined ? { payloadLaneId: normalized.laneId } : {}),
         ...(normalized.cwd !== undefined ? { worktree: normalized.cwd } : {}),
@@ -489,7 +494,11 @@ export async function captureSessionLifecycleEvent(
   let focusCleared = false;
   if (normalized.event === "SessionEnd" && normalized.sessionId !== undefined && !opts.dryRun) {
     try {
-      const searchConfig = resolveSearchConfig({ vault });
+      const searchConfig = resolveSearchConfig({
+        vault,
+        protectToOwner: opts.protectToOwner,
+        platformDirsEnv: opts.platformDirsEnv,
+      });
       // Clear by file presence, not by activity: an already-expired
       // focus file is still stale state worth removing.
       if (existsSync(sessionFocusPath(searchConfig, normalized.sessionId))) {
@@ -586,13 +595,19 @@ export async function captureSessionLifecycleEvent(
     (normalized.event === "UserPromptSubmit" || normalized.event === "PostToolUse")
   ) {
     try {
+      // The deferred request keeps its own fields; the host inputs reach
+      // only the inline refresh, which resolves the search config here.
       const request = {
         sessionId: normalized.sessionId,
         ...(promptText !== undefined ? { signalText: promptText } : {}),
         now,
       };
       if (opts.deferAnticipatoryRefresh === undefined || !opts.deferAnticipatoryRefresh(request)) {
-        refreshAnticipatoryCache(vault, request);
+        refreshAnticipatoryCache(vault, {
+          ...request,
+          protectToOwner: opts.protectToOwner,
+          platformDirsEnv: opts.platformDirsEnv,
+        });
       }
     } catch {
       // The cache is an enhancement, never a capture blocker.

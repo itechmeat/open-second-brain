@@ -6,6 +6,8 @@ import { join } from "node:path";
 
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";
 import { captureSessionLifecycleEvent } from "../../../src/core/brain/session-lifecycle.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 let vault: string;
 
@@ -78,6 +80,8 @@ describe("captureSessionLifecycleEvent interrupted close", () => {
         interrupted: true,
       },
       {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: "tester",
@@ -119,6 +123,8 @@ describe("captureSessionLifecycleEvent interrupted close", () => {
         interrupted: true,
       },
       {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: "tester",
@@ -138,6 +144,8 @@ describe("captureSessionLifecycleEvent interrupted close", () => {
         interrupted: true,
       },
       {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: "tester",
@@ -162,6 +170,8 @@ describe("captureSessionLifecycleEvent interrupted close", () => {
         interrupted: true,
       },
       {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: "tester",
@@ -183,6 +193,8 @@ describe("captureSessionLifecycleEvent interrupted close", () => {
       vault,
       { hook_event_name: "SessionEnd", session_id: "session-clean" },
       {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: "tester",

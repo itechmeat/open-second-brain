@@ -27,6 +27,8 @@ import type { SearchOutcome, ResolvedSearchConfig } from "../../../src/core/sear
 import * as walkerModule from "../../../src/core/search/walker.ts";
 import { withIndexStale } from "../../../src/core/search/pipeline/outcome.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 let vault: string;
 let dbPath: string;
@@ -277,19 +279,19 @@ test("an in-process note write invalidates the served behind count inside the wi
     content: "# Memo one\n\nwritten after the measurement.\n",
   });
   expect(memoOne.outcome).toBe("created");
-  await claimNoteWriteRefresh(vault, () => {});
+  await claimNoteWriteRefresh(vault, restrictToOwner, processDirsEnv(), () => {});
   const memoTwo = createNote(vault, {
     path: "notes/memo-two.md",
     content: "# Memo two\n\nwritten after the measurement.\n",
   });
   expect(memoTwo.outcome).toBe("created");
-  await claimNoteWriteRefresh(vault, () => {});
+  await claimNoteWriteRefresh(vault, restrictToOwner, processDirsEnv(), () => {});
   const memoThree = createNote(vault, {
     path: "notes/memo-three.md",
     content: "# Memo three\n\nwritten after the measurement.\n",
   });
   expect(memoThree.outcome).toBe("created");
-  await claimNoteWriteRefresh(vault, () => {});
+  await claimNoteWriteRefresh(vault, restrictToOwner, processDirsEnv(), () => {});
   // Still inside the TTL: the count is re-measured, not served. The
   // three notes ride with the write path's own audit log (createNote
   // appends Brain/log), so the exact number is whatever a live census

@@ -25,6 +25,8 @@ import {
 } from "../../../core/brain/hygiene/types.ts";
 import { loadBrainConfig } from "../../../core/brain/policy.ts";
 import { brainVerbContext, fail, parse, resolveBrainAgent } from "../helpers.ts";
+import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
 
 function parseDetectors(raw: string | undefined): HygieneDetectorId[] | undefined {
   if (raw === undefined || raw.trim() === "") return undefined;
@@ -104,6 +106,8 @@ export async function cmdBrainHygiene(argv: string[]): Promise<number> {
     // Optional decision-model verdicts on dedup findings (use `dedup`);
     // null while the use is off, and the output below is unchanged.
     const annotated = await annotateDedupFindings(vault, report.findings, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       configPath: config,
     });
     if (annotated !== null) {

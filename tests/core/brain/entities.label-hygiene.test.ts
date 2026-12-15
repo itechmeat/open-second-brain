@@ -28,6 +28,9 @@ import {
 } from "../../../src/core/brain/entities/label-hygiene.ts";
 import { listSnapshots } from "../../../src/core/brain/snapshot.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 let vault: string;
 let configHome: string;
@@ -240,6 +243,9 @@ describe("findMalformedEntityLabels - lexicon-aware re-admission (recall-quality
     expect(existsSync(notes)).toBe(true);
 
     const doctor = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -261,6 +267,9 @@ describe("findMalformedEntityLabels - lexicon-aware re-admission (recall-quality
     expect(existsSync(notes)).toBe(false);
 
     const clean = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -320,6 +329,9 @@ describe("pruneEntityLabels", () => {
     // No orphaned references remain: the inbound edge was stripped, so the
     // doctor reports neither a broken relation nor a malformed-label lint.
     const doctor = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -342,6 +354,9 @@ describe("doctor entity-label-malformed lint", () => {
   test("surfaces a malformed node as a warning prune candidate", () => {
     writeEntityNode("people", "ent-people-junk", "***");
     const doctor = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

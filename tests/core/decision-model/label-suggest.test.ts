@@ -29,6 +29,9 @@ import {
   setKey,
   writeConfig,
 } from "../../helpers/advisory-decision-harness.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { defaultConfigPath } from "../../../src/core/config.ts";
 
 let server: FakeSystemOne;
 let root: string;
@@ -216,6 +219,9 @@ describe("suggestNoteLabels", () => {
       p: 0.99,
     }));
     const out = await suggestNoteLabels(vault, NOTE, {
+      configPath: defaultConfigPath(),
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       pack: parseSchemaPack(`${SCHEMA}\n`),
       dimensions: ["priority"],
       config: enforce(),
@@ -232,6 +238,9 @@ describe("suggestNoteLabels", () => {
     const provider = new FakeChoiceProvider(() => ({ choice: "low", p: 0.9 }));
     await expect(
       suggestNoteLabels(vault, "notes/secret.md", {
+        configPath: defaultConfigPath(),
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         pack: parseSchemaPack(`${SCHEMA}\n`),
         config: enforce(),
         provider,
@@ -245,7 +254,14 @@ describe("suggestNoteLabels", () => {
     const many = Array.from({ length: 255 }, (_, i) => `    - big=v${i}`);
     const pack = parseSchemaPack(`${SCHEMA}\n${many.join("\n")}\n`);
     const provider = new FakeChoiceProvider(() => ({ choice: "low", p: 0.9 }));
-    const out = await suggestNoteLabels(vault, NOTE, { pack, config: enforce(), provider });
+    const out = await suggestNoteLabels(vault, NOTE, {
+      configPath: defaultConfigPath(),
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      pack,
+      config: enforce(),
+      provider,
+    });
     expect(out.available && out.skipped).toEqual([{ dimension: "big", reason: "too_many_values" }]);
     expect(out.available && out.dimensions.map((d) => d.dimension).toSorted()).toEqual([
       "area",
@@ -258,6 +274,9 @@ describe("suggestNoteLabels", () => {
     const pack = parseSchemaPack(`${SCHEMA}\n${many.join("\n")}\n`);
     const provider = new FakeChoiceProvider(() => ({ choice: "low", p: 0.9 }));
     const out = await suggestNoteLabels(vault, NOTE, {
+      configPath: defaultConfigPath(),
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       pack,
       config: { ...enforce(), maxChoiceOptions: 52 },
       provider,
@@ -272,6 +291,9 @@ describe("suggestNoteLabels", () => {
       options.includes("_none") ? { choice: "none", p: 0.9 } : undefined,
     );
     const out = await suggestNoteLabels(vault, NOTE, {
+      configPath: defaultConfigPath(),
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       pack,
       dimensions: ["status"],
       config: enforce(),
@@ -288,6 +310,9 @@ describe("suggestNoteLabels", () => {
     test(`a ${reason} failure answers available: false with the reason, nothing written`, async () => {
       const provider = new FakeChoiceProvider(() => ({ choice: "low", p: 0.9 }), { fail: reason });
       const out = await suggestNoteLabels(vault, NOTE, {
+        configPath: defaultConfigPath(),
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         pack: parseSchemaPack(`${SCHEMA}\n`),
         config: enforce(),
         provider,
@@ -300,6 +325,9 @@ describe("suggestNoteLabels", () => {
   test("a state over max_state_tokens degrades with budget and sends nothing", async () => {
     const provider = new FakeChoiceProvider(() => ({ choice: "low", p: 0.9 }));
     const out = await suggestNoteLabels(vault, NOTE, {
+      configPath: defaultConfigPath(),
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       pack: parseSchemaPack(`${SCHEMA}\n`),
       config: { ...enforce(), maxStateTokens: 20 },
       provider,

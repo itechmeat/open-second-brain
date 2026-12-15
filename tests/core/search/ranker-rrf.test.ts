@@ -6,6 +6,8 @@ import { join } from "node:path";
 import { rankResults } from "../../../src/core/search/ranker.ts";
 import { resolveSearchConfig, SearchError } from "../../../src/core/search/index.ts";
 import type { KeywordHit, SemanticHit, HydratedChunk } from "../../../src/core/search/store.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 const NOW = 1_750_000_000_000;
 const OLD = NOW / 1000 - 365 * 24 * 3600; // no recency boost
@@ -114,19 +116,36 @@ afterEach(() => {
 
 test("search_fusion_mode defaults to linear with rrf_k 60", () => {
   writeFileSync(config, `vault: "${tmp}"\n`);
-  const cfg = resolveSearchConfig({ vault: tmp, configPath: config });
+  const cfg = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault: tmp,
+    configPath: config,
+  });
   expect(cfg.fusionMode).toBe("linear");
   expect(cfg.rrfK).toBe(60);
 });
 
 test("search_fusion_mode parses rrf", () => {
   writeFileSync(config, `vault: "${tmp}"\nsearch_fusion_mode: "rrf"\nsearch_rrf_k: "40"\n`);
-  const cfg = resolveSearchConfig({ vault: tmp, configPath: config });
+  const cfg = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault: tmp,
+    configPath: config,
+  });
   expect(cfg.fusionMode).toBe("rrf");
   expect(cfg.rrfK).toBe(40);
 });
 
 test("an invalid search_fusion_mode is rejected", () => {
   writeFileSync(config, `vault: "${tmp}"\nsearch_fusion_mode: "weighted"\n`);
-  expect(() => resolveSearchConfig({ vault: tmp, configPath: config })).toThrow(SearchError);
+  expect(() =>
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault: tmp,
+      configPath: config,
+    }),
+  ).toThrow(SearchError);
 });

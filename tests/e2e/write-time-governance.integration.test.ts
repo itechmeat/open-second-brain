@@ -28,6 +28,7 @@ import { indexVault } from "../../src/core/search/indexer.ts";
 import { search } from "../../src/core/search/search.ts";
 import { Store } from "../../src/core/search/store.ts";
 import { makeConfig } from "../helpers/search-fixtures.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 /** Schema tokens used by the cases below. */
 const DEPENDS_ON = "depends_on";
@@ -147,18 +148,24 @@ test("the suite composes end to end on one vault", async () => {
   }
 
   // -- 7. Secret custody: redacted exec under the allowlist --------------
-  setSecret(vault, {
-    name: "deploy-token",
-    value: "tok-e2e-secret-31337",
-    allow: ["bun -e *"],
-    agent: "e2e",
-    now: NOW,
-  });
+  setSecret(
+    vault,
+    {
+      name: "deploy-token",
+      value: "tok-e2e-secret-31337",
+      allow: ["bun -e *"],
+      agent: "e2e",
+      now: NOW,
+    },
+    restrictToOwner,
+  );
   const exec = await runWithSecret(
     vault,
     "deploy-token",
     ["bun", "-e", "console.log('t=' + process.env.DEPLOY_TOKEN)"],
     { agent: "e2e", now: NOW },
+    restrictToOwner,
+    {},
   );
   expect(exec.exitCode).toBe(0);
   expect(exec.stdout).not.toContain("tok-e2e-secret-31337");

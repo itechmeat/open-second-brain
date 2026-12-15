@@ -11,9 +11,10 @@
 
 import { definePluginEntry } from "openclaw/plugin-sdk/plugin-entry";
 
-import { discoverConfig, resolveAgentName } from "../core/config.ts";
+import { discoverConfig, installNamedSecretResolver, resolveAgentName } from "../core/config.ts";
+import { restrictToOwner } from "../core/runtime/owner-acl.ts";
 import { redactConfigMapping } from "../core/egress/guard.ts";
-import { resolvedSecretLiterals } from "../core/secret-resolver.ts";
+import { resolveNamedSecret, resolvedSecretLiterals } from "../core/secret-resolver.ts";
 import { probeVaultDirectory } from "../core/vault-presence.ts";
 import { doctor } from "../core/doctor.ts";
 import { buildReminder } from "../core/identity-reminder.ts";
@@ -23,6 +24,10 @@ import { ENTITY_STATUS_SCOPE, vaultPageInStatusScope } from "../core/brain/entit
 import { deriveRuntimeAgentName, normalizeAgentArgument } from "../core/agent-identity.ts";
 import { vaultRelative as vaultRelativePath } from "../core/path-safety.ts";
 import { vaultPathField } from "../core/runtime/vault-path-field.ts";
+
+// Entry code wires the named-secret resolver into the configuration's
+// port before any configuration use or launch resolution on this route.
+installNamedSecretResolver({ resolveNamedSecret });
 
 /**
  * What this runtime establishes about the caller of its tools.
@@ -100,9 +105,9 @@ export default definePluginEntry({
             // store credential under a quiet config key is scrubbed here
             // exactly as the primary runtime's status tool scrubs it. A
             // locked or absent store contributes nothing.
-            resolvedLiterals: resolvedSecretLiterals(vault),
+            resolvedLiterals: resolvedSecretLiterals(vault, discovery.data, restrictToOwner),
           }),
-          vault_path: vaultPathField({ vault }),
+          vault_path: vaultPathField({ vault, protectToOwner: restrictToOwner }),
           vault_exists: presence.unexaminable ?? presence.present,
         };
         return {
@@ -162,7 +167,7 @@ export default definePluginEntry({
           }));
 
         const result = {
-          vault_path: vaultPathField({ vault }),
+          vault_path: vaultPathField({ vault, protectToOwner: restrictToOwner }),
           total_pages: pages.length,
           returned: matched.length,
           limit,
@@ -197,7 +202,7 @@ export default definePluginEntry({
         const repoRoot = (params["repo"] as string | undefined) ?? null;
         const results = doctor({ vault, repoRoot });
         const result = {
-          vault_path: vaultPathField({ vault }),
+          vault_path: vaultPathField({ vault, protectToOwner: restrictToOwner }),
           ok: results.every((r) => r.ok),
           checks: results.map((r) => ({
             name: r.name,

@@ -25,6 +25,9 @@ import type { SemanticHealthReport } from "../../../src/core/brain/health/reconc
 import type { RetentionReviewReport } from "../../../src/core/brain/retention.ts";
 import { runDoctor } from "../../../src/core/brain/doctor.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 const NOW = new Date("2026-06-03T10:00:00Z");
 
@@ -128,6 +131,9 @@ test("scanTriggers is fail-soft on a bare vault and persists extra candidates", 
   const result = scanTriggers(vault, {
     doctorPass: (target, options) =>
       runDoctor(target, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         ...options,
@@ -143,6 +149,9 @@ test("scanTriggers is fail-soft on a bare vault and persists extra candidates", 
   const again = scanTriggers(vault, {
     doctorPass: (target, options) =>
       runDoctor(target, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         ...options,
@@ -195,6 +204,9 @@ test("two scans at different reach resolve one batch to one cooldown entry", () 
   const full = scanTriggers(vault, {
     doctorPass: (target, options) =>
       runDoctor(target, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         ...options,
@@ -214,6 +226,9 @@ test("two scans at different reach resolve one batch to one cooldown entry", () 
   const narrowed = scanTriggers(vault, {
     doctorPass: (target, options) =>
       runDoctor(target, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         ...options,
@@ -237,6 +252,9 @@ test("a narrowed first scan still writes the narrowed batch when no twin exists"
   const narrowed = scanTriggers(vault, {
     doctorPass: (target, options) =>
       runDoctor(target, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         ...options,

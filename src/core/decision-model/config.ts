@@ -29,7 +29,8 @@
  * path treats as off and the diagnostics report with a non-zero exit.
  */
 
-import { assertHttpEgressEndpoint } from "../search/embeddings/http-util.ts";
+import { assertHttpEgressEndpoint } from "../egress/http-endpoint.ts";
+import { resolveDefaultConfigPath } from "../paths/index.ts";
 import {
   SecretStoreKeyfileMissingError,
   SecretStoreLockedError,
@@ -87,6 +88,8 @@ import type {
   ResolvedDecisionModelConfig,
   ResolvedDecisionProvider,
 } from "./config-types.ts";
+import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 
 const ENV_PREFIX = "OPEN_SECOND_BRAIN_DECISION_MODEL_";
 
@@ -145,11 +148,12 @@ function resolveKeyValue(
   raw: string | undefined,
   secretsVault: string | null | undefined,
   errors: string[],
+  protectToOwner: OwnerProtection,
 ): string | undefined {
   if (typeof raw !== "string" || secretsVault === null || secretsVault === undefined) return raw;
   if (!isSecretReferenceValue(raw)) return raw;
   try {
-    return resolveNamedSecret(secretsVault, raw.trim());
+    return resolveNamedSecret(secretsVault, raw.trim(), protectToOwner);
   } catch (err) {
     if (
       err instanceof SecretReferenceError ||
@@ -276,6 +280,15 @@ function parseNonNegativeSetting(
 }
 
 export interface ResolveDecisionModelOptions {
+  /**
+   * Owner protection for the custody reads key resolution makes, supplied
+   * by host or entry code. Required: a `$secret:` key value resolves
+   * through the custody store with it, and resolution refuses by name
+   * without it.
+   */
+  readonly protectToOwner: OwnerProtection;
+  /** Platform directories of the host, for the measured-tune mark reader. */
+  readonly platformDirsEnv: PlatformDirsEnv;
   readonly env?: NodeJS.ProcessEnv;
   /** The operator's flat machine config (already discovered and parsed). */
   readonly config: Readonly<Record<string, string>>;
@@ -328,15 +341,15 @@ function thresholdsPathFor(opts: ResolveDecisionModelOptions): string | null {
   if (opts.thresholdsPath !== undefined) return opts.thresholdsPath;
   // The file beside the config path this process resolves: an explicit
   // OPEN_SECOND_BRAIN_CONFIG in the resolution's environment names it, as
-  // it does for every other config read; otherwise the process's default
-  // discovery (env, XDG, home) applies. Lazy, as in the policy require
-  // above: core/config is a large module and only this store read needs
-  // its discovery chain.
+  // it does for every other config read; otherwise the default discovery
+  // (env, XDG, home) over the caller's platform record applies, which is
+  // the same record the measured-tune mark reads.
   const env = opts.env ?? process.env;
   const explicit = env["OPEN_SECOND_BRAIN_CONFIG"];
-  const coreConfig = require("../config.ts") as typeof import("../config.ts");
   const configPath =
-    typeof explicit === "string" && explicit !== "" ? explicit : coreConfig.defaultConfigPath();
+    typeof explicit === "string" && explicit !== ""
+      ? explicit
+      : resolveDefaultConfigPath(opts.platformDirsEnv);
   return decisionThresholdsPath(configPath);
 }
 
@@ -458,6 +471,7 @@ export function resolveDecisionModelConfig(
     envKey !== null ? env[envKey] : undefined,
     opts.secretsVault,
     errors,
+    opts.protectToOwner,
   );
   const keyPresent = typeof keyValue === "string" && keyValue.trim() !== "";
   const configuredUses = parseDecisionModelUses(setting(env, config, "uses"), []);
@@ -705,7 +719,8 @@ export function resolveDecisionModelConfig(
     if (profile === null) return null;
     return (use) => {
       if (opts.measuredTunedMark === null) return false;
-      const reader = opts.measuredTunedMark ?? machineTunedMarkReader(endpoint);
+      const reader =
+        opts.measuredTunedMark ?? machineTunedMarkReader(endpoint, opts.platformDirsEnv);
       return reader(profile, use);
     };
   };
@@ -828,6 +843,7 @@ export function resolveDecisionModelConfig(
       laterEnvKeyRaw !== null ? env[laterEnvKeyRaw] : undefined,
       opts.secretsVault,
       errors,
+      opts.protectToOwner,
     );
     const laterKeyPresent = typeof laterKeyValue === "string" && laterKeyValue.trim() !== "";
     const laterKeyRequired = !(

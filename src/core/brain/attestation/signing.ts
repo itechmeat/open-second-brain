@@ -57,7 +57,11 @@ import {
   wrapKeyfile,
   heldKeyOrRefusal,
 } from "../../brain/secrets/envelope.ts";
-import { restrictToOwner } from "../../runtime/owner-acl.ts";
+import { attestationKeyPaths, attestationKeysDir } from "../../brain/secrets/attestation-paths.ts";
+import {
+  requireOwnerProtection,
+  type OwnerProtection,
+} from "../../brain/secrets/owner-protection.ts";
 import { resolveNamedSecret } from "../../secret-resolver.ts";
 import { WRITE_LANE } from "../freeze-marker.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
@@ -66,8 +70,6 @@ import {
   attestationSigningPayload,
   type AttestationRecord,
 } from "./record.ts";
-import { machineStatePath } from "../../state/machine-state.ts";
-import { DERIVED_STORE_DIR } from "../path-constants.ts";
 
 /** The stable code every missing-key refusal carries. */
 export const ATTESTATION_KEY_MISSING = "attestation_key_missing";
@@ -120,9 +122,7 @@ export class AttestationPassphraseError extends Error {
   }
 }
 
-const KEY_DIR_SEGMENTS = ["keys", "attestation"] as const;
-const PRIVATE_KEY_FILE = "attestation.key";
-const PUBLIC_KEY_FILE = "attestation.pub";
+export { attestationKeyPaths, attestationKeysDir } from "../../brain/secrets/attestation-paths.ts";
 
 /**
  * The fixed PKCS#8 DER prefix of an Ed25519 private key: the ASN.1
@@ -134,29 +134,15 @@ const ED25519_PKCS8_PREFIX = Buffer.from("302e020100300506032b657004220420", "he
 
 const SYNC_EXCLUSION_CONTENT = "*\n!.gitignore\n";
 
-/** `<vault>/.open-second-brain/keys/attestation/`. */
-export function attestationKeysDir(vault: string): string {
-  return machineStatePath(vault, DERIVED_STORE_DIR, ...KEY_DIR_SEGMENTS);
-}
-
-/** Both halves of the operator's attestation key, without reading either. */
-export function attestationKeyPaths(vault: string): {
-  readonly privatePath: string;
-  readonly publicPath: string;
-} {
-  const dir = attestationKeysDir(vault);
-  return { privatePath: join(dir, PRIVATE_KEY_FILE), publicPath: join(dir, PUBLIC_KEY_FILE) };
-}
-
 /**
  * Best-effort owner-only hardening, applied on creation AND on every
  * load (a keyfile that arrived with a copied or restored vault carries
  * whatever ACL it inherited). Idempotent per path per process, like the
  * custody store's use.
  */
-function hardenKeyPaths(dir: string, privatePath: string): void {
-  restrictToOwner(dir, "directory");
-  restrictToOwner(privatePath, "file");
+function hardenKeyPaths(dir: string, privatePath: string, protectToOwner: OwnerProtection): void {
+  protectToOwner(dir, "directory");
+  protectToOwner(privatePath, "file");
   // POSIX mirror: mode bits are set at creation only, so a keyfile that
   // arrived with a copy keeps whatever mode the copy gave it. The
   // custody store re-chmods on load; this module cannot - a re-chmod is
@@ -176,12 +162,16 @@ function hardenKeyPaths(dir: string, privatePath: string): void {
 }
 
 /** Resolve the passphrase from an env-var NAME; `$secret:` references included. */
-function ingestPassphrase(vault: string, passphraseFromEnv: string): string {
+function ingestPassphrase(
+  vault: string,
+  passphraseFromEnv: string,
+  protectToOwner: OwnerProtection,
+): string {
   const offered = process.env[passphraseFromEnv];
   if (offered === undefined || offered.trim().length === 0) {
     throw new AttestationPassphraseError(passphraseFromEnv);
   }
-  return resolveNamedSecret(vault, offered);
+  return resolveNamedSecret(vault, offered, protectToOwner);
 }
 
 /** Seed bytes -> signing KeyObject, via the fixed PKCS#8 wrapper. */
@@ -201,6 +191,8 @@ export interface GenerateAttestationKeypairOptions {
    * path; the value may be a `$secret:` reference.
    */
   readonly passphraseFromEnv?: string;
+  /** Owner protection for the key directory and private half, supplied by host or entry code. */
+  readonly protectToOwner: OwnerProtection;
 }
 
 /**
@@ -219,12 +211,15 @@ export interface GenerateAttestationKeypairOptions {
  */
 export function generateAttestationKeypair(
   vault: string,
-  opts: GenerateAttestationKeypairOptions = {},
+  opts: GenerateAttestationKeypairOptions,
 ): { readonly privatePath: string; readonly publicPath: string } {
+  requireOwnerProtection(opts.protectToOwner);
   // The passphrase is resolved BEFORE anything is created: a refused
   // wrap leaves no half-built key directory behind.
   const passphrase =
-    opts.passphraseFromEnv === undefined ? null : ingestPassphrase(vault, opts.passphraseFromEnv);
+    opts.passphraseFromEnv === undefined
+      ? null
+      : ingestPassphrase(vault, opts.passphraseFromEnv, opts.protectToOwner);
   assertVaultIdentityForWrite(vault, undefined, WRITE_LANE.audit);
   const { privatePath, publicPath } = attestationKeyPaths(vault);
   if (existsSync(privatePath) || existsSync(publicPath)) {
@@ -236,7 +231,7 @@ export function generateAttestationKeypair(
   // The 0700 mode takes effect on POSIX for directories this call
   // creates; `restrictToOwner` sets the equivalent ACL on Windows.
   mkdirSync(dir, { recursive: true, mode: 0o700 });
-  restrictToOwner(dir, "directory");
+  opts.protectToOwner(dir, "directory");
   atomicWriteFileSync(join(dir, ".gitignore"), SYNC_EXCLUSION_CONTENT);
 
   const { publicKey, privateKey } = generateKeyPairSync("ed25519");
@@ -254,7 +249,7 @@ export function generateAttestationKeypair(
     if (err instanceof FileAlreadyExistsError) throw new AttestationKeyExistsError(privatePath);
     throw err;
   }
-  restrictToOwner(privatePath, "file");
+  opts.protectToOwner(privatePath, "file");
   const written = Buffer.from(readFileSync(privatePath, "utf8").trim(), "hex");
   if (!seed.equals(written)) {
     throw new Error("attestation keygen: the private seed did not survive its write");
@@ -264,7 +259,7 @@ export function generateAttestationKeypair(
   if (passphrase !== null) {
     // Replaces the raw seed with the envelope at the SAME path, 0600,
     // round-trip verified by the envelope module before any byte lands.
-    wrapKeyfile(privatePath, passphrase, seed);
+    wrapKeyfile(privatePath, passphrase, seed, opts.protectToOwner);
   }
   return { privatePath, publicPath };
 }
@@ -272,6 +267,8 @@ export function generateAttestationKeypair(
 export interface SignAttestationRecordOptions {
   /** NAME of the environment variable holding the wrap passphrase. */
   readonly passphraseFromEnv?: string;
+  /** Owner protection for the key paths, supplied by host or entry code. */
+  readonly protectToOwner: OwnerProtection;
 }
 
 /**
@@ -286,14 +283,15 @@ export interface SignAttestationRecordOptions {
 export function signAttestationRecord(
   record: AttestationRecord,
   vault: string,
-  opts: SignAttestationRecordOptions = {},
+  opts: SignAttestationRecordOptions,
 ): AttestationRecord {
+  requireOwnerProtection(opts.protectToOwner);
   const { privatePath } = attestationKeyPaths(vault);
   if (!existsSync(privatePath)) throw new AttestationKeyMissingError();
   const dir = attestationKeysDir(vault);
-  hardenKeyPaths(dir, privatePath);
+  hardenKeyPaths(dir, privatePath, opts.protectToOwner);
 
-  const seed = loadPrivateKeySeed(vault, privatePath, opts.passphraseFromEnv);
+  const seed = loadPrivateKeySeed(vault, privatePath, opts.passphraseFromEnv, opts.protectToOwner);
   const privateKey = seedToPrivateKey(seed);
 
   // A record whose seal no longer holds is not signed - signing tampered
@@ -319,6 +317,7 @@ function loadPrivateKeySeed(
   vault: string,
   privatePath: string,
   passphraseFromEnv: string | undefined,
+  protectToOwner: OwnerProtection | undefined,
 ): Buffer {
   const raw = readFileSync(privatePath, "utf8");
   if (!isEnvelopeBytes(Buffer.from(raw, "utf8"))) {
@@ -331,7 +330,10 @@ function loadPrivateKeySeed(
     return seed;
   }
   if (passphraseFromEnv !== undefined) {
-    return unlockKeyfile(privatePath, ingestPassphrase(vault, passphraseFromEnv));
+    return unlockKeyfile(
+      privatePath,
+      ingestPassphrase(vault, passphraseFromEnv, requireOwnerProtection(protectToOwner)),
+    );
   }
   // No source offered: the process holder, then the host's passphrase
   // env bridge, then the named locked refusal.
@@ -383,7 +385,7 @@ export function verifyAttestationSignature(
     } catch {
       if (!existsSync(privatePath)) return false;
       try {
-        const seed = loadPrivateKeySeed(vault, privatePath, undefined);
+        const seed = loadPrivateKeySeed(vault, privatePath, undefined, undefined);
         publicKey = createPublicKey(seedToPrivateKey(seed));
       } catch {
         return false;

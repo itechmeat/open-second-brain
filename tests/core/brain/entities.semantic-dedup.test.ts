@@ -26,6 +26,8 @@ import {
   ENTITY_DEDUP_EMBEDDING_THRESHOLD,
 } from "../../../src/core/brain/entities/semantic-dedup.ts";
 import type { EmbeddingProvider } from "../../../src/core/search/embeddings/contract.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 let vault: string;
 let configHome: string;
@@ -80,7 +82,11 @@ describe("detectEntityAliasCandidates - embedding layer", () => {
       "Google LLC": [1, 0, 0],
       "Google Inc": [0.999, 0.0447, 0],
     });
-    const result = await detectEntityAliasCandidates(vault, { provider });
+    const result = await detectEntityAliasCandidates(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      provider,
+    });
 
     expect(result.method).toBe("embedding");
     expect(result.candidates).toHaveLength(1);
@@ -104,7 +110,11 @@ describe("detectEntityAliasCandidates - embedding layer", () => {
       "Google LLC": [1, 0, 0],
       "Amazon Inc": [0, 1, 0],
     });
-    const result = await detectEntityAliasCandidates(vault, { provider });
+    const result = await detectEntityAliasCandidates(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      provider,
+    });
     expect(result.method).toBe("embedding");
     expect(result.candidates).toHaveLength(0);
   });
@@ -116,7 +126,11 @@ describe("detectEntityAliasCandidates - embedding layer", () => {
       Mercury: [1, 0, 0],
       "Mercury Jones": [1, 0, 0],
     });
-    const result = await detectEntityAliasCandidates(vault, { provider });
+    const result = await detectEntityAliasCandidates(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      provider,
+    });
     expect(result.candidates).toHaveLength(0);
   });
 
@@ -124,7 +138,11 @@ describe("detectEntityAliasCandidates - embedding layer", () => {
     seed("org", "Google LLC", ["Google Inc"]);
     seed("org", "Google Inc"); // resolves to the same entity via alias — one file only
     const provider = fixedVectorProvider({ "Google LLC": [1, 0, 0] });
-    const result = await detectEntityAliasCandidates(vault, { provider });
+    const result = await detectEntityAliasCandidates(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      provider,
+    });
     expect(result.candidates).toHaveLength(0);
   });
 
@@ -137,8 +155,16 @@ describe("detectEntityAliasCandidates - embedding layer", () => {
       "Google Inc": [0.999, 0.0447, 0],
       "Google Incorporated": [0.998, 0.0632, 0],
     });
-    const a = await detectEntityAliasCandidates(vault, { provider });
-    const b = await detectEntityAliasCandidates(vault, { provider });
+    const a = await detectEntityAliasCandidates(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      provider,
+    });
+    const b = await detectEntityAliasCandidates(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      provider,
+    });
     expect(a).toEqual(b);
     // Stable order by (category, a, b) — field-wise, not joined-string.
     const keys = a.candidates.map((c) => [c.category, c.a, c.b]);
@@ -155,6 +181,8 @@ describe("detectEntityAliasCandidates - lexical fallback", () => {
     seed("org", "Google LLC");
     seed("org", "Google Inc");
     const result = await detectEntityAliasCandidates(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       provider: null,
       lexicalThreshold: 0.3,
     });
@@ -174,6 +202,8 @@ describe("detectEntityAliasCandidates - lexical fallback", () => {
       ping: () => Promise.resolve({ ok: false as const, reason: "down" }),
     };
     const result = await detectEntityAliasCandidates(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       provider: boom,
       lexicalThreshold: 0.3,
     });
@@ -185,7 +215,11 @@ describe("detectEntityAliasCandidates - lexical fallback", () => {
     seed("org", "Google Inc");
     // No embedding provider configured for this vault: real resolution
     // returns null and the pass degrades to the deterministic layer.
-    const result = await detectEntityAliasCandidates(vault, { lexicalThreshold: 0.3 });
+    const result = await detectEntityAliasCandidates(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      lexicalThreshold: 0.3,
+    });
     expect(result.method).toBe("lexical");
   });
 

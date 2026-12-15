@@ -57,6 +57,8 @@ export interface CollectMaintenanceActionsOptions {
    * scan refused.
    */
   readonly onError?: (error: MaintenanceCollectError) => void;
+  /** The store pages that would sit in one legacy folder; supplied by the caller. */
+  readonly storePagesIn: (vault: string, dir: string) => ReadonlyArray<{ readonly text: string }>;
   /**
    * Whether the caller may see an artifact reference - a page id, a
    * vault-relative path, or a wikilink-spelled one; the same grammar
@@ -105,7 +107,7 @@ function collectSignal<T>(
 
 export function collectMaintenanceActions(
   vault: string,
-  opts: CollectMaintenanceActionsOptions = {},
+  opts: CollectMaintenanceActionsOptions,
 ): ReadonlyArray<ActionItem> {
   const onError = opts.onError ?? (() => {});
   // An omitted predicate sees everything: the fallback keeps an
@@ -145,7 +147,10 @@ export function collectMaintenanceActions(
       .map((f) => ({ path: f.path, from: f.from }));
   }
   const footprint = collectSignal("token-footprint", onError, () =>
-    computeTokenFootprint(vault, { withholdsPrivate: opts.withholdsPrivate === true }),
+    computeTokenFootprint(vault, {
+      withholdsPrivate: opts.withholdsPrivate === true,
+      storePagesIn: opts.storePagesIn,
+    }),
   );
   if (footprint !== undefined) {
     tokenFootprint = {

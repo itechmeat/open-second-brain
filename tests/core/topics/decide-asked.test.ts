@@ -18,6 +18,8 @@ import { produceTopicQuestions } from "../../../src/core/topics/decide-produce.t
 import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";
 import { closedFixture, type ClosedFixture } from "./fixtures/closed-fixture.ts";
 import { ask, plan } from "./fixtures/closed-run.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 let f: ClosedFixture;
 
@@ -93,6 +95,8 @@ describe("what the queue remembers", () => {
     let failed = false;
     try {
       await runDecisionExecutor(f.queue, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         until: Number.POSITIVE_INFINITY,
         clock: failing,
         configPath: f.configPath,

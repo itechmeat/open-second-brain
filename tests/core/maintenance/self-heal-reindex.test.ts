@@ -40,6 +40,8 @@ import { startFakeHttp } from "../../helpers/fake-http.ts";
 import { rewindToPreV14Schema } from "../../helpers/schema-rewind.ts";
 import { makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
 import { sqliteVecLoadable } from "../../helpers/sqlite-vec.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 let vault: string;
 let configHome: string;
@@ -87,7 +89,12 @@ afterEach(async () => {
 }, CHILD_BUDGET_MS + 10_000);
 
 function dbPath(): string {
-  return resolveSearchConfig({ vault, configPath }).dbPath;
+  return resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault,
+    configPath,
+  }).dbPath;
 }
 
 /** The lock is taken on the live index path, whose directory must exist. */
@@ -113,7 +120,12 @@ describe("self-heal reindex: the spawn decision", () => {
   test("does not spawn a child while another writer holds the index lock", async () => {
     const release = await holdWriterLock();
     try {
-      const r = await ensureVaultCurrent(vault, { background: true, configPath });
+      const r = await ensureVaultCurrent(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        background: true,
+        configPath,
+      });
 
       expect(r.reindexSpawn).toBe(SELF_HEAL_SPAWN.skippedWriterLock);
       expect(r.reindexTriggered).toBe(false);
@@ -134,7 +146,12 @@ describe("self-heal reindex: the spawn decision", () => {
     async () => {
       expect(existsSync(dbPath())).toBe(false);
 
-      const r = await ensureVaultCurrent(vault, { background: true, configPath });
+      const r = await ensureVaultCurrent(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        background: true,
+        configPath,
+      });
 
       expect(r.reindexSpawn).toBe(SELF_HEAL_SPAWN.spawned);
       expect(r.reindexTriggered).toBe(true);
@@ -177,8 +194,18 @@ describe("self-heal reindex: the spawn decision", () => {
       // 710-753 ms over five samples on a 400-note vault - so every parent
       // that probes inside it finds the lock free and spawns.
       const [a, b] = await Promise.all([
-        ensureVaultCurrent(vault, { background: true, configPath }),
-        ensureVaultCurrent(vault, { background: true, configPath }),
+        ensureVaultCurrent(vault, {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          background: true,
+          configPath,
+        }),
+        ensureVaultCurrent(vault, {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          background: true,
+          configPath,
+        }),
       ]);
       expect(a.reindexSpawn).toBe(SELF_HEAL_SPAWN.spawned);
       expect(b.reindexSpawn).toBe(SELF_HEAL_SPAWN.spawned);

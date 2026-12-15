@@ -15,6 +15,8 @@ import type { MarkdownNeutralizeMode } from "../text/neutralize-markdown.ts";
 import type { BrainConfig, DoctorIssue } from "../types.ts";
 import type { LogRecord, UnreadableLogDay } from "../notes/record-reads.ts";
 import type { PreferenceRecord } from "./records.ts";
+import type { OwnerProtection } from "../secrets/owner-protection.ts";
+import type { PlatformDirsEnv } from "../../paths/index.ts";
 
 /**
  * Everything the checks read, resolved once per pass.
@@ -76,6 +78,15 @@ export interface DoctorCheckContext {
    * the planted-rows finding words itself by it.
    */
   readonly readMarkdownNeutralizeMode: () => MarkdownNeutralizeMode;
+  /**
+   * Owner protection for the custody reads the token and secrets checks
+   * make, supplied by host or entry code through the pass options.
+   */
+  readonly protectToOwner: OwnerProtection;
+  /** Platform directories of the host, for the attestation record check. */
+  readonly platformDirsEnv: PlatformDirsEnv;
+  /** The search index stamp read, for the attestation verify recompute. */
+  readonly readIndexStamp: (vault: string) => string | null;
   /** Every valid wikilink target inside `Brain/`, keyed by basename. */
   readonly knownBasenames: ReadonlySet<string>;
   /**
@@ -117,7 +128,15 @@ export interface DoctorFindings {
  */
 export interface StoreSideCheckContext extends Pick<
   DoctorCheckContext,
-  "now" | "dbPath" | "configPath" | "readable" | "reach" | "withholdsPrivate"
+  | "now"
+  | "dbPath"
+  | "configPath"
+  | "readable"
+  | "reach"
+  | "withholdsPrivate"
+  | "protectToOwner"
+  | "platformDirsEnv"
+  | "readIndexStamp"
 > {
   readonly vault: string | null;
 }

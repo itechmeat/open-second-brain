@@ -18,6 +18,8 @@ import { emptyDreamTriggerRecord } from "../../../../src/core/brain/dream-trigge
 import { LockBusyError } from "../../../../src/core/store/local-lock.ts";
 import { runCli } from "../../../helpers/run-cli.ts";
 import { agentFixture } from "../dream-agent/fixture.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 
 const HOLDER = "held by process 4242 (o2b hook) since 2026-11-26T09:00:00.000Z (130 s)";
 
@@ -45,6 +47,8 @@ describe("a pass that ends at a busy store lock", () => {
       const startedAt = new Date();
       const ended = startedAt.getTime() + 60_000;
       const recording = recordDreamOutcomeResult(null, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         configPath: x.f.configPath,
         startedAt,
         result: { threw: busyClock() },
@@ -76,6 +80,8 @@ describe("a pass that ends at a busy store lock", () => {
       const ended = startedAt.getTime() + 60_000;
       for (const kept of [undefined, { produced: 0, answered: 0 }]) {
         const recording = recordDreamOutcomeResult(null, {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
           configPath: x.f.configPath,
           startedAt,
           result: { threw: busyClock() },

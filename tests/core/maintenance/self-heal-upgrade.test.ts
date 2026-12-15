@@ -52,6 +52,8 @@ import { runCli } from "../../helpers/run-cli.ts";
 import { waitForSelfHealChildren } from "../../helpers/self-heal-children.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { pinHome } from "../../helpers/temp-dir.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 // The doctor's `cli_launcher` check reads the bin folder of the home HOME names.
 pinHome("o2b-self-heal-home-");
@@ -248,7 +250,12 @@ describe("a gate closed between the upgrade's own check and its lock claim", () 
       },
     );
     try {
-      const r = await ensureVaultCurrent(vault, { background: true, configPath });
+      const r = await ensureVaultCurrent(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        background: true,
+        configPath,
+      });
       expect(r.brainUpgradeSpawn).toBe(SELF_HEAL_UPGRADE_SPAWN.skippedMigrationGate);
       expect(r.errors.filter((e) => e.includes("brain-upgrade"))).toEqual([]);
     } finally {
@@ -349,7 +356,12 @@ describe("ensureVaultCurrent in the background", () => {
   test("hands a pending upgrade to a detached worker instead of applying it inline", async () => {
     makeManualStale();
 
-    const r = await ensureVaultCurrent(vault, { background: true, configPath });
+    const r = await ensureVaultCurrent(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      background: true,
+      configPath,
+    });
 
     expect(r.brainUpgradeSpawn).toBe(SELF_HEAL_UPGRADE_SPAWN.spawned);
     expect(r.brainUpgraded).toEqual([]);
@@ -367,7 +379,12 @@ describe("ensureVaultCurrent in the background", () => {
     breakSnapshots();
     runSelfHealUpgrade(vault, { now: new Date() });
 
-    const r = await ensureVaultCurrent(vault, { background: true, configPath });
+    const r = await ensureVaultCurrent(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      background: true,
+      configPath,
+    });
 
     expect(r.brainUpgradeSpawn).toBe(SELF_HEAL_UPGRADE_SPAWN.skippedBackoff);
     expect(existsSync(selfHealUpgradeLockPath(vault))).toBe(false);

@@ -38,6 +38,8 @@ import {
   decideRawRewrite,
   runRelinkAnchors,
 } from "../../../../src/core/brain/maintenance/relink-anchors-task.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 
 const NOW = new Date("2026-10-19T04:00:00Z");
 
@@ -1140,10 +1142,17 @@ describe("the relink lane task registration", () => {
     });
     const before = inboxFiles().map((f) => readFileSync(join(brainDirs(vault).inbox, f), "utf8"));
     const set = buildLaneTasks({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       env: process.env,
       vault,
       configPath,
-      searchConfig: resolveSearchConfig({ vault, configPath }),
+      searchConfig: resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault,
+        configPath,
+      }),
       now: NOW,
       forceCost: false,
       safeguardFor: (operation) => ({
@@ -1183,10 +1192,17 @@ describe("the relink lane task registration", () => {
     });
     const file = inboxFiles()[0]!;
     const set = buildLaneTasks({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       env: process.env,
       vault,
       configPath,
-      searchConfig: resolveSearchConfig({ vault, configPath }),
+      searchConfig: resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault,
+        configPath,
+      }),
       now: NOW,
       forceCost: false,
       relinkApply: true,
@@ -1207,10 +1223,17 @@ describe("the relink lane task registration", () => {
 
   test("the surfaced report is undefined before the relink task has run", () => {
     const set = buildLaneTasks({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       env: process.env,
       vault,
       configPath,
-      searchConfig: resolveSearchConfig({ vault, configPath }),
+      searchConfig: resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault,
+        configPath,
+      }),
       now: NOW,
       forceCost: false,
       safeguardFor: (operation) => ({

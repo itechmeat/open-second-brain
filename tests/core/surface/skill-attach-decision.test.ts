@@ -43,6 +43,13 @@ import { buildSkillAttachmentWithDecision } from "../../../src/core/surface/skil
 import { computeSkillOfferId } from "../../../src/core/surface/skill-offer.ts";
 import { discoverSkills, type SkillEntry } from "../../../src/core/surface/skills.ts";
 import { activeDecisionConfig } from "../../helpers/fake-decision-provider.ts";
+import { REPORT_READS } from "../../helpers/report-reads.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+
+/** The decision-backed attachment with the host owner protection supplied. */
+const attachWithDecision = (
+  opts: Omit<Parameters<typeof buildSkillAttachmentWithDecision>[0], "protectToOwner">,
+) => buildSkillAttachmentWithDecision({ ...opts, protectToOwner: restrictToOwner });
 
 const QUERY = "cut a release and write the changelog for the project";
 
@@ -181,7 +188,7 @@ function skillRecords() {
 
 test("off: exactly the BM25 attachment, no request, no record", async () => {
   const provider = new ScriptedProvider(preferring("release-notes", {}));
-  const result = await buildSkillAttachmentWithDecision({
+  const result = await attachWithDecision({
     query: QUERY,
     skills,
     config: config("off"),
@@ -198,7 +205,7 @@ test("shadow: byte-identical block, two stage records sharing a correlation id",
   const provider = new ScriptedProvider(
     preferring("changelog-writer", { "changelog-writer": 0.9 }),
   );
-  const result = await buildSkillAttachmentWithDecision({
+  const result = await attachWithDecision({
     query: QUERY,
     skills,
     config: config("shadow"),
@@ -235,7 +242,7 @@ test("the turn is sent without its <private> regions", async () => {
   const provider = new ScriptedProvider(
     preferring("changelog-writer", { "changelog-writer": 0.9 }),
   );
-  await buildSkillAttachmentWithDecision({
+  await attachWithDecision({
     query: `${QUERY} <private>internal codename zephyr</private>`,
     skills,
     config: config("shadow"),
@@ -253,7 +260,7 @@ test("enforce: a reorder of the shortlist, capped at max_skills, offer id over w
   const provider = new ScriptedProvider(
     preferring("release-notes", { "release-notes": 0.95, "changelog-writer": 0.7 }),
   );
-  const result = await buildSkillAttachmentWithDecision({
+  const result = await attachWithDecision({
     query: QUERY,
     skills,
     maxSkills: 2,
@@ -296,7 +303,7 @@ test("enforce: the char budget still applies to the decision offer", async () =>
       "release-cut": 0.8,
     }),
   );
-  const result = await buildSkillAttachmentWithDecision({
+  const result = await attachWithDecision({
     query: QUERY,
     skills,
     maxChars: 250,
@@ -309,7 +316,7 @@ test("enforce: the char budget still applies to the decision offer", async () =>
 
 test("enforce: low needs_any_skill offers nothing with a null offer id, in one request", async () => {
   const provider = new ScriptedProvider(preferring("release-notes", {}, 0.05));
-  const result = await buildSkillAttachmentWithDecision({
+  const result = await attachWithDecision({
     query: QUERY,
     skills,
     config: config("enforce"),
@@ -331,7 +338,7 @@ test("a malicious reply naming an unknown key is never offered", async () => {
   const unknownPick = new ScriptedProvider((id) =>
     id === "pick" ? { value: "S99" } : id === "needs_any_skill" ? { value: 0.9 } : undefined,
   );
-  const r1 = await buildSkillAttachmentWithDecision({
+  const r1 = await attachWithDecision({
     query: QUERY,
     skills,
     config: config("enforce"),
@@ -351,7 +358,7 @@ test("a malicious reply naming an unknown key is never offered", async () => {
     }
     return answer;
   });
-  const r2 = await buildSkillAttachmentWithDecision({
+  const r2 = await attachWithDecision({
     query: QUERY,
     skills,
     config: config("enforce"),
@@ -380,7 +387,7 @@ for (const reason of FAILURES) {
         preferring("release-notes", { "release-notes": 0.9 }),
         new Map([[stage, reason]]),
       );
-      const result = await buildSkillAttachmentWithDecision({
+      const result = await attachWithDecision({
         query: QUERY,
         skills,
         config: config("enforce"),
@@ -399,7 +406,7 @@ for (const reason of FAILURES) {
 
 test("a budget degrade returns today's block", async () => {
   const provider = new ScriptedProvider(preferring("release-notes", {}));
-  const result = await buildSkillAttachmentWithDecision({
+  const result = await attachWithDecision({
     query: QUERY,
     skills,
     config: config("enforce", { maxStateTokens: 10 }),
@@ -416,14 +423,9 @@ test("the cost gate returns today's block", async () => {
     inputTokens: 10,
     costUsd: 0.01,
   });
-  await buildSkillAttachmentWithDecision({ query: QUERY, skills, config: cfg, provider: spender });
+  await attachWithDecision({ query: QUERY, skills, config: cfg, provider: spender });
   const provider = new ScriptedProvider(preferring("release-notes", {}));
-  const result = await buildSkillAttachmentWithDecision({
-    query: QUERY,
-    skills,
-    config: cfg,
-    provider,
-  });
+  const result = await attachWithDecision({ query: QUERY, skills, config: cfg, provider });
   expect(result.block).toBe(baseline().block);
   expect(result.decisionModel?.degraded).toBe("cost_gate");
   expect(provider.requests).toHaveLength(0);
@@ -436,7 +438,7 @@ test("stage 2 is skipped below the minimum remaining budget", async () => {
     await new Promise((r) => setTimeout(r, 120));
     return decide(req, opts);
   };
-  const result = await buildSkillAttachmentWithDecision({
+  const result = await attachWithDecision({
     query: QUERY,
     skills,
     config: config("enforce", { timeoutMs: SKILLS_STAGE2_MIN_REMAINING_MS + 100 }),
@@ -456,7 +458,7 @@ test("stage 2 gets only the time that remains", async () => {
     await new Promise((r) => setTimeout(r, 60));
     return decide(req, opts);
   };
-  await buildSkillAttachmentWithDecision({
+  await attachWithDecision({
     query: QUERY,
     skills,
     config: config("enforce", { timeoutMs: 3000 }),
@@ -476,7 +478,7 @@ test("a private skill is never sent and never offered", async () => {
     buildSkillAttachment({ query: "private release checklist", skills }).items.map((i) => i.name),
   ).toContain("secret-release");
   const provider = new ScriptedProvider(preferring("release-notes", { "release-notes": 0.9 }));
-  const result = await buildSkillAttachmentWithDecision({
+  const result = await attachWithDecision({
     query: "private release checklist",
     skills,
     config: config("enforce"),
@@ -496,7 +498,7 @@ test("a record written before any request still masks a private skill", async ()
     "secret-release",
   );
   const provider = new ScriptedProvider(preferring("release-notes", {}));
-  const result = await buildSkillAttachmentWithDecision({
+  const result = await attachWithDecision({
     query,
     skills,
     config: config("enforce", { maxStateTokens: 10 }),
@@ -517,7 +519,7 @@ test("enforce: a finalist without a valid stage-2 answer returns today's block",
   const provider = new ScriptedProvider((id, req) =>
     id === "applies_1" ? { valid: false, value: Number.NaN } : scripted(id, req),
   );
-  const result = await buildSkillAttachmentWithDecision({
+  const result = await attachWithDecision({
     query: QUERY,
     skills,
     config: config("enforce"),
@@ -536,12 +538,7 @@ test("the shortlist is capped and stays inside the choice limit", async () => {
   const provider = new ScriptedProvider((id) =>
     id === "needs_any_skill" ? { value: 0.05 } : undefined,
   );
-  await buildSkillAttachmentWithDecision({
-    query: "release",
-    skills: many,
-    config: config("shadow"),
-    provider,
-  });
+  await attachWithDecision({ query: "release", skills: many, config: config("shadow"), provider });
   const pick = provider.requests[0]!.questions["pick"]!;
   expect(pick.type).toBe("choice");
   const options = Object.keys((pick as { criteria: Record<string, unknown> }).criteria);
@@ -551,7 +548,7 @@ test("the shortlist is capped and stays inside the choice limit", async () => {
 
 test("the skill_invoked join and the report work over enforced offers", async () => {
   const provider = new ScriptedProvider(preferring("release-notes", { "release-notes": 0.9 }));
-  const result = await buildSkillAttachmentWithDecision({
+  const result = await attachWithDecision({
     query: QUERY,
     skills,
     config: config("enforce"),
@@ -566,7 +563,7 @@ test("the skill_invoked join and the report work over enforced offers", async ()
   const joined = joinSkillInvocationsToOffers(vault);
   expect(joined.offers.map((o) => o.offerId)).toEqual([result.offerId!]);
 
-  const report = buildSkillsDecisionReport(vault);
+  const report = buildSkillsDecisionReport(vault, {}, REPORT_READS.skills);
   expect(report.compared).toBe(1);
   expect(report.invoked).toBe(1);
   expect(report.decision.offer_hit_rate).toBe(1);
@@ -622,7 +619,7 @@ test("one usage map drives the baseline, the shadow record and the fallback", as
   const shadowProvider = new ScriptedProvider(
     preferring("release-notes", { "release-notes": 0.9 }),
   );
-  const shadow = await buildSkillAttachmentWithDecision({
+  const shadow = await attachWithDecision({
     query: QUERY,
     skills,
     usageWeight,
@@ -644,7 +641,7 @@ test("one usage map drives the baseline, the shadow record and the fallback", as
     preferring("release-notes", {}),
     new Map([[0, "http_529" as DecisionDegradeReason]]),
   );
-  const degraded = await buildSkillAttachmentWithDecision({
+  const degraded = await attachWithDecision({
     query: QUERY,
     skills,
     usageWeight,
@@ -658,14 +655,14 @@ test("one usage map drives the baseline, the shadow record and the fallback", as
 
 test("an empty usage map leaves the decision path byte-identical to no map", async () => {
   const without = new ScriptedProvider(preferring("release-notes", { "release-notes": 0.9 }));
-  const plain = await buildSkillAttachmentWithDecision({
+  const plain = await attachWithDecision({
     query: QUERY,
     skills,
     config: config("shadow"),
     provider: without,
   });
   const inertProvider = new ScriptedProvider(preferring("release-notes", { "release-notes": 0.9 }));
-  const inert = await buildSkillAttachmentWithDecision({
+  const inert = await attachWithDecision({
     query: QUERY,
     skills,
     usageWeight: new Map(),

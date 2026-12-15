@@ -26,6 +26,8 @@ import {
   type CreateNoteIfExists,
 } from "../../../core/brain/notes/create-note.ts";
 import { normalizeFlagString, ok, okJson, parse, resolveBrainVault } from "../helpers.ts";
+import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
 
 const USAGE_ERROR_EXIT = 2;
 
@@ -102,7 +104,12 @@ export async function cmdBrainScaffoldStub(argv: string[]): Promise<number> {
       if (limit !== null && (!Number.isInteger(limit) || limit < 0)) {
         return usageError("brain scaffold-stub --limit must be a non-negative integer");
       }
-      const scan = await listDanglingTargets(vault, limit === null ? {} : { limit });
+      const scan = await listDanglingTargets(
+        vault,
+        limit === null
+          ? { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() }
+          : { limit, protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
+      );
       if (wantsJson) okJson(renderScanJson(scan));
       else ok(renderScanText(scan));
       return 0;

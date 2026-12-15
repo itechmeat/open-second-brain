@@ -179,17 +179,30 @@ obsolete lines and transfer entries after moves.
 `bun run boundaries:cycles` prints the members of every cycle and the
 proposed cuts; a proposal that is not listed is reported and not gated.
 
-A relocation is carried out with `bun scripts/relocate.ts` on a JSON
-move plan, in three commands for the three steps of rule R3: `move`
-(the file, its shim and the references that are not imports), then
-`rewrite` (the importers), then `remove` (the shims nothing imports).
-`move` and `rewrite` may share a pull request; `remove` never shares
-one with `move`. A `rewrite` whose plan moves a file into a declared
-module is a pull request of its own, since it moves the importers
-outside that module to its door (rule D6), and it leaves an importer
-the door cannot serve on the shim, reported as kept on shim. `check`
-previews `move` and `--dry-run` previews any step. The regeneration
-commands each report lists are run afterwards.
+A relocation is carried out with `bun scripts/relocate.ts`. A direct
+relocation, the procedure of rule R3, runs in three commands on a JSON
+move plan: `derive --rules <rules.json> --out <plan.json>` computes the
+plan from the rules file and the module catalogue (`--check <plan.json>`
+exits 1 when a committed plan differs from a fresh derivation), `direct
+--plan <plan.json> --dry-run` previews the whole move and writes
+nothing, and `direct --plan <plan.json>` applies it with no shim: every
+importer rewritten to the final path, the old paths gone. `verify
+--plan <plan.json> --base <ref> --report <file>` then proves against
+the base that every changed file is explained by the plan. The report
+of `direct` lists the regeneration commands in order; run them
+afterwards and edit no generated file by hand:
+`bun run fmt`, `bun run boundaries:update -- --base origin/main --plan
+<plan.json>`, `bun run boundaries:check -- --base origin/main --plan
+<plan.json>`, `bun run boundaries:catalogue`, `bun run catalog:build`,
+`bun run scripts/pack-manifest.ts --write`, and
+`bunx bun@1.4.4 run build:openclaw` when an endpoint is reachable from
+`src/openclaw/index.ts`. The gate and the load comparison take the
+same plan: `bun run boundaries:measure -- --compare <dir> --plan
+<plan.json> --exact` holds a relocation to equality of load sets. The
+three commands of the shim procedure, `move`, `rewrite` and `remove`
+(with `check` previewing `move`), stay for the shims that exist and
+for a stated exception under R3; `move` and `rewrite` may share a pull
+request and `remove` never shares one with `move`.
 
 ## Verification
 
@@ -205,8 +218,11 @@ at its own bound. Run them with:
 bun run verify:models
 ```
 
-The CI job `verification` runs every list on Linux and then
-`bun run verify:models --self-test`, which proves the job can fail. The
+On Linux, `verification-plan` lists the protocol folders,
+`verification-protocol` checks each in its own leg,
+`verify-self-test` runs `bun run verify:models --self-test`, which
+proves the runner can fail, and the aggregate `verification` reports
+the result of the three. The
 checker needs Java 17 or newer and downloads Apalache into `QUINT_HOME`
 on first use; the runner's own tests use a stand-in checker and run in
 the test shards whenever the test selection reaches them.

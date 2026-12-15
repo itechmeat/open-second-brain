@@ -28,6 +28,7 @@ import {
   REMOTE_DEVICE,
   type StoreIndexFixture,
 } from "../core/search/fixtures/brain-store-index.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 const handler = CHANGES_TOOLS.find((t) => t.name === "brain_changes")!.handler;
 const ENV_KEYS = [STORE_ROOT_ENV, STORE_CATCH_UP_INTERVAL_ENV, "XDG_STATE_HOME", "LOCALAPPDATA"];
@@ -47,7 +48,13 @@ beforeEach(() => {
   process.env["LOCALAPPDATA"] = state["LOCALAPPDATA"];
   const configPath = join(fx.parent, "config.yaml");
   writeFileSync(configPath, `vault: ${fx.vault}\n`);
-  ctx = { vault: fx.vault, configPath, repoRoot: null, reach: TRANSPORT_REACH.local };
+  ctx = {
+    protectToOwner: restrictToOwner,
+    vault: fx.vault,
+    configPath,
+    repoRoot: null,
+    reach: TRANSPORT_REACH.local,
+  };
 });
 afterEach(() => {
   for (const k of ENV_KEYS) {

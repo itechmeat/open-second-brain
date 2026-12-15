@@ -19,6 +19,8 @@ import { resolveSearchConfig } from "../../../core/search/index.ts";
 import { walkVault } from "../../../core/search/walker.ts";
 import { assertVaultIdentityForWrite } from "../../../core/brain/vault-identity.ts";
 import { fail, normalizeFlagString, ok, okJson, parse, resolveBrainVault } from "../helpers.ts";
+import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
 
 interface FileChange {
   readonly path: string;
@@ -63,7 +65,12 @@ export async function cmdBrainLinks(argv: string[]): Promise<number> {
     }
 
     const pathPrefix = positional[0] ?? "Brain/";
-    const searchConfig = resolveSearchConfig({ vault, configPath: config });
+    const searchConfig = resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath: config,
+    });
 
     // Known pages: every .md in the vault (ignore-rule aware), as
     // vault-relative paths without the extension.

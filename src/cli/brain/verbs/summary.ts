@@ -16,6 +16,10 @@ import {
 } from "../../../core/brain/trust/operator-summary.ts";
 import { brainVerbContext, fail, okJson, parse } from "../helpers.ts";
 import { runDoctor } from "../../../core/brain/doctor.ts";
+import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../core/search/attestation-index-stamp.ts";
+import { storePagesIn } from "../../../core/brain/memory-pages.ts";
 
 export async function cmdBrainSummary(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {
@@ -52,12 +56,16 @@ export async function cmdBrainSummary(argv: string[]): Promise<number> {
   }
 
   const summary = buildOperatorSummary(vault, {
+    storePagesIn,
     doctorPass: (target, options) =>
       runDoctor(target, {
         configPath: defaultConfigPath(),
         env: process.env,
         ...options,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
       }),
     ...(dreamSummary ? { dreamSummary } : {}),
     ...(topActionsN !== undefined ? { topActionsN } : {}),

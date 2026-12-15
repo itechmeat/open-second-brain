@@ -239,6 +239,7 @@ export async function suggestNoteLabels(
     () => questions,
     {
       config: cfg,
+      protectToOwner: opts.protectToOwner,
       secretsVault: vault,
       ...(opts.provider !== undefined ? { provider: opts.provider } : {}),
       ...(opts.env !== undefined ? { env: opts.env } : {}),

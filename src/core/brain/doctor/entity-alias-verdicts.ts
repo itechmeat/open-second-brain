@@ -62,7 +62,7 @@ function entitySide(entity: BrainEntity | undefined, name: string): VerdictPairI
 export async function annotateEntityAliasIssues<T extends IssueLike>(
   vault: string,
   warnings: ReadonlyArray<T>,
-  opts: AdvisoryDecisionOptions = {},
+  opts: AdvisoryDecisionOptions,
 ): Promise<ReadonlyArray<AnnotatedItem<T>> | null> {
   if (!warnings.some((w) => w.code === ENTITY_ALIAS_CANDIDATE_CODE)) return null;
   const cfg = advisoryDecisionConfig(vault, opts);
@@ -118,6 +118,7 @@ export async function annotateEntityAliasIssues<T extends IssueLike>(
     },
     {
       config: cfg,
+      protectToOwner: opts.protectToOwner,
       ...(opts.provider !== undefined ? { provider: opts.provider } : {}),
       ...(opts.env !== undefined ? { env: opts.env } : {}),
     },

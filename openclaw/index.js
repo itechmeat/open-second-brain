@@ -413,6 +413,37 @@ var init_harness = __esm(() => {
   ]);
 });
 
+// src/core/paths/frontmatter-block.ts
+function blockHoldsKeyLine(block) {
+  for (const line of block.split(`
+`)) {
+    if (KEY_VALUE_RE.test(line.trim()))
+      return true;
+  }
+  return false;
+}
+function matchFrontmatterBlock(text) {
+  const empty = EMPTY_FRONTMATTER_RE.exec(text);
+  if (empty !== null) {
+    const legacy = FRONTMATTER_RE.exec(text);
+    if (legacy !== null && blockHoldsKeyLine(legacy[1])) {
+      return { block: legacy[1], length: legacy[0].length };
+    }
+    return { block: "", length: empty[0].length };
+  }
+  const match = FRONTMATTER_RE.exec(text);
+  if (match === null)
+    return null;
+  return { block: match[1], length: match[0].length };
+}
+var FRONTMATTER_RE, EMPTY_FRONTMATTER_RE, FRONTMATTER_KEY_PATTERN = "[a-zA-Z_][a-zA-Z0-9_-]*", FRONTMATTER_KEY_RE, KEY_VALUE_RE;
+var init_frontmatter_block = __esm(() => {
+  FRONTMATTER_RE = /^---[^\S\n]*\n([\s\S]*?)\n---\s*\n?/;
+  EMPTY_FRONTMATTER_RE = /^---[^\S\n]*\n---[^\S\n]*(?:\n|$)(?=$|[^\S\n]*(?:\n|$))/;
+  FRONTMATTER_KEY_RE = new RegExp(`^${FRONTMATTER_KEY_PATTERN}$`);
+  KEY_VALUE_RE = new RegExp(`^(${FRONTMATTER_KEY_PATTERN})\\s*:\\s*(.*?)\\s*$`);
+});
+
 // src/core/paths/transport-reach.ts
 var TRANSPORT_REACH, TRANSPORT_REACHES, MAINTENANCE_LANE_REACH;
 var init_transport_reach = __esm(() => {
@@ -959,10 +990,6 @@ var init_config_file = __esm(() => {
 });
 
 // src/core/paths/config-values.ts
-function isConfiguredAgentName(name) {
-  const trimmed = name.trim();
-  return trimmed.length > 0 && trimmed !== UNCONFIGURED_AGENT_NAME;
-}
 function agentNameFrom(data, envAgentName) {
   if (envAgentName)
     return envAgentName;
@@ -988,26 +1015,7 @@ function deviceIdFrom(data, envDeviceId, platform) {
   const value = data["device_id"];
   return value !== undefined && isUsableLocalDeviceId(value, platform) ? value : null;
 }
-function isAnswerQuoteCheckMode(value) {
-  return typeof value === "string" && ANSWER_QUOTE_CHECK_MODES.includes(value);
-}
-function isSkillRewriteMode(value) {
-  return typeof value === "string" && SKILL_REWRITE_MODES.includes(value);
-}
-function resolveSkillRewriteMode(raw) {
-  const value = raw?.trim() ?? "";
-  if (value === "")
-    return SKILL_REWRITE_MODE.gated;
-  if (isSkillRewriteMode(value))
-    return value;
-  throw new SkillRewriteError(`skill rewrite mode '${value}' is unknown (expected one of ${SKILL_REWRITE_MODES.join(", ")})`);
-}
-function skillRewriteModeFrom(data, envMode) {
-  const env = envMode?.trim();
-  const raw = env || data[SKILL_REWRITE_MODE_CONFIG_KEY]?.trim();
-  return resolveSkillRewriteMode(raw);
-}
-var UNCONFIGURED_AGENT_NAME = "agent", DEVICE_ID_RE, WINDOWS_RESERVED_DEVICE_NAME_RE, DEVICE_ID_ENV = "O2B_DEVICE_ID", ANSWER_QUOTE_CHECK_MODES, ANSWER_QUOTE_CHECK_PHASES, ANSWER_QUOTE_CHECK_DEFAULT = "shadow", LESSONS_PROMOTION_SCOPES_ENV_KEY = "OPEN_SECOND_BRAIN_LESSONS_PROMOTION_SCOPES", SKILL_REWRITE_MODE, SKILL_REWRITE_MODES, SkillRewriteError, SKILL_REWRITE_MODE_CONFIG_KEY = "skill_rewrite.mode", SKILL_REWRITE_MODE_ENV_KEY = "OPEN_SECOND_BRAIN_SKILL_REWRITE_MODE";
+var UNCONFIGURED_AGENT_NAME = "agent", DEVICE_ID_RE, WINDOWS_RESERVED_DEVICE_NAME_RE, DEVICE_ID_ENV = "O2B_DEVICE_ID", ANSWER_QUOTE_CHECK_MODES, ANSWER_QUOTE_CHECK_PHASES, SKILL_REWRITE_MODE, SKILL_REWRITE_MODES;
 var init_config_values = __esm(() => {
   DEVICE_ID_RE = /^[a-z0-9][a-z0-9-]{0,31}$/;
   WINDOWS_RESERVED_DEVICE_NAME_RE = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/;
@@ -1018,12 +1026,6 @@ var init_config_values = __esm(() => {
     iterative: "iterative"
   });
   SKILL_REWRITE_MODES = Object.freeze(Object.values(SKILL_REWRITE_MODE));
-  SkillRewriteError = class SkillRewriteError extends Error {
-    constructor(message) {
-      super(message);
-      this.name = "SkillRewriteError";
-    }
-  };
 });
 
 // src/core/paths/vault-pointer.ts
@@ -1083,6 +1085,57 @@ var init_vault_pointer = __esm(() => {
   VAULT_POINTER_MAX_BYTES = 64 * 1024;
 });
 
+// src/core/text/fenced-lines.ts
+var init_fenced_lines = () => {};
+
+// src/core/text/nearest-name.ts
+var NEAREST_NAME_MAX_DISTANCE_RATIO;
+var init_nearest_name = __esm(() => {
+  NEAREST_NAME_MAX_DISTANCE_RATIO = 1 / 3;
+});
+// src/core/text/iso-time.ts
+var init_iso_time = () => {};
+
+// src/core/text/scoped-key.ts
+var init_scoped_key = () => {};
+
+// src/core/text/slug.ts
+var SLUG_FALLBACK_PREFIX = "unnamed", SLUG_FALLBACK_HASH_LEN = 8;
+var init_slug = __esm(() => {
+  init_scoped_key();
+});
+
+// src/core/text/tags.ts
+var TAG_VALUE_CLASS = "\\p{L}\\p{N}_\\-/", TAG_VALUE_SOURCE, TAG_VALUE_GUARDS, TAG_RE, TAG_VALUE_RE;
+var init_tags = __esm(() => {
+  TAG_VALUE_SOURCE = `[${TAG_VALUE_CLASS}]+`;
+  TAG_VALUE_GUARDS = `(?!/)(?!\\p{Nd}+(?![${TAG_VALUE_CLASS}]))`;
+  TAG_RE = new RegExp(`(^|[^\\w/])#${TAG_VALUE_GUARDS}(${TAG_VALUE_SOURCE})`, "gu");
+  TAG_VALUE_RE = new RegExp(`^${TAG_VALUE_GUARDS}${TAG_VALUE_SOURCE}$`, "u");
+});
+
+// src/core/text/tag-value.ts
+var init_tag_value = __esm(() => {
+  init_tags();
+});
+
+// src/core/text/index.ts
+var init_text = __esm(() => {
+  init_fenced_lines();
+  init_nearest_name();
+  init_iso_time();
+  init_scoped_key();
+  init_slug();
+  init_tags();
+  init_tag_value();
+});
+
+// src/core/paths/host-memory-facts.ts
+var init_host_memory_facts = __esm(() => {
+  init_text();
+  init_frontmatter_block();
+});
+
 // src/core/paths/index.ts
 var init_paths = __esm(() => {
   init_agent_scope();
@@ -1090,6 +1143,8 @@ var init_paths = __esm(() => {
   init_context();
   init_freeze_lane();
   init_harness();
+  init_frontmatter_block();
+  init_note_path();
   init_privacy_markers();
   init_scoped_rule_axis();
   init_session_adapter();
@@ -1101,7 +1156,16 @@ var init_paths = __esm(() => {
   init_transport_reach();
   init_vault_pointer();
   init_visibility();
+  init_host_memory_facts();
 });
+
+// src/core/brain/secrets/owner-protection.ts
+function requireOwnerProtection(protectToOwner) {
+  if (typeof protectToOwner !== "function") {
+    throw new Error("owner protection is required: supply the current-user restriction from host or entry code");
+  }
+  return protectToOwner;
+}
 
 // src/core/board/regular-file.ts
 var init_regular_file2 = __esm(() => {
@@ -3134,226 +3198,12 @@ var init_pointer = __esm(() => {
   init_paths();
   init_paths();
 });
-
-// src/core/brain/yaml-parse.ts
-function parseBrainYaml(text) {
-  const lines = splitLines(text);
-  const out = {};
-  let i = 0;
-  while (i < lines.length) {
-    const line = lines[i];
-    if (line.indent !== 0) {
-      throw new Error(`line ${line.lineNumber}: unexpected indentation at top level`);
-    }
-    const kv = splitKeyValue(line);
-    if (kv.value === "") {
-      const child = {};
-      i++;
-      const blockIndent = detectBlockIndent(lines, i);
-      while (i < lines.length && lines[i].indent >= blockIndent && blockIndent > 0) {
-        const inner = lines[i];
-        if (inner.indent !== blockIndent) {
-          throw new Error(`line ${inner.lineNumber}: inconsistent indentation in block '${kv.key}' ` + `(expected ${blockIndent} spaces, got ${inner.indent})`);
-        }
-        const innerKv = splitKeyValue(inner);
-        if (innerKv.value === "") {
-          i++;
-          const listIndent = detectBlockIndent(lines, i);
-          if (listIndent <= blockIndent) {
-            if (innerKv.key in child) {
-              throw new Error(`line ${inner.lineNumber}: duplicate key '${innerKv.key}' in block '${kv.key}'`);
-            }
-            child[innerKv.key] = [];
-            continue;
-          }
-          const items = [];
-          while (i < lines.length && lines[i].indent >= listIndent) {
-            const listLine = lines[i];
-            if (listLine.indent !== listIndent) {
-              throw new Error(`line ${listLine.lineNumber}: inconsistent indentation in list '${innerKv.key}' ` + `(expected ${listIndent} spaces, got ${listLine.indent})`);
-            }
-            if (!listLine.content.startsWith("- ") && listLine.content !== "-") {
-              if (/^[A-Za-z_][A-Za-z0-9_-]*\s*:/.test(listLine.content)) {
-                throw new Error(`line ${listLine.lineNumber}: nested blocks deeper than one level are not supported`);
-              }
-              throw new Error(`line ${listLine.lineNumber}: expected list item starting with '- ' ` + `in '${kv.key}.${innerKv.key}'`);
-            }
-            const itemText = listLine.content.startsWith("- ") ? listLine.content.slice(2).trim() : "";
-            const item = parseScalar(itemText, listLine.lineNumber);
-            if (Array.isArray(item)) {
-              throw new Error(`line ${listLine.lineNumber}: nested inline arrays are not supported`);
-            }
-            items.push(item);
-            i++;
-          }
-          if (innerKv.key in child) {
-            throw new Error(`line ${inner.lineNumber}: duplicate key '${innerKv.key}' in block '${kv.key}'`);
-          }
-          child[innerKv.key] = items;
-          continue;
-        }
-        if (innerKv.key in child) {
-          throw new Error(`line ${inner.lineNumber}: duplicate key '${innerKv.key}' in block '${kv.key}'`);
-        }
-        child[innerKv.key] = parseScalar(innerKv.value, inner.lineNumber);
-        i++;
-      }
-      if (kv.key in out) {
-        throw new Error(`duplicate top-level key '${kv.key}'`);
-      }
-      out[kv.key] = child;
-      continue;
-    }
-    if (kv.key in out) {
-      throw new Error(`duplicate top-level key '${kv.key}'`);
-    }
-    out[kv.key] = parseScalar(kv.value, line.lineNumber);
-    i++;
-  }
-  return out;
-}
-function splitLines(text) {
-  const out = [];
-  let lineNumber = 0;
-  for (const raw of text.split(/\r?\n/)) {
-    lineNumber++;
-    const stripped = raw.replace(/\s+$/, "");
-    if (stripped.trim() === "")
-      continue;
-    if (stripped.trimStart().startsWith("#"))
-      continue;
-    let content = stripped;
-    if (!/['"]/.test(stripped)) {
-      const hashIdx = stripped.indexOf(" #");
-      if (hashIdx >= 0)
-        content = stripped.slice(0, hashIdx).replace(/\s+$/, "");
-    }
-    const indent = content.length - content.trimStart().length;
-    out.push({
-      raw,
-      indent,
-      content: content.slice(indent),
-      lineNumber
-    });
-  }
-  return out;
-}
-function splitKeyValue(line) {
-  const idx = line.content.indexOf(":");
-  if (idx <= 0) {
-    throw new Error(`line ${line.lineNumber}: expected 'key: value', got: ${JSON.stringify(line.raw)}`);
-  }
-  const key = line.content.slice(0, idx).trim();
-  if (!/^[A-Za-z_][A-Za-z0-9_-]*$/.test(key)) {
-    throw new Error(`line ${line.lineNumber}: invalid key name: ${JSON.stringify(key)}`);
-  }
-  if (key === "__proto__" || key === "constructor" || key === "prototype") {
-    throw new Error(`line ${line.lineNumber}: reserved key name: ${JSON.stringify(key)}`);
-  }
-  const value = line.content.slice(idx + 1).trim();
-  return { key, value };
-}
-function detectBlockIndent(lines, cursor) {
-  if (cursor >= lines.length)
-    return 0;
-  const first = lines[cursor];
-  if (first.indent === 0)
-    return 0;
-  return first.indent;
-}
-function parseScalar(text, lineNumber) {
-  if (text.startsWith("[") && text.endsWith("]")) {
-    return parseInlineArray(text.slice(1, -1), lineNumber);
-  }
-  if (text.length >= 2 && (text.startsWith('"') && text.endsWith('"') || text.startsWith("'") && text.endsWith("'"))) {
-    return text.slice(1, -1);
-  }
-  if (text === "true")
-    return true;
-  if (text === "false")
-    return false;
-  if (text === "null" || text === "~")
-    return null;
-  if (/^-?\d+$/.test(text)) {
-    const n = parseInt(text, 10);
-    return n;
-  }
-  if (/^-?\d+\.\d+$/.test(text)) {
-    const n = parseFloat(text);
-    if (!Number.isFinite(n)) {
-      throw new Error(`line ${lineNumber}: non-finite number: ${text}`);
-    }
-    return n;
-  }
-  return text;
-}
-function parseInlineArray(innerRaw, lineNumber) {
-  const inner = innerRaw.trim();
-  if (inner === "")
-    return [];
-  const out = [];
-  let current = "";
-  let inQuote = false;
-  let quoteChar = "";
-  for (let i = 0;i < inner.length; i++) {
-    const ch = inner[i];
-    if (inQuote) {
-      current += ch;
-      if (ch === quoteChar) {
-        inQuote = false;
-        quoteChar = "";
-      }
-      continue;
-    }
-    if (ch === '"' || ch === "'") {
-      inQuote = true;
-      quoteChar = ch;
-      current += ch;
-      continue;
-    }
-    if (ch === ",") {
-      out.push(parseInlineArrayItem(current, lineNumber));
-      current = "";
-      continue;
-    }
-    current += ch;
-  }
-  if (inQuote) {
-    throw new Error(`line ${lineNumber}: unterminated quoted string in inline array`);
-  }
-  out.push(parseInlineArrayItem(current, lineNumber));
-  return out;
-}
-function parseInlineArrayItem(text, lineNumber) {
-  const trimmed = text.trim();
-  if (trimmed === "") {
-    throw new Error(`line ${lineNumber}: empty item in inline array`);
-  }
-  const parsed = parseScalar(trimmed, lineNumber);
-  if (Array.isArray(parsed)) {
-    throw new Error(`line ${lineNumber}: nested inline arrays are not supported`);
-  }
-  return parsed;
-}
-
 // src/core/brain/policy/errors.ts
-var BrainConfigError;
-var init_errors = __esm(() => {
-  BrainConfigError = class BrainConfigError extends Error {
-    field;
-    source;
-    constructor(message, field, source) {
-      super(field ? `${source ?? "<config>"}: ${field}: ${message}` : `${source ?? "<config>"}: ${message}`);
-      this.name = "BrainConfigError";
-      this.field = field;
-      this.source = source;
-    }
-  };
-});
+var init_errors = () => {};
 
 // src/core/brain/path-constants.ts
 import { posix as posix3 } from "node:path";
-var BRAIN_INBOX_REL, BRAIN_PROCESSED_REL, BRAIN_ARCHIVED_SIGNALS_REL, BRAIN_PENDING_REL, BRAIN_PREFERENCES_REL, BRAIN_RETIRED_REL, BRAIN_SKILL_PROPOSALS_REL, BRAIN_SKILL_PROPOSALS_PENDING_REL, BRAIN_SKILL_PROPOSALS_ACCEPTED_REL, BRAIN_SKILL_PROPOSALS_REJECTED_REL, BRAIN_SKILL_ACCEPT_JOURNAL_REL, BRAIN_PROCEDURES_REL, BRAIN_PROCEDURAL_MEMORY_REL, BRAIN_ATTENTION_REL, BRAIN_OBLIGATIONS_REL, BRAIN_PLEDGES_REL, BRAIN_THESES_REL, BRAIN_DECISIONS_REL, BRAIN_GAP_TASKS_REL, BRAIN_TENSIONS_REL, BRAIN_LOG_DIR = "log", BRAIN_LOG_REL, BRAIN_CAPTURES_REL, BRAIN_CAPTURES_PROCESSED_REL, BRAIN_ENTITIES_REL, BRAIN_STATE_REL, BRAIN_INTERNAL_STATE_DIR = ".state", BRAIN_INTERNAL_STATE_REL, BRAIN_ANTICIPATORY_DIR = "anticipatory", BRAIN_ANTICIPATORY_REL, BRAIN_BASES_REL, BRAIN_SOURCES_REL, BRAIN_REPORTS_REL, BRAIN_DISTILLATIONS_REL, BRAIN_SNAPSHOTS_DIR = ".snapshots", BRAIN_SNAPSHOTS_REL, BRAIN_ARTIFACTS_DIR = ".artifacts", BRAIN_ARTIFACTS_REL, BRAIN_ARCHIVES_DIR = ".archives", BRAIN_ARCHIVES_REL, BRAIN_PAYLOADS_DIR = ".payloads", BRAIN_PAYLOADS_REL, BRAIN_WRITE_IMAGES_DIR = "write-images", BRAIN_WRITE_IMAGES_REL, BRAIN_SNAPSHOT_EXCLUDED_ENTRIES, DERIVED_STORE_DIR = ".open-second-brain", BENCH_RUNS_REL, JSONL_LEDGER_EXT = "jsonl", BRAIN_CONFIG_FILE = "_brain.yaml", BRAIN_ACTIVE_FILE = "active.md", BRAIN_LESSONS_FILE = "lessons.md", BRAIN_COMPILED_DIGEST_RELS, BRAIN_INDEX_FILE = "_INDEX.md", BRAIN_INDEX_REL, BRAIN_PAGE_LANES_REL;
+var BRAIN_INBOX_REL, BRAIN_PROCESSED_REL, BRAIN_ARCHIVED_SIGNALS_REL, BRAIN_PENDING_REL, BRAIN_PREFERENCES_REL, BRAIN_RETIRED_REL, BRAIN_SKILL_PROPOSALS_REL, BRAIN_SKILL_PROPOSALS_PENDING_REL, BRAIN_SKILL_PROPOSALS_ACCEPTED_REL, BRAIN_SKILL_PROPOSALS_REJECTED_REL, BRAIN_SKILL_ACCEPT_JOURNAL_REL, BRAIN_PROCEDURES_REL, BRAIN_PROCEDURAL_MEMORY_REL, BRAIN_ATTENTION_REL, BRAIN_OBLIGATIONS_REL, BRAIN_PLEDGES_REL, BRAIN_THESES_REL, BRAIN_DECISIONS_REL, BRAIN_GAP_TASKS_REL, BRAIN_TENSIONS_REL, BRAIN_LOG_DIR = "log", BRAIN_LOG_REL, BRAIN_CAPTURES_REL, BRAIN_CAPTURES_PROCESSED_REL, BRAIN_ENTITIES_REL, BRAIN_STATE_REL, BRAIN_INTERNAL_STATE_DIR = ".state", BRAIN_INTERNAL_STATE_REL, BRAIN_ANTICIPATORY_DIR = "anticipatory", BRAIN_ANTICIPATORY_REL, BRAIN_BASES_REL, BRAIN_SOURCES_REL, BRAIN_REPORTS_REL, BRAIN_DISTILLATIONS_REL, BRAIN_SNAPSHOTS_DIR = ".snapshots", BRAIN_SNAPSHOTS_REL, BRAIN_ARTIFACTS_DIR = ".artifacts", BRAIN_ARTIFACTS_REL, BRAIN_ARCHIVES_DIR = ".archives", BRAIN_ARCHIVES_REL, BRAIN_PAYLOADS_DIR = ".payloads", BRAIN_PAYLOADS_REL, BRAIN_WRITE_IMAGES_DIR = "write-images", BRAIN_WRITE_IMAGES_REL, BRAIN_SNAPSHOT_EXCLUDED_ENTRIES, DERIVED_STORE_DIR = ".open-second-brain", BENCH_RUNS_REL, JSONL_LEDGER_EXT = "jsonl", BRAIN_ACTIVE_FILE = "active.md", BRAIN_LESSONS_FILE = "lessons.md", BRAIN_COMPILED_DIGEST_RELS, BRAIN_INDEX_FILE = "_INDEX.md", BRAIN_INDEX_REL, BRAIN_PAGE_LANES_REL;
 var init_path_constants = __esm(() => {
   init_fs();
   init_fs();
@@ -3460,9 +3310,6 @@ var init_wikilink = __esm(() => {
 });
 
 // src/core/brain/link-graph/format-wikilink.ts
-function isWikiLinkFormat(value) {
-  return WIKI_LINK_FORMATS.includes(value);
-}
 var WIKI_LINK_FORMATS, SUFFIX_INDEX_MEMO;
 var init_format_wikilink = __esm(() => {
   init_wikilink();
@@ -3574,165 +3421,20 @@ var init_constants = __esm(() => {
 });
 
 // src/core/config.ts
-var exports_config = {};
-__export(exports_config, {
-  ANSWER_QUOTE_CHECK_DEFAULT: () => ANSWER_QUOTE_CHECK_DEFAULT,
-  ANSWER_QUOTE_CHECK_MODES: () => ANSWER_QUOTE_CHECK_MODES,
-  ANSWER_QUOTE_CHECK_PHASES: () => ANSWER_QUOTE_CHECK_PHASES,
-  AUTO_LEGACY_REMOVAL_ENV: () => AUTO_LEGACY_REMOVAL_ENV,
-  AUTO_LEGACY_REMOVAL_KEY: () => AUTO_LEGACY_REMOVAL_KEY,
-  AUTO_STORE_MIGRATION_ENV: () => AUTO_STORE_MIGRATION_ENV,
-  AUTO_STORE_MIGRATION_KEY: () => AUTO_STORE_MIGRATION_KEY,
-  AUTO_STORE_MIGRATION_OFF_VALUES: () => AUTO_STORE_MIGRATION_OFF_VALUES,
-  AUTO_STORE_MIGRATION_ON_VALUES: () => AUTO_STORE_MIGRATION_ON_VALUES,
-  ConfigReadError: () => ConfigReadError,
-  DECISION_RECALL_MAX_PER_SESSION_CONFIG_KEY: () => DECISION_RECALL_MAX_PER_SESSION_CONFIG_KEY,
-  DECISION_RECALL_MAX_PER_SESSION_ENV_KEY: () => DECISION_RECALL_MAX_PER_SESSION_ENV_KEY,
-  DECISION_RECALL_MIN_SPACING_TURNS_CONFIG_KEY: () => DECISION_RECALL_MIN_SPACING_TURNS_CONFIG_KEY,
-  DECISION_RECALL_MIN_SPACING_TURNS_ENV_KEY: () => DECISION_RECALL_MIN_SPACING_TURNS_ENV_KEY,
-  DEVICE_ID_ENV: () => DEVICE_ID_ENV,
-  DEVICE_ID_RE: () => DEVICE_ID_RE,
-  INSTALLATION_SECRET_CONFIG_KEY: () => INSTALLATION_SECRET_CONFIG_KEY,
-  INSTALLATION_SECRET_ENV_KEY: () => INSTALLATION_SECRET_ENV_KEY,
-  INSTALLATION_SECRET_RE: () => INSTALLATION_SECRET_RE,
-  LESSONS_PROMOTION_SCOPES_ENV_KEY: () => LESSONS_PROMOTION_SCOPES_ENV_KEY,
-  MAINTENANCE_CUSTOM_TASKS_CONFIG_KEY: () => MAINTENANCE_CUSTOM_TASKS_CONFIG_KEY,
-  MAINTENANCE_CUSTOM_TASKS_ENV: () => MAINTENANCE_CUSTOM_TASKS_ENV,
-  MAINTENANCE_EMBEDDINGS_CONFIG_KEY: () => MAINTENANCE_EMBEDDINGS_CONFIG_KEY,
-  MAINTENANCE_EMBEDDINGS_ENV: () => MAINTENANCE_EMBEDDINGS_ENV,
-  MCP_SHARED_IDLE_EXIT_ENV: () => MCP_SHARED_IDLE_EXIT_ENV,
-  MCP_SHARED_IDLE_EXIT_S: () => MCP_SHARED_IDLE_EXIT_S,
-  MODEL_CONTEXT_WINDOW_ENV_KEY: () => MODEL_CONTEXT_WINDOW_ENV_KEY,
-  PARTNER_CODEGRAPH_DISABLED_CONFIG_KEY: () => PARTNER_CODEGRAPH_DISABLED_CONFIG_KEY,
-  PARTNER_CODEGRAPH_DISABLED_ENV: () => PARTNER_CODEGRAPH_DISABLED_ENV,
-  PULSE_COMMAND_TIMEOUT_MS: () => PULSE_COMMAND_TIMEOUT_MS,
-  PULSE_COMMAND_WINDOW_MS: () => PULSE_COMMAND_WINDOW_MS,
-  PULSE_WATCH_INTERVAL_S: () => PULSE_WATCH_INTERVAL_S,
-  PULSE_WEB_DEFAULT_BIND: () => PULSE_WEB_DEFAULT_BIND,
-  PULSE_WEB_TOKEN_MIN_CHARS: () => PULSE_WEB_TOKEN_MIN_CHARS,
-  REGROUND_PART_CHARS_DEFAULT: () => REGROUND_PART_CHARS_DEFAULT,
-  SESSION_CAPTURE_ROLES: () => SESSION_CAPTURE_ROLES,
-  SKILL_REWRITE_JUDGE_CMD_CONFIG_KEY: () => SKILL_REWRITE_JUDGE_CMD_CONFIG_KEY,
-  SKILL_REWRITE_JUDGE_CMD_ENV_KEY: () => SKILL_REWRITE_JUDGE_CMD_ENV_KEY,
-  SKILL_REWRITE_MODE_CONFIG_KEY: () => SKILL_REWRITE_MODE_CONFIG_KEY,
-  SKILL_REWRITE_MODE_ENV_KEY: () => SKILL_REWRITE_MODE_ENV_KEY,
-  UNCONFIGURED_AGENT_NAME: () => UNCONFIGURED_AGENT_NAME,
-  UnsupportedPlatformError: () => UnsupportedPlatformError,
-  VAULT_STORE_REF_PREFIX: () => VAULT_STORE_REF_PREFIX,
-  autoLegacyRemovalSetting: () => autoLegacyRemovalSetting,
-  autoStoreMigrationSetting: () => autoStoreMigrationSetting,
-  configuredVaultKey: () => configuredVaultKey,
-  defaultConfigPath: () => defaultConfigPath,
-  describeAutoStoreMigrationProblem: () => describeAutoStoreMigrationProblem,
-  discoverConfig: () => discoverConfig,
-  installNamedSecretResolver: () => installNamedSecretResolver,
-  isAnswerQuoteCheckMode: () => isAnswerQuoteCheckMode,
-  isConfiguredAgentName: () => isConfiguredAgentName,
-  isUsableLocalDeviceId: () => isUsableLocalDeviceId2,
-  isValidDeviceId: () => isValidDeviceId,
-  isValidInstallationSecret: () => isValidInstallationSecret,
-  isWindowsReservedDeviceId: () => isWindowsReservedDeviceId,
-  machineConfiguredVault: () => machineConfiguredVault,
-  parseSimpleYaml: () => parseSimpleYaml,
-  privateConfigMode: () => privateConfigMode,
-  readDeviceId: () => readDeviceId,
-  resolveAgentName: () => resolveAgentName,
-  resolveAnswerQuoteCheckActive: () => resolveAnswerQuoteCheckActive,
-  resolveAnswerQuoteCheckRecall: () => resolveAnswerQuoteCheckRecall,
-  resolveAnswerQuoteCheckSubagent: () => resolveAnswerQuoteCheckSubagent,
-  resolveAutoLegacyRemoval: () => resolveAutoLegacyRemoval,
-  resolveAutoStoreMigration: () => resolveAutoStoreMigration,
-  resolveBacklogNudgeEnabled: () => resolveBacklogNudgeEnabled,
-  resolveBenchJudgeCmd: () => resolveBenchJudgeCmd,
-  resolveContextPackOutcomeEnabled: () => resolveContextPackOutcomeEnabled,
-  resolveCounterpartyBriefEnabled: () => resolveCounterpartyBriefEnabled,
-  resolveCounterpartyBriefTriggers: () => resolveCounterpartyBriefTriggers,
-  resolveDecisionRecallMaxPerSession: () => resolveDecisionRecallMaxPerSession,
-  resolveDecisionRecallMinSpacingTurns: () => resolveDecisionRecallMinSpacingTurns,
-  resolveDefaultConfigPath: () => resolveDefaultConfigPath,
-  resolveDensityRankingContextPack: () => resolveDensityRankingContextPack,
-  resolveDeviceId: () => resolveDeviceId,
-  resolveEntityFactsContextPack: () => resolveEntityFactsContextPack,
-  resolveExposeHostPaths: () => resolveExposeHostPaths,
-  resolveGapLoopEnabled: () => resolveGapLoopEnabled,
-  resolveGapLoopThreshold: () => resolveGapLoopThreshold,
-  resolveGenerationTraceEnabled: () => resolveGenerationTraceEnabled,
-  resolveHookStrictEnabled: () => resolveHookStrictEnabled,
-  resolveHostSettingsBackupEnabled: () => resolveHostSettingsBackupEnabled,
-  resolveHygieneDigestEnabled: () => resolveHygieneDigestEnabled,
-  resolveInstallationSecret: () => resolveInstallationSecret,
-  resolveLinkOutputFormat: () => resolveLinkOutputFormat,
-  resolveLogCatchupEnabled: () => resolveLogCatchupEnabled,
-  resolveMaintenanceCustomTasksSwitch: () => resolveMaintenanceCustomTasksSwitch,
-  resolveMaintenanceEmbeddings: () => resolveMaintenanceEmbeddings,
-  resolveMcpRouteMetricsEnabled: () => resolveMcpRouteMetricsEnabled,
-  resolveMcpSharedIdleExitS: () => resolveMcpSharedIdleExitS,
-  resolveMcpToolProfile: () => resolveMcpToolProfile,
-  resolveModelContextWindowEnvTokens: () => resolveModelContextWindowEnvTokens,
-  resolveNavTierCadenceMinutes: () => resolveNavTierCadenceMinutes,
-  resolveNavTierEnabled: () => resolveNavTierEnabled,
-  resolveNearDuplicateRetireSiblingsEnabled: () => resolveNearDuplicateRetireSiblingsEnabled,
-  resolveNearDuplicateWriteWideningEnabled: () => resolveNearDuplicateWriteWideningEnabled,
-  resolvePartnerCodegraphDisabled: () => resolvePartnerCodegraphDisabled,
-  resolvePostCompactSurvivalAudit: () => resolvePostCompactSurvivalAudit,
-  resolvePulseAskCheckEnabled: () => resolvePulseAskCheckEnabled,
-  resolvePulseCommand: () => resolvePulseCommand,
-  resolvePulseCommandTimeoutMs: () => resolvePulseCommandTimeoutMs,
-  resolvePulseCommandWindowMs: () => resolvePulseCommandWindowMs,
-  resolvePulseWatchIntervalS: () => resolvePulseWatchIntervalS,
-  resolvePulseWeb: () => resolvePulseWeb,
-  resolvePulseWebBind: () => resolvePulseWebBind,
-  resolvePulseWebHosts: () => resolvePulseWebHosts,
-  resolvePulseWebToken: () => resolvePulseWebToken,
-  resolveQuoteCheckEnabled: () => resolveQuoteCheckEnabled,
-  resolveRecallAdequacyThresholds: () => resolveRecallAdequacyThresholds,
-  resolveRecallGateTelemetry: () => resolveRecallGateTelemetry,
-  resolveRecallInjectCaps: () => resolveRecallInjectCaps,
-  resolveRecallInjectDedupe: () => resolveRecallInjectDedupe,
-  resolveRecallInjectEnabled: () => resolveRecallInjectEnabled,
-  resolveRecentTurnsResurface: () => resolveRecentTurnsResurface,
-  resolveRegroundPartChars: () => resolveRegroundPartChars,
-  resolveRegroundPartsEnabled: () => resolveRegroundPartsEnabled,
-  resolveSearchFocusContextPack: () => resolveSearchFocusContextPack,
-  resolveSessionCaptureRoles: () => resolveSessionCaptureRoles,
-  resolveSessionHandoff: () => resolveSessionHandoff,
-  resolveSharedNamespace: () => resolveSharedNamespace,
-  resolveSkillAutoAttach: () => resolveSkillAutoAttach,
-  resolveSkillRewriteJudgeCmd: () => resolveSkillRewriteJudgeCmd,
-  resolveSkillRewriteModeConfig: () => resolveSkillRewriteModeConfig,
-  resolveSkillsAttachTriggers: () => resolveSkillsAttachTriggers,
-  resolveSkillsAttachUsageOrdering: () => resolveSkillsAttachUsageOrdering,
-  resolveSkillsDir: () => resolveSkillsDir,
-  resolveStopAdvisoryDelivery: () => resolveStopAdvisoryDelivery,
-  resolveStopGuardrailEnabled: () => resolveStopGuardrailEnabled,
-  resolveStoreDualWrite: () => resolveStoreDualWrite,
-  resolveTailTrimContextPack: () => resolveTailTrimContextPack,
-  resolveTelegramBotToken: () => resolveTelegramBotToken,
-  resolveTelegramCaptureAllowlist: () => resolveTelegramCaptureAllowlist,
-  resolveTimezone: () => resolveTimezone,
-  resolveTokenImpactLedgerEnabled: () => resolveTokenImpactLedgerEnabled,
-  resolveTriggerCooldownDays: () => resolveTriggerCooldownDays,
-  resolveVault: () => resolveVault,
-  resolveWikiLinkFormat: () => resolveWikiLinkFormat,
-  setConfigJsonValue: () => setConfigJsonValue,
-  setConfigValue: () => setConfigValue,
-  validateTimezoneName: () => validateTimezoneName,
-  vaultStoreReference: () => vaultStoreReference
-});
 import { chmodSync, existsSync as existsSync3, mkdirSync as mkdirSync5, readFileSync as readFileSync4, statSync as statSync6 } from "node:fs";
 import { createHmac, randomBytes as randomBytes2 } from "node:crypto";
-import { isIP } from "node:net";
 import { homedir } from "node:os";
 import { dirname as dirname5, isAbsolute, join as join7, resolve as resolve4 } from "node:path";
 function installNamedSecretResolver(resolver) {
   namedSecretResolver = resolver;
 }
-function resolveThroughNamedSecretResolver(vault, reference) {
+function resolveThroughNamedSecretResolver(vault, reference, protectToOwner) {
+  requireOwnerProtection(protectToOwner);
   const resolver = namedSecretResolver;
   if (resolver === undefined) {
     throw new SecretReferenceError("no named-secret resolver is installed in this process; the $secret: reference " + "cannot be resolved against the vault's custody store", reference);
   }
-  return resolver.resolveNamedSecret(vault, reference);
+  return resolver.resolveNamedSecret(vault, reference, protectToOwner);
 }
 function defaultConfigPath() {
   return resolveDefaultConfigPath({
@@ -3756,21 +3458,6 @@ function setConfigValue(key, value, path) {
   const resolved = path ?? defaultConfigPath();
   const discovery = discoverConfig(resolved);
   const data = { ...discovery.data, [key]: value };
-  const body = Object.entries(data).map(([k, v]) => `${k}: "${v}"`).join(`
-`) + `
-`;
-  ensureConfigDirectory(resolved);
-  atomicWriteText(resolved, body, { mode: configWriteMode(resolved, discovery.exists) });
-  return resolved;
-}
-function setConfigJsonValue(key, value, path) {
-  const text = JSON.stringify(value);
-  if (/[\r\n]/.test(text)) {
-    throw new Error(`config value for ${JSON.stringify(key)} must fit on one line`);
-  }
-  const resolved = path ?? defaultConfigPath();
-  const discovery = discoverConfig(resolved);
-  const data = { ...discovery.data, [key]: text };
   const body = Object.entries(data).map(([k, v]) => `${k}: "${v}"`).join(`
 `) + `
 `;
@@ -3808,23 +3495,6 @@ function ensureConfigDirectory(path) {
   if (!existed)
     chmodSync(dir, 448);
 }
-function validateTimezoneName(name) {
-  try {
-    Intl.DateTimeFormat("en-US", { timeZone: name });
-    return { ok: true, error: null };
-  } catch (exc) {
-    return { ok: false, error: exc.message ?? String(exc) };
-  }
-}
-function resolveTimezone(configPath) {
-  let name = process.env["VAULT_TIMEZONE"];
-  if (!name) {
-    name = discoverConfig(configPath).data["timezone"];
-  }
-  if (!name)
-    return null;
-  return validateTimezoneName(name).ok ? name : null;
-}
 function resolveVault(configPath, opts = {}) {
   const env = process.env["VAULT_DIR"];
   if (env)
@@ -3843,20 +3513,11 @@ function machineConfiguredVault(discovery) {
     return expandTilde(cfg, process.platform, homedir());
   return null;
 }
-function configuredVaultKey(configPath) {
-  const value = discoverConfig(configPath).data["vault"];
-  return value ? expandTilde(value, process.platform, homedir()) : null;
-}
 function resolveAgentName(configPath) {
   const env = process.env["VAULT_AGENT_NAME"];
   if (env)
     return env;
   return agentNameFrom(discoverConfig(configPath).data, undefined);
-}
-function resolveSharedNamespace(configPath) {
-  const discovery = discoverConfig(configPath ?? undefined);
-  const value = discovery.data[SHARED_NAMESPACE_KEY]?.trim();
-  return value ? value : null;
 }
 function isUsableLocalDeviceId2(value, platform = process.platform) {
   return isUsableLocalDeviceId(value, platform);
@@ -3912,7 +3573,8 @@ function resolveExposeHostPaths(configPath) {
 function isValidInstallationSecret(value) {
   return INSTALLATION_SECRET_RE.test(value);
 }
-function resolveInstallationSecret(configPath, secretsVault) {
+function resolveInstallationSecret(configPath, secretsVault, protectToOwner) {
+  requireOwnerProtection(protectToOwner);
   const env = process.env[INSTALLATION_SECRET_ENV_KEY];
   if (env !== undefined && isValidInstallationSecret(env))
     return env;
@@ -3924,7 +3586,7 @@ function resolveInstallationSecret(configPath, secretsVault) {
       if (secretsVault === undefined) {
         throw new SecretReferenceError("installation_secret is a $secret: reference but no vault was passed to resolve " + "it against; pass the vault (or set O2B_INSTALLATION_SECRET to a 32-hex key)", reference);
       }
-      const resolvedValue = resolveThroughNamedSecretResolver(secretsVault, reference);
+      const resolvedValue = resolveThroughNamedSecretResolver(secretsVault, reference, protectToOwner);
       if (!isValidInstallationSecret(resolvedValue)) {
         throw new SecretReferenceError("installation_secret is a $secret: reference that resolves to a value which is " + "not a 32-hex installation key; fix the stored value - the reference in the " + "device config is never overwritten", reference);
       }
@@ -3959,32 +3621,10 @@ function resolveInstallationSecret(configPath, secretsVault) {
     release?.();
   }
 }
-function vaultStoreReference(vaultPath, configPath) {
-  const key = resolveInstallationSecret(configPath, vaultPath);
+function vaultStoreReference(vaultPath, configPath, protectToOwner) {
+  const key = resolveInstallationSecret(configPath, vaultPath, protectToOwner);
   const digest = createHmac("sha256", key).update(resolve4(vaultPath)).digest("hex").slice(0, VAULT_STORE_REF_HEX_LEN);
   return `${VAULT_STORE_REF_PREFIX}${digest}`;
-}
-function resolveLinkOutputFormat(configPath) {
-  const env = process.env["OBSIDIAN_LINK_FORMAT"]?.trim();
-  const data = env ? {} : discoverConfig(configPath).data;
-  const raw = env || data["link_output_format"] || data["linkOutputFormat"];
-  return raw === "markdown" ? "markdown" : "wikilink";
-}
-function resolveMcpToolProfile(configPath) {
-  const env = process.env["OPEN_SECOND_BRAIN_MCP_TOOL_PROFILE"]?.trim();
-  if (env)
-    return env;
-  const raw = discoverConfig(configPath).data["mcp_tool_profile"]?.trim();
-  return raw ? raw : null;
-}
-function resolveSkillsDir(configPath) {
-  const discovery = discoverConfig(configPath);
-  const env = process.env["OPEN_SECOND_BRAIN_SKILLS_DIR"]?.trim();
-  const raw = env || discovery.data["skills_dir"]?.trim();
-  if (!raw || raw.length === 0)
-    return null;
-  const expanded = expandTilde(raw, process.platform, homedir());
-  return isAbsolute(expanded) ? expanded : resolve4(dirname5(discovery.path), expanded);
 }
 function readSetting(envKey, configKey, data) {
   const env = process.env[envKey]?.trim();
@@ -3993,553 +3633,19 @@ function readSetting(envKey, configKey, data) {
   const raw = (typeof data === "function" ? data() : data)[configKey]?.trim();
   return raw ? raw : undefined;
 }
-function rejectedSettingName(envKey, configKey) {
-  return process.env[envKey]?.trim() ? envKey : configKey;
-}
 function resolveConfigFlag(envKey, configKey, configPath) {
   return isFlagOn(readSetting(envKey, configKey, () => discoverConfig(configPath).data));
 }
 function isFlagOn(raw) {
   return raw === "true" || raw === "1";
 }
-function resolveSkillsAttachTriggers(configPath) {
-  return resolveConfigFlag("OPEN_SECOND_BRAIN_SKILLS_ATTACH_TRIGGERS", "skills_attach_triggers", configPath);
-}
-function resolveSkillAutoAttach(configPath) {
-  return resolveConfigFlag("OPEN_SECOND_BRAIN_SKILL_AUTO_ATTACH", "skill_auto_attach", configPath);
-}
-function resolveSkillsAttachUsageOrdering(configPath) {
-  return resolveConfigFlag("OPEN_SECOND_BRAIN_SKILLS_ATTACH_USAGE_ORDERING", "skills_attach_usage_ordering", configPath);
-}
-function resolveSearchFocusContextPack(configPath) {
-  return resolveConfigFlag("OPEN_SECOND_BRAIN_SEARCH_FOCUS_CONTEXT_PACK", "search_focus_context_pack", configPath);
-}
-function resolveDensityRankingContextPack(configPath) {
-  return resolveConfigFlag("OPEN_SECOND_BRAIN_DENSITY_RANKING_CONTEXT_PACK", "density_ranking_context_pack", configPath);
-}
-function resolveEntityFactsContextPack(configPath) {
-  return resolveConfigFlag("OPEN_SECOND_BRAIN_ENTITY_FACTS_CONTEXT_PACK", "entity_facts_context_pack", configPath);
-}
-function resolveTailTrimContextPack(configPath) {
-  return resolveConfigFlag("OPEN_SECOND_BRAIN_TAIL_TRIM_CONTEXT_PACK", "tail_trim_context_pack", configPath);
-}
-function resolveCounterpartyBriefEnabled(configPath) {
-  return resolveConfigFlag("OPEN_SECOND_BRAIN_COUNTERPARTY_BRIEF_ENABLED", "counterparty_brief_enabled", configPath);
-}
-function resolveCounterpartyBriefTriggers(configPath) {
-  const raw = discoverConfig(configPath).data["counterparty_brief_triggers"]?.trim();
-  if (raw === undefined || raw === "")
-    return [];
-  if (raw.startsWith("[") && raw.endsWith("]"))
-    return [];
-  const tokens = [];
-  for (const part of raw.split(",")) {
-    const token = part.normalize("NFC").trim();
-    if (token.length > 0)
-      tokens.push(token);
-  }
-  return tokens;
-}
-function resolvePostCompactSurvivalAudit(configPath) {
-  return resolveConfigFlag("OPEN_SECOND_BRAIN_POST_COMPACT_SURVIVAL_AUDIT", "post_compact_survival_audit", configPath);
-}
-function resolveRecentTurnsResurface(configPath) {
-  return resolveConfigFlag("OPEN_SECOND_BRAIN_RECENT_TURNS_RESURFACE", "recent_turns_resurface", configPath);
-}
-function resolveNearDuplicateRetireSiblingsEnabled(configPath) {
-  return resolveConfigFlag("OPEN_SECOND_BRAIN_NEAR_DUPLICATE_RETIRE_SIBLINGS_ENABLED", "near_duplicate_retire_siblings_enabled", configPath);
-}
-function resolveNearDuplicateWriteWideningEnabled(configPath) {
-  return resolveConfigFlag("OPEN_SECOND_BRAIN_NEAR_DUPLICATE_WRITE_WIDENING_ENABLED", "near_duplicate_write_widening_enabled", configPath);
-}
 function resolveStoreDualWrite(configPath) {
   return resolveConfigFlag(STORE_DUAL_WRITE_ENV, STORE_DUAL_WRITE_CONFIG_KEY, configPath);
-}
-function resolveSessionHandoff(configPath) {
-  return resolveConfigFlag("OPEN_SECOND_BRAIN_SESSION_HANDOFF", "session_handoff", configPath);
-}
-function readOptOutValue(raw, emptyIsUnset) {
-  if (raw === undefined)
-    return { kind: "unset", value: "" };
-  let value = raw.replace(/(^|\s)#.*$/, "").trim();
-  if (value.length >= 2 && (value.startsWith('"') && value.endsWith('"') || value.startsWith("'") && value.endsWith("'"))) {
-    value = value.slice(1, -1).trim();
-  }
-  if (value === "" && emptyIsUnset)
-    return { kind: "unset", value };
-  const lower = value.toLowerCase();
-  if (AUTO_STORE_MIGRATION_ON_VALUES.includes(lower))
-    return { kind: "on", value };
-  if (AUTO_STORE_MIGRATION_OFF_VALUES.includes(lower))
-    return { kind: "off", value };
-  return { kind: "unrecognised", value: raw.trim() };
-}
-function autoStoreMigrationSetting(configPath) {
-  return optOutSetting(AUTO_STORE_MIGRATION_ENV, AUTO_STORE_MIGRATION_KEY, configPath);
-}
-function optOutSetting(envName, key, configPath) {
-  const unrecognised = [];
-  const env = readOptOutValue(process.env[envName], true);
-  if (env.kind === "unrecognised")
-    unrecognised.push({ source: "environment", value: env.value });
-  let config;
-  try {
-    config = readOptOutValue(discoverConfig(configPath).data[key], false);
-  } catch (err) {
-    return {
-      enabled: false,
-      unrecognised,
-      unreadable: err instanceof Error ? err.message : String(err)
-    };
-  }
-  if (config.kind === "unrecognised")
-    unrecognised.push({ source: "config", value: config.value });
-  const off = (v) => v === "off" || v === "unrecognised";
-  return { enabled: !off(env.kind) && !off(config.kind), unrecognised, unreadable: null };
-}
-function resolveAutoStoreMigration(configPath) {
-  return autoStoreMigrationSetting(configPath).enabled;
-}
-function describeAutoStoreMigrationProblem(setting) {
-  if (setting.unreadable !== null) {
-    return `the machine config cannot be read (${setting.unreadable}), so the automatic store ` + "migration does not run";
-  }
-  if (setting.unrecognised.length === 0)
-    return null;
-  const named = setting.unrecognised.map((u) => u.source === "environment" ? `${AUTO_STORE_MIGRATION_ENV}=${JSON.stringify(u.value)}` : `${AUTO_STORE_MIGRATION_KEY}: ${JSON.stringify(u.value)} in the machine config`).join(" and ");
-  return `unrecognised value ${named}, so the automatic store migration is off; use one of ` + `${AUTO_STORE_MIGRATION_ON_VALUES.join(", ")} to turn it on or ` + `${AUTO_STORE_MIGRATION_OFF_VALUES.join(", ")} to turn it off`;
-}
-function autoLegacyRemovalSetting(configPath) {
-  const migration = autoStoreMigrationSetting(configPath);
-  const own = optOutSetting(AUTO_LEGACY_REMOVAL_ENV, AUTO_LEGACY_REMOVAL_KEY, configPath);
-  return {
-    enabled: migration.enabled && own.enabled,
-    unrecognised: [...migration.unrecognised, ...own.unrecognised],
-    unreadable: migration.unreadable ?? own.unreadable
-  };
-}
-function resolveAutoLegacyRemoval(configPath) {
-  return autoLegacyRemovalSetting(configPath).enabled;
-}
-function resolveConfigNonNegativeInt(envKey, configKey, configPath) {
-  const env = process.env[envKey]?.trim();
-  const raw = env || discoverConfig(configPath).data[configKey]?.trim();
-  if (!raw || raw.length === 0)
-    return null;
-  const n = Number(raw);
-  if (!Number.isInteger(n) || n < 0)
-    return null;
-  return n;
-}
-function resolveDecisionRecallMaxPerSession(configPath) {
-  return resolveConfigNonNegativeInt(DECISION_RECALL_MAX_PER_SESSION_ENV_KEY, DECISION_RECALL_MAX_PER_SESSION_CONFIG_KEY, configPath);
-}
-function resolveDecisionRecallMinSpacingTurns(configPath) {
-  return resolveConfigNonNegativeInt(DECISION_RECALL_MIN_SPACING_TURNS_ENV_KEY, DECISION_RECALL_MIN_SPACING_TURNS_CONFIG_KEY, configPath);
-}
-function resolveWikiLinkFormat(configPath) {
-  const env = process.env["OPEN_SECOND_BRAIN_WIKI_LINK_FORMAT"]?.trim();
-  const raw = env || discoverConfig(configPath).data["wiki_link_format"]?.trim();
-  if (raw === undefined || raw === "")
-    return "preserve";
-  if (!isWikiLinkFormat(raw)) {
-    throw new Error(`wiki_link_format must be one of ${WIKI_LINK_FORMATS.join(", ")}; got '${raw}'`);
-  }
-  return raw;
-}
-function resolveTriggerCooldownDays(configPath) {
-  const env = process.env["OPEN_SECOND_BRAIN_TRIGGER_COOLDOWN_DAYS"]?.trim();
-  const raw = env || discoverConfig(configPath).data["trigger_cooldown_days"]?.trim();
-  if (raw === undefined || raw === "")
-    return 7;
-  const days = Number(raw);
-  if (!Number.isInteger(days) || days < 0) {
-    throw new Error(`trigger_cooldown_days must be a non-negative integer; got '${raw}'`);
-  }
-  return days;
-}
-function resolveRecallGateTelemetry(configPath) {
-  return resolveConfigFlag("OPEN_SECOND_BRAIN_RECALL_GATE_TELEMETRY", "recall_gate_telemetry", configPath);
-}
-function resolveRecallAdequacyThresholds(configPath) {
-  const data = discoverConfig(configPath).data;
-  const sufficient = resolveAdequacyFloor("recall_adequacy_sufficient", process.env["OPEN_SECOND_BRAIN_RECALL_ADEQUACY_SUFFICIENT"], data["recall_adequacy_sufficient"], 0.6);
-  const weak = resolveAdequacyFloor("recall_adequacy_weak", process.env["OPEN_SECOND_BRAIN_RECALL_ADEQUACY_WEAK"], data["recall_adequacy_weak"], 0.3);
-  if (weak > sufficient) {
-    throw new Error(`recall_adequacy_weak (${weak}) must not exceed recall_adequacy_sufficient (${sufficient})`);
-  }
-  const minResults = resolveAdequacyMinResults(process.env["OPEN_SECOND_BRAIN_RECALL_ADEQUACY_MIN_RESULTS"], data["recall_adequacy_min_results"]);
-  return { sufficient, weak, minResults };
-}
-function resolveAdequacyFloor(key, env, fileValue, fallback) {
-  const raw = (env?.trim() || fileValue?.trim()) ?? "";
-  if (raw === "")
-    return fallback;
-  const value = Number(raw);
-  if (!Number.isFinite(value) || value < 0 || value > 1) {
-    throw new Error(`${key} must be a number in [0,1]; got '${raw}'`);
-  }
-  return value;
-}
-function resolveAdequacyMinResults(env, fileValue) {
-  const raw = (env?.trim() || fileValue?.trim()) ?? "";
-  if (raw === "")
-    return 1;
-  const value = Number(raw);
-  if (!Number.isInteger(value) || value < 1) {
-    throw new Error(`recall_adequacy_min_results must be a positive integer; got '${raw}'`);
-  }
-  return value;
-}
-function resolveModelContextWindowEnvTokens() {
-  const raw = process.env[MODEL_CONTEXT_WINDOW_ENV_KEY]?.trim() ?? "";
-  if (raw === "")
-    return;
-  const value = Number(raw);
-  if (!Number.isInteger(value) || value <= 0) {
-    throw new Error(`${MODEL_CONTEXT_WINDOW_ENV_KEY} must be a positive integer; got '${raw}'`);
-  }
-  return value;
-}
-function resolveGenerationTraceEnabled(configPath) {
-  return resolveConfigFlag("OPEN_SECOND_BRAIN_GENERATION_TRACE_ENABLED", "generation_trace_enabled", configPath);
-}
-function resolveMcpRouteMetricsEnabled(configPath) {
-  return resolveConfigFlag("OPEN_SECOND_BRAIN_MCP_ROUTE_METRICS_ENABLED", "mcp_route_metrics_enabled", configPath);
-}
-function resolveTokenImpactLedgerEnabled(configPath) {
-  return resolveConfigFlag("OPEN_SECOND_BRAIN_TOKEN_IMPACT_LEDGER_ENABLED", "token_impact_ledger_enabled", configPath);
-}
-function resolveContextPackOutcomeEnabled(configPath) {
-  return resolveConfigFlag("OPEN_SECOND_BRAIN_CONTEXT_PACK_OUTCOME_ENABLED", "context_pack_outcome_enabled", configPath);
-}
-function resolveRecallInjectEnabled(configPath) {
-  return resolveConfigFlag("OPEN_SECOND_BRAIN_RECALL_INJECT_ENABLED", "recall_inject_enabled", configPath);
-}
-function readQuoteCheckBlock(path) {
-  let stat;
-  try {
-    const probed = statSync6(path, { throwIfNoEntry: false });
-    if (probed === undefined)
-      return null;
-    stat = probed;
-  } catch (err) {
-    throw new BrainConfigError(`failed to stat: ${err.message}`, QUOTE_CHECK_BLOCK, path);
-  }
-  if (!stat.isFile()) {
-    throw new BrainConfigError("path exists but is not a regular file; its settings are not in force and are not read as absent", QUOTE_CHECK_BLOCK, path);
-  }
-  let parsed;
-  try {
-    parsed = parseBrainYaml(new TextDecoder("utf-8", { fatal: true }).decode(readFileSync4(path)));
-  } catch (err) {
-    throw new BrainConfigError(`failed to parse: ${err.message}`, QUOTE_CHECK_BLOCK, path);
-  }
-  const block = parsed[QUOTE_CHECK_BLOCK];
-  if (block === undefined)
-    return null;
-  if (typeof block !== "object" || block === null || Array.isArray(block)) {
-    throw new BrainConfigError(`expected a block of per-phase modes, got ${Array.isArray(block) ? "an array" : typeof block}`, QUOTE_CHECK_BLOCK, path);
-  }
-  return block;
-}
-function warnUnknownQuoteCheckKeys(path, block) {
-  for (const key of Object.keys(block)) {
-    if (ANSWER_QUOTE_CHECK_PHASES.includes(key))
-      continue;
-    const stamp = `${path}\x00${key}`;
-    if (quoteCheckWarnedUnknownKeys.has(stamp))
-      continue;
-    quoteCheckWarnedUnknownKeys.add(stamp);
-    process.stderr.write(`${QUOTE_CHECK_BLOCK}.${key}: unknown field ignored (forward-compat)
-`);
-  }
-}
-function resolveAnswerQuoteCheckPhase(phase, path) {
-  if (path === null)
-    return QUOTE_CHECK_DEFAULT;
-  const block = readQuoteCheckBlock(path);
-  if (block === null)
-    return QUOTE_CHECK_DEFAULT;
-  warnUnknownQuoteCheckKeys(path, block);
-  const raw = block[phase];
-  if (raw === undefined)
-    return QUOTE_CHECK_DEFAULT;
-  if (!isAnswerQuoteCheckMode(raw)) {
-    throw new BrainConfigError(`unsupported value ${JSON.stringify(raw)}; expected one of ${ANSWER_QUOTE_CHECK_MODES.join(", ")}`, `${QUOTE_CHECK_BLOCK}.${phase}`, path);
-  }
-  return raw;
-}
-function defaultAnswerQuoteCheckConfigPath() {
-  const vault = resolveVault();
-  return vault === null ? null : join7(vault, BRAIN_ROOT_REL, BRAIN_CONFIG_FILE);
-}
-function resolveAnswerQuoteCheckRecall(configPath) {
-  return resolveAnswerQuoteCheckPhase("recall", configPath ?? defaultAnswerQuoteCheckConfigPath());
-}
-function resolveAnswerQuoteCheckActive(configPath) {
-  return resolveAnswerQuoteCheckPhase("active", configPath ?? defaultAnswerQuoteCheckConfigPath());
-}
-function resolveAnswerQuoteCheckSubagent(configPath) {
-  return resolveAnswerQuoteCheckPhase("subagent", configPath ?? defaultAnswerQuoteCheckConfigPath());
-}
-function parseBounded(raw, min, max, integer) {
-  const value = Number(raw);
-  if (!Number.isFinite(value) || integer && !Number.isInteger(value))
-    return;
-  if (value < min || value > max)
-    return;
-  return value;
-}
-function resolveRecallInjectCaps(configPath) {
-  const data = discoverConfig(configPath).data;
-  const caps = {};
-  const invalid = [];
-  for (const spec of RECALL_INJECT_CAP_SPECS) {
-    const raw = readSetting(spec.env, spec.key, data);
-    if (raw === undefined)
-      continue;
-    const value = parseBounded(raw, spec.min, spec.max, spec.integer);
-    if (value === undefined)
-      invalid.push(rejectedSettingName(spec.env, spec.key));
-    else
-      caps[spec.field] = value;
-  }
-  return { caps, invalid };
-}
-function resolveRecallInjectDedupe(configPath) {
-  const raw = readSetting("OPEN_SECOND_BRAIN_RECALL_INJECT_DEDUPE", "recall_inject_dedupe", discoverConfig(configPath).data);
-  return raw !== "false" && raw !== "0";
-}
-function resolveRegroundPartsEnabled(configPath) {
-  return resolveConfigFlag("OPEN_SECOND_BRAIN_REGROUND_PARTS_ENABLED", "reground_parts_enabled", configPath);
-}
-function resolveRegroundPartChars(runtime, configPath) {
-  const data = discoverConfig(configPath).data;
-  const levels = [
-    [
-      `OPEN_SECOND_BRAIN_REGROUND_PART_CHARS_${runtime.toUpperCase()}`,
-      `reground_part_chars_${runtime}`
-    ],
-    ["OPEN_SECOND_BRAIN_REGROUND_PART_CHARS", "reground_part_chars"]
-  ];
-  const invalid = [];
-  for (const [envKey, configKey] of levels) {
-    const raw = readSetting(envKey, configKey, data);
-    if (raw === undefined)
-      continue;
-    const value = parseBounded(raw, 2000, 1e5, true);
-    if (value !== undefined)
-      return { chars: value, invalid };
-    invalid.push(rejectedSettingName(envKey, configKey));
-  }
-  return { chars: REGROUND_PART_CHARS_DEFAULT, invalid };
-}
-function resolveHygieneDigestEnabled(configPath) {
-  return resolveConfigFlag("OPEN_SECOND_BRAIN_HYGIENE_DIGEST_ENABLED", "hygiene_digest_enabled", configPath);
-}
-function resolveConfigSwitchDefaultOn(envKey, configKey, configPath) {
-  const raw = readSetting(envKey, configKey, () => discoverConfig(configPath).data);
-  return raw !== "false" && raw !== "0";
-}
-function resolveStopGuardrailEnabled(configPath) {
-  return resolveConfigSwitchDefaultOn("OPEN_SECOND_BRAIN_STOP_GUARDRAIL_ENABLED", "stop_guardrail_enabled", configPath);
-}
-function resolvePulseAskCheckEnabled(configPath) {
-  return resolveConfigSwitchDefaultOn("OPEN_SECOND_BRAIN_PULSE_ASK_CHECK_ENABLED", "pulse_ask_check_enabled", configPath);
-}
-function resolveQuoteCheckEnabled(configPath) {
-  return resolveConfigSwitchDefaultOn("OPEN_SECOND_BRAIN_QUOTE_CHECK_ENABLED", "quote_check_enabled", configPath);
-}
-function resolveStopAdvisoryDelivery(configPath) {
-  const raw = readSetting("OPEN_SECOND_BRAIN_STOP_ADVISORY_DELIVERY", "stop_advisory_delivery", () => discoverConfig(configPath).data);
-  return raw === "sync" ? "sync" : "async";
-}
-function resolveNavTierEnabled(configPath) {
-  return resolveConfigFlag("OPEN_SECOND_BRAIN_NAV_TIER_ENABLED", "nav_tier_enabled", configPath);
-}
-function resolveNavTierCadenceMinutes(configPath) {
-  const env = process.env["OPEN_SECOND_BRAIN_NAV_TIER_CADENCE_MINUTES"]?.trim();
-  const raw = env || discoverConfig(configPath).data["nav_tier_cadence_minutes"]?.trim();
-  if (!raw)
-    return;
-  const value = Number(raw);
-  if (!Number.isInteger(value) || value < 1)
-    return;
-  return value;
-}
-function resolveHookStrictEnabled(configPath) {
-  return resolveConfigFlag("OPEN_SECOND_BRAIN_HOOK_STRICT_ENABLED", "hook_strict_enabled", configPath);
-}
-function resolveHostSettingsBackupEnabled(configPath) {
-  return resolveConfigFlag("OPEN_SECOND_BRAIN_HOST_SETTINGS_BACKUP", "host_settings_backup", configPath);
-}
-function resolveMaintenanceEmbeddings(configPath) {
-  return resolveConfigFlag(MAINTENANCE_EMBEDDINGS_ENV, MAINTENANCE_EMBEDDINGS_CONFIG_KEY, configPath);
-}
-function resolveMaintenanceCustomTasksSwitch(configPath, data = discoverConfig(configPath).data) {
-  const env = process.env[MAINTENANCE_CUSTOM_TASKS_ENV]?.trim();
-  const fromConfig = data[MAINTENANCE_CUSTOM_TASKS_CONFIG_KEY]?.trim();
-  return {
-    enabled: isFlagOn(env || fromConfig),
-    source: env ? "env" : fromConfig ? "config" : "unset"
-  };
 }
 function resolvePartnerCodegraphDisabled(configPath) {
   return resolveConfigFlag(PARTNER_CODEGRAPH_DISABLED_ENV, PARTNER_CODEGRAPH_DISABLED_CONFIG_KEY, configPath);
 }
-function resolveGapLoopEnabled(configPath) {
-  return resolveConfigFlag("OPEN_SECOND_BRAIN_GAP_LOOP_ENABLED", "gap_loop_enabled", configPath);
-}
-function resolveBacklogNudgeEnabled(configPath) {
-  return resolveConfigFlag("OPEN_SECOND_BRAIN_BACKLOG_NUDGE_ENABLED", "backlog_nudge_enabled", configPath);
-}
-function resolveLogCatchupEnabled(configPath) {
-  return resolveConfigFlag("OPEN_SECOND_BRAIN_LOG_CATCHUP_ENABLED", "log_catchup_enabled", configPath);
-}
-function resolveGapLoopThreshold(configPath) {
-  const env = process.env["OPEN_SECOND_BRAIN_GAP_LOOP_THRESHOLD"]?.trim();
-  const raw = env || discoverConfig(configPath).data["gap_loop_threshold"]?.trim();
-  if (!raw)
-    return;
-  const value = Number(raw);
-  if (!Number.isInteger(value) || value < 1)
-    return;
-  return value;
-}
-function resolveBenchJudgeCmd(configPath) {
-  const env = process.env["OPEN_SECOND_BRAIN_BENCH_JUDGE_CMD"]?.trim();
-  const raw = env || discoverConfig(configPath).data["bench_judge_cmd"]?.trim();
-  return raw !== undefined && raw !== "" ? raw : undefined;
-}
-function resolvePulseCommand(configPath) {
-  const raw = discoverConfig(configPath).data["pulse_command"]?.trim();
-  return raw !== undefined && raw !== "" ? raw : undefined;
-}
-function resolvePulseMs(key, range, configPath, onIgnored) {
-  const raw = discoverConfig(configPath).data[key]?.trim();
-  if (raw === undefined || raw === "")
-    return range.fallback;
-  const value = /^\d+$/.test(raw) ? Number(raw) : Number.NaN;
-  if (!Number.isSafeInteger(value) || value < range.min || value > range.max) {
-    onIgnored?.(raw);
-    return range.fallback;
-  }
-  return value;
-}
-function resolvePulseCommandTimeoutMs(configPath, onIgnored) {
-  return resolvePulseMs("pulse_command_timeout_ms", PULSE_COMMAND_TIMEOUT_MS, configPath, onIgnored);
-}
-function resolvePulseCommandWindowMs(configPath, onIgnored) {
-  return resolvePulseMs("pulse_command_window_ms", PULSE_COMMAND_WINDOW_MS, configPath, onIgnored);
-}
-function resolvePulseWatchIntervalS(configPath, onIgnored) {
-  return resolvePulseMs("pulse_watch_interval_s", PULSE_WATCH_INTERVAL_S, configPath, onIgnored);
-}
-function resolveMcpSharedIdleExitS(configPath, onIgnored) {
-  const twin = process.env[MCP_SHARED_IDLE_EXIT_ENV]?.trim();
-  if (twin !== undefined && twin !== "") {
-    const value = /^\d+$/.test(twin) ? Number(twin) : Number.NaN;
-    if (Number.isSafeInteger(value) && value >= MCP_SHARED_IDLE_EXIT_S.min && value <= MCP_SHARED_IDLE_EXIT_S.max) {
-      return value;
-    }
-    onIgnored?.(twin);
-  }
-  return resolvePulseMs("mcp_shared_idle_exit_s", MCP_SHARED_IDLE_EXIT_S, configPath, onIgnored);
-}
-function resolvePulseWeb(configPath, onIgnored) {
-  const raw = discoverConfig(configPath).data["pulse_web"]?.trim();
-  if (raw === undefined || raw === "")
-    return true;
-  if (raw === "on" || raw === "off")
-    return raw === "on";
-  onIgnored?.(raw);
-  return true;
-}
-function resolvePulseWebBind(configPath, onIgnored) {
-  const raw = discoverConfig(configPath).data["pulse_web_bind"]?.trim();
-  if (raw === undefined || raw === "")
-    return PULSE_WEB_DEFAULT_BIND;
-  if (isIP(raw) !== 0)
-    return raw.toLowerCase();
-  onIgnored?.(raw);
-  return PULSE_WEB_DEFAULT_BIND;
-}
-function resolvePulseWebHosts(configPath, onIgnored) {
-  const raw = discoverConfig(configPath).data["pulse_web_hosts"]?.trim();
-  if (raw === undefined || raw === "")
-    return [];
-  const names = raw.split(",").map((part) => part.trim().toLowerCase()).filter((part) => part !== "");
-  if (names.every((name) => HOST_NAME_RE.test(name)))
-    return [...new Set(names)];
-  onIgnored?.(raw);
-  return [];
-}
-function resolvePulseWebToken(configPath, onIgnored) {
-  const raw = discoverConfig(configPath).data["pulse_web_token"]?.trim();
-  if (raw === undefined || raw === "")
-    return;
-  if (raw.length >= PULSE_WEB_TOKEN_MIN_CHARS && /^[A-Za-z0-9._~-]+$/.test(raw))
-    return raw;
-  onIgnored?.(raw);
-  return;
-}
-function isSessionCaptureRole(value) {
-  return SESSION_CAPTURE_ROLES.includes(value);
-}
-function resolveSessionCaptureRoles(configPath) {
-  const env = process.env["OPEN_SECOND_BRAIN_SESSION_CAPTURE_ROLES"]?.trim();
-  const raw = env || discoverConfig(configPath).data["session_capture_roles"]?.trim();
-  if (!raw)
-    return null;
-  const roles = [];
-  for (const part of raw.split(",")) {
-    const role = part.trim().toLowerCase();
-    if (role.length === 0)
-      continue;
-    if (!isSessionCaptureRole(role)) {
-      throw new Error(`session_capture_roles: unknown role "${role}" (expected a subset of ${SESSION_CAPTURE_ROLES.join(", ")})`);
-    }
-    if (!roles.includes(role))
-      roles.push(role);
-  }
-  return roles.length > 0 ? roles : null;
-}
-function resolveTelegramBotToken(configPath, secretsVault) {
-  const env = process.env["TELEGRAM_BOT_TOKEN"]?.trim();
-  const raw = env || discoverConfig(configPath).data["telegram_bot_token"]?.trim();
-  if (raw === undefined || raw.length === 0)
-    return null;
-  if (secretsVault !== undefined && isSecretReferenceValue(raw)) {
-    return resolveThroughNamedSecretResolver(secretsVault, raw);
-  }
-  return raw;
-}
-function resolveTelegramCaptureAllowlist(configPath) {
-  const env = process.env["TELEGRAM_CHAT_ALLOWLIST"]?.trim();
-  const raw = env || discoverConfig(configPath).data["telegram_chat_allowlist"]?.trim();
-  if (!raw)
-    return [];
-  const ids = [];
-  for (const part of raw.split(",")) {
-    const id = part.trim();
-    if (id.length > 0 && !ids.includes(id))
-      ids.push(id);
-  }
-  return ids;
-}
-function resolveSkillRewriteModeConfig(configPath) {
-  const env = process.env[SKILL_REWRITE_MODE_ENV_KEY]?.trim();
-  if (env)
-    return resolveSkillRewriteMode(env);
-  return skillRewriteModeFrom(discoverConfig(configPath).data, undefined);
-}
-function resolveSkillRewriteJudgeCmd(configPath) {
-  const env = process.env[SKILL_REWRITE_JUDGE_CMD_ENV_KEY]?.trim();
-  const raw = env || discoverConfig(configPath).data[SKILL_REWRITE_JUDGE_CMD_CONFIG_KEY]?.trim();
-  return raw !== undefined && raw !== "" ? raw : undefined;
-}
-var namedSecretResolver, CONFIG_VALUE_REJECTED_CHARS, SHARED_NAMESPACE_KEY = "shared_namespace", INSTALLATION_SECRET_CONFIG_KEY = "installation_secret", INSTALLATION_SECRET_ENV_KEY = "O2B_INSTALLATION_SECRET", INSTALLATION_SECRET_RE, VAULT_STORE_REF_PREFIX = "vault://", VAULT_STORE_REF_HEX_LEN = 32, AUTO_STORE_MIGRATION_ENV = "OPEN_SECOND_BRAIN_AUTO_STORE_MIGRATION", AUTO_STORE_MIGRATION_KEY = "auto_store_migration", AUTO_STORE_MIGRATION_ON_VALUES, AUTO_STORE_MIGRATION_OFF_VALUES, AUTO_LEGACY_REMOVAL_ENV = "OPEN_SECOND_BRAIN_AUTO_LEGACY_REMOVAL", AUTO_LEGACY_REMOVAL_KEY = "auto_legacy_removal", DECISION_RECALL_MAX_PER_SESSION_CONFIG_KEY = "decision_recall.max_per_session", DECISION_RECALL_MAX_PER_SESSION_ENV_KEY = "OPEN_SECOND_BRAIN_DECISION_RECALL_MAX_PER_SESSION", DECISION_RECALL_MIN_SPACING_TURNS_CONFIG_KEY = "decision_recall.min_spacing_turns", DECISION_RECALL_MIN_SPACING_TURNS_ENV_KEY = "OPEN_SECOND_BRAIN_DECISION_RECALL_MIN_SPACING_TURNS", MODEL_CONTEXT_WINDOW_ENV_KEY = "OPEN_SECOND_BRAIN_MODEL_CONTEXT_WINDOW", QUOTE_CHECK_BLOCK = "quote_check", QUOTE_CHECK_DEFAULT, quoteCheckWarnedUnknownKeys, RECALL_INJECT_CAP_SPECS, REGROUND_PART_CHARS_DEFAULT = 9000, MAINTENANCE_EMBEDDINGS_ENV = "OPEN_SECOND_BRAIN_MAINTENANCE_EMBEDDINGS", MAINTENANCE_EMBEDDINGS_CONFIG_KEY = "maintenance_embeddings", MAINTENANCE_CUSTOM_TASKS_ENV = "OPEN_SECOND_BRAIN_MAINTENANCE_CUSTOM_TASKS", MAINTENANCE_CUSTOM_TASKS_CONFIG_KEY = "maintenance_custom_tasks", PARTNER_CODEGRAPH_DISABLED_ENV = "OPEN_SECOND_BRAIN_PARTNER_CODEGRAPH_DISABLED", PARTNER_CODEGRAPH_DISABLED_CONFIG_KEY = "partner_codegraph_disabled", PULSE_COMMAND_TIMEOUT_MS, PULSE_COMMAND_WINDOW_MS, PULSE_WATCH_INTERVAL_S, MCP_SHARED_IDLE_EXIT_S, MCP_SHARED_IDLE_EXIT_ENV = "OPEN_SECOND_BRAIN_MCP_SHARED_IDLE_EXIT_S", PULSE_WEB_DEFAULT_BIND = "127.0.0.1", PULSE_WEB_TOKEN_MIN_CHARS = 16, HOST_NAME_RE, SESSION_CAPTURE_ROLES, SKILL_REWRITE_JUDGE_CMD_CONFIG_KEY = "skill_rewrite_judge_cmd", SKILL_REWRITE_JUDGE_CMD_ENV_KEY = "OPEN_SECOND_BRAIN_SKILL_REWRITE_JUDGE_CMD";
+var namedSecretResolver, CONFIG_VALUE_REJECTED_CHARS, INSTALLATION_SECRET_CONFIG_KEY = "installation_secret", INSTALLATION_SECRET_ENV_KEY = "O2B_INSTALLATION_SECRET", INSTALLATION_SECRET_RE, VAULT_STORE_REF_PREFIX = "vault://", VAULT_STORE_REF_HEX_LEN = 32, AUTO_STORE_MIGRATION_ON_VALUES, AUTO_STORE_MIGRATION_OFF_VALUES, quoteCheckWarnedUnknownKeys, PARTNER_CODEGRAPH_DISABLED_ENV = "OPEN_SECOND_BRAIN_PARTNER_CODEGRAPH_DISABLED", PARTNER_CODEGRAPH_DISABLED_CONFIG_KEY = "partner_codegraph_disabled", PULSE_COMMAND_TIMEOUT_MS, PULSE_COMMAND_WINDOW_MS, PULSE_WATCH_INTERVAL_S, MCP_SHARED_IDLE_EXIT_S;
 var init_config = __esm(() => {
   init_connection_context();
   init_fs_atomic();
@@ -4575,42 +3681,7 @@ var init_config = __esm(() => {
     "no",
     "off"
   ]);
-  QUOTE_CHECK_DEFAULT = ANSWER_QUOTE_CHECK_DEFAULT;
   quoteCheckWarnedUnknownKeys = new Set;
-  RECALL_INJECT_CAP_SPECS = [
-    {
-      field: "maxNotes",
-      env: "OPEN_SECOND_BRAIN_RECALL_INJECT_MAX_NOTES",
-      key: "recall_inject_max_notes",
-      min: 1,
-      max: 10,
-      integer: true
-    },
-    {
-      field: "maxChars",
-      env: "OPEN_SECOND_BRAIN_RECALL_INJECT_MAX_CHARS",
-      key: "recall_inject_max_chars",
-      min: 200,
-      max: 8000,
-      integer: true
-    },
-    {
-      field: "timeBudgetMs",
-      env: "OPEN_SECOND_BRAIN_RECALL_INJECT_TIME_BUDGET_MS",
-      key: "recall_inject_time_budget_ms",
-      min: 250,
-      max: 6000,
-      integer: true
-    },
-    {
-      field: "confidenceFloor",
-      env: "OPEN_SECOND_BRAIN_RECALL_INJECT_CONFIDENCE_FLOOR",
-      key: "recall_inject_confidence_floor",
-      min: 0,
-      max: 1,
-      integer: false
-    }
-  ];
   PULSE_COMMAND_TIMEOUT_MS = Object.freeze({
     fallback: 30000,
     min: 100,
@@ -4619,8 +3690,75 @@ var init_config = __esm(() => {
   PULSE_COMMAND_WINDOW_MS = Object.freeze({ fallback: 2000, min: 0, max: 60000 });
   PULSE_WATCH_INTERVAL_S = Object.freeze({ fallback: 60, min: 5, max: 3600 });
   MCP_SHARED_IDLE_EXIT_S = Object.freeze({ fallback: 600, min: 1, max: 86400 });
-  HOST_NAME_RE = /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/;
-  SESSION_CAPTURE_ROLES = ["user", "assistant", "system", "tool", "meta"];
+});
+
+// src/core/runtime/owner-acl.ts
+import { spawnSync } from "node:child_process";
+import { resolve as resolve5, win32 as win322 } from "node:path";
+function system32Tool(name, env = process.env) {
+  const root = env["SystemRoot"] || env["windir"] || "C:\\Windows";
+  return win322.join(root, "System32", name);
+}
+function parseWhoamiUser(stdout) {
+  const m = /^\s*"([^"]+)","(S-1-\d+(?:-\d+)+)"\s*$/m.exec(stdout);
+  return m ? { name: m[1], sid: m[2] } : null;
+}
+function currentWindowsIdentity() {
+  if (cachedIdentity !== undefined)
+    return cachedIdentity;
+  try {
+    const proc = spawnSync(system32Tool("whoami.exe"), ["/user", "/fo", "csv", "/nh"], {
+      encoding: "utf8",
+      windowsHide: true,
+      timeout: TOOL_TIMEOUT_MS
+    });
+    cachedIdentity = proc.error === undefined && proc.status === 0 ? parseWhoamiUser(proc.stdout) : null;
+  } catch {
+    cachedIdentity = null;
+  }
+  return cachedIdentity;
+}
+function ownerOnlyAclArgv(path, sid, kind) {
+  const rights = kind === "directory" ? "(OI)(CI)F" : "F";
+  return [path, "/inheritance:r", "/grant:r", `*${sid}:${rights}`];
+}
+function restrictPathToOwner(path, kind, platform = process.platform, force = false) {
+  if (platform !== "win32")
+    return true;
+  const key = `${kind}:${resolve5(path).toLowerCase()}`;
+  if (!force && restricted.has(key))
+    return true;
+  let detail;
+  try {
+    const identity = currentWindowsIdentity();
+    if (identity === null) {
+      detail = "the current user's SID could not be read (whoami /user)";
+    } else {
+      let proc = spawnSync(system32Tool("icacls.exe"), [path, "/reset"], {
+        encoding: "utf8",
+        windowsHide: true,
+        timeout: TOOL_TIMEOUT_MS
+      });
+      if (proc.error === undefined && proc.status === 0) {
+        proc = spawnSync(system32Tool("icacls.exe"), [...ownerOnlyAclArgv(path, identity.sid, kind)], { encoding: "utf8", windowsHide: true, timeout: TOOL_TIMEOUT_MS });
+      }
+      if (proc.error === undefined && proc.status === 0) {
+        restricted.add(key);
+        return true;
+      }
+      detail = proc.error !== undefined ? proc.error.message : `icacls exited ${proc.status ?? proc.signal}: ${(proc.stderr || proc.stdout).trim()}`;
+    }
+  } catch (err) {
+    detail = err instanceof Error ? err.message : String(err);
+  }
+  process.stderr.write(`warning: could not restrict secrets ${kind} to the current user, ` + `it keeps its inherited ACL: ${path}: ${detail}
+`);
+  return false;
+}
+var TOOL_TIMEOUT_MS = 1e4, cachedIdentity, restricted, restrictToOwner;
+var init_owner_acl = __esm(() => {
+  restricted = new Set;
+  restrictToOwner = restrictPathToOwner;
 });
 
 // src/core/redactor.ts
@@ -5381,13 +4519,13 @@ import {
   join as join8,
   posix as pathPosix,
   relative,
-  resolve as resolve5,
+  resolve as resolve6,
   sep,
   win32 as pathWin32
 } from "node:path";
 function ensureInsideVault(target, vault) {
-  const resolvedTarget = resolve5(target);
-  const resolvedVault = resolve5(vault);
+  const resolvedTarget = resolve6(target);
+  const resolvedVault = resolve6(vault);
   if (!isLexicallyInsideHost(resolvedTarget, resolvedVault)) {
     throw new VaultEscapeError(`path escapes vault: ${target}`);
   }
@@ -5397,14 +4535,14 @@ function ensureInsideVault(target, vault) {
   return resolvedTarget;
 }
 function realpathInsideVault(target, vault) {
-  const resolvedVault = resolve5(vault);
+  const resolvedVault = resolve6(vault);
   const look = lookAtDirectory(resolvedVault);
   if (look === "absent")
     return true;
   if (look !== "present")
     throw unexaminablePath(resolvedVault, resolvedVault, look.failed);
   const realVault = realpathOrUnexaminable(resolvedVault, resolvedVault);
-  const ancestor = deepestExistingAncestor(resolve5(target), resolvedVault);
+  const ancestor = deepestExistingAncestor(resolve6(target), resolvedVault);
   const realAncestor = realpathOrUnexaminable(ancestor, resolvedVault);
   return isLexicallyInsideHost(realAncestor, realVault);
 }
@@ -5478,7 +4616,7 @@ function posixRel(p) {
   return sep === "/" ? p : p.replaceAll("\\", "/");
 }
 function vaultRelative(target, vault) {
-  const rel = relative(resolve5(vault), resolve5(target));
+  const rel = relative(resolve6(vault), resolve6(target));
   return rel.split(/[\\/]/).filter((p) => p.length > 0).join(pathPosix.sep);
 }
 var VAULT_ESCAPE_CODE = "ESCAPE", VaultEscapeError;
@@ -5872,7 +5010,7 @@ import {
   readlinkSync,
   realpathSync as realpathSync2
 } from "node:fs";
-import { basename as basename5, dirname as dirname8, isAbsolute as isAbsolute2, join as join11, parse, relative as relative2, resolve as resolve6, sep as sep2 } from "node:path";
+import { basename as basename5, dirname as dirname8, isAbsolute as isAbsolute2, join as join11, parse, relative as relative2, resolve as resolve7, sep as sep2 } from "node:path";
 function errnoCode(err) {
   return err?.code;
 }
@@ -5904,7 +5042,7 @@ function aliasHops(root) {
     } catch {
       break;
     }
-    at = resolve6(dirname8(at), target);
+    at = resolve7(dirname8(at), target);
     hops.push(at);
   }
   return hops;
@@ -5985,7 +5123,7 @@ var init_safe_fs = __esm(() => {
 });
 
 // src/core/store-engine/location.ts
-import { posix as posix5, win32 as win322 } from "node:path";
+import { posix as posix5, win32 as win323 } from "node:path";
 function pathProblem(value, platform) {
   if (typeof value !== "string" || value === "")
     return "is not a nonempty string";
@@ -6007,7 +5145,7 @@ function pathProblem(value, platform) {
     } else if (!/^[A-Za-z]:[\\/]/.test(value)) {
       return "is not a fully qualified path";
     }
-    if (win322.normalize(value) !== value)
+    if (win323.normalize(value) !== value)
       return "is not in normalised native form";
     return null;
   }
@@ -6799,7 +5937,7 @@ var init_record_build = __esm(() => {
 
 // src/core/store-engine/identity.ts
 import { existsSync as existsSync4, mkdirSync as mkdirSync9, readFileSync as readFileSync8, statSync as statSync9 } from "node:fs";
-import { dirname as dirname12, join as join16, resolve as resolve7 } from "node:path";
+import { dirname as dirname12, join as join16, resolve as resolve8 } from "node:path";
 function readStoreId(dir) {
   let text;
   try {
@@ -6841,7 +5979,7 @@ function heldPartitions(root) {
   return { held: new Set(ids.keys()), storeId: first.done === true ? null : first.value };
 }
 function recordHeldPartitions(storesStateDir, root, partitions) {
-  const resolved = resolve7(root);
+  const resolved = resolve8(root);
   for (const partition of partitions) {
     const marker = heldMarkerPath(storesStateDir, resolved, partition);
     if (existsSync4(marker))
@@ -6856,7 +5994,7 @@ function recordHeldPartitions(storesStateDir, root, partitions) {
 function lostHeldPartitions(storesStateDir, root, held) {
   if (STORE_PARTITIONS.every((p) => held.has(p)))
     return [];
-  const resolved = resolve7(root);
+  const resolved = resolve8(root);
   return STORE_PARTITIONS.filter((p) => !held.has(p) && existsSync4(heldMarkerPath(storesStateDir, resolved, p)));
 }
 var init_identity = __esm(() => {
@@ -6977,7 +6115,7 @@ var init_prefix_format = __esm(() => {
 
 // src/core/store-engine/resources.ts
 import { mkdirSync as mkdirSync10, readFileSync as readFileSync11 } from "node:fs";
-import { dirname as dirname13, resolve as resolve8 } from "node:path";
+import { dirname as dirname13, resolve as resolve9 } from "node:path";
 
 class Resources {
   #state = {
@@ -7018,9 +6156,9 @@ function floorKey(store) {
   ]);
   if (!isUlid(store.storeId))
     throw new TypeError(`store.storeId "${store.storeId}" is not a ULID`);
-  return `${resolve8(store.root)}
+  return `${resolve9(store.root)}
 ${store.storeId}
-${resolve8(store.storesStateDir)}`;
+${resolve9(store.storesStateDir)}`;
 }
 function assertClock(clock) {
   const c = clock;
@@ -7086,7 +6224,7 @@ function sameStamp(a, b) {
 }
 function noteOwnAppend(state, path, before, after) {
   state.ownCount += 1;
-  const key = resolve8(path);
+  const key = resolve9(path);
   const list = state.ownAppends.get(key) ?? [];
   list.push({ before, after });
   if (list.length > OWN_APPENDS_MAX)
@@ -7095,7 +6233,7 @@ function noteOwnAppend(state, path, before, after) {
 }
 function appendedByThisProcess(resources, path, from, to) {
   const state = resourceState(resources);
-  const list = state.ownAppends.get(resolve8(path));
+  const list = state.ownAppends.get(resolve9(path));
   if (list === undefined)
     return false;
   let at = list.findIndex((a) => from === null ? a.before.size === 0 : sameStamp(a.before, from));
@@ -7793,7 +6931,7 @@ var init_blob_read = __esm(() => {
 // src/core/store-engine/prefix-trust.ts
 import { createHash as createHash4 } from "node:crypto";
 import { fstatSync as fstatSync8 } from "node:fs";
-import { basename as basename8, dirname as dirname15, relative as relative4, resolve as resolve9 } from "node:path";
+import { basename as basename8, dirname as dirname15, relative as relative4, resolve as resolve10 } from "node:path";
 function prefixTrustFor(request) {
   const { state, mode, keeps, fd, path, partitionRoot } = request;
   const readAtMs = Date.now();
@@ -7807,7 +6945,7 @@ function prefixTrustFor(request) {
     const storeId = readStoreId(partitionRoot);
     if (storeId === null)
       return null;
-    const storeRoot = resolve9(dirname15(partitionRoot));
+    const storeRoot = resolve10(dirname15(partitionRoot));
     if (mode === "persistent") {
       if (request.storesStateDir === undefined)
         return null;
@@ -7970,7 +7108,7 @@ var init_prefix_trust = __esm(() => {
 // src/core/store-engine/quarantine-read.ts
 import { createHash as createHash5 } from "node:crypto";
 import { readFileSync as readFileSync12, readSync as readSync4 } from "node:fs";
-import { resolve as resolve10 } from "node:path";
+import { resolve as resolve11 } from "node:path";
 function isLine(value) {
   if (typeof value !== "object" || value === null)
     return false;
@@ -7992,11 +7130,11 @@ function ledgerLines(path) {
   return lines.filter(isLine);
 }
 function quarantinedLines(storesStateDir, partitionRoot, rel) {
-  const partition = resolve10(partitionRoot).split(/[\\/]/).pop();
+  const partition = resolve11(partitionRoot).split(/[\\/]/).pop();
   if (!isPartition(partition))
     return new Map;
   const out = new Map;
-  const path = quarantineLedgerPath(storesStateDir, resolve10(partitionRoot, ".."));
+  const path = quarantineLedgerPath(storesStateDir, resolve11(partitionRoot, ".."));
   for (const line of ledgerLines(path)) {
     if (line.partition === partition && line.shard === rel) {
       out.set(line.offset, { sha256: line.sha256, kind: line.kind });
@@ -8580,7 +7718,7 @@ var init_retirement = __esm(() => {
 
 // src/core/store-engine/seen.ts
 import { mkdirSync as mkdirSync11, readFileSync as readFileSync13, statSync as statSync10 } from "node:fs";
-import { dirname as dirname17, join as join21, resolve as resolve11 } from "node:path";
+import { dirname as dirname17, join as join21, resolve as resolve12 } from "node:path";
 function isPartitionName(value) {
   return STORE_PARTITIONS.includes(value);
 }
@@ -8604,7 +7742,7 @@ function loadLedger(path) {
   }
 }
 function seenLedgerPath(storesStateDir, storeId, root) {
-  const key = rootKey(resolve11(root)).slice(0, 16);
+  const key = rootKey(resolve12(root)).slice(0, 16);
   const name = SEEN_SHARDS_FILE.replace(/\.json$/, `-${key}.json`);
   return join21(deviceStateDirOf(storesStateDir, storeId), name);
 }
@@ -9032,7 +8170,7 @@ import {
   realpathSync as realpathSync3,
   unlinkSync as unlinkSync6
 } from "node:fs";
-import { basename as basename10, dirname as dirname18, isAbsolute as isAbsolute4, join as join22, relative as relative6, resolve as resolve12, sep as sep4 } from "node:path";
+import { basename as basename10, dirname as dirname18, isAbsolute as isAbsolute4, join as join22, relative as relative6, resolve as resolve13, sep as sep4 } from "node:path";
 function errnoCode4(err) {
   return err?.code;
 }
@@ -9061,7 +8199,7 @@ function aliasHops2(root) {
     } catch {
       break;
     }
-    at = resolve12(dirname18(at), target);
+    at = resolve13(dirname18(at), target);
     hops.push(at);
   }
   return hops;
@@ -9256,9 +8394,9 @@ var init_relocation_target = __esm(() => {
 // src/core/store/store-paths.ts
 import { existsSync as existsSync5, lstatSync as lstatSync7, realpathSync as realpathSync4 } from "node:fs";
 import { homedir as homedir3 } from "node:os";
-import { isAbsolute as isAbsolute5, join as join24, normalize, posix as posix7, resolve as resolve13, win32 as win323 } from "node:path";
+import { isAbsolute as isAbsolute5, join as join24, normalize, posix as posix7, resolve as resolve14, win32 as win324 } from "node:path";
 function pathsFor(platform) {
-  return platform === "win32" ? win323 : posix7;
+  return platform === "win32" ? win324 : posix7;
 }
 function expandHome(value, source) {
   const paths = pathsFor(source.platform);
@@ -9425,7 +8563,7 @@ function dualWriteStatusPath(source = processDirsEnv()) {
 function nativeStorePath(path) {
   const fullyQualified = process.platform !== "win32" || /^(?:[A-Za-z]:\\|\\\\[^\\]+\\[^\\]+)/.test(path);
   const plain = !path.split(/[\\/]/).some((part) => part === "." || part === "..");
-  return isAbsolute5(path) && normalize(path) === path && fullyQualified && plain ? path : resolve13(path);
+  return isAbsolute5(path) && normalize(path) === path && fullyQualified && plain ? path : resolve14(path);
 }
 function partitionDir2(root, partition) {
   return join24(root, partition);
@@ -9809,17 +8947,17 @@ var init_sync_lockfile = __esm(() => {
 
 // src/core/store/local-lock.ts
 import { mkdirSync as mkdirSync14, readdirSync as readdirSync3, readFileSync as readFileSync17, statSync as statSync12, unlinkSync as unlinkSync8, writeFileSync as writeFileSync2 } from "node:fs";
-import { basename as basename11, dirname as dirname20, join as join26, resolve as resolve14 } from "node:path";
+import { basename as basename11, dirname as dirname20, join as join26, resolve as resolve15 } from "node:path";
 function storeLockWaitMs() {
   const configured = resolveLockWaitBudgetMs();
   const wait = background === null ? configured : Math.max(configured, background.budgetMs ?? BACKGROUND_LOCK_WAIT_MS);
   return cap === null ? wait : Math.min(wait, cap);
 }
 function holderPath(lockTarget) {
-  return `${resolve14(lockTarget)}${LOCK_HOLDER_SUFFIX}`;
+  return `${resolve15(lockTarget)}${LOCK_HOLDER_SUFFIX}`;
 }
 function lockDirPath(lockTarget) {
-  return `${resolve14(lockTarget)}.lock`;
+  return `${resolve15(lockTarget)}.lock`;
 }
 function processCommand() {
   const script = process.argv[1];
@@ -9877,7 +9015,7 @@ function sweepAbandonedTemps(lockTarget, writeTemps, bound) {
   sweptTemps.add(path);
   const dir = dirname20(path);
   const prefix = `${basename11(path)}.`;
-  const file = basename11(resolve14(lockTarget));
+  const file = basename11(resolve15(lockTarget));
   let names;
   try {
     names = readdirSync3(dir);
@@ -10039,7 +9177,7 @@ function releaseReporting(lockTarget, release) {
   } catch (err) {
     const code = err.code ?? String(err);
     const byHand = code === "ENOTEMPTY";
-    const key = `${resolve14(lockTarget)}\x00${byHand ? "hand" : "age"}`;
+    const key = `${resolve15(lockTarget)}\x00${byHand ? "hand" : "age"}`;
     if (releaseReported.has(key))
       return;
     releaseReported.add(key);
@@ -10070,7 +9208,7 @@ var init_local_lock = __esm(() => {
 // src/core/store/seen-shards.ts
 import { mkdirSync as mkdirSync15, readFileSync as readFileSync18, statSync as statSync13 } from "node:fs";
 import { createHash as createHash7 } from "node:crypto";
-import { basename as basename12, dirname as dirname21, join as join27, resolve as resolve15 } from "node:path";
+import { basename as basename12, dirname as dirname21, join as join27, resolve as resolve16 } from "node:path";
 function withLocalLock2(lockTarget, fn, budgetMs) {
   const lock = (init_local_lock(), {});
   return withLocalLock(lockTarget, fn, budgetMs);
@@ -10179,7 +9317,7 @@ function lockHolderStamp2(path) {
   }
 }
 function seenLedgerFile(storeRoot, storeId) {
-  const rootKey = createHash7("sha256").update(resolve15(storeRoot)).digest("hex").slice(0, 16);
+  const rootKey = createHash7("sha256").update(resolve16(storeRoot)).digest("hex").slice(0, 16);
   const name = SEEN_SHARDS_FILE.replace(/\.json$/, `-${rootKey}.json`);
   return join27(deviceStateDirFor(storeId, processDirsEnv()), name);
 }
@@ -10906,7 +10044,7 @@ var init_store_only = __esm(() => {
 
 // src/core/state/layout.ts
 import { createHash as createHash9 } from "node:crypto";
-import { join as join30, resolve as resolve16 } from "node:path";
+import { join as join30, resolve as resolve17 } from "node:path";
 function storeIdAt(root) {
   const known = STORE_IDS.get(root);
   if (known !== undefined)
@@ -10936,7 +10074,7 @@ function migrationLocalRoot(storeId) {
   return join30(deviceStateDir(storeId), MIGRATION_STATE_DIR, MIGRATION_LOCAL_DIR);
 }
 function vaultKey(vault) {
-  return createHash9("sha256").update(resolve16(vault)).digest("hex").slice(0, VAULT_KEY_CHARS);
+  return createHash9("sha256").update(resolve17(vault)).digest("hex").slice(0, VAULT_KEY_CHARS);
 }
 function freshVaultRel(vault) {
   return join30(FRESH_STATE_DIR, vaultKey(vault));
@@ -10972,74 +10110,6 @@ var init_layout2 = __esm(() => {
   init_store_inspect();
   init_store_paths();
   STORE_IDS = new Map;
-});
-
-// src/core/runtime/owner-acl.ts
-import { spawnSync } from "node:child_process";
-import { resolve as resolve17, win32 as win324 } from "node:path";
-function system32Tool(name, env = process.env) {
-  const root = env["SystemRoot"] || env["windir"] || "C:\\Windows";
-  return win324.join(root, "System32", name);
-}
-function parseWhoamiUser(stdout) {
-  const m = /^\s*"([^"]+)","(S-1-\d+(?:-\d+)+)"\s*$/m.exec(stdout);
-  return m ? { name: m[1], sid: m[2] } : null;
-}
-function currentWindowsIdentity() {
-  if (cachedIdentity !== undefined)
-    return cachedIdentity;
-  try {
-    const proc = spawnSync(system32Tool("whoami.exe"), ["/user", "/fo", "csv", "/nh"], {
-      encoding: "utf8",
-      windowsHide: true,
-      timeout: TOOL_TIMEOUT_MS
-    });
-    cachedIdentity = proc.error === undefined && proc.status === 0 ? parseWhoamiUser(proc.stdout) : null;
-  } catch {
-    cachedIdentity = null;
-  }
-  return cachedIdentity;
-}
-function ownerOnlyAclArgv(path, sid, kind) {
-  const rights = kind === "directory" ? "(OI)(CI)F" : "F";
-  return [path, "/inheritance:r", "/grant:r", `*${sid}:${rights}`];
-}
-function restrictToOwner(path, kind, platform = process.platform, force = false) {
-  if (platform !== "win32")
-    return true;
-  const key = `${kind}:${resolve17(path).toLowerCase()}`;
-  if (!force && restricted.has(key))
-    return true;
-  let detail;
-  try {
-    const identity = currentWindowsIdentity();
-    if (identity === null) {
-      detail = "the current user's SID could not be read (whoami /user)";
-    } else {
-      let proc = spawnSync(system32Tool("icacls.exe"), [path, "/reset"], {
-        encoding: "utf8",
-        windowsHide: true,
-        timeout: TOOL_TIMEOUT_MS
-      });
-      if (proc.error === undefined && proc.status === 0) {
-        proc = spawnSync(system32Tool("icacls.exe"), [...ownerOnlyAclArgv(path, identity.sid, kind)], { encoding: "utf8", windowsHide: true, timeout: TOOL_TIMEOUT_MS });
-      }
-      if (proc.error === undefined && proc.status === 0) {
-        restricted.add(key);
-        return true;
-      }
-      detail = proc.error !== undefined ? proc.error.message : `icacls exited ${proc.status ?? proc.signal}: ${(proc.stderr || proc.stdout).trim()}`;
-    }
-  } catch (err) {
-    detail = err instanceof Error ? err.message : String(err);
-  }
-  process.stderr.write(`warning: could not restrict secrets ${kind} to the current user, ` + `it keeps its inherited ACL: ${path}: ${detail}
-`);
-  return false;
-}
-var TOOL_TIMEOUT_MS = 1e4, cachedIdentity, restricted;
-var init_owner_acl = __esm(() => {
-  restricted = new Set;
 });
 
 // src/core/state/state-moves.ts
@@ -12438,60 +11508,9 @@ var init_visibility2 = __esm(() => {
   init_paths();
 });
 
-// src/core/text/fenced-lines.ts
-var init_fenced_lines = () => {};
-
-// src/core/text/nearest-name.ts
-var NEAREST_NAME_MAX_DISTANCE_RATIO;
-var init_nearest_name = __esm(() => {
-  NEAREST_NAME_MAX_DISTANCE_RATIO = 1 / 3;
-});
-// src/core/text/iso-time.ts
-var init_iso_time = () => {};
-
-// src/core/text/scoped-key.ts
-var init_scoped_key = () => {};
-
-// src/core/text/slug.ts
-var SLUG_FALLBACK_PREFIX = "unnamed", SLUG_FALLBACK_HASH_LEN = 8;
-var init_slug = __esm(() => {
-  init_scoped_key();
-});
-
-// src/core/text/index.ts
-var init_text = __esm(() => {
-  init_fenced_lines();
-  init_nearest_name();
-  init_iso_time();
-  init_scoped_key();
-  init_slug();
-});
-
 // src/core/vault.ts
 import { mkdirSync as mkdirSync19, readFileSync as readFileSync25, readdirSync as readdirSync6, writeFileSync as writeFileSync5 } from "node:fs";
 import { dirname as dirname26, join as join37, relative as relative11 } from "node:path";
-function blockHoldsKeyLine(block) {
-  for (const line of block.split(`
-`)) {
-    if (KEY_VALUE_RE.test(line.trim()))
-      return true;
-  }
-  return false;
-}
-function matchFrontmatterBlock(text) {
-  const empty = EMPTY_FRONTMATTER_RE.exec(text);
-  if (empty !== null) {
-    const legacy = FRONTMATTER_RE.exec(text);
-    if (legacy !== null && blockHoldsKeyLine(legacy[1])) {
-      return { block: legacy[1], length: legacy[0].length };
-    }
-    return { block: "", length: empty[0].length };
-  }
-  const match = FRONTMATTER_RE.exec(text);
-  if (match === null)
-    return null;
-  return { block: match[1], length: match[0].length };
-}
 function parseFrontmatterWithNotices(path, opts = {}) {
   const site = opts.site ?? FRONTMATTER_SITE;
   let text;
@@ -12680,7 +11699,7 @@ function splitInlineArray(inner) {
   }
   return out;
 }
-var FRONTMATTER_RE, EMPTY_FRONTMATTER_RE, BYTE_ORDER_MARK = 65279, FRONTMATTER_KEY_PATTERN = "[a-zA-Z_][a-zA-Z0-9_-]*", FRONTMATTER_KEY_RE, KEY_VALUE_RE, DASH_ITEM_RE, MEDIA_EXTENSIONS, DEFAULT_SKIP_DIRS, DEFAULT_SKIP_FILES, FRONTMATTER_SITE = "vault.parseFrontmatter", NOTICE_LINE_MAX = 120, NOTICE_LINE_ELLIPSIS = "…", HASHED_FALLBACK_RE, HASHED_SLUG_STEM_RE, LIST_VAULT_PAGES_SITE = "vault.listVaultPages", COLLATOR, UNMEASURABLE_PAGE_VISIBILITY, DOUBLE_QUOTED_ESCAPES;
+var BYTE_ORDER_MARK = 65279, DASH_ITEM_RE, MEDIA_EXTENSIONS, DEFAULT_SKIP_DIRS, DEFAULT_SKIP_FILES, FRONTMATTER_SITE = "vault.parseFrontmatter", NOTICE_LINE_MAX = 120, NOTICE_LINE_ELLIPSIS = "…", HASHED_FALLBACK_RE, HASHED_SLUG_STEM_RE, LIST_VAULT_PAGES_SITE = "vault.listVaultPages", COLLATOR, UNMEASURABLE_PAGE_VISIBILITY, DOUBLE_QUOTED_ESCAPES;
 var init_vault = __esm(() => {
   init_constants();
   init_wikilink();
@@ -12691,12 +11710,10 @@ var init_vault = __esm(() => {
   init_paths();
   init_paths();
   init_text();
+  init_paths();
+  init_paths();
   init_text();
   init_fs_utils();
-  FRONTMATTER_RE = /^---[^\S\n]*\n([\s\S]*?)\n---\s*\n?/;
-  EMPTY_FRONTMATTER_RE = /^---[^\S\n]*\n---[^\S\n]*(?:\n|$)(?=$|[^\S\n]*(?:\n|$))/;
-  FRONTMATTER_KEY_RE = new RegExp(`^${FRONTMATTER_KEY_PATTERN}$`);
-  KEY_VALUE_RE = new RegExp(`^(${FRONTMATTER_KEY_PATTERN})\\s*:\\s*(.*?)\\s*$`);
   DASH_ITEM_RE = /^-(?:\s+(.*))?$/;
   MEDIA_EXTENSIONS = new Set([
     ".png",
@@ -16185,7 +15202,8 @@ function unwrapWith(derived, envelope, keyPath) {
   }
   return dek;
 }
-function wrapKeyfile(keyPath, passphrase, dek, seams = {}) {
+function wrapKeyfile(keyPath, passphrase, dek, protectToOwner, seams = {}) {
+  requireOwnerProtection(protectToOwner);
   if (passphrase.length === 0) {
     throw new SecretEnvelopeError(ENVELOPE_REFUSAL_CODES.passphrase, keyPath, "a wrap passphrase must not be empty");
   }
@@ -16225,7 +15243,7 @@ function wrapKeyfile(keyPath, passphrase, dek, seams = {}) {
     }
     throw err;
   }
-  restrictToOwner(keyPath, "file", process.platform, true);
+  protectToOwner(keyPath, "file", process.platform, true);
   if (process.platform !== "win32") {
     try {
       chmodSync3(keyPath, 384);
@@ -16293,7 +15311,6 @@ var KEYFILE_ENVELOPE_SCHEMA_VERSION = 1, KDF_ALGO = "scrypt", WRAP_KEY_BYTES = 3
 var init_envelope3 = __esm(() => {
   init_fs_atomic();
   init_value_cipher();
-  init_owner_acl();
   SCRYPT_N = 2 ** 15;
   SCRYPT_MAXMEM = 128 * 1024 * 1024;
   SCRYPT_N_MAX = 2 ** 18;
@@ -16362,11 +15379,12 @@ function ensureSyncExclusionMarker(dir) {
     }
   }
 }
-function loadOrCreateKey(keyPath) {
+function loadOrCreateKey(keyPath, protectToOwner) {
+  requireOwnerProtection(protectToOwner);
   const keyDir = dirname32(keyPath);
   if (existsSync12(keyPath)) {
-    restrictToOwner(keyDir, "directory");
-    restrictToOwner(keyPath, "file");
+    protectToOwner(keyDir, "directory");
+    protectToOwner(keyPath, "file");
     if (process.platform !== "win32") {
       try {
         chmodSync4(keyDir, 448);
@@ -16386,15 +15404,16 @@ function loadOrCreateKey(keyPath) {
     return key;
   }
   mkdirSync25(keyDir, { recursive: true, mode: 448 });
-  restrictToOwner(keyDir, "directory");
+  protectToOwner(keyDir, "directory");
   ensureSyncExclusionMarker(keyDir);
   const key = randomBytes8(KEY_BYTES);
   let fd;
   try {
     fd = openSync15(keyPath, "wx", 384);
   } catch (exc) {
-    if (exc.code === "EEXIST")
-      return loadOrCreateKey(keyPath);
+    if (exc.code === "EEXIST") {
+      return loadOrCreateKey(keyPath, protectToOwner);
+    }
     throw exc;
   }
   try {
@@ -16402,7 +15421,7 @@ function loadOrCreateKey(keyPath) {
   } finally {
     closeSync19(fd);
   }
-  restrictToOwner(keyPath, "file");
+  protectToOwner(keyPath, "file");
   return key;
 }
 var KEY_BYTES = 32, SYNC_EXCLUSION_CONTENT = `*
@@ -16410,17 +15429,17 @@ var KEY_BYTES = 32, SYNC_EXCLUSION_CONTENT = `*
 `;
 var init_crypto = __esm(() => {
   init_envelope3();
-  init_owner_acl();
   init_value_cipher();
 });
 
-// src/core/store-migration/owner-only-copy.ts
+// src/core/brain/secrets/owner-copy.ts
 import { chmodSync as chmodSync5, copyFileSync as copyFileSync2, mkdirSync as mkdirSync26 } from "node:fs";
 import { dirname as dirname33, relative as relative12, resolve as resolve25, sep as sep8 } from "node:path";
-function ensureOwnerOnlyRoot(root) {
+function ensureOwnerOnlyRoot(root, protectToOwner) {
+  requireOwnerProtection(protectToOwner);
   mkdirSync26(root, { recursive: true, mode: DIR_MODE });
   if (process.platform === "win32")
-    restrictToOwner(root, "directory");
+    protectToOwner(root, "directory");
   else
     chmodSync5(root, DIR_MODE);
 }
@@ -16444,9 +15463,7 @@ function copyOwnerOnly(source, target, root) {
     chmodSync5(target, FILE_MODE);
 }
 var DIR_MODE = 448, FILE_MODE = 384;
-var init_owner_only_copy = __esm(() => {
-  init_owner_acl();
-});
+var init_owner_copy = () => {};
 
 // src/core/brain/secrets/store.ts
 var exports_store = {};
@@ -16483,12 +15500,13 @@ import {
   writeFileSync as writeFileSync8
 } from "node:fs";
 import { join as join47 } from "node:path";
-function secretsDir(vault) {
+function secretsDir(vault, protectToOwner) {
+  requireOwnerProtection(protectToOwner);
   const dir = machineStatePath(vault, DERIVED_STORE_DIR, "secrets");
-  adoptVaultSecrets(join47(vault, DERIVED_STORE_DIR, "secrets"), dir);
+  adoptVaultSecrets(join47(vault, DERIVED_STORE_DIR, "secrets"), dir, protectToOwner);
   return dir;
 }
-function adoptVaultSecrets(legacy, dir) {
+function adoptVaultSecrets(legacy, dir, protectToOwner) {
   if (legacy === dir || existsSync13(dir) || !existsSync13(legacy))
     return;
   const names = readdirSync7(legacy).filter((name) => statSync26(join47(legacy, name)).isFile());
@@ -16497,7 +15515,7 @@ function adoptVaultSecrets(legacy, dir) {
   const staging = `${dir}.adopt-${process.pid}`;
   rmSync(staging, { recursive: true, force: true });
   try {
-    ensureOwnerOnlyRoot(staging);
+    ensureOwnerOnlyRoot(staging, protectToOwner);
     for (const name of names)
       copyOwnerOnly(join47(legacy, name), join47(staging, name), staging);
     try {
@@ -16510,14 +15528,14 @@ function adoptVaultSecrets(legacy, dir) {
     rmSync(staging, { recursive: true, force: true });
   }
 }
-function storePath(vault) {
-  return join47(secretsDir(vault), "secrets.json");
+function storePath(vault, protectToOwner) {
+  return join47(secretsDir(vault, protectToOwner), "secrets.json");
 }
-function keyPath(vault) {
-  return join47(secretsDir(vault), "keyfile");
+function keyPath(vault, protectToOwner) {
+  return join47(secretsDir(vault, protectToOwner), "keyfile");
 }
-function tokenStorePath(vault) {
-  return join47(secretsDir(vault), "mcp-tokens.json");
+function tokenStorePath(vault, protectToOwner) {
+  return join47(secretsDir(vault, protectToOwner), "mcp-tokens.json");
 }
 function isValidSecretName(name) {
   return NAME_RE.test(name);
@@ -16533,14 +15551,15 @@ function normalizeAllowPatterns(patterns) {
     return trimmed;
   });
 }
-function withSecretsLock(vault, fn) {
-  loadOrCreateKey(keyPath(vault));
+function withSecretsLock(vault, fn, protectToOwner) {
+  requireOwnerProtection(protectToOwner);
+  loadOrCreateKey(keyPath(vault, protectToOwner), protectToOwner);
   const maxAttempts = 20;
   let release = null;
   let lastError;
   for (let attempt = 0;attempt < maxAttempts && release === null; attempt++) {
     try {
-      release = lockDirSync(secretsDir(vault), { stale: 1e4 });
+      release = lockDirSync(secretsDir(vault, protectToOwner), { stale: 1e4 });
     } catch (exc) {
       if (exc.code !== "ELOCKED")
         throw exc;
@@ -16559,7 +15578,8 @@ function withSecretsLock(vault, fn) {
     release();
   }
 }
-function setSecret(vault, input) {
+function setSecret(vault, input, protectToOwner) {
+  requireOwnerProtection(protectToOwner);
   assertVaultIdentityForWrite(vault);
   const name = input.name.trim().toLowerCase();
   if (!NAME_RE.test(name)) {
@@ -16573,15 +15593,15 @@ function setSecret(vault, input) {
     throw new Error(`secret env var must match ${ENV_VAR_RE}: ${JSON.stringify(envVar)}`);
   }
   const allow = normalizeAllowPatterns(input.allow ?? []);
-  const key = loadOrCreateKey(keyPath(vault));
+  const key = loadOrCreateKey(keyPath(vault, protectToOwner), protectToOwner);
   if (process.platform === "win32") {
-    const results = custodyTargets(vault).map(([path, kind]) => restrictToOwner(path, kind));
+    const results = custodyTargets(vault, protectToOwner).map(([path, kind]) => protectToOwner(path, kind));
     if (results.includes(false)) {
-      throw new Error(`refusing to store the secret: the secrets directory could not be restricted to the ` + `current user (${secretsDir(vault)}); resolve the icacls warning above and retry`);
+      throw new Error(`refusing to store the secret: the secrets directory could not be restricted to the ` + `current user (${secretsDir(vault, protectToOwner)}); resolve the icacls warning above and retry`);
     }
   }
   const { next, existing } = withSecretsLock(vault, () => {
-    const file = readStore(vault);
+    const file = readStore(vault, protectToOwner);
     const current = file.secrets[name];
     const updated = {
       version: SECRETS_SCHEMA_VERSION,
@@ -16596,9 +15616,9 @@ function setSecret(vault, input) {
         }
       }
     };
-    writeStore(vault, updated);
+    writeStore(vault, updated, protectToOwner);
     return { next: updated, existing: current };
-  });
+  }, protectToOwner);
   audit(vault, input, "secret_set", name, {
     env_var: envVar,
     allow,
@@ -16606,51 +15626,55 @@ function setSecret(vault, input) {
   });
   return toMetadata(name, next.secrets[name]);
 }
-function listSecrets(vault) {
-  const file = readStore(vault);
+function listSecrets(vault, protectToOwner) {
+  requireOwnerProtection(protectToOwner);
+  const file = readStore(vault, protectToOwner);
   return Object.entries(file.secrets).map(([name, stored]) => toMetadata(name, stored)).toSorted((a, b) => a.name.localeCompare(b.name));
 }
-function removeSecret(vault, name, ctx) {
+function removeSecret(vault, name, ctx, protectToOwner) {
+  requireOwnerProtection(protectToOwner);
   assertVaultIdentityForWrite(vault);
   const normalized = name.trim().toLowerCase();
   const removed = withSecretsLock(vault, () => {
-    const file = readStore(vault);
+    const file = readStore(vault, protectToOwner);
     if (file.secrets[normalized] === undefined)
       return false;
     const secrets = { ...file.secrets };
     delete secrets[normalized];
-    writeStore(vault, { version: SECRETS_SCHEMA_VERSION, secrets });
+    writeStore(vault, { version: SECRETS_SCHEMA_VERSION, secrets }, protectToOwner);
     return true;
-  });
+  }, protectToOwner);
   if (removed)
     audit(vault, ctx, "secret_removed", normalized, {});
   return removed;
 }
-function resolveSecretForExec(vault, name, ctx = { agent: "cli", now: new Date }) {
+function resolveSecretForExec(vault, name, ctx, protectToOwner) {
+  requireOwnerProtection(protectToOwner);
   assertVaultIdentityForWrite(vault);
-  const file = readStore(vault);
+  const file = readStore(vault, protectToOwner);
   const normalized = name.trim().toLowerCase();
   const stored = file.secrets[normalized];
   if (stored === undefined) {
     throw new Error(`unknown secret "${normalized}"`);
   }
-  const key = loadOrCreateKey(keyPath(vault));
+  const key = loadOrCreateKey(keyPath(vault, protectToOwner), protectToOwner);
   const value = decryptValue(key, stored);
-  touchLastUsed(vault, normalized, ctx.now);
+  touchLastUsed(vault, normalized, ctx.now, protectToOwner);
   audit(vault, ctx, "secret_resolved_for_exec", normalized, { env_var: stored.env_var });
   return { name: normalized, env_var: stored.env_var, allow: stored.allow, value };
 }
-function resolveSecretReadOnly(vault, name) {
-  const file = readStore(vault);
+function resolveSecretReadOnly(vault, name, protectToOwner) {
+  requireOwnerProtection(protectToOwner);
+  const file = readStore(vault, protectToOwner);
   const normalized = name.trim().toLowerCase();
   const stored = file.secrets[normalized];
   if (stored === undefined) {
     throw new Error(`unknown secret "${normalized}"`);
   }
-  const kp = keyPath(vault);
+  const kp = keyPath(vault, protectToOwner);
   if (!existsSync13(kp))
     throw new SecretStoreKeyfileMissingError(kp);
-  const key = loadOrCreateKey(kp);
+  const key = loadOrCreateKey(kp, protectToOwner);
   return {
     name: normalized,
     env_var: stored.env_var,
@@ -16658,37 +15682,42 @@ function resolveSecretReadOnly(vault, name) {
     value: decryptValue(key, stored)
   };
 }
-function unlockSecretKeyfile(vault, passphrase, ctx) {
+function unlockSecretKeyfile(vault, passphrase, ctx, protectToOwner) {
+  requireOwnerProtection(protectToOwner);
   assertVaultIdentityForWrite(vault);
-  const kp = keyPath(vault);
+  const kp = keyPath(vault, protectToOwner);
   const wrapped = isEnvelopeFile(kp);
   if (wrapped) {
     unlockKeyfile(kp, passphrase);
   } else {
     withSecretsLock(vault, () => {
-      if (!isEnvelopeFile(kp))
-        wrapKeyfile(kp, passphrase, loadOrCreateKey(kp));
-    });
+      if (!isEnvelopeFile(kp)) {
+        wrapKeyfile(kp, passphrase, loadOrCreateKey(kp, protectToOwner), protectToOwner);
+      }
+    }, protectToOwner);
     unlockKeyfile(kp, passphrase);
   }
   audit(vault, ctx, "secret_unlocked", "keyfile", { keyfile_was_wrapped: wrapped });
 }
-function lockSecretKeyfile(vault, ctx) {
+function lockSecretKeyfile(vault, ctx, protectToOwner) {
+  requireOwnerProtection(protectToOwner);
   assertVaultIdentityForWrite(vault);
-  const kp = keyPath(vault);
+  const kp = keyPath(vault, protectToOwner);
   if (!isEnvelopeFile(kp)) {
     throw new Error(`secret lock: the keyfile is not passphrase-wrapped, nothing to lock: ${kp}`);
   }
   clearHeldKey(kp);
   audit(vault, ctx, "secret_locked", "keyfile", {});
 }
-function storeLockedForThisProcess(vault) {
-  const kp = keyPath(vault);
+function storeLockedForThisProcess(vault, protectToOwner) {
+  requireOwnerProtection(protectToOwner);
+  const kp = keyPath(vault, protectToOwner);
   return isEnvelopeFile(kp) && heldUnlockedKey(kp) === null;
 }
-function unwrapSecretKeyfile(vault, passphrase, ctx) {
+function unwrapSecretKeyfile(vault, passphrase, ctx, protectToOwner) {
+  requireOwnerProtection(protectToOwner);
   assertVaultIdentityForWrite(vault);
-  const kp = keyPath(vault);
+  const kp = keyPath(vault, protectToOwner);
   if (!isEnvelopeFile(kp)) {
     throw new Error(`secret unwrap: the keyfile is not passphrase-wrapped, nothing to unwrap: ${kp}`);
   }
@@ -16696,15 +15725,18 @@ function unwrapSecretKeyfile(vault, passphrase, ctx) {
   clearHeldKey(kp);
   audit(vault, ctx, "secret_unwrapped", "keyfile", { keyfile_was_wrapped: true });
 }
-function custodyTargets(vault) {
+function custodyTargets(vault, protectToOwner) {
+  requireOwnerProtection(protectToOwner);
   const targets = [
-    [secretsDir(vault), "directory"],
-    [keyPath(vault), "file"]
+    [secretsDir(vault, protectToOwner), "directory"],
+    [keyPath(vault, protectToOwner), "file"]
   ];
-  if (existsSync13(storePath(vault)))
-    targets.push([storePath(vault), "file"]);
-  if (existsSync13(tokenStorePath(vault)))
-    targets.push([tokenStorePath(vault), "file"]);
+  if (existsSync13(storePath(vault, protectToOwner))) {
+    targets.push([storePath(vault, protectToOwner), "file"]);
+  }
+  if (existsSync13(tokenStorePath(vault, protectToOwner))) {
+    targets.push([tokenStorePath(vault, protectToOwner), "file"]);
+  }
   return targets;
 }
 function toMetadata(name, stored) {
@@ -16716,11 +15748,12 @@ function toMetadata(name, stored) {
     last_used_at: stored.last_used_at
   };
 }
-function readStore(vault) {
-  const path = storePath(vault);
+function readStore(vault, protectToOwner) {
+  requireOwnerProtection(protectToOwner);
+  const path = storePath(vault, protectToOwner);
   if (!existsSync13(path))
     return { version: SECRETS_SCHEMA_VERSION, secrets: {} };
-  restrictToOwner(path, "file");
+  protectToOwner(path, "file");
   if (process.platform !== "win32") {
     try {
       if ((statSync26(path).mode & 511) !== 384)
@@ -16743,25 +15776,26 @@ function readStore(vault) {
     secrets: { ...secrets }
   };
 }
-function writeStore(vault, file) {
-  loadOrCreateKey(keyPath(vault));
-  const path = storePath(vault);
+function writeStore(vault, file, protectToOwner) {
+  requireOwnerProtection(protectToOwner);
+  loadOrCreateKey(keyPath(vault, protectToOwner), protectToOwner);
+  const path = storePath(vault, protectToOwner);
   const tmp = `${path}.tmp`;
   writeFileSync8(tmp, JSON.stringify(file, null, 2) + `
 `, { mode: 384 });
   renameWithRetry(tmp, path);
 }
-function touchLastUsed(vault, name, now) {
+function touchLastUsed(vault, name, now, protectToOwner) {
   withSecretsLock(vault, () => {
-    const file = readStore(vault);
+    const file = readStore(vault, protectToOwner);
     const stored = file.secrets[name];
     if (stored === undefined)
       return;
     writeStore(vault, {
       version: SECRETS_SCHEMA_VERSION,
       secrets: { ...file.secrets, [name]: { ...stored, last_used_at: isoSecond(now) } }
-    });
-  });
+    }, protectToOwner);
+  }, protectToOwner);
 }
 function audit(vault, ctx, action, name, details) {
   appendAuditRecord(join47(brainDirsForWrite(vault).log, SECRET_CUSTODY_AUDIT_DIR), {
@@ -16783,9 +15817,8 @@ var init_store = __esm(() => {
   init_vault_identity();
   init_crypto();
   init_envelope3();
-  init_owner_acl();
+  init_owner_copy();
   init_machine_state();
-  init_owner_only_copy();
   init_path_constants();
   init_fs_lock();
   init_fs_atomic();
@@ -16795,6 +15828,7 @@ var init_store = __esm(() => {
 
 // src/openclaw/index.ts
 init_config();
+init_owner_acl();
 import { definePluginEntry } from "openclaw/plugin-sdk/plugin-entry";
 
 // src/core/egress/guard.ts
@@ -16976,7 +16010,6 @@ function redactConfigMapping(data, policy = {}) {
 }
 
 // src/core/secret-resolver.ts
-init_config();
 init_secret_ref();
 init_secret_ref();
 import { existsSync as existsSync14 } from "node:fs";
@@ -16987,71 +16020,58 @@ function custodyStore() {
   }
   return custodyStoreModule;
 }
-var configModule;
-function discoverDeviceConfig() {
-  if (configModule === undefined) {
-    configModule = (init_config(), __toCommonJS(exports_config));
-  }
-  return configModule.discoverConfig();
-}
-function storeValue(vault, name) {
+function storeValue(vault, name, protectToOwner) {
   if (vault === null)
     return;
-  const held = custodyStore().listSecrets(vault).some((meta) => meta.name === name);
+  const held = custodyStore().listSecrets(vault, protectToOwner).some((meta) => meta.name === name);
   if (!held)
     return;
-  return custodyStore().resolveSecretReadOnly(vault, name).value;
+  return custodyStore().resolveSecretReadOnly(vault, name, protectToOwner).value;
 }
-function secretProvider(vault) {
+function secretProvider(vault, protectToOwner) {
+  requireOwnerProtection(protectToOwner);
   const env = process.env;
   return new Proxy(env, {
     get(_target, prop) {
       if (typeof prop !== "string")
         return;
-      return storeValue(vault, storeSecretName(prop)) ?? env[prop];
+      return storeValue(vault, storeSecretName(prop), protectToOwner) ?? env[prop];
     },
     has(_target, prop) {
       if (typeof prop !== "string")
         return Reflect.has(env, prop);
-      return storeValue(vault, storeSecretName(prop)) !== undefined || Reflect.has(env, prop);
+      return storeValue(vault, storeSecretName(prop), protectToOwner) !== undefined || Reflect.has(env, prop);
     }
   });
 }
-function resolveNamedSecret(vault, value) {
+function resolveNamedSecret(vault, value, protectToOwner) {
+  requireOwnerProtection(protectToOwner);
   if (!isSecretReferenceValue(value))
     return value;
-  return resolveSecretReference(value.trim(), secretProvider(vault));
+  return resolveSecretReference(value.trim(), secretProvider(vault, protectToOwner));
 }
-function resolvedSecretLiterals(vault) {
+function resolvedSecretLiterals(vault, configData, protectToOwner) {
+  requireOwnerProtection(protectToOwner);
   const store = custodyStore();
   let held;
   try {
-    held = store.listSecrets(vault);
+    held = store.listSecrets(vault, protectToOwner);
   } catch {
     return [];
   }
   const heldNames = new Set(held.map((meta) => meta.name));
   const out = [];
-  if (held.length > 0 && existsSync14(store.keyPath(vault))) {
+  if (held.length > 0 && existsSync14(store.keyPath(vault, protectToOwner))) {
     for (const meta of held) {
       try {
-        out.push(store.resolveSecretReadOnly(vault, meta.name).value);
+        out.push(store.resolveSecretReadOnly(vault, meta.name, protectToOwner).value);
       } catch {}
     }
   }
-  out.push(...envReferenceLiterals(vault, heldNames));
+  out.push(...envReferenceLiterals(configData, heldNames));
   return out;
 }
-function envReferenceLiterals(vault, heldNames) {
-  let data;
-  try {
-    const discovery = discoverDeviceConfig();
-    if (!discovery.exists)
-      return [];
-    data = discovery.data;
-  } catch {
-    return [];
-  }
+function envReferenceLiterals(data, heldNames) {
   const out = [];
   for (const value of Object.values(data)) {
     const ref = parseSecretReference(value);
@@ -17065,7 +16085,6 @@ function envReferenceLiterals(vault, heldNames) {
   }
   return out;
 }
-installNamedSecretResolver({ resolveNamedSecret });
 
 // src/core/vault-presence.ts
 init_fs_utils();
@@ -18802,7 +17821,7 @@ var SECRET_REFERENCE_UNRESOLVED_REASON = "the installation secret is a $secret: 
 function hostPathReference(path, source) {
   const configPath = source.configPath ?? undefined;
   try {
-    return resolveExposeHostPaths(configPath) ? path : vaultStoreReference(path, configPath);
+    return resolveExposeHostPaths(configPath) ? path : vaultStoreReference(path, configPath, source.protectToOwner);
   } catch (err) {
     if (err instanceof ConfigReadError)
       return { error: CONFIG_UNREADABLE_REASON };
@@ -18823,6 +17842,7 @@ function vaultPathField(ctx) {
 }
 
 // src/openclaw/index.ts
+installNamedSecretResolver({ resolveNamedSecret });
 var OPENCLAW_TRANSPORT_REACH = TRANSPORT_REACH.remote;
 function resolveVaultPath(api) {
   const cfg = api.pluginConfig ?? {};
@@ -18855,9 +17875,9 @@ var openclaw_default = definePluginEntry({
           config_exists: discovery.exists,
           config_keys: Object.keys(discovery.data).toSorted(),
           config: redactConfigMapping(discovery.data, {
-            resolvedLiterals: resolvedSecretLiterals(vault)
+            resolvedLiterals: resolvedSecretLiterals(vault, discovery.data, restrictToOwner)
           }),
-          vault_path: vaultPathField({ vault }),
+          vault_path: vaultPathField({ vault, protectToOwner: restrictToOwner }),
           vault_exists: presence.unexaminable ?? presence.present
         };
         return {
@@ -18903,7 +17923,7 @@ var openclaw_default = definePluginEntry({
           metadata: p.metadata
         }));
         const result = {
-          vault_path: vaultPathField({ vault }),
+          vault_path: vaultPathField({ vault, protectToOwner: restrictToOwner }),
           total_pages: pages.length,
           returned: matched.length,
           limit,
@@ -18933,7 +17953,7 @@ var openclaw_default = definePluginEntry({
         const repoRoot = params["repo"] ?? null;
         const results = doctor({ vault, repoRoot });
         const result = {
-          vault_path: vaultPathField({ vault }),
+          vault_path: vaultPathField({ vault, protectToOwner: restrictToOwner }),
           ok: results.every((r) => r.ok),
           checks: results.map((r) => ({
             name: r.name,

@@ -27,6 +27,8 @@ import { SEARCH_TOOLS } from "../../src/mcp/search-tools.ts";
 import { indexVault, resolveSearchConfig, search } from "../../src/core/search/index.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 /** Mirrors `MCP_CONTENT_MAX` in `src/mcp/search-tools.ts`. */
 const MCP_CONTENT_MAX = 600;
@@ -67,10 +69,18 @@ async function runSearch(query: string): Promise<SearchOut> {
 
 /** The untruncated stored chunk the MCP row is a window onto. */
 async function storedChunk(query: string): Promise<string> {
-  const outcome = await search(resolveSearchConfig({ vault, configPath: ctx.configPath }), {
-    query,
-    limit: 10,
-  });
+  const outcome = await search(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath: ctx.configPath,
+    }),
+    {
+      query,
+      limit: 10,
+    },
+  );
   const row = outcome.results.find((r) => r.path === NOTE_PATH);
   expect(row).toBeDefined();
   return row!.content;
@@ -95,7 +105,15 @@ beforeEach(async () => {
   // meant - the operator's own local reads - where the window mechanics
   // under test live; the remote fence has its own suites.
   ctx = { vault, configPath, reach: TRANSPORT_REACH.local };
-  await indexVault(resolveSearchConfig({ vault, configPath }), {});
+  await indexVault(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath,
+    }),
+    {},
+  );
 });
 
 afterEach(() => {

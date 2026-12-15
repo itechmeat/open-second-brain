@@ -12,6 +12,8 @@ import { decisionCost } from "../../../src/core/decision-model/record.ts";
 import { VercelEvaluateDecisionProvider } from "../../../src/core/decision-model/vercel-evaluate.ts";
 import { FAKE_DECISION_KEY } from "../../helpers/fake-credentials.ts";
 import { startFakeSystemOne, type FakeSystemOne } from "../../helpers/fake-decision-provider.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 let server: FakeSystemOne;
 beforeAll(async () => {
@@ -145,6 +147,8 @@ describe("vercel-evaluate preset", () => {
   test("resolves to the evaluate adapter on the gateway with the Jev profile", () => {
     const env = { AI_GATEWAY_API_KEY: FAKE_DECISION_KEY } as NodeJS.ProcessEnv;
     const cfg = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env,
       config: {
         decision_model_enabled: "true",
@@ -160,6 +164,8 @@ describe("vercel-evaluate preset", () => {
     expect(cfg.envKey).toBe("AI_GATEWAY_API_KEY");
     expect(cfg.thresholdProfile).toBe("jev-1.13");
     expect(cfg.uses.rerank).toBe("enforce");
-    expect(makeDecisionProvider(cfg, env)).toBeInstanceOf(VercelEvaluateDecisionProvider);
+    expect(makeDecisionProvider(cfg, env, restrictToOwner)).toBeInstanceOf(
+      VercelEvaluateDecisionProvider,
+    );
   });
 });

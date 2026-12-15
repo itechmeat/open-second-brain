@@ -80,6 +80,8 @@ import {
   parseOptionalIsoDate,
   requireBrainVaultFor,
 } from "../helpers.ts";
+import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
 
 // The runnable set is read from the step registry, never retyped: a
 // usage line that advertises a step the pass refuses is its own dead end.
@@ -614,6 +616,8 @@ async function brainDream(argv: string[]): Promise<number> {
   const dryRun = Boolean(flags["dry-run"]);
   // The same config and run date the pass below plans with.
   const decideOptions: PrepareClosedQuestionsOptions = {
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
     ...(config !== undefined ? { configPath: config } : {}),
     ...(now !== null ? { runAt: now } : {}),
     ...(agent ? { agent } : {}),
@@ -646,6 +650,8 @@ async function brainDream(argv: string[]): Promise<number> {
     const outcome = (result: RecordDreamOutcomeOptions["result"]): void => {
       if (dryRun) return;
       recordDreamOutcome(vault, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
         ...(config !== undefined ? { configPath: config } : {}),
         startedAt,
         result,

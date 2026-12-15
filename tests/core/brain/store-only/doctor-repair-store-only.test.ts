@@ -41,6 +41,9 @@ import {
   makeMigrationBench,
   type MigrationBench,
 } from "../../store-migration/fixtures/migration-env.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
 
 let bench: MigrationBench | null = null;
 afterEach(() => {
@@ -66,6 +69,9 @@ test("a dead evidenced_by of a stored preference is pruned in the store", () => 
   expect(loadPreference(vault, "gamma")?.evidenced_by).toEqual(["[[sig-never-existed]]"]);
 
   const preview = applyRepair(vault, {
+    platformDirsEnv: processDirsEnv(),
+    readIndexStamp: attestationIndexStamp,
+    protectToOwner: restrictToOwner,
     env: process.env,
     dryRun: true,
     now: new Date("2026-07-18T12:00:00Z"),
@@ -78,6 +84,9 @@ test("a dead evidenced_by of a stored preference is pruned in the store", () => 
   expect(planned[0]!.diff).toContain("+ _evidenced_by: []");
 
   const out = applyRepair(vault, {
+    platformDirsEnv: processDirsEnv(),
+    readIndexStamp: attestationIndexStamp,
+    protectToOwner: restrictToOwner,
     env: process.env,
     dryRun: false,
     now: new Date("2026-07-18T12:00:00Z"),
@@ -86,6 +95,9 @@ test("a dead evidenced_by of a stored preference is pruned in the store", () => 
   expect(loadPreference(vault, "gamma")?.evidenced_by).toEqual([]);
   expect(existsSync(legacyPage)).toBe(false);
   const again = applyRepair(vault, {
+    platformDirsEnv: processDirsEnv(),
+    readIndexStamp: attestationIndexStamp,
+    protectToOwner: restrictToOwner,
     env: process.env,
     dryRun: false,
     now: new Date("2026-07-18T12:05:00Z"),
@@ -118,6 +130,9 @@ test("a held private preference stays private when its evidence is pruned", () =
 
   const before = ofDelta().length;
   const out = applyRepair(vault, {
+    platformDirsEnv: processDirsEnv(),
+    readIndexStamp: attestationIndexStamp,
+    protectToOwner: restrictToOwner,
     env: process.env,
     dryRun: false,
     now: new Date("2026-07-18T12:00:00Z"),
@@ -158,6 +173,9 @@ test("the prune writes nothing while the fold it reads may miss a record", () =>
   rmSync(peerShard);
 
   const out = applyRepair(vault, {
+    platformDirsEnv: processDirsEnv(),
+    readIndexStamp: attestationIndexStamp,
+    protectToOwner: restrictToOwner,
     env: process.env,
     dryRun: false,
     now: new Date("2026-07-18T12:00:00Z"),
@@ -187,6 +205,9 @@ test("a pruned evidence link leaves the stored prose of the preference too", () 
   expect(storeMemoryPageAt(vault, PROSE_PAGE)?.body).toContain("[[sig-never-existed]]");
 
   const out = applyRepair(vault, {
+    platformDirsEnv: processDirsEnv(),
+    readIndexStamp: attestationIndexStamp,
+    protectToOwner: restrictToOwner,
     env: process.env,
     dryRun: false,
     now: new Date("2026-07-18T12:00:00Z"),
@@ -241,7 +262,14 @@ test("the pruned evidence list stays the agent's, so a later dream refresh super
   // A person runs the repair: the CLI is the human channel.
   setOriginChannel(ORIGIN_CHANNEL.cli);
   try {
-    applyRepair(vault, { env: process.env, dryRun: false, now: new Date("2026-07-18T12:00:00Z") });
+    applyRepair(vault, {
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      protectToOwner: restrictToOwner,
+      env: process.env,
+      dryRun: false,
+      now: new Date("2026-07-18T12:00:00Z"),
+    });
   } finally {
     clearOriginChannel();
   }
@@ -346,6 +374,9 @@ test("a retired rule whose prose an earlier release stored with its list shows t
   setOriginChannel(ORIGIN_CHANNEL.cli);
   try {
     const out = applyRepair(vault, {
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      protectToOwner: restrictToOwner,
       env: process.env,
       dryRun: false,
       now: new Date("2026-07-18T12:00:00Z"),

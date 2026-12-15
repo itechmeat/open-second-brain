@@ -28,8 +28,67 @@ import {
   type SpecifierSite,
   type TextEdit,
 } from "./syntax.ts";
-import type { Move, Plan } from "./types.ts";
+import { sortedUnique, type Move, type Plan, type Refusal } from "./types.ts";
 import { bytesOf, isShimBytes, textOf, type Workspace } from "./workspace.ts";
+
+/** What one plan would still do to the tree, for the overlap comparison (design Decision 7). */
+export interface PendingRun {
+  /** Every endpoint pair of the plan, resources included. */
+  readonly moves: ReadonlyArray<Move>;
+  /** Every file the run would write or delete; empty when the run is refused. */
+  readonly touched: ReadonlyArray<string>;
+  /** Whether nothing is left to do: every move applied, nothing to write. */
+  readonly completed: boolean;
+  readonly log: StepLog;
+}
+
+/** The pending form of a computed run. */
+export function pendingRun(
+  moves: ReadonlyArray<Move>,
+  refusals: ReadonlyArray<Refusal>,
+  workspace: Workspace,
+  log: StepLog,
+): PendingRun {
+  return {
+    moves,
+    touched: refusals.length > 0 ? [] : workspace.changedPaths(),
+    completed: refusals.length === 0 && workspace.operations.length === 0,
+    log,
+  };
+}
+
+/**
+ * The overlap refusals of the primary run against the others: one per
+ * other run that is not completed and shares an endpoint or a touched
+ * file with the primary, named by the first primary move it concerns.
+ */
+export function overlapRefusals(
+  primary: PendingRun,
+  others: ReadonlyArray<{ readonly label: string; readonly pending: PendingRun }>,
+): Refusal[] {
+  if (primary.completed) return [];
+  const endpoints = (run: PendingRun): string[] =>
+    run.moves.flatMap((move) => [move.from, move.to]);
+  const primaryPaths = new Set([...endpoints(primary), ...primary.touched]);
+  const refusals: Refusal[] = [];
+  for (const { label, pending } of others) {
+    if (pending.completed) continue;
+    const shared = sortedUnique(
+      [...endpoints(pending), ...pending.touched].filter((path) => primaryPaths.has(path)),
+    );
+    if (shared.length === 0) continue;
+    const affected = primary.moves
+      .filter((move) => {
+        const own = [move.from, move.to, ...(primary.log.touchedBy.get(move.from) ?? [])];
+        return own.some((path) => shared.includes(path));
+      })
+      .map((move) => move.from);
+    const from =
+      sortedUnique(affected)[0] ?? sortedUnique(primary.moves.map((move) => move.from))[0]!;
+    refusals.push({ from, code: "overlap", detail: `${label}: ${shared.join(", ")}` });
+  }
+  return refusals;
+}
 
 /** The note of an importer that `rewrite` leaves on a shim of a declared destination. */
 export const KEPT_ON_SHIM = "kept on shim";
@@ -136,7 +195,12 @@ function updateReferences(
     if (text === null) continue;
     const edits: ReferenceEdit[] = targets.size === 0 ? [] : wholePathEdits(text, targets);
     if (isTestSource(path)) {
-      const mocks = mockEdits(path, text, targets);
+      const mocks = mockEdits(
+        path,
+        text,
+        targets,
+        (candidate) => workspace.diskKind(candidate) === "file",
+      );
       edits.push(...mocks.edits);
       for (const location of mocks.unreadable)
         log.notes.add(`unreadable mock argument: ${location}`);

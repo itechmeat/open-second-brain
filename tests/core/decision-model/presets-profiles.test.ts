@@ -32,6 +32,8 @@ import {
   startFakeSystemOne,
   type FakeSystemOne,
 } from "../../helpers/fake-decision-provider.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 let server: FakeSystemOne;
 beforeAll(async () => {
@@ -80,18 +82,26 @@ describe("self-hosted presets", () => {
       ["laya", "http://127.0.0.1:8000", "english"],
       ["openjev", "http://127.0.0.1:3000", "openjev"],
     ] as const) {
-      const cfg = resolveDecisionModelConfig({ env: {}, config: preset(name), vault: null });
+      const cfg = resolveDecisionModelConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env: {},
+        config: preset(name),
+        vault: null,
+      });
       expect(`${name}: ${cfg.status}`).toBe(`${name}: active`);
       expect(cfg.baseUrl).toBe(url);
       expect(cfg.model).toBe(model);
       expect(cfg.envKey).toBeNull();
       expect(cfg.keyRequired).toBe(false);
-      expect(makeDecisionProvider(cfg, {})).not.toBeNull();
+      expect(makeDecisionProvider(cfg, {}, restrictToOwner)).not.toBeNull();
     }
   });
 
   test("a self-hosted preset pointed off the machine needs a key again", () => {
     const cfg = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: {},
       config: preset("laya", {
         decision_model_base_url: "https://laya.example.com",
@@ -100,11 +110,13 @@ describe("self-hosted presets", () => {
       vault: null,
     });
     expect(cfg.status).toBe("no_key");
-    expect(makeDecisionProvider(cfg, {})).toBeNull();
+    expect(makeDecisionProvider(cfg, {}, restrictToOwner)).toBeNull();
   });
 
   test("compatible keeps needing a named key, even on loopback", () => {
     const cfg = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: {},
       config: preset("compatible", {
         decision_model_base_url: "http://127.0.0.1:8080",
@@ -116,17 +128,33 @@ describe("self-hosted presets", () => {
   });
 
   test("small state defaults, raisable to the server's ceiling and clamped there", () => {
-    const laya = resolveDecisionModelConfig({ env: {}, config: preset("laya"), vault: null });
+    const laya = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      env: {},
+      config: preset("laya"),
+      vault: null,
+    });
     expect(laya.maxStateTokens).toBe(2000);
-    const openjev = resolveDecisionModelConfig({ env: {}, config: preset("openjev"), vault: null });
+    const openjev = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      env: {},
+      config: preset("openjev"),
+      vault: null,
+    });
     expect(openjev.maxStateTokens).toBe(4000);
     const raised = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: {},
       config: preset("laya", { decision_model_max_state_tokens: "6000" }),
       vault: null,
     });
     expect(raised.maxStateTokens).toBe(6000);
     const clamped = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: {},
       config: preset("laya", { decision_model_max_state_tokens: "50000" }),
       vault: null,
@@ -138,11 +166,13 @@ describe("self-hosted presets", () => {
     const run = async (env: Record<string, string>, extra: Record<string, string>) => {
       server.setReply((req) => ({ json: answerAll(req, () => 0.5) }));
       const cfg = resolveDecisionModelConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
         env,
         config: preset("openjev", { decision_model_base_url: server.url, ...extra }),
         vault: null,
       });
-      await makeDecisionProvider(cfg, env)!.decide(
+      await makeDecisionProvider(cfg, env, restrictToOwner)!.decide(
         { use: "rerank", state: "s", questions: { q: { type: "noul", instructions: "q?" } } },
         { timeoutMs: 2000 },
       );
@@ -158,6 +188,8 @@ describe("self-hosted presets", () => {
 
   test("openjev: 52 options are sent, 53 degrade with budget before sending", async () => {
     const cfg = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: {},
       config: preset("openjev", { decision_model_base_url: server.url }),
       vault: null,
@@ -168,7 +200,7 @@ describe("self-hosted presets", () => {
         "rerank",
         () => ({ kind: "ok", state: "s", candidateCount: n, context: null }),
         () => ({ pick: choice(n) }),
-        { config: cfg, env: {} },
+        { protectToOwner: restrictToOwner, config: cfg, env: {} },
       );
     server.setReply(() => ({
       json: {
@@ -189,6 +221,8 @@ describe("threshold profiles", () => {
   test("the Jev baseline enforces the eight original uses; the topic uses need tuning", () => {
     const allEnforce = DECISION_MODEL_USES.map((u) => `${u}:enforce`).join(",");
     const jev = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: { O2B_TEST_TS_KEY: FAKE_DECISION_KEY },
       config: preset("typesafe", {
         decision_model_env_key: "O2B_TEST_TS_KEY",
@@ -206,6 +240,8 @@ describe("threshold profiles", () => {
 
   test("enforce on a profile without tuned thresholds runs as shadow", () => {
     const cfg = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: {},
       config: preset("laya", { decision_model_uses: "rerank:enforce,skills:shadow" }),
       vault: null,
@@ -227,16 +263,26 @@ describe("threshold profiles", () => {
       decision_model_env_key: "O2B_TEST_COMPAT_KEY",
       decision_model_uses: "rerank:enforce",
     });
-    const unknown = resolveDecisionModelConfig({ env, config: base, vault: null });
+    const unknown = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      env,
+      config: base,
+      vault: null,
+    });
     expect(unknown.thresholdProfile).toBeNull();
     expect(decisionModelModeFor(unknown, "rerank")).toBe("shadow");
     const jev = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env,
       config: { ...base, decision_model_threshold_profile: "jev-1.13" },
       vault: null,
     });
     expect(decisionModelModeFor(jev, "rerank")).toBe("enforce");
     const bad = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env,
       config: { ...base, decision_model_threshold_profile: "jev-9" },
       vault: null,
@@ -247,6 +293,8 @@ describe("threshold profiles", () => {
 
   test("another preset cannot borrow a profile to enforce", () => {
     const cfg = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: {},
       config: preset("laya", {
         decision_model_uses: "rerank:enforce",
@@ -264,6 +312,8 @@ describe("threshold profiles", () => {
 describe("check and doctor for the new presets", () => {
   test("check warns once that enforce runs as shadow; the hot path never does", async () => {
     const report = await buildDecisionModelCheck({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       config: preset("laya", { decision_model_uses: "rerank:enforce" }),
       vault: null,
       env: {},
@@ -280,6 +330,8 @@ describe("check and doctor for the new presets", () => {
 
   test("check prints the licence note for openjev only", async () => {
     const report = await buildDecisionModelCheck({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       config: preset("openjev"),
       vault: null,
       env: {},
@@ -291,6 +343,8 @@ describe("check and doctor for the new presets", () => {
 
   test("check flags an uncalibrated provider", async () => {
     const report = await buildDecisionModelCheck({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       config: preset("llm-emulation", {
         decision_model_base_url: "https://api.example.com/v1",
         decision_model_id: "chat-1",
@@ -306,6 +360,8 @@ describe("check and doctor for the new presets", () => {
 
   test("check warns that an unpriced llm-emulation under-counts the daily cost gate", async () => {
     const report = await buildDecisionModelCheck({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       config: preset("llm-emulation", {
         decision_model_base_url: "https://api.example.com/v1",
         decision_model_id: "chat-1",
@@ -317,6 +373,8 @@ describe("check and doctor for the new presets", () => {
     expect(report.warnings.join("\n")).toContain("no prices are set for llm-emulation");
     // Priced, the unpriced-route warning goes.
     const priced = await buildDecisionModelCheck({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       config: preset("llm-emulation", {
         decision_model_base_url: "https://api.example.com/v1",
         decision_model_id: "chat-1",
@@ -340,7 +398,13 @@ describe("check and doctor for the new presets", () => {
           .map(([k, v]) => `${k}: "${v}"`)
           .join("\n") + "\n",
       );
-      const verdict = await probeDecisionModel({ vault: tmp, config: configPath, env: {} });
+      const verdict = await probeDecisionModel({
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        vault: tmp,
+        config: configPath,
+        env: {},
+      });
       expect(verdict.status).toBe("pass");
       expect(verdict.detail).toContain("no key needed");
     } finally {
@@ -353,7 +417,13 @@ describe("the converse preset", () => {
   const ENV = { O2B_TEST_CONVERSE_KEY: FAKE_DECISION_KEY } as NodeJS.ProcessEnv;
 
   test("resolves end-to-end to the converse adapter with its own profile", () => {
-    const cfg = resolveDecisionModelConfig({ env: ENV, config: converseConfig(), vault: null });
+    const cfg = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      env: ENV,
+      config: converseConfig(),
+      vault: null,
+    });
     expect(cfg.status).toBe("active");
     expect(cfg.errors).toEqual([]);
     expect(cfg.adapter).toBe("converse");
@@ -362,17 +432,25 @@ describe("the converse preset", () => {
     expect(cfg.calibrated).toBe(false);
     expect(cfg.thresholdProfile).toBe("converse");
     expect(cfg.envKey).toBe("O2B_TEST_CONVERSE_KEY");
-    const provider = makeDecisionProvider(cfg, ENV);
+    const provider = makeDecisionProvider(cfg, ENV, restrictToOwner);
     expect(provider).toBeInstanceOf(ConverseDecisionProvider);
     expect(provider!.calibrated).toBe(false);
   });
 
   test("enforce is refused without allow_uncalibrated, and stays shadow once allowed", () => {
     const enforcing = converseConfig({ decision_model_uses: "rerank:enforce" });
-    const refused = resolveDecisionModelConfig({ env: ENV, config: enforcing, vault: null });
+    const refused = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      env: ENV,
+      config: enforcing,
+      vault: null,
+    });
     expect(refused.status).toBe("invalid");
     expect(refused.errors.join("\n")).toContain("decision_model_allow_uncalibrated");
     const allowed = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: ENV,
       config: converseConfig({
         decision_model_uses: "rerank:enforce",
@@ -388,17 +466,21 @@ describe("the converse preset", () => {
 
   test("a key is required everywhere; the gateway is bearer-authenticated", () => {
     const local = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: {},
       config: converseConfig({ decision_model_base_url: "http://127.0.0.1:9000" }),
       vault: null,
     });
     expect(local.status).toBe("no_key");
     expect(local.keyRequired).toBe(true);
-    expect(makeDecisionProvider(local, {})).toBeNull();
+    expect(makeDecisionProvider(local, {}, restrictToOwner)).toBeNull();
   });
 
   test("state clamps to the preset ceiling", () => {
     const clamped = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: ENV,
       config: converseConfig({ decision_model_max_state_tokens: "50000" }),
       vault: null,
@@ -409,6 +491,8 @@ describe("the converse preset", () => {
 
   test("it cannot borrow another family's profile to enforce", () => {
     const cfg = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: ENV,
       config: converseConfig({
         decision_model_uses: "rerank:enforce",
@@ -426,6 +510,8 @@ describe("the converse preset", () => {
 
   test("check lists the adapter and the profile and never the key value", async () => {
     const report = await buildDecisionModelCheck({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       config: converseConfig(),
       vault: null,
       env: ENV,
@@ -443,6 +529,8 @@ describe("the converse preset", () => {
 
   test("check warns that the unpriced converse route is invisible to the daily cost gate", async () => {
     const report = await buildDecisionModelCheck({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       config: converseConfig(),
       vault: null,
       env: ENV,
@@ -452,6 +540,8 @@ describe("the converse preset", () => {
     // An input price alone still leaves the chat route's cost unknown:
     // the warning holds until the output price joins it.
     const inputOnly = await buildDecisionModelCheck({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       config: converseConfig({ decision_model_input_price_usd_per_mtok: "0.05" }),
       vault: null,
       env: ENV,
@@ -459,6 +549,8 @@ describe("the converse preset", () => {
     expect(inputOnly.warnings.join("\n")).toContain("counts none of converse's calls");
     // Priced on both, the warning goes.
     const priced = await buildDecisionModelCheck({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       config: converseConfig({
         decision_model_input_price_usd_per_mtok: "0.05",
         decision_model_output_price_usd_per_mtok: "0.2",
@@ -479,7 +571,13 @@ describe("the converse preset", () => {
           .map(([k, v]) => `${k}: "${v}"`)
           .join("\n") + "\n",
       );
-      const verdict = await probeDecisionModel({ vault: tmp, config: configPath, env: {} });
+      const verdict = await probeDecisionModel({
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        vault: tmp,
+        config: configPath,
+        env: {},
+      });
       expect(verdict.status).toBe("skipped");
       expect(verdict.detail).toContain("O2B_TEST_CONVERSE_KEY");
     } finally {

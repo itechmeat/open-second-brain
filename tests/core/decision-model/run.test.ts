@@ -22,6 +22,8 @@ import {
   activeDecisionConfig,
   FakeDecisionProvider,
 } from "../../helpers/fake-decision-provider.ts";
+import { REPORT_READS } from "../../helpers/report-reads.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -72,7 +74,7 @@ describe("runDecision", () => {
             return build();
           },
           QUESTIONS,
-          { config, provider },
+          { protectToOwner: restrictToOwner, config, provider },
         ),
       ),
     );
@@ -82,10 +84,23 @@ describe("runDecision", () => {
     expect(listDecisionModelCalls(vault)).toHaveLength(0);
   });
 
+  test("a run without owner protection refuses before any request or record", async () => {
+    const vault = tempVault();
+    const provider = new FakeDecisionProvider({ answer: () => 0.8 });
+    const opts = {
+      config: activeDecisionConfig({ vault }),
+      provider,
+    } as unknown as Parameters<typeof runDecision>[3];
+    await expect(runDecision("rerank", build, QUESTIONS, opts)).rejects.toThrow(/owner protection/);
+    expect(provider.requests).toHaveLength(0);
+    expect(listDecisionModelCalls(vault)).toHaveLength(0);
+  });
+
   test("a call writes one record with identifiers and numbers, never text", async () => {
     const vault = tempVault();
     const provider = new FakeDecisionProvider({ answer: () => 0.8 });
     const res = await runDecision("rerank", build, QUESTIONS, {
+      protectToOwner: restrictToOwner,
       config: activeDecisionConfig({ vault }),
       provider,
       recordDetails: () => ({ heuristic_order: ["a.md"] }),
@@ -116,6 +131,7 @@ describe("runDecision", () => {
   test("per-use details cannot overwrite an accounting field", async () => {
     const vault = tempVault();
     await runDecision("rerank", build, QUESTIONS, {
+      protectToOwner: restrictToOwner,
       config: activeDecisionConfig({ vault }),
       provider: new FakeDecisionProvider({ answer: () => 0.8, usage: { costUsd: 0.001 } }),
       recordDetails: () => ({ cost_usd: 0, outcome: "forged" }),
@@ -128,6 +144,7 @@ describe("runDecision", () => {
   test("a provider failure degrades with its reason and is recorded", async () => {
     const vault = tempVault();
     const res = await runDecision("rerank", build, QUESTIONS, {
+      protectToOwner: restrictToOwner,
       config: activeDecisionConfig({ vault }),
       provider: new FakeDecisionProvider({ fail: "http_529" }),
     });
@@ -160,7 +177,11 @@ describe("runDecision", () => {
         return build();
       },
       QUESTIONS,
-      { config: activeDecisionConfig({ vault, dailyCostGateUsd: 0.5 }), provider },
+      {
+        protectToOwner: restrictToOwner,
+        config: activeDecisionConfig({ vault, dailyCostGateUsd: 0.5 }),
+        provider,
+      },
     );
     expect(res).toMatchObject({ status: "degraded", reason: "cost_gate" });
     expect(built).toBe(0);
@@ -181,7 +202,13 @@ describe("runDecision", () => {
       inputPriceUsdPerMtok: 0.042,
     });
     const results = await Promise.all(
-      [0, 1, 2].map(() => runDecision("rerank", build, QUESTIONS, { config, provider })),
+      [0, 1, 2].map(() =>
+        runDecision("rerank", build, QUESTIONS, {
+          protectToOwner: restrictToOwner,
+          config,
+          provider,
+        }),
+      ),
     );
     expect(results.map((r) => r.status).toSorted()).toEqual(["degraded", "degraded", "ok"]);
     expect(provider.requests).toHaveLength(1);
@@ -268,17 +295,20 @@ describe("runDecision", () => {
     rec("shadow");
     rec("enforce");
     rec("shadow", "eval");
-    const rerank = buildDecisionModelReport(vault).uses.find((u) => u.use === "rerank")!;
+    const rerank = buildDecisionModelReport(vault, { reads: REPORT_READS }).uses.find(
+      (u) => u.use === "rerank",
+    )!;
     expect(rerank.calls).toBe(3);
     expect(rerank.cost_usd).toBeCloseTo(0.003, 10);
     expect(rerank.agreement).toEqual({ compared: 1, top1_agreement: 1, top5_overlap: 1 });
-    expect(buildDecisionModelReport(vault, { origin: "eval" }).total).toBe(1);
+    expect(buildDecisionModelReport(vault, { reads: REPORT_READS, origin: "eval" }).total).toBe(1);
   });
 
   test("a budget refusal from the state builder is recorded as budget", async () => {
     const vault = tempVault();
     const provider = new FakeDecisionProvider();
     const res = await runDecision("rerank", () => ({ kind: "budget" as const }), QUESTIONS, {
+      protectToOwner: restrictToOwner,
       config: activeDecisionConfig({ vault }),
       provider,
     });
@@ -288,6 +318,7 @@ describe("runDecision", () => {
 
   test("a failing record write never fails the decision", async () => {
     const res = await runDecision("rerank", build, QUESTIONS, {
+      protectToOwner: restrictToOwner,
       config: activeDecisionConfig({ vault: "/nonexistent/\0bad" }),
       provider: new FakeDecisionProvider({ answer: () => 0.9 }),
     });
@@ -298,6 +329,7 @@ describe("runDecision", () => {
     const scope = createDecisionLatencyScope();
     await scope.run(() =>
       runDecision("rerank", build, QUESTIONS, {
+        protectToOwner: restrictToOwner,
         config: activeDecisionConfig(),
         provider: new FakeDecisionProvider({ latencyMs: 20 }),
       }),
@@ -441,6 +473,7 @@ describe("the minimum request time (requestFloor)", () => {
       },
       QUESTIONS,
       {
+        protectToOwner: restrictToOwner,
         config: activeDecisionConfig({ vault }),
         provider,
         timeoutMs: MIN_REQUEST_MS - 1,
@@ -466,6 +499,7 @@ describe("the minimum request time (requestFloor)", () => {
       },
       QUESTIONS,
       {
+        protectToOwner: restrictToOwner,
         config: activeDecisionConfig({ vault }),
         provider,
         timeoutMs: MIN_REQUEST_MS + PREPARATION_MS - 1,
@@ -488,6 +522,7 @@ describe("the minimum request time (requestFloor)", () => {
       },
     });
     const result = await runDecision("rerank", build, QUESTIONS, {
+      protectToOwner: restrictToOwner,
       config,
       provider,
       timeoutMs: MIN_REQUEST_MS + PREPARATION_MS - 1,
@@ -501,6 +536,7 @@ describe("the minimum request time (requestFloor)", () => {
     const vault = tempVault();
     const provider = new FakeDecisionProvider();
     const result = await runDecision("rerank", build, QUESTIONS, {
+      protectToOwner: restrictToOwner,
       config: activeDecisionConfig({ vault }),
       provider,
       timeoutMs: MIN_REQUEST_MS * 4,

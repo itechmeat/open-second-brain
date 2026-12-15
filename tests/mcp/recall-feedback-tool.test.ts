@@ -19,6 +19,8 @@ import { RETRIEVAL_DEGRADATION } from "../../src/core/search/retrieval-trail.ts"
 import { FAKE_PROVIDER_KEY } from "../helpers/fake-credentials.ts";
 import { startFakeHttp, type FakeHttp } from "../helpers/fake-http.ts";
 import { sqliteVecLoadable } from "../helpers/sqlite-vec.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 let vault: string;
 let configHome: string;
@@ -33,7 +35,15 @@ beforeEach(async () => {
   atomicWriteFileSync(configPath, `vault: ${vault}\n`);
   writeFileSync(join(vault, "note.md"), "# Note\n\nthe quarterly ledger reconciliation runbook\n");
   ctx = { vault, configPath };
-  await indexVault(resolveSearchConfig({ vault, configPath }), {});
+  await indexVault(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath,
+    }),
+    {},
+  );
 });
 
 afterEach(() => {
@@ -97,7 +107,15 @@ describe("brain_recall_feedback discloses a gated re-run", () => {
         "",
       ].join("\n");
     atomicWriteFileSync(configPath, lines(0));
-    await indexVault(resolveSearchConfig({ vault, configPath }), { embeddings: true });
+    await indexVault(
+      resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault,
+        configPath,
+      }),
+      { embeddings: true },
+    );
     atomicWriteFileSync(configPath, lines(1));
   });
 

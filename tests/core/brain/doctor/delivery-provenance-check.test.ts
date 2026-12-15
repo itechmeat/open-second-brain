@@ -13,6 +13,9 @@
  * contract every counting check follows).
  */
 
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -60,6 +63,9 @@ function run(extra: Partial<DoctorCheckContext> = {}): DoctorIssue[] {
   const uncertain: never[] = [];
   deliveryProvenanceCheck.run(
     {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       vault,
       now: NOW,
       config: undefined,

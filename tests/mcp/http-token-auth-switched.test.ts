@@ -19,6 +19,8 @@ import { switchDevice } from "../core/brain/fixtures/memory-twins.ts";
 import { ledgerRows } from "../core/brain/store-only/fixtures.ts";
 import { digestVaultTree } from "../helpers/vault-digest.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { defaultConfigPath } from "../../src/core/config.ts";
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -36,7 +38,7 @@ describe("MCP tokens once switched", () => {
     switchDevice(env);
     const brain = join(env.vault, "Brain");
     const before = digestVaultTree(brain);
-    mintAgentToken(env.vault, "mcp_token_edge", "edge-agent");
+    mintAgentToken(env.vault, "mcp_token_edge", "edge-agent", defaultConfigPath(), restrictToOwner);
     expect(digestVaultTree(brain)).toBe(before);
     const rows = [
       ...ledgerRows(env.storeRoot, "shared", "reliability-audit"),
@@ -55,21 +57,37 @@ describe("MCP tokens once switched", () => {
     const explicit = join(env.parent, "explicit", "config.yaml");
     mkdirSync(dirname(explicit), { recursive: true });
     writeFileSync(explicit, readFileSync(env.configPath, "utf8"));
-    const context = { vault: env.vault, configPath: explicit };
-    const { tokenMaterial } = mintAgentToken(env.vault, "mcp_token_edge", "edge-agent", explicit);
+    const context = { protectToOwner: restrictToOwner, vault: env.vault, configPath: explicit };
+    const { tokenMaterial } = mintAgentToken(
+      env.vault,
+      "mcp_token_edge",
+      "edge-agent",
+      explicit,
+      restrictToOwner,
+    );
     expect(resolveMcpToken(context, tokenMaterial)).toEqual({
       agent: "edge-agent",
       name: "mcp_token_edge",
     });
-    expect(revokeAgentToken(env.vault, "mcp_token_edge", explicit)).toBe(true);
+    expect(revokeAgentToken(env.vault, "mcp_token_edge", explicit, restrictToOwner)).toBe(true);
     expect(resolveMcpToken(context, tokenMaterial)).toBeNull();
   });
 
   test("a token minted on a switched machine authenticates", () => {
     env = makeStoreEnv("o2b-wp2b-token-", { dualWrite: false });
     switchDevice(env);
-    const { tokenMaterial } = mintAgentToken(env.vault, "mcp_token_edge", "edge-agent");
-    const context = { vault: env.vault, configPath: env.configPath };
+    const { tokenMaterial } = mintAgentToken(
+      env.vault,
+      "mcp_token_edge",
+      "edge-agent",
+      defaultConfigPath(),
+      restrictToOwner,
+    );
+    const context = {
+      protectToOwner: restrictToOwner,
+      vault: env.vault,
+      configPath: env.configPath,
+    };
     const identity = authenticateRequest(request(tokenMaterial), {
       apiKey: null,
       resolveToken: (candidate) => resolveMcpToken(context, candidate),
@@ -86,18 +104,39 @@ describe("MCP tokens once switched", () => {
   test("a revocation lands on a switched machine, whatever the per-vault file holds", () => {
     env = makeStoreEnv("o2b-wp2b-token-", { dualWrite: false });
     switchDevice(env);
-    const { tokenMaterial } = mintAgentToken(env.vault, "mcp_token_edge", "edge-agent");
-    const context = { vault: env.vault, configPath: env.configPath };
+    const { tokenMaterial } = mintAgentToken(
+      env.vault,
+      "mcp_token_edge",
+      "edge-agent",
+      defaultConfigPath(),
+      restrictToOwner,
+    );
+    const context = {
+      protectToOwner: restrictToOwner,
+      vault: env.vault,
+      configPath: env.configPath,
+    };
     // Once switched the writers write the device-config copy, and the server reads it.
     expect(existsSync(deviceTokenStorePath(env.configPath))).toBe(true);
     expect(resolveMcpToken(context, tokenMaterial)).toMatchObject({ agent: "edge-agent" });
     // A stale per-vault map that still lists the token does not revive it.
-    mkdirSync(dirname(tokenStorePath(env.vault)), { recursive: true });
-    writeFileSync(tokenStorePath(env.vault), readFileSync(deviceTokenStorePath(env.configPath)));
-    expect(revokeAgentToken(env.vault, "mcp_token_edge")).toBe(true);
+    mkdirSync(dirname(tokenStorePath(env.vault, restrictToOwner)), { recursive: true });
+    writeFileSync(
+      tokenStorePath(env.vault, restrictToOwner),
+      readFileSync(deviceTokenStorePath(env.configPath)),
+    );
+    expect(
+      revokeAgentToken(env.vault, "mcp_token_edge", defaultConfigPath(), restrictToOwner),
+    ).toBe(true);
     expect(resolveMcpToken(context, tokenMaterial)).toBeNull();
     // A token minted after the revocation authenticates.
-    const { tokenMaterial: fresh } = mintAgentToken(env.vault, "mcp_token_new", "new-agent");
+    const { tokenMaterial: fresh } = mintAgentToken(
+      env.vault,
+      "mcp_token_new",
+      "new-agent",
+      defaultConfigPath(),
+      restrictToOwner,
+    );
     expect(resolveMcpToken(context, fresh)).toMatchObject({ agent: "new-agent" });
   });
 });

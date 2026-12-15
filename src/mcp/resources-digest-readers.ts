@@ -29,6 +29,7 @@ import { INTERNAL_ERROR, MCPError } from "./protocol.ts";
 import type { RequestView, ResourceContent, ResourceContext } from "./resources-shared.ts";
 import { MIME_MARKDOWN, deliveryFor, readMarkdown } from "./resources-shared.ts";
 import { withPrivateShown } from "../core/store/caller-reach.ts";
+import { storePagesIn } from "../core/brain/memory-pages.ts";
 
 /**
  * Vault-relative paths of the two generated digest files, the probes the
@@ -129,6 +130,7 @@ export function readDigestLatest(
   view: RequestView,
 ): ResourceContent {
   const rendered = renderDigest(ctx.vault, {
+    storePagesIn,
     format: "markdown",
     ...(view.refs.filtersNothing ? {} : { readable: view.refs.visible }),
     ...(view.refs.withholdsPrivate === true ? { withholdsPrivate: true } : {}),

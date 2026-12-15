@@ -59,6 +59,9 @@ import { moveNeverHeld } from "../../helpers/held-partitions.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -96,6 +99,9 @@ function retire(machine: Machine, device: string): void {
 
 function doctorWarningCodes(vault: string): string[] {
   return runDoctor(vault, {
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    readIndexStamp: attestationIndexStamp,
     configPath: defaultConfigPath(),
     env: process.env,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -121,6 +127,9 @@ describe("removing the legacy tree", () => {
     expect(existsSync(join(a.vault, "Brain"))).toBe(true);
 
     const result = runDoctor(a.vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -145,6 +154,9 @@ describe("removing the legacy tree", () => {
     );
     const pending = (
       runDoctor(a.vault, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -246,6 +258,9 @@ describe("removing the legacy tree", () => {
       '---\nid: pref-stale\nagent: "@stale-agent"\n---\n',
     );
     const result = runDoctor(a.vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -620,6 +635,9 @@ describe("two first machines", () => {
     fleet.syncStore("dev-b", "dev-a");
     a.use();
     const warning = runDoctor(a.vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -629,6 +647,9 @@ describe("two first machines", () => {
     b.use();
     expect(
       runDoctor(b.vault, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -647,6 +668,9 @@ describe("two first machines", () => {
     expect(runMigration(b.vault, FAST).ok).toBe(true);
     expect(
       runDoctor(b.vault, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

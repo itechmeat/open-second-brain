@@ -295,6 +295,8 @@ import {
   type IndexEvidence,
   type IndexRefresh,
 } from "./index-refresh.ts";
+import { type OwnerProtection, requireOwnerProtection } from "../secrets/owner-protection.ts";
+import { type PlatformDirsEnv, requirePlatformDirsEnv } from "../../paths/index.ts";
 
 /**
  * What a lifecycle call did to the vault's inbound references, and on
@@ -485,6 +487,12 @@ export interface NoteLifecycleInput {
    * resolves from the environment alone.
    */
   readonly refreshConfigPath?: string;
+  /**
+   * Owner protection and platform directories for the post-write refresh's
+   * search-config resolution, supplied by host or entry code.
+   */
+  readonly protectToOwner: OwnerProtection;
+  readonly platformDirsEnv: PlatformDirsEnv;
 }
 
 export interface NoteLifecycleResult {
@@ -876,6 +884,12 @@ export async function noteLifecycle(
   // Through the vault adapter (design D14 items 8, 13): a vault is
   // required, and the vault identity guard holds.
   assertNoteVaultForWrite(vault, "the note lifecycle");
+  // The host inputs of the post-write refresh are checked here, before any
+  // move or link rewrite and outside the refresh's own error handling, so a
+  // caller that omits one is refused rather than reported as an unreadable
+  // index after the mutation landed.
+  requireOwnerProtection(input.protectToOwner);
+  requirePlatformDirsEnv(input.platformDirsEnv, "noteLifecycle");
 
   const action = input.action;
   if (
@@ -1050,10 +1064,18 @@ export async function noteLifecycle(
         },
       );
       snapshot = Object.freeze({ runId: gated.snapshot.runId, path: gated.snapshot.path });
-      const index = await readIndexEvidence(vault, true, input.refreshConfigPath);
+      const index = await readIndexEvidence(
+        vault,
+        true,
+        input.refreshConfigPath,
+        input.protectToOwner,
+        input.platformDirsEnv,
+      );
       const claim = await claimPostWriteRefresh(
         vault,
         index,
+        input.protectToOwner,
+        input.platformDirsEnv,
         input.refreshSpawn,
         input.now,
         input.refreshConfigPath,
@@ -1154,7 +1176,13 @@ export async function noteLifecycle(
     },
   });
 
-  const index = await readIndexEvidence(vault, apply, input.refreshConfigPath);
+  const index = await readIndexEvidence(
+    vault,
+    apply,
+    input.refreshConfigPath,
+    input.protectToOwner,
+    input.platformDirsEnv,
+  );
   // The refresh claim trails the evidence read on purpose: the evidence
   // must describe the index as this call left it, and the claim starts a
   // DETACHED run that will not have landed by any instant this call can
@@ -1164,6 +1192,8 @@ export async function noteLifecycle(
     ? await claimPostWriteRefresh(
         vault,
         index,
+        input.protectToOwner,
+        input.platformDirsEnv,
         input.refreshSpawn,
         input.now,
         input.refreshConfigPath,

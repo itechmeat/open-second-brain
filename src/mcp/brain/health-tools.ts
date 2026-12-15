@@ -38,6 +38,10 @@ import { reachView } from "../../core/brain/reach-view.ts";
 import { contextReach, contextVault } from "../tool-contract.ts";
 import { computeTrustVerdict } from "../../core/brain/trust/compute-trust-verdict.ts";
 import { callerEnv } from "../../core/runtime/connection-context.ts";
+import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../core/search/attestation-index-stamp.ts";
+import { storePagesIn } from "../../core/brain/memory-pages.ts";
 
 /**
  * One reported issue, as an MCP caller sees it.
@@ -104,6 +108,9 @@ async function toolBrainDoctor(
       throw new Error("brain_doctor: cannot combine strict (read-only) with repair + apply");
     }
     const outcome = applyRepair(ctx.vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      readIndexStamp: attestationIndexStamp,
       env: callerEnv(),
       dryRun: !apply,
       // t_b6bcd984: `apply: true` IS the machine consent - the explicit
@@ -121,8 +128,12 @@ async function toolBrainDoctor(
       // The index-backed findings (`tier-drift`, `freshen-failing`) join
       // the plan as they join the report below. `tier-drift` is counted
       // over `readable`, so a withheld drifted page adds nothing to it.
-      dbPath: resolveSearchConfig({ vault: ctx.vault, configPath: ctx.configPath ?? undefined })
-        .dbPath,
+      dbPath: resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault: ctx.vault,
+        configPath: ctx.configPath ?? undefined,
+      }).dbPath,
       // The repair branch returns HERE, before the diagnostic streams
       // below are filtered - so until this argument existed a scoped
       // caller both read and REWROTE another owner's preferences
@@ -141,7 +152,15 @@ async function toolBrainDoctor(
     env: callerEnv(),
     strict,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    dbPath: resolveSearchConfig({ vault: vault, configPath: ctx.configPath ?? undefined }).dbPath,
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    readIndexStamp: attestationIndexStamp,
+    dbPath: resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault: vault,
+      configPath: ctx.configPath ?? undefined,
+    }).dbPath,
     // Same reason as the CLI verb: a check that reads a config gate must read
     // the config this server was started against, not whatever default
     // discovery would find.
@@ -202,7 +221,11 @@ async function toolBrainDoctor(
   const aliasVerdicts =
     vault === null
       ? null
-      : await annotateEntityAliasIssues(vault, warnings, { configPath: ctx.configPath });
+      : await annotateEntityAliasIssues(vault, warnings, {
+          configPath: ctx.configPath ?? defaultConfigPath(),
+          protectToOwner: ctx.protectToOwner,
+          platformDirsEnv: processDirsEnv(),
+        });
 
   // Why a reported code carries no `next_command`. Without it the field's
   // absence has two readings - a class no single command resolves, and a
@@ -244,6 +267,7 @@ async function toolBrainDoctor(
         vault === null
           ? []
           : collectMaintenanceActions(vault, {
+              storePagesIn,
               onError: (e) => collectErrors.push(e),
               visible: view.visible,
               withholdsPrivate: view.withholdsPrivate === true,
@@ -327,6 +351,9 @@ async function toolBrainHealth(
     env: callerEnv(),
     ...(readable !== undefined ? { readable } : {}),
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    readIndexStamp: attestationIndexStamp,
   });
   const sh = result.semantic_health;
   // Three of the four finding families name preferences by id, and the
@@ -415,12 +442,17 @@ async function toolBrainStatus(
     reachView(ctx.vault, contextReach(ctx)),
   );
   const snapshot = await buildOperatorSnapshot(ctx.vault, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
     doctorPass: (target, options) =>
       runDoctor(target, {
         configPath: defaultConfigPath(),
         env: callerEnv(),
         ...options,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
       }),
     configPath: ctx.configPath ?? defaultConfigPath(),
     // A cited page the caller may not read at its reach answers as an absent one.

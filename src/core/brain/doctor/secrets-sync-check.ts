@@ -35,7 +35,7 @@ export const SECRETS_SYNC_EXPOSED_CODE = "secrets-sync-exposed";
 export const secretsSyncExposureCheck: DoctorCheck = {
   failSoft: true,
   run(ctx: DoctorCheckContext, out: DoctorFindings): void {
-    const exposure = secretsSyncExposure(ctx.vault);
+    const exposure = secretsSyncExposure(ctx.vault, ctx.protectToOwner);
     if (exposure !== null) {
       out.issues.push({
         severity: "warning",

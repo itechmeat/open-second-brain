@@ -33,6 +33,8 @@ import {
 import { loadReplayBenchFixture, replayToBenchFixture } from "../../../src/core/bench/replay.ts";
 import { benchResultsDir } from "../../../src/core/bench/run-store.ts";
 import { benchSuite } from "../../../src/cli/brain/verbs/bench.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 function sessionTurn(overrides: Partial<ContinuityRecord> & { id: string }): ContinuityRecord {
   return {
@@ -186,7 +188,12 @@ test("a notes-less fixture runs end to end: an empty vault can only miss or abst
       { id: "b", text: "/help", expect: "abstain" },
     ],
   });
-  const report = await runMemoryBench({ fixture: replayToBenchFixture(replay), runsDir });
+  const report = await runMemoryBench({
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+    fixture: replayToBenchFixture(replay),
+    runsDir,
+  });
   expect(report.quality.total).toBe(2);
   // Nothing in the vault, so nothing is injected: the abstain turn costs
   // zero and passes, the inject turn is an honest silent miss, and no
@@ -223,7 +230,12 @@ test("a replayed duplicate of the previous prompt structurally abstains", async 
       },
     ],
   });
-  const report = await runMemoryBench({ fixture, runsDir });
+  const report = await runMemoryBench({
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+    fixture,
+    runsDir,
+  });
   const q = report.questions.find((entry) => entry.id === "turn-dup")!;
   expect(q.pass).toBe(true);
   // An abstention injects nothing, and zero is the honest cost of nothing.
@@ -260,7 +272,12 @@ test("a replayed slash command with a recorded previous prompt structurally abst
       },
     ],
   });
-  const report = await runMemoryBench({ fixture, runsDir });
+  const report = await runMemoryBench({
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+    fixture,
+    runsDir,
+  });
   const q = report.questions.find((entry) => entry.id === "turn-slash")!;
   expect(q.pass).toBe(true);
   expect(q.context_chars).toBe(0);
@@ -276,13 +293,24 @@ test("a replayed slash command with a recorded previous prompt structurally abst
 test("the calibrated gate posts zero false fires; a permissive zero floor false-fires", async () => {
   const fixture = loadReplayBenchFixture(SAMPLE);
   // The shipped calibration (the hook floor, via the calculator).
-  const calibrated = await runMemoryBench({ fixture, runsDir });
+  const calibrated = await runMemoryBench({
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+    fixture,
+    runsDir,
+  });
   expect(calibrated.failure_modes.false_fire_rate).toBe(0);
   expect(calibrated.failure_modes.know_to_ask_failure_rate).toBe(0);
   // The permissive arm: floor 0 admits every measurable weak match, so
   // the weak-match turn becomes a false fire. Separate runs dir: a fresh
   // run, not a resume of the calibrated one.
-  const permissive = await runMemoryBench({ fixture, runsDir: otherRunsDir, recallFloor: 0 });
+  const permissive = await runMemoryBench({
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+    fixture,
+    runsDir: otherRunsDir,
+    recallFloor: 0,
+  });
   expect(permissive.failure_modes.false_fire_rate).toBeGreaterThan(0);
   // Both arms share one denominator (four decisions), the anti-gaming term.
   expect(permissive.failure_modes.know_to_ask_failure_rate).toBe(0);
@@ -290,7 +318,12 @@ test("the calibrated gate posts zero false fires; a permissive zero floor false-
 
 test("per-turn injected_tokens: an abstain injects nothing and costs zero", async () => {
   const fixture = loadReplayBenchFixture(SAMPLE);
-  const calibrated = await runMemoryBench({ fixture, runsDir });
+  const calibrated = await runMemoryBench({
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+    fixture,
+    runsDir,
+  });
   const byId = new Map(calibrated.questions.map((q) => [q.id, q]));
   // A speaking turn reports its real cost.
   expect(byId.get("turn-1")?.injected_tokens ?? 0).toBeGreaterThan(0);
@@ -305,8 +338,19 @@ test("per-turn injected_tokens: an abstain injects nothing and costs zero", asyn
 
 test("checkpoint and resume: a resumed run reports the same persisted decisions", async () => {
   const fixture = loadReplayBenchFixture(SAMPLE);
-  const first = await runMemoryBench({ fixture, runsDir });
-  const resumed = await runMemoryBench({ fixture, runsDir, resume: first.run_id });
+  const first = await runMemoryBench({
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+    fixture,
+    runsDir,
+  });
+  const resumed = await runMemoryBench({
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+    fixture,
+    runsDir,
+    resume: first.run_id,
+  });
   expect(resumed.run_id).toBe(first.run_id);
   expect(resumed.failure_modes).toEqual(first.failure_modes);
   expect(resumed.quality).toEqual(first.quality);

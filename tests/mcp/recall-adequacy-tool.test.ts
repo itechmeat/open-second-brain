@@ -22,6 +22,8 @@ import { resolveSearchConfig } from "../../src/core/search/index.ts";
 import { indexVault } from "../../src/core/search/indexer.ts";
 import { buildToolTable, findTool } from "../../src/mcp/tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 let tmp: string;
 let vault: string;
@@ -44,7 +46,13 @@ afterEach(() => {
  * coverage receipt, which these tests read.
  */
 function ctx(): ServerContext {
-  return { vault, configPath, repoRoot: null, reach: TRANSPORT_REACH.local };
+  return {
+    protectToOwner: restrictToOwner,
+    vault,
+    configPath,
+    repoRoot: null,
+    reach: TRANSPORT_REACH.local,
+  };
 }
 
 function tool(name: string) {
@@ -160,7 +168,14 @@ function writeMd(rel: string, body: string): void {
 }
 
 async function buildIndex(): Promise<void> {
-  await indexVault(resolveSearchConfig({ vault, configPath }));
+  await indexVault(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath,
+    }),
+  );
 }
 
 test("over a keyword-only index a zero-result attempt is a not_found the receipt qualifies", async () => {

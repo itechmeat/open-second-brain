@@ -21,6 +21,8 @@ import {
   writeSessionFocus,
 } from "../../src/core/search/session-focus.ts";
 import { resolveSearchConfig } from "../../src/core/search/index.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 let vault: string;
 const repoRoot = process.cwd();
@@ -84,7 +86,11 @@ test("get_skill serves the real repository skill content", async () => {
 });
 
 test("session lifecycle trio: scoped focus, intention chain, handoff note", () => {
-  const cfg = resolveSearchConfig({ vault });
+  const cfg = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault,
+  });
   writeSessionFocus(cfg, normalizeSessionFocus({ query: "surface suite" }), "e2e-session");
   expect(readActiveSessionFocus(cfg, "e2e-session")?.query).toBe("surface suite");
 

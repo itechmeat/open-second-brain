@@ -28,6 +28,8 @@ import { resolveSearchConfig } from "../../../src/core/search/index.ts";
 import type { ResolvedEmbeddingConfig } from "../../../src/core/search/types.ts";
 import { startFakeHttp, type FakeHttp } from "../../helpers/fake-http.ts";
 import { FAKE_PROVIDER_KEY, fakeCredential } from "../../helpers/fake-credentials.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 // ── fixtures ─────────────────────────────────────────────────────────────────
 
@@ -257,7 +259,12 @@ afterEach(() => {
 
 test("with embedding_batch_tokens absent the resolved embedding config is byte-identical", () => {
   writeFileSync(configPath, `vault: "${vault}"\n`);
-  const semantic = resolveSearchConfig({ vault, configPath }).semantic;
+  const semantic = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault,
+    configPath,
+  }).semantic;
   // Absence is absence: the key is not present at all, so JSON round-trips
   // and key-order-sensitive consumers see exactly the pre-feature object.
   expect("batchTokens" in semantic).toBe(false);
@@ -283,35 +290,82 @@ test("with embedding_batch_tokens absent the resolved embedding config is byte-i
 
 test("embedding_batch_tokens resolves from config and env overrides config", () => {
   writeFileSync(configPath, `vault: "${vault}"\nembedding_batch_tokens: "5000"\n`);
-  expect(resolveSearchConfig({ vault, configPath }).semantic.batchTokens).toBe(5000);
+  expect(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath,
+    }).semantic.batchTokens,
+  ).toBe(5000);
 
   process.env["OPEN_SECOND_BRAIN_EMBEDDING_BATCH_TOKENS"] = "7000";
-  expect(resolveSearchConfig({ vault, configPath }).semantic.batchTokens).toBe(7000);
+  expect(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath,
+    }).semantic.batchTokens,
+  ).toBe(7000);
 });
 
 test("a very large embedding_batch_tokens resolves to the number the operator wrote", () => {
   writeFileSync(configPath, `vault: "${vault}"\nembedding_batch_tokens: "${OVER_INT32_CAP}"\n`);
-  expect(resolveSearchConfig({ vault, configPath }).semantic.batchTokens).toBe(OVER_INT32_CAP);
+  expect(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath,
+    }).semantic.batchTokens,
+  ).toBe(OVER_INT32_CAP);
 });
 
 test("a fractional integer field is refused at config load, whatever its source", () => {
   // The string path already refuses it; a programmatic override must too,
   // or the packer downstream is handed a cap it cannot step by.
   writeFileSync(configPath, `vault: "${vault}"\nembedding_batch_tokens: "2.5"\n`);
-  expect(() => resolveSearchConfig({ vault, configPath })).toThrow(/embedding_batch_tokens/);
+  expect(() =>
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath,
+    }),
+  ).toThrow(/embedding_batch_tokens/);
   writeFileSync(configPath, `vault: "${vault}"\n`);
   expect(() =>
-    resolveSearchConfig({ vault, configPath, overrides: { semantic: { batchTokens: 2.5 } } }),
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath,
+      overrides: { semantic: { batchTokens: 2.5 } },
+    }),
   ).toThrow(/embedding_batch_tokens/);
   expect(() =>
-    resolveSearchConfig({ vault, configPath, overrides: { semantic: { batchSize: 2.5 } } }),
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath,
+      overrides: { semantic: { batchSize: 2.5 } },
+    }),
   ).toThrow(/embedding_batch_size/);
 });
 
 test("embedding_batch_tokens is rejected at zero as a string, like embedding_batch_size", () => {
   for (const key of ["embedding_batch_size", "embedding_batch_tokens"]) {
     writeFileSync(configPath, `vault: "${vault}"\n${key}: "0"\n`);
-    expect(() => resolveSearchConfig({ vault, configPath })).toThrow(key);
+    expect(() =>
+      resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault,
+        configPath,
+      }),
+    ).toThrow(key);
   }
 });
 
@@ -356,13 +410,27 @@ test("a cap that cannot be honoured is refused, never quietly reinterpreted", ()
 test("embedding_batch_tokens is rejected at zero as a programmatic override", () => {
   writeFileSync(configPath, `vault: "${vault}"\n`);
   expect(() =>
-    resolveSearchConfig({ vault, configPath, overrides: { semantic: { batchTokens: 0 } } }),
-  ).toThrow(/embedding_batch_tokens/);
-  expect(() =>
-    resolveSearchConfig({ vault, configPath, overrides: { semantic: { batchTokens: -1 } } }),
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath,
+      overrides: { semantic: { batchTokens: 0 } },
+    }),
   ).toThrow(/embedding_batch_tokens/);
   expect(() =>
     resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath,
+      overrides: { semantic: { batchTokens: -1 } },
+    }),
+  ).toThrow(/embedding_batch_tokens/);
+  expect(() =>
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       vault,
       configPath,
       overrides: { semantic: { batchTokens: Number.NaN } },

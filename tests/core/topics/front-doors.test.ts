@@ -48,6 +48,8 @@ import { initStore } from "../../../src/core/store/store-init.ts";
 import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../../src/mcp/index.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 // The real clock, not a fixed date: the CLI dream verb and the MCP dream
 // tool take no clock and read the real one, and the decide pass asks only
@@ -371,10 +373,17 @@ describe("the dream front doors ask before a live pass", () => {
     process.env["OPEN_SECOND_BRAIN_CONFIG"] = otherConfig;
     delete process.env["OPEN_SECOND_BRAIN_STORE_ROOT"];
     const tasks = buildLaneTasks({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       env: process.env,
       vault,
       configPath,
-      searchConfig: resolveSearchConfig({ vault, configPath }),
+      searchConfig: resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault,
+        configPath,
+      }),
       now: new Date(T0),
       forceCost: false,
       safeguardFor: () => ({
@@ -398,10 +407,17 @@ describe("the dream front doors ask before a live pass", () => {
     const startedAfter: number[] = [];
     const before = server.requests.length;
     const tasks = buildLaneTasks({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       env: process.env,
       vault,
       configPath,
-      searchConfig: resolveSearchConfig({ vault, configPath }),
+      searchConfig: resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault,
+        configPath,
+      }),
       now: new Date(T0),
       forceCost: false,
       safeguardFor: (operation) => {

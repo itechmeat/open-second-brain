@@ -18,6 +18,7 @@ import {
   FakeDecisionProvider,
   type ScriptedAnswer,
 } from "../../helpers/fake-decision-provider.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -98,6 +99,7 @@ describe("decision-model rerank", () => {
       answer: byNote({ 0: 0.1, 1: 0.2, 2: 0.9, 3: 0.5 }),
     });
     const out = await applyCrossEncoderRerank(RESULTS, "q", config("enforce"), {
+      protectToOwner: restrictToOwner,
       decisionProvider: provider,
       resolvePrivateRegions: NO_REGIONS,
       resolveVisibility: PUBLIC,
@@ -124,6 +126,7 @@ describe("decision-model rerank", () => {
       answer: byNote({ 0: 0.1, 1: 0.2, 2: 0.9, 3: 0.5 }),
     });
     const out = await applyCrossEncoderRerank(RESULTS, "q", config("shadow", { vault }), {
+      protectToOwner: restrictToOwner,
       decisionProvider: provider,
       resolvePrivateRegions: NO_REGIONS,
       resolveVisibility: PUBLIC,
@@ -143,6 +146,7 @@ describe("decision-model rerank", () => {
   test("private and unresolvable candidates are never sent and keep their slot", async () => {
     const provider = new FakeDecisionProvider({ answer: byNote({ 0: 0.1, 2: 0.2, 3: 0.9 }) });
     const out = await applyCrossEncoderRerank(RESULTS, "q", config("enforce"), {
+      protectToOwner: restrictToOwner,
       decisionProvider: provider,
       resolvePrivateRegions: NO_REGIONS,
       resolveVisibility: (path) =>
@@ -163,6 +167,7 @@ describe("decision-model rerank", () => {
   test("a private page is not named in the accounting record", async () => {
     const vault = tempVault();
     await applyCrossEncoderRerank(RESULTS, "q", config("shadow", { vault }), {
+      protectToOwner: restrictToOwner,
       decisionProvider: new FakeDecisionProvider({ answer: byNote({ 0: 0.1, 2: 0.2, 3: 0.9 }) }),
       resolvePrivateRegions: NO_REGIONS,
       resolveVisibility: (path) => (path === "note-1.md" ? ["private"] : []),
@@ -180,6 +185,7 @@ describe("decision-model rerank", () => {
   test("without a visibility resolver nothing is sent and the order is unchanged", async () => {
     const provider = new FakeDecisionProvider();
     const out = await applyCrossEncoderRerank(RESULTS, "q", config("enforce"), {
+      protectToOwner: restrictToOwner,
       decisionProvider: provider,
     });
     expect(out).toBe(RESULTS);
@@ -191,6 +197,7 @@ describe("decision-model rerank", () => {
       answer: byNote({ 0: 0.1, 1: { invalid: true }, 2: 0.9, 3: 0.5 }),
     });
     const out = await applyCrossEncoderRerank(RESULTS, "q", config("enforce"), {
+      protectToOwner: restrictToOwner,
       decisionProvider: provider,
       resolvePrivateRegions: NO_REGIONS,
       resolveVisibility: PUBLIC,
@@ -209,6 +216,7 @@ describe("decision-model rerank", () => {
       answer: byNote({ 0: 0.1, 1: 0.2, 2: 0.95, 3: 0.5 }, { 2: 0.85 }),
     });
     const out = await applyCrossEncoderRerank(RESULTS, "q", config("enforce"), {
+      protectToOwner: restrictToOwner,
       decisionProvider: provider,
       resolvePrivateRegions: NO_REGIONS,
       resolveVisibility: PUBLIC,
@@ -228,6 +236,7 @@ describe("decision-model rerank", () => {
       answer: byNote({ 0: 0.1, 1: { invalid: true }, 2: 0.9, 3: 0.5 }, { 1: 0.9 }),
     });
     const out = await applyCrossEncoderRerank(RESULTS, "q", config("enforce"), {
+      protectToOwner: restrictToOwner,
       decisionProvider: provider,
       resolvePrivateRegions: NO_REGIONS,
       resolveVisibility: PUBLIC,
@@ -240,6 +249,7 @@ describe("decision-model rerank", () => {
   test("an enforce record carries a permutation, not the paths", async () => {
     const vault = tempVault();
     await applyCrossEncoderRerank(RESULTS, "q", config("enforce", { vault }), {
+      protectToOwner: restrictToOwner,
       decisionProvider: new FakeDecisionProvider({
         answer: byNote({ 0: 0.1, 1: 0.2, 2: 0.9, 3: 0.5 }),
       }),
@@ -255,6 +265,7 @@ describe("decision-model rerank", () => {
   test("without a private-region resolver nothing is sent", async () => {
     const provider = new FakeDecisionProvider();
     const out = await applyCrossEncoderRerank(RESULTS, "q", config("enforce"), {
+      protectToOwner: restrictToOwner,
       decisionProvider: provider,
       resolveVisibility: PUBLIC,
     });
@@ -266,6 +277,7 @@ describe("decision-model rerank", () => {
     const vault = tempVault();
     const events: unknown[] = [];
     const out = await applyCrossEncoderRerank(RESULTS, "q", config("enforce", { vault }), {
+      protectToOwner: restrictToOwner,
       decisionProvider: new FakeDecisionProvider({ fail: "timeout" }),
       resolvePrivateRegions: NO_REGIONS,
       resolveVisibility: PUBLIC,
@@ -280,6 +292,7 @@ describe("decision-model rerank", () => {
     const off = new FakeDecisionProvider({ answer: byNote({ 0: 0.5 }, {}, 0.7) });
     let extras: unknown;
     await applyCrossEncoderRerank(RESULTS, "q", config("shadow"), {
+      protectToOwner: restrictToOwner,
       decisionProvider: off,
       resolvePrivateRegions: NO_REGIONS,
       resolveVisibility: PUBLIC,
@@ -292,6 +305,7 @@ describe("decision-model rerank", () => {
 
     const on = new FakeDecisionProvider({ answer: byNote({ 0: 0.5 }, {}, 0.7) });
     await applyCrossEncoderRerank(RESULTS, "q", config("shadow", { answerable: "shadow" }), {
+      protectToOwner: restrictToOwner,
       decisionProvider: on,
       resolvePrivateRegions: NO_REGIONS,
       resolveVisibility: PUBLIC,

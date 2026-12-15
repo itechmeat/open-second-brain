@@ -43,6 +43,7 @@ import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { makeStoreEnv } from "../store/fixtures/store-env.ts";
 import { switchDevice } from "./store-only/fixtures.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 
 const NOW = new Date("2026-06-19T12:00:00Z");
 
@@ -606,6 +607,7 @@ test("o2b brain obligation done and brain_obligation show the corrected successo
     expect(viaCli.returncode).toBe(0);
     expect(JSON.parse(viaCli.stdout).obligation.next_due).toBe("2026-06-21");
     const ctx: ServerContext = {
+      protectToOwner: restrictToOwner,
       vault: env.vault,
       configPath: env.configPath,
       repoRoot: null,

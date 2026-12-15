@@ -26,6 +26,8 @@ import {
 import { CliError, parseFlags } from "./argparse.ts";
 import { INSTALL_EXIT } from "./install/install.ts";
 import { cmdInitInteractive } from "./install/init-interactive.ts";
+import { restrictToOwner } from "../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../core/platform-dirs.ts";
 
 /**
  * The dispatcher operations the setup verbs call, handed over by the
@@ -535,7 +537,10 @@ export async function cmdSetup(argv: string[], hive: SetupHive): Promise<number>
   }
 
   if (wrote) {
-    const selftest = await runDoctorSelftest();
+    const selftest = await runDoctorSelftest({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+    });
     const failedStages = selftest.stages
       .filter((stage) => !stage.ok)
       .map((stage) => `${stage.name}: ${stage.message}`);

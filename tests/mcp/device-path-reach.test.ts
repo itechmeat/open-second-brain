@@ -33,6 +33,9 @@ import {
 import { MCPServer } from "../../src/mcp/server.ts";
 import { switchDevice } from "../core/brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../src/core/search/attestation-index-stamp.ts";
 
 let env: StoreEnv | undefined;
 
@@ -54,20 +57,25 @@ function switchedEnv(prefix: string): StoreEnv {
 
 /** One stored attestation and one restored into device-local state. */
 function seedAttestations(e: StoreEnv): void {
-  generateAttestationKeypair(e.vault);
+  generateAttestationKeypair(e.vault, { protectToOwner: restrictToOwner });
   const sign = (now: Date) =>
     signAttestationRecord(
-      buildAttestationRecord(e.vault, collectAttestationManifest(e.vault), {
-        now,
-        deviceId: "dev-a",
-      }),
+      buildAttestationRecord(
+        e.vault,
+        collectAttestationManifest(e.vault, { readIndexStamp: attestationIndexStamp }),
+        {
+          now,
+          deviceId: "dev-a",
+        },
+      ),
       e.vault,
+      { protectToOwner: restrictToOwner },
     );
   const restored = sign(T1);
   const file = join(attestationsDir(e.vault), `${restored.id}.json`);
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, `${JSON.stringify(restored, null, 2)}\n`);
-  writeAttestationRecord(e.vault, sign(T2));
+  writeAttestationRecord(e.vault, sign(T2), { platformDirsEnv: processDirsEnv() });
 }
 
 async function call(

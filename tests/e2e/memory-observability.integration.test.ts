@@ -19,6 +19,8 @@ import { appendContinuityRecord } from "../../src/core/brain/continuity/store.ts
 import { runCli } from "../helpers/run-cli.ts";
 import { RECALL_CHANNEL } from "../../src/core/brain/recall-telemetry.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -49,6 +51,8 @@ test("telemetry -> schema-stamped records -> ATOF/ATIF export -> bench report", 
     "---\nid: pref-e2e\ntopic: e2e\nstatus: confirmed\nprinciple: Keep e2e flows deterministic\ncreated_at: 2026-06-01T10:00:00\n---\n\nKeep e2e flows deterministic\n",
   );
   const report = packContext(vault, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
     maxTokens: 500,
     receipt: { host: "e2e", trigger: "context_pack", sessionId: "e2e-session" },
     telemetry: { host: "e2e", channel: RECALL_CHANNEL.cli, sessionId: "e2e-session" },

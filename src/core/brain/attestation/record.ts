@@ -64,7 +64,7 @@ import { listShards } from "../../store/shard-list.ts";
 import { isStoreOnly } from "../../store/store-only.ts";
 import { partitionDir, storesStateDir } from "../../store/store-paths.ts";
 import { storeWrite } from "../../store/store-write.ts";
-import { processDirsEnv } from "../../platform-dirs.ts";
+import { type PlatformDirsEnv, requirePlatformDirsEnv } from "../../paths/index.ts";
 
 /** The record schema version. Additive fields only, per the schema doctrine. */
 export const ATTESTATION_FILE_SCHEMA_VERSION = "o2b.attestation.v1";
@@ -448,6 +448,11 @@ export interface WriteAttestationRecordResult {
   readonly path: string;
 }
 
+export interface WriteAttestationRecordOptions {
+  /** Platform directories of the host, supplied by host or entry code. */
+  readonly platformDirsEnv: PlatformDirsEnv;
+}
+
 /**
  * Write one attestation as a single atomic JSON file, under the
  * attestations-directory lock.
@@ -469,7 +474,9 @@ export interface WriteAttestationRecordResult {
 export function writeAttestationRecord(
   vault: string,
   record: AttestationRecord,
+  opts: WriteAttestationRecordOptions,
 ): WriteAttestationRecordResult {
+  const platformDirsEnv = requirePlatformDirsEnv(opts?.platformDirsEnv, "writeAttestationRecord");
   const storeOnly = isStoreOnly({ vault });
   // A store-only machine checks the store identity in the store write
   // instead (design D14 item 13).
@@ -483,7 +490,7 @@ export function writeAttestationRecord(
         "attest-<UTC-compact> instant, so it does not name a file inside the attestations directory",
     );
   }
-  if (storeOnly) return writeStoreAttestation(vault, record);
+  if (storeOnly) return writeStoreAttestation(vault, record, platformDirsEnv);
   const dir = attestationsDir(vault);
   const path = join(dir, `${record.id}.json`);
   const lock = acquireLockSync(dir);
@@ -512,8 +519,9 @@ const STORE_ATTESTATION_LOCK = "attestations";
 function writeStoreAttestation(
   vault: string,
   record: AttestationRecord,
+  platformDirsEnv: PlatformDirsEnv,
 ): WriteAttestationRecordResult {
-  return withLocalLock(join(storesStateDir(processDirsEnv()), STORE_ATTESTATION_LOCK), () => {
+  return withLocalLock(join(storesStateDir(platformDirsEnv), STORE_ATTESTATION_LOCK), () => {
     const held = storeAttestationEntries(vault);
     // The duplicate-id check fails closed: an unreadable shard may hold this id.
     const damage = held.find((e) => e.unreadable !== undefined);

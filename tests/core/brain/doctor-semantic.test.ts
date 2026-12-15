@@ -23,6 +23,9 @@ import {
   type BrainSignalSign,
 } from "../../../src/core/brain/types.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 const NOW = new Date("2026-05-27T00:00:00Z");
 let vault: string;
@@ -85,6 +88,9 @@ describe("runDoctor semantic health", () => {
     ]);
 
     const result = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -103,6 +109,9 @@ describe("runDoctor semantic health", () => {
     ]);
 
     const result = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -118,6 +127,9 @@ describe("runDoctor semantic health", () => {
   test("does not throw on a vault and always returns a semantic_health report", () => {
     expect(() =>
       runDoctor(vault, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -126,6 +138,9 @@ describe("runDoctor semantic health", () => {
     ).not.toThrow();
     expect(
       runDoctor(vault, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -150,6 +165,9 @@ describe("runDoctor semantic health", () => {
 
     const standalone = computeSemanticHealth(vault, { now: NOW });
     const viaDoctor = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

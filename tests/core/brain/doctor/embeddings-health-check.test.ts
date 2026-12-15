@@ -38,6 +38,9 @@ import { runDoctor } from "../../../../src/core/brain/doctor.ts";
 import type { DoctorIssue } from "../../../../src/core/brain/types.ts";
 import type { PendingVectorCensus } from "../../../../src/core/search/types.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const NOW = new Date("2026-06-01T00:00:00.000Z");
@@ -103,7 +106,13 @@ function run(
   const issues: DoctorIssue[] = [];
   const uncertain: DoctorUncertainEntry[] = [];
   makeEmbeddingsHealthCheck(probe).run(
-    { vault, now, configPath: configOverride ?? configPath } as unknown as DoctorCheckContext,
+    {
+      vault,
+      now,
+      configPath: configOverride ?? configPath,
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+    } as unknown as DoctorCheckContext,
     { issues, uncertain },
   );
   return { issues, uncertain };
@@ -243,6 +252,8 @@ describe("the probe reads the index the context names", () => {
         vault,
         now: NOW,
         configPath,
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
         dbPath: "/elsewhere/index.db",
       } as unknown as DoctorCheckContext,
       { issues, uncertain },
@@ -291,6 +302,9 @@ describe("no embedding model to compare against is uncertain, never healthy", ()
 describe("the check runs from runDoctor itself", () => {
   test("a semantic-enabled vault with no index reports its unrecorded census", () => {
     const result = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       now: NOW,

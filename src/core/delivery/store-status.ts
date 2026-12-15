@@ -34,6 +34,8 @@ import { cohortStatusHere } from "../store-migration/cohort-here.ts";
 import { relocationSurface } from "../store-migration/move-into-vault.ts";
 import { readTopicPlanOutcome, topicPlanOutcomeAtReach } from "../topics/plan-outcome.ts";
 import { describeViewTarget } from "./store-location.ts";
+import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 
 export type { StoreStatusSource };
 
@@ -41,12 +43,17 @@ function errorOf(err: unknown): { error: string } {
   return { error: err instanceof Error ? err.message : String(err) };
 }
 
-function indexBlock(source: StoreStatusSource): Record<string, unknown> | null {
+function indexBlock(
+  source: StoreStatusSource,
+  opts: StoreStatusOptions,
+): Record<string, unknown> | null {
   if (source.vault === null) return null;
   try {
     const config = resolveSearchConfig({
       vault: source.vault,
       configPath: source.configPath ?? undefined,
+      protectToOwner: opts.protectToOwner,
+      platformDirsEnv: opts.platformDirsEnv,
     });
     const summary = readStoreIndexSummary(config.dbPath);
     return {
@@ -140,7 +147,15 @@ function topicsBlock(source: StoreStatusSource): Record<string, unknown> | null 
 }
 
 /** Build the snake_case `store` status block. */
-export function buildStoreStatusBlock(source: StoreStatusSource): Record<string, unknown> {
+export interface StoreStatusOptions {
+  readonly protectToOwner: OwnerProtection;
+  readonly platformDirsEnv: PlatformDirsEnv;
+}
+
+export function buildStoreStatusBlock(
+  source: StoreStatusSource,
+  opts: StoreStatusOptions,
+): Record<string, unknown> {
   const facts = readStoreStatusFacts(source);
   if (!("location" in facts)) return { error: facts.error };
   const { location } = facts;
@@ -154,7 +169,7 @@ export function buildStoreStatusBlock(source: StoreStatusSource): Record<string,
     view_target: describeViewTarget(facts.source, location.root.path),
     device_id: facts.deviceId,
     dual_write_enabled: isDualWriteEnabled(source.configPath ?? undefined),
-    index: indexBlock(source),
+    index: indexBlock(source, opts),
     migration: migrationBlock(source),
     topics: topicsBlock(source),
     error: location.error,

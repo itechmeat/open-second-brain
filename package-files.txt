@@ -307,6 +307,7 @@ src/cli/coerce.ts
 src/cli/command-manifest.ts
 src/cli/completions.ts
 src/cli/cron-recipe.ts
+src/cli/decision-model-report-reads.ts
 src/cli/decision-model.ts
 src/cli/deps-bootstrap.ts
 src/cli/discipline.ts
@@ -542,6 +543,7 @@ src/core/brain/attention-flows.ts
 src/core/brain/attestation/digest.ts
 src/core/brain/attestation/record.ts
 src/core/brain/attestation/signing.ts
+src/core/brain/attestation/store-facts.ts
 src/core/brain/attestation/verify.ts
 src/core/brain/attributes.ts
 src/core/brain/audit-dirs.ts
@@ -582,6 +584,7 @@ src/core/brain/continuity/promote-host-memory.ts
 src/core/brain/continuity/read-model.ts
 src/core/brain/continuity/redaction.ts
 src/core/brain/continuity/store.ts
+src/core/brain/continuity/telemetry-facts.ts
 src/core/brain/continuity/types.ts
 src/core/brain/continuity/usage-signal.ts
 src/core/brain/count-guard.ts
@@ -889,6 +892,7 @@ src/core/brain/lifecycle/tombstone-read.ts
 src/core/brain/lifecycle/tombstone.ts
 src/core/brain/lifecycle/validity.ts
 src/core/brain/lineage/crutch.ts
+src/core/brain/lineage/git-identity.ts
 src/core/brain/lineage/identity.ts
 src/core/brain/lineage/ledger.ts
 src/core/brain/lineage/resolve.ts
@@ -1123,6 +1127,8 @@ src/core/brain/recall-budget.ts
 src/core/brain/recall-inject-decision.ts
 src/core/brain/recall-inject.ts
 src/core/brain/recall-telemetry.ts
+src/core/brain/receipts/answer-quote-facts.ts
+src/core/brain/receipts/char-budget.ts
 src/core/brain/receipts/compact.ts
 src/core/brain/receipts/scan.ts
 src/core/brain/receipts/types.ts
@@ -1177,12 +1183,15 @@ src/core/brain/scoped-rule-axis.ts
 src/core/brain/scoped-rule-key.ts
 src/core/brain/scoped-rules.ts
 src/core/brain/sdk.ts
+src/core/brain/secrets/attestation-paths.ts
 src/core/brain/secrets/bundle.ts
 src/core/brain/secrets/crypto.ts
 src/core/brain/secrets/device-token-path.ts
 src/core/brain/secrets/envelope.ts
 src/core/brain/secrets/exec.ts
 src/core/brain/secrets/owner-acl.ts
+src/core/brain/secrets/owner-copy.ts
+src/core/brain/secrets/owner-protection.ts
 src/core/brain/secrets/store.ts
 src/core/brain/secrets/sync-exposure.ts
 src/core/brain/secrets/token-store.ts
@@ -1419,6 +1428,7 @@ src/core/doctor-selftest.ts
 src/core/doctor.ts
 src/core/egress/consent-stamp.ts
 src/core/egress/guard.ts
+src/core/egress/http-endpoint.ts
 src/core/egress/literals.ts
 src/core/egress/registry.ts
 src/core/fs-atomic.ts
@@ -1521,7 +1531,9 @@ src/core/paths/config-file.ts
 src/core/paths/config-values.ts
 src/core/paths/context.ts
 src/core/paths/freeze-lane.ts
+src/core/paths/frontmatter-block.ts
 src/core/paths/harness.ts
+src/core/paths/host-memory-facts.ts
 src/core/paths/index.ts
 src/core/paths/module.json
 src/core/paths/note-path.ts
@@ -1649,6 +1661,7 @@ src/core/scope-key.ts
 src/core/search/activation/decay.ts
 src/core/search/activation/store.ts
 src/core/search/activation/types.ts
+src/core/search/attestation-index-stamp.ts
 src/core/search/authored-at.ts
 src/core/search/benchmark.ts
 src/core/search/brain-store/catch-up.ts
@@ -2071,6 +2084,8 @@ src/core/text/nearest-name.ts
 src/core/text/normalize.ts
 src/core/text/scoped-key.ts
 src/core/text/slug.ts
+src/core/text/tag-value.ts
+src/core/text/tags.ts
 src/core/topics/actions.ts
 src/core/topics/candidates.ts
 src/core/topics/constants.ts

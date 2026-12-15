@@ -48,6 +48,9 @@ import {
 } from "../../../src/core/decision-model/record.ts";
 import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";
 import type { PlatformDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { REPORT_READS } from "../../helpers/report-reads.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { recallInjectFilterOutcome } from "../../../src/core/brain/recall-inject.ts";
 
 let tmp: string;
 let vault: string;
@@ -140,6 +143,8 @@ describe("runDecisionModelEval", () => {
   test("a provider that answers by the labeling rule promotes the rerank use", async () => {
     const spec = decisionEvalSpecFor("rerank")!;
     const result = await runDecisionModelEval("rerank", {
+      recallInjectFilterOutcome,
+      protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
     });
@@ -173,6 +178,8 @@ describe("runDecisionModelEval", () => {
 
   test("a provider that ranks the relevant candidate last holds, and the record says so", async () => {
     const result = await runDecisionModelEval("rerank", {
+      recallInjectFilterOutcome,
+      protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: INVERTED }),
     });
@@ -186,6 +193,8 @@ describe("runDecisionModelEval", () => {
 
   test("eval requests carry origin eval, count as spend, and stay out of shadow agreement", async () => {
     await runDecisionModelEval("rerank", {
+      recallInjectFilterOutcome,
+      protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
     });
@@ -198,7 +207,7 @@ describe("runDecisionModelEval", () => {
     expect(todaySpendUsd(vault)).toBeGreaterThan(0);
     // The agreement compares shadow records only; eval records are kept
     // out of it (diagnostics agreementOf skips any record with an origin).
-    const report = buildDecisionModelReport(vault, { use: "rerank" });
+    const report = buildDecisionModelReport(vault, { reads: REPORT_READS, use: "rerank" });
     const rerank = report.uses.find((u) => u.use === "rerank");
     expect(rerank?.agreement).toBeUndefined();
   });
@@ -210,6 +219,8 @@ describe("runDecisionModelEval", () => {
       min_counted: registry.receipt.counted.length + 1,
     };
     const result = await runDecisionModelEval("rerank", {
+      recallInjectFilterOutcome,
+      protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
       spec,
@@ -222,6 +233,8 @@ describe("runDecisionModelEval", () => {
 
   test("degraded requests shrink the counted n instead of counting as misses", async () => {
     const result = await runDecisionModelEval("rerank", {
+      recallInjectFilterOutcome,
+      protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({ fail: "timeout" }),
     });
@@ -238,6 +251,8 @@ describe("runDecisionModelEval", () => {
       answer: (id, req) => (id === "inject_any" ? 0.01 : byLabelRule(id, req)),
     });
     const result = await runDecisionModelEval("recall_inject", {
+      recallInjectFilterOutcome,
+      protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider,
     });
@@ -253,6 +268,8 @@ describe("runDecisionModelEval", () => {
 
   test("an inject_any answer above the abstain floor does not manufacture regret", async () => {
     const result = await runDecisionModelEval("recall_inject", {
+      recallInjectFilterOutcome,
+      protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({
         answer: (id, req) => (id === "inject_any" ? 0.99 : byLabelRule(id, req)),
@@ -264,6 +281,8 @@ describe("runDecisionModelEval", () => {
 
   test("the recall_inject use grades regret against the pinned drop floor", async () => {
     const promoted = await runDecisionModelEval("recall_inject", {
+      recallInjectFilterOutcome,
+      protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
     });
@@ -272,6 +291,8 @@ describe("runDecisionModelEval", () => {
     expect(promoted.counted.error).toBe(0);
     // A useful note rated below the pinned note_min floor is regret.
     const regretful = await runDecisionModelEval("recall_inject", {
+      recallInjectFilterOutcome,
+      protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: INVERTED }),
     });
@@ -284,6 +305,8 @@ describe("runDecisionModelEval", () => {
     // answer either, so the item shrinks n - it must never count as a
     // full-n sample whose verdict equals the input-order baseline.
     const result = await runDecisionModelEval("rerank", {
+      recallInjectFilterOutcome,
+      protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: () => ({ invalid: true }) }),
     });
@@ -296,6 +319,8 @@ describe("runDecisionModelEval", () => {
     // One unusable answer with the rest usable is not degradation: the
     // enforced reorder pins the unanswered candidate at index 0.
     const result = await runDecisionModelEval("rerank", {
+      recallInjectFilterOutcome,
+      protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({
         answer: (id) => (id === "rel_0" ? { invalid: true } : 0.5),
@@ -380,6 +405,8 @@ describe("runDecisionModelEval", () => {
       },
     });
     const result = await runDecisionModelEval("recall_inject", {
+      recallInjectFilterOutcome,
+      protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider,
       spec,
@@ -396,10 +423,14 @@ describe("runDecisionModelEval", () => {
 
   test("a grade record correlates only its own run's calls", async () => {
     await runDecisionModelEval("recall_inject", {
+      recallInjectFilterOutcome,
+      protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
     });
     await runDecisionModelEval("recall_inject", {
+      recallInjectFilterOutcome,
+      protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: INVERTED }),
     });
@@ -418,6 +449,8 @@ describe("runDecisionModelEval", () => {
     // evidence a reviewer could audit the mark against - the run
     // measures, but the gate input is never written.
     const result = await runDecisionModelEval("rerank", {
+      recallInjectFilterOutcome,
+      protectToOwner: restrictToOwner,
       config: evalConfig({ vault: null }),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
       markSource: stateEnv,
@@ -436,6 +469,8 @@ describe("runDecisionModelEval", () => {
     // promote and the spend is real, yet the day's recorded spend has
     // reached the gate, so the mark waits for a run that stays under it.
     const result = await runDecisionModelEval("rerank", {
+      recallInjectFilterOutcome,
+      protectToOwner: restrictToOwner,
       config: evalConfig({ dailyCostGateUsd: 42.5, inputPriceUsdPerMtok: 1 }),
       provider: new FakeDecisionProvider({
         answer: byLabelRule,
@@ -479,6 +514,8 @@ describe("runDecisionModelEval", () => {
     }));
     try {
       const result = await runDecisionModelEval("rerank", {
+        recallInjectFilterOutcome,
+        protectToOwner: restrictToOwner,
         config: evalConfig(),
         provider: new FakeDecisionProvider({ answer: byLabelRule }),
         markSource: stateEnv,
@@ -528,6 +565,8 @@ describe("runDecisionModelEval", () => {
       },
     });
     const result = await runDecisionModelEval("rerank", {
+      recallInjectFilterOutcome,
+      protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider,
       spec,
@@ -545,6 +584,8 @@ describe("runDecisionModelEval", () => {
 
   test("a completed hold retracts the earlier promote's mark", async () => {
     const promoted = await runDecisionModelEval("rerank", {
+      recallInjectFilterOutcome,
+      protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
       markSource: stateEnv,
@@ -555,6 +596,8 @@ describe("runDecisionModelEval", () => {
     // The later hold is a completed measurement that missed its own bar:
     // the earlier mark is withdrawn, not left armed beside it.
     const held = await runDecisionModelEval("rerank", {
+      recallInjectFilterOutcome,
+      protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: INVERTED }),
       markSource: stateEnv,
@@ -569,6 +612,8 @@ describe("runDecisionModelEval", () => {
   test("not enough evidence retracts too, a degraded run included", async () => {
     const promote = () =>
       runDecisionModelEval("rerank", {
+        recallInjectFilterOutcome,
+        protectToOwner: restrictToOwner,
         config: evalConfig(),
         provider: new FakeDecisionProvider({ answer: byLabelRule }),
         markSource: stateEnv,
@@ -588,6 +633,8 @@ describe("runDecisionModelEval", () => {
       },
     });
     const shortRun = await runDecisionModelEval("rerank", {
+      recallInjectFilterOutcome,
+      protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: starved,
       markSource: stateEnv,
@@ -601,6 +648,8 @@ describe("runDecisionModelEval", () => {
     // quality either: the verdict still completes, and the mark goes.
     await promote();
     const degraded = await runDecisionModelEval("rerank", {
+      recallInjectFilterOutcome,
+      protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({ fail: "timeout" }),
       markSource: stateEnv,
@@ -613,6 +662,8 @@ describe("runDecisionModelEval", () => {
 
   test("a refused run retracts nothing", async () => {
     await runDecisionModelEval("rerank", {
+      recallInjectFilterOutcome,
+      protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
       markSource: stateEnv,
@@ -624,6 +675,8 @@ describe("runDecisionModelEval", () => {
     };
     await expect(
       runDecisionModelEval("rerank", {
+        recallInjectFilterOutcome,
+        protectToOwner: restrictToOwner,
         config: evalConfig(),
         provider: new FakeDecisionProvider({ answer: byLabelRule }),
         spec: tampered,
@@ -639,6 +692,8 @@ describe("runDecisionModelEval", () => {
     // mark - which is already shadow anyway (its spec hash no longer
     // matches the drifted spec), so deleting it is neither owed nor done.
     await runDecisionModelEval("rerank", {
+      recallInjectFilterOutcome,
+      protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
       markSource: stateEnv,
@@ -646,6 +701,8 @@ describe("runDecisionModelEval", () => {
     const registry = decisionEvalSpecFor("rerank")!;
     const drifted: DecisionEvalSpec = { ...registry, thresholds: { min_score: 0.5 } };
     const held = await runDecisionModelEval("rerank", {
+      recallInjectFilterOutcome,
+      protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: INVERTED }),
       spec: drifted,
@@ -662,11 +719,15 @@ describe("runDecisionModelEval", () => {
 
   test("a hold with no state root retracts nothing", async () => {
     await runDecisionModelEval("rerank", {
+      recallInjectFilterOutcome,
+      protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
       markSource: stateEnv,
     });
     const held = await runDecisionModelEval("rerank", {
+      recallInjectFilterOutcome,
+      protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: INVERTED }),
       markSource: null,
@@ -679,12 +740,16 @@ describe("runDecisionModelEval", () => {
   test("refuses a use with no preregistered spec and an inactive config", async () => {
     await expect(
       runDecisionModelEval("dedup", {
+        recallInjectFilterOutcome,
+        protectToOwner: restrictToOwner,
         config: evalConfig(),
         provider: new FakeDecisionProvider({ answer: byLabelRule }),
       }),
     ).rejects.toThrow(/no preregistered spec/);
     await expect(
       runDecisionModelEval("rerank", {
+        recallInjectFilterOutcome,
+        protectToOwner: restrictToOwner,
         config: evalConfig({ status: "no_key" }),
         provider: new FakeDecisionProvider({ answer: byLabelRule }),
       }),
@@ -699,7 +764,13 @@ describe("runDecisionModelEval", () => {
     };
     const provider = new FakeDecisionProvider({ answer: byLabelRule });
     await expect(
-      runDecisionModelEval("rerank", { config: evalConfig(), provider, spec: tampered }),
+      runDecisionModelEval("rerank", {
+        recallInjectFilterOutcome,
+        protectToOwner: restrictToOwner,
+        config: evalConfig(),
+        provider,
+        spec: tampered,
+      }),
     ).rejects.toThrow(/preregistration/);
     expect(provider.requests).toHaveLength(0);
     expect(listDecisionModelCalls(vault)).toHaveLength(0);
@@ -742,31 +813,51 @@ describe("scoreRecall's abstain regret rule", () => {
     // inject_any below the pinned any_min abstains the whole brief - but
     // nothing in it is gold-useful, so withholding loses nothing and the
     // item must not count as a failure.
-    const scored = scoreRecall(recallItem([false, false]), recallAnswers([0.01, 0.01], 0.01));
+    const scored = scoreRecall(
+      recallItem([false, false]),
+      recallAnswers([0.01, 0.01], 0.01),
+      recallInjectFilterOutcome,
+    );
     expect(scored).toEqual({ verdict: true, baseline: true, degraded: false });
   });
 
   test("a withheld brief over an item with no useful note is not a regret", () => {
     // The other withholding arm: every helps below the pinned note_min,
     // so enforce drops the whole brief. No gold-useful note is lost.
-    const scored = scoreRecall(recallItem([false, false]), recallAnswers([0.01, 0.01], 0.99));
+    const scored = scoreRecall(
+      recallItem([false, false]),
+      recallAnswers([0.01, 0.01], 0.99),
+      recallInjectFilterOutcome,
+    );
     expect(scored).toEqual({ verdict: true, baseline: true, degraded: false });
   });
 
   test("a kept brief over an item with no useful note is not a regret", () => {
     // Sanity on the same labels: a kept note and no abstain stays a pass.
-    const scored = scoreRecall(recallItem([false, false]), recallAnswers([0.9, 0.01], 0.99));
+    const scored = scoreRecall(
+      recallItem([false, false]),
+      recallAnswers([0.9, 0.01], 0.99),
+      recallInjectFilterOutcome,
+    );
     expect(scored).toEqual({ verdict: true, baseline: true, degraded: false });
   });
 
   test("an abstain over an item with a useful note is still a failure", () => {
     // The useful note would be withheld with the brief: a real regret.
-    const scored = scoreRecall(recallItem([true, false]), recallAnswers([0.99, 0.01], 0.01));
+    const scored = scoreRecall(
+      recallItem([true, false]),
+      recallAnswers([0.99, 0.01], 0.01),
+      recallInjectFilterOutcome,
+    );
     expect(scored).toEqual({ verdict: false, baseline: true, degraded: false });
   });
 
   test("a dropped useful note is still a failure", () => {
-    const scored = scoreRecall(recallItem([true, false]), recallAnswers([0.01, 0.9], 0.99));
+    const scored = scoreRecall(
+      recallItem([true, false]),
+      recallAnswers([0.01, 0.9], 0.99),
+      recallInjectFilterOutcome,
+    );
     expect(scored).toEqual({ verdict: false, baseline: true, degraded: false });
   });
 });
@@ -774,6 +865,8 @@ describe("scoreRecall's abstain regret rule", () => {
 describe("listDecisionModelEvalGrades", () => {
   test("skips a malformed grade record with a named note", async () => {
     await runDecisionModelEval("rerank", {
+      recallInjectFilterOutcome,
+      protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
     });

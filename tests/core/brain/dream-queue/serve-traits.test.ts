@@ -49,6 +49,8 @@ import { readDreamOwner, takeDreamOwner } from "../../../../src/core/brain/dream
 import { openStore } from "../../../../src/core/store/store-open.ts";
 import { openDreamExecutor, type DreamExecutorServer } from "../../../../src/mcp/dream-executor.ts";
 import { closedFixture, type ClosedFixture } from "../../topics/fixtures/closed-fixture.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 
 const SERVED = "fixture-served";
 const BOUND = "fixture-bound";
@@ -275,7 +277,14 @@ describe("serve: called right before an item is handed to an agent (conditions 1
     const owner = readDreamOwner(f.a).owner!;
     const queue = dreamQueueForPass(f.a, owner, { vault: null, writer: "o2b" });
     const env = { XDG_STATE_HOME: process.env["XDG_STATE_HOME"]! };
-    expect(await runAgentExecutor(queue, owner, { env, operations: [SERVED] })).toEqual({
+    expect(
+      await runAgentExecutor(queue, owner, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        env,
+        operations: [SERVED],
+      }),
+    ).toEqual({
       status: "skipped",
       reason: "no-work",
     });
@@ -283,7 +292,14 @@ describe("serve: called right before an item is handed to an agent (conditions 1
     expect([itemOf(b).state, itemOf(b).closed?.note]).toEqual(["closed", "subject gone"]);
     // A servable item is work: past the offer, the run stops only for want of a command.
     silent.delete("a");
-    expect(await runAgentExecutor(queue, owner, { env, operations: [SERVED] })).toEqual({
+    expect(
+      await runAgentExecutor(queue, owner, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        env,
+        operations: [SERVED],
+      }),
+    ).toEqual({
       status: "skipped",
       reason: "no-command",
     });
@@ -307,12 +323,21 @@ describe("deviceBound: another device's item is left to it (conditions 3 and 4)"
     expect(listed.subject).toBe("");
     expect(listed.elsewhere).toBe(true);
     expect(JSON.stringify(status)).not.toContain("their subject");
-    expect(waitingByOperation(status, { configPath: f.configPath, env: {} })).toEqual([]);
+    expect(
+      waitingByOperation(status, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        configPath: f.configPath,
+        env: {},
+      }),
+    ).toEqual([]);
     // The agent executor finds no work in it.
     const owner = readDreamOwner(f.a).owner!;
     const queue = dreamQueueForPass(f.a, owner, { vault: null, writer: "o2b" });
     expect(
       await runAgentExecutor(queue, owner, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         env: { XDG_STATE_HOME: process.env["XDG_STATE_HOME"]! },
         operations: [BOUND],
       }),

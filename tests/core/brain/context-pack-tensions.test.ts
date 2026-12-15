@@ -10,6 +10,8 @@ import {
   resolveTension,
 } from "../../../src/core/brain/tensions.ts";
 import type { NoteContradictionFinding } from "../../../src/core/brain/policy/stance.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 let vault: string;
 
@@ -55,7 +57,11 @@ function finding(): NoteContradictionFinding {
 describe("packContext tension warnings", () => {
   test("a tension-free vault produces no warnings key (byte-identical)", () => {
     writePref("tabs", "always use tabs", "Always use tabs.");
-    const report = packContext(vault, { maxTokens: 1000 });
+    const report = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      maxTokens: 1000,
+    });
     expect(report.warnings).toBeUndefined();
   });
 
@@ -64,7 +70,11 @@ describe("packContext tension warnings", () => {
     writePref("spaces", "never use tabs", "Never use tabs.");
     const { record } = persistTension(vault, finding(), { agent: "tester" });
 
-    const report = packContext(vault, { maxTokens: 1000 });
+    const report = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      maxTokens: 1000,
+    });
     expect(report.warnings).toBeDefined();
     expect(report.warnings!.length).toBeGreaterThanOrEqual(1);
     expect(report.warnings!.some((w) => w.includes(record.id))).toBe(true);
@@ -76,7 +86,11 @@ describe("packContext tension warnings", () => {
     const { record } = persistTension(vault, finding(), { agent: "tester" });
     dismissTension(vault, record.slug, { agent: "tester" });
 
-    const report = packContext(vault, { maxTokens: 1000 });
+    const report = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      maxTokens: 1000,
+    });
     expect(report.warnings).toBeUndefined();
   });
 
@@ -86,7 +100,11 @@ describe("packContext tension warnings", () => {
     const { record } = persistTension(vault, finding(), { agent: "tester" });
     resolveTension(vault, record.slug, { agent: "tester" });
 
-    const report = packContext(vault, { maxTokens: 1000 });
+    const report = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      maxTokens: 1000,
+    });
     expect(report.warnings).toBeUndefined();
   });
 
@@ -95,7 +113,11 @@ describe("packContext tension warnings", () => {
     writePref("spaces", "never use tabs", "Never use tabs.");
     const { record } = persistTension(vault, finding(), { agent: "tester" });
     // confirm keeps it unresolved
-    const cp = packContext(vault, { maxTokens: 1000 });
+    const cp = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      maxTokens: 1000,
+    });
     expect(cp.warnings).toBeDefined();
     expect(record.status).toBe("open");
   });

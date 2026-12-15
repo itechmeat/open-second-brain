@@ -21,6 +21,11 @@ import { listRecallTelemetry } from "../../src/core/brain/recall-telemetry.ts";
 import { readQueryDemand } from "../../src/core/brain/query-demand.ts";
 import { feedbackDir } from "../../src/core/search/feedback.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+
+/** The host inputs entry code supplies: owner protection and the platform directories. */
+const host = () => ({ protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() });
 
 let tmp: string;
 let vault: string;
@@ -118,7 +123,7 @@ test("brain_search is advertised by tools/list", async () => {
 
 test("brain_search happy path returns paths and respects 600-char content cap", async () => {
   writeMd("notes/foo.md", "# Foo\n\n" + "fox ".repeat(400));
-  const cfg = resolveSearchConfig({ vault, configPath });
+  const cfg = resolveSearchConfig({ ...host(), vault, configPath });
   await indexVault(cfg);
 
   const server = makeServer();
@@ -141,7 +146,7 @@ test("brain_search happy path returns paths and respects 600-char content cap", 
 
 test("brain_search can opt in to recall telemetry", async () => {
   writeMd("notes/telemetry.md", "# Telemetry\n\nrecall telemetry records search coverage.");
-  const cfg = resolveSearchConfig({ vault, configPath });
+  const cfg = resolveSearchConfig({ ...host(), vault, configPath });
   await indexVault(cfg);
 
   const server = makeServer();
@@ -172,7 +177,7 @@ test("brain_search can opt in to recall telemetry", async () => {
 
 test("brain_search does not persist demand records without the telemetry opt-in", async () => {
   writeMd("notes/quiet.md", "# Quiet\n\nsilent recall leaves no demand trace.");
-  const cfg = resolveSearchConfig({ vault, configPath });
+  const cfg = resolveSearchConfig({ ...host(), vault, configPath });
   await indexVault(cfg);
 
   const server = makeServer();
@@ -184,7 +189,7 @@ test("brain_search does not persist demand records without the telemetry opt-in"
 test("brain_search accepts structured query_document", async () => {
   writeMd("notes/final.md", "# Final\n\nrelease notes mention recall diagnostics.");
   writeMd("notes/draft.md", "# Draft\n\ndraft release notes mention recall diagnostics.");
-  const cfg = resolveSearchConfig({ vault, configPath });
+  const cfg = resolveSearchConfig({ ...host(), vault, configPath });
   await indexVault(cfg);
 
   const server = makeServer();
@@ -205,7 +210,7 @@ test("brain_search accepts structured query_document", async () => {
 test("brain_search accepts explicit session focus input", async () => {
   writeMd("archive/other.md", "# Other\n\nshared recall topic.");
   writeMd("sessions/focus.md", "# Focus\n\nshared recall topic.");
-  const cfg = resolveSearchConfig({ vault, configPath });
+  const cfg = resolveSearchConfig({ ...host(), vault, configPath });
   await indexVault(cfg);
 
   const server = makeServer();
@@ -224,7 +229,7 @@ test("brain_search accepts explicit session focus input", async () => {
 
 test("brain_recall_gate reports skip reasons without affecting explicit brain_search", async () => {
   writeMd("notes/shell.md", "# Shell\n\ngit status troubleshooting note.");
-  const cfg = resolveSearchConfig({ vault, configPath });
+  const cfg = resolveSearchConfig({ ...host(), vault, configPath });
   await indexVault(cfg);
 
   const server = makeServer();
@@ -249,7 +254,7 @@ test("brain_recall_gate reports skip reasons without affecting explicit brain_se
 
 test("brain_search evidence_pack returns missing terms and why_retrieved", async () => {
   writeMd("notes/foo.md", "# Foo\n\nalpha beta current support.");
-  const cfg = resolveSearchConfig({ vault, configPath });
+  const cfg = resolveSearchConfig({ ...host(), vault, configPath });
   await indexVault(cfg);
 
   const server = makeServer();
@@ -278,7 +283,7 @@ test("brain_search rejects missing query with INVALID_PARAMS", async () => {
 
 test("brain_search rejects path_prefix that escapes vault", async () => {
   writeMd("a.md", "# A");
-  const cfg = resolveSearchConfig({ vault, configPath });
+  const cfg = resolveSearchConfig({ ...host(), vault, configPath });
   await indexVault(cfg);
 
   const server = makeServer();
@@ -305,7 +310,7 @@ test("brain_search self-heals a missing index instead of erroring", async () => 
 
 test("brain_search rejects limit > 50", async () => {
   writeMd("a.md", "# A");
-  const cfg = resolveSearchConfig({ vault, configPath });
+  const cfg = resolveSearchConfig({ ...host(), vault, configPath });
   await indexVault(cfg);
 
   const server = makeServer();
@@ -319,7 +324,7 @@ test("brain_search rejects limit > 50", async () => {
 
 test("second_brain_status includes search block after indexing", async () => {
   writeMd("a.md", "# A\n\nbody");
-  const cfg = resolveSearchConfig({ vault, configPath });
+  const cfg = resolveSearchConfig({ ...host(), vault, configPath });
   await indexVault(cfg);
 
   const server = makeServer();
@@ -353,7 +358,7 @@ test("brain_search surfaces authoredAt when present and omits it otherwise", asy
     "Brain/inbox/sig-plain.md",
     "---\nkind: brain-signal\nsource_type: session\n---\n\n# Turn\n\nchronology alpha token discussed here.",
   );
-  const cfg = resolveSearchConfig({ vault, configPath });
+  const cfg = resolveSearchConfig({ ...host(), vault, configPath });
   await indexVault(cfg);
 
   const server = makeServer();
@@ -383,7 +388,7 @@ test("brain_search counts its query cap in code points, as the advertised maxLen
 test("brain_recall_feedback enforces its advertised query maxLength before recording", async () => {
   const astral = "\u{1F600}";
   writeMd("note.md", "# Note\n\nthe quarterly ledger reconciliation runbook\n");
-  await indexVault(resolveSearchConfig({ vault, configPath }));
+  await indexVault(resolveSearchConfig({ ...host(), vault, configPath }));
   const server = makeServer();
   await initialize(server);
   const feedback = (query: string) =>
@@ -455,7 +460,7 @@ test("brain_search iterative round-trip: plan phase carries the envelope, commit
     process.env["OPEN_SECOND_BRAIN_SEARCH_ITERATIVE"];
   process.env["OPEN_SECOND_BRAIN_SEARCH_ITERATIVE"] = "true";
   seedIterativeVault();
-  const cfg = resolveSearchConfig({ vault, configPath });
+  const cfg = resolveSearchConfig({ ...host(), vault, configPath });
   try {
     await indexVault(cfg);
     const server = makeServer();
@@ -531,7 +536,7 @@ test("a malformed decider payload is a caller error (-32602), never an internal 
     process.env["OPEN_SECOND_BRAIN_SEARCH_ITERATIVE"];
   process.env["OPEN_SECOND_BRAIN_SEARCH_ITERATIVE"] = "true";
   seedIterativeVault();
-  const cfg = resolveSearchConfig({ vault, configPath });
+  const cfg = resolveSearchConfig({ ...host(), vault, configPath });
   try {
     await indexVault(cfg);
     const server = makeServer();
@@ -610,7 +615,7 @@ test("a malformed decider payload is a caller error (-32602), never an internal 
 
 test("brain_search with the knob on but the flag omitted is byte-identical to the knob off", async () => {
   writeMd("notes/plain.md", "# Plain\n\nthe quarterly ledger reconciliation runbook\n");
-  await indexVault(resolveSearchConfig({ vault, configPath }));
+  await indexVault(resolveSearchConfig({ ...host(), vault, configPath }));
   const server = makeServer();
   await initialize(server);
   const query = "quarterly ledger reconciliation";

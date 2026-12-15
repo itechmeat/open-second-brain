@@ -7,6 +7,7 @@
 
 import { computeTokenFootprint } from "../../../core/brain/token-footprint.ts";
 import { brainVerbContext, fail, okJson, parse } from "../helpers.ts";
+import { storePagesIn } from "../../../core/brain/memory-pages.ts";
 
 export async function cmdBrainTokenFootprint(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {
@@ -28,6 +29,7 @@ export async function cmdBrainTokenFootprint(argv: string[]): Promise<number> {
   }
 
   const report = computeTokenFootprint(vault, {
+    storePagesIn,
     ...(warnThreshold !== undefined ? { warnThreshold } : {}),
     envWarnThreshold: process.env["BRAIN_TOKEN_WARN_THRESHOLD"],
   });

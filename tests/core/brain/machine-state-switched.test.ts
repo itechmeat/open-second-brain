@@ -17,6 +17,7 @@ import { resolveSecretReadOnly, setSecret } from "../../../src/core/brain/secret
 import { measureStorageUsage } from "../../../src/core/brain/storage/usage.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { switchDevice } from "./store-only/fixtures.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 
 let env: StoreEnv;
 
@@ -54,16 +55,20 @@ test("a protect manifest write on a switched machine leaves no folder in the vau
 test("secrets a vault kept before its tree left are read from the moved state", () => {
   const fresh = makeStoreEnv("o2b-secrets-moved-");
   try {
-    setSecret(fresh.vault, {
-      name: "api",
-      value: "s3cret",
-      agent: "tester",
-      now: new Date("2026-11-06T12:00:00Z"),
-    });
+    setSecret(
+      fresh.vault,
+      {
+        name: "api",
+        value: "s3cret",
+        agent: "tester",
+        now: new Date("2026-11-06T12:00:00Z"),
+      },
+      restrictToOwner,
+    );
     // The vault loses its legacy tree: its machine state now lives in the
     // device-local state, and the vault copy is left in place.
     rmSync(join(fresh.vault, "Brain"), { recursive: true, force: true });
-    expect(resolveSecretReadOnly(fresh.vault, "api").value).toBe("s3cret");
+    expect(resolveSecretReadOnly(fresh.vault, "api", restrictToOwner).value).toBe("s3cret");
     expect(existsSync(join(fresh.vault, ".open-second-brain", "secrets", "keyfile"))).toBe(true);
   } finally {
     fresh.cleanup();

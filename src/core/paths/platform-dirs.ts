@@ -34,6 +34,31 @@ export interface PlatformDirsEnv {
   readonly env: Readonly<Record<string, string | undefined>>;
 }
 
+/**
+ * Return `source` itself, or refuse by name when a caller omitted it.
+ *
+ * Portable code receives the platform directories as a required input
+ * from host or entry code. Several resolvers default an absent record to
+ * the running process, so an entry point checks the input here, before
+ * any write or effect, rather than letting the default read the host.
+ */
+export function requirePlatformDirsEnv(
+  source: PlatformDirsEnv | undefined,
+  consumer: string,
+): PlatformDirsEnv {
+  if (
+    typeof source !== "object" ||
+    source === null ||
+    typeof source.platform !== "string" ||
+    typeof source.home !== "string" ||
+    typeof source.env !== "object" ||
+    source.env === null
+  ) {
+    throw new TypeError(`${consumer} requires the platform directories from host or entry code`);
+  }
+  return source;
+}
+
 /** The directory name this tool uses under every base directory. */
 export const APP_DIR_NAME = "open-second-brain";
 

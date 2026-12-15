@@ -30,6 +30,8 @@ import {
 } from "../../../src/core/brain/anticipatory-prune.ts";
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";
 import { BRAIN_ANTICIPATORY_REL } from "../../../src/core/brain/path-constants.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 let vault: string;
 let cacheDir: string;
@@ -64,7 +66,12 @@ describe("anticipatory cache pruning", () => {
     const expired = plantEntry("expired", ANTICIPATORY_CACHE_RETENTION_MS + 60_000);
     const fresh = plantEntry("fresh", 5_000);
 
-    const result = refreshAnticipatoryCache(vault, { sessionId: "s-1", now: new Date() });
+    const result = refreshAnticipatoryCache(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      sessionId: "s-1",
+      now: new Date(),
+    });
 
     expect(result.refreshed).toBe(true);
     expect(existsSync(result.path)).toBe(true);
@@ -79,7 +86,12 @@ describe("anticipatory cache pruning", () => {
     // Entry i is i minutes old, all well inside the retention window.
     for (let i = 0; i < total; i++) plantEntry(`e-${String(i).padStart(4, "0")}`, (i + 1) * 60_000);
 
-    const result = refreshAnticipatoryCache(vault, { sessionId: "s-cap", now: new Date() });
+    const result = refreshAnticipatoryCache(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      sessionId: "s-cap",
+      now: new Date(),
+    });
 
     const left = entries();
     expect(left.length).toBe(ANTICIPATORY_CACHE_MAX_ENTRIES);
@@ -92,17 +104,32 @@ describe("anticipatory cache pruning", () => {
   });
 
   test("pruning is rate-limited between writing refreshes", () => {
-    refreshAnticipatoryCache(vault, { sessionId: "s-1", now: new Date() });
+    refreshAnticipatoryCache(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      sessionId: "s-1",
+      now: new Date(),
+    });
     const expired = plantEntry("expired", ANTICIPATORY_CACHE_RETENTION_MS + 60_000);
 
-    refreshAnticipatoryCache(vault, { sessionId: "s-2", now: new Date() });
+    refreshAnticipatoryCache(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      sessionId: "s-2",
+      now: new Date(),
+    });
 
     // Inside the rate-limit window the second write does not scan the directory.
     expect(existsSync(expired)).toBe(true);
     // Once the window has passed, the next writing refresh prunes again.
     const later = new Date(Date.now() + ANTICIPATORY_PRUNE_INTERVAL_MS + 1_000);
     setSystemTime(later);
-    refreshAnticipatoryCache(vault, { sessionId: "s-3", now: later });
+    refreshAnticipatoryCache(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      sessionId: "s-3",
+      now: later,
+    });
     expect(existsSync(expired)).toBe(false);
   });
 

@@ -39,6 +39,9 @@ import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import { setSilenceDays } from "./fixtures/silence.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 // Tests here run full migrations and the doctor, seconds each on a loaded
 // machine; see tests/helpers/cli-timeout.ts.
@@ -88,6 +91,9 @@ describe("a device retired by silence comes back on an old release", () => {
     // dev-c, still on an old release, writes the legacy layout and sync delivers it.
     a.write(OFFLINE_LOG, `${OFFLINE_ROW}\n`);
     const back = runDoctor(a.vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -133,7 +139,11 @@ describe("a device retired by silence comes back on the new release", () => {
     rmSync(join(c.vault, ".open-second-brain"), { recursive: true, force: true });
     fleet!.syncStore("dev-a", "dev-c");
     c.use();
-    await ensureVaultCurrent(c.vault, { background: false });
+    await ensureVaultCurrent(c.vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      background: false,
+    });
     expect(isDeviceSwitched(c.store(), "dev-c")).toBe(false);
     expect(existsSync(join(c.vault, "Brain"))).toBe(false);
     // It still writes the store only, by the no-legacy-tree rule.

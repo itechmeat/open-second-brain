@@ -16,10 +16,13 @@ import type {
 } from "../core/serving/index.ts";
 import {
   ConfigReadError,
+  deviceConfigSecretData,
   discoverConfig,
+  installNamedSecretResolver,
   resolveAgentName,
   resolveMcpRouteMetricsEnabled,
 } from "../core/config.ts";
+import { restrictToOwner } from "../core/runtime/owner-acl.ts";
 import {
   dreamDayCheck,
   dreamDayRecordStamp,
@@ -96,7 +99,7 @@ import { ArtifactStore } from "./artifact-store.ts";
 import { applyPreviewBudget } from "./preview-budget.ts";
 import { pathsForCaller } from "./brain/device-path.ts";
 import { redactErrorForCaller } from "./error-redaction.ts";
-import { resolvedSecretLiterals } from "../core/secret-resolver.ts";
+import { resolveNamedSecret, resolvedSecretLiterals } from "../core/secret-resolver.ts";
 import type { InstallTargetId } from "../core/runtime/host-facts.ts";
 import type { HarnessId } from "../core/brain/scoped-rules.ts";
 import { resolveHarnessScope } from "../core/brain/scope-identity.ts";
@@ -105,6 +108,10 @@ import {
   TRANSPORT_REACH,
   type TransportReach,
 } from "../core/graph/transport-reach.ts";
+
+// Entry code wires the named-secret resolver into the configuration's
+// port before any configuration use or launch resolution on this route.
+installNamedSecretResolver({ resolveNamedSecret });
 
 /** TTL after which a prior process's artifact run directory is pruned. */
 const ARTIFACT_TTL_MS = 24 * 60 * 60 * 1000;
@@ -387,6 +394,7 @@ export class MCPServer {
         return served;
       },
       vaultOrNull: served,
+      protectToOwner: restrictToOwner,
       // The reason the vault is out of reach, for the surfaces that report
       // what they could not read instead of refusing (the operator's rules
       // in `brain_context`).
@@ -1126,7 +1134,12 @@ function redactedErrorMessage(raw: string, vault: string | null, reach: Transpor
   // With no vault there is no vault path to hide and no custody store to
   // read literals from; the home and temp roots are still redacted.
   if (vault === null) return redactErrorForCaller(raw, "", reach, []);
-  return redactErrorForCaller(raw, vault, reach, resolvedSecretLiterals(vault));
+  return redactErrorForCaller(
+    raw,
+    vault,
+    reach,
+    resolvedSecretLiterals(vault, deviceConfigSecretData(), restrictToOwner),
+  );
 }
 
 // Re-exports so callers that previously imported these names from

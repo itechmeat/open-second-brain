@@ -28,6 +28,8 @@ import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/trans
 import { indexVault, resolveSearchConfig } from "../../src/core/search/index.ts";
 import { isPathReadableAtReach } from "../../src/core/search/result-filters.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 /** A word only the source's data carries: a table row or an HTML heading. */
 const ROW_WORD = "zzderivedrowprobezz";
@@ -113,7 +115,15 @@ async function ingestedAtLocalReach(c: Case, reserved = true): Promise<Fixture> 
     },
   )) as Record<string, unknown>;
   const structured = (result["structuredContent"] ?? result) as Record<string, unknown>;
-  await indexVault(resolveSearchConfig({ vault, configPath }), { force: true });
+  await indexVault(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath,
+    }),
+    { force: true },
+  );
   return { vault, configPath, summaryPath: String(structured["summary_path"]) };
 }
 

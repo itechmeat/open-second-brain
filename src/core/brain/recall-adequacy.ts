@@ -18,20 +18,20 @@
  * epistemic-provenance card (which feeds grounded scores into this gate).
  */
 
-export const RECALL_ADEQUACY_LEVELS = ["sufficient", "weak", "insufficient"] as const;
-export type RecallAdequacyLevel = (typeof RECALL_ADEQUACY_LEVELS)[number];
+import {
+  type RecallAdequacyAction,
+  type RecallAdequacyLevel,
+  type RecallAdequacyVerdict,
+} from "./receipts/answer-quote-facts.ts";
 
-/**
- * Whether a value is one of the declared adequacy levels — the guard a
- * persisted verdict must clear before it is trusted, mirroring the sibling
- * `isRecallTelemetryMode`.
- */
-export function isRecallAdequacyLevel(value: unknown): value is RecallAdequacyLevel {
-  return RECALL_ADEQUACY_LEVELS.includes(value as RecallAdequacyLevel);
-}
-
-export const RECALL_ADEQUACY_ACTIONS = ["proceed", "re_recall", "abstain"] as const;
-export type RecallAdequacyAction = (typeof RECALL_ADEQUACY_ACTIONS)[number];
+export {
+  RECALL_ADEQUACY_ACTIONS,
+  RECALL_ADEQUACY_LEVELS,
+  type RecallAdequacyAction,
+  type RecallAdequacyLevel,
+  type RecallAdequacyVerdict,
+  isRecallAdequacyLevel,
+} from "./receipts/answer-quote-facts.ts";
 
 export interface RecallAdequacyThresholds {
   /** Match quality at/above which recall is sufficient. */
@@ -90,25 +90,6 @@ export const DEFAULT_RECALL_ADEQUACY_THRESHOLDS: RecallAdequacyThresholds = Obje
   weak: 0.3,
   minResults: 1,
 });
-
-export interface RecallAdequacyVerdict {
-  readonly level: RecallAdequacyLevel;
-  readonly action: RecallAdequacyAction;
-  /** True when the result should be flagged for review / surfaced to an operator. */
-  readonly escalate: boolean;
-  readonly resultCount: number;
-  /**
-   * Highest usable score, or 0 when there are no usable results.
-   * Descriptive: it reports where the top row sat in its own pool and
-   * decides nothing.
-   */
-  readonly topScore: number;
-  /** Mean of usable scores, or 0 when there are no usable results. */
-  readonly meanScore: number;
-  /** The quantity the level was decided by; see {@link RecallAdequacyInput}. */
-  readonly matchQuality: number;
-  readonly reason: string;
-}
 
 const ACTION_BY_LEVEL: Readonly<Record<RecallAdequacyLevel, RecallAdequacyAction>> = Object.freeze({
   sufficient: "proceed",

@@ -35,6 +35,8 @@ import { indexVault } from "../../../src/core/search/indexer.ts";
 import { resolveSearchConfig } from "../../../src/core/search/index.ts";
 import { writeMd } from "../../helpers/search-fixtures.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 let tmp: string;
 let active: string;
@@ -56,8 +58,22 @@ beforeEach(async () => {
     "Brain/notes/external-note.md",
     "# External\n\nThe griffin also visits the external vault aviary.",
   );
-  await indexVault(resolveSearchConfig({ vault: active, configPath }));
-  await indexVault(resolveSearchConfig({ vault: external, configPath }));
+  await indexVault(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault: active,
+      configPath,
+    }),
+  );
+  await indexVault(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault: external,
+      configPath,
+    }),
+  );
 });
 
 afterEach(() => {
@@ -77,7 +93,12 @@ test("a union across three origins with one unreachable warns by name", async ()
   addRecallSource(configPath, active, "team", external);
   const gone = registerVanishedSource("gone");
 
-  const outcome = await searchAcrossVaults(configPath, active, { query: "griffin", limit: 10 });
+  const outcome = await searchAcrossVaults(configPath, active, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+    query: "griffin",
+    limit: 10,
+  });
 
   // The two origins that could be read still answer.
   expect(new Set(outcome.results.map((r) => r.origin))).toEqual(new Set(["local", "source/team"]));
@@ -133,7 +154,12 @@ test.skipIf(CHMOD_CANNOT_DENY)(
       expect(unknown?.reach).not.toBe(missing?.reach);
       expect(unknown?.reason).toBe(ORIGIN_REACH_REASON.vaultUnreadable);
 
-      const outcome = await searchAcrossVaults(configPath, active, { query: "griffin", limit: 10 });
+      const outcome = await searchAcrossVaults(configPath, active, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        query: "griffin",
+        limit: 10,
+      });
       // Neither origin contributed a result, and neither is reported as a
       // zero contribution: both are named, each with its own reason.
       expect(outcome.warnings.some((w) => w.includes("source/shielded"))).toBe(true);

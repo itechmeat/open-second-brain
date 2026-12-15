@@ -48,6 +48,7 @@ import {
   loadTemporalConfigSafe,
   BRAIN_STORAGE_DEFAULTS,
 } from "../../../src/core/brain/policy.ts";
+import { storePagesIn } from "../../../src/core/brain/memory-pages.ts";
 
 /**
  * Every reader that tolerates an uninitialised vault, paired with the
@@ -441,7 +442,7 @@ describe("call sites: an unreadable config is surfaced, never absorbed", () => {
    * section an operator reads as their most-applied rules.
    */
   test("renderDigest: an uninitialised vault renders on the documented window", () => {
-    const rendered = renderDigest(vault, { format: "json" });
+    const rendered = renderDigest(vault, { storePagesIn, format: "json" });
     const payload = JSON.parse(rendered.content) as {
       most_applied: { window_days: number; limit: number };
     };
@@ -453,7 +454,7 @@ describe("call sites: an unreadable config is surfaced, never absorbed", () => {
     breakConfig();
     let caught: unknown;
     try {
-      renderDigest(vault, { format: "json" });
+      renderDigest(vault, { storePagesIn, format: "json" });
     } catch (err) {
       caught = err;
     }

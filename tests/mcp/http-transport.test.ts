@@ -10,6 +10,8 @@ import { MCPServer } from "../../src/mcp/server.ts";
 import { mintAgentToken } from "../../src/core/brain/secrets/token-store.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
 import { MCP_ASSEMBLY } from "../../src/mcp/server.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { defaultConfigPath } from "../../src/core/config.ts";
 
 interface RawResponse {
   readonly status: number;
@@ -384,7 +386,13 @@ describe("Streamable HTTP MCP transport", () => {
 // the owner-scope suite; this block pins only the transport acceptance.
 describe("HTTP transport with a minted agent token", () => {
   test("a minted token round-trips initialize and tools/list like the shared key", async () => {
-    const { tokenMaterial } = mintAgentToken(vault, "mcp_token_transport", "transport-agent");
+    const { tokenMaterial } = mintAgentToken(
+      vault,
+      "mcp_token_transport",
+      "transport-agent",
+      defaultConfigPath(),
+      restrictToOwner,
+    );
     const handle = await startHttp(MCP_ASSEMBLY, { vault }, { host: "127.0.0.1", port: 0 });
     try {
       const initRes = await post(
@@ -404,7 +412,13 @@ describe("HTTP transport with a minted agent token", () => {
   });
 
   test("a token through x-api-key authenticates; an unknown credential does not", async () => {
-    const { tokenMaterial } = mintAgentToken(vault, "mcp_token_transport", "transport-agent");
+    const { tokenMaterial } = mintAgentToken(
+      vault,
+      "mcp_token_transport",
+      "transport-agent",
+      defaultConfigPath(),
+      restrictToOwner,
+    );
     const handle = await startHttp(
       MCP_ASSEMBLY,
       { vault },

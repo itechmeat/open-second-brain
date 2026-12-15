@@ -22,6 +22,7 @@ import { gitSandbox, type GitSandbox } from "../core/brain/git/fixtures/layouts.
 import { privateBoard } from "../core/board/fixtures/capture.ts";
 import { writeSource } from "../core/board/fixtures/projection.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -57,6 +58,7 @@ type Answer = {
 };
 
 const ctxOf = (e: StoreEnv): ServerContext => ({
+  protectToOwner: restrictToOwner,
   vault: e.vault,
   configPath: e.configPath,
   repoRoot: null,

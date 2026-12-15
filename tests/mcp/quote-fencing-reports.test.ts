@@ -43,6 +43,7 @@ import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/trans
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { UNTRUSTED_SOURCE_TAG } from "../../src/core/brain/untrusted-source.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 const AGENT_LABEL = "stored text: agent-authored (origin_channel=mcp-tool)";
 const LEGACY_LABEL = "stored text: unverified provenance (no derivable stamps)";
@@ -57,7 +58,7 @@ let vault: string;
 let configPath: string;
 
 function ctxFor(reach: TransportReach): ServerContext {
-  return { vault, configPath, repoRoot: null, reach };
+  return { protectToOwner: restrictToOwner, vault, configPath, repoRoot: null, reach };
 }
 
 async function call(

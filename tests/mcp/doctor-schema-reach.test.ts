@@ -21,6 +21,8 @@ import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { resolveSearchConfig } from "../../src/core/search/index.ts";
 import { indexVault } from "../../src/core/search/indexer.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 const PREF = "Brain/preferences/pref-secret.md";
 
@@ -66,7 +68,12 @@ async function fixture(withSecret: boolean): Promise<Fixture> {
   atomicWriteFileSync(configPath, `vault: ${vault}\nagent_name: claude\n`);
   bootstrapBrain(vault, { configPath });
   mkdirSync(join(vault, "Brain/preferences"), { recursive: true });
-  const config = resolveSearchConfig({ vault, configPath });
+  const config = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault,
+    configPath,
+  });
   if (withSecret) writeFileSync(join(vault, PREF), prefBody("pref-secret", "Use spaces.\n"));
   await indexVault(config);
   if (withSecret) {

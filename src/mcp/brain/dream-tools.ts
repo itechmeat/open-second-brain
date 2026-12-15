@@ -48,6 +48,7 @@ import { toolPath } from "./device-path.ts";
 import { OPERATION } from "../../core/brain/safeguard.ts";
 import { readableAtContextReach, readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { callerEnv } from "../../core/runtime/connection-context.ts";
+import { processDirsEnv } from "../../core/platform-dirs.ts";
 
 // ----- brain_dream ---------------------------------------------------------
 
@@ -406,6 +407,8 @@ export async function toolBrainDream(
   // deadline too: its budget is clamped to what is left.
   const deadlineMs = decideBudgetWithin(safeguard.timeoutMs, Date.now() - startedAt);
   const decideOptions: PrepareClosedQuestionsOptions = {
+    protectToOwner: ctx.protectToOwner,
+    platformDirsEnv: processDirsEnv(),
     ...(ctx.configPath ? { configPath: ctx.configPath } : {}),
     ...(nowDate ? { runAt: nowDate } : {}),
     ...(deadlineMs !== undefined ? { deadlineMs } : {}),
@@ -434,6 +437,8 @@ export async function toolBrainDream(
     const outcome = (result: RecordDreamOutcomeOptions["result"]): void => {
       if (dryRun) return;
       recordDreamOutcome(vault, {
+        protectToOwner: ctx.protectToOwner,
+        platformDirsEnv: processDirsEnv(),
         ...(ctx.configPath ? { configPath: ctx.configPath } : {}),
         startedAt: passStartedAt,
         result,

@@ -34,6 +34,8 @@ import { armProcessCeiling, resolveHookCeilingMs } from "./lib/process-ceiling.t
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
 import { resolveHookTarget } from "./lib/hook-vault.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
+import { restrictToOwner } from "../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../src/core/platform-dirs.ts";
 
 /**
  * The vault this run resolved, remembered for the failure path.
@@ -130,7 +132,7 @@ async function main(): Promise<void> {
       // one-parameter function is structurally assignable here, so it
       // compiled while silently ignoring the membership rule - returning
       // the gap-task note itself and making the gate throw on every run.
-      gapScopedRecallRetriever(configPath, vault),
+      gapScopedRecallRetriever(configPath, vault, restrictToOwner, processDirsEnv()),
       { now },
     );
     auditRun(vault, {

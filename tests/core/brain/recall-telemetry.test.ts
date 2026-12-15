@@ -21,6 +21,8 @@ import {
   summarizeRecallTelemetry,
 } from "../../../src/core/brain/recall-telemetry.ts";
 import { CLIP_PROTECTED_PAYLOAD_KEYS } from "../../../src/core/brain/continuity/types.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 let vault: string;
 
@@ -140,10 +142,16 @@ describe("recall telemetry", () => {
       ].join("\n"),
     );
 
-    const plain = packContext(vault, { maxTokens: 1000 });
+    const plain = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      maxTokens: 1000,
+    });
     expect(plain.telemetryId).toBeUndefined();
 
     const instrumented = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       maxTokens: 1000,
       telemetry: {
         host: "unit-test",

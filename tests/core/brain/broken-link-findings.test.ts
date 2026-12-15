@@ -26,6 +26,9 @@ import { writePreference } from "../../../src/core/brain/preference.ts";
 import type { DoctorIssue } from "../../../src/core/brain/types.ts";
 import { resetVaultIdentityPins } from "../../../src/core/brain/vault-identity.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 let tmp: string;
 let vault: string;
@@ -70,6 +73,9 @@ describe("broken-wikilink carries its field and target", () => {
     seedPreference("dead-evidence", { evidenced_by: ["[[sig-does-not-exist]]"] });
 
     const report = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -93,6 +99,9 @@ describe("broken-wikilink carries its field and target", () => {
 
     const hits = findAll(
       runDoctor(vault, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -109,6 +118,9 @@ describe("broken-wikilink carries its field and target", () => {
   test("an issue of another code carries none of the new keys", () => {
     seedPreference("clean", {});
     const report = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -136,6 +148,9 @@ describe("broken-backlinks carries its target and its sources", () => {
 
     const hits = findAll(
       runDoctor(vault, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -159,6 +174,9 @@ describe("broken-backlinks carries its target and its sources", () => {
 
     const hit = findAll(
       runDoctor(vault, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

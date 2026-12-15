@@ -23,6 +23,10 @@ import { buildLabelsReport } from "../../../src/core/decision-model/reports/labe
 import { buildPairVerdictReport } from "../../../src/core/decision-model/reports/pair-verdict.ts";
 import { activeDecisionConfig } from "../../helpers/fake-decision-provider.ts";
 import { FakeChoiceProvider } from "../../helpers/fake-choice-decision.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { REPORT_READS } from "../../helpers/report-reads.ts";
+import { defaultConfigPath } from "../../../src/core/config.ts";
 
 let vault: string;
 beforeEach(() => {
@@ -88,7 +92,7 @@ describe("buildPairVerdictReport", () => {
     );
     resolveTension(vault, resolved, { agent: "t" });
     dismissTension(vault, dismissed, { agent: "t" });
-    const report = buildPairVerdictReport(vault, "tension");
+    const report = buildPairVerdictReport(vault, "tension", {}, REPORT_READS.pair);
     expect(report.pairs).toBe(4);
     const band = (name: string) => report.bands.find((b) => b.band === name)!;
     expect(band("contradicts:high").outcomes.resolved).toBe(1);
@@ -117,7 +121,7 @@ describe("buildPairVerdictReport", () => {
       ],
       { createdAt: "2026-06-02T00:00:00.000Z" },
     );
-    const report = buildPairVerdictReport(vault, "dedup");
+    const report = buildPairVerdictReport(vault, "dedup", {}, REPORT_READS.pair);
     expect(report.pairs).toBe(2);
     expect(report.bands).toEqual([
       {
@@ -158,8 +162,22 @@ describe("buildLabelsReport", () => {
       vault,
       uses: { ...activeDecisionConfig().uses, rerank: "off", labels: "enforce" },
     });
-    await suggestNoteLabels(vault, "notes/a.md", { pack: PACK, config, provider });
-    await suggestNoteLabels(vault, "notes/b.md", { pack: PACK, config, provider });
+    await suggestNoteLabels(vault, "notes/a.md", {
+      configPath: defaultConfigPath(),
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      pack: PACK,
+      config,
+      provider,
+    });
+    await suggestNoteLabels(vault, "notes/b.md", {
+      configPath: defaultConfigPath(),
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      pack: PACK,
+      config,
+      provider,
+    });
     const now = new Date("2026-06-01T00:00:00Z");
     // a: priority accepted, area overridden; b: nothing assigned.
     assignNoteLabel(vault, "notes/a.md", {

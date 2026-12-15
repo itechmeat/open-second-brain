@@ -18,6 +18,18 @@ import { moveToRetired, preferencePresence } from "../../../../src/core/brain/pr
 import { digestVaultTree } from "../../../helpers/vault-digest.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { switchDevice } from "./fixtures.ts";
+import {
+  loadPromotionsManifest,
+  savePromotionsManifest,
+} from "../../../../src/core/brain/host-memory-promotions.ts";
+import { preferencesStoreOnly } from "../../../../src/core/brain/preference-store.ts";
+import { resolvedOwnerFor } from "../../../../src/core/brain/preference.ts";
+import {
+  existingPreferencePageText,
+  writePreferencePageText,
+} from "../../../../src/core/brain/preference-page-write.ts";
+import { takeSnapshot } from "../../../../src/core/brain/snapshot-gate.ts";
+import { resolveAgentName } from "../../../../src/core/config.ts";
 
 let env: StoreEnv | undefined;
 let memDir: string | undefined;
@@ -99,9 +111,35 @@ describe("host memory promotion once switched", () => {
       createdAt: "2026-11-05T10:00:00Z",
     });
     const before = digestVaultTree(join(env.vault, "Brain"));
-    const first = promoteHostMemory({ vault: env.vault, mode: "apply", now: NOW });
+    const first = promoteHostMemory({
+      resolveAgent: () => resolveAgentName(),
+      loadManifest: loadPromotionsManifest,
+      saveManifest: savePromotionsManifest,
+      preferencesStoreOnly,
+      preferencePresence,
+      resolvedOwnerFor,
+      existingPreferencePageText,
+      writePreferencePageText,
+      takeSnapshot,
+      vault: env.vault,
+      mode: "apply",
+      now: NOW,
+    });
     expect(first.applied).toHaveLength(1);
-    const second = promoteHostMemory({ vault: env.vault, mode: "dry-run", now: NOW });
+    const second = promoteHostMemory({
+      resolveAgent: () => resolveAgentName(),
+      loadManifest: loadPromotionsManifest,
+      saveManifest: savePromotionsManifest,
+      preferencesStoreOnly,
+      preferencePresence,
+      resolvedOwnerFor,
+      existingPreferencePageText,
+      writePreferencePageText,
+      takeSnapshot,
+      vault: env.vault,
+      mode: "dry-run",
+      now: NOW,
+    });
     expect(second.plans.map((p) => p.action)).toEqual(["SKIP_UNCHANGED"]);
     expect(digestVaultTree(join(env.vault, "Brain"))).toEqual(before);
   });
@@ -114,14 +152,40 @@ describe("host memory promotion once switched", () => {
       content: "Prefer small commits",
       createdAt: "2026-11-05T10:00:00Z",
     });
-    const first = promoteHostMemory({ vault: env.vault, mode: "apply", now: NOW });
+    const first = promoteHostMemory({
+      resolveAgent: () => resolveAgentName(),
+      loadManifest: loadPromotionsManifest,
+      saveManifest: savePromotionsManifest,
+      preferencesStoreOnly,
+      preferencePresence,
+      resolvedOwnerFor,
+      existingPreferencePageText,
+      writePreferencePageText,
+      takeSnapshot,
+      vault: env.vault,
+      mode: "apply",
+      now: NOW,
+    });
     const slug = first.plans[0]!.prefId.slice("pref-".length);
     moveToRetired(env.vault, preferencePath(env.vault, slug), "stale-no-evidence", {
       now: NOW,
       retired_by: "[[Brain/log/2026-11-06]]",
       authority: "agent",
     });
-    const again = promoteHostMemory({ vault: env.vault, mode: "dry-run", now: NOW });
+    const again = promoteHostMemory({
+      resolveAgent: () => resolveAgentName(),
+      loadManifest: loadPromotionsManifest,
+      saveManifest: savePromotionsManifest,
+      preferencesStoreOnly,
+      preferencePresence,
+      resolvedOwnerFor,
+      existingPreferencePageText,
+      writePreferencePageText,
+      takeSnapshot,
+      vault: env.vault,
+      mode: "dry-run",
+      now: NOW,
+    });
     expect(again.plans).toEqual([]);
     expect(again.skipped.map((s) => s.reason)).toEqual([
       `a retired copy exists (ret-${slug}); restore or delete it first`,

@@ -20,6 +20,7 @@ import { GATE_MODE } from "../../../src/core/integrity/stamp.ts";
 // inert unless this file's failing-scan test turns it on, so the mocks
 // never answer differently for any other test file sharing the process.
 import * as pageDedupModule from "../../../src/core/brain/page-dedup.ts";
+import { storePagesIn } from "../../../src/core/brain/memory-pages.ts";
 
 const realFindDuplicateCandidates = pageDedupModule.findDuplicateCandidates;
 let failDedup = false;
@@ -78,6 +79,7 @@ afterEach(() => {
 describe("brain_digest collect_errors surface (review M10)", () => {
   test("a healthy vault renders no collect_errors row", () => {
     const res = renderDigest(vault, {
+      storePagesIn,
       format: "json",
       since: new Date("2026-05-24T00:00:00Z"),
       until: new Date("2026-05-25T00:00:00Z"),
@@ -90,6 +92,7 @@ describe("brain_digest collect_errors surface (review M10)", () => {
     failDedup = true;
     try {
       const res = renderDigest(vault, {
+        storePagesIn,
         format: "json",
         since: new Date("2026-05-24T00:00:00Z"),
         until: new Date("2026-05-25T00:00:00Z"),
@@ -112,6 +115,7 @@ describe("brain_digest collect_errors surface (review M10)", () => {
     failDedup = true;
     try {
       const res = renderDigest(vault, {
+        storePagesIn,
         format: "json",
         since: new Date("2026-05-24T00:00:00Z"),
         until: new Date("2026-05-25T00:00:00Z"),
@@ -133,6 +137,7 @@ describe("brain_digest collect_errors surface (review M10)", () => {
 describe("brain_digest actions surface", () => {
   test("empty vault renders no Actions section in markdown", () => {
     const res = renderDigest(vault, {
+      storePagesIn,
       format: "markdown",
       since: new Date("2026-05-24T00:00:00Z"),
       until: new Date("2026-05-25T00:00:00Z"),
@@ -142,6 +147,7 @@ describe("brain_digest actions surface", () => {
 
   test("empty vault still carries an empty actions array in JSON", () => {
     const res = renderDigest(vault, {
+      storePagesIn,
       format: "json",
       since: new Date("2026-05-24T00:00:00Z"),
       until: new Date("2026-05-25T00:00:00Z"),
@@ -173,6 +179,7 @@ describe("brain_digest actions surface", () => {
       created_at: "2026-02-01T00:00:00Z",
     });
     const res = renderDigest(vault, {
+      storePagesIn,
       format: "markdown",
       since: new Date("2026-05-24T00:00:00Z"),
       until: new Date("2026-05-25T00:00:00Z"),
@@ -198,6 +205,7 @@ describe("brain_digest actions surface", () => {
       created_at: "2026-02-01T00:00:00Z",
     });
     const json = renderDigest(vault, {
+      storePagesIn,
       format: "json",
       since: new Date("2026-05-24T00:00:00Z"),
       until: new Date("2026-05-25T00:00:00Z"),
@@ -257,6 +265,7 @@ describe("digest actions honor the caller's agent scope", () => {
     setGate(GATE_MODE.fail);
 
     const json = renderDigest(vault, {
+      storePagesIn,
       format: "json",
       since: new Date(OLD),
       until: new Date("2024-01-02T00:00:00Z"),
@@ -275,6 +284,7 @@ describe("digest actions honor the caller's agent scope", () => {
 
     // The markdown renderer draws from the same filtered rows.
     const md = renderDigest(vault, {
+      storePagesIn,
       format: "markdown",
       since: new Date(OLD),
       until: new Date("2024-01-02T00:00:00Z"),
@@ -286,6 +296,7 @@ describe("digest actions honor the caller's agent scope", () => {
 
     // Its own owner still sees the maintenance suggestion.
     const asOwner = renderDigest(vault, {
+      storePagesIn,
       format: "json",
       since: new Date(OLD),
       until: new Date("2024-01-02T00:00:00Z"),
@@ -297,6 +308,7 @@ describe("digest actions honor the caller's agent scope", () => {
   test("a scope requested under off or warn changes no action", () => {
     seedTwoOwnerStalePages();
     const unscoped = renderDigest(vault, {
+      storePagesIn,
       format: "json",
       since: new Date(OLD),
       until: new Date("2024-01-02T00:00:00Z"),
@@ -310,6 +322,7 @@ describe("digest actions honor the caller's agent scope", () => {
     for (const mode of [GATE_MODE.off, GATE_MODE.warn]) {
       setGate(mode);
       const scoped = renderDigest(vault, {
+        storePagesIn,
         format: "json",
         since: new Date(OLD),
         until: new Date("2024-01-02T00:00:00Z"),
@@ -358,6 +371,7 @@ describe("digest actions are visibility-filtered before they are capped", () => 
 
     const scoped = actionsOf(
       renderDigest(vault, {
+        storePagesIn,
         format: "json",
         since: new Date(OLDER),
         until: new Date("2024-01-02T00:00:00Z"),
@@ -372,6 +386,7 @@ describe("digest actions are visibility-filtered before they are capped", () => 
     // pages, so the caller who asked for nothing sees no change.
     const unscoped = actionsOf(
       renderDigest(vault, {
+        storePagesIn,
         format: "json",
         since: new Date(OLDER),
         until: new Date("2024-01-02T00:00:00Z"),
@@ -384,6 +399,7 @@ describe("digest actions are visibility-filtered before they are capped", () => 
     setGate(GATE_MODE.off);
     const off = actionsOf(
       renderDigest(vault, {
+        storePagesIn,
         format: "json",
         since: new Date(OLDER),
         until: new Date("2024-01-02T00:00:00Z"),
@@ -416,6 +432,7 @@ describe("digest actions are visibility-filtered before they are capped", () => 
     });
 
     const scopedJson = renderDigest(vault, {
+      storePagesIn,
       format: "json",
       since: new Date("2025-04-01T00:00:00Z"),
       until: new Date("2025-04-02T00:00:00Z"),
@@ -430,6 +447,7 @@ describe("digest actions are visibility-filtered before they are capped", () => 
     // A caller at full reach still counts both duplicates.
     const unscoped = actionsOf(
       renderDigest(vault, {
+        storePagesIn,
         format: "json",
         since: new Date("2025-04-01T00:00:00Z"),
         until: new Date("2025-04-02T00:00:00Z"),
@@ -522,6 +540,7 @@ describe("digest confidence shifts and contradictions honor the caller's agent s
     setGate(GATE_MODE.fail);
 
     const json = renderDigest(vault, {
+      storePagesIn,
       format: "json",
       since: SINCE,
       until: UNTIL,
@@ -540,6 +559,7 @@ describe("digest confidence shifts and contradictions honor the caller's agent s
 
     // Its own owner still reads both rows.
     const asOwner = renderDigest(vault, {
+      storePagesIn,
       format: "json",
       since: SINCE,
       until: UNTIL,
@@ -553,7 +573,7 @@ describe("digest confidence shifts and contradictions honor the caller's agent s
   test("a scope requested under off or warn changes no shift or contradiction row", () => {
     seedShifts();
     const unscoped = rows(
-      renderDigest(vault, { format: "json", since: SINCE, until: UNTIL }).content,
+      renderDigest(vault, { storePagesIn, format: "json", since: SINCE, until: UNTIL }).content,
     );
     // The fixture really does carry both owners' rows on both lists.
     expect(unscoped.shifts.map((r) => r.id)).toEqual([`pref-${THEIRS}`, `pref-${OURS}`]);
@@ -563,6 +583,7 @@ describe("digest confidence shifts and contradictions honor the caller's agent s
       setGate(mode);
       const scoped = rows(
         renderDigest(vault, {
+          storePagesIn,
           format: "json",
           since: SINCE,
           until: UNTIL,

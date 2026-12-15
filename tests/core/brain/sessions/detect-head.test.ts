@@ -46,6 +46,8 @@ import {
 } from "../../../../src/core/brain/sessions/registry.ts";
 import { SESSION_RUNTIME_ID } from "../../../../src/core/runtime/host-facts.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 
 let tmp: string;
 let sandbox: GitSandbox | undefined;
@@ -247,7 +249,14 @@ describe("the head reaches the consumer", () => {
         transcript_path: transcript,
         interrupted: true,
       },
-      { configPath: defaultConfigPath(), env: process.env, agent: "tester", now: new Date() },
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "tester",
+        now: new Date(),
+      },
     );
     expect(result.transcript_consumed).toBe(true);
   });

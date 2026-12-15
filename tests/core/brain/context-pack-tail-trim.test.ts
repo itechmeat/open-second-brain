@@ -42,6 +42,17 @@ import { packContext } from "../../../src/core/brain/context-pack.ts";
 import { listAttentionFlows } from "../../../src/core/brain/attention-flows.ts";
 import { listContextReceipts } from "../../../src/core/brain/context-receipts.ts";
 import { RECALL_CHANNEL, listRecallTelemetry } from "../../../src/core/brain/recall-telemetry.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+
+/** The host inputs entry code supplies: owner protection and the platform directories. */
+const host = () => ({ protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() });
+
+/** `packContext` with the host inputs supplied. */
+const packWithHost = (
+  vault: string,
+  opts: Omit<Parameters<typeof packContext>[1], "protectToOwner" | "platformDirsEnv">,
+) => packContext(vault, { ...host(), ...opts });
 
 let vault: string;
 
@@ -144,8 +155,8 @@ function writePartialTailVault(): void {
 describe("packContext tailTrim byte identity", () => {
   test("an absent option and an explicit false are byte-identical", () => {
     writeRestatementVault();
-    const absent = packContext(vault, { maxTokens: 10_000, query: QUERY });
-    const off = packContext(vault, { maxTokens: 10_000, query: QUERY, tailTrim: false });
+    const absent = packWithHost(vault, { maxTokens: 10_000, query: QUERY });
+    const off = packWithHost(vault, { maxTokens: 10_000, query: QUERY, tailTrim: false });
     expect(off.tailTrim).toBeUndefined();
     expect(JSON.stringify(off)).toBe(JSON.stringify(absent));
     // Nothing was trimmed: all five pages delivered in recency order.
@@ -161,8 +172,8 @@ describe("packContext tailTrim byte identity", () => {
 
   test("the flag on without a query is byte-identical - there is nothing to score against", () => {
     writeRestatementVault();
-    const baseline = packContext(vault, { maxTokens: 10_000 });
-    const noQuery = packContext(vault, { maxTokens: 10_000, tailTrim: true });
+    const baseline = packWithHost(vault, { maxTokens: 10_000 });
+    const noQuery = packWithHost(vault, { maxTokens: 10_000, tailTrim: true });
     expect(noQuery.tailTrim).toBeUndefined();
     expect(JSON.stringify(noQuery)).toBe(JSON.stringify(baseline));
   });
@@ -173,8 +184,8 @@ describe("packContext tailTrim byte identity", () => {
     // tokenless query could make is the trim - and a query that
     // tokenises to nothing scores every candidate 0, cannot
     // discriminate, and must not run.
-    const baseline = packContext(vault, { maxTokens: 10_000, query: "   ", queryMode: "ranked" });
-    const tokenless = packContext(vault, {
+    const baseline = packWithHost(vault, { maxTokens: 10_000, query: "   ", queryMode: "ranked" });
+    const tokenless = packWithHost(vault, {
       maxTokens: 10_000,
       query: "   ",
       queryMode: "ranked",
@@ -188,7 +199,7 @@ describe("packContext tailTrim byte identity", () => {
 describe("packContext tailTrim trim and keep rules", () => {
   test("substring mode: a tail item that restates every query term is kept whatever its length", () => {
     writePartialTailVault();
-    const r = packContext(vault, { maxTokens: 10_000, query: PARTIAL_QUERY, tailTrim: true });
+    const r = packWithHost(vault, { maxTokens: 10_000, query: PARTIAL_QUERY, tailTrim: true });
     // Head (3) immune: pref-a, pref-b, pref-c. The tail keeps pref-d -
     // coverage 1.0, every query term present even though the body is
     // the longest of the set - at the 0.8 bar, and drops pref-e (3 of
@@ -220,7 +231,7 @@ describe("packContext tailTrim trim and keep rules", () => {
     writePref("pb", { principle: "alpha beta gamma", created_at: "2026-05-03T00:00:00Z" });
     writePref("pc", { principle: "alpha beta gamma", created_at: "2026-05-02T00:00:00Z" });
     writePref("pd", { principle: "alpha beta gamma", created_at: "2026-05-01T00:00:00Z" });
-    const r = packContext(vault, {
+    const r = packWithHost(vault, {
       maxTokens: 10_000,
       query: QUERY,
       queryMode: "ranked",
@@ -252,7 +263,7 @@ describe("packContext tailTrim trim and keep rules", () => {
       created_at: "2026-05-01T00:00:00Z",
       body: "zeta eta theta iota kappa lambda mu nu xi omicron alpha beta gamma delta epsilon",
     });
-    const r = packContext(vault, {
+    const r = packWithHost(vault, {
       maxTokens: 10_000,
       query: QUERY,
       queryMode: "ranked",
@@ -289,7 +300,7 @@ describe("packContext tailTrim trim and keep rules", () => {
       principle: "unrelated words about caching systems",
       created_at: "2026-05-01T00:00:00Z",
     });
-    const r = packContext(vault, {
+    const r = packWithHost(vault, {
       maxTokens: 10_000,
       query: QUERY,
       queryMode: "ranked",
@@ -338,7 +349,7 @@ describe("packContext tailTrim trim and keep rules", () => {
       created_at: "2026-05-01T00:00:00Z",
       body: "zeta eta theta iota kappa lambda mu nu",
     });
-    const r = packContext(vault, {
+    const r = packWithHost(vault, {
       maxTokens: 10_000,
       query: "omega sigma tau",
       queryMode: "ranked",
@@ -361,7 +372,7 @@ describe("packContext tailTrim trim and keep rules", () => {
     writePref("s1", { principle: QUERY, created_at: "2026-05-03T00:00:00Z" });
     writePref("s2", { principle: QUERY, created_at: "2026-05-02T00:00:00Z", body: "zeta" });
     writePref("s3", { principle: QUERY, created_at: "2026-05-01T00:00:00Z", body: "zeta" });
-    const r = packContext(vault, { maxTokens: 10_000, query: QUERY, tailTrim: true });
+    const r = packWithHost(vault, { maxTokens: 10_000, query: QUERY, tailTrim: true });
     expect(r.items.map((i) => i.id)).toEqual(["pref-s1", "pref-s2", "pref-s3"]);
     expect(r.tailTrim).toEqual({ dropped: 0, keptByQueryTerms: 0, rescued: 0, tokensSaved: 0 });
   });
@@ -398,7 +409,7 @@ describe("packContext tailTrim counters under the char ceiling and the freed bud
     });
     // The uncapped pack: p4 dropped whole (freed 2), p5 and p6 kept at
     // the tail - where the char ceiling later cuts from.
-    const uncapped = packContext(vault, {
+    const uncapped = packWithHost(vault, {
       maxTokens: 8,
       query: QUERY,
       queryMode: "ranked",
@@ -424,7 +435,7 @@ describe("packContext tailTrim counters under the char ceiling and the freed bud
     // are cut from the emitted set, and the report must describe what
     // actually shipped - nothing the trim kept by query terms
     // survived.
-    const r = packContext(vault, {
+    const r = packWithHost(vault, {
       maxTokens: 8,
       query: QUERY,
       queryMode: "ranked",
@@ -466,7 +477,7 @@ describe("packContext tailTrim counters under the char ceiling and the freed bud
     });
     writePref("q5", { principle: stem, created_at: "2026-05-02T00:00:00Z", body: "aaa bbb" });
     writePref("q6", { principle: stem, created_at: "2026-05-01T00:00:00Z", body: "aaa bbb" });
-    const probe = packContext(vault, { maxTokens: 10_000, query: stem, tailTrim: false });
+    const probe = packWithHost(vault, { maxTokens: 10_000, query: stem, tailTrim: false });
     const tokens = new Map(probe.items.map((item) => [item.id, item.tokens]));
     const freed = tokens.get("pref-q4")!;
     const candidate = tokens.get("pref-q5")!;
@@ -476,7 +487,7 @@ describe("packContext tailTrim counters under the char ceiling and the freed bud
     const delivered = probe.items.slice(0, 4).reduce((sum, item) => sum + item.tokens, 0);
     const maxTokens = delivered + candidate - 1;
 
-    const r = packContext(vault, { maxTokens, query: stem, tailTrim: true });
+    const r = packWithHost(vault, { maxTokens, query: stem, tailTrim: true });
     expect(r.items.map((i) => i.id)).toEqual(["pref-q1", "pref-q2", "pref-q3", "pref-q5"]);
     expect(r.skipped.map((s) => ({ id: s.id, reason: s.reason }))).toEqual([
       { id: "pref-q6", reason: "over-budget" },
@@ -514,7 +525,7 @@ describe("packContext tailTrim rescue", () => {
     });
     writePref("p5", { principle: stem, created_at: "2026-05-02T00:00:00Z", body: "z1" });
     writePref("p6", { principle: stem, created_at: "2026-05-01T00:00:00Z", body: "z1" });
-    const r = packContext(vault, { maxTokens: 8, query: stem, tailTrim: true });
+    const r = packWithHost(vault, { maxTokens: 8, query: stem, tailTrim: true });
     // p4 dropped whole, p5 and p6 rescued at the tail in priority order.
     expect(r.items.map((i) => i.id)).toEqual([
       "pref-p1",
@@ -547,7 +558,7 @@ describe("packContext tailTrim rescue", () => {
       created_at: "2026-05-01T00:00:00Z",
       body: "z1 z2",
     });
-    const r = packContext(vault, { maxTokens: 8, query: stem, tailTrim: true });
+    const r = packWithHost(vault, { maxTokens: 8, query: stem, tailTrim: true });
     expect(r.items.map((i) => i.id)).toEqual(["pref-p1", "pref-p2", "pref-p3"]);
     // Skips keep walk order (p5 went over-budget first); the trim's
     // whole-item drop appends after.
@@ -566,7 +577,7 @@ describe("packContext tailTrim rescue", () => {
   test("the rescue never touches the synthesized attention item", () => {
     writePartialTailVault();
     listAttentionFlows(vault); // bootstraps the default flow fixtures
-    const r = packContext(vault, {
+    const r = packWithHost(vault, {
       maxTokens: 10_000,
       query: PARTIAL_QUERY,
       tailTrim: true,
@@ -598,7 +609,7 @@ describe("packContext tailTrim rescue", () => {
 describe("packContext tailTrim telemetry and receipts", () => {
   test("the trim counters ride the receipt budget and the telemetry metadata, and the gap surfaces", () => {
     writePartialTailVault();
-    const r = packContext(vault, {
+    const r = packWithHost(vault, {
       maxTokens: 10_000,
       query: PARTIAL_QUERY,
       tailTrim: true,
@@ -625,7 +636,7 @@ describe("packContext tailTrim telemetry and receipts", () => {
 
   test("an untrimmed pack carries no trim counters and no tail_trim gap", () => {
     writeRestatementVault();
-    const r = packContext(vault, {
+    const r = packWithHost(vault, {
       maxTokens: 10_000,
       query: QUERY,
       receipt: { trigger: "context_pack", host: "tail-trim-test" },
@@ -662,7 +673,7 @@ describe("packContext tailTrim scope", () => {
         "zeta",
       ].join("\n"),
     );
-    const r = packContext(vault, {
+    const r = packWithHost(vault, {
       maxTokens: 10_000,
       query: QUERY,
       tailTrim: true,

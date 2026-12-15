@@ -39,6 +39,9 @@ import {
 } from "./lane-private-partition-reach-writes-fixture.ts";
 import { runDoctor } from "../../src/core/brain/doctor.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../src/core/search/attestation-index-stamp.ts";
 
 const lanes: LaneEnv[] = [];
 afterEach(() => {
@@ -144,6 +147,9 @@ describe("a trigger skipped for a private trigger is not counted", () => {
       scanTriggers(e.vault, {
         doctorPass: (target, options) =>
           runDoctor(target, {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
             configPath: defaultConfigPath(),
             env: process.env,
             ...options,

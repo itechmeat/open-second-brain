@@ -58,6 +58,9 @@ import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { DEGRADATION_CODE } from "../../../src/core/integrity/degradation.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 const SKIPPED = DEGRADATION_CODE.vaultWalkEntrySkipped;
 
@@ -99,6 +102,9 @@ function makeUnreadable(path: string): string {
 function uncertain(): ReadonlyArray<DoctorUncertainEntry> {
   return (
     runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -145,6 +151,9 @@ describe("the symlink-escape walk", () => {
     symlinkSync(outside, join(brainDirs(vault).preferences, "escape"));
 
     const result = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -235,6 +244,9 @@ tags: [brain, brain/log]
     );
 
     const result = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -349,6 +361,9 @@ describe("a failure on a parent path component", () => {
       makeUnreadable(vault);
 
       const result = runDoctor(vault, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -372,6 +387,9 @@ describe("a failure on a parent path component", () => {
     mkdirSync(empty, { recursive: true });
 
     const result = runDoctor(empty, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -436,6 +454,9 @@ describe("the doctor never dies on an odd path", () => {
 
     expect(() =>
       runDoctor(vault, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -443,6 +464,9 @@ describe("the doctor never dies on an odd path", () => {
     ).not.toThrow();
     expect(
       runDoctor(vault, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -458,12 +482,18 @@ describe("the doctor never dies on an odd path", () => {
 
       expect(() =>
         runDoctor(vault, {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
           configPath: defaultConfigPath(),
           env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         }),
       ).not.toThrow();
       const result = runDoctor(vault, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -484,6 +514,9 @@ describe("the doctor never dies on an odd path", () => {
 
       expect(() =>
         runDoctor(vault, {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
           configPath: defaultConfigPath(),
           env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -500,6 +533,9 @@ describe("the doctor never dies on an odd path", () => {
 
     expect(() =>
       runDoctor(vault, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

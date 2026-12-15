@@ -38,6 +38,7 @@ import { formatFrontmatter, parseFrontmatterText } from "../../src/core/vault.ts
 import { MCPServer } from "../../src/mcp/server.ts";
 import { switchDevice } from "../core/brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
+import { storePagesIn } from "../../src/core/brain/memory-pages.ts";
 
 const SHARED_TEXT = "a shared note of the surfaces";
 const PRIVATE_TEXT = "a private note that names nothing";
@@ -542,7 +543,7 @@ describe("D2 row 8: the token footprint", () => {
   const FOOTPRINT_TITLE = "Vault exceeds warn threshold";
 
   function logTokens(withholdsPrivate: boolean): number {
-    const report = computeTokenFootprint(env.vault, { withholdsPrivate });
+    const report = computeTokenFootprint(env.vault, { storePagesIn, withholdsPrivate });
     return report.byCategory.find((c) => c.name === "log")?.tokens ?? 0;
   }
 
@@ -562,7 +563,8 @@ describe("D2 row 8: the token footprint", () => {
    * without the private event sits just under the default threshold.
    */
   function fillToThreshold(): void {
-    const total = (): number => computeTokenFootprint(env.vault, { withholdsPrivate: true }).total;
+    const total = (): number =>
+      computeTokenFootprint(env.vault, { storePagesIn, withholdsPrivate: true }).total;
     const target = TOKEN_WARN_THRESHOLD_DEFAULT - 500;
     let now = total();
     while (now < TOKEN_WARN_THRESHOLD_DEFAULT - 1000) {

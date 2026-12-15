@@ -42,6 +42,7 @@ import {
   type ServerContext,
   type ToolDefinition,
 } from "../tool-contract.ts";
+import { processDirsEnv } from "../../core/platform-dirs.ts";
 
 const OPERATIONS = ["status", "take", "release"] as const;
 type DreamOwnerOperation = (typeof OPERATIONS)[number];
@@ -81,13 +82,31 @@ async function toolBrainDreamOwner(
       declared_primary_agent: status.declaredPrimaryAgent,
       summary: describeDreamOwnerStatus(status).join(" "),
       // Below local reach the private partition's work is withheld.
-      queue: ((queue) => queueSummaryJson(queue, waitingByOperation(queue, configOpt)))(
-        queueStatus(vault, { ...configOpt, withholdPrivate: !local }),
+      queue: ((queue) =>
+        queueSummaryJson(
+          queue,
+          waitingByOperation(queue, {
+            ...configOpt,
+            protectToOwner: ctx.protectToOwner,
+            platformDirsEnv: processDirsEnv(),
+          }),
+        ))(
+        queueStatus(vault, {
+          ...configOpt,
+          withholdPrivate: !local,
+          protectToOwner: ctx.protectToOwner,
+          platformDirsEnv: processDirsEnv(),
+        }),
       ),
       replay: replayStatusJson(
         replayStatus(vault, {
           ...configOpt,
-          queue: queueStatus(vault, { ...configOpt, withholdPrivate: !local }),
+          queue: queueStatus(vault, {
+            ...configOpt,
+            withholdPrivate: !local,
+            protectToOwner: ctx.protectToOwner,
+            platformDirsEnv: processDirsEnv(),
+          }),
         }),
       ),
       agent: dreamAgentStatus(ctx.configPath ?? undefined),

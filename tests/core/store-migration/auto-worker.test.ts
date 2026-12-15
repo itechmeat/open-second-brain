@@ -104,6 +104,9 @@ import {
   type MigrationBench,
 } from "./fixtures/migration-env.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 const KILL_CHILD = join(import.meta.dir, "fixtures", "kill-child.ts");
 
@@ -698,7 +701,10 @@ describe("a machine the operator rolled back", () => {
     expect(report.automatic).toBe(false);
     expect(report.nextStart).toContain("does not redo a rollback");
     expect(report.manualCommand).toContain("o2b brain migrate-store");
-    const block = buildStoreStatusBlock({ vault: bench.vault, configPath: null });
+    const block = buildStoreStatusBlock(
+      { vault: bench.vault, configPath: null },
+      { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
+    );
     const automatic = (block["migration"] as { automatic: Record<string, unknown> }).automatic;
     expect(automatic["state"]).toBe("rolled_back");
     expect(String(automatic["next_start"])).toContain("does not redo a rollback");
@@ -710,6 +716,9 @@ describe("a machine the operator rolled back", () => {
     for (const setting of ["true", "false"]) {
       process.env[AUTO_ENV] = setting;
       const result = runDoctor(bench.vault, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -835,6 +844,9 @@ describe("a rollback that failed after it cleared the switch", () => {
     expect(report.manualCommand).toBe(ROLLBACK_COMMAND);
     expect(report.message).toContain("a rollback of this vault began and did not finish");
     const result = runDoctor(bench.vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -943,6 +955,9 @@ describe("a rollback that failed before it cleared the switch", () => {
     forgetMachineStateCache();
     expect(autoMigrationReport({ vault: bench.vault }).message).toContain(STAY_ON_STORE);
     const doctorBefore = runDoctor(bench.vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -953,7 +968,14 @@ describe("a rollback that failed before it cleared the switch", () => {
     ).toEqual(expect.arrayContaining([expect.stringContaining(STAY_ON_STORE)]));
     // The session notice says nothing of a failure on a switched machine
     // (its wording for this answer is the answer table's row).
-    expect(renderRuntimeNotices(collectRuntimeNotices(bench.vault))).not.toContain("rollback");
+    expect(
+      renderRuntimeNotices(
+        collectRuntimeNotices(bench.vault, {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+        }),
+      ),
+    ).not.toContain("rollback");
 
     // The operator stays on the store with the plain command.
     const manual = await runCli(["brain", "migrate-store", "--vault", bench.vault], {
@@ -970,6 +992,9 @@ describe("a rollback that failed before it cleared the switch", () => {
     expect(report.state).toBe(AUTO_MIGRATION_STATE.done);
     expect(JSON.stringify(report)).not.toContain("rollback");
     const doctor = runDoctor(bench.vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -979,7 +1004,14 @@ describe("a rollback that failed before it cleared the switch", () => {
       (f) => f.code === MIGRATION_AVAILABLE_CODE || f.message.includes("rollback"),
     );
     expect(said).toEqual([]);
-    expect(renderRuntimeNotices(collectRuntimeNotices(bench.vault))).not.toContain("rollback");
+    expect(
+      renderRuntimeNotices(
+        collectRuntimeNotices(bench.vault, {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+        }),
+      ),
+    ).not.toContain("rollback");
     const update = updateStoreMigration(bench.vault, { skip: false, dryRun: true });
     expect(update.outcome).toBe(UPDATE_STORE_MIGRATION.notNeeded);
     expect(planAutoMigrationStart(bench.vault, undefined, new Date(), true)).toBeNull();

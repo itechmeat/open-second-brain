@@ -19,6 +19,8 @@ import { acquireDirLock, STORE_LOCK_STALE_MS } from "../../../src/core/store/loc
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { switchDevice } from "./store-only/fixtures.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 let env: StoreEnv | undefined;
 const undo: Array<() => void> = [];
@@ -57,6 +59,8 @@ describe("a refused signal write during the session capture", () => {
           "see https://example.com/some/page\n@o2b feedback positive topic=held principle=refused-marker-write",
       },
       {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: "tester",

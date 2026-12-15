@@ -17,6 +17,8 @@ import { readStreamRecords } from "../../../../src/core/store/read/stream-read.t
 import { storesStateDir } from "../../../../src/core/store/store-paths.ts";
 import { runCli } from "../../../helpers/run-cli.ts";
 import { agentFixture, type AgentFixture } from "./fixture.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 
 let x: AgentFixture;
 
@@ -58,6 +60,8 @@ describe("checkDreamAgent", () => {
     // The worker uses the verified command; a changed one is unverified again.
     x.text("a");
     const ran = await runAgentExecutor(x.f.queue, x.owner(), {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       configPath: x.f.configPath,
       env: x.env(command, { OPEN_SECOND_BRAIN_DREAM_AGENT_BUDGET_MS: "30000" }),
     });
@@ -66,6 +70,8 @@ describe("checkDreamAgent", () => {
     const changed = x.command("check-changed");
     expect(dreamAgentVerification(changed)).toBeNull();
     const refused = await runAgentExecutor(x.f.queue, x.owner(), {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       configPath: x.f.configPath,
       env: x.env(changed),
     });

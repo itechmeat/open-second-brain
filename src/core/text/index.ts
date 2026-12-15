@@ -13,3 +13,5 @@ export {
   titleKeySlug,
   titleSlug,
 } from "./slug.ts";
+export { TAG_RE, extractTagValues, isObsidianTagValue, stripCode } from "./tags.ts";
+export { TAG_VALUE_RULE_TEXT, TagSyntaxError, requireObsidianTagValue } from "./tag-value.ts";

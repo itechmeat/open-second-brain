@@ -15,6 +15,9 @@ import { join } from "node:path";
 
 import { runDoctor } from "../../../src/core/brain/doctor.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 let vault: string;
 
@@ -29,6 +32,9 @@ afterEach(() => {
 describe("runDoctor on a root with no Brain layer", () => {
   test("names the condition instead of reporting clean", () => {
     const result = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -43,6 +49,9 @@ describe("runDoctor on a root with no Brain layer", () => {
   test("still never throws", () => {
     expect(() =>
       runDoctor(vault, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -55,6 +64,9 @@ describe("runDoctor on a root with no Brain layer", () => {
     mkdirSync(join(vault, "Brain", "inbox"), { recursive: true });
     mkdirSync(join(vault, "Brain", "retired"), { recursive: true });
     const result = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

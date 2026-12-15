@@ -27,6 +27,8 @@ import { listDecisionModelCalls } from "../../../src/core/decision-model/record.
 import { runDecision } from "../../../src/core/decision-model/run.ts";
 import { FAKE_DECISION_KEY } from "../../helpers/fake-credentials.ts";
 import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 const ALL_ENFORCE = DECISION_MODEL_USES.map((use) => `${use}:enforce`).join(",");
 const KEY_VAR = "O2B_TEST_PROFILES_ALL_USES_KEY";
@@ -73,6 +75,8 @@ describe("enforce on an untuned threshold profile runs as shadow for every use",
   for (const profile of Object.keys(PROFILES)) {
     test(profile, async () => {
       const cfg = resolveDecisionModelConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
         env: ENV,
         config: config(profile),
         vault,
@@ -97,7 +101,7 @@ describe("enforce on an untuned threshold profile runs as shadow for every use",
             context: null,
           }),
           () => ({ q_0: { type: "noul", instructions: "Is it?" } }),
-          { config: cfg, provider: new FakeDecisionProvider() },
+          { protectToOwner: restrictToOwner, config: cfg, provider: new FakeDecisionProvider() },
         );
         expect(`${use}: ${result.status}`).toBe(`${use}: ok`);
         expect(result.status === "ok" ? `${use}: ${result.mode}` : "").toBe(
@@ -116,7 +120,13 @@ describe("enforce on an untuned threshold profile runs as shadow for every use",
   }
 
   test("check lists every use and names each shadow-only one", async () => {
-    const report = await buildDecisionModelCheck({ config: config("laya"), vault, env: ENV });
+    const report = await buildDecisionModelCheck({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      config: config("laya"),
+      vault,
+      env: ENV,
+    });
     expect(report.shadow_only_uses).toEqual(HELD);
     const text = renderDecisionModelCheck(report);
     const usesLine = text.split("\n").find((line) => line.startsWith("  uses: ")) ?? "";

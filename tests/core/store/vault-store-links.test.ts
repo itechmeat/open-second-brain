@@ -42,6 +42,9 @@ import {
   type OldDefaultMachine,
 } from "./fixtures/old-default-store.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -132,10 +135,16 @@ describe("the vault's store folder", () => {
     expect(a.root()).toBe(a.vaultStore);
     const shared = join(a.vaultStore, "shared");
     moveBehindLink(shared, join(a.home, "elsewhere"));
-    const status = buildStoreStatusBlock({ vault: a.vault, configPath: null });
+    const status = buildStoreStatusBlock(
+      { vault: a.vault, configPath: null },
+      { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
+    );
     expect(status["error"]).toBe(new LinkedVaultStoreFolderError(shared).message);
     const doctor = JSON.stringify(
       await runDoctor(a.vault, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

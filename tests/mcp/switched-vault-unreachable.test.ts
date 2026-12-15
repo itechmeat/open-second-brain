@@ -21,6 +21,8 @@ import { MCPServer } from "../../src/mcp/index.ts";
 import { partitionRecords, switchDevice } from "../core/brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 const RULE = "Always feed the otters before the herons.";
 
@@ -378,7 +380,14 @@ for (const { shape, skip, cutOff } of UNREACHABLE) {
         // With the vault there the search reads its index: built here, so the
         // search does not race the detached build a first search starts.
         if (parkedWhile === "there") {
-          await indexVault(resolveSearchConfig({ vault: e.vault, configPath: e.configPath }));
+          await indexVault(
+            resolveSearchConfig({
+              protectToOwner: restrictToOwner,
+              platformDirsEnv: processDirsEnv(),
+              vault: e.vault,
+              configPath: e.configPath,
+            }),
+          );
         }
         if (parkedWhile === "out of reach") cutOff(e.vault);
         const search = await call(server, "brain_search", { query: "otters", limit: 30 });

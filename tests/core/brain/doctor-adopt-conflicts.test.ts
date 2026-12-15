@@ -26,6 +26,9 @@ import { DEVICE_SWITCHED_KIND } from "../../../src/core/store/store-only.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { treeSnapshot } from "../../helpers/vault-digest.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -37,7 +40,15 @@ afterEach(() => {
 function run(e: StoreEnv): DoctorFindings {
   const out: DoctorFindings = { issues: [], uncertain: [] };
   adoptConflictsCheck.run(
-    { vault: e.vault, now: new Date(), dbPath: undefined, configPath: e.configPath },
+    {
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      protectToOwner: restrictToOwner,
+      vault: e.vault,
+      now: new Date(),
+      dbPath: undefined,
+      configPath: e.configPath,
+    },
     out,
   );
   return out;

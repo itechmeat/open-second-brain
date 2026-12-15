@@ -30,6 +30,8 @@ import { resolveNotePath } from "../../../core/brain/note-path.ts";
 import { resolveAgentName } from "../../../core/config.ts";
 import { parseFrontmatter } from "../../../core/vault.ts";
 import { brainVerbContext, fail, ok, okJson, parse } from "../helpers.ts";
+import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
 
 const USAGE =
   "usage: o2b brain label <path> <dimension>=<value> | " +
@@ -81,6 +83,8 @@ export async function cmdBrainLabel(argv: string[]): Promise<number> {
         .map((d) => d.trim())
         .filter((d) => d.length > 0);
       const result = await suggestNoteLabels(vault, relPath, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         pack,
         ...(dimensions.length > 0 ? { dimensions } : {}),
         configPath: config,

@@ -15,6 +15,8 @@ import { INVALID_PARAMS, MCPError } from "../../src/mcp/protocol.ts";
 import { buildToolTable, findTool } from "../../src/mcp/tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { writeMd } from "../helpers/search-fixtures.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 let tmp: string;
 let vault: string;
@@ -36,10 +38,24 @@ beforeEach(async () => {
     "Brain/notes/ext.md",
     "# Ext\n\nA chimera sighting in the external vault. Xylocopa beacon.",
   );
-  await indexVault(resolveSearchConfig({ vault, configPath }));
-  await indexVault(resolveSearchConfig({ vault: external, configPath }));
+  await indexVault(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath,
+    }),
+  );
+  await indexVault(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault: external,
+      configPath,
+    }),
+  );
   addRecallSource(configPath, vault, "team", external);
-  ctx = { vault, configPath, repoRoot: null };
+  ctx = { protectToOwner: restrictToOwner, vault, configPath, repoRoot: null };
 });
 
 afterEach(() => {

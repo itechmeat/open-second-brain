@@ -91,6 +91,8 @@ import { buildEntityIndex } from "./entities/index-builder.ts";
 import type { BrainEntity } from "./entities/types.ts";
 import { ENTITY_STATUS_SCOPE, entityStatusInScope } from "./entities/status-scope.ts";
 import { resolveEntityLexicon } from "./entities/lexicon.ts";
+import type { OwnerProtection } from "./secrets/owner-protection.ts";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 
 const TIER_ORDER: ReadonlyArray<PageTier> = [
   PAGE_TIER.core,
@@ -436,6 +438,8 @@ export interface ContextPackReport {
  * reading taken microseconds later.
  */
 export interface PackStampOptions {
+  readonly protectToOwner: OwnerProtection;
+  readonly platformDirsEnv: PlatformDirsEnv;
   readonly now: Date;
   /**
    * Config file the stamp resolves the search-index location through.
@@ -447,6 +451,8 @@ export interface PackStampOptions {
 }
 
 export interface ContextPackOptions {
+  readonly protectToOwner: OwnerProtection;
+  readonly platformDirsEnv: PlatformDirsEnv;
   readonly maxTokens: number;
   /**
    * Optional query. Read as a case-insensitive substring filter on topic +
@@ -1779,8 +1785,11 @@ function finalizeContextPackReport(
   // zero-budget early return is stamped exactly like the full pack and
   // no future exit can forget it. Absent option → absent key.
   if (opts.stamp !== undefined) {
-    const stampSource =
-      opts.stamp.configPath !== undefined ? { configPath: opts.stamp.configPath } : {};
+    const stampSource = {
+      ...(opts.stamp.configPath !== undefined ? { configPath: opts.stamp.configPath } : {}),
+      protectToOwner: opts.stamp.protectToOwner,
+      platformDirsEnv: opts.stamp.platformDirsEnv,
+    };
     enriched = { ...enriched, stamp: buildPackStamp(vault, opts.stamp.now, stampSource) };
   }
   // Gated emissions route through the lazy emit kernel (t_5d7aa7c5):

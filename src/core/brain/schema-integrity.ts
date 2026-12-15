@@ -51,7 +51,6 @@
  */
 
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 
 import { sha256Hex } from "../integrity/digest.ts";
 import { compareStamps, type StampMismatch } from "../integrity/stamp.ts";
@@ -60,7 +59,8 @@ import { DUAL_WRITE_LEDGERS } from "../store/dual-write-records.ts";
 import { readLedgerRows } from "../store/read/ledger-rows.ts";
 import { isStoreOnly } from "../store/store-only.ts";
 import { listShardedFiles } from "./ledger-shards.ts";
-import { brainDirs } from "./paths.ts";
+import { SCHEMA_MUTATION_AUDIT_DIR, schemaMutationAuditDir } from "./attestation/store-facts.ts";
+export { SCHEMA_MUTATION_AUDIT_DIR, schemaMutationAuditDir } from "./attestation/store-facts.ts";
 import {
   readSchemaPackSource,
   readStoreSchemaPack,
@@ -142,13 +142,6 @@ export function isSchemaPackUnverifiedReason(value: unknown): value is SchemaPac
   );
 }
 
-/**
- * Directory under `Brain/log/` holding the schema-mutation audit shards.
- * The writer and this reader must agree on it, so it is a constant rather
- * than the literal that used to sit at the apply site alone.
- */
-export const SCHEMA_MUTATION_AUDIT_DIR = "schema-mutations";
-
 /** The `action` value the apply path stamps on every mutation record. */
 export const SCHEMA_MUTATION_AUDIT_ACTION = "schema_apply_mutations";
 
@@ -215,11 +208,6 @@ export interface SchemaPackIntegrity {
    * mismatch shape so it renders through `formatStampMismatch`.
    */
   readonly mismatches: ReadonlyArray<StampMismatch>;
-}
-
-/** Absolute path of this vault's schema-mutation audit directory. */
-export function schemaMutationAuditDir(vault: string): string {
-  return join(brainDirs(vault).log, SCHEMA_MUTATION_AUDIT_DIR);
 }
 
 /**

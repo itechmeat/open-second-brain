@@ -36,6 +36,8 @@ import { optionalStringArg } from "./shared.ts";
 import { unknownOperationError } from "../coerce.ts";
 import { coerceNonNegativeNumber, recallTelemetryFilter } from "./recall-coerce-tools.ts";
 import type { ContinuityRecord } from "../../core/brain/continuity/types.ts";
+import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../core/platform-dirs.ts";
 
 /**
  * The telemetry records this caller may see. A LOCAL caller keeps every
@@ -122,6 +124,8 @@ export async function toolBrainBenchmark(
     throw new MCPError(INVALID_PARAMS, `brain_benchmark run: ${(exc as Error).message}`);
   }
   const searchConfig = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
     vault: ctx.vault,
     configPath: ctx.configPath ?? undefined,
   });
@@ -174,6 +178,8 @@ export async function toolBrainTune(
     throw unknownOperationError("brain_tune: operation must be run|status|reset");
   }
   const searchConfig = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
     vault: ctx.vault,
     configPath: ctx.configPath ?? undefined,
   });

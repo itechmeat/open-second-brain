@@ -41,6 +41,8 @@ import { attachProgress, reportProgressRefusal } from "../../progress-rail.ts";
 import { nextCommandField } from "../../../core/brain/next-step.ts";
 import { brainVerbContext, fail, ok, okJson, parse } from "../helpers.ts";
 import { lanePageExists, parseLanePage } from "../../../core/store/lane-pages.ts";
+import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
 
 const USAGE =
   "usage: o2b brain bridges discover [--max N] [--min-similarity X] [--progress] | list | " +
@@ -124,7 +126,12 @@ export async function cmdBrainBridges(argv: string[]): Promise<number> {
       return 2;
     }
 
-    const searchConfig = resolveSearchConfig({ vault, configPath: config ?? undefined });
+    const searchConfig = resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath: config ?? undefined,
+    });
     let store: Store;
     try {
       store = await Store.open(searchConfig, { mode: "read" });

@@ -65,6 +65,7 @@ import {
   collectAttestationManifest,
   isGrammarValidName,
   ledgerGrowthGrammars,
+  requireIndexStampReader,
   type AttestationManifest,
   type CollectAttestationManifestOptions,
 } from "./digest.ts";
@@ -74,7 +75,7 @@ import type { AttestationRecord } from "./record.ts";
 import { LOG_CHAIN_FIELDS, logChainHash } from "../log.ts";
 import { scanJsonlRows } from "../log-jsonl.ts";
 import { BRAIN_LOG_REL } from "../path-constants.ts";
-import { gitStoreRootDir } from "../git/store.ts";
+import { gitStoreRootDir } from "./store-facts.ts";
 import { brainDirs } from "../paths.ts";
 import { SafeguardAbortError, type Safeguard } from "../safeguard.ts";
 import type { ProgressSink } from "../progress.ts";
@@ -146,6 +147,11 @@ export interface VerifyAttestationOptions {
    * opens to attestation.
    */
   readonly onProgress?: ProgressSink;
+  /**
+   * The search index stamp read for the recomputed manifest, supplied
+   * by host or entry code (see `CollectAttestationManifestOptions`).
+   */
+  readonly readIndexStamp: (vault: string) => string | null;
 }
 
 /** One shard row as the chain walk needs it, or null when it is not that shape. */
@@ -259,8 +265,11 @@ function classifyShard(
 export function verifyAttestation(
   vault: string,
   record: AttestationRecord,
-  opts: VerifyAttestationOptions = {},
+  opts: VerifyAttestationOptions,
 ): AttestationVerification {
+  // Checked here, outside the recomputation's catch, so a missing reader
+  // refuses by name instead of reporting the store as unmeasured.
+  requireIndexStampReader(opts.readIndexStamp);
   const checkpoint = (): void => opts.safeguard?.checkpoint();
   const signatureValid =
     opts.publicPath !== undefined
@@ -280,7 +289,10 @@ export function verifyAttestation(
   let storeMeasured = false;
   let unexplainedDrift = false;
   try {
-    const recomputeOptions: CollectAttestationManifestOptions = { safeguard: opts.safeguard };
+    const recomputeOptions: CollectAttestationManifestOptions = {
+      safeguard: opts.safeguard,
+      readIndexStamp: opts.readIndexStamp,
+    };
     const recomputed = collectAttestationManifest(vault, recomputeOptions);
     storeDigestMatches = attestationStoreDigest(recomputed) === record.storeDigest;
     unexplainedDrift = unexplainedManifestDrift(vault, record.manifest, recomputed);

@@ -17,6 +17,8 @@ import {
 import { appendRecord } from "../../../../src/core/store/appender.ts";
 import { SETTING_SET_KIND } from "../../../../src/core/store/constants.ts";
 import { agentFixture, AGENT_TEXT, type AgentFixture } from "./fixture.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 
 let x: AgentFixture;
 const KEY = "OPEN_SECOND_BRAIN_DREAM_AGENT_COMMAND";
@@ -125,7 +127,11 @@ describe("the dream status", () => {
   test("the command, verified or not and when, the last run; the executor per operation", () => {
     x.text("a");
     expect(dreamAgentStatus(x.f.configPath).command).toBeNull();
-    let status = queueStatus(null, { configPath: x.f.configPath });
+    let status = queueStatus(null, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      configPath: x.f.configPath,
+    });
     expect(status.available && status.executor).toEqual({ [AGENT_TEXT]: false });
     setCommand("answer-all");
     expect(describeDreamAgent(dreamAgentStatus(x.f.configPath))[0]).toContain("not verified");
@@ -133,7 +139,11 @@ describe("the dream status", () => {
     const agent = dreamAgentStatus(x.f.configPath);
     expect(agent.command).toBe("custom");
     expect(agent.verified_at).not.toBeNull();
-    status = queueStatus(null, { configPath: x.f.configPath });
+    status = queueStatus(null, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      configPath: x.f.configPath,
+    });
     expect(status.available && status.executor).toEqual({ [AGENT_TEXT]: true });
     recordDreamAgentLastRun({
       at: "2026-11-22T10:00:00.000Z",

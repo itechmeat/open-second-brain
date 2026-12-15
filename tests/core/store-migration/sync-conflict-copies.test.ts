@@ -42,6 +42,9 @@ import {
   TEMP_SIGNAL,
 } from "./fixtures/sync-leftovers.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -251,6 +254,9 @@ describe("the migration", () => {
     bench = plantedBench();
     expect(runMigration(bench.vault, FAST).ok).toBe(true);
     const ctx: DoctorCheckContext = {
+      readIndexStamp: attestationIndexStamp,
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       vault: bench.vault,
       now: new Date(),
@@ -436,6 +442,9 @@ describe("the migration", () => {
     const result = runMigration(bench.vault, FAST);
     expect(result.ok).toBe(true);
     const ctx: DoctorCheckContext = {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       vault: bench.vault,
       now: new Date(),

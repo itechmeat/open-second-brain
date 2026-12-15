@@ -20,6 +20,8 @@ import { runMigration } from "../../../src/core/store-migration/migrate.ts";
 import { rollback } from "../../../src/core/store-migration/outcome.ts";
 import { deviceTokenStorePath, resolveMcpToken } from "../../../src/core/serving/token-source.ts";
 import { makeFleet, type Fleet } from "./fixtures/fleet.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { defaultConfigPath } from "../../../src/core/config.ts";
 
 const FAST = { settleMs: 0 } as const;
 let fleet: Fleet | null = null;
@@ -60,19 +62,34 @@ describe("the migration's device config", () => {
     const configPath = process.env["OPEN_SECOND_BRAIN_CONFIG"]!;
     // The fixture's keyfile is a placeholder; minting makes a real one.
     rmSync(join(a.vault, ".open-second-brain", "secrets", "keyfile"));
-    const { tokenMaterial } = mintAgentToken(a.vault, "mcp_token_teller", "teller");
-    expect(resolveMcpToken({ vault: null, configPath }, tokenMaterial)).toBeNull();
+    const { tokenMaterial } = mintAgentToken(
+      a.vault,
+      "mcp_token_teller",
+      "teller",
+      defaultConfigPath(),
+      restrictToOwner,
+    );
+    expect(
+      resolveMcpToken({ protectToOwner: restrictToOwner, vault: null, configPath }, tokenMaterial),
+    ).toBeNull();
 
     const result = runMigration(a.vault, FAST);
     expect(result.device_tokens?.status).toBe("copied");
-    expect(resolveMcpToken({ vault: null, configPath }, tokenMaterial)).toMatchObject({
+    expect(
+      resolveMcpToken({ protectToOwner: restrictToOwner, vault: null, configPath }, tokenMaterial),
+    ).toMatchObject({
       agent: "teller",
     });
 
     const back = rollback(a.vault);
     expect(back.device_tokens_aside).toBeNull();
     expect(existsSync(deviceTokenStorePath(configPath))).toBe(false);
-    expect(resolveMcpToken({ vault: a.vault, configPath }, tokenMaterial)).toMatchObject({
+    expect(
+      resolveMcpToken(
+        { protectToOwner: restrictToOwner, vault: a.vault, configPath },
+        tokenMaterial,
+      ),
+    ).toMatchObject({
       agent: "teller",
     });
   });
@@ -83,20 +100,39 @@ describe("the migration's device config", () => {
     a.use();
     const configPath = process.env["OPEN_SECOND_BRAIN_CONFIG"]!;
     rmSync(join(a.vault, ".open-second-brain", "secrets", "keyfile"));
-    mintAgentToken(a.vault, "mcp_token_teller", "teller");
+    mintAgentToken(a.vault, "mcp_token_teller", "teller", defaultConfigPath(), restrictToOwner);
     expect(runMigration(a.vault, FAST).ok).toBe(true);
-    const perVault = readFileSync(tokenStorePath(a.vault), "utf8");
+    const perVault = readFileSync(tokenStorePath(a.vault, restrictToOwner), "utf8");
 
-    const { tokenMaterial } = mintAgentToken(a.vault, "mcp_token_late", "late");
-    expect(resolveMcpToken({ vault: null, configPath }, tokenMaterial)).toMatchObject({
+    const { tokenMaterial } = mintAgentToken(
+      a.vault,
+      "mcp_token_late",
+      "late",
+      defaultConfigPath(),
+      restrictToOwner,
+    );
+    expect(
+      resolveMcpToken({ protectToOwner: restrictToOwner, vault: null, configPath }, tokenMaterial),
+    ).toMatchObject({
       agent: "late",
     });
-    const rotated = rotateAgentToken(a.vault, "mcp_token_late").tokenMaterial;
-    expect(resolveMcpToken({ vault: null, configPath }, rotated)).toMatchObject({ agent: "late" });
-    expect(revokeAgentToken(a.vault, "mcp_token_late")).toBe(true);
-    expect(resolveMcpToken({ vault: null, configPath }, rotated)).toBeNull();
+    const rotated = rotateAgentToken(
+      a.vault,
+      "mcp_token_late",
+      defaultConfigPath(),
+      restrictToOwner,
+    ).tokenMaterial;
+    expect(
+      resolveMcpToken({ protectToOwner: restrictToOwner, vault: null, configPath }, rotated),
+    ).toMatchObject({ agent: "late" });
+    expect(revokeAgentToken(a.vault, "mcp_token_late", defaultConfigPath(), restrictToOwner)).toBe(
+      true,
+    );
+    expect(
+      resolveMcpToken({ protectToOwner: restrictToOwner, vault: null, configPath }, rotated),
+    ).toBeNull();
     // The vault's own map is untouched once switched.
-    expect(readFileSync(tokenStorePath(a.vault), "utf8")).toBe(perVault);
+    expect(readFileSync(tokenStorePath(a.vault, restrictToOwner), "utf8")).toBe(perVault);
   });
 
   test("a rollback hands back the token map as it is now: later tokens work, revoked ones do not", () => {
@@ -105,19 +141,37 @@ describe("the migration's device config", () => {
     a.use();
     const configPath = process.env["OPEN_SECOND_BRAIN_CONFIG"]!;
     rmSync(join(a.vault, ".open-second-brain", "secrets", "keyfile"));
-    const early = mintAgentToken(a.vault, "mcp_token_early", "early").tokenMaterial;
+    const early = mintAgentToken(
+      a.vault,
+      "mcp_token_early",
+      "early",
+      defaultConfigPath(),
+      restrictToOwner,
+    ).tokenMaterial;
     expect(runMigration(a.vault, FAST).ok).toBe(true);
     // After the switch: one token revoked, one minted.
-    expect(revokeAgentToken(a.vault, "mcp_token_early")).toBe(true);
-    const late = mintAgentToken(a.vault, "mcp_token_late", "late").tokenMaterial;
+    expect(revokeAgentToken(a.vault, "mcp_token_early", defaultConfigPath(), restrictToOwner)).toBe(
+      true,
+    );
+    const late = mintAgentToken(
+      a.vault,
+      "mcp_token_late",
+      "late",
+      defaultConfigPath(),
+      restrictToOwner,
+    ).tokenMaterial;
 
     const back = rollback(a.vault);
     expect(back.device_tokens_aside).toBeNull();
     expect(existsSync(deviceTokenStorePath(configPath))).toBe(false);
-    expect(resolveMcpToken({ vault: a.vault, configPath }, early)).toBeNull();
-    expect(resolveMcpToken({ vault: a.vault, configPath }, late)).toMatchObject({ agent: "late" });
+    expect(
+      resolveMcpToken({ protectToOwner: restrictToOwner, vault: a.vault, configPath }, early),
+    ).toBeNull();
+    expect(
+      resolveMcpToken({ protectToOwner: restrictToOwner, vault: a.vault, configPath }, late),
+    ).toMatchObject({ agent: "late" });
     if (process.platform !== "win32") {
-      expect(statSync(tokenStorePath(a.vault)).mode & 0o777).toBe(0o600);
+      expect(statSync(tokenStorePath(a.vault, restrictToOwner)).mode & 0o777).toBe(0o600);
     }
   });
 });

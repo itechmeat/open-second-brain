@@ -43,6 +43,8 @@ import { writeVaultIdentity } from "../../../../src/core/brain/vault-identity.ts
 import { canonicalJson } from "../../../../src/core/integrity/digest.ts";
 import { IS_WINDOWS } from "../../../helpers/platform.ts";
 import { fakeCredential } from "../../../helpers/fake-credentials.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
 
 /**
  * Passphrases assembled at runtime so no source line carries a literal
@@ -86,15 +88,21 @@ afterEach(() => {
 });
 
 function unsignedRecord(): ReturnType<typeof buildAttestationRecord> {
-  return buildAttestationRecord(vault, collectAttestationManifest(vault), {
-    deviceId: "test-device",
-    now: new Date("2026-06-03T10:00:00Z"),
-  });
+  return buildAttestationRecord(
+    vault,
+    collectAttestationManifest(vault, { readIndexStamp: attestationIndexStamp }),
+    {
+      deviceId: "test-device",
+      now: new Date("2026-06-03T10:00:00Z"),
+    },
+  );
 }
 
 describe("generateAttestationKeypair", () => {
   test("creates a 0600 private seed file, a public half, and the sync-exclusion marker", () => {
-    const { privatePath, publicPath } = generateAttestationKeypair(vault);
+    const { privatePath, publicPath } = generateAttestationKeypair(vault, {
+      protectToOwner: restrictToOwner,
+    });
     const dir = join(vault, ".open-second-brain", "keys", "attestation");
     expect(privatePath.startsWith(dir)).toBe(true);
     expect(publicPath.startsWith(dir)).toBe(true);
@@ -121,19 +129,21 @@ describe("generateAttestationKeypair", () => {
   });
 
   test("an existing key is never regenerated", () => {
-    const first = generateAttestationKeypair(vault);
+    const first = generateAttestationKeypair(vault, { protectToOwner: restrictToOwner });
     const before = readFileSync(first.privatePath);
-    expect(() => generateAttestationKeypair(vault)).toThrow(/already exists/);
+    expect(() => generateAttestationKeypair(vault, { protectToOwner: restrictToOwner })).toThrow(
+      /already exists/,
+    );
     expect(readFileSync(first.privatePath)).toEqual(before);
   });
 
   test("a surviving public half refuses keygen: regenerating would orphan the attestations it still verifies", () => {
-    const first = generateAttestationKeypair(vault);
+    const first = generateAttestationKeypair(vault, { protectToOwner: restrictToOwner });
     const pubBefore = readFileSync(first.publicPath, "utf8");
     rmSync(first.privatePath);
     let caught: unknown = null;
     try {
-      generateAttestationKeypair(vault);
+      generateAttestationKeypair(vault, { protectToOwner: restrictToOwner });
     } catch (err) {
       caught = err;
     }
@@ -145,6 +155,7 @@ describe("generateAttestationKeypair", () => {
   test("the passphrase wrap replaces the raw seed with an envelope", () => {
     process.env["O2B_TEST_ATTEST_PASS"] = WRAP_PASSPHRASE;
     const { privatePath } = generateAttestationKeypair(vault, {
+      protectToOwner: restrictToOwner,
       passphraseFromEnv: "O2B_TEST_ATTEST_PASS",
     });
     expect(isEnvelopeBytes(readFileSync(privatePath))).toBe(true);
@@ -154,6 +165,7 @@ describe("generateAttestationKeypair", () => {
     process.env["O2B_TEST_ATTEST_REF"] = "$secret:O2B_TEST_ATTEST_MATERIAL";
     process.env["O2B_TEST_ATTEST_MATERIAL"] = WRAP_PASSPHRASE_ANAGRAM;
     const { privatePath } = generateAttestationKeypair(vault, {
+      protectToOwner: restrictToOwner,
       passphraseFromEnv: "O2B_TEST_ATTEST_REF",
     });
     expect(isEnvelopeBytes(readFileSync(privatePath))).toBe(true);
@@ -162,7 +174,10 @@ describe("generateAttestationKeypair", () => {
   test("an unset or empty passphrase env var refuses by name and writes no key", () => {
     process.env["O2B_TEST_ATTEST_PASS"] = "   ";
     expect(() =>
-      generateAttestationKeypair(vault, { passphraseFromEnv: "O2B_TEST_ATTEST_PASS" }),
+      generateAttestationKeypair(vault, {
+        protectToOwner: restrictToOwner,
+        passphraseFromEnv: "O2B_TEST_ATTEST_PASS",
+      }),
     ).toThrow(/passphrase/);
     expect(existsSync(join(vault, ".open-second-brain", "keys", "attestation"))).toBe(false);
   });
@@ -173,7 +188,7 @@ describe("signAttestationRecord", () => {
     const record = unsignedRecord();
     let caught: unknown = null;
     try {
-      signAttestationRecord(record, vault);
+      signAttestationRecord(record, vault, { protectToOwner: restrictToOwner });
     } catch (err) {
       caught = err;
     }
@@ -184,17 +199,19 @@ describe("signAttestationRecord", () => {
   });
 
   test("produces a signature that verifies over the sealed payload", () => {
-    generateAttestationKeypair(vault);
+    generateAttestationKeypair(vault, { protectToOwner: restrictToOwner });
     const record = unsignedRecord();
-    const signed = signAttestationRecord(record, vault);
+    const signed = signAttestationRecord(record, vault, { protectToOwner: restrictToOwner });
     expect(signed.signature).toMatch(/^[A-Za-z0-9+/]+=*$/);
     expect(signed.digest).toBe(record.digest);
     expect(verifyAttestationSignature(signed, vault)).toBe(true);
   });
 
   test("any body mutation invalidates the signature", () => {
-    generateAttestationKeypair(vault);
-    const signed = signAttestationRecord(unsignedRecord(), vault);
+    generateAttestationKeypair(vault, { protectToOwner: restrictToOwner });
+    const signed = signAttestationRecord(unsignedRecord(), vault, {
+      protectToOwner: restrictToOwner,
+    });
     expect(verifyAttestationSignature({ ...signed, storeDigest: "0".repeat(64) }, vault)).toBe(
       false,
     );
@@ -203,21 +220,25 @@ describe("signAttestationRecord", () => {
   });
 
   test("an unsigned record is refused, not read as valid", () => {
-    generateAttestationKeypair(vault);
+    generateAttestationKeypair(vault, { protectToOwner: restrictToOwner });
     expect(verifyAttestationSignature(unsignedRecord(), vault)).toBe(false);
   });
 
   test("a record whose seal no longer verifies is refused before any signature check", () => {
-    generateAttestationKeypair(vault);
-    const signed = signAttestationRecord(unsignedRecord(), vault);
+    generateAttestationKeypair(vault, { protectToOwner: restrictToOwner });
+    const signed = signAttestationRecord(unsignedRecord(), vault, {
+      protectToOwner: restrictToOwner,
+    });
     // Rebuild the record so its `digest` no longer matches its body.
     const forged = { ...signed, createdAt: "2026-06-03T23:59:59.000Z" };
     expect(verifyAttestationSignature(forged, vault)).toBe(false);
   });
 
   test("the signing payload excludes the signature field itself", () => {
-    generateAttestationKeypair(vault);
-    const signed = signAttestationRecord(unsignedRecord(), vault);
+    generateAttestationKeypair(vault, { protectToOwner: restrictToOwner });
+    const signed = signAttestationRecord(unsignedRecord(), vault, {
+      protectToOwner: restrictToOwner,
+    });
     const payload = JSON.parse(attestationSigningPayload(signed)) as Record<string, unknown>;
     expect("signature" in payload).toBe(false);
     expect(attestationSigningPayload(signed)).toBe(canonicalJson(payload));
@@ -225,8 +246,12 @@ describe("signAttestationRecord", () => {
 
   test("the wrapped path unlocks with the passphrase and signs", () => {
     process.env["O2B_TEST_ATTEST_PASS"] = WRAP_PASSPHRASE;
-    generateAttestationKeypair(vault, { passphraseFromEnv: "O2B_TEST_ATTEST_PASS" });
+    generateAttestationKeypair(vault, {
+      protectToOwner: restrictToOwner,
+      passphraseFromEnv: "O2B_TEST_ATTEST_PASS",
+    });
     const signed = signAttestationRecord(unsignedRecord(), vault, {
+      protectToOwner: restrictToOwner,
       passphraseFromEnv: "O2B_TEST_ATTEST_PASS",
     });
     expect(verifyAttestationSignature(signed, vault)).toBe(true);
@@ -234,15 +259,22 @@ describe("signAttestationRecord", () => {
 
   test("a wrapped key and no passphrase is the named locked refusal", () => {
     process.env["O2B_TEST_ATTEST_PASS"] = WRAP_PASSPHRASE;
-    generateAttestationKeypair(vault, { passphraseFromEnv: "O2B_TEST_ATTEST_PASS" });
-    expect(() => signAttestationRecord(unsignedRecord(), vault)).toThrow(/locked/);
+    generateAttestationKeypair(vault, {
+      protectToOwner: restrictToOwner,
+      passphraseFromEnv: "O2B_TEST_ATTEST_PASS",
+    });
+    expect(() =>
+      signAttestationRecord(unsignedRecord(), vault, { protectToOwner: restrictToOwner }),
+    ).toThrow(/locked/);
   });
 
   test("verification works against an exported public key at another path", () => {
-    const { publicPath } = generateAttestationKeypair(vault);
+    const { publicPath } = generateAttestationKeypair(vault, { protectToOwner: restrictToOwner });
     const exported = join(tmp, "peer.pub");
     writeFileSync(exported, readFileSync(publicPath, "utf8"), "utf8");
-    const signed = signAttestationRecord(unsignedRecord(), vault);
+    const signed = signAttestationRecord(unsignedRecord(), vault, {
+      protectToOwner: restrictToOwner,
+    });
     expect(verifyAttestationSignature(signed, vault, { publicPath: exported })).toBe(true);
     expect(
       verifyAttestationSignature(signed, vault, { publicPath: join(tmp, "missing.pub") }),
@@ -262,14 +294,18 @@ describe("signAttestationRecord", () => {
     // writable stream beside stdout, and a leak there would go unseen.
     process.stderr.write = capture as typeof process.stderr.write;
     try {
-      const { privatePath, publicPath } = generateAttestationKeypair(vault);
+      const { privatePath, publicPath } = generateAttestationKeypair(vault, {
+        protectToOwner: restrictToOwner,
+      });
       // The keyfile stores the seed as 64 hex TEXT characters; reading
       // it as bytes and hex-encoding again would produce a string
       // nothing could ever print, and the assertion below would be
       // vacuous.
       const seed = readFileSync(privatePath, "utf8").trim();
       const pem = readFileSync(publicPath, "utf8");
-      const signed = signAttestationRecord(unsignedRecord(), vault);
+      const signed = signAttestationRecord(unsignedRecord(), vault, {
+        protectToOwner: restrictToOwner,
+      });
       const valid = verifyAttestationSignature(signed, vault);
       expect(valid).toBe(true);
       const printed = chunks.join("");

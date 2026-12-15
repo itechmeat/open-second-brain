@@ -20,11 +20,21 @@
  * asked for it explicitly.
  */
 
-import type { RecallAdequacyLevel } from "../brain/recall-adequacy.ts";
 import { decisionModelModeFor } from "./config.ts";
 import type { ResolvedDecisionModelConfig } from "./config-types.ts";
 import type { DecisionAnswerableSignal, DecisionModelMode } from "./contract.ts";
 import { ANSWERABLE_HIGH, ANSWERABLE_LOW } from "./questions.ts";
+
+/**
+ * The deterministic recall-adequacy levels the advisory probability is
+ * held against. Declared in this module rather than imported from the
+ * audit facts (`core/brain/receipts/answer-quote-facts.ts`), where the
+ * levels are defined: that type import kept `core/brain/receipts` in the
+ * type-level unit cycle. Callers hand in the audit facts' level, so a
+ * level added there fails type checking at each call until it is added
+ * here as well.
+ */
+type RecallAdequacyLevel = "sufficient" | "weak" | "insufficient";
 
 /** The warning a gate returns when `decision_answerable` arrives while the use is off. */
 export const DECISION_ANSWERABLE_OFF_WARNING =

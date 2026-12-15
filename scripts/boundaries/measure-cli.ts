@@ -8,8 +8,11 @@
  *       cut list of the tree, or of the tracked files of `<ref>` measured
  *       with the current code, written to `<dir>`.
  *   --measure --compare <dir> [--module <name>] [--accept <file>]
- *             [--declared <n>] [--plan <moves.json>]
- *       the tree compared with a saved measurement.
+ *             [--declared <n>] [--plan <moves.json>] [--exact]
+ *       the tree compared with a saved measurement; `--exact`, valid only
+ *       with `--plan`, holds the comparison to equality under the plan's
+ *       mapping, with no admission, no growth and no shrinking accepted;
+ *       a given accept file is a finding of its own.
  *
  * Exit 0 without a finding, 1 on a finding or a tree that cannot be
  * measured, 2 on a usage error or an input file that cannot be used.
@@ -42,6 +45,7 @@ const VALUE_FLAGS = [
 ] as const;
 type ValueFlag = (typeof VALUE_FLAGS)[number];
 const JSON_FLAG = "--json";
+const EXACT_FLAG = "--exact";
 const OPTION_PREFIX = "--";
 /** The exact change of the declared count, which a removed declaration makes negative. */
 const COUNT_CHANGE = /^-?\d+$/;
@@ -50,10 +54,10 @@ const COUNT_CHANGE = /^-?\d+$/;
 const ALLOWED: Readonly<Record<"listing" | "save" | "compare", ReadonlySet<string>>> = {
   listing: new Set(["--module", JSON_FLAG]),
   save: new Set(["--save", "--base"]),
-  compare: new Set(["--compare", "--module", "--accept", "--declared", "--plan"]),
+  compare: new Set(["--compare", "--module", "--accept", "--declared", "--plan", EXACT_FLAG]),
 };
 
-export const MEASURE_USAGE = `usage: bun run scripts/module-boundaries.ts ${MEASURE_FLAG} --module <name> [${JSON_FLAG}] | ${MEASURE_FLAG} --save <dir> [--base <ref>] | ${MEASURE_FLAG} --compare <dir> [--module <name>] [--accept <file>] [--declared <n>] [--plan <moves.json>]`;
+export const MEASURE_USAGE = `usage: bun run scripts/module-boundaries.ts ${MEASURE_FLAG} --module <name> [${JSON_FLAG}] | ${MEASURE_FLAG} --save <dir> [--base <ref>] | ${MEASURE_FLAG} --compare <dir> [--module <name>] [--accept <file>] [--declared <n>] [--plan <moves.json> [${EXACT_FLAG}]]`;
 
 export interface MeasureRunOptions {
   readonly root: string;
@@ -66,6 +70,7 @@ interface Parsed {
   readonly form: "listing" | "save" | "compare";
   readonly values: ReadonlyMap<ValueFlag, string>;
   readonly json: boolean;
+  readonly exact: boolean;
 }
 
 function parse(argv: ReadonlyArray<string>): Parsed | null {
@@ -75,7 +80,7 @@ function parse(argv: ReadonlyArray<string>): Parsed | null {
     const argument = argv[index]!;
     if (seen.has(argument)) return null;
     seen.add(argument);
-    if (argument === MEASURE_FLAG || argument === JSON_FLAG) continue;
+    if (argument === MEASURE_FLAG || argument === JSON_FLAG || argument === EXACT_FLAG) continue;
     if (!(VALUE_FLAGS as ReadonlyArray<string>).includes(argument)) return null;
     const value = argv[index + 1];
     if (value === undefined || value === "" || value.startsWith(OPTION_PREFIX)) return null;
@@ -89,7 +94,10 @@ function parse(argv: ReadonlyArray<string>): Parsed | null {
   if ([...seen].some((flag) => flag !== MEASURE_FLAG && !allowed.has(flag))) return null;
   const declared = values.get("--declared");
   if (declared !== undefined && !COUNT_CHANGE.test(declared)) return null;
-  return { form, values, json: seen.has(JSON_FLAG) };
+  const exact = seen.has(EXACT_FLAG);
+  // Under --exact an accept file is a finding of the comparison, not a usage error.
+  if (exact && (values.has("--declared") || !values.has("--plan"))) return null;
+  return { form, values, json: seen.has(JSON_FLAG), exact };
 }
 
 function printErrors(options: MeasureRunOptions, errors: ReadonlyArray<string>): number {
@@ -149,6 +157,7 @@ export function runMeasure(options: MeasureRunOptions): number {
     accept: args.values.get("--accept") ?? null,
     declared: Number(args.values.get("--declared") ?? "0"),
     plan: args.values.get("--plan") ?? null,
+    exact: args.exact,
   });
   if ("usage" in compared) {
     options.stderr(`${compared.usage}\n`);

@@ -16,41 +16,32 @@
  *     incomplete, and a graceful no-op (null) when the feature is off.
  *     This is THE SEAM the child cross-encoder rerank stage reuses so
  *     provider resolution is not re-implemented per feature.
+ *
+ * The endpoint body itself lives in `core/egress/http-endpoint.ts`, lowered
+ * there so the decision model reads the same rules without importing the
+ * search subject; this module keeps the search-facing export by wrapping
+ * it and re-throwing its refusals as `SearchError` with the same codes
+ * and messages search callers have always caught.
  */
 
 import { SearchError } from "../types.ts";
+import {
+  EgressEndpointError,
+  resolveOpenAiCompatEndpoint as resolveEgressOpenAiCompatEndpoint,
+  type OpenAiCompatEndpoint,
+  type ResolveEndpointInput as EgressResolveEndpointInput,
+} from "../../egress/http-endpoint.ts";
 
-/** A fully-resolved OpenAI-compatible endpoint (base_url + model + key). */
-export interface OpenAiCompatEndpoint {
-  /** Base URL with trailing slashes stripped. */
-  readonly baseUrl: string;
-  readonly model: string;
-  readonly apiKey: string;
-  /** The operator's plain-http opt-out for this endpoint; present only when true. */
-  readonly allowInsecureHttp?: boolean;
-}
+export type { OpenAiCompatEndpoint } from "../../egress/http-endpoint.ts";
 
-/** Inputs to {@link resolveOpenAiCompatEndpoint}. */
-export interface ResolveEndpointInput {
-  /** Feature flag; when false the resolver is a graceful no-op. */
-  readonly enabled: boolean;
-  readonly baseUrl: string | null;
-  readonly model: string | null;
-  /** Env var NAME the api key is read from (looked up in `env`). */
-  readonly envKey?: string | null;
-  /** Directly-provided api key; wins over the `envKey` lookup. */
-  readonly apiKey?: string | null;
+/**
+ * The search-facing input: the egress input with the environment
+ * optional, the shape search callers have always passed.
+ */
+export type ResolveEndpointInput = Omit<EgressResolveEndpointInput, "env"> & {
   /** Environment map; defaults to `process.env`. */
   readonly env?: Readonly<Record<string, string | undefined>>;
-  /** The operator's plain-http opt-out, carried onto the endpoint. */
-  readonly allowInsecureHttp?: boolean;
-}
-
-function nonEmpty(value: string | null | undefined): string | null {
-  if (value === null || value === undefined) return null;
-  const trimmed = value.trim();
-  return trimmed === "" ? null : trimmed;
-}
+};
 
 /**
  * Resolve an OpenAI-compatible endpoint config, fail-closed. Returns
@@ -65,35 +56,10 @@ export function resolveOpenAiCompatEndpoint(
   input: ResolveEndpointInput,
   label: string,
 ): OpenAiCompatEndpoint | null {
-  if (!input.enabled) return null;
-
-  const baseUrl = nonEmpty(input.baseUrl);
-  if (baseUrl === null) {
-    throw new SearchError(
-      "INVALID_INPUT",
-      `${label}_base_url is required when ${label} is enabled`,
-    );
+  try {
+    return resolveEgressOpenAiCompatEndpoint({ ...input, env: input.env ?? process.env }, label);
+  } catch (err) {
+    if (err instanceof EgressEndpointError) throw new SearchError(err.code, err.message);
+    throw err;
   }
-  const model = nonEmpty(input.model);
-  if (model === null) {
-    throw new SearchError("INVALID_INPUT", `${label}_model is required when ${label} is enabled`);
-  }
-
-  const env = input.env ?? process.env;
-  const direct = nonEmpty(input.apiKey);
-  const fromEnv = input.envKey ? nonEmpty(env[input.envKey]) : null;
-  const apiKey = direct ?? fromEnv;
-  if (apiKey === null) {
-    throw new SearchError(
-      "EMBEDDING_KEY_MISSING",
-      `${label} api key is required when ${label} is enabled`,
-    );
-  }
-
-  return Object.freeze({
-    baseUrl: baseUrl.replace(/\/+$/, ""),
-    model,
-    apiKey,
-    ...(input.allowInsecureHttp === true ? { allowInsecureHttp: true } : {}),
-  });
 }

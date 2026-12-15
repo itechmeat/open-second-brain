@@ -26,6 +26,8 @@ import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { formatHlc } from "../../../src/core/store/hlc.ts";
 import { FAKE_DECISION_KEY } from "../../helpers/fake-credentials.ts";
 import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -63,6 +65,8 @@ describe("head_select masks", () => {
     const heads = ids.map((id) => fold.topics.get(id)!) as TopicState[];
     expect(heads[0]!.private).toBe(true);
     const cfg = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: { O2B_TEST_HEADS_KEY: FAKE_DECISION_KEY } as NodeJS.ProcessEnv,
       config: {
         decision_model_enabled: "true",
@@ -79,6 +83,7 @@ describe("head_select masks", () => {
       answer: (id) => (id === "relevant_0" ? 0.9 : 0.2),
     });
     await runHeadSelect({
+      protectToOwner: restrictToOwner,
       config: cfg,
       heads,
       request: { project: "o2b", branch: null },
@@ -115,6 +120,8 @@ describe("head_select masks", () => {
     });
     resetThresholdsStoreCache();
     const cfg = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: { O2B_TEST_HEADS_KEY: FAKE_DECISION_KEY } as NodeJS.ProcessEnv,
       config: {
         decision_model_enabled: "true",
@@ -134,6 +141,7 @@ describe("head_select masks", () => {
       answer: (id) => (id === "relevant_0" ? { invalid: true } : id === "relevant_1" ? 0.1 : 0.9),
     });
     const outcome = await runHeadSelect({
+      protectToOwner: restrictToOwner,
       config: cfg,
       heads,
       request: { project: "o2b", branch: null },
@@ -161,6 +169,8 @@ describe("head_select masks", () => {
     });
     const heads = ids.map((id) => fold.topics.get(id)!) as TopicState[];
     const cfg = resolveDecisionModelConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       env: { O2B_TEST_HEADS_KEY: FAKE_DECISION_KEY } as NodeJS.ProcessEnv,
       config: {
         decision_model_enabled: "true",
@@ -175,6 +185,7 @@ describe("head_select masks", () => {
     });
     const provider = new FakeDecisionProvider({});
     await runHeadSelect({
+      protectToOwner: restrictToOwner,
       config: cfg,
       heads,
       request: { project: "o2b", branch: null },

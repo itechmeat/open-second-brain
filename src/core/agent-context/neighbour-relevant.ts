@@ -28,6 +28,7 @@ import { REMOTE_DENY_VISIBILITY_TOKEN } from "../graph/visibility.ts";
 import { privateRegionTexts, stripPrivateRegions } from "../redactor.ts";
 import type { NeighbourCandidate } from "./neighbours.ts";
 import { mayShareRecord } from "../decision-model/egress-guard.ts";
+import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
 
 /** A candidate the use judged. */
 export interface NeighbourRelevantOutcome {
@@ -49,6 +50,8 @@ export interface NeighbourRelevantOutcome {
  * fallback (off, shadow, timeout, invalid) keeps the deterministic gate.
  */
 export async function runNeighbourRelevant(input: {
+  /** Owner protection for the run's custody reads, supplied by host or entry code. */
+  readonly protectToOwner: OwnerProtection;
   readonly config: ResolvedDecisionModelConfig | null | undefined;
   readonly candidates: ReadonlyArray<NeighbourCandidate>;
   readonly prompt: string;
@@ -122,6 +125,7 @@ export async function runNeighbourRelevant(input: {
     },
     {
       config: cfg,
+      protectToOwner: input.protectToOwner,
       timeoutMs: budgetMs,
       // The floor holds for each attempt of the chain, not only here.
       requestFloor: true,

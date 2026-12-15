@@ -20,6 +20,8 @@ import { packContext } from "../../../src/core/brain/context-pack.ts";
 import { buildPreCompressPack } from "../../../src/core/brain/pre-compress-pack.ts";
 import { captureSessionLifecycleEvent } from "../../../src/core/brain/session-lifecycle.ts";
 import { RECALL_CHANNEL } from "../../../src/core/brain/recall-telemetry.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 let vault: string;
 
@@ -81,7 +83,11 @@ describe("emitGatedTelemetry", () => {
 describe("no-consumer regression: gated surfaces stay silent with gates off", () => {
   test("packContext without receipt/telemetry options writes nothing to continuity", () => {
     writePref("alpha", "Always alpha");
-    const report = packContext(vault, { maxTokens: 500 });
+    const report = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      maxTokens: 500,
+    });
     expect(report.items.length).toBe(1);
     expect(existsSync(continuityDir())).toBe(false);
   });
@@ -97,7 +103,13 @@ describe("no-consumer regression: gated surfaces stay silent with gates off", ()
     const result = await captureSessionLifecycleEvent(
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "s-1", prompt: "hello world" },
-      { configPath: defaultConfigPath(), env: process.env, agent: "test-agent" },
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "test-agent",
+      },
     );
     expect(result.event).toBe("UserPromptSubmit");
     expect(existsSync(continuityDir())).toBe(false);
@@ -109,6 +121,8 @@ describe("fail-open: a broken continuity store never fails the primary operation
     writePref("gamma", "Always gamma");
     blockContinuityWrites();
     const report = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       maxTokens: 500,
       telemetry: { host: "test", channel: RECALL_CHANNEL.cli },
       receipt: { host: "test", trigger: "context_pack" },

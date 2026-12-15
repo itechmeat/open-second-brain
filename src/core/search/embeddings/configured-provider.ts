@@ -13,6 +13,8 @@ import { resolveSearchConfig } from "../index.ts";
 import { makeProvider } from "./provider.ts";
 import { providerProducesVectors } from "./contract.ts";
 import type { EmbeddingProvider } from "./contract.ts";
+import type { OwnerProtection } from "../../brain/secrets/owner-protection.ts";
+import type { PlatformDirsEnv } from "../../paths/index.ts";
 
 /**
  * Resolve the vault's configured embedding provider. Returns `null` when
@@ -27,11 +29,20 @@ import type { EmbeddingProvider } from "./contract.ts";
  */
 export function resolveConfiguredEmbeddingProvider(
   vault: string,
-  opts: { readonly configPath?: string } = {},
+  opts: {
+    readonly configPath?: string;
+    readonly protectToOwner: OwnerProtection;
+    readonly platformDirsEnv: PlatformDirsEnv;
+  },
 ): EmbeddingProvider | null {
   try {
     const configPath = opts.configPath ?? discoverConfig().path;
-    const config = resolveSearchConfig({ vault, configPath });
+    const config = resolveSearchConfig({
+      vault,
+      configPath,
+      protectToOwner: opts.protectToOwner,
+      platformDirsEnv: opts.platformDirsEnv,
+    });
     // The consent is read from the file the semantic configuration was
     // resolved FROM, not from whatever file the process happens to
     // default to: a decline is a decision about a configuration, and a

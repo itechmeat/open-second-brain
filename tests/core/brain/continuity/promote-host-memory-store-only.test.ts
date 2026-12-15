@@ -17,6 +17,15 @@ import { preferencePath } from "../../../../src/core/brain/paths.ts";
 import { existingPreferencePageText } from "../../../../src/core/brain/preference-page-write.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { brainTreeDigest, switchDevice } from "../store-only/fixtures.ts";
+import {
+  loadPromotionsManifest,
+  savePromotionsManifest,
+} from "../../../../src/core/brain/host-memory-promotions.ts";
+import { preferencesStoreOnly } from "../../../../src/core/brain/preference-store.ts";
+import { preferencePresence, resolvedOwnerFor } from "../../../../src/core/brain/preference.ts";
+import { writePreferencePageText } from "../../../../src/core/brain/preference-page-write.ts";
+import { takeSnapshot } from "../../../../src/core/brain/snapshot-gate.ts";
+import { resolveAgentName } from "../../../../src/core/config.ts";
 
 const NOW = new Date("2026-07-01T12:00:00Z");
 
@@ -48,7 +57,20 @@ function seedHostMemory(): string {
 describe("promoteHostMemory on a switched machine", () => {
   test("lands the preference in the store, with no snapshot and no page on disk", () => {
     const id = seedHostMemory();
-    const res = promoteHostMemory({ vault, mode: "apply", now: NOW });
+    const res = promoteHostMemory({
+      resolveAgent: () => resolveAgentName(),
+      loadManifest: loadPromotionsManifest,
+      saveManifest: savePromotionsManifest,
+      preferencesStoreOnly,
+      preferencePresence,
+      resolvedOwnerFor,
+      existingPreferencePageText,
+      writePreferencePageText,
+      takeSnapshot,
+      vault,
+      mode: "apply",
+      now: NOW,
+    });
     expect(res.plans.map((p) => p.action)).toEqual(["CREATE"]);
     expect(res.snapshotRunId).toBeNull();
     expect(existsSync(preferencePath(vault, hostRef(id)))).toBe(false);
@@ -62,14 +84,49 @@ describe("promoteHostMemory on a switched machine", () => {
   test("writes no byte under Brain/ (the promotions sidecar included)", () => {
     seedHostMemory();
     const before = brainTreeDigest(vault);
-    promoteHostMemory({ vault, mode: "apply", now: NOW });
+    promoteHostMemory({
+      resolveAgent: () => resolveAgentName(),
+      loadManifest: loadPromotionsManifest,
+      saveManifest: savePromotionsManifest,
+      preferencesStoreOnly,
+      preferencePresence,
+      resolvedOwnerFor,
+      existingPreferencePageText,
+      writePreferencePageText,
+      takeSnapshot,
+      vault,
+      mode: "apply",
+      now: NOW,
+    });
     expect(brainTreeDigest(vault)).toBe(before);
   });
 
   test("a second run over unchanged content is SKIP_UNCHANGED, not a new landing", () => {
     seedHostMemory();
-    promoteHostMemory({ vault, mode: "apply", now: NOW });
+    promoteHostMemory({
+      resolveAgent: () => resolveAgentName(),
+      loadManifest: loadPromotionsManifest,
+      saveManifest: savePromotionsManifest,
+      preferencesStoreOnly,
+      preferencePresence,
+      resolvedOwnerFor,
+      existingPreferencePageText,
+      writePreferencePageText,
+      takeSnapshot,
+      vault,
+      mode: "apply",
+      now: NOW,
+    });
     const second = promoteHostMemory({
+      resolveAgent: () => resolveAgentName(),
+      loadManifest: loadPromotionsManifest,
+      saveManifest: savePromotionsManifest,
+      preferencesStoreOnly,
+      preferencePresence,
+      resolvedOwnerFor,
+      existingPreferencePageText,
+      writePreferencePageText,
+      takeSnapshot,
       vault,
       mode: "apply",
       now: new Date("2026-07-02T12:00:00Z"),

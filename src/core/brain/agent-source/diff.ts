@@ -1,5 +1,6 @@
 import { queryAgentSources, type AgentSourceQueryOptions } from "./query.ts";
 import type { AgentSourceContribution, AgentSourceContributionKind } from "./types.ts";
+import type { VaultProviderDeps } from "./vault-provider.ts";
 
 export type AgentSourceDiffMode = "browse" | "search" | "diff" | "map";
 
@@ -37,10 +38,11 @@ export interface AgentSourceDiffResult {
 
 export function diffAgentSources(
   vault: string,
+  deps: VaultProviderDeps,
   opts: AgentSourceDiffOptions = {},
 ): AgentSourceDiffResult {
   const diffMode = opts.mode ?? (opts.query ? "search" : "browse");
-  const query = queryAgentSources(vault, opts);
+  const query = queryAgentSources(vault, deps, opts);
   const perAgent = buildPerAgent(query.filters.agents, query.contributions);
   const topicMap = buildTopicMap(query.contributions);
   const sharedTopics = buildSharedTopics(query.filters.agents, perAgent);

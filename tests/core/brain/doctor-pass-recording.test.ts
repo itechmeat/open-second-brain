@@ -38,6 +38,9 @@ import recording from "../../fixtures/doctor-passes/recording.json";
 import { makeFleet, type Fleet } from "../store-migration/fixtures/fleet.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 // A migration and several doctor passes, seconds on a loaded machine.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -210,6 +213,9 @@ describe.each(MODES)("%s", (_label, pass, vaultOf) => {
     expect(
       traced(
         runDoctor(vault, {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
           env: process.env,
           ...opts,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -234,6 +240,9 @@ describe.each(MODES)("%s", (_label, pass, vaultOf) => {
       out.issues.push({ severity: "warning", code: LATER_CODE, message: later.name });
     });
     const result = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       env: process.env,
       ...opts,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -256,6 +265,9 @@ describe.each(MODES)("%s", (_label, pass, vaultOf) => {
     });
     expect(() =>
       runDoctor(vault, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         env: process.env,
         ...opts,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -327,6 +339,9 @@ describe.each(MODES)("%s, assembled twice", (_label, pass, vaultOf) => {
     try {
       a = traced(
         runDoctor(vaultA, {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
           env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           ...optsA,
@@ -345,6 +360,9 @@ describe.each(MODES)("%s, assembled twice", (_label, pass, vaultOf) => {
     expect(vaultB).not.toBe(vaultA);
     const b = traced(
       runDoctor(vaultB, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         ...optsB,
@@ -381,6 +399,9 @@ describe.each(MODES)("%s, read only", (_label, _pass, vaultOf) => {
     const before = vaultAndStoreDigest(root);
     expect(Object.keys(before).some((path) => path.startsWith("store/"))).toBe(true);
     runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       env: process.env,
       ...opts,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

@@ -74,6 +74,8 @@ import {
   type BenchSuiteCapabilities,
   type BenchSuiteReceipt,
 } from "./types.ts";
+import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 
 /**
  * The reach the benchmark harness runs its queries at.
@@ -92,6 +94,8 @@ const STANDING_INSTRUCTION_CATEGORY = "standing_instruction";
 
 export interface BenchRunOptions {
   readonly fixture: BenchFixture;
+  readonly protectToOwner: OwnerProtection;
+  readonly platformDirsEnv: PlatformDirsEnv;
   readonly runsDir: string;
   /** Registered suite name, when the run goes through a named suite. */
   readonly suite?: string;
@@ -234,8 +238,10 @@ interface RetrievedQuestion {
 export function benchSearchConfig(
   vault: string,
   pinnedKnobs: BenchPinnedKnobs = DEFAULT_BENCH_KNOB_PIN,
+  protectToOwner: OwnerProtection,
+  platformDirsEnv: PlatformDirsEnv,
 ): ReturnType<typeof resolveSearchConfig> {
-  return resolveSearchConfig({ vault, overrides: pinnedKnobs });
+  return resolveSearchConfig({ vault, overrides: pinnedKnobs, protectToOwner, platformDirsEnv });
 }
 
 /** Char budget per evidence excerpt a judged question carries. */
@@ -304,7 +310,7 @@ export async function runMemoryBench(opts: BenchRunOptions): Promise<BenchReport
   // will run under.
   const runDir = benchRunDirPath(opts.runsDir, opts.resume ?? freshRunId!);
   const vault = benchVaultDir(runDir);
-  const config = benchSearchConfig(vault, pinnedKnobs);
+  const config = benchSearchConfig(vault, pinnedKnobs, opts.protectToOwner, opts.platformDirsEnv);
   // The capability gate: the semantic lane is reachable only when the
   // run's suite declared the embeddings capability, so a pin can never
   // silently arm a lane the suite never asked for. Same ordering rule:
@@ -577,6 +583,8 @@ async function retrieveQuestion(
   // `integrity.owner_scope_delivery: fail` - the shipped default is
   // `off`, under which no scope is evaluated and the question is vacuous.
   const pack = packContext(vault, {
+    protectToOwner: config.ownerProtection,
+    platformDirsEnv: config.platformDirsEnv,
     maxTokens: question.max_tokens ?? 1000,
     ...(question.max_total_chars !== undefined ? { maxTotalChars: question.max_total_chars } : {}),
     ...(question.agent_scope !== undefined ? { agentScope: question.agent_scope } : {}),

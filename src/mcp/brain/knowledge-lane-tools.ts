@@ -61,6 +61,8 @@ import {
 import { readableAtContextReach } from "./reach-readable.ts";
 import { withPrivateShown } from "../../core/store/caller-reach.ts";
 import { assertLaneWriteAtReach } from "../../core/store/lane-reach-guard.ts";
+import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../core/platform-dirs.ts";
 
 /**
  * Who may see a lane page by its vault-relative path: the reach view of
@@ -284,6 +286,8 @@ export async function toolBrainBridges(
     throw new MCPError(INVALID_PARAMS, "brain_bridges discover: min_similarity must be in (0, 1]");
   }
   const searchConfig = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
     vault: ctx.vault,
     configPath: ctx.configPath ?? undefined,
   });
@@ -397,6 +401,8 @@ export async function toolBrainClusters(
     throw new MCPError(INVALID_PARAMS, "brain_clusters run: batch_size must be an integer >= 1");
   }
   const searchConfig = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
     vault: ctx.vault,
     configPath: ctx.configPath ?? undefined,
   });
@@ -558,6 +564,8 @@ export async function toolBrainDeepSynthesis(
   const enqueue = coerceBool(args, "triggers");
   const now = new Date();
   const searchConfig = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
     vault: ctx.vault,
     configPath: ctx.configPath ?? undefined,
   });

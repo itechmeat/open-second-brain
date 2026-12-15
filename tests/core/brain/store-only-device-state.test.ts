@@ -53,6 +53,7 @@ import { ArtifactStore } from "../../../src/mcp/artifact-store.ts";
 import { treeEntries } from "../../helpers/vault-digest.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { partitionRecords, switchDevice as switchDeviceAt } from "./store-only/fixtures.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 
 let env: StoreEnv | undefined;
 
@@ -87,8 +88,8 @@ function vaultOutsideLog(vault: string): Map<string, string> {
 
 /** Drive one writer of every device-local surface family; returns the paths it wrote. */
 function writeMachineState(vault: string): Record<string, string> {
-  setSecret(vault, { name: "api-key", value: "s3cret", agent: "test", now: NOW });
-  const keys = generateAttestationKeypair(vault);
+  setSecret(vault, { name: "api-key", value: "s3cret", agent: "test", now: NOW }, restrictToOwner);
+  const keys = generateAttestationKeypair(vault, { protectToOwner: restrictToOwner });
   recordCompleted(vault, PLAN_ID, join(vault, "inbox"), ["a.md"], NOW);
   acquireLease(vault, { holder: "test", ttlMs: 60_000, now: NOW });
   recordSelfHealUpgradeFailure(vault, "boom", [], NOW);
@@ -100,7 +101,7 @@ function writeMachineState(vault: string): Record<string, string> {
   const artifact = new ArtifactStore({ vault, runId: "run-1" }).put("x".repeat(64));
   const snapshot = takeSnapshot(vault, BRAIN_SNAPSHOT_REASON.dream);
   return {
-    secrets: secretsDir(vault),
+    secrets: secretsDir(vault, restrictToOwner),
     keys: keys.privatePath,
     checkpoint: checkpointPath(vault, PLAN_ID),
     marker: selfHealUpgradeMarkerPath(vault),

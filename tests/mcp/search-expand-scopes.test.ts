@@ -15,6 +15,8 @@ import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { indexVault, resolveSearchConfig } from "../../src/core/search/index.ts";
 import { SEARCH_TOOLS } from "../../src/mcp/search-tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 const WORD = "zzexpandscopezz";
 
@@ -26,6 +28,7 @@ const expandTool = () => SEARCH_TOOLS.find((t) => t.name === "brain_search_expan
 
 function ctx(): ServerContext {
   return {
+    protectToOwner: restrictToOwner,
     vault,
     configPath: join(configHome, "config.yaml"),
     repoRoot: null,
@@ -43,7 +46,15 @@ beforeEach(async () => {
   };
   write("notes/team.md", "title: Team\nvisibility: [team]\n");
   write("notes/beta.md", "title: Beta\nproject: beta\n");
-  await indexVault(resolveSearchConfig({ vault, configPath: join(configHome, "config.yaml") }), {});
+  await indexVault(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath: join(configHome, "config.yaml"),
+    }),
+    {},
+  );
 });
 
 afterEach(() => {

@@ -35,6 +35,10 @@ import type { PlatformDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { appendContinuityRecord } from "../../../src/core/brain/continuity/store.ts";
 import { resetDecisionSpendCache } from "../../../src/core/decision-model/record.ts";
 import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";
+import { REPORT_READS } from "../../helpers/report-reads.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { recallInjectFilterOutcome } from "../../../src/core/brain/recall-inject.ts";
 
 let tmp: string;
 let vault: string;
@@ -116,6 +120,8 @@ const CHECK_CONFIG = {
 
 function checkWith(markSource: PlatformDirsEnv | null) {
   return buildDecisionModelCheck({
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
     config: { ...CHECK_CONFIG },
     vault,
     markSource,
@@ -134,6 +140,8 @@ describe("the check's measured tuning state", () => {
 
   test("a valid mark reads as measured under its spec hash, naming the uses", async () => {
     await runDecisionModelEval("rerank", {
+      recallInjectFilterOutcome,
+      protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
       markSource: stateEnv,
@@ -156,12 +164,16 @@ describe("the check's measured tuning state", () => {
     // holds the use shadow - so the check must not claim measured-enforce
     // here either: it names the mark and why it does not arm.
     await runDecisionModelEval("rerank", {
+      recallInjectFilterOutcome,
+      protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
       markSource: stateEnv,
     });
     const spec = decisionEvalSpecFor("rerank")!;
     const elsewhere = await buildDecisionModelCheck({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       config: { ...CHECK_CONFIG, decision_model_id: "fake-model-2" },
       vault,
       markSource: stateEnv,
@@ -177,6 +189,8 @@ describe("the check's measured tuning state", () => {
     expect(text).toContain("enforce holds as shadow");
     // The same holds when only the base URL moved and the model stayed.
     const movedUrl = await buildDecisionModelCheck({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       config: { ...CHECK_CONFIG, decision_model_base_url: "http://127.0.0.1:10" },
       vault,
       markSource: stateEnv,
@@ -188,6 +202,8 @@ describe("the check's measured tuning state", () => {
 
   test("a tampered mark fails closed to untuned on the surface", async () => {
     await runDecisionModelEval("rerank", {
+      recallInjectFilterOutcome,
+      protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
       markSource: stateEnv,
@@ -203,6 +219,8 @@ describe("the check's measured tuning state", () => {
   test("the baseline profile says baseline; no profile says none", async () => {
     // A hosted Jev-family route carries the baseline profile by preset.
     const baseline = await buildDecisionModelCheck({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       config: {
         decision_model_enabled: "true",
         decision_model_provider: "vercel",
@@ -216,6 +234,8 @@ describe("the check's measured tuning state", () => {
     expect(renderDecisionModelCheck(baseline)).toContain("is the baseline");
 
     const noProfile = await buildDecisionModelCheck({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       config: {
         decision_model_enabled: "true",
         decision_model_provider: "compatible",
@@ -234,6 +254,8 @@ describe("the check's measured tuning state", () => {
 describe("the check's cached eval grades", () => {
   test("lists cached grade records per use and skips malformed ones by count", async () => {
     await runDecisionModelEval("rerank", {
+      recallInjectFilterOutcome,
+      protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
       markSource: stateEnv,
@@ -268,11 +290,15 @@ describe("the check's cached eval grades", () => {
 describe("the report's eval section", () => {
   test("carries the cached grades, oldest first, and skips malformed by note", async () => {
     await runDecisionModelEval("rerank", {
+      recallInjectFilterOutcome,
+      protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
       markSource: stateEnv,
     });
     await runDecisionModelEval("rerank", {
+      recallInjectFilterOutcome,
+      protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: () => 0.01 }),
       markSource: stateEnv,
@@ -283,7 +309,7 @@ describe("the report's eval section", () => {
       sourceRefs: [],
       payload: { verdict: "promote" },
     });
-    const report = buildDecisionModelReport(vault);
+    const report = buildDecisionModelReport(vault, { reads: REPORT_READS });
     expect(report.eval).toBeDefined();
     expect(report.eval!.grades).toHaveLength(2);
     expect(report.eval!.grades[0]!.verdict).toBe("promote");
@@ -301,7 +327,7 @@ describe("the report's eval section", () => {
   });
 
   test("a vault with no grades renders no eval section", () => {
-    const report = buildDecisionModelReport(vault);
+    const report = buildDecisionModelReport(vault, { reads: REPORT_READS });
     expect(report.eval).toBeUndefined();
     expect(renderDecisionModelReport(report)).not.toContain("eval grades:");
   });

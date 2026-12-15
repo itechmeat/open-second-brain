@@ -48,11 +48,13 @@ import {
   type RecallInjectFilterMode,
   type RecallInjectFilterVerdict,
 } from "./recall-inject.ts";
+import type { OwnerProtection } from "./secrets/owner-protection.ts";
 
 /** Stands in for a note that may not be named in a synced record. */
 const WITHHELD_PATH = "(withheld)";
 
 export interface RecallInjectDecisionFilterOptions {
+  readonly protectToOwner: OwnerProtection;
   readonly config: ResolvedDecisionModelConfig | null | undefined;
   /** The active vault; notes are resolved against it. */
   readonly vault: string;
@@ -190,6 +192,7 @@ export function createRecallInjectDecisionFilter(
         },
         {
           config: cfg,
+          protectToOwner: opts.protectToOwner,
           timeoutMs: budgetMs,
           secretsVault: opts.vault,
           ...(opts.provider !== undefined ? { provider: opts.provider } : {}),

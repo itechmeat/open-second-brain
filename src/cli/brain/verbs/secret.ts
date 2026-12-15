@@ -34,6 +34,8 @@ import { readFileSync } from "node:fs";
 
 import { resolveAgentName } from "../../../core/config.ts";
 import { atomicWriteFileSync } from "../../../core/fs-atomic.ts";
+import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
+import { callerSpawnCwd } from "../../../core/runtime/connection-context.ts";
 import { runWithSecret, SecretExecDeniedError } from "../../../core/brain/secrets/exec.ts";
 import {
   bundleEgressScanTree,
@@ -144,12 +146,12 @@ async function ensureStoreUnlocked(
   stdinFree: boolean,
   ctx: { agent: string; now: Date },
 ): Promise<number | null> {
-  if (!storeLockedForThisProcess(vault)) return null;
+  if (!storeLockedForThisProcess(vault, restrictToOwner)) return null;
   if (process.env[SECRET_STORE_PASSPHRASE_ENV] !== undefined) return null;
   if (flags["passphrase-from-env"] === undefined && !stdinFree) return null;
   const ingested = await ingestPassphrase(op, flags);
   if ("exitCode" in ingested) return ingested.exitCode;
-  unlockSecretKeyfile(vault, ingested.passphrase, ctx);
+  unlockSecretKeyfile(vault, ingested.passphrase, ctx, restrictToOwner);
   return null;
 }
 
@@ -167,9 +169,9 @@ async function unlockStoreForBundleOp(
   passphrase: string,
   ctx: { agent: string; now: Date },
 ): Promise<void> {
-  if (!storeLockedForThisProcess(vault)) return;
+  if (!storeLockedForThisProcess(vault, restrictToOwner)) return;
   if (process.env[SECRET_STORE_PASSPHRASE_ENV] !== undefined) return;
-  unlockSecretKeyfile(vault, passphrase, ctx);
+  unlockSecretKeyfile(vault, passphrase, ctx, restrictToOwner);
 }
 
 export async function cmdBrainSecret(argv: string[]): Promise<number> {
@@ -259,18 +261,22 @@ export async function cmdBrainSecret(argv: string[]): Promise<number> {
           now,
         });
         if (unlocked !== null) return unlocked;
-        const metadata = setSecret(vault, {
-          name: name!,
-          value,
-          ...(typeof flags["env-var"] === "string" ? { envVar: flags["env-var"] as string } : {}),
-          allow: (flags["allow"] as string[] | undefined) ?? [],
-          agent,
-          now,
-        });
+        const metadata = setSecret(
+          vault,
+          {
+            name: name!,
+            value,
+            ...(typeof flags["env-var"] === "string" ? { envVar: flags["env-var"] as string } : {}),
+            allow: (flags["allow"] as string[] | undefined) ?? [],
+            agent,
+            now,
+          },
+          restrictToOwner,
+        );
         // Stored, but say so if a Syncthing folder will carry the keyfile
         // to its peers: the directory's .gitignore does not reach
         // Syncthing, and the operator's .stignore is theirs to edit.
-        const exposure = secretsSyncExposure(vault);
+        const exposure = secretsSyncExposure(vault, restrictToOwner);
         if (exposure !== null) {
           process.stderr.write(`warning: ${formatSecretsSyncExposure(exposure)}\n`);
         }
@@ -279,7 +285,7 @@ export async function cmdBrainSecret(argv: string[]): Promise<number> {
         return 0;
       }
       case "list": {
-        const secrets = listSecrets(vault);
+        const secrets = listSecrets(vault, restrictToOwner);
         if (asJson) okJson({ secrets });
         else {
           ok(`secrets: ${secrets.length}`);
@@ -294,7 +300,7 @@ export async function cmdBrainSecret(argv: string[]): Promise<number> {
       case "rm": {
         const unlocked = await ensureStoreUnlocked(vault, "rm", flags, true, { agent, now });
         if (unlocked !== null) return unlocked;
-        const removed = removeSecret(vault, name!, { agent, now });
+        const removed = removeSecret(vault, name!, { agent, now }, restrictToOwner);
         if (!removed) return fail(`secret rm: unknown secret "${name}"`);
         if (asJson) okJson({ removed: name });
         else ok(`secret removed: ${name}`);
@@ -306,10 +312,10 @@ export async function cmdBrainSecret(argv: string[]): Promise<number> {
         // Wrap-on-first-unlock: on a store whose keyfile is still raw,
         // THIS is the opt-in. From then on the passphrase is the only key
         // to every stored value, and losing it loses them.
-        unlockSecretKeyfile(vault, ingested.passphrase, { agent, now });
+        unlockSecretKeyfile(vault, ingested.passphrase, { agent, now }, restrictToOwner);
         // Say what a synced folder now carries: the envelope travels to
         // every peer, where the passphrase is the protection left.
-        const exposure = secretsSyncExposure(vault);
+        const exposure = secretsSyncExposure(vault, restrictToOwner);
         if (exposure !== null) {
           process.stderr.write(`warning: ${formatWrappedKeyfileExposure(exposure)}\n`);
         }
@@ -328,7 +334,7 @@ export async function cmdBrainSecret(argv: string[]): Promise<number> {
         // against the envelope first, then the raw key is written over it
         // (fsync'd atomic rename, 0600). A store that was never wrapped
         // refuses by name.
-        unwrapSecretKeyfile(vault, ingested.passphrase, { agent, now });
+        unwrapSecretKeyfile(vault, ingested.passphrase, { agent, now }, restrictToOwner);
         // The raw key material is back on disk - say so before the
         // success note, so the state change is what the operator reads.
         process.stderr.write(UNWRAPPED_WARNING);
@@ -337,7 +343,7 @@ export async function cmdBrainSecret(argv: string[]): Promise<number> {
         return 0;
       }
       case "lock": {
-        lockSecretKeyfile(vault, { agent, now });
+        lockSecretKeyfile(vault, { agent, now }, restrictToOwner);
         if (asJson) okJson({ locked: true });
         else ok(LOCKED_NOTE);
         return 0;
@@ -356,7 +362,12 @@ export async function cmdBrainSecret(argv: string[]): Promise<number> {
         // unlocks first - with the same passphrase the bundle is sealed
         // under, unless the environment variable carries the keyfile's.
         await unlockStoreForBundleOp(vault, ingested.passphrase, { agent, now });
-        const bundle = exportSecretBundle(vault, ingested.passphrase, { agent, now });
+        const bundle = exportSecretBundle(
+          vault,
+          ingested.passphrase,
+          { agent, now },
+          restrictToOwner,
+        );
         // The destination is operator-named and leaves the machine, so the
         // shared egress guard runs before any byte is written - over the
         // bundle's metadata inventory (see bundleEgressScanTree for what is
@@ -399,12 +410,17 @@ export async function cmdBrainSecret(argv: string[]): Promise<number> {
               `${err instanceof Error ? err.message : String(err)}`,
           );
         }
-        const result = importSecretBundle(vault, bundle, {
-          passphrase: ingested.passphrase,
-          replace: flags["replace"] === true,
-          agent,
-          now,
-        });
+        const result = importSecretBundle(
+          vault,
+          bundle,
+          {
+            passphrase: ingested.passphrase,
+            replace: flags["replace"] === true,
+            agent,
+            now,
+          },
+          restrictToOwner,
+        );
         // The wildcard-allowlist warning (PR #244 review L2): an entry
         // carried with the open exec allowlist `*` lets `secret run`
         // execute ANY command. The bundle's AAD already proved the list
@@ -413,7 +429,7 @@ export async function cmdBrainSecret(argv: string[]): Promise<number> {
         // restored whose allowlist is the open one. A non-wildcard
         // bundle prints nothing and imports byte-identically.
         const restored = new Set([...result.imported, ...result.replaced]);
-        const openAllowed = listSecrets(vault)
+        const openAllowed = listSecrets(vault, restrictToOwner)
           .filter((s) => restored.has(s.name) && s.allow.includes("*"))
           .map((s) => s.name)
           .toSorted();
@@ -443,7 +459,14 @@ export async function cmdBrainSecret(argv: string[]): Promise<number> {
         // the route that leaves stdin alone.
         const unlocked = await ensureStoreUnlocked(vault, "run", flags, true, { agent, now });
         if (unlocked !== null) return unlocked;
-        const result = await runWithSecret(vault, name!, commandArgs, { agent, now });
+        const result = await runWithSecret(
+          vault,
+          name!,
+          commandArgs,
+          { agent, now },
+          restrictToOwner,
+          callerSpawnCwd(),
+        );
         if (asJson) {
           okJson({ exit_code: result.exitCode, stdout: result.stdout, stderr: result.stderr });
         } else {

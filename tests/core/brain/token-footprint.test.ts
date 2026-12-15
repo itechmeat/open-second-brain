@@ -7,6 +7,7 @@ import {
   TOKEN_WARN_THRESHOLD_DEFAULT,
   computeTokenFootprint,
 } from "../../../src/core/brain/token-footprint.ts";
+import { storePagesIn } from "../../../src/core/brain/memory-pages.ts";
 
 let vault: string;
 
@@ -23,7 +24,7 @@ afterEach(() => {
 
 describe("computeTokenFootprint", () => {
   test("empty vault reports zero with the default threshold", () => {
-    const r = computeTokenFootprint(vault);
+    const r = computeTokenFootprint(vault, { storePagesIn });
     expect(r.total).toBe(0);
     expect(r.files).toBe(0);
     expect(r.warnThreshold).toBe(TOKEN_WARN_THRESHOLD_DEFAULT);
@@ -36,7 +37,7 @@ describe("computeTokenFootprint", () => {
     writeFileSync(join(vault, "Brain", "inbox", "sig-c.md"), "zeta eta theta iota\n");
     writeFileSync(join(vault, "Brain", "inbox", "processed", "sig-d.md"), "kappa lambda\n");
     writeFileSync(join(vault, "Brain", "log", "2026-05-25.md"), "mu nu xi omicron\n");
-    const r = computeTokenFootprint(vault);
+    const r = computeTokenFootprint(vault, { storePagesIn });
     expect(r.files).toBe(5);
     const names = r.byCategory.map((c) => c.name);
     expect(names).toContain("preferences");
@@ -54,7 +55,7 @@ describe("computeTokenFootprint", () => {
     // both buckets exactly.
     writeFileSync(join(vault, "Brain", "inbox", "sig-a.md"), "alpha beta gamma\n");
     writeFileSync(join(vault, "Brain", "inbox", "processed", "sig-b.md"), "delta epsilon zeta\n");
-    const r = computeTokenFootprint(vault);
+    const r = computeTokenFootprint(vault, { storePagesIn });
     const inbox = r.byCategory.find((c) => c.name === "inbox")!.tokens;
     const processed = r.byCategory.find((c) => c.name === "processed")!.tokens;
     expect(r.total).toBe(inbox + processed);
@@ -62,23 +63,23 @@ describe("computeTokenFootprint", () => {
 
   test("exceeded flag flips when total crosses the threshold", () => {
     writeFileSync(join(vault, "Brain", "preferences", "pref-big.md"), "word ".repeat(50));
-    const r = computeTokenFootprint(vault, { warnThreshold: 1 });
+    const r = computeTokenFootprint(vault, { storePagesIn, warnThreshold: 1 });
     expect(r.exceeded).toBe(true);
   });
 
   test("env override is honoured", () => {
-    const r = computeTokenFootprint(vault, { envWarnThreshold: "5000" });
+    const r = computeTokenFootprint(vault, { storePagesIn, envWarnThreshold: "5000" });
     expect(r.warnThreshold).toBe(5000);
   });
 
   test("malformed env value falls back to default", () => {
-    const r = computeTokenFootprint(vault, { envWarnThreshold: "garbage" });
+    const r = computeTokenFootprint(vault, { storePagesIn, envWarnThreshold: "garbage" });
     expect(r.warnThreshold).toBe(TOKEN_WARN_THRESHOLD_DEFAULT);
   });
 
   test("'other' bucket captures stray Brain/*.md files only", () => {
     writeFileSync(join(vault, "Brain", "active.md"), "alpha beta\n");
-    const r = computeTokenFootprint(vault);
+    const r = computeTokenFootprint(vault, { storePagesIn });
     const other = r.byCategory.find((c) => c.name === "other")!;
     expect(other.files).toBeGreaterThanOrEqual(1);
   });

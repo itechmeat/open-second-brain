@@ -28,6 +28,8 @@ import { packContext } from "../../../src/core/brain/context-pack.ts";
 import { renderActive } from "../../../src/core/brain/active.ts";
 import { scanBrain } from "../../../src/core/brain/dream-scan.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 let vault: string;
 let configHome: string;
@@ -146,7 +148,12 @@ describe("context pack", () => {
     writePreferencePage("pref-tip", "tip topic");
     writePreferencePage("pref-anc", "ancestor topic", "pref-tip");
 
-    const historical = packContext(vault, { maxTokens: 4000, includeHistorical: true });
+    const historical = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      maxTokens: 4000,
+      includeHistorical: true,
+    });
     const ids = historical.items.map((i) => i.id).toSorted();
     expect(ids).toEqual(["pref-anc", "pref-tip"]);
   });
@@ -154,7 +161,12 @@ describe("context pack", () => {
   test("historical injection drops an ancestor whose correction is unresolved", () => {
     writePreferencePage("pref-anc-dangling", "dangling topic", "pref-ghost");
 
-    const historical = packContext(vault, { maxTokens: 4000, includeHistorical: true });
+    const historical = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      maxTokens: 4000,
+      includeHistorical: true,
+    });
     expect(historical.items.map((i) => i.id)).not.toContain("pref-anc-dangling");
   });
 
@@ -163,7 +175,11 @@ describe("context pack", () => {
     writePreferencePage("pref-anc", "ancestor topic", "pref-tip");
     writePreferencePage("pref-plain", "plain topic");
 
-    const out = packContext(vault, { maxTokens: 4000 });
+    const out = packContext(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      maxTokens: 4000,
+    });
     const ids = out.items.map((i) => i.id).toSorted();
     expect(ids).toEqual(["pref-plain", "pref-tip"]);
   });

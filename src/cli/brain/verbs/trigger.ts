@@ -23,6 +23,9 @@ import {
 } from "../../../core/brain/triggers/types.ts";
 import { fail, normalizeFlagString, ok, okJson, parse, resolveBrainVault } from "../helpers.ts";
 import { runDoctor } from "../../../core/brain/doctor.ts";
+import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../core/search/attestation-index-stamp.ts";
 
 /**
  * Verb to lifecycle action, stated exhaustively.
@@ -123,6 +126,9 @@ export async function cmdBrainTrigger(argv: string[]): Promise<number> {
             env: process.env,
             ...options,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
           }),
       });
       if (json) {

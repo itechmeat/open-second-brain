@@ -38,6 +38,8 @@ import {
   VIEW_TEMP_PREFIX,
 } from "../../../src/core/view/constants.ts";
 import { wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 const REPO = join(import.meta.dir, "..", "..", "..");
 const KEY = "a".repeat(12);
@@ -329,6 +331,8 @@ describe("the note tools refuse the family's names inside the view folder", () =
     mkdirSync(join(vault, "board-cards"), { recursive: true });
     await expect(
       folderLifecycle(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.renameFolder,
         path: "board-cards",
         to: "moved",

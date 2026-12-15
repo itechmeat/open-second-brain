@@ -43,7 +43,8 @@ import type { Writable } from "node:stream";
 import { RequestDrain, resolveDrainDeadlineMs } from "./drain.ts";
 import { ORIGIN_CHANNEL, setOriginChannel } from "../origin-channel.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../graph/transport-reach.ts";
-import { discoverConfig, resolveAgentName } from "../config.ts";
+import { defaultConfigPath, discoverConfig, resolveAgentName } from "../config.ts";
+import { restrictToOwner } from "../runtime/owner-acl.ts";
 import { hasAnyMcpToken, resolveMcpToken } from "./token-source.ts";
 
 export type { RequestIdentity };
@@ -501,7 +502,11 @@ function authenticateHttpRequest(
   let mapNonEmpty = false;
   if (configTokensRequired || networkBare) {
     try {
-      mapNonEmpty = hasAnyMcpToken({ vault: mcp.vault, configPath: mcp.configPath });
+      mapNonEmpty = hasAnyMcpToken({
+        vault: mcp.vault,
+        configPath: mcp.configPath ?? defaultConfigPath(),
+        protectToOwner: restrictToOwner,
+      });
     } catch (err) {
       warnTokenStoreUnreadable(stderr, err);
       // Enforcement was REQUESTED (the config key, or the exposed bind),
@@ -517,7 +522,14 @@ function authenticateHttpRequest(
     apiKey,
     resolveToken: (candidate) => {
       try {
-        return resolveMcpToken({ vault: mcp.vault, configPath: mcp.configPath }, candidate);
+        return resolveMcpToken(
+          {
+            vault: mcp.vault,
+            configPath: mcp.configPath ?? defaultConfigPath(),
+            protectToOwner: restrictToOwner,
+          },
+          candidate,
+        );
       } catch (err) {
         warnTokenStoreUnreadable(stderr, err);
         // Null, not a throw: the presented credential then fails the way
@@ -588,7 +600,11 @@ function hasCredentialSource(
   configPath: string | null,
 ): boolean {
   if (apiKey !== null && apiKey !== "") return true;
-  return hasAnyMcpToken({ vault, configPath });
+  return hasAnyMcpToken({
+    vault,
+    configPath: configPath ?? defaultConfigPath(),
+    protectToOwner: restrictToOwner,
+  });
 }
 
 /** Canonical loopback host names a rebinding guard trusts. */

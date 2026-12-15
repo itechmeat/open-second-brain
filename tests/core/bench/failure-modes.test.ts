@@ -37,6 +37,9 @@ import {
 } from "../../../src/core/brain/recall-inject.ts";
 import { resolveSearchConfig, search } from "../../../src/core/search/index.ts";
 import { lexSource } from "../../helpers/source-lexer.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { DEFAULT_BENCH_KNOB_PIN } from "../../../src/core/bench/types.ts";
 
 const FIXTURE_PATH = join("tests", "fixtures", "bench", "failure-modes.json");
 
@@ -89,7 +92,12 @@ function totalFailureRate(score: {
 
 describe("the committed failure-mode fixture", () => {
   test("runs green and reports all four metrics", async () => {
-    const report = await runMemoryBench({ fixture: fixture(), runsDir });
+    const report = await runMemoryBench({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      fixture: fixture(),
+      runsDir,
+    });
     expect(report.quality.passed).toBe(report.quality.total);
     expect(report.quality.by_category["proactive_recall"]).toEqual({ passed: 4, total: 4 });
     expect(report.quality.by_category["write_fidelity"]).toEqual({ passed: 2, total: 2 });
@@ -105,8 +113,18 @@ describe("the committed failure-mode fixture", () => {
     // Separate run directories, so the second run genuinely redoes the
     // work instead of resuming the first one's checkpoints.
     const otherRunsDir = mkdtempSync(join(tmpdir(), "o2b-bench-failure-modes-b-"));
-    const first = await runMemoryBench({ fixture: fixture(), runsDir });
-    const second = await runMemoryBench({ fixture: fixture(), runsDir: otherRunsDir });
+    const first = await runMemoryBench({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      fixture: fixture(),
+      runsDir,
+    });
+    const second = await runMemoryBench({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      fixture: fixture(),
+      runsDir: otherRunsDir,
+    });
     rmSync(otherRunsDir, { recursive: true, force: true });
     expect(second.fixture_hash).toBe(first.fixture_hash);
     expect(second.quality).toEqual(first.quality);
@@ -128,9 +146,18 @@ describe("the harness holds its own determinism", () => {
     try {
       process.env["OPEN_SECOND_BRAIN_SEARCH_SEMANTIC"] = "1";
       process.env["OPEN_SECOND_BRAIN_EMBEDDING_PROVIDER"] = "openai-compat";
-      expect(resolveSearchConfig({ vault: runsDir }).semantic.enabled).toBe(true);
+      expect(
+        resolveSearchConfig({
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          vault: runsDir,
+        }).semantic.enabled,
+      ).toBe(true);
       // Same shell, same vault - the harness refuses the lane anyway.
-      expect(benchSearchConfig(runsDir).semantic.enabled).toBe(false);
+      expect(
+        benchSearchConfig(runsDir, DEFAULT_BENCH_KNOB_PIN, restrictToOwner, processDirsEnv())
+          .semantic.enabled,
+      ).toBe(false);
     } finally {
       for (const [key, value] of [
         ["OPEN_SECOND_BRAIN_SEARCH_SEMANTIC", previous.semantic],
@@ -153,6 +180,8 @@ describe("metric 1: proactive know-to-ask, with the anti-gaming term", () => {
     const loaded = fixture();
     materializeBenchVault(loaded, vault);
     const config = resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       vault,
       overrides: { semantic: { enabled: false } },
     });
@@ -232,13 +261,23 @@ describe("metric 2: write-back fidelity on the shipped path", () => {
         },
       ],
     });
-    const report = await runMemoryBench({ fixture: broken, runsDir });
+    const report = await runMemoryBench({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      fixture: broken,
+      runsDir,
+    });
     expect(report.quality.passed).toBe(0);
     expect(report.questions[0]!.failure).toContain("confidence_score");
   }, 60_000);
 
   test("a fixture that is not English scores on structure, not on a word list", async () => {
-    const report = await runMemoryBench({ fixture: fixture(), runsDir });
+    const report = await runMemoryBench({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      fixture: fixture(),
+      runsDir,
+    });
     const notEnglish = report.questions.find((q) => q.id === "q-fidelity-not-english")!;
     expect(notEnglish.pass).toBe(true);
     // And it really did extract - a pass over zero records would be a lie.
@@ -263,7 +302,12 @@ describe("metric 3: cross-source isolation gates at zero, non-vacuously", () => 
       notes: loaded.notes.filter((note) => note.path !== "Brain/_brain.yaml"),
       questions: loaded.questions.filter((q) => q.category === "source_isolation"),
     });
-    const report = await runMemoryBench({ fixture: defaultGate, runsDir });
+    const report = await runMemoryBench({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      fixture: defaultGate,
+      runsDir,
+    });
     // Under the shipped `off` default no scope is evaluated at all, so the
     // other agent's memory is delivered. A gate asserted under that
     // default would pass for a reason that has nothing to do with
@@ -298,7 +342,12 @@ describe("metric 3: cross-source isolation gates at zero, non-vacuously", () => 
         },
       ],
     });
-    const report = await runMemoryBench({ fixture: overreaching, runsDir });
+    const report = await runMemoryBench({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      fixture: overreaching,
+      runsDir,
+    });
     expect(report.quality.passed).toBe(0);
     expect(report.questions[0]!.failure).toContain("pref-own");
     expect(report.failure_modes.source_isolation_violations).toBe(0);

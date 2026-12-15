@@ -31,11 +31,14 @@ import {
 } from "../../src/core/config.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { SecretReferenceError } from "../../src/core/secret-ref.ts";
-// The entry scripts load the named-secret resolver at startup, which is
-// what fills config's resolver port; the `$secret:` cases below need the
-// same wiring in this process.
-import "../../src/core/secret-resolver.ts";
+import { resolveNamedSecret } from "../../src/core/secret-resolver.ts";
+import { installNamedSecretResolver } from "../../src/core/config.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+
+// The entry scripts install the named-secret resolver into config's port
+// at startup; the `$secret:` cases below need the same wiring here.
+installNamedSecretResolver({ resolveNamedSecret });
 
 const INSTALLED_REF = "$secret:installation_secret";
 const ABSENT_REF = "$secret:absent_name";
@@ -70,39 +73,41 @@ afterEach(() => {
 
 describe("resolveInstallationSecret", () => {
   test("generates a non-empty 32-hex secret on first use and persists it", () => {
-    const secret = resolveInstallationSecret(configPath);
+    const secret = resolveInstallationSecret(configPath, undefined, restrictToOwner);
     expect(secret).not.toBe("");
     expect(secret).toMatch(HEX32);
     expect(readFileSync(configPath, "utf8")).toContain(`installation_secret: "${secret}"`);
   });
 
   test("returns the same secret on every subsequent call (stable)", () => {
-    const first = resolveInstallationSecret(configPath);
-    const second = resolveInstallationSecret(configPath);
+    const first = resolveInstallationSecret(configPath, undefined, restrictToOwner);
+    const second = resolveInstallationSecret(configPath, undefined, restrictToOwner);
     expect(second).toBe(first);
   });
 
   test("regenerates when the stored value is corrupt or the wrong shape", () => {
     atomicWriteFileSync(configPath, `installation_secret: ${JSON.stringify(CORRUPT_VALUE)}\n`);
-    const secret = resolveInstallationSecret(configPath);
+    const secret = resolveInstallationSecret(configPath, undefined, restrictToOwner);
     expect(secret).toMatch(HEX32);
     expect(readFileSync(configPath, "utf8")).toContain(`installation_secret: "${secret}"`);
   });
 
   test("honours the env override only when it is a full 32-hex key", () => {
     process.env[INSTALLATION_SECRET_ENV_KEY] = "0123456789abcdef0123456789abcdef";
-    expect(resolveInstallationSecret(configPath)).toBe("0123456789abcdef0123456789abcdef");
+    expect(resolveInstallationSecret(configPath, undefined, restrictToOwner)).toBe(
+      "0123456789abcdef0123456789abcdef",
+    );
   });
 
   test("ignores an empty or predictable env override and generates a real key", () => {
     process.env[INSTALLATION_SECRET_ENV_KEY] = "";
-    const empty = resolveInstallationSecret(configPath);
+    const empty = resolveInstallationSecret(configPath, undefined, restrictToOwner);
     expect(empty).not.toBe("");
     expect(empty).toMatch(HEX32);
 
     rmSync(configPath, { force: true });
     process.env[INSTALLATION_SECRET_ENV_KEY] = "short";
-    const short = resolveInstallationSecret(configPath);
+    const short = resolveInstallationSecret(configPath, undefined, restrictToOwner);
     expect(short).not.toBe("short");
     expect(short).toMatch(HEX32);
   });
@@ -130,25 +135,31 @@ describe("resolveInstallationSecret", () => {
       const vault = mkdtempSync(join(tmpdir(), "o2b-install-custody-"));
       custodyVaults.push(vault);
       mkdirSync(join(vault, "Brain"), { recursive: true });
-      setSecret(vault, {
-        name: "installation_secret",
-        value,
-        agent: "tester",
-        now: NOW,
-      });
+      setSecret(
+        vault,
+        {
+          name: "installation_secret",
+          value,
+          agent: "tester",
+          now: NOW,
+        },
+        restrictToOwner,
+      );
       return vault;
     }
 
     test("a reference value resolves through the custody store", () => {
       const vault = storeInstallationKey();
       atomicWriteFileSync(configPath, `installation_secret: "${INSTALLED_REF}"\n`);
-      expect(resolveInstallationSecret(configPath, vault)).toBe(STORED_KEY);
+      expect(resolveInstallationSecret(configPath, vault, restrictToOwner)).toBe(STORED_KEY);
     });
 
     test("an unresolvable reference refuses with the named error, never self-heals", () => {
       const vault = storeInstallationKey();
       atomicWriteFileSync(configPath, `installation_secret: "${ABSENT_REF}"\n`);
-      expect(() => resolveInstallationSecret(configPath, vault)).toThrow(SecretReferenceError);
+      expect(() => resolveInstallationSecret(configPath, vault, restrictToOwner)).toThrow(
+        SecretReferenceError,
+      );
       // The reference is still in the config: no fresh key was written over it.
       expect(readFileSync(configPath, "utf8")).toContain("absent_name");
     });
@@ -160,7 +171,9 @@ describe("resolveInstallationSecret", () => {
       // key over the persisted reference.
       const vault = storeInstallationKey("not-a-32-hex-key");
       atomicWriteFileSync(configPath, `installation_secret: "${INSTALLED_REF}"\n`);
-      expect(() => resolveInstallationSecret(configPath, vault)).toThrow(SecretReferenceError);
+      expect(() => resolveInstallationSecret(configPath, vault, restrictToOwner)).toThrow(
+        SecretReferenceError,
+      );
       // The reference survives untouched, and the HMAC input never rotated.
       expect(readFileSync(configPath, "utf8")).toContain("$secret:installation_secret");
     });
@@ -169,7 +182,9 @@ describe("resolveInstallationSecret", () => {
       // The exported signature allows omitting the vault; that must turn
       // into the named refusal, not into a fresh key over the reference.
       atomicWriteFileSync(configPath, `installation_secret: "${INSTALLED_REF}"\n`);
-      expect(() => resolveInstallationSecret(configPath)).toThrow(SecretReferenceError);
+      expect(() => resolveInstallationSecret(configPath, undefined, restrictToOwner)).toThrow(
+        SecretReferenceError,
+      );
       expect(readFileSync(configPath, "utf8")).toContain("$secret:installation_secret");
     });
 
@@ -177,18 +192,25 @@ describe("resolveInstallationSecret", () => {
       const vault = storeInstallationKey();
       // Wrap the keyfile and drop this process's holder: the store is
       // locked, so the reference cannot resolve.
-      const kp = join(secretsDir(vault), "keyfile");
-      wrapKeyfile(kp, fakeCredential("install-wrap-", "phrase-8e31"), loadOrCreateKey(kp));
+      const kp = join(secretsDir(vault, restrictToOwner), "keyfile");
+      wrapKeyfile(
+        kp,
+        fakeCredential("install-wrap-", "phrase-8e31"),
+        loadOrCreateKey(kp, restrictToOwner),
+        restrictToOwner,
+      );
       clearHeldKey(kp);
       atomicWriteFileSync(configPath, `installation_secret: "${INSTALLED_REF}"\n`);
-      expect(() => resolveInstallationSecret(configPath, vault)).toThrow(SecretStoreLockedError);
+      expect(() => resolveInstallationSecret(configPath, vault, restrictToOwner)).toThrow(
+        SecretStoreLockedError,
+      );
       expect(readFileSync(configPath, "utf8")).toContain("$secret:installation_secret");
     });
 
     test("plain values keep resolving byte-identically with a vault passed", () => {
       const vault = storeInstallationKey();
-      const secret = resolveInstallationSecret(configPath);
-      expect(resolveInstallationSecret(configPath, vault)).toBe(secret);
+      const secret = resolveInstallationSecret(configPath, undefined, restrictToOwner);
+      expect(resolveInstallationSecret(configPath, vault, restrictToOwner)).toBe(secret);
       expect(secret).toMatch(HEX32);
     });
   });
@@ -197,18 +219,18 @@ describe("resolveInstallationSecret", () => {
 describe("vaultStoreReference (keyed HMAC)", () => {
   test("emits vault:// plus 32 hex chars (128 bits)", () => {
     atomicWriteFileSync(configPath, "vault_path: /tmp/vault\n");
-    const ref = vaultStoreReference("/some/vault", configPath);
+    const ref = vaultStoreReference("/some/vault", configPath, restrictToOwner);
     expect(ref.startsWith(VAULT_STORE_REF_PREFIX)).toBe(true);
     expect(ref).toMatch(/^vault:\/\/[0-9a-f]{32}$/);
   });
 
   test("is stable for the same vault and differs across vaults", () => {
     atomicWriteFileSync(configPath, "vault_path: /tmp/vault\n");
-    expect(vaultStoreReference("/a/vault", configPath)).toBe(
-      vaultStoreReference("/a/vault", configPath),
+    expect(vaultStoreReference("/a/vault", configPath, restrictToOwner)).toBe(
+      vaultStoreReference("/a/vault", configPath, restrictToOwner),
     );
-    expect(vaultStoreReference("/a/vault", configPath)).not.toBe(
-      vaultStoreReference("/b/vault", configPath),
+    expect(vaultStoreReference("/a/vault", configPath, restrictToOwner)).not.toBe(
+      vaultStoreReference("/b/vault", configPath, restrictToOwner),
     );
   });
 
@@ -229,15 +251,15 @@ describe("vaultStoreReference (keyed HMAC)", () => {
 
   test("known-answer: HMAC-SHA256(secret, abs path) with an injected key", () => {
     process.env[INSTALLATION_SECRET_ENV_KEY] = "0123456789abcdef0123456789abcdef";
-    expect(vaultStoreReference("/tmp/vault-kat", configPath)).toBe(KAT_REF);
+    expect(vaultStoreReference("/tmp/vault-kat", configPath, restrictToOwner)).toBe(KAT_REF);
   });
 
   test("reference does not depend on device id (device_id opt-out cannot weaken it)", () => {
     process.env[INSTALLATION_SECRET_ENV_KEY] = "0123456789abcdef0123456789abcdef";
     process.env["O2B_DEVICE_ID"] = "";
-    const withEmptyDevice = vaultStoreReference("/tmp/vault-kat", configPath);
+    const withEmptyDevice = vaultStoreReference("/tmp/vault-kat", configPath, restrictToOwner);
     process.env["O2B_DEVICE_ID"] = "abcd1234";
-    const withRealDevice = vaultStoreReference("/tmp/vault-kat", configPath);
+    const withRealDevice = vaultStoreReference("/tmp/vault-kat", configPath, restrictToOwner);
     expect(withEmptyDevice).toBe(withRealDevice);
     expect(withEmptyDevice).toBe(KAT_REF);
   });
@@ -247,16 +269,20 @@ describe("vaultStoreReference (keyed HMAC)", () => {
     custodyVaults.push(vault);
     mkdirSync(join(vault, "Brain"), { recursive: true });
     const storedKey = randomBytes(16).toString("hex");
-    setSecret(vault, {
-      name: "installation_secret",
-      value: storedKey,
-      agent: "tester",
-      now: new Date("2026-06-05T10:00:00Z"),
-    });
+    setSecret(
+      vault,
+      {
+        name: "installation_secret",
+        value: storedKey,
+        agent: "tester",
+        now: new Date("2026-06-05T10:00:00Z"),
+      },
+      restrictToOwner,
+    );
     atomicWriteFileSync(configPath, `installation_secret: "${INSTALLED_REF}"\n`);
     const expected =
       VAULT_STORE_REF_PREFIX +
       createHmac("sha256", storedKey).update(resolve(vault)).digest("hex").slice(0, 32);
-    expect(vaultStoreReference(vault, configPath)).toBe(expected);
+    expect(vaultStoreReference(vault, configPath, restrictToOwner)).toBe(expected);
   });
 });

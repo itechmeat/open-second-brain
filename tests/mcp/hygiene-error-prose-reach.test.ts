@@ -29,6 +29,7 @@ import { manifestPath } from "../../src/core/brain/ingest/content-manifest.ts";
 import { HYGIENE_TOOLS } from "../../src/mcp/brain/hygiene-tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 let tmp: string;
 let vault: string;
@@ -83,6 +84,7 @@ afterEach(() => {
 
 function ctx(reach: TransportReach): ServerContext {
   return {
+    protectToOwner: restrictToOwner,
     vault,
     configPath,
     repoRoot: null,

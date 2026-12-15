@@ -22,6 +22,9 @@ import { DEFAULT_BEGIN_MARKER, DEFAULT_END_MARKER } from "../../src/core/install
 import { cmdBrainInit } from "../../src/cli/brain/verbs/init.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../src/core/search/attestation-index-stamp.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -577,6 +580,9 @@ describe("bootstrapBrain — gitignore guard degradation (warn-and-continue)", (
     writeFileSync(join(vault, ".open-second-brain", "brain.sqlite"), "bytes", "utf8");
 
     const report = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

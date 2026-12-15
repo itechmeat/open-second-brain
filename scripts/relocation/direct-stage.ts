@@ -1,0 +1,696 @@
+/**
+ * The staged half of the direct relocation: require() sites, moved
+ * bytes, prefix lines and the staged stale and graph checks
+ * (design Decision 5, steps 9 and 7).
+ */
+
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
+import { dirname as posixDirname, join as posixJoin } from "node:path/posix";
+import ts from "typescript";
+
+import { PERMITTED } from "../boundaries/allow.ts";
+import { isFlatRootFile, type Catalogue } from "../boundaries/catalogue.ts";
+import {
+  createRequireNames,
+  loadsFirstArgument,
+  rawImportOf,
+  skipParentheses,
+} from "../boundaries/imports.ts";
+import { isRelativeSpecifier, resolveSpecifier } from "../boundaries/resolve.ts";
+import type { EdgeKind, ImportForm } from "../boundaries/types.ts";
+import { unitOf } from "../boundaries/units.ts";
+import { CLAIMED_FORM, REMOVED_FORM, UNASSIGNED_FORM, ownerForm } from "../boundaries/until.ts";
+import type { TreeFacts } from "./classify.ts";
+import { StepLog } from "./steps.ts";
+import {
+  applyEdits,
+  literalContent,
+  parseSource,
+  relativeSpecifier,
+  resolvedPath,
+  specifierSites,
+  stringLiteralSpan,
+  type SpecifierSite,
+  type TextEdit,
+} from "./syntax.ts";
+import {
+  compareCodeUnits,
+  sortedUnique,
+  type DirectPlan,
+  type Move,
+  type Refusal,
+} from "./types.ts";
+import { bytesOf, isShimBytes, textOf, Workspace } from "./workspace.ts";
+
+/** The final place of a path or of the directory above moved files under it. */
+export function mappedPath(path: string, targetsAll: ReadonlyMap<string, string>): string {
+  const direct = targetsAll.get(path);
+  if (direct !== undefined) return direct;
+  for (const [from, to] of [...targetsAll.entries()].toSorted((a, b) =>
+    compareCodeUnits(a[0], b[0]),
+  )) {
+    if (from.startsWith(`${path}/`)) {
+      return to.slice(0, to.length - (from.length - path.length));
+    }
+  }
+  return path;
+}
+
+/** The literal specifiers of the alternate loading forms of rule L1. */
+export function requireSites(sourceFile: ts.SourceFile): SpecifierSite[] {
+  const sites: SpecifierSite[] = [];
+  const creators = createRequireNames(sourceFile);
+  const visit = (node: ts.Node): void => {
+    if (ts.isCallExpression(node) && loadsFirstArgument(node, creators)) {
+      const first = node.arguments[0];
+      if (first !== undefined && ts.isStringLiteral(first)) {
+        sites.push({ node, specifier: first.text, ...stringLiteralSpan(first, sourceFile) });
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceFile);
+  return sites;
+}
+
+/** The path a relative specifier names, with the extension the targets carry tried after it. */
+export function resolvedLoose(
+  from: string,
+  specifier: string,
+  targets: ReadonlyMap<string, string>,
+  workspace?: Workspace,
+): string | null {
+  const resolved = resolvedPath(from, specifier);
+  if (resolved === null) return null;
+  for (const candidate of [resolved, `${resolved}.ts`, `${resolved}/index.ts`]) {
+    if (targets.has(candidate)) return candidate;
+    if (workspace !== undefined && workspace.diskKind(candidate) === "file") return candidate;
+  }
+  return resolved;
+}
+
+type MovedBytes = { bytes: Uint8Array } | { unresolved: string } | { notText: true };
+
+/** The bytes of a moved file: relative specifiers and require()s resolved as before. */
+export function directMovedBytes(
+  workspace: Workspace,
+  targets: ReadonlyMap<string, string>,
+  move: Move,
+): MovedBytes {
+  const source = workspace.original(move.from)!;
+  const text = textOf(source);
+  if (text === null) return { notText: true };
+  const sourceFile = parseSource(move.from, text);
+  const edits: TextEdit[] = [];
+  const consider = (site: SpecifierSite): MovedBytes | null => {
+    if (!isRelativeSpecifier(site.specifier)) return null;
+    const target = resolvedLoose(move.from, site.specifier, targets, workspace);
+    if (target === null) return { unresolved: site.specifier };
+    if (!targets.has(target) && workspace.diskKind(target) !== "file") {
+      return { unresolved: site.specifier };
+    }
+    const final = targets.get(target) ?? target;
+    const specifier = relativeSpecifier(move.to, final);
+    if (specifier !== site.specifier) {
+      edits.push({ start: site.start, end: site.end, text: literalContent(specifier, site.quote) });
+    }
+    return null;
+  };
+  for (const site of specifierSites(sourceFile)) {
+    const failed = consider(site);
+    if (failed !== null) return failed;
+  }
+  for (const site of requireSites(sourceFile)) {
+    const failed = consider(site);
+    if (failed !== null) return failed;
+  }
+  return { bytes: edits.length === 0 ? source : bytesOf(applyEdits(text, edits)) };
+}
+
+export function writeEdited(
+  workspace: Workspace,
+  log: StepLog,
+  path: string,
+  text: string,
+  edits: ReadonlyArray<TextEdit & { readonly source: string }>,
+): void {
+  const changed = edits.filter((edit) => text.slice(edit.start, edit.end) !== edit.text);
+  if (changed.length === 0) return;
+  workspace.write(path, bytesOf(applyEdits(text, changed)));
+  const bySource = new Map<string, number>();
+  for (const edit of changed) bySource.set(edit.source, (bySource.get(edit.source) ?? 0) + 1);
+  for (const [source, count] of bySource) log.count(path, count, source);
+}
+
+function walkTs(root: string, tops: ReadonlyArray<string>): string[] {
+  const files: string[] = [];
+  const walkLocal = (dir: string): void => {
+    let entries;
+    try {
+      entries = readdirSync(join(root, ...dir.split("/").filter((part) => part !== "")), {
+        withFileTypes: true,
+      });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (entry.name === "node_modules" || entry.name === ".git") continue;
+      const path = dir === "" ? entry.name : `${dir}/${entry.name}`;
+      if (entry.isDirectory()) walkLocal(path);
+      else if (entry.isFile() && entry.name.endsWith(".ts")) files.push(path);
+    }
+  };
+  for (const top of tops) walkLocal(top);
+  return files.toSorted(compareCodeUnits);
+}
+
+/** Every `.ts` file below `root`, node_modules and `.git` aside, sorted. */
+export function walkAllTs(root: string): string[] {
+  return walkTs(root, [""]);
+}
+
+/** The top directories whose code may import, require or mock a moved file. */
+export const CODE_ROOTS: ReadonlyArray<string> = ["src", "tests", "scripts", "hooks", "plugins"];
+
+/** Every `.ts` file below `root` under the given top directories, sorted. */
+export function walkTopTs(root: string, tops: ReadonlyArray<string>): string[] {
+  return walkTs(root, tops);
+}
+
+/** The planned owner of one path under a catalogue, by the rule of `plannedModules`. */
+export function ownerOfPath(
+  path: string,
+  catalogue: Catalogue,
+  claimant: (candidate: string) => { readonly name: string } | null,
+): string | undefined {
+  if (isFlatRootFile(path)) return claimant(path)?.name;
+  let unit: string | null = null;
+  try {
+    unit = unitOf(path);
+  } catch {
+    return undefined;
+  }
+  if (unit === null) return undefined;
+  return catalogue.modules.find((row) => row.name === unit || row.units.includes(unit))?.name;
+}
+
+/** The `until` form of M1 for a re-keyed entry, or `null` when the module has no row. */
+export function untilFor(
+  module: string,
+  newPath: string,
+  catalogue: Catalogue,
+  claimant: (candidate: string) => { readonly name: string } | null,
+): string | null {
+  const rows = catalogue.modules;
+  const own = rows.findIndex((row) => row.name === module);
+  if (own < 0) return null;
+  const owner = ownerOfPath(newPath, catalogue, claimant);
+  if (owner === undefined) return UNASSIGNED_FORM;
+  if (owner === module) return CLAIMED_FORM;
+  const index = rows.findIndex((row) => row.name === owner);
+  const permitted = PERMITTED[rows[own]!.layer].has(rows[index]!.layer) && index < own;
+  return permitted ? ownerForm(owner) : REMOVED_FORM;
+}
+
+/**
+ * The paths that `join` calls of a file assemble from literal segments:
+ * leading non-literal arguments (a repository root, a file directory)
+ * are skipped with any leading `.` or `..` segments, and the
+ * consecutive literal run from the first literal argument is joined.
+ * Constants bound to one string literal count as
+ * literals. Shared by the `prefix` report of `direct` and the stale
+ * assembled-path findings of `verify`.
+ */
+export function joinedPaths(sourceFile: ts.SourceFile): string[] {
+  const constants = new Map<string, string>();
+  const collect = (node: ts.Node): void => {
+    if (
+      ts.isVariableDeclaration(node) &&
+      node.initializer !== undefined &&
+      ts.isStringLiteralLike(node.initializer) &&
+      node.name !== undefined &&
+      ts.isIdentifier(node.name)
+    ) {
+      constants.set(node.name.text, node.initializer.text);
+    }
+    ts.forEachChild(node, collect);
+  };
+  collect(sourceFile);
+  const literalOf = (node: ts.Node): string | null => {
+    if (ts.isStringLiteralLike(node)) return node.text;
+    if (ts.isIdentifier(node)) return constants.get(node.text) ?? null;
+    return null;
+  };
+  const out: string[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isCallExpression(node)) {
+      const callee = skipParentheses(node.expression);
+      const isJoin =
+        (ts.isIdentifier(callee) && callee.text === "join") ||
+        (ts.isPropertyAccessExpression(callee) && callee.name.text === "join");
+      if (isJoin && node.arguments.length > 0) {
+        const parts = node.arguments.map(literalOf);
+        const first = parts.findIndex((part) => part !== null);
+        if (first >= 0) {
+          const run: string[] = [];
+          for (let index = first; index < parts.length && parts[index] !== null; index += 1) {
+            run.push(parts[index]!);
+          }
+          while (run[0] === "." || run[0] === "..") run.shift();
+          if (run.length > 0) out.push(posixJoin(...run));
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceFile);
+  return out;
+}
+
+/** One report line holds no line break: a literal that holds one is escaped. */
+function escapeLine(name: string): string {
+  return name
+    .replaceAll("\\", "\\\\")
+    .replaceAll("\n", "\\n")
+    .replaceAll("\r", "\\r")
+    .replaceAll("\t", "\\t");
+}
+
+export function prefixLines(
+  root: string,
+  workspace: Workspace,
+  facts: TreeFacts,
+  plan: DirectPlan,
+  targetsAll: ReadonlyMap<string, string>,
+): string[] {
+  const vacated = new Set<string>();
+  for (const from of targetsAll.keys()) {
+    let dir = posixDirname(from);
+    while (dir !== "." && dir !== "src" && dir !== "") {
+      vacated.add(dir);
+      dir = posixDirname(dir);
+    }
+  }
+  const manual = new Set(plan.manual.map((entry) => entry.file));
+  const shimPaths = new Set(
+    facts.graph.files
+      .map((file) => file.path)
+      .filter((path) => {
+        const bytes = workspace.original(path);
+        return bytes !== null && isShimBytes(bytes);
+      }),
+  );
+  const lines = new Set<string>();
+  const sortedVacated = [...vacated].toSorted(compareCodeUnits);
+  const candidates = walkTopTs(root, CODE_ROOTS).filter(
+    (path) => !targetsAll.has(path) && !manual.has(path) && !shimPaths.has(path),
+  );
+  for (const path of candidates) {
+    const bytes = workspace.original(path);
+    const text = bytes === null ? null : textOf(bytes);
+    if (text === null) continue;
+    const sourceFile = parseSource(path, text);
+    const literals: string[] = [];
+    const visit = (node: ts.Node): void => {
+      if (ts.isStringLiteralLike(node)) literals.push(node.text);
+      ts.forEachChild(node, visit);
+    };
+    visit(sourceFile);
+    const named = new Set<string>([...literals, ...joinedPaths(sourceFile)]);
+    // One line per directory the file names: a name that is a vacated
+    // directory or holds one is its own directory, and a name below one
+    // belongs to the deepest vacated directory above it.
+    const reported = new Set<string>();
+    for (const name of [...named].toSorted(compareCodeUnits)) {
+      if (!name.includes("/")) continue;
+      const holds = sortedVacated.some((dir) => dir === name || dir.startsWith(`${name}/`));
+      const above = sortedVacated.filter((dir) => name.startsWith(`${dir}/`));
+      const directory = holds ? name : above.at(-1);
+      if (directory === undefined || reported.has(directory)) continue;
+      reported.add(directory);
+      lines.add(`${path} ${escapeLine(name)}`);
+    }
+  }
+  return [...lines].toSorted(compareCodeUnits);
+}
+
+interface JsonStringToken {
+  readonly start: number;
+  readonly end: number;
+  readonly value: string;
+}
+
+/** The string tokens of a JSON text slice, with their decoded values, or `null` when one does not parse. */
+function jsonStringTokens(text: string): JsonStringToken[] | null {
+  const tokens: JsonStringToken[] = [];
+  let index = 0;
+  while (index < text.length) {
+    if (text[index] !== '"') {
+      index += 1;
+      continue;
+    }
+    let end = index + 1;
+    while (end < text.length && text[end] !== '"') {
+      if (text[end] === "\\") end += 1;
+      end += 1;
+    }
+    if (end >= text.length) return null;
+    let value: unknown;
+    try {
+      value = JSON.parse(text.slice(index, end + 1)) as unknown;
+    } catch {
+      return null;
+    }
+    if (typeof value !== "string") return null;
+    tokens.push({ start: index, end: end + 1, value });
+    index = end + 1;
+  }
+  return tokens;
+}
+
+/** The content span of the value of `key` in one JSON object slice, when it is a string. */
+function jsonKeyValueSpan(
+  segment: string,
+  tokens: ReadonlyArray<JsonStringToken>,
+  key: string,
+): { start: number; end: number; value: string } | null {
+  for (const [position, token] of tokens.entries()) {
+    if (token.value !== key) continue;
+    let at = token.end;
+    while (at < segment.length && /\s/.test(segment[at]!)) at += 1;
+    if (segment[at] !== ":") return null;
+    at += 1;
+    while (at < segment.length && /\s/.test(segment[at]!)) at += 1;
+    const value = tokens[position + 1];
+    if (value === undefined || value.start !== at) return null;
+    return { start: value.start + 1, end: value.end - 1, value: value.value };
+  }
+  return null;
+}
+
+/** The index one past the JSON value that starts at `start`, or `-1`. */
+function jsonValueEnd(text: string, start: number, limit: number): number {
+  const open = text[start]!;
+  if (open === "{" || open === "[") {
+    let depth = 0;
+    let index = start;
+    while (index < limit) {
+      const char = text[index]!;
+      if (char === '"') {
+        index += 1;
+        while (index < limit && text[index] !== '"') {
+          if (text[index] === "\\") index += 1;
+          index += 1;
+        }
+      } else if (char === "{" || char === "[") depth += 1;
+      else if (char === "}" || char === "]") {
+        depth -= 1;
+        if (depth === 0) return index + 1;
+      }
+      index += 1;
+    }
+    return -1;
+  }
+  if (open === '"') {
+    let index = start + 1;
+    while (index < limit && text[index] !== '"') {
+      if (text[index] === "\\") index += 1;
+      index += 1;
+    }
+    return index < limit ? index + 1 : -1;
+  }
+  let index = start;
+  while (index < limit && text[index] !== "," && text[index] !== "]") index += 1;
+  return index;
+}
+
+function escapeJsonContent(value: string): string {
+  return JSON.stringify(value).slice(1, -1);
+}
+
+/** The field of a declaration that names paths under `src/`. */
+const EXCEPTIONS_FIELD = "exceptions";
+
+/**
+ * A declaration text with its `exceptions` re-keyed to the mapping: the
+ * string values of `imports` and `until` are edited in place and the
+ * entries re-sorted, so every other field stays byte for byte the same.
+ * `untilOf` gives the form of M1 for a mapped path. A declaration
+ * without `exceptions` names no path and stays as it is. `null` when the
+ * text is no JSON object, its `exceptions` is no list, or the list cannot
+ * be scanned this way.
+ */
+export function rekeyedDeclarationText(
+  text: string,
+  targetsAll: ReadonlyMap<string, string>,
+  untilOf: (mapped: string) => string | null,
+): { text: string; movedCount: number } | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return null;
+  if (!(EXCEPTIONS_FIELD in parsed)) return { text, movedCount: 0 };
+  if (!Array.isArray((parsed as Record<string, unknown>)[EXCEPTIONS_FIELD])) return null;
+  const heading = /"exceptions"\s*:\s*\[/.exec(text);
+  if (heading === null) return null;
+  const arrayStart = heading.index + heading[0].length - 1;
+  const arrayEnd = jsonValueEnd(text, arrayStart, text.length) - 1;
+  if (arrayEnd < arrayStart) return null;
+  const segments: Array<{ start: number; end: number }> = [];
+  let at = arrayStart + 1;
+  while (at < arrayEnd) {
+    while (at < arrayEnd && (/\s/.test(text[at]!) || text[at] === ",")) at += 1;
+    if (at >= arrayEnd) break;
+    const end = jsonValueEnd(text, at, arrayEnd);
+    if (end <= at || end > arrayEnd) return null;
+    segments.push({ start: at, end });
+    at = end;
+  }
+  if (segments.length === 0) return { text, movedCount: 0 };
+  const seen = new Set<string>();
+  const entries: Array<{ text: string; key: string; index: number }> = [];
+  let movedCount = 0;
+  for (const [index, segment] of segments.entries()) {
+    const slice = text.slice(segment.start, segment.end);
+    const tokens = jsonStringTokens(slice);
+    if (tokens === null) return null;
+    const imports = jsonKeyValueSpan(slice, tokens, "imports");
+    if (imports === null) {
+      entries.push({ text: slice, key: "", index });
+      continue;
+    }
+    const mapped = targetsAll.get(`src/${imports.value}`);
+    if (mapped === undefined) {
+      entries.push({ text: slice, key: imports.value, index });
+      continue;
+    }
+    const newImports = mapped.slice("src/".length);
+    if (seen.has(newImports)) continue;
+    seen.add(newImports);
+    movedCount += 1;
+    const edits: Array<{ start: number; end: number; text: string }> = [
+      { start: imports.start, end: imports.end, text: escapeJsonContent(newImports) },
+    ];
+    const until = jsonKeyValueSpan(slice, tokens, "until");
+    const nextUntil = untilOf(mapped);
+    if (nextUntil !== null && nextUntil !== until?.value) {
+      if (until !== null) {
+        edits.push({ start: until.start, end: until.end, text: escapeJsonContent(nextUntil) });
+      } else {
+        const closeAt = slice.lastIndexOf("}");
+        if (closeAt < 0) return null;
+        const head = slice.slice(0, closeAt).trimEnd().length;
+        const tail = slice.slice(head, closeAt);
+        const indent = /(^|\n)([ \t]*)"imports"/.exec(slice)?.[2] ?? "  ";
+        const insertion = tail.includes("\n")
+          ? `,\n${indent}"until": ${JSON.stringify(nextUntil)}${tail}`
+          : `, "until": ${JSON.stringify(nextUntil)} `;
+        edits.push({ start: head, end: closeAt, text: insertion });
+      }
+    }
+    entries.push({ text: applyEdits(slice, edits), key: newImports, index });
+  }
+  const sorted = entries.toSorted((a, b) => compareCodeUnits(a.key, b.key) || a.index - b.index);
+  const orderChanged = sorted.some((entry, place) => entry.index !== entries[place]!.index);
+  if (movedCount === 0 && !orderChanged) return { text, movedCount: 0 };
+  const first = segments[0]!;
+  const last = segments.at(-1)!;
+  const second = segments[1];
+  const separator = second === undefined ? "," : text.slice(first.end, second.start);
+  const leading = text.slice(arrayStart + 1, first.start);
+  const trailing = text.slice(last.end, arrayEnd);
+  const joined = sorted.map((entry) => entry.text).join(separator);
+  return {
+    text: `${text.slice(0, arrayStart + 1)}${leading}${joined}${trailing}${text.slice(arrayEnd)}`,
+    movedCount,
+  };
+}
+
+const KIND_ORDER: ReadonlyArray<EdgeKind> = ["type", "value", "dynamic"];
+const FORM_ORDER: ReadonlyArray<ImportForm> = [
+  "import-from",
+  "side-effect",
+  "re-export",
+  "dynamic-import",
+  "import-type",
+];
+
+function edgeKey(
+  from: string,
+  external: boolean,
+  to: string,
+  kinds: ReadonlyArray<string>,
+  forms: ReadonlyArray<string>,
+): string {
+  return JSON.stringify([from, external ? 1 : 0, to, kinds, forms]);
+}
+
+/**
+ * An unresolved relative import of the staged tree, kept as an edge to
+ * its resolved path: the staged comparison must see an importer the
+ * graph build never parsed, or its stale path would pass unseen.
+ */
+function unresolvedEdge(
+  from: string,
+  specifier: string,
+): { readonly to: string; readonly external: boolean } | null {
+  if (!isRelativeSpecifier(specifier)) return null;
+  const resolved = resolvedPath(from, specifier);
+  if (resolved === null || !resolved.startsWith("src/")) return null;
+  return { to: resolved, external: false };
+}
+
+/** The import edges of the staged tree, by the scan of every candidate file. */
+function stagedEdges(
+  workspace: Workspace,
+  files: ReadonlyArray<string>,
+  sourceFiles: ReadonlySet<string>,
+): Map<string, { from: string; to: string }> {
+  const edges = new Map<
+    string,
+    { from: string; to: string; kinds: Set<EdgeKind>; forms: Set<ImportForm> }
+  >();
+  for (const path of files) {
+    const bytes = workspace.read(path);
+    const text = bytes === null ? null : textOf(bytes);
+    if (text === null) continue;
+    const sourceFile = parseSource(path, text);
+    for (const site of specifierSites(sourceFile)) {
+      const raw = rawImportOf(site.node);
+      if (raw === null) continue;
+      const resolution = resolveSpecifier(
+        path,
+        raw.specifier,
+        sourceFiles,
+        (candidate) => workspace.read(candidate) !== null,
+      );
+      const resolved = "error" in resolution ? unresolvedEdge(path, raw.specifier) : resolution;
+      if (resolved === null) continue;
+      // Importer files keep only their edges to source files in the graph.
+      if (resolved.external && !path.startsWith("src/")) continue;
+      const keyBase = `${path}\u0000${resolved.external ? 1 : 0}\u0000${resolved.to}`;
+      const entry = edges.get(keyBase) ?? {
+        from: path,
+        to: resolved.to,
+        kinds: new Set(),
+        forms: new Set(),
+      };
+      entry.kinds.add(raw.kind);
+      entry.forms.add(raw.form);
+      edges.set(keyBase, entry);
+    }
+  }
+  const result = new Map<string, { from: string; to: string }>();
+  for (const [base, entry] of edges) {
+    const kinds = KIND_ORDER.filter((kind) => entry.kinds.has(kind));
+    const forms = FORM_ORDER.filter((form) => entry.forms.has(form));
+    const [from, external, to] = base.split("\u0000");
+    result.set(edgeKey(from!, external === "1", to!, kinds, forms), {
+      from: entry.from,
+      to: entry.to,
+    });
+  }
+  return result;
+}
+
+export function stagedRefusals(
+  facts: TreeFacts,
+  workspace: Workspace,
+  targetsAll: ReadonlyMap<string, string>,
+): Refusal[] {
+  const refusals: Refusal[] = [];
+  const originalFiles = walkAllTs(workspace.root);
+  const stagedFiles: string[] = [];
+  for (const path of originalFiles) {
+    const staged = targetsAll.get(path) ?? path;
+    if (workspace.read(staged) !== null) stagedFiles.push(staged);
+  }
+  for (const path of workspace.createdPaths()) {
+    if (!stagedFiles.includes(path)) stagedFiles.push(path);
+  }
+  const stagedUnique = sortedUnique(stagedFiles);
+  const graphFiles = stagedUnique.filter((path) =>
+    ["src/", "tests/", "scripts/", "hooks/", "plugins/"].some((top) => path.startsWith(top)),
+  );
+  for (const path of stagedUnique) {
+    const bytes = workspace.read(path);
+    const text = bytes === null ? null : textOf(bytes);
+    if (text === null) continue;
+    const sourceFile = parseSource(path, text);
+    const sites = [...specifierSites(sourceFile), ...requireSites(sourceFile)];
+    for (const site of sites) {
+      if (!isRelativeSpecifier(site.specifier)) continue;
+      const resolved = resolvedPath(path, site.specifier);
+      const candidate =
+        resolved !== null && targetsAll.has(resolved)
+          ? resolved
+          : resolved === null
+            ? null
+            : targetsAll.has(`${resolved}.ts`)
+              ? `${resolved}.ts`
+              : null;
+      if (candidate !== null) {
+        refusals.push({
+          from: path,
+          code: "stale-importer",
+          detail: `${path} still imports ${candidate}`,
+        });
+      }
+    }
+  }
+  const stagedSources = new Set(
+    walkTopTs(workspace.root, ["src"])
+      .map((path) => targetsAll.get(path) ?? path)
+      .filter((path) => workspace.read(path) !== null),
+  );
+  const staged = stagedEdges(workspace, graphFiles, stagedSources);
+  const mapped = new Map<string, { from: string; to: string }>();
+  for (const edge of [...facts.graph.edges, ...facts.graph.importerEdges]) {
+    const from = targetsAll.get(edge.from) ?? edge.from;
+    const to = edge.external ? edge.to : (targetsAll.get(edge.to) ?? edge.to);
+    const kinds = KIND_ORDER.filter((kind) => edge.kinds.includes(kind));
+    const forms = FORM_ORDER.filter((form) => edge.forms.includes(form));
+    mapped.set(edgeKey(from, edge.external, to, kinds, forms), { from, to });
+  }
+  const allKeys = sortedUnique([...mapped.keys(), ...staged.keys()]);
+  for (const key of allKeys) {
+    const before = mapped.get(key);
+    const now = staged.get(key);
+    if (before !== undefined && now !== undefined) continue;
+    const entry = now ?? before!;
+    const parsed = JSON.parse(key) as [string, number, string];
+    refusals.push({
+      from: entry.from,
+      code: "graph",
+      detail:
+        now === undefined
+          ? `mapped edge ${parsed[0]} -> ${parsed[2]} is gone`
+          : `staged edge ${parsed[0]} -> ${parsed[2]} is new`,
+    });
+  }
+  return refusals;
+}

@@ -102,7 +102,7 @@ function preferenceSide(vault: string, id: string): VerdictPairInput["sideA"] {
 export async function annotateDedupFindings(
   vault: string,
   findings: ReadonlyArray<HygieneFinding>,
-  opts: AdvisoryDecisionOptions = {},
+  opts: AdvisoryDecisionOptions,
 ): Promise<ReadonlyArray<AnnotatedItem<HygieneFinding>> | null> {
   if (!findings.some((f) => f.detector === "dedup" && f.targets.length === 2)) return null;
   const cfg = advisoryDecisionConfig(vault, opts);
@@ -134,6 +134,7 @@ export async function annotateDedupFindings(
     },
     {
       config: cfg,
+      protectToOwner: opts.protectToOwner,
       ...(opts.provider !== undefined ? { provider: opts.provider } : {}),
       ...(opts.env !== undefined ? { env: opts.env } : {}),
     },

@@ -27,12 +27,19 @@ import { MCPError } from "../../src/mcp/protocol.ts";
 import { readResource } from "../../src/mcp/resources.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 let env: StoreEnv;
 let ctx: ServerContext;
 beforeEach(() => {
   env = makeStoreEnv("o2b-brain-topic-", { legacyTree: false });
-  ctx = { vault: env.vault, configPath: env.configPath, repoRoot: null, agentName: "claude" };
+  ctx = {
+    protectToOwner: restrictToOwner,
+    vault: env.vault,
+    configPath: env.configPath,
+    repoRoot: null,
+    agentName: "claude",
+  };
 });
 afterEach(() => env.cleanup());
 

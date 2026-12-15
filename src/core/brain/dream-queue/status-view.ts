@@ -32,6 +32,8 @@ import {
   readDreamAgentLastRun,
   type DreamAgentLastRun,
 } from "./agent-verified.ts";
+import type { OwnerProtection } from "../secrets/owner-protection.ts";
+import type { PlatformDirsEnv } from "../../paths/index.ts";
 
 /** Whether this machine has a verified dream agent command (design D5 of `dream-launched-agent`). */
 export function dreamAgentReady(
@@ -49,11 +51,18 @@ export type { DreamQueueStatus };
  */
 export function queueStatus(
   vault: string | null,
-  options: Parameters<typeof readQueueStatus>[1] = {},
+  options: Parameters<typeof readQueueStatus>[1] & {
+    readonly protectToOwner: OwnerProtection;
+    readonly platformDirsEnv: PlatformDirsEnv;
+  },
 ): DreamQueueStatus {
   const status = readQueueStatus(vault, options);
   if (!status.available) return status;
-  const opts = options.configPath !== undefined ? { configPath: options.configPath } : {};
+  const opts = {
+    ...(options.configPath !== undefined ? { configPath: options.configPath } : {}),
+    protectToOwner: options.protectToOwner,
+    platformDirsEnv: options.platformDirsEnv,
+  };
   return {
     ...status,
     executor: Object.fromEntries(
@@ -149,6 +158,8 @@ function waitingReason(
 }
 
 type WaitingOptions = {
+  readonly protectToOwner: OwnerProtection;
+  readonly platformDirsEnv: PlatformDirsEnv;
   readonly configPath?: string;
   readonly env?: Readonly<Record<string, string | undefined>>;
   readonly now?: number;
@@ -162,6 +173,8 @@ function waitingReasons(options: WaitingOptions): (item: DreamQueueListing) => D
     env,
     config: discoverConfig(options.configPath).data,
     vault: resolveVault(options.configPath),
+    protectToOwner: options.protectToOwner,
+    platformDirsEnv: options.platformDirsEnv,
   });
   const agent = agentReach(options.configPath, env);
   return (item) => waitingReason(item, cfg, now, agent);
@@ -186,7 +199,7 @@ const ANSWERABLE_REASONS: ReadonlySet<DreamWaitingReason> = new Set([
  */
 export function readyByAnswerability(
   status: DreamQueueStatus,
-  options: WaitingOptions = {},
+  options: WaitingOptions,
 ): {
   readonly answerable: Readonly<Record<string, number>>;
   readonly unanswerable: Readonly<Record<string, number>>;
@@ -209,7 +222,7 @@ export function readyByAnswerability(
  */
 export function waitingByOperation(
   status: DreamQueueStatus,
-  options: WaitingOptions = {},
+  options: WaitingOptions,
 ): DreamWaitingGroup[] {
   if (!status.available) return [];
   const reasonOf = waitingReasons(options);
@@ -409,9 +422,11 @@ export function describeDreamAgent(agent: DreamAgentStatus): string[] {
 export function executorFor(
   operation: string,
   options: {
+    readonly protectToOwner: OwnerProtection;
+    readonly platformDirsEnv: PlatformDirsEnv;
     readonly configPath?: string;
     readonly env?: Readonly<Record<string, string | undefined>>;
-  } = {},
+  },
 ): boolean {
   const env = options.env ?? process.env;
   const ask = dreamWorkAsk(operation);
@@ -421,6 +436,8 @@ export function executorFor(
       env,
       config: discoverConfig(options.configPath).data,
       vault: resolveVault(options.configPath),
+      protectToOwner: options.protectToOwner,
+      platformDirsEnv: options.platformDirsEnv,
     });
     if (cfg.status === "active" && decisionModelModeFor(cfg, use) !== "off") return true;
   } else if (!isTextOperation(operation) && ask === null) {

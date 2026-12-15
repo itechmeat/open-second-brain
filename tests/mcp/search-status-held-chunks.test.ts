@@ -23,6 +23,8 @@ import {
 import { buildSearchStatusBlock } from "../../src/mcp/search-tools.ts";
 import { createTempVault } from "../helpers/search-fixtures.ts";
 import { FAKE_PROVIDER_KEY } from "../helpers/fake-credentials.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 const WINDOW = declaredInputWindowTokens(RECOMMENDED_EMBEDDING_MODEL)!;
 
@@ -47,7 +49,12 @@ beforeEach(() => {
 afterEach(() => tmp.cleanup());
 
 test("the MCP status block reports held chunks as a total, without item paths", async () => {
-  const config = resolveSearchConfig({ vault: tmp.vault, configPath });
+  const config = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault: tmp.vault,
+    configPath,
+  });
   const store = await Store.open(config, { mode: "write" });
   let chunkId: number;
   try {

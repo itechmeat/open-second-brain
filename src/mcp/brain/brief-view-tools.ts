@@ -70,6 +70,7 @@ import {
 } from "./shared.ts";
 import type { ProgressSink } from "../../core/brain/progress.ts";
 import { OPERATION } from "../../core/brain/safeguard.ts";
+import { storePagesIn } from "../../core/brain/memory-pages.ts";
 
 export const NO_TRIGGER_QUEUE_FAILURES: TriggerQueueFailures = Object.freeze({
   unreadable: Object.freeze([]),
@@ -222,6 +223,7 @@ export async function toolBrainDigest(
   const enforcedScope = resolveOwnerScopeDelivery(ctx.vault, agentScope).enforcedScope;
   const renderFor = (renderFormat: DigestFormat, readable?: (rel: string) => boolean) =>
     renderDigest(ctx.vault, {
+      storePagesIn,
       ...(since ? { since } : {}),
       until: effectiveUntil,
       format: renderFormat,
@@ -583,6 +585,7 @@ export async function toolBrainOperatorSummary(
   );
   const readable = readableAtContextReachOrUndefined(ctx);
   const summary = buildOperatorSummary(ctx.vault, {
+    storePagesIn,
     doctorPass,
     ...(dreamSummary ? { dreamSummary } : {}),
     ...(topActionsN !== undefined ? { topActionsN } : {}),

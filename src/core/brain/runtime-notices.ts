@@ -61,6 +61,8 @@ import { refusalReason } from "../store-migration/auto-report.ts";
 import type { AutoMigrationFailure } from "../store-migration/auto-state.ts";
 import type { GateDecision } from "../store-migration/gate-decision.ts";
 import { gatherGate, stoppedGateOf } from "../store-migration/gate-state.ts";
+import type { OwnerProtection } from "./secrets/owner-protection.ts";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 
 export type RuntimeNoticeSeverity = "info" | "warning";
 
@@ -88,6 +90,8 @@ function notice(code: string, severity: RuntimeNoticeSeverity, message: string):
 
 export interface RuntimeNoticeOptions {
   readonly configPath?: string;
+  readonly protectToOwner: OwnerProtection;
+  readonly platformDirsEnv: PlatformDirsEnv;
   readonly env?: Record<string, string | undefined>;
   /**
    * Include the one-time notices: the store migration's success notice,
@@ -108,10 +112,7 @@ export interface RuntimeNoticeOptions {
  * inject path. Returns an empty list when everything is nominal or when the
  * channel is opted out via `OPEN_SECOND_BRAIN_RUNTIME_NOTICES`.
  */
-export function collectRuntimeNotices(
-  vault: string,
-  opts: RuntimeNoticeOptions = {},
-): RuntimeNotice[] {
+export function collectRuntimeNotices(vault: string, opts: RuntimeNoticeOptions): RuntimeNotice[] {
   // The notices never query a process identity (see `withGateJudge`).
   return withGateJudge("cheap", () => collectRuntimeNoticesJudged(vault, opts));
 }
@@ -264,7 +265,12 @@ function collectRuntimeNoticesJudged(vault: string, opts: RuntimeNoticeOptions):
 
   // Search index availability + semantic degradation.
   try {
-    const config = resolveSearchConfig({ vault, configPath: opts.configPath });
+    const config = resolveSearchConfig({
+      vault,
+      configPath: opts.configPath,
+      protectToOwner: opts.protectToOwner,
+      platformDirsEnv: opts.platformDirsEnv,
+    });
     const dbPath = config.dbPath;
     const indexExists = existsSync(dbPath);
 

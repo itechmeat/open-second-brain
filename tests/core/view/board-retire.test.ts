@@ -25,6 +25,9 @@ import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { isFamilyFile, makeBoardBed, type BoardBed } from "./fixtures/board-family.ts";
 import { seedSetting } from "./fixtures/seed.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 let bed: BoardBed | undefined;
 let env: StoreEnv | undefined;
@@ -207,6 +210,9 @@ describe("a name already taken", () => {
     writeFileSync(join(view, "o2b-board.md"), "also mine\n");
     expect(DIAGNOSTIC_SIGNALS.get(BOARD_NAME_TAKEN_CODE)?.nextCommand).toBe("o2b view render");
     const local = runDoctor(e.vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       configPath: e.configPath,

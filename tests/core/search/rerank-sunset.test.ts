@@ -22,6 +22,7 @@ import { search } from "../../../src/core/search/search.ts";
 import type { BrainSearchResult, ResolvedRerankConfig } from "../../../src/core/search/types.ts";
 import { startFakeHttp, type FakeHttp } from "../../helpers/fake-http.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 
 const MODEL = "rerank-test";
 const NOW_MS = parseIsoUtc("2026-10-01");
@@ -157,6 +158,7 @@ describe("the stage under an injected survey", () => {
   ): Promise<{ out: ReadonlyArray<BrainSearchResult>; skipped: number }> {
     let skipped = 0;
     const out = await applyCrossEncoderRerank(RESULTS, "q", rerankConfig(fake.url, overrides), {
+      protectToOwner: restrictToOwner,
       skipDecisionModel: true,
       sunset: {
         nowMs: NOW_MS,

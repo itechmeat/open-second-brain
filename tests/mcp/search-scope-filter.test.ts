@@ -12,6 +12,8 @@ import { join } from "node:path";
 import { SEARCH_TOOLS } from "../../src/mcp/search-tools.ts";
 import { indexVault, resolveSearchConfig } from "../../src/core/search/index.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 let vault: string;
 let configHome: string;
@@ -27,7 +29,15 @@ beforeEach(async () => {
   writeFileSync(join(vault, "notes", "s2.md"), "---\nsession: s2\n---\n\nlattice widgets two");
   writeFileSync(join(vault, "notes", "shared.md"), "# Shared\n\nlattice widgets shared");
   ctx = { vault, configPath };
-  await indexVault(resolveSearchConfig({ vault, configPath }), {});
+  await indexVault(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath,
+    }),
+    {},
+  );
 });
 
 afterEach(() => {

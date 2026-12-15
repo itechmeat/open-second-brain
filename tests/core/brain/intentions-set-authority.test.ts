@@ -19,6 +19,7 @@ import type { ServerContext } from "../../../src/mcp/tool-contract.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { switchDevice } from "./store-only/fixtures.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 
 const SCOPE = "release-review";
 const FIRST = "Collect the release notes for the review";
@@ -37,7 +38,13 @@ function tool(name: string) {
 
 /** The server context of the agent's MCP session: the operator's own shell. */
 function serverContext(vault: string, configPath: string): ServerContext {
-  return { vault, configPath, repoRoot: null, reach: TRANSPORT_REACH.local };
+  return {
+    protectToOwner: restrictToOwner,
+    vault,
+    configPath,
+    repoRoot: null,
+    reach: TRANSPORT_REACH.local,
+  };
 }
 
 /** A machine whose lane pages live in the store: switched, no legacy tree. */

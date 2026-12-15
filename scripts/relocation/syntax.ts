@@ -123,6 +123,28 @@ export function resolvedPath(from: string, specifier: string): string | null {
   return path === ".." || path.startsWith("../") ? null : path;
 }
 
+/** The extensions a relative module specifier may leave off, in the order a loader tries them. */
+export const MODULE_SUFFIXES: ReadonlyArray<string> = ["", ".ts", "/index.ts"];
+
+/** The files a relative specifier written in `from` may load; none for a bare specifier or a path outside. */
+export function moduleCandidates(from: string, specifier: string): string[] {
+  const resolved = resolvedPath(from, specifier);
+  return resolved === null ? [] : MODULE_SUFFIXES.map((suffix) => `${resolved}${suffix}`);
+}
+
+/**
+ * The file a relative specifier written in `from` loads: the first
+ * candidate, in the loader's order, that stands in the tree `exists`
+ * reads. A plain file wins over a directory index of the same name.
+ */
+export function loadedCandidate(
+  from: string,
+  specifier: string,
+  exists: (path: string) => boolean,
+): string | undefined {
+  return moduleCandidates(from, specifier).find(exists);
+}
+
 /** Whether a file has a default export, by declaration or by an export specifier named `default`. */
 export function hasDefaultExport(sourceFile: ts.SourceFile): boolean {
   for (const statement of sourceFile.statements) {

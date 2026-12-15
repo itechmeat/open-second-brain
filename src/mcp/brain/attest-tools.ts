@@ -23,6 +23,7 @@ import {
 } from "../../core/brain/attestation/record.ts";
 import { attestationKeyPaths } from "../../core/brain/attestation/signing.ts";
 import { verifyAttestation } from "../../core/brain/attestation/verify.ts";
+import { attestationIndexStamp } from "../../core/search/attestation-index-stamp.ts";
 import { unknownOperationError } from "../coerce.ts";
 import { INTERNAL_ERROR, MCPError } from "../protocol.ts";
 import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
@@ -94,6 +95,7 @@ async function toolBrainAttestations(
     return {
       ...verifyAttestation(ctx.vault, readAttestationEntry(newest), {
         publicPath: attestationKeyPaths(ctx.vault).publicPath,
+        readIndexStamp: attestationIndexStamp,
       }),
     };
   } catch (exc) {

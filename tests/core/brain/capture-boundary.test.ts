@@ -22,6 +22,9 @@ import {
   compileCaptureBoundary,
 } from "../../../src/core/brain/capture-boundary.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 let vault: string;
 let configHome: string;
@@ -162,6 +165,9 @@ describe("doctor invalid-capture-pattern lint", () => {
     appendBrainConfig(["sessions:", "  ignore_message_patterns:", '    - "([unclosed"'].join("\n"));
     const { runDoctor } = await import("../../../src/core/brain/doctor.ts");
     const hits = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

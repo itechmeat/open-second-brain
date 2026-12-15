@@ -66,6 +66,7 @@ import { privateWithheld } from "../../store/caller-reach.ts";
 import { assertCreateMatchAtReach } from "../../store/lane-reach-guard.ts";
 import { laneLockTarget } from "../../store/lane-fold-cache.ts";
 import { withLocalLock } from "../../store/local-lock.ts";
+import type { OwnerProtection } from "../secrets/owner-protection.ts";
 
 export { BRAVE_API_KEY_ENV, BRAVE_PROVIDER_NAME, TAVILY_API_KEY_ENV, TAVILY_PROVIDER_NAME };
 export type { ProviderSearchResult, ResearchProvider };
@@ -396,21 +397,26 @@ export interface ResearchPoolEnv {
  * quietly yielding an empty pool.
  */
 export function resolveResearchPoolEnv(
-  env: Readonly<Record<string, string | undefined>> = process.env,
+  env: Readonly<Record<string, string | undefined>>,
+  protectToOwner: OwnerProtection,
   secretsVault?: string,
 ): ResearchPoolEnv {
   return {
-    braveApiKey: researchKey(env[BRAVE_API_KEY_ENV], secretsVault),
-    tavilyApiKey: researchKey(env[TAVILY_API_KEY_ENV], secretsVault),
+    braveApiKey: researchKey(env[BRAVE_API_KEY_ENV], secretsVault, protectToOwner),
+    tavilyApiKey: researchKey(env[TAVILY_API_KEY_ENV], secretsVault, protectToOwner),
   };
 }
 
 /** One provider key: trimmed and non-empty, with references resolved. */
-function researchKey(raw: string | undefined, secretsVault: string | undefined): string | null {
+function researchKey(
+  raw: string | undefined,
+  secretsVault: string | undefined,
+  protectToOwner: OwnerProtection,
+): string | null {
   const trimmed = raw?.trim();
   if (trimmed === undefined || trimmed.length === 0) return null;
   if (secretsVault !== undefined && isSecretReferenceValue(trimmed)) {
-    return resolveNamedSecret(secretsVault, trimmed);
+    return resolveNamedSecret(secretsVault, trimmed, protectToOwner);
   }
   return trimmed;
 }

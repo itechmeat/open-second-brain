@@ -15,6 +15,7 @@ import { INGEST_TOOLS } from "../../src/mcp/brain/ingest-tools.ts";
 import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -162,7 +163,7 @@ describe("the CLI and MCP batch-plan payloads come from one serializer", () => {
 
     const handler = INGEST_TOOLS.find((t) => t.name === "brain_ingest_batch_plan")!.handler;
     const mcp = (await handler(
-      { vault, configPath, repoRoot: null },
+      { protectToOwner: restrictToOwner, vault, configPath, repoRoot: null },
       { source_dir: "mono" },
     )) as Record<string, unknown>;
 

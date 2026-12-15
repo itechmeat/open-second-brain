@@ -5,30 +5,17 @@ import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { BRAIN_ROOT_REL } from "./paths.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
 import { isMachineStateRelocated, machineStatePath } from "../state/machine-state.ts";
+import type {
+  HostMemoryPromotionEntry,
+  HostMemoryPromotionsManifest,
+  LoadedPromotionsManifest,
+} from "../paths/index.ts";
 
-export interface HostMemoryPromotionEntry {
-  readonly pref_id: string;
-  readonly sha256: string;
-  readonly promoted_at: string;
-}
-
-export interface HostMemoryPromotionsManifest {
-  readonly version: 1;
-  readonly promotions: Readonly<Record<string, HostMemoryPromotionEntry>>;
-}
-
-/**
- * What a load observed about the sidecar. `corrupt` is true when the file
- * exists but could not be read as the manifest shape - truncated mid-run,
- * hand-edited to a non-object, an array where the map belongs. The load
- * still hands back the empty shape (the promotion planner needs SOMETHING
- * to plan against), but the flag rides along so a dry run can say the
- * plan was computed blind and an apply can refuse rather than save the
- * empty set over a file that was mostly recoverable.
- */
-export interface LoadedPromotionsManifest extends HostMemoryPromotionsManifest {
-  readonly corrupt: boolean;
-}
+export type {
+  HostMemoryPromotionEntry,
+  HostMemoryPromotionsManifest,
+  LoadedPromotionsManifest,
+} from "../paths/index.ts";
 
 const MANIFEST_SEGMENTS = [BRAIN_ROOT_REL, ".imports", "host-memory-promotions.json"] as const;
 

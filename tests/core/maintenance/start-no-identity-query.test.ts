@@ -37,6 +37,8 @@ import { AUTO_LEGACY_REMOVAL_FLAG } from "../../../src/core/store-migration/auto
 import { runAutoStoreMigration } from "../../../src/core/store-migration/auto-worker.ts";
 import * as processIdentity from "../../../src/core/runtime/process-identity.ts";
 import * as o2bCommand from "../../../src/core/maintenance/o2b-command.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 const DEVICE = "dev-a";
 const ENV_KEYS = [
@@ -147,8 +149,18 @@ function watchStart(): { workers: () => number; removals: () => number } {
 
 async function start(): Promise<string | null> {
   forgetMachineStateCache();
-  const result = await ensureVaultCurrent(vault, { configPath, background: true });
-  collectRuntimeNotices(vault, { configPath, oneTime: true });
+  const result = await ensureVaultCurrent(vault, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+    configPath,
+    background: true,
+  });
+  collectRuntimeNotices(vault, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+    configPath,
+    oneTime: true,
+  });
   return result.migrationSpawn;
 }
 

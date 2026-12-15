@@ -20,6 +20,8 @@ import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
 import { createSafeguard, SafeguardAbortError } from "../../../../src/core/brain/safeguard.ts";
 import { MAINTENANCE_CUSTOM_TASKS_ENV, defaultConfigPath } from "../../../../src/core/config.ts";
 import { resolveSearchConfig } from "../../../../src/core/search/index.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 
 const NOW = new Date("2026-06-05T03:30:00Z");
 
@@ -51,10 +53,17 @@ function writeConfig(lines: ReadonlyArray<string>): void {
 
 function build(calls: LaneTask[] = [], signal?: AbortSignal) {
   return buildLaneTasks({
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
     env: process.env,
     vault,
     configPath,
-    searchConfig: resolveSearchConfig({ vault, configPath }),
+    searchConfig: resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath,
+    }),
     now: NOW,
     forceCost: false,
     ...(signal !== undefined ? { signal } : {}),

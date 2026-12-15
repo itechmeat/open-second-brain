@@ -14,6 +14,7 @@ import { renderDigest } from "../../../src/core/brain/digest.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
 import { BrainConfigError } from "../../../src/core/brain/policy.ts";
 import { BRAIN_APPLY_RESULT, BRAIN_LOG_EVENT_KIND } from "../../../src/core/brain/types.ts";
+import { storePagesIn } from "../../../src/core/brain/memory-pages.ts";
 
 let vault: string;
 
@@ -69,6 +70,7 @@ function seedApplied(stamp: string, prefRef: string): void {
 describe("digest most_applied block — defaults", () => {
   test("JSON contains the block at defaults (30d / 10) even when empty", () => {
     const result = renderDigest(vault, {
+      storePagesIn,
       format: "json",
       now: new Date("2026-05-20T12:00:00Z"),
       since: new Date("2026-05-19T12:00:00Z"),
@@ -83,6 +85,7 @@ describe("digest most_applied block — defaults", () => {
 
   test("Markdown omits the section when window has no applied events", () => {
     const result = renderDigest(vault, {
+      storePagesIn,
       format: "markdown",
       now: new Date("2026-05-20T12:00:00Z"),
       since: new Date("2026-05-19T12:00:00Z"),
@@ -95,6 +98,7 @@ describe("digest most_applied block — defaults", () => {
     seedApplied("2026-05-15T10:00:00Z", "[[pref-a]]");
     seedApplied("2026-05-15T11:00:00Z", "[[pref-a]]");
     const result = renderDigest(vault, {
+      storePagesIn,
       format: "json",
       now: new Date("2026-05-20T12:00:00Z"),
       since: new Date("2026-05-19T12:00:00Z"),
@@ -109,6 +113,7 @@ describe("digest most_applied block — defaults", () => {
   test("Markdown renders the section with the default window in the header", () => {
     seedApplied("2026-05-15T10:00:00Z", "[[pref-a]]");
     const result = renderDigest(vault, {
+      storePagesIn,
       format: "markdown",
       now: new Date("2026-05-20T12:00:00Z"),
       since: new Date("2026-05-19T12:00:00Z"),
@@ -128,6 +133,7 @@ describe("digest most_applied block — custom config", () => {
     );
     seedApplied("2026-05-19T10:00:00Z", "[[pref-a]]"); // within 7d
     const result = renderDigest(vault, {
+      storePagesIn,
       format: "json",
       now: new Date("2026-05-20T12:00:00Z"),
       since: new Date("2026-05-19T12:00:00Z"),
@@ -147,6 +153,7 @@ describe("digest most_applied block — custom config", () => {
     );
     seedApplied("2026-05-19T10:00:00Z", "[[pref-a]]");
     const result = renderDigest(vault, {
+      storePagesIn,
       format: "markdown",
       now: new Date("2026-05-20T12:00:00Z"),
       since: new Date("2026-05-19T12:00:00Z"),
@@ -167,6 +174,7 @@ describe("digest most_applied block — custom config", () => {
     writeBrainYaml("this is not yaml\nschema_version: nope\n");
     expect(() =>
       renderDigest(vault, {
+        storePagesIn,
         format: "json",
         now: new Date("2026-05-20T12:00:00Z"),
         since: new Date("2026-05-19T12:00:00Z"),

@@ -12,6 +12,9 @@ import {
 import { runDoctor } from "../../../src/core/brain/doctor.ts";
 import { dream } from "../../../src/core/brain/dream.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 const tmpRoots: string[] = [];
 
@@ -211,6 +214,9 @@ describe("bootstrapBrain --starter", () => {
     expect(starterEntries).toHaveLength(18);
 
     const doctor = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -261,6 +267,9 @@ describe("bootstrapBrain --starter", () => {
     // prove gone: the fixture would age past the freshness window and
     // the assertion would fail on a date rather than on a regression.
     const doctor = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

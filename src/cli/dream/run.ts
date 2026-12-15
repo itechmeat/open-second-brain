@@ -54,6 +54,8 @@ import { readBoardDreamLogs } from "../../core/board/dream-reads.ts";
 import { CliError, parseFlags } from "../argparse.ts";
 import { describeErrorChain } from "../brain/helpers.ts";
 import { sortedReplacer } from "../helpers.ts";
+import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../core/platform-dirs.ts";
 
 export const DREAM_RUN_USAGE =
   "usage: o2b dream run [--claim <token>] [--catch-up <minutes>] [--vault <path> | --no-vault] [--config <file>] [--json]";
@@ -258,6 +260,8 @@ export function installWorkerEndings(ctx: WorkerEndingContext): WorkerEndings {
     }
     const recording = recordDreamOutcomeResult(vault, {
       ...ctx.configOpt,
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       startedAt: ctx.startedAt(),
       result: { threw: err ?? new Error(message) },
       by: "worker",
@@ -419,6 +423,8 @@ async function runOnePass(
     deadlineMs === 0
       ? undefined
       : await prepareClosedQuestions(vault, {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
           ...configOpt,
           background: true,
           ...(deadlineMs !== undefined ? { deadlineMs } : {}),
@@ -457,6 +463,8 @@ async function runOnePass(
   } catch (err) {
     const recording = recordDreamOutcomeResult(vault, {
       ...configOpt,
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
       startedAt,
       result: { threw: err },
       by,
@@ -494,6 +502,8 @@ async function runOnePass(
   }
   const recording = recordDreamOutcomeResult(vault, {
     ...configOpt,
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
     startedAt,
     result: { returned: true },
     by,

@@ -33,6 +33,9 @@ import {
 } from "../../helpers/advisory-decision-harness.ts";
 import { treeEntries } from "../../helpers/vault-digest.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 let server: FakeSystemOne;
 let root: string;
@@ -207,6 +210,9 @@ describe("brain_hygiene scan: activation", () => {
     const report = runHygieneScan(vault, { now: new Date() });
     const provider = new FakeChoiceProvider(() => ({ choice: "same", p: 0.9 }));
     const annotated = await annotateDedupFindings(vault, report.findings, {
+      configPath: defaultConfigPath(),
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       config: activeDecisionConfig({
         vault,
         uses: { ...activeDecisionConfig().uses, rerank: "off", dedup: "enforce" },
@@ -231,6 +237,9 @@ describe("dedup verdicts write nothing", () => {
       uses: { ...activeDecisionConfig().uses, rerank: "off", dedup: "enforce" },
     });
     const annotated = await annotateDedupFindings(vault, report.findings, {
+      configPath: defaultConfigPath(),
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       config: cfg,
       provider,
     });
@@ -296,6 +305,9 @@ describe("entity alias candidates in the doctor output", () => {
     entity("Globex Inc");
     await withEntityDedup(async () => {
       const warnings = runDoctor(vault, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -312,6 +324,9 @@ describe("entity alias candidates in the doctor output", () => {
           : { choice: "same", p: 0.9 };
       });
       const annotated = await annotateEntityAliasIssues(vault, warnings, {
+        configPath: defaultConfigPath(),
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         config: cfgWith("enforce"),
         provider,
       });
@@ -335,6 +350,9 @@ describe("entity alias candidates in the doctor output", () => {
     makePrivate(entity("Acme Inc"));
     await withEntityDedup(async () => {
       const warnings = runDoctor(vault, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -342,10 +360,19 @@ describe("entity alias candidates in the doctor output", () => {
       expect(warnings.some((w) => w.code === "entity-alias-candidate")).toBe(true);
       const provider = new FakeChoiceProvider(() => ({ choice: "same", p: 0.9 }));
       expect(
-        await annotateEntityAliasIssues(vault, warnings, { config: cfgWith("off"), provider }),
+        await annotateEntityAliasIssues(vault, warnings, {
+          configPath: defaultConfigPath(),
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          config: cfgWith("off"),
+          provider,
+        }),
       ).toBeNull();
       expect(provider.requests).toHaveLength(0);
       const annotated = await annotateEntityAliasIssues(vault, warnings, {
+        configPath: defaultConfigPath(),
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         config: cfgWith("enforce"),
         provider,
       });

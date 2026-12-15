@@ -28,6 +28,8 @@ import { lowestTopicBar } from "../../helpers/topic-bar.ts";
 import type { Fleet } from "../store-migration/fixtures/fleet.ts";
 import { callTool, serverIn, stampedProjects, switchedMachine } from "./fixtures/record-project.ts";
 import { capitalised, ideographs, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -185,11 +187,19 @@ test("below local reach the topic counts of status leave the private records out
   dreamAnswered(a.vault, a.store());
 
   type Topics = { created: number; unassigned: number; without_project: number };
-  const local = (buildStoreStatusBlock({ vault: a.vault, configPath: null }) as { topics: Topics })
-    .topics;
+  const local = (
+    buildStoreStatusBlock(
+      { vault: a.vault, configPath: null },
+      { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
+    ) as { topics: Topics }
+  ).topics;
   const remote = withPrivateWithheld(
     true,
-    () => buildStoreStatusBlock({ vault: a.vault, configPath: null }) as { topics: Topics },
+    () =>
+      buildStoreStatusBlock(
+        { vault: a.vault, configPath: null },
+        { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
+      ) as { topics: Topics },
   ).topics;
   expect(local.unassigned - remote.unassigned).toBe(3);
   expect(local.without_project - remote.without_project).toBe(3);

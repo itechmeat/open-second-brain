@@ -337,6 +337,15 @@ const C = WRITE_CATEGORY;
  */
 const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object.freeze({
   // --- The record-lane page store (task 2.10 WP6) ----------------------
+  "src/core/brain/secrets/owner-copy.ts": {
+    categories: [C.archiveTransfer, C.metadataOnly],
+    calls: ["chmodSync", "copyFileSync"],
+    reason:
+      "the owner-only copy helper creates the destination directory and copies one custody " +
+      "file at a time (a keyfile being adopted into the machine store, a secret file being " +
+      "copied out of a legacy tree), restoring the owner-only modes the shared atomic " +
+      "writers cannot express; it overwrites nothing it did not just create or verify.",
+  },
   "src/core/store/lane-pages.ts": {
     categories: [C.lifecycleMove, C.retentionDelete],
     calls: ["renameSync", "rmSync"],
@@ -1554,7 +1563,7 @@ const DIRECT_ROWS = ROWS.filter((row) => row.directCalls.length > 0);
  * 93 -> 94: the anticipatory refresh queue (`src/core/brain/anticipatory-queue.ts`), the session capture hook's hand-off to its refresh worker: request files written to a `.tmp` and renamed, taken by an `unlinkSync`, all device-local state under the store state directory, never in a vault.
  * 94 -> 95: the shared MCP process (`src/core/serving/shared/server.ts`) removes its own socket in the user's runtime folder when it stops.
  */
-const DIRECT_WRITE_ROWS = 95;
+const DIRECT_WRITE_ROWS = 96;
 
 /**
  * Measured modules reaching a write through a shared helper. An equality.
@@ -1980,8 +1989,10 @@ const STAMPED_PATHS: ReadonlySet<string> = new Set(
  * 91 -> 92: machine-config directory mode metadata in `src/core/config.ts` is the only newly counted direct call.
  * 92 -> 93: the anticipatory refresh queue's request files and worker lock (`src/core/brain/anticipatory-queue.ts`), device-local machine state, no note.
  * 93 -> 94: the shared MCP process's socket in the user's runtime folder (`src/core/serving/shared/server.ts`), machine state, no note.
+ * 94 -> 95: the owner-only copy helper (`src/core/brain/secrets/owner-copy.ts`, cut-remaining-cycles
+ * group 2) copies custody files with permission-restoring direct calls, custody state and no note.
  */
-const UNSTAMPED_DIRECT_ROWS = 94;
+const UNSTAMPED_DIRECT_ROWS = 95;
 
 /**
  * Shared-helper write sites the stamp does not reach, measured the same

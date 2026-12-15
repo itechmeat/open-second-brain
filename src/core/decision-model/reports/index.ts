@@ -12,12 +12,35 @@
  */
 
 import type { DecisionModelUse } from "../contract.ts";
-import { buildAnswerableReport, renderAnswerableReport } from "./answerable.ts";
+import {
+  buildAnswerableReport,
+  renderAnswerableReport,
+  type AnswerableReads,
+} from "./answerable.ts";
 import { buildExtractPrefilterReport, renderExtractPrefilterReport } from "./extract-prefilter.ts";
 import { buildLabelsReport, renderLabelsReport } from "./labels.ts";
-import { buildPairVerdictReport, renderPairVerdictReport } from "./pair-verdict.ts";
+import {
+  buildPairVerdictReport,
+  renderPairVerdictReport,
+  type PairVerdictReads,
+} from "./pair-verdict.ts";
 import { buildRecallInjectUseReport, renderRecallInjectUseReport } from "./recall-inject.ts";
-import { buildSkillsDecisionReport, renderSkillsDecisionReport } from "./skills.ts";
+import {
+  buildSkillsDecisionReport,
+  renderSkillsDecisionReport,
+  type SkillsReads,
+} from "./skills.ts";
+
+/**
+ * The subject reads the use reports join against, supplied by the
+ * command that runs the report (`src/cli/decision-model.ts`) so the
+ * builders import no later domain module (cut-remaining-cycles group 2).
+ */
+export interface ReportReads {
+  readonly pair: PairVerdictReads;
+  readonly answerable: AnswerableReads;
+  readonly skills: SkillsReads;
+}
 
 export interface UseReportOptions {
   readonly since?: string;
@@ -29,12 +52,12 @@ export interface UseReportOptions {
  * entry returned.
  */
 export interface UseReportEntry {
-  readonly build: (vault: string, opts: UseReportOptions) => unknown;
+  readonly build: (vault: string, opts: UseReportOptions, reads: ReportReads) => unknown;
   readonly render: (report: unknown) => string;
 }
 
 function entry<R>(
-  build: (vault: string, opts: UseReportOptions) => R,
+  build: (vault: string, opts: UseReportOptions, reads: ReportReads) => R,
   render: (report: R) => string,
 ): UseReportEntry {
   return { build, render: (report) => render(report as R) };
@@ -47,19 +70,31 @@ function entry<R>(
 export const USE_REPORTS: Readonly<Record<DecisionModelUse, UseReportEntry | null>> = Object.freeze(
   {
     rerank: null,
-    skills: entry(buildSkillsDecisionReport, renderSkillsDecisionReport),
-    extract_prefilter: entry(buildExtractPrefilterReport, renderExtractPrefilterReport),
+    skills: entry(
+      (vault, opts, reads) => buildSkillsDecisionReport(vault, opts, reads.skills),
+      renderSkillsDecisionReport,
+    ),
+    extract_prefilter: entry(
+      (vault, opts) => buildExtractPrefilterReport(vault, opts),
+      renderExtractPrefilterReport,
+    ),
     dedup: entry(
-      (vault, opts) => buildPairVerdictReport(vault, "dedup", opts),
+      (vault, opts, reads) => buildPairVerdictReport(vault, "dedup", opts, reads.pair),
       renderPairVerdictReport,
     ),
     tension: entry(
-      (vault, opts) => buildPairVerdictReport(vault, "tension", opts),
+      (vault, opts, reads) => buildPairVerdictReport(vault, "tension", opts, reads.pair),
       renderPairVerdictReport,
     ),
-    labels: entry(buildLabelsReport, renderLabelsReport),
-    answerable: entry(buildAnswerableReport, renderAnswerableReport),
-    recall_inject: entry(buildRecallInjectUseReport, renderRecallInjectUseReport),
+    labels: entry((vault, opts) => buildLabelsReport(vault, opts), renderLabelsReport),
+    answerable: entry(
+      (vault, opts, reads) => buildAnswerableReport(vault, opts, reads.answerable),
+      renderAnswerableReport,
+    ),
+    recall_inject: entry(
+      (vault, opts) => buildRecallInjectUseReport(vault, opts),
+      renderRecallInjectUseReport,
+    ),
     // The topic and agent-context uses have no per-use report builder yet
     // (noted in the design "as built" section); the generic summary in
     // `diagnostics.ts` covers them.

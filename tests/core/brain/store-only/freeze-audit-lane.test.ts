@@ -50,6 +50,9 @@ import { runViewPass, type ViewPassReport } from "../../../../src/core/view/rend
 import { ingestVersion } from "../../../../src/core/view/view-records.ts";
 import { claimViewWriter } from "../../../../src/core/view/writer.ts";
 import { migrationDir } from "../../../../src/core/store-migration/journal.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { seedPreference } from "../../view/fixtures/seed.ts";
@@ -90,15 +93,20 @@ describe("the audit lane on a frozen switched machine", () => {
 
   test("an attestation is still written while frozen", () => {
     const e = switchedFrozen();
-    generateAttestationKeypair(e.vault);
+    generateAttestationKeypair(e.vault, { protectToOwner: restrictToOwner });
     const record = signAttestationRecord(
-      buildAttestationRecord(e.vault, collectAttestationManifest(e.vault), {
-        now: T1,
-        deviceId: "dev-a",
-      }),
+      buildAttestationRecord(
+        e.vault,
+        collectAttestationManifest(e.vault, { readIndexStamp: attestationIndexStamp }),
+        {
+          now: T1,
+          deviceId: "dev-a",
+        },
+      ),
       e.vault,
+      { protectToOwner: restrictToOwner },
     );
-    const { path } = writeAttestationRecord(e.vault, record);
+    const { path } = writeAttestationRecord(e.vault, record, { platformDirsEnv: processDirsEnv() });
     expect(path).not.toBe("");
     const stored = partitionRecords(e.storeRoot, "shared").filter(
       (r) => r.kind === ATTESTATION_KIND,

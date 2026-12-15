@@ -115,6 +115,9 @@ import {
 } from "../../../src/core/brain/vault-identity.ts";
 import type { DegradationNotice } from "../../../src/core/integrity/degradation.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 let vault: string;
 let configHome: string;
@@ -703,42 +706,59 @@ describe("the guard fires on Brain write paths", () => {
     // where the first cut of this harness could not even see them.
     {
       name: "setSecret",
-      write: (v) => void setSecret(v, SECRET_INPUT),
+      write: (v) => void setSecret(v, SECRET_INPUT, restrictToOwner),
     },
     {
       name: "removeSecret",
-      seed: (v) => void setSecret(v, SECRET_INPUT),
-      write: (v) => void removeSecret(v, SECRET_INPUT.name, { agent: "test-agent", now: NOW }),
+      seed: (v) => void setSecret(v, SECRET_INPUT, restrictToOwner),
+      write: (v) =>
+        void removeSecret(v, SECRET_INPUT.name, { agent: "test-agent", now: NOW }, restrictToOwner),
     },
     {
       // The read-shaped surface that still writes: it stamps
       // `last_used_at` and appends a custody record.
       name: "resolveSecretForExec",
-      seed: (v) => void setSecret(v, SECRET_INPUT),
+      seed: (v) => void setSecret(v, SECRET_INPUT, restrictToOwner),
       write: (v) =>
-        void resolveSecretForExec(v, SECRET_INPUT.name, { agent: "test-agent", now: NOW }),
+        void resolveSecretForExec(
+          v,
+          SECRET_INPUT.name,
+          { agent: "test-agent", now: NOW },
+          restrictToOwner,
+        ),
     },
     {
       // The wrap-on-first-unlock conversion: writes the envelope over the
       // raw keyfile and lands the unlock custody record.
       name: "unlockSecretKeyfile",
-      seed: (v) => void setSecret(v, SECRET_INPUT),
-      write: (v) => void unlockSecretKeyfile(v, WRAP_PASSPHRASE, { agent: "test-agent", now: NOW }),
+      seed: (v) => void setSecret(v, SECRET_INPUT, restrictToOwner),
+      write: (v) =>
+        void unlockSecretKeyfile(
+          v,
+          WRAP_PASSPHRASE,
+          { agent: "test-agent", now: NOW },
+          restrictToOwner,
+        ),
     },
     {
       // lock clears the holder and lands the locked custody record; on a
       // never-wrapped store the refusal still comes from the guard, ahead
       // of any keyfile read.
       name: "lockSecretKeyfile",
-      write: (v) => void lockSecretKeyfile(v, { agent: "test-agent", now: NOW }),
+      write: (v) => void lockSecretKeyfile(v, { agent: "test-agent", now: NOW }, restrictToOwner),
     },
     {
       // The bundle export appends its custody record and reads ciphertext;
       // the guard sits ahead of the first byte.
       name: "exportSecretBundle",
-      seed: (v) => void setSecret(v, SECRET_INPUT),
+      seed: (v) => void setSecret(v, SECRET_INPUT, restrictToOwner),
       write: (v) =>
-        void exportSecretBundle(v, BUNDLE_PASSPHRASE, { agent: "test-agent", now: NOW }),
+        void exportSecretBundle(
+          v,
+          BUNDLE_PASSPHRASE,
+          { agent: "test-agent", now: NOW },
+          restrictToOwner,
+        ),
     },
     {
       // The bundle import writes entries under the store's lock and lands
@@ -746,19 +766,29 @@ describe("the guard fires on Brain write paths", () => {
       // write's first byte is the import's, not the export's.
       name: "importSecretBundle",
       seed: (v) => {
-        setSecret(v, SECRET_INPUT);
-        bundleForGuard = exportSecretBundle(v, BUNDLE_PASSPHRASE, {
-          agent: "test-agent",
-          now: NOW,
-        });
+        setSecret(v, SECRET_INPUT, restrictToOwner);
+        bundleForGuard = exportSecretBundle(
+          v,
+          BUNDLE_PASSPHRASE,
+          {
+            agent: "test-agent",
+            now: NOW,
+          },
+          restrictToOwner,
+        );
       },
       write: (v) =>
-        void importSecretBundle(v, bundleForGuard, {
-          passphrase: BUNDLE_PASSPHRASE,
-          replace: true,
-          agent: "test-agent",
-          now: NOW,
-        }),
+        void importSecretBundle(
+          v,
+          bundleForGuard,
+          {
+            passphrase: BUNDLE_PASSPHRASE,
+            replace: true,
+            agent: "test-agent",
+            now: NOW,
+          },
+          restrictToOwner,
+        ),
     },
     {
       name: "applySchemaMutations",
@@ -946,6 +976,8 @@ describe("the guard fires on Brain write paths", () => {
         }),
       write: (v) =>
         void refreshAnticipatoryCache(v, {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
           sessionId: "guard-child",
           signalText: "guarding the write path",
           now: NOW,
@@ -1031,6 +1063,9 @@ describe("the guard stays off read paths", () => {
       name: "runDoctor",
       read: (v) =>
         void runDoctor(v, {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
           configPath: defaultConfigPath(),
           env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

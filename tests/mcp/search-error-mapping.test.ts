@@ -22,6 +22,7 @@ import {
 import { INTERNAL_ERROR, INVALID_PARAMS, MCPError } from "../../src/mcp/protocol.ts";
 import { buildToolTable, findTool } from "../../src/mcp/tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 test("EMBEDDING_QUOTA_EXHAUSTED maps to the actionable billing message", () => {
   const mcp = searchErrorToMcp(new SearchError("EMBEDDING_QUOTA_EXHAUSTED", "internal detail"));
@@ -84,7 +85,12 @@ test("the session-grep time bounds carry the SearchError code too", async () => 
   try {
     const vault = join(scratch, "vault");
     mkdirSync(join(vault, "Brain"), { recursive: true });
-    const ctx: ServerContext = { vault, configPath: null, repoRoot: null };
+    const ctx: ServerContext = {
+      protectToOwner: restrictToOwner,
+      vault,
+      configPath: null,
+      repoRoot: null,
+    };
     const grep = findTool(buildToolTable("full"), "brain_session_grep");
     let thrown: unknown;
     try {

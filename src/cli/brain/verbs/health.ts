@@ -2,6 +2,9 @@ import { defaultConfigPath } from "../../../core/config.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../core/runtime/markdown-neutralize-mode.ts";
 import { runDoctor } from "../../../core/brain/doctor.ts";
 import { brainVerbContext, fail, ok, parse } from "../helpers.ts";
+import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../core/search/attestation-index-stamp.ts";
 
 /**
  * `o2b brain health` - print the semantic-health report (contradictory
@@ -21,6 +24,9 @@ export async function cmdBrainHealth(argv: string[]): Promise<number> {
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
     });
   } catch (exc) {
     return fail(`health failed: ${(exc as Error).message ?? exc}`);

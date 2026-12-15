@@ -23,6 +23,8 @@ import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { indexVault, resolveSearchConfig } from "../../src/core/search/index.ts";
 import { RETRIEVAL_TRACE_UNAVAILABLE } from "../../src/core/search/explain-envelope.ts";
 import { SEARCH_TOOLS } from "../../src/mcp/search-tools.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 const QUERY = "widget calibration";
 const CLEAN = "---\ntitle: Clean\n---\n\n# Clean\n\nThe widget calibration routine runs daily.\n";
@@ -98,7 +100,15 @@ beforeEach(async () => {
   gateOn = { vault, configPath: onPath };
   gateOff = { vault, configPath: offPath };
 
-  await indexVault(resolveSearchConfig({ vault, configPath: offPath }), {});
+  await indexVault(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath: offPath,
+    }),
+    {},
+  );
 });
 
 afterEach(() => {

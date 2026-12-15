@@ -22,6 +22,8 @@ import { DANGLING_LINK_DEFINITION } from "../../src/core/search/link-ratchet.ts"
 import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
 import { HYGIENE_TOOLS, LINK_INTEGRITY_REACH_REASON } from "../../src/mcp/brain/hygiene-tools.ts";
 import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 const SCAN_KEYS_BEFORE = [
   "mode",
@@ -100,7 +102,14 @@ test("an unindexed vault reports link integrity as unmeasurable, never as clean"
 test("after a full index run the dangling count is reported with its definition", async () => {
   writeFileSync(join(vault, "Brain", "note-a.md"), "# A\n\n[[Brain/note-b.md]] and [[gone]]\n");
   writeFileSync(join(vault, "Brain", "note-b.md"), "# B\n");
-  await indexVault(resolveSearchConfig({ vault }), { force: true });
+  await indexVault(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+    }),
+    { force: true },
+  );
 
   const s = await scan();
   expect(s.link_integrity.measured).toBe(true);
@@ -112,12 +121,26 @@ test("after a full index run the dangling count is reported with its definition"
 test("at remote reach the count is not measured, so it cannot tell a withheld page from an absent one", async () => {
   writeFileSync(join(vault, "Brain", "note-a.md"), "# A\n\n[[Brain/secret.md]] and [[gone]]\n");
   writeFileSync(join(vault, "Brain", "secret.md"), "---\nvisibility: private\n---\n# S\n");
-  await indexVault(resolveSearchConfig({ vault }), { force: true });
+  await indexVault(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+    }),
+    { force: true },
+  );
   const withheld = (await scan(null)).link_integrity;
   expect((await scan()).link_integrity.measured).toBe(true);
 
   rmSync(join(vault, "Brain", "secret.md"));
-  await indexVault(resolveSearchConfig({ vault }), { force: true });
+  await indexVault(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+    }),
+    { force: true },
+  );
   const absent = (await scan(null)).link_integrity;
 
   expect(withheld).toEqual(absent);

@@ -1,4 +1,7 @@
 import { estimateTokens } from "./text/tokenizer.ts";
+import { dedupReplacementText } from "./context-receipts-verify.ts";
+
+export { dedupReplacementText } from "./context-receipts-verify.ts";
 
 export interface ContextTransformOptions {
   readonly cacheStableOrdering?: boolean;
@@ -21,17 +24,6 @@ export interface ContextTransformItem {
 
 function compareStable(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
-}
-
-/**
- * The delivered text a deduplicated repeated item carries: one
- * deterministic sentence naming the first copy. Shared with the receipt
- * verify kernel, whose re-derivation must produce the same bytes the
- * writer delivered, so the two cannot drift about the replacement's
- * spelling.
- */
-export function dedupReplacementText(firstId: string): string {
-  return `Repeated context omitted; see ${firstId}.`;
 }
 
 export function applyContextTransforms<T extends ContextTransformItem>(

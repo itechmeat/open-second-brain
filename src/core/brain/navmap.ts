@@ -18,6 +18,8 @@ import { graphStats, type GraphStats } from "./link-graph/graph-index.ts";
 import { resolveSearchConfig } from "../search/index.ts";
 import { Store } from "../search/store.ts";
 import { SearchError } from "../search/types.ts";
+import type { OwnerProtection } from "./secrets/owner-protection.ts";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 
 /** Default number of hubs surfaced in the navmap. */
 export const NAVMAP_DEFAULT_TOP_HUBS = 8;
@@ -41,6 +43,8 @@ export interface Navmap {
 
 export interface BuildNavmapOptions {
   readonly topHubs?: number;
+  readonly protectToOwner: OwnerProtection;
+  readonly platformDirsEnv: PlatformDirsEnv;
 }
 
 /**
@@ -84,9 +88,14 @@ export function renderNavmap(navmap: Navmap): string {
 export async function buildNavmap(
   vault: string,
   configPath: string,
-  opts: BuildNavmapOptions = {},
+  opts: BuildNavmapOptions,
 ): Promise<Navmap | null> {
-  const searchConfig = resolveSearchConfig({ vault, configPath });
+  const searchConfig = resolveSearchConfig({
+    vault,
+    configPath,
+    protectToOwner: opts.protectToOwner,
+    platformDirsEnv: opts.platformDirsEnv,
+  });
   let store: Store;
   try {
     store = await Store.open(searchConfig, { mode: "read" });

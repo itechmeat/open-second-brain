@@ -50,6 +50,9 @@ import {
 import type { DoctorCheckContext, DoctorFindings } from "../../../src/core/brain/doctor/check.ts";
 import { WriteRefusedError, type WriteSubject } from "../../../src/core/brain/write-disposition.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 let vault: string;
 let configHome: string;
@@ -274,6 +277,9 @@ describe("the schema-mutation lane owes the same consult", () => {
     const out: DoctorFindings = { issues: [], uncertain: [] };
     denyConsultedLanesCheck.run(
       {
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        protectToOwner: restrictToOwner,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         vault,
         now: NOW,
@@ -298,6 +304,9 @@ describe("the schema-mutation lane owes the same consult", () => {
 describe("the doctor reports the covered lanes", () => {
   function context(): DoctorCheckContext {
     return {
+      protectToOwner: restrictToOwner,
+      readIndexStamp: attestationIndexStamp,
+      platformDirsEnv: processDirsEnv(),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       vault,
       now: NOW,

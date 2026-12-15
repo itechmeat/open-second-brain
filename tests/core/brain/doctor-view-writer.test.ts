@@ -19,6 +19,9 @@ import { runViewPass } from "../../../src/core/view/render.ts";
 import { claimViewWriter, requestViewWriter } from "../../../src/core/view/writer.ts";
 import { ensureStore } from "../store/fixtures/temp-store.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 const ENV_KEYS = [STORE_DUAL_WRITE_ENV, STORE_ROOT_ENV, "HOME", "XDG_STATE_HOME", "LOCALAPPDATA"];
 const NOW = Date.UTC(2026, 10, 6, 12, 0, 0);
@@ -74,6 +77,9 @@ function machine(device: string): StoreHandle {
 
 function silent(at: number) {
   const report = runDoctor(vault, {
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    readIndexStamp: attestationIndexStamp,
     configPath: defaultConfigPath(),
     env: process.env,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

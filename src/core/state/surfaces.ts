@@ -547,7 +547,11 @@ export const STATE_SURFACES: ReadonlyArray<StateSurface> = Object.freeze([
       "heads and the state-surface stamps of the moment it was taken. It is evidence, not " +
       "scratch: a signature made in the past cannot be recomputed, so deleting the file " +
       "discards that point in history forever - the store it described is untouched.",
-    sources: ["src/core/brain/attestation/record.ts", "src/core/brain/attestation/digest.ts"],
+    sources: [
+      "src/core/brain/attestation/record.ts",
+      "src/core/brain/attestation/digest.ts",
+      "src/core/brain/attestation/store-facts.ts",
+    ],
   },
   {
     id: STATE_SURFACE_ID.attestationKeys,
@@ -564,7 +568,10 @@ export const STATE_SURFACES: ReadonlyArray<StateSurface> = Object.freeze([
       "to every peer. Nothing rebuilds the private half and there is no recovery - losing " +
       "it leaves every past attestation unverifiable, and rotation never re-signs old " +
       "records.",
-    sources: ["src/core/brain/attestation/signing.ts"],
+    sources: [
+      "src/core/brain/attestation/signing.ts",
+      "src/core/brain/secrets/attestation-paths.ts",
+    ],
   },
   {
     id: STATE_SURFACE_ID.writeDeadLetters,
@@ -799,7 +806,7 @@ export const STATE_SURFACES: ReadonlyArray<StateSurface> = Object.freeze([
       "Where a watchdog record lands when its configured audit directory refuses the write. It " +
       "exists precisely so a failed audit is still audited; its presence is a signal that the " +
       "primary location could not be written.",
-    sources: ["src/core/brain/watchdog.ts"],
+    sources: ["src/core/brain/watchdog.ts", "src/core/brain/attestation/store-facts.ts"],
   },
   {
     id: STATE_SURFACE_ID.injectFailopenCache,

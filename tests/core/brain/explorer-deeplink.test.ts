@@ -8,6 +8,8 @@ import {
   renderExportedHtml,
   __resetExplorerTemplateCacheForTests,
 } from "../../../src/core/brain/explorer.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 let vault: string;
 
@@ -26,14 +28,20 @@ afterEach(() => {
 
 describe("explorer deep-link", () => {
   test("renderExportedHtml substitutes vault path", () => {
-    const graph = collectExplorerData(vault);
+    const graph = collectExplorerData(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+    });
     const html = renderExportedHtml(graph, "/my/vault");
     expect(html).toContain("\\/my\\/vault");
     expect(html).not.toContain("__VAULT_PATH__");
   });
 
   test("renderExportedHtml with no vault path renders empty", () => {
-    const graph = collectExplorerData(vault);
+    const graph = collectExplorerData(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+    });
     const html = renderExportedHtml(graph);
     expect(html).not.toContain("__VAULT_PATH__");
   });

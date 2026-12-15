@@ -39,6 +39,8 @@ import {
   WAITING_CLOSINGS,
   type ClosingCase,
 } from "../tests/hooks/fixtures/pulse-ask-closings.ts";
+import { restrictToOwner } from "../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../src/core/platform-dirs.ts";
 
 function option(name: string, fallback: string): string {
   const at = process.argv.indexOf(name);
@@ -58,7 +60,7 @@ if (vault !== null && lookAtDirectory(vault) !== "present") {
   );
   process.exit(2);
 }
-const cfg = askVerdictConfig(config, vault, process.env);
+const cfg = askVerdictConfig(config, vault, restrictToOwner, processDirsEnv(), process.env);
 if (cfg === null || cfg.status !== "active") {
   console.error(
     `No active decision model in this machine's config (status: ${cfg?.status ?? "unreadable"}). Nothing was sent.`,
@@ -92,7 +94,9 @@ async function verdicts(cases: ReadonlyArray<ClosingCase>): Promise<Map<string, 
     // The hook's own preparation and time limit (`judgeAnswer`), so the
     // rate measured here is the rate of the Stop hook.
     // oxlint-disable-next-line no-await-in-loop -- one request at a time, as the hook sends them
-    const verdict = await judgeAnswer(cfg, c.closing, c.prompt ?? null);
+    const verdict = await judgeAnswer(cfg, c.closing, c.prompt ?? null, {
+      protectToOwner: restrictToOwner,
+    });
     out.set(c.id, verdict ?? "no-verdict");
   }
   return out;

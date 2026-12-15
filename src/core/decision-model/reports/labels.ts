@@ -22,8 +22,7 @@
  * degraded calls are left out. Read-only.
  */
 
-import { readLabels } from "../../brain/labels.ts";
-import { resolveNotePath } from "../../brain/note-path.ts";
+import { resolveNotePath } from "../../paths/index.ts";
 import { parseFrontmatter } from "../../vault.ts";
 import { listDecisionModelCalls } from "../record.ts";
 
@@ -57,6 +56,13 @@ interface Suggested {
   readonly confidence: number | null;
   /** The answering model of the record the suggestion came from. */
   readonly model: string;
+}
+
+/** Read the validated string entries of a note's `labels` array. */
+export function readLabels(metadata: Record<string, unknown>): string[] {
+  const raw = metadata["labels"];
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((entry): entry is string => typeof entry === "string");
 }
 
 function emptyOutcomes(): Record<LabelOutcome, number> {

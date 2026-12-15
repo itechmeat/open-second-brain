@@ -33,6 +33,9 @@ import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { switchDevice } from "./store-only/fixtures.ts";
 import { runDoctor } from "../../../src/core/brain/doctor.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 let env: StoreEnv | null = null;
 afterEach(() => {
@@ -128,8 +131,13 @@ describe("settings readers on a switched vault", () => {
   test("the operator snapshot reports no missing config", async () => {
     env = switchedVault();
     const snap = await buildOperatorSnapshot(env.vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       doctorPass: (target, options) =>
         runDoctor(target, {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
           configPath: defaultConfigPath(),
           env: process.env,
           ...options,

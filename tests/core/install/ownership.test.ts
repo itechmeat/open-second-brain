@@ -62,6 +62,8 @@ import {
   VAULT_BACKING_UNDETERMINED_REASON,
 } from "../../../src/core/vault-backing.ts";
 import { lexSource } from "../../helpers/source-lexer.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 const REPO_ROOT = resolve(import.meta.dir, "..", "..", "..");
 const VAULT = "/tmp/some-vault";
@@ -439,7 +441,13 @@ describe("the measurements the statement is composed from", () => {
   });
 
   function measured() {
-    return measureDataOwnership({ vault: tempVault, configPath, adapterTargets: ["cursor"] });
+    return measureDataOwnership({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      vault: tempVault,
+      configPath,
+      adapterTargets: ["cursor"],
+    });
   }
 
   test("the default index is measured as inside the vault", () => {

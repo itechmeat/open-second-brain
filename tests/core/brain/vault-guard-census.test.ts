@@ -207,6 +207,11 @@ const UNGUARDED_WITH_REASON: Readonly<Record<string, string>> = Object.freeze({
     "vault-level entry points in `secrets/store.ts` that reach it (the " +
     "wrap-on-first-unlock and the lock) are guarded ahead of their first " +
     "byte, and the holder lookups write nothing at all.",
+  "src/core/brain/secrets/owner-copy.ts":
+    "copies a custody file into the machine store with owner-only modes. It takes " +
+    "the vault identity directory from its caller, and the guarded vault-level " +
+    "entry points in `secrets/store.ts` that reach it assert the identity ahead " +
+    "of the first copy.",
   "src/core/brain/sync-lockfile.ts":
     "lock primitive over a caller-supplied path; the writers that acquire it " +
     "are guarded at their own entry points.",
@@ -276,6 +281,8 @@ const MIGRATION_GATE_FOR_UNGUARDED: Readonly<Record<string, string>> = Object.fr
   "src/core/brain/schema-mutate-store.ts": "store-only: writes nothing under the vault",
   "src/core/brain/secrets/crypto.ts": "reached only through the guarded `secrets/store.ts`",
   "src/core/brain/secrets/envelope.ts": "reached only through the guarded `secrets/store.ts`",
+  "src/core/brain/secrets/owner-copy.ts":
+    "reached only through the guarded `secrets/store.ts` and the store migration's own copy step",
   "src/core/brain/sync-lockfile.ts":
     "lock primitive; the writers that take it are guarded, and the guard asks the gate",
   "src/core/brain/tar-extract.ts":

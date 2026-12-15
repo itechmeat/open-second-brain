@@ -30,6 +30,12 @@ import { compactReceiptLedgers } from "../../../src/core/brain/receipts/compact.
 import { RECEIPT_LEDGER_FAMILY } from "../../../src/core/brain/receipts/types.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
+import { refuseDocumentDeny } from "../../../src/core/brain/write-disposition.ts";
+import { withDestructiveSnapshot } from "../../../src/core/brain/snapshot-gate.ts";
+import { resolveAgentName } from "../../../src/core/config.ts";
 
 const NOW = new Date("2026-09-25T00:00:00Z");
 
@@ -52,6 +58,9 @@ function continuityLine(kind: string, createdAt: string): string {
 
 function receiptIssues(): Array<{ code: string; message: string; path?: string }> {
   const doctor = runDoctor(vault, {
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    readIndexStamp: attestationIndexStamp,
     configPath: defaultConfigPath(),
     env: process.env,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -110,6 +119,9 @@ describe("receiptLedgerCheck", () => {
     }
     writeFileSync(join(continuityLogDir(vault), "2026-08.jsonl"), lines.join(""), "utf8");
     compactReceiptLedgers(vault, {
+      resolveAgent: () => resolveAgentName(),
+      refuseDocumentDeny,
+      withDestructiveSnapshot,
       shards: [{ family: RECEIPT_LEDGER_FAMILY.continuity, name: "2026-08.jsonl" }],
       now: NOW,
       dryRun: false,
@@ -137,6 +149,9 @@ describe("receiptLedgerCheck", () => {
     rmSync(continuityLogDir(vault), { recursive: true, force: true });
     writeFileSync(continuityLogDir(vault), "not a directory\n", "utf8");
     const doctor = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -175,6 +190,9 @@ describe("receiptLedgerCheck", () => {
       chmodSync(metrics, 0o000);
       try {
         const doctor = runDoctor(vault, {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
           configPath: defaultConfigPath(),
           env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

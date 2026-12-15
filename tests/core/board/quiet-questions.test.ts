@@ -37,6 +37,7 @@ import { gitSandbox, type GitSandbox } from "../brain/git/fixtures/layouts.ts";
 import { humanContext, ok } from "./fixtures/actions.ts";
 import { DAY, DREAM_MARKER, dreamEnv, onDay, T0, type DreamEnv } from "./fixtures/dream.ts";
 import { card, writeSource } from "./fixtures/projection.ts";
+import { storePagesIn } from "../../../src/core/brain/memory-pages.ts";
 
 let env: DreamEnv | undefined;
 let sandbox: GitSandbox | undefined;
@@ -96,7 +97,7 @@ const identityOf = (line: string): string => /\b(c-[0-9a-z]+)\b/u.exec(line)?.[1
 describe("how many quiet questions are named (lead ruling on the report of WP12, item 3a)", () => {
   test("twelve quiet cards: the full digest and the morning brief list ten, the longest quiet first, then one line with the two left and the command that shows them", () => {
     const { d, longestFirst } = twelveQuiet("o2b-quiet-ten-");
-    const digest = renderDigest(d.e.vault, { format: "markdown" }).content;
+    const digest = renderDigest(d.e.vault, { storePagesIn, format: "markdown" }).content;
     const brief = buildMorningBrief(d.e.vault, {
       now: new Date(),
       topK: 10,
@@ -139,7 +140,9 @@ describe("how many quiet questions are named (lead ruling on the report of WP12,
     const notice = pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local)?.text ?? "";
     for (const id of ids) expect(notice).toContain(`o2b brain board ack ${id}`);
     expect(notice).not.toContain(" more: ");
-    const section = sectionLines(renderDigest(d.e.vault, { format: "markdown" }).content);
+    const section = sectionLines(
+      renderDigest(d.e.vault, { storePagesIn, format: "markdown" }).content,
+    );
     expect(section.map(identityOf).toSorted()).toEqual(ids.toSorted());
   });
 });
@@ -321,7 +324,7 @@ describe("the command the count line names (lead ruling on the report of WP12, i
         nowMs: onDay(31).getTime(),
         owned: true,
       });
-      const digest = renderDigest(d.e.vault, { format: "markdown" }).content;
+      const digest = renderDigest(d.e.vault, { storePagesIn, format: "markdown" }).content;
       const brief = buildMorningBrief(d.e.vault, {
         now: new Date(),
         topK: 10,

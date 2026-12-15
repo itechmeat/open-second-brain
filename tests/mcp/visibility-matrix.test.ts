@@ -116,6 +116,8 @@ import {
   type ProbeCall,
   type ProbeEntry,
 } from "../helpers/tool-probe-catalogue.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 const PROBE_PROGRESS = "probe-token";
 
@@ -288,7 +290,15 @@ async function seedReservedFixture(): Promise<void> {
     );
   }
 
-  await indexVault(resolveSearchConfig({ vault, configPath }), { force: true });
+  await indexVault(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath,
+    }),
+    { force: true },
+  );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -382,7 +392,12 @@ function reservedChunkId(vaultDir: string): number {
   if (cachedChunkId !== null && cachedChunkId.vault === vaultDir) return cachedChunkId.id;
   // Resolved synchronously off the index the fixture just built: the
   // reserved note is the only one carrying the marker in its path.
-  const config = resolveSearchConfig({ vault: vaultDir, configPath });
+  const config = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault: vaultDir,
+    configPath,
+  });
   const db = new Database(config.dbPath, { readonly: true });
   try {
     const row = db
@@ -606,7 +621,15 @@ test("a federated caller is bound by the same rule on every origin", async () =>
     join(external, "notes", "external-shared.md"),
     `# External\n\n${QUERY} ${PROBE_TERMS} external shared\n`,
   );
-  await indexVault(resolveSearchConfig({ vault: external, configPath }), { force: true });
+  await indexVault(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault: external,
+      configPath,
+    }),
+    { force: true },
+  );
   addRecallSource(configPath, vault, "team", external);
 
   // The argument gate binds BEFORE federation: the reserved scope is

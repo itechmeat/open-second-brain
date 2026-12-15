@@ -37,6 +37,8 @@ import {
 import { SearchError } from "../../src/core/search/search-error.ts";
 import { runCli, type RunResult } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -159,7 +161,11 @@ test("a deliberately broken stage fails with name and fix, and the temp vault is
         }
       : spec,
   );
-  const report = await runDoctorSelftest({ stages });
+  const report = await runDoctorSelftest({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    stages,
+  });
   expect(report.ok).toBe(false);
   expect(report.harnessRan).toBe(true);
   expect(report.tempRemoved).toBe(true);
@@ -200,7 +206,10 @@ test("the harness could not run when temp storage is unavailable", async () => {
 });
 
 test("the concurrent-write stage exercises the writer lock with two writers", async () => {
-  const report = await runDoctorSelftest();
+  const report = await runDoctorSelftest({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+  });
   expect(report.ok).toBe(true);
   const stage = report.stages.find((s) => s.name === "concurrent-write");
   expect(stage?.ok).toBe(true);

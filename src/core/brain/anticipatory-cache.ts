@@ -37,6 +37,8 @@ import { searchSessionRecall, type SessionRecallHit } from "./session-recall.ts"
 import { loadBrainConfig } from "./policy.ts";
 import { machineStatePath } from "../state/machine-state.ts";
 import { withLocalLock } from "../store/local-lock.ts";
+import type { OwnerProtection } from "./secrets/owner-protection.ts";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 
 /**
  * Cache-file schema token. Bumped to `v2` by context-integrity-gates
@@ -82,6 +84,8 @@ export interface AnticipatoryContext {
 }
 
 export interface RefreshAnticipatoryCacheInput {
+  readonly protectToOwner: OwnerProtection;
+  readonly platformDirsEnv: PlatformDirsEnv;
   readonly sessionId: string;
   /** Latest user-visible signal (prompt text) steering the bundle. */
   readonly signalText?: string;
@@ -135,6 +139,8 @@ export interface RefreshAnticipatoryCacheResult {
 export type AnticipatoryCacheState = "warm" | "stale" | "miss";
 
 export interface ReadAnticipatoryContextInput {
+  readonly protectToOwner: OwnerProtection;
+  readonly platformDirsEnv: PlatformDirsEnv;
   readonly sessionId: string;
   readonly now: Date;
   readonly ttlSeconds?: number;
@@ -300,6 +306,8 @@ function isCacheStamp(value: unknown): value is CacheStamp {
 }
 
 interface BuildBundleInput {
+  readonly protectToOwner: OwnerProtection;
+  readonly platformDirsEnv: PlatformDirsEnv;
   readonly sessionId: string;
   readonly signalText: string | undefined;
   readonly maxTokens: number;
@@ -317,10 +325,16 @@ interface BuiltBundle {
 
 function buildBundle(vault: string, input: BuildBundleInput): BuiltBundle {
   const pack = packContext(vault, {
+    protectToOwner: input.protectToOwner,
+    platformDirsEnv: input.platformDirsEnv,
     maxTokens: input.maxTokens,
     ...(input.agentScope !== undefined ? { agentScope: input.agentScope } : {}),
     ...(input.visible !== undefined ? { visible: input.visible } : {}),
-    stamp: { now: input.now },
+    stamp: {
+      now: input.now,
+      protectToOwner: input.protectToOwner,
+      platformDirsEnv: input.platformDirsEnv,
+    },
   });
   const signal = input.signalText?.trim() ?? "";
   const hits =
@@ -344,8 +358,18 @@ function buildBundle(vault: string, input: BuildBundleInput): BuiltBundle {
  * that survived the debounce would be refused on every read and never
  * rebuilt until its TTL lapsed.
  */
-function cacheRefusal(vault: string, cached: CacheFile, now: Date): string | null {
-  return packStampRefusal(fromCacheStamp(cached.stamp), packStampTokens(vault), now);
+function cacheRefusal(
+  vault: string,
+  cached: CacheFile,
+  now: Date,
+  protectToOwner: OwnerProtection,
+  platformDirsEnv: PlatformDirsEnv,
+): string | null {
+  return packStampRefusal(
+    fromCacheStamp(cached.stamp),
+    packStampTokens(vault, { protectToOwner, platformDirsEnv }),
+    now,
+  );
 }
 
 /**
@@ -462,12 +486,15 @@ export function refreshAnticipatoryCache(
         Number.isFinite(age) &&
         age >= 0 &&
         age < ttlMs &&
-        cacheRefusal(vault, existing, input.now) === null
+        cacheRefusal(vault, existing, input.now, input.protectToOwner, input.platformDirsEnv) ===
+          null
       ) {
         return notRefreshed();
       }
     }
     const bundle = buildBundle(vault, {
+      protectToOwner: input.protectToOwner,
+      platformDirsEnv: input.platformDirsEnv,
       sessionId: input.sessionId,
       signalText: input.signalText,
       maxTokens,
@@ -557,7 +584,13 @@ export function readAnticipatoryContext(
       // whether the persisted bundle still describes this vault, and an
       // expired window decides when a bundle stops being servable even
       // if nothing observable drifted.
-      const refusal = cacheRefusal(vault, cached, input.now);
+      const refusal = cacheRefusal(
+        vault,
+        cached,
+        input.now,
+        input.protectToOwner,
+        input.platformDirsEnv,
+      );
       if (refusal === null) {
         return Object.freeze({
           cache_state: "warm" as const,
@@ -572,6 +605,8 @@ export function readAnticipatoryContext(
         root_session_id: rootId,
         cache_refusal: refusal,
         context: buildBundle(vault, {
+          protectToOwner: input.protectToOwner,
+          platformDirsEnv: input.platformDirsEnv,
           sessionId: input.sessionId,
           signalText: cached.signal,
           maxTokens: requestedTokens,
@@ -585,6 +620,8 @@ export function readAnticipatoryContext(
       cache_state: "stale" as const,
       root_session_id: rootId,
       context: buildBundle(vault, {
+        protectToOwner: input.protectToOwner,
+        platformDirsEnv: input.platformDirsEnv,
         sessionId: input.sessionId,
         signalText: cached.signal,
         maxTokens: requestedTokens,
@@ -598,6 +635,8 @@ export function readAnticipatoryContext(
     cache_state: "miss" as const,
     root_session_id: rootId,
     context: buildBundle(vault, {
+      protectToOwner: input.protectToOwner,
+      platformDirsEnv: input.platformDirsEnv,
       sessionId: input.sessionId,
       signalText: undefined,
       maxTokens: requestedTokens,
@@ -637,6 +676,8 @@ export function buildReaderAnticipatoryContext(
     cache_state: "miss" as const,
     root_session_id: rootId,
     context: buildBundle(vault, {
+      protectToOwner: input.protectToOwner,
+      platformDirsEnv: input.platformDirsEnv,
       sessionId: input.sessionId,
       signalText: signal !== undefined && signal.length > 0 ? signal : undefined,
       maxTokens: input.maxTokens ?? derived?.budget ?? DEFAULT_ANTICIPATORY_MAX_TOKENS,

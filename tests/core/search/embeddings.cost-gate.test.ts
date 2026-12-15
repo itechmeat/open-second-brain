@@ -8,6 +8,8 @@ import { embeddingSignature } from "../../../src/core/search/embeddings/signatur
 import { resolveSearchConfig } from "../../../src/core/search/index.ts";
 import { SearchError } from "../../../src/core/search/search-error.ts";
 import type { ResolvedSearchConfig } from "../../../src/core/search/types.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 // ── config parsing ───────────────────────────────────────────────────────────
 
@@ -25,13 +27,23 @@ afterEach(() => {
 
 test("embedding_cost_gate_usd defaults to 0 (disabled)", () => {
   writeFileSync(config, `vault: "${tmp}"\n`);
-  const cfg = resolveSearchConfig({ vault: tmp, configPath: config });
+  const cfg = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault: tmp,
+    configPath: config,
+  });
   expect(cfg.semantic.costGateUsd).toBe(0);
 });
 
 test("embedding_cost_gate_usd is parsed from config", () => {
   writeFileSync(config, `vault: "${tmp}"\nembedding_cost_gate_usd: "2.5"\n`);
-  const cfg = resolveSearchConfig({ vault: tmp, configPath: config });
+  const cfg = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault: tmp,
+    configPath: config,
+  });
   expect(cfg.semantic.costGateUsd).toBe(2.5);
 });
 
@@ -44,7 +56,12 @@ function resolveGate(lines: ReadonlyArray<string>, value?: string): ResolvedSear
   if (value === undefined) delete process.env[COST_GATE_ENV];
   else process.env[COST_GATE_ENV] = value;
   try {
-    return resolveSearchConfig({ vault: tmp, configPath: config });
+    return resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault: tmp,
+      configPath: config,
+    });
   } finally {
     if (saved === undefined) delete process.env[COST_GATE_ENV];
     else process.env[COST_GATE_ENV] = saved;
@@ -92,7 +109,12 @@ function resolveWith(lines: ReadonlyArray<string>, env: Record<string, string> =
   delete process.env[PRICE_RATE_ENV];
   Object.assign(process.env, env);
   try {
-    return resolveSearchConfig({ vault: tmp, configPath: config });
+    return resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault: tmp,
+      configPath: config,
+    });
   } finally {
     for (const [key, value] of Object.entries(saved)) {
       if (value === undefined) delete process.env[key];

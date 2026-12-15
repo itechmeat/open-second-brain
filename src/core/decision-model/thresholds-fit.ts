@@ -28,6 +28,7 @@ import {
 import { buildPairVerdictSamples } from "./reports/pair-verdict.ts";
 import { buildLabelSamples } from "./reports/labels.ts";
 import { buildExtractRegretSamples } from "./reports/extract-prefilter.ts";
+import type { ReportReads } from "./reports/index.ts";
 
 /** Fewer decidable samples than this and a fit refuses to speak. */
 export const MIN_FIT_SAMPLES = 8;
@@ -149,12 +150,13 @@ export function isFittableUse(use: DecisionModelUse): boolean {
 export function fitSamplesForUse(
   vault: string,
   use: DecisionModelUse,
-  opts: { readonly since?: string } = {},
+  opts: { readonly since?: string },
+  reads: ReportReads,
 ): { readonly samples: ReadonlyArray<ThresholdFitSample>; readonly models: ReadonlyArray<string> } {
   if (use === "dedup" || use === "tension") {
     const lowPriority: ReadonlyArray<string> =
       use === "dedup" ? DEDUP_QUESTIONS.lowPriority : TENSION_QUESTIONS.lowPriority;
-    const { samples } = buildPairVerdictSamples(vault, use, opts);
+    const { samples } = buildPairVerdictSamples(vault, use, opts, reads.pair);
     const usable = samples.filter((s) => lowPriority.includes(s.verdict));
     return {
       samples: usable.map((s) => ({
@@ -217,6 +219,7 @@ export function runThresholdFit(
   input: {
     readonly vault: string;
     readonly use: DecisionModelUse;
+    readonly reads: ReportReads;
     readonly since?: string;
     /** Highest false-action share the fitted threshold may carry. */
     readonly target?: number;
@@ -232,9 +235,12 @@ export function runThresholdFit(
     };
   }
   const target = input.target ?? DEFAULT_FIT_TARGET;
-  const { samples, models } = fitSamplesForUse(input.vault, input.use, {
-    since: input.since,
-  });
+  const { samples, models } = fitSamplesForUse(
+    input.vault,
+    input.use,
+    { since: input.since },
+    input.reads,
+  );
   const named = [...new Set(models.filter((m) => m !== "unknown" && m !== ""))];
   if (named.length === 0) {
     return {

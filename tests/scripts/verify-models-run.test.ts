@@ -543,13 +543,23 @@ describe("pins of the tools", () => {
   }
 
   function cacheKeyProblems(workflow: string): string[] {
-    const job = workflow
-      .split(/\n {2}(?=[a-z-]+:\n)/)
-      .find((block) => block.startsWith("verification:"));
-    if (job === undefined) return ["no verification job"];
-    const keys = [...job.matchAll(/^\s+key: (.+)$/gm)].map((match) => match[1]!.trim());
     const wanted = `\${{ runner.os }}-apalache-${APALACHE_VERSION}`;
-    return keys.length === 1 && keys[0] === wanted ? [] : [`cache keys ${keys.join(", ")}`];
+    const problems: string[] = [];
+    for (const leg of ["verification-protocol", "verify-self-test"]) {
+      const block =
+        workflow
+          .split(/\n {2}(?=[a-z][a-z-]*:\n)/)
+          .find((candidate) => candidate.startsWith(`${leg}:`)) ?? "";
+      if (block === "") {
+        problems.push(`no ${leg} job`);
+        continue;
+      }
+      const keys = [...block.matchAll(/^\s+key: (.+)$/gm)].map((match) => match[1]!.trim());
+      if (keys.length !== 1 || keys[0] !== wanted) {
+        problems.push(`${leg} cache keys ${keys.join(", ")}`);
+      }
+    }
+    return problems;
   }
 
   test("the development dependencies are exact and current", () => {
@@ -563,7 +573,7 @@ describe("pins of the tools", () => {
     expect(pinProblems(stale)).toEqual(["fast-check"]);
   });
 
-  test("the cache key of the verification job names the exported Apalache version", () => {
+  test("the cache key of every verification leg names the exported Apalache version", () => {
     const workflow = readFileSync(join(REPO_ROOT, ".github", "workflows", "ci.yml"), "utf8");
     expect(cacheKeyProblems(workflow)).toEqual([]);
     const stale = workflow.replace(`-apalache-${APALACHE_VERSION}`, "-apalache-0.61.0");

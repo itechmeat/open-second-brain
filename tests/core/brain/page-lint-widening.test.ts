@@ -25,6 +25,8 @@ import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { resolveSearchConfig } from "../../../src/core/search/index.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { Store } from "../../../src/core/search/store.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 const BODY = "orchard lantern copper meadow violet harbor";
 
@@ -52,7 +54,11 @@ function writeNote(rel: string, body: string, frontmatter = "title: T"): string 
 }
 
 async function indexed() {
-  const config = resolveSearchConfig({ vault });
+  const config = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault,
+  });
   await indexVault(config, { force: true });
   return config;
 }
@@ -98,7 +104,11 @@ describe("collectWideningCandidates", () => {
   });
 
   test("a missing index is a named status with no candidates", async () => {
-    const config = resolveSearchConfig({ vault });
+    const config = resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+    });
     const written = writeNote("Notes/Later.md", BODY);
     const result = await collectWideningCandidates(config, vault, [written], READ_ALL_REFS);
     expect(result).toEqual({
@@ -109,7 +119,11 @@ describe("collectWideningCandidates", () => {
   });
 
   test("an index that is there but will not open names a different failure", async () => {
-    const config = resolveSearchConfig({ vault });
+    const config = resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+    });
     mkdirSync(join(config.dbPath, ".."), { recursive: true });
     writeFileSync(config.dbPath, "not a database");
     const written = writeNote("Notes/Later.md", BODY);

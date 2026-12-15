@@ -30,6 +30,8 @@ import { ENTITY_STATUS_SCOPE, entityStatusInScope } from "./status-scope.ts";
 import { providerProducesVectors } from "../../search/embeddings/contract.ts";
 import type { BrainEntity } from "./types.ts";
 import { parseLanePage, vaultOfBrainPath } from "../../store/lane-pages.ts";
+import type { OwnerProtection } from "../secrets/owner-protection.ts";
+import type { PlatformDirsEnv } from "../../paths/index.ts";
 
 /**
  * Cosine threshold for the embedding layer. Default deliberately high so
@@ -68,6 +70,8 @@ export interface EntitySemanticDedupResult {
 }
 
 export interface EntitySemanticDedupOptions {
+  readonly protectToOwner: OwnerProtection;
+  readonly platformDirsEnv: PlatformDirsEnv;
   /**
    * Embedding provider override. `undefined` resolves the vault's
    * configured provider; `null` (or an unusable provider) falls back to
@@ -299,14 +303,15 @@ export function entityLexicalAliasCandidates(
  */
 export async function detectEntityAliasCandidates(
   vault: string,
-  opts: EntitySemanticDedupOptions = {},
+  opts: EntitySemanticDedupOptions,
 ): Promise<EntitySemanticDedupResult> {
   const provider =
     opts.provider === undefined
-      ? resolveConfiguredEmbeddingProvider(
-          vault,
-          opts.configPath ? { configPath: opts.configPath } : {},
-        )
+      ? resolveConfiguredEmbeddingProvider(vault, {
+          ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
+          protectToOwner: opts.protectToOwner,
+          platformDirsEnv: opts.platformDirsEnv,
+        })
       : opts.provider;
 
   const lexical = (): EntitySemanticDedupResult =>

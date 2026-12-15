@@ -42,6 +42,9 @@ import type {
   DoctorFindings,
 } from "../../../../src/core/brain/doctor/check.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
 
 let vault: string;
 
@@ -63,6 +66,9 @@ afterEach(() => {
 /** The one planted-structure-rows warning of a run, if any. */
 function plantedWarning(v: string) {
   return runDoctor(v, {
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    readIndexStamp: attestationIndexStamp,
     configPath: defaultConfigPath(),
     env: process.env,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -72,6 +78,9 @@ function plantedWarning(v: string) {
 /** A DoctorCheckContext over `v`, with an optional readability predicate. */
 function checkContext(v: string, readable?: (rel: string) => boolean): DoctorCheckContext {
   return {
+    protectToOwner: restrictToOwner,
+    readIndexStamp: attestationIndexStamp,
+    platformDirsEnv: processDirsEnv(),
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     vault: v,
     now: NOW,

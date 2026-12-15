@@ -22,6 +22,8 @@ import { appendRecord } from "../../../../src/core/store/appender.ts";
 import { runCli } from "../../../helpers/run-cli.ts";
 import { agentFixture } from "../dream-agent/fixture.ts";
 import { makeTriggerFixture, type TriggerFixture } from "./fixture.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 
 const NOW = Date.parse("2026-11-20T09:00:00.000Z");
 const TODAY = "2026-11-20";
@@ -164,6 +166,8 @@ describe("the owner's note for a day closed with work nobody here answers", () =
       x.text("a");
       const started = new Date();
       const record = recordDreamOutcome(null, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         configPath: x.f.configPath,
         startedAt: started,
         result: { returned: true },

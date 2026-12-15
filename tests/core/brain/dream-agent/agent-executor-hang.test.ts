@@ -11,6 +11,8 @@ import {
   runAgentExecutor,
 } from "../../../../src/core/brain/dream-queue/agent-executor.ts";
 import { agentFixture, AGENT_TEXT, type AgentFixture } from "./fixture.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 
 let x: AgentFixture;
 
@@ -28,6 +30,8 @@ test("a session that hangs is ended at the deadline, its lease released, and the
   x.verify(command);
   const started = Date.now();
   const result = await runAgentExecutor(x.f.queue, x.owner(), {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
     configPath: x.f.configPath,
     env: x.env(command, { OPEN_SECOND_BRAIN_DREAM_AGENT_BUDGET_MS: String(DREAM_AGENT_MIN_MS) }),
   });

@@ -16,6 +16,9 @@ import { activeDecisionConfig } from "../../helpers/fake-decision-provider.ts";
 import { FakeChoiceProvider } from "../../helpers/fake-choice-decision.ts";
 import { switchDevice } from "../brain/fixtures/memory-twins.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { defaultConfigPath } from "../../../src/core/config.ts";
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -53,7 +56,13 @@ test("a shared tension held in the store is verified on a switched machine", asy
     uses: { ...activeDecisionConfig().uses, rerank: "off", tension: "enforce" },
   });
   const provider = new FakeChoiceProvider(() => ({ choice: "contradicts", p: 0.9 }));
-  const out = await verifyTensions(vault, listTensions(vault), { config, provider });
+  const out = await verifyTensions(vault, listTensions(vault), {
+    configPath: defaultConfigPath(),
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+    config,
+    provider,
+  });
   expect(out.available).toBe(true);
   const row = out.rows.find((r) => r.item.slug === record.slug)!;
   expect(row.verdict?.verdict).toBe("contradicts");

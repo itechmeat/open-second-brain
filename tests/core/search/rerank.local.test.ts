@@ -3,6 +3,7 @@ import { test, expect } from "bun:test";
 import { LocalRerankProvider, scoreLocalRerank } from "../../../src/core/search/rerank/local.ts";
 import { applyCrossEncoderRerank } from "../../../src/core/search/rerank/index.ts";
 import type { BrainSearchResult, ResolvedRerankConfig } from "../../../src/core/search/types.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 
 const LOCAL: ResolvedRerankConfig = Object.freeze({
   enabled: true,
@@ -65,7 +66,9 @@ test("applyCrossEncoderRerank with kind 'local' reorders offline (no endpoint)",
     result(2, "machine learning with gradient descent"),
     result(3, "gradient partially mentioned"),
   ];
-  const reordered = await applyCrossEncoderRerank(results, "gradient descent", LOCAL);
+  const reordered = await applyCrossEncoderRerank(results, "gradient descent", LOCAL, {
+    protectToOwner: restrictToOwner,
+  });
   // The best lexical match for "gradient descent" is doc 2; it must lead.
   expect(reordered[0]!.path).toBe("2.md");
   expect(reordered.length).toBe(3);
@@ -74,6 +77,11 @@ test("applyCrossEncoderRerank with kind 'local' reorders offline (no endpoint)",
 
 test("disabled rerank returns the identical reference (byte-identical)", async () => {
   const results = [result(1, "a"), result(2, "b")];
-  const out = await applyCrossEncoderRerank(results, "q", { ...LOCAL, enabled: false });
+  const out = await applyCrossEncoderRerank(
+    results,
+    "q",
+    { ...LOCAL, enabled: false },
+    { protectToOwner: restrictToOwner },
+  );
   expect(out).toBe(results);
 });

@@ -18,6 +18,7 @@ import {
   type McpTokenStatus,
 } from "../../src/core/brain/secrets/token-store.ts";
 import { fakeCredential } from "./fake-credentials.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 /** The material of a planted token: the store's prefix and a 32-byte body. */
 function plantedMaterial(): string {
@@ -36,7 +37,7 @@ export function plantAgentToken(
   status: McpTokenStatus = "active",
 ): string {
   const tokenMaterial = plantedMaterial();
-  const path = tokenStorePath(vault);
+  const path = tokenStorePath(vault, restrictToOwner);
   const file = existsSync(path)
     ? (JSON.parse(readFileSync(path, "utf8")) as { tokens: Record<string, McpTokenRecord> })
     : { tokens: {} };

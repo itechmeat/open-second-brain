@@ -47,6 +47,9 @@ import { importSession } from "../../../src/core/brain/sessions/import.ts";
 import { admitToIndex } from "../../../src/core/vault-scope/index-admission.ts";
 import { listSnapshotArchive } from "../../helpers/snapshot-archive.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 let vault: string;
 
@@ -370,6 +373,9 @@ describe("inventory, gc and doctor", () => {
     });
 
     const issues = runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

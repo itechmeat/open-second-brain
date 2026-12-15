@@ -60,6 +60,8 @@ import {
 } from "./fixtures/dream-operations.ts";
 import { liveRequest, readsOf } from "./fixtures/dream.ts";
 import { card, topic, topicStatus } from "./fixtures/projection.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -498,7 +500,12 @@ describe("the recheck, the device rule and the apply of the board operations (14
     produceBoardItem(e.store(), { vault: e.d.e.vault, operation: SAME, subject: pair });
     produceBoardItem(e.store(), { vault: e.d.e.vault, operation: ROUTE, subject: route });
     const status = queueStatusAt(e.d.e.storeRoot, { device: e.store().device });
-    const groups = waitingByOperation(status, { configPath: e.d.e.configPath, env: {} });
+    const groups = waitingByOperation(status, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      configPath: e.d.e.configPath,
+      env: {},
+    });
     for (const op of [SAME, ROUTE]) {
       const group = groups.find((g) => g.operation === op)!;
       expect({ use: group.use, reasons: group.reasons }).toEqual({

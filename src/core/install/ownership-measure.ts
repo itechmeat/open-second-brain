@@ -47,8 +47,12 @@ import {
   type OutboundServiceId,
   type SearchIndexVerdict,
 } from "./ownership.ts";
+import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 
 export interface MeasureDataOwnershipOptions {
+  readonly protectToOwner: OwnerProtection;
+  readonly platformDirsEnv: PlatformDirsEnv;
   /** The vault as the canonical resolver answered it. */
   readonly vault: string;
   /** Config file to resolve against; the caller's own resolved path. */
@@ -128,6 +132,7 @@ function measureSearchIndex(vault: string, dbPath: string): SearchIndexVerdict {
 function researchKeyPresence(
   envValue: string | undefined,
   vault: string,
+  protectToOwner: OwnerProtection,
 ): { readonly present: boolean; readonly refusal: string | null } {
   const trimmed = envValue?.trim();
   if (trimmed === undefined || trimmed.length === 0) return { present: false, refusal: null };
@@ -140,17 +145,19 @@ function researchKeyPresence(
       refusal: `the research key reference "$secret:${body}" is not a spellable reference and resolves to an error at use time`,
     };
   }
-  const storeHolds = listSecrets(vault).some((meta) => meta.name === storeSecretName(ref.name));
+  const storeHolds = listSecrets(vault, protectToOwner).some(
+    (meta) => meta.name === storeSecretName(ref.name),
+  );
   if (storeHolds) {
     // Store first, as the resolver answers it: a held name never falls
     // back to the environment, so the store's readability decides.
-    if (storeLockedForThisProcess(vault)) {
+    if (storeLockedForThisProcess(vault, protectToOwner)) {
       return {
         present: false,
         refusal: `the research key reference "$secret:${ref.name}" names a store entry, but the secret store is locked (the keyfile is passphrase-wrapped), so the presence check cannot confirm the key without decrypting; unlock the store for this process to complete the statement`,
       };
     }
-    if (!existsSync(keyPath(vault))) {
+    if (!existsSync(keyPath(vault, protectToOwner))) {
       return {
         present: false,
         refusal: `the research key reference "$secret:${ref.name}" names a store entry, but the secret store's keyfile is missing, so the stored key cannot be confirmed; restore the keyfile to complete the statement`,
@@ -221,6 +228,8 @@ export function measureDataOwnership(opts: MeasureDataOwnershipOptions): DataOwn
     search = resolveSearchConfig({
       vault: opts.vault,
       ...(opts.configPath === undefined ? {} : { configPath: opts.configPath }),
+      protectToOwner: opts.protectToOwner,
+      platformDirsEnv: opts.platformDirsEnv,
     });
   } catch (err) {
     searchFailure = `the search config would not resolve: ${(err as Error).message}`;
@@ -235,7 +244,9 @@ export function measureDataOwnership(opts: MeasureDataOwnershipOptions): DataOwn
 
   let telegram: OutboundMeasurement;
   try {
-    telegram = present(resolveTelegramBotToken(opts.configPath) !== null);
+    telegram = present(
+      resolveTelegramBotToken(opts.configPath, undefined, opts.protectToOwner) !== null,
+    );
   } catch (err) {
     telegram = {
       state: OUTBOUND_STATE.unchecked,
@@ -254,8 +265,16 @@ export function measureDataOwnership(opts: MeasureDataOwnershipOptions): DataOwn
   // as `unchecked` with that reason instead of aborting the statement.
   let researchRow: OutboundMeasurement;
   try {
-    const brave = researchKeyPresence(process.env[BRAVE_API_KEY_ENV], opts.vault);
-    const tavily = researchKeyPresence(process.env[TAVILY_API_KEY_ENV], opts.vault);
+    const brave = researchKeyPresence(
+      process.env[BRAVE_API_KEY_ENV],
+      opts.vault,
+      opts.protectToOwner,
+    );
+    const tavily = researchKeyPresence(
+      process.env[TAVILY_API_KEY_ENV],
+      opts.vault,
+      opts.protectToOwner,
+    );
     const refusals = [brave, tavily].filter((k) => !k.present && k.refusal !== null);
     if (refusals.length > 0) {
       researchRow = {

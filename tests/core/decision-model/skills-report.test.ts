@@ -15,6 +15,7 @@ import {
   buildSkillsDecisionReport,
   renderSkillsDecisionReport,
 } from "../../../src/core/decision-model/reports/skills.ts";
+import { REPORT_READS } from "../../helpers/report-reads.ts";
 
 let vault: string;
 
@@ -91,7 +92,7 @@ test("hit and needless rates, next to BM25", () => {
   // 7: eval-origin records are ignored.
   selection("c7", { deterministic_offered: ["a"], decision_offered: [] }, { origin: "eval" });
 
-  const report = buildSkillsDecisionReport(vault);
+  const report = buildSkillsDecisionReport(vault, {}, REPORT_READS.skills);
   expect(report.compared).toBe(4);
   expect(report.fallback).toBe(1);
   expect(report.invoked).toBe(2);
@@ -115,11 +116,11 @@ test("enforce is recommended only when hits hold and needless offers fall", () =
     decision_offered: [],
     offer_id: "0000000000000002",
   });
-  expect(buildSkillsDecisionReport(vault).enforce_recommended).toBe(true);
+  expect(buildSkillsDecisionReport(vault, {}, REPORT_READS.skills).enforce_recommended).toBe(true);
 });
 
 test("no records: empty rates and no recommendation", () => {
-  const report = buildSkillsDecisionReport(vault);
+  const report = buildSkillsDecisionReport(vault, {}, REPORT_READS.skills);
   expect(report.compared).toBe(0);
   expect(report.decision.offer_hit_rate).toBeNull();
   expect(report.enforce_recommended).toBe(false);

@@ -46,6 +46,8 @@ import {
   REPAIR_CONFIRM_PHRASE,
   runRepairLane,
 } from "../../../../src/core/brain/link-graph/repair-lane.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 
 let vault: string;
 let configHome: string;
@@ -98,7 +100,10 @@ describe("the scan-state vocabulary", () => {
 describe("listing dangling targets", () => {
   test("refuses when no index exists rather than reporting zero", async () => {
     note("Projects/A.md", "[[Projects/Ghost]]\n");
-    const scan = await listDanglingTargets(vault);
+    const scan = await listDanglingTargets(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+    });
     expect(scan.state).toBe(DANGLING_SCAN.indexMissing);
     expect(scan.targets).toEqual([]);
     expect(scan.detail).not.toBeNull();
@@ -107,20 +112,37 @@ describe("listing dangling targets", () => {
 
   test("refuses a partially-resolved index rather than reporting zero", async () => {
     note("Projects/A.md", "[[Projects/Ghost]]\n");
-    const config = resolveSearchConfig({ vault });
+    const config = resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+    });
     // An incremental pass: `last_full_index_at` never equals
     // `last_indexed_at`, which is precisely the state whose counts are
     // not reproducible.
     await indexVault(config, { force: false });
-    const scan = await listDanglingTargets(vault);
+    const scan = await listDanglingTargets(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+    });
     expect(scan.state).toBe(DANGLING_SCAN.partialResolution);
     expect(scan.targets).toEqual([]);
   });
 
   test("measures after a forced full pass and names the targets", async () => {
     note("Projects/A.md", "[[Projects/Ghost]]\n");
-    await indexVault(resolveSearchConfig({ vault }), { force: true });
-    const scan = await listDanglingTargets(vault);
+    await indexVault(
+      resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault,
+      }),
+      { force: true },
+    );
+    const scan = await listDanglingTargets(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+    });
     expect(scan.state).toBe(DANGLING_SCAN.measured);
     expect(scan.targets.map((t) => t.target)).toContain("Projects/Ghost");
   });
@@ -133,22 +155,40 @@ describe("listing dangling targets", () => {
   test("an owner scope drops the whole target when every source is hidden", async () => {
     note("Projects/Private.md", `---\nowner: agent-a\n---\n\n[[Projects/PrivateGhost]]\n`);
     note("Projects/Shared.md", "[[Projects/SharedGhost]]\n");
-    await indexVault(resolveSearchConfig({ vault }), { force: true });
+    await indexVault(
+      resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault,
+      }),
+      { force: true },
+    );
 
-    const unscoped = await listDanglingTargets(vault);
+    const unscoped = await listDanglingTargets(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+    });
     expect(unscoped.targets.map((t) => t.target).toSorted()).toEqual([
       "Projects/PrivateGhost",
       "Projects/SharedGhost",
     ]);
 
-    const scoped = await listDanglingTargets(vault, { ownerScope: "agent-b" });
+    const scoped = await listDanglingTargets(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      ownerScope: "agent-b",
+    });
     expect(scoped.state).toBe(DANGLING_SCAN.measured);
     // Not a target with an empty `sources` array - the target string is
     // itself the private note's outbound link, so it goes with it.
     expect(scoped.targets.map((t) => t.target)).toEqual(["Projects/SharedGhost"]);
     expect(JSON.stringify(scoped.targets)).not.toContain("Private");
 
-    const asOwner = await listDanglingTargets(vault, { ownerScope: "agent-a" });
+    const asOwner = await listDanglingTargets(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      ownerScope: "agent-a",
+    });
     expect(asOwner.targets.map((t) => t.target).toSorted()).toEqual([
       "Projects/PrivateGhost",
       "Projects/SharedGhost",
@@ -158,9 +198,20 @@ describe("listing dangling targets", () => {
   test("an owner scope keeps a target that still has a visible source", async () => {
     note("Projects/Private.md", `---\nowner: agent-a\n---\n\n[[Projects/Ghost]]\n`);
     note("Projects/Shared.md", "[[Projects/Ghost]]\n");
-    await indexVault(resolveSearchConfig({ vault }), { force: true });
+    await indexVault(
+      resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault,
+      }),
+      { force: true },
+    );
 
-    const scoped = await listDanglingTargets(vault, { ownerScope: "agent-b" });
+    const scoped = await listDanglingTargets(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      ownerScope: "agent-b",
+    });
     const ghost = scoped.targets.find((t) => t.target === "Projects/Ghost");
     expect(ghost).toBeDefined();
     expect([...ghost!.sources]).toEqual(["Projects/Shared.md"]);

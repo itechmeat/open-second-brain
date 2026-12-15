@@ -29,6 +29,8 @@ import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -246,7 +248,14 @@ describe("the remaining claims fire only where they hold", () => {
 
     test("an index with no hand-edits does not offer a restore", async () => {
       writePref("pref-spaces");
-      await indexVault(resolveSearchConfig({ vault, configPath }));
+      await indexVault(
+        resolveSearchConfig({
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          vault,
+          configPath,
+        }),
+      );
       const r = await runCli(["brain", "tiers", "check", "--vault", vault], { env: env() });
       expect(r.returncode).toBe(0);
       expect(r.stdout).toContain("0 open finding(s)");
@@ -255,7 +264,12 @@ describe("the remaining claims fire only where they hold", () => {
     });
 
     test("a hand-edited identity field offers both exits", async () => {
-      const config = resolveSearchConfig({ vault, configPath });
+      const config = resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault,
+        configPath,
+      });
       writePref("pref-spaces");
       await indexVault(config);
       writePref("pref-tabs");

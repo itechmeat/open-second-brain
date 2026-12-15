@@ -29,6 +29,8 @@ import { INTERNAL_ERROR, INVALID_PARAMS, MCPError } from "../../src/mcp/protocol
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { resolveSearchConfig } from "../../src/core/search/index.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 
 /**
  * Shape of a note-write id, as `noteWriteId` spells it (who-wrote-what,
@@ -59,7 +61,7 @@ beforeEach(() => {
   const configPath = join(configHome, "config.yaml");
   atomicWriteFileSync(configPath, `vault: ${vault}\nagent_name: claude\n`);
   bootstrapBrain(vault, { configPath });
-  ctx = { vault, configPath, repoRoot: null };
+  ctx = { protectToOwner: restrictToOwner, vault, configPath, repoRoot: null };
 });
 
 afterEach(() => {
@@ -111,9 +113,17 @@ afterEach(() => {
 /** Stamp the vault's index with an old instant: the claim's stale gate must pass. */
 async function stampIndexStale(): Promise<void> {
   const { LAST_INDEXED_AT_STATE_KEY, Store } = await import("../../src/core/search/store.ts");
-  const store = await Store.open(resolveSearchConfig({ vault, configPath: ctx.configPath! }), {
-    mode: "write",
-  });
+  const store = await Store.open(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath: ctx.configPath!,
+    }),
+    {
+      mode: "write",
+    },
+  );
   store.setState(LAST_INDEXED_AT_STATE_KEY, "2026-08-15T00:00:00.000Z");
   await store.close();
 }
@@ -203,7 +213,12 @@ describe("brain_update_note - the post-write refresh claim", () => {
     await stampIndexStale();
     const { acquireWriterLockSync } = await import("../../src/core/search/store/writer-lock.ts");
     const { FRESHEN_PENDING_FILE, readFreshenPending } = await import(FRESHEN_MODULE);
-    const dbPath = resolveSearchConfig({ vault, configPath: ctx.configPath! }).dbPath;
+    const dbPath = resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath: ctx.configPath!,
+    }).dbPath;
     const release = acquireWriterLockSync(dbPath);
     const scanStart = Date.now();
     const restore = withIntervalEnv("60");

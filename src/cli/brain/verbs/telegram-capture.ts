@@ -14,6 +14,7 @@
 
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../core/runtime/markdown-neutralize-mode.ts";
 import { resolveTelegramBotToken, resolveTelegramCaptureAllowlist } from "../../../core/config.ts";
+import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import {
   createFetchTelegramTransport,
   renderCatchup,
@@ -48,7 +49,7 @@ export async function cmdBrainTelegramCapture(argv: string[]): Promise<number> {
   try {
     // The vault's custody store backs a `$secret:NAME` token reference; a
     // plain token (env or config) resolves exactly as before.
-    token = requireTelegramToken(resolveTelegramBotToken(config, vault));
+    token = requireTelegramToken(resolveTelegramBotToken(config, vault, restrictToOwner));
   } catch (err) {
     return fail((err as Error).message);
   }

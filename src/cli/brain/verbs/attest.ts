@@ -44,6 +44,9 @@ import {
   signAttestationRecord,
 } from "../../../core/brain/attestation/signing.ts";
 import { verifyAttestation } from "../../../core/brain/attestation/verify.ts";
+import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
+import { attestationIndexStamp } from "../../../core/search/attestation-index-stamp.ts";
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
 import {
   ATTESTATION_STORE_DAMAGED_CODE,
   ATTESTATIONS_ABSENT_CODE,
@@ -200,7 +203,9 @@ async function cmdBrainAttestKeygen(argv: string[]): Promise<number> {
     try {
       paths = generateAttestationKeypair(
         vault,
-        ingested === null ? {} : { passphraseFromEnv: ingested.name },
+        ingested === null
+          ? { protectToOwner: restrictToOwner }
+          : { passphraseFromEnv: ingested.name, protectToOwner: restrictToOwner },
       );
     } catch (exc) {
       return failAttestation("keygen", exc);
@@ -229,14 +234,16 @@ async function cmdBrainAttestSign(argv: string[]): Promise<number> {
     let record: AttestationRecord;
     try {
       assertAttestationMeasurable(vault);
-      const manifest = collectAttestationManifest(vault);
+      const manifest = collectAttestationManifest(vault, { readIndexStamp: attestationIndexStamp });
       const sealed = buildAttestationRecord(vault, manifest);
       record = signAttestationRecord(
         sealed,
         vault,
-        ingested === null ? {} : { passphraseFromEnv: ingested.name },
+        ingested === null
+          ? { protectToOwner: restrictToOwner }
+          : { passphraseFromEnv: ingested.name, protectToOwner: restrictToOwner },
       );
-      const { path } = writeAttestationRecord(vault, record);
+      const { path } = writeAttestationRecord(vault, record, { platformDirsEnv: processDirsEnv() });
       if (flags["json"]) {
         okJson({
           id: record.id,
@@ -374,8 +381,11 @@ async function cmdBrainAttestVerify(argv: string[]): Promise<number> {
 
   const result =
     publicKeyPath !== undefined
-      ? verifyAttestation(vault, record, { publicPath: publicKeyPath })
-      : verifyAttestation(vault, record);
+      ? verifyAttestation(vault, record, {
+          publicPath: publicKeyPath,
+          readIndexStamp: attestationIndexStamp,
+        })
+      : verifyAttestation(vault, record, { readIndexStamp: attestationIndexStamp });
   const damaged = result.shards.some(
     (shard) => shard.state === "diverged" || shard.state === "missing",
   );

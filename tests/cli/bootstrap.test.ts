@@ -55,6 +55,8 @@ import { JSONRPC_VERSION } from "../../src/mcp/protocol.ts";
 import * as payloadModule from "../../src/core/install/payload.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { MCP_ASSEMBLY } from "../../src/mcp/server.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { defaultConfigPath } from "../../src/core/config.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -196,7 +198,7 @@ describe("o2b bootstrap --target codex (adapter model)", () => {
     );
     expect(r.returncode).toBe(0);
 
-    const store = listAgentTokens(vault);
+    const store = listAgentTokens(vault, defaultConfigPath(), restrictToOwner);
     expect(store).toHaveLength(1);
     const record = store[0]!;
     expect(record.name).toBe("mcp_token_codex");
@@ -242,7 +244,9 @@ describe("o2b bootstrap --target codex (adapter model)", () => {
 
     // The minted material authenticates, via the same resolution the
     // transport performs per request.
-    expect(resolveAgentForToken(vault, tokenMaterial)).toEqual({
+    expect(
+      resolveAgentForToken(vault, tokenMaterial, defaultConfigPath(), restrictToOwner),
+    ).toEqual({
       agent: CODEX_AGENT,
       name: "mcp_token_codex",
     });
@@ -274,7 +278,7 @@ describe("o2b bootstrap --target codex (adapter model)", () => {
     expect(bytesOf(codexConfigPath())).toBe(configBefore);
     expect(bytesOf(receiptPath())).toBe(receiptBefore);
     expect(bytesOf(join(vault, ".open-second-brain", "install.lock.json"))).toBe(installBefore);
-    expect(listAgentTokens(vault)).toHaveLength(1);
+    expect(listAgentTokens(vault, defaultConfigPath(), restrictToOwner)).toHaveLength(1);
   }, 20000);
 
   test("--rotate re-mints under the same name, audits replaced, and the new material authenticates on the next request with no server restart", async () => {
@@ -327,7 +331,7 @@ describe("o2b bootstrap --target codex (adapter model)", () => {
       expect(rotated.stdout).toContain("shown exactly once");
 
       // Same name, new hash; the store audit carries replaced: true.
-      const store = listAgentTokens(vault);
+      const store = listAgentTokens(vault, defaultConfigPath(), restrictToOwner);
       expect(store).toHaveLength(1);
       expect(store[0]!.name).toBe("mcp_token_codex");
       expect(store[0]!.rotated_at).toBeDefined();
@@ -353,7 +357,12 @@ describe("o2b bootstrap --target codex (adapter model)", () => {
       expect((await post(oldMaterial)).status).toBe(200);
       expect((await post(newMaterial)).status).toBe(200);
       expect(
-        resolveAgentForToken(vault, fakeCredential("o2bt_", "never-minted-material")),
+        resolveAgentForToken(
+          vault,
+          fakeCredential("o2bt_", "never-minted-material"),
+          defaultConfigPath(),
+          restrictToOwner,
+        ),
       ).toBeNull();
     } finally {
       if (handle !== null) await handle.close();
@@ -398,7 +407,9 @@ describe("o2b bootstrap --target codex (adapter model)", () => {
       { env: { CODEX_HOME: codexHome } },
     );
     expect(first.returncode).toBe(0);
-    expect(revokeAgentToken(vault, "mcp_token_codex")).toBe(true);
+    expect(revokeAgentToken(vault, "mcp_token_codex", defaultConfigPath(), restrictToOwner)).toBe(
+      true,
+    );
 
     const checked = await runCli(bootstrapArgs(["--target", "codex", "--check"]), {
       env: { CODEX_HOME: codexHome },
@@ -414,7 +425,9 @@ describe("o2b bootstrap --target codex (adapter model)", () => {
       { env: { CODEX_HOME: codexHome } },
     );
     expect(first.returncode).toBe(0);
-    expect(revokeAgentToken(vault, "mcp_token_codex")).toBe(true);
+    expect(revokeAgentToken(vault, "mcp_token_codex", defaultConfigPath(), restrictToOwner)).toBe(
+      true,
+    );
 
     // The same vault that --check calls drift (exit 3) must not read as
     // healthy to the provision path: the receipt still carries the
@@ -465,7 +478,9 @@ describe("o2b bootstrap --target codex (adapter model)", () => {
     // The token half drifts on top of it. The runtime could not be asked,
     // so the check did not actually run: exit 5 ("could not check")
     // survives, with both findings named on stdout.
-    expect(revokeAgentToken(vault, "mcp_token_codex")).toBe(true);
+    expect(revokeAgentToken(vault, "mcp_token_codex", defaultConfigPath(), restrictToOwner)).toBe(
+      true,
+    );
     const after = await runCli(bootstrapArgs(["--target", "codex", "--check"]), {
       env: { CODEX_HOME: codexHome },
     });
@@ -506,7 +521,9 @@ describe("o2b bootstrap --target generic (print-and-paste)", () => {
     const entry = receipt["entries"]["generic"];
     expect(entry["mode"]).toBe("print");
     expect(entry["token"]["name"]).toBe("mcp_token_generic");
-    expect(resolveAgentForToken(vault, tokenMaterial)).toEqual({
+    expect(
+      resolveAgentForToken(vault, tokenMaterial, defaultConfigPath(), restrictToOwner),
+    ).toEqual({
       agent: "generic",
       name: "mcp_token_generic",
     });
@@ -536,7 +553,9 @@ describe("o2b bootstrap --target claude-code (plugin verify-only)", () => {
     expect(entry["mode"]).toBe("verify-only");
     expect(entry["token"]["name"]).toBe("mcp_token_claude_code");
     expect(existsSync(codexConfigPath())).toBe(false);
-    expect(resolveAgentForToken(vault, tokenMaterial)).not.toBeNull();
+    expect(
+      resolveAgentForToken(vault, tokenMaterial, defaultConfigPath(), restrictToOwner),
+    ).not.toBeNull();
 
     const checked = await runCli(bootstrapArgs(["--target", "claude-code", "--check"]), {
       env: { CODEX_HOME: codexHome },
@@ -552,7 +571,7 @@ describe("o2b bootstrap --target claude-code (plugin verify-only)", () => {
     expect(r.returncode).toBe(0);
     expect(r.stdout).toContain("verify only");
     expect(existsSync(receiptPath())).toBe(false);
-    expect(listAgentTokens(vault)).toHaveLength(0);
+    expect(listAgentTokens(vault, defaultConfigPath(), restrictToOwner)).toHaveLength(0);
   });
 });
 
@@ -606,7 +625,7 @@ describe("o2b bootstrap refusals", () => {
     expect(noAgent.returncode).toBe(2);
     expect(noAgent.stderr).toContain("mcp_token_codex");
     expect(noAgent.stderr).toContain("--agent");
-    expect(listAgentTokens(vault)).toHaveLength(0);
+    expect(listAgentTokens(vault, defaultConfigPath(), restrictToOwner)).toHaveLength(0);
     expect(existsSync(codexConfigPath())).toBe(false);
 
     // An explicit placeholder is the same refusal.
@@ -623,7 +642,7 @@ describe("o2b bootstrap refusals", () => {
       { env: { CODEX_HOME: codexHome } },
     );
     expect(generic.returncode).toBe(2);
-    expect(listAgentTokens(vault)).toHaveLength(0);
+    expect(listAgentTokens(vault, defaultConfigPath(), restrictToOwner)).toHaveLength(0);
 
     // The plain (no --token) provision path never mints, so it keeps
     // working without --agent.
@@ -632,7 +651,7 @@ describe("o2b bootstrap refusals", () => {
     });
     expect(plain.returncode).toBe(0);
     expect(existsSync(codexConfigPath())).toBe(true);
-    expect(listAgentTokens(vault)).toHaveLength(0);
+    expect(listAgentTokens(vault, defaultConfigPath(), restrictToOwner)).toHaveLength(0);
 
     // Once a token exists under a real name, a plain re-run adopts the
     // minted identity instead of refusing.
@@ -645,7 +664,7 @@ describe("o2b bootstrap refusals", () => {
       env: { CODEX_HOME: codexHome },
     });
     expect(rerun.returncode).toBe(0);
-    expect(listAgentTokens(vault)).toHaveLength(1);
+    expect(listAgentTokens(vault, defaultConfigPath(), restrictToOwner)).toHaveLength(1);
   }, 20000);
 
   test("a mint under a blank agent is the same usage refusal, and nothing is written", async () => {
@@ -656,7 +675,7 @@ describe("o2b bootstrap refusals", () => {
     expect(blank.returncode).toBe(2);
     expect(blank.stderr).toContain("mcp_token_codex");
     expect(blank.stderr).toContain("--agent");
-    expect(listAgentTokens(vault)).toHaveLength(0);
+    expect(listAgentTokens(vault, defaultConfigPath(), restrictToOwner)).toHaveLength(0);
     expect(existsSync(codexConfigPath())).toBe(false);
   }, 20000);
 
@@ -695,8 +714,8 @@ describe("o2b bootstrap --remove (receipt-driven teardown)", () => {
     expect(bytesOf(codexConfigPath())).not.toContain("mcp_servers.open-second-brain");
     // ...the receipt's token is revoked - immediately, no grace: removal
     // is not a rotation, nobody is placing new material...
-    expect(listAgentTokens(vault)[0]!.status).toBe("revoked");
-    expect(resolveAgentForToken(vault, material)).toBeNull();
+    expect(listAgentTokens(vault, defaultConfigPath(), restrictToOwner)[0]!.status).toBe("revoked");
+    expect(resolveAgentForToken(vault, material, defaultConfigPath(), restrictToOwner)).toBeNull();
     expect(removed.stdout).toContain("revoked");
     expect(removed.stdout).toContain("removed");
     // ...and the receipt entry is dropped the way the install manifest
@@ -710,7 +729,7 @@ describe("o2b bootstrap --remove (receipt-driven teardown)", () => {
     expect(again.returncode).toBe(0);
     expect(again.stdout).toContain("nothing to remove");
     expect(bytesOf(codexConfigPath())).not.toContain("mcp_servers.open-second-brain");
-    expect(listAgentTokens(vault)[0]!.status).toBe("revoked");
+    expect(listAgentTokens(vault, defaultConfigPath(), restrictToOwner)[0]!.status).toBe("revoked");
   }, 20000);
 
   test("an unknown target and provision-flag combinations are usage refusals", async () => {
@@ -786,7 +805,7 @@ describe("o2b bootstrap when the adapter apply fails after a mint (opencode)", (
     expect(rotated.stderr).not.toContain(newMaterial);
     expect(rotated.stdout).toContain("live in the store");
     expect(rotated.stdout).toContain("o2b mcp token revoke --name mcp_token_opencode");
-    expect(resolveAgentForToken(vault, newMaterial)).toEqual({
+    expect(resolveAgentForToken(vault, newMaterial, defaultConfigPath(), restrictToOwner)).toEqual({
       agent: OPENCODE_AGENT,
       name: "mcp_token_opencode",
     });
@@ -797,7 +816,9 @@ describe("o2b bootstrap when the adapter apply fails after a mint (opencode)", (
     const retry = await runCli(bootstrapArgs(["--target", "opencode", "--force"]), { env });
     expect(retry.returncode).toBe(0);
     expect(retry.stdout).not.toContain(newMaterial);
-    const record = listAgentTokens(vault).find((t) => t.name === "mcp_token_opencode")!;
+    const record = listAgentTokens(vault, defaultConfigPath(), restrictToOwner).find(
+      (t) => t.name === "mcp_token_opencode",
+    )!;
     expect(record.token_prefix).not.toBe(firstMaterial.slice(0, record.token_prefix.length));
     const entry = readReceipt()["entries"]["opencode"];
     expect(entry["token"]).toEqual({ name: "mcp_token_opencode", prefix: record.token_prefix });
@@ -829,7 +850,7 @@ describe("o2b bootstrap when the payload build refuses after a mint (generic)", 
       expect(r.stdout).toContain("live in the store");
       expect(r.stdout).toContain("o2b mcp token revoke --name mcp_token_generic");
       expect(r.stderr).not.toContain(material);
-      expect(resolveAgentForToken(vault, material)).toEqual({
+      expect(resolveAgentForToken(vault, material, defaultConfigPath(), restrictToOwner)).toEqual({
         agent: OPENCODE_AGENT,
         name: "mcp_token_generic",
       });

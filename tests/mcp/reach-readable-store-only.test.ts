@@ -15,6 +15,7 @@ import { readableAtContextReach } from "../../src/mcp/brain/reach-readable.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { switchDevice } from "../core/brain/fixtures/memory-twins.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -24,6 +25,7 @@ afterEach(() => {
 
 function remote(vault: string | null): ServerContext {
   return {
+    protectToOwner: restrictToOwner,
     vault: vault ?? "",
     vaultOrNull: vault,
     configPath: env!.configPath,

@@ -24,6 +24,7 @@ import { listDecisionModelCalls } from "../../../src/core/decision-model/record.
 import { estimateTokens } from "../../../src/core/decision-model/state.ts";
 import { activeDecisionConfig } from "../../helpers/fake-decision-provider.ts";
 import { FakeChoiceProvider } from "../../helpers/fake-choice-decision.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 
 const SPEC: PairVerdictSpec = {
   use: "dedup",
@@ -74,6 +75,7 @@ describe("batching", () => {
     });
     const budget = 700;
     const run = await runPairVerdicts(pairs, SPEC, {
+      protectToOwner: restrictToOwner,
       config: dedupEnforce({ maxStateTokens: budget }),
       provider,
     });
@@ -98,7 +100,7 @@ describe("batching", () => {
     const run = await runPairVerdicts(
       Array.from({ length: n }, (_, i) => pair(i)),
       SPEC,
-      { config: dedupEnforce(), provider },
+      { protectToOwner: restrictToOwner, config: dedupEnforce(), provider },
     );
     expect(provider.requests).toHaveLength(PAIR_VERDICT_LIMITS.maxRequests);
     for (const req of provider.requests) {
@@ -117,7 +119,7 @@ describe("batching", () => {
     const run = await runPairVerdicts(
       Array.from({ length: n }, (_, i) => pair(i)),
       SPEC,
-      { config: dedupEnforce(), provider },
+      { protectToOwner: restrictToOwner, config: dedupEnforce(), provider },
     );
     expect(provider.requests).toHaveLength(1);
     expect(run.status === "done" && run.degraded).toBe("timeout");
@@ -128,6 +130,7 @@ describe("runPairVerdicts", () => {
   test("off: nothing is sent or recorded", async () => {
     const provider = new FakeChoiceProvider(() => ({ choice: "same", p: 0.9 }));
     const run = await runPairVerdicts([pair(0)], SPEC, {
+      protectToOwner: restrictToOwner,
       config: activeDecisionConfig({
         vault,
         uses: { ...activeDecisionConfig().uses, rerank: "off" },
@@ -144,6 +147,7 @@ describe("runPairVerdicts", () => {
       id === "pair_0" ? { choice: "same", p: 0.8 } : { choice: "different", p: 0.95 },
     );
     const run = await runPairVerdicts([pair(0, "secret wording"), pair(1)], SPEC, {
+      protectToOwner: restrictToOwner,
       config: dedupEnforce(),
       provider,
     });
@@ -183,7 +187,11 @@ describe("runPairVerdicts", () => {
       },
       pair(3),
     ];
-    const run = await runPairVerdicts(pairs, SPEC, { config: dedupEnforce(), provider });
+    const run = await runPairVerdicts(pairs, SPEC, {
+      protectToOwner: restrictToOwner,
+      config: dedupEnforce(),
+      provider,
+    });
     expect(run.status === "done" && run.verdicts.map((v) => v?.verdict ?? null)).toEqual([
       null,
       null,
@@ -201,6 +209,7 @@ describe("runPairVerdicts", () => {
       fail: "http_529",
     });
     const run = await runPairVerdicts([pair(0), pair(1)], SPEC, {
+      protectToOwner: restrictToOwner,
       config: dedupEnforce(),
       provider,
     });
@@ -216,6 +225,7 @@ describe("runPairVerdicts", () => {
       id === "pair_0" ? "invalid" : { choice: "related", p: 0.7 },
     );
     const run = await runPairVerdicts([pair(0), pair(1)], SPEC, {
+      protectToOwner: restrictToOwner,
       config: dedupEnforce(),
       provider,
     });

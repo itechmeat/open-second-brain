@@ -27,6 +27,9 @@ import { ensureVaultGitignoreEntries } from "../../../../src/core/brain/gitignor
 import type { DoctorIssue } from "../../../../src/core/brain/types.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -86,6 +89,9 @@ function withStore(): void {
 
 function findingsOf(severity: "error" | "warning"): ReadonlyArray<DoctorIssue> {
   const report = runDoctor(vault, {
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    readIndexStamp: attestationIndexStamp,
     configPath: defaultConfigPath(),
     env: process.env,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -275,6 +281,9 @@ describe("the git tracked-state doctor check", () => {
     gitRepoWithCommit();
     const storeBefore = readFileSync(join(vault, ".open-second-brain", "brain.sqlite"), "utf8");
     runDoctor(vault, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -314,6 +323,9 @@ describe("the probe underneath the check", () => {
 /** A minimal context: the check reads nothing but `vault`. */
 function probeContext(): Parameters<typeof gitTrackedStateCheck.run>[0] {
   return {
+    protectToOwner: restrictToOwner,
+    readIndexStamp: attestationIndexStamp,
+    platformDirsEnv: processDirsEnv(),
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     vault,
     now: new Date(0),

@@ -44,6 +44,8 @@ import { contextReach } from "../tool-contract.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { toolBrainLabels, toolBrainSecrets, toolBrainTiers } from "./admin-policy-tools.ts";
 import { callerEnv } from "../../core/runtime/connection-context.ts";
+import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../core/platform-dirs.ts";
 
 // ----- brain_maintenance (t_166d1226) ------------------------------------------
 
@@ -182,6 +184,8 @@ async function toolBrainMaintenance(
     normalizeAgentArgument(typeof agentArg === "string" ? agentArg : null) ??
     resolveAgentName(ctx.configPath ?? undefined);
   const searchConfig = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
     vault: ctx.vault,
     configPath: ctx.configPath ?? undefined,
   });
@@ -204,6 +208,8 @@ async function toolBrainMaintenance(
     vault: ctx.vault,
     ...(ctx.configPath ? { configPath: ctx.configPath } : {}),
     searchConfig,
+    protectToOwner: searchConfig.ownerProtection,
+    platformDirsEnv: searchConfig.platformDirsEnv,
     now,
     // One boolean rule per call: force_cost rides the same coercion
     // relink_apply does, so the string spelling applies and a junk value

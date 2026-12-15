@@ -40,6 +40,7 @@ import { canonicalJson } from "../../integrity/digest.ts";
 import { SECRET_CUSTODY_AUDIT_DIR } from "../audit-dirs.ts";
 import { brainDirsForWrite } from "../paths.ts";
 import { isoSecond } from "../time.ts";
+import { requireOwnerProtection, type OwnerProtection } from "./owner-protection.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import { decryptValue, encryptValue, loadOrCreateKey, type EncryptedValue } from "./crypto.ts";
 import {
@@ -151,39 +152,45 @@ export function exportSecretBundle(
   vault: string,
   passphrase: string,
   ctx: SecretAuditContext,
+  protectToOwner: OwnerProtection,
 ): SecretBundleFile {
+  requireOwnerProtection(protectToOwner);
   assertVaultIdentityForWrite(vault);
-  const bundle = withSecretsLock(vault, () => {
-    if (passphrase.length === 0) {
-      throw new SecretBundleError(
-        BUNDLE_REFUSAL_CODES.passphrase,
-        "an export passphrase must not be empty",
-      );
-    }
-    const key = loadOrCreateKey(keyPath(vault));
-    const file = readStore(vault);
-    const kdf = freshWrapKdfParams();
-    const derived = deriveWrapKey(passphrase, kdf);
-    const entries: Record<string, SecretBundleEntry> = {};
-    for (const name of Object.keys(file.secrets).toSorted()) {
-      const stored = file.secrets[name]!;
-      const metadata = { env_var: stored.env_var, allow: [...stored.allow] };
-      entries[name] = {
-        ...metadata,
-        value: encryptValue(
-          derived,
-          decryptValue(key, stored),
-          bundleEntryAad(SECRET_BUNDLE_SCHEMA_VERSION, kdf, name, metadata),
-        ),
+  const bundle = withSecretsLock(
+    vault,
+    () => {
+      if (passphrase.length === 0) {
+        throw new SecretBundleError(
+          BUNDLE_REFUSAL_CODES.passphrase,
+          "an export passphrase must not be empty",
+        );
+      }
+      const key = loadOrCreateKey(keyPath(vault, protectToOwner), protectToOwner);
+      const file = readStore(vault, protectToOwner);
+      const kdf = freshWrapKdfParams();
+      const derived = deriveWrapKey(passphrase, kdf);
+      const entries: Record<string, SecretBundleEntry> = {};
+      for (const name of Object.keys(file.secrets).toSorted()) {
+        const stored = file.secrets[name]!;
+        const metadata = { env_var: stored.env_var, allow: [...stored.allow] };
+        entries[name] = {
+          ...metadata,
+          value: encryptValue(
+            derived,
+            decryptValue(key, stored),
+            bundleEntryAad(SECRET_BUNDLE_SCHEMA_VERSION, kdf, name, metadata),
+          ),
+        };
+      }
+      return {
+        version: SECRET_BUNDLE_SCHEMA_VERSION,
+        generated_at: isoSecond(ctx.now),
+        kdf,
+        entries,
       };
-    }
-    return {
-      version: SECRET_BUNDLE_SCHEMA_VERSION,
-      generated_at: isoSecond(ctx.now),
-      kdf,
-      entries,
-    };
-  });
+    },
+    protectToOwner,
+  );
   auditBundle(vault, ctx, "secret_bundle_exported", {
     exported: Object.keys(bundle.entries).toSorted(),
   });
@@ -324,7 +331,9 @@ export function importSecretBundle(
   vault: string,
   bundle: unknown,
   input: ImportSecretBundleInput,
+  protectToOwner: OwnerProtection,
 ): { imported: string[]; replaced: string[] } {
+  requireOwnerProtection(protectToOwner);
   // Guard ahead of the first byte the import writes.
   assertVaultIdentityForWrite(vault);
   const parsed = parseBundle(bundle);
@@ -389,34 +398,38 @@ export function importSecretBundle(
     decrypted.set(name, { value, env_var: entry.env_var, allow });
   }
 
-  const replaced = withSecretsLock(vault, () => {
-    const file = readStore(vault);
-    const collisions = [...decrypted.keys()].filter(
-      (name) => !input.replace && file.secrets[name] !== undefined,
-    );
-    if (collisions.length > 0) {
-      throw new SecretBundleError(
-        BUNDLE_REFUSAL_CODES.nameExists,
-        `the store already holds: ${collisions.join(", ")}; pass --replace to import over them`,
+  const replaced = withSecretsLock(
+    vault,
+    () => {
+      const file = readStore(vault, protectToOwner);
+      const collisions = [...decrypted.keys()].filter(
+        (name) => !input.replace && file.secrets[name] !== undefined,
       );
-    }
-    const key = loadOrCreateKey(keyPath(vault));
-    const secrets = { ...file.secrets };
-    const overwritten: string[] = [];
-    for (const [name, entry] of decrypted) {
-      const current = file.secrets[name];
-      if (current !== undefined) overwritten.push(name);
-      secrets[name] = {
-        ...encryptValue(key, entry.value),
-        env_var: entry.env_var,
-        allow: entry.allow,
-        created_at: current?.created_at ?? isoSecond(input.now),
-        last_used_at: current?.last_used_at ?? null,
-      };
-    }
-    writeStore(vault, { version: SECRETS_SCHEMA_VERSION, secrets });
-    return overwritten;
-  });
+      if (collisions.length > 0) {
+        throw new SecretBundleError(
+          BUNDLE_REFUSAL_CODES.nameExists,
+          `the store already holds: ${collisions.join(", ")}; pass --replace to import over them`,
+        );
+      }
+      const key = loadOrCreateKey(keyPath(vault, protectToOwner), protectToOwner);
+      const secrets = { ...file.secrets };
+      const overwritten: string[] = [];
+      for (const [name, entry] of decrypted) {
+        const current = file.secrets[name];
+        if (current !== undefined) overwritten.push(name);
+        secrets[name] = {
+          ...encryptValue(key, entry.value),
+          env_var: entry.env_var,
+          allow: entry.allow,
+          created_at: current?.created_at ?? isoSecond(input.now),
+          last_used_at: current?.last_used_at ?? null,
+        };
+      }
+      writeStore(vault, { version: SECRETS_SCHEMA_VERSION, secrets }, protectToOwner);
+      return overwritten;
+    },
+    protectToOwner,
+  );
   const imported = [...decrypted.keys()].toSorted();
   auditBundle(vault, input, "secret_bundle_imported", { imported, replaced: replaced.toSorted() });
   return { imported, replaced: replaced.toSorted() };

@@ -13,6 +13,8 @@ import {
 } from "../../../../src/core/topics/planning.ts";
 import type { FakeDecisionProvider } from "../../../helpers/fake-decision-provider.ts";
 import type { ClosedFixture } from "./closed-fixture.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 
 /** Produce every closed question and answer what the executor may, with `provider`. */
 export async function ask(
@@ -26,6 +28,8 @@ export async function ask(
     clock: f.still,
   });
   return runDecisionExecutor(f.queue, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
     until: Number.POSITIVE_INFINITY,
     clock: f.still,
     configPath: f.configPath,

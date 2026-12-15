@@ -16,7 +16,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { readPlan } from "../relocation/plan.ts";
+import { readAnyPlan } from "../relocation/plan.ts";
 import type { Catalogue } from "./catalogue.ts";
 import { cutFigures, cutIdentity, parseCutLine, type CutsRead } from "./cuts.ts";
 import { EDGE_SET_NAMES } from "./cycles.ts";
@@ -41,6 +41,8 @@ export interface CompareOptions {
   readonly accept: string | null;
   readonly declared: number;
   readonly plan: string | null;
+  /** Equality with no admission: every added or removed file, point or importer is a finding. */
+  readonly exact?: boolean;
 }
 
 export interface CompareResult {
@@ -159,6 +161,7 @@ function readAccept(file: string): Map<string, ReadonlyArray<string>> | { readon
 /**
  * The successor of each saved path: the target of a validated shim that
  * the tree holds there and the saved tree did not, or a planned move.
+ * A direct plan drops the shim map, so its mapping alone is the succession.
  */
 function successorMap(
   measurement: Measurement,
@@ -170,8 +173,9 @@ function successorMap(
     [...measurement.inputs.declared!.shims].filter(([path]) => !before.has(path)),
   );
   if (plan !== null) {
-    const read = readPlan(plan);
+    const read = readAnyPlan(plan);
     if ("error" in read) return { usage: `--plan: ${plan}: ${read.error}` };
+    if (read.kind === "direct") map.clear();
     for (const move of read.plan.moves) {
       if (move.from.startsWith(SOURCE_PREFIX) && !move.to.startsWith(SOURCE_PREFIX)) {
         return { usage: `--plan: ${plan}: ${move.from} moves out of ${SOURCE_PREFIX}` };
@@ -251,6 +255,32 @@ function cycleFigures(
   };
 }
 
+/**
+ * What an exact comparison finds beyond growth: a proposal of the saved
+ * tree that is gone, an unlisted count that changed, and a member of a
+ * module cycle that left it, in each edge set.
+ */
+function shrunkFigures(before: CycleFigures, head: CycleFigures): string[] {
+  const findings: string[] = [];
+  const present = new Set(head.proposals.map(cutIdentity));
+  for (const proposal of before.proposals) {
+    if (present.has(cutIdentity(proposal))) continue;
+    findings.push(
+      `gone proposal ${proposal.level} ${proposal.set} ${proposal.from} ${proposal.to}`,
+    );
+  }
+  if (head.unlisted !== before.unlisted) {
+    findings.push(`changed unlisted ${before.unlisted} ${head.unlisted}`);
+  }
+  for (const set of EDGE_SET_NAMES) {
+    const now = head.members.get(set)!;
+    for (const member of [...before.members.get(set)!].toSorted(compareCodeUnits)) {
+      if (!now.has(member)) findings.push(`removed cycle member ${set} ${member}`);
+    }
+  }
+  return findings;
+}
+
 /** Compare the measured tree with the saved one, or give the usage message of a bad input. */
 export function compareMeasurement(
   measurement: Measurement,
@@ -258,7 +288,8 @@ export function compareMeasurement(
 ): CompareResult | { readonly usage: string } {
   const saved = readSaved(options.saved);
   if ("usage" in saved) return saved;
-  const accept = options.accept === null ? new Map() : readAccept(options.accept);
+  const exact = options.exact ?? false;
+  const accept = exact || options.accept === null ? new Map() : readAccept(options.accept);
   if ("usage" in accept) return accept;
   const successors = successorMap(measurement, saved, options.plan);
   if ("usage" in successors) return successors;
@@ -274,10 +305,14 @@ export function compareMeasurement(
   };
 
   const base = new Map<string, { files: Set<string>; dynamic: Set<string> }>();
+  // Under --exact the saved loads are read at their successors alone, so a
+  // file the plan moves that stays, or loads beside its successor, differs.
+  const readAt = (path: string): ReadonlyArray<string> =>
+    exact ? [succ(path)] : [...new Set([path, succ(path)])];
   for (const [point, set] of saved.points) {
-    for (const at of new Set([point, succ(point)])) {
+    for (const at of readAt(point)) {
       const entry = base.get(at) ?? { files: new Set<string>(), dynamic: new Set<string>() };
-      for (const file of set.files) entry.files.add(file).add(succ(file));
+      for (const file of set.files) for (const path of readAt(file)) entry.files.add(path);
       for (const importer of set.dynamicImporters) entry.dynamic.add(succ(importer));
       base.set(at, entry);
     }
@@ -303,7 +338,9 @@ export function compareMeasurement(
       routes.push(`route ${point} ${set.files.length} ${set.files.join(",")}`);
     }
     if (before === undefined) continue;
-    const additions = set.files.filter((path) => !before.files.has(path) && !admitted(path));
+    const additions = set.files.filter(
+      (path) => !before.files.has(path) && (exact || !admitted(path)),
+    );
     const listed = accept.get(point) ?? [];
     for (const path of additions) if (!listed.includes(path)) added.push(`added ${point} ${path}`);
     for (const path of listed)
@@ -320,6 +357,44 @@ export function compareMeasurement(
   const removed = [...saved.points.keys()].filter(
     (point) => !loads.has(point) && !loads.has(succ(point)),
   ).length;
+  const exactFindings: string[] = [];
+  // An exact comparison admits nothing: a given accept file is read for
+  // nothing and is itself a finding.
+  if (exact && options.accept !== null) exactFindings.push(`accept file ${options.accept}`);
+  if (exact) {
+    for (const [point] of loads) {
+      if (!base.has(point)) exactFindings.push(`new point ${point}`);
+    }
+    for (const point of saved.points.keys()) {
+      if (!loads.has(succ(point))) exactFindings.push(`removed point ${point}`);
+    }
+    for (const [point, set] of loads) {
+      const before = base.get(point);
+      if (before === undefined) continue;
+      const gone = new Set<string>();
+      for (const [savedPoint, savedLoad] of saved.points) {
+        if (succ(savedPoint) !== point) continue;
+        for (const file of savedLoad.files) {
+          const at = succ(file);
+          if (!set.files.includes(at)) gone.add(at);
+        }
+        for (const importer of savedLoad.dynamicImporters) {
+          const at = succ(importer);
+          if (!set.dynamicImporters.includes(at)) {
+            exactFindings.push(`lost dynamic importer ${point} ${at}`);
+          }
+        }
+      }
+      for (const file of [...gone].toSorted(compareCodeUnits)) {
+        exactFindings.push(`removed ${point} ${file}`);
+      }
+      for (const importer of set.dynamicImporters) {
+        if (!before.dynamic.has(importer)) {
+          exactFindings.push(`gained dynamic importer ${point} ${importer}`);
+        }
+      }
+    }
+  }
 
   const head = cycleFigures(inputs.graph, catalogue, inputs.cuts!.tree.entries);
   const before = cycleFigures(
@@ -329,9 +404,10 @@ export function compareMeasurement(
   );
   const headDeclared = declared.counts.declared;
   const figureFindings: string[] = [];
-  if (headDeclared - saved.declared !== options.declared) {
+  const expectedDeclared = exact ? 0 : options.declared;
+  if (headDeclared - saved.declared !== expectedDeclared) {
     figureFindings.push(
-      `declared changed by ${headDeclared - saved.declared}, expected ${options.declared}`,
+      `declared changed by ${headDeclared - saved.declared}, expected ${expectedDeclared}`,
     );
   }
   const grownProposals = head.proposals.length > before.proposals.length;
@@ -355,6 +431,7 @@ export function compareMeasurement(
       if (!earlier.has(member)) figureFindings.push(`new cycle member ${set} ${member}`);
     }
   }
+  if (exact) figureFindings.push(...shrunkFigures(before, head));
 
   lines.push(
     ...added.toSorted(compareCodeUnits),
@@ -365,8 +442,10 @@ export function compareMeasurement(
     `figure proposals ${before.proposals.length} ${head.proposals.length}`,
     `figure unlisted ${before.unlisted} ${head.unlisted}`,
     ...figureFindings,
+    ...exactFindings.toSorted(compareCodeUnits),
   );
-  const findings = added.length + surplus.length + unknown.length + figureFindings.length;
+  const findings =
+    added.length + surplus.length + unknown.length + figureFindings.length + exactFindings.length;
   lines.push(
     `load points ${loads.size} added ${newPoints} removed ${removed} findings ${findings}`,
   );

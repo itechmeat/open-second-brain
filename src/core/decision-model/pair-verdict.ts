@@ -42,6 +42,7 @@ import type {
 import { PAIR_VERDICT_LIMITS } from "./questions.ts";
 import { runDecision } from "./run.ts";
 import { buildCandidateState, estimateTokens, type StateCandidate } from "./state.ts";
+import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
 
 /** One advisory verdict, as the tool and CLI outputs carry it. */
 export interface PairVerdict {
@@ -71,6 +72,7 @@ export interface PairVerdictSpec {
 }
 
 export interface PairVerdictRunOptions {
+  readonly protectToOwner: OwnerProtection;
   readonly config: ResolvedDecisionModelConfig | null | undefined;
   readonly provider?: DecisionProvider;
   readonly env?: Readonly<Record<string, string | undefined>>;
@@ -272,6 +274,7 @@ export async function runPairVerdicts(
       () => batch.questions,
       {
         config: cfg,
+        protectToOwner: opts.protectToOwner,
         // A request never runs past `until`: it gets what is left of it,
         // and with less than the minimum request time left (or per
         // attempt of the chain) it is not sent.

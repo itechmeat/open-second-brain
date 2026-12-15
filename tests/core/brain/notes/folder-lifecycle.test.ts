@@ -51,6 +51,8 @@ import {
 } from "../../../../src/core/brain/notes/folder-lifecycle.ts";
 import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 
 let vault: string;
 let configHome: string;
@@ -130,10 +132,40 @@ describe("the folder action vocabulary", () => {
   });
 });
 
+describe("required host inputs", () => {
+  const omissions = [
+    { input: "protectToOwner", refusal: /owner protection/ },
+    { input: "platformDirsEnv", refusal: /platform directories/ },
+  ] as const;
+  for (const { input, refusal } of omissions) {
+    test(`a folder move without ${input} refuses before the move and the link rewrite`, async () => {
+      note("Projects/Alpha/One.md", "body\n");
+      note("Ref.md", "see [[Projects/Alpha/One]]\n");
+      const full = {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        action: NOTE_LIFECYCLE_ACTION.moveFolder,
+        path: "Projects/Alpha",
+        to: "Archive",
+        apply: true,
+      };
+      const { [input]: _omitted, ...partial } = full;
+      await expect(
+        folderLifecycle(vault, partial as unknown as Parameters<typeof folderLifecycle>[1]),
+      ).rejects.toThrow(refusal);
+      expect(read("Projects/Alpha/One.md")).toBe("body\n");
+      expect(existsSync(join(vault, "Archive"))).toBe(false);
+      expect(read("Ref.md")).toBe("see [[Projects/Alpha/One]]\n");
+    });
+  }
+});
+
 describe("the folder envelope", () => {
   test("a missing source is a typed source_missing refusal", async () => {
     await expect(
       folderLifecycle(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.moveFolder,
         path: "Projects/Nope",
         to: "Archive-elsewhere",
@@ -142,6 +174,8 @@ describe("the folder envelope", () => {
     ).rejects.toThrow(NoteLifecycleError);
     await expect(
       folderLifecycle(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.moveFolder,
         path: "Projects/NotAFolder",
         to: "Elsewhere",
@@ -153,6 +187,8 @@ describe("the folder envelope", () => {
   test("the vault root is refused as a source", async () => {
     await expect(
       folderLifecycle(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.renameFolder,
         path: "",
         to: "Everything",
@@ -161,6 +197,8 @@ describe("the folder envelope", () => {
     ).rejects.toThrow();
     await expect(
       folderLifecycle(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.renameFolder,
         path: ".",
         to: "Everything",
@@ -174,6 +212,8 @@ describe("the folder envelope", () => {
     // Source under Brain/.
     await expect(
       folderLifecycle(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.moveFolder,
         path: "Brain/reports",
         to: "Projects",
@@ -183,6 +223,8 @@ describe("the folder envelope", () => {
     // Destination under Brain/.
     await expect(
       folderLifecycle(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.moveFolder,
         path: "Projects/Old",
         to: "Brain",
@@ -195,6 +237,8 @@ describe("the folder envelope", () => {
   test("a vault-scope excluded path is refused, naming the entry", async () => {
     await expect(
       folderLifecycle(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.moveFolder,
         path: ".obsidian/plugins",
         to: "Projects",
@@ -207,6 +251,8 @@ describe("the folder envelope", () => {
     note("Projects/Old.md", "x\n");
     await expect(
       folderLifecycle(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.moveFolder,
         path: "Projects/../..",
         to: "Elsewhere",
@@ -215,6 +261,8 @@ describe("the folder envelope", () => {
     ).rejects.toThrow();
     await expect(
       folderLifecycle(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.moveFolder,
         path: "Projects/Old",
         to: "../outside",
@@ -232,6 +280,8 @@ describe("the caller's reach over the folder", () => {
       let caught: unknown;
       try {
         await folderLifecycle(vault, {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.moveFolder,
           path: "Projects/Old",
           to: "Archive",
@@ -255,6 +305,8 @@ describe("the caller's reach over the folder", () => {
       let caught: unknown;
       try {
         await folderLifecycle(vault, {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.moveFolder,
           path: "Projects/Old",
           to: "Archive",
@@ -287,6 +339,8 @@ describe("the caller's reach over the folder", () => {
       let caught: unknown;
       try {
         await folderLifecycle(vault, {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.moveFolder,
           path: "Projects/Old",
           to: "Projects/Old/nested",
@@ -311,6 +365,8 @@ describe("move-folder", () => {
     note("Notes/Ref.md", "pathed [[Projects/Old/a]] and suffixed [[Projects/Old/a.md]]\n");
 
     const res = await folderLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
       path: "Projects/Old",
       to: "Archive",
@@ -337,6 +393,8 @@ describe("move-folder", () => {
     note("Notes/Ref.md", "bare [[a]] and pathed [[Projects/Old/a]]\n");
 
     const res = await folderLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
       path: "Projects/Old",
       to: "Archive",
@@ -358,6 +416,8 @@ describe("move-folder", () => {
     note("Notes/Ref.md", "pathed [[Projects/Old/a]]\n");
 
     const res = await folderLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
       path: "Projects/Old",
       to: "Archive",
@@ -378,6 +438,8 @@ describe("move-folder", () => {
     note("Projects/Old/b.md", "see [[Projects/Old/a]]\n");
 
     await folderLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
       path: "Projects/Old",
       to: "Archive",
@@ -393,6 +455,8 @@ describe("move-folder", () => {
     note("Brain/log/2026-10-26.md", "- saw [[Projects/Old/a]]\n");
 
     const res = await folderLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
       path: "Projects/Old",
       to: "Archive",
@@ -409,6 +473,8 @@ describe("move-folder", () => {
     note("Projects/Old/a.md", "x\n");
     await expect(
       folderLifecycle(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.moveFolder,
         path: "Projects/Old",
         to: "Projects/Elsewhere",
@@ -421,6 +487,8 @@ describe("move-folder", () => {
   test("a destination directory in another parent's subtree moves without complaint", async () => {
     note("Projects/Old/a.md", "alpha\n");
     const res = await folderLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
       path: "Projects/Old",
       to: "Archive/2026",
@@ -435,6 +503,8 @@ describe("move-folder", () => {
   test("moving to the vault root lands the folder at the top level", async () => {
     note("Projects/Old/a.md", "alpha\n");
     const res = await folderLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
       path: "Projects/Old",
       to: "",
@@ -454,6 +524,8 @@ describe("move-folder", () => {
     let caught: unknown;
     try {
       await folderLifecycle(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.moveFolder,
         path: "Projects",
         to: "Projects/Sub",
@@ -472,6 +544,8 @@ describe("move-folder", () => {
     // Deeper nesting is the same refusal.
     await expect(
       folderLifecycle(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.moveFolder,
         path: "Projects",
         to: "Projects/Sub/Deeper",
@@ -487,6 +561,8 @@ describe("move-folder", () => {
     note("Projects/Old/a.md", "x\n");
     await expect(
       folderLifecycle(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.moveFolder,
         path: "Projects/Old",
         to: "Projects",
@@ -501,6 +577,8 @@ describe("move-folder", () => {
     note("Archive/Old", "occupied by a stranger\n");
     await expect(
       folderLifecycle(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.moveFolder,
         path: "Projects/Old",
         to: "Archive",
@@ -516,6 +594,8 @@ describe("move-folder", () => {
     note("Archive/Old/stranger.md", "occupied\n");
     await expect(
       folderLifecycle(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.moveFolder,
         path: "Projects/Old",
         to: "Archive",
@@ -531,6 +611,8 @@ describe("move-folder", () => {
     mkdirSync(join(vault, "Archive/Old"), { recursive: true });
 
     const res = await folderLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
       path: "Projects/Old",
       to: "Archive",
@@ -546,6 +628,8 @@ describe("move-folder", () => {
     mkdirSync(join(vault, "Projects/Empty"), { recursive: true });
 
     const res = await folderLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
       path: "Projects/Empty",
       to: "Archive",
@@ -571,6 +655,8 @@ describe("move-folder", () => {
     let caught: unknown;
     try {
       await folderLifecycle(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.moveFolder,
         path: "projects/old",
         to: "Archive",
@@ -594,6 +680,8 @@ describe("move-folder", () => {
     // of nothing over a non-empty folder is a preview of a lie.
     await expect(
       folderLifecycle(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.moveFolder,
         path: "projects/old",
         to: "Archive",
@@ -606,6 +694,8 @@ describe("move-folder", () => {
     writeFileSync(join(vault, "Projects/Old/img.png"), "png\n");
 
     const res = await folderLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
       path: "Projects/Old",
       to: "Archive",
@@ -623,6 +713,8 @@ describe("move-folder", () => {
     // A move that genuinely empties its source folder names nothing.
     note("Other/Sub/b.md", "beta\n");
     const clean = await folderLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
       path: "Other/Sub",
       to: "Archive",
@@ -637,6 +729,8 @@ describe("move-folder", () => {
     note("Notes/Ref.md", "[[Projects/Old/a]]\n");
 
     const res = await folderLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
       path: "Projects/Old",
       to: "Archive",
@@ -665,6 +759,8 @@ describe("move-folder", () => {
       let res;
       try {
         res = await folderLifecycle(vault, {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.moveFolder,
           path: "Projects/Old",
           to: "Archive",
@@ -710,6 +806,8 @@ describe("move-folder", () => {
       let res;
       try {
         res = await folderLifecycle(vault, {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.moveFolder,
           path: "Projects/Old",
           to: "Archive",
@@ -743,6 +841,8 @@ describe("move-folder", () => {
       let res;
       try {
         res = await folderLifecycle(vault, {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.moveFolder,
           path: "Projects/Old",
           to: "Archive",
@@ -778,6 +878,8 @@ describe("move-folder", () => {
       let res;
       try {
         res = await folderLifecycle(vault, {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.moveFolder,
           path: "Projects/Old",
           to: "Archive",
@@ -807,6 +909,8 @@ describe("move-folder", () => {
     // for, produced through the relocation seam. The refusal is the move's
     // own, and the cleanup must not unlink bytes it did not write.
     const res = await folderLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
       path: "Projects/Old",
       to: "Archive",
@@ -836,6 +940,8 @@ describe("move-folder", () => {
     mkdirSync(join(vault, "Archive"), { recursive: true });
 
     const res = await folderLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
       path: "Old",
       to: "Archive",
@@ -854,6 +960,8 @@ describe("move-folder", () => {
     note("Projects/Old/a.md", "alpha\n");
 
     const res = await folderLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
       path: "Projects/Old",
       to: "Archive",
@@ -879,6 +987,8 @@ describe("move-folder", () => {
     mkdirSync(join(vault, "Projects/Old/empty"), { recursive: true });
 
     const res = await folderLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
       path: "Projects/Old",
       to: "Archive",
@@ -904,6 +1014,8 @@ describe("move-folder", () => {
     symlinkSync(join(vault, "Outside"), join(vault, "Projects/Old/link"), "dir");
 
     const res = await folderLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
       path: "Projects/Old",
       to: "Archive",
@@ -927,6 +1039,8 @@ describe("move-folder", () => {
       // a silent early pass.
       await expect(
         folderLifecycle(vault, {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.renameFolder,
           path: "Projects/Old",
           to: "old",
@@ -942,6 +1056,8 @@ describe("move-folder", () => {
     writeFileSync(join(vault, "Assets/img/logo.png"), "png\n");
 
     const res = await folderLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
       path: "Assets/img",
       to: "Archive",
@@ -963,6 +1079,8 @@ describe("move-folder", () => {
     note("Notes/Ref.md", "pathed [[Projects/Old/a]]\n");
 
     const res = await folderLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
       path: "Projects/Old",
       to: "Elsewhere",
@@ -983,6 +1101,8 @@ describe("rename-folder", () => {
     note("Notes/Ref.md", "pathed [[Projects/Old/a]]\n");
 
     const res = await folderLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.renameFolder,
       path: "Projects/Old",
       to: "New",
@@ -1001,6 +1121,8 @@ describe("rename-folder", () => {
     note("Projects/Old/a.md", "x\n");
     await expect(
       folderLifecycle(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.renameFolder,
         path: "Projects/Old",
         to: "Elsewhere/Old",
@@ -1014,6 +1136,8 @@ describe("rename-folder", () => {
     note("Projects/Old/a.md", "x\n");
     await expect(
       folderLifecycle(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.renameFolder,
         path: "Projects/Old",
         to: "Sub/New",
@@ -1027,6 +1151,8 @@ describe("rename-folder", () => {
     mkdirSync(join(vault, "Projects/Old"), { recursive: true });
     await expect(
       folderLifecycle(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.delete,
         path: "Projects/Old",
         apply: true,
@@ -1034,6 +1160,8 @@ describe("rename-folder", () => {
     ).rejects.toThrow(NoteLifecycleError);
     await expect(
       folderLifecycle(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.archive,
         path: "Projects/Old",
         apply: true,
@@ -1049,6 +1177,8 @@ describe("rename-folder", () => {
     // no confirm ladder beyond the surface's own.
     await expect(
       folderLifecycle(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.moveFolder,
         path: "Projects/Old",
         to: NOTE_ARCHIVE_ROOT,
@@ -1069,6 +1199,8 @@ describe("the count guard over the folder move set", () => {
     // will write. The plan names that file and `--expect` counts it.
     await expect(
       folderLifecycle(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.moveFolder,
         path: "Projects/Old",
         to: "Archive",
@@ -1079,6 +1211,8 @@ describe("the count guard over the folder move set", () => {
     expect(existsSync(join(vault, "Projects/Old/a.md"))).toBe(true);
 
     const res = await folderLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
       path: "Projects/Old",
       to: "Archive",
@@ -1095,6 +1229,8 @@ describe("the count guard over the folder move set", () => {
     note("Notes/Ref.md", "[[Projects/Old/a]]\n");
     await expect(
       folderLifecycle(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.moveFolder,
         path: "Projects/Old",
         to: "Archive",
@@ -1110,6 +1246,8 @@ describe("the folder result's evidence tail", () => {
   test("an applied move claims the detached index refresh and reports the index evidence", async () => {
     note("Projects/Old/a.md", "alpha\n");
     const res = await folderLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
       path: "Projects/Old",
       to: "Archive",
@@ -1128,6 +1266,8 @@ describe("the folder result's evidence tail", () => {
   test("a plan-only run claims nothing and refused nothing", async () => {
     note("Projects/Old/a.md", "alpha\n");
     const res = await folderLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
       path: "Projects/Old",
       to: "Archive",
@@ -1142,6 +1282,8 @@ describe("the file surface keeps refusing folder subjects", () => {
     mkdirSync(join(vault, "Projects/Old"), { recursive: true });
     await expect(
       noteLifecycle(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.rename,
         path: "Projects/Old",
         to: "Projects/New",
@@ -1150,6 +1292,8 @@ describe("the file surface keeps refusing folder subjects", () => {
     ).rejects.toThrow(/\.md/);
     await expect(
       noteLifecycle(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.delete,
         path: "Projects/Old",
         apply: true,
@@ -1166,6 +1310,8 @@ describe("the file surface keeps refusing folder subjects", () => {
     // result for a many-file operation.
     await expect(
       noteLifecycle(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.moveFolder,
         path: "Projects/a.md",
         to: "Elsewhere",
@@ -1174,6 +1320,8 @@ describe("the file surface keeps refusing folder subjects", () => {
     ).rejects.toThrow(/wrong_action|folder action/);
     await expect(
       noteLifecycle(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.renameFolder,
         path: "Projects/a.md",
         to: "Renamed",
@@ -1202,6 +1350,8 @@ describe("symlinked entries in the move set (judged by real location)", () => {
 
     // The plan already shows the truth: only the folder's OWN note moves.
     const plan = await folderLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
       path: "Projects/Old",
       to: "Archive",
@@ -1210,6 +1360,8 @@ describe("symlinked entries in the move set (judged by real location)", () => {
     expect(plan.moved).toEqual([{ from: "Projects/Old/a.md", to: "Archive/Old/a.md" }]);
 
     const res = await folderLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
       path: "Projects/Old",
       to: "Archive",
@@ -1244,6 +1396,8 @@ describe("symlinked entries in the move set (judged by real location)", () => {
     symlinkSync(join(vault, "Projects/Old"), join(vault, "Zed/alias"), "dir");
 
     const res = await folderLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
       path: "Projects/Old",
       to: "Archive",
@@ -1272,6 +1426,8 @@ describe("symlinked entries in the move set (judged by real location)", () => {
     symlinkSync("../../Other/x.md", join(vault, "Projects/Old/l.md"));
 
     const res = await folderLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
       path: "Projects/Old",
       to: "Archive",
@@ -1298,6 +1454,8 @@ describe("symlinked entries in the move set (judged by real location)", () => {
     // the link, sees nothing and skips the unlink; a name this call
     // created must be dropped even when it dangles.
     const res = await folderLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
       path: "Projects/Old",
       to: "Archive",
@@ -1334,6 +1492,8 @@ describe("the destination's real path and existence", () => {
       let caught: unknown;
       try {
         await folderLifecycle(vault, {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.moveFolder,
           path: "Projects/Old",
           to: "Aa/Deep/Link",
@@ -1367,6 +1527,8 @@ describe("the destination's real path and existence", () => {
       let caught: unknown;
       try {
         await folderLifecycle(vault, {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.moveFolder,
           path: "Projects/Old",
           to: "projects/old/sub/deeper",
@@ -1394,6 +1556,8 @@ describe("the destination's real path and existence", () => {
     mkdirSync(join(vault, "Projects/Archive"), { recursive: true });
 
     const res = await folderLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
       path: "Projects/Old",
       to: "Projects/Archive",
@@ -1418,6 +1582,8 @@ describe("the destination's real path and existence", () => {
     note("Projects/Second/c.md", "c\n");
     await expect(
       folderLifecycle(vault, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.moveFolder,
         path: "Projects/Second",
         to: "Projects/Nowhere",
@@ -1450,6 +1616,8 @@ describe("relative links the move leaves dangling (M17)", () => {
 
     // The plan previews the same judgment from the planned set.
     const plan = await folderLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
       path: "Projects/Old",
       to: "Archive",
@@ -1460,6 +1628,8 @@ describe("relative links the move leaves dangling (M17)", () => {
     ]);
 
     const res = await folderLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
       path: "Projects/Old",
       to: "Archive",
@@ -1489,6 +1659,8 @@ describe("relative links the move leaves dangling (M17)", () => {
     note("Projects/Old/img/keep.md", "the target set is Markdown, so this moves too\n");
 
     const res = await folderLifecycle(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
       path: "Projects/Old",
       to: "Archive",

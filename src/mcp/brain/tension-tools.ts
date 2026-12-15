@@ -38,6 +38,8 @@ import { coerceBool, coerceStr, unknownOperationError } from "../coerce.ts";
 import { readableAtContextReachOrUndefined, type ReadablePredicate } from "./reach-readable.ts";
 import { wrapToolErrors } from "./shared.ts";
 import { laneVault, vaultForNoteAction } from "./lane-vault.ts";
+import { defaultConfigPath } from "../../core/config.ts";
+import { processDirsEnv } from "../../core/platform-dirs.ts";
 
 const TOOL = "brain_tension";
 
@@ -181,7 +183,11 @@ async function toolBrainTension(
         } else {
           records = visible(listUnresolvedTensions(vault));
         }
-        const verified = await verifyTensions(vault, records, { configPath: ctx.configPath });
+        const verified = await verifyTensions(vault, records, {
+          configPath: ctx.configPath ?? defaultConfigPath(),
+          protectToOwner: ctx.protectToOwner,
+          platformDirsEnv: processDirsEnv(),
+        });
         return {
           action,
           available: verified.available,

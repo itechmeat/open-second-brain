@@ -35,11 +35,7 @@ import { dirname, join } from "node:path";
 
 import { atomicWriteFileSync, unlinkWithRetry } from "../../fs-atomic.ts";
 import { sha256Hex } from "../../integrity/digest.ts";
-import {
-  decisionModelStateDir,
-  processDirsEnv,
-  type PlatformDirsEnv,
-} from "../../platform-dirs.ts";
+import { decisionModelStateDir, type PlatformDirsEnv } from "../../paths/index.ts";
 import type { DecisionModelUse } from "../contract.ts";
 import { decisionEvalSpecFor, decisionEvalSpecHash, type DecisionEvalSpec } from "../eval-spec.ts";
 
@@ -235,7 +231,7 @@ export function resetTuningMarkCache(): void {
 export function validatedTuningMark(
   profile: string | null,
   use: DecisionModelUse,
-  source: PlatformDirsEnv = processDirsEnv(),
+  source: PlatformDirsEnv,
   spec: DecisionEvalSpec | null = decisionEvalSpecFor(use),
   nowMs: number = Date.now(),
   endpoint?: DecisionMarkEndpoint,
@@ -270,7 +266,7 @@ export function validatedTuningMark(
  */
 export function machineTunedMarkReader(
   endpoint: DecisionMarkEndpoint,
-  source: PlatformDirsEnv = processDirsEnv(),
+  source: PlatformDirsEnv,
 ): (profile: string | null, use: DecisionModelUse) => boolean {
   return (profile, use) =>
     validatedTuningMark(profile, use, source, undefined, undefined, endpoint) !== null;

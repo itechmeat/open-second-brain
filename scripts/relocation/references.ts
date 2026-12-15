@@ -11,13 +11,15 @@ import ts from "typescript";
 
 import { BASELINE_DIR } from "../boundaries/entries.ts";
 import { isRelativeSpecifier } from "../boundaries/resolve.ts";
+import { SOURCE_PREFIX } from "../boundaries/units.ts";
 import {
+  applyEdits,
   isMockModuleCall,
   literalContent,
   MOCK_MEMBER,
   parseSource,
   relativeSpecifier,
-  resolvedPath,
+  loadedCandidate,
   stringLiteralSpan,
   type TextEdit,
 } from "./syntax.ts";
@@ -37,6 +39,7 @@ export const REFERENCE_DIRECTORIES: ReadonlyArray<string> = [
   "skills",
   "src",
   "tests",
+  "verification",
 ];
 
 /** Root files of the reference set apart from root Markdown. */
@@ -139,16 +142,42 @@ function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+/** The characters that continue a path when they stand before it. */
+const PATH_BEFORE = "[A-Za-z0-9_./-]";
+
 /**
  * A pattern that finds a repository-relative path as a whole path: not
- * preceded by a letter, digit or one of `_./-`, and not followed by a
- * letter, digit, one of `_/-` or a dot followed by a letter or digit.
+ * preceded by a letter, digit or one of `_./-`, or preceded by `./`
+ * that itself starts a path, and not followed by a letter, digit, one
+ * of `_/-` or a dot followed by a letter or digit. A match covers the
+ * path alone, so a leading `./` stays as written.
  */
 export function wholePathPattern(path: string): RegExp {
   return new RegExp(
-    `(?<![A-Za-z0-9_./-])${escapeRegExp(path)}(?![A-Za-z0-9_/-]|\\.[A-Za-z0-9])`,
+    `(?:(?<!${PATH_BEFORE})|(?<=(?<!${PATH_BEFORE})\\./))${escapeRegExp(path)}(?![A-Za-z0-9_/-]|\\.[A-Za-z0-9])`,
     "g",
   );
+}
+
+/**
+ * The plan sources under `src/` that a parsed file names by a string
+ * literal holding the path relative to `src/`: a spelling no rewrite
+ * reads, because the root it is joined to is not literal.
+ */
+export function sourceRelativeNames(
+  sourceFile: ts.SourceFile,
+  sources: ReadonlyMap<string, string>,
+): string[] {
+  const named = new Set<string>();
+  const visit = (node: ts.Node): void => {
+    if (ts.isStringLiteralLike(node)) {
+      const source = `${SOURCE_PREFIX}${node.text}`;
+      if (sources.has(source)) named.add(source);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceFile);
+  return [...named].toSorted(compareCodeUnits);
 }
 
 /** Whether a text names a path as a whole path. */
@@ -225,11 +254,16 @@ function constLiterals(sourceFile: ts.SourceFile): Map<string, Array<ts.StringLi
   return found;
 }
 
-/** Edits of mock paths in a test file, and the locations of arguments that cannot be read. */
+/**
+ * Edits of mock paths in a test file, and the locations of arguments
+ * that cannot be read. A mock path is rewritten only when the file it
+ * loads, the first candidate `exists` holds, is a plan source.
+ */
 export function mockEdits(
   path: string,
   text: string,
   moves: ReadonlyMap<string, string>,
+  exists: (candidate: string) => boolean,
 ): { edits: ReferenceEdit[]; unreadable: string[] } {
   const edits: ReferenceEdit[] = [];
   const unreadable: string[] = [];
@@ -239,8 +273,8 @@ export function mockEdits(
   let constants: Map<string, Array<ts.StringLiteralLike | null>> | null = null;
   const consider = (literal: ts.StringLiteralLike): void => {
     if (!isRelativeSpecifier(literal.text)) return;
-    const target = resolvedPath(path, literal.text);
-    if (target === null || !moves.has(target)) return;
+    const target = loadedCandidate(path, literal.text, exists);
+    if (target === undefined || !moves.has(target)) return;
     const span = stringLiteralSpan(literal, sourceFile);
     const replacement = literalContent(relativeSpecifier(path, moves.get(target)!), span.quote);
     if (edits.some((edit) => edit.start === span.start)) return;
@@ -278,6 +312,45 @@ export function disjointEdits<T extends TextEdit>(edits: ReadonlyArray<T>): T[] 
     kept.push(edit);
   }
   return kept;
+}
+
+/**
+ * Edits of the header paths of a patch under `verification/`: a line
+ * `--- a/<path>` or `+++ b/<path>` carrying a moved path. The whole
+ * path pattern cannot see these, because the `/` of the prefix stands
+ * before the path.
+ */
+export function patchHeaderEdits(
+  text: string,
+  moves: ReadonlyMap<string, string>,
+): ReferenceEdit[] {
+  const edits: ReferenceEdit[] = [];
+  let lineStart = 0;
+  for (const line of text.split("\n")) {
+    for (const marker of ["--- a/", "+++ b/"]) {
+      if (!line.startsWith(marker)) continue;
+      const from = line.slice(marker.length).trimEnd();
+      const to = moves.get(from);
+      if (to !== undefined) {
+        edits.push({
+          start: lineStart + marker.length,
+          end: lineStart + marker.length + from.length,
+          text: to,
+          source: from,
+        });
+      }
+    }
+    lineStart += line.length + 1;
+  }
+  return edits;
+}
+
+/** The text with every mapped whole path and patch header path replaced. */
+export function mappedText(text: string, moves: ReadonlyMap<string, string>): string {
+  return applyEdits(
+    text,
+    disjointEdits([...wholePathEdits(text, moves), ...patchHeaderEdits(text, moves)]),
+  );
 }
 
 /** Whether a reference-set file, by path, is a test file whose mock arguments are read. */

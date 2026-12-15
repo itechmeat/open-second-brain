@@ -8,19 +8,30 @@
 import { describe, expect, test } from "bun:test";
 
 import { SearchError } from "../../../src/core/search/types.ts";
-import { resolveOpenAiCompatEndpoint } from "../../../src/core/search/embeddings/provider-resolve.ts";
+import {
+  type ResolveEndpointInput,
+  resolveOpenAiCompatEndpoint,
+} from "../../../src/core/search/embeddings/provider-resolve.ts";
 
 describe("resolveOpenAiCompatEndpoint", () => {
   test("disabled → graceful no-op (null), no validation", () => {
     expect(
-      resolveOpenAiCompatEndpoint({ enabled: false, baseUrl: null, model: null }, "search_rerank"),
+      resolveOpenAiCompatEndpoint(
+        { env: process.env, enabled: false, baseUrl: null, model: null },
+        "search_rerank",
+      ),
     ).toBeNull();
+  });
+
+  test("the exported input type leaves the environment optional", () => {
+    const input: ResolveEndpointInput = { enabled: false, baseUrl: null, model: null };
+    expect(resolveOpenAiCompatEndpoint(input, "search_rerank")).toBeNull();
   });
 
   test("enabled + missing base_url fails closed with a clear error", () => {
     expect(() =>
       resolveOpenAiCompatEndpoint(
-        { enabled: true, baseUrl: null, model: "m", apiKey: "k" },
+        { env: process.env, enabled: true, baseUrl: null, model: "m", apiKey: "k" },
         "search_rerank",
       ),
     ).toThrow(/search_rerank_base_url is required/);
@@ -29,7 +40,7 @@ describe("resolveOpenAiCompatEndpoint", () => {
   test("enabled + missing model fails closed", () => {
     expect(() =>
       resolveOpenAiCompatEndpoint(
-        { enabled: true, baseUrl: "https://x/v1", model: null, apiKey: "k" },
+        { env: process.env, enabled: true, baseUrl: "https://x/v1", model: null, apiKey: "k" },
         "search_rerank",
       ),
     ).toThrow(/search_rerank_model is required/);
@@ -38,7 +49,7 @@ describe("resolveOpenAiCompatEndpoint", () => {
   test("enabled + missing api key fails closed with EMBEDDING_KEY_MISSING", () => {
     try {
       resolveOpenAiCompatEndpoint(
-        { enabled: true, baseUrl: "https://x/v1", model: "m", apiKey: null },
+        { env: process.env, enabled: true, baseUrl: "https://x/v1", model: "m", apiKey: null },
         "search_rerank",
       );
       throw new Error("expected throw");

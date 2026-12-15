@@ -9,6 +9,11 @@ import {
   type AgentSourceContributionKind,
 } from "../../../core/brain/agent-source/types.ts";
 import { brainVerbContext, fail, parse } from "../helpers.ts";
+import { readAllLogEntries } from "../../../core/brain/query.ts";
+import { memoryFolderPages } from "../../../core/brain/memory-pages.ts";
+import { parseSignalPage } from "../../../core/brain/signal.ts";
+import { parsePreferenceMeta, parseRetiredMeta } from "../../../core/brain/preference.ts";
+import { preferenceOwner } from "../../../core/brain/owner-scoped-facts.ts";
 
 export async function cmdBrainAgentDiff(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {
@@ -29,14 +34,25 @@ export async function cmdBrainAgentDiff(argv: string[]): Promise<number> {
   const { value: limit, error: limitError } = parseLimit(flags["limit"] as string | undefined);
   if (limitError) return fail(limitError);
 
-  const result = diffAgentSources(vault, {
-    ...(mode !== undefined ? { mode } : {}),
-    agents: (flags["agent"] as string[] | undefined) ?? [],
-    ...(typeof flags["topic"] === "string" ? { topic: flags["topic"] } : {}),
-    ...(typeof flags["query"] === "string" ? { query: flags["query"] } : {}),
-    ...(kind !== undefined ? { kind } : {}),
-    ...(limit !== undefined ? { limit } : {}),
-  });
+  const result = diffAgentSources(
+    vault,
+    {
+      readAllLogEntries,
+      memoryFolderPages,
+      parseSignalPage,
+      parsePreferenceMeta,
+      parseRetiredMeta,
+      preferenceOwner,
+    },
+    {
+      ...(mode !== undefined ? { mode } : {}),
+      agents: (flags["agent"] as string[] | undefined) ?? [],
+      ...(typeof flags["topic"] === "string" ? { topic: flags["topic"] } : {}),
+      ...(typeof flags["query"] === "string" ? { query: flags["query"] } : {}),
+      ...(kind !== undefined ? { kind } : {}),
+      ...(limit !== undefined ? { limit } : {}),
+    },
+  );
 
   if (flags["json"]) {
     process.stdout.write(JSON.stringify(result, null, 2) + "\n");

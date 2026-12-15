@@ -333,6 +333,159 @@ describe("what the shim procedure excludes", () => {
   });
 });
 
+describe("a plan of the other kind", () => {
+  test("a shim plan given to the derivation check is plan-invalid with exit 2", () => {
+    const catalogue = `${JSON.stringify({
+      modules: [
+        {
+          name: "core/moved",
+          layer: "kernel",
+          tier: 1,
+          units: ["core/moved"],
+          groups: [],
+          allow: [],
+        },
+      ],
+    })}\n`;
+    const root = tree({ [A]: BODY, "docs/module-catalogue.json": catalogue });
+    const before = snapshotTree(root);
+    const rulesFile = planFile({
+      rows: [],
+      explicit: [],
+      holds: [],
+      resources: [],
+      located: [],
+      manual: [],
+    });
+    const result = relocate(
+      ["derive", "--rules", rulesFile, "--check", planFile(plan([A, A_NEW])), "--root", root],
+      root,
+    );
+    expect(result.exitCode).toBe(2);
+    expect(result.report.refusals.map((r) => r.code)).toEqual(["plan-invalid"]);
+    expectNoWrites(root, before);
+  });
+
+  test("a direct plan given to move is plan-invalid with exit 2", () => {
+    const root = tree({ [A]: BODY });
+    const before = snapshotTree(root);
+    const direct = {
+      moves: [{ from: A, to: A_NEW }],
+      resources: [],
+      located: [],
+      manual: [],
+    };
+    const result = run(root, "move", planFile(direct));
+    expect(result.exitCode).toBe(2);
+    expect(result.report.refusals.map((r) => [r.from, r.code])).toEqual([["", "plan-invalid"]]);
+    expectNoWrites(root, before);
+  });
+});
+
+describe("a direct plan holds its byte form", () => {
+  test("a repeated endpoint is plan-invalid with exit 2", () => {
+    const root = tree({ [A]: BODY, "src/core/old/b.ts": BODY });
+    const before = snapshotTree(root);
+    const result = relocate(
+      [
+        "direct",
+        "--plan",
+        planFile({
+          moves: [{ from: A, to: A_NEW }],
+          resources: [{ from: A, to: "src/core/new/a.txt" }],
+          located: [],
+          manual: [],
+        }),
+        "--root",
+        root,
+      ],
+      root,
+    );
+    expect(result.exitCode).toBe(2);
+    expect(result.report.refusals.map((r) => r.code)).toEqual(["plan-invalid"]);
+    expectNoWrites(root, before);
+  });
+
+  test("a source file listed as a resource is plan-invalid with exit 2", () => {
+    const root = tree({ [A]: BODY, "src/core/old/page.ts": BODY });
+    const before = snapshotTree(root);
+    const result = relocate(
+      [
+        "direct",
+        "--plan",
+        planFile({
+          moves: [{ from: A, to: A_NEW }],
+          resources: [{ from: "src/core/old/page.ts", to: "src/core/new/page.ts" }],
+          located: [],
+          manual: [],
+        }),
+        "--root",
+        root,
+      ],
+      root,
+    );
+    expect(result.exitCode).toBe(2);
+    expect(result.report.refusals).toEqual([
+      expect.objectContaining({
+        code: "plan-invalid",
+        detail: expect.stringContaining("src/core/old/page.ts is a source file"),
+      }),
+    ]);
+    expectNoWrites(root, before);
+  });
+
+  test("manual entries out of order are plan-invalid with exit 2", () => {
+    const root = tree({ [A]: BODY });
+    const before = snapshotTree(root);
+    const result = relocate(
+      [
+        "direct",
+        "--plan",
+        planFile({
+          moves: [{ from: A, to: A_NEW }],
+          resources: [],
+          located: [],
+          manual: [
+            { file: "tests/z.test.ts", reason: "second in code order" },
+            { file: "tests/a.test.ts", reason: "first in code order" },
+          ],
+        }),
+        "--root",
+        root,
+      ],
+      root,
+    );
+    expect(result.exitCode).toBe(2);
+    expect(result.report.refusals.map((r) => r.code)).toEqual(["plan-invalid"]);
+    expectNoWrites(root, before);
+  });
+});
+
+describe("a located entry that adjusts its lookup", () => {
+  test("is plan-invalid with exit 2 unless manual lists its file", () => {
+    const root = tree({ [A]: BODY });
+    const before = snapshotTree(root);
+    const result = relocate(
+      [
+        "direct",
+        "--plan",
+        planFile({
+          moves: [{ from: A, to: A_NEW }],
+          resources: [],
+          located: [{ file: A, reads: ["src/core/old/data.txt"], adjusts: true }],
+          manual: [],
+        }),
+        "--root",
+        root,
+      ],
+      root,
+    );
+    expect(result.exitCode).toBe(2);
+    expect(result.report.refusals.map((r) => r.code)).toEqual(["plan-invalid"]);
+    expectNoWrites(root, before);
+  });
+});
+
 test("a directory created for the fixture is not a plan input", () => {
   const root = tree({ [A]: BODY });
   mkdirSync(join(root, "src", "core", "moved"), { recursive: true });

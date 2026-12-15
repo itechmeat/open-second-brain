@@ -13,6 +13,9 @@
  * own contract.
  */
 
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -87,20 +90,39 @@ interface RunResult {
 function run(): RunResult {
   const issues: DoctorIssue[] = [];
   const uncertain: DoctorUncertainEntry[] = [];
-  receiptContentDriftCheck.run({ vault, now: NOW } as unknown as DoctorCheckContext, {
-    issues,
-    uncertain,
-  });
+  receiptContentDriftCheck.run(
+    {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      vault,
+      now: NOW,
+    } as unknown as DoctorCheckContext,
+    {
+      issues,
+      uncertain,
+    },
+  );
   return { issues, uncertain };
 }
 
 function runWithReadable(readable: (rel: string) => boolean): RunResult {
   const issues: DoctorIssue[] = [];
   const uncertain: DoctorUncertainEntry[] = [];
-  receiptContentDriftCheck.run({ vault, now: NOW, readable } as unknown as DoctorCheckContext, {
-    issues,
-    uncertain,
-  });
+  receiptContentDriftCheck.run(
+    {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      vault,
+      now: NOW,
+      readable,
+    } as unknown as DoctorCheckContext,
+    {
+      issues,
+      uncertain,
+    },
+  );
   return { issues, uncertain };
 }
 

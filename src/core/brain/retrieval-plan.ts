@@ -33,6 +33,8 @@ import { summarizeTokenImpact, type TokenImpactSummary } from "./token-impact.ts
 import { summarizeMcpRouteLatency, type McpRouteLatencySummary } from "./mcp-route-metrics.ts";
 import { loadSchemaPack } from "./schema-pack.ts";
 import { marginalValueStop, type RetrievalPlanMarginalStop } from "./marginal-value-stop.ts";
+import type { OwnerProtection } from "./secrets/owner-protection.ts";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 
 // ----- Tunables -------------------------------------------------------------
 
@@ -100,11 +102,15 @@ export interface RetrievalPlanAdvice {
 }
 
 export interface RetrievalPlanDeps {
+  readonly protectToOwner: OwnerProtection;
+  readonly platformDirsEnv: PlatformDirsEnv;
   /** Context pack producer; defaults to a read-only {@link packContext}. */
   readonly pack?: (
     vault: string,
     budget: number,
     agentScope: string | undefined,
+    protectToOwner: OwnerProtection,
+    platformDirsEnv: PlatformDirsEnv,
   ) => ContextPackReport;
   /** Token-impact summary; defaults to {@link summarizeTokenImpact}. */
   readonly tokenImpact?: (vault: string) => TokenImpactSummary;
@@ -140,8 +146,12 @@ function defaultPack(
   vault: string,
   budget: number,
   agentScope: string | undefined,
+  protectToOwner: OwnerProtection,
+  platformDirsEnv: PlatformDirsEnv,
 ): ContextPackReport {
   return packContext(vault, {
+    protectToOwner,
+    platformDirsEnv,
     maxTokens: budget,
     densityRanking: true,
     ...(agentScope !== undefined ? { agentScope } : {}),
@@ -186,13 +196,19 @@ function reliabilityFrom(
 export function buildRetrievalPlan(
   vault: string,
   question: string,
-  deps: RetrievalPlanDeps = {},
+  deps: RetrievalPlanDeps,
 ): RetrievalPlanAdvice {
   const budget = Math.max(1, Math.floor(deps.tokenBudget ?? DEFAULT_PLAN_TOKEN_BUDGET));
   const vocab = deps.surfaceVocabulary ?? summarySurfaceVocabulary(vault);
   const queryPlan = buildQueryPlan(question, [], null, vocab);
 
-  const pack = (deps.pack ?? defaultPack)(vault, budget, deps.agentScope);
+  const pack = (deps.pack ?? defaultPack)(
+    vault,
+    budget,
+    deps.agentScope,
+    deps.protectToOwner,
+    deps.platformDirsEnv,
+  );
   const items = pack.items;
   const densityCurve = items.map((i) => i.density ?? 0);
   const tokens = items.map((i) => i.tokens);

@@ -37,6 +37,9 @@ import {
 } from "../../../src/core/brain/preference.ts";
 import type { DoctorIssue } from "../../../src/core/brain/types.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 let tmp: string;
 
@@ -283,6 +286,9 @@ describe("the doctor reports the path once, as a field", () => {
     const path = seedPreferenceMissingField();
     const issue = finding(
       runDoctor(tmp, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -298,6 +304,9 @@ describe("the doctor reports the path once, as a field", () => {
     const path = seedPreferenceInvalid();
     const issue = finding(
       runDoctor(tmp, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -312,6 +321,9 @@ describe("the doctor reports the path once, as a field", () => {
     const path = seedRetiredMissingField();
     const issue = finding(
       runDoctor(tmp, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -327,6 +339,9 @@ describe("the doctor reports the path once, as a field", () => {
     const path = seedRetiredInvalid();
     const issue = finding(
       runDoctor(tmp, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -341,6 +356,9 @@ describe("the doctor reports the path once, as a field", () => {
     const path = seedStatusFolderMismatch();
     const issue = finding(
       runDoctor(tmp, {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -361,6 +379,9 @@ describe("the doctor reports the path once, as a field", () => {
     seedRetiredMissingField();
     seedRetiredInvalid();
     const codes = runDoctor(tmp, {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

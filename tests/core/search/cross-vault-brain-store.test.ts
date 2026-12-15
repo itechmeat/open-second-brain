@@ -26,6 +26,8 @@ import {
   REMOTE_DEVICE,
   type StoreIndexFixture,
 } from "./fixtures/brain-store-index.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 const ENV_KEYS = [STORE_ROOT_ENV, STORE_CATCH_UP_INTERVAL_ENV, "XDG_STATE_HOME", "LOCALAPPDATA"];
 
@@ -66,7 +68,14 @@ test("a read-only origin reads its own index and the store answers once", async 
 
   fx.open(LOCAL_DEVICE);
   fx.writeNote("notes/local.md", "# Local\n\nThe griffin nests in the local vault.\n");
-  await indexVault(resolveSearchConfig({ vault: fx.vault, configPath }));
+  await indexVault(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault: fx.vault,
+      configPath,
+    }),
+  );
   const { record } = appendRecord(fx.open(REMOTE_DEVICE), {
     partition: "shared",
     stream: "events",
@@ -77,6 +86,8 @@ test("a read-only origin reads its own index and the store answers once", async 
   addRecallSource(configPath, fx.vault, "team", external);
 
   const outcome = await searchAcrossVaults(configPath, fx.vault, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
     query: "griffin",
     limit: 10,
     transportReach: TRANSPORT_REACH.local,
@@ -111,17 +122,31 @@ test("store records a read-only origin ranks first do not take its notes' slots"
     "Brain/notes/external.md",
     `# External\n\nA kittiwake was seen once. ${"Filler words about the coast. ".repeat(40)}`,
   );
-  const externalConfig = resolveSearchConfig({ vault: external, configPath });
+  const externalConfig = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault: external,
+    configPath,
+  });
   await indexVault(externalConfig);
   expect((await catchUpBrainStore(externalConfig, { force: true })).added).toBe(3);
   // The records are gone from the store before the active vault reads it,
   // so only the external index still ranks them.
   rmSync(join(fx.root, "shared", "events"), { recursive: true, force: true });
   fx.writeNote("notes/local.md", "# Local\n\nNothing about seabirds here.\n");
-  await indexVault(resolveSearchConfig({ vault: fx.vault, configPath }));
+  await indexVault(
+    resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault: fx.vault,
+      configPath,
+    }),
+  );
   addRecallSource(configPath, fx.vault, "team", external);
 
   const outcome = await searchAcrossVaults(configPath, fx.vault, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
     query: "kittiwake",
     limit: 2,
     transportReach: TRANSPORT_REACH.local,

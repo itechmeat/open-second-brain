@@ -257,7 +257,12 @@ export function makeRerankHealthCheck(
       const path = ctx.configPath ?? ctx.vault;
       let rerank: ResolvedRerankConfig;
       try {
-        rerank = resolveSearchConfig({ vault: ctx.vault, configPath: ctx.configPath }).rerank;
+        rerank = resolveSearchConfig({
+          vault: ctx.vault,
+          configPath: ctx.configPath,
+          protectToOwner: ctx.protectToOwner,
+          platformDirsEnv: ctx.platformDirsEnv,
+        }).rerank;
       } catch (err) {
         pushUncertain(out.uncertain, {
           code: RERANK_MODEL_SUNSET_UNDETERMINED_CODE,

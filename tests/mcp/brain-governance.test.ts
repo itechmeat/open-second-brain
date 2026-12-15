@@ -17,6 +17,7 @@ import { setSecret } from "../../src/core/brain/secrets/store.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { MAINTENANCE_RUN_LOCAL_ONLY } from "../../src/mcp/brain/admin-tools.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 let tmp: string;
 let vault: string;
@@ -219,13 +220,17 @@ test("brain_tiers cannot write into a frozen vault (t_sec_tiers_freeze)", async 
 });
 
 test("brain_secrets lists metadata only and refuses a non-allowlisted run", async () => {
-  setSecret(vault, {
-    name: "api-key",
-    value: "sk-mcp-secret-777",
-    allow: ["bun -e *"],
-    agent: "tester",
-    now: new Date("2026-06-05T10:00:00Z"),
-  });
+  setSecret(
+    vault,
+    {
+      name: "api-key",
+      value: "sk-mcp-secret-777",
+      allow: ["bun -e *"],
+      agent: "tester",
+      now: new Date("2026-06-05T10:00:00Z"),
+    },
+    restrictToOwner,
+  );
   const server = new MCPServer({ vault, configPath });
   await initialize(server);
 

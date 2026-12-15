@@ -13,6 +13,7 @@ import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { TRIGGER_STATUSES, type InsightCandidate } from "../../src/core/brain/triggers/types.ts";
 import { buildToolTable, findTool } from "../../src/mcp/tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 let tmp: string;
 let vault: string;
@@ -36,7 +37,13 @@ beforeEach(() => {
   const configPath = join(tmp, "config.yaml");
   writeFileSync(configPath, `vault: "${vault}"\n`);
   // The local operator: the pending-trigger queue is theirs.
-  ctx = { vault, configPath, repoRoot: null, reach: TRANSPORT_REACH.local };
+  ctx = {
+    protectToOwner: restrictToOwner,
+    vault,
+    configPath,
+    repoRoot: null,
+    reach: TRANSPORT_REACH.local,
+  };
 });
 
 afterEach(() => {

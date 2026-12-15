@@ -46,7 +46,7 @@ import { dirname, resolve } from "node:path";
 
 import { atomicWriteText, renameWithRetry } from "../../fs-atomic.ts";
 import { type EncryptedValue, decryptValue, encryptValue } from "./value-cipher.ts";
-import { restrictToOwner } from "../../runtime/owner-acl.ts";
+import { requireOwnerProtection, type OwnerProtection } from "./owner-protection.ts";
 
 /** Envelope schema version. Bumped only on an incompatible field change. */
 export const KEYFILE_ENVELOPE_SCHEMA_VERSION = 1;
@@ -536,8 +536,10 @@ export function wrapKeyfile(
   keyPath: string,
   passphrase: string,
   dek: Buffer,
+  protectToOwner: OwnerProtection,
   seams: WrapKeyfileSeams = {},
 ): KeyfileEnvelope {
+  requireOwnerProtection(protectToOwner);
   if (passphrase.length === 0) {
     throw new SecretEnvelopeError(
       ENVELOPE_REFUSAL_CODES.passphrase,
@@ -615,7 +617,7 @@ export function wrapKeyfile(
   // inherited the directory's ACL, which must not survive. `restrictToOwner`
   // is the Windows discipline and a no-op elsewhere, where the mode below is
   // the whole story.
-  restrictToOwner(keyPath, "file", process.platform, true);
+  protectToOwner(keyPath, "file", process.platform, true);
   if (process.platform !== "win32") {
     try {
       chmodSync(keyPath, 0o600);

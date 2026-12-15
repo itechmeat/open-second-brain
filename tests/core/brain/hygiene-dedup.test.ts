@@ -20,6 +20,8 @@ import {
   detectDedup,
   detectSemanticDedup,
 } from "../../../src/core/brain/hygiene/detectors/dedup.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 let vault: string;
 
@@ -69,7 +71,11 @@ describe("detectSemanticDedup", () => {
       "Do not use exclamation marks in documentation": [0.999, 0.0447, 0],
       "Always rebase before merge": [0, 1, 0],
     });
-    const result = await detectSemanticDedup(vault, { provider });
+    const result = await detectSemanticDedup(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      provider,
+    });
     expect(result.method).toBe("embedding");
     expect(result.findings).toHaveLength(1);
     const finding = result.findings[0]!;
@@ -89,14 +95,22 @@ describe("detectSemanticDedup", () => {
       embed: () => Promise.reject(new Error("provider down")),
       ping: () => Promise.resolve({ ok: false as const, reason: "down" }),
     };
-    const result = await detectSemanticDedup(vault, { provider: broken });
+    const result = await detectSemanticDedup(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      provider: broken,
+    });
     expect(result.method).toBe("lexical");
     expect(result.findings.length).toBeGreaterThan(0);
     expect(result.findings[0]?.evidence["method"]).toBe("lexical");
   });
 
   test("falls back to lexical when no provider is usable", async () => {
-    const result = await detectSemanticDedup(vault, { provider: null });
+    const result = await detectSemanticDedup(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      provider: null,
+    });
     expect(result.method).toBe("lexical");
     expect(result.findings).toHaveLength(0);
   });
@@ -112,7 +126,11 @@ describe("detectSemanticDedup", () => {
       "Never use exclamation marks in docs": [1, 0, 0],
       "Do not use exclamation marks in documentation": [0.999, 0.0447, 0],
     });
-    const result = await detectSemanticDedup(vault, { provider });
+    const result = await detectSemanticDedup(vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      provider,
+    });
     expect(result.findings).toHaveLength(0);
   });
 });

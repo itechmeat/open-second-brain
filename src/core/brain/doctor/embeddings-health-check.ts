@@ -210,7 +210,12 @@ export function makeEmbeddingsHealthCheck(probe: EmbeddingsHealthProbe = indexPr
     run(ctx: DoctorCheckContext, out: DoctorFindings): void {
       let search;
       try {
-        search = resolveSearchConfig({ vault: ctx.vault, configPath: ctx.configPath });
+        search = resolveSearchConfig({
+          vault: ctx.vault,
+          configPath: ctx.configPath,
+          protectToOwner: ctx.protectToOwner,
+          platformDirsEnv: ctx.platformDirsEnv,
+        });
       } catch (err) {
         pushUncertain(out.uncertain, {
           code: EMBEDDINGS_HEALTH_UNMEASURED_CODE,

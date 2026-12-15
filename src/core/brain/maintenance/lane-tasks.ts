@@ -47,8 +47,12 @@ import {
 } from "./lane.ts";
 import { createLaneReindex, type LaneReindex } from "./reindex-task.ts";
 import { runRelinkAnchors, type RelinkAnchorsReport } from "./relink-anchors-task.ts";
+import type { OwnerProtection } from "../secrets/owner-protection.ts";
+import type { PlatformDirsEnv } from "../../paths/index.ts";
 
 export interface LaneTaskBuildOptions {
+  readonly protectToOwner: OwnerProtection;
+  readonly platformDirsEnv: PlatformDirsEnv;
   readonly vault: string;
   readonly configPath?: string;
   /** Environment record the dream claim grace resolves against. Required. */
@@ -151,6 +155,8 @@ export function buildLaneTasks(opts: LaneTaskBuildOptions): LaneTaskSet {
             deadlineMs === 0
               ? undefined
               : await prepareClosedQuestions(vault, {
+                  protectToOwner: opts.protectToOwner,
+                  platformDirsEnv: opts.platformDirsEnv,
                   ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
                   runAt: now,
                   ...(deadlineMs !== undefined ? { deadlineMs } : {}),
@@ -168,6 +174,8 @@ export function buildLaneTasks(opts: LaneTaskBuildOptions): LaneTaskSet {
             });
           } catch (exc) {
             recordDreamOutcome(vault, {
+              protectToOwner: opts.protectToOwner,
+              platformDirsEnv: opts.platformDirsEnv,
               ...configOpt,
               startedAt,
               result: { threw: exc },
@@ -177,6 +185,8 @@ export function buildLaneTasks(opts: LaneTaskBuildOptions): LaneTaskSet {
             throw exc;
           }
           recordDreamOutcome(vault, {
+            protectToOwner: opts.protectToOwner,
+            platformDirsEnv: opts.platformDirsEnv,
             ...configOpt,
             startedAt,
             result: { returned: true },

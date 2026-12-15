@@ -21,6 +21,8 @@ import { brainConfigPath, brainDirs } from "../../../src/core/brain/paths.ts";
 import { captureSessionLifecycleEvent } from "../../../src/core/brain/session-lifecycle.ts";
 import { upsertEntity } from "../../../src/core/brain/entities/registry.ts";
 import { parseSignal } from "../../../src/core/brain/signal.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 
 let vault: string;
 
@@ -55,7 +57,14 @@ describe("ignored sessions", () => {
     const result = await captureSessionLifecycleEvent(
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "cron-nightly", prompt: MARKER_PROMPT },
-      { configPath: defaultConfigPath(), env: process.env, agent: "tester", now: NOW },
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "tester",
+        now: NOW,
+      },
     );
     expect(result.boundary_decision).toBe("ignore");
     expect(result.signals_created).toBe(0);
@@ -72,7 +81,14 @@ describe("stateless sessions", () => {
     const result = await captureSessionLifecycleEvent(
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "probe-7", prompt: MARKER_PROMPT },
-      { configPath: defaultConfigPath(), env: process.env, agent: "tester", now: NOW },
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "tester",
+        now: NOW,
+      },
     );
     expect(result.boundary_decision).toBe("stateless");
     expect(result.signals_created).toBe(0);
@@ -87,7 +103,14 @@ describe("message suppression", () => {
     const result = await captureSessionLifecycleEvent(
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "real-session", prompt: MARKER_PROMPT },
-      { configPath: defaultConfigPath(), env: process.env, agent: "tester", now: NOW },
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "tester",
+        now: NOW,
+      },
     );
     expect(result.boundary_decision).toBe("capture");
     expect(result.suppressed_messages).toBe(1);
@@ -104,7 +127,14 @@ describe("unconfigured vault", () => {
     const result = await captureSessionLifecycleEvent(
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "s1", prompt: MARKER_PROMPT },
-      { configPath: defaultConfigPath(), env: process.env, agent: "tester", now: NOW },
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "tester",
+        now: NOW,
+      },
     );
     expect(result.boundary_decision).toBe("capture");
     expect(result.suppressed_messages).toBe(0);
@@ -120,6 +150,8 @@ describe("fact extraction at the live seam", () => {
       prompt: "By the way, reach me at ada@example.com and the repo is https://techmeat.dev.",
     };
     const first = await captureSessionLifecycleEvent(vault, payload, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -132,6 +164,8 @@ describe("fact extraction at the live seam", () => {
     expect(names.some((n) => n.includes("fact-url"))).toBe(true);
 
     const second = await captureSessionLifecycleEvent(vault, payload, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -149,7 +183,14 @@ describe("fact extraction at the live seam", () => {
         session_id: "s1",
         prompt: "reach me at ada@example.com",
       },
-      { configPath: defaultConfigPath(), env: process.env, agent: "tester", now: NOW },
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "tester",
+        now: NOW,
+      },
     );
     const name = inboxSignals().find((n) => n.includes("fact-email"))!;
     const sig = parseSignal(join(brainDirs(vault).inbox, name));
@@ -173,7 +214,14 @@ describe("fact extraction at the live seam", () => {
         session_id: "s1",
         prompt: "the project site is https://techmeat.dev/blog",
       },
-      { configPath: defaultConfigPath(), env: process.env, agent: "tester", now: NOW },
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "tester",
+        now: NOW,
+      },
     );
     const name = inboxSignals().find((n) => n.includes("fact-url"))!;
     const raw = readFileSync(join(brainDirs(vault).inbox, name), "utf8");
@@ -184,7 +232,14 @@ describe("fact extraction at the live seam", () => {
     const result = await captureSessionLifecycleEvent(
       vault,
       { hook_event_name: "Stop", session_id: "s1" },
-      { configPath: defaultConfigPath(), env: process.env, agent: "tester", now: NOW },
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "tester",
+        now: NOW,
+      },
     );
     expect(result.facts_extracted).toBe(0);
   });

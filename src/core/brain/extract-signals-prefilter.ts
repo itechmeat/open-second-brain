@@ -84,6 +84,8 @@ import { closedSurveyFailure, recordMiningSurvey } from "./session-mining-survey
 import { listSessionRawTurns } from "./session-recall.ts";
 import { estimateTokens as estimateTextTokens } from "./text/tokenizer.ts";
 import { emitTokenImpact, TOKEN_COUNT_METHOD } from "./token-impact.ts";
+import type { OwnerProtection } from "./secrets/owner-protection.ts";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 
 const USE = "extract_prefilter" as const;
 
@@ -134,6 +136,8 @@ export interface PrefilteredSignalExtractionPlan extends Omit<SignalExtractionPl
 }
 
 export interface PrefilteredPlanOptions {
+  readonly protectToOwner: OwnerProtection;
+  readonly platformDirsEnv: PlatformDirsEnv;
   readonly now: Date;
   readonly decisionModel: ResolvedDecisionModelConfig | null | undefined;
   /** Injected provider (tests). */
@@ -173,6 +177,8 @@ export function extractPrefilterActive(
 export function resolveExtractPrefilterConfig(
   vault: string,
   configPath: string | undefined,
+  protectToOwner: OwnerProtection,
+  platformDirsEnv: PlatformDirsEnv,
   env: NodeJS.ProcessEnv = process.env,
 ): ResolvedDecisionModelConfig | null {
   try {
@@ -180,6 +186,8 @@ export function resolveExtractPrefilterConfig(
       env,
       config: discoverConfig(configPath).data,
       vault,
+      protectToOwner,
+      platformDirsEnv,
     });
     return extractPrefilterActive(cfg) ? cfg : null;
   } catch {
@@ -349,7 +357,8 @@ async function planPrefilteredEnvelope(
       force,
     );
   }
-  const provider = opts.provider ?? makeDecisionProvider(cfg, opts.env ?? process.env, vault);
+  const provider =
+    opts.provider ?? makeDecisionProvider(cfg, opts.env ?? process.env, opts.protectToOwner, vault);
   if (provider === null) {
     return miningTombstoneGate(
       vault,
@@ -403,6 +412,7 @@ async function planPrefilteredEnvelope(
       (built) => questionsFor(built.candidateCount),
       {
         config: cfg,
+        protectToOwner: opts.protectToOwner,
         provider,
         secretsVault: vault,
         ...(opts.env !== undefined ? { env: opts.env } : {}),

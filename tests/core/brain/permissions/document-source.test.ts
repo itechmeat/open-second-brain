@@ -43,6 +43,9 @@ import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { partitionRecords, switchDevice } from "../store-only/fixtures.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
 
 const DENY_ALL = "version: 1\ndefault_action: deny\n";
 const ALLOW_ALL = "version: 1\ndefault_action: allow\n";
@@ -305,6 +308,9 @@ describe("a switched machine whose store cannot be opened", () => {
 
 function doctorContext(e: StoreEnv): DoctorCheckContext {
   return {
+    protectToOwner: restrictToOwner,
+    readIndexStamp: attestationIndexStamp,
+    platformDirsEnv: processDirsEnv(),
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     vault: e.vault,
     now: new Date("2026-11-08T12:00:00Z"),

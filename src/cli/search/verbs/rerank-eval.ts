@@ -51,6 +51,9 @@ import {
   VAULT_FLAGS,
   requireSearchVault,
 } from "../helpers.ts";
+import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { REPORT_READS } from "../../decision-model-report-reads.ts";
 
 const KINDS: ReadonlyArray<ResolvedRerankConfig["kind"]> = [
   "local",
@@ -232,6 +235,8 @@ export async function cmdSearchRerankEval(argv: ReadonlyArray<string>): Promise<
     kindFlag === "decision-model"
       ? (cfg.rerank.decisionModel ??
         resolveDecisionModelConfig({
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
           config: discoverConfig(resolveConfigPath(flags)).data,
           vault: cfg.vault,
         }))
@@ -253,6 +258,7 @@ export async function cmdSearchRerankEval(argv: ReadonlyArray<string>): Promise<
     reportVault !== null
       ? callsOf(
           buildDecisionModelReport(reportVault, {
+            reads: REPORT_READS,
             since: started,
             use: "rerank",
             origin: "eval",

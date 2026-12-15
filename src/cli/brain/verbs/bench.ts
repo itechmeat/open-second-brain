@@ -29,6 +29,8 @@ import type {
 import { defaultConfigPath, resolveBenchJudgeCmd } from "../../../core/config.ts";
 import { BENCH_RUNS_REL } from "../../../core/brain/path-constants.ts";
 import { CliError, fail, parse } from "../helpers.ts";
+import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
 
 const USAGE =
   "usage: o2b brain bench memory --fixture <name|path> [--suite <name>] [--pin <json>] " +
@@ -459,6 +461,8 @@ export async function cmdBrainBench(argv: string[]): Promise<number> {
   let report: BenchReport;
   try {
     report = await runMemoryBench({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
       fixture,
       runsDir,
       ...(suite !== "" ? { suite } : {}),
