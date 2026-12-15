@@ -775,27 +775,47 @@ test("an obligation marker whose title an older release stored under the Latin-o
 });
 
 describe("required operations", () => {
-  const omissions = ["stageIdeaHub", "obligations", "admitIngest"] as const;
+  const omissions = [
+    "stageIdeaHub",
+    "obligations",
+    "admitIngest",
+    "readMarkdownNeutralizeMode",
+  ] as const;
+  function fullOptions() {
+    return {
+      stageIdeaHub: createIdeaHubStager(),
+      obligations: CAPTURE_DRAIN_OBLIGATIONS,
+      admitIngest: evaluateIngestAdmission,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      apply: true,
+      agent: "tester",
+      now: NOW,
+    };
+  }
+  function expectNothingRouted() {
+    expect(listStagedCaptures(vault)).toHaveLength(3);
+    expect(listArchivedCaptures(vault)).toHaveLength(0);
+    expect(existsSync(join(vault, CAPTURED_NOTES_DIR_REL))).toBe(false);
+    expect(listObligations(vault, { now: NOW })).toHaveLength(0);
+  }
   for (const operation of omissions) {
-    test(`an applied drain without ${operation} refuses by name and routes nothing`, () => {
+    test(`an applied drain without ${operation} refuses naming only it and routes nothing`, () => {
       seed();
-      const full = {
-        stageIdeaHub: createIdeaHubStager(),
-        obligations: CAPTURE_DRAIN_OBLIGATIONS,
-        admitIngest: evaluateIngestAdmission,
-        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        apply: true,
-        agent: "tester",
-        now: NOW,
-      };
-      const { [operation]: _omitted, ...partial } = full;
+      const { [operation]: _omitted, ...partial } = fullOptions();
       expect(() =>
         drainInbox(vault, partial as unknown as Parameters<typeof drainInbox>[1]),
-      ).toThrow(new RegExp(`drainInbox requires .*${operation}`));
-      expect(listStagedCaptures(vault)).toHaveLength(3);
-      expect(listArchivedCaptures(vault)).toHaveLength(0);
-      expect(existsSync(join(vault, CAPTURED_NOTES_DIR_REL))).toBe(false);
-      expect(listObligations(vault, { now: NOW })).toHaveLength(0);
+      ).toThrow(`drainInbox requires ${operation} from the entry`);
+      expectNothingRouted();
     });
   }
+
+  test("an obligation register without one of its operations is refused as missing", () => {
+    seed();
+    const { isRefusal: _omitted, ...register } = CAPTURE_DRAIN_OBLIGATIONS;
+    const options = { ...fullOptions(), obligations: register };
+    expect(() => drainInbox(vault, options as unknown as Parameters<typeof drainInbox>[1])).toThrow(
+      "drainInbox requires obligations from the entry",
+    );
+    expectNothingRouted();
+  });
 });

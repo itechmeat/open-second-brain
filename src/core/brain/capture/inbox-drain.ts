@@ -396,24 +396,30 @@ function paragraphBlocks(text: string): string[] {
 }
 
 /**
- * Refuse a drain whose entry did not hand over its operations, by name and
- * before any capture is classified or routed. Checked here rather than at
- * the point of use: the stager runs after the idea page is written, and a
- * missing register would otherwise read as an unknown cadence.
+ * Refuse a drain whose entry did not hand over its operations, naming each
+ * one missing, before any capture is classified or routed. Checked here
+ * rather than at the point of use: the stager runs after the idea page is
+ * written, the neutralize mode is read inside a source route, and a missing
+ * register would otherwise read as an unknown cadence.
  */
 function requireDrainOperations(opts: DrainOptions): void {
   const obligations = opts?.obligations;
+  const missing: string[] = [];
+  if (typeof opts?.stageIdeaHub !== "function") missing.push("stageIdeaHub");
   if (
-    typeof opts?.stageIdeaHub !== "function" ||
-    typeof opts?.admitIngest !== "function" ||
     typeof obligations?.parseCadence !== "function" ||
     typeof obligations.existingSlug !== "function" ||
     typeof obligations.open !== "function" ||
     typeof obligations.isRefusal !== "function"
   ) {
-    throw new TypeError(
-      "drainInbox requires its operations (stageIdeaHub, obligations, admitIngest) from the entry",
-    );
+    missing.push("obligations");
+  }
+  if (typeof opts?.admitIngest !== "function") missing.push("admitIngest");
+  if (typeof opts?.readMarkdownNeutralizeMode !== "function") {
+    missing.push("readMarkdownNeutralizeMode");
+  }
+  if (missing.length > 0) {
+    throw new TypeError(`drainInbox requires ${missing.join(", ")} from the entry`);
   }
 }
 
