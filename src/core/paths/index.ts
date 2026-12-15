@@ -63,6 +63,7 @@ export {
   describeBaseDir,
   isWindows,
   noVaultRootFrom,
+  requirePlatformDirsEnv,
   stateBaseDir,
   stateRootDir,
   userBinDir,

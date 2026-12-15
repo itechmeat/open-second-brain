@@ -64,7 +64,7 @@ import { listShards } from "../../store/shard-list.ts";
 import { isStoreOnly } from "../../store/store-only.ts";
 import { partitionDir, storesStateDir } from "../../store/store-paths.ts";
 import { storeWrite } from "../../store/store-write.ts";
-import type { PlatformDirsEnv } from "../../paths/index.ts";
+import { type PlatformDirsEnv, requirePlatformDirsEnv } from "../../paths/index.ts";
 
 /** The record schema version. Additive fields only, per the schema doctrine. */
 export const ATTESTATION_FILE_SCHEMA_VERSION = "o2b.attestation.v1";
@@ -476,6 +476,7 @@ export function writeAttestationRecord(
   record: AttestationRecord,
   opts: WriteAttestationRecordOptions,
 ): WriteAttestationRecordResult {
+  const platformDirsEnv = requirePlatformDirsEnv(opts?.platformDirsEnv, "writeAttestationRecord");
   const storeOnly = isStoreOnly({ vault });
   // A store-only machine checks the store identity in the store write
   // instead (design D14 item 13).
@@ -489,7 +490,7 @@ export function writeAttestationRecord(
         "attest-<UTC-compact> instant, so it does not name a file inside the attestations directory",
     );
   }
-  if (storeOnly) return writeStoreAttestation(vault, record, opts.platformDirsEnv);
+  if (storeOnly) return writeStoreAttestation(vault, record, platformDirsEnv);
   const dir = attestationsDir(vault);
   const path = join(dir, `${record.id}.json`);
   const lock = acquireLockSync(dir);

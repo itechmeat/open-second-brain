@@ -37,9 +37,13 @@ import { writeVaultIdentity } from "../../../../src/core/brain/vault-identity.ts
 import { digestVerifies, sealWithDigest } from "../../../../src/core/integrity/digest.ts";
 import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
+import { makeTestStore } from "../../../helpers/test-store.ts";
 
 let tmp: string;
 let vault: string;
+
+/** The options of a caller that omits the required platform directories. */
+const ABSENT_DIRS = {} as Parameters<typeof writeAttestationRecord>[2];
 
 beforeEach(() => {
   tmp = mkdtempSync(join(tmpdir(), "o2b-attest-record-"));
@@ -159,6 +163,38 @@ describe("writeAttestationRecord", () => {
     expect(() =>
       writeAttestationRecord(vault, forged, { platformDirsEnv: processDirsEnv() }),
     ).toThrow(/does not name a file inside/);
+  });
+
+  test("an absent platform directories input refuses before the legacy file lands", () => {
+    const manifest = collectAttestationManifest(vault, { readIndexStamp: attestationIndexStamp });
+    const record = buildAttestationRecord(vault, manifest, {
+      deviceId: "test-device",
+      now: new Date("2026-06-03T10:00:00Z"),
+    });
+    expect(() => writeAttestationRecord(vault, record, ABSENT_DIRS)).toThrow(
+      /platform directories/,
+    );
+    expect(listAttestationRecordFiles(vault)).toEqual([]);
+  });
+
+  test("an absent platform directories input refuses before the store-only append", () => {
+    const manifest = collectAttestationManifest(vault, { readIndexStamp: attestationIndexStamp });
+    const record = buildAttestationRecord(vault, manifest, {
+      deviceId: "test-device",
+      now: new Date("2026-06-03T10:00:00Z"),
+    });
+    const store = makeTestStore("o2b-attest-store-");
+    try {
+      // A vault without a Brain/ tree on a machine with a store is store-only.
+      const bare = join(tmp, "bare-vault");
+      mkdirSync(bare, { recursive: true });
+      expect(() => writeAttestationRecord(bare, record, ABSENT_DIRS)).toThrow(
+        /platform directories/,
+      );
+      expect(listAttestationRecordFiles(bare)).toEqual([]);
+    } finally {
+      store.cleanup();
+    }
   });
 
   test("a concurrent second write of the same instant is refused, not overwritten", () => {

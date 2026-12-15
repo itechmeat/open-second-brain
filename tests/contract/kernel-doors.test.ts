@@ -236,6 +236,7 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "describeBaseDir",
       "isWindows",
       "noVaultRootFrom",
+      "requirePlatformDirsEnv",
       "stateBaseDir",
       "stateRootDir",
       "userBinDir",
