@@ -798,6 +798,17 @@ describe("token comparison", () => {
     expect(equal("const l = [a, b];\n", "const l = [\n  a,\n  b,\n];\n")).toBe(true);
   });
 
+  test.each([
+    [
+      "an expression moved out of its return",
+      "function f() {\n  return 1;\n}\n",
+      "function f() {\n  return\n  1;\n}\n",
+    ],
+    ["an operator moved to the other operand", "a\n++b\n", "a++\nb\n"],
+  ])("same leaves in another statement structure: %s", (_, base, head) => {
+    expect(equal(base, head)).toBe(false);
+  });
+
   test("an array hole is no trailing comma", () => {
     expect(equal("const l = [];\n", "const l = [,];\n")).toBe(false);
     expect(equal("const l = [a];\n", "const l = [a, ,];\n")).toBe(false);

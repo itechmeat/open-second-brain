@@ -34,7 +34,16 @@ interface Leaf {
   readonly value: string;
 }
 
-export function leaves(sourceFile: ts.SourceFile, text: string): Leaf[] {
+/** The mark of a leaf in the shape of a tree; the index of the leaf follows it. */
+const LEAF_MARK = "#";
+
+/**
+ * The leaves of a file. With `shape`, the tree they hang in as well: an
+ * opening mark with the kind of every inner node, a closing mark after
+ * its children and a leaf mark in between, so that two files with the
+ * same leaves in another statement structure differ.
+ */
+export function leaves(sourceFile: ts.SourceFile, text: string, shape?: string[]): Leaf[] {
   const out: Leaf[] = [];
   const visit = (node: ts.Node): void => {
     if (ts.isJSDoc(node)) return;
@@ -52,6 +61,7 @@ export function leaves(sourceFile: ts.SourceFile, text: string): Leaf[] {
         ts.isTemplateHead(node) ||
         ts.isTemplateMiddle(node) ||
         ts.isTemplateTail(node);
+      shape?.push(`${LEAF_MARK}${out.length}`);
       out.push({
         kind: node.kind,
         start,
@@ -62,7 +72,9 @@ export function leaves(sourceFile: ts.SourceFile, text: string): Leaf[] {
       });
       return;
     }
+    shape?.push(`(${node.kind}`);
     for (const child of children) visit(child);
+    shape?.push(")");
   };
   visit(sourceFile);
   return out;
@@ -166,7 +178,8 @@ export function tokenForms(
   const sourceFile = parseSource(path, text);
   const spans = specifierSpans(path, text);
   const forms: string[] = [];
-  const allLeaves = leaves(sourceFile, text);
+  const shape: string[] = [];
+  const allLeaves = leaves(sourceFile, text, shape);
   const kept = allLeaves.filter((_, index) => !isFormatterComma(allLeaves, index));
   for (const leaf of kept) {
     const span = spans.find((entry) => leaf.start < entry.end && leaf.end > entry.start);
@@ -180,6 +193,12 @@ export function tokenForms(
       continue;
     }
     forms.push(`${leaf.kind}:${leaf.text}`);
+  }
+  // The shape follows the tokens; a formatter comma leaves no mark in it.
+  for (const mark of shape) {
+    if (!mark.startsWith(LEAF_MARK)) forms.push(mark);
+    else if (!isFormatterComma(allLeaves, Number(mark.slice(LEAF_MARK.length))))
+      forms.push(LEAF_MARK);
   }
   return forms;
 }
