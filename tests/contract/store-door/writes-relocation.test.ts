@@ -151,6 +151,64 @@ describe("a handle opened through a redirect", () => {
   }, 30_000);
 });
 
+describe("a destination changed under a batch is admitted again", () => {
+  test("an admission that refuses the new root stops the rest and names what landed", () => {
+    const parent = mkTemp("o2b-door-readmit-");
+    const oldRoot = join(parent, "old");
+    const newRoot = join(parent, "new");
+    const storesStateDir = join(parent, "state", "stores");
+    makeStore(oldRoot, STORE_A);
+    makeStore(newRoot, STORE_A);
+    const resources = createStoreResources();
+    const admitted: string[] = [];
+    const refusal = new Error("the new root is not admitted");
+    const base = writeContext(
+      { root: oldRoot, storesStateDir },
+      {
+        resources,
+        now: () => JAN,
+        admission: {
+          assertWriteAllowed: (target) => {
+            admitted.push(target.root);
+            if (target.root === newRoot) throw refusal;
+            return true;
+          },
+        },
+      },
+    );
+    let moved = false;
+    const handle = openStore({
+      ...base,
+      withLock: <T>(target: string, fn: () => T, budgetMs?: number): T => {
+        if (!moved && target.includes(join("locks", "private"))) {
+          moved = true;
+          writeFileSync(join(oldRoot, "relocated.json"), marker(STORE_A, newRoot));
+        }
+        return base.withLock(target, fn, budgetMs);
+      },
+    });
+    let caught: unknown;
+    try {
+      appendRecords(handle, [
+        input({ body: { text: "landed" } }),
+        input({ partition: "private", body: { text: "moved" } }),
+      ]);
+    } catch (err) {
+      caught = err;
+    } finally {
+      handle.close();
+    }
+    resources.close();
+    expect(caught).toBe(refusal);
+    expect(admitted).toEqual([oldRoot, newRoot]);
+    const done = appendedBeforeFailure(caught);
+    expect(done![0]!.record.body).toEqual({ text: "landed" });
+    expect(done![1]).toBeUndefined();
+    expect(existsSync(join(newRoot, "private", ...REL.split("/")))).toBe(false);
+    expect(existsSync(join(oldRoot, "private", ...REL.split("/")))).toBe(false);
+  }, 30_000);
+});
+
 describe("the store identity at the written root", () => {
   /** A handle whose shard lock runs `meanwhile` once before the locked work. */
   function openWithShardWait(f: Fixture, meanwhile: () => void): StoreHandle {

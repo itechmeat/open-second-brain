@@ -342,6 +342,24 @@ export function appendedBeforeFailure(
   return Array.isArray(found) ? (found as ReadonlyArray<AppendResult | undefined>) : null;
 }
 
+/** The mandatory write admission of `inputs` at `target`; throws its refusal. */
+function admit(w: WritableState, target: WriteTarget, inputs: readonly AppendInput[]): void {
+  const verdict: unknown = w.state.admission!.assertWriteAllowed(
+    {
+      root: target.root,
+      storeId: w.state.storeId,
+      // A copy: the set the batch is checked against stays private.
+      partitions: new Set(target.held),
+      device: w.device,
+      deviceStateDir: w.deviceStateDir,
+    },
+    inputs,
+  );
+  if (verdict !== true) {
+    throw new TypeError("assertWriteAllowed must return true after its checks succeed");
+  }
+}
+
 /** Append one record to this device's shard of the given stream. */
 export function appendRecord(handle: StoreHandle, input: AppendInput): AppendResult {
   return appendRecords(handle, [input])[0]!;
@@ -365,20 +383,7 @@ export function appendRecords(handle: StoreHandle, inputs: readonly AppendInput[
   }
   const state = w.state;
   let target = settleTarget(w);
-  const verdict: unknown = state.admission!.assertWriteAllowed(
-    {
-      root: target.root,
-      storeId: state.storeId,
-      // A copy: the set the batch is checked against below stays private.
-      partitions: new Set(target.held),
-      device: w.device,
-      deviceStateDir: w.deviceStateDir,
-    },
-    inputs,
-  );
-  if (verdict !== true) {
-    throw new TypeError("assertWriteAllowed must return true after its checks succeed");
-  }
+  admit(w, target, inputs);
   for (const input of inputs) {
     if (!isPartition(input.partition) || !target.held.has(input.partition)) {
       throw new PartitionUnavailableError(input.partition, target.root);
@@ -459,10 +464,14 @@ export function appendRecords(handle: StoreHandle, inputs: readonly AppendInput[
             found: "the store keeps moving while one batch is appended",
           });
         }
+        const from = target.root;
         target = settleTarget(w);
         const left = lines.filter((_, i) => results[i] === undefined);
-        for (const line of left) {
-          const input = inputs[lines.indexOf(line)]!;
+        const leftInputs = left.map((line) => inputs[lines.indexOf(line)]!);
+        // A changed destination is admitted again for what is left; a
+        // refusal there ends the batch with the landed results named.
+        if (target.root !== from) admit(w, target, leftInputs);
+        for (const input of leftInputs) {
           if (!target.held.has(input.partition)) {
             throw new PartitionUnavailableError(input.partition, target.root);
           }
