@@ -296,6 +296,21 @@ export function derivePlan(
       refusals.push({ from: row.row, code: "stale-rule", detail: `no catalogue row ${row.row}` });
     }
   }
+  // A row has one root: a second entry would place its files by the
+  // order of the rules, not by the rules.
+  const rootsOf = new Map<string, Set<string>>();
+  for (const row of rules.rows) {
+    rootsOf.set(row.row, (rootsOf.get(row.row) ?? new Set()).add(row.root));
+  }
+  for (const [row, roots] of rootsOf) {
+    if (roots.size > 1) {
+      refusals.push({
+        from: row,
+        code: "collision",
+        detail: `${row} has two roots: ${[...roots].toSorted(compareCodeUnits).join(", ")}`,
+      });
+    }
+  }
 
   const held = new Set<string>();
   for (const hold of rules.holds) {

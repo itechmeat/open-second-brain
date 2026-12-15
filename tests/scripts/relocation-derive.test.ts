@@ -198,6 +198,24 @@ describe("derive places every row file by the default rule", () => {
     );
   });
 
+  test("a row listed with two roots is a collision in either order", () => {
+    const root = tree({ ...baseFiles(), "src/core/legacy-new/.keep": "" });
+    const alpha = { row: "core/alpha", root: "src/core/alpha" };
+    const renamed = { row: "core/alpha", root: "src/core/renamed" };
+    const legacy = { row: "core/legacy", root: "src/core/legacy-new" };
+    for (const rows of [
+      [alpha, renamed, legacy],
+      [renamed, alpha, legacy],
+    ]) {
+      const { code, out, report } = derive(root, rules({ rows }));
+      expect(code).toBe(1);
+      expect(existsSync(out)).toBe(false);
+      expect(report.refusals).toContainEqual(
+        expect.objectContaining({ from: "core/alpha", code: "collision" }),
+      );
+    }
+  });
+
   test("output is sorted whatever the order of the rules", () => {
     const root = tree({ ...baseFiles(), "src/core/legacy-new/.keep": "" });
     const { code } = derive(root, {
