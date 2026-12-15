@@ -590,12 +590,18 @@ function readStreamRecordsEngineAdapter(
     replaced,
   );
   // The engine names its own gone shards from its ledger state; this
-  // reader names them from the legacy ledger above. Every other entry it
-  // names (a stream it could not list, a shard listed only by its own
-  // listing) is kept: a gone shard is one neither listing holds and no
-  // file stands for now.
+  // reader names them from the legacy ledger above, once. Every other
+  // entry it names (a stream it could not list, a shard listed only by
+  // its own listing) is kept: a gone shard is one the legacy ledger
+  // already names (a folder standing where the shard was is no shard to
+  // either listing), or one neither listing holds and no file stands for
+  // now.
+  const legacyGone = new Set(gone);
   const engineGone = (rel: string): boolean =>
-    rel !== prefix && !listedRels.has(rel) && !pathPresent(join(partitionRoot, ...rel.split("/")));
+    legacyGone.has(rel) ||
+    (rel !== prefix &&
+      !listedRels.has(rel) &&
+      !pathPresent(join(partitionRoot, ...rel.split("/"))));
   return {
     records: result.records,
     unreadable: [...result.unreadable.filter((rel) => !engineGone(rel)), ...gone],
