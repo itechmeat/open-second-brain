@@ -800,12 +800,11 @@ describe("captureSessionLifecycleEvent with deferAnticipatoryRefresh", () => {
   test("a callback that takes the request saves the inline refresh", async () => {
     const { vault } = vaultEnv();
     const seen: unknown[] = [];
-    const dirs = processDirsEnv();
     await captureSessionLifecycleEvent(
       vault,
       { ...prompt, cwd: vault },
       {
-        platformDirsEnv: dirs,
+        platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,
@@ -817,15 +816,7 @@ describe("captureSessionLifecycleEvent with deferAnticipatoryRefresh", () => {
         },
       },
     );
-    expect(seen).toEqual([
-      {
-        sessionId: SESSION,
-        signalText: prompt.prompt,
-        now: T0,
-        platformDirsEnv: dirs,
-        protectToOwner: restrictToOwner,
-      },
-    ]);
+    expect(seen).toEqual([{ sessionId: SESSION, signalText: prompt.prompt, now: T0 }]);
     // The fixture's lineage: the session's root is `root-1`.
     expect(existsSync(anticipatoryCachePath(vault, "root-1"))).toBe(false);
   });

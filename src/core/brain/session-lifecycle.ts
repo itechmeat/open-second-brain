@@ -595,15 +595,19 @@ export async function captureSessionLifecycleEvent(
     (normalized.event === "UserPromptSubmit" || normalized.event === "PostToolUse")
   ) {
     try {
+      // The deferred request keeps its own fields; the host inputs reach
+      // only the inline refresh, which resolves the search config here.
       const request = {
-        protectToOwner: opts.protectToOwner,
-        platformDirsEnv: opts.platformDirsEnv,
         sessionId: normalized.sessionId,
         ...(promptText !== undefined ? { signalText: promptText } : {}),
         now,
       };
       if (opts.deferAnticipatoryRefresh === undefined || !opts.deferAnticipatoryRefresh(request)) {
-        refreshAnticipatoryCache(vault, request);
+        refreshAnticipatoryCache(vault, {
+          ...request,
+          protectToOwner: opts.protectToOwner,
+          platformDirsEnv: opts.platformDirsEnv,
+        });
       }
     } catch {
       // The cache is an enhancement, never a capture blocker.
