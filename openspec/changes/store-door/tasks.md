@@ -68,16 +68,16 @@ Follow the spec delta and the numbered design decisions. For each promise first 
 
 ### 7. Complete the door
 
-- [ ] 7.1 Recompute `<base>` as the merged Part 1 and repeat 0.3. Expose the complete Decision 2 surface. Run the surface tests and the type check against the full surface, including the negative type cases for read-only appends and legacy descriptors.
-- [ ] 7.2 Apply `StoreContext` to creation, the writable open, layout, clock reservation, blob publication, both appends, spill, `appendedBeforeFailure(error)` after close, own-append evidence, seen recording and `readStreamRecords`. Cover empty partitions, invalid generated ids and unreadable clocks. Run promises 1, 3 and 4 and the rest of 2, 5 and 6, the isolation matrix and the failure boundaries, including the `node:fs` spy, `onShardAppended` and legacy `afterShard` stops.
-- [ ] 7.3 Add `storeWriteAdmission()` to `src/core/store/appender.ts` and the admission census to `tests/core/architecture/write-site-census.test.ts`. Check mandatory direct-write enforcement and that a synthetic second definition or a foreign admission fails the census.
-- [ ] 7.4 Bind `withLock`, `processLockHeld` and `awaitProcessLock` to the existing host-side locking. Run the lock interplay case in both directions under one stale rule. Confirm that every live resource has a closing owner.
-- [ ] 7.5 Turn the write-side legacy files into adapters and connect `src/cli/store.ts` and `src/core/view/writer.ts`. Remove `noteOwnAppend` with its last caller. Verify compatibility signatures including both view-writer handle shapes and `options.now`. Exercise the remaining Decision 8 fault tests through real files, `node:fs` spies or context callbacks, never private engine imports. Run the two-way integration proof and the in-process product paths.
+- [x] 7.1 Recompute `<base>` as the merged Part 1 and repeat 0.3. Expose the complete Decision 2 surface. Run the surface tests and the type check against the full surface, including the negative type cases for read-only appends and legacy descriptors.
+- [x] 7.2 Apply `StoreContext` to creation, the writable open, layout, clock reservation, blob publication, both appends, spill, `appendedBeforeFailure(error)` after close, own-append evidence, seen recording and `readStreamRecords`. Cover empty partitions, invalid generated ids and unreadable clocks. Run promises 1, 3 and 4 and the rest of 2, 5 and 6, the isolation matrix and the failure boundaries, including the `node:fs` spy, `onShardAppended` and legacy `afterShard` stops.
+- [x] 7.3 Add `storeWriteAdmission()` to `src/core/store/appender.ts` and the admission census to `tests/core/architecture/write-site-census.test.ts`. Check mandatory direct-write enforcement and that a synthetic second definition or a foreign admission fails the census.
+- [x] 7.4 Bind `withLock`, `processLockHeld` and `awaitProcessLock` to the existing host-side locking. Run the lock interplay case in both directions under one stale rule. Confirm that every live resource has a closing owner.
+- [x] 7.5 Turn the write-side legacy files into adapters and connect `src/cli/store.ts` and `src/core/view/writer.ts`. Remove `noteOwnAppend` with its last caller. Verify compatibility signatures including both view-writer handle shapes and `options.now`. Exercise the remaining Decision 8 fault tests through real files, `node:fs` spies or context callbacks, never private engine imports. Run the two-way integration proof and the in-process product paths.
 
 ### 8. Conformance
 
-- [ ] 8.1 Write `mapping.md`, the replay, the property generators with thresholds and the seeded faults of Decision 6 under `faults/`. Show each clean run passes, each isolated patch fails its own assertion, a bad intermediate observation fails at its step and a generator missing its required situation fails its threshold. Confirm the original source tree is unchanged by these tests.
-- [ ] 8.2 Raise the invariants to `conformant` and `gated`, remove the T3 exception from the contract page and run `bun test tests/contract/store-door tests/verification/store-append --timeout 60000`.
+- [x] 8.1 Write `mapping.md`, the replay, the property generators with thresholds and the seeded faults of Decision 6 under `faults/`. Show each clean run passes, each isolated patch fails its own assertion, a bad intermediate observation fails at its step and a generator missing its required situation fails its threshold. Confirm the original source tree is unchanged by these tests.
+- [x] 8.2 Raise the invariants to `conformant` and `gated`, remove the T3 exception from the contract page and run `bun test tests/contract/store-door tests/verification/store-append --timeout 60000`.
 
 ### 9. Reconcile and accept Part 2
 

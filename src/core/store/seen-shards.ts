@@ -58,7 +58,7 @@ import { latestRetirements } from "./device-retirement.ts";
 import type { StoreRecord } from "./envelope.ts";
 import { readShard } from "./reader.ts";
 import { listShards } from "./shard-list.ts";
-import { readStoreId } from "./store-open.ts";
+import { readStoreId } from "./store-inspect.ts";
 import { deviceStateDirFor, partitionDir } from "./store-paths.ts";
 
 /** What part of a partition a listing covered. */

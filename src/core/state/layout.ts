@@ -19,7 +19,7 @@ import { join, resolve } from "node:path";
 import { noVaultRoot, processDirsEnv } from "../platform-dirs.ts";
 import { withoutSeenRecording } from "../store/seen-shards.ts";
 import { storeOnlyMode, type StoreOnlyMode, type StoreOnlyOptions } from "../store/store-only.ts";
-import { heldPartitions } from "../store/store-open.ts";
+import { heldPartitions } from "../store/store-inspect.ts";
 import {
   deviceStateDirFor,
   resolveConfiguredStoreRoot,
@@ -198,9 +198,16 @@ export function peekMachineStateLocation(
   vault: string | null,
   configPath?: string,
 ): MachineStateLocation {
-  return withoutSeenRecording(() =>
-    locationOf(stateLayout(vault, configPath, { persistSwitch: false })),
-  );
+  return locationOf(peekStateLayout(vault, configPath));
+}
+
+/**
+ * The layout decision of `vault` without settling it (see
+ * {@link peekMachineStateLocation}): for a caller that also needs to
+ * know what the settling lookup would move, without moving it.
+ */
+export function peekStateLayout(vault: string | null, configPath?: string): StateLayout {
+  return withoutSeenRecording(() => stateLayout(vault, configPath, { persistSwitch: false }));
 }
 
 /** Forget the store ids this process read. For tests that recreate stores. */

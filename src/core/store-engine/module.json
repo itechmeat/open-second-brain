@@ -7,6 +7,10 @@
     {
       "imports": "core/store/constants.ts",
       "until": "this file is claimed into this module"
+    },
+    {
+      "imports": "core/store/format-doc-text.ts",
+      "until": "this file is claimed into this module"
     }
   ]
 }

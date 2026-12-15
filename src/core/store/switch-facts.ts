@@ -21,8 +21,8 @@ import { returnedAfterRetirement } from "./device-retirement.ts";
 import { compareRecords, type StoreRecord } from "./envelope.ts";
 import { newestRecordOfEachDevice, type NewestRecords } from "./newest-records.ts";
 import { readStreamRecords } from "./read/stream-read.ts";
-import type { CutEntry } from "./state-digest.ts";
-import type { StoreHandle } from "./store-open.ts";
+import type { CutEntry } from "./digest-streams.ts";
+import type { StoreHandle } from "./store-handle.ts";
 
 export const MIGRATION_COHORT_KIND = "migration-cohort";
 export const DEVICE_SWITCHED_KIND = "device-switched";

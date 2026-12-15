@@ -41,7 +41,6 @@ import {
   parseHlc,
   receiveHlc,
   receiveRaises,
-  sendHlc,
   type Hlc,
 } from "./hlc.ts";
 import { withLocalLock } from "./local-lock.ts";
@@ -186,51 +185,6 @@ function update(
     if (persistClockEntry(path)) durableClocks.set(path, entry);
   }
   return next;
-}
-
-/**
- * Send rule, persisted: the stamp for one new local record. With a
- * `floor` (the newest stamp read from the store, `clock-floor.ts`)
- * the receive rule takes it in first, so the stamp orders after it.
- */
-export function tickClock(
-  deviceStateDir: string,
-  device: string,
-  now: WallClock = systemWallClock,
-  floor: Hlc | null = null,
-): Hlc {
-  return update(deviceStateDir, device, (local) => {
-    const wall = now();
-    return sendHlc(floor === null ? local : receiveHlc(local, floor, wall), wall);
-  });
-}
-
-/**
- * {@link tickClock} for `count` new local records at once: the stamps of
- * consecutive sends, in order, under one lock and with one persisted
- * write (the last stamp), so a batch append pays one clock write instead
- * of one per record. The persisted clock is never behind a stamp handed
- * out, as with one tick per record.
- */
-export function tickClockMany(
-  deviceStateDir: string,
-  device: string,
-  count: number,
-  now: WallClock = systemWallClock,
-  floor: Hlc | null = null,
-): Hlc[] {
-  const out: Hlc[] = [];
-  if (count <= 0) return out;
-  update(deviceStateDir, device, (local) => {
-    const wall = now();
-    let at = floor === null ? local : receiveHlc(local, floor, wall);
-    for (let i = 0; i < count; i += 1) {
-      at = sendHlc(at, wall);
-      out.push(at);
-    }
-    return at;
-  });
-  return out;
 }
 
 /**

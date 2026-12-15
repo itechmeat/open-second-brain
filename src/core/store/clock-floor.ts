@@ -4,7 +4,7 @@
  * Reading is receiving: every shard read raises the floor of its store to
  * the newest stamp it read (`reader.ts`), and the next stamp this process
  * issues for that store takes the receive rule over the floor first
- * (`clock-store.ts` `tickClock`, called by the appender). So a write that
+ * (`store-engine/clock.ts` reservation, called by the appender). So a write that
  * replaces, removes or raises a record the operation read orders after
  * that record in every fold, even when the record's device stamped it
  * ahead of this machine's wall clock.

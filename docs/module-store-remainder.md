@@ -39,7 +39,7 @@ The Note says what the remaining subject is, including the ambient inputs and ca
 | src/core/state/machine-state.ts | portable | * | core/store-engine | file-gone | Settles machine state locations with owner protection through the runtime; keeps a location cache |
 | src/core/state/state-moves.ts | portable | * | core/store-engine | file-gone | Adoption and seeding moves whose only production caller is machine-state.ts |
 | src/core/state/surfaces.ts | portable | * | core/store-engine | file-gone | Inventory of durable state surfaces inside a vault, measured on request |
-| src/core/store/appender.ts | compatibility | * | core/store-engine | file-gone | Legacy writer, its mandatory batch gate and the door error re-exports; keeps a module-level failure map until the write side consumes the door |
+| src/core/store/appender.ts | compatibility | * | core/store-engine | file-gone | Adapter over the door append; also the one production admission factory (storeWriteAdmission) and the door error re-exports |
 | src/core/store/blobs.ts | compatibility | * | core/store-engine | file-gone | Legacy blob read and publication; uses the process id in temporary names |
 | src/core/store/caller-reach.ts | domain | * | core/brain/policy | unit-declared:core/brain/policy | Ambient caller reach scope of the access verdict |
 | src/core/store/clock-floor.ts | compatibility | * | core/store-engine | file-gone | Legacy receive floor over the default resource object |
@@ -62,6 +62,7 @@ The Note says what the remaining subject is, including the ambient inputs and ca
 | src/core/store/device-retirement.ts | portable | lastRecords, returnedAfterRetirement, wroteAfter | core/store-engine | symbols-gone | Roster projections kept in the former adapter; device id predicate from host configuration |
 | src/core/store/device-roster.ts | portable | * | core/store-engine | file-gone | Roster functions over retirement records; reads the configured device |
 | src/core/store/device-state-scan.ts | portable | * | core/store-engine | file-gone | Foreign device entries of the device-local state directory; reads the configured device |
+| src/core/store/digest-streams.ts | portable | * | core/store-engine | file-gone | Stream refs of a partition and the digest cut entry type; ledger names read from the partition folder |
 | src/core/store/dual-write-records.ts | domain | DUAL_WRITE_LEDGERS, auditRowRecord, ledgerRowRecord, logEventRecord | core/audit | symbols-gone | Log, audit and ledger row builders |
 | src/core/store/dual-write-records.ts | domain | RowPartition, isPrivateFrontmatter, isPrivatePageFile, isPrivatePreference | core/brain/policy | symbols-gone | Row placement and private content decisions |
 | src/core/store/dual-write-records.ts | domain | truthClaimRowRecord | core/claims | symbols-gone | Truth claim row builder |
@@ -103,7 +104,7 @@ The Note says what the remaining subject is, including the ambient inputs and ca
 | src/core/store/newest-records.ts | portable | * | core/store-engine | file-gone | Newest record of each device in the held partitions |
 | src/core/store/operation-privacy.ts | domain | * | core/brain/policy | unit-declared:core/brain/policy | Operation privacy of a write |
 | src/core/store/operation-scope.ts | domain | * | core/brain/policy | unit-declared:core/brain/policy | Ambient operation privacy scope |
-| src/core/store/own-appends.ts | compatibility | * | core/store-engine | file-gone | Legacy own-append evidence over the default resource object |
+| src/core/store/own-appends.ts | compatibility | * | core/store-engine | file-gone | Legacy own-append evidence over the default resource object; the engine records its own appends |
 | src/core/store/partition-leave.ts | domain | BOARD_HTML_LOCK_MARK, BoardDeparture, BoardIndexHome, boardHtmlLockTarget, clearStaleBoardLockMark, purgeLostBoardHtml, removeBoardHtml, takeBoardHtmlLock | core/board | symbols-gone | Board page cleanup a partition leave runs |
 | src/core/store/partition-leave.ts | portable | LeavePartitionResult, PartitionDepartureMissingError, PartitionLeaveRefusal, leavePartition | core/store-engine | symbols-gone | Partition leave with its supplied cleanup operations |
 | src/core/store/partition-view.ts | portable | * | core/store-engine | file-gone | Record by record view of one held partition for the store checks |
@@ -146,11 +147,13 @@ The Note says what the remaining subject is, including the ambient inputs and ca
 | src/core/store/state-digest-check.ts | domain | * | core/brain/doctor | unit-declared:core/brain/doctor | State digest check run by its registered pass |
 | src/core/store/state-digest-compare.ts | portable | * | core/store-engine | file-gone | Generic comparison of published digests |
 | src/core/store/state-digest.ts | portable | * | core/store-engine | file-gone | Generic cuts and digest publication; topics supply their contribution |
+| src/core/store/store-handle.ts | compatibility | * | core/store-engine | file-gone | The legacy descriptor type of an opened store |
 | src/core/store/store-identity.ts | compatibility | * | core/store-engine | file-gone | Identity binding used at store-write.ts; caches bindings |
-| src/core/store/store-init.ts | compatibility | * | core/store-engine | file-gone | Legacy store creation and the door error re-export |
+| src/core/store/store-init.ts | compatibility | * | core/store-engine | file-gone | Adapter over the door init, keeping the legacy refusal order; the door error re-export |
+| src/core/store/store-inspect.ts | compatibility | * | core/store-engine | file-gone | Identity and held-partition reads and the legacy inspection wrapper, apart from the writable open |
 | src/core/store/store-location.ts | portable | * | core/store-engine | file-gone | Storage facts of where the store lives; reads configuration and the environment |
 | src/core/store/store-only.ts | portable | * | core/store-engine | file-gone | Switch facts and the store-only decision; reads configuration and caches answers |
-| src/core/store/store-open.ts | compatibility | * | core/store-engine | file-gone | Legacy open and inspection and the door error re-exports; reads the configured device |
+| src/core/store/store-open.ts | compatibility | * | core/store-engine | file-gone | Adapter over the door writable open and inspection; the door error re-exports |
 | src/core/store/store-paths.ts | domain | BOARD_HTML_LOCK_REL, BOARD_HTML_REL, BOARD_HTML_STAGE_REL, BOARD_HTML_STAMP_REL | core/board | symbols-gone | Board page paths in the device-local state |
 | src/core/store/store-paths.ts | host | resolveConfiguredStoreRoot | core/machine | symbols-gone | Store root from configuration, the environment and the home directory |
 | src/core/store/store-paths.ts | compatibility | LEDGER_NAME_RE, ResolvedStoreRoot, SHARD_MONTH_RE, StoreRootInsideVaultError, StoreRootOrigin, StoreRootPlacement, StoreRootSource, StreamRef, blobPath, blobStamp, defaultStoreRoot, deviceStateDirFor, dualWriteStatusPath, externalStoreState, isPathInside, isPathInsideResolved, isVaultStoreRoot, nativeStorePath, partitionDir, pendingBlobStampLines, reservedFolderLeadsIntoVault, resolveStoreRoot, shardLockTarget, shardMonth, shardPath, shardRelPath, storeRootForbiddenInVault, storesStateDir, vaultStoreRoot | core/store-engine | symbols-gone | Legacy layout and root resolution from an explicit source; the working-directory resolution of legacy paths for the adapters |

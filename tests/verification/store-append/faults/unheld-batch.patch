@@ -1,0 +1,31 @@
+--- a/src/core/store-engine/append.ts
++++ b/src/core/store-engine/append.ts
+@@ -384,14 +384,6 @@
+   const state = w.state;
+   let target = settleTarget(w);
+   admit(w, target, inputs);
+-  for (const input of inputs) {
+-    if (!isPartition(input.partition) || !target.held.has(input.partition)) {
+-      throw new PartitionUnavailableError(input.partition, target.root);
+-    }
+-  }
+-  for (const partition of new Set(inputs.map((input) => input.partition))) {
+-    assertTargetIdentity(w, target, partition);
+-  }
+   let stamps = reserveStamps(
+     w.resources,
+     state.lock!,
+@@ -505,5 +497,13 @@
+     if (done > 0) throw withSnapshot(err, results);
+     throw err;
+   }
++  for (const input of inputs) {
++    if (!isPartition(input.partition) || !target.held.has(input.partition)) {
++      throw new PartitionUnavailableError(input.partition, target.root);
++    }
++  }
++  for (const partition of new Set(inputs.map((input) => input.partition))) {
++    assertTargetIdentity(w, target, partition);
++  }
+   return results as AppendResult[];
+ }

@@ -17,13 +17,24 @@ import {
 } from "node:fs";
 import { join, resolve } from "node:path";
 
+import { dirname } from "node:path";
+
 import { buildRecord, canonicalBodyText } from "../../../src/core/store/envelope.ts";
+import { withLocalLock } from "../../../src/core/store/local-lock.ts";
+import { processLockHeld } from "../../../src/core/store/process-lock.ts";
+import { waitForRelocation } from "../../../src/core/store/relocation-marker.ts";
+import { newUlid } from "../../../src/core/store/ulid.ts";
 import {
   createStoreResources,
+  initStore,
+  type InitStoreOptions,
+  type InitStoreResult,
   type PrefixTrustMode,
   type ReadOnlyStoreContext,
+  type StoreContext,
   type StorePartition,
   type StoreResources,
+  type WriteAdmission,
 } from "../../../src/core/store-engine/index.ts";
 
 /** Two store ids and a third for a decoy. */
@@ -152,6 +163,66 @@ export type MakeTemp = (prefix: string) => string;
 export function place(mkTemp: MakeTemp, prefix: string): Place {
   const base = mkTemp(prefix);
   return { root: join(base, "store"), storesStateDir: join(base, "state", "stores") };
+}
+
+/** An admission that refuses nothing (a contract test's own door caller). */
+export const allowAll: WriteAdmission = { assertWriteAllowed: () => true };
+
+/** What a writable context of a test needs beyond its place. */
+export interface WriteOptions {
+  readonly resources?: StoreResources;
+  readonly now?: () => number;
+  readonly device?: string;
+  readonly prefixTrust?: PrefixTrustMode;
+  readonly recordSeen?: boolean;
+  readonly admission?: WriteAdmission;
+  readonly onShardAppended?: (rel: string) => void;
+  readonly onGcHint?: () => void;
+}
+
+/**
+ * A writable context for `where`: the host-side locking of the legacy
+ * modules bound as the production composition binds it, a fresh ULID per
+ * record from the legacy generator, and an admission that allows unless
+ * the caller gave one.
+ */
+export function writeContext(where: Place, options: WriteOptions = {}): StoreContext {
+  return {
+    root: where.root,
+    storesStateDir: where.storesStateDir,
+    resources: options.resources ?? createStoreResources(),
+    now: options.now ?? (() => 1_700_000_000_000),
+    prefixTrust: options.prefixTrust ?? "off",
+    ...(options.recordSeen !== undefined ? { recordSeen: options.recordSeen } : {}),
+    ...(options.onGcHint !== undefined ? { onGcHint: options.onGcHint } : {}),
+    device: options.device ?? "dev-a",
+    withLock: (target, fn, budgetMs) => withLocalLock(target, fn, budgetMs),
+    processLockHeld: (target) => processLockHeld(target),
+    awaitProcessLock: (target) => waitForRelocation(dirname(target)),
+    processId: process.pid,
+    ...(options.admission ?? allowAll),
+    nextRecordId: (physicalMs) => newUlid(physicalMs),
+    ...(options.onShardAppended !== undefined ? { onShardAppended: options.onShardAppended } : {}),
+  };
+}
+
+/** Initialise the store at `where` through the door, with a counting id source. */
+export function initDoor(
+  where: Place,
+  options: { readonly partitions?: InitStoreOptions["partitions"]; readonly storeId?: string } = {},
+  ids: { calls: number } = { calls: 0 },
+): InitStoreResult {
+  return initStore(
+    { root: where.root, storesStateDir: where.storesStateDir },
+    {
+      ...(options.partitions !== undefined ? { partitions: options.partitions } : {}),
+      ...(options.storeId !== undefined ? { storeId: options.storeId } : {}),
+      newStoreId: () => {
+        ids.calls += 1;
+        return newUlid();
+      },
+    },
+  );
 }
 
 /** A read-only context for `where`, with a fixed clock. */

@@ -27,8 +27,8 @@
  *  5. **The permission table** (D29 I7). The batch is folded after this
  *     device's records with `foldBoard`, the same fold that judges it
  *     again on every read, each record stamped with the time the appender
- *     will give it (this device's persisted clock as `tickClockMany` steps
- *     it, read without advancing it; lead ruling on the report of WP8): a
+ *     will give it (this device's persisted clock as the
+ *     appender's reservation steps it, read without advancing it; lead ruling on the report of WP8): a
  *     record the fold would refuse is refused with
  *     the fold's reason (`needs-relay`, `open-children`, `parent-closed`,
  *     `unknown-target`, ...). A `discovered_from` card or a topic the
@@ -278,7 +278,7 @@ const isRefused = (value: RecordBody | BoardWriteRefused): value is BoardWriteRe
  * without advancing the clock (lead ruling on the report of WP8): this
  * device's persisted clock, raised by what this process read from the
  * store, then one send per record at the wall clock, exactly as
- * `tickClockMany` steps it, with no bump of its own (lead ruling 2 on the
+ * the appender's reservation steps it, with no bump of its own (lead ruling 2 on the
  * review of the WP8 fixes): where the appender stamps behind the newest
  * record (a record more than the drift bound ahead of the wall clock),
  * the fold orders the batch there and the judge sees that order. So a rule

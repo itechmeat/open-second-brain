@@ -18,6 +18,7 @@
  * The work lives in `core/view/`; this file parses flags and renders.
  */
 
+import { VaultFrozenError } from "../core/brain/freeze-marker.ts";
 import {
   ConfigReadError,
   resolveAgentName,
@@ -100,7 +101,10 @@ function isViewFailure(err: Error): boolean {
     err instanceof StoreRootInsideVaultError ||
     err instanceof ConfigReadError ||
     err instanceof ViewTargetError ||
-    err instanceof PartitionUnavailableError
+    err instanceof PartitionUnavailableError ||
+    // A frozen machine refuses a page's human edit; the edit stays on the
+    // page for the first pass after the freeze lifts.
+    err instanceof VaultFrozenError
   );
 }
 

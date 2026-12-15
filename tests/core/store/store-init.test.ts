@@ -5,6 +5,7 @@
  * store, a partial one, and partitions of two stores.
  */
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
+import * as fs from "node:fs";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -18,6 +19,7 @@ import {
 import * as blobs from "../../../src/core/store/blobs.ts";
 import { shippedFormatDoc } from "../../../src/core/store/format-doc.ts";
 import { initStore, StoreInitRefusal } from "../../../src/core/store/store-init.ts";
+import * as ulid from "../../../src/core/store/ulid.ts";
 import { inspectStore } from "../../../src/core/store/store-open.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
@@ -89,6 +91,21 @@ describe("store init", () => {
     expect(second.storeId).toBe(first.storeId);
     expect(second.created).toEqual(["private"]);
     expect(identity("private")).toEqual({ store_id: first.storeId, format: STORE_FORMAT_VERSION });
+  });
+
+  test("completing a held store draws no new id", () => {
+    const first = initStore({ root, partitions: ["shared"] });
+    const draw = spyOn(ulid, "newUlid").mockImplementation(() => {
+      throw new Error("no id may be drawn for a completion");
+    });
+    try {
+      const second = initStore({ root, partitions: ["private"] });
+      expect(second.status).toBe("completed");
+      expect(second.storeId).toBe(first.storeId);
+      expect(draw).not.toHaveBeenCalled();
+    } finally {
+      draw.mockRestore();
+    }
   });
 
   test("a shared-only store gains private later with the same id", () => {
@@ -290,12 +307,21 @@ describe("o2b store init", () => {
 describe("an init that loses the race to one that stopped half way", () => {
   test("an identity file that never gets its id is refused as corrupt, with the way out", () => {
     // The winner created the name with an exclusive create (no hard links
-    // on its filesystem) and stopped before writing the id into it.
-    const lost = spyOn(blobs, "createFileOnce").mockImplementation((path: string) => {
-      mkdirSync(join(path, ".."), { recursive: true });
-      writeFileSync(path, "");
-      return false;
-    });
+    // on its filesystem) and stopped before writing the id into it. The
+    // race is staged at the link that publishes the identity file: an
+    // empty file appears at the name as our create tries to link onto it.
+    const realLink = fs.linkSync;
+    const lost = spyOn(fs, "linkSync").mockImplementation(((
+      src: fs.PathLike,
+      dst: fs.PathLike,
+      ...rest: unknown[]
+    ) => {
+      if (typeof dst === "string" && dst.endsWith(STORE_IDENTITY_FILE)) {
+        mkdirSync(join(dst, ".."), { recursive: true });
+        writeFileSync(dst, "");
+      }
+      return (realLink as (...args: unknown[]) => unknown)(src, dst, ...rest);
+    }) as typeof fs.linkSync);
     try {
       const err = refusal(() => initStore({ root }));
       expect(err.reason).toBe("corrupt");

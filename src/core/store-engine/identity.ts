@@ -7,12 +7,13 @@
  * directory, never from the process.
  */
 
-import { existsSync, readFileSync, statSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 
 import { STORE_IDENTITY_FILE, STORE_PARTITIONS } from "../store/constants.ts";
 import { LinkedVaultStoreFolderError, StoreIdentityError, StoreOpenError } from "./errors.ts";
 import { isUlid } from "./ids.ts";
+import { publishText } from "./atomic.ts";
 import { heldMarkerPath, partitionDir, type StorePartition } from "./layout.ts";
 import { firstLinkedFolder, vaultStoreFolders } from "./safe-fs.ts";
 
@@ -25,16 +26,18 @@ export function readStoreId(dir: string): string | null {
     if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
     throw err;
   }
-  let parsed: { store_id?: unknown };
+  let parsed: unknown;
   try {
-    parsed = JSON.parse(text) as { store_id?: unknown };
+    parsed = JSON.parse(text);
   } catch {
     throw new StoreIdentityError(`${join(dir, STORE_IDENTITY_FILE)} is not valid JSON`);
   }
-  if (!isUlid(parsed.store_id)) {
+  // Valid JSON that is no object (`null`, a number) carries no store id either.
+  const id = typeof parsed === "object" && parsed !== null ? Reflect.get(parsed, "store_id") : null;
+  if (!isUlid(id)) {
     throw new StoreIdentityError(`${join(dir, STORE_IDENTITY_FILE)} carries no valid store_id`);
   }
-  return parsed.store_id;
+  return id;
 }
 
 /**
@@ -75,6 +78,29 @@ export function heldPartitions(root: string): {
   }
   const first = ids.values().next();
   return { held: new Set(ids.keys()), storeId: first.done === true ? null : first.value };
+}
+
+/**
+ * Record that this machine holds `partitions` of the store at `root`, in
+ * the explicit stores state directory. Never throws: the markers only
+ * make a lost identity file fail closed, and the next open records again.
+ */
+export function recordHeldPartitions(
+  storesStateDir: string,
+  root: string,
+  partitions: Iterable<StorePartition>,
+): void {
+  const resolved = resolve(root);
+  for (const partition of partitions) {
+    const marker = heldMarkerPath(storesStateDir, resolved, partition);
+    if (existsSync(marker)) continue;
+    try {
+      mkdirSync(dirname(marker), { recursive: true });
+      publishText(marker, `${resolved}\n`);
+    } catch {
+      // The next open records again.
+    }
+  }
 }
 
 /**

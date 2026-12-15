@@ -270,7 +270,6 @@ const EXCEPTIONS: ReadonlyArray<ExceptionRecord> = [
   storage("src/core/store/device-roster.ts", CONFIG, "engine-adopted"),
   storage("src/core/store/device-state-scan.ts", CONFIG, "engine-adopted"),
   storage("src/core/store/dual-write.ts", CONFIG, "engine-adopted"),
-  storage("src/core/store/envelope.ts", CONFIG, "engine-adopted"),
   storage("src/core/store/fresh-switch.ts", CONFIG, "engine-adopted"),
   storage("src/core/store/held-ledger.ts", PLATFORM_DIRS, "engine-adopted"),
   storage("src/core/store/lane-fold-cache.ts", PLATFORM_DIRS, "engine-adopted"),

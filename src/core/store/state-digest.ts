@@ -23,7 +23,6 @@
  * hashes; `state-digest-compare.ts` reports when they do not.
  */
 
-import { readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { canonicalJson, sha256Hex } from "../integrity/digest.ts";
@@ -33,7 +32,6 @@ import { appendRecord, type AppendResult } from "./appender.ts";
 import { observeClock, type WallClock } from "./clock-store.ts";
 import {
   DAY_MS,
-  LEDGER_STREAM,
   PINNED_CLEAR_KIND,
   PINNED_SET_KIND,
   PREFERENCE_EVIDENCE_KIND,
@@ -43,7 +41,6 @@ import {
   SETTING_SET_KIND,
   SETTING_UNSET_KIND,
   STATE_DIGEST_KIND,
-  STORE_STREAMS,
   type StateDigestFold,
   type StorePartition,
   type StoreStream,
@@ -62,8 +59,11 @@ import {
 } from "./reader.ts";
 import { SEEN_SHARD_MISSING_REASON, trackSeenShards } from "./seen-shards.ts";
 import { listShards } from "./shard-list.ts";
-import type { StoreHandle } from "./store-open.ts";
-import { LEDGER_NAME_RE, partitionDir, type StreamRef } from "./store-paths.ts";
+import type { StoreHandle } from "./store-handle.ts";
+import { streamRefs, type CutEntry } from "./digest-streams.ts";
+
+export { streamRefs, type CutEntry } from "./digest-streams.ts";
+import { partitionDir, type StreamRef } from "./store-paths.ts";
 
 /** The stream digests are published in, and which every cut leaves out. */
 export const DIGEST_STREAM: StoreStream = "digests";
@@ -119,13 +119,6 @@ export interface ReadPartitionOptions {
   readonly reuse?: (shard: { readonly rel: string; readonly path: string }) => boolean;
 }
 
-export interface CutEntry {
-  readonly shard: string;
-  readonly count: number;
-  readonly last: string;
-  readonly pending: number;
-}
-
 /** Fold name to sha256. */
 export type FoldHashes = { readonly [F in StateDigestFold]: string };
 
@@ -179,31 +172,6 @@ export interface DigestBody {
   readonly cut: ReadonlyArray<CutEntry>;
   readonly cut_hash: string;
   readonly folds: ParsedFoldHashes;
-}
-
-function ledgerNames(partitionRoot: string): string[] {
-  try {
-    return readdirSync(join(partitionRoot, LEDGER_STREAM), { withFileTypes: true })
-      .filter((entry) => entry.isDirectory() && LEDGER_NAME_RE.test(entry.name))
-      .map((entry) => entry.name)
-      .toSorted();
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "ENOENT") return [];
-    throw err;
-  }
-}
-
-/** Every stream of a partition, one ref per ledger for `ledgers`, in stream order. */
-export function streamRefs(partitionRoot: string): Array<StreamRef & { stream: StoreStream }> {
-  const refs: Array<StreamRef & { stream: StoreStream }> = [];
-  for (const stream of STORE_STREAMS) {
-    if (stream === LEDGER_STREAM) {
-      for (const ledger of ledgerNames(partitionRoot)) refs.push({ stream, ledger });
-    } else {
-      refs.push({ stream });
-    }
-  }
-  return refs;
 }
 
 /**

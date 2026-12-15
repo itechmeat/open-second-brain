@@ -1,0 +1,11 @@
+--- a/src/core/store-engine/append.ts
++++ b/src/core/store-engine/append.ts
+@@ -145,6 +145,8 @@
+ 
+ /** The newest floor `resources` holds for this store at either root of a redirect. */
+ function combinedFloor(w: WritableState, target: WriteTarget): Hlc | null {
++  void target;
++  return null;
+   const { state, resources } = w;
+   const roots = new Set([state.root, state.openedRoot, target.root]);
+   let floor: Hlc | null = null;

@@ -17,27 +17,27 @@ drift allowance in the units of `decisions.md`, "Units".
 
 ## Statuses
 
-Every row is **modelled**: its invariant passes on the ordinary model,
-its controls and its witnesses fail at the same bound, and its kept
-witness trace re-derives from the manifest (`traces/manifest.json`,
-`tests/verification/store-append/traces-derive-*.test.ts`). The steps
-that raise a row to **conformant** and then **gated** belong to the
-second part of the change `store-door` and are not here yet: the mapping
-of every action to calls of the door (`mapping.md`), the replay of the
-kept traces against the door after every step, the generated property
-with its counted situations, and the seeded fault under `faults/` that
-makes the property's own check report the row's named wrong result. No
-row is called conformant before those exist.
+Every row is **conformant** and **gated**. Each invariant passes on the
+ordinary model, its controls and its witnesses fail at the same bound,
+and its kept witness trace re-derives from the manifest
+(`traces/manifest.json`, `tests/verification/store-append/traces-derive-*.test.ts`).
+The second part of the change `store-door` added the door evidence:
+`mapping.md` maps every action to calls of the door, `replay.test.ts`
+replays the kept traces against the door after every step,
+`properties.test.ts` states each property as a generated property with
+counted situations, and `faults/` seeds the fault that makes the
+property's own check report the row's named wrong result
+(`seeded-faults.test.ts`, run against the checkout door as control).
 
 ## The rows
 
 | Definition | Sentence | Sources | Status | Control rule | Witness | Seeded fault (second part) |
 | --- | --- | --- | --- | --- | --- | --- |
-| `unheldBatch` | A batch refused because it names a partition the device does not hold publishes no shard line and no blob for any of its inputs. | S1, S2, S8 | modelled | `LATE_CHECK` | `unheldBatchUnreached` | the partition check delayed until after the first publication |
-| `restartStamps` | Every stamp a device acknowledges after a restart orders after every stamp it acknowledged before. | S4, S7 | modelled | `FORGET_CLOCK` | `restartStampsUnreached` | the durable reservation forgotten on recovery |
-| `concurrentStamps` | Under the clock-lock assumption, two acknowledged occurrences of one run of a device never carry the same stamp, even with equal payloads. | S1, S4, S8, S9 | modelled | `EARLY_READ`; out of the assumption `STALE_CLOCK` | `concurrentStampsUnreached`, `shardTakeoverUnreached` | the clock read moved before the lock is acquired |
-| `replyOrder` | A reply orders after every peer stamp its writer read before reserving that the receive rule admits at the reservation's wall clock. | S4, S8 | modelled | `DROP_FLOOR` | `replyOrderUnreached` | the received floor dropped from the reservation |
-| `pendingBody` | A read hands on a line whose body is a blob reference as a complete body only when the blob is there. | S2, S3, S5, S8 | modelled | `PENDING_COMPLETE` | `pendingBodyUnreached` | a pending reference treated as a complete body |
+| `unheldBatch` | A batch refused because it names a partition the device does not hold publishes no shard line and no blob for any of its inputs. | S1, S2, S8 | conformant, gated | `LATE_CHECK` | `unheldBatchUnreached` | the partition check delayed until after the first publication |
+| `restartStamps` | Every stamp a device acknowledges after a restart orders after every stamp it acknowledged before. | S4, S7 | conformant, gated | `FORGET_CLOCK` | `restartStampsUnreached` | the durable reservation forgotten on recovery |
+| `concurrentStamps` | Under the clock-lock assumption, two acknowledged occurrences of one run of a device never carry the same stamp, even with equal payloads. | S1, S4, S8, S9 | conformant, gated | `EARLY_READ`; out of the assumption `STALE_CLOCK` | `concurrentStampsUnreached`, `shardTakeoverUnreached` | the clock read moved before the lock is acquired |
+| `replyOrder` | A reply orders after every peer stamp its writer read before reserving that the receive rule admits at the reservation's wall clock. | S4, S8 | conformant, gated | `DROP_FLOOR` | `replyOrderUnreached` | the received floor dropped from the reservation |
+| `pendingBody` | A read hands on a line whose body is a blob reference as a complete body only when the blob is there. | S2, S3, S5, S8 | conformant, gated | `PENDING_COMPLETE` | `pendingBodyUnreached` | a pending reference treated as a complete body |
 
 The check ids are the definitions above with their suffixes:
 `unheldBatch`, `unheldBatch-control`, `unheldBatch-witness`;
@@ -47,6 +47,31 @@ The check ids are the definitions above with their suffixes:
 `concurrentStamps-takeover`; `replyOrder`, `replyOrder-control`,
 `replyOrder-witness`; `pendingBody`, `pendingBody-control`,
 `pendingBody-witness`.
+
+The door evidence keys, one set per row: the replayed trace
+(`replay.test.ts`), the generated property with its situation counters
+(`properties.test.ts`), the contract case (`writes.test.ts` or
+`stream.test.ts`), and the seeded fault (`faults/<row>.patch` through
+`seeded-faults.test.ts`).
+
+- `unheldBatch`: `unheldBatch-witness` replay (ends at the refusal probe),
+  the unheld property, "an unheld last input leaks no line, no blob and
+  no clock advance", `faults/unheld-batch.patch` →
+  `unheld-input-written`.
+- `restartStamps`: `restartStamps-witness` replay, the restart property,
+  "a send after reopen orders strictly after the acknowledged sends
+  before it", `faults/restart-stamps.patch` →
+  `stamp-not-advanced-after-restart`.
+- `concurrentStamps`: `concurrentStamps-witness` and
+  `concurrentStamps-takeover` replays, the competing-writers property,
+  "two writers of one device at a fixed wall never share a stamp",
+  `faults/concurrent-stamps.patch` → `duplicate-stamp`.
+- `replyOrder`: `replyOrder-witness` replay, the drift property,
+  "a reply at the drift boundary orders after the peer",
+  `faults/reply-order.patch` → `reply-not-after-peer`.
+- `pendingBody`: `pendingBody-witness` replay, the pending property,
+  "a line whose blob has not arrived is left out and named",
+  `faults/pending-body.patch` → `pending-treated-complete`.
 
 ## Pairs worked by hand
 

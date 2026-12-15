@@ -5,6 +5,7 @@
  * and remedy; an unswitched machine keeps the phase 1 behaviour.
  */
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import * as fs from "node:fs";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, sep } from "node:path";
 
@@ -13,7 +14,6 @@ import { readDualWriteStatus } from "../../../src/core/store/dual-write.ts";
 import { ledgerRowRecord } from "../../../src/core/store/dual-write-records.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { withOperationPrivacy } from "../../../src/core/store/operation-scope.ts";
-import * as reader from "../../../src/core/store/reader.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
 import {
   DEVICE_SWITCHED_KIND,
@@ -126,22 +126,23 @@ describe("the store-only predicate", () => {
       }
     }
     switchDevice(env.storeRoot, "dev-b");
+    // The settings read goes through the engine stream now; the seam that
+    // proves which shards were opened is the filesystem open itself.
     const read: string[] = [];
-    const readShard = reader.readShard;
-    const scanShard = reader.scanShard;
-    const spy = spyOn(reader, "readShard").mockImplementation((path, options) => {
-      read.push(path);
-      return readShard(path, options);
-    });
-    const scanSpy = spyOn(reader, "scanShard").mockImplementation((path, options, onRecord) => {
-      read.push(path);
-      return scanShard(path, options, onRecord);
-    });
+    const realOpen = fs.openSync;
+    const spy = spyOn(fs, "openSync").mockImplementation(((
+      path: fs.PathLike,
+      ...rest: unknown[]
+    ) => {
+      if (typeof path === "string" && path.endsWith(".jsonl") && path.startsWith(env!.storeRoot)) {
+        read.push(path);
+      }
+      return (realOpen as (...args: unknown[]) => number)(path, ...rest);
+    }) as typeof fs.openSync);
     try {
       expect(isStoreOnly({ vault: env.vault })).toBe(false);
     } finally {
       spy.mockRestore();
-      scanSpy.mockRestore();
     }
     expect(read.length).toBeGreaterThan(0);
     expect(read.filter((path) => !path.split(sep).includes("settings"))).toEqual([]);

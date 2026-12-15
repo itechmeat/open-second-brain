@@ -68,9 +68,11 @@ import {
   MIGRATION_LOCAL_DIR,
   MIGRATION_STATE_DIR,
   migrationLocalRoot,
+  peekStateLayout,
   stateLayout,
   vaultKey,
   type MachineStateLocation,
+  type StateLayout,
 } from "./layout.ts";
 import { ADOPT_CONFLICTS_DIR, adoptFolder, filesBelow, seedFolderOnce } from "./state-moves.ts";
 
@@ -101,8 +103,21 @@ const SEEDED_MARKER_DIR = join(DERIVED_STORE_DIR, "seeded-from-vault");
  * the root records the copy, so a file deleted later is not brought back.
  */
 function seedFromVaultOnce(vault: string, root: string): void {
-  const marker = join(root, SEEDED_MARKER_DIR, `${vaultKey(vault)}.json`);
-  seedFolderOnce(join(vault, DERIVED_STORE_DIR), join(root, DERIVED_STORE_DIR), marker);
+  seedFolderOnce(
+    join(vault, DERIVED_STORE_DIR),
+    join(root, DERIVED_STORE_DIR),
+    seedMarker(vault, root),
+  );
+}
+
+/** The marker of the seed of `vault` into `root`. */
+function seedMarker(vault: string, root: string): string {
+  return join(root, SEEDED_MARKER_DIR, `${vaultKey(vault)}.json`);
+}
+
+/** The folder of the migration's backup-class copies beside the local root `local`. */
+function backupFilesOf(local: string): string {
+  return join(dirname(local), MIGRATION_BACKUP_DIR, MIGRATION_BACKUP_FILES_DIR);
 }
 
 /** Local roots whose backup restore this process has already settled. */
@@ -121,7 +136,7 @@ function restoreBackupOnce(local: string): void {
     RESTORED.add(local);
     return;
   }
-  const files = join(migration, MIGRATION_BACKUP_DIR, MIGRATION_BACKUP_FILES_DIR);
+  const files = backupFilesOf(local);
   if (!existsSync(files)) {
     RESTORED.add(local);
     return;
@@ -155,27 +170,144 @@ export function machineStateLocation(
   configPath?: string,
 ): MachineStateLocation {
   const layout = stateLayout(vault, configPath);
+  for (const step of settleSteps(layout)) {
+    if (step.kind === "adopt") adoptOnce(step.from, step.to);
+    else if (step.kind === "seed") seedFromVaultOnce(step.vault, step.root);
+    else restoreBackupOnce(step.local);
+  }
+  return locationOf(layout);
+}
+
+/** One move of the settling lookup, in the order it makes them. */
+type SettleStep =
+  | { readonly kind: "adopt"; readonly from: string; readonly to: string }
+  | { readonly kind: "seed"; readonly vault: string; readonly root: string }
+  | { readonly kind: "restore"; readonly local: string };
+
+/**
+ * The moves that settle `layout`, in order: the one list both the
+ * settling lookup ({@link machineStateLocation}) and the read-only
+ * {@link pendingStateSources} follow, so what a reader sees as pending
+ * is exactly what the settling lookup would move. `allStoresLocal` is the
+ * device-local state kept in the folder of all stores, adopted into a
+ * store's own state once that store exists.
+ */
+function settleSteps(
+  layout: StateLayout,
+  allStoresLocal: string = migrationLocalRoot(null),
+): SettleStep[] {
+  const steps: SettleStep[] = [];
   if (layout.kind === "fresh") {
     const { root, storeId, vault: bare } = layout;
-    if (storeId !== null) adoptOnce(join(deviceStateDir(null), freshVaultRel(bare)), root);
-    seedFromVaultOnce(bare, root);
+    if (storeId !== null) {
+      steps.push({
+        kind: "adopt",
+        from: join(deviceStateDir(null), freshVaultRel(bare)),
+        to: root,
+      });
+    }
+    steps.push({ kind: "seed", vault: bare, root });
   } else if (layout.kind === "local") {
     const { root, storeId } = layout;
     // State kept in the folder of all stores before this store existed.
-    if (storeId !== null) adoptOnce(migrationLocalRoot(null), root);
+    if (storeId !== null) steps.push({ kind: "adopt", from: allStoresLocal, to: root });
     if (layout.vault !== null) {
       const switched = layout.vault;
       // A vault that was fresh before this machine was switched.
-      adoptOnce(join(deviceStateDir(null), freshVaultRel(switched)), root);
-      if (storeId !== null) adoptOnce(join(deviceStateDir(storeId), freshVaultRel(switched)), root);
+      steps.push({
+        kind: "adopt",
+        from: join(deviceStateDir(null), freshVaultRel(switched)),
+        to: root,
+      });
+      if (storeId !== null) {
+        steps.push({
+          kind: "adopt",
+          from: join(deviceStateDir(storeId), freshVaultRel(switched)),
+          to: root,
+        });
+      }
       // A switched vault with no legacy tree: the migration copied nothing.
       if (!pathPresent(switched, join(switched, BRAIN_ROOT_REL))) {
-        seedFromVaultOnce(switched, root);
+        steps.push({ kind: "seed", vault: switched, root });
       }
     }
-    restoreBackupOnce(root);
+    steps.push({ kind: "restore", local: root });
   }
-  return locationOf(layout);
+  return steps;
+}
+
+/** A folder the settling lookup would move files from: what is below `from` lands below `to`. */
+export interface PendingStateSource {
+  readonly from: string;
+  readonly to: string;
+}
+
+/**
+ * Where the machine state of `vault` lives, without settling it, and the
+ * folders the settling lookup would still move files from into that
+ * location right now: a pending adoption, a seed not yet made, a backup
+ * restore not yet done. Nothing is moved, created or recorded. For a
+ * check that must see what settling would bring in (a freeze marker
+ * still only in a pending copy) from a place where no file may move.
+ */
+export function pendingStateSources(
+  vault: string | null,
+  configPath?: string,
+): {
+  readonly location: MachineStateLocation;
+  readonly sources: ReadonlyArray<PendingStateSource>;
+} {
+  return pendingSourcesOf(peekStateLayout(vault, configPath), migrationLocalRoot(null));
+}
+
+/**
+ * {@link pendingStateSources} of the device-local state of the store whose
+ * device state directory is `storeStateDir`, with no vault and no lookup
+ * of the configured store: for a check bound to the store an append
+ * writes, whichever store the configuration names. The folder of all
+ * stores is the parent of `storeStateDir`.
+ */
+export function pendingStoreStateSources(
+  storeStateDir: string,
+  storeId: string,
+): {
+  readonly location: MachineStateLocation;
+  readonly sources: ReadonlyArray<PendingStateSource>;
+} {
+  const local = (base: string): string => join(base, MIGRATION_STATE_DIR, MIGRATION_LOCAL_DIR);
+  return pendingSourcesOf(
+    { kind: "local", root: local(storeStateDir), storeId, vault: null },
+    local(dirname(storeStateDir)),
+  );
+}
+
+/** The pending sources of `layout` (see {@link pendingStateSources}). */
+function pendingSourcesOf(
+  layout: StateLayout,
+  allStoresLocal: string,
+): {
+  readonly location: MachineStateLocation;
+  readonly sources: ReadonlyArray<PendingStateSource>;
+} {
+  const sources: PendingStateSource[] = [];
+  for (const step of settleSteps(layout, allStoresLocal)) {
+    if (step.kind === "adopt") {
+      if (step.from !== step.to && !ADOPTED.has(step.from) && existsSync(step.from)) {
+        sources.push({ from: step.from, to: step.to });
+      }
+    } else if (step.kind === "seed") {
+      const from = join(step.vault, DERIVED_STORE_DIR);
+      if (!existsSync(seedMarker(step.vault, step.root)) && existsSync(from)) {
+        sources.push({ from, to: join(step.root, DERIVED_STORE_DIR) });
+      }
+    } else if (!RESTORED.has(step.local)) {
+      const files = backupFilesOf(step.local);
+      if (!existsSync(join(dirname(step.local), BACKUP_RESTORED_MARKER)) && existsSync(files)) {
+        sources.push({ from: files, to: step.local });
+      }
+    }
+  }
+  return { location: locationOf(layout), sources };
 }
 
 /** Whether the machine state of `vault` lives in the device-local state. */

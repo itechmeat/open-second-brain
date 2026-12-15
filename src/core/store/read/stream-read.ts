@@ -16,15 +16,36 @@
  * on any.
  *
  * Nothing here writes: no store is created, no partition copy refreshed.
+ *
+ * A read without kept tails is an adapter over the engine's stream read
+ * (`src/core/store-engine/`, through a read-only handle over this
+ * process's legacy resources and prefix trust): the engine scans, gaps
+ * and pending accounting are the one implementation, and this file adds
+ * the legacy seen-shard ledger recording and the legacy clock-floor
+ * bridge around it. A read with kept tails stays on the loop below over
+ * the engine's shard reader through `reader.ts`, because the door has
+ * no kept tails by design.
  */
 
 import { createHash, type Hash } from "node:crypto";
 import { type BigIntStats, closeSync, lstatSync, readSync } from "node:fs";
+import { join } from "node:path";
 
 import { sameDevIno } from "../../fs-identity.ts";
 import { statSettled } from "../../fs-stamp.ts";
 
+import {
+  compareHlc,
+  noteObservedClock as noteEngineFloor,
+  openStoreReadOnly,
+  parseHlc,
+  readStreamRecords as readStreamRecordsEngine,
+  StoreOpenError,
+  type Hlc,
+} from "../../store-engine/index.ts";
+import { COMPACTED_KIND } from "../constants.ts";
 import { BLOB_REF_KEY, type StorePartition } from "../constants.ts";
+import { legacyFloorStore, legacyStoreResources, noteRootClock } from "../clock-floor.ts";
 import type { StoreRecord } from "../envelope.ts";
 import {
   replacedShards,
@@ -36,11 +57,13 @@ import {
   type ShardScan,
 } from "../reader.ts";
 import { appendedByThisProcess, type AppendStamp } from "../own-appends.ts";
-import { gcHintTick } from "../gc-hint.ts";
+import { gcHint, gcHintTick } from "../gc-hint.ts";
 import { trackSeenShards } from "../seen-shards.ts";
 import { openRegularFileForRead } from "../safe-fs.ts";
 import { listShards } from "../shard-list.ts";
-import { partitionDir, type StreamRef } from "../store-paths.ts";
+import { readStoreId } from "../store-inspect.ts";
+import { nativeStorePath, partitionDir, storesStateDir, type StreamRef } from "../store-paths.ts";
+import { legacyPrefixTrust } from "../verified-prefixes.ts";
 
 /** What one stream read found. */
 export interface StreamRead {
@@ -440,9 +463,194 @@ function blobRefSha(body: StoreRecord["body"]): string {
   return body[BLOB_REF_KEY] as string;
 }
 
+/** Whether `value` is a list of non-empty shard paths, as a whole compaction names them. */
+function isShardPaths(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === "string" && item.length > 0);
+}
+
+/**
+ * Whether anything stands at `path` now. A path that cannot be checked
+ * counts as present, so its entry is kept rather than dropped.
+ */
+function pathPresent(path: string): boolean {
+  try {
+    return lstatSync(path, { throwIfNoEntry: false }) !== undefined;
+  } catch {
+    return true;
+  }
+}
+
+/** Whether two listings name the same shards (each is in code-unit order of `rel`). */
+function sameListing(
+  a: ReadonlyArray<{ readonly rel: string }>,
+  b: ReadonlyArray<{ readonly rel: string }>,
+): boolean {
+  return a.length === b.length && a.every((shard, i) => shard.rel === b[i]!.rel);
+}
+
+/** Whether `listing` names exactly the shard paths `rels`, in the same order. */
+function sameRels(
+  listing: ReadonlyArray<{ readonly rel: string }>,
+  rels: ReadonlyArray<string>,
+): boolean {
+  return listing.length === rels.length && listing.every((shard, i) => shard.rel === rels[i]);
+}
+
+/** Whether `err` is a file system failure (it carries a string `code`, as `node:fs` errors do). */
+function isFileSystemError(err: unknown): boolean {
+  return err instanceof Error && typeof (err as NodeJS.ErrnoException).code === "string";
+}
+
 /** The partition-relative folder of a stream: `events`, `ledgers/<name>`. */
 function streamPrefix(ref: StreamRef): string {
   return ref.ledger !== undefined ? `${ref.stream}/${ref.ledger}` : ref.stream;
+}
+
+/**
+ * {@link readStreamRecords} through the engine's stream read, or null
+ * when the legacy loop below must answer instead: kept tails (the door
+ * has none), persistent prefix trust (a read-only handle never persists
+ * the prefixes it verified, the loop does), a partition with no readable
+ * identity (the loop lists and scans bare folders the engine's open
+ * refuses), any store the engine open refuses (it inspects every
+ * partition and the held ledger, the loop only the asked partition), or
+ * a root that was relocated (the engine's open follows the move, while
+ * this reader reads `root` as given, as the loop always did). The engine
+ * handle records no seen shards, so the legacy ledger is tracked here
+ * from the same listing, with the replacements of the whole compactions
+ * the keep wrapper harvested from every record the scan handed on; a
+ * listing that changed during the read is answered by the loop.
+ */
+function readStreamRecordsEngineAdapter(
+  root: string,
+  partition: StorePartition,
+  ref: StreamRef,
+  options: StreamReadOptions,
+): StreamRead | null {
+  const partitionRoot = partitionDir(root, partition);
+  let listed: ReturnType<typeof listShards>;
+  try {
+    listed = listShards(partitionRoot, ref);
+  } catch {
+    // Named whole by the caller below, exactly as before.
+    return null;
+  }
+  try {
+    if (readStoreId(partitionRoot) === null) return null;
+  } catch {
+    return null;
+  }
+  const trust = legacyPrefixTrust();
+  // A read-only handle never persists verified prefixes, while the legacy
+  // reader under persistent trust keeps what it verified: the loop answers.
+  if (trust?.prefixTrust === "persistent") return null;
+  const replaced = new Set<string>();
+  let floorStore: ReturnType<typeof legacyFloorStore> = null;
+  let newest: Hlc | null = null;
+  const nativeRoot = nativeStorePath(root);
+  const keep = (record: StoreRecord): boolean => {
+    if (record.kind === COMPACTED_KIND) {
+      // Only a whole compaction replaces shards, as the scan's own
+      // compactions count it: both lists hold non-empty shard paths.
+      const { replaces, into } = record.body;
+      if (isShardPaths(replaces) && isShardPaths(into))
+        for (const rel of replaces) replaced.add(rel);
+    }
+    const clock = parseHlc(record.hlc);
+    if (clock !== null && (newest === null || compareHlc(clock, newest) > 0)) {
+      newest = clock;
+      noteRootClock(nativeRoot, clock);
+      if (floorStore === null) floorStore = legacyFloorStore(nativeRoot);
+      if (floorStore !== null) noteEngineFloor(legacyStoreResources(), floorStore, clock);
+    }
+    return options.keep?.(record) ?? true;
+  };
+  let handle: ReturnType<typeof openStoreReadOnly>;
+  try {
+    handle = openStoreReadOnly({
+      root: nativeRoot,
+      storesStateDir: nativeStorePath(storesStateDir()),
+      resources: trust?.resources ?? legacyStoreResources(),
+      now: () => Date.now(),
+      prefixTrust: trust?.prefixTrust ?? "off",
+      onGcHint: () => gcHint(),
+    });
+  } catch (err) {
+    // The open inspects every partition and follows a relocation, while
+    // this reader reads only the asked partition at `root`: whatever the
+    // open refuses, or cannot read on a sibling partition (EACCES), the
+    // loop answers as it always did.
+    if (err instanceof StoreOpenError || isFileSystemError(err)) return null;
+    throw err;
+  }
+  if (handle.root !== nativeRoot) {
+    // The open followed a relocation; this reader reads `root` as given.
+    handle.close();
+    return null;
+  }
+  let result: ReturnType<typeof readStreamRecordsEngine>;
+  const engineListing: { rels?: ReadonlyArray<string> } = {};
+  try {
+    result = readStreamRecordsEngine(handle, partition, ref, {
+      keep,
+      onListing: (rels) => {
+        engineListing.rels = rels;
+      },
+      ...(options.device !== undefined ? { device: options.device } : {}),
+      ...(options.month !== undefined ? { month: options.month } : {}),
+      ...(options.checkpoint !== undefined ? { checkpoint: options.checkpoint } : {}),
+      ...(options.until !== undefined ? { until: options.until } : {}),
+    });
+  } finally {
+    handle.close();
+  }
+  // The engine scanned a listing of its own. The ledger below records
+  // this reader's listing, so the two must be one: a shard delivered or
+  // removed between them (sync) would leave records returned from a shard
+  // the ledger never saw, or the reverse. The engine's own listing must
+  // match this reader's, and so must a listing taken again after the read
+  // (a shard of that listing removed or replaced meanwhile); any change
+  // hands the read to the loop, which scans and records one listing.
+  if (engineListing.rels !== undefined && !sameRels(listed, engineListing.rels)) return null;
+  let after: ReturnType<typeof listShards>;
+  try {
+    after = listShards(partitionRoot, ref);
+  } catch {
+    return null;
+  }
+  if (!sameListing(listed, after)) return null;
+  const listedRels = new Set(listed.map((shard) => shard.rel));
+  const prefix = streamPrefix(ref);
+  const gone = trackSeenShards(
+    partitionRoot,
+    {
+      prefix: `${prefix}/`,
+      ...(options.device !== undefined ? { device: options.device } : {}),
+      ...(options.month !== undefined ? { month: options.month } : {}),
+    },
+    listed.map((shard) => shard.rel),
+    replaced,
+  );
+  // The engine names its own gone shards from its ledger state; this
+  // reader names them from the legacy ledger above, once. Every other
+  // entry it names (a stream it could not list, a shard listed only by
+  // its own listing) is kept: a gone shard is one the legacy ledger
+  // already names (a folder standing where the shard was is no shard to
+  // either listing), or one neither listing holds and no file stands for
+  // now.
+  const legacyGone = new Set(gone);
+  const engineGone = (rel: string): boolean =>
+    legacyGone.has(rel) ||
+    (rel !== prefix &&
+      !listedRels.has(rel) &&
+      !pathPresent(join(partitionRoot, ...rel.split("/"))));
+  return {
+    records: result.records,
+    unreadable: [...result.unreadable.filter((rel) => !engineGone(rel)), ...gone],
+    skippedPending: result.skippedPending,
+    pendingBlobs: result.pendingBlobs,
+    pendingKinds: result.pendingKinds,
+  };
 }
 
 /** Every record of `ref` in `partition` under the store at `root`. */
@@ -452,6 +660,10 @@ export function readStreamRecords(
   ref: StreamRef,
   options: StreamReadOptions = {},
 ): StreamRead {
+  if (options.tails === undefined) {
+    const delegated = readStreamRecordsEngineAdapter(root, partition, ref, options);
+    if (delegated !== null) return delegated;
+  }
   const partitionRoot = partitionDir(root, partition);
   const records: StoreRecord[] = [];
   const unreadable: string[] = [];

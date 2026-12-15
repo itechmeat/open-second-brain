@@ -1,13 +1,14 @@
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import {
   appendFileSync,
+  cpSync,
   existsSync,
   mkdirSync,
   readFileSync,
   readdirSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import {
   appendedBeforeFailure,
@@ -15,6 +16,7 @@ import {
   appendRecords,
   PartitionUnavailableError,
 } from "../../../src/core/store/appender.ts";
+import { StoreIdentityError, StoreOpenError } from "../../../src/core/store/store-open.ts";
 import { LOCK_WAIT_BUDGET_ENV } from "../../../src/core/brain/sync-lockfile.ts";
 import { acquireProcessLock } from "../../../src/core/store/process-lock.ts";
 import { relocationLockTarget } from "../../../src/core/store/relocation-marker.ts";
@@ -26,7 +28,8 @@ import {
 import * as localLock from "../../../src/core/store/local-lock.ts";
 import { compareRecords } from "../../../src/core/store/envelope.ts";
 import { clockFilePath, observeClock, readClock } from "../../../src/core/store/clock-store.ts";
-import { parseHlc } from "../../../src/core/store/hlc.ts";
+import { compareHlc, parseHlc } from "../../../src/core/store/hlc.ts";
+import { noteRootClock } from "../../../src/core/store/clock-floor.ts";
 import { readShard } from "../../../src/core/store/reader.ts";
 import { listShards } from "../../../src/core/store/shard-list.ts";
 import {
@@ -44,6 +47,86 @@ import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 const NOV_2026 = Date.UTC(2026, 10, 6, 12, 0, 0);
+
+describe("a legacy descriptor bounds its own writes", () => {
+  let tmp: TempStore;
+  beforeEach(() => {
+    tmp = makeTempStore("o2b-store-append-descriptor-");
+  });
+  afterEach(() => tmp.cleanup());
+
+  const note = (partition: "shared" | "private") => ({
+    partition,
+    stream: "events" as const,
+    kind: "note",
+    agent: "tester",
+    body: { text: "bounded" },
+  });
+
+  test("a descriptor narrowed to shared writes no private record", () => {
+    const opened = tmp.open("dev-a");
+    expect(opened.partitions.has("private")).toBe(true);
+    const narrowed = { ...opened, partitions: new Set(["shared" as const]) };
+    expect(() => appendRecord(narrowed, note("private"))).toThrow(PartitionUnavailableError);
+    expect(existsSync(join(tmp.root, "private", "events"))).toBe(false);
+    expect(appendRecord(narrowed, note("shared")).record.body).toEqual({ text: "bounded" });
+  });
+
+  test("a copied descriptor whose root holds another store now takes no write", () => {
+    const opened = tmp.open("dev-a");
+    const other = "01HZX5K6V3N1A2B3C4D5E6F7H0";
+    const copy = {
+      ...opened,
+      storeId: other,
+      deviceStateDir: join(dirname(opened.deviceStateDir), other),
+    };
+    expect(() => appendRecord(copy, note("shared"))).toThrow(StoreIdentityError);
+    expect(existsSync(join(tmp.root, "shared", "events"))).toBe(false);
+  });
+
+  test("a device state directory not named for its store is refused, not replaced", () => {
+    const opened = tmp.open("dev-a");
+    const elsewhere = join(dirname(opened.deviceStateDir), "elsewhere");
+    const moved = { ...opened, deviceStateDir: elsewhere };
+    expect(() => appendRecord(moved, note("shared"))).toThrow(StoreOpenError);
+    expect(existsSync(join(tmp.root, "shared", "events"))).toBe(false);
+    expect(existsSync(clockFilePath(elsewhere, "dev-a"))).toBe(false);
+    expect(existsSync(clockFilePath(opened.deviceStateDir, "dev-a"))).toBe(false);
+  });
+});
+
+describe("the legacy receive floor follows the write destination", () => {
+  let tmp: TempStore;
+  beforeEach(() => {
+    tmp = makeTempStore("o2b-store-append-floor-dest-");
+  });
+  afterEach(() => tmp.cleanup());
+
+  test("a root-only floor at the root the store moved to orders the next append", () => {
+    const store = tmp.open("dev-a");
+    const note = (text: string) => ({
+      partition: "shared" as const,
+      stream: "events" as const,
+      kind: "note",
+      agent: "tester",
+      body: { text },
+    });
+    appendRecord(store, note("before the move"));
+    const moved = join(tmp.parent, "moved");
+    cpSync(tmp.root, moved, { recursive: true });
+    writeFileSync(
+      join(tmp.root, "relocated.json"),
+      `${JSON.stringify({ store_id: store.storeId, to: moved, device: "dev-a", at: new Date().toISOString(), files: {} })}\n`,
+    );
+    // A peer record read at the new root while its identity could not be
+    // read: the floor is kept by that root alone.
+    const peer = { physical: Date.now() + 2_000, counter: 7 };
+    noteRootClock(moved, peer);
+    const result = appendRecord(store, note("after the move"));
+    expect(result.path.startsWith(moved)).toBe(true);
+    expect(compareHlc(parseHlc(result.record.hlc)!, peer)).toBeGreaterThan(0);
+  });
+});
 
 describe("shard appender", () => {
   let tmp: TempStore;

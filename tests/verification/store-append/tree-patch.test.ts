@@ -298,4 +298,61 @@ describe("hunks", () => {
     expect(applyHunks("a\n", onePatch("-a", "+b"))).toBe("b\n");
     expect(() => applyHunks("a\n", onePatch("-a", NO_EOL, "+b"))).toThrow(/end of the file/);
   });
+
+  test("refuse a marker after a middle context line, with old lines still to come", () => {
+    // Against `a\nb\nc\nd` (no final newline) this once applied to
+    // `a\nb\nC\nd`: the marker after ` b` claimed the file ended there,
+    // and `-c`/`+C` after it were taken anyway.
+    const patch = [
+      "--- a/x.ts",
+      "+++ b/x.ts",
+      "@@ -1,3 +1,3 @@",
+      " a",
+      " b",
+      NO_EOL,
+      "-c",
+      "+C",
+      "",
+    ].join("\n");
+    expect(() => applyHunks("a\nb\nc\nd", parseUnifiedDiff(patch)[0]!)).toThrow(/last line/);
+    // The same shape ending at the file's last line: only the
+    // marker-must-follow-its-side rule refuses it.
+    const tail = [
+      "--- a/x.ts",
+      "+++ b/x.ts",
+      "@@ -1,3 +1,3 @@",
+      " a",
+      " b",
+      NO_EOL,
+      "-c",
+      "+C",
+      "",
+    ].join("\n");
+    expect(() => applyHunks("a\nb\nc", parseUnifiedDiff(tail)[0]!)).toThrow(/last line/);
+  });
+
+  test("refuse a marker in a hunk that is not the file's last", () => {
+    // Against `a\nb\nc\nd` this once applied to `A\nb\nc\nD`: the marker
+    // in the first hunk claimed the new file ended at its first line.
+    const patch = [
+      "--- a/x.ts",
+      "+++ b/x.ts",
+      "@@ -1,1 +1,1 @@",
+      "-a",
+      "+A",
+      NO_EOL,
+      "@@ -4,1 +4,1 @@",
+      "-d",
+      "+D",
+      "",
+    ].join("\n");
+    expect(() => applyHunks("a\nb\nc\nd", parseUnifiedDiff(patch)[0]!)).toThrow(/last hunk/);
+  });
+
+  test("refuse a marker whose hunk does not end the file", () => {
+    // The marker follows the hunk's last line of its side, but the hunk
+    // stops before the file does: the marked line is not the last line.
+    expect(() => applyHunks("a\nb\nc", onePatch("-a", "+A", NO_EOL))).toThrow(/last line/);
+    expect(() => applyHunks("a\nb\nc", onePatch("-a", NO_EOL, "+A"))).toThrow(/last line/);
+  });
 });

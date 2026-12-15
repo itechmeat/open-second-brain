@@ -178,6 +178,20 @@ export function parseUnifiedDiff(text: string): FilePatch[] {
         if (kind !== " " && kind !== "-" && kind !== "+") {
           throw new PatchError(`the hunk at line ${head[1]} of ${path} ends early`);
         }
+        // The marker must follow the last line of its side in the hunk: a
+        // context or `-` line after `oldNoEol`, or a context or `+` line
+        // after `newNoEol`, would put the marked end of the file in the
+        // middle of it.
+        if (oldNoEol && (kind === " " || kind === "-")) {
+          throw new PatchError(
+            `the hunk at line ${head[1]} of ${path} has a marker before the last line of its old side`,
+          );
+        }
+        if (newNoEol && (kind === " " || kind === "+")) {
+          throw new PatchError(
+            `the hunk at line ${head[1]} of ${path} has a marker before the last line of its new side`,
+          );
+        }
         if (kind !== "+") olds += 1;
         if (kind !== "-") news += 1;
         body.push(l);
@@ -196,6 +210,10 @@ export function parseUnifiedDiff(text: string): FilePatch[] {
       hunks.push({ oldStart: start, lines: body, oldNoEol, newNoEol });
     }
     if (hunks.length === 0) throw new PatchError(`the patch of ${path} has no hunk`);
+    // The end of the file can only be marked in its last hunk.
+    if (hunks.slice(0, -1).some((h) => h.oldNoEol || h.newNoEol)) {
+      throw new PatchError(`a marker in ${path} is not in its last hunk`);
+    }
     if (files.some((f) => f.path === path)) throw new PatchError(`${path} is patched twice`);
     files.push({ path, hunks });
   }
@@ -226,7 +244,19 @@ export function applyHunks(original: string, file: FilePatch): string {
     ) {
       throw new PatchError(`the hunk at line ${hunk.oldStart} of ${file.path} does not match`);
     }
+    // The marked old line is the file's last line.
+    if (hunk.oldNoEol && at + before.length !== lines.length) {
+      throw new PatchError(
+        `the hunk at line ${hunk.oldStart} of ${file.path} marks the old end of the file before its last line`,
+      );
+    }
     lines.splice(at, before.length, ...after);
+    // The marked new lines end at the last line of the result.
+    if (hunk.newNoEol && at + after.length !== lines.length) {
+      throw new PatchError(
+        `the hunk at line ${hunk.oldStart} of ${file.path} marks the new end of the file before its last line`,
+      );
+    }
     shift += after.length - before.length;
   }
   // The new file ends without a newline only where a marker says so; a

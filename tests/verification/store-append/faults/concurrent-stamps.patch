@@ -1,0 +1,41 @@
+--- a/src/core/store-engine/clock.ts
++++ b/src/core/store-engine/clock.ts
+@@ -8,11 +8,11 @@
+  * keeps the same file protocol for its readers; both take the same lock.
+  */
+ 
+-import { closeSync, fsyncSync, openSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
++import { closeSync, fsyncSync, openSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
+ import { basename, dirname, join } from "node:path";
+ 
+ import { STORE_CLOCK_DIR } from "../store/constants.ts";
+-import { renameOver } from "./atomic.ts";
++import { renameOver, sleepSyncMs } from "./atomic.ts";
+ import { compareHlc, formatHlc, HLC_ZERO, parseHlc, receiveHlc, sendHlc, type Hlc } from "./hlc.ts";
+ import type { ResourceState } from "./resources.ts";
+ import type { StoreLockServices } from "./types.ts";
+@@ -114,8 +114,23 @@
+   if (count <= 0) return out;
+   const path = clockFilePath(deviceStateDir, device);
+   let entry: Hlc = HLC_ZERO;
++  const local = readSavedClock(deviceStateDir, device) ?? HLC_ZERO;
++  const barrier = process.env["FAULT_CLOCK_BARRIER"];
++  if (barrier !== undefined) {
++    writeFileSync(join(barrier, `local-${process.pid}`), "1");
++    const untilBar = Date.now() + 10_000;
++    while (Date.now() < untilBar) {
++      let ready = 0;
++      try {
++        ready = readdirSync(barrier).filter((name) => name.startsWith("local-")).length;
++      } catch {
++        ready = 0;
++      }
++      if (ready >= 2) break;
++      sleepSyncMs(2);
++    }
++  }
+   lock.withLock(path, () => {
+-    const local = readSavedClock(deviceStateDir, device) ?? HLC_ZERO;
+     const wall = wallNow();
+     let at = floor === null ? local : receiveHlc(local, floor, wall);
+     for (let i = 0; i < count; i += 1) {

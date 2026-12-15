@@ -95,3 +95,374 @@ Both rounds incorporated. Confirmation pending.
 28. Box 5.3, open: `bun run verify:models --json` discovered the pulse protocol (45 checks), the sample (3) and the store list (17) in name order, each check with its expected word, Quint 0.35.0 with Apalache 0.62.4, in 799 seconds; `--self-test` caught the bad model in 13 seconds; 812 seconds together, measured beside other heavy work on the machine (load average 15 to 28 on 16 cores). That exceeds the ten minutes the box names and stays under the thirty minutes of the CI job (item 15); the setup time and the Windows times of the new verification test files come only from a CI run of this part.
 29. Box 5.4, open: the static gate (type check, lint, format, hardcoded paths, plugin mirrors, version sync, feature catalogue, link ratchet, package list and the base-aware boundary check) passes. `bun run test` ran in six groups over all 3019 test files: 40780 pass, 66 skip, 1 fail. The failure is "the check modules and their outside readers take the codes from the lower leaf" in `tests/core/brain/policy-signals.test.ts`, which fails the same way on the input: the input's storage decoupling made `src/cli/store-path.ts` and `src/core/brain/doctor/store-check.ts` read the check codes without extending the test's list. The Hermes plugin suite gives 232 tests, OK, with the same two Windows-only skips as on the input, and `test_static_schemas_match_live_tools_list` ran and passed (Python 3.14 here, 3.11 in CI). `check:hermes-scan` is safe with no critical or high finding. The MCP area in shared mode, with the forwarder built, gives 3916 pass, 1 skip, 0 fail. The OpenClaw bundle rebuilt with Bun 1.4.4 is byte-identical to the committed one; `bundle-node.test.ts` passes both cases under Node 24 without a skip; the bundle names the same external modules as on the input with the same two `node:child_process` importers and no `bun:ffi`, and the gate holds the engine's M3 ban on `node:child_process`. Still open: the input's failure above, outside this part, and the Windows live schema result, which only the Windows CI shard gives.
 30. Box 5.5 rechecked: 105 paths against the input, the 101 of the implementation and the 4 test files of item 23. No product version, snapshot or released fixture change, and no change of the part outside its commits.
+
+## Part 2 evidence: the write side, conformance and the archive
+
+Part 2 is implemented on the Part 1 tree in this worktree (base: the
+Part 1 branch tip as found, not `origin/main`). Everything below was
+run in the isolated test environment (fresh temporary HOME, `CI=true`,
+`O2B`/`OSB`/`OPEN_SECOND_BRAIN`/`GIT_AUTHOR`/`GIT_COMMITTER` variables
+unset). No version was bumped, nothing was committed, and no pull
+request was opened.
+
+### What landed
+
+- The complete door: `initStore` and the writable `openStore` (location
+  and device checked before any refresh, held partitions recorded,
+  format refreshed without downgrade), `appendRecord` and
+  `appendRecords` (one reservation per batch under the bound clock
+  lock, admission and membership before publication, blobs complete
+  before lines, one write per shard under its lock, relocation settled
+  before the reservation and rechecked under each shard lock, own-append
+  evidence recorded, completed inputs attached non-enumerably to a
+  failure after publication), `readStreamRecords` (no kept tails; gaps,
+  pendings and seen-shard reporting at the door), and the resource
+  operations `appendedByThisProcess` and `ownAppendCount`.
+  `noteOwnAppend` is deleted with its last caller.
+- `storeWriteAdmission()` in `src/core/store/appender.ts`: the single
+  production admission (test isolation, the freeze lookup for the
+  content lane with the audit lane's store writes, the view records of
+  the `log` stream and the migration `settings` stream exempt, recorded
+  requirements). The lookup resolves the marker without settling it, so
+  it moves no file from inside an append, and refuses when a marker
+  waits at a source the settling lookup would bring in. The admission
+  census (`tests/core/architecture/store-admission-census.test.ts`)
+  proves exactly one admission definition in `src/` and that every door
+  `openStore` call under `src/` passes the factory with nothing after it
+  that could replace the admission; both checks fail on synthetic
+  intruders.
+- Legacy adapters: `appender.ts` writes through an adopted or lazily
+  opened engine handle (per-call clock and `afterShard` ride a
+  delegating cell; the legacy floor reaches the engine key through a
+  bridge for injected state directories), `store-open.ts` opens through
+  the door and adopts the handle, `store-init.ts` keeps the legacy
+  refusal order in front of the door init, `own-appends.ts` reads the
+  engine evidence over the legacy default resources, and
+  `read/stream-read.ts` delegates whole reads to the engine stream
+  read (kept tails and a relocated root stay on its loop over the engine
+  shard reader). `src/cli/store.ts`
+  creates and claims through the door with an owned resource object, and
+  `src/core/view/writer.ts` accepts engine handles beside legacy
+  descriptors. No on-disk format, record shape or legacy signature changed.
+- Conformance: `verification/store-append/mapping.md`, the trace replay
+  (`replay.test.ts`, six kept traces, facts compared after every door
+  step), the generated properties with counted situations and a biased
+  generator shown to miss its threshold (`properties.test.ts`), and
+  five seeded faults under `faults/` whose checks pass on the checkout
+  door and fail on staged copies with the named discrepancies
+  (`unheld-input-written`, `stamp-not-advanced-after-restart`,
+  `duplicate-stamp`, `reply-not-after-peer`, `pending-treated-complete`;
+  repeated three times without a flake).
+- The contract page now states all six promises for the complete door
+  with the exceptions section removed, and the invariant rows are
+  conformant and gated with per-row evidence keys.
+
+### Checks observed
+
+- `tests/contract/store-door/`: 206 tests in the first full run, then
+  extended by the init, writes, stream and isolation suites (541 tests
+  across `tests/contract/`, 0 fail).
+- `tests/verification/store-append/`: 73 tests, 0 fail. Model checks
+  for `store-append` only: every check has its expected word (the five
+  invariants pass; controls and witnesses fail as recorded).
+- `tests/core/store/`: 2157 pass, 1 skip, 0 fail (164 files).
+- `tests/cli/store-shard.test.ts`, `tests/cli/store-device.test.ts`,
+  `tests/core/view/`: 762 pass, 0 fail (43 files).
+- The six allowlisted fault tests pass after their spy seams moved to
+  filesystem races or the door (relocation destination replacement and
+  blob placement in `relocation-redirect.test.ts`, the lost init race
+  in `store-init.test.ts`, the trace derivation and discovery tests
+  untouched). The release-failure case keeps its legacy meaning: the
+  production lock binding reports release failures itself and returns
+  the value, so appends stand as written; a throwing lock service ends
+  the batch with its snapshot attached.
+- Disabled-behaviour runs (each guard disabled on a temporary copy, the
+  matching test required to fail): admission call, membership check,
+  closed-handle liveness, spill cap off by one, init candidate
+  validation, location lexical check, format downgrade guard,
+  own-append recording, partial-batch snapshot, seen recording, stream
+  collection hint and stream gap naming. All twelve failed their
+  matching test as required; the working tree was restored after each.
+- `bun run typecheck`: clean. `bun run lint`: exit 0 (warnings are the
+  tree's standing ones). `bun run fmt:check`: clean.
+  `bun run catalog:check`: `feature catalog check: ok`.
+  `pack-manifest` regenerated (2308 packed paths) and verified.
+  The OpenClaw bundle was regenerated with `bunx bun@1.4.4 run
+  build:openclaw` (199 modules). Both surface checks and the store
+  golden check exit 0. The module catalogue document was regenerated
+  (`boundaries:catalogue` RESULT pass).
+- Boundaries against the Part 1 base: `boundaries: updated 0 files`,
+  then `boundaries: ok`. Against `origin/main` the check reports 10
+  findings, every one a cycle cut of the Part 1 stack that `origin/main`
+  does not hold yet (the merge base is 25 commits behind this tree);
+  none names a Part 2 file. The base for Part 2 measurement is this
+  tree, per the task note in 7.1.
+
+### Deviations and open boxes
+
+- The admission freeze lookup first landed as a lazy `require` of the
+  content-write gate. That form has no baseline entry available to it,
+  a static import of the gate closed a module cycle through the state
+  layout (the cycle census fails), and a deferred preload at module
+  load deadlocked the hook writer entry point in acceptance. The
+  lookup is a static import now. Three leaf modules carry what the
+  cycle needed apart (`store-inspect.ts` for the identity, held and
+  inspection reads, `store-handle.ts` for the descriptor type and
+  `digest-streams.ts` for the stream refs and cut entry), the state
+  layout, the store-only check, the seen ledger, the switch facts,
+  the newest records and the state digest read from them, and the
+  legacy open and the digest re-export the moved names. The remainder
+  inventory claims the three files. The architecture and boundaries
+  suites pass on this form (1849 tests), and the boundary check
+  against the Part 1 base passes with an empty update.
+- 5.3 stands as Part 1 left it: the ten-minute bound for
+  `verify:models` was already exceeded at the Part 1 measurement
+  (799 s under load); the `store-append` subset passes here on the
+  unchanged model. 5.4 (the full `bun run test` gate) was not rerun in
+  full; the affected suites above were run instead. 9.1 is therefore
+  left unticked, with this accounting in its place. Completion run:
+  the full suite was then run directory by directory in the
+  foreground; sections 4 and 5 were rerun on the Part 2 tree (surface
+  and golden checks, catalogue aid, boundary update with an empty
+  result, released upgrades inside the contract suite, and the model
+  protocols one at a time). The only failures beyond this part are
+  the four shared-process cases in `tests/mcp`, the two shared-process
+  cases in `tests/cli`, and one TOML nesting case in
+  `tests/core/brain`, each reproduced unchanged on the Part 1 base.
+  9.1 stays unticked because the ten-minute bound of 5.3 is not met
+  and the Windows measurements remain CI-only.
+- An engine handle anchors its appends at the root the open settled
+  on, following one further relocation from there, as the legacy writer
+  anchored at the descriptor root. The legacy adapter keeps no separate
+  legacy anchor, and an anchor at the handed root spun forever for a
+  handle opened through a redirect. Appends anchor at the settled root
+  in both `settleTarget` and `targetStands`, and re-settlement is
+  bounded per batch,
+  with regression tests in `tests/core/store/relocation-redirect.test.ts`
+  and `tests/contract/store-door/writes-relocation.test.ts`.
+- Deviation (settings exemption, Decision 3): the migration
+  `settings` stream is exempt from the door freeze. The legacy
+  semantics stay, because the
+  legacy appender froze nothing, and the freeze of content writers
+  stays above the door, where every legacy content writer already
+  passes its vault freeze check. Against Decision 3 this is a stated
+  deviation: a direct door caller writing `settings` bypasses the
+  mandatory freeze at the door (only `settings-store-commit.ts`
+  checked above it before; every settings writer now relies on its
+  own above-door check). The settling lookup no longer runs from
+  inside an append: see the freeze settlement paragraph below.
+- The audit lane at the door is exempt by lane from one shared list
+  (`AUDIT_LANE_STORE_WRITES` in `src/core/store/freeze-gate.ts`): the
+  `log` stream's `log-event` kind and the `events` stream's
+  `attestation` kind. The vault-side audit lane derives from the same
+  list (the log appender and the attestation writer are its only
+  store-writing members; the freeze marker writer and the key
+  generator write no store record, and the migration snapshot reaches
+  the store only through the log appender). A switched-machine
+  regression in `tests/core/brain/store-only/freeze-audit-lane.test.ts`
+  writes an attestation and a log event while frozen, refuses a
+  content write through the door, and pins the exemption list. The
+  door's freeze exemption is this list, the view records below and the
+  `settings` stream; it is not the audit list alone.
+- The legacy clock reservation (`clock-store.ts`) remains for its
+  readers (`observeClock`); the engine reserves through its own port of
+  the same file protocol under the same lock. The two meet at the lock
+  and the file, and both directions are covered by the lock interplay
+  cases.
+
+- Deviation (allowlist, Decision 8): three new files and seven
+  rewrites outside the allowlist are cycle cuts for the admission
+  freeze lookup, recorded here in full. New files:
+  `src/core/store/store-handle.ts` (the descriptor type, cut from the
+  legacy open), `src/core/store/store-inspect.ts` (the identity, held
+  and inspection reads, cut from the legacy open), and
+  `src/core/store/digest-streams.ts` (the stream refs and cut entry
+  the state digest needs). Importer rewrites onto those leaves:
+  `src/core/state/layout.ts`, `src/core/store/newest-records.ts`,
+  `src/core/store/read/store-entities.ts`, `src/core/store/state-digest.ts`,
+  `src/core/store/store-only.ts` and `src/core/store/switch-facts.ts`.
+  Test helper edited outside the allowlist:
+  `tests/helpers/held-partitions.ts`. The reason in every case is the
+  same: a static import of the content-write gate closed a module
+  cycle through the state layout, and the leaves carry exactly the
+  names the cycle needed apart, with no behaviour change.
+- Deviation (door exports for the legacy adapters): one implementation per
+  responsibility is now reached through the door, so the door gained
+  four values beyond Decision 2's table: `buildRecord` and
+  `initPreflight` and `createFileOnce` and `writeBlob`, exported for
+  the legacy adapters (`envelope.ts`, `store-init.ts`, `blobs.ts`)
+  that delegate to them. No existing signature changed; the surface
+  pin in `tests/contract/store-door/surface.test.ts` records the
+  additions. Test files outside the original allowlist:
+  `tests/contract/store-door/writes-relocation.test.ts`,
+  `tests/core/brain/store-only/freeze-audit-lane.test.ts`,
+  `tests/verification/store-append/fault-check-legacy.ts` and
+  `tests/verification/store-append/faults/blob-publication.patch`.
+- Declared behaviour (hand-built descriptors): a hand-built legacy
+  descriptor's first append opens the engine handle, which refreshes
+  `FORMAT.md`, records held partitions, and checks identity, held
+  history and that the root exists. The legacy writer did none of
+  this. The behaviour is stricter and is declared here rather than
+  changed. A descriptor's own `partitions` set still bounds its batch
+  (`PartitionUnavailableError`, as the legacy writer raised it), and a
+  root that holds another store than the descriptor names takes no
+  write (`StoreIdentityError`).
+- Declared behaviour (own-append count): the engine's own-append
+  evidence is per resource object. A process append through a
+  non-legacy resource (the `src/cli/store.ts` claim) does not move
+  the legacy default count that `log-days.ts` relies on. It is
+  harmless today because only `settings` is written that way.
+- Mutation M11 (clock directory flush skipped) is killed: the flush
+  test in `tests/contract/store-door/writes-relocation.test.ts` also
+  requires an fsync of the clock's directory after the replace.
+
+#### Merge with main and legacy behaviour kept
+
+- Merge with `origin/main` (a merge commit, no rebase). The two
+  generated files that conflicted, `package-files.txt` and
+  `openclaw/index.js`, were regenerated, the bundle with the CI-pinned
+  Bun 1.4.4 in a clean copy with a real install. Two semantic breaks
+  of the merge are repaired: `src/core/store-engine/open.ts` passes
+  `process.platform` to `isUsableLocalDeviceId`, whose platform became
+  required on `main` (so a reserved Windows device name is refused at
+  the writable open again), and the freeze regression test passes the
+  `deviceId` that `freezeVault` now requires.
+- Label rule (deviation removed): the shared record builder
+  (`src/core/store-engine/record-build.ts`) had refused labels with
+  surrounding whitespace or any control character, with new messages,
+  although the reader and `isRecordLabel` accept them, so
+  audit rows and migrated rows whose actor carries such a character
+  would have thrown. The builder now decides by the reader's own
+  `isRecordLabel` (a non-empty string after trimming, at most 200
+  characters, no CR or LF) and gives the legacy messages.
+  `tests/contract/store-door/record-labels.test.ts` builds and writes,
+  through the door and the legacy appender, every label of a corpus the
+  rule accepts, and requires both builders to refuse the rest with the
+  legacy messages.
+- Freeze settlement (Decision 3): `assertStoreContentWrite` itself had
+  been switched to a peek, so the content writers
+  above the door (settings commits, schema mutations, lifecycle writes,
+  lane page writes) no longer settled a pending freeze marker, and the
+  paragraph that said the settling read above the door was unchanged
+  was false. `assertStoreContentWrite` settles again, exactly as on the
+  base. The door admission has its own check,
+  `assertStoreAppendNotFrozen`, which moves no file and refuses when the
+  marker is at the resolved root or at any source the settling lookup
+  would adopt, seed or restore into it right now. Both follow one list
+  of settling steps in `src/core/state/machine-state.ts`
+  (`settleSteps`), which `machineStateLocation` executes and
+  `pendingStateSources` only reads, through the peeked layout
+  (`peekStateLayout` in `src/core/state/layout.ts`). The peeked read had
+  also filled the resolved-path cache that the settling
+  read takes as already settled, so a door append made a later settling
+  read in that process skip settlement; the peeked read now keeps its
+  own cache and the marker stamps are keyed by path. The door has no
+  vault, so its lookup is the no-vault one (the folder of all stores
+  and the migration backup); a vault's fresh-vault folders are pending
+  sources of that vault's lookup. Tests:
+  `tests/core/brain/store-only/freeze-pending-marker.test.ts` (each
+  pending source refused by the non-moving check and left in place,
+  then settled and refused above the door; each above-door caller
+  refused with the marker restored) and the door case in
+  `freeze-audit-lane.test.ts`, which now requires a refusal.
+- View records while frozen (legacy semantics kept): the door exemption
+  had been narrowed to the audit list, so the view
+  writer's `view-render`, `view-pass` and `view-replaced` records in
+  the `log` stream were refused on a frozen store-only machine, and the
+  paragraph that called the exemption "exactly this list" and the
+  legacy semantics was untrue. The exemption chosen is the narrowest
+  that equals the base for those writes: exactly those three kinds in
+  the `log` stream (`VIEW_LOG_STORE_WRITES` in `freeze-gate.ts`), beside
+  the audit list and the `settings` stream. The base wrote them while
+  frozen because the legacy appender froze nothing, and the view writer
+  has no freeze check of its own. The only other kind written to the
+  `log` stream under `src/` is `log-event`, which the audit list holds. A test pins the list to the view's constants and
+  writes each kind while frozen.
+- Deviation (view edit records while frozen): `ingestVersion` in
+  `src/core/view/view-records.ts` writes a replaced version's
+  `view-replaced` record and the human records read out of it (such as
+  `view-correction` and `view-addition` in `events`, or topic records in
+  `topics`) as one batch through `appendRecords`, in that order. The
+  admission judges the whole batch before any stamp is reserved, and
+  the human records are content, so on a frozen store-only machine a
+  version that carries an edit is refused with `VaultFrozenError` and
+  writes no record. The base wrote all of them while frozen, because
+  the legacy appender froze nothing. The version's blob is written
+  before the batch, as on the base, and stays unnamed by any record
+  after a refusal. The page and any conflict copy keep the edit and no
+  record marks the version as read, so the first pass after the freeze
+  lifts reads the same bytes as an edit and writes the whole batch. A
+  version without edits (kept for recovery only, or read into no
+  record) is a lone `view-replaced` and is still written while frozen,
+  as on the base. On an unfrozen machine the records, their shards,
+  order, stamps and id order are those the separate appends wrote
+  before. The cases under "a replaced version and its human edits on a
+  frozen switched machine" in
+  `tests/core/brain/store-only/freeze-audit-lane.test.ts` pin the
+  refusal, the write after the freeze lifts and the lone exempt
+  `view-replaced`. What the user sees: a frozen view pass that meets a
+  page carrying a human edit stops at that page with the error, so no
+  later page of that pass is rendered and the pass returns no report.
+  `o2b view render` answers it as refused (exit 1, the freeze notice as
+  its error line, `ok: false` with `--json`), and `o2b view accept
+  --apply` of a kept large edit answers the same way, as it answers an
+  unavailable partition. The automatic pass (the session-start hook,
+  the end of a dream pass, the migration and repair workers) returns it
+  as a failed pass with the `error` status, which the hook audits and
+  the dream summary and the migration log report, never as rendered,
+  and its host goes on. The base rendered and stored the edit while
+  frozen. The case "a view pass on a frozen switched machine" in the
+  same test file drives the pass, and `tests/cli/view-frozen.test.ts`
+  pins both verbs.
+- Stream reads at a relocated root (deviation removed): the legacy
+  `readStreamRecords` delegated to the engine through a read-only open
+  that follows one relocation, so a process holding a pre-relocation
+  root read the new root's records against the old root's listing and
+  seen ledger, or was refused on an unreadable marker. The base reads
+  `root` as given, and the design orders no change, so the adapter now
+  answers through the legacy loop whenever the open followed a move or
+  refused it (`tests/core/store/stream-read-relocated.test.ts`).
+- Admission census (Decision 8 and task 7.3): the census moved out of
+  `tests/core/architecture/write-site-census.test.ts`, which is back to
+  its base content, into
+  `tests/core/architecture/store-admission-census.test.ts`, to keep a
+  test file under 700 lines. It now closes the remaining bypasses: any
+  spread after the factory spread makes the open unadmitted; any
+  `assertWriteAllowed` property, accessor, class field, function or
+  assignment with any initializer is a definition, except a pass-through
+  of an admission's own function; namespace and renamed imports of the
+  door's `openStore` are followed, and an alias, a destructuring, an
+  indexed access, a re-export or a dynamic import of the door counts
+  as an unadmitted open; the factory spread counts only when it is the
+  storage-owned `storeWriteAdmission`.
+- The concurrent seeded fault and the other fault-check scenarios bind
+  the host lock the composition binds (`withLocalLock`,
+  `processLockHeld`, `waitForRelocation`) instead of a mkdir lock of
+  their own.
+- Paths outside the allowlist, beyond those named above: the changes
+  before the merge with main edited `src/core/store/freeze-gate.ts` and
+  `src/core/store/content-write-gates.ts` (the freeze check of the
+  admission), `src/core/brain/freeze-marker.ts` (re-exports of the new
+  freeze names), `src/core/board/write.ts` (a comment that named the
+  deleted `tickClockMany`), `tests/core/architecture/module-cycles.test.ts`
+  (a cut that no longer exists), and `tests/core/store/hlc.test.ts` and
+  `tests/core/store/background-lock-wait.test.ts` (their tick driver
+  after `tickClock` and `tickClockMany` were deleted). The merge with
+  main and the kept legacy behaviour add
+  `src/core/state/machine-state.ts` and `src/core/state/layout.ts`
+  (the shared settling steps), and the new test files
+  `tests/core/architecture/store-admission-census.test.ts`,
+  `tests/core/brain/store-only/freeze-pending-marker.test.ts` and
+  `tests/core/store/stream-read-relocated.test.ts`.
+- Task 10.1 is unticked: this record does not yet hold the pass results
+  of each kept release or the state ownership of Part 2, which the box
+  requires.
+
+### Archive
+
+The archive step was taken back: the change moved
+from `openspec/changes/archive/2026-12-14-store-door/` back to
+`openspec/changes/store-door/`, the `openspec/specs/store-door/spec.md`
+the archive step created was removed, and boxes 10.2, 11.1 and 11.2
+were unticked (5.3, 5.4 and 9.1 were already unticked). The archive
+will be a later step, taken only with implementation complete.

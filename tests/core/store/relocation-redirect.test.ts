@@ -10,9 +10,13 @@ import * as fs from "node:fs";
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-import { appendRecord, PartitionUnavailableError } from "../../../src/core/store/appender.ts";
+import {
+  appendRecord,
+  appendRecords,
+  appendedBeforeFailure,
+  PartitionUnavailableError,
+} from "../../../src/core/store/appender.ts";
 import { noteObservedClock } from "../../../src/core/store/clock-floor.ts";
-import * as clockStore from "../../../src/core/store/clock-store.ts";
 import {
   STORE_LINE_CAP_BYTES,
   STORE_LOCKS_DIR,
@@ -21,7 +25,6 @@ import {
 } from "../../../src/core/store/constants.ts";
 import { compareHlc, parseHlc } from "../../../src/core/store/hlc.ts";
 import * as localLock from "../../../src/core/store/local-lock.ts";
-import * as relocationTarget from "../../../src/core/store/relocation-target.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
 import { describeConfiguredStoreLocation } from "../../../src/core/delivery/store-location.ts";
 import {
@@ -92,6 +95,52 @@ describe("a write through a handle opened before the move", () => {
     expect(recordIds(a.vaultStore)).toContain(id);
   });
 
+  test("through a handle opened at the old root after the move writes at the vault folder", () => {
+    machine = machineOnOldDefault();
+    const { a } = machine;
+    staleHandle(a);
+    expect(relocateStore().kind).toBe("relocated");
+    // The configuration still names the old root: the open follows the
+    // redirect, and the write through that fresh handle lands where the
+    // open settled. (A handle anchored at the handed root instead could
+    // never see its target stand and would retry without end.)
+    const fresh = openStore({ root: a.externalStore, device: "dev-a" });
+    expect(fresh.root).toBe(a.vaultStore);
+    const id = appendRecord(fresh, EVENT).record.id;
+    expect(recordIds(a.vaultStore)).toContain(id);
+    const again = appendRecord(fresh, EVENT).record.id;
+    expect(recordIds(a.vaultStore)).toContain(again);
+  });
+
+  test("to a partition lost at the destination mid-batch is refused after the first shard", () => {
+    machine = machineOnOldDefault();
+    const { a } = machine;
+    const stale = staleHandle(a);
+    expect(relocateStore().kind).toBe("relocated");
+    let caught: unknown;
+    try {
+      appendRecords(
+        stale,
+        [EVENT, { ...EVENT, partition: "private", body: { event_type: "note", text: "lost" } }],
+        {
+          afterShard: () => {
+            // The destination loses the private partition after the
+            // shared shard landed: the recheck after the move must
+            // refuse the private input, not recreate the partition.
+            rmSync(join(a.vaultStore, "private"), { recursive: true, force: true });
+          },
+        },
+      );
+    } catch (err) {
+      caught = err;
+    }
+    expect(caught).toBeInstanceOf(PartitionUnavailableError);
+    const done = appendedBeforeFailure(caught);
+    expect(done![0]).toBeDefined();
+    expect(done![1]).toBeUndefined();
+    expect(existsSync(join(a.vaultStore, "private"))).toBe(false);
+  });
+
   test("is stamped after a record the process read at the vault folder", () => {
     machine = machineOnOldDefault();
     const { a } = machine;
@@ -153,24 +202,15 @@ describe("an open of the old root", () => {
       const { a } = machine;
       staleHandle(a);
       expect(relocateStore().kind).toBe("relocated");
-      const real = relocationTarget.relocationOf;
-      let replaced = false;
-      const spy = spyOn(relocationTarget, "relocationOf").mockImplementation((root, storeId) => {
-        const state = real(root, storeId);
-        if (!replaced && state.kind === "moved" && resolve(state.to) === resolve(a.vaultStore)) {
-          replaced = true;
-          replaceDestination(a.vaultStore);
-        }
-        return state;
-      });
+      const replacing = replaceAfterCheck(a.vaultStore);
       try {
         expect(() => openStore({ root: a.externalStore, device: "dev-a" })).toThrow(
           RelocatedStoreUnavailableError,
         );
       } finally {
-        spy.mockRestore();
+        replacing.restore();
       }
-      expect(replaced).toBe(true);
+      expect(replacing.fired()).toBe(true);
     });
   }
 });
@@ -187,16 +227,20 @@ describe("a large record whose root was settled just before the move committed",
     const { a } = machine;
     const stale = staleHandle(a);
     const before = blobsUnder(a.externalStore);
-    const real = clockStore.tickClockMany;
+    const realWrite = fs.writeFileSync;
     let moved = false;
-    // The move commits after this append settled the old root as its target.
-    const spy = spyOn(clockStore, "tickClockMany").mockImplementation(((...args) => {
-      if (!moved) {
+    // The move commits after this append settled the old root as its target:
+    // at the engine's persisted-clock write, which follows the settlement.
+    const spy = spyOn(fs, "writeFileSync").mockImplementation(((
+      path: fs.PathOrFileDescriptor,
+      ...rest: unknown[]
+    ) => {
+      if (!moved && typeof path === "number") {
         moved = true;
         expect(relocateStore().kind).toBe("relocated");
       }
-      return real(...args);
-    }) as typeof real);
+      return (realWrite as (...args: unknown[]) => unknown)(path, ...rest);
+    }) as typeof fs.writeFileSync);
     let written;
     try {
       written = appendRecord(stale, {

@@ -56,6 +56,7 @@ const ALLOWED_OUTSIDE = new Set([
   "src/core/fs/index.ts",
   "src/core/integrity/index.ts",
   "src/core/store/constants.ts",
+  "src/core/store/format-doc-text.ts",
 ]);
 const BUILTINS = new Set(["node:fs", "node:path", "node:crypto"]);
 
@@ -166,10 +167,6 @@ describe("the engine reaches only what its declaration allows", () => {
       { path: `${ENGINE}d.ts`, text: 'import { ensureStoreDir } from "../store/safe-fs.ts";' },
       { path: `${ENGINE}e.ts`, text: 'import { spawnSync } from "node:child_process";' },
       { path: `${ENGINE}f.ts`, text: 'import { sameDevIno } from "../fs/fs-identity.ts";' },
-      {
-        path: `${ENGINE}g.ts`,
-        text: 'import { shippedFormatDoc } from "../store/format-doc-text.ts";',
-      },
     ];
     expect(engineEdges(synthetic)).toEqual([
       `${ENGINE}a.ts -> src/core/store/format-doc.ts`,
@@ -178,7 +175,6 @@ describe("the engine reaches only what its declaration allows", () => {
       `${ENGINE}d.ts -> src/core/store/safe-fs.ts`,
       `${ENGINE}e.ts -> node:child_process`,
       `${ENGINE}f.ts -> src/core/fs/fs-identity.ts`,
-      `${ENGINE}g.ts -> src/core/store/format-doc-text.ts`,
     ]);
   });
 });

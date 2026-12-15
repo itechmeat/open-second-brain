@@ -49,7 +49,9 @@ import {
 import { processDirsEnv } from "../platform-dirs.ts";
 import { lookAtDirectory, VaultUnexaminableError } from "../vault-unexaminable.ts";
 import { withLocalLock } from "./local-lock.ts";
-import { inspectStore, type StoreHandle, type StoreInspection } from "./store-open.ts";
+import { inspectStore } from "./store-inspect.ts";
+import type { StoreHandle } from "./store-handle.ts";
+import type { StoreInspection } from "../store-engine/index.ts";
 import { resolveConfiguredStoreRoot, storesStateDir } from "./store-paths.ts";
 
 /** Kind of the record that switches the device that wrote it (D11, D14 item 1). */
