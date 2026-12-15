@@ -606,7 +606,12 @@ export function runDirect(options: DirectOptions): RunResult {
       const edits: ReferenceEdit[] = wholePathEdits(text, targetsAll);
       if (path.startsWith("verification/")) edits.push(...patchHeaderEdits(text, targetsAll));
       if (isTestSource(path)) {
-        const mocks = mockEdits(path, text, targetsAll);
+        const mocks = mockEdits(
+          path,
+          text,
+          targetsAll,
+          (candidate) => workspace.diskKind(candidate) === "file",
+        );
         edits.push(...mocks.edits);
         for (const location of mocks.unreadable) {
           const file = path;

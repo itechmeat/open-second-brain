@@ -352,6 +352,32 @@ describe("verify negative controls", () => {
     expect(result.exitCode).toBe(exitCode);
   });
 
+  test.each([
+    [
+      "kept on the file it loads is no finding",
+      `mock.module("../src/core/old/a", () => ({}));\n`,
+      0,
+    ],
+    [
+      "moved to the index beside that file is a finding",
+      `mock.module("../src/core/new/a", () => ({}));\n`,
+      1,
+    ],
+  ])("an extensionless mock beside a moved directory index %s", (_, mocked, exitCode) => {
+    const root = repo({
+      ...baseTree(),
+      [INDEX]: BODY,
+      "tests/m.test.ts": `mock.module("../src/core/old/a", () => ({}));\n`,
+    });
+    direct(root, INDEX_PLAN);
+    write(root, "tests/m.test.ts", mocked);
+    const result = verify(root, INDEX_PLAN);
+    expect(result.report.refusals.map((refusal) => refusal.from)).toEqual(
+      exitCode === 0 ? [] : ["tests/m.test.ts"],
+    );
+    expect(result.exitCode).toBe(exitCode);
+  });
+
   test("a file left at the old path of a move or of a resource", () => {
     for (const [path, code] of [
       [A, "moved"],

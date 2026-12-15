@@ -164,6 +164,15 @@ describe("direct moves files and rewrites every importer", () => {
     expect(readTree(root, "tests/m.test.ts")).toContain(`mock.module("../src/core/new/a.ts"`);
   });
 
+  test("an extensionless mock.module path keeps the file it loads when only the index beside it moves", () => {
+    const mocked = `mock.module("../src/core/old/a", () => ({}));\n`;
+    const index = "src/core/old/a/index.ts";
+    const root = tree({ [A]: BODY, [index]: BODY, "tests/m.test.ts": mocked });
+    const result = runDirect(root, dplan([[index, "src/core/new/a/index.ts"]]));
+    expect(result.exitCode).toBe(0);
+    expect(readTree(root, "tests/m.test.ts")).toBe(mocked);
+  });
+
   test("references in a document, a verification patch and a workflow file", () => {
     const root = tree({
       [A]: BODY,

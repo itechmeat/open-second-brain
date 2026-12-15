@@ -135,14 +135,29 @@ function looseCandidates(fromPath: string, specifier: string): string[] {
   return [resolved, `${resolved}.ts`, `${resolved}/index.ts`];
 }
 
+/** The files of the two trees, for the file a specifier loads on each side. */
+export interface TreeFiles {
+  readonly base: ReadonlySet<string>;
+  readonly head: ReadonlySet<string>;
+}
+
 export function canonicalSpecifier(
   fromPath: string,
   specifier: string,
   side: "base" | "head",
   targetsAll: ReadonlyMap<string, string>,
   headValues: ReadonlySet<string>,
+  trees?: TreeFiles,
 ): string {
   if (!isRelativeSpecifier(specifier)) return specifier;
+  // The loader takes the first candidate that stands in its tree, so a
+  // plain file beside a moved directory index keeps the specifier.
+  const files = trees === undefined ? undefined : side === "base" ? trees.base : trees.head;
+  const loaded =
+    files === undefined
+      ? undefined
+      : looseCandidates(fromPath, specifier).find((candidate) => files.has(candidate));
+  if (loaded !== undefined) return side === "base" ? (targetsAll.get(loaded) ?? loaded) : loaded;
   for (const candidate of looseCandidates(fromPath, specifier)) {
     if (side === "base" && targetsAll.has(candidate)) return targetsAll.get(candidate)!;
     if (side === "head" && headValues.has(candidate)) return candidate;
@@ -174,6 +189,7 @@ export function tokenForms(
   side: "base" | "head",
   targetsAll: ReadonlyMap<string, string>,
   headValues: ReadonlySet<string>,
+  trees?: TreeFiles,
 ): string[] {
   const sourceFile = parseSource(path, text);
   const spans = specifierSpans(path, text);
@@ -184,7 +200,9 @@ export function tokenForms(
   for (const leaf of kept) {
     const span = spans.find((entry) => leaf.start < entry.end && leaf.end > entry.start);
     if (span !== undefined) {
-      forms.push(`spec:${canonicalSpecifier(path, span.value, side, targetsAll, headValues)}`);
+      forms.push(
+        `spec:${canonicalSpecifier(path, span.value, side, targetsAll, headValues, trees)}`,
+      );
       continue;
     }
     if (leaf.isString) {
@@ -210,9 +228,10 @@ export function tokensEqual(
   headText: string,
   targetsAll: ReadonlyMap<string, string>,
   headValues: ReadonlySet<string>,
+  trees?: TreeFiles,
 ): boolean {
-  const base = tokenForms(basePath, baseText, "base", targetsAll, headValues);
-  const head = tokenForms(headPath, headText, "head", targetsAll, headValues);
+  const base = tokenForms(basePath, baseText, "base", targetsAll, headValues, trees);
+  const head = tokenForms(headPath, headText, "head", targetsAll, headValues, trees);
   return base.length === head.length && base.every((entry, index) => entry === head[index]);
 }
 

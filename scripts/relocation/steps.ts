@@ -136,7 +136,12 @@ function updateReferences(
     if (text === null) continue;
     const edits: ReferenceEdit[] = targets.size === 0 ? [] : wholePathEdits(text, targets);
     if (isTestSource(path)) {
-      const mocks = mockEdits(path, text, targets);
+      const mocks = mockEdits(
+        path,
+        text,
+        targets,
+        (candidate) => workspace.diskKind(candidate) === "file",
+      );
       edits.push(...mocks.edits);
       for (const location of mocks.unreadable)
         log.notes.add(`unreadable mock argument: ${location}`);

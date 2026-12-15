@@ -221,6 +221,13 @@ describe("references that are not imports", () => {
     ]);
   });
 
+  test("an extensionless mock path keeps the file it loads when only the index beside it moves", () => {
+    const mocked = `mock.module("../src/cli/a", () => ({}));\n`;
+    const root = tree({ [A]: BODY, "src/cli/a/index.ts": BODY, "tests/m.test.ts": mocked });
+    moveOk(root, ["src/cli/a/index.ts", "src/core/moved/a/index.ts"]);
+    expect(readTree(root, "tests/m.test.ts")).toBe(mocked);
+  });
+
   test("a declaration naming a plan path by its path relative to src", () => {
     const declaration = `{ "exceptions": [{ "imports": "cli/a.ts", "until": "later" }] }\n`;
     const root = tree({ [A]: BODY, "src/core/m/module.json": declaration });

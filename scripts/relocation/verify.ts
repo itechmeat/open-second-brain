@@ -376,6 +376,7 @@ function compareTrees(
   const manualSet = new Set(plan.manual.map((entry) => entry.file));
   const baseInventory = new Set(walkAll(baseDir));
   const headInventory = new Set(presentFiles(headRoot));
+  const trees = { base: baseInventory, head: headInventory };
   const counts = new Map<ClassName, number>();
   const count = (name: ClassName): void => {
     counts.set(name, (counts.get(name) ?? 0) + 1);
@@ -414,7 +415,7 @@ function compareTrees(
         finding("moved", move.to, `${move.to} differs in bytes`);
       continue;
     }
-    if (!tokensEqual(move.from, baseText, move.to, headText, targetsAll, headValues)) {
+    if (!tokensEqual(move.from, baseText, move.to, headText, targetsAll, headValues, trees)) {
       finding("moved", move.to, `${move.to} differs from ${move.from} beyond its specifiers`);
     }
   }
@@ -494,7 +495,7 @@ function compareTrees(
         continue;
       }
       if (path.endsWith(".ts")) {
-        if (tokensEqual(path, baseText, path, headText, targetsAll, headValues)) {
+        if (tokensEqual(path, baseText, path, headText, targetsAll, headValues, trees)) {
           count("importer");
         } else if (mappedText(baseText, targetsAll) === headText) {
           count("reference");

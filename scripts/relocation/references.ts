@@ -19,7 +19,7 @@ import {
   MOCK_MEMBER,
   parseSource,
   relativeSpecifier,
-  moduleCandidates,
+  loadedCandidate,
   stringLiteralSpan,
   type TextEdit,
 } from "./syntax.ts";
@@ -254,11 +254,16 @@ function constLiterals(sourceFile: ts.SourceFile): Map<string, Array<ts.StringLi
   return found;
 }
 
-/** Edits of mock paths in a test file, and the locations of arguments that cannot be read. */
+/**
+ * Edits of mock paths in a test file, and the locations of arguments
+ * that cannot be read. A mock path is rewritten only when the file it
+ * loads, the first candidate `exists` holds, is a plan source.
+ */
 export function mockEdits(
   path: string,
   text: string,
   moves: ReadonlyMap<string, string>,
+  exists: (candidate: string) => boolean,
 ): { edits: ReferenceEdit[]; unreadable: string[] } {
   const edits: ReferenceEdit[] = [];
   const unreadable: string[] = [];
@@ -268,8 +273,8 @@ export function mockEdits(
   let constants: Map<string, Array<ts.StringLiteralLike | null>> | null = null;
   const consider = (literal: ts.StringLiteralLike): void => {
     if (!isRelativeSpecifier(literal.text)) return;
-    const target = moduleCandidates(path, literal.text).find((candidate) => moves.has(candidate));
-    if (target === undefined) return;
+    const target = loadedCandidate(path, literal.text, exists);
+    if (target === undefined || !moves.has(target)) return;
     const span = stringLiteralSpan(literal, sourceFile);
     const replacement = literalContent(relativeSpecifier(path, moves.get(target)!), span.quote);
     if (edits.some((edit) => edit.start === span.start)) return;
