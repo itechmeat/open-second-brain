@@ -24,6 +24,12 @@ const PLAN = "verification-plan";
 const PROTOCOL = "verification-protocol";
 const SELF_TEST = "verify-self-test";
 
+const MODEL_STEP = "Model checks";
+const UPLOAD_STEP = "Upload the model check report";
+const TRACE_STEP = "Trace rederivation";
+/** The steps of a protocol leg that keep this order. */
+const ORDERED_STEPS = [MODEL_STEP, UPLOAD_STEP, TRACE_STEP] as const;
+
 /** Each leg the aggregate needs, with the variable that carries its result. */
 const RESULT_VARIABLES: ReadonlyArray<readonly [string, string]> = [
   [PLAN, "PLAN_RESULT"],
@@ -45,6 +51,16 @@ function jobsOf(workflow: string): Map<string, string> {
 /** The step names of one job block, in order. */
 function stepNames(job: string): string[] {
   return [...job.matchAll(/^ {6}- name: (.+)$/gm)].map((match) => match[1]!.trim());
+}
+
+/** The text of each step of one job block, by its name. */
+function stepsOf(job: string): Map<string, string> {
+  const steps = new Map<string, string>();
+  for (const block of job.split(/\n(?= {6}- )/).slice(1)) {
+    const name = /^ {6}- name: (.+)$/m.exec(block)?.[1]?.trim();
+    if (name !== undefined) steps.set(name, block);
+  }
+  return steps;
 }
 
 /** Everything that keeps the workflow from the shape of Decision 9. */
@@ -89,8 +105,21 @@ function legProblems(workflow: string): string[] {
   if (!protocol.includes("name: verification-report-${{ matrix.protocol }}")) {
     problems.push(`${PROTOCOL} does not upload its report under its protocol name`);
   }
-  if (!/if: always\(\)/.test(protocol)) {
+  const protocolSteps = stepsOf(protocol);
+  if (!/^ {8}if: always\(\)$/m.test(protocolSteps.get(UPLOAD_STEP) ?? "")) {
     problems.push(`${PROTOCOL} does not upload its report on failure`);
+  }
+  if (/^ {8}if:/m.test(protocolSteps.get(TRACE_STEP) ?? "")) {
+    problems.push(`${PROTOCOL} runs ${TRACE_STEP} under a condition of its own`);
+  }
+  if (/^ {8}continue-on-error: true$/m.test(protocol)) {
+    problems.push(`${PROTOCOL} lets a step fail without failing the leg`);
+  }
+  const order = stepNames(protocol).filter((name) =>
+    (ORDERED_STEPS as ReadonlyArray<string>).includes(name),
+  );
+  if (order.join("\n") !== ORDERED_STEPS.join("\n")) {
+    problems.push(`${PROTOCOL} does not keep ${ORDERED_STEPS.join(", ")} in this order`);
   }
   if (!protocol.includes("traces.ts") || !protocol.includes("--check")) {
     problems.push(`${PROTOCOL} does not rederive traces when the protocol keeps them`);
@@ -177,7 +206,22 @@ describe("the verification jobs", () => {
       'bun run verify:models --only "$PROTOCOL" --json',
       "bun run verify:models --only ${{ matrix.protocol }} --json",
     );
+    const uploadOnSuccessOnly = workflow.replace(
+      `      - name: ${UPLOAD_STEP}\n        if: always()\n`,
+      `      - name: ${UPLOAD_STEP}\n`,
+    );
+    const alwaysMoved = uploadOnSuccessOnly.replace(
+      `      - name: ${TRACE_STEP}\n`,
+      `      - name: ${TRACE_STEP}\n        if: always()\n`,
+    );
+    const traceMayFail = workflow.replace(
+      `      - name: ${TRACE_STEP}\n`,
+      `      - name: ${TRACE_STEP}\n        continue-on-error: true\n`,
+    );
     for (const changed of [
+      uploadOnSuccessOnly,
+      alwaysMoved,
+      traceMayFail,
       handWritten,
       noAlways,
       acceptsCancelled,
