@@ -135,20 +135,21 @@ import {
   type LeftOut,
   type LeftOutReason,
 } from "./causal-scope.ts";
-import type {
-  PulseChangeOp,
-  PulseChangeOrigin,
-  PulseChanges,
-  PulseIndexFile,
-  PulseItemChange,
-  PulseLineChange,
-  PulseSnapshot,
-  SnapshotGroup,
-  SnapshotDiffEntry,
-  SnapshotGroupKind,
-  SnapshotItem,
-  SnapshotLines,
-  SnapshotSource,
+import {
+  PULSE_DIFF_OPS,
+  type PulseChangeOp,
+  type PulseChangeOrigin,
+  type PulseChanges,
+  type PulseIndexFile,
+  type PulseItemChange,
+  type PulseLineChange,
+  type PulseSnapshot,
+  type SnapshotGroup,
+  type SnapshotDiffEntry,
+  type SnapshotGroupKind,
+  type SnapshotItem,
+  type SnapshotLines,
+  type SnapshotSource,
 } from "./types.ts";
 
 /** What {@link refreshPulse} takes. */
@@ -252,10 +253,31 @@ const isSnapshotAnswer = (a: unknown): boolean =>
   isOneOf(PULSE_AUTHORITIES, a["authority"]) &&
   isDate(a["at"]);
 
+const isSnapshotDiffEntry = (e: unknown): boolean =>
+  isRecord(e) &&
+  isString(e["id"]) &&
+  isDate(e["at"]) &&
+  isOneOf(PULSE_DIFF_OPS, e["op"]) &&
+  isString(e["text"]) &&
+  // Absent in a snapshot of an earlier release, taken as null, false or absent.
+  (e["spoken_text"] === undefined || isNullableString(e["spoken_text"])) &&
+  (e["language"] === undefined || isNullableString(e["language"])) &&
+  (e["fixed"] === undefined || typeof e["fixed"] === "boolean") &&
+  (e["authority"] === undefined || isOneOf(PULSE_AUTHORITIES, e["authority"])) &&
+  (e["via"] === undefined || e["via"] === null || e["via"] === "seen") &&
+  (e["answer"] === undefined || isNullableString(e["answer"])) &&
+  (e["reason"] === undefined || isNullableString(e["reason"])) &&
+  (e["sentence_key"] === undefined || isNullableString(e["sentence_key"])) &&
+  (e["sentence_values"] === undefined ||
+    e["sentence_values"] === null ||
+    (isRecord(e["sentence_values"]) && Object.values(e["sentence_values"]).every(isString)));
+
 const isSnapshotItem = (i: unknown): boolean =>
   isRecord(i) &&
   isString(i["id"]) &&
   isString(i["number"]) &&
+  Array.isArray(i["diff"]) &&
+  i["diff"].every(isSnapshotDiffEntry) &&
   isStringList(i["former_numbers"]) &&
   typeof i["displaced"] === "boolean" &&
   isNullableString(i["was"]) &&
