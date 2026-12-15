@@ -29,10 +29,15 @@
  * exact regardless.
  */
 
-export const CODEC_VERSION = "1";
+import {
+  CODEC_VERSION,
+  CODEC_ESC as ESC,
+  CODEC_ESC_LITERAL as ESC_LITERAL,
+  expand,
+} from "../lifecycle/session-codec.ts";
 
-const ESC = "";
-const ESC_LITERAL = `${ESC}x`;
+export { CODEC_VERSION, expand };
+
 // RUN_MIN = 4 is baked into the {4,} run regexes below: a 4-char marker
 // never exceeds the run it replaces, keeping compressed <= original.
 
@@ -40,7 +45,6 @@ const ESC_LITERAL = `${ESC}x`;
 // whitespace is significant, so it is left uncollapsed (still escaped for
 // ESC safety). The capture group puts protected spans at odd split indices.
 const PROTECTED_RE = /(```[\s\S]*?```|`[^`\n]*`)/g;
-const MARKER_RE = new RegExp(`${ESC}([sn])(\\d+)${ESC}`, "g");
 
 /** Escape any literal ESC so it can never be read as a marker on expand. */
 function escapeEsc(s: string): string {
@@ -65,16 +69,4 @@ export function compress(text: string): string {
     out += i % 2 === 1 ? escapeEsc(part) : collapseFree(part);
   }
   return out;
-}
-
-/** Expand a codec form back to the exact original text. */
-export function expand(text: string): string {
-  if (!text.includes(ESC)) return text;
-  const restored = text.replace(MARKER_RE, (_full, kind: string, nStr: string) => {
-    const n = Number(nStr);
-    return (kind === "n" ? "\n" : " ").repeat(n);
-  });
-  // Unescape literal ESC last; marker scanning above already consumed the
-  // structural ESCs, so the only pairs left are escapes.
-  return restored.split(ESC_LITERAL).join(ESC);
 }

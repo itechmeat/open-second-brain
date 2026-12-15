@@ -33,6 +33,7 @@ import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { indexVault } from "../../src/core/search/indexer.ts";
 import { search } from "../../src/core/search/search.ts";
 import { makeConfig } from "../helpers/search-fixtures.ts";
+import { resolveDeviceId } from "../../src/core/config.ts";
 
 const NOW = new Date("2026-06-04T12:00:00Z");
 
@@ -67,26 +68,34 @@ test("the suite composes end to end on one vault", async () => {
       ts: "2026-06-01T10:00:00Z",
       source: "[[Brain/notes/budget-standup.md]]",
     })) {
-      appendClaimEvent(vault, claim);
+      appendClaimEvent(vault, claim, { resolveDeviceId });
     }
   }
   // Two agents independently claim the same entity's employer.
-  appendClaimEvent(vault, {
-    ts: "2026-06-01T11:00:00Z",
-    agent: "claude-dev-agent",
-    entity: "Alice Mason",
-    aspect: "employer",
-    value: "Google",
-    source: "[[Brain/notes/standup.md]]",
-  });
-  appendClaimEvent(vault, {
-    ts: "2026-06-03T11:00:00Z",
-    agent: "sales-agent",
-    entity: "Alice Mason",
-    aspect: "employer",
-    value: "Meta",
-    source: "[[Brain/notes/intro-call.md]]",
-  });
+  appendClaimEvent(
+    vault,
+    {
+      ts: "2026-06-01T11:00:00Z",
+      agent: "claude-dev-agent",
+      entity: "Alice Mason",
+      aspect: "employer",
+      value: "Google",
+      source: "[[Brain/notes/standup.md]]",
+    },
+    { resolveDeviceId },
+  );
+  appendClaimEvent(
+    vault,
+    {
+      ts: "2026-06-03T11:00:00Z",
+      agent: "sales-agent",
+      entity: "Alice Mason",
+      aspect: "employer",
+      value: "Meta",
+      source: "[[Brain/notes/intro-call.md]]",
+    },
+    { resolveDeviceId },
+  );
 
   const events = readClaimEvents(vault).events;
   expect(events.length).toBe(4);

@@ -12,7 +12,7 @@ import { SearchError } from "../../core/search/search-error.ts";
 import {
   discloseSpentQuery,
   type BeliefSemanticRelevance,
-} from "../../core/brain/belief-semantic.ts";
+} from "../../core/search/belief-semantic-load.ts";
 import { packContext } from "../../core/brain/context-pack.ts";
 import { loadBrainConfig } from "../../core/brain/policy.ts";
 import { type ContextReceiptOptions } from "../../core/brain/context-receipts.ts";

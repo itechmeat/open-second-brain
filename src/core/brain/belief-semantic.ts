@@ -17,7 +17,8 @@
  *     body chunk both carry the principle, so a sum would double-count).
  *     A row recorded under another model or dimension is not comparable
  *     with the query and counts as unembedded, never as scored.
- *   - {@link loadBeliefSemanticRelevance} opens the index, refuses a
+ *   - The loader half lives in `../search/belief-semantic-load.ts`. It
+ *     opens the index, refuses a
  *     blocked capability tier and a missing sqlite-vec by name BEFORE it
  *     embeds anything, asks the query-embed gateway (`prepareQueryEmbed`)
  *     whether and with what text to embed, embeds that text exactly once
@@ -35,33 +36,11 @@
  */
 
 import { BRAIN_PREFERENCES_REL, BRAIN_RETIRED_REL } from "./path-constants.ts";
-import {
-  BLOCKED_TIER_ERROR_CODE,
-  isBlockedCapability,
-  resolveSemanticCapability,
-  semanticCapabilityLabel,
-} from "../search/capability-tier.ts";
-import type { EmbeddingProvider } from "../search/embeddings/contract.ts";
-import { formatEstimatedUsd } from "../search/embedding-spend.ts";
-import type { EmbeddingPriceSource } from "../search/embeddings/pricing.ts";
-import { makeProvider } from "../search/embeddings/provider.ts";
-import {
-  prepareQueryEmbed,
-  queryEmbedCutMessage,
-  queryEmbedEmptyFitMessage,
-  queryEmbedRefusalMessage,
-} from "../search/embeddings/query-embed.ts";
-import { estimateCostUsd } from "../search/embeddings/signature.ts";
-import { SearchError } from "../search/search-error.ts";
-import { isRemotelyReadable } from "../graph/visibility.ts";
-import {
-  resolvedTransportReach,
-  TRANSPORT_REACH,
-  type TransportReach,
-} from "../graph/transport-reach.ts";
-import { contradictedAbiFields, formatEmbeddingAbiDrift, Store } from "../search/store.ts";
-import type { ResolvedSearchConfig } from "../search/types.ts";
-import { assertValidVector } from "../search/vector-guard.ts";
+
+// The loader half (`loadBeliefSemanticRelevance`, with the spend report and
+// its disclosure) opens the search index, the embedding provider and the
+// query-embed gateway, so it lives with them in
+// `../search/belief-semantic-load.ts` and scores through this module.
 
 /** Vault-relative directory prefixes whose notes are scored as beliefs. */
 export const BELIEF_SEMANTIC_PATH_PREFIXES: ReadonlyArray<string> = Object.freeze([
@@ -97,76 +76,6 @@ export interface BeliefVectorScores {
   /** How many paths were scored. */
   readonly scored: number;
 }
-
-/** The one query spend of the semantic mode, disclosed rather than hidden. */
-export interface BeliefSemanticQueryReport {
-  readonly model: string;
-  readonly priceSource: EmbeddingPriceSource;
-  /** The estimate of the text actually sent, the instruction prefix included. */
-  readonly queryTokens: number;
-  /** Null when nobody stated the model's price. */
-  readonly estimatedUsd: number | null;
-}
-
-export interface BeliefSemanticRelevance extends BeliefVectorScores {
-  readonly report: BeliefSemanticQueryReport;
-  /**
-   * The search lane's embedding-ABI drift warning when the index
-   * contradicts this build, and one warning when the query was cut to the
-   * model's input window.
-   */
-  readonly warnings: ReadonlyArray<string>;
-}
-
-export interface BeliefSemanticDeps {
-  /** The query embedder; the configured provider when omitted. */
-  readonly provider?: EmbeddingProvider;
-  /** Whether the store loads sqlite-vec; omitted loads it. */
-  readonly loadVec?: boolean;
-  /**
-   * The caller's transport reach; remote when omitted, as everywhere else
-   * (`resolvedTransportReach`). Below local reach a
-   * belief whose INDEXED visibility is not readable there loses its
-   * vectors: they were captured from bytes reserved at index time, and a
-   * live file rewritten since must not be ordered by them.
-   */
-  readonly reach?: TransportReach;
-  /**
-   * Whether the caller may be shown a belief, by vault-relative path; every
-   * belief when omitted. A belief it rejects is left out of the read, so the
-   * pre-embed refusal below answers for it exactly as for an absent page:
-   * the pack drops it after its own reach and owner filters, and a refusal
-   * decided over a wider set would tell the two apart.
-   */
-  readonly inView?: (path: string) => boolean;
-}
-
-/**
- * A refusal raised after the query embed still names that spend: the
- * provider answered, so the call was paid whatever is refused after it.
- * Shared by the loader (a query vector the guard rejects) and the pack (a
- * refusal decided over the beliefs it keeps), so both read the same.
- */
-export function discloseSpentQuery(e: SearchError, spent: BeliefSemanticQueryReport): SearchError {
-  return new SearchError(e.code, `${e.message} ${spentQueryDisclosure(spent)}`);
-}
-
-/**
- * The one spend-disclosure sentence, shared by every refusal that lands
- * after the query embed was paid: the pack's lane-empty INVALID_PARAMS
- * reads the same wording the loader's SearchError refusals carry, so a
- * caller cannot learn the spend from one surface and not the other.
- */
-export function spentQueryDisclosure(spent: BeliefSemanticQueryReport): string {
-  return (
-    `(the query embed was still spent: model ${spent.model}, ` +
-    `price source ${spent.priceSource}, ${spent.queryTokens} query token(s), ` +
-    `${formatEstimatedUsd(spent.estimatedUsd)})`
-  );
-}
-
-/** The context the query vector is validated under, named in a refusal. */
-const QUERY_VECTOR_CONTEXT = "belief semantic query";
 
 function cosine(a: ReadonlyArray<number> | Float32Array, b: Float32Array): number {
   let dot = 0;
@@ -216,123 +125,6 @@ export function scoreBeliefsByVector(input: BeliefVectorScoreInput): BeliefVecto
   };
 }
 
-function isBeliefPath(path: string): boolean {
+export function isBeliefPath(path: string): boolean {
   return BELIEF_SEMANTIC_PATH_PREFIXES.some((prefix) => path.startsWith(prefix));
-}
-
-/**
- * Embed `query`, fitted to the model's input window, once and score every
- * indexed belief note by its stored vectors. Throws a named
- * {@link SearchError} for a blocked tier (`EMBEDDING_DISABLED`,
- * `EMBEDDING_KEY_MISSING`), for a store without sqlite-vec
- * (`VEC_EXTENSION_UNAVAILABLE`), for an unpriced model under a positive
- * cost gate when the caller is not local (`EMBEDDING_COST_UNPRICED`) and
- * for a window the instruction prefix alone fills (`INVALID_INPUT`), each
- * before any embed call.
- */
-export async function loadBeliefSemanticRelevance(
-  config: ResolvedSearchConfig,
-  query: string,
-  deps: BeliefSemanticDeps = {},
-): Promise<BeliefSemanticRelevance> {
-  const capability = resolveSemanticCapability(config.semantic);
-  if (isBlockedCapability(capability)) {
-    throw new SearchError(
-      BLOCKED_TIER_ERROR_CODE[capability.tier],
-      await semanticCapabilityLabel(capability.code),
-    );
-  }
-  const store = await Store.open(config, {
-    mode: "read",
-    ...(deps.loadVec !== undefined ? { loadVec: deps.loadVec } : {}),
-  });
-  try {
-    if (!store.vecLoaded()) {
-      throw new SearchError(
-        "VEC_EXTENSION_UNAVAILABLE",
-        "semantic belief order unavailable: sqlite-vec extension not loaded",
-      );
-    }
-    const reach = resolvedTransportReach(deps.reach);
-    const inView = deps.inView ?? (() => true);
-    const beliefDocs = [...store.listDocuments()].filter(
-      ([path]) => isBeliefPath(path) && inView(path),
-    );
-    const indexed =
-      reach === TRANSPORT_REACH.local
-        ? new Map<string, ReadonlyArray<string>>()
-        : store.indexedVisibilityByPaths(beliefDocs.map(([path]) => path));
-    const vectorsByPath = new Map<string, ReadonlyArray<StoredBeliefVector>>();
-    for (const [path, doc] of beliefDocs) {
-      // Reads as unembedded, exactly as a page whose reserved bytes were never indexed.
-      const readable = isRemotelyReadable(indexed.get(path) ?? [], reach);
-      vectorsByPath.set(path, readable ? store.storedEmbeddingsForDocument(doc.id) : []);
-    }
-    // The consent travels with the configuration that would spend it:
-    // the provider is built under the decline record of the SAME file
-    // (or env, when there is none) this semantic configuration was
-    // resolved from.
-    const provider =
-      deps.provider ??
-      makeProvider({
-        ...config.semantic,
-        configPath: config.configPath,
-      });
-    const model = config.semantic.model ?? provider.model;
-    // No belief row under the model anywhere means none in reach has one:
-    // the pack's refusal is certain, so it is raised before the paid embed.
-    // The dimension needs the query vector and is judged after it.
-    const anyUsable = [...vectorsByPath.values()].some((rows) =>
-      rows.some((r) => r.model === model),
-    );
-    if (!anyUsable) {
-      throw new SearchError(
-        "BELIEF_VECTORS_MISSING",
-        `semantic belief order unavailable: no belief note has a stored vector ` +
-          `for the configured model; run: ${BELIEF_VECTORS_BACKFILL_COMMAND}`,
-      );
-    }
-    // The gateway every query embed shares decides whether the embed is
-    // sent and with what text; `model` above stays the row filter because
-    // it matches the indexer's stamp. This order has no keyword fallback,
-    // so a refusal is always an error here.
-    const prepared = prepareQueryEmbed(config, query, reach);
-    if (prepared.kind === "refused") {
-      throw new SearchError(
-        prepared.code,
-        `semantic belief order refused: ${queryEmbedRefusalMessage(prepared)}`,
-      );
-    }
-    if (prepared.emptyFit) {
-      throw new SearchError(
-        "INVALID_INPUT",
-        `semantic belief order unavailable: ${queryEmbedEmptyFitMessage(prepared)}`,
-      );
-    }
-    const [queryVector = []] = await provider.embed([prepared.text], "query");
-    const report: BeliefSemanticQueryReport = {
-      model: prepared.model ?? model,
-      priceSource: prepared.quote.source,
-      queryTokens: prepared.sentTokens,
-      estimatedUsd: estimateCostUsd(prepared.sentTokens, prepared.quote),
-    };
-    try {
-      assertValidVector(queryVector, QUERY_VECTOR_CONTEXT);
-    } catch (e) {
-      throw e instanceof SearchError ? discloseSpentQuery(e, report) : e;
-    }
-    const contradicted = contradictedAbiFields(store.embeddingAbiMismatches());
-    const warnings: string[] = [];
-    if (contradicted.length > 0) warnings.push(formatEmbeddingAbiDrift(contradicted));
-    if (prepared.truncated) {
-      warnings.push(`semantic belief order: ${queryEmbedCutMessage(prepared, query)}`);
-    }
-    return {
-      ...scoreBeliefsByVector({ model, queryVector, vectorsByPath }),
-      report,
-      warnings: Object.freeze(warnings),
-    };
-  } finally {
-    await store.close();
-  }
 }

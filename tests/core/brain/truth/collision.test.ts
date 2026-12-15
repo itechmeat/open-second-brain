@@ -27,6 +27,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/ru
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
+import { resolveDeviceId } from "../../../../src/core/config.ts";
 
 const NOW = new Date("2026-06-04T12:00:00Z");
 
@@ -164,22 +165,30 @@ describe("scanTriggers push-mode wiring", () => {
   });
 
   test("a collision in the ledger lands as a pending trigger; cooldown blocks repeats", () => {
-    appendClaimEvent(vault, {
-      ts: "2026-06-01T10:00:00Z",
-      agent: "claude-dev-agent",
-      entity: "Project Atlas",
-      aspect: "pricing page",
-      value: "customers find it confusing",
-      source: "[[Brain/notes/support-call.md]]",
-    });
-    appendClaimEvent(vault, {
-      ts: "2026-06-02T10:00:00Z",
-      agent: "sales-agent",
-      entity: "Project Atlas",
-      aspect: "pricing deal",
-      value: "deal stalled over pricing",
-      source: "[[Brain/notes/deal-review.md]]",
-    });
+    appendClaimEvent(
+      vault,
+      {
+        ts: "2026-06-01T10:00:00Z",
+        agent: "claude-dev-agent",
+        entity: "Project Atlas",
+        aspect: "pricing page",
+        value: "customers find it confusing",
+        source: "[[Brain/notes/support-call.md]]",
+      },
+      { resolveDeviceId },
+    );
+    appendClaimEvent(
+      vault,
+      {
+        ts: "2026-06-02T10:00:00Z",
+        agent: "sales-agent",
+        entity: "Project Atlas",
+        aspect: "pricing deal",
+        value: "deal stalled over pricing",
+        source: "[[Brain/notes/deal-review.md]]",
+      },
+      { resolveDeviceId },
+    );
 
     const first = scanTriggers(vault, {
       doctorPass: (target, options) =>

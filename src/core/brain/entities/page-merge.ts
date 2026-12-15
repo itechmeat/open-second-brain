@@ -40,9 +40,8 @@ import { appendAuditRecord } from "../../reliability/audit.ts";
 import { normalizeEntityName, quoteVariantCollisionTail } from "./canonical.ts";
 import { buildEntityIndex, type EntityIndex } from "./index-builder.ts";
 import { guardEntityMerge } from "../truth/merge-guard.ts";
-import { BRAIN_ENTITY_STATUS, type BrainEntity } from "./types.ts";
+import { BRAIN_ENTITY_STATUS, type BrainEntity, type EntityDestructiveSnapshot } from "./types.ts";
 import { ENTITY_STATUS_SCOPE, entityStatusInScope } from "./status-scope.ts";
-import { withDestructiveSnapshot } from "../snapshot-gate.ts";
 import { HYGIENE_AUDIT_DIR } from "../audit-dirs.ts";
 import { brainDirs, vaultRelative } from "../paths.ts";
 import { appendLogEvent } from "../log.ts";
@@ -172,6 +171,8 @@ export interface ApplyEntityMergeOptions {
   readonly agent?: string;
   /** Bypass the text-level merge guard over the two bodies (`--force`). */
   readonly bypassEntityGuard?: boolean;
+  /** The destructive-snapshot gate (required; see `EntityDestructiveSnapshot`). */
+  readonly withDestructiveSnapshot: EntityDestructiveSnapshot;
 }
 
 export interface PlanEntityMergeOptions {
@@ -472,8 +473,11 @@ export function planEntityMerge(
 export function applyEntityMerge(
   vault: string,
   refs: EntityMergeRefs,
-  opts: ApplyEntityMergeOptions = {},
+  opts: ApplyEntityMergeOptions,
 ): EntityMergeResult {
+  if (typeof opts?.withDestructiveSnapshot !== "function") {
+    throw new TypeError("applyEntityMerge: the destructive-snapshot gate is required");
+  }
   // Vault-identity write guard (context-integrity-gates, Unit J) at the
   // entry of the write path, ahead of any other work: everything below
   // this line is deciding how to write, not whether to.
@@ -521,7 +525,7 @@ export function applyEntityMerge(
     ...inbound.map((entity) => entity.path),
   ]);
   return withOperationPrivacy(verdict, () => {
-    const gated = withDestructiveSnapshot(
+    const gated = opts.withDestructiveSnapshot(
       vault,
       BRAIN_SNAPSHOT_REASON.entityMerge,
       () => {

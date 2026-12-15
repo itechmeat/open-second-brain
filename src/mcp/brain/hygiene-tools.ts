@@ -26,7 +26,7 @@
 import { isAbsolute } from "node:path";
 import { LaneEntryWithheldError } from "../../core/store/lane-reach-guard.ts";
 
-import { resolveAgentName } from "../../core/config.ts";
+import { resolveAgentName, resolveDeviceId } from "../../core/config.ts";
 import { loadBrainConfig } from "../../core/brain/policy.ts";
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import { everyArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
@@ -459,6 +459,7 @@ async function toolBrainHygiene(
     dryRun,
     agent: resolveAgentName(ctx.configPath ?? undefined),
     now,
+    resolveDeviceId,
     ...(ctx.configPath ? { configPath: ctx.configPath } : {}),
     // The deny consult on the destructive retire route answers for the
     // credential-minted subject, never for the config agent - the same

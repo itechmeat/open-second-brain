@@ -14,6 +14,7 @@ import { detectTensions } from "../../src/core/brain/tensions.ts";
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
 import { LaneEntryWithheldError } from "../../src/core/store/lane-reach-guard.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
+import { resolveAgentName } from "../../src/core/config.ts";
 
 const FIRST = [
   { id: "pref-zqalpha-on", text: "Always use zqalpha tabs for indentation in source files." },
@@ -34,6 +35,7 @@ function seed(): LaneEnv {
   const e = makeLaneEnv("store", "o2b-lane-round5-tension-");
   lanes.push(e);
   const held = detectTensions(e.vault, HELD, {
+    resolveAgentName,
     jaccard: 0.3,
     agent: "tester",
     visibilityOf: () => ["private"],
@@ -49,7 +51,11 @@ describe("a remote detection whose later finding a private tension holds", () =>
     const before = JSON.stringify(e.laneRecords());
     const thrown = withPrivateWithheld(true, () => {
       try {
-        detectTensions(e.vault, [...FIRST, ...HELD], { jaccard: 0.3, agent: "tester" });
+        detectTensions(e.vault, [...FIRST, ...HELD], {
+          resolveAgentName,
+          jaccard: 0.3,
+          agent: "tester",
+        });
         return null;
       } catch (err) {
         return err;
@@ -61,7 +67,11 @@ describe("a remote detection whose later finding a private tension holds", () =>
 
   test("a local detection refreshes the held tension and creates the other", () => {
     const e = seed();
-    const res = detectTensions(e.vault, [...FIRST, ...HELD], { jaccard: 0.3, agent: "tester" });
+    const res = detectTensions(e.vault, [...FIRST, ...HELD], {
+      resolveAgentName,
+      jaccard: 0.3,
+      agent: "tester",
+    });
     expect({ created: res.created, updated: res.updated }).toEqual({ created: 1, updated: 1 });
   });
 });

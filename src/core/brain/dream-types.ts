@@ -18,7 +18,9 @@ import type { BrainIntentReviewEntry } from "./intent-review.ts";
 import type { RetireSibling } from "./retire-siblings.ts";
 import type { RollupLadderEntry } from "./rollup-ladder.ts";
 import type { SalienceGateVerdict } from "./salience-gate.ts";
-import type { BrainRetiredReason, DreamOpenQuestion } from "./types.ts";
+import type { BrainRetiredReason, DreamOpenQuestion, DreamWarning } from "./types.ts";
+
+export type { DreamWarning } from "./types.ts";
 
 /** The human view render pass at the end of a dream pass. */
 /** The topic-planning step of one dream pass. */
@@ -39,16 +41,6 @@ export interface DreamViewOutcome {
    * pass. Present when the pass rendered.
    */
   readonly deferred?: number;
-}
-
-/**
- * Structured non-fatal warning emitted alongside a dream summary. The
- * dream pass still completes when warnings are present; callers
- * (CLI / MCP) decide whether to surface them.
- */
-export interface DreamWarning {
-  readonly code: string;
-  readonly message: string;
 }
 
 /** The board part of a dream summary (change task-board, design D8 "Fail open", L4.9). */

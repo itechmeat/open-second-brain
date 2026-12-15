@@ -19,6 +19,8 @@ import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
+import { resolveAgentName } from "../../../src/core/config.ts";
+import { TENSION_NOTE_WALK } from "../../../src/core/brain/notes/note-walk.ts";
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -50,13 +52,14 @@ test("a shared tension held in the store is verified on a switched machine", asy
   const vault = env.vault;
   note(vault, "notes/tabs.md", "Always use tabs.");
   note(vault, "notes/spaces.md", "Never use tabs.");
-  const { record } = persistTension(vault, finding, { agent: "tester" });
+  const { record } = persistTension(vault, finding, { resolveAgentName, agent: "tester" });
   const config = activeDecisionConfig({
     vault,
     uses: { ...activeDecisionConfig().uses, rerank: "off", tension: "enforce" },
   });
   const provider = new FakeChoiceProvider(() => ({ choice: "contradicts", p: 0.9 }));
   const out = await verifyTensions(vault, listTensions(vault), {
+    noteWalk: TENSION_NOTE_WALK,
     configPath: defaultConfigPath(),
     platformDirsEnv: processDirsEnv(),
     protectToOwner: restrictToOwner,

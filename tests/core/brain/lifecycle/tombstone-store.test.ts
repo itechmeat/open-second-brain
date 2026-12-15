@@ -31,6 +31,16 @@ import { readLanePage, writeLanePage } from "../../../../src/core/store/lane-pag
 import type { StoreRecord } from "../../../../src/core/store/envelope.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { brainOutsideLog, partitionRecords, switchDevice } from "../store-only/fixtures.ts";
+import { storeRecordPages } from "../../../../src/core/brain/memory-pages.ts";
+import { resolveDeviceId } from "../../../../src/core/config.ts";
+import { LIFECYCLE_HOST } from "../../../helpers/lifecycle-host.ts";
+
+// The store pages the claim graph is built from, as the command that
+// builds it supplies them (`ClaimGraphStorePages`).
+const claimGraphStorePages = (vault: string) => storeRecordPages(vault, { signalStates: "all" });
+
+// The reads the correction command supplies (`CorrectionHost`).
+const CORRECTION_HOST = { ...LIFECYCLE_HOST, claimGraphStorePages, resolveDeviceId };
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -94,7 +104,14 @@ describe("a switched machine with the legacy tree still on disk", () => {
     expect(signalTopic(env.vault, "topic forget-me")).toEqual([sig.id]);
 
     const rel = `Brain/inbox/${sig.id}.md`;
-    const res = tombstone({ vault: env.vault, path: rel, reason: "wrong", agent: "t", now: NOW });
+    const res = tombstone({
+      host: LIFECYCLE_HOST,
+      vault: env.vault,
+      path: rel,
+      reason: "wrong",
+      agent: "t",
+      now: NOW,
+    });
     expect(res.changed).toBe(true);
     expect(res.path).toBe(rel);
     // No byte under Brain/ changed: the frozen page still reads as before.
@@ -112,7 +129,9 @@ describe("a switched machine with the legacy tree still on disk", () => {
     expect(records(env, "log-event").some((r) => r.body["event_type"] === "tombstone")).toBe(true);
     // Idempotent: a second tombstone changes nothing and writes nothing.
     const count = records(env).length;
-    expect(tombstone({ vault: env.vault, path: sig.id, reason: "again" }).changed).toBe(false);
+    expect(
+      tombstone({ host: LIFECYCLE_HOST, vault: env.vault, path: sig.id, reason: "again" }).changed,
+    ).toBe(false);
     expect(records(env)).toHaveLength(count);
   });
 
@@ -122,7 +141,12 @@ describe("a switched machine with the legacy tree still on disk", () => {
     writePreference(env.vault, prefInput("spaces-rule"), { authority: "agent" });
     switchDevice(env.storeRoot);
     const before = brainOutsideLog(env.vault);
-    const res = tombstone({ vault: env.vault, path: "store:pref-tabs-rule", reason: "drop it" });
+    const res = tombstone({
+      host: LIFECYCLE_HOST,
+      vault: env.vault,
+      path: "store:pref-tabs-rule",
+      reason: "drop it",
+    });
     expect(res.changed).toBe(true);
     expect(res.path).toBe("Brain/preferences/pref-tabs-rule.md");
     expect(brainOutsideLog(env.vault)).toEqual(before);
@@ -146,9 +170,14 @@ describe("a switched machine whose legacy tree left the vault", () => {
     switchDevice(env.storeRoot);
     rmSync(join(env.vault, "Brain"), { recursive: true, force: true });
 
-    tombstone({ vault: env.vault, path: `Brain/inbox/${a.id}.md`, reason: "r" });
-    tombstone({ vault: env.vault, path: b.id, reason: "r" });
-    tombstone({ vault: env.vault, path: `store:${c.id}`, reason: "r" });
+    tombstone({
+      host: LIFECYCLE_HOST,
+      vault: env.vault,
+      path: `Brain/inbox/${a.id}.md`,
+      reason: "r",
+    });
+    tombstone({ host: LIFECYCLE_HOST, vault: env.vault, path: b.id, reason: "r" });
+    tombstone({ host: LIFECYCLE_HOST, vault: env.vault, path: `store:${c.id}`, reason: "r" });
     expect(existsSync(join(env.vault, "Brain"))).toBe(false);
     for (const id of [a.id, b.id, c.id]) {
       expect(signalFrontmatter(env.vault, id)?.["_status"]).toBe("tombstoned");
@@ -162,7 +191,12 @@ describe("a switched machine whose legacy tree left the vault", () => {
     const b = writeSignal(env.vault, signalInput("new-fact"));
     switchDevice(env.storeRoot);
     rmSync(join(env.vault, "Brain"), { recursive: true, force: true });
-    const res = supersede({ vault: env.vault, predecessor: a.id, successor: b.id });
+    const res = supersede({
+      host: LIFECYCLE_HOST,
+      vault: env.vault,
+      predecessor: a.id,
+      successor: b.id,
+    });
     expect(res.state.supersededBy).toBe(`[[${b.id}]]`);
     expect(signalFrontmatter(env.vault, a.id)).toMatchObject({
       _status: "tombstoned",
@@ -177,6 +211,7 @@ describe("a switched machine whose legacy tree left the vault", () => {
     switchDevice(env.storeRoot);
     rmSync(join(env.vault, "Brain"), { recursive: true, force: true });
     const res = temporalReplace({
+      host: LIFECYCLE_HOST,
       vault: env.vault,
       predecessor: a.id,
       successor: `store:${b.id}`,
@@ -197,7 +232,7 @@ describe("a switched machine whose legacy tree left the vault", () => {
     rmSync(join(env.vault, "Brain"), { recursive: true, force: true });
     const page = join(env.vault, "Brain", "dead-ends", "de-flaky-retry.md");
     writeLanePage(env.vault, page, { kind: "brain-dead-end", id: "de-flaky-retry" }, "Body.\n");
-    tombstone({ vault: env.vault, path: "de-flaky-retry", reason: "solved" });
+    tombstone({ host: LIFECYCLE_HOST, vault: env.vault, path: "de-flaky-retry", reason: "solved" });
     expect(readLanePage(env.vault, page)?.frontmatter["_status"]).toBe("tombstoned");
     expect(existsSync(page)).toBe(false);
   });
@@ -208,6 +243,7 @@ describe("a switched machine whose legacy tree left the vault", () => {
     switchDevice(env.storeRoot);
     rmSync(join(env.vault, "Brain"), { recursive: true, force: true });
     const res = correct({
+      host: CORRECTION_HOST,
       vault: env.vault,
       target: `store:${a.id}`,
       windowEnd: "2026-11-21",
@@ -220,7 +256,14 @@ describe("a switched machine whose legacy tree left the vault", () => {
     expect(signalFrontmatter(env.vault, a.id)?.["valid_until"]).toBe("2026-11-21");
     expect(existsSync(join(env.vault, "Brain"))).toBe(false);
     const flat = writeSignal(env.vault, signalInput("flatly-wrong"));
-    correct({ vault: env.vault, target: flat.id, flatlyWrong: true, dryRun: false, now: NOW });
+    correct({
+      host: CORRECTION_HOST,
+      vault: env.vault,
+      target: flat.id,
+      flatlyWrong: true,
+      dryRun: false,
+      now: NOW,
+    });
     expect(signalFrontmatter(env.vault, flat.id)?.["_status"]).toBe("tombstoned");
   });
 
@@ -240,9 +283,9 @@ describe("a switched machine whose legacy tree left the vault", () => {
     // This process is no operator shell: the tombstone is an agent's. It is
     // refused before any record is appended (no inert record is left).
     const count = records(env).length;
-    expect(() => tombstone({ vault: env!.vault, path: "pref-human-rule", reason: "r" })).toThrow(
-      /would not be applied/,
-    );
+    expect(() =>
+      tombstone({ host: LIFECYCLE_HOST, vault: env!.vault, path: "pref-human-rule", reason: "r" }),
+    ).toThrow(/would not be applied/);
     expect(records(env)).toHaveLength(count);
     expect(loadPreference(env.vault, "human-rule")).not.toBeNull();
   });
@@ -273,9 +316,9 @@ describe("a switched machine whose legacy tree left the vault", () => {
       "Brain/inbox/sig-2026-11-20-absent.md",
       "store:sig-x",
     ]) {
-      expect(() => tombstone({ vault: env!.vault, path: ref, reason: "r" })).toThrow(
-        TombstoneError,
-      );
+      expect(() =>
+        tombstone({ host: LIFECYCLE_HOST, vault: env!.vault, path: ref, reason: "r" }),
+      ).toThrow(TombstoneError);
     }
     expect(records(env)).toHaveLength(count);
   });
@@ -285,7 +328,12 @@ describe("an unswitched machine", () => {
   test("tombstone writes the page and dual-writes the store record; the bare id resolves too", () => {
     env = makeStoreEnv("o2b-forget-legacy-", { dualWrite: true });
     const sig = writeSignal(env.vault, signalInput("legacy-forget"));
-    const res = tombstone({ vault: env.vault, path: sig.id, reason: "wrong" });
+    const res = tombstone({
+      host: LIFECYCLE_HOST,
+      vault: env.vault,
+      path: sig.id,
+      reason: "wrong",
+    });
     expect(res.path).toBe(`Brain/inbox/${sig.id}.md`);
     expect(readFileSync(sig.path, "utf8")).toContain("_status: tombstoned");
     const [state] = records(env, "signal-state");

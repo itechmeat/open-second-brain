@@ -90,7 +90,10 @@ import {
 } from "./preference-body.ts";
 import { requireObsidianTagValue, scopeTagValues, topicTagValue } from "./tag-syntax.ts";
 import { BrainParseError } from "./parse-error.ts";
-import { FrontmatterTierConflictError, mergeFrontmatterTiered } from "./frontmatter-tiers.ts";
+import {
+  FrontmatterTierConflictError,
+  mergeFrontmatterTiered,
+} from "./entities/frontmatter-tier-merge.ts";
 import { loadSchemaPack } from "./schema-pack.ts";
 import { DEFAULT_RELATION_TYPES, type DefaultRelationType } from "../graph/relation-vocab.ts";
 import {
@@ -108,7 +111,7 @@ import {
   isValidSlug,
   validateSlug,
 } from "./paths.ts";
-import { topicKey } from "./dream-plan.ts";
+import { topicKey } from "./entities/topic-key.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
 import { OWNER_UNRESOLVED, normalizeAgentScope, ownerStampFor } from "../graph/agent-scope.ts";
 import { normalizeAgentArgument } from "../agent-identity.ts";
@@ -118,8 +121,8 @@ import { GATE_MODE } from "../integrity/stamp.ts";
 import { loadIntegrityConfigForWrite, loadIntegrityConfigSafe } from "./policy.ts";
 import { appendDecisionLedger } from "./permissions/ledger.ts";
 import { OWNER_SCOPE_WRITES_KEY, refuseCrossOwnerWrite } from "./trust/owner-write-gate.ts";
-import { substrateSubject, type WriteSubject } from "./write-disposition.ts";
-import { asProvenanceLevel, type ProvenanceLevel } from "./provenance/provenance.ts";
+import { substrateSubject, type WriteSubject } from "./receipts/types.ts";
+import { asProvenanceLevel, type ProvenanceLevel } from "./truth/provenance-level.ts";
 import { sanitisePrinciple } from "./text/sanitize-principle.ts";
 import {
   BRAIN_CONFIDENCE,
@@ -138,12 +141,12 @@ import {
   isBrainMemoryLayer,
 } from "./types.ts";
 import { readCommitmentTier, validateCommitmentTier } from "./commitment.ts";
-import { readMergedInto } from "./page-meta/page-id.ts";
-import type { PageLifecycle } from "./page-meta/lifecycle.ts";
-import type { PageTier } from "./page-meta/tier.ts";
+import { readMergedInto } from "./lifecycle/page-axes.ts";
+import type { PageLifecycle } from "./lifecycle/page-axes.ts";
+import type { PageTier } from "./lifecycle/page-axes.ts";
 import { computeContentHash } from "./content-hash.ts";
 import { EXPIRATION_DATE_FIELD, normalizeExpirationDate } from "./expiration.ts";
-import { KNOWLEDGE_PACK_FIELD, parseKnowledgePackStamp } from "./portability/pack-stamp.ts";
+import { KNOWLEDGE_PACK_FIELD, parseKnowledgePackStamp } from "./trust/pack-stamp-read.ts";
 import {
   computePayloadHash,
   IdempotencyPayloadMismatchError,

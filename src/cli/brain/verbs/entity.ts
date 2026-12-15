@@ -43,6 +43,7 @@ import {
   usageError,
 } from "../helpers.ts";
 import { shellWord } from "../../cron-recipe.ts";
+import { withDestructiveSnapshot } from "../../../core/brain/snapshot-gate.ts";
 
 function entityPayload(entity: BrainEntity): Record<string, unknown> {
   return {
@@ -238,7 +239,12 @@ function entityPrune(argv: string[]): number {
   const confirm = flags["confirm"] === true;
   const includeAdvisory = flags["include-advisory"] === true;
   try {
-    const result = pruneEntityLabels(vault, { confirm, includeAdvisory, now: new Date() });
+    const result = pruneEntityLabels(vault, {
+      confirm,
+      includeAdvisory,
+      now: new Date(),
+      withDestructiveSnapshot,
+    });
     if (flags["json"]) {
       okJson({
         confirmed: result.confirmed,
@@ -599,6 +605,7 @@ async function runEntityMerge(
 
   try {
     const result = applyEntityMerge(vault, refs, {
+      withDestructiveSnapshot,
       expectHash,
       bypassEntityGuard: force,
       now: new Date(),

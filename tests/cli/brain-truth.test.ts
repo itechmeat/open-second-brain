@@ -6,15 +6,17 @@
  */
 
 import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { appendClaimEvent, readClaimEvents } from "../../src/core/brain/truth/store.ts";
 import { upsertEntity } from "../../src/core/brain/entities/registry.ts";
 import { emitContextReceipt } from "../../src/core/brain/context-receipts.ts";
+import { emitContextPackOutcome } from "../../src/core/brain/context-pack-outcome.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { resolveDeviceId } from "../../src/core/config.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -33,22 +35,30 @@ afterEach(() => {
 });
 
 function seedConflict(): void {
-  appendClaimEvent(vault, {
-    ts: "2026-06-01T10:00:00Z",
-    agent: "claude-dev-agent",
-    entity: "Alice Mason",
-    aspect: "employer",
-    value: "Google",
-    source: "[[Brain/notes/standup.md]]",
-  });
-  appendClaimEvent(vault, {
-    ts: "2026-06-10T10:00:00Z",
-    agent: "sales-agent",
-    entity: "Alice Mason",
-    aspect: "employer",
-    value: "Meta",
-    source: "[[Brain/notes/intro-call.md]]",
-  });
+  appendClaimEvent(
+    vault,
+    {
+      ts: "2026-06-01T10:00:00Z",
+      agent: "claude-dev-agent",
+      entity: "Alice Mason",
+      aspect: "employer",
+      value: "Google",
+      source: "[[Brain/notes/standup.md]]",
+    },
+    { resolveDeviceId },
+  );
+  appendClaimEvent(
+    vault,
+    {
+      ts: "2026-06-10T10:00:00Z",
+      agent: "sales-agent",
+      entity: "Alice Mason",
+      aspect: "employer",
+      value: "Meta",
+      source: "[[Brain/notes/intro-call.md]]",
+    },
+    { resolveDeviceId },
+  );
 }
 
 test("truth ingest appends one claim and reports the slot", async () => {
@@ -75,6 +85,52 @@ test("truth ingest appends one claim and reports the slot", async () => {
   expect(readClaimEvents(vault).events).toHaveLength(1);
 });
 
+test("truth ingest and truth state append to this device's claim shard", async () => {
+  // The command supplies the read of this device's id to the ledger
+  // append: the claims land in the shard named for the device the
+  // environment names.
+  const env = { O2B_DEVICE_ID: "laptop-7" };
+  const ingested = await runCli(
+    [
+      "brain",
+      "truth",
+      "ingest",
+      "--vault",
+      vault,
+      "--entity",
+      "Alice Mason",
+      "--aspect",
+      "employer",
+      "--value",
+      "Google",
+      "--source",
+      "[[Brain/notes/standup.md]]",
+      "--json",
+    ],
+    { env },
+  );
+  expect(ingested.returncode).toBe(0);
+  seedCliRegistry();
+  const stated = await runCli(
+    stateArgs(vault, [
+      "--subject",
+      "Alice Mason",
+      "--relation",
+      "extends",
+      "--object",
+      "Atlas",
+      "--text",
+      "Alice Mason said the Atlas extension plan is ready for review today.",
+      "--source",
+      "[[Brain/notes/session.md]]",
+    ]),
+    { env },
+  );
+  expect(stated.returncode).toBe(0);
+  const shard = join(vault, "Brain", "truth", "claims.laptop-7.jsonl");
+  expect(readFileSync(shard, "utf8").trim().split("\n")).toHaveLength(2);
+});
+
 test("truth slots renders current values with history", async () => {
   seedConflict();
   const res = await runCli(["brain", "truth", "slots", "--vault", vault, "--json"]);
@@ -99,26 +155,34 @@ test("truth conflicts lists contested slots with ask_user resolution", async () 
 });
 
 test("truth aggregate sums exact-match quantities only", async () => {
-  appendClaimEvent(vault, {
-    ts: "2026-06-01T10:00:00Z",
-    agent: "claude-dev-agent",
-    entity: "operator",
-    aspect: "hosting spend",
-    value: "120",
-    valueKind: "quantity",
-    quantity: { value: 120, unit: "usd", action: "spent" },
-    source: "[[Brain/notes/a.md]]",
-  });
-  appendClaimEvent(vault, {
-    ts: "2026-06-02T10:00:00Z",
-    agent: "claude-dev-agent",
-    entity: "operator",
-    aspect: "domain spend",
-    value: "42",
-    valueKind: "quantity",
-    quantity: { value: 42, unit: "usd", action: "spent" },
-    source: "[[Brain/notes/b.md]]",
-  });
+  appendClaimEvent(
+    vault,
+    {
+      ts: "2026-06-01T10:00:00Z",
+      agent: "claude-dev-agent",
+      entity: "operator",
+      aspect: "hosting spend",
+      value: "120",
+      valueKind: "quantity",
+      quantity: { value: 120, unit: "usd", action: "spent" },
+      source: "[[Brain/notes/a.md]]",
+    },
+    { resolveDeviceId },
+  );
+  appendClaimEvent(
+    vault,
+    {
+      ts: "2026-06-02T10:00:00Z",
+      agent: "claude-dev-agent",
+      entity: "operator",
+      aspect: "domain spend",
+      value: "42",
+      valueKind: "quantity",
+      quantity: { value: 42, unit: "usd", action: "spent" },
+      source: "[[Brain/notes/b.md]]",
+    },
+    { resolveDeviceId },
+  );
   const res = await runCli([
     "brain",
     "truth",
@@ -138,22 +202,30 @@ test("truth aggregate sums exact-match quantities only", async () => {
 });
 
 test("truth collisions reports cross-agent convergence", async () => {
-  appendClaimEvent(vault, {
-    ts: new Date(Date.now() - 24 * 3600 * 1000).toISOString().replace(/\.\d+Z$/, "Z"),
-    agent: "claude-dev-agent",
-    entity: "Project Atlas",
-    aspect: "pricing page",
-    value: "confusing",
-    source: "[[Brain/notes/support.md]]",
-  });
-  appendClaimEvent(vault, {
-    ts: new Date().toISOString().replace(/\.\d+Z$/, "Z"),
-    agent: "sales-agent",
-    entity: "Project Atlas",
-    aspect: "pricing deal",
-    value: "stalled",
-    source: "[[Brain/notes/deal.md]]",
-  });
+  appendClaimEvent(
+    vault,
+    {
+      ts: new Date(Date.now() - 24 * 3600 * 1000).toISOString().replace(/\.\d+Z$/, "Z"),
+      agent: "claude-dev-agent",
+      entity: "Project Atlas",
+      aspect: "pricing page",
+      value: "confusing",
+      source: "[[Brain/notes/support.md]]",
+    },
+    { resolveDeviceId },
+  );
+  appendClaimEvent(
+    vault,
+    {
+      ts: new Date().toISOString().replace(/\.\d+Z$/, "Z"),
+      agent: "sales-agent",
+      entity: "Project Atlas",
+      aspect: "pricing deal",
+      value: "stalled",
+      source: "[[Brain/notes/deal.md]]",
+    },
+    { resolveDeviceId },
+  );
   const res = await runCli(["brain", "truth", "collisions", "--vault", vault, "--json"]);
   expect(res.returncode).toBe(0);
   const body = JSON.parse(res.stdout) as { collisions: Array<{ entity: string }> };
@@ -206,24 +278,32 @@ interface EventsBody {
 }
 
 test("truth events prints the MCP events shape over a windowed slice", async () => {
-  appendClaimEvent(vault, {
-    ts: "2026-06-01T10:00:00Z",
-    agent: "claude-dev-agent",
-    entity: "Alice Mason",
-    aspect: "employer",
-    value: "Google",
-    validFrom: "2026-06-01",
-    validUntil: "2026-09-01",
-    source: "[[Brain/notes/a.md]]",
-  });
-  appendClaimEvent(vault, {
-    ts: "2026-06-10T12:00:00Z",
-    agent: "claude-dev-agent",
-    entity: "Project Atlas",
-    aspect: "status",
-    value: "on track",
-    source: "[[Brain/notes/b.md]]",
-  });
+  appendClaimEvent(
+    vault,
+    {
+      ts: "2026-06-01T10:00:00Z",
+      agent: "claude-dev-agent",
+      entity: "Alice Mason",
+      aspect: "employer",
+      value: "Google",
+      validFrom: "2026-06-01",
+      validUntil: "2026-09-01",
+      source: "[[Brain/notes/a.md]]",
+    },
+    { resolveDeviceId },
+  );
+  appendClaimEvent(
+    vault,
+    {
+      ts: "2026-06-10T12:00:00Z",
+      agent: "claude-dev-agent",
+      entity: "Project Atlas",
+      aspect: "status",
+      value: "on track",
+      source: "[[Brain/notes/b.md]]",
+    },
+    { resolveDeviceId },
+  );
   const res = await runCli([
     "brain",
     "truth",
@@ -548,6 +628,32 @@ test("facts decompose --ingest writes entity-aspect-shaped claims to the ledger"
   expect(events[0]!.quantity?.value).toBe(120);
 });
 
+test("facts decompose --ingest appends to this device's claim shard", async () => {
+  // The command supplies the read of this device's id to the ledger
+  // append: the ingested claim lands in the shard the environment names.
+  const file = join(tmp, "session.md");
+  writeFileSync(file, "I spent 120 USD on hosting last month.\n");
+  const res = await runCli(
+    [
+      "brain",
+      "facts",
+      "decompose",
+      "--vault",
+      vault,
+      "--file",
+      file,
+      "--ingest",
+      "--entity",
+      "operator",
+      "--json",
+    ],
+    { env: { O2B_DEVICE_ID: "laptop-7" } },
+  );
+  expect(res.returncode).toBe(0);
+  const shard = join(vault, "Brain", "truth", "claims.laptop-7.jsonl");
+  expect(readFileSync(shard, "utf8").trim().split("\n")).toHaveLength(1);
+});
+
 test("facts decompose without --ingest leaves the ledger untouched", async () => {
   const file = join(tmp, "session.md");
   writeFileSync(file, "I spent 120 USD on hosting last month.\n");
@@ -735,6 +841,55 @@ test("truth events hydrates provenance for a claim carrying a sample id", async 
   // Outcome unknown - absent, never invented.
   expect(provenance.outcome).toBeNull();
   expect(provenance.timestamp_inverted).toBe(false);
+});
+
+test("truth events hydrates a posted outcome row with its first-pass and evidence verdicts", async () => {
+  // The CLI mirror of the MCP-side pin: the command supplies the reads of
+  // the context-pack outcome and evidence ledgers to the join, so a posted
+  // outcome row and the evidence verdict beside it reach the answer.
+  seedCliRegistry();
+  writeCliSourcePage("session.md");
+  const receipt = emitContextReceipt(vault, {
+    options: { host: "cli", trigger: "context_pack", createdAt: "2026-06-02T09:00:00.000Z" },
+    items: [{ id: "note-alpha", path: "Brain/notes/alpha.md", tokens: 40 }],
+    finalText: "the final answer text",
+  });
+  const posted = emitContextPackOutcome(
+    vault,
+    { sampleId: receipt.id, firstPassSuccess: false, repairRequired: true },
+    true,
+  );
+  expect(posted).not.toBeNull();
+  const stated = await runCli(
+    stateArgs(vault, [
+      "--subject",
+      "Alice Mason",
+      "--relation",
+      "extends",
+      "--object",
+      "Atlas",
+      "--text",
+      "Alice Mason said the Atlas extension plan is ready for review today.",
+      "--source",
+      "[[Brain/notes/session.md]]",
+      "--sample-id",
+      receipt.id,
+    ]),
+  );
+  expect(stated.returncode).toBe(0);
+  const res = await runCli(["brain", "truth", "events", "--vault", vault, "--json"]);
+  expect(res.returncode).toBe(0);
+  const body = JSON.parse(res.stdout) as unknown as {
+    events: ReadonlyArray<{
+      provenance?: {
+        outcome: { first_pass_success: boolean | null; evidence_verdict?: string } | null;
+      };
+    }>;
+  };
+  const provenance = body.events[0]!.provenance!;
+  expect(provenance.outcome).not.toBeNull();
+  expect(provenance.outcome!.first_pass_success).toBe(false);
+  expect(provenance.outcome!.evidence_verdict).toBe("unclaimed");
 });
 
 test("truth state without --sample-id leaves the row and events byte-identical to today", async () => {

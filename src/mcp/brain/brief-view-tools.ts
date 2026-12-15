@@ -71,6 +71,7 @@ import {
 import type { ProgressSink } from "../../core/brain/progress.ts";
 import { OPERATION } from "../../core/brain/safeguard.ts";
 import { storePagesIn } from "../../core/brain/memory-pages.ts";
+import { OPERATOR_SUMMARY_MAINTENANCE } from "../../core/brain/maintenance/collect.ts";
 
 export const NO_TRIGGER_QUEUE_FAILURES: TriggerQueueFailures = Object.freeze({
   unreadable: Object.freeze([]),
@@ -586,6 +587,7 @@ export async function toolBrainOperatorSummary(
   const readable = readableAtContextReachOrUndefined(ctx);
   const summary = buildOperatorSummary(ctx.vault, {
     storePagesIn,
+    maintenance: OPERATOR_SUMMARY_MAINTENANCE,
     doctorPass,
     ...(dreamSummary ? { dreamSummary } : {}),
     ...(topActionsN !== undefined ? { topActionsN } : {}),

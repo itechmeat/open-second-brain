@@ -34,6 +34,7 @@ import {
   pageEntityLinks,
 } from "../../../src/core/brain/intake/page-entity-links.ts";
 import type { DedupIndexEntry } from "../../../src/core/brain/dedup-hash.ts";
+import { FACT_ROUTE_HOST } from "../../../src/core/brain/signal.ts";
 
 let vault: string;
 let configHome: string;
@@ -104,6 +105,7 @@ function capture(
 ) {
   const dedup = new Map<string, DedupIndexEntry>();
   return routeExtractedFacts(vault, {
+    host: FACT_ROUTE_HOST,
     configPath: defaultConfigPath(),
     env: process.env,
     facts,
@@ -207,6 +209,7 @@ describe("routeExtractedFacts link-derived attachment (F4/C2)", () => {
     writeEntityNode("people", "ent-people-ada-lovelace", "Ada Lovelace");
     const dedup = new Map<string, DedupIndexEntry>();
     const result = routeExtractedFacts(vault, {
+      host: FACT_ROUTE_HOST,
       configPath: defaultConfigPath(),
       env: process.env,
       facts: [{ family: "quantity", text: "the review concluded with five follow-ups", line: 1 }],

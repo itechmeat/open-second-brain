@@ -12,7 +12,11 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { emitContextPackOutcome } from "../../../../src/core/brain/context-pack-outcome.ts";
+import {
+  emitContextPackOutcome,
+  listContextPackOutcomes,
+} from "../../../../src/core/brain/context-pack-outcome.ts";
+import { listContextPackEvidence } from "../../../../src/core/brain/context-pack-evidence.ts";
 import {
   emitContextReceipt,
   listContextReceipts,
@@ -27,6 +31,10 @@ import {
   resolveClaimProvenance,
   loadClaimProvenanceIndex,
 } from "../../../../src/core/brain/truth/claim-provenance.ts";
+
+// The context-pack ledgers belong to a later module; the command that runs
+// the join supplies their reads, and so does this test.
+const LEDGERS = { outcomes: listContextPackOutcomes, evidence: listContextPackEvidence };
 
 let tmp: string;
 let vault: string;
@@ -69,7 +77,7 @@ describe("resolveClaimProvenance", () => {
       },
       true,
     );
-    const provenance = resolveClaimProvenance(vault, receipt.id, CLAIM_TS_AFTER);
+    const provenance = resolveClaimProvenance(vault, LEDGERS, receipt.id, CLAIM_TS_AFTER);
     expect(provenance.sample_id).toBe(receipt.id);
     expect(provenance.receipt).not.toBeNull();
     expect(provenance.receipt!.id).toBe(receipt.id);
@@ -90,7 +98,7 @@ describe("resolveClaimProvenance", () => {
     // Absent, never invented: the outcome half stays null and no verdict
     // is fabricated for the caller.
     const receipt = emitSampleReceipt();
-    const provenance = resolveClaimProvenance(vault, receipt.id, CLAIM_TS_AFTER);
+    const provenance = resolveClaimProvenance(vault, LEDGERS, receipt.id, CLAIM_TS_AFTER);
     expect(provenance.receipt).not.toBeNull();
     expect(provenance.outcome).toBeNull();
     expect(provenance.timestamp_inverted).toBe(false);
@@ -107,7 +115,12 @@ describe("resolveClaimProvenance", () => {
       },
       true,
     );
-    const provenance = resolveClaimProvenance(vault, "req-hash:0123456789abcdef", CLAIM_TS_AFTER);
+    const provenance = resolveClaimProvenance(
+      vault,
+      LEDGERS,
+      "req-hash:0123456789abcdef",
+      CLAIM_TS_AFTER,
+    );
     expect(provenance.receipt).toBeNull();
     expect(provenance.outcome).not.toBeNull();
     expect(provenance.outcome!.first_pass_success).toBe(false);
@@ -115,7 +128,7 @@ describe("resolveClaimProvenance", () => {
   });
 
   test("an unknown sample id resolves nothing on either side", () => {
-    const provenance = resolveClaimProvenance(vault, "rcpt-absent", CLAIM_TS_AFTER);
+    const provenance = resolveClaimProvenance(vault, LEDGERS, "rcpt-absent", CLAIM_TS_AFTER);
     expect(provenance.sample_id).toBe("rcpt-absent");
     expect(provenance.receipt).toBeNull();
     expect(provenance.outcome).toBeNull();
@@ -124,7 +137,7 @@ describe("resolveClaimProvenance", () => {
 
   test("a claim timestamped before its claimed receipt carries the inversion flag", () => {
     const receipt = emitSampleReceipt();
-    const provenance = resolveClaimProvenance(vault, receipt.id, "2026-06-01T10:00:00Z");
+    const provenance = resolveClaimProvenance(vault, LEDGERS, receipt.id, "2026-06-01T10:00:00Z");
     expect(provenance.receipt).not.toBeNull();
     expect(provenance.timestamp_inverted).toBe(true);
   });
@@ -133,7 +146,7 @@ describe("resolveClaimProvenance", () => {
     // "Predates" is strict: the receipt the claim names existed at the
     // claim's own second.
     const receipt = emitSampleReceipt();
-    const provenance = resolveClaimProvenance(vault, receipt.id, RECEIPT_CREATED);
+    const provenance = resolveClaimProvenance(vault, LEDGERS, receipt.id, RECEIPT_CREATED);
     expect(provenance.timestamp_inverted).toBe(false);
   });
 
@@ -149,7 +162,12 @@ describe("resolveClaimProvenance", () => {
       items: [{ id: "note-alpha", path: "Brain/notes/alpha.md", tokens: 40 }],
       finalText: "the final answer text",
     });
-    const provenance = resolveClaimProvenance(vault, receipt.id, "2026-06-02T09:00:00.500Z");
+    const provenance = resolveClaimProvenance(
+      vault,
+      LEDGERS,
+      receipt.id,
+      "2026-06-02T09:00:00.500Z",
+    );
     expect(provenance.receipt).not.toBeNull();
     expect(provenance.timestamp_inverted).toBe(false);
   });
@@ -162,7 +180,12 @@ describe("resolveClaimProvenance", () => {
       items: [{ id: "note-alpha", path: "Brain/notes/alpha.md", tokens: 40 }],
       finalText: "the final answer text",
     });
-    const provenance = resolveClaimProvenance(vault, receipt.id, "2026-06-02T08:59:59.500Z");
+    const provenance = resolveClaimProvenance(
+      vault,
+      LEDGERS,
+      receipt.id,
+      "2026-06-02T08:59:59.500Z",
+    );
     expect(provenance.timestamp_inverted).toBe(true);
   });
 
@@ -182,7 +205,7 @@ describe("resolveClaimProvenance", () => {
         final_text_hash: "abc",
       },
     });
-    const provenance = resolveClaimProvenance(vault, record.id, CLAIM_TS_AFTER);
+    const provenance = resolveClaimProvenance(vault, LEDGERS, record.id, CLAIM_TS_AFTER);
     expect(provenance.receipt).not.toBeNull();
     expect(provenance.receipt!.withheld).toBe(true);
     expect(provenance.receipt!.items).toEqual([]);
@@ -200,7 +223,7 @@ describe("resolveClaimProvenance", () => {
       { createdAt: "2026-06-03T09:00:00.000Z", sampleId: receipt.id, firstPassSuccess: true },
       true,
     );
-    const provenance = resolveClaimProvenance(vault, receipt.id, CLAIM_TS_AFTER, {
+    const provenance = resolveClaimProvenance(vault, LEDGERS, receipt.id, CLAIM_TS_AFTER, {
       exclude: (record) => record.id === receipt.id,
     });
     expect(provenance.receipt).toBeNull();
@@ -216,7 +239,7 @@ describe("resolveClaimProvenance", () => {
     // answer is built, so provenance never discloses an item the caller
     // could not read directly.
     const receipt = emitSampleReceipt();
-    const provenance = resolveClaimProvenance(vault, receipt.id, CLAIM_TS_AFTER, {
+    const provenance = resolveClaimProvenance(vault, LEDGERS, receipt.id, CLAIM_TS_AFTER, {
       excludeItem: (item) => (item as { id?: unknown })["id"] === "note-alpha",
     });
     expect(provenance.receipt!.items).toEqual([
@@ -234,7 +257,7 @@ describe("resolveClaimProvenance", () => {
       true,
     );
     expect(outcome).not.toBeNull();
-    const provenance = resolveClaimProvenance(vault, receipt.id, CLAIM_TS_AFTER);
+    const provenance = resolveClaimProvenance(vault, LEDGERS, receipt.id, CLAIM_TS_AFTER);
     expect(provenance.outcome).not.toBeNull();
     expect(provenance.outcome!.evidence_verdict).toBe("unclaimed");
   });
@@ -251,7 +274,7 @@ describe("resolveClaimProvenance", () => {
       sourceRefs: [],
       payload: { sample_id: receipt.id },
     });
-    const provenance = resolveClaimProvenance(vault, receipt.id, CLAIM_TS_AFTER);
+    const provenance = resolveClaimProvenance(vault, LEDGERS, receipt.id, CLAIM_TS_AFTER);
     expect(provenance.outcome).not.toBeNull();
     expect(provenance.outcome!.first_pass_success).toBeNull();
   });
@@ -260,7 +283,9 @@ describe("resolveClaimProvenance", () => {
     // Unreachable through the ledger (the store refuses blank ids at
     // write), refused here too so no caller can read silence as an
     // answer.
-    expect(() => resolveClaimProvenance(vault, "   ", CLAIM_TS_AFTER)).toThrow(/sample_id/);
+    expect(() => resolveClaimProvenance(vault, LEDGERS, "   ", CLAIM_TS_AFTER)).toThrow(
+      /sample_id/,
+    );
   });
 
   test("a receipt record with a non-canonical createdAt reads as unknown, not a failed read", () => {
@@ -275,13 +300,13 @@ describe("resolveClaimProvenance", () => {
     const text = readFileSync(shard, "utf8");
     const unreadable = { ...receipt, createdAt: "2026-06-garbage" };
     writeFileSync(shard, text.replace(JSON.stringify(receipt), JSON.stringify(unreadable)));
-    const provenance = resolveClaimProvenance(vault, receipt.id, CLAIM_TS_AFTER);
+    const provenance = resolveClaimProvenance(vault, LEDGERS, receipt.id, CLAIM_TS_AFTER);
     expect(provenance.receipt).toBeNull();
     expect(provenance.outcome).toBeNull();
     expect(provenance.timestamp_inverted).toBe(false);
     // The indexed path (what the events report takes) degrades the same
     // way: the unreadable record never enters the index.
-    const index = loadClaimProvenanceIndex(vault);
+    const index = loadClaimProvenanceIndex(vault, LEDGERS);
     expect(index.receiptsByReceiptId.has(receipt.id)).toBe(false);
     expect(resolveClaimProvenanceFromIndex(index, receipt.id, CLAIM_TS_AFTER).receipt).toBeNull();
   });
@@ -354,10 +379,10 @@ describe("loadClaimProvenanceIndex + resolveClaimProvenanceFromIndex", () => {
       },
       true,
     );
-    const index = loadClaimProvenanceIndex(vault);
+    const index = loadClaimProvenanceIndex(vault, LEDGERS);
     for (const id of [first.id, second.id, "rcpt-absent"]) {
       expect(resolveClaimProvenanceFromIndex(index, id, CLAIM_TS_AFTER)).toEqual(
-        resolveClaimProvenance(vault, id, CLAIM_TS_AFTER),
+        resolveClaimProvenance(vault, LEDGERS, id, CLAIM_TS_AFTER),
       );
     }
   });
@@ -384,24 +409,48 @@ describe("loadClaimProvenanceIndex + resolveClaimProvenanceFromIndex", () => {
       },
       true,
     );
-    const index = loadClaimProvenanceIndex(vault);
+    const index = loadClaimProvenanceIndex(vault, LEDGERS);
     expect(
       resolveClaimProvenanceFromIndex(index, "req-hash:duplicate", CLAIM_TS_AFTER).outcome!
         .first_pass_success,
     ).toBe(false);
     expect(
-      resolveClaimProvenance(vault, "req-hash:duplicate", CLAIM_TS_AFTER).outcome!
+      resolveClaimProvenance(vault, LEDGERS, "req-hash:duplicate", CLAIM_TS_AFTER).outcome!
         .first_pass_success,
     ).toBe(false);
   });
 
   test("carries the caller's exclusion hooks to the indexed resolution", () => {
     const receipt = emitSampleReceipt();
-    const index = loadClaimProvenanceIndex(vault);
+    const index = loadClaimProvenanceIndex(vault, LEDGERS);
     const provenance = resolveClaimProvenanceFromIndex(index, receipt.id, CLAIM_TS_AFTER, {
       exclude: (record) => record.id === receipt.id,
       excludeItem: (item) => (item as { id?: unknown })["id"] === "note-beta",
     });
     expect(provenance.receipt).toBeNull();
+  });
+});
+
+describe("the context-pack ledger reads are a required input", () => {
+  test("a missing or malformed ledger read is refused by name before any ledger is read", () => {
+    let reads = 0;
+    const counted = (): ReadonlyArray<ContinuityRecord> => {
+      reads += 1;
+      return [];
+    };
+    const malformed = [
+      undefined,
+      {},
+      { outcomes: counted },
+      { evidence: counted },
+      { outcomes: counted, evidence: "listContextPackEvidence" },
+    ] as unknown as ReadonlyArray<typeof LEDGERS>;
+    for (const ledgers of malformed) {
+      expect(() => loadClaimProvenanceIndex(vault, ledgers)).toThrow(/ledger reads/);
+      expect(() => resolveClaimProvenance(vault, ledgers, "rcpt-absent", CLAIM_TS_AFTER)).toThrow(
+        /ledger reads/,
+      );
+    }
+    expect(reads).toBe(0);
   });
 });

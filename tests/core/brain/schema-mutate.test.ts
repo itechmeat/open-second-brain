@@ -25,6 +25,16 @@ import {
 } from "../../../src/core/brain/schema-mutate.ts";
 import { loadSchemaPack } from "../../../src/core/brain/schema-pack.ts";
 import { useUnshardedLegacyLog } from "../../helpers/device-id.ts";
+import { refuseDocumentDeny } from "../../../src/core/brain/write-disposition.ts";
+import { resolveAgentName } from "../../../src/core/config.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+
+// The deny consult and the host reads the schema command supplies (`SchemaMutationHost`).
+const SCHEMA_MUTATION_HOST = {
+  refuseDocumentDeny,
+  resolveAgentName: () => resolveAgentName(),
+  platformDirsEnv: () => processDirsEnv(),
+};
 
 // The legacy day log and ledgers are read under their un-sharded names.
 useUnshardedLegacyLog();
@@ -116,6 +126,7 @@ describe("applySchemaMutations", () => {
     ];
 
     const result = await applySchemaMutations(vault, mutations, {
+      host: SCHEMA_MUTATION_HOST,
       actor: "tester",
       now: new Date("2026-05-30T12:00:00.000Z"),
     });
@@ -139,7 +150,7 @@ describe("applySchemaMutations", () => {
       applySchemaMutations(
         vault,
         [{ op: "add_type", category: "preference_types", token: "123bad" }],
-        { actor: "tester" },
+        { host: SCHEMA_MUTATION_HOST, actor: "tester" },
       ),
     ).rejects.toThrow("schema.preference_types");
 
@@ -158,7 +169,7 @@ describe("applySchemaMutations", () => {
             new_token: "renamed",
           },
         ],
-        { actor: "tester" },
+        { host: SCHEMA_MUTATION_HOST, actor: "tester" },
       ),
     ).rejects.toThrow("schema.preference_types: missing is not declared");
   });
@@ -174,7 +185,7 @@ describe("applySchemaMutations", () => {
             expert: "schema-author\nother",
           },
         ],
-        { actor: "tester" },
+        { host: SCHEMA_MUTATION_HOST, actor: "tester" },
       ),
     ).rejects.toThrow("expert must be a single line");
   });
@@ -184,6 +195,7 @@ describe("applySchemaMutations", () => {
       vault,
       [{ op: "add_type", category: "signal_types", token: CREDENTIAL_NOTE }],
       {
+        host: SCHEMA_MUTATION_HOST,
         actor: "tester",
         now: new Date("2026-05-30T12:00:00.000Z"),
         reason: "api_key=secret-value",
@@ -200,7 +212,7 @@ describe("applySchemaMutations", () => {
     const result = await applySchemaMutations(
       vault,
       [{ op: "add_type", category: "preference_types", token: DECISION }],
-      { actor: "tester", now: new Date("2026-05-30T12:00:00.000Z") },
+      { host: SCHEMA_MUTATION_HOST, actor: "tester", now: new Date("2026-05-30T12:00:00.000Z") },
     );
 
     // The record said which mutations were requested and nothing about the
@@ -220,7 +232,7 @@ describe("applySchemaMutations", () => {
     const result = await applySchemaMutations(
       vault,
       [{ op: "add_type", category: "preference_types", token: DECISION }],
-      { actor: "tester" },
+      { host: SCHEMA_MUTATION_HOST, actor: "tester" },
     );
 
     expect(
@@ -256,7 +268,7 @@ describe("previewSchemaMutations", () => {
     await applySchemaMutations(
       vault,
       [{ op: "set_expert_routing", token: RESEARCH, expert: "first-expert" }],
-      { actor: "tester" },
+      { host: SCHEMA_MUTATION_HOST, actor: "tester" },
     );
     const snapshot = snapshotConfig(vault);
 
@@ -355,7 +367,10 @@ describe("previewSchemaMutations", () => {
 
       let applyMessage = "";
       try {
-        await applySchemaMutations(vault, rejected.mutations, { actor: "tester" });
+        await applySchemaMutations(vault, rejected.mutations, {
+          host: SCHEMA_MUTATION_HOST,
+          actor: "tester",
+        });
       } catch (err) {
         applyMessage = (err as Error).message;
       }

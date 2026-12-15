@@ -18,6 +18,10 @@ import { writePreference, parsePreference } from "../../../src/core/brain/prefer
 import { deriveFact, DeriveFactError } from "../../../src/core/brain/derived-fact.ts";
 import { sortByProvenanceTrust } from "../../../src/core/brain/provenance/trust-order.ts";
 import type { BrainPreference } from "../../../src/core/brain/types.ts";
+import { memoryPageExists } from "../../../src/core/brain/memory-pages.ts";
+
+// The premise read and the preference write the caller supplies (`DeriveFactHost`).
+const DERIVE_FACT_HOST = { memoryPageExists, writePreference };
 
 let vault: string;
 let configHome: string;
@@ -81,7 +85,7 @@ describe("deriveFact", () => {
         premises: ["pref-a", "b"],
         level: "deduced",
       },
-      { now: NOW },
+      { host: DERIVE_FACT_HOST, now: NOW },
     );
     expect(res.id).toBe("pref-because-a-and-b");
     const pref = parsePreference(preferencePath(vault, "because-a-and-b"));
@@ -96,9 +100,27 @@ describe("deriveFact", () => {
       deriveFact(
         vault,
         { slug: "d", topic: "t", principle: "p", premises: ["pref-a", "ghost"], level: "inferred" },
-        { now: NOW },
+        { host: DERIVE_FACT_HOST, now: NOW },
       ),
     ).toThrow(DeriveFactError);
+  });
+
+  test("a missing or partial host raises TypeError, not the domain error", () => {
+    seedPremise("a");
+    const input = {
+      slug: "d",
+      topic: "t",
+      principle: "p",
+      premises: ["pref-a"],
+      level: "inferred" as const,
+    };
+    expect(() => deriveFact(vault, input, { host: {} as never, now: NOW })).toThrow(TypeError);
+    expect(() =>
+      deriveFact(vault, input, {
+        host: { memoryPageExists: DERIVE_FACT_HOST.memoryPageExists } as never,
+        now: NOW,
+      }),
+    ).toThrow(TypeError);
   });
 
   test("rejects a 'stated' level (a derived fact is never operator-stated)", () => {
@@ -107,7 +129,7 @@ describe("deriveFact", () => {
       deriveFact(
         vault,
         { slug: "d", topic: "t", principle: "p", premises: ["pref-a"], level: "stated" },
-        { now: NOW },
+        { host: DERIVE_FACT_HOST, now: NOW },
       ),
     ).toThrow(DeriveFactError);
   });

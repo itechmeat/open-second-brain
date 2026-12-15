@@ -24,8 +24,10 @@ import {
   whatContests,
   whatReplaced,
   type ClaimGraph,
+  type ClaimGraphStorePages,
   type ClaimNode,
 } from "../../core/brain/claim-graph.ts";
+import { storeRecordPages } from "../../core/brain/memory-pages.ts";
 import { INVALID_PARAMS, MCPError } from "../protocol.ts";
 import { contextReach } from "../tool-contract.ts";
 import type { ServerContext } from "../tool-contract.ts";
@@ -57,9 +59,16 @@ export function renderClaimNode(
 
 export const CLAIMS_DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+/**
+ * The read of the store's memory pages the claim graph builds from, every
+ * signal state included (`ClaimGraphStorePages`).
+ */
+export const claimGraphStorePages: ClaimGraphStorePages = (vault) =>
+  storeRecordPages(vault, { signalStates: "all" });
+
 /** Load the persisted claim graph, or build a fresh in-memory one. */
 export function resolveClaimGraph(vault: string): ClaimGraph {
-  return loadClaimGraph(vault) ?? buildClaimGraph(vault);
+  return loadClaimGraph(vault) ?? buildClaimGraph(vault, { storePages: claimGraphStorePages });
 }
 
 /**
@@ -98,14 +107,18 @@ export function toolBrainClaims(
   // caps every partition's claims first, so a reader of few of them could
   // be answered none and `truncated: true`.
   const graph = (): ClaimGraph =>
-    privateWithheld() ? buildClaimGraph(ctx.vault, { keep: shown }) : resolveClaimGraph(ctx.vault);
+    privateWithheld()
+      ? buildClaimGraph(ctx.vault, { keep: shown, storePages: claimGraphStorePages })
+      : resolveClaimGraph(ctx.vault);
   switch (operation) {
     case "rebuild": {
       // The stored projection serves every later caller, a local one
       // included: it is built from every partition whatever the scope.
       // The answer is the caller's own build, so its count and its
       // `truncated` describe only what this caller may see.
-      const rebuilt = withPrivateShown(() => rebuildClaimGraph(ctx.vault));
+      const rebuilt = withPrivateShown(() =>
+        rebuildClaimGraph(ctx.vault, { storePages: claimGraphStorePages }),
+      );
       const answered = privateWithheld() ? graph() : rebuilt;
       return {
         operation,

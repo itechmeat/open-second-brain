@@ -17,6 +17,7 @@ import { tmpdir } from "node:os";
 import { appendClaimEvent } from "../../../src/core/brain/truth/store.ts";
 import { runHygieneScan } from "../../../src/core/brain/hygiene/scan.ts";
 import { resolveConflictFindings } from "../../../src/core/brain/hygiene/resolve-conflicts.ts";
+import { resolveDeviceId } from "../../../src/core/config.ts";
 
 let vault: string;
 
@@ -25,22 +26,30 @@ const NOW = new Date("2026-06-10T12:00:00Z");
 beforeEach(() => {
   vault = mkdtempSync(join(tmpdir(), "o2b-hygiene-resolve-"));
   mkdirSync(join(vault, "Brain"), { recursive: true });
-  appendClaimEvent(vault, {
-    ts: "2026-06-01T10:00:00Z",
-    agent: "agent-a",
-    entity: "acme",
-    aspect: "hq",
-    value: "Berlin",
-    source: "[[note-a]]",
-  });
-  appendClaimEvent(vault, {
-    ts: "2026-06-05T10:00:00Z",
-    agent: "agent-b",
-    entity: "acme",
-    aspect: "hq",
-    value: "Lisbon",
-    source: "[[note-b]]",
-  });
+  appendClaimEvent(
+    vault,
+    {
+      ts: "2026-06-01T10:00:00Z",
+      agent: "agent-a",
+      entity: "acme",
+      aspect: "hq",
+      value: "Berlin",
+      source: "[[note-a]]",
+    },
+    { resolveDeviceId },
+  );
+  appendClaimEvent(
+    vault,
+    {
+      ts: "2026-06-05T10:00:00Z",
+      agent: "agent-b",
+      entity: "acme",
+      aspect: "hq",
+      value: "Lisbon",
+      source: "[[note-b]]",
+    },
+    { resolveDeviceId },
+  );
 });
 
 afterEach(() => {

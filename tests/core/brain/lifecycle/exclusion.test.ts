@@ -7,6 +7,7 @@ import { writeFrontmatter } from "../../../../src/core/vault.ts";
 import { regenerateActive } from "../../../../src/core/brain/active.ts";
 import { brainActivePath } from "../../../../src/core/brain/paths.ts";
 import { tombstone } from "../../../../src/core/brain/lifecycle/tombstone.ts";
+import { LIFECYCLE_HOST } from "../../../helpers/lifecycle-host.ts";
 
 let vault: string;
 
@@ -47,7 +48,13 @@ test("a tombstoned preference is excluded from active.md but stays on disk for a
   let active = readFileSync(brainActivePath(vault), "utf8");
   expect(active).toContain("always keep-this");
 
-  tombstone({ vault, path: rel, reason: "belief reversed", now: new Date("2026-07-18T00:00:00Z") });
+  tombstone({
+    host: LIFECYCLE_HOST,
+    vault,
+    path: rel,
+    reason: "belief reversed",
+    now: new Date("2026-07-18T00:00:00Z"),
+  });
 
   regenerateActive(vault);
   active = readFileSync(brainActivePath(vault), "utf8");

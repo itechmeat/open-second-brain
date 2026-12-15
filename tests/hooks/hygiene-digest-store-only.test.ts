@@ -15,6 +15,7 @@ import { HYGIENE_DIGEST_HASH_FILENAME } from "../../hooks/lib/hygiene-digest-sta
 import { homeEnv } from "../helpers/platform.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { resolveDeviceId } from "../../src/core/config.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -40,14 +41,18 @@ test("the ledger is written outside the vault", async () => {
     [48, "agent-a", "Berlin", "[[note-a]]"],
     [24, "agent-b", "Lisbon", "[[note-b]]"],
   ] as const) {
-    appendClaimEvent(env.vault, {
-      ts: new Date(now - hours * 3_600_000).toISOString(),
-      agent,
-      entity: "Acme Corp",
-      aspect: "headquarters",
-      value,
-      source,
-    });
+    appendClaimEvent(
+      env.vault,
+      {
+        ts: new Date(now - hours * 3_600_000).toISOString(),
+        agent,
+        entity: "Acme Corp",
+        aspect: "headquarters",
+        value,
+        source,
+      },
+      { resolveDeviceId },
+    );
   }
   const home = join(env.parent, "home");
   const transcript = join(home, ".claude", "projects", "session.jsonl");

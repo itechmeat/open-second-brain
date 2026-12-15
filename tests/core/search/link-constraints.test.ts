@@ -13,10 +13,44 @@ import { writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { buildSchemaLint } from "../../../src/core/brain/schema-admin.ts";
-import { linkConstraintAllows } from "../../../src/core/search/link-constraints.ts";
+import {
+  linkConstraintAllows,
+  readBlockedRelationRows,
+} from "../../../src/core/search/link-constraints.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { runCli } from "../../helpers/run-cli.ts";
+import { SEARCH_DB_ENV } from "../../../src/core/search/paths.ts";
+import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { buildToolTable, findTool } from "../../../src/mcp/tools.ts";
+import type { ServerContext } from "../../../src/mcp/tool-contract.ts";
+import { signalPageRaw, storePagesIn } from "../../../src/core/brain/memory-pages.ts";
+import {
+  parsePreference,
+  parsePreferenceMeta,
+  parseRetired,
+  parseRetiredMeta,
+} from "../../../src/core/brain/preference.ts";
+import { parseSignal, parseStoreSignal } from "../../../src/core/brain/signal.ts";
+import type { FrontmatterMap } from "../../../src/core/types.ts";
+
+// The memory page reads and parsers the schema command supplies (`SchemaReportReads`).
+const SCHEMA_REPORT_READS = {
+  storePagesIn,
+  signalPageRaw,
+  parsePreference: (path: string) => parsePreference(path),
+  parsePreferenceMeta: (meta: FrontmatterMap, path: string) => parsePreferenceMeta(meta, path),
+  parseRetired: (path: string) => parseRetired(path),
+  parseRetiredMeta: (meta: FrontmatterMap, path: string) => parseRetiredMeta(meta, path),
+  parseSignal: (path: string) => parseSignal(path),
+  parseStoreSignal: (
+    path: string,
+    frontmatter: Readonly<Record<string, unknown>>,
+    raw: string | null,
+  ) => parseStoreSignal(path, frontmatter, raw),
+};
 
 const CONSTRAINTS = Object.freeze({
   depends_on: Object.freeze(["preference->preference"]),
@@ -144,7 +178,11 @@ describe("indexer materialization post-pass", () => {
     const config = makeConfig({ vault, dbPath });
     await indexVault(config);
 
-    const lint = buildSchemaLint(vault, { dbPath });
+    const lint = buildSchemaLint(vault, {
+      reportReads: SCHEMA_REPORT_READS,
+      dbPath,
+      readBlockedRelationRows,
+    });
     const violation = lint.findings.find((f) => f.kind === "link-constraint-violation");
     expect(violation).toBeDefined();
     expect(violation).toMatchObject({
@@ -155,9 +193,46 @@ describe("indexer materialization post-pass", () => {
     });
   });
 
+  test("the schema lint command and the schema_inspect tool read the index's blocked edges", async () => {
+    // Both entries supply the read of the index's blocked edges to the lint.
+    writeSchema(true);
+    writeNotes();
+    await indexVault(makeConfig({ vault, dbPath }));
+    const previous = process.env[SEARCH_DB_ENV];
+    process.env[SEARCH_DB_ENV] = dbPath;
+    try {
+      const cli = await runCli(["brain", "schema", "lint", "--vault", vault, "--json"], {
+        env: { [SEARCH_DB_ENV]: dbPath },
+      });
+      expect(cli.returncode).toBe(0);
+      const cliFindings = (JSON.parse(cli.stdout) as { findings: Array<{ kind: string }> })
+        .findings;
+      expect(cliFindings.some((f) => f.kind === "link-constraint-violation")).toBe(true);
+      const ctx: ServerContext = {
+        protectToOwner: restrictToOwner,
+        vault,
+        configPath: null,
+        repoRoot: null,
+        reach: TRANSPORT_REACH.local,
+      };
+      const tool = findTool(buildToolTable("full"), "schema_inspect");
+      const mcp = (await tool.handler(ctx, { view: "lint" })) as {
+        findings: Array<{ kind: string }>;
+      };
+      expect(mcp.findings.some((f) => f.kind === "link-constraint-violation")).toBe(true);
+    } finally {
+      if (previous === undefined) delete process.env[SEARCH_DB_ENV];
+      else process.env[SEARCH_DB_ENV] = previous;
+    }
+  });
+
   test("lint without an index file stays silent on constraints", () => {
     writeSchema(true);
-    const lint = buildSchemaLint(vault, { dbPath: join(vault, "missing.sqlite") });
+    const lint = buildSchemaLint(vault, {
+      reportReads: SCHEMA_REPORT_READS,
+      dbPath: join(vault, "missing.sqlite"),
+      readBlockedRelationRows,
+    });
     expect(lint.findings.filter((f) => f.kind === "link-constraint-violation")).toHaveLength(0);
   });
 });

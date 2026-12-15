@@ -16,58 +16,21 @@
  * loop.
  */
 
-import type { FrontmatterMap } from "../../types.ts";
-import { UNTRUSTED_SOURCE_TAG } from "../untrusted-source.ts";
+import { UNTRUSTED_SOURCE_FRONTMATTER_KEY } from "../untrusted-source.ts";
 
-/**
- * Whether content entering the vault carries the vault's own authority.
- *
- * Structural, and orthogonal to `ProvenanceLevel`: that vocabulary bands how
- * a conclusion was DERIVED (stated / deduced / inferred), which says nothing
- * about where the material came from. A scraped page states its claims just
- * as firmly as the operator states theirs; what differs is who is entitled
- * to have put them in the vault.
- */
-export const INTAKE_TRUST = {
-  /** Named a location inside the operator's own vault. */
-  trusted: "trusted",
-  /** Named an address outside it, or no location this vault owns. */
-  untrusted: "untrusted",
-} as const;
-
-export type IntakeTrust = (typeof INTAKE_TRUST)[keyof typeof INTAKE_TRUST];
-
-/**
- * The frontmatter key marking a page whose content entered under untrusted
- * provenance.
- *
- * Deliberately the same token as the delimiter tag: a page carrying the
- * marker and a span wrapped in `<untrusted_source>` are the same claim about
- * the same material, made at write time and at model-payload time, and the
- * gate already reads this name. Bound to the delimiter constant rather than
- * respelled so the two can never diverge.
- */
-export const UNTRUSTED_SOURCE_FRONTMATTER_KEY = UNTRUSTED_SOURCE_TAG;
-
-/**
- * The frontmatter key recording the SHA-256 of the source bytes a trusted
- * intake was classified against.
- *
- * An AUDIT RECORD, not a gate. Nothing in this release reads it back, and that
- * is deliberate rather than unfinished: the same shape as the preference
- * content hash in `content-hash.ts`, which is written on promotion and only
- * ever compared to report drift, never to refuse a read. Recording the digest
- * costs one frontmatter line and answers, later, which bytes the caller
- * claimed this extraction came from - a question that had no answer at all
- * while trust was decided from a path string. Turning it into a gate would be
- * a second decision (what does a changed source mean for entities already
- * written?) and is not made here.
- *
- * Declared beside {@link UNTRUSTED_SOURCE_FRONTMATTER_KEY} because the two
- * travel together: the same writer merges both into the same extras map, so
- * one place owns both spellings.
- */
-export const SOURCE_CONTENT_HASH_FRONTMATTER_KEY = "source_content_hash";
+// The writer's half of the marker (the trust vocabulary, both frontmatter
+// keys and the fragments a writer merges in) lives with the delimiter
+// token it is bound to, so the entity registry, an earlier module than
+// this trust layer, writes the marker without importing it. This module
+// keeps the reader and names the writer's half by name.
+export {
+  INTAKE_TRUST,
+  SOURCE_CONTENT_HASH_FRONTMATTER_KEY,
+  sourceContentHashFrontmatter,
+  UNTRUSTED_SOURCE_FRONTMATTER_KEY,
+  untrustedSourceFrontmatter,
+  type IntakeTrust,
+} from "../untrusted-source.ts";
 
 /**
  * Does this frontmatter declare untrusted provenance? Tolerant of the
@@ -77,25 +40,4 @@ export const SOURCE_CONTENT_HASH_FRONTMATTER_KEY = "source_content_hash";
 export function hasUntrustedSourceMarker(meta: Readonly<Record<string, unknown>>): boolean {
   const value = meta[UNTRUSTED_SOURCE_FRONTMATTER_KEY];
   return value === true || value === "true";
-}
-
-/**
- * The frontmatter fragment a writer merges in for the given trust. Trusted
- * content adds NOTHING - an absent marker is the untouched, pre-existing
- * shape, so a trusted write stays byte-identical to one that never knew
- * about trust at all.
- */
-export function untrustedSourceFrontmatter(trust: IntakeTrust): FrontmatterMap {
-  return trust === INTAKE_TRUST.untrusted ? { [UNTRUSTED_SOURCE_FRONTMATTER_KEY]: true } : {};
-}
-
-/**
- * The frontmatter fragment recording the source content hash, when there is
- * one. An absent hash adds NOTHING rather than an empty key: a page whose
- * source had no bytes to hash should not carry a field claiming it was
- * hashed, and the page then stays byte-identical to one written before this
- * record existed.
- */
-export function sourceContentHashFrontmatter(contentHash: string | undefined): FrontmatterMap {
-  return contentHash === undefined ? {} : { [SOURCE_CONTENT_HASH_FRONTMATTER_KEY]: contentHash };
 }

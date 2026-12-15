@@ -43,7 +43,7 @@
 
 import { compareRecords, type StoreRecord } from "../store/envelope.ts";
 import { prepareRecords, recordAuthority, RegisterSet } from "../store/fold.ts";
-import { PRODUCT_AUTHORITY, repairOf, withoutVoidedRepairs } from "../repairs/records.ts";
+import { PRODUCT_AUTHORITY, repairOf, withoutVoidedRepairs } from "../store/repair-records.ts";
 import { DAY_MS } from "../store/constants.ts";
 import { compareHlc, parseHlc, type Hlc } from "../store/hlc.ts";
 

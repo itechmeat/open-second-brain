@@ -27,6 +27,7 @@ import { withoutReferenceJudging } from "../../../../src/core/store/reference-pr
 import type { StoreRecord } from "../../../../src/core/store/envelope.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { partitionRecords, switchDevice } from "./fixtures.ts";
+import { withDestructiveSnapshot } from "../../../../src/core/brain/snapshot-gate.ts";
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -82,7 +83,7 @@ function person(vault: string, name: string, body: string): string {
 function merge(vault: string, keep: string, drop: string): void {
   const refs = { keep, drop };
   const hash = entityMergePlanHash(planEntityMerge(vault, refs));
-  applyEntityMerge(vault, refs, { expectHash: hash, now: NOW });
+  applyEntityMerge(vault, refs, { withDestructiveSnapshot, expectHash: hash, now: NOW });
 }
 
 describe("an entity merge once switched", () => {
@@ -185,7 +186,7 @@ describe("a label prune once switched", () => {
     );
     preUpgradeSharedSurvivor(vault);
     const added = recordsAddedBy(env.storeRoot, () => {
-      const result = pruneEntityLabels(vault, { confirm: true, now: NOW });
+      const result = pruneEntityLabels(vault, { withDestructiveSnapshot, confirm: true, now: NOW });
       expect(result.edgesStripped).toBe(1);
     });
     // The shared survivor, rewritten privately, leaves shared by its tombstone.
@@ -199,7 +200,7 @@ describe("a label prune once switched", () => {
     entityPage(vault, "ent-people-junk", "***", "Seen at <private>the clinic</private>.\n");
     preUpgradeSharedSurvivor(vault);
     const added = recordsAddedBy(env.storeRoot, () => {
-      const result = pruneEntityLabels(vault, { confirm: true, now: NOW });
+      const result = pruneEntityLabels(vault, { withDestructiveSnapshot, confirm: true, now: NOW });
       expect(result.edgesStripped).toBe(1);
     });
     expect(shapes(added.shared)).toEqual(sharedTombstones("ent-people-ada"));
@@ -220,7 +221,7 @@ describe("a label prune once switched", () => {
       "lane-entry people/ent-people-ada",
     );
     const added = recordsAddedBy(env.storeRoot, () => {
-      const result = pruneEntityLabels(vault, { confirm: true, now: NOW });
+      const result = pruneEntityLabels(vault, { withDestructiveSnapshot, confirm: true, now: NOW });
       expect(result.edgesStripped).toBe(1);
     });
     expect(shapes(added.shared)).toEqual([]);

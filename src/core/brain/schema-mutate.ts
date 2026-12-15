@@ -19,8 +19,9 @@ import { withFileLock } from "../reliability/lock.ts";
 import { brainConfigPath, brainDirsForWrite } from "./paths.ts";
 import { applySchemaMutationsToStore } from "./schema-mutate-store.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
-import { REVIEW_LANE } from "./write-gate.ts";
-import { refuseDocumentDeny, type WriteSubject } from "./write-disposition.ts";
+import { REVIEW_LANE, type ReviewLane } from "./write-gate.ts";
+import type { WriteSubject } from "./receipts/types.ts";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 import {
   computeSchemaPackDigest,
   SCHEMA_MUTATION_AUDIT_ACTION,
@@ -124,8 +125,29 @@ export type SchemaMutation =
 /** The vault-relative pack path the deny consult and the audit record name. */
 export const BRAIN_CONFIG_TARGET = "Brain/_brain.yaml";
 
+/**
+ * What a schema apply runs through on the host: the permissions
+ * document's deny consult (`refuseDocumentDeny` of the write disposition,
+ * a later module) and, on a store-only machine, the agent the records are
+ * written as (`resolveAgentName()`) and the platform directories of the
+ * apply's lock (`processDirsEnv()`). The command that applies supplies
+ * them; each is called where the apply called it before.
+ */
+export interface SchemaMutationHost {
+  readonly refuseDocumentDeny: (
+    vault: string,
+    lane: ReviewLane,
+    subject: WriteSubject | undefined,
+    opts: { readonly target: string; readonly now?: Date },
+  ) => void;
+  readonly resolveAgentName: () => string;
+  readonly platformDirsEnv: () => PlatformDirsEnv;
+}
+
 export interface ApplySchemaMutationsOptions {
   readonly actor: string;
+  /** The host reads and the deny consult (required; see {@link SchemaMutationHost}). */
+  readonly host: SchemaMutationHost;
   readonly now?: Date;
   readonly reason?: string;
   readonly lockStaleMs?: number;
@@ -228,6 +250,13 @@ export async function applySchemaMutations(
   mutations: ReadonlyArray<SchemaMutation>,
   opts: ApplySchemaMutationsOptions,
 ): Promise<ApplySchemaMutationsResult> {
+  if (
+    typeof opts?.host?.refuseDocumentDeny !== "function" ||
+    typeof opts.host.resolveAgentName !== "function" ||
+    typeof opts.host.platformDirsEnv !== "function"
+  ) {
+    throw new TypeError("applySchemaMutations: the deny consult and the host reads are required");
+  }
   // Vault-identity write guard (context-integrity-gates, Unit J), ahead
   // of the `_brain.yaml` rewrite - the trailing audit append is far too
   // late to stop a schema landing in the wrong store.
@@ -252,7 +281,7 @@ export async function applySchemaMutations(
   // and an allow change nothing: no row, no stage, the apply proceeds
   // exactly as before. With no permissions document this is a no-op. The
   // dry-run preview below stays a read and stays ungated.
-  refuseDocumentDeny(vault, REVIEW_LANE.ingest, opts.subject, {
+  opts.host.refuseDocumentDeny(vault, REVIEW_LANE.ingest, opts.subject, {
     target: BRAIN_CONFIG_TARGET,
     ...(opts.now !== undefined ? { now: opts.now } : {}),
   });
@@ -266,6 +295,8 @@ export async function applySchemaMutations(
       ...(opts.authority !== undefined ? { authority: opts.authority } : {}),
       ...(opts.adoptUnattested === true ? { adoptUnattested: true } : {}),
       next: (current) => applyMutationsToPack(current, mutations),
+      resolveAgentName: opts.host.resolveAgentName,
+      platformDirsEnv: opts.host.platformDirsEnv,
     });
   }
   const configPath = brainConfigPath(vault);

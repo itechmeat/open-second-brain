@@ -40,6 +40,16 @@ import { openStore } from "../../../../src/core/store/store-open.ts";
 import { storeWrite } from "../../../../src/core/store/store-write.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { partitionRecords, switchDevice } from "../store-only/fixtures.ts";
+import { resolveDeviceId } from "../../../../src/core/config.ts";
+import { storeRecordPages } from "../../../../src/core/brain/memory-pages.ts";
+import { LIFECYCLE_HOST } from "../../../helpers/lifecycle-host.ts";
+
+// The store pages the claim graph is built from, as the command that
+// builds it supplies them (`ClaimGraphStorePages`).
+const claimGraphStorePages = (vault: string) => storeRecordPages(vault, { signalStates: "all" });
+
+// The reads the correction command supplies (`CorrectionHost`).
+const CORRECTION_HOST = { ...LIFECYCLE_HOST, claimGraphStorePages, resolveDeviceId };
 
 let env: StoreEnv | undefined;
 const extra: string[] = [];
@@ -141,13 +151,25 @@ describe("4650588385: an ambiguity names only records the caller may read", () =
     for (const lane of ["dead-ends", "pledges"]) {
       writeLanePage(e.vault, join(e.vault, "Brain", lane, "twin.md"), { kind: "x" }, "Body.\n");
     }
-    const res = tombstone({ vault: e.vault, path: "twin", reason: "r", readable: notPledges });
+    const res = tombstone({
+      host: LIFECYCLE_HOST,
+      vault: e.vault,
+      path: "twin",
+      reason: "r",
+      readable: notPledges,
+    });
     expect(res.path).toBe("Brain/dead-ends/twin.md");
     expect(
       readLanePage(e.vault, join(e.vault, "Brain", "pledges", "twin.md"))?.frontmatter["_status"],
     ).toBeUndefined();
     try {
-      tombstone({ vault: e.vault, path: "twin", reason: "r", readable: () => true });
+      tombstone({
+        host: LIFECYCLE_HOST,
+        vault: e.vault,
+        path: "twin",
+        reason: "r",
+        readable: () => true,
+      });
     } catch (err) {
       expect((err as Error).message).toContain("Brain/pledges/twin.md");
     }
@@ -161,7 +183,13 @@ describe("4650588385: an ambiguity names only records the caller may read", () =
       mkdirSync(join(e.vault, "Brain", lane), { recursive: true });
       writeFrontmatter(page, { kind: "x" }, "Body.");
     }
-    const res = tombstone({ vault: e.vault, path: "twin", reason: "r", readable: notPledges });
+    const res = tombstone({
+      host: LIFECYCLE_HOST,
+      vault: e.vault,
+      path: "twin",
+      reason: "r",
+      readable: notPledges,
+    });
     expect(res.path).toBe("Brain/dead-ends/twin.md");
   });
 });
@@ -172,6 +200,7 @@ describe("4650588389: a fenced store address and a ULID-shaped page name", () =>
     env = e;
     const sig = writeSignal(e.vault, signalInput("fenced"));
     const res = tombstone({
+      host: LIFECYCLE_HOST,
       vault: e.vault,
       path: `[[store:shared/${captureRecordId(e, sig.id)}]]`,
       reason: "r",
@@ -185,7 +214,7 @@ describe("4650588389: a fenced store address and a ULID-shaped page name", () =>
     const name = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
     mkdirSync(join(e.vault, "Brain", "dead-ends"), { recursive: true });
     writeFrontmatter(join(e.vault, "Brain", "dead-ends", `${name}.md`), { kind: "x" }, "Body.");
-    expect(tombstone({ vault: e.vault, path: name, reason: "r" }).path).toBe(
+    expect(tombstone({ host: LIFECYCLE_HOST, vault: e.vault, path: name, reason: "r" }).path).toBe(
       `Brain/dead-ends/${name}.md`,
     );
   });
@@ -198,7 +227,12 @@ describe("4650588394 and 4650588398: canonical vault root and containment", () =
     const sig = writeSignal(e.vault, signalInput("linked-vault"));
     const link = join(e.parent, "vault-link");
     symlinkSync(e.vault, link, "junction");
-    const res = tombstone({ vault: link, path: `Brain/inbox/${sig.id}.md`, reason: "r" });
+    const res = tombstone({
+      host: LIFECYCLE_HOST,
+      vault: link,
+      path: `Brain/inbox/${sig.id}.md`,
+      reason: "r",
+    });
     expect(res.path).toBe(`Brain/inbox/${sig.id}.md`);
     // Classified as the signal it is: its record is dual-written.
     expect(records(e, "signal-state").some((r) => r.body["signal"] === sig.id)).toBe(true);
@@ -216,9 +250,14 @@ describe("4650588394 and 4650588398: canonical vault root and containment", () =
     } catch {
       return; // no right to create a file link on this machine
     }
-    expect(() => tombstone({ vault: e.vault, path: "sig-2026-11-20-escape", reason: "r" })).toThrow(
-      TombstoneError,
-    );
+    expect(() =>
+      tombstone({
+        host: LIFECYCLE_HOST,
+        vault: e.vault,
+        path: "sig-2026-11-20-escape",
+        reason: "r",
+      }),
+    ).toThrow(TombstoneError);
     expect(readFileSync(target, "utf8")).not.toContain("tombstoned");
   });
 });
@@ -239,7 +278,12 @@ describe("4650588402: a lane entry keeps the partition it lives in", () => {
         text: "archived source text",
       },
     });
-    tombstone({ vault: e.vault, path: "Brain/.archives/abc.txt", reason: "r" });
+    tombstone({
+      host: LIFECYCLE_HOST,
+      vault: e.vault,
+      path: "Brain/.archives/abc.txt",
+      reason: "r",
+    });
     const latest = records(e, "lane-entry").filter((r) => r.body["entry"] === "abc.txt");
     expect(latest.map((r) => r.partition)).toEqual(["shared", "shared"]);
   });
@@ -255,6 +299,7 @@ describe("4650588425 and 4650588432: temporal-replace is all or none", () => {
     const before = readFileSync(note, "utf8");
     expect(() =>
       temporalReplace({
+        host: LIFECYCLE_HOST,
         vault: e.vault,
         predecessor: a.id,
         successor: "Notes/fact.md",
@@ -279,6 +324,7 @@ describe("4650588425 and 4650588432: temporal-replace is all or none", () => {
     const sets = records(e, "preference-set").length;
     expect(() =>
       temporalReplace({
+        host: LIFECYCLE_HOST,
         vault: e.vault,
         predecessor: "pref-pred-rule",
         successor: "pref-succ-rule",
@@ -301,18 +347,23 @@ describe("4650588377: correct appends no claim for a retirement that would not a
         ]) ?? [],
       { vault: e.vault },
     );
-    appendClaimEvent(e.vault, {
-      ts: "2026-11-20T10:00:00Z",
-      agent: "t",
-      entity: "release",
-      aspect: "format",
-      value: "one page",
-      source: "Brain/preferences/pref-claimed-rule.md",
-    });
+    appendClaimEvent(
+      e.vault,
+      {
+        ts: "2026-11-20T10:00:00Z",
+        agent: "t",
+        entity: "release",
+        aspect: "format",
+        value: "one page",
+        source: "Brain/preferences/pref-claimed-rule.md",
+      },
+      { resolveDeviceId },
+    );
     const claims = readClaimEvents(e.vault).events.length;
     for (let attempt = 0; attempt < 2; attempt++) {
       expect(() =>
         correct({
+          host: CORRECTION_HOST,
           vault: e.vault,
           target: "pref-claimed-rule",
           value: "two pages",
@@ -341,13 +392,25 @@ describe("4650588455: an impossible calendar date is refused", () => {
     const b = writeSignal(e.vault, signalInput("date-succ"));
     for (const at of ["2026-13-01", "2026-02-30"]) {
       expect(() =>
-        temporalReplace({ vault: e.vault, predecessor: a.id, successor: b.id, at }),
+        temporalReplace({
+          host: LIFECYCLE_HOST,
+          vault: e.vault,
+          predecessor: a.id,
+          successor: b.id,
+          at,
+        }),
       ).toThrow();
     }
     expect(frontmatter(e, a.id)?.["valid_until"]).toBeUndefined();
     expect(frontmatter(e, b.id)?.["valid_from"]).toBeUndefined();
     // A valid date keeps its spelling.
-    temporalReplace({ vault: e.vault, predecessor: a.id, successor: b.id, at: "2026-02-28" });
+    temporalReplace({
+      host: LIFECYCLE_HOST,
+      vault: e.vault,
+      predecessor: a.id,
+      successor: b.id,
+      at: "2026-02-28",
+    });
     expect(frontmatter(e, a.id)?.["valid_until"]).toBe("2026-02-28");
   });
 });

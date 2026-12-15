@@ -18,8 +18,9 @@ export class ManagedBlockError extends Error {
   }
 }
 
-export const DEFAULT_BEGIN_MARKER = "# >>> open-second-brain managed >>>";
-export const DEFAULT_END_MARKER = "# <<< open-second-brain managed <<<";
+import { DEFAULT_BEGIN_MARKER, DEFAULT_END_MARKER } from "../brain/trust/rules-block-id.ts";
+
+export { DEFAULT_BEGIN_MARKER, DEFAULT_END_MARKER } from "../brain/trust/rules-block-id.ts";
 
 export interface BlockOpts {
   readonly beginMarker?: string;

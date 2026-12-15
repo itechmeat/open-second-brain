@@ -41,6 +41,7 @@ import {
   resolveBrainAgent,
   usageError,
 } from "../helpers.ts";
+import { DESIGN_NOTE_READS } from "../../../core/brain/decisions/design-note-reads.ts";
 
 const USAGE =
   "usage: o2b brain design-note <topic> [--payload <json> | --payload-file <path>] " +
@@ -77,6 +78,7 @@ export async function cmdBrainDesignNote(argv: string[]): Promise<number> {
     if (rawPayload === null) {
       const report = planDesignNote(vault, topic, {
         now: new Date(),
+        reads: DESIGN_NOTE_READS,
         ownerScope: gatedOwnerScopeView(vault, resolveBrainAgent(flags, config)).scope,
       });
       const g = report.grounding;

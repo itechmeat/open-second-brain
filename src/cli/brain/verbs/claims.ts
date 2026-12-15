@@ -25,8 +25,10 @@ import {
   whatContests,
   whatReplaced,
   type ClaimGraph,
+  type ClaimGraphStorePages,
   type ClaimNode,
 } from "../../../core/brain/claim-graph.ts";
+import { storeRecordPages } from "../../../core/brain/memory-pages.ts";
 import {
   brainVaultFor,
   normalizeFlagString,
@@ -59,9 +61,16 @@ function renderNode(n: ClaimNode): Record<string, unknown> {
   };
 }
 
+/**
+ * The read of the store's memory pages the claim graph builds from, every
+ * signal state included (`ClaimGraphStorePages`).
+ */
+export const claimGraphStorePages: ClaimGraphStorePages = (vault) =>
+  storeRecordPages(vault, { signalStates: "all" });
+
 /** Load the persisted projection, or build a fresh in-memory one. */
 function resolveGraph(vault: string): ClaimGraph {
-  return loadClaimGraph(vault) ?? buildClaimGraph(vault);
+  return loadClaimGraph(vault) ?? buildClaimGraph(vault, { storePages: claimGraphStorePages });
 }
 
 export async function cmdBrainClaims(argv: string[]): Promise<number> {
@@ -86,7 +95,7 @@ export async function cmdBrainClaims(argv: string[]): Promise<number> {
 
   try {
     if (flags["rebuild"]) {
-      const graph = rebuildClaimGraph(vault);
+      const graph = rebuildClaimGraph(vault, { storePages: claimGraphStorePages });
       if (wantsJson) {
         okJson({ rebuilt: true, node_count: graph.node_count, truncated: graph.truncated });
       } else {

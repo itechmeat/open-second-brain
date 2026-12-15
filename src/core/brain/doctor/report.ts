@@ -75,7 +75,7 @@ export interface RunDoctorOptions {
    * defaults to all-zero counts and the trust verdict is computed
    * against doctor signals alone.
    */
-  readonly dreamSummary?: import("../dream.ts").DreamRunSummary;
+  readonly dreamSummary?: import("../trust/operator-summary.ts").OperatorDreamSummary;
   /**
    * Optional resolved guardrail config (v0.10.16). When omitted,
    * `BRAIN_GUARDRAIL_DEFAULTS` are used. Drives the

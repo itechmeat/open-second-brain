@@ -68,7 +68,7 @@ import { loadDedupIndex } from "../dedup-telemetry.ts";
 import { censusSessionSignals, type ImportCensus } from "../import-census.ts";
 import { appendContinuityRecord } from "../continuity/store.ts";
 import { discoverMarkersDetailed, isFeedbackMarker } from "../inline.ts";
-import { writeSignal } from "../signal.ts";
+import { FACT_ROUTE_HOST, writeSignal } from "../signal.ts";
 import { stampPromptDerivedLine } from "../provenance/content-class.ts";
 import { importSessionRecall } from "../session-recall.ts";
 import { isoDateAt, isoSecondAt } from "../../paths/index.ts";
@@ -696,6 +696,7 @@ export async function importSession(
     // core: bare assistant output is never auto-extracted).
     if (mayWrite && turn.text && turn.role === "user") {
       const routed = routeExtractedFacts(vault, {
+        host: FACT_ROUTE_HOST,
         facts: extractFacts(turn.text),
         agent: agentLabelForTurn(turn, opts.agent),
         now,

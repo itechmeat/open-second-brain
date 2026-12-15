@@ -1,0 +1,78 @@
+/**
+ * The hygiene apply command supplies the device id of the claim ledger
+ * (`HygieneApplyOptions.resolveDeviceId`): the claim a resolved supersede
+ * finding appends lands in this device's claim shard.
+ */
+
+import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { runHygieneScan } from "../../src/core/brain/hygiene/scan.ts";
+import { appendClaimEvent } from "../../src/core/brain/truth/store.ts";
+import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { runCli } from "../helpers/run-cli.ts";
+
+setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
+
+const DEVICE = "laptop-7";
+let vault: string;
+let resolverDir: string;
+
+beforeEach(() => {
+  vault = mkdtempSync(join(tmpdir(), "o2b-hygiene-device-"));
+  resolverDir = mkdtempSync(join(tmpdir(), "o2b-hygiene-device-resolver-"));
+  bootstrapBrain(vault);
+});
+
+afterEach(() => {
+  rmSync(vault, { recursive: true, force: true });
+  rmSync(resolverDir, { recursive: true, force: true });
+});
+
+test("hygiene apply appends the resolved claim to this device's claim shard", async () => {
+  const seed = { resolveDeviceId: () => "seed" };
+  for (const [ts, value, source] of [
+    ["2026-06-01T10:00:00Z", "Berlin", "[[note-a]]"],
+    ["2026-06-05T10:00:00Z", "Lisbon", "[[note-b]]"],
+  ] as const) {
+    appendClaimEvent(
+      vault,
+      { ts, agent: "agent-a", entity: "acme", aspect: "hq", value, source },
+      seed,
+    );
+  }
+  const finding = runHygieneScan(vault, { detectors: ["conflicts"], now: new Date() }).findings[0]!;
+  const verdicts = {
+    verdicts: { [finding.id]: { action: "supersede", winner_value: "Lisbon", rationale: "later" } },
+  };
+  const script = join(resolverDir, "resolver.mjs");
+  writeFileSync(script, `console.log(${JSON.stringify(JSON.stringify(verdicts))});\n`);
+  const brainYaml = join(vault, "Brain", "_brain.yaml");
+  writeFileSync(
+    brainYaml,
+    `${readFileSync(brainYaml, "utf8")}hygiene:\n  resolver_cmd: '"${process.execPath}" "${script}"'\n`,
+  );
+
+  const r = await runCli(
+    [
+      "brain",
+      "hygiene",
+      "apply",
+      "--vault",
+      vault,
+      "--detectors",
+      "conflicts",
+      "--ids",
+      finding.id,
+      "--json",
+    ],
+    { env: { O2B_DEVICE_ID: DEVICE } },
+  );
+  expect(r.returncode).toBe(0);
+  const shard = join(vault, "Brain", "truth", `claims.${DEVICE}.jsonl`);
+  expect(existsSync(shard)).toBe(true);
+  expect(readFileSync(shard, "utf8")).toContain("[[hygiene-resolver]]");
+});

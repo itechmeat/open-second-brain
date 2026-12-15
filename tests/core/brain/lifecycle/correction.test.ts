@@ -44,6 +44,16 @@ import { readDecisionChangeReceipts } from "../../../../src/core/brain/decisions
 import { BRAIN_LOG_EVENT_KIND } from "../../../../src/core/brain/types.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { useUnshardedLegacyLog } from "../../../helpers/device-id.ts";
+import { resolveDeviceId } from "../../../../src/core/config.ts";
+import { storeRecordPages } from "../../../../src/core/brain/memory-pages.ts";
+import { LIFECYCLE_HOST } from "../../../helpers/lifecycle-host.ts";
+
+// The store pages the claim graph is built from, as the command that
+// builds it supplies them (`ClaimGraphStorePages`).
+const claimGraphStorePages = (vault: string) => storeRecordPages(vault, { signalStates: "all" });
+
+// The reads the correction command supplies (`CorrectionHost`).
+const CORRECTION_HOST = { ...LIFECYCLE_HOST, claimGraphStorePages, resolveDeviceId };
 
 // The legacy day log and ledgers are read under their un-sharded names.
 useUnshardedLegacyLog();
@@ -144,7 +154,7 @@ function seedTarget(): void {
       value: "30s",
       source: TARGET_SOURCE,
     },
-    { configPath },
+    { resolveDeviceId, configPath },
   );
 }
 
@@ -194,6 +204,7 @@ describe("dry run", () => {
     const eventsBefore = readClaimEvents(vault).events.length;
 
     const res = correct({
+      host: CORRECTION_HOST,
       vault,
       configPath,
       target: TARGET,
@@ -229,6 +240,7 @@ describe("reach-bounded retargeting", () => {
     const withheldBefore = seedWithheldMention();
 
     const res = correct({
+      host: CORRECTION_HOST,
       vault,
       configPath,
       target: TARGET,
@@ -253,6 +265,7 @@ describe("reach-bounded retargeting", () => {
     const withheldBefore = seedWithheldMention();
 
     const res = correct({
+      host: CORRECTION_HOST,
       vault,
       configPath,
       target: TARGET,
@@ -293,7 +306,7 @@ describe("claims reach gate", () => {
         value: "45s",
         source: "[[Brain/preferences/pref-other.md]]",
       },
-      { configPath },
+      { resolveDeviceId, configPath },
     );
     // And one sourced to a page the caller may not read.
     const withheldSource = "Brain/private/hidden-source.md";
@@ -312,10 +325,11 @@ describe("claims reach gate", () => {
         value: "15s",
         source: `[[${withheldSource}]]`,
       },
-      { configPath },
+      { resolveDeviceId, configPath },
     );
 
     const res = correct({
+      host: CORRECTION_HOST,
       vault,
       configPath,
       target: TARGET,
@@ -357,10 +371,11 @@ describe("claims reach gate", () => {
         value: "impostor",
         source: `[[${impostor}]]`,
       },
-      { configPath },
+      { resolveDeviceId, configPath },
     );
 
     const res = correct({
+      host: CORRECTION_HOST,
       vault,
       configPath,
       target: TARGET,
@@ -386,6 +401,7 @@ describe("applied run", () => {
   test("validity-close retires the target and retargets mentions", () => {
     seedTarget();
     const res = correct({
+      host: CORRECTION_HOST,
       vault,
       configPath,
       target: TARGET,
@@ -418,6 +434,7 @@ describe("applied run", () => {
   test("a flatly-wrong correction tombstones with a null window end", () => {
     seedTarget();
     const res = correct({
+      host: CORRECTION_HOST,
       vault,
       configPath,
       target: TARGET,
@@ -440,6 +457,7 @@ describe("applied run", () => {
   test("ledger correction events keep the corrected record's source and never conflict", () => {
     seedTarget();
     const res = correct({
+      host: CORRECTION_HOST,
       vault,
       configPath,
       target: TARGET,
@@ -471,6 +489,7 @@ describe("applied run", () => {
   test("receipts carry the bundle id in evidence_triggers", () => {
     seedTarget();
     const res = correct({
+      host: CORRECTION_HOST,
       vault,
       configPath,
       target: TARGET,
@@ -506,6 +525,7 @@ describe("applied run", () => {
       .join("");
 
     correct({
+      host: CORRECTION_HOST,
       vault,
       configPath,
       target: TARGET,
@@ -530,6 +550,7 @@ describe("applied run", () => {
     const before = readFileSync(join(vault, TARGET), "utf8");
     expect(() =>
       correct({
+        host: CORRECTION_HOST,
         vault,
         configPath,
         target: TARGET,
@@ -553,6 +574,7 @@ describe("applied run", () => {
     mkdirSync(join(vault, "Brain", "truth", "decision-change.jsonl"), { recursive: true });
 
     const res = correct({
+      host: CORRECTION_HOST,
       vault,
       configPath,
       target: TARGET,
@@ -580,6 +602,7 @@ describe("applied run", () => {
     seedTarget();
     expect(() =>
       correct({
+        host: CORRECTION_HOST,
         vault,
         configPath,
         target: "Brain/preferences/pref-absent.md",
@@ -601,6 +624,7 @@ describe("successor input", () => {
     for (const successor of ["|||", "[[|alias]]"]) {
       expect(() =>
         correct({
+          host: CORRECTION_HOST,
           vault,
           configPath,
           target: TARGET,
@@ -619,6 +643,7 @@ describe("successor input", () => {
     const eventsBefore = readClaimEvents(vault).events.length;
     expect(() =>
       correct({
+        host: CORRECTION_HOST,
         vault,
         configPath,
         target: TARGET,
@@ -642,6 +667,7 @@ describe("replay convergence", () => {
     // First sweep validity-closes the target at the correction instant.
     seedTarget();
     correct({
+      host: CORRECTION_HOST,
       vault,
       configPath,
       target: TARGET,
@@ -664,6 +690,7 @@ describe("replay convergence", () => {
     let refused: unknown;
     try {
       correct({
+        host: CORRECTION_HOST,
         vault,
         configPath,
         target: TARGET,
@@ -699,6 +726,7 @@ describe("replay convergence", () => {
   test("a second run retires nothing, re-appends nothing and reports appended receipts", () => {
     seedTarget();
     const first = correct({
+      host: CORRECTION_HOST,
       vault,
       configPath,
       target: TARGET,
@@ -713,6 +741,7 @@ describe("replay convergence", () => {
     const eventsAfterFirst = readClaimEvents(vault).events;
 
     const second = correct({
+      host: CORRECTION_HOST,
       vault,
       configPath,
       target: TARGET,
@@ -743,6 +772,7 @@ describe("tombstone receipts", () => {
   test("a fresh flatly-wrong run without a successor emits exactly one retirement receipt carrying the bundle trigger", () => {
     seedTarget();
     const res = correct({
+      host: CORRECTION_HOST,
       vault,
       configPath,
       target: TARGET,
@@ -769,6 +799,7 @@ describe("tombstone receipts", () => {
   test("a fresh flatly-wrong run with a successor emits exactly one retirement receipt carrying the bundle trigger", () => {
     seedTarget();
     const res = correct({
+      host: CORRECTION_HOST,
       vault,
       configPath,
       target: TARGET,
@@ -791,6 +822,7 @@ describe("tombstone receipts", () => {
   test("an applied flatly-wrong replay reports the retirement and its receipt as not appended", () => {
     seedTarget();
     correct({
+      host: CORRECTION_HOST,
       vault,
       configPath,
       target: TARGET,
@@ -806,6 +838,7 @@ describe("tombstone receipts", () => {
     );
 
     const second = correct({
+      host: CORRECTION_HOST,
       vault,
       configPath,
       target: TARGET,
@@ -834,6 +867,7 @@ describe("optional inputs", () => {
   test("a correction with no corrected value appends nothing to the ledger", () => {
     seedTarget();
     const res = correct({
+      host: CORRECTION_HOST,
       vault,
       configPath,
       target: TARGET,
@@ -850,6 +884,7 @@ describe("optional inputs", () => {
   test("an explicit window end closes validity there instead of at the correction instant", () => {
     seedTarget();
     const res = correct({
+      host: CORRECTION_HOST,
       vault,
       configPath,
       target: TARGET,
@@ -873,6 +908,7 @@ describe("optional inputs", () => {
     for (const bad of ["next tuesday", "2026-07-01T00:00:00+02:00", ""]) {
       expect(() =>
         correct({
+          host: CORRECTION_HOST,
           vault,
           configPath,
           target: TARGET,
@@ -891,6 +927,7 @@ describe("optional inputs", () => {
   test("a bare ISO date window end is accepted, matching the ledger grammar", () => {
     seedTarget();
     const res = correct({
+      host: CORRECTION_HOST,
       vault,
       configPath,
       target: TARGET,

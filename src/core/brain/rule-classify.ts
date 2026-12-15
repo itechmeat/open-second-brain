@@ -49,7 +49,8 @@ import {
   type RuleSubjectWrite,
 } from "./rule-subject-store.ts";
 import { strikeLimitOf } from "./rule-subject-write.ts";
-import { foldRepairUndos, isExempt, repairKey } from "../repairs/records.ts";
+import { foldRepairUndos } from "../store/repair-records.ts";
+import { isExempt, repairKey } from "./gates/repair-key.ts";
 
 /** The repair rule whose pending work the unclassified rules are (`repairs/rules/rules-without-subject.ts`). */
 const SUBJECT_REPAIR_RULE = "rules-without-subject";

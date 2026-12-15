@@ -76,7 +76,7 @@ import {
   UNTRUSTED_SOURCE_FRONTMATTER_KEY,
   sourceContentHashFrontmatter,
   untrustedSourceFrontmatter,
-} from "../trust/untrusted-provenance.ts";
+} from "../untrusted-source.ts";
 import {
   BRAIN_ENTITY_KIND,
   BRAIN_ENTITY_STATUS,

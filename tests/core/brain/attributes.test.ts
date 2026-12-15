@@ -24,6 +24,31 @@ import {
 import { explainSchemaToken } from "../../../src/core/brain/schema-admin.ts";
 import { parseSchemaPack } from "../../../src/core/brain/schema-pack.ts";
 import { parseFrontmatter } from "../../../src/core/vault.ts";
+import { signalPageRaw, storePagesIn } from "../../../src/core/brain/memory-pages.ts";
+import {
+  parsePreference,
+  parsePreferenceMeta,
+  parseRetired,
+  parseRetiredMeta,
+} from "../../../src/core/brain/preference.ts";
+import { parseSignal, parseStoreSignal } from "../../../src/core/brain/signal.ts";
+import type { FrontmatterMap } from "../../../src/core/types.ts";
+
+// The memory page reads and parsers the schema command supplies (`SchemaReportReads`).
+const SCHEMA_REPORT_READS = {
+  storePagesIn,
+  signalPageRaw,
+  parsePreference: (path: string) => parsePreference(path),
+  parsePreferenceMeta: (meta: FrontmatterMap, path: string) => parsePreferenceMeta(meta, path),
+  parseRetired: (path: string) => parseRetired(path),
+  parseRetiredMeta: (meta: FrontmatterMap, path: string) => parseRetiredMeta(meta, path),
+  parseSignal: (path: string) => parseSignal(path),
+  parseStoreSignal: (
+    path: string,
+    frontmatter: Readonly<Record<string, unknown>>,
+    raw: string | null,
+  ) => parseStoreSignal(path, frontmatter, raw),
+};
 
 const PACK = parseSchemaPack(
   [
@@ -212,14 +237,14 @@ describe("schema explain surface", () => {
   });
 
   test("explainSchemaToken renders declared attribute descriptors", () => {
-    const explanation = explainSchemaToken(vault, "paper");
+    const explanation = explainSchemaToken(vault, "paper", SCHEMA_REPORT_READS);
     expect(explanation.attributes).toEqual({
       status: "reading status, e.g. queued or finished",
     });
   });
 
   test("a token without attributes explains with an empty descriptor map", () => {
-    const explanation = explainSchemaToken(vault, "note");
+    const explanation = explainSchemaToken(vault, "note", SCHEMA_REPORT_READS);
     expect(explanation.attributes).toEqual({});
   });
 });

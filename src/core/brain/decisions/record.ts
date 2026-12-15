@@ -43,7 +43,7 @@ import {
   validateIsoDate,
 } from "../paths.ts";
 import { BRAIN_DECISIONS_REL } from "../path-constants.ts";
-import { jaccard, tokenise } from "../similarity.ts";
+import { DECISION_SIMILARITY_THRESHOLD, jaccard, tokenise } from "../similarity.ts";
 import { isoSecond } from "../time.ts";
 import { BRAIN_LOG_EVENT_KIND, type BrainCommitmentTier } from "../types.ts";
 import { readCommitmentTier, validateCommitmentTier } from "../commitment.ts";
@@ -80,8 +80,8 @@ const TITLE_MAX_LEN = 200;
  * obligation does not re-fire for a year.
  */
 export const DECISION_REVIEW_CADENCE = "yearly";
-/** Default jaccard floor for {@link findSimilarDecisions}. */
-export const DECISION_SIMILARITY_THRESHOLD = 0.2;
+/** Default jaccard floor for {@link findSimilarDecisions} (declared with `jaccard` in `../similarity.ts`). */
+export { DECISION_SIMILARITY_THRESHOLD } from "../similarity.ts";
 /** Prefix applied to the review-obligation title. */
 const REVIEW_OBLIGATION_TITLE_PREFIX = "Review decision:";
 /** Inclusive lower bound of a decision rating (B2). */

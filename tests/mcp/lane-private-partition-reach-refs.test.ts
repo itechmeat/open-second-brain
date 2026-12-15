@@ -42,6 +42,7 @@ import {
   AGENT,
   REGION,
 } from "./lane-private-partition-reach-writes-fixture.ts";
+import { resolveAgentName } from "../../src/core/config.ts";
 
 let lane: LaneEnv | null = null;
 afterEach(() => {
@@ -396,7 +397,7 @@ function tension(e: LaneEnv, k: string, hidden: boolean) {
       bQuote: "another quote",
       action: "ask_user",
     },
-    { now: NOW },
+    { resolveAgentName, now: NOW },
   ).record;
 }
 
@@ -462,7 +463,7 @@ describe("private-partition lane entries are withheld below local reach: derived
   test("a tension's log event takes the tension's partition", async () => {
     const e = env();
     const record = tension(e, "hid", true);
-    dismissTension(e.vault, record.slug, { now: NOW });
+    dismissTension(e.vault, record.slug, { resolveAgentName, now: NOW });
     const marks = { id: record.id, a: "zqtenhida", subject: "zqtenhidsubject" };
     const local = await call(localServer(e), "brain_agent_query", {});
     const remote = await call(server(e), "brain_agent_query", {});

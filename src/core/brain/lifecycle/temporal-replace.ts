@@ -28,7 +28,6 @@
 import { readFileSync } from "node:fs";
 
 import { normalizeAgentArgument } from "../../agent-identity.ts";
-import { resolveAgentName } from "../../config.ts";
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
 import type { FrontmatterMap } from "../../types.ts";
 import { writeFrontmatterAtomic } from "../../vault.ts";
@@ -46,6 +45,7 @@ import {
 } from "./memory-target.ts";
 import { isoSecond } from "../time.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../types.ts";
+import type { TemporalReplaceHost } from "./host.ts";
 import { SUPERSEDED_BY_KEY } from "./tombstone-read.ts";
 
 import {
@@ -59,6 +59,8 @@ export * from "./validity.ts";
 
 export interface TemporalReplaceInput {
   readonly vault: string;
+  /** The agent resolver of the configuration (required; see {@link TemporalReplaceHost}). */
+  readonly host: TemporalReplaceHost;
   /** The predecessor fact being closed: its vault-relative path, bare id or `store:<id>`. */
   readonly predecessor: string;
   /** The successor fact being opened: its vault-relative path, bare id or `store:<id>`. */
@@ -95,6 +97,9 @@ export interface TemporalReplaceResult {
  * by its path, its bare id or `store:<id>` on both sides.
  */
 export function temporalReplace(input: TemporalReplaceInput): TemporalReplaceResult {
+  if (typeof input.host?.resolveAgentName !== "function") {
+    throw new TypeError("temporalReplace: the host's agent resolver is required");
+  }
   // Write guard: the vault identity guard on an unswitched machine, the
   // store's content gates once switched (context-integrity-gates, Unit J).
   assertLifecycleWrite(input.vault, input.configPath);
@@ -156,7 +161,7 @@ export function temporalReplace(input: TemporalReplaceInput): TemporalReplaceRes
   }
 
   const explicitAgent = normalizeAgentArgument(input.agent ?? null);
-  const agent = explicitAgent ?? resolveAgentName(input.configPath);
+  const agent = explicitAgent ?? input.host.resolveAgentName(input.configPath);
   const loggedAt = isoSecond(new Date());
   withOperationPrivacy(isPrivate, () =>
     appendLogEvent(

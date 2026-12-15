@@ -28,6 +28,7 @@ import { appendAuditRecord } from "../../../src/core/reliability/audit.ts";
 import { STORE_DUAL_WRITE_ENV, STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
+import { resolveDeviceId } from "../../../src/core/config.ts";
 
 const ENV_KEYS = [
   STORE_DUAL_WRITE_ENV,
@@ -114,14 +115,18 @@ function runWriters(vault: string): void {
     target: "note",
     ok: true,
   });
-  appendClaimEvent(vault, {
-    ts: "2026-11-06T10:03:00Z",
-    agent: "claude",
-    entity: "Alice Mason",
-    aspect: "employer",
-    value: "Google",
-    source: "https://example.com/about",
-  });
+  appendClaimEvent(
+    vault,
+    {
+      ts: "2026-11-06T10:03:00Z",
+      agent: "claude",
+      entity: "Alice Mason",
+      aspect: "employer",
+      value: "Google",
+      source: "https://example.com/about",
+    },
+    { resolveDeviceId },
+  );
 }
 
 /** Ids a run mints itself: ULIDs, UUIDs and the 32-hex vault id. */

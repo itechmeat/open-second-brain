@@ -47,6 +47,7 @@ import {
   localServer,
   server,
 } from "./lane-private-partition-reach-writes-fixture.ts";
+import { resolveDeviceId } from "../../src/core/config.ts";
 
 const WITHHELD = "this entry cannot be written at this reach";
 const NOW = new Date("2026-11-20T10:00:00Z");
@@ -134,7 +135,7 @@ function applyAt(
     applyHygienePlan(
       e.vault,
       { selected: findings, excluded_review: [], unknown_ids: [] },
-      { agent: AGENT, now: NOW, configPath: e.env.configPath },
+      { resolveDeviceId, agent: AGENT, now: NOW, configPath: e.env.configPath },
     ),
   );
 }

@@ -91,12 +91,7 @@ export interface EmbeddingProvider {
   readonly producesVectors?: boolean;
 }
 
-/**
- * True when `provider` embeds text. The single predicate every site that
- * needs to tell a real provider from the configuration sentinel calls -
- * `resolveConfiguredEmbeddingProvider`, the hygiene dedup detector, and
- * the readiness probe.
- */
-export function providerProducesVectors(provider: EmbeddingProvider): boolean {
-  return provider.producesVectors ?? true;
-}
+// The predicate's body is a fact of the egress kernel
+// (`../../egress/provider-vectors.ts`), which the claims read without
+// importing the search lane; re-exported here by name.
+export { providerProducesVectors } from "../../egress/provider-vectors.ts";

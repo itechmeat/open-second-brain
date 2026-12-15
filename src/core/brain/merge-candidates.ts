@@ -18,7 +18,7 @@
  * ({@link isMergeResolved}).
  */
 
-import { isMergeResolved, mergePointerLookup } from "./page-meta/page-id.ts";
+import { isMergeResolved, mergePointerLookup } from "./lifecycle/page-axes.ts";
 import { memoryFolderPages } from "./memory-pages.ts";
 import { parsePreferenceMeta } from "./preference.ts";
 import { findSimilarPairs, tokenise } from "./similarity.ts";

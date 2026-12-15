@@ -18,7 +18,7 @@ import { bootstrapBrain } from "../../../src/core/brain/init.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { readLogDay } from "../../../src/core/brain/log-jsonl.ts";
-import { writeSignal } from "../../../src/core/brain/signal.ts";
+import { writeSignal, FACT_ROUTE_HOST } from "../../../src/core/brain/signal.ts";
 import {
   factDedupHash,
   routeExtractedFacts,
@@ -59,6 +59,7 @@ describe("routeExtractedFacts durability gate", () => {
     ];
     const dedup = new Map<string, DedupIndexEntry>();
     const result = routeExtractedFacts(vault, {
+      host: FACT_ROUTE_HOST,
       configPath: defaultConfigPath(),
       env: process.env,
       facts,
@@ -94,6 +95,7 @@ describe("routeExtractedFacts durability gate", () => {
       [factDedupHash(transient), { id: "sig-existing", path: "Brain/inbox/sig-existing.md" }],
     ]);
     const result = routeExtractedFacts(vault, {
+      host: FACT_ROUTE_HOST,
       configPath: defaultConfigPath(),
       env: process.env,
       facts: [transient],
@@ -112,6 +114,7 @@ describe("routeExtractedFacts durability gate", () => {
   test("an operator-supplied denylist regex extends the gate", () => {
     const denylist = compileDurabilityDenylist("^scratch:");
     const result = routeExtractedFacts(vault, {
+      host: FACT_ROUTE_HOST,
       configPath: defaultConfigPath(),
       env: process.env,
       facts: [{ family: "url", text: "scratch: https://throwaway.dev", line: 1 }],
@@ -147,6 +150,7 @@ describe("routeExtractedFacts durability gate", () => {
 
   test("all-durable facts leave durabilityRejected at zero", () => {
     const result = routeExtractedFacts(vault, {
+      host: FACT_ROUTE_HOST,
       configPath: defaultConfigPath(),
       env: process.env,
       facts: [
@@ -168,6 +172,7 @@ describe("routeExtractedFacts durability gate", () => {
     // so even a transient fact is never durability-counted or skip-logged -
     // the whole capture is withheld under one `ambient-withheld` event.
     const result = routeExtractedFacts(vault, {
+      host: FACT_ROUTE_HOST,
       configPath: defaultConfigPath(),
       env: process.env,
       facts: [

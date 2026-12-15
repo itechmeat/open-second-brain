@@ -33,6 +33,7 @@ import {
   WRITE_REFUSAL_CODES,
   type WriteSubject,
 } from "../../../src/core/brain/write-disposition.ts";
+import { resolveDeviceId } from "../../../src/core/config.ts";
 
 let vault: string;
 let savedAgentName: string | undefined;
@@ -143,6 +144,7 @@ describe("applyHygienePlan dispatches retire to the retirement core", () => {
     );
 
     const result = await applyHygienePlan(vault, plan, {
+      resolveDeviceId,
       agent: "tester",
       now: NOW,
     });
@@ -185,6 +187,7 @@ describe("applyHygienePlan dispatches retire to the retirement core", () => {
     );
 
     const result = await applyHygienePlan(vault, plan, {
+      resolveDeviceId,
       dryRun: true,
       agent: "tester",
       now: NOW,
@@ -211,6 +214,7 @@ describe("applyHygienePlan dispatches retire to the retirement core", () => {
     const plan = buildHygienePlan(report, { ids: [finding.id] });
 
     const result = await applyHygienePlan(vault, plan, {
+      resolveDeviceId,
       agent: "tester",
       now: NOW,
     });
@@ -256,6 +260,7 @@ describe("the retire deny consult answers for the credential subject", () => {
     const { canonical, retired, finding } = seedDeniedPair();
 
     const result = await applyHygienePlan(vault, planFor(finding), {
+      resolveDeviceId,
       agent: "tester",
       now: NOW,
       subject: SUBJECT,
@@ -293,6 +298,7 @@ describe("the retire deny consult answers for the credential subject", () => {
     const finding = scanRetireFinding();
 
     const result = await applyHygienePlan(vault, planFor(finding), {
+      resolveDeviceId,
       agent: "tester",
       now: NOW,
       subject: { agent: "claude", via: "token" },

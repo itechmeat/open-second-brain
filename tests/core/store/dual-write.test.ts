@@ -71,6 +71,7 @@ import { deviceStateDirFor, dualWriteStatusPath } from "../../../src/core/store/
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { forgetHeldPartitions, moveNeverHeld, neverHeld } from "../../helpers/held-partitions.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+import { resolveDeviceId } from "../../../src/core/config.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -512,14 +513,18 @@ describe("no store yet", () => {
 });
 
 function appendSampleClaim(): void {
-  appendClaimEvent(vault, {
-    ts: "2026-06-01T10:00:00Z",
-    agent: "claude",
-    entity: "Alice Mason",
-    aspect: "employer",
-    value: "Acme",
-    source: "[[Brain/notes/standup.md]]",
-  });
+  appendClaimEvent(
+    vault,
+    {
+      ts: "2026-06-01T10:00:00Z",
+      agent: "claude",
+      entity: "Alice Mason",
+      aspect: "employer",
+      value: "Acme",
+      source: "[[Brain/notes/standup.md]]",
+    },
+    { resolveDeviceId },
+  );
 }
 
 function claimRows(partition: "shared" | "private"): StoreRecord[] {

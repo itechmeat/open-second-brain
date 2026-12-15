@@ -586,3 +586,35 @@ function unique(values: ReadonlyArray<string>): string[] {
   }
   return out;
 }
+
+// ----- Link-type endpoint constraints (`../search/link-constraints.ts`) -----
+
+/** The pack's `link_constraints`: per link type, the allowed `source->target` page-type pairs. */
+export type LinkConstraintMap = Readonly<Record<string, ReadonlyArray<string>>>;
+
+/**
+ * Decide whether one typed edge may materialize. Fail-open on missing
+ * information: a relation without declared constraints, or an endpoint
+ * whose page type is unknown (no `type:` frontmatter, or the document
+ * predates the `page_type` column), cannot be evaluated and passes.
+ */
+export function linkConstraintAllows(
+  constraints: LinkConstraintMap,
+  relation: string,
+  sourceType: string | null,
+  targetType: string | null,
+): boolean {
+  const declared = constraints[relation];
+  if (declared === undefined || declared.length === 0) return true;
+  if (sourceType === null || targetType === null) return true;
+  return declared.includes(`${sourceType}->${targetType}`);
+}
+
+/** One blocked edge as the lint surface reads it back from the index. */
+export interface BlockedRelationRow {
+  readonly relation: string;
+  readonly sourcePath: string;
+  readonly targetPath: string;
+  readonly sourceType: string | null;
+  readonly targetType: string | null;
+}

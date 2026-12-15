@@ -594,6 +594,7 @@ src/core/brain/dead-letter-recovery.ts
 src/core/brain/dead-letter.ts
 src/core/brain/dead-weight.ts
 src/core/brain/decisions/brief.ts
+src/core/brain/decisions/design-note-reads.ts
 src/core/brain/decisions/open-store.ts
 src/core/brain/decisions/recall.ts
 src/core/brain/decisions/receipts.ts
@@ -758,6 +759,7 @@ src/core/brain/dream-workrun.ts
 src/core/brain/dream.ts
 src/core/brain/entities/batch-allocation.ts
 src/core/brain/entities/canonical.ts
+src/core/brain/entities/frontmatter-tier-merge.ts
 src/core/brain/entities/index-builder.ts
 src/core/brain/entities/label-hygiene.ts
 src/core/brain/entities/lexicon.ts
@@ -770,6 +772,7 @@ src/core/brain/entities/person-variants.ts
 src/core/brain/entities/registry.ts
 src/core/brain/entities/semantic-dedup.ts
 src/core/brain/entities/status-scope.ts
+src/core/brain/entities/topic-key.ts
 src/core/brain/entities/types.ts
 src/core/brain/entities/upsert-reach.ts
 src/core/brain/event-trace.ts
@@ -795,6 +798,7 @@ src/core/brain/gaps/gap-recall.ts
 src/core/brain/gate-telemetry.ts
 src/core/brain/gates/durability.ts
 src/core/brain/gates/recoverability.ts
+src/core/brain/gates/repair-key.ts
 src/core/brain/generation-reports.ts
 src/core/brain/git/decisions.ts
 src/core/brain/git/digest.ts
@@ -886,7 +890,11 @@ src/core/brain/lessons.ts
 src/core/brain/lifecycle/correction.ts
 src/core/brain/lifecycle/curator.ts
 src/core/brain/lifecycle/edit-history.ts
+src/core/brain/lifecycle/host.ts
 src/core/brain/lifecycle/memory-target.ts
+src/core/brain/lifecycle/page-axes.ts
+src/core/brain/lifecycle/session-codec.ts
+src/core/brain/lifecycle/signal-records.ts
 src/core/brain/lifecycle/temporal-replace.ts
 src/core/brain/lifecycle/tombstone-read.ts
 src/core/brain/lifecycle/tombstone.ts
@@ -1312,11 +1320,15 @@ src/core/brain/trust/check-role-permission.ts
 src/core/brain/trust/compute-trust-verdict.ts
 src/core/brain/trust/compute-verification-delta.ts
 src/core/brain/trust/instruction-file-ceiling.ts
+src/core/brain/trust/maintenance-action.ts
 src/core/brain/trust/operator-summary.ts
 src/core/brain/trust/owner-write-gate.ts
+src/core/brain/trust/pack-stamp-read.ts
+src/core/brain/trust/rank-verdict.ts
 src/core/brain/trust/retrieval-gate.ts
 src/core/brain/trust/retrieval-receipts.ts
 src/core/brain/trust/role.ts
+src/core/brain/trust/rules-block-id.ts
 src/core/brain/trust/self-approval-guardrail.ts
 src/core/brain/trust/untrusted-provenance.ts
 src/core/brain/truth/aggregate.ts
@@ -1328,9 +1340,12 @@ src/core/brain/truth/contamination.ts
 src/core/brain/truth/correction-policy.ts
 src/core/brain/truth/events-window.ts
 src/core/brain/truth/fold.ts
+src/core/brain/truth/frontmatter-validity.ts
 src/core/brain/truth/grounding.ts
 src/core/brain/truth/ingest.ts
+src/core/brain/truth/memory-lifecycle-state.ts
 src/core/brain/truth/merge-guard.ts
+src/core/brain/truth/provenance-level.ts
 src/core/brain/truth/stated-claims.ts
 src/core/brain/truth/store.ts
 src/core/brain/truth/succession.ts
@@ -1430,6 +1445,7 @@ src/core/egress/consent-stamp.ts
 src/core/egress/guard.ts
 src/core/egress/http-endpoint.ts
 src/core/egress/literals.ts
+src/core/egress/provider-vectors.ts
 src/core/egress/registry.ts
 src/core/fs-atomic.ts
 src/core/fs-identity.ts
@@ -1663,6 +1679,7 @@ src/core/search/activation/store.ts
 src/core/search/activation/types.ts
 src/core/search/attestation-index-stamp.ts
 src/core/search/authored-at.ts
+src/core/search/belief-semantic-load.ts
 src/core/search/benchmark.ts
 src/core/search/brain-store/catch-up.ts
 src/core/search/brain-store/changes-probe.ts
@@ -1834,6 +1851,7 @@ src/core/search/temporal-intent.ts
 src/core/search/time-range.ts
 src/core/search/traversal.ts
 src/core/search/trigram-prefilter.ts
+src/core/search/trust-gate-mode.ts
 src/core/search/tuning-store.ts
 src/core/search/tuning.ts
 src/core/search/types.ts

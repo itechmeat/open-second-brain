@@ -18,6 +18,7 @@ import {
   supersede,
   tombstone,
 } from "../../../../src/core/brain/lifecycle/tombstone.ts";
+import { LIFECYCLE_HOST } from "../../../helpers/lifecycle-host.ts";
 
 let vault: string;
 
@@ -56,7 +57,14 @@ test("tombstone sets lifecycle frontmatter without deleting the file and preserv
   const rel = writePref("alpha", {}, "This is the human prose body.");
   const digest = regenerateActive(vault, { now: NOW }).path;
   expect(readFileSync(digest, "utf8")).toContain("## Confirmed (1)");
-  const res = tombstone({ vault, path: rel, reason: "wrong belief", agent: "tester", now: NOW });
+  const res = tombstone({
+    host: LIFECYCLE_HOST,
+    vault,
+    path: rel,
+    reason: "wrong belief",
+    agent: "tester",
+    now: NOW,
+  });
 
   expect(res.changed).toBe(true);
   expect(res.state.tombstoned).toBe(true);
@@ -78,19 +86,27 @@ test("updates the digest if the tombstone saves but the audit append fails", () 
   expect(readFileSync(digest, "utf8")).toContain("pref-log-failure");
   const logPath = logShardJsonlPath(vault, "2026-07-18", resolveAppendShardId());
   mkdirSync(logPath, { recursive: true });
-  expect(() => tombstone({ vault, path: rel, reason: "wrong", agent: "tester", now: NOW })).toThrow(
-    "EISDIR",
-  );
+  expect(() =>
+    tombstone({
+      host: LIFECYCLE_HOST,
+      vault,
+      path: rel,
+      reason: "wrong",
+      agent: "tester",
+      now: NOW,
+    }),
+  ).toThrow("EISDIR");
   expect(parseFrontmatter(join(vault, rel))[0]["_status"]).toBe("tombstoned");
   expect(readFileSync(digest, "utf8")).not.toContain("pref-log-failure");
 });
 
 test("re-issuing a tombstone is a byte-identical no-op returning the existing state", () => {
   const rel = writePref("beta");
-  tombstone({ vault, path: rel, reason: "first", agent: "tester", now: NOW });
+  tombstone({ host: LIFECYCLE_HOST, vault, path: rel, reason: "first", agent: "tester", now: NOW });
   const after1 = readFileSync(join(vault, rel), "utf8");
 
   const res2 = tombstone({
+    host: LIFECYCLE_HOST,
     vault,
     path: rel,
     reason: "different reason",
@@ -106,8 +122,22 @@ test("re-issuing a tombstone is a byte-identical no-op returning the existing st
 
 test("tombstone logs exactly one tombstone event on the changing write and none on the no-op", () => {
   const rel = writePref("gamma");
-  tombstone({ vault, path: rel, reason: "obsolete", agent: "tester", now: NOW });
-  tombstone({ vault, path: rel, reason: "obsolete", agent: "tester", now: NOW });
+  tombstone({
+    host: LIFECYCLE_HOST,
+    vault,
+    path: rel,
+    reason: "obsolete",
+    agent: "tester",
+    now: NOW,
+  });
+  tombstone({
+    host: LIFECYCLE_HOST,
+    vault,
+    path: rel,
+    reason: "obsolete",
+    agent: "tester",
+    now: NOW,
+  });
 
   const { entries } = readLogDay(vault, "2026-07-18");
   const tombstones = entries.filter((e) => e.eventType === BRAIN_LOG_EVENT_KIND.tombstone);
@@ -118,13 +148,21 @@ test("tombstone logs exactly one tombstone event on the changing write and none 
 
 test("tombstone throws a typed error when the target does not exist", () => {
   expect(() =>
-    tombstone({ vault, path: "Brain/preferences/pref-missing.md", reason: "x", now: NOW }),
+    tombstone({
+      host: LIFECYCLE_HOST,
+      vault,
+      path: "Brain/preferences/pref-missing.md",
+      reason: "x",
+      now: NOW,
+    }),
   ).toThrow(TombstoneError);
 });
 
 test("tombstone throws a typed error on an empty reason", () => {
   const rel = writePref("delta");
-  expect(() => tombstone({ vault, path: rel, reason: "   ", now: NOW })).toThrow(TombstoneError);
+  expect(() =>
+    tombstone({ host: LIFECYCLE_HOST, vault, path: rel, reason: "   ", now: NOW }),
+  ).toThrow(TombstoneError);
 });
 
 test("supersede tombstones the predecessor and records the replacement pointer", () => {
@@ -132,6 +170,7 @@ test("supersede tombstones the predecessor and records the replacement pointer",
   writePref("new-fact");
 
   const res = supersede({
+    host: LIFECYCLE_HOST,
     vault,
     predecessor: oldRel,
     successor: "pref-new-fact",
@@ -195,7 +234,7 @@ test("resolveChainTip returns the start unchanged when it has no successor", () 
 test("resolveChainTipInVault follows real supersede chains on disk", () => {
   const oldRel = writePref("v1");
   writePref("v2");
-  supersede({ vault, predecessor: oldRel, successor: "pref-v2", now: NOW });
+  supersede({ host: LIFECYCLE_HOST, vault, predecessor: oldRel, successor: "pref-v2", now: NOW });
 
   const res = resolveChainTipInVault(vault, "pref-v1");
   expect(res.tip).toBe("pref-v2");
@@ -208,7 +247,13 @@ test("tombstone works cross-type on a signal file", () => {
     { kind: "brain-signal", id: "sig-2026-01-01-note", topic: "note", signal: "positive" },
     "signal body",
   );
-  const res = tombstone({ vault, path: rel, reason: "captured in error", now: NOW });
+  const res = tombstone({
+    host: LIFECYCLE_HOST,
+    vault,
+    path: rel,
+    reason: "captured in error",
+    now: NOW,
+  });
   expect(res.changed).toBe(true);
   const [meta, body] = parseFrontmatter(join(vault, rel));
   expect(meta["_status"]).toBe("tombstoned");

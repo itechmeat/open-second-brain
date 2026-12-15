@@ -22,20 +22,19 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
 import { toPosix } from "../../path-safety.ts";
-import { memoryFromStore, storePagesIn } from "../memory-pages.ts";
+import { memoryFromStore } from "../../store/read/memory-ids.ts";
 
-import type { DreamRunSummary } from "../dream.ts";
-import {
-  closedCollectError,
-  collectMaintenanceActions,
-  type MaintenanceCollectSignal,
-} from "../maintenance/collect.ts";
-import type { ActionItem } from "../maintenance/action-scorer.ts";
+import type {
+  ActionItem,
+  MaintenanceCollectSignal,
+  OperatorSummaryMaintenance,
+} from "./maintenance-action.ts";
 import type { DoctorIssueNaming } from "../policy/signals/naming.ts";
 import { brainDirs } from "../paths.ts";
 import { BRAIN_GUARDRAIL_DEFAULTS } from "../policy.ts";
 import type {
   DoctorIssue,
+  DreamWarning,
   InstructionFileCeilingWarning,
   ResolvedBrainGuardrailConfig,
   TrustVerdict,
@@ -44,6 +43,7 @@ import {
   computeVerificationDelta,
   type VerificationDeltaEntry,
   type VerificationDeltaResult,
+  type VerificationDreamSummary,
 } from "./compute-verification-delta.ts";
 import { computeTrustVerdict } from "./compute-trust-verdict.ts";
 import { checkInstructionFileCeiling } from "./instruction-file-ceiling.ts";
@@ -88,6 +88,18 @@ export interface DreamSummary {
   readonly quarantined_count: number;
 }
 
+/**
+ * The fields of a dream pass summary (`DreamRunSummary`) the operator
+ * summary reads: the verification delta's ids, the warnings and the
+ * uncertain and quarantined entries it counts. A dream summary carries
+ * them, so it is handed in as it is.
+ */
+export interface OperatorDreamSummary extends VerificationDreamSummary {
+  readonly warnings: ReadonlyArray<DreamWarning>;
+  readonly uncertain: ReadonlyArray<unknown>;
+  readonly quarantined: ReadonlyArray<unknown>;
+}
+
 /** The doctor's warnings and errors, the part of its result the summary reads. */
 export interface SummaryDoctorResult {
   readonly warnings: ReadonlyArray<DoctorIssue>;
@@ -103,7 +115,7 @@ export type SummaryDoctorPass = (
   vault: string,
   opts: {
     readonly guardrails: ResolvedBrainGuardrailConfig;
-    readonly dreamSummary?: DreamRunSummary;
+    readonly dreamSummary?: OperatorDreamSummary;
     readonly readable?: (rel: string) => boolean;
     readonly withholdsPrivate?: boolean;
   },
@@ -115,7 +127,7 @@ export interface BuildOperatorSummaryOptions {
    * against this; when omitted, all verification counts default to
    * zero.
    */
-  readonly dreamSummary?: DreamRunSummary;
+  readonly dreamSummary?: OperatorDreamSummary;
   /**
    * Resolved guardrail config. Drives the instruction-file ceiling
    * check. Defaults to `BRAIN_GUARDRAIL_DEFAULTS`.
@@ -123,8 +135,20 @@ export interface BuildOperatorSummaryOptions {
   readonly guardrails?: ResolvedBrainGuardrailConfig;
   /** Top-N cap on the maintenance action list. */
   readonly topActionsN?: number;
-  /** The store pages that would sit in one legacy folder; supplied by the caller. */
-  readonly storePagesIn: (vault: string, dir: string) => ReadonlyArray<{ readonly text: string }>;
+  /**
+   * The store pages that would sit in one legacy folder; supplied by the
+   * caller. The maintenance collector reads their text, and the digest
+   * counts on a store-only vault count them by their vault-relative path.
+   */
+  readonly storePagesIn: (
+    vault: string,
+    dir: string,
+  ) => ReadonlyArray<{ readonly text: string; readonly rel: string }>;
+  /**
+   * The maintenance collector and the closed form of its scan failures,
+   * supplied by the caller (`OPERATOR_SUMMARY_MAINTENANCE`).
+   */
+  readonly maintenance: OperatorSummaryMaintenance;
   /** The doctor pass, bound by entry composition. */
   readonly doctorPass: SummaryDoctorPass;
   /**
@@ -176,6 +200,7 @@ export function buildOperatorSummary(
   vault: string,
   opts: BuildOperatorSummaryOptions,
 ): OperatorSummary {
+  assertOperatorSummaryHost(opts);
   const guardrails = opts.guardrails ?? BRAIN_GUARDRAIL_DEFAULTS;
   const dreamSummary = opts.dreamSummary;
 
@@ -191,7 +216,7 @@ export function buildOperatorSummary(
     opts.keepIssue,
   );
   const dreamCounts = summariseDream(dreamSummary);
-  const digestCounts = collectDigestCounts(vault, opts.readable);
+  const digestCounts = collectDigestCounts(vault, opts.readable, opts.storePagesIn);
   const verification = dreamSummary
     ? keptVerification(computeVerificationDelta(vault, dreamSummary), opts.keepVerification)
     : zeroVerification();
@@ -209,6 +234,7 @@ export function buildOperatorSummary(
     opts.visibleRef,
     opts.withholdsPrivate === true,
     opts.storePagesIn,
+    opts.maintenance,
   );
 
   const trust = computeTrustVerdict({
@@ -296,7 +322,7 @@ function safeDoctor(
   doctorPass: SummaryDoctorPass,
   vault: string,
   guardrails: ResolvedBrainGuardrailConfig,
-  dreamSummary: DreamRunSummary | undefined,
+  dreamSummary: OperatorDreamSummary | undefined,
   readable: BuildOperatorSummaryOptions["readable"],
   withholdsPrivate: boolean,
 ): SummaryDoctorResult {
@@ -345,7 +371,7 @@ function keptVerification(
   });
 }
 
-function summariseDream(dream: DreamRunSummary | undefined): DreamSummary {
+function summariseDream(dream: OperatorDreamSummary | undefined): DreamSummary {
   if (dream === undefined) {
     return Object.freeze({
       warning_count: 0,
@@ -363,12 +389,13 @@ function summariseDream(dream: DreamRunSummary | undefined): DreamSummary {
 function collectDigestCounts(
   vault: string,
   readable: BuildOperatorSummaryOptions["readable"],
+  storePagesIn: BuildOperatorSummaryOptions["storePagesIn"],
 ): DigestSummary {
   const dirs = brainDirs(vault);
   return Object.freeze({
-    preference_count: countMarkdownFiles(vault, dirs.preferences, readable),
-    retired_count: countMarkdownFiles(vault, dirs.retired, readable),
-    inbox_count: countMarkdownFiles(vault, dirs.inbox, readable),
+    preference_count: countMarkdownFiles(vault, dirs.preferences, readable, storePagesIn),
+    retired_count: countMarkdownFiles(vault, dirs.retired, readable, storePagesIn),
+    inbox_count: countMarkdownFiles(vault, dirs.inbox, readable, storePagesIn),
   });
 }
 
@@ -376,6 +403,7 @@ function countMarkdownFiles(
   vault: string,
   dir: string,
   readable: BuildOperatorSummaryOptions["readable"],
+  storePagesIn: BuildOperatorSummaryOptions["storePagesIn"],
 ): number {
   if (memoryFromStore(vault)) {
     // Store-only (task 2.10): the fold's records whose page sat in `dir`.
@@ -418,13 +446,14 @@ function safeTopActions(
   visibleRef: BuildOperatorSummaryOptions["visibleRef"],
   withholdsPrivate: boolean,
   pagesInFolder: BuildOperatorSummaryOptions["storePagesIn"],
+  maintenance: OperatorSummaryMaintenance,
 ): ReadonlyArray<ActionItem> {
   try {
-    const all = collectMaintenanceActions(vault, {
+    const all = maintenance.collect(vault, {
       // Below local reach the raised message (which can carry a host
       // path) is replaced by the closed scan-and-code form.
       onError: (e) => {
-        const shown = restricted ? closedCollectError(e) : e;
+        const shown = restricted ? maintenance.closedError(e) : e;
         collectErrors.push({ scan: shown.signal, message: shown.message });
       },
       // Candidate-level visibility, before the scorer caps: the same
@@ -439,6 +468,26 @@ function safeTopActions(
     return Object.freeze(kept.slice(0, Math.max(0, topN)));
   } catch {
     return Object.freeze([]);
+  }
+}
+
+/**
+ * The operations the caller supplies, checked before any read: a missing
+ * or malformed one is refused by name.
+ */
+function assertOperatorSummaryHost(opts: BuildOperatorSummaryOptions): void {
+  if (typeof opts.storePagesIn !== "function") {
+    throw new TypeError("buildOperatorSummary: opts.storePagesIn must be a function");
+  }
+  const maintenance = opts.maintenance as Partial<OperatorSummaryMaintenance> | undefined;
+  if (
+    maintenance === undefined ||
+    typeof maintenance.collect !== "function" ||
+    typeof maintenance.closedError !== "function"
+  ) {
+    throw new TypeError(
+      "buildOperatorSummary: opts.maintenance must carry the collect and closedError operations",
+    );
   }
 }
 

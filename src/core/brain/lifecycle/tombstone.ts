@@ -32,14 +32,13 @@
  */
 
 import { normalizeAgentArgument } from "../../agent-identity.ts";
-import { resolveAgentName } from "../../config.ts";
 import { sanitiseTextField } from "../../redactor.ts";
 import type { FrontmatterMap } from "../../types.ts";
 import { writeFrontmatterAtomic } from "../../vault.ts";
 import { withOperationPrivacy } from "../../store/operation-scope.ts";
 import { StoreWriteError } from "../../store/store-write.ts";
 import { appendLogEvent } from "../log.ts";
-import { appendDecisionChangeReceipt } from "../decisions/receipts.ts";
+import { isTombstoneHost, type TombstoneHost } from "./host.ts";
 import { regenerateActiveQuiet } from "../active.ts";
 import {
   LIFECYCLE_STATUS_KEY,
@@ -109,6 +108,11 @@ function toWikilink(raw: string): string {
 export interface TombstoneInput {
   readonly vault: string;
   /**
+   * The agent resolver and the decision-change receipt append (required;
+   * see {@link TombstoneHost}).
+   */
+  readonly host: TombstoneHost;
+  /**
    * The target memory: its vault-relative POSIX path, its bare id or
    * wikilink, or `store:<id>` (`memory-target.ts`).
    */
@@ -151,6 +155,11 @@ export interface TombstoneResult {
  * existing state is returned with `changed: false`.
  */
 export function tombstone(input: TombstoneInput): TombstoneResult {
+  if (!isTombstoneHost(input.host)) {
+    throw new TypeError(
+      "tombstone: the host's agent resolver and decision-change receipt append are required",
+    );
+  }
   // Write guard: the vault identity guard on an unswitched machine, the
   // store's content gates once switched (context-integrity-gates, Unit J).
   assertLifecycleWrite(input.vault, input.configPath);
@@ -224,7 +233,7 @@ export function tombstone(input: TombstoneInput): TombstoneResult {
 
   try {
     const explicitAgent = normalizeAgentArgument(input.agent ?? null);
-    const agent = explicitAgent ?? resolveAgentName(input.configPath);
+    const agent = explicitAgent ?? input.host.resolveAgentName(input.configPath);
     // The event lands beside the record it describes: in `private` when the
     // tombstoned record lives there.
     withOperationPrivacy(isPrivate, () =>
@@ -252,7 +261,7 @@ export function tombstone(input: TombstoneInput): TombstoneResult {
     // never fail the tombstone write itself.
     try {
       withOperationPrivacy(isPrivate, () =>
-        appendDecisionChangeReceipt(input.vault, {
+        input.host.appendDecisionChangeReceipt(input.vault, {
           subject: relPath,
           before: `status:${priorStatus}`,
           after:
@@ -294,6 +303,8 @@ export function tombstone(input: TombstoneInput): TombstoneResult {
 
 export interface SupersedeInput {
   readonly vault: string;
+  /** The host operations of the tombstone; see {@link TombstoneInput.host}. */
+  readonly host: TombstoneHost;
   /** Vault-relative POSIX path of the predecessor being replaced. */
   readonly predecessor: string;
   /** Successor id / wikilink that supersedes the predecessor. */
@@ -318,6 +329,7 @@ export function supersede(input: SupersedeInput): TombstoneResult {
   }
   return tombstone({
     vault: input.vault,
+    host: input.host,
     path: input.predecessor,
     reason: input.reason ?? SUPERSEDE_DEFAULT_REASON,
     supersededBy: successor,

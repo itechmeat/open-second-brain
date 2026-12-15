@@ -9,7 +9,9 @@
  *   - receipt items, by receipt id (`listContextReceipts`);
  *   - the outcome row posted against the sample (`listContextPackOutcomes`),
  *     with the evidence verdict recorded beside it
- *     (`listContextPackEvidence`).
+ *     (`listContextPackEvidence`). Both ledgers belong to the context-pack
+ *     delivery, a later module, so the command that runs the join hands
+ *     their reads in as {@link ContextPackLedgerReads}.
  *
  * Omit-don't-invent governs every half. A sample id with a receipt but
  * no outcome row is "receipt known, outcome unknown": the outcome field
@@ -38,8 +40,6 @@
  * normalized, never logged beside answer or source text.
  */
 
-import { listContextPackEvidence } from "../context-pack-evidence.ts";
-import { listContextPackOutcomes } from "../context-pack-outcome.ts";
 import { isContextReceiptTrigger, listContextReceipts } from "../context-receipts.ts";
 import { isCanonicalUtcTimestamp } from "../continuity/store.ts";
 import type { ContinuityRecord } from "../continuity/types.ts";
@@ -119,6 +119,41 @@ export interface ClaimProvenanceOptions {
 }
 
 /**
+ * The reads of the two context-pack ledgers the join composes, each
+ * answering the ledger's rows newest-first as `listContextPackOutcomes`
+ * and `listContextPackEvidence` do. The ledgers belong to a later module,
+ * so the command that runs the join supplies the reads; each is called
+ * only when the index is built, at the moment the join read it before.
+ */
+export interface ContextPackLedgerReads {
+  /** The `context_pack_outcome` rows of `vault`, newest first. */
+  readonly outcomes: (vault: string) => ReadonlyArray<ContinuityRecord>;
+  /** The `context_pack_evidence` rows of `vault`, newest first. */
+  readonly evidence: (vault: string) => ReadonlyArray<ContinuityRecord>;
+}
+
+/**
+ * Refuse a missing or malformed {@link ContextPackLedgerReads} before any
+ * ledger is read, so a caller that forgot to supply them fails by name
+ * instead of answering every claim "outcome unknown".
+ */
+export function requireContextPackLedgerReads(
+  ledgers: ContextPackLedgerReads | undefined,
+): ContextPackLedgerReads {
+  if (
+    ledgers === undefined ||
+    ledgers === null ||
+    typeof ledgers.outcomes !== "function" ||
+    typeof ledgers.evidence !== "function"
+  ) {
+    throw new TypeError(
+      "claim provenance: the context-pack ledger reads (outcomes, evidence) are required",
+    );
+  }
+  return ledgers;
+}
+
+/**
  * The three ledgers the join composes, read once and indexed for many
  * resolutions. The maps keep, per key, the same record the filtered
  * list functions answer first - they list newest-first, so the index is
@@ -149,14 +184,18 @@ export interface ClaimProvenanceIndex {
  * instead of failing the whole events read for every unrelated claim on
  * the page.
  */
-export function loadClaimProvenanceIndex(vault: string): ClaimProvenanceIndex {
+export function loadClaimProvenanceIndex(
+  vault: string,
+  ledgers: ContextPackLedgerReads,
+): ClaimProvenanceIndex {
+  const reads = requireContextPackLedgerReads(ledgers);
   const receiptsByReceiptId = newestWinsById(listContextReceipts(vault), (record) =>
     isCanonicalUtcTimestamp(record.createdAt) ? record.id : null,
   );
-  const outcomesBySampleId = newestWinsById(listContextPackOutcomes(vault), (record) =>
+  const outcomesBySampleId = newestWinsById(reads.outcomes(vault), (record) =>
     payloadSampleId(record),
   );
-  const evidenceBySampleId = newestWinsById(listContextPackEvidence(vault), (record) =>
+  const evidenceBySampleId = newestWinsById(reads.evidence(vault), (record) =>
     payloadSampleId(record),
   );
   return { receiptsByReceiptId, outcomesBySampleId, evidenceBySampleId };
@@ -315,12 +354,13 @@ export function resolveClaimProvenanceFromIndex(
  */
 export function resolveClaimProvenance(
   vault: string,
+  ledgers: ContextPackLedgerReads,
   sampleId: string,
   claimTs: string,
   options?: ClaimProvenanceOptions,
 ): ClaimProvenance {
   return resolveClaimProvenanceFromIndex(
-    loadClaimProvenanceIndex(vault),
+    loadClaimProvenanceIndex(vault, ledgers),
     sampleId,
     claimTs,
     options,

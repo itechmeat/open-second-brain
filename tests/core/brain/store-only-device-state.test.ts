@@ -54,6 +54,11 @@ import { treeEntries } from "../../helpers/vault-digest.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { partitionRecords, switchDevice as switchDeviceAt } from "./store-only/fixtures.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { storeRecordPages } from "../../../src/core/brain/memory-pages.ts";
+
+// The store pages the claim graph is built from, as the command that
+// builds it supplies them (`ClaimGraphStorePages`).
+const claimGraphStorePages = (vault: string) => storeRecordPages(vault, { signalStates: "all" });
 
 let env: StoreEnv | undefined;
 
@@ -97,7 +102,7 @@ function writeMachineState(vault: string): Record<string, string> {
     true,
   );
   const image = storeBeforeImage(vault, "the bytes a write replaced\n");
-  writeClaimGraph(vault, buildClaimGraph(vault));
+  writeClaimGraph(vault, buildClaimGraph(vault, { storePages: claimGraphStorePages }));
   const artifact = new ArtifactStore({ vault, runId: "run-1" }).put("x".repeat(64));
   const snapshot = takeSnapshot(vault, BRAIN_SNAPSHOT_REASON.dream);
   return {

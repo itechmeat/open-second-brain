@@ -24,8 +24,8 @@
  * path separators, traversal sequences, and Windows-reserved basenames.
  */
 
-import { existsSync } from "node:fs";
-import { join, posix } from "node:path";
+import { existsSync, realpathSync } from "node:fs";
+import { basename as pathBasename, dirname, join, posix, resolve, sep } from "node:path";
 
 import { isFileAlreadyExists } from "../fs-atomic.ts";
 import { ensureInsideVault, vaultRelative } from "../path-safety.ts";
@@ -319,6 +319,119 @@ export function brainStandingRulesPath(vault: string): string {
  */
 export function brainScopedRulesDir(vault: string): string {
   return ensureInsideVault(join(brainDirs(vault).brain, BRAIN_SCOPED_RULES_DIR), vault);
+}
+
+/** Refusal raised by {@link assertStandingRulesNotTargeted}. */
+export class StandingRulesWriteRefusedError extends Error {
+  /** Absolute path the guard protects. */
+  readonly path: string;
+  /** The write path that was refused, as its caller named itself. */
+  readonly surface: string;
+  constructor(path: string, surface: string) {
+    // Scoped to this surface deliberately: the guard speaks for the write
+    // path that called it, not for every write path in the process.
+    super(
+      `${surface} refused: ${path} is the operator's standing-rules file, which this ` +
+        "surface does not rewrite",
+    );
+    this.name = "StandingRulesWriteRefusedError";
+    this.path = path;
+    this.surface = surface;
+  }
+}
+
+/**
+ * Refuse a write whose target is `Brain/standing-rules.md` or any path
+ * inside the scoped rules directory `Brain/standing-rules/`.
+ *
+ * Narrow on purpose: it names one file and one directory, and it is called from the write
+ * paths that resolve a caller-named path without going through the
+ * note-target envelope that already refuses the whole `Brain/` root. It
+ * runs before any I/O in its callers, so a refused call also performs no
+ * read and no validation side effect.
+ *
+ * `notePath` is the caller's own vault-relative (or absolute) argument,
+ * resolved here rather than taken pre-resolved, so the guard can run
+ * ahead of its caller's path resolution and vocabulary checks. Both sides
+ * are compared lexically and then canonically: a symlink pointing at the
+ * rules file is the same target, and a symlinked vault root must not make
+ * two spellings of one path look like two paths.
+ */
+export function assertStandingRulesNotTargeted(
+  vault: string,
+  notePath: string,
+  surface: string,
+): void {
+  // Lexical joins, not the containment-checked helpers: a rules file or
+  // folder symlinked out of the vault must not break unrelated writes, and
+  // the canonical comparison below still refuses its own paths.
+  const brainDir = brainDirs(vault).brain;
+  const target = join(brainDir, BRAIN_STANDING_RULES_FILE);
+  const candidate = resolve(vault, notePath);
+  if (candidate === target || canonicalPath(candidate) === canonicalPath(target)) {
+    throw new StandingRulesWriteRefusedError(target, surface);
+  }
+  // The scoped rules directory (`Brain/standing-rules/`) is operator-authored
+  // too. A write usually names a file that does not exist yet, so the
+  // canonical side resolves the nearest existing ancestor and re-appends the
+  // missing tail: a new file under a symlinked folder is still caught. Both
+  // sides go through the same resolution, so a directory that does not
+  // exist yet under a symlinked vault root compares like for like.
+  const scopedDir = join(brainDir, BRAIN_SCOPED_RULES_DIR);
+  if (
+    isSameOrInside(candidate, scopedDir) ||
+    isSameOrInside(canonicalTail(candidate), canonicalTail(scopedDir))
+  ) {
+    throw new StandingRulesWriteRefusedError(candidate, surface);
+  }
+}
+
+/**
+ * The default file systems of macOS and Windows compare names without
+ * case, so there `brain/Standing-Rules/x.md` names the guarded directory.
+ * The native realpath returns the on-disk casing for the part that
+ * exists; the fold covers the tail that does not exist yet.
+ */
+const FOLD_PATH_CASE = process.platform === "darwin" || process.platform === "win32";
+
+function isSameOrInside(path: string, dir: string): boolean {
+  const p = FOLD_PATH_CASE ? path.toLowerCase() : path;
+  const d = FOLD_PATH_CASE ? dir.toLowerCase() : dir;
+  return p === d || p.startsWith(d.endsWith(sep) ? d : d + sep);
+}
+
+/**
+ * Canonical form of `path` when part of it does not exist yet: the nearest
+ * existing ancestor is canonicalized and the missing tail re-appended.
+ */
+function canonicalTail(path: string): string {
+  const missing: string[] = [];
+  let current = path;
+  for (;;) {
+    try {
+      const real = realpathSync.native(current);
+      return missing.length === 0 ? real : join(real, ...missing.toReversed());
+    } catch {
+      const parent = dirname(current);
+      if (parent === current) return path;
+      missing.push(pathBasename(current));
+      current = parent;
+    }
+  }
+}
+
+/**
+ * Canonical form of `path`, or the path itself when it cannot be
+ * canonicalized. A missing file has nothing to resolve, and falling back
+ * to the lexical form keeps the comparison total - the guard must never
+ * fail open because one side does not exist yet.
+ */
+function canonicalPath(path: string): string {
+  try {
+    return realpathSync.native(path);
+  } catch {
+    return path;
+  }
 }
 
 /**

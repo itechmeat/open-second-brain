@@ -31,10 +31,14 @@ import type { FrontmatterMap } from "../types.ts";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { parseFrontmatter } from "../vault.ts";
 import { listLaneFiles, parseLanePage } from "../store/lane-pages.ts";
-import { memoryFromStore, storeRecordPages } from "./memory-pages.ts";
+import { memoryFromStore } from "../store/read/memory-ids.ts";
 import { brainDirs, claimGraphPath } from "./paths.ts";
-import { isTombstoned, normalizeChainLink, resolveChainTip } from "./lifecycle/tombstone-read.ts";
-import { isValidAt } from "./lifecycle/validity.ts";
+import {
+  isTombstoned,
+  normalizeChainLink,
+  resolveChainTip,
+} from "./truth/memory-lifecycle-state.ts";
+import { isValidAt } from "./truth/frontmatter-validity.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
 
 // ----- Constants ------------------------------------------------------------
@@ -97,7 +101,30 @@ export interface ClaimGraph {
   readonly nodes: ReadonlyArray<ClaimNode>;
 }
 
+/**
+ * One memory record of the store as the page it would be, the three
+ * fields the projection reads from a `StoreMemoryPage`.
+ */
+export interface ClaimGraphStorePage {
+  /** Vault-relative page path (`Brain/<folder>/<name>.md`). */
+  readonly rel: string;
+  /** Absolute page path. */
+  readonly path: string;
+  /** The page's frontmatter. */
+  readonly meta: FrontmatterMap;
+}
+
+/**
+ * The store's memory records as pages, sorted by path, with every signal
+ * state: `storeRecordPages(vault, { signalStates: "all" })`. The page
+ * builder belongs to a later module, so the caller supplies the read; it
+ * runs only when the machine reads the store.
+ */
+export type ClaimGraphStorePages = (vault: string) => ReadonlyArray<ClaimGraphStorePage>;
+
 export interface BuildClaimGraphOptions {
+  /** The read of the store's memory pages (required; see {@link ClaimGraphStorePages}). */
+  readonly storePages: ClaimGraphStorePages;
   /** Override the node cap (defaults to {@link CLAIM_GRAPH_MAX_NODES}). */
   readonly maxNodes?: number;
   /** Wall clock for `generated_at`. Defaults to `new Date()`. */
@@ -192,7 +219,10 @@ function collectMarkdown(dir: string, out: string[]): void {
  * nodes are sorted by vault-relative path, and truncation (when the node
  * cap is exceeded) keeps the lexicographically-first `maxNodes`.
  */
-export function buildClaimGraph(vault: string, opts: BuildClaimGraphOptions = {}): ClaimGraph {
+export function buildClaimGraph(vault: string, opts: BuildClaimGraphOptions): ClaimGraph {
+  if (typeof opts?.storePages !== "function") {
+    throw new ClaimGraphError("buildClaimGraph: the read of the store's memory pages is required");
+  }
   const maxNodes = opts.maxNodes ?? CLAIM_GRAPH_MAX_NODES;
   if (!Number.isInteger(maxNodes) || maxNodes <= 0) {
     throw new ClaimGraphError(
@@ -200,7 +230,7 @@ export function buildClaimGraph(vault: string, opts: BuildClaimGraphOptions = {}
     );
   }
   const keep = opts.keep;
-  const built = memoryFromStore(vault) ? storeNodes(vault) : legacyNodes(vault);
+  const built = memoryFromStore(vault) ? storeNodes(vault, opts.storePages) : legacyNodes(vault);
   const nodes = keep === undefined ? built : built.filter(keep);
   nodes.sort((a, b) => a.path.localeCompare(b.path));
 
@@ -234,9 +264,9 @@ function legacyNodes(vault: string): ClaimNode[] {
  * signals, as the pages they would be in the scanned folders, and the
  * entries of the `theses` lane.
  */
-function storeNodes(vault: string): ClaimNode[] {
+function storeNodes(vault: string, storePages: ClaimGraphStorePages): ClaimNode[] {
   const nodes: ClaimNode[] = [];
-  for (const page of storeRecordPages(vault, { signalStates: "all" })) {
+  for (const page of storePages(vault)) {
     if (!MEMORY_SUBDIRS.has(posix.dirname(page.rel))) continue;
     const node = nodeOf(vault, page.path, page.meta);
     if (node !== null) nodes.push(node);
@@ -258,7 +288,7 @@ export function writeClaimGraph(vault: string, graph: ClaimGraph): void {
 }
 
 /** Build the projection and persist it in one step. */
-export function rebuildClaimGraph(vault: string, opts: BuildClaimGraphOptions = {}): ClaimGraph {
+export function rebuildClaimGraph(vault: string, opts: BuildClaimGraphOptions): ClaimGraph {
   const graph = buildClaimGraph(vault, opts);
   writeClaimGraph(vault, graph);
   return graph;

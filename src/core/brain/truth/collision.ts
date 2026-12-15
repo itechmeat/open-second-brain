@@ -9,8 +9,28 @@
  * to run a pull-mode agent diff.
  */
 
-import type { InsightCandidate } from "../triggers/types.ts";
 import type { ClaimEvent } from "./types.ts";
+
+/**
+ * One collision finding as a trigger candidate: the shape of the trigger
+ * queue's `InsightCandidate` (`triggers/types.ts`) narrowed to the one kind
+ * and urgency a collision raises. The queue belongs to a later module, so
+ * the shape is declared here and the queue takes it as its own candidate.
+ */
+export interface CollisionTriggerCandidate {
+  readonly kind: "agent_collision";
+  readonly urgency: "medium";
+  /** Why this needs attention - deterministic evidence, never prose guesses. */
+  readonly reason: string;
+  /** What the operator can do about it. */
+  readonly suggestedAction: string;
+  /** Wikilinks / paths of the artifacts the finding is grounded in. */
+  readonly sourceArtifacts: ReadonlyArray<string>;
+  /** Enough context to act without a separate search step. */
+  readonly contextSnippets: ReadonlyArray<string>;
+  /** Stable dedup key: `agent_collision:<entity>:<agents>`. */
+  readonly cooldownKey: string;
+}
 
 /** Claims older than this many days never participate. */
 // Assertion-keyed by contract (truth-correctable-time-aware, item 1):
@@ -100,7 +120,7 @@ export function detectAgentCollisions(
 export function collisionCandidates(
   findings: ReadonlyArray<AgentCollisionFinding>,
   windowDays: number = COLLISION_WINDOW_DAYS,
-): ReadonlyArray<InsightCandidate> {
+): ReadonlyArray<CollisionTriggerCandidate> {
   return Object.freeze(
     findings.map((f) =>
       Object.freeze({

@@ -35,7 +35,7 @@ import { isKnownRelation, normalizeRelation } from "../../graph/relation-vocab.t
 import { anchorEntityForms, type AtomicEntityLike } from "../atomic-facts.ts";
 import { normalizeEntityName, type EntityLexiconHandle } from "../entities/canonical.ts";
 import { resolveEntityLexicon } from "../entities/lexicon.ts";
-import type { AppendClaimInput, AppendClaimResult } from "./store.ts";
+import type { AppendClaimInput, AppendClaimResult, ResolveClaimDeviceId } from "./store.ts";
 import {
   appendClaimEvent,
   ISO_UTC_TS_RE,
@@ -85,6 +85,8 @@ export interface StatedClaimsOptions {
    */
   readonly entities?: ReadonlyArray<AtomicEntityLike>;
   readonly configPath?: string;
+  /** The read of this device's id (required; see `ResolveClaimDeviceId` in `./store.ts`). */
+  readonly resolveDeviceId: ResolveClaimDeviceId;
   /**
    * The caller's reach gate over the payload's source page (see
    * `AppendClaimOptions.readableSource`): a source the caller cannot
@@ -174,8 +176,11 @@ function ungroundedReasons(
 export function appendStatedClaims(
   vault: string,
   payload: StatedClaimsPayload,
-  opts: StatedClaimsOptions = {},
+  opts: StatedClaimsOptions,
 ): StatedClaimsOutcome {
+  if (typeof opts?.resolveDeviceId !== "function") {
+    throw new TypeError("appendStatedClaims: the read of this device's id is required");
+  }
   const source = payload.source.trim();
   if (source === "") {
     throw new StatedClaimsRefusal("stated claims: source is required");
@@ -245,6 +250,7 @@ export function appendStatedClaims(
     committed.push(
       appendClaimEvent(vault, input, {
         configPath: opts.configPath,
+        resolveDeviceId: opts.resolveDeviceId,
         ...(opts.readableSource !== undefined ? { readableSource: opts.readableSource } : {}),
       }),
     );

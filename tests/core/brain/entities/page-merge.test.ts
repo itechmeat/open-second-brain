@@ -42,6 +42,7 @@ import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { getEntity } from "../../../../src/core/brain/entities/registry.ts";
 import { normalizeRelationTarget } from "../../../../src/core/graph/frontmatter-relations.ts";
 import { parseFrontmatter, writeFrontmatterAtomic } from "../../../../src/core/vault.ts";
+import { withDestructiveSnapshot } from "../../../../src/core/brain/snapshot-gate.ts";
 
 let vault: string;
 let configHome: string;
@@ -405,7 +406,12 @@ describe("planEntityMerge", () => {
     applyEntityMerge(
       vault,
       { keep: keep.entity.id, drop: drop.entity.id },
-      { expectHash: entityMergePlanHash(plan), now: NOW, agent: "test-agent" },
+      {
+        withDestructiveSnapshot,
+        expectHash: entityMergePlanHash(plan),
+        now: NOW,
+        agent: "test-agent",
+      },
     );
     const survivor = getEntity(vault, { query: "Ada Lovelace" })!;
     expect(survivor.aliases).toEqual(["Ada", "The Countess", "Augusta Ada"]);
@@ -512,7 +518,12 @@ describe("planEntityMerge", () => {
     applyEntityMerge(
       vault,
       { keep: keep.entity.id, drop: drop.entity.id },
-      { expectHash: entityMergePlanHash(plan), now: NOW, agent: "test-agent" },
+      {
+        withDestructiveSnapshot,
+        expectHash: entityMergePlanHash(plan),
+        now: NOW,
+        agent: "test-agent",
+      },
     );
     const survivor = getEntity(vault, { query: "Jordan Smith" })!;
     expect(survivor.aliases).toEqual(["Jordan"]);
@@ -579,14 +590,24 @@ describe("planEntityMerge", () => {
     const before = vaultFingerprint(vault);
     expect(
       codeOf(() =>
-        applyEntityMerge(vault, { keep: keepId, drop: dropId }, { expectHash: hash, now: NOW }),
+        applyEntityMerge(
+          vault,
+          { keep: keepId, drop: dropId },
+          { withDestructiveSnapshot, expectHash: hash, now: NOW },
+        ),
       ),
     ).toBe("entity-guard");
     expect(vaultFingerprint(vault)).toBe(before);
     const result = applyEntityMerge(
       vault,
       { keep: keepId, drop: dropId },
-      { expectHash: hash, bypassEntityGuard: true, now: NOW, agent: "test-agent" },
+      {
+        withDestructiveSnapshot,
+        expectHash: hash,
+        bypassEntityGuard: true,
+        now: NOW,
+        agent: "test-agent",
+      },
     );
     expect(existsSync(join(vault, result.dropped_path))).toBe(false);
   });
@@ -596,9 +617,11 @@ describe("applyEntityMerge", () => {
   test("refuses before any write without a verified hash", () => {
     const { keepId, dropId } = seedPair();
     const before = vaultFingerprint(vault);
-    expect(codeOf(() => applyEntityMerge(vault, { keep: keepId, drop: dropId }))).toBe(
-      "hash-required",
-    );
+    expect(
+      codeOf(() =>
+        applyEntityMerge(vault, { keep: keepId, drop: dropId }, { withDestructiveSnapshot }),
+      ),
+    ).toBe("hash-required");
     expect(vaultFingerprint(vault)).toBe(before);
   });
 
@@ -607,7 +630,11 @@ describe("applyEntityMerge", () => {
     const before = vaultFingerprint(vault);
     expect(
       codeOf(() =>
-        applyEntityMerge(vault, { keep: keepId, drop: dropId }, { expectHash: "deadbeef" }),
+        applyEntityMerge(
+          vault,
+          { keep: keepId, drop: dropId },
+          { withDestructiveSnapshot, expectHash: "deadbeef" },
+        ),
       ),
     ).toBe("hash-mismatch");
     expect(vaultFingerprint(vault)).toBe(before);
@@ -682,6 +709,7 @@ describe("applyEntityMerge", () => {
           vault,
           { keep: keep.entity.id, drop: drop.entity.id },
           {
+            withDestructiveSnapshot,
             expectHash: previewHash,
             bypassEntityGuard: true,
             now: NOW,
@@ -697,7 +725,7 @@ describe("applyEntityMerge", () => {
         applyEntityMerge(
           vault,
           { keep: keep.entity.id, drop: drop.entity.id },
-          { expectHash: previewHash, now: NOW },
+          { withDestructiveSnapshot, expectHash: previewHash, now: NOW },
         ),
       ),
     ).toBe("entity-guard");
@@ -723,7 +751,11 @@ describe("applyEntityMerge", () => {
     // must refuse before any write.
     expect(
       codeOf(() =>
-        applyEntityMerge(vault, { keep: keepId, drop: dropId }, { expectHash: hash, now: NOW }),
+        applyEntityMerge(
+          vault,
+          { keep: keepId, drop: dropId },
+          { withDestructiveSnapshot, expectHash: hash, now: NOW },
+        ),
       ),
     ).toBe("hash-mismatch");
   });
@@ -735,6 +767,7 @@ describe("applyEntityMerge", () => {
       vault,
       { keep: keepId, drop: dropId },
       {
+        withDestructiveSnapshot,
         expectHash: entityMergePlanHash(plan),
         now: NOW,
         agent: "test-agent",
@@ -775,7 +808,12 @@ describe("applyEntityMerge", () => {
     applyEntityMerge(
       vault,
       { keep: keepId, drop: dropId },
-      { expectHash: entityMergePlanHash(plan), now: NOW, agent: "test-agent" },
+      {
+        withDestructiveSnapshot,
+        expectHash: entityMergePlanHash(plan),
+        now: NOW,
+        agent: "test-agent",
+      },
     );
     const mary = getEntity(vault, { query: "Mary Somerville" })!;
     expect(mary.relations.map((r) => r.target)).toEqual([keepId]);
@@ -808,7 +846,12 @@ describe("applyEntityMerge", () => {
     applyEntityMerge(
       vault,
       { keep: keepId, drop: dropId },
-      { expectHash: entityMergePlanHash(plan), now: NOW, agent: "test-agent" },
+      {
+        withDestructiveSnapshot,
+        expectHash: entityMergePlanHash(plan),
+        now: NOW,
+        agent: "test-agent",
+      },
     );
     // Read the raw frontmatter: the field holds the survivor exactly once -
     // first occurrence kept, order preserved - never a duplicated edge.
@@ -843,7 +886,12 @@ describe("applyEntityMerge", () => {
     applyEntityMerge(
       vault,
       { keep: keepId, drop: dropId },
-      { expectHash: entityMergePlanHash(plan), now: NOW, agent: "test-agent" },
+      {
+        withDestructiveSnapshot,
+        expectHash: entityMergePlanHash(plan),
+        now: NOW,
+        agent: "test-agent",
+      },
     );
     const [after] = parseFrontmatter(mary.path);
     // The rewrite touches only the field that pointed at the dropped page;
@@ -884,7 +932,12 @@ describe("applyEntityMerge", () => {
     applyEntityMerge(
       vault,
       { keep: keepId, drop: dropId },
-      { expectHash: entityMergePlanHash(plan), now: NOW, agent: "test-agent" },
+      {
+        withDestructiveSnapshot,
+        expectHash: entityMergePlanHash(plan),
+        now: NOW,
+        agent: "test-agent",
+      },
     );
     const survivor = getEntity(vault, { query: "Ada Lovelace" })!;
     expect(survivor.relations.map((r) => r.target)).toEqual([bridge.entity.id]);
@@ -903,7 +956,12 @@ describe("applyEntityMerge", () => {
     applyEntityMerge(
       vault,
       { keep: keepId, drop: dropId },
-      { expectHash: entityMergePlanHash(plan), now: NOW, agent: "test-agent" },
+      {
+        withDestructiveSnapshot,
+        expectHash: entityMergePlanHash(plan),
+        now: NOW,
+        agent: "test-agent",
+      },
     );
     // The operator agreed to the edge removal - the audit record and the
     // log event both say how many edges went.
@@ -945,7 +1003,12 @@ describe("applyEntityMerge", () => {
     applyEntityMerge(
       vault,
       { keep: keep.entity.id, drop: drop.entity.id },
-      { expectHash: entityMergePlanHash(plan), now: NOW, agent: "test-agent" },
+      {
+        withDestructiveSnapshot,
+        expectHash: entityMergePlanHash(plan),
+        now: NOW,
+        agent: "test-agent",
+      },
     );
 
     // The reliability audit record carries the full list, serialized as
@@ -982,7 +1045,12 @@ describe("applyEntityMerge", () => {
     applyEntityMerge(
       vault,
       { keep: keepId, drop: dropId },
-      { expectHash: entityMergePlanHash(plan), now: NOW, agent: "test-agent" },
+      {
+        withDestructiveSnapshot,
+        expectHash: entityMergePlanHash(plan),
+        now: NOW,
+        agent: "test-agent",
+      },
     );
     // Reliability audit: a week shard exists under Brain/log/hygiene/ and
     // carries the entity_merge action.

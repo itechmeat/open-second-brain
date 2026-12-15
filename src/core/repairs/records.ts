@@ -33,8 +33,6 @@
  * invisible to an older reader, never misread.
  */
 
-import { createHash } from "node:crypto";
-
 import type { StoreRecord } from "../store/envelope.ts";
 import {
   CONTENT_QUARANTINE_KIND,
@@ -66,6 +64,7 @@ export {
   withoutVoidedRepairs,
 };
 export type { QuarantineState, RepairAuthority, RepairProvenance, RepairUndos };
+export { isExempt, repairKey } from "../brain/gates/repair-key.ts";
 
 /** Settings stream: the minimum product version for writing a record kind. */
 export const STORE_REQUIREMENT_KIND = "store-requirement";
@@ -83,18 +82,8 @@ export const REPAIR_RECORD_KINDS = Object.freeze([
 /** The agent name repair records are written under. */
 export const REPAIR_AGENT = "open-second-brain-repair";
 
-/** The key of a repair of `target` by `rule`: the same on every machine. */
-export function repairKey(rule: string, target: string): string {
-  return createHash("sha256").update(`${rule}\u0000${target}`).digest("hex");
-}
-
 function text(value: unknown): string | null {
   return typeof value === "string" && value.trim() !== "" ? value.trim() : null;
-}
-
-/** Whether the owner exempted `target` from `rule`. */
-export function isExempt(undos: RepairUndos, rule: string, target: string): boolean {
-  return undos.exempt.has(`${rule}\u0000${target}`);
 }
 
 /** The quarantine target of a record (`record:<id>`). */

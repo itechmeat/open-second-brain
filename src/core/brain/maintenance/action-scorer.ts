@@ -11,16 +11,9 @@
  * and `computeTokenFootprint` outputs upstream.
  */
 
-export type ActionCategory = "dedup" | "lifecycle" | "merged-link" | "token-footprint";
+import type { ActionItem } from "../trust/maintenance-action.ts";
 
-export interface ActionItem {
-  readonly id: string;
-  readonly category: ActionCategory;
-  readonly title: string;
-  readonly impact: number;
-  /** Optional target reference (page id, file path, etc). */
-  readonly target?: string;
-}
+export type { ActionCategory, ActionItem } from "../trust/maintenance-action.ts";
 
 export interface ActionInputs {
   readonly dedupCandidates?: ReadonlyArray<{

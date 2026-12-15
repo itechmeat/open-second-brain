@@ -34,9 +34,9 @@ import { decisionModelModeFor, resolveDecisionModelConfig } from "../decision-mo
 import {
   isSearchTrustGateMode,
   resolveSearchTrustGateLegacyEnabled,
-  resolveSearchTrustGateMode,
   SEARCH_TRUST_GATE_MODE,
 } from "../brain/trust/retrieval-gate.ts";
+import { resolveSearchTrustGateMode } from "./trust-gate-mode.ts";
 import { INPUT_WINDOW_TOKENS_KEY, resolveEmbeddingPrefixes } from "./embeddings/presets.ts";
 import {
   EMBEDDING_PRICE_MODEL_ENV,

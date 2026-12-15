@@ -33,12 +33,10 @@
  */
 
 import { normalizeAgentArgument } from "../../agent-identity.ts";
-import { resolveAgentName } from "../../config.ts";
 import { sanitiseTextField } from "../../redactor.ts";
 import type { FrontmatterMap } from "../../types.ts";
 import { writeFrontmatterAtomic } from "../../vault.ts";
 import { withOperationPrivacy } from "../../store/operation-scope.ts";
-import { appendDecisionChangeReceipt } from "../decisions/receipts.ts";
 import {
   LIFECYCLE_STATUS_KEY,
   LIFECYCLE_STATUS_KEY_NORMALIZED,
@@ -62,17 +60,23 @@ import {
 import { BRAIN_DECISIONS_REL, BRAIN_LOG_REL } from "../path-constants.ts";
 import { isoSecond } from "../time.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../types.ts";
-import { retargetWikilinks } from "../page-dedup.ts";
+import { isTombstoneHost, type LifecycleRetargetWikilinks, type TombstoneHost } from "./host.ts";
 import {
   buildClaimGraph,
   whatContests,
   whatReplaced,
   type ClaimGraph,
+  type ClaimGraphStorePages,
   type ClaimNode,
 } from "../claim-graph.ts";
 import { stripWikilinkDecoration } from "../wikilink.ts";
 import { correctionEndState, type CorrectionEndState } from "../truth/correction-policy.ts";
-import { appendClaimEvent, ClaimWindowRefusal, readClaimEvents } from "../truth/store.ts";
+import {
+  appendClaimEvent,
+  ClaimWindowRefusal,
+  readClaimEvents,
+  type ResolveClaimDeviceId,
+} from "../truth/store.ts";
 import { isValidityPoint } from "../truth/validity.ts";
 import type { ClaimEvent } from "../truth/types.ts";
 
@@ -103,8 +107,26 @@ export class CorrectionError extends Error {
   }
 }
 
+/**
+ * What the correction reads through the command that runs it: the store's
+ * memory pages the claim graph is built from, and this device's id the
+ * corrected claim is appended with. Both belong to later modules or to the
+ * host, so the command supplies them; each is read at the moment the sweep
+ * read it before.
+ */
+export interface CorrectionHost extends TombstoneHost {
+  /** `storeRecordPages(vault, { signalStates: "all" })` (see `ClaimGraphStorePages`). */
+  readonly claimGraphStorePages: ClaimGraphStorePages;
+  /** `resolveDeviceId` of the configuration (see `ResolveClaimDeviceId`). */
+  readonly resolveDeviceId: ResolveClaimDeviceId;
+  /** `retargetWikilinks` of the page merge (see `LifecycleRetargetWikilinks`). */
+  readonly retargetWikilinks: LifecycleRetargetWikilinks;
+}
+
 export interface CorrectInput {
   readonly vault: string;
+  /** The reads the command supplies (required; see {@link CorrectionHost}). */
+  readonly host: CorrectionHost;
   /** Vault-relative POSIX path of the record being corrected. */
   readonly target: string;
   /**
@@ -294,6 +316,19 @@ function withinReach(rel: string, readable: ((rel: string) => boolean) | undefin
  * sequence runs only under `dryRun: false`.
  */
 export function correct(input: CorrectInput): CorrectResult {
+  if (
+    typeof input.host?.claimGraphStorePages !== "function" ||
+    typeof input.host.resolveDeviceId !== "function"
+  ) {
+    throw new TypeError(
+      "correct: the reads of the store's memory pages and of this device's id are required",
+    );
+  }
+  if (!isTombstoneHost(input.host) || typeof input.host.retargetWikilinks !== "function") {
+    throw new TypeError(
+      "correct: the host's agent resolver, decision-change receipt append and wikilink retarget are required",
+    );
+  }
   // Write guard (context-integrity-gates, Unit J): the vault identity
   // guard on an unswitched machine, the store's content gates once
   // switched. The counting passes below write nothing and assert nothing
@@ -328,14 +363,18 @@ export function correct(input: CorrectInput): CorrectResult {
   const dryRun = input.dryRun !== false;
   const now = input.now ?? new Date();
   const correctionTs = isoSecond(now);
-  const agent = normalizeAgentArgument(input.agent ?? null) ?? resolveAgentName(input.configPath);
+  const agent =
+    normalizeAgentArgument(input.agent ?? null) ?? input.host.resolveAgentName(input.configPath);
 
   const resolved = resolveTarget(input.vault, target, input.readable, input.configPath);
   const targetRel = resolved.rel;
   const targetId = resolved.id;
 
   // ----- Discovery (within the caller's reach) -----------------------------
-  const graph: ClaimGraph = buildClaimGraph(input.vault, { now });
+  const graph: ClaimGraph = buildClaimGraph(input.vault, {
+    now,
+    storePages: input.host.claimGraphStorePages,
+  });
   const replacedNode = whatReplaced(graph, targetId);
   // A record with no successor pointer is its own chain tip; only a
   // genuine successor counts as what replaced the target.
@@ -356,7 +395,7 @@ export function correct(input: CorrectInput): CorrectResult {
   // predicate is threaded in so a file outside the caller's reach is
   // never opened, matched or named - the scan's report is filtered
   // through reach again below, as a second gate on the response shape.
-  const mentionScan = retargetWikilinks(
+  const mentionScan = input.host.retargetWikilinks(
     input.vault,
     [{ from: targetId, ...(successorId !== undefined ? { to: successorId } : {}) }],
     {
@@ -493,7 +532,9 @@ export function correct(input: CorrectInput): CorrectResult {
             source,
             validFrom: correctionTs,
           },
-          input.configPath !== undefined ? { configPath: input.configPath } : undefined,
+          input.configPath !== undefined
+            ? { configPath: input.configPath, resolveDeviceId: input.host.resolveDeviceId }
+            : { resolveDeviceId: input.host.resolveDeviceId },
         );
       } catch (err) {
         if (err instanceof ClaimWindowRefusal) {
@@ -523,7 +564,7 @@ export function correct(input: CorrectInput): CorrectResult {
     // (it reads as not appended), never fatal.
     let appended = false;
     try {
-      const res = appendDecisionChangeReceipt(input.vault, {
+      const res = input.host.appendDecisionChangeReceipt(input.vault, {
         subject,
         before,
         after,
@@ -585,7 +626,7 @@ export function correct(input: CorrectInput): CorrectResult {
     const pointer = successorId ? `[[${successorId}]]` : null;
     let receiptAppended = false;
     try {
-      const pre = appendDecisionChangeReceipt(input.vault, {
+      const pre = input.host.appendDecisionChangeReceipt(input.vault, {
         subject: targetRel,
         before: `status:${priorStatusOf(meta)}`,
         after:
@@ -608,6 +649,7 @@ export function correct(input: CorrectInput): CorrectResult {
     receipts.push(Object.freeze({ subject: targetRel, appended: receiptAppended }));
     const res = tombstone({
       vault: input.vault,
+      host: input.host,
       path: resolved.inStore ? `store:${resolved.id}` : targetRel,
       reason,
       ...(successorId !== undefined ? { supersededBy: successorId } : {}),
@@ -695,7 +737,7 @@ export function correct(input: CorrectInput): CorrectResult {
   // caller's readable predicate is threaded in: a page outside the
   // caller's reach is never opened, never rewritten, never named - the
   // applied pass may not write into files its caller cannot read.
-  const appliedRetarget = retargetWikilinks(
+  const appliedRetarget = input.host.retargetWikilinks(
     input.vault,
     [{ from: targetId, ...(successorId !== undefined ? { to: successorId } : {}) }],
     {

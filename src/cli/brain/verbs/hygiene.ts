@@ -27,6 +27,7 @@ import { loadBrainConfig } from "../../../core/brain/policy.ts";
 import { brainVerbContext, fail, parse, resolveBrainAgent } from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { resolveDeviceId } from "../../../core/config.ts";
 
 function parseDetectors(raw: string | undefined): HygieneDetectorId[] | undefined {
   if (raw === undefined || raw.trim() === "") return undefined;
@@ -187,6 +188,7 @@ export async function cmdBrainHygiene(argv: string[]): Promise<number> {
       dryRun: Boolean(flags["dry-run"]),
       agent: resolveBrainAgent(flags, config),
       now: new Date(),
+      resolveDeviceId,
     });
   } catch (exc) {
     return fail(`hygiene apply failed: ${(exc as Error).message ?? exc}`);

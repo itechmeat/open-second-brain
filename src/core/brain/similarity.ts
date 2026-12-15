@@ -82,3 +82,11 @@ export function findSimilarPairs<T>(
   }
   return out;
 }
+
+/**
+ * Default jaccard floor of the decision store's similarity match
+ * (`findSimilarDecisions` in `decisions/record.ts`), which the design note
+ * reuses for every grounding store. A plain number over this module's
+ * `jaccard`, kept here so both read it from below.
+ */
+export const DECISION_SIMILARITY_THRESHOLD = 0.2;

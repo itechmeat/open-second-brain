@@ -16,6 +16,8 @@ import {
   DeriveFactError,
   parseDeriveFactInput,
 } from "../../core/brain/derived-fact.ts";
+import { memoryPageExists } from "../../core/brain/memory-pages.ts";
+import { writePreference } from "../../core/brain/preference.ts";
 import { loadGuardrailsConfigSafe } from "../../core/brain/policy.ts";
 import { ResponseShapeError } from "../../core/brain/response-shape.ts";
 import { INVALID_PARAMS, MCPError } from "../protocol.ts";
@@ -45,6 +47,7 @@ async function toolBrainDeriveFact(
     const readable = readableAtContextReachOrUndefined(ctx);
     const res = deriveFact(ctx.vault, input, {
       now: new Date(),
+      host: { memoryPageExists, writePreference },
       ...(readable !== undefined ? { readable } : {}),
       // The ownership stamp resolves the writing identity from the
       // server's own config, not from anything the caller sent.

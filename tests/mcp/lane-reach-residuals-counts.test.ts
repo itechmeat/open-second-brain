@@ -42,6 +42,11 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { attestationIndexStamp } from "../../src/core/search/attestation-index-stamp.ts";
+import { storeRecordPages } from "../../src/core/brain/memory-pages.ts";
+
+// The store pages the claim graph is built from, as the command that
+// builds it supplies them (`ClaimGraphStorePages`).
+const claimGraphStorePages = (vault: string) => storeRecordPages(vault, { signalStates: "all" });
 
 const lanes: LaneEnv[] = [];
 afterEach(() => {
@@ -252,7 +257,7 @@ describe("the claim graph filters before it caps", () => {
     const e = env("claims");
     claims(e);
     const keep = (node: { readonly path: string }) => !node.path.includes("-held");
-    const graph = buildClaimGraph(e.vault, { maxNodes: 2, keep });
+    const graph = buildClaimGraph(e.vault, { storePages: claimGraphStorePages, maxNodes: 2, keep });
     expect({
       nodes: graph.nodes.map((n) => n.path.replace(/^.*\//, "")),
       truncated: graph.truncated,

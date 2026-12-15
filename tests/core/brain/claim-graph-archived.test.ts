@@ -15,6 +15,11 @@ import { buildClaimGraph } from "../../../src/core/brain/claim-graph.ts";
 import { dream } from "../../../src/core/brain/dream.ts";
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";
 import { writeSignal } from "../../../src/core/brain/signal.ts";
+import { storeRecordPages } from "../../../src/core/brain/memory-pages.ts";
+
+// The store pages the claim graph is built from, as the command that
+// builds it supplies them (`ClaimGraphStorePages`).
+const claimGraphStorePages = (vault: string) => storeRecordPages(vault, { signalStates: "all" });
 
 const NOW = new Date("2026-06-30T12:00:00Z");
 
@@ -39,11 +44,16 @@ test("a signal archived by the dream pass stays in the claim graph", () => {
     date: "2026-05-01",
     slug: "old-claim",
   });
-  expect(buildClaimGraph(vault).nodes.find((n) => n.id === id)?.path).toBe(`Brain/inbox/${id}.md`);
+  expect(
+    buildClaimGraph(vault, { storePages: claimGraphStorePages }).nodes.find((n) => n.id === id)
+      ?.path,
+  ).toBe(`Brain/inbox/${id}.md`);
 
   expect(dream(vault, { now: NOW }).archived_signals).toEqual([id]);
 
-  const node = buildClaimGraph(vault).nodes.find((n) => n.id === id);
+  const node = buildClaimGraph(vault, { storePages: claimGraphStorePages }).nodes.find(
+    (n) => n.id === id,
+  );
   expect(node?.path).toBe(`Brain/inbox/archived/${id}.md`);
   expect(node?.principle).toBe("Principle for old-claim");
 });

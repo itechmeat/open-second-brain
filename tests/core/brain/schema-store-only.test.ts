@@ -35,6 +35,16 @@ import {
   switchDevice,
 } from "./store-only/fixtures.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+import { refuseDocumentDeny } from "../../../src/core/brain/write-disposition.ts";
+import { resolveAgentName } from "../../../src/core/config.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+
+// The deny consult and the host reads the schema command supplies (`SchemaMutationHost`).
+const SCHEMA_MUTATION_HOST = {
+  refuseDocumentDeny,
+  resolveAgentName: () => resolveAgentName(),
+  platformDirsEnv: () => processDirsEnv(),
+};
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -72,6 +82,7 @@ describe("schema apply on a store-only machine", () => {
     const before = brainTreeDigest(env.vault);
 
     const result = await applySchemaAdminMutations(env.vault, [ADD_PAPER, ALIAS], {
+      host: SCHEMA_MUTATION_HOST,
       actor: "test",
     });
     expect(result.audit_path).toBe(SCHEMA_AUDIT_STORE_NAME);
@@ -104,11 +115,14 @@ describe("schema apply on a store-only machine", () => {
   test("an entry the pack drops is removed; the next apply builds on the stored pack", async () => {
     env = makeStoreEnv("o2b-schema-store-unset-");
     switchDevice(env.storeRoot);
-    await applySchemaAdminMutations(env.vault, [ADD_PAPER, ALIAS], { actor: "t" });
+    await applySchemaAdminMutations(env.vault, [ADD_PAPER, ALIAS], {
+      host: SCHEMA_MUTATION_HOST,
+      actor: "t",
+    });
     await applySchemaAdminMutations(
       env.vault,
       [{ op: "remove_alias", token: "paper", alias: "article" }],
-      { actor: "t" },
+      { host: SCHEMA_MUTATION_HOST, actor: "t" },
     );
     const last = schemaRecords(env).at(-1)!;
     expect(last.kind).toBe(SETTING_ENTRY_KIND);
@@ -179,9 +193,9 @@ describe("the content-write gates on a store-only machine", () => {
     const settings = { vault, authority: "human" as const, agent: "test" };
     freezeVault(vault, { agent: "@operator", deviceId: "test-device", reason: "moving machines" });
     try {
-      await expect(applySchemaAdminMutations(vault, [ADD_PAPER], { actor: "t" })).rejects.toThrow(
-        VaultFrozenError,
-      );
+      await expect(
+        applySchemaAdminMutations(vault, [ADD_PAPER], { host: SCHEMA_MUTATION_HOST, actor: "t" }),
+      ).rejects.toThrow(VaultFrozenError);
       expect(() =>
         setBrainSetting({ ...settings, forgetDreamOwnerCheck: () => {} }, "schema.page_types", [
           "paper",
@@ -195,7 +209,10 @@ describe("the content-write gates on a store-only machine", () => {
     // A migration gate left naming the vault refuses no store write.
     holdMigrationGate(vault, "run-schema-gates");
     try {
-      await applySchemaAdminMutations(vault, [ADD_PAPER], { actor: "t" });
+      await applySchemaAdminMutations(vault, [ADD_PAPER], {
+        host: SCHEMA_MUTATION_HOST,
+        actor: "t",
+      });
     } finally {
       releaseMigrationGate(vault, "run-schema-gates");
     }
@@ -214,6 +231,7 @@ describe("a schema apply seen from a machine that holds only shared", () => {
     env = makeStoreEnv("o2b-schema-attest-");
     switchDevice(env.storeRoot);
     await applySchemaAdminMutations(env.vault, [ADD_PAPER, ALIAS], {
+      host: SCHEMA_MUTATION_HOST,
       actor: "t",
       reason: "operator note about the paper type",
     });
@@ -235,6 +253,7 @@ describe("a schema apply seen from a machine that holds only shared", () => {
     env = makeStoreEnv("o2b-schema-attest-private-");
     switchDevice(env.storeRoot);
     await applySchemaAdminMutations(env.vault, [ADD_PAPER], {
+      host: SCHEMA_MUTATION_HOST,
       actor: "t",
       // A preference the store cannot resolve is judged private (fail closed).
       reason: "[[pref-hidden]]",
@@ -254,6 +273,7 @@ describe("a schema apply seen from a machine that holds only shared", () => {
     env = makeStoreEnv("o2b-schema-attest-region-");
     switchDevice(env.storeRoot);
     await applySchemaAdminMutations(env.vault, [ADD_PAPER], {
+      host: SCHEMA_MUTATION_HOST,
       actor: "t",
       reason: "for <private>the board</private>",
     });
@@ -268,7 +288,10 @@ describe("a schema apply seen from a machine that holds only shared", () => {
 describe("schema apply on an unswitched machine", () => {
   test("writes _brain.yaml and no schema settings record", async () => {
     env = makeStoreEnv("o2b-schema-legacy-");
-    const result = await applySchemaAdminMutations(env.vault, [ADD_PAPER], { actor: "t" });
+    const result = await applySchemaAdminMutations(env.vault, [ADD_PAPER], {
+      host: SCHEMA_MUTATION_HOST,
+      actor: "t",
+    });
     expect(readFileSync(brainConfigPath(env.vault), "utf8")).toContain("    - paper");
     expect(result.audit_path).toContain("schema-mutations");
     expect(schemaRecords(env)).toHaveLength(0);

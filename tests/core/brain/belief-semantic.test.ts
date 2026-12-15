@@ -24,10 +24,10 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 import {
   BELIEF_VECTORS_BACKFILL_COMMAND,
-  loadBeliefSemanticRelevance,
   scoreBeliefsByVector,
   type StoredBeliefVector,
 } from "../../../src/core/brain/belief-semantic.ts";
+import { loadBeliefSemanticRelevance } from "../../../src/core/search/belief-semantic-load.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
 import { COST_GATE_KEY, formatEstimatedUsd } from "../../../src/core/search/embedding-spend.ts";
 import {

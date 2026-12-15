@@ -21,16 +21,9 @@
  * New writes pick the most appropriate stage for the call site.
  */
 
-export const PAGE_LIFECYCLE = Object.freeze({
-  draft: "draft",
-  stable: "stable",
-  verified: "verified",
-  deprecated: "deprecated",
-  archived: "archived",
-  disputed: "disputed",
-} as const);
+import { PAGE_LIFECYCLE, type PageLifecycle } from "../lifecycle/page-axes.ts";
 
-export type PageLifecycle = (typeof PAGE_LIFECYCLE)[keyof typeof PAGE_LIFECYCLE];
+export { PAGE_LIFECYCLE, type PageLifecycle } from "../lifecycle/page-axes.ts";
 
 const ALL: ReadonlySet<string> = new Set(Object.values(PAGE_LIFECYCLE));
 

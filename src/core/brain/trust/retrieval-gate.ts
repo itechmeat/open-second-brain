@@ -38,17 +38,7 @@
 
 import type { FrontmatterMap } from "../../types.ts";
 import { envOrConfig, parseBool } from "../../validate.ts";
-import { SearchError } from "../../search/search-error.ts";
-import {
-  excludeVerdict,
-  keepVerdict,
-  type RankAdjuster,
-  type RankAdjustVerdict,
-} from "../../search/rank-adjust.ts";
-// The row type from the declared leaf, not the `types.ts` aggregate that
-// re-exports it: the aggregate resolves this module's mode, so naming the
-// aggregate back from here would close an import cycle.
-import type { BrainSearchResult } from "../../search/search-result.ts";
+import { excludeVerdict, keepVerdict, type RankAdjustVerdict } from "./rank-verdict.ts";
 import { BRAIN_PREFERENCE_STATUS } from "../types.ts";
 import { RETRIEVAL_TRUST_REFUSAL_LANE, type RetrievalTrustRefusal } from "./retrieval-receipts.ts";
 import { hasUntrustedSourceMarker } from "./untrusted-provenance.ts";
@@ -101,38 +91,6 @@ export const SEARCH_TRUST_GATE_MODE_CONFIG = "search_trust_gate_mode";
 export const SEARCH_TRUST_GATE_LEGACY_ENV = "OPEN_SECOND_BRAIN_SEARCH_TRUST_GATE";
 /** Machine-config key of the legacy boolean enable flag. */
 export const SEARCH_TRUST_GATE_LEGACY_CONFIG = "search_trust_gate_enabled";
-
-/**
- * Resolve the gate's mode: an explicit mode key wins (env over machine
- * config; an invalid value is a misconfiguration refused with a
- * `SearchError` naming the key actually in force - never silently
- * defaulted); absent the mode key, the legacy boolean maps `true` to
- * `enforce` - the excluding behavior it switched on before the mode
- * existed, so a vault that opted in keeps excluding across the upgrade -
- * and `false` to `off`; with neither set the default is `off`. Measuring
- * first is an explicit `search_trust_gate_mode: shadow`.
- */
-export function resolveSearchTrustGateMode(input: {
-  readonly env?: NodeJS.ProcessEnv;
-  readonly config?: Readonly<Record<string, string>>;
-}): SearchTrustGateMode {
-  const env = input.env ?? {};
-  const config = input.config ?? {};
-  const raw = envOrConfig(env, config, SEARCH_TRUST_GATE_MODE_ENV, SEARCH_TRUST_GATE_MODE_CONFIG);
-  if (raw !== null) {
-    if (isSearchTrustGateMode(raw)) return raw;
-    const inForce = env[SEARCH_TRUST_GATE_MODE_ENV]
-      ? SEARCH_TRUST_GATE_MODE_ENV
-      : SEARCH_TRUST_GATE_MODE_CONFIG;
-    throw new SearchError(
-      "INVALID_INPUT",
-      `${inForce} must be 'off', 'shadow' or 'enforce', got '${raw}'`,
-    );
-  }
-  return resolveSearchTrustGateLegacyEnabled({ env, config })
-    ? SEARCH_TRUST_GATE_MODE.enforce
-    : SEARCH_TRUST_GATE_MODE.off;
-}
 
 /**
  * The legacy boolean enable flag, env over machine config, default
@@ -198,6 +156,28 @@ export function classifyRetrievalTrust(
 }
 
 /**
+ * The fields of a ranked search result the gate reads: the row's path,
+ * and its document and chunk ids for a recorded refusal. A search result
+ * (`BrainSearchResult`) carries them, so the search pool is handed in
+ * as it is.
+ */
+export interface TrustGateCandidate {
+  readonly documentId: number;
+  readonly chunkId: number;
+  readonly path: string;
+}
+
+/**
+ * The gate as a kernel-1 adjuster: the shape of the search module's
+ * `RankAdjuster`, over the fields the gate reads, so the sink registers
+ * it as it registers any adjuster.
+ */
+export interface TrustGateAdjuster {
+  readonly name: string;
+  adjust(result: TrustGateCandidate): RankAdjustVerdict;
+}
+
+/**
  * Build the kernel-1 adjuster. The caller supplies a frontmatter reader
  * (the per-query cached reader in search.ts) so the gate does no I/O of
  * its own. A quarantined candidate is excluded with the FIRST structural
@@ -213,10 +193,10 @@ export function classifyRetrievalTrust(
 export function trustGateAdjuster(
   readFrontmatter: (path: string) => FrontmatterMap,
   mode: ActiveSearchTrustGateMode = "enforce",
-): RankAdjuster {
+): TrustGateAdjuster {
   return {
     name: RETRIEVAL_TRUST_GATE_NAME,
-    adjust(result: BrainSearchResult): RankAdjustVerdict {
+    adjust(result: TrustGateCandidate): RankAdjustVerdict {
       const verdict = classifyRetrievalTrust(readFrontmatter(result.path));
       if (!verdict.quarantined) return keepVerdict();
       if (mode === "shadow") return keepVerdict();
@@ -236,7 +216,7 @@ export function trustGateAdjuster(
  * sorted reasons.
  */
 export function collectTrustGateRefusals(
-  ranked: ReadonlyArray<BrainSearchResult>,
+  ranked: ReadonlyArray<TrustGateCandidate>,
   readFrontmatter: (path: string) => FrontmatterMap,
 ): RetrievalTrustRefusal[] {
   const refusals: RetrievalTrustRefusal[] = [];

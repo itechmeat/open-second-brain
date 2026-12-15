@@ -29,6 +29,7 @@ import { sqliteVecLoadable } from "../helpers/sqlite-vec.ts";
 import { readRpcErrorCode } from "../helpers/tool-error-envelope.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { resolveAgentName } from "../../src/core/config.ts";
 
 let tmp: string;
 let vault: string;
@@ -665,7 +666,7 @@ describe("brain_context_pack tool — warnings", () => {
         bQuote: "Never use tabs.",
         action: "ask_user",
       },
-      { agent: "tester" },
+      { resolveAgentName, agent: "tester" },
     );
 
     const server = new MCPServer({ vault, configPath });
@@ -729,7 +730,7 @@ describe("brain_context_pack tool — remote reach", () => {
         bQuote: "Deploy only on weekdays.",
         action: "ask_user",
       },
-      { agent: "tester" },
+      { resolveAgentName, agent: "tester" },
     );
   }
 

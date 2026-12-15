@@ -40,9 +40,9 @@ import {
   RETRIEVAL_TRUST_EXCLUSION_REASON,
   SEARCH_TRUST_GATE_MODE,
   classifyRetrievalTrust,
-  resolveSearchTrustGateMode,
   type SearchTrustGateMode,
 } from "../../brain/trust/retrieval-gate.ts";
+import { resolveSearchTrustGateMode } from "../trust-gate-mode.ts";
 import {
   RETRIEVAL_TRUST_REFUSAL_LANE,
   type RetrievalTrustRefusal,

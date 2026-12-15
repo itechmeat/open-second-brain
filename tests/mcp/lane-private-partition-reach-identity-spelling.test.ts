@@ -26,6 +26,7 @@ import {
   localServer,
   server,
 } from "./lane-private-partition-reach-writes-fixture.ts";
+import { LIFECYCLE_HOST } from "../helpers/lifecycle-host.ts";
 
 const HELD = "Brain/research/zqspell-fact.md";
 const VARIANT = "Brain/research/ZQSpell-fact.md";
@@ -75,7 +76,13 @@ describe("a temporal replace naming a private entry whose spelling a shared entr
     let refused = "";
     try {
       withPrivateWithheld(true, () =>
-        temporalReplace({ vault: e.vault, predecessor: HELD, successor: OTHER, at: "2026-06-01" }),
+        temporalReplace({
+          host: LIFECYCLE_HOST,
+          vault: e.vault,
+          predecessor: HELD,
+          successor: OTHER,
+          at: "2026-06-01",
+        }),
       );
     } catch (err) {
       refused = String((err as Error).message);

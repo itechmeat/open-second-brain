@@ -21,6 +21,7 @@
  */
 
 import type { ContinuityRecordKind } from "../continuity/types.ts";
+import type { PermissionSubject } from "../permissions/resolve.ts";
 
 /**
  * The subject one write answers for. The permissions substrate's subject
@@ -36,6 +37,20 @@ export type WriteSubject = {
   agent: string;
   via: "token" | "config" | "operator" | "shared-key";
 };
+
+/**
+ * The subject {@link resolvePermission} answers: {@link WriteSubject}
+ * narrowed to the substrate's closed `via` vocabulary. A shared-key
+ * credential IS the operator master credential, so that is the spelling
+ * the substrate sees; the ledger row still records the request's own
+ * `via` verbatim.
+ */
+export function substrateSubject(subject: WriteSubject): PermissionSubject {
+  return {
+    agent: subject.agent,
+    via: subject.via === "shared-key" ? "operator" : subject.via,
+  };
+}
 
 /** The two receipt-ledger families the scan inventories and the fold rewrites. */
 export const RECEIPT_LEDGER_FAMILY = Object.freeze({

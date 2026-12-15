@@ -25,7 +25,6 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
-import { resolveDeviceId } from "../../config.ts";
 import { parseFrontmatter } from "../../vault.ts";
 import type { FrontmatterMap } from "../../types.ts";
 import { vaultRelative } from "../../path-safety.ts";
@@ -36,7 +35,7 @@ import {
   shardedFileName,
 } from "../ledger-shards.ts";
 import { normalizeEntityName } from "../entities/canonical.ts";
-import { VALID_FROM_KEY, VALID_UNTIL_KEY } from "../lifecycle/validity.ts";
+import { VALID_FROM_KEY, VALID_UNTIL_KEY } from "./frontmatter-validity.ts";
 import { resolveNotePath } from "../note-path.ts";
 import { ANCHORED_WIKILINK_RE, stripWikilinkDecoration } from "../wikilink.ts";
 import { computeTruthState } from "./fold.ts";
@@ -200,6 +199,14 @@ export function truthStatePath(vault: string): string {
 }
 
 /**
+ * The read of this device's id: `resolveDeviceId` of the configuration
+ * (the `O2B_DEVICE_ID` override, then the device-local config). It reads
+ * the host, so host or entry code supplies it, and it is called only when
+ * a claim is appended to this device's shard.
+ */
+export type ResolveClaimDeviceId = (configPath?: string) => string;
+
+/**
  * The shard this device appends to.
  *
  * @throws {@link ConfigReadError} when the device-local config naming this
@@ -211,7 +218,11 @@ export function truthStatePath(vault: string): string {
  *   and the way out; the CLI verb wrapping this call prints it, and
  *   `O2B_DEVICE_ID` resolves the append without the file.
  */
-export function claimShardPath(vault: string, configPath?: string): string {
+export function claimShardPath(
+  vault: string,
+  resolveDeviceId: ResolveClaimDeviceId,
+  configPath?: string,
+): string {
   const deviceId = resolveDeviceId(configPath);
   const name = shardedFileName(CLAIMS_STEM, deviceId, JSONL_LEDGER_EXT);
   return join(truthDir(vault), name);
@@ -259,6 +270,8 @@ export interface AppendClaimInput {
 
 export interface AppendClaimOptions {
   readonly configPath?: string;
+  /** The read of this device's id (required; see {@link ResolveClaimDeviceId}). */
+  readonly resolveDeviceId: ResolveClaimDeviceId;
   /**
    * The caller's reach gate over the source page, asked with the
    * vault-relative path of every candidate the source resolves to.
@@ -285,8 +298,11 @@ export interface AppendClaimResult {
 export function appendClaimEvent(
   vault: string,
   input: AppendClaimInput,
-  opts: AppendClaimOptions = {},
+  opts: AppendClaimOptions,
 ): AppendClaimResult {
+  if (typeof opts?.resolveDeviceId !== "function") {
+    throw new TypeError("appendClaimEvent: the read of this device's id is required");
+  }
   const entity = normalizeEntityName(input.entity);
   const aspect = normalizeEntityName(input.aspect);
   if (entity === "") throw new Error("claim entity must not be empty");
@@ -380,7 +396,7 @@ export function appendClaimEvent(
       // Vault-identity write guard (context-integrity-gates, Unit J).
       assertVaultIdentityForWrite(vault);
       mkdirSync(truthDir(vault), { recursive: true });
-      const shard = claimShardPath(vault, opts.configPath);
+      const shard = claimShardPath(vault, opts.resolveDeviceId, opts.configPath);
       appendFileSync(shard, JSON.stringify(event) + "\n");
       return shard;
     },

@@ -19,6 +19,9 @@ import {
   BRAIN_SIGNAL_SIGN,
 } from "../../src/core/brain/types.ts";
 import { runCli } from "../helpers/run-cli.ts";
+import { SCHEMA_TOOLS } from "../../src/mcp/schema-tools.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
@@ -115,6 +118,32 @@ describe("o2b brain schema", () => {
     );
   });
 
+  test("the report and the schema_inspect stats count the memory pages' schema types", async () => {
+    // Both entries supply the memory page reads and parsers to the report:
+    // the seeded preference and signal are counted under their types.
+    seedSchemaVault();
+    const r = await runCli(["brain", "schema", "--json"], { env: env() });
+    expect(r.returncode).toBe(0);
+    const payload = JSON.parse(r.stdout) as {
+      usage: { preference_types: Array<{ token: string; count: number }> };
+    };
+    const seededType = "research";
+    expect(payload.usage.preference_types).toEqual([{ token: seededType, count: 1 }]);
+    const tool = SCHEMA_TOOLS.find((t) => t.name === "schema_inspect")!;
+    const ctx = {
+      protectToOwner: restrictToOwner,
+      vault,
+      configPath,
+      repoRoot: null,
+      reach: TRANSPORT_REACH.local,
+    };
+    const stats = (await tool.handler(ctx, { view: "stats" })) as {
+      used: { preference_types: number; signal_types: number };
+    };
+    expect(stats.used.preference_types).toBe(1);
+    expect(stats.used.signal_types).toBe(1);
+  });
+
   test("text output summarizes vocabulary, usage, and findings", async () => {
     seedSchemaVault();
 
@@ -206,6 +235,30 @@ describe("o2b brain schema", () => {
     const after = await runCli(["brain", "schema"], { env: env() });
     expect(after.returncode).toBe(0);
     expect(after.stdout).toContain("integrity: ok");
+  });
+
+  test("schema apply refuses under a document deny of the configured agent", async () => {
+    // The command supplies the permissions document's deny consult: a
+    // document closing the configured agent out of the ingest action
+    // refuses the batch and leaves the pack untouched.
+    writeFileSync(
+      join(vault, "Brain", "_permissions.yaml"),
+      "version: 1\ndefault_action: allow\nentries:\n  - id: freeze\n    agent: tester\n" +
+        "    action: ingest\n    verdict: deny\n",
+      "utf8",
+    );
+    const packBefore = readFileSync(join(vault, "Brain", "_brain.yaml"), "utf8");
+    const mutation = JSON.stringify({
+      op: "add_type",
+      category: "preference_types",
+      token: STRATEGY,
+    });
+    const applied = await runCli(["brain", "schema", "apply", "--mutation", mutation, "--json"], {
+      env: env(),
+    });
+    expect(applied.returncode).not.toBe(0);
+    expect(`${applied.stdout}${applied.stderr}`).toContain("entry:freeze");
+    expect(readFileSync(join(vault, "Brain", "_brain.yaml"), "utf8")).toBe(packBefore);
   });
 
   test("the report reports a hand-edited pack as modified with both digests", async () => {

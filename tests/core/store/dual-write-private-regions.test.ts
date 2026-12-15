@@ -30,6 +30,7 @@ import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
 import { neverHeld } from "../../helpers/held-partitions.ts";
+import { resolveDeviceId } from "../../../src/core/config.ts";
 
 const ENV_KEYS = [
   STORE_DUAL_WRITE_ENV,
@@ -192,14 +193,18 @@ describe("other dual-written records", () => {
 
   test("a claim whose value carries a <private> region is refused, not shared, on a machine without private", () => {
     neverHeld(storeRoot);
-    appendClaimEvent(vault, {
-      ts: "2026-06-01T10:00:00Z",
-      agent: "claude",
-      entity: "Alice Mason",
-      aspect: "address",
-      value: "<private>12 Elm Street</private>",
-      source: "https://example.com/directory",
-    });
+    appendClaimEvent(
+      vault,
+      {
+        ts: "2026-06-01T10:00:00Z",
+        agent: "claude",
+        entity: "Alice Mason",
+        aspect: "address",
+        value: "<private>12 Elm Street</private>",
+        source: "https://example.com/directory",
+      },
+      { resolveDeviceId },
+    );
     expect(ledgerRows("shared", "truth-claims")).toEqual([]);
   });
 });

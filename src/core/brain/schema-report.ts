@@ -5,19 +5,7 @@ import { listVaultPages } from "../vault.ts";
 import { loadBrainConfig } from "./policy.ts";
 import { hostPathFreeReason } from "./host-path-free.ts";
 import { brainDirs, vaultRelative } from "./paths.ts";
-import {
-  memoryFromStore,
-  memorySource,
-  signalPageRaw,
-  type StoreMemoryPage,
-  storePagesIn,
-} from "./memory-pages.ts";
-import {
-  parsePreference,
-  parsePreferenceMeta,
-  parseRetired,
-  parseRetiredMeta,
-} from "./preference.ts";
+import { memoryFromStore, memorySource } from "../store/read/memory-ids.ts";
 import {
   DEFAULT_SCHEMA_VOCAB,
   SCHEMA_VOCAB_CATEGORIES,
@@ -26,10 +14,9 @@ import {
   type BrainSchemaVocabulary,
   type SchemaVocabularyCategory,
 } from "./schema-vocab.ts";
-import { parseSignal, parseStoreSignal } from "./signal.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import { readStoreLogEventsReport } from "../store/read/log-events.ts";
-import { fencedLineMask } from "./source-links.ts";
+import { fencedLineMask, type FrontmatterMap } from "../text/index.ts";
 import { MAINTENANCE_LANE_REACH } from "../graph/transport-reach.ts";
 
 export interface SchemaTokenUsage {
@@ -106,14 +93,80 @@ export interface BrainSchemaReport {
   readonly findings: ReadonlyArray<SchemaReportFinding>;
 }
 
-export function buildSchemaReport(vault: string): BrainSchemaReport {
+/** One store memory page, the fields the report reads of a `StoreMemoryPage`. */
+export interface SchemaReportPage {
+  /** The basename without `.md`. */
+  readonly id: string;
+  /** Absolute path the page has, or would have, in the legacy tree. */
+  readonly path: string;
+  /** The frontmatter as the legacy parser reads the page. */
+  readonly meta: FrontmatterMap;
+  readonly body: string;
+}
+
+/** A parsed memory artifact, as far as the report reads it. */
+export interface SchemaTypedArtifact {
+  readonly schema_type?: string;
+}
+
+/**
+ * The memory pages and their parsers the report counts schema types
+ * through. They belong to later modules (the memory pages and the rule
+ * lifecycle), so the command that builds the report supplies them:
+ * `storePagesIn` and `signalPageRaw` of `memory-pages.ts`, the
+ * preference parsers of `preference.ts` and the signal parsers of
+ * `signal.ts`, each called where the report called it before.
+ */
+export interface SchemaReportReads {
+  readonly storePagesIn: (vault: string, dir: string) => ReadonlyArray<SchemaReportPage>;
+  readonly signalPageRaw: (page: { readonly body: string }) => string | null;
+  readonly parsePreference: (path: string) => SchemaTypedArtifact;
+  readonly parsePreferenceMeta: (meta: FrontmatterMap, path: string) => SchemaTypedArtifact;
+  readonly parseRetired: (path: string) => SchemaTypedArtifact;
+  readonly parseRetiredMeta: (meta: FrontmatterMap, path: string) => SchemaTypedArtifact;
+  readonly parseSignal: (path: string) => SchemaTypedArtifact;
+  readonly parseStoreSignal: (
+    path: string,
+    frontmatter: Readonly<Record<string, unknown>>,
+    raw: string | null,
+  ) => SchemaTypedArtifact;
+}
+
+const SCHEMA_REPORT_READS_KEYS: ReadonlyArray<keyof SchemaReportReads> = Object.freeze([
+  "storePagesIn",
+  "signalPageRaw",
+  "parsePreference",
+  "parsePreferenceMeta",
+  "parseRetired",
+  "parseRetiredMeta",
+  "parseSignal",
+  "parseStoreSignal",
+]);
+
+/** Refuse a missing or malformed {@link SchemaReportReads} by name, before any read. */
+export function requireSchemaReportReads(reads: SchemaReportReads | undefined): SchemaReportReads {
+  if (
+    reads === undefined ||
+    reads === null ||
+    SCHEMA_REPORT_READS_KEYS.some((key) => typeof reads[key] !== "function")
+  ) {
+    throw new TypeError("schema report: the memory page reads and parsers are required");
+  }
+  return reads;
+}
+
+export function buildSchemaReport(
+  vault: string,
+  memoryReads: SchemaReportReads,
+): BrainSchemaReport {
+  const reads = requireSchemaReportReads(memoryReads);
   const cfg = loadBrainConfig(vault);
   const vocabulary = resolveSchemaVocabulary(cfg.schema);
   const usageMaps = emptyUsageMaps();
   const findings: SchemaReportFinding[] = [];
 
-  scanPreferences(vault, vocabulary, usageMaps.preference_types, findings);
-  scanSignals(vault, vocabulary, usageMaps.signal_types, findings);
+  scanPreferences(vault, reads, vocabulary, usageMaps.preference_types, findings);
+  scanSignals(vault, reads, vocabulary, usageMaps.signal_types, findings);
   scanPageTypes(vault, vocabulary, usageMaps.page_types, findings);
   scanLogEventKinds(vault, vocabulary, usageMaps.log_event_kinds, findings);
   addUnusedDeclarationFindings(cfg.schema ?? {}, usageMaps, findings);
@@ -187,6 +240,7 @@ function readArtifact<T>(
 
 function scanPreferences(
   vault: string,
+  reads: SchemaReportReads,
   vocabulary: BrainSchemaVocabulary,
   counts: Map<string, number>,
   findings: SchemaReportFinding[],
@@ -195,11 +249,12 @@ function scanPreferences(
   const fromStore = memoryFromStore(vault);
   for (const { path, read } of artifactReads(
     vault,
+    reads,
     fromStore,
     dirs.preferences,
     "pref-",
-    parsePreference,
-    (page) => parsePreferenceMeta(page.meta, page.path),
+    reads.parsePreference,
+    (page) => reads.parsePreferenceMeta(page.meta, page.path),
   )) {
     const pref = readArtifact(vault, path, "preference_types", findings, read);
     if (pref === undefined) continue;
@@ -215,11 +270,12 @@ function scanPreferences(
   }
   for (const { path, read } of artifactReads(
     vault,
+    reads,
     fromStore,
     dirs.retired,
     "ret-",
-    parseRetired,
-    (page) => parseRetiredMeta(page.meta, page.path),
+    reads.parseRetired,
+    (page) => reads.parseRetiredMeta(page.meta, page.path),
   )) {
     const retired = readArtifact(vault, path, "preference_types", findings, read);
     if (retired === undefined) continue;
@@ -237,6 +293,7 @@ function scanPreferences(
 
 function scanSignals(
   vault: string,
+  reads: SchemaReportReads,
   vocabulary: BrainSchemaVocabulary,
   counts: Map<string, number>,
   findings: SchemaReportFinding[],
@@ -244,8 +301,14 @@ function scanSignals(
   const dirs = brainDirs(vault);
   const fromStore = memoryFromStore(vault);
   for (const dir of [dirs.inbox, dirs.processed, dirs.archived]) {
-    for (const { path, read } of artifactReads(vault, fromStore, dir, "sig-", parseSignal, (page) =>
-      parseStoreSignal(page.path, page.meta, signalPageRaw(page)),
+    for (const { path, read } of artifactReads(
+      vault,
+      reads,
+      fromStore,
+      dir,
+      "sig-",
+      reads.parseSignal,
+      (page) => reads.parseStoreSignal(page.path, page.meta, reads.signalPageRaw(page)),
     )) {
       const signal = readArtifact(vault, path, "signal_types", findings, read);
       if (signal === undefined) continue;
@@ -419,14 +482,16 @@ function addUnusedDeclarationFindings(
  */
 function artifactReads<T>(
   vault: string,
+  reads: SchemaReportReads,
   fromStore: boolean,
   dir: string,
   prefix: string,
   parseFile: (path: string) => T,
-  parsePage: (page: StoreMemoryPage) => T,
+  parsePage: (page: SchemaReportPage) => T,
 ): ReadonlyArray<{ readonly path: string; readonly read: () => T }> {
   if (fromStore) {
-    return storePagesIn(vault, dir)
+    return reads
+      .storePagesIn(vault, dir)
       .filter((page) => page.id.startsWith(prefix))
       .map((page) => ({ path: page.path, read: () => parsePage(page) }));
   }

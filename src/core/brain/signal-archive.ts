@@ -55,8 +55,8 @@
 
 import { basename } from "node:path";
 
-import type { PlanState, ScanResult, SignalRecord } from "./dream-plan.ts";
-import type { DreamWarning } from "./dream-types.ts";
+import type { SignalArchivePlan, SignalRecord } from "./lifecycle/signal-records.ts";
+import type { DreamWarning } from "./types.ts";
 import type { BrainConfig } from "./types.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -130,16 +130,37 @@ export function selectArchivableSignals(
 }
 
 /**
+ * The parts of the dream pass's scan (`ScanResult` in `dream-plan.ts`)
+ * the archive step reads: the scanned signals and the names already in
+ * `inbox/archived/`. A scan carries them, so it is handed in as it is.
+ */
+export interface SignalArchiveScan {
+  readonly signals: ReadonlyArray<SignalRecord>;
+  readonly archivedNames?: ReadonlySet<string>;
+}
+
+/**
+ * The parts of the dream pass's plan (`PlanState` in `dream-plan.ts`)
+ * the archive step reads and writes: the signals the topic plan already
+ * moves, and the archive plan it adds to. A plan carries them, so it is
+ * handed in as it is.
+ */
+export interface SignalArchivePlanState {
+  readonly signalsToMove: ReadonlyMap<string, unknown>;
+  readonly signalsToArchive: Map<string, SignalArchivePlan>;
+}
+
+/**
  * Plan the archive step onto `plan.signalsToArchive`. Runs after the topic
  * plan, so a signal the pass consumes is never archived. Returns the
  * warnings the step raised (name collisions).
  */
 export function planSignalArchive(
-  scan: ScanResult,
+  scan: SignalArchiveScan,
   cfg: BrainConfig,
   now: Date,
   wallClock: Date,
-  plan: PlanState,
+  plan: SignalArchivePlanState,
 ): DreamWarning[] {
   if (!archiveEnabled(cfg)) return [];
   const { archivable, collisions } = selectArchivableSignals(
@@ -175,6 +196,6 @@ export function planSignalArchive(
  * Fallback for a scan built without a directory listing (a hand-made
  * fixture): the names of the archived records it holds.
  */
-function archivedRecordNames(scan: ScanResult): ReadonlySet<string> {
+function archivedRecordNames(scan: SignalArchiveScan): ReadonlySet<string> {
   return new Set(scan.signals.filter((r) => r.archived).map((r) => basename(r.path)));
 }

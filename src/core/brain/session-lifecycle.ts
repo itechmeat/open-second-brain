@@ -35,7 +35,7 @@ import { computeDedupHash, type DedupIndexEntry } from "./dedup-hash.ts";
 import { buildDedupIndex, loadDedupIndex } from "./dedup-telemetry.ts";
 import type { Safeguard } from "./safeguard.ts";
 import { discoverMarkersDetailed, isFeedbackMarker } from "./inline.ts";
-import { writeSignal } from "./signal.ts";
+import { FACT_ROUTE_HOST, writeSignal } from "./signal.ts";
 import { isoDate, isoSecond } from "./time.ts";
 import { BRAIN_LOG_EVENT_KIND, BRAIN_SIGNAL_SOURCE_TYPE } from "./types.ts";
 import { isToolResponseError } from "./tool-outcome.ts";
@@ -457,6 +457,7 @@ export async function captureSessionLifecycleEvent(
     const facts = extractFacts(promptText);
     if (facts.length > 0) {
       const routed = routeExtractedFacts(vault, {
+        host: FACT_ROUTE_HOST,
         facts,
         agent: capturingAgent,
         now,
@@ -543,6 +544,7 @@ export async function captureSessionLifecycleEvent(
           const facts = extractFacts(turn.text);
           if (facts.length === 0) continue;
           const routed = routeExtractedFacts(vault, {
+            host: FACT_ROUTE_HOST,
             facts,
             agent: capturingAgent,
             now,

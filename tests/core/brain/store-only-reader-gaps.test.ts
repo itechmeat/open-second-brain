@@ -27,6 +27,7 @@ import { vaultDelta } from "../../../src/core/discipline/vault-delta.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { switchDevice } from "./store-only/fixtures.ts";
 import { storePagesIn } from "../../../src/core/brain/memory-pages.ts";
+import { resolveDeviceId } from "../../../src/core/config.ts";
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -69,14 +70,18 @@ describe("the vault delta on a switched machine", () => {
 describe("ledger appends on a switched machine name no device path", () => {
   test("a truth claim reports the ledger's name", () => {
     env = switchedEnv();
-    const result = appendClaimEvent(env.vault, {
-      entity: "api",
-      aspect: "port",
-      value: "8080",
-      agent: "@tester",
-      source: "chat",
-      ts: "2026-11-06T10:00:00Z",
-    });
+    const result = appendClaimEvent(
+      env.vault,
+      {
+        entity: "api",
+        aspect: "port",
+        value: "8080",
+        agent: "@tester",
+        source: "chat",
+        ts: "2026-11-06T10:00:00Z",
+      },
+      { resolveDeviceId },
+    );
     expect(result.path).toBe(TRUTH_STORE_NAME);
   });
 });

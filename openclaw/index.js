@@ -11102,7 +11102,7 @@ var init_vault_identity = __esm(() => {
 });
 
 // src/core/brain/paths.ts
-import { join as join36, posix as posix8 } from "node:path";
+import { basename as pathBasename, dirname as dirname26, join as join36, posix as posix8, resolve as resolve21, sep as sep8 } from "node:path";
 function brainDirs(vault) {
   const brain = ensureInsideVault(join36(vault, BRAIN_ROOT_REL), vault);
   return {
@@ -11158,7 +11158,7 @@ function validateSlug(slug) {
   }
   return trimmed;
 }
-var WINDOWS_RESERVED_BASENAME_RE;
+var WINDOWS_RESERVED_BASENAME_RE, FOLD_PATH_CASE;
 var init_paths2 = __esm(() => {
   init_fs_atomic();
   init_path_safety();
@@ -11170,6 +11170,7 @@ var init_paths2 = __esm(() => {
   init_path_safety();
   init_path_constants();
   WINDOWS_RESERVED_BASENAME_RE = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
+  FOLD_PATH_CASE = process.platform === "darwin" || process.platform === "win32";
 });
 
 // src/core/store/repair-records.ts
@@ -11510,7 +11511,7 @@ var init_visibility2 = __esm(() => {
 
 // src/core/vault.ts
 import { mkdirSync as mkdirSync19, readFileSync as readFileSync25, readdirSync as readdirSync6, writeFileSync as writeFileSync5 } from "node:fs";
-import { dirname as dirname26, join as join37, relative as relative11 } from "node:path";
+import { dirname as dirname27, join as join37, relative as relative11 } from "node:path";
 function parseFrontmatterWithNotices(path, opts = {}) {
   const site = opts.site ?? FRONTMATTER_SITE;
   let text;
@@ -12150,9 +12151,9 @@ var init_viewed_read = __esm(() => {
 // src/core/store/shard-quarantine.ts
 import { createHash as createHash10 } from "node:crypto";
 import { closeSync as closeSync16, readFileSync as readFileSync26, readSync as readSync7, statSync as statSync18 } from "node:fs";
-import { join as join38, resolve as resolve21 } from "node:path";
+import { join as join38, resolve as resolve22 } from "node:path";
 function ledgerPath2(root) {
-  const key = createHash10("sha256").update(resolve21(root)).digest("hex").slice(0, 32);
+  const key = createHash10("sha256").update(resolve22(root)).digest("hex").slice(0, 32);
   return join38(storesStateDir(), SHARD_QUARANTINE_DIR2, `${key}.json`);
 }
 function stampOf3(path) {
@@ -12945,7 +12946,7 @@ var init_test_isolation = __esm(() => {
 });
 
 // src/core/store/appender.ts
-import { basename as basename15, dirname as dirname27 } from "node:path";
+import { basename as basename15, dirname as dirname28 } from "node:path";
 function storeWriteAdmission() {
   return {
     assertWriteAllowed: (target, inputs) => {
@@ -12980,7 +12981,7 @@ function storesDirOf(store) {
   if (basename15(deviceStateDir) !== store.storeId) {
     throw new StoreOpenError(`the device state directory ${deviceStateDir} is not named for store ` + `${store.storeId}; the record was not written`);
   }
-  return dirname27(deviceStateDir);
+  return dirname28(deviceStateDir);
 }
 function fingerprint(store) {
   return [
@@ -13009,7 +13010,7 @@ function openLegacyEngineHandle(args) {
     device: args.device,
     withLock: (target, fn, budgetMs) => withLocalLock(target, fn, budgetMs),
     processLockHeld: (target) => processLockHeld(target),
-    awaitProcessLock: (target) => waitForRelocation(dirname27(target)),
+    awaitProcessLock: (target) => waitForRelocation(dirname28(target)),
     processId: process.pid,
     ...storeWriteAdmission(),
     nextRecordId: (physicalMs) => newUlid(physicalMs),
@@ -13819,7 +13820,7 @@ var init_private_region = __esm(() => {
 
 // src/core/store/reference-privacy.ts
 import { existsSync as existsSync10, statSync as statSync24 } from "node:fs";
-import { resolve as resolve22 } from "node:path";
+import { resolve as resolve23 } from "node:path";
 function namesAPage(ref) {
   const trimmed = ref.trim();
   return ANCHORED_WIKILINK_RE.test(trimmed) || trimmed.endsWith(PAGE_EXTENSION);
@@ -13924,7 +13925,7 @@ function refsNamePrivatePage(vault, refs, guessed, fromStore, scope, configPath)
     const rel = resolveArtifactRef(vault, ref, refScope);
     if (rel === null)
       continue;
-    const abs = resolve22(vault, rel);
+    const abs = resolve23(vault, rel);
     if (!pathIsInside(abs, vault) || existsSync10(abs) && isPrivatePageFile(abs))
       return true;
   }
@@ -13950,7 +13951,7 @@ var init_reference_privacy = __esm(() => {
 
 // src/core/vault-adapter/vault-binding.ts
 import { existsSync as existsSync11, mkdirSync as mkdirSync21, readFileSync as readFileSync29, realpathSync as realpathSync6, renameSync as renameSync3, statSync as statSync25 } from "node:fs";
-import { dirname as dirname28, join as join42, resolve as resolve23 } from "node:path";
+import { dirname as dirname29, join as join42, resolve as resolve24 } from "node:path";
 function vaultBindingPath() {
   return join42(storesStateDir(processDirsEnv()), VAULT_BINDING_FILE);
 }
@@ -13958,7 +13959,7 @@ function realPathOf(vault) {
   try {
     return realpathSync6(vault);
   } catch {
-    return resolve23(vault);
+    return resolve24(vault);
   }
 }
 function identityOf(vault) {
@@ -14362,7 +14363,7 @@ var init_dual_write = __esm(() => {
 
 // src/core/store/store-identity.ts
 import { mkdirSync as mkdirSync22, readFileSync as readFileSync31 } from "node:fs";
-import { dirname as dirname29, join as join43 } from "node:path";
+import { dirname as dirname30, join as join43 } from "node:path";
 function storeIdentityPath() {
   return join43(storesStateDir(processDirsEnv()), STORE_IDENTITY_FILE2);
 }
@@ -14419,7 +14420,7 @@ function assertStoreIdentityForWrite(root, storeId, device) {
   let binding = bindings.find((b) => b.root === root);
   if (binding === undefined) {
     try {
-      mkdirSync22(dirname29(path), { recursive: true });
+      mkdirSync22(dirname30(path), { recursive: true });
       binding = withLocalLock(path, () => {
         const again = readBindingsStrict(path);
         if (again === null)
@@ -14466,7 +14467,7 @@ var init_store_identity = __esm(() => {
 
 // src/core/store/store-write.ts
 import { mkdirSync as mkdirSync23, readFileSync as readFileSync32 } from "node:fs";
-import { dirname as dirname30, join as join44 } from "node:path";
+import { dirname as dirname31, join as join44 } from "node:path";
 function asStoreWriteError(err) {
   if (err instanceof StoreWriteError)
     return err;
@@ -14572,7 +14573,7 @@ function recordFailOpen(error) {
   const shared = failedOnlyInShared(error);
   try {
     const path = storeWriteStatusPath();
-    mkdirSync23(dirname30(path), { recursive: true });
+    mkdirSync23(dirname31(path), { recursive: true });
     withLockWaitReserve(() => withLocalLock(path, () => {
       const current = readStoreWriteStatus(path);
       const at = new Date().toISOString();
@@ -15053,7 +15054,7 @@ import {
   unlinkSync as unlinkSync12,
   writeSync as writeSync8
 } from "node:fs";
-import { dirname as dirname31, resolve as resolve24 } from "node:path";
+import { dirname as dirname32, resolve as resolve25 } from "node:path";
 function kdfCostCurveRefusal(kdf) {
   if (kdf.n > SCRYPT_N_MAX) {
     return `kdf n ${String(kdf.n)} exceeds this build's ceiling ${String(SCRYPT_N_MAX)}`;
@@ -15074,7 +15075,7 @@ function kdfCostCurveRefusal(kdf) {
   return null;
 }
 function holderSlot(keyPath) {
-  const resolved = resolve24(keyPath);
+  const resolved = resolve25(keyPath);
   return process.platform === "win32" ? resolved.toLowerCase() : resolved;
 }
 function heldUnlockedKey(keyPath) {
@@ -15282,7 +15283,7 @@ function writeRawKeyfileBytes(keyPath, dek) {
     throw err;
   }
   try {
-    const dfd = openSync14(dirname31(keyPath), "r");
+    const dfd = openSync14(dirname32(keyPath), "r");
     try {
       fsyncSync8(dfd);
     } finally {
@@ -15365,7 +15366,7 @@ import {
   writeFileSync as writeFileSync7,
   writeSync as writeSync9
 } from "node:fs";
-import { dirname as dirname32, join as join46 } from "node:path";
+import { dirname as dirname33, join as join46 } from "node:path";
 function ensureSyncExclusionMarker(dir) {
   const marker = join46(dir, ".gitignore");
   if (existsSync12(marker))
@@ -15381,7 +15382,7 @@ function ensureSyncExclusionMarker(dir) {
 }
 function loadOrCreateKey(keyPath, protectToOwner) {
   requireOwnerProtection(protectToOwner);
-  const keyDir = dirname32(keyPath);
+  const keyDir = dirname33(keyPath);
   if (existsSync12(keyPath)) {
     protectToOwner(keyDir, "directory");
     protectToOwner(keyPath, "file");
@@ -15434,7 +15435,7 @@ var init_crypto = __esm(() => {
 
 // src/core/brain/secrets/owner-copy.ts
 import { chmodSync as chmodSync5, copyFileSync as copyFileSync2, mkdirSync as mkdirSync26 } from "node:fs";
-import { dirname as dirname33, relative as relative12, resolve as resolve25, sep as sep8 } from "node:path";
+import { dirname as dirname34, relative as relative12, resolve as resolve26, sep as sep9 } from "node:path";
 function ensureOwnerOnlyRoot(root, protectToOwner) {
   requireOwnerProtection(protectToOwner);
   mkdirSync26(root, { recursive: true, mode: DIR_MODE });
@@ -15444,18 +15445,18 @@ function ensureOwnerOnlyRoot(root, protectToOwner) {
     chmodSync5(root, DIR_MODE);
 }
 function foldersFrom(root, dir) {
-  const rel = relative12(resolve25(root), resolve25(dir));
+  const rel = relative12(resolve26(root), resolve26(dir));
   if (rel === "" || rel.startsWith(".."))
-    return [resolve25(root)];
-  const out = [resolve25(root)];
-  for (const segment of rel.split(sep8))
-    out.push(`${out.at(-1)}${sep8}${segment}`);
+    return [resolve26(root)];
+  const out = [resolve26(root)];
+  for (const segment of rel.split(sep9))
+    out.push(`${out.at(-1)}${sep9}${segment}`);
   return out;
 }
 function copyOwnerOnly(source, target, root) {
-  mkdirSync26(dirname33(target), { recursive: true, mode: DIR_MODE });
+  mkdirSync26(dirname34(target), { recursive: true, mode: DIR_MODE });
   if (process.platform !== "win32") {
-    for (const folder of foldersFrom(root, dirname33(target)))
+    for (const folder of foldersFrom(root, dirname34(target)))
       chmodSync5(folder, DIR_MODE);
   }
   copyFileSync2(source, target);
@@ -16120,11 +16121,11 @@ import {
   readSync as readSync8,
   realpathSync as realpathSync9
 } from "node:fs";
-import { basename as basename17, dirname as dirname35, isAbsolute as isAbsolute9, join as join49, relative as relative13, resolve as resolve27 } from "node:path";
+import { basename as basename17, dirname as dirname36, isAbsolute as isAbsolute9, join as join49, relative as relative13, resolve as resolve28 } from "node:path";
 
 // src/core/install/origin.ts
 import { readFileSync as readFileSync36, realpathSync as realpathSync8 } from "node:fs";
-import { dirname as dirname34, join as join48, resolve as resolve26 } from "node:path";
+import { dirname as dirname35, join as join48, resolve as resolve27 } from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
 var RUNNER_CACHE_PATHS = [["_npx"], ["install", "cache"]];
 function pathSegments(root) {
@@ -16147,21 +16148,21 @@ function classifyOrigin(root) {
   return "checkout";
 }
 function packageRootFrom(start) {
-  let current = resolve26(start);
+  let current = resolve27(start);
   while (true) {
     try {
       const manifest = JSON.parse(readFileSync36(join48(current, "package.json"), "utf8"));
       if (manifest.name === "open-second-brain")
         return realpathSync8(current);
     } catch {}
-    const parent = dirname34(current);
+    const parent = dirname35(current);
     if (parent === current)
       throw new Error("Could not locate the Open Second Brain package root");
     current = parent;
   }
 }
 function installOrigin() {
-  const root = packageRootFrom(dirname34(fileURLToPath2(import.meta.url)));
+  const root = packageRootFrom(dirname35(fileURLToPath2(import.meta.url)));
   const manifest = JSON.parse(readFileSync36(join48(root, "package.json"), "utf8"));
   if (typeof manifest.version !== "string")
     throw new Error("Open Second Brain package version is missing");
@@ -16288,7 +16289,7 @@ function trustedFolderVersion(folder, pluginFolder, identity) {
   const real = realPath(folder);
   if (realPlugin === null || real === null)
     return { reason: "missing" };
-  if (dirname35(real) !== realPlugin)
+  if (dirname36(real) !== realPlugin)
     return { reason: "link" };
   if (parseVersion(basename17(real)) === null)
     return { reason: "not-a-version" };
@@ -16320,7 +16321,7 @@ function ownFolderVersion(own, pluginFolder, identity) {
   return found.version;
 }
 function locateCache(root) {
-  const real = realPath(root) ?? resolve27(root);
+  const real = realPath(root) ?? resolve28(root);
   const parts = real.replaceAll("\\", "/").split("/").filter(Boolean);
   let found = -1;
   for (let index = 0;index + 1 < parts.length; index += 1) {
@@ -16332,14 +16333,14 @@ function locateCache(root) {
     return null;
   let home = real;
   for (let level = 0;level < 5; level += 1)
-    home = dirname35(home);
+    home = dirname36(home);
   const [marketplace, plugin, folder] = parts.slice(found + 2);
   return {
     home,
     marketplace,
     plugin,
     folder,
-    pluginFolder: dirname35(real),
+    pluginFolder: dirname36(real),
     recordPath: join49(home, "plugins", RECORD_NAME),
     key: `${plugin}@${marketplace}`
   };
@@ -16436,8 +16437,8 @@ function readInstallRecord(root, options) {
     }
     entries.push({
       scope: kind,
-      projectPath: kind === "user" ? null : realPath(projectPath) ?? resolve27(projectPath),
-      installPath: realPath(installPath) ?? resolve27(installPath),
+      projectPath: kind === "user" ? null : realPath(projectPath) ?? resolve28(projectPath),
+      installPath: realPath(installPath) ?? resolve28(installPath),
       version
     });
   }
@@ -16477,7 +16478,7 @@ init_platform_dirs2();
 init_platform_dirs2();
 init_regular_file2();
 import { existsSync as existsSync15, lstatSync as lstatSync13, realpathSync as realpathSync10 } from "node:fs";
-import { join as join50, relative as relative14, resolve as resolve28 } from "node:path";
+import { join as join50, relative as relative14, resolve as resolve29 } from "node:path";
 var CLI_NAMES = ["o2b", "o2b-hook", "vault-log"];
 var LAUNCHER_FORMAT = 2;
 var LAUNCHER_DIR_NAME = "launcher";
@@ -16490,15 +16491,15 @@ function within(ancestor, path) {
   return rel === "" || !rel.startsWith("..") && !rel.startsWith("/") && !/^[A-Za-z]:/.test(rel);
 }
 function samePath3(a, b) {
-  const left = resolve28(a);
-  const right = resolve28(b);
+  const left = resolve29(a);
+  const right = resolve29(b);
   return process.platform === "win32" ? left.toLowerCase() === right.toLowerCase() : left === right;
 }
 function realOrResolved(path) {
   try {
     return realpathSync10(path);
   } catch {
-    return resolve28(path);
+    return resolve29(path);
   }
 }
 function holdsCachePair(path) {
@@ -16690,7 +16691,7 @@ function pointerWorks(root, platform) {
 init_regular_file2();
 init_platform_dirs2();
 import { existsSync as existsSync16, lstatSync as lstatSync14, readlinkSync as readlinkSync3, realpathSync as realpathSync11 } from "node:fs";
-import { dirname as dirname36, join as join51, resolve as resolve29, sep as sep9 } from "node:path";
+import { dirname as dirname37, join as join51, resolve as resolve30, sep as sep10 } from "node:path";
 var LAUNCHER_MARKER = "rem open-second-brain launcher -> ";
 var LAUNCHER_CMD_MAX_BYTES = 64 * 1024;
 function launcherText(file) {
@@ -16710,7 +16711,7 @@ function launcherTarget(file) {
   return null;
 }
 function looksLikeScript(target, name, platform) {
-  const parts = resolve29(target).split(sep9);
+  const parts = resolve30(target).split(sep10);
   return parts.at(-1)?.toLowerCase() === launcherFileName(name, platform).toLowerCase() && parts.at(-2)?.toLowerCase() === "scripts";
 }
 var ABSENT = { kind: "absent", target: null, o2b: false, dangling: false };
@@ -16724,7 +16725,7 @@ function posixEntryState(link, name, launcherDir) {
   } catch (error) {
     return error.code === "ENOENT" ? ABSENT : { kind: "other", target: null, o2b: false, dangling: false };
   }
-  const target = resolve29(dirname36(link), raw);
+  const target = resolve30(dirname37(link), raw);
   let real = null;
   try {
     real = realpathSync11(link);
@@ -16914,13 +16915,13 @@ import {
   writeSync as writeSync10,
   closeSync as closeSync21
 } from "node:fs";
-import { dirname as dirname38, join as join54 } from "node:path";
+import { dirname as dirname39, join as join54 } from "node:path";
 
 // src/core/partner/codegraph.ts
 init_config();
 init_fs_utils();
 import { existsSync as existsSync17, readdirSync as readdirSync8, realpathSync as realpathSync12 } from "node:fs";
-import { dirname as dirname37, join as join53, resolve as resolve30 } from "node:path";
+import { dirname as dirname38, join as join53, resolve as resolve31 } from "node:path";
 
 // src/core/project-manifests.ts
 var MANIFEST_ECOSYSTEM = Object.freeze({
@@ -17040,7 +17041,7 @@ function findCodeProjects(opts) {
   const consider = (raw) => {
     if (scanned >= limit)
       return;
-    const path = resolve30(raw);
+    const path = resolve31(raw);
     if (seen.has(path))
       return;
     seen.add(path);
@@ -17051,7 +17052,7 @@ function findCodeProjects(opts) {
       found.push(path);
   };
   consider(opts.cwd);
-  const vaultParent = dirname37(resolve30(opts.vault));
+  const vaultParent = dirname38(resolve31(opts.vault));
   if (isDir(vaultParent)) {
     let entries = [];
     try {
@@ -17329,7 +17330,7 @@ function checkVaultWriteable(vault) {
 function checkConfigWriteable(config) {
   let createdForCheck = false;
   try {
-    const dir = dirname38(config);
+    const dir = dirname39(config);
     const dirExisted = existsSync18(dir);
     mkdirSync27(dir, { recursive: true, mode: process.platform === "win32" ? undefined : 448 });
     if (!dirExisted && process.platform !== "win32")
@@ -17348,7 +17349,7 @@ function checkConfigWriteable(config) {
       name: "config_writeable",
       ok: false,
       message: `cannot write config ${config}: ${exc.message ?? exc}`,
-      fix: `mkdir -p "${dirname38(config)}" && chmod u+rwx "${dirname38(config)}"`
+      fix: `mkdir -p "${dirname39(config)}" && chmod u+rwx "${dirname39(config)}"`
     };
   }
   return { name: "config_writeable", ok: true, message: `config writable: ${config}` };
@@ -17693,9 +17694,9 @@ function doctor(opts) {
 
 // src/core/identity-reminder.ts
 import { readFileSync as readFileSync39 } from "node:fs";
-import { dirname as dirname39, resolve as resolve31 } from "node:path";
+import { dirname as dirname40, resolve as resolve32 } from "node:path";
 import { fileURLToPath as fileURLToPath3 } from "node:url";
-var TEMPLATE_PATH = resolve31(dirname39(fileURLToPath3(import.meta.url)), "..", "..", "templates", "identity-reminder.txt");
+var TEMPLATE_PATH = resolve32(dirname40(fileURLToPath3(import.meta.url)), "..", "..", "templates", "identity-reminder.txt");
 var RUNTIME_TARGET = Object.freeze({
   hermes: "hermes",
   openclaw: "openclaw"
@@ -17721,8 +17722,8 @@ function loadReminderTemplate() {
     });
   }
 }
-var TEMPLATES_DIR = resolve31(dirname39(fileURLToPath3(import.meta.url)), "..", "..", "templates");
-var PER_TARGET_PATHS = Object.freeze(Object.fromEntries(KNOWN_RUNTIME_TARGETS.map((t) => [t, resolve31(TEMPLATES_DIR, `identity-reminder.${t}.txt`)])));
+var TEMPLATES_DIR = resolve32(dirname40(fileURLToPath3(import.meta.url)), "..", "..", "templates");
+var PER_TARGET_PATHS = Object.freeze(Object.fromEntries(KNOWN_RUNTIME_TARGETS.map((t) => [t, resolve32(TEMPLATES_DIR, `identity-reminder.${t}.txt`)])));
 var TEMPLATE_CACHE = new Map;
 function tryReadTargetTemplate(target) {
   const cached = TEMPLATE_CACHE.get(target);

@@ -12,6 +12,7 @@ import {
 import type { NoteContradictionFinding } from "../../../src/core/brain/policy/stance.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { resolveAgentName } from "../../../src/core/config.ts";
 
 let vault: string;
 
@@ -68,7 +69,7 @@ describe("packContext tension warnings", () => {
   test("injecting a subject note of an unresolved tension emits a warning naming it", () => {
     writePref("tabs", "always use tabs", "Always use tabs.");
     writePref("spaces", "never use tabs", "Never use tabs.");
-    const { record } = persistTension(vault, finding(), { agent: "tester" });
+    const { record } = persistTension(vault, finding(), { resolveAgentName, agent: "tester" });
 
     const report = packContext(vault, {
       platformDirsEnv: processDirsEnv(),
@@ -83,8 +84,8 @@ describe("packContext tension warnings", () => {
   test("a dismissed tension emits no warning", () => {
     writePref("tabs", "always use tabs", "Always use tabs.");
     writePref("spaces", "never use tabs", "Never use tabs.");
-    const { record } = persistTension(vault, finding(), { agent: "tester" });
-    dismissTension(vault, record.slug, { agent: "tester" });
+    const { record } = persistTension(vault, finding(), { resolveAgentName, agent: "tester" });
+    dismissTension(vault, record.slug, { resolveAgentName, agent: "tester" });
 
     const report = packContext(vault, {
       platformDirsEnv: processDirsEnv(),
@@ -97,8 +98,8 @@ describe("packContext tension warnings", () => {
   test("a resolved tension emits no warning", () => {
     writePref("tabs", "always use tabs", "Always use tabs.");
     writePref("spaces", "never use tabs", "Never use tabs.");
-    const { record } = persistTension(vault, finding(), { agent: "tester" });
-    resolveTension(vault, record.slug, { agent: "tester" });
+    const { record } = persistTension(vault, finding(), { resolveAgentName, agent: "tester" });
+    resolveTension(vault, record.slug, { resolveAgentName, agent: "tester" });
 
     const report = packContext(vault, {
       platformDirsEnv: processDirsEnv(),
@@ -111,7 +112,7 @@ describe("packContext tension warnings", () => {
   test("a confirmed (still unresolved) tension still warns", () => {
     writePref("tabs", "always use tabs", "Always use tabs.");
     writePref("spaces", "never use tabs", "Never use tabs.");
-    const { record } = persistTension(vault, finding(), { agent: "tester" });
+    const { record } = persistTension(vault, finding(), { resolveAgentName, agent: "tester" });
     // confirm keeps it unresolved
     const cp = packContext(vault, {
       platformDirsEnv: processDirsEnv(),

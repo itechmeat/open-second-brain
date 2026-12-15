@@ -34,6 +34,7 @@ import {
 import { hygieneFindingId } from "../../../src/core/brain/hygiene/detectors/id.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { resolveDeviceId } from "../../../src/core/config.ts";
 
 let vault: string;
 
@@ -352,7 +353,11 @@ describe("detectDocumentDedup", () => {
     // shape a scan produced: applying it must remove ONLY the copy
     // directly similar to the canonical (B) and leave the transitive
     // member (A) on disk.
-    return applyHygienePlan(vault, plan, { agent: "tester", now: new Date(0) }).then((result) => {
+    return applyHygienePlan(vault, plan, {
+      resolveDeviceId,
+      agent: "tester",
+      now: new Date(0),
+    }).then((result) => {
       expect(result.errors).toEqual([]);
       expect(result.applied).toHaveLength(1);
       expect(result.applied[0]!.detail).toContain("retired 1 near-duplicate cop");

@@ -18,7 +18,7 @@ import { resolveSearchConfig } from "../../core/search/index.ts";
 import {
   loadBeliefSemanticRelevance,
   spentQueryDisclosure,
-} from "../../core/brain/belief-semantic.ts";
+} from "../../core/search/belief-semantic-load.ts";
 import { readActiveSessionFocus } from "../../core/search/session-focus.ts";
 import {
   CONTEXT_PACK_QUERY_MODES,

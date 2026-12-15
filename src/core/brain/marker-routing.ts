@@ -24,7 +24,7 @@
  * vocabulary, nothing touched.
  */
 
-import { resolvePreferenceSlug } from "./preference.ts";
+import { resolvePreferenceSlug, writePreference } from "./preference.ts";
 import {
   DeriveFactError,
   deriveFact,
@@ -141,7 +141,10 @@ function routeFactMarker(
   marker: FactMarker,
   ctx: CaptureRouteContext,
 ): CaptureRouteResult {
-  const result = deriveFact(vault, factInput(vault, marker), { now: ctx.now });
+  const result = deriveFact(vault, factInput(vault, marker), {
+    now: ctx.now,
+    host: { memoryPageExists, writePreference },
+  });
   return { id: result.id, outcome: "created" };
 }
 
