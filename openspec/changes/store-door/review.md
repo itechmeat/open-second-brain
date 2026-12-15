@@ -398,7 +398,20 @@ request was opened.
   frozen switched machine" in
   `tests/core/brain/store-only/freeze-audit-lane.test.ts` pin the
   refusal, the write after the freeze lifts and the lone exempt
-  `view-replaced`.
+  `view-replaced`. What the user sees: a frozen view pass that meets a
+  page carrying a human edit stops at that page with the error, so no
+  later page of that pass is rendered and the pass returns no report.
+  `o2b view render` answers it as refused (exit 1, the freeze notice as
+  its error line, `ok: false` with `--json`), and `o2b view accept
+  --apply` of a kept large edit answers the same way, as it answers an
+  unavailable partition. The automatic pass (the session-start hook,
+  the end of a dream pass, the migration and repair workers) returns it
+  as a failed pass with the `error` status, which the hook audits and
+  the dream summary and the migration log report, never as rendered,
+  and its host goes on. The base rendered and stored the edit while
+  frozen. The case "a view pass on a frozen switched machine" in the
+  same test file drives the pass, and `tests/cli/view-frozen.test.ts`
+  pins both verbs.
 - Stream reads at a relocated root (deviation removed): the legacy
   `readStreamRecords` delegated to the engine through a read-only open
   that follows one relocation, so a process holding a pre-relocation

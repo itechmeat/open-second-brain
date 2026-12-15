@@ -7,12 +7,14 @@
  * freeze check above the door), and so do the view records of the `log`
  * stream, which the view writer appended while frozen before the door
  * existed. A replaced version that carries human edits is one batch with
- * them, so the freeze refuses it whole and nothing of it is lost. The
+ * them, so the freeze refuses it whole and nothing of it is lost: a view
+ * pass that meets a page with a human edit is refused and leaves the page
+ * as edited, and the first pass after the freeze lifts reads it. The
  * admission lookup itself moves no file: a freeze marker still only in the
  * migration backup refuses an append and is not restored from inside it.
  */
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { collectAttestationManifest } from "../../../../src/core/brain/attestation/digest.ts";
@@ -44,10 +46,13 @@ import {
   VIEW_REPLACED_KIND,
 } from "../../../../src/core/view/constants.ts";
 import type { EditRecord } from "../../../../src/core/view/edit-record.ts";
+import { runViewPass, type ViewPassReport } from "../../../../src/core/view/render.ts";
 import { ingestVersion } from "../../../../src/core/view/view-records.ts";
+import { claimViewWriter } from "../../../../src/core/view/writer.ts";
 import { migrationDir } from "../../../../src/core/store-migration/journal.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
+import { seedPreference } from "../../view/fixtures/seed.ts";
 import { partitionRecords, switchDevice } from "./fixtures.ts";
 
 let env: StoreEnv | undefined;
@@ -299,5 +304,39 @@ describe("a replaced version and its human edits on a frozen switched machine", 
     );
     expect(replaced.map((r) => r.body["page"])).toEqual(["board.md", "Brain/Index.md"]);
     expect(replaced[0]?.body["recovery_only"]).toBe(true);
+  });
+});
+
+describe("a view pass on a frozen switched machine", () => {
+  test("a page with a human edit refuses the pass and keeps its bytes; after the freeze lifts the pass ingests it", () => {
+    env = makeStoreEnv("o2b-freeze-view-pass-", { dualWrite: false });
+    switchDevice(env.storeRoot);
+    forgetMachineStateCache();
+    resetFreezeMarkerCache();
+    const store = descriptor(env);
+    seedPreference(store, T1.getTime(), "pref-a", { principle: "Rule A.", status: "confirmed" });
+    claimViewWriter(store, { agent: "t" });
+    const view = join(env.parent, "view");
+    const pass = (): ViewPassReport =>
+      runViewPass(descriptor(env!), { target: view, vault: env!.vault, agent: "t" });
+    pass();
+    expect(pass().status).toBe("rendered");
+    const page = join(view, "about-me.md");
+    const edited = readFileSync(page, "utf8").replace("- Rule A.", "- Rule A, in my words.");
+    expect(edited).toContain("- Rule A, in my words.");
+    writeFileSync(page, edited);
+
+    freezeVault(env.vault, { agent: "@operator", deviceId: "dev-a", reason: "hold the fleet" });
+    expect(pass).toThrow(VaultFrozenError);
+    expect(readFileSync(page, "utf8")).toBe(edited);
+    expect(countOf(env, VIEW_REPLACED_KIND)).toBe(0);
+
+    expect(unfreezeVault(env.vault, { agent: "@operator" }).changed).toBe(true);
+    const report = pass();
+    expect(
+      report.status === "rendered" ? report.pages.find((p) => p.page === "about-me.md") : report,
+    ).toMatchObject({ status: "written", ingested: 1 });
+    expect(countOf(env, VIEW_REPLACED_KIND)).toBe(1);
+    expect(readFileSync(page, "utf8")).toContain("- Rule A, in my words.");
   });
 });
