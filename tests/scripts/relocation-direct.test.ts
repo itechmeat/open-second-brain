@@ -689,6 +689,25 @@ describe("direct previews and repeats", () => {
     ).toEqual(["tests/walk.test.ts src/core/brain"]);
   });
 
+  test("prefix lines name every sibling directory a file walks", () => {
+    const root = tree({
+      "src/core/alpha/a.ts": BODY,
+      "src/core/beta/b.ts": BODY,
+      "tests/walk.test.ts": `export const dirs = ["src/core/alpha", "src/core/beta"];\n`,
+    });
+    const result = runDirect(
+      root,
+      dplan([
+        ["src/core/alpha/a.ts", "src/core/gamma/a.ts"],
+        ["src/core/beta/b.ts", "src/core/gamma/b.ts"],
+      ]),
+    );
+    expect(result.exitCode).toBe(0);
+    expect(
+      (result.report.prefixes ?? []).filter((line) => line.startsWith("tests/walk.test.ts")),
+    ).toEqual(["tests/walk.test.ts src/core/alpha", "tests/walk.test.ts src/core/beta"]);
+  });
+
   test("prefix lines see joins behind a non-literal root", () => {
     const root = tree({
       "src/core/brain/x.ts": BODY,

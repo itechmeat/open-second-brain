@@ -318,18 +318,18 @@ export function prefixLines(
     };
     visit(sourceFile);
     const named = new Set<string>([...literals, ...joinedPaths(sourceFile)]);
+    // One line per directory the file names: a name that is a vacated
+    // directory or holds one is its own directory, and a name below one
+    // belongs to the deepest vacated directory above it.
     const reported = new Set<string>();
     for (const name of [...named].toSorted(compareCodeUnits)) {
       if (!name.includes("/")) continue;
-      for (const dir of sortedVacated) {
-        if (name === dir || name.startsWith(`${dir}/`) || dir.startsWith(`${name}/`)) {
-          if (!reported.has(dir)) {
-            reported.add(dir);
-            lines.add(`${path} ${escapeLine(name)}`);
-          }
-          break;
-        }
-      }
+      const holds = sortedVacated.some((dir) => dir === name || dir.startsWith(`${name}/`));
+      const above = sortedVacated.filter((dir) => name.startsWith(`${dir}/`));
+      const directory = holds ? name : above.at(-1);
+      if (directory === undefined || reported.has(directory)) continue;
+      reported.add(directory);
+      lines.add(`${path} ${escapeLine(name)}`);
     }
   }
   return [...lines].toSorted(compareCodeUnits);
