@@ -606,6 +606,27 @@ describe("verify negative controls", () => {
       null,
     ],
     [
+      "a frozen path list re-sorted by the move",
+      "tests/list.test.ts",
+      `const paths: ReadonlyArray<string> = Object.freeze([\n  "src/core/nz.ts",\n  "${A}",\n]);\n`,
+      `const paths: ReadonlyArray<string> = Object.freeze([\n  "${A_NEW}",\n  "src/core/nz.ts",\n]);\n`,
+      null,
+    ],
+    [
+      "a path set re-sorted by the move",
+      "tests/list.test.ts",
+      `const paths: ReadonlySet<string> = new Set([\n  "src/core/nz.ts",\n  "${A}",\n]);\n`,
+      `const paths: ReadonlySet<string> = new Set([\n  "${A_NEW}",\n  "src/core/nz.ts",\n]);\n`,
+      null,
+    ],
+    [
+      "an array argument of another call in an initializer sorted after the move",
+      "scripts/copy.ts",
+      `const out = run([\n  "${A}",\n  "src/core/b/y.ts",\n]);\n`,
+      `const out = run([\n  "src/core/b/y.ts",\n  "${A_NEW}",\n]);\n`,
+      "importer",
+    ],
+    [
       "a text registry permuted out of path order",
       "docs/registry.txt",
       `src/core/a0.ts\n${A}\nsrc/core/z.ts\n`,

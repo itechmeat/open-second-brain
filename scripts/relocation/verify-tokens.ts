@@ -286,11 +286,13 @@ const WORKFLOW_EXTENSIONS: ReadonlyArray<string> = [".yml", ".yaml"];
 
 /**
  * The line that opens an array literal held as a registry: the initializer
- * of a declaration (`= [`) or the value of an object property (`key: [`).
- * An array that is an argument of a call, such as the argv of a command,
- * keeps its order and opens no registry.
+ * of a declaration (`= [`) or the value of an object property (`key: [`),
+ * bare or wrapped as `Object.freeze([` or `new Set([`. Any other array
+ * that is an argument of a call, such as the argv of a command, keeps its
+ * order and opens no registry.
  */
-const REGISTRY_OPEN = /(?:(?:^|[^=!<>])=|^\s*(?:[A-Za-z_$][\w$]*|"[^"]*"|'[^']*')\s*:)\s*\[$/;
+const REGISTRY_OPEN =
+  /(?:(?:^|[^=!<>])=|^\s*(?:[A-Za-z_$][\w$]*|"[^"]*"|'[^']*')\s*:)\s*(?:(?:Object\.freeze|new\s+Set)\(\s*)?\[$/;
 
 /** The mark that closes an array literal around a run of entries. */
 const ARRAY_CLOSE = "]";
