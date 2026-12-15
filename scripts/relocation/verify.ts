@@ -280,15 +280,21 @@ function directionFindings(
       });
     }
   }
+  // A module keeps its row: the catalogue comparison holds the rows in
+  // place, so a row renamed in the head is the module of the same row in
+  // the base, and a file moved into another row never carries its old
+  // module's membership of a cycle with it.
+  const headNameOf = new Map<string, string>();
+  baseRead.catalogue.modules.forEach((module, index) => {
+    const headModule = headRead.catalogue.modules[index];
+    if (headModule !== undefined) headNameOf.set(module.name, headModule.name);
+  });
   for (const set of EDGE_SET_NAMES) {
-    const baseMembers = new Set(moduleCycles(baseGraph, basePlanned.moduleOf, set).flat());
-    const transformed = new Set<string>();
-    for (const file of baseGraph.files) {
-      const owner = basePlanned.moduleOf.get(file.path);
-      if (owner === undefined || !baseMembers.has(owner)) continue;
-      const headOwner = headPlanned.moduleOf.get(mapPath(file.path));
-      if (headOwner !== undefined) transformed.add(headOwner);
-    }
+    const transformed = new Set(
+      moduleCycles(baseGraph, basePlanned.moduleOf, set)
+        .flat()
+        .map((member) => headNameOf.get(member) ?? member),
+    );
     for (const member of moduleCycles(headGraph, headPlanned.moduleOf, set).flat()) {
       if (!transformed.has(member)) {
         findings.push({

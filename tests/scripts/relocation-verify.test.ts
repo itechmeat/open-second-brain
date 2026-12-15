@@ -551,6 +551,36 @@ describe("verify negative controls", () => {
 });
 
 describe("verify compares directions under each catalogue", () => {
+  test("a file moved into a module outside a cycle makes that module a new member", () => {
+    const row = (name: string) => ({
+      name,
+      layer: "domain",
+      tier: 1,
+      units: [name],
+      groups: [],
+      allow: [],
+    });
+    const catalogue = `${JSON.stringify({ modules: [row("core/aa"), row("core/cc"), row("core/bb")] })}\n`;
+    const plan: DirectPlan = {
+      moves: [{ from: "src/core/aa/x.ts", to: "src/core/cc/x.ts" }],
+      resources: [],
+      located: [],
+      manual: [],
+    };
+    const root = repo({
+      "docs/module-catalogue.json": catalogue,
+      "src/core/aa/a.ts": `import { b } from "../bb/b.ts";\nexport const a = (): number => b();\n`,
+      "src/core/bb/b.ts": `import { x } from "../aa/x.ts";\nexport const b = (): number => x();\n`,
+      "src/core/aa/x.ts": `import { a } from "./a.ts";\nexport const x = (): number => a();\n`,
+    });
+    direct(root, plan);
+    const result = verify(root, plan);
+    expect(result.exitCode).toBe(1);
+    expect(result.report.refusals).toContainEqual(
+      expect.objectContaining({ code: "direction", detail: expect.stringContaining("core/cc") }),
+    );
+  });
+
   test("a file moved under a host root turns an import against the order", () => {
     const catalogue = `${JSON.stringify({
       modules: [
