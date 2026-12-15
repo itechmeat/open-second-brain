@@ -107,6 +107,79 @@ describe("the legacy stream reader over the engine read", () => {
     expect(events(env).unreadable).toEqual([`events/${DEVICE}/2026-11.jsonl`]);
   });
 
+  /**
+   * Read the events while a late shard is delivered after this reader's
+   * own listing and before the engine lists the stream, and `meanwhile`
+   * runs once before the engine scans its first shard.
+   */
+  function readWithLateShard(prefix: string, meanwhile: (late: string, aside: string) => void) {
+    const e = makeStoreEnv(prefix, { legacyTree: false });
+    env = e;
+    append(e, "note", { text: "october" }, OCT);
+    const late = append(e, "note", { text: "november" }, NOV);
+    const aside = `${e.storeRoot}-late.jsonl`;
+    renameSync(late, aside);
+    const identity = join(partitionDir(e.storeRoot, "shared"), STORE_IDENTITY_FILE);
+    const original = fs.readFileSync;
+    let delivered = false;
+    const spy = spyOn(fs, "readFileSync").mockImplementation(((
+      path: fs.PathOrFileDescriptor,
+      options?: unknown,
+    ) => {
+      if (!delivered && path === identity) {
+        delivered = true;
+        renameSync(aside, late);
+      }
+      return original(path, options as never);
+    }) as typeof fs.readFileSync);
+    let ran = false;
+    try {
+      const read = readStreamRecords(
+        e.storeRoot,
+        "shared",
+        { stream: "events" },
+        {
+          checkpoint: () => {
+            if (delivered && !ran) {
+              ran = true;
+              meanwhile(late, aside);
+            }
+          },
+        },
+      );
+      expect(delivered && ran).toBe(true);
+      return { read, late };
+    } finally {
+      spy.mockRestore();
+    }
+  }
+
+  test("a shard that appears and is gone again within the read is answered as the tree is now", () => {
+    const { read } = readWithLateShard("o2b-adapter-transient-", (late, aside) =>
+      renameSync(late, aside),
+    );
+    // Neither listing of this reader holds the shard and no file stands for
+    // it: a read of the tree as it is after the read names nothing either.
+    expect(read.records.map((r) => r.body["text"])).toEqual(["october"]);
+    expect(read.unreadable).toEqual([]);
+    expect(events(env!).unreadable).toEqual([]);
+  });
+
+  test.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+    "a late shard whose scan fails while it stands is named unreadable",
+    () => {
+      const { read, late } = readWithLateShard("o2b-adapter-late-unreadable-", (shard) =>
+        chmodSync(shard, 0o000),
+      );
+      try {
+        expect(read.records.map((r) => r.body["text"])).toEqual(["october"]);
+        expect(read.unreadable).toEqual([`events/${DEVICE}/2026-11.jsonl`]);
+      } finally {
+        chmodSync(late, 0o600);
+      }
+    },
+  );
+
   test("a compaction record with no `into` does not hide a shard gone since it was read", () => {
     env = makeStoreEnv("o2b-adapter-half-compaction-", { legacyTree: false });
     const old = append(env, "note", { text: "old" }, OCT);
