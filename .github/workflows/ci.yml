@@ -1994,9 +1994,9 @@ jobs:
   # The model checks of `verification/` (docs/verification.md), split
   # into one leg per protocol folder (decision 9 of the change
   # relocation-rules, recorded as a contract change under rule 7 of
-  # that page): `verification-plan` lists the folders that hold a
-  # checks.json at run time, `verification-protocol` checks each of
-  # them in its own matrix leg, `verify-self-test` proves the runner
+  # that page): `verification-plan` lists every protocol folder at run
+  # time and fails on one without a checks.json, `verification-protocol`
+  # checks each of them in its own matrix leg, `verify-self-test` proves the runner
   # can fail, and `verification` is the aggregate. The legs run in
   # parallel, so the time of the verification is the time of its
   # slowest leg, and a failure names the leg that failed. Linux only;
@@ -2020,13 +2020,18 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          shopt -s dotglob nullglob
           protocols='[]'
-          for checks in verification/*/checks.json; do
-            [ -f "$checks" ] || continue
-            protocol=$(basename "$(dirname "$checks")")
+          for dir in verification/*/; do
+            protocol=$(basename "$dir")
             case "$protocol" in
+              .|..) continue ;;
               *[!A-Za-z0-9._-]*|"") echo "unsafe protocol folder name: $protocol"; exit 1 ;;
             esac
+            if [ ! -f "${dir}checks.json" ]; then
+              echo "protocol folder $protocol holds no checks.json"
+              exit 1
+            fi
             if [ "$protocols" = '[]' ]; then
               protocols="[\"$protocol\"]"
             else

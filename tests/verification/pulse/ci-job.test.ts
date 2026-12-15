@@ -9,8 +9,10 @@
  * Apalache cache and the timeout of the single job it replaces.
  */
 import { describe, expect, test } from "bun:test";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+
+import { tempDirs } from "../../helpers/temp-dir.ts";
 
 const REPO_ROOT = join(import.meta.dir, "..", "..", "..");
 const WORKFLOW = join(REPO_ROOT, ".github", "workflows", "ci.yml");
@@ -73,9 +75,6 @@ function legProblems(workflow: string): string[] {
   const plan = jobs.get(PLAN) ?? "";
   if (!plan.includes("outputs:") || !plan.includes("steps.list.outputs.protocols")) {
     problems.push(`${PLAN} does not publish the protocol list`);
-  }
-  if (!plan.includes("verification/*/checks.json")) {
-    problems.push(`${PLAN} does not list the folders that hold a checks.json`);
   }
   if (!plan.includes("exit 1")) {
     problems.push(`${PLAN} does not fail on an empty list`);
@@ -234,6 +233,63 @@ describe("the verification jobs", () => {
     }
   });
 });
+
+const LIST_STEP = "List the protocol folders";
+/** The indentation of a run script's lines under `run: |` in a step. */
+const RUN_INDENT = " ".repeat(10);
+const mkTemp = tempDirs();
+
+/** The run script of the listing step of the plan job. */
+function listingScript(workflow: string): string {
+  const step = stepsOf(jobsOf(workflow).get(PLAN) ?? "").get(LIST_STEP) ?? "";
+  const body = step.split("run: |\n")[1] ?? "";
+  return body
+    .split("\n")
+    .map((line) => (line.startsWith(RUN_INDENT) ? line.slice(RUN_INDENT.length) : line))
+    .join("\n");
+}
+
+/** Run the listing script over a tree of protocol folders, each with or without a checks.json. */
+function listProtocols(folders: Record<string, boolean>): { code: number; output: string } {
+  const root = mkTemp("ci-listing-");
+  for (const [name, hasChecks] of Object.entries(folders)) {
+    mkdirSync(join(root, "verification", name), { recursive: true });
+    if (hasChecks) writeFileSync(join(root, "verification", name, "checks.json"), "{}\n");
+  }
+  const outputFile = join(root, "github-output");
+  writeFileSync(outputFile, "");
+  const result = Bun.spawnSync(["bash", "-c", listingScript(readFileSync(WORKFLOW, "utf8"))], {
+    cwd: root,
+    env: { ...process.env, GITHUB_OUTPUT: outputFile },
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  return { code: result.exitCode, output: readFileSync(outputFile, "utf8") };
+}
+
+describe.skipIf(process.platform === "win32")(
+  "the protocol listing of the plan job, run by bash as on the Linux runner",
+  () => {
+    test("every protocol folder is listed, a dot-prefixed one included", () => {
+      const listed = listProtocols({ pulse: true, sample: true, ".hidden": true });
+      expect(listed.code).toBe(0);
+      const line = listed.output.trim();
+      expect(line.startsWith("protocols=")).toBe(true);
+      const names = JSON.parse(line.slice("protocols=".length)) as string[];
+      expect(names.toSorted()).toEqual([".hidden", "pulse", "sample"]);
+    });
+
+    test("a protocol folder without a checks.json fails the listing", () => {
+      const listed = listProtocols({ pulse: true, sample: true, "store-append": false });
+      expect(listed.code).toBe(1);
+      expect(listed.output).toBe("");
+    });
+
+    test("no protocol folder fails the listing", () => {
+      expect(listProtocols({}).code).toBe(1);
+    });
+  },
+);
 
 describe("the trace rederivation of the protocol legs", () => {
   test("every protocol that keeps a traces script takes --check", () => {
