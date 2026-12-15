@@ -128,7 +128,7 @@ describe("verify accepts a direct relocation", () => {
     expect(result.exitCode).toBe(0);
     const olds = [...MOVES_TO.keys()];
     expect(result.report.removed).toEqual(expect.arrayContaining(olds));
-    expect(result.report.edited.filter((path) => olds.includes(path))).toEqual([]);
+    expect(result.report.edited.filter((entry) => olds.includes(entry.path))).toEqual([]);
   });
 
   test("a re-wrapped import is still an importer", () => {
