@@ -92,6 +92,7 @@ const WORKTREE_B = "/work/tree-b";
 
 const WORK_ID_ENV_KEY = "OPEN_SECOND_BRAIN_WORK_ID";
 const LANE_ID_ENV_KEY = "OPEN_SECOND_BRAIN_LANE_ID";
+const CONFIG_ENV_KEY = "OPEN_SECOND_BRAIN_CONFIG";
 
 /** A config file carrying only the keys a case declares. */
 function writeConfig(entries: Readonly<Record<string, string>>): string {
@@ -126,7 +127,7 @@ describe("resolveWorkIdentity - declared, in strict precedence", () => {
       payloadLaneId: LANE_A,
       worktree: WORKTREE_A,
       env: { [WORK_ID_ENV_KEY]: "w-env", [LANE_ID_ENV_KEY]: LANE_B },
-      configData: discoverConfig(writeConfig({ work_id: "w-config" })).data,
+      readConfigData: () => discoverConfig(writeConfig({ work_id: "w-config" })).data,
     });
     expect(identity).toEqual({
       workId: WORK_ID,
@@ -141,7 +142,8 @@ describe("resolveWorkIdentity - declared, in strict precedence", () => {
       vault: tmp,
       worktree: WORKTREE_A,
       env: { [WORK_ID_ENV_KEY]: WORK_ID, [LANE_ID_ENV_KEY]: LANE_A },
-      configData: discoverConfig(writeConfig({ work_id: "w-config", lane_id: LANE_B })).data,
+      readConfigData: () =>
+        discoverConfig(writeConfig({ work_id: "w-config", lane_id: LANE_B })).data,
     });
     expect(identity).toEqual({
       workId: WORK_ID,
@@ -156,7 +158,7 @@ describe("resolveWorkIdentity - declared, in strict precedence", () => {
       vault: tmp,
       worktree: WORKTREE_A,
       env: {},
-      configData: discoverConfig(writeConfig({ work_id: WORK_ID, lane_id: LANE_A })).data,
+      readConfigData: () => discoverConfig(writeConfig({ work_id: WORK_ID, lane_id: LANE_A })).data,
     });
     expect(identity).toEqual({
       workId: WORK_ID,
@@ -171,7 +173,7 @@ describe("resolveWorkIdentity - declared, in strict precedence", () => {
       vault: tmp,
       worktree: WORKTREE_A,
       env: {},
-      configData: discoverConfig(writeConfig({})).data,
+      readConfigData: () => discoverConfig(writeConfig({})).data,
     });
     expect(identity).toEqual({
       workId: WORK_ID,
@@ -180,13 +182,36 @@ describe("resolveWorkIdentity - declared, in strict precedence", () => {
     });
   });
 
+  test("a payload or environment declaration never reads the config", () => {
+    const unreadableConfig = (): never => {
+      throw new Error("config reader must not run when a higher rung declares");
+    };
+    expect(
+      resolveWorkIdentity({
+        vault: tmp,
+        payloadWorkId: WORK_ID,
+        worktree: WORKTREE_A,
+        env: {},
+        readConfigData: unreadableConfig,
+      }),
+    ).toEqual({ workId: WORK_ID, source: WORK_IDENTITY_SOURCE.payload });
+    expect(
+      resolveWorkIdentity({
+        vault: tmp,
+        worktree: WORKTREE_A,
+        env: { [WORK_ID_ENV_KEY]: WORK_ID },
+        readConfigData: unreadableConfig,
+      }),
+    ).toEqual({ workId: WORK_ID, source: WORK_IDENTITY_SOURCE.environment });
+  });
+
   test("the lane rides with the rung that declared the work id", () => {
     const identity = resolveWorkIdentity({
       vault: tmp,
       payloadWorkId: WORK_ID,
       worktree: WORKTREE_A,
       env: { [LANE_ID_ENV_KEY]: LANE_B },
-      configData: discoverConfig(writeConfig({})).data,
+      readConfigData: () => discoverConfig(writeConfig({})).data,
     });
     expect(identity).toEqual({ workId: WORK_ID, source: WORK_IDENTITY_SOURCE.payload });
   });
@@ -197,7 +222,7 @@ describe("resolveWorkIdentity - declared, in strict precedence", () => {
       payloadLaneId: LANE_A,
       worktree: WORKTREE_A,
       env: {},
-      configData: discoverConfig(writeConfig({})).data,
+      readConfigData: () => discoverConfig(writeConfig({})).data,
     });
     expect(identity).toEqual({ laneId: LANE_A, source: WORK_IDENTITY_SOURCE.payload });
   });
@@ -208,7 +233,7 @@ describe("resolveWorkIdentity - declared, in strict precedence", () => {
         vault: tmp,
         worktree: WORKTREE_A,
         env: {},
-        configData: discoverConfig(writeConfig({})).data,
+        readConfigData: () => discoverConfig(writeConfig({})).data,
       }),
     ).toBeNull();
   });
@@ -221,7 +246,7 @@ describe("resolveWorkIdentity - declared, in strict precedence", () => {
         payloadLaneId: "",
         worktree: WORKTREE_A,
         env: { [WORK_ID_ENV_KEY]: " " },
-        configData: discoverConfig(writeConfig({})).data,
+        readConfigData: () => discoverConfig(writeConfig({})).data,
       }),
     ).toBeNull();
   });
@@ -253,7 +278,7 @@ describe("resolveWorkIdentity - declared, in strict precedence", () => {
       vault: tmp,
       worktree: WORKTREE_A,
       env: { [WORK_ID_ENV_KEY]: WORK_ID },
-      configData: discoverConfig(writeConfig({ lane_id: LANE_B })).data,
+      readConfigData: () => discoverConfig(writeConfig({ lane_id: LANE_B })).data,
     });
     // A composite nobody declared - shell work id + file lane - is exactly
     // what the rung boundary exists to prevent, and a lane is a hard
@@ -266,7 +291,7 @@ describe("resolveWorkIdentity - declared, in strict precedence", () => {
       vault: tmp,
       worktree: WORKTREE_A,
       env: {},
-      configData: discoverConfig(writeConfig({ work_id: WORK_ID, lane_id: LANE_A })).data,
+      readConfigData: () => discoverConfig(writeConfig({ work_id: WORK_ID, lane_id: LANE_A })).data,
     });
     expect(identity).toEqual({
       workId: WORK_ID,
@@ -300,7 +325,7 @@ describe("the marker rung expires; a declaration does not", () => {
         payloadWorkId: WORK_ID,
         worktree: WORKTREE_A,
         env: {},
-        configData: discoverConfig(writeConfig({})).data,
+        readConfigData: () => discoverConfig(writeConfig({})).data,
         nowMs,
       }),
     ).toEqual({ workId: WORK_ID, source: WORK_IDENTITY_SOURCE.payload });
@@ -309,7 +334,7 @@ describe("the marker rung expires; a declaration does not", () => {
         vault: tmp,
         worktree: WORKTREE_A,
         env: { [WORK_ID_ENV_KEY]: WORK_ID },
-        configData: discoverConfig(writeConfig({})).data,
+        readConfigData: () => discoverConfig(writeConfig({})).data,
         nowMs,
       }),
     ).toEqual({ workId: WORK_ID, source: WORK_IDENTITY_SOURCE.environment });
@@ -762,6 +787,37 @@ describe("captureSessionLifecycleEvent - sourcing the declaration", () => {
     const entry = readLineageLedger(vault).get("c-1");
     expect(entry?.workId).toBe(WORK_ID);
     expect(entry?.laneId).toBe(LANE_A);
+  });
+
+  test("a payload declaration survives an unreadable default config", async () => {
+    const saved = process.env[CONFIG_ENV_KEY];
+    const unreadableConfig = join(tmp, "config-is-a-directory");
+    mkdirSync(unreadableConfig);
+    process.env[CONFIG_ENV_KEY] = unreadableConfig;
+    try {
+      await captureSessionLifecycleEvent(
+        vault,
+        {
+          hook_event_name: "UserPromptSubmit",
+          session_id: "c-1",
+          cwd: WORKTREE_A,
+          work_id: WORK_ID,
+          prompt: "hi",
+        },
+        {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          configPath: unreadableConfig,
+          env: process.env,
+          agent: "tester",
+          now: new Date(T0),
+        },
+      );
+    } finally {
+      if (saved === undefined) delete process.env[CONFIG_ENV_KEY];
+      else process.env[CONFIG_ENV_KEY] = saved;
+    }
+    expect(readLineageLedger(vault).get("c-1")?.workId).toBe(WORK_ID);
   });
 
   test("records the declaration as a per-worktree marker", async () => {

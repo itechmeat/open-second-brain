@@ -132,8 +132,12 @@ export interface ResolveWorkIdentityInput extends WorkIdentityClockOptions {
   readonly worktree?: string;
   /** Injected environment. Defaults to the process environment. */
   readonly env?: Readonly<Record<string, string | undefined>>;
-  /** The discovered configuration data the config rung reads; required. */
-  readonly configData: Readonly<Record<string, string>>;
+  /**
+   * Reads the discovered configuration data of the config rung; required.
+   * Called only when neither the payload nor the environment declares, so
+   * an unreadable config never discards a declaration above it.
+   */
+  readonly readConfigData: () => Readonly<Record<string, string>>;
 }
 
 /** What a caller declares when it records a marker. */
@@ -240,7 +244,7 @@ export function resolveWorkIdentity(input: ResolveWorkIdentityInput): DeclaredWo
   );
   if (declaredEnv !== null) return declaredEnv;
 
-  const config = input.configData;
+  const config = input.readConfigData();
   const declaredConfig = compose(
     config[WORK_ID_CONFIG_KEY],
     config[LANE_ID_CONFIG_KEY],

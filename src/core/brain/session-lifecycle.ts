@@ -376,7 +376,7 @@ export async function captureSessionLifecycleEvent(
       // leaves every rung below exactly as it was.
       const identity = resolveWorkIdentity({
         vault,
-        configData: discoverConfig().data,
+        readConfigData: () => discoverConfig().data,
         ...(normalized.workId !== undefined ? { payloadWorkId: normalized.workId } : {}),
         ...(normalized.laneId !== undefined ? { payloadLaneId: normalized.laneId } : {}),
         ...(normalized.cwd !== undefined ? { worktree: normalized.cwd } : {}),
