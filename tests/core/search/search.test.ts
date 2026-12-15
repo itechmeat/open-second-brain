@@ -11,6 +11,7 @@ import { startFakeHttp, type FakeHttp } from "../../helpers/fake-http.ts";
 import { sqliteVecLoadable } from "../../helpers/sqlite-vec.ts";
 import { FAKE_PROVIDER_KEY } from "../../helpers/fake-credentials.ts";
 import { capitalised, ideographs, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 /**
  * Spaced words of cased letters outside the Latin script, built from
@@ -84,10 +85,18 @@ test("query cache (opt-in) stores a row and serves an identical request", async 
   await indexVault(cfg);
   expect(cacheRowCount()).toBe(0);
 
-  const r1 = await search(cfg, { query: "fox", limit: 5 });
+  const r1 = await search(cfg, {
+    query: "fox",
+    limit: 5,
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(cacheRowCount()).toBeGreaterThan(0);
 
-  const r2 = await search(cfg, { query: "fox", limit: 5 });
+  const r2 = await search(cfg, {
+    query: "fox",
+    limit: 5,
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(r2.results.map((x) => x.path)).toEqual(r1.results.map((x) => x.path));
 });
 
@@ -96,14 +105,22 @@ test("query cache is invalidated by a reindex (corpus-generation bump)", async (
   const cfg = makeConfig({ vault, dbPath, cacheEnabled: true });
   await indexVault(cfg);
 
-  const r1 = await search(cfg, { query: "fox", limit: 10 });
+  const r1 = await search(cfg, {
+    query: "fox",
+    limit: 10,
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(r1.results.map((x) => x.path)).not.toContain("Notes/fox2.md");
 
   // A new matching doc + reindex bumps the index revision -> generation
   // changes -> the cached row is not served and the result reflects it.
   writeMd(vault, "Notes/fox2.md", "# Fox2\n\nAnother fox appears here.");
   await indexVault(cfg);
-  const r2 = await search(cfg, { query: "fox", limit: 10 });
+  const r2 = await search(cfg, {
+    query: "fox",
+    limit: 10,
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(r2.results.map((x) => x.path)).toContain("Notes/fox2.md");
 });
 
@@ -111,7 +128,7 @@ test("no query_cache rows are written when the cache is disabled", async () => {
   await seedKeyword();
   const cfg = makeConfig({ vault, dbPath });
   await indexVault(cfg);
-  await search(cfg, { query: "fox", limit: 5 });
+  await search(cfg, { query: "fox", limit: 5, backgroundBuild: hostReindexStartInput() });
   expect(cacheRowCount()).toBe(0);
 });
 
@@ -128,11 +145,19 @@ test("synonym expansion (opt-in) broadens recall to a co-occurring-term doc", as
   const off = makeConfig({ vault, dbPath });
   await indexVault(off);
 
-  const baseline = await search(off, { query: "alpha", limit: 10 });
+  const baseline = await search(off, {
+    query: "alpha",
+    limit: 10,
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(baseline.results.map((r) => r.path)).not.toContain("Notes/d3.md");
 
   const on = makeConfig({ vault, dbPath, synonymEnabled: true });
-  const expanded = await search(on, { query: "alpha", limit: 10 });
+  const expanded = await search(on, {
+    query: "alpha",
+    limit: 10,
+    backgroundBuild: hostReindexStartInput(),
+  });
   // "beta" co-occurs in d1+d2, so expansion pulls in d3 via the OR.
   expect(expanded.results.map((r) => r.path)).toContain("Notes/d3.md");
 });
@@ -141,7 +166,11 @@ test("synonym expansion is suppressed for an exact-intent (quoted) query", async
   await seedExpansion();
   const on = makeConfig({ vault, dbPath, synonymEnabled: true });
   await indexVault(on);
-  const res = await search(on, { query: '"alpha"', limit: 10 });
+  const res = await search(on, {
+    query: '"alpha"',
+    limit: 10,
+    backgroundBuild: hostReindexStartInput(),
+  });
   // Quoted -> exact intent -> no expansion -> d3 (no "alpha") stays out.
   expect(res.results.map((r) => r.path)).not.toContain("Notes/d3.md");
 });
@@ -150,7 +179,11 @@ test("search returns keyword-only results when semantic is disabled", async () =
   const cfg = await seedKeyword();
   await indexVault(cfg);
 
-  const out = await search(cfg, { query: "fox", limit: 5 });
+  const out = await search(cfg, {
+    query: "fox",
+    limit: 5,
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(out.results.length).toBe(1);
   expect(out.results[0]?.path).toBe("Notes/foo.md");
   expect(out.results[0]?.searchType).toBe("keyword");
@@ -167,7 +200,11 @@ test("search warns when keyword retrieval rebuilds a desynced FTS table", async 
     db.close();
   }
 
-  const out = await search(cfg, { query: "fox", limit: 5 });
+  const out = await search(cfg, {
+    query: "fox",
+    limit: 5,
+    backgroundBuild: hostReindexStartInput(),
+  });
 
   expect(out.results.map((r) => r.path)).toContain("Notes/foo.md");
   expect(out.warnings.some((w) => w.includes("rebuilt FTS"))).toBe(true);
@@ -184,6 +221,7 @@ test("search accepts structured lexical lanes with safe exclusions", async () =>
     query: "release notes",
     structuredQuery,
     limit: 10,
+    backgroundBuild: hostReindexStartInput(),
   });
 
   expect(out.results.map((r) => r.path)).toContain("Notes/final.md");
@@ -206,6 +244,7 @@ test("search backfills structured lexical exclusions before applying limit", asy
     limit: 2,
     mmrLambda: 1,
     maxHops: 0,
+    backgroundBuild: hostReindexStartInput(),
   });
 
   expect(out.results.map((r) => r.path).toSorted()).toEqual([
@@ -219,7 +258,12 @@ test("search degrades semantic structured lanes when semantic search is disabled
   await indexVault(cfg);
   const structuredQuery = parseStructuredRecallQueryDocument("vec: fuzzy fox memory");
 
-  const out = await search(cfg, { query: "fox", structuredQuery, limit: 5 });
+  const out = await search(cfg, {
+    query: "fox",
+    structuredQuery,
+    limit: 5,
+    backgroundBuild: hostReindexStartInput(),
+  });
 
   expect(out.results.map((r) => r.path)).toContain("Notes/foo.md");
   expect(
@@ -245,6 +289,7 @@ test("search can return an evidence pack and downrank terminal-state support", a
     structuredQuery,
     limit: 5,
     evidencePack: true,
+    backgroundBuild: hostReindexStartInput(),
   });
 
   expect(out.results[0]?.path).toBe("Notes/active.md");
@@ -256,7 +301,11 @@ test("search can return an evidence pack and downrank terminal-state support", a
 test("search returns empty (no error) when no results match", async () => {
   const cfg = await seedKeyword();
   await indexVault(cfg);
-  const out = await search(cfg, { query: "nonexistentterm", limit: 5 });
+  const out = await search(cfg, {
+    query: "nonexistentterm",
+    limit: 5,
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(out.results).toEqual([]);
   expect(out.total).toBe(0);
 });
@@ -264,7 +313,11 @@ test("search returns empty (no error) when no results match", async () => {
 test("search supports a query in letters outside the Latin script against content in the same letters", async () => {
   const cfg = await seedKeyword();
   await indexVault(cfg);
-  const out = await search(cfg, { query: SPACED_QUERY, limit: 5 });
+  const out = await search(cfg, {
+    query: SPACED_QUERY,
+    limit: 5,
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(out.results.length).toBe(1);
   expect(out.results[0]?.path).toBe("Notes/spaced.md");
 });
@@ -281,7 +334,11 @@ test("search supports unspaced query segments of ideographs without polluting re
   const cfg = makeConfig({ vault, dbPath });
   await indexVault(cfg);
 
-  const out = await search(cfg, { query: `${c}${d}`, limit: 5 });
+  const out = await search(cfg, {
+    query: `${c}${d}`,
+    limit: 5,
+    backgroundBuild: hostReindexStartInput(),
+  });
 
   expect(out.results.map((r) => r.path)).toContain("Notes/ideographs.md");
   const hit = out.results.find((r) => r.path === "Notes/ideographs.md");
@@ -292,12 +349,17 @@ test("search supports unspaced query segments of ideographs without polluting re
 test("path_prefix filter scopes results", async () => {
   const cfg = await seedKeyword();
   await indexVault(cfg);
-  const all = await search(cfg, { query: "quick", limit: 5 });
+  const all = await search(cfg, {
+    query: "quick",
+    limit: 5,
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(all.results.length).toBe(1);
   const scoped = await search(cfg, {
     query: "quick",
     limit: 5,
     pathPrefix: "Other/",
+    backgroundBuild: hostReindexStartInput(),
   });
   expect(scoped.results.length).toBe(0);
 });
@@ -307,7 +369,11 @@ test("path_prefix escaping is rejected with INVALID_INPUT", async () => {
   await indexVault(cfg);
   let err: SearchError | null = null;
   try {
-    await search(cfg, { query: "x", pathPrefix: "../etc/" });
+    await search(cfg, {
+      query: "x",
+      pathPrefix: "../etc/",
+      backgroundBuild: hostReindexStartInput(),
+    });
   } catch (e) {
     err = e as SearchError;
   }
@@ -319,7 +385,7 @@ test("empty query throws INVALID_INPUT", async () => {
   await indexVault(cfg);
   let err: SearchError | null = null;
   try {
-    await search(cfg, { query: "   " });
+    await search(cfg, { query: "   ", backgroundBuild: hostReindexStartInput() });
   } catch (e) {
     err = e as SearchError;
   }
@@ -332,7 +398,7 @@ test("missing index self-heals: search builds it on first use", async () => {
   // index`. (Dedicated coverage in self-heal.test.ts.)
   const cfg = await seedKeyword();
   // skip indexVault — the search must build the index itself
-  const out = await search(cfg, { query: "fox" });
+  const out = await search(cfg, { query: "fox", backgroundBuild: hostReindexStartInput() });
   expect(out.results.length).toBeGreaterThan(0);
 });
 
@@ -343,7 +409,12 @@ test("hybrid search combines keyword and semantic when both contribute", async (
   const cfg = semanticConfig();
   await indexVault(cfg, { embeddings: true });
 
-  const out = await search(cfg, { query: "alpha", limit: 5, semantic: true });
+  const out = await search(cfg, {
+    query: "alpha",
+    limit: 5,
+    semantic: true,
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(out.results.length).toBeGreaterThan(0);
   // The keyword hit should be in the top result; searchType may be hybrid.
   const first = out.results[0]!;
@@ -375,7 +446,12 @@ test("explicit --semantic without vec extension throws (configured-down case)", 
   // so emulate by stubbing config.semantic.enabled=true but no embeddings
   // recorded. The store loads vec OK but counts.embeddings===0, which is
   // the data-state warning case (warn + skip even when explicit).
-  const out = await search(cfg, { query: "fox", limit: 5, semantic: true });
+  const out = await search(cfg, {
+    query: "fox",
+    limit: 5,
+    semantic: true,
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(out.warnings.some((w) => w.includes("no compatible embeddings"))).toBe(true);
 });
 
@@ -383,7 +459,11 @@ test("implicit semantic + no embeddings → keyword-only + warning, no throw", a
   await seedKeyword();
   const cfg = semanticConfig();
   await indexVault(cfg); // no --embeddings
-  const out = await search(cfg, { query: "fox", limit: 5 });
+  const out = await search(cfg, {
+    query: "fox",
+    limit: 5,
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(out.warnings.some((w) => w.includes("no compatible embeddings"))).toBe(true);
   expect(out.results.length).toBeGreaterThan(0);
 });
@@ -394,7 +474,11 @@ test("limit truncates results", async () => {
   }
   const cfg = makeConfig({ vault, dbPath });
   await indexVault(cfg);
-  const out = await search(cfg, { query: "repeated", limit: 5 });
+  const out = await search(cfg, {
+    query: "repeated",
+    limit: 5,
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(out.results.length).toBe(5);
 });
 
@@ -403,11 +487,16 @@ test("matchMode any widens the keyword lane; the default all stays exact (t_c532
   writeMd(vault, "Notes/one.md", "# One\n\nA lone chimera wanders here.");
   const cfg = makeConfig({ vault, dbPath });
   await indexVault(cfg);
-  const strict = await search(cfg, { query: "chimera basilisk", limit: 10 });
+  const strict = await search(cfg, {
+    query: "chimera basilisk",
+    limit: 10,
+    backgroundBuild: hostReindexStartInput(),
+  });
   const widened = await search(cfg, {
     query: "chimera basilisk",
     limit: 10,
     matchMode: FTS_MATCH_MODE.any,
+    backgroundBuild: hostReindexStartInput(),
   });
   expect(strict.results.some((h) => h.path.includes("one.md"))).toBe(false);
   expect(widened.results.some((h) => h.path.includes("one.md"))).toBe(true);
@@ -419,6 +508,10 @@ test("an unknown matchMode is refused, not treated as the default", async () => 
   const cfg = makeConfig({ vault, dbPath });
   await indexVault(cfg);
   expect(
-    search(cfg, { query: "chimera", matchMode: "sometimes" as unknown as FtsMatchMode }),
+    search(cfg, {
+      query: "chimera",
+      matchMode: "sometimes" as unknown as FtsMatchMode,
+      backgroundBuild: hostReindexStartInput(),
+    }),
   ).rejects.toThrow(SearchError);
 });

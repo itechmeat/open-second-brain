@@ -10,6 +10,7 @@ import { join } from "node:path";
 
 import { indexVault, search } from "../../../src/core/search/index.ts";
 import { makeConfig, createTempVault } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let tmp: ReturnType<typeof createTempVault>;
 
@@ -39,7 +40,11 @@ afterEach(() => {
 test("a doc naming the query entity ranks above an equal keyword-only doc", async () => {
   // maxHops 0 isolates the entity signal from traversal.
   const config = makeConfig({ vault: tmp.vault, dbPath: tmp.dbPath, maxHops: 0 });
-  const out = await search(config, { query: "vector Vector Store", limit: 10 });
+  const out = await search(config, {
+    query: "vector Vector Store",
+    limit: 10,
+    backgroundBuild: hostReindexStartInput(),
+  });
   const withEntity = out.results.findIndex((r) => r.path === "notes/with-entity.md");
   const plain = out.results.findIndex((r) => r.path === "notes/plain.md");
   expect(withEntity).toBeGreaterThanOrEqual(0);

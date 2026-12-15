@@ -31,6 +31,7 @@ import {
   RETRIEVAL_TRUST_GATE_MODE_KEY,
 } from "../../../src/core/search/explain-envelope.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let vault: string;
 let dbPath: string;
@@ -83,9 +84,21 @@ describe("retrieval trust gate on the search path", () => {
     let gateShadow: Awaited<ReturnType<typeof search>>;
     let gateEnforce: Awaited<ReturnType<typeof search>>;
     try {
-      gateOff = await search(off, { query: "widget calibration", limit: 5 });
-      gateShadow = await search(shadow, { query: "widget calibration", limit: 5 });
-      gateEnforce = await search(enforce, { query: "widget calibration", limit: 5 });
+      gateOff = await search(off, {
+        query: "widget calibration",
+        limit: 5,
+        backgroundBuild: hostReindexStartInput(),
+      });
+      gateShadow = await search(shadow, {
+        query: "widget calibration",
+        limit: 5,
+        backgroundBuild: hostReindexStartInput(),
+      });
+      gateEnforce = await search(enforce, {
+        query: "widget calibration",
+        limit: 5,
+        backgroundBuild: hostReindexStartInput(),
+      });
     } finally {
       dateNowSpy.mockRestore();
     }
@@ -117,7 +130,11 @@ describe("retrieval trust gate on the search path", () => {
     const cfg = withMode(makeConfig({ vault, dbPath }), "shadow");
 
     await indexVault(cfg);
-    const out = await search(cfg, { query: "widget calibration", limit: 5 });
+    const out = await search(cfg, {
+      query: "widget calibration",
+      limit: 5,
+      backgroundBuild: hostReindexStartInput(),
+    });
 
     // Nothing was excluded: the quarantined note surfaces as usual.
     expect(out.results.map((r) => r.path).toSorted()).toEqual(["clean.md", "quarantined.md"]);
@@ -155,7 +172,11 @@ describe("retrieval trust gate on the search path", () => {
     const cfg = makeConfig({ vault, dbPath, retrievalTrustGateEnabled: true });
 
     await indexVault(cfg);
-    const out = await search(cfg, { query: "widget calibration", limit: 5 });
+    const out = await search(cfg, {
+      query: "widget calibration",
+      limit: 5,
+      backgroundBuild: hostReindexStartInput(),
+    });
 
     expect(out.results.map((r) => r.path)).toEqual(["clean.md"]);
     expect(out.retrievalDecisionTrace!.excluded).toBe(1);
@@ -167,7 +188,11 @@ describe("retrieval trust gate on the search path", () => {
     const cfg = withMode(makeConfig({ vault, dbPath, retrievalTrustGateEnabled: true }), "enforce");
 
     await indexVault(cfg);
-    const out = await search(cfg, { query: "widget calibration", limit: 5 });
+    const out = await search(cfg, {
+      query: "widget calibration",
+      limit: 5,
+      backgroundBuild: hostReindexStartInput(),
+    });
 
     expect(out.results.map((r) => r.path)).toEqual(["clean.md"]);
     const trace = out.retrievalDecisionTrace!;
@@ -200,7 +225,11 @@ describe("retrieval trust gate on the search path", () => {
     const cfg = withMode(makeConfig({ vault, dbPath }), "shadow");
 
     await indexVault(cfg);
-    const out = await search(cfg, { query: "widget calibration", limit: 5 });
+    const out = await search(cfg, {
+      query: "widget calibration",
+      limit: 5,
+      backgroundBuild: hostReindexStartInput(),
+    });
 
     // Nothing excluded, both would-be refusals measured per lane.
     expect(out.results.map((r) => r.path).toSorted()).toEqual([
@@ -229,8 +258,16 @@ describe("retrieval trust gate on the search path", () => {
     const shadow = withMode(off, "shadow");
 
     await indexVault(off);
-    const gateOff = await search(off, { query: "orchard", limit: 5 });
-    const gateShadow = await search(shadow, { query: "orchard", limit: 5 });
+    const gateOff = await search(off, {
+      query: "orchard",
+      limit: 5,
+      backgroundBuild: hostReindexStartInput(),
+    });
+    const gateShadow = await search(shadow, {
+      query: "orchard",
+      limit: 5,
+      backgroundBuild: hostReindexStartInput(),
+    });
 
     expect(gateShadow.results.map(stableProjection)).toEqual(gateOff.results.map(stableProjection));
     const assessment = gateShadow.memoryTrustAssessment!;
@@ -260,7 +297,10 @@ describe("retrieval trust gate on the search path", () => {
       configPath,
     };
 
-    const out = await search(cfg, { query: "alpha [[seed]] related" });
+    const out = await search(cfg, {
+      query: "alpha [[seed]] related",
+      backgroundBuild: hostReindexStartInput(),
+    });
 
     // Shadow keeps the arm's contribution: the walked node still surfaces,
     // carrying the arm's attribution.
@@ -325,6 +365,7 @@ describe("retrieval trust gate on the search path", () => {
     const present = await search(cfg, {
       query: "alpha [[seed]] related extends",
       transportReach: TRANSPORT_REACH.remote,
+      backgroundBuild: hostReindexStartInput(),
     });
     const presentTrace = present.retrievalDecisionTrace!;
     expect(presentTrace.mode).toBe("shadow");
@@ -338,6 +379,7 @@ describe("retrieval trust gate on the search path", () => {
     const absent = await search(cfg, {
       query: "alpha [[seed]] related extends",
       transportReach: TRANSPORT_REACH.remote,
+      backgroundBuild: hostReindexStartInput(),
     });
     const absentTrace = absent.retrievalDecisionTrace!;
     expect(JSON.stringify({ refused: presentTrace.refused, refusals: presentTrace.refusals })).toBe(
@@ -377,7 +419,10 @@ describe("retrieval trust gate on the search path", () => {
       configPath,
     };
 
-    const out = await search(cfg, { query: "alpha [[seed]] related extends" });
+    const out = await search(cfg, {
+      query: "alpha [[seed]] related extends",
+      backgroundBuild: hostReindexStartInput(),
+    });
 
     // The excluding behavior is unchanged: the walked node never surfaces.
     expect(out.results.some((r) => r.path === "dirty.md")).toBe(false);
@@ -414,10 +459,12 @@ describe("retrieval trust gate on the search path", () => {
     const shadowOutcome = await search(withMode(off, "shadow"), {
       query: "widget calibration",
       limit: 5,
+      backgroundBuild: hostReindexStartInput(),
     });
     const enforceOutcome = await search(withMode(off, "enforce"), {
       query: "widget calibration",
       limit: 5,
+      backgroundBuild: hostReindexStartInput(),
     });
 
     const request = { ...EXPLAIN_OFF, explain: true };

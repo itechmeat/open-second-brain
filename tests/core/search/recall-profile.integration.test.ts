@@ -20,6 +20,7 @@ import { search } from "../../../src/core/search/search.ts";
 import { SearchError } from "../../../src/core/search/types.ts";
 import { TUNING_SCHEMA_VERSION } from "../../../src/core/search/tuning-store.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let vault: string;
 let dbPath: string;
@@ -80,7 +81,12 @@ describe("recall profiles through search()", () => {
     const config = makeConfig({ vault, dbPath, mmrLambda: 1 });
     const outcomes = await Promise.all(
       ["fast", "balanced", "thorough"].map((profile) =>
-        search(config, { query: QUERY, limit: 10, profile }),
+        search(config, {
+          query: QUERY,
+          limit: 10,
+          profile,
+          backgroundBuild: hostReindexStartInput(),
+        }),
       ),
     );
     for (const outcome of outcomes) {
@@ -91,8 +97,18 @@ describe("recall profiles through search()", () => {
   test("thorough (two-hop) reaches a note fast (one-hop) cannot", async () => {
     await seedChain();
     const config = makeConfig({ vault, dbPath, mmrLambda: 1 });
-    const fast = await search(config, { query: QUERY, limit: 10, profile: "fast" });
-    const thorough = await search(config, { query: QUERY, limit: 10, profile: "thorough" });
+    const fast = await search(config, {
+      query: QUERY,
+      limit: 10,
+      profile: "fast",
+      backgroundBuild: hostReindexStartInput(),
+    });
+    const thorough = await search(config, {
+      query: QUERY,
+      limit: 10,
+      profile: "thorough",
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(fast.results.some((r) => r.path === FAR)).toBe(false);
     expect(thorough.results.some((r) => r.path === FAR)).toBe(true);
   });
@@ -103,7 +119,12 @@ describe("recall profiles through search()", () => {
     // Self-tuning is armed and the persisted grid point is depth-1, but the
     // explicit thorough profile (depth-2) must win, so far is still reached.
     const config = makeConfig({ vault, dbPath, mmrLambda: 1, selfTuningEnabled: true });
-    const outcome = await search(config, { query: QUERY, limit: 10, profile: "thorough" });
+    const outcome = await search(config, {
+      query: QUERY,
+      limit: 10,
+      profile: "thorough",
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(outcome.results.some((r) => r.path === FAR)).toBe(true);
   });
 
@@ -112,15 +133,24 @@ describe("recall profiles through search()", () => {
     // Default maxHops in the fixture is 1, so the two-hop far note is out of
     // reach when no profile widens traversal - the unchanged baseline.
     const config = makeConfig({ vault, dbPath, mmrLambda: 1 });
-    const outcome = await search(config, { query: QUERY, limit: 10 });
+    const outcome = await search(config, {
+      query: QUERY,
+      limit: 10,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(outcome.results.some((r) => r.path === FAR)).toBe(false);
   });
 
   test("an unknown profile fails loud with a typed SearchError", async () => {
     await seedChain();
     const config = makeConfig({ vault, dbPath, mmrLambda: 1 });
-    await expect(search(config, { query: QUERY, limit: 10, profile: "turbo" })).rejects.toThrow(
-      SearchError,
-    );
+    await expect(
+      search(config, {
+        query: QUERY,
+        limit: 10,
+        profile: "turbo",
+        backgroundBuild: hostReindexStartInput(),
+      }),
+    ).rejects.toThrow(SearchError);
   });
 });

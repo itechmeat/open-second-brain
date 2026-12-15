@@ -35,6 +35,7 @@ import { createEventTimeResolver } from "../../../src/core/search/pipeline/event
 import { search } from "../../../src/core/search/search.ts";
 import { SearchError } from "../../../src/core/search/types.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 /** Budget for a test that builds an index; matches the other index suites. */
 const INDEX_TEST_TIMEOUT_MS = 30_000;
@@ -124,6 +125,7 @@ test(
         since: "2026-01-01",
         until: "2026-12-31",
         limit: 5,
+        backgroundBuild: hostReindexStartInput(),
       }),
     ).rejects.toThrow(SearchError);
   },
@@ -145,6 +147,7 @@ test(
       since: "2026-01-01",
       until: "2026-12-31",
       limit: 5,
+      backgroundBuild: hostReindexStartInput(),
     });
 
     // Both notes were WRITTEN inside the window and neither declares a
@@ -171,6 +174,7 @@ test(
       since: "2026-01-01",
       until: "2026-12-31",
       limit: 5,
+      backgroundBuild: hostReindexStartInput(),
     });
 
     // The body rung IS event time - that is the whole scope of this
@@ -214,6 +218,7 @@ test(
       since: "2026-01-01",
       until: "2026-12-31",
       limit: 5,
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(outcome.results.map((r) => r.path)).not.toContain("notes/validity.md");
   },

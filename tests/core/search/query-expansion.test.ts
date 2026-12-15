@@ -19,6 +19,7 @@ import { search } from "../../../src/core/search/search.ts";
 import { upsertEntity } from "../../../src/core/brain/entities/registry.ts";
 import { makeConfig } from "../../helpers/search-fixtures.ts";
 import type { ResolvedSearchConfig } from "../../../src/core/search/types.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 const NOW = new Date("2026-06-05T10:00:00Z");
 
@@ -95,7 +96,11 @@ describe("search --expand", () => {
     writeFileSync(join(vault, "other.md"), "# Other\n\nNothing relevant here at all.\n");
     await indexVault(config);
 
-    const expanded = await search(config, { query: "canary rollout", expand: true });
+    const expanded = await search(config, {
+      query: "canary rollout",
+      expand: true,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(expanded.results.some((r) => r.path === "canary.md")).toBe(true);
     expect(
       expanded.results
@@ -117,6 +122,7 @@ describe("search --expand", () => {
         vec: [],
         hyde: [],
       },
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(outcome.results.some((r) => r.path === "zebra.md")).toBe(true);
     expect(outcome.results.some((r) => r.path === "canary.md")).toBe(false);

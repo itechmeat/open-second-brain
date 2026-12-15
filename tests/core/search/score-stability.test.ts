@@ -37,6 +37,7 @@ import { search } from "../../../src/core/search/search.ts";
 import { parseRecallBenchmarkDataset } from "../../../src/core/search/benchmark.ts";
 import { makeConfig } from "../../helpers/search-fixtures.ts";
 import type { ResolvedSearchConfig } from "../../../src/core/search/types.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 const FIXTURE = join(import.meta.dir, "..", "..", "fixtures", "recall-benchmark");
 
@@ -199,7 +200,11 @@ describe("the ranked window over the committed corpus", () => {
     const actual: Record<string, Array<readonly [string, number]>> = {};
     for (const query of dataset.queries) {
       // eslint-disable-next-line no-await-in-loop -- one indexed corpus, sequential by design
-      const outcome = await search(config, { query: query.query, limit: WINDOW });
+      const outcome = await search(config, {
+        query: query.query,
+        limit: WINDOW,
+        backgroundBuild: hostReindexStartInput(),
+      });
       actual[query.id] = outcome.results.map(
         (r) => [r.path, Number(r.score.toFixed(SCORE_PRECISION))] as const,
       );

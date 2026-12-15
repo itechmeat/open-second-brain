@@ -29,6 +29,7 @@ import { withIndexStale } from "../../../src/core/search/pipeline/outcome.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let vault: string;
 let dbPath: string;
@@ -96,14 +97,22 @@ function staleCodes(outcome: Awaited<ReturnType<typeof search>>) {
 
 test("a stale index starts one background run and still answers", async () => {
   setIndexAge(300);
-  const outcome = await search(config(60), { query: "heron", freshenSpawn: spawn });
+  const outcome = await search(config(60), {
+    query: "heron",
+    freshenSpawn: spawn,
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(outcome.results.length).toBeGreaterThan(0);
   expect(calls).toHaveLength(1);
   expect(calls[0]!.join(" ")).toContain("search index --vault");
 });
 
 test("a fresh index starts nothing", async () => {
-  await search(config(60), { query: "heron", freshenSpawn: spawn });
+  await search(config(60), {
+    query: "heron",
+    freshenSpawn: spawn,
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(calls).toHaveLength(0);
 });
 
@@ -115,7 +124,11 @@ test("a read-only open never starts a run", async () => {
 
 test("an index older than ten minutes is named on the trail with its age", async () => {
   setIndexAge(11 * 60);
-  const outcome = await search(config(60), { query: "heron", freshenSpawn: spawn });
+  const outcome = await search(config(60), {
+    query: "heron",
+    freshenSpawn: spawn,
+    backgroundBuild: hostReindexStartInput(),
+  });
   const stale = staleCodes(outcome);
   expect(stale).toHaveLength(1);
   expect(stale[0]!.detail?.["ageSeconds"]).toBeGreaterThanOrEqual(660);
@@ -123,12 +136,24 @@ test("an index older than ten minutes is named on the trail with its age", async
 
 test("a lag of a couple of minutes is not reported", async () => {
   setIndexAge(120);
-  expect(staleCodes(await search(config(60), { query: "heron", freshenSpawn: spawn }))).toEqual([]);
+  expect(
+    staleCodes(
+      await search(config(60), {
+        query: "heron",
+        freshenSpawn: spawn,
+        backgroundBuild: hostReindexStartInput(),
+      }),
+    ),
+  ).toEqual([]);
 });
 
 test("with freshening off a stale index is still reported but nothing starts", async () => {
   setIndexAge(11 * 60);
-  const outcome = await search(config(0), { query: "heron", freshenSpawn: spawn });
+  const outcome = await search(config(0), {
+    query: "heron",
+    freshenSpawn: spawn,
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(staleCodes(outcome)).toHaveLength(1);
   expect(calls).toHaveLength(0);
 });
@@ -157,7 +182,11 @@ function markCachedRows(total: number): void {
 
 test("with freshening off a stale-index answer is cached without its stale code", async () => {
   setIndexAge(11 * 60);
-  const outcome = await search(config(0, true), { query: "heron", freshenSpawn: spawn });
+  const outcome = await search(config(0, true), {
+    query: "heron",
+    freshenSpawn: spawn,
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(staleCodes(outcome)).toHaveLength(1);
   const rows = cachedPayloads();
   expect(rows).toHaveLength(1);
@@ -165,10 +194,18 @@ test("with freshening off a stale-index answer is cached without its stale code"
 });
 
 test("a cache hit over an index that has since gone stale names it", async () => {
-  await search(config(0, true), { query: "heron", freshenSpawn: spawn });
+  await search(config(0, true), {
+    query: "heron",
+    freshenSpawn: spawn,
+    backgroundBuild: hostReindexStartInput(),
+  });
   markCachedRows(4242);
   setIndexAge(11 * 60);
-  const outcome = await search(config(0, true), { query: "heron", freshenSpawn: spawn });
+  const outcome = await search(config(0, true), {
+    query: "heron",
+    freshenSpawn: spawn,
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(outcome.total).toBe(4242);
   expect(staleCodes(outcome)).toHaveLength(1);
   expect(outcome.retrievalTrail?.retrieved).toBe(outcome.results.length);
@@ -176,10 +213,18 @@ test("a cache hit over an index that has since gone stale names it", async () =>
 
 test("a cache hit over a fresh index carries no stale code", async () => {
   setIndexAge(11 * 60);
-  await search(config(0, true), { query: "heron", freshenSpawn: spawn });
+  await search(config(0, true), {
+    query: "heron",
+    freshenSpawn: spawn,
+    backgroundBuild: hostReindexStartInput(),
+  });
   markCachedRows(4242);
   setIndexAge(0);
-  const outcome = await search(config(0, true), { query: "heron", freshenSpawn: spawn });
+  const outcome = await search(config(0, true), {
+    query: "heron",
+    freshenSpawn: spawn,
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(outcome.total).toBe(4242);
   expect(staleCodes(outcome)).toEqual([]);
   expect(outcome.retrievalTrail).toBeUndefined();
@@ -188,7 +233,11 @@ test("a cache hit over a fresh index carries no stale code", async () => {
 test("a stale index names the measured behind count beside its age", async () => {
   writeMd(vault, "notes/kestrel.md", "# Kestrel\n\nThe kestrel hovers over the verge.\n");
   setIndexAge(11 * 60);
-  const outcome = await search(config(0), { query: "heron", freshenSpawn: spawn });
+  const outcome = await search(config(0), {
+    query: "heron",
+    freshenSpawn: spawn,
+    backgroundBuild: hostReindexStartInput(),
+  });
   const stale = staleCodes(outcome);
   expect(stale).toHaveLength(1);
   expect(stale[0]!.detail?.["behindCount"]).toBe(1);
@@ -198,7 +247,11 @@ test("a stale index names the measured behind count beside its age", async () =>
 test("a fresh index emits no stale code and performs no walk", async () => {
   writeMd(vault, "notes/kestrel.md", "# Kestrel\n\nThe kestrel hovers over the verge.\n");
   const before = walks;
-  const outcome = await search(config(0), { query: "heron", freshenSpawn: spawn });
+  const outcome = await search(config(0), {
+    query: "heron",
+    freshenSpawn: spawn,
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(staleCodes(outcome)).toEqual([]);
   expect(walks).toBe(before);
 });
@@ -206,7 +259,11 @@ test("a fresh index emits no stale code and performs no walk", async () => {
 test("a stale search performs exactly one walk", async () => {
   setIndexAge(11 * 60);
   const before = walks;
-  await search(config(0), { query: "heron", freshenSpawn: spawn });
+  await search(config(0), {
+    query: "heron",
+    freshenSpawn: spawn,
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(walks).toBe(before + 1);
 });
 
@@ -218,8 +275,16 @@ test("repeated stale searches inside the behind-count memo window walk once", as
   // reused, so the second stale search walks nothing.
   setIndexAge(11 * 60);
   const before = walks;
-  await search(config(0), { query: "heron", freshenSpawn: spawn });
-  await search(config(0), { query: "heron", freshenSpawn: spawn });
+  await search(config(0), {
+    query: "heron",
+    freshenSpawn: spawn,
+    backgroundBuild: hostReindexStartInput(),
+  });
+  await search(config(0), {
+    query: "heron",
+    freshenSpawn: spawn,
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(walks).toBe(before + 1);
 });
 
@@ -266,7 +331,11 @@ test("an in-process note write invalidates the served behind count inside the wi
   const before = walks;
   const cfg = config(0);
   // Prime the memo: the first stale search measures 0 behind, one walk.
-  const primed = await search(cfg, { query: "heron", freshenSpawn: spawn });
+  const primed = await search(cfg, {
+    query: "heron",
+    freshenSpawn: spawn,
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(staleCodes(primed)[0]!.detail?.["behindCount"]).toBe(0);
   expect(walks).toBe(before + 1);
   // Three notes land through the in-process write seam - the same
@@ -298,7 +367,11 @@ test("an in-process note write invalidates the served behind count inside the wi
   // measures at this instant - the pin is that the served count EQUALS
   // that fresh measurement and is not the memoized 0, which only the
   // invalidation can produce.
-  const served = await search(cfg, { query: "heron", freshenSpawn: spawn });
+  const served = await search(cfg, {
+    query: "heron",
+    freshenSpawn: spawn,
+    backgroundBuild: hostReindexStartInput(),
+  });
   const live = await indexBehindCount(cfg);
   expect(live).not.toBeNull();
   expect(live!.behind).toBeGreaterThanOrEqual(3);
@@ -325,7 +398,11 @@ test("a failed behind-count measurement is not memoized", async () => {
 test("a failed measurement leaves the age alone on the stale note", async () => {
   failWalk = true;
   setIndexAge(11 * 60);
-  const outcome = await search(config(0), { query: "heron", freshenSpawn: spawn });
+  const outcome = await search(config(0), {
+    query: "heron",
+    freshenSpawn: spawn,
+    backgroundBuild: hostReindexStartInput(),
+  });
   const stale = staleCodes(outcome);
   expect(stale).toHaveLength(1);
   expect(Object.keys(stale[0]!.detail ?? {})).toEqual(["ageSeconds"]);

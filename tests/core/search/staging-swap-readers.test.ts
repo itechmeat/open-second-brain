@@ -31,6 +31,7 @@ import {
   type StoreIndexFixture,
 } from "./fixtures/brain-store-index.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -121,6 +122,7 @@ async function finished(build: PausedBuild): Promise<string> {
     query: "estuary",
     limit: 50,
     transportReach: TRANSPORT_REACH.local,
+    backgroundBuild: hostReindexStartInput(),
   });
   expect(after.results.length).toBe(NOTES);
   return stderr;
@@ -149,6 +151,7 @@ test("the swap waits for a search that holds the staging file, then renames it",
       query: "estuary",
       limit: 50,
       transportReach: TRANSPORT_REACH.local,
+      backgroundBuild: hostReindexStartInput(),
     });
     await Bun.sleep(100);
     await closeServedStore(held);

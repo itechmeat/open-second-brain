@@ -28,6 +28,7 @@ import {
 import { createTempVault, writeMd } from "../../helpers/search-fixtures.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 const KEY_VAR = "O2B_TEST_DECISION_ADAPTERS_KEY";
 
@@ -85,7 +86,11 @@ function resolve(entries: Record<string, string>): ResolvedSearchConfig {
 const RERANK = { search_rerank_enabled: "true", search_rerank_kind: "decision-model" };
 
 async function outcome(cfg: ResolvedSearchConfig): Promise<string> {
-  const out = await search(cfg, { query: "fox", limit: 10 });
+  const out = await search(cfg, {
+    query: "fox",
+    limit: 10,
+    backgroundBuild: hostReindexStartInput(),
+  });
   return JSON.stringify({ results: out.results, warnings: out.warnings });
 }
 
@@ -201,7 +206,11 @@ describe("vercel-evaluate adapter", () => {
     const cfg = resolve(vercel("rerank:enforce"));
     await indexVault(cfg);
     server.setReply((req) => ({ json: evaluateReply(req) }));
-    const out = await search(cfg, { query: "fox", limit: 10 });
+    const out = await search(cfg, {
+      query: "fox",
+      limit: 10,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(server.requests[0]!.path).toBe("/v1/evaluate");
     const types = Object.values(
       server.requests[0]!.body["questions"] as Record<string, { type: string }>,

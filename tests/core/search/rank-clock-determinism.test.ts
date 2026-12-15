@@ -52,6 +52,7 @@ import type { KeywordHit } from "../../../src/core/search/store.ts";
 import type { RetrievalDegradationSink } from "../../../src/core/search/retrieval-trail.ts";
 import type { BrainSearchResult } from "../../../src/core/search/types.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 /**
  * The only module that may read the wall clock on the `search()` path.
@@ -117,8 +118,16 @@ test("two live searches over a scored tie return the same rows in the same order
   const config = makeConfig({ vault: tmp.vault, dbPath: tmp.dbPath, cacheEnabled: false });
   await indexVault(config, {});
 
-  const first = await search(config, { query: "rollback strategy migration", limit: 10 });
-  const second = await search(config, { query: "rollback strategy migration", limit: 10 });
+  const first = await search(config, {
+    query: "rollback strategy migration",
+    limit: 10,
+    backgroundBuild: hostReindexStartInput(),
+  });
+  const second = await search(config, {
+    query: "rollback strategy migration",
+    limit: 10,
+    backgroundBuild: hostReindexStartInput(),
+  });
 
   // The fixture really does tie - otherwise this test would be asserting
   // determinism over an ordering nothing could have disturbed.
@@ -159,7 +168,11 @@ test("one search() call reads the wall clock only where the request is resolved"
   };
   try {
     capturing = true;
-    await search(config, { query: "alpha beta gamma", limit: 5 });
+    await search(config, {
+      query: "alpha beta gamma",
+      limit: 5,
+      backgroundBuild: hostReindexStartInput(),
+    });
     capturing = false;
   } finally {
     Date.now = realNow;

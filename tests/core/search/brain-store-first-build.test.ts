@@ -26,6 +26,7 @@ import {
   type StoreIndexFixture,
 } from "./fixtures/brain-store-index.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -88,6 +89,7 @@ test("a search answers from what the first build has indexed so far, and says so
       query: "estuary",
       limit: 20,
       transportReach: TRANSPORT_REACH.local,
+      backgroundBuild: hostReindexStartInput(),
     });
     // Notes committed before the pause answer; nothing is an error.
     expect(outcome.results.length).toBeGreaterThan(0);
@@ -137,6 +139,7 @@ test("a search answers from what the first build has indexed so far, and says so
     query: "turnstone",
     limit: 5,
     transportReach: TRANSPORT_REACH.local,
+    backgroundBuild: hostReindexStartInput(),
   });
   expect(after.results.length).toBe(1);
   expect(after.warnings.some((w) => w.startsWith("the search index is being built"))).toBe(false);

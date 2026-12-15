@@ -20,6 +20,7 @@ import {
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 describe("buildCompletenessReport (pure)", () => {
   const coverage = (covered: ReadonlyArray<string>, dfRare: number) =>
@@ -75,7 +76,12 @@ test("a fully covered query yields a complete verdict in the pack", async () => 
   const cfg = makeConfig({ vault, dbPath });
   await indexVault(cfg);
 
-  const out = await search(cfg, { query: "alpha pipeline", limit: 5, evidencePack: true });
+  const out = await search(cfg, {
+    query: "alpha pipeline",
+    limit: 5,
+    evidencePack: true,
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(out.evidencePack?.completeness?.verdict).toBe("complete");
 });
 
@@ -90,7 +96,12 @@ test("zero results over terms the corpus contains trips the false-absence guard"
   // AND semantics: no document holds both terms → zero results, but
   // BOTH terms exist in the corpus, so "nothing about alpha/zephyr"
   // would be a false-absence claim.
-  const out = await search(cfg, { query: "alpha zephyr", limit: 5, evidencePack: true });
+  const out = await search(cfg, {
+    query: "alpha zephyr",
+    limit: 5,
+    evidencePack: true,
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(out.results).toHaveLength(0);
   const completeness = out.evidencePack?.completeness;
   expect(completeness?.verdict).toBe("sparse");

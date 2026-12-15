@@ -23,6 +23,7 @@ import { startFakeHttp } from "../../helpers/fake-http.ts";
 import { rewindToPreV14Schema, stampSchemaVersion } from "../../helpers/schema-rewind.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
 import { sqliteVecLoadable } from "../../helpers/sqlite-vec.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 const VEC = sqliteVecLoadable();
 
@@ -97,7 +98,12 @@ test.skipIf(!VEC)(
     expect(before.vectors).toBeGreaterThan(0);
     rewindToPreV14Schema(v.dbPath);
 
-    const outcome = await search(semantic, { query: "fox", semantic: true, recordAccess: false });
+    const outcome = await search(semantic, {
+      query: "fox",
+      semantic: true,
+      recordAccess: false,
+      backgroundBuild: hostReindexStartInput(),
+    });
 
     expect(outcome.results.some((r) => r.searchType === "hybrid")).toBe(true);
     expect(await embeddingIdentity()).toEqual({ ...before, schema: String(LATEST_SCHEMA_VERSION) });
@@ -116,8 +122,17 @@ test.skipIf(!VEC)(
     rewindToPreV14Schema(v.dbPath);
 
     const outcomes = await Promise.all([
-      search(semantic, { query: "fox", semantic: true, recordAccess: false }),
-      search(keywordOnly, { query: "fox", recordAccess: false }),
+      search(semantic, {
+        query: "fox",
+        semantic: true,
+        recordAccess: false,
+        backgroundBuild: hostReindexStartInput(),
+      }),
+      search(keywordOnly, {
+        query: "fox",
+        recordAccess: false,
+        backgroundBuild: hostReindexStartInput(),
+      }),
     ]);
 
     for (const outcome of outcomes) expect(outcome.results.length).toBeGreaterThan(0);
@@ -133,14 +148,23 @@ test.skipIf(!VEC)(
     const before = await embeddingIdentity();
     rewindToPreV14Schema(v.dbPath);
 
-    const repaired = await search(keywordOnly, { query: "fox", recordAccess: false });
+    const repaired = await search(keywordOnly, {
+      query: "fox",
+      recordAccess: false,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(repaired.results.length).toBeGreaterThan(0);
     expect(await embeddingIdentity()).toEqual({ ...before, schema: String(LATEST_SCHEMA_VERSION) });
 
     // The semantic writer that comes next finds its vectors compatible.
     await indexVault(semantic, { embeddings: true });
     expect((await embeddingIdentity()).vectors).toBe(before.vectors);
-    const outcome = await search(semantic, { query: "fox", semantic: true, recordAccess: false });
+    const outcome = await search(semantic, {
+      query: "fox",
+      semantic: true,
+      recordAccess: false,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(outcome.results.some((r) => r.searchType === "hybrid")).toBe(true);
   },
 );
@@ -153,7 +177,11 @@ test.skipIf(!VEC)(
     stampSchemaVersion(v.dbPath, LATEST_SCHEMA_VERSION + 1);
 
     const { result: outcome, lines } = await captureStderr(() =>
-      search(keywordOnly, { query: "fox", recordAccess: false }),
+      search(keywordOnly, {
+        query: "fox",
+        recordAccess: false,
+        backgroundBuild: hostReindexStartInput(),
+      }),
     );
 
     expect(outcome.results.length).toBeGreaterThan(0);
@@ -187,14 +215,24 @@ test.skipIf(!VEC)(
     expect(vectors).toBeGreaterThan(0);
 
     stampSchemaVersion(v.dbPath, LATEST_SCHEMA_VERSION + 1);
-    await captureStderr(() => search(keywordOnly, { query: "fox", recordAccess: false }));
+    await captureStderr(() =>
+      search(keywordOnly, {
+        query: "fox",
+        recordAccess: false,
+        backgroundBuild: hostReindexStartInput(),
+      }),
+    );
     expect(countStoredEmbeddings(`${v.dbPath}.bak`)).toBe(vectors);
 
     // A second rebuild over the vector-less live index must not replace
     // the only copy of the vectors the first rebuild's notice points at.
     stampSchemaVersion(v.dbPath, LATEST_SCHEMA_VERSION + 1);
     const { result } = await captureStderr(() =>
-      search(keywordOnly, { query: "fox", recordAccess: false }),
+      search(keywordOnly, {
+        query: "fox",
+        recordAccess: false,
+        backgroundBuild: hostReindexStartInput(),
+      }),
     );
     expect(result.results.length).toBeGreaterThan(0);
     expect(countStoredEmbeddings(`${v.dbPath}.bak`)).toBe(vectors);
@@ -208,7 +246,11 @@ test("an index stamped current but missing a table is still rebuilt", async () =
   db.exec("DROP TABLE document_attributes");
   db.close();
 
-  const outcome = await search(keywordOnly, { query: "fox", recordAccess: false });
+  const outcome = await search(keywordOnly, {
+    query: "fox",
+    recordAccess: false,
+    backgroundBuild: hostReindexStartInput(),
+  });
 
   expect(outcome.results.length).toBeGreaterThan(0);
   // The condemned index held no vectors the rebuild lacks, so a verified

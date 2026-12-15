@@ -42,6 +42,7 @@ import {
   REMOTE_DEVICE,
   type StoreIndexFixture,
 } from "./fixtures/brain-store-index.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let fx: StoreIndexFixture;
 let savedInterval: string | undefined;
@@ -108,6 +109,7 @@ async function found(config: ResolvedSearchConfig, query: string): Promise<strin
     query,
     limit: 20,
     transportReach: TRANSPORT_REACH.local,
+    backgroundBuild: hostReindexStartInput(),
   });
   return outcome.results.map((r) => r.path);
 }
@@ -636,6 +638,7 @@ test("an evidence pack never names a record the store hides, before any catch-up
       limit: 1,
       evidencePack: true,
       transportReach: TRANSPORT_REACH.local,
+      backgroundBuild: hostReindexStartInput(),
     });
     return [
       ...outcome.results.map((r) => r.path),
@@ -688,6 +691,7 @@ for (const mode of CACHED_MODES) {
           limit: 5,
           transportReach: TRANSPORT_REACH.local,
           ...mode.options,
+          backgroundBuild: hostReindexStartInput(),
         }),
       );
     expect(await answer()).toContain(path);

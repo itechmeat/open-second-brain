@@ -20,6 +20,7 @@ import { statSync } from "node:fs";
 
 import { expandHit, indexVault, search, SearchError } from "../../../src/core/search/index.ts";
 import { makeConfig, createTempVault, writeMd } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let tmp: ReturnType<typeof createTempVault>;
 
@@ -58,6 +59,7 @@ test("layer 1: disclosure 'cards' returns compact cards, never full content", as
     query: "migration rollback strategy",
     limit: 10,
     disclosure: "cards",
+    backgroundBuild: hostReindexStartInput(),
   });
 
   expect(out.cards).toBeDefined();
@@ -80,7 +82,11 @@ test("layer 1: disclosure 'cards' returns compact cards, never full content", as
 
   // The big note's card snippet is strictly shorter than its full chunk
   // content — token economy is the whole point of the cards lane.
-  const full = await search(config(), { query: "migration rollback strategy", limit: 10 });
+  const full = await search(config(), {
+    query: "migration rollback strategy",
+    limit: 10,
+    backgroundBuild: hostReindexStartInput(),
+  });
   const bigResult = full.results.find((r) => r.path === "notes/migration.md");
   const bigCard = out.cards!.find((c) => c.path === "notes/migration.md");
   expect(bigResult).toBeDefined();
@@ -93,6 +99,7 @@ test("layer 2 + 3: expandHit returns the fuller note and the paginated raw trans
     query: "migration rollback strategy",
     limit: 10,
     disclosure: "cards",
+    backgroundBuild: hostReindexStartInput(),
   });
   const card = out.cards!.find((c) => c.path === "notes/migration.md");
   expect(card).toBeDefined();
@@ -128,11 +135,16 @@ test("expandHit on an unknown chunk fails with INVALID_INPUT", async () => {
 });
 
 test("bit-identity: default (no disclosure) output is unchanged full-content search", async () => {
-  const implicitFull = await search(config(), { query: "migration rollback strategy", limit: 10 });
+  const implicitFull = await search(config(), {
+    query: "migration rollback strategy",
+    limit: 10,
+    backgroundBuild: hostReindexStartInput(),
+  });
   const explicitFull = await search(config(), {
     query: "migration rollback strategy",
     limit: 10,
     disclosure: "full",
+    backgroundBuild: hostReindexStartInput(),
   });
 
   // No cards lane on the default path, and the result rows carry full content.
@@ -164,6 +176,7 @@ test("expand reuses the existing store read — no index rebuild, no new index f
     query: "migration rollback strategy",
     limit: 10,
     disclosure: "cards",
+    backgroundBuild: hostReindexStartInput(),
   });
   const card = out.cards![0]!;
 

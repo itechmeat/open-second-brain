@@ -29,6 +29,7 @@ import {
 } from "../../helpers/fake-http.ts";
 import { FAKE_PROVIDER_KEY } from "../../helpers/fake-credentials.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let vault: string;
 let dbPath: string;
@@ -90,7 +91,11 @@ function rerankEnabled() {
 test("disabled (default) is byte-identical to the pre-feature baseline", async () => {
   const cfg = makeConfig({ vault, dbPath });
   await indexVault(cfg);
-  const base = await search(cfg, { query: "fox", limit: 10 });
+  const base = await search(cfg, {
+    query: "fox",
+    limit: 10,
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(server.callCount()).toBe(0); // zero HTTP cost when disabled
   expect(base.results.length).toBeGreaterThanOrEqual(3);
   // The heuristic ranker puts the dense "strong" hit first.
@@ -102,7 +107,11 @@ test("enabled: the cross-encoder's top-scored doc lands first", async () => {
   await indexVault(cfg);
   // Promote the "cats" note (weak.md) that the heuristic ranker placed low.
   server.setHandler(winnerHandler("cats"));
-  const out = await search(cfg, { query: "fox", limit: 10 });
+  const out = await search(cfg, {
+    query: "fox",
+    limit: 10,
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(out.results[0]!.path).toBe("weak.md");
   expect(out.results[0]!.reasons.some((r) => r.startsWith("cross_encoder: "))).toBe(true);
 });
@@ -110,15 +119,25 @@ test("enabled: the cross-encoder's top-scored doc lands first", async () => {
 test("enabled + unconfigured endpoint fails closed", async () => {
   const cfg = makeConfig({ vault, dbPath, rerank: { enabled: true } });
   await indexVault(cfg);
-  await expect(search(cfg, { query: "fox", limit: 10 })).rejects.toBeInstanceOf(SearchError);
+  await expect(
+    search(cfg, { query: "fox", limit: 10, backgroundBuild: hostReindexStartInput() }),
+  ).rejects.toBeInstanceOf(SearchError);
 });
 
 test("enabled + endpoint error degrades to heuristic order with a warning", async () => {
   const cfg = makeConfig({ vault, dbPath, rerank: rerankEnabled() });
   await indexVault(cfg);
   server.setHandler(unavailable);
-  const base = await search(makeConfig({ vault, dbPath }), { query: "fox", limit: 10 });
-  const out = await search(cfg, { query: "fox", limit: 10 });
+  const base = await search(makeConfig({ vault, dbPath }), {
+    query: "fox",
+    limit: 10,
+    backgroundBuild: hostReindexStartInput(),
+  });
+  const out = await search(cfg, {
+    query: "fox",
+    limit: 10,
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(out.results.map((r) => r.path)).toEqual(base.results.map((r) => r.path));
   expect(out.warnings.some((w) => w.startsWith("rerank_degraded:"))).toBe(true);
 });
@@ -128,13 +147,21 @@ test("enabled + endpoint error degrades to heuristic order with a warning", asyn
 test("a failed rerank names rerank-provider-unavailable with its category", async () => {
   const cfg = makeConfig({ vault, dbPath, rerank: rerankEnabled() });
   await indexVault(cfg);
-  const base = await search(makeConfig({ vault, dbPath }), { query: "fox", limit: 10 });
+  const base = await search(makeConfig({ vault, dbPath }), {
+    query: "fox",
+    limit: 10,
+    backgroundBuild: hostReindexStartInput(),
+  });
   // The raw (non-JSON) 503 body is the one rerank case the fixture cannot
   // express: the fixture JSON-encodes every body, and this test pins the
   // resulting warning byte-identical to v1.65.0. It stays at the fetch seam.
   globalThis.fetch = (async () =>
     new Response("upstream boom", { status: 503 })) as unknown as typeof fetch;
-  const out = await search(cfg, { query: "fox", limit: 10 });
+  const out = await search(cfg, {
+    query: "fox",
+    limit: 10,
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(out.results.map((r) => r.path)).toEqual(base.results.map((r) => r.path));
   // The human signal is byte-identical to v1.65.0.
   expect(out.warnings).toContain("rerank_degraded: rerank HTTP 503: upstream boom");
@@ -148,8 +175,12 @@ test("a failed rerank is served but never cached, so the next query retries", as
   const cfg = makeConfig({ vault, dbPath, rerank: rerankEnabled(), cacheEnabled: true });
   await indexVault(cfg);
   server.setHandler(unavailable);
-  await search(cfg, { query: "fox", limit: 10 });
-  const second = await search(cfg, { query: "fox", limit: 10 });
+  await search(cfg, { query: "fox", limit: 10, backgroundBuild: hostReindexStartInput() });
+  const second = await search(cfg, {
+    query: "fox",
+    limit: 10,
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(server.callCount()).toBe(2);
   expect(second.retrievalTrail?.degraded.map((d) => d.code)).toContain(
     RETRIEVAL_DEGRADATION.rerankProviderUnavailable,
@@ -160,8 +191,8 @@ test("a healthy rerank is cached as before", async () => {
   const cfg = makeConfig({ vault, dbPath, rerank: rerankEnabled(), cacheEnabled: true });
   await indexVault(cfg);
   server.setHandler(winnerHandler("cats"));
-  await search(cfg, { query: "fox", limit: 10 });
-  await search(cfg, { query: "fox", limit: 10 });
+  await search(cfg, { query: "fox", limit: 10, backgroundBuild: hostReindexStartInput() });
+  await search(cfg, { query: "fox", limit: 10, backgroundBuild: hostReindexStartInput() });
   expect(server.callCount()).toBe(1);
 });
 
@@ -169,9 +200,15 @@ test("a healthy rerank and a disabled rerank carry no trail", async () => {
   const enabled = makeConfig({ vault, dbPath, rerank: rerankEnabled() });
   await indexVault(enabled);
   server.setHandler(winnerHandler("cats"));
-  expect((await search(enabled, { query: "fox", limit: 10 })).retrievalTrail).toBeUndefined();
+  expect(
+    (await search(enabled, { query: "fox", limit: 10, backgroundBuild: hostReindexStartInput() }))
+      .retrievalTrail,
+  ).toBeUndefined();
   const disabled = makeConfig({ vault, dbPath });
-  expect((await search(disabled, { query: "fox", limit: 10 })).retrievalTrail).toBeUndefined();
+  expect(
+    (await search(disabled, { query: "fox", limit: 10, backgroundBuild: hostReindexStartInput() }))
+      .retrievalTrail,
+  ).toBeUndefined();
 });
 
 test("a failed local reranker records the same code, unclassified and uncached", async () => {
@@ -186,8 +223,12 @@ test("a failed local reranker records the same code, unclassified and uncached",
     Promise.reject(new Error("model failed to load")),
   );
   try {
-    await search(cfg, { query: "fox", limit: 10 });
-    const second = await search(cfg, { query: "fox", limit: 10 });
+    await search(cfg, { query: "fox", limit: 10, backgroundBuild: hostReindexStartInput() });
+    const second = await search(cfg, {
+      query: "fox",
+      limit: 10,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(failing).toHaveBeenCalledTimes(2);
     expect(second.retrievalTrail?.degraded).toContainEqual({
       code: RETRIEVAL_DEGRADATION.rerankProviderUnavailable,

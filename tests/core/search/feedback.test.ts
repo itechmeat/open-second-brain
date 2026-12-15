@@ -33,6 +33,7 @@ import { indexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
 import type { BrainSearchResult } from "../../../src/core/search/types.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let vault: string;
 let dbPath: string;
@@ -266,8 +267,16 @@ describe("search integration", () => {
     const on = makeConfig({ vault, dbPath, learnedWeightsEnabled: true });
     await indexVault(off);
 
-    const plain = await search(off, { query: "migration ledger", limit: 3 });
-    const learned = await search(on, { query: "migration ledger", limit: 3 });
+    const plain = await search(off, {
+      query: "migration ledger",
+      limit: 3,
+      backgroundBuild: hostReindexStartInput(),
+    });
+    const learned = await search(on, {
+      query: "migration ledger",
+      limit: 3,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(plain.results).toHaveLength(1);
     expect(learned.results).toHaveLength(1);
     expect(learned.results[0]!.score).toBeLessThan(plain.results[0]!.score);
@@ -279,7 +288,11 @@ describe("search integration", () => {
     writeMd(vault, "doc.md", "# Doc\n\nplain note about ledger sync");
     const on = makeConfig({ vault, dbPath, learnedWeightsEnabled: true });
     await indexVault(on);
-    const out = await search(on, { query: "ledger sync", limit: 3 });
+    const out = await search(on, {
+      query: "ledger sync",
+      limit: 3,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(out.results[0]!.reasons.some((r) => r.startsWith("learned_weights:"))).toBe(false);
   });
 });

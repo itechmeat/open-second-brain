@@ -20,6 +20,7 @@ import { indexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
 import type { BrainSearchResult, ResolvedSearchConfig } from "../../../src/core/search/types.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let vault: string;
 let dbPath: string;
@@ -58,7 +59,11 @@ test("two byte-identical passages in two files return one row naming both locati
   writeMd(vault, "archive/entanglement-copy.md", PASSAGE);
   const cfg = await indexed();
 
-  const outcome = await search(cfg, { query: "quantum entanglement", limit: 10 });
+  const outcome = await search(cfg, {
+    query: "quantum entanglement",
+    limit: 10,
+    backgroundBuild: hostReindexStartInput(),
+  });
   const hits = outcome.results.filter(
     (r) => r.path.endsWith("entanglement.md") || r.path.endsWith("entanglement-copy.md"),
   );
@@ -77,7 +82,11 @@ test("the same passage at three paths is reported as three locations on one row"
   writeMd(vault, "c/entanglement.md", PASSAGE);
   const cfg = await indexed();
 
-  const outcome = await search(cfg, { query: "quantum entanglement", limit: 10 });
+  const outcome = await search(cfg, {
+    query: "quantum entanglement",
+    limit: 10,
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(outcome.results.length).toBe(1);
   const survivor = outcome.results[0]!;
   expect([survivor.path, ...locations(survivor)].toSorted()).toEqual([
@@ -98,7 +107,11 @@ test("two distinct passages from one file still return two rows", async () => {
   writeMd(vault, "physics/notes.md", `${section("superposition")}\n${section("decoherence")}\n`);
   const cfg = await indexed();
 
-  const outcome = await search(cfg, { query: "quantum", limit: 10 });
+  const outcome = await search(cfg, {
+    query: "quantum",
+    limit: 10,
+    backgroundBuild: hostReindexStartInput(),
+  });
   const rows = outcome.results.filter((r) => r.path === "physics/notes.md");
   expect(rows.length).toBeGreaterThan(1);
   for (const r of rows) expect(r.duplicates).toBeUndefined();
@@ -110,7 +123,11 @@ test("a near-duplicate has a different hash, is not merged, and both rows surviv
   writeMd(vault, "archive/entanglement-near.md", PASSAGE.replace("particles", "photons"));
   const cfg = await indexed();
 
-  const outcome = await search(cfg, { query: "quantum entanglement", limit: 10 });
+  const outcome = await search(cfg, {
+    query: "quantum entanglement",
+    limit: 10,
+    backgroundBuild: hostReindexStartInput(),
+  });
   const paths = outcome.results.map((r) => r.path).toSorted();
   expect(paths).toEqual(["archive/entanglement-near.md", "physics/entanglement.md"]);
   for (const r of outcome.results) expect(r.duplicates).toBeUndefined();
@@ -125,7 +142,11 @@ test("two records sharing a body but not their frontmatter are two rows, not one
   writeMd(vault, "right.md", `---\ntitle: Right\nfreshness_trend: weakening\n---\n\n${PASSAGE}`);
   const cfg = await indexed();
 
-  const outcome = await search(cfg, { query: "quantum entanglement", limit: 10 });
+  const outcome = await search(cfg, {
+    query: "quantum entanglement",
+    limit: 10,
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(outcome.results.map((r) => r.path).toSorted()).toEqual(["left.md", "right.md"]);
   for (const r of outcome.results) expect(r.duplicates).toBeUndefined();
 });
@@ -135,7 +156,11 @@ test("a corpus with no duplicates carries no duplicates key on any row", async (
   writeMd(vault, "two.md", "# Beta\n\nQuantum beta notes about the second topic entirely.\n");
   const cfg = await indexed();
 
-  const outcome = await search(cfg, { query: "quantum notes", limit: 10 });
+  const outcome = await search(cfg, {
+    query: "quantum notes",
+    limit: 10,
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(outcome.results.length).toBe(2);
   for (const r of outcome.results) {
     // Absent, not present-and-empty: the key is missing from the row and
@@ -168,7 +193,13 @@ test("a limit-N request over a pool holding duplicates still returns N rows", as
   const cfg = await indexed({ mmrLambda: 1, maxHops: 0 });
 
   const outcomes = await Promise.all(
-    LIMITS_UNDER_TEST.map((limit) => search(cfg, { query: "quantum entanglement", limit })),
+    LIMITS_UNDER_TEST.map((limit) =>
+      search(cfg, {
+        query: "quantum entanglement",
+        limit,
+        backgroundBuild: hostReindexStartInput(),
+      }),
+    ),
   );
   for (const [i, outcome] of outcomes.entries()) {
     const limit = LIMITS_UNDER_TEST[i]!;

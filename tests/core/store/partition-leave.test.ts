@@ -46,6 +46,7 @@ import { search } from "../../../src/core/search/search.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
 import { LOCAL_DEVICE, makeStoreIndexFixture } from "../search/fixtures/brain-store-index.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let parent: string;
 afterEach(() => {
@@ -374,6 +375,7 @@ describe("leaving a partition, the core", () => {
         query: "heron sighting",
         limit: 10,
         transportReach: TRANSPORT_REACH.local,
+        backgroundBuild: hostReindexStartInput(),
       });
       expect(local.results.length).toBeGreaterThanOrEqual(1);
       recordHeldPartitions(fx.root, ["shared", "private"]);
@@ -387,6 +389,7 @@ describe("leaving a partition, the core", () => {
         query: "heron sighting",
         limit: 10,
         transportReach: TRANSPORT_REACH.local,
+        backgroundBuild: hostReindexStartInput(),
       });
       expect(after.results.length).toBe(0);
     } finally {

@@ -22,6 +22,7 @@ import { ideographs } from "../../helpers/unicode-samples.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 describe("coverage engine (pure)", () => {
   test("significantTerms keeps every word - no stopword list, no length rule", () => {
@@ -171,7 +172,12 @@ test("per-token union gathers records for terms the ranked set left uncovered", 
   // FTS joins tokens with implicit AND: no document contains both terms,
   // so the primary result set is empty — exactly the evidence-spanning
   // case the union exists for.
-  const out = await search(cfg, { query: "alpha zephyr", limit: 5, evidencePack: true });
+  const out = await search(cfg, {
+    query: "alpha zephyr",
+    limit: 5,
+    evidencePack: true,
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(out.results).toHaveLength(0);
   const pack = out.evidencePack!;
   const unionTerms = (pack.unionRecords ?? []).map((r) => r.term).toSorted();
@@ -190,7 +196,12 @@ test("the pack carries IDF-weighted coverage and the rare-term gate fills absten
   const cfg = makeConfig({ vault, dbPath });
   await indexVault(cfg);
 
-  const out = await search(cfg, { query: "alpha xylograph", limit: 5, evidencePack: true });
+  const out = await search(cfg, {
+    query: "alpha xylograph",
+    limit: 5,
+    evidencePack: true,
+    backgroundBuild: hostReindexStartInput(),
+  });
   const pack = out.evidencePack!;
   expect(typeof pack.idfWeightedCoverage).toBe("number");
   expect(pack.idfWeightedCoverage!).toBeGreaterThanOrEqual(0);
@@ -206,7 +217,12 @@ test("legacy evidence-pack fields stay byte-identical for callers that ignore th
   const cfg = makeConfig({ vault, dbPath });
   await indexVault(cfg);
 
-  const out = await search(cfg, { query: "alpha gamma", limit: 5, evidencePack: true });
+  const out = await search(cfg, {
+    query: "alpha gamma",
+    limit: 5,
+    evidencePack: true,
+    backgroundBuild: hostReindexStartInput(),
+  });
   const pack = out.evidencePack!;
   expect(pack.significantTerms).toEqual(["alpha", "gamma"]);
   expect(pack.matchedTerms).toEqual(["alpha", "gamma"]);
