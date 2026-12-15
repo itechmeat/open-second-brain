@@ -5,7 +5,7 @@
  * left to the next look.
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -13,11 +13,13 @@ import { maintainDreamOwner } from "../../../../src/core/brain/dream-owner/gate.
 import {
   claimDreamOwner,
   readDreamOwner,
+  releaseDreamOwner,
+  releaseIfRequested,
   takeDreamOwner,
   withDreamPassLock,
 } from "../../../../src/core/brain/dream-owner/owner.ts";
 import { ensureVaultCurrent } from "../../../../src/core/maintenance/ensure-current.ts";
-import { STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
+import { STORE_IDENTITY_FILE, STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
 import { initStore } from "../../../../src/core/store/store-init.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
 
@@ -81,5 +83,40 @@ describe("release points", () => {
     process.env["O2B_DEVICE_ID"] = "dev-c";
     expect(maintainDreamOwner(vault, configPath)).toBeNull();
     expect(ownerDevice()).toBe("dev-a");
+  });
+});
+
+describe("an owner release reads past the other partition's identity", () => {
+  /**
+   * Replace the private identity file by a folder after the open, as a
+   * change during the lock wait would; the returned call puts it back, so
+   * the outcome can be read by a fresh open.
+   */
+  function privateIdentityReplaced(): () => void {
+    const file = join(storeRoot, "private", STORE_IDENTITY_FILE);
+    const text = readFileSync(file, "utf8");
+    rmSync(file);
+    mkdirSync(file);
+    return () => {
+      rmSync(file, { recursive: true });
+      writeFileSync(file, text);
+    };
+  }
+
+  test("a release with no successor still writes its release", () => {
+    const a = openStore({ root: storeRoot, device: "dev-a" });
+    const restore = privateIdentityReplaced();
+    expect(releaseDreamOwner(a, human)).toEqual({ status: "released" });
+    restore();
+    expect(ownerDevice()).toBeUndefined();
+  });
+
+  test("a requested hand-over still goes to the requesting device", () => {
+    const a = openStore({ root: storeRoot, device: "dev-a" });
+    const state = readDreamOwner(a);
+    const restore = privateIdentityReplaced();
+    expect(releaseIfRequested(a, state, human)).toBe("dev-b");
+    restore();
+    expect(ownerDevice()).toBe("dev-b");
   });
 });
