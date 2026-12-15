@@ -132,6 +132,19 @@ export function moduleCandidates(from: string, specifier: string): string[] {
   return resolved === null ? [] : MODULE_SUFFIXES.map((suffix) => `${resolved}${suffix}`);
 }
 
+/**
+ * The file a relative specifier written in `from` loads: the first
+ * candidate, in the loader's order, that stands in the tree `exists`
+ * reads. A plain file wins over a directory index of the same name.
+ */
+export function loadedCandidate(
+  from: string,
+  specifier: string,
+  exists: (path: string) => boolean,
+): string | undefined {
+  return moduleCandidates(from, specifier).find(exists);
+}
+
 /** Whether a file has a default export, by declaration or by an export specifier named `default`. */
 export function hasDefaultExport(sourceFile: ts.SourceFile): boolean {
   for (const statement of sourceFile.statements) {

@@ -23,7 +23,7 @@ import { walkAll, workingFiles } from "./derive.ts";
 import { CODE_ROOTS, joinedPaths, walkTopTs } from "./direct-stage.ts";
 import { readDirectPlan } from "./plan.ts";
 import { isReferenceLocation, mappedText, sourceRelativeNames } from "./references.ts";
-import { moduleCandidates, parseSource } from "./syntax.ts";
+import { loadedCandidate, parseSource } from "./syntax.ts";
 import {
   compareCodeUnits,
   EXIT_INPUT,
@@ -305,7 +305,11 @@ function directionFindings(
 /** The prefix of a path written from the current directory. */
 const CURRENT_DIRECTORY = "./";
 
-function staleFindings(headRoot: string, targetsAll: ReadonlyMap<string, string>): Refusal[] {
+function staleFindings(
+  headRoot: string,
+  targetsAll: ReadonlyMap<string, string>,
+  baseInventory: ReadonlySet<string>,
+): Refusal[] {
   const findings: Refusal[] = [];
   const froms = new Set(targetsAll.keys());
   const working = new Set(presentFiles(headRoot));
@@ -321,7 +325,7 @@ function staleFindings(headRoot: string, targetsAll: ReadonlyMap<string, string>
     const namesOld = (value: string): boolean =>
       froms.has(value) ||
       (value.startsWith(CURRENT_DIRECTORY) && froms.has(value.slice(CURRENT_DIRECTORY.length))) ||
-      moduleCandidates(path, value).some((candidate) => froms.has(candidate));
+      froms.has(loadedCandidate(path, value, (candidate) => baseInventory.has(candidate)) ?? "");
     const named = new Set<string>();
     for (const span of specifierSpans(path, text)) {
       if (isRelativeSpecifier(span.value) && namesOld(span.value)) named.add(span.value);
@@ -531,7 +535,7 @@ function compareTrees(
   findings.push(...graphFindings(baseDir, headRoot, targetsAll));
   findings.push(...loadFindings(baseDir, headRoot, targetsAll));
   findings.push(...directionFindings(baseDir, headRoot, targetsAll));
-  findings.push(...staleFindings(headRoot, targetsAll));
+  findings.push(...staleFindings(headRoot, targetsAll, baseInventory));
   const notes: string[] = [];
   const baseCat = readCatalogue(baseDir);
   if ("catalogue" in baseCat && headContext !== null) {

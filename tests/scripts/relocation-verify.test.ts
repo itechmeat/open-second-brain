@@ -330,6 +330,28 @@ describe("verify negative controls", () => {
     );
   });
 
+  const INDEX = "src/core/old/a/index.ts";
+  const INDEX_PLAN: DirectPlan = {
+    moves: [{ from: INDEX, to: "src/core/new/a/index.ts" }],
+    resources: [],
+    located: [],
+    manual: [],
+  };
+  test.each([
+    ["only the directory index beside the loaded file moves", INDEX_PLAN, 0],
+    ["the loaded file moves and the directory index stays", MOVES, 1],
+  ])("an extensionless require when %s", (_, plan, exitCode) => {
+    const hook = "hooks/h.ts";
+    const required = `export const h = require("../src/core/old/a");\n`;
+    const root = repo({ ...baseTree(), [INDEX]: BODY, [hook]: required });
+    direct(root, plan);
+    write(root, hook, required);
+    const result = verify(root, plan);
+    const stale = result.report.refusals.filter((refusal) => refusal.code === "stale");
+    expect(stale.map((refusal) => refusal.from)).toEqual(exitCode === 0 ? [] : [hook]);
+    expect(result.exitCode).toBe(exitCode);
+  });
+
   test("a file left at the old path of a move or of a resource", () => {
     for (const [path, code] of [
       [A, "moved"],
