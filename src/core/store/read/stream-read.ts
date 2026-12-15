@@ -480,6 +480,14 @@ function pathPresent(path: string): boolean {
   }
 }
 
+/** Whether two listings name the same shards (each is in code-unit order of `rel`). */
+function sameListing(
+  a: ReadonlyArray<{ readonly rel: string }>,
+  b: ReadonlyArray<{ readonly rel: string }>,
+): boolean {
+  return a.length === b.length && a.every((shard, i) => shard.rel === b[i]!.rel);
+}
+
 /** Whether `err` is a file system failure (it carries a string `code`, as `node:fs` errors do). */
 function isFileSystemError(err: unknown): boolean {
   return err instanceof Error && typeof (err as NodeJS.ErrnoException).code === "string";
@@ -502,7 +510,8 @@ function streamPrefix(ref: StreamRef): string {
  * this reader reads `root` as given, as the loop always did). The engine
  * handle records no seen shards, so the legacy ledger is tracked here
  * from the same listing, with the replacements of the whole compactions
- * the keep wrapper harvested from every record the scan handed on.
+ * the keep wrapper harvested from every record the scan handed on; a
+ * listing that changed during the read is answered by the loop.
  */
 function readStreamRecordsEngineAdapter(
   root: string,
@@ -583,6 +592,19 @@ function readStreamRecordsEngineAdapter(
   } finally {
     handle.close();
   }
+  // The engine scanned a listing of its own. The ledger below records
+  // this reader's listing, so the two must be one: a shard delivered or
+  // removed between them (sync) would leave records returned from a shard
+  // the ledger never saw, or the reverse. Listed again after the read, an
+  // unchanged listing is the one the engine scanned; any change hands the
+  // read to the loop, which scans and records one listing.
+  let after: ReturnType<typeof listShards>;
+  try {
+    after = listShards(partitionRoot, ref);
+  } catch {
+    return null;
+  }
+  if (!sameListing(listed, after)) return null;
   const listedRels = new Set(listed.map((shard) => shard.rel));
   const prefix = streamPrefix(ref);
   const gone = trackSeenShards(

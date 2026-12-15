@@ -5,8 +5,9 @@
  * compaction record that is not a whole compaction (no `into`) does not
  * hide a shard gone since this machine read it.
  */
-import { afterEach, describe, expect, test } from "bun:test";
-import { chmodSync, rmSync, writeFileSync } from "node:fs";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import * as fs from "node:fs";
+import { chmodSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { appendRecord } from "../../../src/core/store/appender.ts";
@@ -72,6 +73,39 @@ describe("the legacy stream reader over the engine read", () => {
       }
     },
   );
+
+  test("a shard delivered while the read runs is recorded with the records it returned", () => {
+    env = makeStoreEnv("o2b-adapter-listing-race-", { legacyTree: false });
+    append(env, "note", { text: "october" }, OCT);
+    const late = append(env, "note", { text: "november" }, NOV);
+    const aside = `${env.storeRoot}-late.jsonl`;
+    renameSync(late, aside);
+    const identity = join(partitionDir(env.storeRoot, "shared"), STORE_IDENTITY_FILE);
+    const original = fs.readFileSync;
+    let delivered = false;
+    // The first read of the identity comes after this reader listed the
+    // stream and before the engine lists it: sync delivers the shard then.
+    const spy = spyOn(fs, "readFileSync").mockImplementation(((
+      path: fs.PathOrFileDescriptor,
+      options?: unknown,
+    ) => {
+      if (!delivered && path === identity) {
+        delivered = true;
+        renameSync(aside, late);
+      }
+      return original(path, options as never);
+    }) as typeof fs.readFileSync);
+    let first: ReturnType<typeof events>;
+    try {
+      first = events(env);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(delivered).toBe(true);
+    expect(first.records.map((r) => r.body["text"]).toSorted()).toEqual(["november", "october"]);
+    rmSync(late);
+    expect(events(env).unreadable).toEqual([`events/${DEVICE}/2026-11.jsonl`]);
+  });
 
   test("a compaction record with no `into` does not hide a shard gone since it was read", () => {
     env = makeStoreEnv("o2b-adapter-half-compaction-", { legacyTree: false });
