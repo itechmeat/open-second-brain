@@ -485,6 +485,13 @@ describe("verify negative controls", () => {
       null,
     ],
     [
+      "the arguments of a call sorted after the move",
+      "scripts/copy.ts",
+      `copyFileSync(\n  "${A}",\n  "src/core/b/y.ts",\n);\n`,
+      `copyFileSync(\n  "src/core/b/y.ts",\n  "${A_NEW}",\n);\n`,
+      "importer",
+    ],
+    [
       "a text registry permuted out of path order",
       "docs/registry.txt",
       `src/core/a0.ts\n${A}\nsrc/core/z.ts\n`,

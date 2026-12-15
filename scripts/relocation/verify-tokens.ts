@@ -278,16 +278,55 @@ const LONE_PATH = new RegExp(`^\\s*(?:-\\s+)?(["'\`]?)${PATH_TEXT}\\1,?\\s*$`);
 /** Files whose lines are data: any line that names a path is an entry of a registry. */
 const DATA_EXTENSIONS: ReadonlyArray<string> = [".md", ".txt", ".tsv", ".csv", ".json", ".jsonl"];
 
-/** Files whose lines run: only a line that is a lone path is an entry of a registry. */
-const LIST_EXTENSIONS: ReadonlyArray<string> = [".ts", ".js", ".mjs", ".cjs", ".yml", ".yaml"];
+/** Code files: a run of lone paths is a registry only inside an array literal. */
+const CODE_EXTENSIONS: ReadonlyArray<string> = [".ts", ".js", ".mjs", ".cjs"];
 
-/** How a line of `path` is read as an entry of a registry ordered by path, or null for none. */
-function registryEntry(path: string): ((line: string) => boolean) | null {
+/** Workflow files: a run of lone paths is a registry only as items of a block list. */
+const WORKFLOW_EXTENSIONS: ReadonlyArray<string> = [".yml", ".yaml"];
+
+/** The marks that open and close an array literal around a run of entries. */
+const ARRAY_OPEN = "[";
+const ARRAY_CLOSE = "]";
+
+/** The mark of an item of a block list. */
+const LIST_ITEM = /^\s*-\s/;
+
+/** How lines of a file are read as a registry ordered by path. */
+interface RegistryReading {
+  /** Whether a line is an entry of a registry. */
+  readonly isEntry: (line: string) => boolean;
+  /**
+   * Whether the run of entries between the line before it and the line
+   * after it (undefined at either end of the file) is a registry: a run
+   * of arguments of a call, for example, is no list and keeps its order.
+   */
+  readonly isList: (
+    run: ReadonlyArray<string>,
+    before: string | undefined,
+    after: string | undefined,
+  ) => boolean;
+}
+
+/** How the lines of `path` are read as a registry ordered by path, or null for none. */
+function registryReading(path: string): RegistryReading | null {
   if (DATA_EXTENSIONS.some((extension) => path.endsWith(extension))) {
-    return (line) => NAMES_PATH.test(line);
+    return { isEntry: (line) => NAMES_PATH.test(line), isList: () => true };
   }
-  if (LIST_EXTENSIONS.some((extension) => path.endsWith(extension))) {
-    return (line) => LONE_PATH.test(line);
+  if (CODE_EXTENSIONS.some((extension) => path.endsWith(extension))) {
+    return {
+      isEntry: (line) => LONE_PATH.test(line),
+      isList: (_run, before, after) =>
+        before !== undefined &&
+        after !== undefined &&
+        before.trimEnd().endsWith(ARRAY_OPEN) &&
+        after.trimStart().startsWith(ARRAY_CLOSE),
+    };
+  }
+  if (WORKFLOW_EXTENSIONS.some((extension) => path.endsWith(extension))) {
+    return {
+      isEntry: (line) => LONE_PATH.test(line),
+      isList: (run) => run.every((line) => LIST_ITEM.test(line)),
+    };
   }
   return null;
 }
@@ -297,12 +336,14 @@ function registryEntry(path: string): ((line: string) => boolean) | null {
  * line that is no entry stays where it was, and every run of entries
  * holds the lines it held and is either unchanged or sorted, since only
  * a registry ordered by path may be re-sorted by a move. A statement
- * that names a path is no entry of a code file, so moving it is a
- * change of the code.
+ * that names a path is no entry of a code file, and a run of lone paths
+ * outside an array literal, such as the arguments of a call, is no
+ * registry, so reordering either is a change of the code.
  */
 export function registryEqual(path: string, mapped: string, head: string): boolean {
-  const isEntry = registryEntry(path);
-  if (isEntry === null || !multisetEqual(mapped, head)) return false;
+  const reading = registryReading(path);
+  if (reading === null || !multisetEqual(mapped, head)) return false;
+  const { isEntry, isList } = reading;
   const before = mapped.split("\n");
   const after = head.split("\n");
   let index = 0;
@@ -318,7 +359,14 @@ export function registryEqual(path: string, mapped: string, head: string): boole
     const now = after.slice(index, end);
     const sorted = now.every((line, at) => at === 0 || compareCodeUnits(now[at - 1]!, line) <= 0);
     const same = was.every((line, at) => line === now[at]);
-    if (!same && (!sorted || !multisetEqual(was.join("\n"), now.join("\n")))) return false;
+    if (
+      !same &&
+      (!sorted ||
+        !isList(now, after[index - 1], after[end]) ||
+        !multisetEqual(was.join("\n"), now.join("\n")))
+    ) {
+      return false;
+    }
     index = end;
   }
   return true;
