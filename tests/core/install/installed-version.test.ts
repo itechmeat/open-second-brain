@@ -286,7 +286,10 @@ describe("readInstallRecord", () => {
     try {
       expect(readInstallRecord(root).path).toBe(cache.recordPath);
     } finally {
-      process.env["HOME"] = saved.HOME;
+      // An unset value assigned back is stored as the text "undefined", a
+      // relative path that every later file in this process inherits.
+      if (saved.HOME === undefined) delete process.env["HOME"];
+      else process.env["HOME"] = saved.HOME;
       if (saved.CLAUDE_CONFIG_DIR === undefined) delete process.env["CLAUDE_CONFIG_DIR"];
       else process.env["CLAUDE_CONFIG_DIR"] = saved.CLAUDE_CONFIG_DIR;
     }
