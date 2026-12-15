@@ -13,7 +13,7 @@ import { cutFigures, serializeCut } from "./cuts.ts";
 import { buildCyclesReport, renderCyclesJson } from "./cycles-form.ts";
 import { gateInputs, type GateInputs } from "./gate.ts";
 import { reportModules } from "./levels.ts";
-import { HookImports, loadListing, type LoadListing } from "./load-points.ts";
+import { ENTRY_POINTS, HookImports, loadListing, type LoadListing } from "./load-points.ts";
 import { buildReport, renderReportJson } from "./report.ts";
 import { compareCodeUnits } from "./types.ts";
 
@@ -35,9 +35,13 @@ export interface Measurement {
   readonly loads: LoadListing;
 }
 
-/** The measurement of the tree at `root`, or the error lines that keep it from being faithful. */
+/**
+ * The measurement of the tree at `root` with `entryPoints` as its entry
+ * files, or the error lines that keep it from being faithful.
+ */
 export function measureTree(
   root: string,
+  entryPoints: ReadonlyArray<string> = ENTRY_POINTS,
 ): { readonly measurement: Measurement } | { readonly errors: ReadonlyArray<string> } {
   const hooks = new HookImports();
   const inputs = gateInputs(root, null, hooks.visit);
@@ -51,7 +55,12 @@ export function measureTree(
       ),
     };
   }
-  const loads = loadListing(inputs.graph, hooks.files(), hooks.edges(root, inputs.graph));
+  const loads = loadListing(
+    inputs.graph,
+    hooks.files(),
+    hooks.edges(root, inputs.graph),
+    entryPoints,
+  );
   return { measurement: { inputs, loads } };
 }
 

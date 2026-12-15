@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
+  CHECK_MODE,
   DERIVE_GROUPS,
   ENTRY_KEYS,
   keptFiles,
@@ -15,8 +16,11 @@ import {
   PINNED_BACKEND,
   propertyOf,
   readManifest,
+  TraceError,
+  traceMode,
   TRACES_DIR,
   validateManifest,
+  WRITE_MODE,
   type ManifestEntry,
 } from "./traces.ts";
 
@@ -181,5 +185,15 @@ describe("a manifest is refused", () => {
     expect(() => validateManifest(KEPT, [...FILES, "zzz-extra.itf.json"])).toThrow(
       /kept but not listed/,
     );
+  });
+});
+
+describe("the command line", () => {
+  test("takes exactly one of --write and --check", () => {
+    expect(traceMode([WRITE_MODE])).toBe(WRITE_MODE);
+    expect(traceMode([CHECK_MODE])).toBe(CHECK_MODE);
+    for (const argv of [[], ["--out"], [CHECK_MODE, WRITE_MODE], [CHECK_MODE, "--dir"]]) {
+      expect(() => traceMode(argv)).toThrow(TraceError);
+    }
   });
 });

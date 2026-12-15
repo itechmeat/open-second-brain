@@ -45,6 +45,16 @@ async function cli(args: ReadonlyArray<string>, cwd: string): Promise<CliResult>
 }
 
 describe("the command line", () => {
+  test("a foreign flag of a shim command is an unknown argument", async () => {
+    const root = tree({ "src/cli/a.ts": `export const a = 1;\n` });
+    const result = await cli(
+      ["move", "--plan", planFile(plan(["src/cli/a.ts", "src/core/m/a.ts"])), "--rules", "x"],
+      root,
+    );
+    expect(result.code).toBe(2);
+    expect(result.report.refusals.map((r) => r.detail)).toEqual(["unknown argument --rules"]);
+  });
+
   test(
     "exits 0, 1 and 2 with one JSON object",
     async () => {

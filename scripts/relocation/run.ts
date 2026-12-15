@@ -8,11 +8,14 @@ import { classify, dispatchRefusal, freshMoveRefusal, TreeFacts } from "./classi
 import { readPlan } from "./plan.ts";
 import {
   importersOf,
+  overlapRefusals,
+  pendingRun,
   remainingImporters,
   runMove,
   runRemove,
   runRewrite,
   StepLog,
+  type PendingRun,
 } from "./steps.ts";
 import {
   compareFields,
@@ -53,6 +56,7 @@ export const FOLLOW_UP = {
   openclaw: "bunx bun@1.4.4 run build:openclaw",
 } as const;
 
+/** The root files a Codex mirror copies; a change to one needs the mirrors synced. */
 const MIRROR_SOURCES: ReadonlySet<string> = new Set([
   "hooks/hooks.json",
   "README.md",
@@ -61,8 +65,13 @@ const MIRROR_SOURCES: ReadonlySet<string> = new Set([
   ".codexignore",
 ]);
 
+/** Whether a change to `path` leaves a Codex mirror to regenerate. */
+export function needsMirrorSync(path: string): boolean {
+  return path.startsWith("skills/") || MIRROR_SOURCES.has(path);
+}
+
 /** The computed outcome of one plan, before anything is written. */
-interface Outcome {
+export interface Outcome {
   readonly plan: Plan;
   readonly rows: MoveRow[];
   readonly refusals: Refusal[];
@@ -98,7 +107,7 @@ function inputError(
 const byMove = compareFields<Move>([(move) => move.from, (move) => move.to]);
 
 /** Classify, dispatch and compute one plan for a command, in memory. */
-function computePlan(facts: TreeFacts, plan: Plan, command: Command): Outcome {
+export function computePlan(facts: TreeFacts, plan: Plan, command: Command): Outcome {
   const workspace = new Workspace(facts.root);
   const log = new StepLog();
   const rows: MoveRow[] = [];
@@ -163,41 +172,13 @@ function projectImporters(
   return pairs;
 }
 
-function isCompleted(outcome: Outcome): boolean {
-  return outcome.refusals.length === 0 && outcome.workspace.operations.length === 0;
-}
-
 function endpointsOf(plan: Plan): string[] {
   return plan.moves.flatMap((move) => [move.from, move.to]);
 }
 
-/** The overlap refusals of the primary plan against the other plans (design Decision 7). */
-function overlapRefusals(
-  primary: Outcome,
-  others: ReadonlyArray<{ label: string; outcome: Outcome }>,
-): Refusal[] {
-  if (isCompleted(primary)) return [];
-  const primaryTouched = primary.refusals.length > 0 ? [] : primary.workspace.changedPaths();
-  const primaryPaths = new Set([...endpointsOf(primary.plan), ...primaryTouched]);
-  const refusals: Refusal[] = [];
-  for (const { label, outcome } of others) {
-    if (isCompleted(outcome)) continue;
-    const touched = outcome.refusals.length > 0 ? [] : outcome.workspace.changedPaths();
-    const shared = sortedUnique(
-      [...endpointsOf(outcome.plan), ...touched].filter((path) => primaryPaths.has(path)),
-    );
-    if (shared.length === 0) continue;
-    const affected = primary.plan.moves
-      .filter((move) => {
-        const own = [move.from, move.to, ...(primary.log.touchedBy.get(move.from) ?? [])];
-        return own.some((path) => shared.includes(path));
-      })
-      .map((move) => move.from);
-    const from =
-      sortedUnique(affected)[0] ?? sortedUnique(primary.plan.moves.map((m) => m.from))[0]!;
-    refusals.push({ from, code: "overlap", detail: `${label}: ${shared.join(", ")}` });
-  }
-  return refusals;
+/** The pending form of a computed outcome, for the overlap comparison. */
+export function pendingOutcome(outcome: Outcome): PendingRun {
+  return pendingRun(outcome.plan.moves, outcome.refusals, outcome.workspace, outcome.log);
 }
 
 function followUpOf(facts: TreeFacts, command: Command, outcome: Outcome): string[] {
@@ -210,9 +191,7 @@ function followUpOf(facts: TreeFacts, command: Command, outcome: Outcome): strin
   if (moving && changed.some((path) => path.startsWith("docs/catalog/"))) {
     commands.push(FOLLOW_UP.catalog);
   }
-  if (moving && changed.some((path) => path.startsWith("skills/") || MIRROR_SOURCES.has(path))) {
-    commands.push(FOLLOW_UP.mirrors);
-  }
+  if (moving && changed.some(needsMirrorSync)) commands.push(FOLLOW_UP.mirrors);
   const reachable = facts.openclawReachable();
   if (endpointsOf(outcome.plan).some((path) => reachable.has(path))) {
     commands.push(FOLLOW_UP.openclaw);
@@ -279,7 +258,13 @@ export function runCommand(options: RunOptions): RunResult {
       label,
       outcome: computePlan(facts, plan, otherCommand),
     }));
-    refusals = [...outcome.refusals, ...overlapRefusals(outcome, compared)];
+    refusals = [
+      ...outcome.refusals,
+      ...overlapRefusals(
+        pendingOutcome(outcome),
+        compared.map(({ label, outcome: other }) => ({ label, pending: pendingOutcome(other) })),
+      ),
+    ];
     report = assemble(facts, options, outcome, refusals);
   } catch (error) {
     return inputError(options, "usage", `cannot read the tree: ${(error as Error).message}`);

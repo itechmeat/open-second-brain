@@ -108,6 +108,8 @@ export interface GateInputs {
   readonly requiredLines: ReadonlySet<string>;
   /** The cut list and the proposals; `null` when the catalogue cannot be read. */
   readonly cuts: CutsInputs | null;
+  /** The move mapping of `--plan`: a moved path succeeds only its mapped destination. */
+  readonly plan: ReadonlyMap<string, string> | null;
 }
 
 /** What a caller also reads of every parsed file, through the same pass that builds the graph. */
@@ -118,6 +120,7 @@ export function gateInputs(
   root: string,
   base: BaseSnapshot | null,
   visit?: FileVisitor,
+  plan: ReadonlyMap<string, string> | null = null,
 ): GateInputs {
   const collector = new SourceFactsCollector();
   const graph = buildGraph(root, {
@@ -166,6 +169,7 @@ export function gateInputs(
       ...(declared?.lines ?? []),
     ]),
     cuts: null,
+    plan,
   };
   if (planned === null) return partial;
   return {
@@ -253,11 +257,24 @@ function movable(breach: Breach): Movement {
 /** Rules whose entries never follow a moved file. */
 const FIXED_RULES: ReadonlySet<string> = new Set(["L4"]);
 
+/**
+ * Succession with a move plan on top: a moved path succeeds only its
+ * mapped destination, by the mapping alone and never by catalogue
+ * successors, and a destination succeeds no other path.
+ */
+function planSuccession(plan: ReadonlyMap<string, string>): Succession {
+  return {
+    exact: (oldPath, newPath) => oldPath === newPath || plan.get(oldPath) === newPath,
+    succeeds: (oldPath, newPath) => oldPath === newPath || plan.get(oldPath) === newPath,
+  };
+}
+
 /** The succession of a run with a base. */
 export function successionOf(inputs: GateInputs): Succession | null {
   if (inputs.base === null) return null;
   const inner = inventorySuccession(inputs.inventory, inputs.base.snapshot.inventory);
-  return inputs.declared === null ? inner : declaredSuccession(inner, inputs.declared);
+  const declared = inputs.declared === null ? inner : declaredSuccession(inner, inputs.declared);
+  return inputs.plan === null ? declared : planSuccession(inputs.plan);
 }
 
 /**

@@ -19,11 +19,20 @@
  * writing (an importer of a shim that `rewrite` did not keep on it),
  * 2 bad arguments or an invalid plan. The regeneration commands the
  * report lists are run afterwards by hand.
+ *
+ * A direct relocation (rule R3, design Decisions 3 to 6) runs as
+ * `derive` (a plan from a rules file and the catalogue), `direct`
+ * (the whole move with no shim, `--dry-run` previews it) and `verify`
+ * (the equivalence proof against a base revision). A plan of one kind
+ * given to a command of the other is `plan-invalid` with exit 2.
  */
 
 import { resolve } from "node:path";
 
+import { runDerive } from "./relocation/derive.ts";
+import { runDirect } from "./relocation/direct.ts";
 import { runCommand, type RunResult } from "./relocation/run.ts";
+import { runVerify } from "./relocation/verify.ts";
 import { COMMANDS, EXIT_INPUT, type Command, type Report } from "./relocation/types.ts";
 
 export { ENTRY_FILES } from "./relocation/classify.ts";
@@ -34,6 +43,11 @@ export function relocate(argv: ReadonlyArray<string>, cwd: string = process.cwd(
   const [first, ...rest] = argv;
   const command = COMMANDS.includes(first as Command) ? (first as Command) : null;
   let planFile: string | null = null;
+  let rulesFile: string | null = null;
+  let outFile: string | null = null;
+  let checkFile: string | null = null;
+  let baseRef: string | null = null;
+  let reportFile: string | null = null;
   let root = cwd;
   let dryRun = false;
   const others: string[] = [];
@@ -58,11 +72,71 @@ export function relocate(argv: ReadonlyArray<string>, cwd: string = process.cwd(
     } else if (argument === "--root") {
       const dir = value();
       if (dir !== null) root = resolve(cwd, dir);
+    } else if (argument === "--rules") {
+      if (rulesFile !== null) error = "--rules is given twice";
+      else rulesFile = value();
+    } else if (argument === "--out") {
+      if (outFile !== null) error = "--out is given twice";
+      else outFile = value();
+    } else if (argument === "--check") {
+      if (checkFile !== null) error = "--check is given twice";
+      else checkFile = value();
+    } else if (argument === "--base") {
+      if (baseRef !== null) error = "--base is given twice";
+      else baseRef = value();
+    } else if (argument === "--report") {
+      if (reportFile !== null) error = "--report is given twice";
+      else reportFile = value();
     } else if (argument === "--dry-run") dryRun = true;
     else if (argument === "--json") continue;
     else error = `unknown argument ${argument}`;
   }
-  if (error === null && planFile === null) error = "--plan is required";
+  if (error === null && command === "derive") {
+    if (rulesFile === null) error = "--rules is required";
+    else if (planFile !== null) error = "--plan is not a derive argument";
+    else if ((outFile === null) === (checkFile === null))
+      error = "exactly one of --out and --check is required";
+    else if (others.length > 0 || dryRun || baseRef !== null || reportFile !== null) {
+      error = "derive takes no --other, --dry-run, --base or --report";
+    }
+  } else if (error === null && command === "direct") {
+    if (planFile === null) error = "--plan is required";
+    else if (
+      rulesFile !== null ||
+      outFile !== null ||
+      checkFile !== null ||
+      baseRef !== null ||
+      reportFile !== null
+    ) {
+      error = "direct takes no --rules, --out, --check, --base or --report";
+    }
+  } else if (error === null && command === "verify") {
+    if (planFile === null) error = "--plan is required";
+    else if (baseRef === null) error = "--base is required";
+    else if (
+      rulesFile !== null ||
+      outFile !== null ||
+      checkFile !== null ||
+      others.length > 0 ||
+      dryRun
+    ) {
+      error = "verify takes no --rules, --out, --check, --other or --dry-run";
+    }
+  } else if (error === null) {
+    if (planFile === null) error = "--plan is required";
+    else if (
+      rulesFile !== null ||
+      outFile !== null ||
+      checkFile !== null ||
+      baseRef !== null ||
+      reportFile !== null
+    ) {
+      const foreign = rest.find((argument) =>
+        ["--rules", "--out", "--check", "--base", "--report"].includes(argument),
+      );
+      error = `unknown argument ${foreign ?? "--rules"}`;
+    }
+  }
   if (error !== null) {
     const name = command ?? "check";
     return {
@@ -80,6 +154,30 @@ export function relocate(argv: ReadonlyArray<string>, cwd: string = process.cwd(
         followUp: [],
       },
     };
+  }
+  if (command === "derive") {
+    return runDerive({
+      root,
+      rulesFile: resolve(cwd, rulesFile!),
+      outFile: outFile === null ? null : resolve(cwd, outFile),
+      checkFile: checkFile === null ? null : resolve(cwd, checkFile),
+    });
+  }
+  if (command === "direct") {
+    return runDirect({
+      root,
+      planFile: resolve(cwd, planFile!),
+      otherFiles: others.map((file) => resolve(cwd, file)),
+      dryRun,
+    });
+  }
+  if (command === "verify") {
+    return runVerify({
+      root,
+      planFile: resolve(cwd, planFile!),
+      base: baseRef!,
+      reportFile: reportFile === null ? null : resolve(cwd, reportFile),
+    });
   }
   return runCommand({
     command: command!,
@@ -104,6 +202,10 @@ export function formatReport(report: Report): string {
   for (const entry of report.edited) lines.push(`edited ${entry.path} (${entry.replacements})`);
   for (const pair of report.importers) lines.push(`importer ${pair.importer} of ${pair.from}`);
   for (const note of report.notes) lines.push(`note ${note}`);
+  for (const resource of report.resources ?? []) lines.push(`resource ${resource}`);
+  for (const prefix of report.prefixes ?? []) lines.push(`prefix ${prefix}`);
+  for (const entry of report.classes ?? []) lines.push(`class ${entry.name} ${entry.count}`);
+  for (const diff of report.manualDiffs ?? []) lines.push(diff);
   for (const command of report.followUp) lines.push(`run ${command}`);
   return `${lines.join("\n")}\n`;
 }

@@ -108,11 +108,15 @@ function sorted(values: Iterable<string>): string[] {
   return [...new Set(values)].toSorted(compareCodeUnits);
 }
 
-/** The load points of a tree with the set each loads. */
+/**
+ * The load points of a tree with the set each loads; `entryPoints` are
+ * the entry files that are load points when they exist.
+ */
 export function loadListing(
   graph: ModuleGraph,
   hookFiles: ReadonlyArray<string>,
   hookEdges: ReadonlyArray<LoadEdge>,
+  entryPoints: ReadonlyArray<string> = ENTRY_POINTS,
 ): LoadListing {
   const valueNext = new Map<string, Set<string>>();
   const dynamicImporters = new Map<string, Set<string>>();
@@ -126,7 +130,7 @@ export function loadListing(
   }
   const sources = new Set(graph.files.map((file) => file.path));
   const points = sorted([
-    ...ENTRY_POINTS.filter((path) => sources.has(path)),
+    ...entryPoints.filter((path) => sources.has(path)),
     ...hookFiles.filter(isTopLevelHook),
     ...dynamicImporters.keys(),
   ]);
