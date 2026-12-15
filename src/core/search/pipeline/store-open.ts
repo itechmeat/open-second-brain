@@ -18,7 +18,7 @@ import {
 } from "../build-progress.ts";
 import { Store } from "../store.ts";
 import { SearchError } from "../types.ts";
-import type { ResolvedSearchConfig, SearchErrorCode } from "../types.ts";
+import type { ReindexStartInput, ResolvedSearchConfig, SearchErrorCode } from "../types.ts";
 
 export interface OpenReadOptions {
   /**
@@ -28,6 +28,12 @@ export interface OpenReadOptions {
    * half-built index as the truth.
    */
   readonly serveBuilding?: boolean;
+  /**
+   * The reindex-start input the background build of a search uses
+   * (see {@link ReindexStartInput}). When it is absent, the build loads
+   * the same operations itself, as before.
+   */
+  readonly backgroundBuild?: ReindexStartInput;
 }
 
 /** A store opened on a staging file: the build progress it was opened at, and its claim. */
@@ -107,10 +113,26 @@ const STARTED_BUILD_GRACE_MS = 3_000;
  */
 async function backgroundBuildTarget(
   config: ResolvedSearchConfig,
+  input: ReindexStartInput | undefined,
 ): Promise<{ readonly vault: string; readonly configPath: string } | null> {
   if (config.vault === null || config.brainStore === null || config.brainStore === undefined) {
     return null;
   }
+  if (input !== undefined) {
+    const configPath = config.configPath ?? (await input.defaultConfigPath());
+    try {
+      const child = await input.resolveChildConfig({
+        vault: config.vault,
+        configPath,
+        protectToOwner: config.ownerProtection,
+        platformDirsEnv: config.platformDirsEnv,
+      });
+      return indexShape(child) === indexShape(config) ? { vault: config.vault, configPath } : null;
+    } catch {
+      return null;
+    }
+  }
+  // Without the input, the operations are loaded here, as before.
   const { defaultConfigPath } = await import("../../config.ts");
   const { resolveSearchConfig } = await import("../index.ts");
   const configPath = config.configPath ?? defaultConfigPath();
@@ -158,17 +180,20 @@ function indexShape(config: ResolvedSearchConfig): string {
  * {@link STARTED_BUILD_WAIT_MS}. Returns whether the index exists now.
  * Null when the search should build the index itself (no target).
  */
-async function startBackgroundBuild(config: ResolvedSearchConfig): Promise<boolean | null> {
+async function startBackgroundBuild(
+  config: ResolvedSearchConfig,
+  input: ReindexStartInput | undefined,
+): Promise<boolean | null> {
   // Eligibility first: a search whose own settings would not build the
   // child's index never joins a start, it builds in the search.
-  const target = await backgroundBuildTarget(config);
+  const target = await backgroundBuildTarget(config, input);
   if (target === null) return null;
   // Concurrent searches of one process (an MCP server) share one start,
   // only when they would build the same index.
   const key = indexShape(config);
   const inFlight = startingBuilds.get(key);
   if (inFlight !== undefined) return await inFlight;
-  const start = startAndAwaitBuild(config, target);
+  const start = startAndAwaitBuild(config, target, input);
   startingBuilds.set(key, start);
   try {
     return await start;
@@ -183,9 +208,34 @@ const startingBuilds = new Map<string, Promise<boolean>>();
 async function startAndAwaitBuild(
   config: ResolvedSearchConfig,
   target: { readonly vault: string; readonly configPath: string },
+  input: ReindexStartInput | undefined,
 ): Promise<boolean> {
-  const { startSelfHealReindex } = await import("../../maintenance/ensure-current.ts");
   const errors: string[] = [];
+  if (input !== undefined) {
+    try {
+      await input.startReindex(target.vault, target.configPath, config.dbPath, errors);
+    } catch (e) {
+      throw new IndexBuildStartFailedError(
+        config.dbPath,
+        e instanceof Error ? e.message : String(e),
+      );
+    }
+  } else {
+    await startLoadedReindex(config, target, errors);
+  }
+  return await awaitStartedBuild(config);
+}
+
+/**
+ * Start the background rebuild through the operation loaded here, as
+ * before, for a search that was handed no reindex-start input.
+ */
+async function startLoadedReindex(
+  config: ResolvedSearchConfig,
+  target: { readonly vault: string; readonly configPath: string },
+  errors: string[],
+): Promise<void> {
+  const { startSelfHealReindex } = await import("../../maintenance/ensure-current.ts");
   try {
     startSelfHealReindex(target.vault, target.configPath, config.dbPath, errors);
   } catch (e) {
@@ -194,6 +244,15 @@ async function startAndAwaitBuild(
     // and saying one does would send every search into the same wait.
     throw new IndexBuildStartFailedError(config.dbPath, e instanceof Error ? e.message : String(e));
   }
+}
+
+/**
+ * Wait for the background rebuild just started: until the index is
+ * swapped in, or until the build answers from its staging file and
+ * {@link STARTED_BUILD_GRACE_MS} passed, at most
+ * {@link STARTED_BUILD_WAIT_MS}. Returns whether the index exists now.
+ */
+async function awaitStartedBuild(config: ResolvedSearchConfig): Promise<boolean> {
   const startedMs = Date.now();
   const deadline = startedMs + STARTED_BUILD_WAIT_MS;
   while (Date.now() < deadline) {
@@ -369,7 +428,7 @@ export async function openReadOrSelfHeal(
     // its own process, and answers from what it has indexed so far.
     let backgrounded = false;
     if (build === null && opts.serveBuilding === true) {
-      const built = await startBackgroundBuild(config);
+      const built = await startBackgroundBuild(config, opts.backgroundBuild);
       backgrounded = built !== null;
       if (built === true) {
         // What the store gained since the build read it (this start's own

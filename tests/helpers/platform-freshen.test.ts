@@ -14,3 +14,9 @@ test("the minimal child environment keeps freshen on read off", () => {
 test("the minimal child environment keeps the automatic store migration off", () => {
   expect(homeEnv("/tmp/h")["OPEN_SECOND_BRAIN_AUTO_STORE_MIGRATION"]).toBe("false");
 });
+
+// The same environment would otherwise start a real content-repair worker
+// on a session start on a store fixture vault.
+test("the minimal child environment keeps content repairs off", () => {
+  expect(homeEnv("/tmp/h")["O2B_REPAIRS_OFF"]).toBe("all");
+});

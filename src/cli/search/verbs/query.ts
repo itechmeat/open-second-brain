@@ -32,6 +32,7 @@ import {
   requireSearchVault,
 } from "../helpers.ts";
 import { CLI_TRANSPORT_REACH } from "../../transport-reach.ts";
+import { reindexStartInput } from "../../helpers.ts";
 import { FTS_MATCH_MODES, isFtsMatchMode } from "../../../core/search/fts-match-mode.ts";
 import { SEARCH_KINDS, isSearchKind } from "../../../core/search/property-pushdown.ts";
 import { SEARCH_SOURCES, isSearchSource } from "../../../core/search/brain-store/constants.ts";
@@ -182,6 +183,7 @@ export async function cmdSearchQuery(argv: ReadonlyArray<string>): Promise<numbe
     query,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
+    backgroundBuild: reindexStartInput(),
     limit: limitNum,
     semantic: semanticOverride,
     keywordOnly: flagBoolean(flags, "keyword-only"),

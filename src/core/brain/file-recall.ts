@@ -17,7 +17,11 @@
 import { statSync } from "node:fs";
 
 import { search } from "../search/search.ts";
-import type { BrainSearchResult, ResolvedSearchConfig } from "../search/types.ts";
+import type {
+  BrainSearchResult,
+  ReindexStartInput,
+  ResolvedSearchConfig,
+} from "../search/types.ts";
 import type { TransportReach } from "../graph/transport-reach.ts";
 import type { RetrievalDegradationCode } from "../search/retrieval-trail.ts";
 
@@ -48,6 +52,11 @@ export interface FileContextOptions {
    * which is what a lane that established nothing should get.
    */
   readonly transportReach?: TransportReach;
+  /**
+   * The reindex-start input entry code supplies, handed on to the search
+   * ({@link SearchOptions.backgroundBuild}).
+   */
+  readonly backgroundBuild?: ReindexStartInput;
 }
 
 export interface FileContextResult {
@@ -122,6 +131,7 @@ export async function fileContextRecall(
     limit,
     ...(opts.agentScope !== undefined ? { agentScope: opts.agentScope } : {}),
     ...(opts.transportReach !== undefined ? { transportReach: opts.transportReach } : {}),
+    ...(opts.backgroundBuild !== undefined ? { backgroundBuild: opts.backgroundBuild } : {}),
   });
   return frozenResult(
     opts.filePath,

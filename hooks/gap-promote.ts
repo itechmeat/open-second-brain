@@ -28,11 +28,14 @@ import {
 } from "../src/core/config.ts";
 import { appendAuditRecord } from "../src/core/reliability/audit.ts";
 import { hookAuditDir } from "../src/core/brain/paths.ts";
-import { gapScopedRecallRetriever } from "../src/core/brain/gaps/gap-recall.ts";
+import {
+  GAP_RECALL_MAX_ROWS,
+  gapScopedRecallRetriever,
+} from "../src/core/brain/gaps/gap-recall.ts";
 import { autoCloseRecalledGaps, promoteGapsToTasks } from "../src/core/brain/gaps/gap-loop.ts";
 import { armProcessCeiling, resolveHookCeilingMs } from "./lib/process-ceiling.ts";
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
-import { resolveHookTarget } from "./lib/hook-vault.ts";
+import { reindexStartInput, resolveHookTarget } from "./lib/hook-vault.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
 import { restrictToOwner } from "../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../src/core/platform-dirs.ts";
@@ -132,7 +135,14 @@ async function main(): Promise<void> {
       // one-parameter function is structurally assignable here, so it
       // compiled while silently ignoring the membership rule - returning
       // the gap-task note itself and making the gate throw on every run.
-      gapScopedRecallRetriever(configPath, vault, restrictToOwner, processDirsEnv()),
+      gapScopedRecallRetriever(
+        configPath,
+        vault,
+        restrictToOwner,
+        processDirsEnv(),
+        GAP_RECALL_MAX_ROWS,
+        reindexStartInput(),
+      ),
       { now },
     );
     auditRun(vault, {

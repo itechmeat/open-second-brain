@@ -25,7 +25,7 @@ import { resolvedTransportReach, type TransportReach } from "../graph/transport-
 import { BLOCKED_TIER_ERROR_CODE, type BlockedCapabilityTier } from "./capability-tier.ts";
 import { RETRIEVAL_DEGRADATION, type RetrievalDegradationCode } from "./retrieval-trail.ts";
 import { SearchError } from "./types.ts";
-import type { ResolvedSearchConfig, SearchOutcome } from "./types.ts";
+import type { ReindexStartInput, ResolvedSearchConfig, SearchOutcome } from "./types.ts";
 
 /** Default rank depth for hit@k / reciprocal rank. */
 export const BENCHMARK_DEFAULT_K = 5;
@@ -113,6 +113,11 @@ export interface RecallBenchmarkOptions {
    * would score a smaller corpus than the one it is benchmarking.
    */
   readonly transportReach?: TransportReach;
+  /**
+   * The reindex-start input entry code supplies, handed on to every
+   * search of the run ({@link SearchOptions.backgroundBuild}).
+   */
+  readonly backgroundBuild?: ReindexStartInput;
 }
 
 export interface RecallBenchmarkQueryResult {
@@ -394,6 +399,7 @@ export async function runRecallBenchmark(
           // `RecallBenchmarkOptions.transportReach` for why this is not
           // the internal-lane constant it used to be.
           transportReach: reach,
+          ...(opts.backgroundBuild !== undefined ? { backgroundBuild: opts.backgroundBuild } : {}),
         });
       } finally {
         permit();

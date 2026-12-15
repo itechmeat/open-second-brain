@@ -22,6 +22,7 @@ import { configuredStore } from "../../src/core/store/read/store-entities.ts";
 import type { UnreachableVault } from "../../src/core/store/store-only.ts";
 import type { ConfigDiscovery } from "../../src/core/types.ts";
 import { lookAtDirectory } from "../../src/core/vault-unexaminable.ts";
+import type { ReindexStartInput } from "../../src/core/search/types.ts";
 
 type StoreOnlyModule = typeof import("../../src/core/store/store-only.ts");
 
@@ -166,4 +167,33 @@ export function resolveHookModelVault(configPath?: string): HookModelVault {
   return lookAtDirectory(vault) === "present"
     ? { vault, examinable: true }
     : { vault: null, examinable: false };
+}
+
+/**
+ * The reindex-start input of a search a hook runs
+ * (`ReindexStartInput`): the background build a search that finds no
+ * index starts. Each member loads the module that implements it when
+ * it is first called, so a search that never reaches the background
+ * build loads none of them.
+ */
+export function reindexStartInput(): ReindexStartInput {
+  return {
+    startReindex: async (vault, configPath, dbPath, errors) => {
+      const { startSelfHealReindex } = await import("../../src/core/maintenance/ensure-current.ts");
+      startSelfHealReindex(vault, configPath, dbPath, errors);
+    },
+    defaultConfigPath: async () => {
+      const { defaultConfigPath } = await import("../../src/core/config.ts");
+      return defaultConfigPath();
+    },
+    resolveChildConfig: async (request) => {
+      const { resolveSearchConfig } = await import("../../src/core/search/index.ts");
+      return resolveSearchConfig({
+        vault: request.vault,
+        configPath: request.configPath,
+        protectToOwner: request.protectToOwner,
+        platformDirsEnv: request.platformDirsEnv,
+      });
+    },
+  };
 }

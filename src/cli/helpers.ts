@@ -7,6 +7,7 @@ import {
   EMBEDDING_KEY_CONFIG,
   EMBEDDING_KEY_ENV,
 } from "../core/search/embeddings/credential-report.ts";
+import type { ReindexStartInput } from "../core/search/types.ts";
 
 export const NO_VAULT_ERROR =
   "error: no vault configured. Pass --vault <path> explicitly, " +
@@ -152,4 +153,33 @@ export function resolveSemanticConfigState(
     off,
     hint: off ? SEMANTIC_HINT_MESSAGE : null,
   });
+}
+
+/**
+ * The reindex-start input of a search run by this command line
+ * (`ReindexStartInput`): the background build a search that finds no
+ * index starts. Each member loads the module that implements it when
+ * it is first called, so a search that never reaches the background
+ * build loads none of them.
+ */
+export function reindexStartInput(): ReindexStartInput {
+  return {
+    startReindex: async (vault, configPath, dbPath, errors) => {
+      const { startSelfHealReindex } = await import("../core/maintenance/ensure-current.ts");
+      startSelfHealReindex(vault, configPath, dbPath, errors);
+    },
+    defaultConfigPath: async () => {
+      const { defaultConfigPath } = await import("../core/config.ts");
+      return defaultConfigPath();
+    },
+    resolveChildConfig: async (request) => {
+      const { resolveSearchConfig } = await import("../core/search/index.ts");
+      return resolveSearchConfig({
+        vault: request.vault,
+        configPath: request.configPath,
+        protectToOwner: request.protectToOwner,
+        platformDirsEnv: request.platformDirsEnv,
+      });
+    },
+  };
 }

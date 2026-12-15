@@ -10,6 +10,7 @@ import { defaultConfigPath } from "../../../core/config.ts";
 import { resolveSearchConfig, search, SearchError } from "../../../core/search/index.ts";
 import { fail, ok, okJson, parse, resolveBrainVault } from "../helpers.ts";
 import { CLI_TRANSPORT_REACH } from "../../transport-reach.ts";
+import { reindexStartInput } from "../../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/platform-dirs.ts";
 
@@ -50,6 +51,7 @@ export async function cmdBrainSgrep(argv: string[]): Promise<number> {
       query,
       limit,
       transportReach: CLI_TRANSPORT_REACH,
+      backgroundBuild: reindexStartInput(),
       keywordOnly: flags["keyword-only"] === true,
       ...(pathPrefix !== undefined ? { pathPrefix } : {}),
       ...(typeof flags["agent-scope"] === "string"
