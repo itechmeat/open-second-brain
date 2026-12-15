@@ -8,7 +8,7 @@
  * with one, 2 on bad input.
  */
 
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import ts from "typescript";
 
@@ -83,6 +83,14 @@ function isChangePath(path: string): boolean {
 
 function isRecordPath(path: string): boolean {
   return RECORD_FILES.has(path) || path.startsWith("boundaries/");
+}
+
+/**
+ * The files of the working tree that stand on disk: git still lists a
+ * path deleted after the last `git add`, which is no file of the head.
+ */
+function presentFiles(root: string): string[] {
+  return workingFiles(root).filter((path) => existsSync(join(root, ...path.split("/"))));
 }
 
 function readBytes(root: string, path: string): Uint8Array | null {
@@ -277,7 +285,7 @@ const CURRENT_DIRECTORY = "./";
 function staleFindings(headRoot: string, targetsAll: ReadonlyMap<string, string>): Refusal[] {
   const findings: Refusal[] = [];
   const froms = new Set(targetsAll.keys());
-  const working = new Set(workingFiles(headRoot));
+  const working = new Set(presentFiles(headRoot));
   const stale = (file: string, detail: string): void => {
     findings.push({ from: file, code: "stale", detail });
   };
@@ -340,7 +348,7 @@ function compareTrees(
   const headValues = new Set(targetsAll.values());
   const manualSet = new Set(plan.manual.map((entry) => entry.file));
   const baseInventory = new Set(walkAll(baseDir));
-  const headInventory = new Set(workingFiles(headRoot));
+  const headInventory = new Set(presentFiles(headRoot));
   const counts = new Map<ClassName, number>();
   const count = (name: ClassName): void => {
     counts.set(name, (counts.get(name) ?? 0) + 1);

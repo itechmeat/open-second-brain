@@ -121,6 +121,16 @@ describe("verify accepts a direct relocation", () => {
     expect(classCount(result, "reference")).toBe(1);
   });
 
+  test("an old path the index still holds is removed, not edited", () => {
+    const root = repo(baseTree());
+    direct(root);
+    const result = verify(root);
+    expect(result.exitCode).toBe(0);
+    const olds = [...MOVES_TO.keys()];
+    expect(result.report.removed).toEqual(expect.arrayContaining(olds));
+    expect(result.report.edited.filter((path) => olds.includes(path))).toEqual([]);
+  });
+
   test("a re-wrapped import is still an importer", () => {
     const root = repo(baseTree());
     direct(root);
