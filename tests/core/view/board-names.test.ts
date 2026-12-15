@@ -202,7 +202,7 @@ describe("isBoardFamilyPath", () => {
   });
 
   test("census: the module imports no file or store reader", () => {
-    const path = join(REPO, "src", "core", "view", "board-names.ts");
+    const path = join(REPO, "src", "core", "board", "board-names.ts");
     const file = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest);
     const imports = file.statements
       .filter(ts.isImportDeclaration)
