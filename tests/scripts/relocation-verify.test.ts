@@ -172,6 +172,25 @@ describe("verify accepts a direct relocation", () => {
     expect(classCount(result, "registry")).toBe(1);
   });
 
+  test("a moved entry file stays the same load point", () => {
+    const main = "src/cli/main.ts";
+    const app = "src/cli/app.ts";
+    const plan: DirectPlan = {
+      moves: [{ from: main, to: app }],
+      resources: [],
+      located: [],
+      manual: [],
+    };
+    const root = repo({
+      ...baseTree(),
+      [main]: `import { u } from "./u.ts";\nexport const m = u;\n`,
+    });
+    direct(root, plan);
+    const result = verify(root, plan);
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
+  });
+
   test("the report does not count its own file", () => {
     const root = repo(baseTree());
     direct(root);

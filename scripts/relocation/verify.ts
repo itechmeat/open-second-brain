@@ -18,6 +18,7 @@ import { isRelativeSpecifier } from "../boundaries/resolve.ts";
 import { withRevisionTree } from "../boundaries/revision-tree.ts";
 import { moduleCycles, plannedModules, proposals } from "../boundaries/planned.ts";
 import { EDGE_SET_NAMES } from "../boundaries/cycles.ts";
+import { ENTRY_POINTS } from "../boundaries/load-points.ts";
 import { measureTree } from "../boundaries/measure-save.ts";
 import { walkAll, workingFiles } from "./derive.ts";
 import { CODE_ROOTS, joinedPaths, walkTopTs } from "./direct-stage.ts";
@@ -224,8 +225,18 @@ function loadFindings(
   targetsAll: ReadonlyMap<string, string>,
 ): Refusal[] {
   const findings: Refusal[] = [];
-  const baseMeasured = measureTree(baseDir);
-  const headMeasured = measureTree(headRoot);
+  // One list of entry files serves both trees, whether or not the run
+  // rewrote it: each tree is measured with the entry files at its own
+  // paths, the base with the old and the head with the final ones.
+  const fromOf = new Map([...targetsAll].map(([from, to]) => [to, from] as const));
+  const baseMeasured = measureTree(
+    baseDir,
+    ENTRY_POINTS.map((point) => fromOf.get(point) ?? point),
+  );
+  const headMeasured = measureTree(
+    headRoot,
+    ENTRY_POINTS.map((point) => targetsAll.get(point) ?? point),
+  );
   if ("errors" in baseMeasured || "errors" in headMeasured) {
     const errors = [
       ...("errors" in baseMeasured ? baseMeasured.errors : []),
