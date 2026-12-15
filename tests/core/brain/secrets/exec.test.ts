@@ -7,7 +7,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -294,5 +294,32 @@ describe("runWithSecret", () => {
       .join("");
     expect(raw).not.toContain("secret_exec_started");
     expect(raw).not.toContain("secret_exec_denied");
+  });
+  test("an absent working-directory input refuses before any audit record or start", async () => {
+    setSecret(
+      vault,
+      {
+        name: "api-key",
+        value: "sk-redact-me-12345",
+        allow: ["echo *"],
+        agent: "tester",
+        now: NOW,
+      },
+      restrictToOwner,
+    );
+    const auditDir = join(vault, "Brain", "log", "secret-custody");
+    const recordsBefore = existsSync(auditDir) ? readdirSync(auditDir).length : 0;
+    const absentSpawnCwd = undefined as unknown as Readonly<{ cwd?: string }>;
+    await expect(
+      runWithSecret(vault, "api-key", ["echo", "hi"], CTX, restrictToOwner, absentSpawnCwd),
+    ).rejects.toThrow(/working directory/);
+    const recordsAfter = existsSync(auditDir) ? readdirSync(auditDir).length : 0;
+    expect(recordsAfter).toBe(recordsBefore);
+    if (existsSync(auditDir)) {
+      const raw = readdirSync(auditDir)
+        .map((f) => readFileSync(join(auditDir, f), "utf8"))
+        .join("");
+      expect(raw).not.toContain("secret_exec_started");
+    }
   });
 });

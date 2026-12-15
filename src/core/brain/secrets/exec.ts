@@ -124,6 +124,14 @@ export async function runWithSecret(
   spawnCwd: Readonly<{ readonly cwd?: string }>,
 ): Promise<RunWithSecretResult> {
   requireOwnerProtection(protectToOwner);
+  // A required host input is checked before the custody read and any audit
+  // record, so a caller that omits it never starts a child in an inherited
+  // folder. An empty object is the caller's explicit choice to inherit.
+  if (typeof spawnCwd !== "object" || spawnCwd === null) {
+    throw new TypeError(
+      "runWithSecret requires the caller's working directory input (an empty object inherits)",
+    );
+  }
   if (argv.length === 0) throw new Error("secret run: a command is required after --");
   const command = argv.join(" ");
   // The audit trail is long-lived. The custody store's own secret never
@@ -176,7 +184,7 @@ export async function runWithSecret(
   const proc = Bun.spawn([...argv], {
     env: childEnv,
     // The session's folder in the shared MCP process; inherited elsewhere.
-    ...spawnCwd,
+    ...(spawnCwd.cwd !== undefined ? { cwd: spawnCwd.cwd } : {}),
     stdout: "pipe",
     stderr: "pipe",
   });
