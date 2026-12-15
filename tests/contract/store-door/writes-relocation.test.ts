@@ -144,7 +144,8 @@ describe("a handle opened through a redirect", () => {
 
 describe("durable writes are flushed", () => {
   test("the shard line, the clock temp and the clock directory are fsynced before the append returns", () => {
-    if (process.platform === "win32") return;
+    // The descriptor-to-path lookup below reads /proc, which only Linux has.
+    if (process.platform !== "linux") return;
     const f = fixture("o2b-door-fsync-");
     const handle = f.open();
     const paths: string[] = [];
