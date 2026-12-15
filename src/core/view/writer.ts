@@ -30,6 +30,7 @@ import { join } from "node:path";
 import { appendRecord, type AppendResult } from "../store/appender.ts";
 import {
   appendRecord as appendRecordEngine,
+  appendRecords as appendRecordsEngine,
   type StoreHandle as EngineStoreHandle,
 } from "../store-engine/index.ts";
 import { AUTHORITY_FIELD } from "../store/constants.ts";
@@ -76,6 +77,7 @@ export interface ViewWriterWriteOptions {
  * rule), so the store a migration just filled is never held whole.
  */
 export function readViewWriter(store: AnyStoreHandle, now?: () => number): ViewWriterState {
+  assertLive(store);
   const kept: StoreRecord[] = [];
   let newest: StoreRecord | undefined;
   for (const partition of store.partitions) {
@@ -107,11 +109,23 @@ function isEngineHandle(store: AnyStoreHandle): store is EngineStoreHandle {
 }
 
 /**
- * Refuse a per-call clock with a live engine handle, which writes with the
- * clock of its open context: checked before any read, so a refused call
- * observes no clock and writes nothing.
+ * Refuse a closed engine handle, or one whose resources closed, with the
+ * door's `StoreClosedError` before any read, lock or file of the view
+ * writer: an empty append checks the handle and its resources and does
+ * nothing else. A legacy descriptor has no such state.
+ */
+function assertLive(store: AnyStoreHandle): void {
+  if (isEngineHandle(store)) appendRecordsEngine(store, []);
+}
+
+/**
+ * Refuse a closed engine handle ({@link assertLive}), then a per-call
+ * clock with a live engine handle, which writes with the clock of its
+ * open context: checked before any read, so a refused call observes no
+ * clock and writes nothing.
  */
 function assertClockShape(store: AnyStoreHandle, options: ViewWriterWriteOptions): void {
+  assertLive(store);
   if (options.now !== undefined && isEngineHandle(store)) {
     throw new TypeError(
       "now is honoured only through a legacy descriptor; an engine handle writes with the clock of its open context",
@@ -257,6 +271,7 @@ function claimSeenPath(store: AnyStoreHandle): string {
  * wait (topic planning runs before the render in a dream pass).
  */
 export function claimSeen(store: AnyStoreHandle, state: ViewWriterState): boolean {
+  assertLive(store);
   if (state.via !== "claim" || state.since === null) return true;
   try {
     const seen = JSON.parse(readFileSync(claimSeenPath(store), "utf8")) as { claim?: unknown };
@@ -273,6 +288,7 @@ export function claimSeen(store: AnyStoreHandle, state: ViewWriterState): boolea
  * call answers `true`. Roles taken any other way are settled at once.
  */
 export function claimSettled(store: AnyStoreHandle, state: ViewWriterState): boolean {
+  assertLive(store);
   if (state.via !== "claim" || state.since === null) return true;
   const path = claimSeenPath(store);
   if (existsSync(path)) {

@@ -19,8 +19,11 @@ import { storesStateDir } from "../../../src/core/store/store-paths.ts";
 import { forgetMachineStateCache } from "../../../src/core/state/machine-state.ts";
 import { VIEW_WRITER_REQUEST_KIND } from "../../../src/core/view/constants.ts";
 import {
+  claimSeen,
+  claimSettled,
   claimViewWriter,
   readViewWriter,
+  releaseIfRequested,
   requestViewWriter,
 } from "../../../src/core/view/writer.ts";
 import {
@@ -30,6 +33,7 @@ import {
   openStoreReadOnly,
   parseHlc,
   readStreamRecords,
+  StoreClosedError,
 } from "../../../src/core/store-engine/index.ts";
 import { switchDevice } from "../../core/brain/store-only/fixtures.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
@@ -269,6 +273,67 @@ describe("the view writer takes both handle shapes", () => {
       expect(snapshot(join(where.root, ".."))).toEqual(before);
     } finally {
       handle.close();
+      resources.close();
+    }
+  });
+
+  /** A store whose door device holds the role and a peer asks for it, opened through the door. */
+  function heldAndRequested(prefix: string) {
+    const where = place(mkTemp, prefix);
+    initDoor(where, { partitions: ["shared"] });
+    const resources = createStoreResources();
+    const handle = openStore(
+      writeContext(where, { resources, device: DOOR_DEVICE, now: () => AT }),
+    );
+    expect(claimViewWriter(handle, { agent: AGENT }).claimed).toBe(true);
+    const peer = legacyOpenStore({ root: where.root, device: CLI_DEVICE });
+    requestViewWriter(peer, { agent: AGENT, force: false });
+    return { where, resources, handle };
+  }
+
+  test("a refused per-call clock is never called, on a held role and before a release", () => {
+    const { where, resources, handle } = heldAndRequested("o2b-door-view-engine-held-");
+    let calls = 0;
+    const now = () => {
+      calls += 1;
+      return AT;
+    };
+    try {
+      const state = readViewWriter(handle);
+      expect(state.writer).toBe(DOOR_DEVICE);
+      expect(state.pending).not.toBeNull();
+      const before = snapshot(join(where.root, ".."));
+      expect(() => claimViewWriter(handle, { agent: AGENT, now })).toThrow(TypeError);
+      expect(() => requestViewWriter(handle, { agent: AGENT, now, force: false })).toThrow(
+        TypeError,
+      );
+      expect(() => releaseIfRequested(handle, state, { agent: AGENT, now })).toThrow(TypeError);
+      expect(calls).toBe(0);
+      expect(snapshot(join(where.root, ".."))).toEqual(before);
+    } finally {
+      handle.close();
+      resources.close();
+    }
+  });
+
+  test("a closed engine handle is refused before any view-writer read or write", () => {
+    const { where, resources, handle } = heldAndRequested("o2b-door-view-engine-closed-");
+    const state = readViewWriter(handle);
+    handle.close();
+    try {
+      const before = snapshot(join(where.root, ".."));
+      const calls: Array<() => unknown> = [
+        () => readViewWriter(handle),
+        () => claimViewWriter(handle, { agent: AGENT }),
+        () => requestViewWriter(handle, { agent: AGENT, force: false }),
+        () => requestViewWriter(handle, { agent: AGENT, force: true }),
+        () => releaseIfRequested(handle, state, { agent: AGENT }),
+        () => claimSettled(handle, state),
+        () => claimSeen(handle, state),
+      ];
+      for (const call of calls) expect(call).toThrow(StoreClosedError);
+      expect(snapshot(join(where.root, ".."))).toEqual(before);
+    } finally {
       resources.close();
     }
   });
