@@ -298,6 +298,25 @@ describe("verify negative controls", () => {
     }
   });
 
+  test.each([
+    ["a source lookup restored to the old path is stale", `export const p = "${A}";\n`, 1],
+    [
+      "an old path a source comment names is no finding",
+      `// Read from ${A}.\nexport const p = 1;\n`,
+      0,
+    ],
+  ])("%s", (_, text, exitCode) => {
+    const root = repo({ ...baseTree(), "src/cli/lookup.ts": text });
+    direct(root);
+    write(root, "src/cli/lookup.ts", text);
+    const result = verify(root);
+    expect(result.exitCode).toBe(exitCode);
+    const stale = { from: "src/cli/lookup.ts", code: "stale" };
+    if (exitCode === 1)
+      expect(result.report.refusals).toContainEqual(expect.objectContaining(stale));
+    else expect(result.report.refusals).toEqual([]);
+  });
+
   test("a hook that still requires the old path", () => {
     const hook = "hooks/h.ts";
     const required = `export const h = require("../src/core/old/a.ts");\n`;
