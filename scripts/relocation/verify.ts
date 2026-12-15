@@ -392,12 +392,24 @@ function compareTrees(
       finding(code, move.from, `${move.from} still stands after its move to ${move.to}`);
     }
   };
+  // A destination is a path the base does not hold, unless another move
+  // vacates it: a file the base held there would be lost unseen.
+  const occupiedInBase = (code: Refusal["code"], move: Move | ResourceMove): void => {
+    if (baseInventory.has(move.to) && !targetsAll.has(move.to)) {
+      finding(
+        code,
+        move.to,
+        `${move.to} already stands in the base, so the move of ${move.from} replaces it`,
+      );
+    }
+  };
   for (const move of plan.moves) {
     const manual = manualSet.has(move.from) || manualSet.has(move.to);
     count(manual ? "manual" : "moved");
     handled.add(move.from);
     handled.add(move.to);
     leftAtOldPath("moved", move);
+    occupiedInBase("moved", move);
     const baseBytes = endpointBytes(baseDir, move.from);
     const headBytes = headInventory.has(move.to) ? endpointBytes(headRoot, move.to) : null;
     if (baseBytes === null || headBytes === null) {
@@ -424,6 +436,7 @@ function compareTrees(
     handled.add(resource.from);
     handled.add(resource.to);
     leftAtOldPath("resource", resource);
+    occupiedInBase("resource", resource);
     const baseBytes = endpointBytes(baseDir, resource.from);
     const headBytes = headInventory.has(resource.to) ? endpointBytes(headRoot, resource.to) : null;
     if (baseBytes === null || headBytes === null) {

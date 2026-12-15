@@ -392,6 +392,25 @@ describe("verify negative controls", () => {
     }
   });
 
+  test("a destination of a move or of a resource that the base already held", () => {
+    for (const [from, code] of [
+      [A, "moved"],
+      ["src/core/old/data.txt", "resource"],
+    ] as const) {
+      const to = MOVES_TO.get(from)!;
+      const root = repo({ ...baseTree(), [to]: "unrelated\n" });
+      for (const [source, target] of MOVES_TO) {
+        write(root, target, readFileSync(join(root, ...source.split("/")), "utf8"));
+        rmSync(join(root, ...source.split("/")));
+      }
+      write(root, "src/cli/u.ts", `import { x } from "../core/new/a.ts";\nexport const u = x;\n`);
+      write(root, "docs/guide.md", `See ${A_NEW}.\n`);
+      const result = verify(root);
+      expect(result.exitCode).toBe(1);
+      expect(result.report.refusals).toContainEqual(expect.objectContaining({ from: to, code }));
+    }
+  });
+
   test("a packaged resource that disappears", () => {
     const root = repo(baseTree());
     direct(root);
