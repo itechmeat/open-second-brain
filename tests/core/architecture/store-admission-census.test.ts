@@ -20,7 +20,10 @@
  *  - An open is admitted only when its context object spreads
  *    `storeWriteAdmission()`, imported from the storage-owned file, and
  *    nothing follows that spread which could replace the admission: no
- *    later spread of any kind and no later `assertWriteAllowed`.
+ *    later spread of any kind and no later `assertWriteAllowed`. A context
+ *    passed by name is the `const` that name binds in the open's lexical
+ *    scope; a parameter, a `let` or any other binding is unknown there and
+ *    counts as unadmitted.
  *
  * The checks run over any file list, so a second definition or an
  * unadmitted open fails here before it can ship; the synthetic intruders
@@ -131,6 +134,104 @@ function definesAdmission(node: ts.Node): boolean {
   return false;
 }
 
+/** Whether the binding pattern or name `name` binds `text`. */
+function binds(name: ts.BindingName, text: string): boolean {
+  if (ts.isIdentifier(name)) return name.text === text;
+  return name.elements.some(
+    (element) => !ts.isOmittedExpression(element) && binds(element.name, text),
+  );
+}
+
+/** What one scope says of `text`: not declared there, a `const` with its initializer, or anything else. */
+type Declared =
+  | { readonly kind: "none" }
+  | { readonly kind: "const"; readonly init: ts.Expression | undefined }
+  | { readonly kind: "other" };
+
+const NOT_DECLARED: Declared = { kind: "none" };
+const OTHER_BINDING: Declared = { kind: "other" };
+
+/** How the declaration list `list` binds `text`. */
+function declaredInList(list: ts.VariableDeclarationList, text: string): Declared {
+  for (const declaration of list.declarations) {
+    if (!binds(declaration.name, text)) continue;
+    // Only a plain `const name = ...` names one value for the whole scope.
+    const isConst = (list.flags & ts.NodeFlags.Const) !== 0;
+    return isConst && ts.isIdentifier(declaration.name)
+      ? { kind: "const", init: declaration.initializer }
+      : OTHER_BINDING;
+  }
+  return NOT_DECLARED;
+}
+
+/** How the scope node `scope` itself binds `text` (parameters, loop heads, statements). */
+function declaredIn(scope: ts.Node, text: string): Declared {
+  if (ts.isFunctionLike(scope)) {
+    if (scope.parameters.some((parameter) => binds(parameter.name, text))) return OTHER_BINDING;
+    if (
+      (ts.isFunctionExpression(scope) || ts.isClassExpression(scope)) &&
+      scope.name?.text === text
+    ) {
+      return OTHER_BINDING;
+    }
+  }
+  if (ts.isCatchClause(scope) && scope.variableDeclaration !== undefined) {
+    if (binds(scope.variableDeclaration.name, text)) return OTHER_BINDING;
+  }
+  if (
+    (ts.isForStatement(scope) || ts.isForInStatement(scope) || ts.isForOfStatement(scope)) &&
+    scope.initializer !== undefined &&
+    ts.isVariableDeclarationList(scope.initializer)
+  ) {
+    const found = declaredInList(scope.initializer, text);
+    // A loop variable takes a new value per pass: no one initializer names it.
+    if (found.kind !== "none") return OTHER_BINDING;
+  }
+  if (ts.isBlock(scope) || ts.isSourceFile(scope) || ts.isModuleBlock(scope)) {
+    for (const statement of scope.statements) {
+      if (ts.isVariableStatement(statement)) {
+        const found = declaredInList(statement.declarationList, text);
+        if (found.kind !== "none") return found;
+      } else if (
+        (ts.isFunctionDeclaration(statement) ||
+          ts.isClassDeclaration(statement) ||
+          ts.isEnumDeclaration(statement)) &&
+        statement.name?.text === text
+      ) {
+        return OTHER_BINDING;
+      } else if (ts.isImportDeclaration(statement)) {
+        const clause = statement.importClause;
+        const bindings = clause?.namedBindings;
+        if (
+          clause?.name?.text === text ||
+          (bindings !== undefined &&
+            (ts.isNamespaceImport(bindings)
+              ? bindings.name.text === text
+              : bindings.elements.some((element) => element.name.text === text)))
+        ) {
+          return OTHER_BINDING;
+        }
+      }
+    }
+  }
+  return NOT_DECLARED;
+}
+
+/**
+ * The initializer of the `const` that `id` names in its lexical scope, or
+ * undefined when the nearest binding of that name is anything else (a
+ * parameter, a `let`, a loop variable, an import) or none: only then is
+ * the object it names known where the call stands.
+ */
+function constInitializer(id: ts.Identifier): ts.Expression | undefined {
+  for (let scope: ts.Node | undefined = id.parent; scope !== undefined; scope = scope.parent) {
+    const found = declaredIn(scope, id.text);
+    if (found.kind === "const") return found.init;
+    if (found.kind === "other") return undefined;
+  }
+  return undefined;
+}
+
 /** Whether `node` sits inside an import or export declaration. */
 function inModuleDeclaration(node: ts.Node): boolean {
   for (let at: ts.Node | undefined = node.parent; at !== undefined; at = at.parent) {
@@ -177,16 +278,12 @@ function admissionCensus(files: ReadonlyArray<CensusFile>): {
 
 function fileCensus(file: CensusFile): FileCensus {
   const source = ts.createSourceFile(file.path, file.text, ts.ScriptTarget.Latest, true);
-  const variables = new Map<string, ts.Expression | undefined>();
   const openNames = new Set<string>();
   const doorNamespaces = new Set<string>();
   const factoryNames = new Set<string>(file.path === ADMISSION_FILE ? ["storeWriteAdmission"] : []);
   let escapes = false;
   let defines = false;
   const collect = (node: ts.Node): void => {
-    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)) {
-      variables.set(node.name.text, node.initializer);
-    }
     if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
       const spec = node.moduleSpecifier.text;
       const bindings = node.importClause?.namedBindings;
@@ -238,7 +335,7 @@ function fileCensus(file: CensusFile): FileCensus {
     let object: ts.ObjectLiteralExpression | undefined;
     if (arg !== undefined && ts.isObjectLiteralExpression(arg)) object = arg;
     else if (arg !== undefined && ts.isIdentifier(arg)) {
-      const init = variables.get(arg.text);
+      const init = constInitializer(arg);
       if (init !== undefined && ts.isObjectLiteralExpression(init)) object = init;
     }
     if (object === undefined) return false;
@@ -412,6 +509,33 @@ describe("the store engine admission census", () => {
         "  return { admission: { assertWriteAllowed: context.assertWriteAllowed } };\n}\n",
     );
     expect(admissionCensus([passThrough]).definitions).toEqual([]);
+  });
+
+  test("a context name resolves in the scope of its open, not to a same-named object elsewhere", () => {
+    const foreign = intruder(
+      "open-shadowed",
+      `${OPEN_IMPORT}${FACTORY_IMPORT}` +
+        "declare const base: { root: string };\n" +
+        "export function write(context: { root: string }) {\n  return openStore(context);\n}\n" +
+        "export function admitted() {\n" +
+        "  const context = { ...base, ...storeWriteAdmission() };\n  return context;\n}\n",
+    );
+    expect(admissionCensus([foreign]).unadmitted).toEqual([foreign.path]);
+    const reassignable = intruder(
+      "open-let",
+      `${OPEN_IMPORT}${FACTORY_IMPORT}` +
+        "let context = { root: '/s', ...storeWriteAdmission() };\n" +
+        "context = { root: '/s' };\nopenStore(context);\n",
+    );
+    expect(admissionCensus([reassignable]).unadmitted).toEqual([reassignable.path]);
+    const local = intruder(
+      "open-local",
+      `${OPEN_IMPORT}${FACTORY_IMPORT}` +
+        "export function write() {\n" +
+        "  const context = { root: '/s', ...storeWriteAdmission() };\n" +
+        "  return openStore(context);\n}\n",
+    );
+    expect(admissionCensus([local]).unadmitted).toEqual([]);
   });
 
   test("a namespace import of the door is followed to its open", () => {
