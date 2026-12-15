@@ -10,10 +10,19 @@ import { buildCacheKey } from "../../../src/core/search/query-cache.ts";
 import { parseBenchPinnedKnobs } from "../../../src/cli/brain/verbs/bench.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
-import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
+import { reindexStartInput as cliReindexStartInput } from "../../../src/cli/helpers.ts";
+import { reindexStartInput as mcpReindexStartInput } from "../../../src/mcp/tool-contract.ts";
+import { reindexStartInput as hookReindexStartInput } from "../../../hooks/lib/hook-vault.ts";
 
 /** The host inputs entry code supplies: owner protection and the platform directories. */
 const host = () => ({ protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() });
+
+/** Each entry's own reindex-start input: the command line, the MCP server and the hooks. */
+const ENTRY_REINDEX_START_INPUTS = [
+  ["command line", cliReindexStartInput],
+  ["MCP server", mcpReindexStartInput],
+  ["hooks", hookReindexStartInput],
+] as const;
 
 let tmp: string;
 let configPath: string;
@@ -283,37 +292,44 @@ test("env overrides config which overrides defaults", () => {
   expect(cfg.semantic.apiKey).toBe("cfg-key");
 });
 
-test("the child resolution of the reindex-start input resolves as the resolver does, env included", async () => {
-  writeFileSync(
-    configPath,
-    [`vault: "${tmp}"`, `search_chunk_size: "500"`, `embedding_model: "config-model"`].join("\n") +
-      "\n",
-  );
-  process.env["OPEN_SECOND_BRAIN_EMBEDDING_MODEL"] = "env-model";
-  process.env["OPEN_SECOND_BRAIN_SEARCH_CHUNK_OVERLAP"] = "40";
-  const child = await hostReindexStartInput().resolveChildConfig({
-    ...host(),
-    vault: tmp,
-    configPath,
-  });
-  expect(child).toEqual(resolveSearchConfig({ ...host(), vault: tmp, configPath }));
-  expect(child.chunkSize).toBe(500);
-  expect(child.chunkOverlap).toBe(40);
-  expect(child.semantic.model).toBe("env-model");
-  expect(child.configPath).toBe(configPath);
-});
-
-test("the child resolution of the reindex-start input throws where the resolver throws", async () => {
-  writeFileSync(configPath, `vault: "${tmp}"\nsearch_chunk_size: "not-a-number"\n`);
-  const failure = await hostReindexStartInput()
-    .resolveChildConfig({ ...host(), vault: tmp, configPath })
-    .then(
-      () => null,
-      (e: unknown) => e,
+test.each(ENTRY_REINDEX_START_INPUTS)(
+  "the child resolution of the %s reindex-start input resolves as the resolver does, env included",
+  async (_entry, reindexStartInput) => {
+    writeFileSync(
+      configPath,
+      [`vault: "${tmp}"`, `search_chunk_size: "500"`, `embedding_model: "config-model"`].join(
+        "\n",
+      ) + "\n",
     );
-  expect(failure).toBeInstanceOf(SearchError);
-  expect(failure instanceof SearchError ? failure.code : null).toBe("INVALID_INPUT");
-});
+    process.env["OPEN_SECOND_BRAIN_EMBEDDING_MODEL"] = "env-model";
+    process.env["OPEN_SECOND_BRAIN_SEARCH_CHUNK_OVERLAP"] = "40";
+    const child = await reindexStartInput().resolveChildConfig({
+      ...host(),
+      vault: tmp,
+      configPath,
+    });
+    expect(child).toEqual(resolveSearchConfig({ ...host(), vault: tmp, configPath }));
+    expect(child.chunkSize).toBe(500);
+    expect(child.chunkOverlap).toBe(40);
+    expect(child.semantic.model).toBe("env-model");
+    expect(child.configPath).toBe(configPath);
+  },
+);
+
+test.each(ENTRY_REINDEX_START_INPUTS)(
+  "the child resolution of the %s reindex-start input throws where the resolver throws",
+  async (_entry, reindexStartInput) => {
+    writeFileSync(configPath, `vault: "${tmp}"\nsearch_chunk_size: "not-a-number"\n`);
+    const failure = await reindexStartInput()
+      .resolveChildConfig({ ...host(), vault: tmp, configPath })
+      .then(
+        () => null,
+        (e: unknown) => e,
+      );
+    expect(failure).toBeInstanceOf(SearchError);
+    expect(failure instanceof SearchError ? failure.code : null).toBe("INVALID_INPUT");
+  },
+);
 
 test("overrides win over both env and config", () => {
   writeFileSync(configPath, `vault: "${tmp}"\nsearch_chunk_size: "500"\n`);
