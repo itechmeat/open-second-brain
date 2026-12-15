@@ -301,10 +301,12 @@ request was opened.
 - Declared behaviour (hand-built descriptors): a hand-built legacy
   descriptor's first append opens the engine handle, which refreshes
   `FORMAT.md`, records held partitions, and checks identity, held
-  history and that the root exists; the engine also ignores a
-  descriptor's narrowed `partitions` set and uses the held set on
-  disk. The legacy writer did none of this. The behaviour is
-  stricter and is declared here rather than changed.
+  history and that the root exists. The legacy writer did none of
+  this. The behaviour is stricter and is declared here rather than
+  changed. A descriptor's own `partitions` set still bounds its batch
+  (`PartitionUnavailableError`, as the legacy writer raised it), and a
+  root that holds another store than the descriptor names takes no
+  write (`StoreIdentityError`).
 - Declared behaviour (own-append count): the engine's own-append
   evidence is per resource object. A process append through a
   non-legacy resource (the `src/cli/store.ts` claim) does not move

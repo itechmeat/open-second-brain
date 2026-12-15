@@ -15,6 +15,7 @@ import {
   appendRecords,
   PartitionUnavailableError,
 } from "../../../src/core/store/appender.ts";
+import { StoreIdentityError } from "../../../src/core/store/store-open.ts";
 import { LOCK_WAIT_BUDGET_ENV } from "../../../src/core/brain/sync-lockfile.ts";
 import { acquireProcessLock } from "../../../src/core/store/process-lock.ts";
 import { relocationLockTarget } from "../../../src/core/store/relocation-marker.ts";
@@ -44,6 +45,38 @@ import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 const NOV_2026 = Date.UTC(2026, 10, 6, 12, 0, 0);
+
+describe("a legacy descriptor bounds its own writes", () => {
+  let tmp: TempStore;
+  beforeEach(() => {
+    tmp = makeTempStore("o2b-store-append-descriptor-");
+  });
+  afterEach(() => tmp.cleanup());
+
+  const note = (partition: "shared" | "private") => ({
+    partition,
+    stream: "events" as const,
+    kind: "note",
+    agent: "tester",
+    body: { text: "bounded" },
+  });
+
+  test("a descriptor narrowed to shared writes no private record", () => {
+    const opened = tmp.open("dev-a");
+    expect(opened.partitions.has("private")).toBe(true);
+    const narrowed = { ...opened, partitions: new Set(["shared" as const]) };
+    expect(() => appendRecord(narrowed, note("private"))).toThrow(PartitionUnavailableError);
+    expect(existsSync(join(tmp.root, "private", "events"))).toBe(false);
+    expect(appendRecord(narrowed, note("shared")).record.body).toEqual({ text: "bounded" });
+  });
+
+  test("a copied descriptor whose root holds another store now takes no write", () => {
+    const opened = tmp.open("dev-a");
+    const copy = { ...opened, storeId: "01HZX5K6V3N1A2B3C4D5E6F7H0" };
+    expect(() => appendRecord(copy, note("shared"))).toThrow(StoreIdentityError);
+    expect(existsSync(join(tmp.root, "shared", "events"))).toBe(false);
+  });
+});
 
 describe("shard appender", () => {
   let tmp: TempStore;

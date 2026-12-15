@@ -27,6 +27,7 @@ import {
   openStore as openStoreEngine,
   PartitionUnavailableError,
   RecordTooLargeError,
+  StoreIdentityError,
   type AppendResult as EngineAppendResult,
   type StoreContext,
   type StoreHandle as EngineStoreHandle,
@@ -244,6 +245,14 @@ function engineHandleFor(store: StoreHandle): {
     entry.handle = null;
   }
   const handle = openFor(store, entry);
+  if (handle.storeId !== store.storeId) {
+    // The root holds another store now: the descriptor confers no write to it.
+    handle.close();
+    throw new StoreIdentityError(
+      `the brain store at ${handle.root} is store ${handle.storeId}, not store ` +
+        `${store.storeId} this writer opened; the record was not written`,
+    );
+  }
   entry.handle = handle;
   entry.fingerprint = current;
   entry.resources = resources;
@@ -301,6 +310,14 @@ export function appendRecords(
   // A test runner without the suite's preload never writes a store, and
   // never opens the engine handle (which would refresh format copies).
   assertIsolatedTestWrite();
+  // The descriptor's partitions bound the batch, as the legacy writer
+  // bound it: a descriptor narrowed to fewer partitions than the store
+  // holds writes none of the others.
+  for (const input of inputs) {
+    if (!store.partitions.has(input.partition)) {
+      throw new PartitionUnavailableError(input.partition, nativeStorePath(store.root));
+    }
+  }
   const { entry, handle } = engineHandleFor(store);
   bridgeFloor(store, handle);
   const previousNow = entry.now;
