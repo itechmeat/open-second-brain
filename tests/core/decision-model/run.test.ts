@@ -84,6 +84,18 @@ describe("runDecision", () => {
     expect(listDecisionModelCalls(vault)).toHaveLength(0);
   });
 
+  test("a run without owner protection refuses before any request or record", async () => {
+    const vault = tempVault();
+    const provider = new FakeDecisionProvider({ answer: () => 0.8 });
+    const opts = {
+      config: activeDecisionConfig({ vault }),
+      provider,
+    } as unknown as Parameters<typeof runDecision>[3];
+    await expect(runDecision("rerank", build, QUESTIONS, opts)).rejects.toThrow(/owner protection/);
+    expect(provider.requests).toHaveLength(0);
+    expect(listDecisionModelCalls(vault)).toHaveLength(0);
+  });
+
   test("a call writes one record with identifiers and numbers, never text", async () => {
     const vault = tempVault();
     const provider = new FakeDecisionProvider({ answer: () => 0.8 });

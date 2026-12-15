@@ -44,7 +44,7 @@ import { makeEntryDecisionProvider } from "./provider.ts";
 import { emitDecisionModelCall, todaySpendUsd } from "./record.ts";
 import { attemptTimeoutMs } from "./request-floor.ts";
 import { estimateTokens } from "./state.ts";
-import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
+import { type OwnerProtection, requireOwnerProtection } from "../brain/secrets/owner-protection.ts";
 
 /** Estimated cost of requests in flight in this process, per vault. */
 const IN_FLIGHT_USD = new Map<string, number>();
@@ -220,6 +220,9 @@ export async function runDecision<C>(
   ) => Readonly<Record<string, DecisionQuestion>>,
   opts: RunDecisionOptions<C>,
 ): Promise<DecisionRunResult<C>> {
+  // Required before the chain is built: an injected provider skips the
+  // custody read that would otherwise demand it, so the run checks it here.
+  requireOwnerProtection(opts.protectToOwner);
   const cfg = opts.config;
   const configured = decisionModelModeFor(cfg, use);
   if (configured === "off" || cfg === null || cfg === undefined) return { status: "off" };
