@@ -15,6 +15,7 @@ import { COMPACTED_KIND, STORE_IDENTITY_FILE } from "../../../src/core/store/con
 import { readStreamRecords } from "../../../src/core/store/read/stream-read.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { partitionDir } from "../../../src/core/store/store-paths.ts";
+import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { makeStoreEnv, type StoreEnv } from "./fixtures/store-env.ts";
 
 let env: StoreEnv | null = null;
@@ -57,7 +58,7 @@ describe("the legacy stream reader over the engine read", () => {
     expect(read.unreadable).toEqual([]);
   });
 
-  test.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+  test.skipIf(CHMOD_CANNOT_DENY)(
     "another partition's unreadable identity file still reads the asked one",
     () => {
       env = makeStoreEnv("o2b-adapter-sibling-eacces-", { legacyTree: false });
@@ -165,7 +166,7 @@ describe("the legacy stream reader over the engine read", () => {
     expect(events(env!).unreadable).toEqual([]);
   });
 
-  test.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+  test.skipIf(CHMOD_CANNOT_DENY)(
     "a late shard whose scan fails while it stands is named unreadable",
     () => {
       const { read, late } = readWithLateShard("o2b-adapter-late-unreadable-", (shard) =>
