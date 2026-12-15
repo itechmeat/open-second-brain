@@ -12,7 +12,7 @@ import { dirname, join } from "node:path";
 
 import { isFlatRootFile, readCatalogue, type CatalogueModule } from "../boundaries/catalogue.ts";
 import { plannedModules } from "../boundaries/planned.ts";
-import { unitOf } from "../boundaries/units.ts";
+import { isSourcePath, unitOf } from "../boundaries/units.ts";
 import { TreeFacts, isPlanSource } from "./classify.ts";
 import {
   canonical,
@@ -20,6 +20,7 @@ import {
   isRecord,
   planPathError,
   readDirectPlan,
+  resourceIsSourceError,
   validateDirectPlan,
 } from "./plan.ts";
 import {
@@ -384,9 +385,14 @@ export function derivePlan(
   }
 
   const resources: ResourceMove[] = [];
+  const takeResource = (from: string, to: string): void => {
+    const source = [from, to].find(isSourcePath);
+    if (source === undefined) resources.push({ from, to });
+    else refusals.push({ from, code: "resource", detail: resourceIsSourceError(source) });
+  };
   for (const entry of rules.resources) {
     if (tracked.has(entry.from)) {
-      resources.push({ from: entry.from, to: entry.to });
+      takeResource(entry.from, entry.to);
       continue;
     }
     const under = below(entry.from);
@@ -399,7 +405,7 @@ export function derivePlan(
       continue;
     }
     for (const file of under) {
-      resources.push({ from: file, to: `${entry.to}/${file.slice(entry.from.length + 1)}` });
+      takeResource(file, `${entry.to}/${file.slice(entry.from.length + 1)}`);
     }
   }
 

@@ -180,6 +180,24 @@ describe("derive places every row file by the default rule", () => {
     expect(plan["manual"]).toEqual([{ file: "docs/module-catalogue.json", reason: "a hand edit" }]);
   });
 
+  test("a source file in a resource directory is refused and nothing is written", () => {
+    const root = tree({
+      ...baseFiles(),
+      "src/core/legacy-new/.keep": "",
+      "src/core/brain/alpha-assets/a.txt": "a\n",
+      "src/core/brain/alpha-assets/page.ts": BODY,
+    });
+    const { code, out, report } = derive(root, {
+      ...rules(),
+      resources: [{ from: "src/core/brain/alpha-assets", to: "src/core/alpha/assets" }],
+    });
+    expect(code).toBe(1);
+    expect(existsSync(out)).toBe(false);
+    expect(report.refusals).toContainEqual(
+      expect.objectContaining({ from: "src/core/brain/alpha-assets/page.ts", code: "resource" }),
+    );
+  });
+
   test("output is sorted whatever the order of the rules", () => {
     const root = tree({ ...baseFiles(), "src/core/legacy-new/.keep": "" });
     const { code } = derive(root, {

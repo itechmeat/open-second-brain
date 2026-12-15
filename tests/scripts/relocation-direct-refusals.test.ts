@@ -112,17 +112,6 @@ describe("direct refuses an interrupted run", () => {
 });
 
 describe("direct keeps a resource byte for byte", () => {
-  test("a resource that imports a moved file is refused, not rewritten", () => {
-    refused(
-      {
-        [A]: BODY,
-        "tests/old.ts": `import { x } from "../src/core/old/a.ts";\nexport const y = x;\n`,
-      },
-      dplan([[A, A_NEW]], { resources: [{ from: "tests/old.ts", to: "tests/new.ts" }] }),
-      "resource",
-    );
-  });
-
   test("a declaration moved as a resource is refused when its re-key would change it", () => {
     const declaration = {
       layer: "domain",

@@ -8,6 +8,8 @@
 
 import { readFileSync } from "node:fs";
 
+import { isSourcePath } from "../boundaries/units.ts";
+
 import {
   compareCodeUnits,
   type DirectPlan,
@@ -129,6 +131,14 @@ const RESOURCE_KEYS: ReadonlyArray<string> = ["from", "to"];
 const LOCATED_KEYS: ReadonlyArray<string> = ["adjusts", "file", "reads"];
 const MANUAL_KEYS: ReadonlyArray<string> = ["file", "reason"];
 
+/**
+ * Why a resource endpoint is refused: a source file moves under `moves`,
+ * where its importers and its own reads are checked, never byte for byte.
+ */
+export function resourceIsSourceError(path: string): string {
+  return `${path} is a source file and moves under moves, not resources`;
+}
+
 /** Whether the entries stand in strictly increasing code unit order by one field. */
 function isSortedBy<T>(entries: ReadonlyArray<T>, field: (entry: T) => string): boolean {
   for (let index = 1; index < entries.length; index += 1) {
@@ -174,6 +184,8 @@ export function validateDirectPlan(
   for (const entry of resources) {
     const move = takeMove(entry, RESOURCE_KEYS);
     if (typeof move === "string") return { error: move };
+    const source = [move.from, move.to].find(isSourcePath);
+    if (source !== undefined) return { error: resourceIsSourceError(source) };
     parsedResources.push(move);
   }
   if (!isSortedBy(parsedMoves, (move) => move.from))

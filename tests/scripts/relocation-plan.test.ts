@@ -406,6 +406,34 @@ describe("a direct plan holds its byte form", () => {
     expectNoWrites(root, before);
   });
 
+  test("a source file listed as a resource is plan-invalid with exit 2", () => {
+    const root = tree({ [A]: BODY, "src/core/old/page.ts": BODY });
+    const before = snapshotTree(root);
+    const result = relocate(
+      [
+        "direct",
+        "--plan",
+        planFile({
+          moves: [{ from: A, to: A_NEW }],
+          resources: [{ from: "src/core/old/page.ts", to: "src/core/new/page.ts" }],
+          located: [],
+          manual: [],
+        }),
+        "--root",
+        root,
+      ],
+      root,
+    );
+    expect(result.exitCode).toBe(2);
+    expect(result.report.refusals).toEqual([
+      expect.objectContaining({
+        code: "plan-invalid",
+        detail: expect.stringContaining("src/core/old/page.ts is a source file"),
+      }),
+    ]);
+    expectNoWrites(root, before);
+  });
+
   test("manual entries out of order are plan-invalid with exit 2", () => {
     const root = tree({ [A]: BODY });
     const before = snapshotTree(root);
