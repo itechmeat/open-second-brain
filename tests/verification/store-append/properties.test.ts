@@ -43,6 +43,8 @@ import {
 
 const mkTemp = tempDirs();
 const BASE = Date.UTC(2026, 0, 15, 12, 0, 0);
+/** The one seed of every property run, so a run and its thresholds reproduce exactly. */
+const PROPERTY_SEED = 20_261_215;
 
 /**
  * The threshold every property ends in: each named situation must have
@@ -140,7 +142,7 @@ function runUnheld(
       }
       f.resources.close();
     }),
-    { numRuns },
+    { numRuns, seed: PROPERTY_SEED },
   );
 }
 
@@ -200,7 +202,7 @@ function runRestart(
         expect(compareHlc(parseHlc(stamps[i]!)!, parseHlc(stamps[i - 1]!)!)).toBeGreaterThan(0);
       }
     }),
-    { numRuns },
+    { numRuns, seed: PROPERTY_SEED },
   );
 }
 
@@ -254,7 +256,7 @@ function runConcurrent(
         f.resources.close();
       }
     }),
-    { numRuns },
+    { numRuns, seed: PROPERTY_SEED },
   );
 }
 
@@ -322,7 +324,7 @@ function runReply(
       }
       f.resources.close();
     }),
-    { numRuns },
+    { numRuns, seed: PROPERTY_SEED },
   );
 }
 
@@ -389,7 +391,7 @@ function runPending(
       }
       f.resources.close();
     }),
-    { numRuns },
+    { numRuns, seed: PROPERTY_SEED },
   );
 }
 
