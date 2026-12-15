@@ -16,7 +16,7 @@ import { mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSy
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { dream } from "../../src/core/brain/dream.ts";
+import { dream } from "../helpers/dream.ts";
 import { bootstrapBrain } from "../../src/core/brain/init.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { slugify } from "../../src/core/vault.ts";

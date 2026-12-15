@@ -28,12 +28,8 @@ import { join } from "node:path";
 
 import { discoverConfig, resolveVault } from "../../config.ts";
 import { decisionModelModeFor, resolveDecisionModelConfig } from "../../decision-model/config.ts";
-import { o2bCommand } from "../../maintenance/o2b-command.ts";
 import { findProgram, runProgram, type RunProgramResult } from "../../process/run-program.ts";
 import type { StoreHandle } from "../../store/store-open.ts";
-// The topic operations register at module load, for a caller that never loads `dream.ts`.
-import "../../topics/decide-operations.ts";
-import "../../board/dream-operations.ts";
 import type { DreamOwner } from "../dream-owner/fold.ts";
 import {
   DREAM_EXECUTOR_SERVER_NAME,
@@ -84,6 +80,8 @@ const AGENT_SERVE_FAILED_LINE =
 export interface AgentExecutorOptions {
   readonly protectToOwner: OwnerProtection;
   readonly platformDirsEnv: PlatformDirsEnv;
+  /** Builds this checkout's CLI argv prefix for the started session server. */
+  readonly o2bCommand: () => ReadonlyArray<string>;
   readonly configPath?: string;
   /** Environment of the settings and of the started program (default `process.env`). */
   readonly env?: Readonly<Record<string, string | undefined>>;
@@ -172,6 +170,8 @@ export async function runAgentSession(
   input: {
     readonly budgetMs: number;
     readonly operations: ReadonlyArray<string>;
+    /** Builds this checkout's CLI argv prefix for the session server. */
+    readonly o2bCommand: () => ReadonlyArray<string>;
     readonly privateAllowed: boolean;
     readonly items: number;
     /** Items per take and per answer call (default 1, the one-item protocol). */
@@ -195,7 +195,7 @@ export async function runAgentSession(
   const runsDir = dreamRunsDir(dsd);
   const mcpConfigPath = join(runsDir, `${run}.mcp.json`);
   const logPath = join(runsDir, `${run}.log`);
-  const [serverProgram, ...serverPrefix] = o2bCommand();
+  const [serverProgram, ...serverPrefix] = input.o2bCommand();
   const serverArgs = [
     ...serverPrefix,
     "mcp",
@@ -371,6 +371,7 @@ export async function runAgentExecutor(
     // oxlint-disable-next-line no-await-in-loop -- sessions run one after another
     const session = await runAgentSession(queue, owner, command, {
       budgetMs: left,
+      o2bCommand: options.o2bCommand,
       operations,
       privateAllowed: cfg.privateAllowed,
       items: options.items ?? cfg.items,

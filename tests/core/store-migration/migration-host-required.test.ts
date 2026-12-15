@@ -1,0 +1,32 @@
+/**
+ * A portable migration operation called without its host record refuses
+ * explicitly before any write.
+ */
+import { describe, expect, test } from "bun:test";
+
+import { MigrationRefusedError, runMigration } from "../../../src/core/store-migration/migrate.ts";
+import { runAutoStoreMigration } from "../../../src/core/store-migration/auto-worker.ts";
+import { startAutoLegacyRemoval } from "../../../src/core/store-migration/auto-removal.ts";
+import { StoreMigrationHostMissingError } from "../../../src/core/store-migration/migration-host.ts";
+import { DetachedLauncherMissingError } from "../../../src/core/store-migration/detached-launcher.ts";
+
+describe("the store migration host record", () => {
+  test("runMigration refuses before opening a store when the host record is missing", () => {
+    expect(() => runMigration("/nonexistent/vault", { settleMs: 0 })).toThrow(
+      StoreMigrationHostMissingError,
+    );
+    expect(MigrationRefusedError).toBeDefined();
+  });
+
+  test("runAutoStoreMigration refuses when the host record is missing", () => {
+    expect(() => runAutoStoreMigration("/nonexistent/vault", {})).toThrow(
+      StoreMigrationHostMissingError,
+    );
+  });
+
+  test("startAutoLegacyRemoval refuses when the detached launcher is missing", () => {
+    expect(() => startAutoLegacyRemoval("/nonexistent/vault", undefined, new Date())).toThrow(
+      DetachedLauncherMissingError,
+    );
+  });
+});

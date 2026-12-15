@@ -51,7 +51,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
 
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";
-import { dream } from "../../../src/core/brain/dream.ts";
+import { dream } from "../../helpers/dream.ts";
 import {
   createSnapshot,
   listSnapshots,

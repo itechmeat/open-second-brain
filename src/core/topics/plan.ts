@@ -49,7 +49,22 @@ import {
   TOPIC_PERSONAL_SCOPE,
   TOPIC_PROJECT_SCOPE_PREFIX,
 } from "./constants.ts";
-import { subjectTokens, type TopicCandidate, type TopicCandidateKind } from "./candidates.ts";
+import { subjectTokens, type TopicCandidate } from "./candidates.ts";
+import type { TopicCandidateKind } from "./candidates.ts";
+import type {
+  MergeProposal,
+  PlanSettings,
+  QuietPrompt,
+  SplitProposal,
+  TopicShortfall,
+} from "../dream/topic-plan-types.ts";
+export type {
+  MergeProposal,
+  PlanSettings,
+  QuietPrompt,
+  SplitProposal,
+  TopicShortfall,
+} from "../dream/topic-plan-types.ts";
 import { canonicalTopicScope, TOPIC_TITLE_MAX } from "./records.ts";
 import { routeKey, type TopicFold, type TopicHeadField, type TopicState } from "./fold.ts";
 import {
@@ -81,18 +96,6 @@ const TITLE_WORDS = 3;
 /** The rarest words of a record that relate it to a group (its signature). */
 const SIGNATURE_WORDS = 20;
 
-export interface PlanSettings {
-  readonly minRecords: number;
-  readonly minSessions: number;
-  readonly quietDays: number;
-  /** Notes and decision events a group needs before a new topic is asked about. */
-  readonly minNotes: number;
-  /** Sessions those notes and decisions come from. */
-  readonly minNoteSessions: number;
-  /** Distinct UTC days they were written on. */
-  readonly minNoteDays: number;
-}
-
 export interface PlannedRoute {
   readonly record: string;
   readonly topic: string;
@@ -115,25 +118,6 @@ export interface PlannedCreate {
   readonly author?: { readonly agent: string; readonly model: string; readonly item: string };
 }
 
-export interface MergeProposal {
-  readonly topics: readonly [string, string];
-  readonly score: number;
-  /** Set when the model judged this pair (`topic_same`, design D10): a Jaccard proposal it called `different` is listed last; a pair it called `same` is added. Never applied. */
-  readonly verdict?: TopicVerdictBody;
-  /** What the model judged the pair, with {@link verdict}. */
-  readonly judged?: string;
-}
-
-export interface SplitProposal {
-  readonly topic: string;
-  readonly groups: ReadonlyArray<ReadonlyArray<string>>;
-}
-
-export interface QuietPrompt {
-  readonly topic: string;
-  readonly days: number;
-}
-
 export interface TopicReview {
   readonly merges: ReadonlyArray<MergeProposal>;
   readonly quiet: ReadonlyArray<QuietPrompt>;
@@ -144,37 +128,6 @@ export interface TopicReview {
  * person needs to tell a threshold not yet reached from records held
  * back, without reading the store.
  */
-export interface TopicShortfall {
-  /** Records no topic holds, none ever held and no route took. */
-  readonly free: number;
-  /**
-   * The group of those records closest to a topic (the fewest records and
-   * sessions short of the thresholds, then the most records): its size,
-   * sessions and kinds. Zero records when none is free.
-   */
-  readonly closest: {
-    readonly records: number;
-    readonly sessions: number;
-    readonly kinds: Readonly<Record<TopicCandidateKind, number>>;
-  };
-  /**
-   * Records no topic holds that an `assign`, `unassign` or `split` once
-   * named (an undone topic, a record taken back): routed when a topic
-   * fits, never grouped again.
-   */
-  readonly heldBack: number;
-  /** Groups that qualified and a decision model vetoed (`topic_new`). */
-  readonly vetoed: number;
-  /** Groups that qualified and wait for an answer (`topic_new`). */
-  readonly asked: number;
-  /**
-   * Groups with the records and sessions a topic needs that are below the
-   * bar for opening one ({@link opensTopic}): too few notes and decisions,
-   * spread over too few sessions or days, or none of them recent.
-   */
-  readonly belowBar: number;
-}
-
 /** A closed question the plan cannot decide without an answer. */
 export interface PlanAsks {
   /** Unassigned records and the topics their routing question offers, best first. */

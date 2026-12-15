@@ -10,7 +10,7 @@ import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { ensureVaultCurrent } from "../../../src/core/maintenance/ensure-current.ts";
+import { ensureVaultCurrent } from "../../helpers/ensure-current.ts";
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";
 import { planUpgrade } from "../../../src/core/brain/upgrade.ts";
 import { brainConfigPath } from "../../../src/core/brain/paths.ts";

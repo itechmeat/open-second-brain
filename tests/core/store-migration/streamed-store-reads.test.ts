@@ -11,8 +11,8 @@ import { appendFileSync, writeFileSync } from "node:fs";
 import { join, sep } from "node:path";
 
 import * as reader from "../../../src/core/store/reader.ts";
-import { runMigration } from "../../../src/core/store-migration/migrate.ts";
-import { migrateStore, removeLegacy, rollback } from "../../../src/core/store-migration/outcome.ts";
+import { runMigration } from "./fixtures/migrate.ts";
+import { migrateStore, removeLegacy, rollback } from "./fixtures/outcome.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { makeMigrationBench, type MigrationBench } from "./fixtures/migration-env.ts";
 

@@ -31,7 +31,7 @@ import {
   ensureVaultCurrent,
   AUTO_MIGRATION_SPAWN,
   rebuildsIntoLegacyFolder,
-} from "../../../src/core/maintenance/ensure-current.ts";
+} from "../../helpers/ensure-current.ts";
 import { SELF_HEAL_SPAWN } from "../../../src/core/maintenance/self-heal-reindex.ts";
 import {
   collectRuntimeNotices,
@@ -58,7 +58,7 @@ import {
   AUTO_MIGRATION_OUTCOME,
   AUTO_MIGRATION_SURFACE,
   runAutoStoreMigration,
-} from "../../../src/core/store-migration/auto-worker.ts";
+} from "../store-migration/fixtures/auto-worker.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { doctorHost, host } from "../../helpers/host-inputs.ts";
 

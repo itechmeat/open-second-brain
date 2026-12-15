@@ -26,6 +26,7 @@ import {
   type DreamAgentCommand,
 } from "../../core/brain/dream-queue/agent-config.ts";
 import { checkDreamAgent } from "../../core/brain/dream-queue/agent-check.ts";
+import { o2bCommand } from "../../core/maintenance/o2b-command.ts";
 import { dreamAgentPresetNames } from "../../core/brain/dream-queue/agent-presets.ts";
 import {
   dreamAgentVerification,
@@ -166,7 +167,7 @@ async function check(configPath: string, raw: string | undefined, json: boolean)
   if (command === null) {
     throw new CliError("no dream agent is set: pass --command or run `o2b dream agent set`");
   }
-  const result = await checkDreamAgent(command, { configPath });
+  const result = await checkDreamAgent(command, { o2bCommand, configPath });
   if (json) {
     writeJson(
       result.ok

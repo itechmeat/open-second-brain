@@ -15,8 +15,8 @@ import { resetFreezeMarkerCache } from "../../../src/core/brain/freeze-marker.ts
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { compareRecords } from "../../../src/core/store/envelope.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
-import { runMigration } from "../../../src/core/store-migration/migrate.ts";
-import { migrateStore, rollback } from "../../../src/core/store-migration/outcome.ts";
+import { runMigration } from "./fixtures/migrate.ts";
+import { migrateStore, rollback } from "./fixtures/outcome.ts";
 import { SCRATCH_DIR } from "../../../src/core/store-migration/spill-map.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { makeMigrationBench, type MigrationBench } from "./fixtures/migration-env.ts";

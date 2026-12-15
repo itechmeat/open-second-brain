@@ -16,6 +16,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { emptyPlan } from "../../../src/core/brain/dream-plan.ts";
+import { runHealEnrichment } from "../../../src/core/brain/heal-run.ts";
 import { applyDreamPlan } from "../../../src/core/brain/dream-apply.ts";
 import { appendApplyEvidence } from "../../../src/core/brain/apply-evidence.ts";
 import { setPinned } from "../../../src/core/brain/pin.ts";
@@ -146,6 +147,7 @@ describe("signals once switched", () => {
     const before = brainOutsideLog(env.vault);
     const result = applyDreamPlan({
       vault: env.vault,
+      healEnrichment: (v, o) => runHealEnrichment(v, o),
       cfg: loadBrainConfig(env.vault),
       window: makeTestDreamWindow(env.vault, NOW),
       plan,

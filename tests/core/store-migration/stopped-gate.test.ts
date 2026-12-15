@@ -20,10 +20,7 @@ import { dirname, join, resolve } from "node:path";
 
 import { collectRuntimeNotices } from "../../../src/core/brain/runtime-notices.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
-import {
-  AUTO_MIGRATION_SPAWN,
-  planAutoMigrationStart,
-} from "../../../src/core/maintenance/ensure-current.ts";
+import { AUTO_MIGRATION_SPAWN, planAutoMigrationStart } from "../../helpers/ensure-current.ts";
 import {
   holdMigrationGate,
   migrationGatePath,
@@ -32,10 +29,7 @@ import {
 import { acquireDirLock } from "../../../src/core/store/local-lock.ts";
 import { forgetMachineStateCache } from "../../../src/core/state/machine-state.ts";
 import { autoMigrationReport } from "../../../src/core/store-migration/auto-report.ts";
-import {
-  UPDATE_STORE_MIGRATION,
-  updateStoreMigration,
-} from "../../../src/core/store-migration/update-step.ts";
+import { UPDATE_STORE_MIGRATION, updateStoreMigration } from "./fixtures/update-step.ts";
 import { ownMigrationRunRead } from "../../../src/core/store-migration/auto-probe.ts";
 import { migrationAvailability } from "../../../src/core/store/migration-availability.ts";
 import {
@@ -45,12 +39,9 @@ import {
   recordAutoMigrationAttempt,
   recordAutoMigrationFailure,
 } from "../../../src/core/store-migration/auto-state.ts";
-import {
-  AUTO_MIGRATION_OUTCOME,
-  runAutoStoreMigration,
-} from "../../../src/core/store-migration/auto-worker.ts";
+import { AUTO_MIGRATION_OUTCOME, runAutoStoreMigration } from "./fixtures/auto-worker.ts";
 import { migrationDir, writeMigrationState } from "../../../src/core/store-migration/journal.ts";
-import { MigrationRefusedError, runMigration } from "../../../src/core/store-migration/migrate.ts";
+import { MigrationRefusedError, runMigration } from "./fixtures/migrate.ts";
 import { releaseStoppedRunGate } from "../../../src/core/store-migration/quiesce.ts";
 import {
   dropUnparseable,

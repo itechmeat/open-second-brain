@@ -26,7 +26,7 @@ import {
   AUTO_MIGRATION_SPAWN,
   migrationOwnsUpgrade,
   startDecisionOf,
-} from "../../../src/core/maintenance/ensure-current.ts";
+} from "../../helpers/ensure-current.ts";
 import {
   AUTO_MIGRATION_STATE,
   reportOf,
@@ -36,7 +36,7 @@ import {
   AUTO_MIGRATION_ROLLBACK_COMMAND,
   type AutoMigrationFailure,
 } from "../../../src/core/store-migration/auto-state.ts";
-import { AUTO_MIGRATION_OUTCOME } from "../../../src/core/store-migration/auto-worker.ts";
+import { AUTO_MIGRATION_OUTCOME } from "./fixtures/auto-worker.ts";
 import type {
   GateDecision,
   GateNone,
@@ -47,7 +47,7 @@ import {
   describeUpdateStoreMigration,
   dryRunOf,
   UPDATE_STORE_MIGRATION,
-} from "../../../src/core/store-migration/update-step.ts";
+} from "./fixtures/update-step.ts";
 import { MIGRATE_STORE_COMMAND } from "../../../src/core/store/migration-availability.ts";
 
 const NOW = new Date("2026-11-19T12:00:00.000Z");

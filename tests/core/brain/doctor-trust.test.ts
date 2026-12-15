@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { runDoctor } from "../../../src/core/brain/doctor.ts";
-import type { DreamRunSummary } from "../../../src/core/brain/dream.ts";
+import type { DreamRunSummary } from "../../helpers/dream.ts";
 import { brainConfigPath, brainDirs } from "../../../src/core/brain/paths.ts";
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../../../src/core/brain/config-template.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";

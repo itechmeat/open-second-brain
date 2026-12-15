@@ -31,10 +31,13 @@ beforeEach(() => {
   f = makeTriggerFixture();
   calls = [];
   note = undefined;
-  spy = spyOn(check, "dreamDayCheck").mockImplementation((_config, options = {}) => {
+  spy = spyOn(check, "dreamDayCheck").mockImplementation(((
+    _config: unknown,
+    options: { notes?: boolean },
+  ) => {
     calls.push({ notes: options.notes });
     return note === undefined ? { started: false } : { started: false, note };
-  });
+  }) as unknown as typeof check.dreamDayCheck);
   setSystemTime(new Date("2026-11-20T09:00:00.000Z"));
 });
 

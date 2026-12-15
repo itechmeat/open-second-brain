@@ -13,8 +13,8 @@
  * written, so the batch's other shards and its journal rows are not.)
  * The environment (store root, state, device id, config) is the parent's.
  */
-import { runMigration } from "../../../../src/core/store-migration/migrate.ts";
-import { rollback } from "../../../../src/core/store-migration/outcome.ts";
+import { runMigration } from "./migrate.ts";
+import { rollback } from "./outcome.ts";
 
 const [mode, vault, killAtText] = process.argv.slice(2) as [string, string, string];
 const killAt = Number(killAtText);

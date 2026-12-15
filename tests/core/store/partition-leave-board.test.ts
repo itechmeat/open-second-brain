@@ -18,7 +18,7 @@ import {
   sessionPathsLockTarget,
 } from "../../../src/core/board/session-paths.ts";
 import * as projection from "../../../src/core/board/projection.ts";
-import { dream } from "../../../src/core/brain/dream.ts";
+import { dream } from "../../helpers/dream.ts";
 import * as heldLedger from "../../../src/core/store/held-ledger.ts";
 import * as localLock from "../../../src/core/store/local-lock.ts";
 import { acquireDirLock, withBackgroundLockWait } from "../../../src/core/store/local-lock.ts";

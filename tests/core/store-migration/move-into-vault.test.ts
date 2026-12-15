@@ -20,7 +20,7 @@ import { join } from "node:path";
 import { cmdStoreMoveIntoVault } from "../../../src/cli/store-move.ts";
 import { collectRuntimeNotices } from "../../../src/core/brain/runtime-notices.ts";
 import { runDoctor } from "../../../src/core/brain/doctor.ts";
-import { ensureVaultCurrent } from "../../../src/core/maintenance/ensure-current.ts";
+import { ensureVaultCurrent } from "../../helpers/ensure-current.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { STORE_RELOCATED_FILE, STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
 import { acquireProcessLock } from "../../../src/core/store/process-lock.ts";

@@ -32,10 +32,9 @@ import { openReceiptBatch } from "./decisions/receipts.ts";
 import { preferenceSlug, type PlanState } from "./dream-plan.ts";
 import { SafeguardAbortError, SafeguardTimeoutError, type Safeguard } from "./safeguard.ts";
 import type { RefreshResult } from "./dream-refresh.ts";
-import type { DreamGatedRetireEntry } from "./dream-types.ts";
+import type { DreamGatedRetireEntry, DreamHealEnrichment } from "./dream-types.ts";
 import { WORKRUN_PHASE, type WorkrunHandle } from "./dream-workrun.ts";
-import { runHealEnrichment } from "./heal-run.ts";
-import { CHAIN_DECAY_STALE_DAYS } from "./inject-governor.ts";
+import { CHAIN_DECAY_STALE_DAYS } from "../dream/decay.ts";
 import { appendLogEvent } from "./log.ts";
 import { archivedSignalPath, brainDirs, preferencePathOf, processedSignalPath } from "./paths.ts";
 import { loadPreference, moveToRetired, preferenceFromStoreEntry } from "./preference.ts";
@@ -82,6 +81,8 @@ const DEFAULT_DREAM_AGENT = "dream";
 
 export interface DreamApplyInput {
   readonly vault: string | null;
+  /** The host heal-enrichment operation this pass was handed. */
+  readonly healEnrichment: DreamHealEnrichment;
   readonly cfg: BrainConfig;
   readonly plan: PlanState;
   readonly refresh: RefreshResult;
@@ -179,7 +180,7 @@ export function applyDreamPlan(input: DreamApplyInput): DreamApplyResult {
   const moved = moveConsumedSignals(vault, plan);
   const archived = archiveStaleSignals(vault, plan);
   const healEnriched = input.healEnrichEnabled
-    ? runHealEnrichmentSafely(vault, input.safeguard)
+    ? runHealEnrichmentSafely(vault, input.safeguard, input.healEnrichment)
     : 0;
 
   // Heal's second half (the optional enrichment) is durable here; its
@@ -783,11 +784,12 @@ function readFrontmatterOf(path: string): Record<string, unknown> {
 export function runHealEnrichmentSafely(
   vault: string | null,
   safeguard: Safeguard | undefined,
+  healEnrichment: DreamHealEnrichment,
 ): number {
   // Heal enrichment rewrites user notes; with no vault there are none.
   if (vault === null) return 0;
   try {
-    return runHealEnrichment(vault, safeguard ? { safeguard } : {}).enriched;
+    return healEnrichment(vault, safeguard ? { safeguard } : {}).enriched;
   } catch (err) {
     if (err instanceof SafeguardTimeoutError || err instanceof SafeguardAbortError) throw err;
     process.stderr.write(`warning: heal enrichment failed: ${(err as Error).message}\n`);

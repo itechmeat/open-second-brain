@@ -23,7 +23,7 @@ import { runDoctor } from "../../../src/core/brain/doctor.ts";
 import type { InstallationChecks } from "../../../src/core/brain/doctor/check.ts";
 import { installationChecks } from "../../../src/core/brain/doctor/installation-checks.ts";
 import type { DoctorIssue } from "../../../src/core/brain/types.ts";
-import { runMigration } from "../../../src/core/store-migration/migrate.ts";
+import { runMigration } from "../store-migration/fixtures/migrate.ts";
 import { bindVaultToStore } from "../../../src/core/vault-adapter/vault-binding.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import {

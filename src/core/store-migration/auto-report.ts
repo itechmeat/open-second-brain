@@ -12,10 +12,7 @@
  */
 
 import { storeNotArrivedText } from "./store-wait.ts";
-import {
-  describeSelfHealUpgradeLock,
-  readSelfHealUpgradeLock,
-} from "../maintenance/self-heal-upgrade-state.ts";
+import { describeSelfHealUpgradeLock, readSelfHealUpgradeLock } from "./upgrade-state.ts";
 import { autoStoreMigrationSetting, describeAutoStoreMigrationProblem } from "../config.ts";
 import {
   MIGRATE_STORE_COMMAND,

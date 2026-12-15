@@ -1,29 +1,16 @@
 /**
- * The steps at the tail of a dream pass that belong to the brain store:
- * topic planning (design D9) and then the render of the human view
- * (design D7). Both run only where the store is in use, never on a dry
- * run, and fail open, so a summary on a machine without a store is
- * byte-identical to before.
+ * The topic-planning step of a dream pass, handed to the pass as one entry
+ * of its step list by host or entry code.
  */
 
-import { holdBackMisfiled } from "./rule-classify.ts";
-import { writeRuleSummary } from "./rule-subject-summary.ts";
-import { describeTopicPlanning, runAutoTopicPlanning } from "../topics/planning.ts";
-import { describeAutoView, runAutoViewPass } from "../view/auto-render.ts";
-import { VIEW_DREAM_BUDGET_MS } from "../view/constants.ts";
-import type { DreamOptions, DreamRunSummary } from "./dream-types.ts";
-import type { DreamQueuePass } from "./dream-queue/pass.ts";
-
-/**
- * A progress stage a tail step reports as: `start` when the step is known
- * to run here (the store is in use), `done` when it returns.
- */
-export interface TailStage {
-  start(): void;
-  done(): void;
-  /** The step stopped at the pass's deadline (or an abort): `error` is the checkpoint's throw. */
-  stopped(error: unknown): void;
-}
+import { describeTopicPlanning, runAutoTopicPlanning } from "./planning.ts";
+import type {
+  DreamOptions,
+  DreamPassStep,
+  DreamRunSummary,
+  DreamQueuePass,
+  TailStage,
+} from "../brain/dream-types.ts";
 
 /**
  * Plan topics before the render (design D9): on the dream owner's device
@@ -112,55 +99,10 @@ export function withTopicPass(
   };
 }
 
-/**
- * Render the human view at the end of a pass that wrote (design D7): the
- * view writer keeps its pages current, any other machine writes none and
- * its summary names the writer. Bounded by a time budget: pages it does
- * not reach are deferred to the next pass and counted. Fail-open, and
- * absent when the brain store is not in use here, so such a summary is
- * byte-identical to before.
- */
-export function withViewPass(
-  summary: DreamRunSummary,
-  opts: DreamOptions,
-  stage?: TailStage,
-): DreamRunSummary {
-  if (opts.dryRun === true) return summary;
-  // The later check of the rules about the person, before the render, so a
-  // rule it holds back leaves About me on this very pass. Fail-open: a
-  // check that cannot run leaves the pages as they were.
-  try {
-    // The pass's own clock, so a pass run for another instant stamps it.
-    const at = opts.now ?? new Date();
-    holdBackMisfiled({
-      now: at,
-      ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
-    });
-    writeRuleSummary(at, opts.configPath);
-  } catch {
-    // the next pass checks again
-  }
-  let started = false;
-  const result = runAutoViewPass({
-    trigger: "dream",
-    onStart: () => {
-      started = true;
-      stage?.start();
-    },
-    budgetMs: opts.viewBudgetMs ?? VIEW_DREAM_BUDGET_MS,
-    ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
-  });
-  if (started) stage?.done();
-  if (result === null) return summary;
+/** The topic step of the pass list (runs first, before the board and the view). */
+export function topicDreamPassStep(): DreamPassStep {
   return {
-    ...summary,
-    view: {
-      status: result.status,
-      summary: describeAutoView(result),
-      ...(result.status === "not-writer" ? { writer: result.writer } : {}),
-      ...(result.status === "rendered"
-        ? { deferred: result.pages.filter((p) => p.status === "deferred").length }
-        : {}),
-    },
+    name: "topics",
+    run: ({ summary, opts, stages, queue }) => withTopicPass(summary, opts, stages.topics, queue),
   };
 }

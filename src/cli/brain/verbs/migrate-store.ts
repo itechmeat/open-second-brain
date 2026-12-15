@@ -35,6 +35,7 @@ import {
   type MigrationResult,
 } from "../../../core/store-migration/migrate.ts";
 import { migrateStore, type MigrateStoreOutcome } from "../../../core/store-migration/outcome.ts";
+import { storeMigrationHost } from "../../store-migration-host.ts";
 import type { SyncCopyReport } from "../../../core/store-migration/sync-leftovers.ts";
 import {
   clearAutoMigrationState,
@@ -135,6 +136,7 @@ export async function cmdBrainMigrateStore(argv: string[]): Promise<number> {
       `the automatic store migration worker (process ${process.pid}) starts for ${vault}`,
     );
     const outcome = runAutoStoreMigration(vault, {
+      host: storeMigrationHost(),
       lockToken: autoToken,
       configPath: config,
       progress: workerLogLine,
@@ -188,7 +190,7 @@ function migrate(
 ): number {
   let outcome: MigrateStoreOutcome;
   try {
-    outcome = migrateStore(vault, { resume, configPath, waitMs });
+    outcome = migrateStore(vault, { host: storeMigrationHost(), resume, configPath, waitMs });
   } catch (exc) {
     if (exc instanceof MigrationRefusedError) {
       process.stderr.write(`error: ${exc.message}\n`);

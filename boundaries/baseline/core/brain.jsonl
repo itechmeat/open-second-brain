@@ -155,7 +155,6 @@
 {"rule":"L4","file":"src/core/brain/dream-stage.ts","count":1}
 {"rule":"L4","file":"src/core/brain/dream-step.ts","count":1}
 {"rule":"L4","file":"src/core/brain/dream-summary.ts","count":1}
-{"rule":"L4","file":"src/core/brain/dream-tail.ts","count":1}
 {"rule":"L4","file":"src/core/brain/dream-types.ts","count":1}
 {"rule":"L4","file":"src/core/brain/dream-workrun.ts","count":1}
 {"rule":"L4","file":"src/core/brain/dream.ts","count":1}

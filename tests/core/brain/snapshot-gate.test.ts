@@ -44,7 +44,7 @@ import {
   listSnapshots,
 } from "../../../src/core/brain/snapshot.ts";
 import { createSnapshot } from "../../../src/core/brain/snapshot.ts";
-import { dream } from "../../../src/core/brain/dream.ts";
+import { dream } from "../../helpers/dream.ts";
 import { isFileAlreadyExists } from "../../../src/core/fs-atomic.ts";
 import { brainDirs, snapshotPath, validateRunId } from "../../../src/core/brain/paths.ts";
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";

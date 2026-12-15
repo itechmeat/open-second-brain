@@ -20,7 +20,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 
-import { runAgentExecutor } from "../../../../src/core/brain/dream-queue/agent-executor.ts";
+import { runAgentExecutor } from "../../../helpers/dream-assembly.ts";
 import {
   DREAM_RUN_ENV,
   DREAM_TOKEN_ENV,

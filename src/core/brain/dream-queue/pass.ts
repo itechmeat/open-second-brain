@@ -21,16 +21,8 @@ import type { RollupLadderPlan } from "../rollup-ladder.ts";
 import { applyAccepted, dreamQueueForPass, readDreamWork, type DreamQueue } from "./queue.ts";
 import { produceRollupWork } from "./rollup-work.ts";
 
-export interface DreamQueuePass {
-  readonly queue: DreamQueue;
-  produced: number;
-  applied: number;
-  /** Closed-question answers topic planning applied that decided nothing. */
-  abstained: number;
-  /** What the front door produced and asked before the pass (`decide-auto.ts`). */
-  readonly front?: ClosedQuestionsRun;
-  readonly warnings: DreamWarning[];
-}
+export type { DreamQueuePass } from "../dream-types.ts";
+import type { DreamQueuePass } from "../dream-types.ts";
 
 function message(err: unknown): string {
   return err instanceof Error ? err.message : String(err);

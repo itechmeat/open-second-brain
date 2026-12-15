@@ -34,13 +34,13 @@ import {
 } from "../../../src/core/board/dream-reads.ts";
 import * as provenance from "../../../src/core/board/provenance.ts";
 import * as sessionLogs from "../../../src/core/board/session-logs.ts";
-import { buildLaneTasks } from "../../../src/core/brain/maintenance/lane-tasks.ts";
+import { buildLaneTasks } from "../../helpers/dream-assembly.ts";
 import { LANE_TASK } from "../../../src/core/brain/maintenance/lane.ts";
 import * as dreamModule from "../../../src/core/brain/dream.ts";
 import type { DreamRunSummary } from "../../../src/core/brain/dream-types.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../../src/core/graph/transport-reach.ts";
 import { resolveSearchConfig } from "../../../src/core/search/index.ts";
-import { prepareClosedQuestions } from "../../../src/core/topics/decide-auto.ts";
+import { prepareClosedQuestions } from "../../helpers/dream-assembly.ts";
 import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../../src/mcp/index.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { runCli } from "../../helpers/run-cli.ts";

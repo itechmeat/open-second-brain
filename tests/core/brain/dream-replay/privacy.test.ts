@@ -9,7 +9,7 @@ import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { readdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { dream } from "../../../../src/core/brain/dream.ts";
+import { dream } from "../../../helpers/dream.ts";
 import type { DreamRunSummary } from "../../../../src/core/brain/dream-types.ts";
 import { replayWindows } from "../../../../src/core/brain/dream-replay/loop.ts";
 import * as passModule from "../../../../src/core/brain/dream-replay/pass.ts";

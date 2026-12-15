@@ -34,10 +34,7 @@ import * as provenance from "../../../src/core/board/provenance.ts";
 import * as regularFile from "../../../src/core/board/regular-file.ts";
 import { setBrainSetting } from "../../../src/core/brain/policy/settings-write.ts";
 import { readDreamOwner } from "../../../src/core/brain/dream-owner/owner.ts";
-import {
-  agentOperations,
-  runAgentExecutor,
-} from "../../../src/core/brain/dream-queue/agent-executor.ts";
+import { agentOperations, runAgentExecutor } from "../../helpers/dream-assembly.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import {
   boardPass,

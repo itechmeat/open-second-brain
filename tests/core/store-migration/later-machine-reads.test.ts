@@ -9,7 +9,7 @@
 import { afterEach, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 
 import * as reader from "../../../src/core/store/reader.ts";
-import { runMigration } from "../../../src/core/store-migration/migrate.ts";
+import { runMigration } from "./fixtures/migrate.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { makeFleet, type Fleet } from "./fixtures/fleet.ts";
 

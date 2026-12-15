@@ -14,6 +14,7 @@
 import { refusalReason } from "./auto-report.ts";
 import { AUTO_MIGRATION_OUTCOME, noneOutcome, runAutoStoreMigration } from "./auto-worker.ts";
 import type { GateDecision } from "./gate-decision.ts";
+import type { StoreMigrationHost } from "./migration-host.ts";
 import { gatherGate } from "./gate-state.ts";
 
 /** How the update's migration step ended, as the update reports it. */
@@ -41,6 +42,8 @@ export interface UpdateStoreMigration {
 }
 
 export interface UpdateStoreMigrationOptions {
+  /** The host operations the automatic worker calls; required before any write. */
+  readonly host: StoreMigrationHost;
   readonly configPath?: string;
   /** `--skip-store-migration`. */
   readonly skip: boolean;

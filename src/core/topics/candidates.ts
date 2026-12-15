@@ -118,7 +118,8 @@ function decisionEventText(
 }
 
 /** What a candidate record is: a note, a signal or a decision event. */
-export type TopicCandidateKind = "note" | "signal" | "decision";
+export type { TopicCandidateKind } from "../dream/topic-plan-types.ts";
+import type { TopicCandidateKind } from "../dream/topic-plan-types.ts";
 
 export interface TopicCandidate {
   readonly id: string;

@@ -9,8 +9,8 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { listPendingSkillProposals } from "../../src/core/brain/skill-proposals.ts";
-import { removeLegacy } from "../../src/core/store-migration/outcome.ts";
-import { runMigration } from "../../src/core/store-migration/migrate.ts";
+import { removeLegacy } from "../core/store-migration/fixtures/outcome.ts";
+import { runMigration } from "../core/store-migration/fixtures/migrate.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import {

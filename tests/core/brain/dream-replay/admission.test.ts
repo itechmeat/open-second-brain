@@ -8,7 +8,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { dream } from "../../../../src/core/brain/dream.ts";
+import { dream } from "../../../helpers/dream.ts";
 import type { DreamAdmissionBody } from "../../../../src/core/brain/dream-replay/records.ts";
 import { writeSignal } from "../../../../src/core/brain/signal.ts";
 import type { Safeguard } from "../../../../src/core/brain/safeguard.ts";

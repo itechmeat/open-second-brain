@@ -14,7 +14,7 @@ import {
 } from "../../../src/core/brain/upgrade.ts";
 import { brainConfigPath, brainManualPath } from "../../../src/core/brain/paths.ts";
 import { writeSignal } from "../../../src/core/brain/signal.ts";
-import { ensureVaultCurrent } from "../../../src/core/maintenance/ensure-current.ts";
+import { ensureVaultCurrent } from "../../helpers/ensure-current.ts";
 import { runSelfHealUpgrade } from "../../../src/core/maintenance/self-heal-upgrade.ts";
 import { storeOnlyMode } from "../../../src/core/store/store-only.ts";
 import { runCli } from "../../helpers/run-cli.ts";

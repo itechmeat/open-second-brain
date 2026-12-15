@@ -25,7 +25,7 @@ import {
   resetThresholdsStoreCache,
   writeThresholdEntry,
 } from "../../../src/core/decision-model/thresholds.ts";
-import { buildLaneTasks } from "../../../src/core/brain/maintenance/lane-tasks.ts";
+import { buildLaneTasks } from "../../helpers/dream-assembly.ts";
 import { LANE_TASK } from "../../../src/core/brain/maintenance/lane.ts";
 import { resolveSearchConfig } from "../../../src/core/search/index.ts";
 import { claimSettled, claimViewWriter, readViewWriter } from "../../../src/core/view/writer.ts";

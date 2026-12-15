@@ -1,0 +1,93 @@
+/**
+ * The dream pass takes its board, topic and view steps as a host-supplied
+ * list: the steps run in the list's order, a step that throws leaves the
+ * summary it received and every later step still runs, and a live pass
+ * refuses before writing when the host record is absent.
+ */
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { dream } from "../../../src/core/brain/dream.ts";
+import { DreamHostMissingError, type DreamHost } from "../../../src/core/brain/dream-types.ts";
+import { dreamPassHost } from "../../../src/core/brain/maintenance/dream-pass-steps.ts";
+import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
+
+let vault: string;
+let configHome: string;
+let configPath: string;
+
+beforeEach(() => {
+  vault = mkdtempSync(join(tmpdir(), "o2b-dream-steps-vault-"));
+  configHome = mkdtempSync(join(tmpdir(), "o2b-dream-steps-cfg-"));
+  configPath = join(configHome, "config.yaml");
+  atomicWriteFileSync(configPath, `vault: ${vault}\n`);
+  bootstrapBrain(vault, { configPath });
+});
+
+afterEach(() => {
+  rmSync(vault, { recursive: true, force: true });
+  rmSync(configHome, { recursive: true, force: true });
+});
+
+describe("the dream pass step list", () => {
+  test("the production list is topic, board and view, in that order", () => {
+    expect(dreamPassHost().passSteps.map((step) => step.name)).toEqual(["topics", "board", "view"]);
+  });
+
+  test("runs the supplied steps in order and survives a failing step", () => {
+    const order: string[] = [];
+    const host: DreamHost = {
+      passSteps: [
+        {
+          name: "first",
+          run: ({ summary }) => {
+            order.push("first");
+            return {
+              ...summary,
+              warnings: [...summary.warnings, { code: "first-step", message: "ran first" }],
+            };
+          },
+        },
+        {
+          name: "failing",
+          run: () => {
+            order.push("failing");
+            throw new Error("the step failed");
+          },
+        },
+        {
+          name: "last",
+          run: ({ summary }) => {
+            order.push("last");
+            return {
+              ...summary,
+              warnings: [
+                ...summary.warnings,
+                {
+                  code: "last-step",
+                  message: summary.warnings.some((w) => w.code === "first-step")
+                    ? "saw first"
+                    : "lost first",
+                },
+              ],
+            };
+          },
+        },
+      ],
+      healEnrichment: () => ({ scanned: 0, enriched: 0, pages: [] }),
+    };
+    const summary = dream(vault, { now: new Date("2026-05-14T20:00:00Z"), configPath }, host);
+    expect(order).toEqual(["first", "failing", "last"]);
+    expect(summary.warnings.some((w) => w.code === "first-step")).toBe(true);
+    expect(summary.warnings.find((w) => w.code === "last-step")?.message).toBe("saw first");
+  });
+
+  test("a live pass without its host record refuses before any write", () => {
+    expect(() => dream(vault, { now: new Date("2026-05-14T20:00:00Z"), configPath })).toThrow(
+      DreamHostMissingError,
+    );
+  });
+});

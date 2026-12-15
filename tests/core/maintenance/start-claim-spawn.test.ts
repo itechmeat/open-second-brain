@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
-import { startOnClaim } from "../../../src/core/maintenance/ensure-current.ts";
+import { startOnClaim } from "../../helpers/ensure-current.ts";
 import { acquireDirLock } from "../../../src/core/store/local-lock.ts";
 import {
   AUTO_MIGRATION_LOCK_JUDGE,

@@ -61,11 +61,12 @@ import { resolveAppendShardId } from "../brain/ledger-shards.ts";
 import { listMetrics } from "../brain/metrics.ts";
 import { isoSecond } from "../brain/time.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../brain/types.ts";
-import { runSelfHealUpgrade, SELF_HEAL_UPGRADE_OUTCOME } from "../maintenance/self-heal-upgrade.ts";
 import {
   describeSelfHealUpgradeLock,
   readSelfHealUpgradeLock,
-} from "../maintenance/self-heal-upgrade-state.ts";
+  SELF_HEAL_UPGRADE_OUTCOME,
+} from "./upgrade-state.ts";
+import { requireMigrationHost, type StoreMigrationHost } from "./migration-host.ts";
 import { describeImportCounts } from "../migration-gate.ts";
 import { processDirsEnv } from "../platform-dirs.ts";
 import {
@@ -205,6 +206,8 @@ export interface AutoMigrationRun {
 }
 
 export interface RunAutoStoreMigrationOptions {
+  /** The host operations the migration calls; required before any write. */
+  readonly host?: StoreMigrationHost;
   readonly configPath?: string;
   /**
    * The lock claim a parent made and handed over (`--auto <token>`).
@@ -265,6 +268,7 @@ function guarded(write: () => void): boolean {
 interface Attempt {
   readonly vault: string;
   readonly now: Date;
+  readonly host: StoreMigrationHost;
   readonly opts: RunAutoStoreMigrationOptions;
   readonly cfg: { configPath?: string };
   readonly progress: (line: string) => void;
@@ -280,8 +284,9 @@ export function runAutoStoreMigration(
   vault: string,
   opts: RunAutoStoreMigrationOptions = {},
 ): AutoMigrationRun {
+  const host = requireMigrationHost(opts.host);
   try {
-    return start(vault, opts);
+    return start(vault, { ...opts, host });
   } catch (err) {
     return run(AUTO_MIGRATION_OUTCOME.failed, {
       error: reportableText(messageOf(err)),
@@ -308,6 +313,7 @@ function start(vault: string, given: RunAutoStoreMigrationOptions): AutoMigratio
   const a: Attempt = {
     vault,
     now,
+    host: requireMigrationHost(opts.host),
     opts: { ...opts, asker: given.asker ?? (given.lockToken !== undefined ? "worker" : "update") },
     cfg: opts.configPath !== undefined ? { configPath: opts.configPath } : {},
     progress: opts.progress ?? (() => {}),
@@ -536,7 +542,7 @@ function withLock(
   const claim = token;
   const held = (): AutoMigrationRun => {
     a.opts.hooks?.atStep?.(AUTO_MIGRATION_STEP.lockClaimed);
-    return body(claimedWrites(a.vault, claim), claim);
+    return body(claimedWrites(a.vault, claim, a.host), claim);
   };
   // A handed claim is released when the process ends (see `start`).
   if (a.opts.lockToken !== undefined) return held();
@@ -605,7 +611,7 @@ function finishSwitch(a: Attempt, own: OwnMigrationRun, w: ClaimedWrites): AutoM
   a.progress("finishing the switch to the brain store");
   try {
     const store = openMigrationStore(a.vault, a.opts.configPath);
-    finishInterruptedSwitch(a.vault, store, safeAgent(a.opts.configPath));
+    finishInterruptedSwitch(a.vault, store, safeAgent(a.opts.configPath), a.host);
   } catch (err) {
     if (err instanceof MigrationGateBusyError) return run(AUTO_MIGRATION_OUTCOME.running);
     return recordFailure(
@@ -746,7 +752,7 @@ function attemptOnLegacy(
     if (gate.kind === "none") {
       a.progress("bringing the brain's managed files up to date");
       hooks?.atStep?.(AUTO_MIGRATION_STEP.upgrade);
-      const upgrade = runSelfHealUpgrade(vault, { now: a.now, ...a.cfg });
+      const upgrade = a.host.runUpgrade(vault, { now: a.now, ...a.cfg });
       if (upgrade.outcome === SELF_HEAL_UPGRADE_OUTCOME.running) {
         // Only a live upgrade of this machine holds the migration off: its
         // lock sits in the vault's synced folder, and a claim another
@@ -868,6 +874,7 @@ function attemptOnLegacy(
     if (autoMigrationClaimOwnership(vault, token) !== "owned") return notOurTurn();
     a.progress("running the migration");
     const outcome = migrateStore(vault, {
+      host: a.host,
       resume: true,
       // A device switched meanwhile refuses: the transition import of this
       // vault is the operator's (`MigrationSwitchedError`, below).

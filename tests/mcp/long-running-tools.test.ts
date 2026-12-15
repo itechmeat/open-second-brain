@@ -36,7 +36,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { bootstrapBrain } from "../../src/core/brain/init.ts";
-import { DREAM_STEP } from "../../src/core/brain/dream-step.ts";
+import { DREAM_STEP } from "../helpers/dream-assembly.ts";
 import type { MaintenanceSpendReceipt } from "../../src/core/brain/maintenance/journal.ts";
 import { LANE_TASKS } from "../../src/core/brain/maintenance/lane.ts";
 import { MAINTENANCE_EMBEDDINGS_CONFIG_KEY } from "../../src/core/config.ts";

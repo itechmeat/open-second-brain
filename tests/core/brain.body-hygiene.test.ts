@@ -21,7 +21,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { bootstrapBrain } from "../../src/core/brain/init.ts";
-import { dream } from "../../src/core/brain/dream.ts";
+import { dream } from "../helpers/dream.ts";
 import { moveToRetired, writePreference } from "../../src/core/brain/preference.ts";
 import { writeSignal } from "../../src/core/brain/signal.ts";
 import { brainDirs, preferencePath, retiredPath, signalPath } from "../../src/core/brain/paths.ts";

@@ -13,8 +13,8 @@ import { join, sep } from "node:path";
 
 import { readDecisionChangeReceipts } from "../../src/core/brain/decisions/receipts.ts";
 import { storePagesIn } from "../../src/core/brain/memory-pages.ts";
-import { removeLegacy } from "../../src/core/store-migration/outcome.ts";
-import { runMigration } from "../../src/core/store-migration/migrate.ts";
+import { removeLegacy } from "../core/store-migration/fixtures/outcome.ts";
+import { runMigration } from "../core/store-migration/fixtures/migrate.ts";
 import { writeFrontmatter } from "../../src/core/vault.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";

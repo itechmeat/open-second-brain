@@ -13,7 +13,7 @@ import { RACY_WINDOW_MS } from "../../../src/core/fs-stamp.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { runAutoTransition } from "../../../src/core/store-migration/auto-transition.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
-import { runMigration } from "../../../src/core/store-migration/migrate.ts";
+import { runMigration } from "./fixtures/migrate.ts";
 import { legacyDevices } from "../../../src/core/store-migration/migration-records.ts";
 import { makeFleet, type Fleet } from "./fixtures/fleet.ts";
 import { moveNeverHeld } from "../../helpers/held-partitions.ts";

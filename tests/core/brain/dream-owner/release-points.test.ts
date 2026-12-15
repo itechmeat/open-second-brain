@@ -18,7 +18,7 @@ import {
   takeDreamOwner,
   withDreamPassLock,
 } from "../../../../src/core/brain/dream-owner/owner.ts";
-import { ensureVaultCurrent } from "../../../../src/core/maintenance/ensure-current.ts";
+import { ensureVaultCurrent } from "../../../helpers/ensure-current.ts";
 import { STORE_IDENTITY_FILE, STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
 import { initStore } from "../../../../src/core/store/store-init.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";

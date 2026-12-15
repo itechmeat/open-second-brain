@@ -13,7 +13,7 @@ import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { join } from "node:path";
 
 import { appendApplyEvidence } from "../../../src/core/brain/apply-evidence.ts";
-import { dream } from "../../../src/core/brain/dream.ts";
+import { dream } from "../../helpers/dream.ts";
 import { collectEvidenceForSlug } from "../../../src/core/brain/evidence-read.ts";
 import {
   logDayReader,

@@ -47,8 +47,8 @@ import {
   recheckUnboundDreamOwner,
 } from "./dream-owner/gate.ts";
 import { withDreamPassLock } from "./dream-owner/owner.ts";
-import { runHealEnrichment } from "./heal-run.ts";
 import { vaultRelative } from "./paths.ts";
+import { requireHealEnrichment, type DreamHealEnrichment } from "./dream-types.ts";
 import type { ProgressSink } from "./progress.ts";
 import type { Safeguard } from "./safeguard.ts";
 
@@ -171,6 +171,8 @@ export type DreamStepResult = DreamScanStepResult | DreamHealEnrichStepResult;
  * nothing while it did.
  */
 export interface DreamStepOptions {
+  /** The host heal-enrichment operation the `heal-enrich` step calls; required there. */
+  readonly healEnrichment?: DreamHealEnrichment;
   /** Cooperative deadline, honoured at the step's own iteration boundary. */
   readonly safeguard?: Safeguard;
   /** Where the step reports; absence means nobody asked. */
@@ -206,13 +208,14 @@ export function runDreamStep(
       } satisfies DreamScanStepResult);
     }
     case DREAM_STEP.healEnrich: {
+      const healEnrichment = requireHealEnrichment(opts.healEnrichment);
       // The writing step is a live pass for the dream owner gate (design D2).
       const gate = assertDreamOwner(vault, {
         live: true,
         ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
       });
       const run = (): DreamHealEnrichStepResult => {
-        const result = runHealEnrichment(vault, opts);
+        const result = healEnrichment(vault, opts);
         return Object.freeze({
           step: DREAM_STEP.healEnrich,
           partial: true,

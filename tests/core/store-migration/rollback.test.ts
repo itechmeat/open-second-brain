@@ -25,14 +25,14 @@ import { compareRecords } from "../../../src/core/store/envelope.ts";
 import { formatFrontmatter, parseFrontmatterText } from "../../../src/core/vault.ts";
 import { migrationAvailability } from "../../../src/core/store/migration-availability.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
-import { runMigration } from "../../../src/core/store-migration/migrate.ts";
+import { runMigration } from "./fixtures/migrate.ts";
 import { readMigrationGate } from "../../../src/core/migration-gate.ts";
 import {
   isDeviceSwitched,
   LEGACY_TREE_REMOVED_KIND,
   MIGRATION_STREAM,
 } from "../../../src/core/store-migration/migration-records.ts";
-import { rollback } from "../../../src/core/store-migration/outcome.ts";
+import { rollback } from "./fixtures/outcome.ts";
 import { repairLaneEntryIds } from "../../../src/core/store-migration/lane-id-repair.ts";
 import { RollbackRefusedError } from "../../../src/core/store-migration/rollback.ts";
 import { readLanePage, writeLaneText } from "../../../src/core/store/lane-pages.ts";

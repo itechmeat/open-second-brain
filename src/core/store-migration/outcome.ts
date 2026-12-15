@@ -111,7 +111,7 @@ export function migrateStore(vault: string, options: MigrationOptions = {}): Mig
     // A run killed after its switch record still has to bind the vault it
     // migrated, claim the view writer and open the gate. Another vault
     // configured since is not bound by it: it takes the checks below.
-    finishInterruptedSwitch(vault, store, agent);
+    finishInterruptedSwitch(vault, store, agent, options.host);
     const bindingOptions =
       options.configPath !== undefined ? { configPath: options.configPath } : {};
     const alreadyBound = vaultBindingStatus(vault, bindingOptions).state === "match";

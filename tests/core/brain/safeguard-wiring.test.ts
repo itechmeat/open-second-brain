@@ -11,7 +11,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { dream } from "../../../src/core/brain/dream.ts";
+import { dream } from "../../helpers/dream.ts";
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";
 import { discoverBridges } from "../../../src/core/brain/link-graph/bridge-discovery.ts";
 import { detectCommunities } from "../../../src/core/brain/link-graph/communities.ts";

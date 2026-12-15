@@ -9,8 +9,8 @@ import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-import { removeLegacy } from "../../../src/core/store-migration/outcome.ts";
-import { runMigration } from "../../../src/core/store-migration/migrate.ts";
+import { removeLegacy } from "../store-migration/fixtures/outcome.ts";
+import { runMigration } from "../store-migration/fixtures/migrate.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";

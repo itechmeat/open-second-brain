@@ -38,7 +38,6 @@ import {
   atomicWriteFileSync,
   FileAlreadyExistsError,
 } from "../fs-atomic.ts";
-import { o2bCommand, spawnSelfDetached } from "../maintenance/o2b-command.ts";
 import { autoMigrationStateDir, printable, reportableText } from "./auto-state.ts";
 import { processAlive } from "../runtime/process-alive.ts";
 import { STORE_VAULT_DIR } from "../store/constants.ts";
@@ -52,6 +51,7 @@ import {
   type RemovalResult,
 } from "./removal.ts";
 import { sameVaultPath } from "./removal-marker.ts";
+import { requireDetachedLauncher, type DetachedCommandLauncher } from "./detached-launcher.ts";
 
 /** The worker's entry flag on `o2b brain migrate-store`. Not an operator flag. */
 export const AUTO_LEGACY_REMOVAL_FLAG = "--auto-remove-legacy";
@@ -286,7 +286,9 @@ export function startAutoLegacyRemoval(
   vault: string,
   configPath: string | undefined,
   now: Date,
+  launcherInput?: DetachedCommandLauncher,
 ): boolean {
+  const launcher = requireDetachedLauncher(launcherInput, "automatic legacy removal");
   if (!shouldStartAutoLegacyRemoval(vault, configPath, now)) return false;
   if (resolveAutoLegacyRemoval(configPath)) {
     const last = readAutoRemovalState(vault);
@@ -295,8 +297,8 @@ export function startAutoLegacyRemoval(
     // Held off for an hour, as an attempt is, while the worker runs.
     writeOwnCutCheck(vault, { at: now.toISOString(), done: false });
   }
-  spawnSelfDetached(
-    [...o2bCommand(), "brain", "migrate-store", "--vault", vault, AUTO_LEGACY_REMOVAL_FLAG],
+  launcher.spawn(
+    [...launcher.command(), "brain", "migrate-store", "--vault", vault, AUTO_LEGACY_REMOVAL_FLAG],
     {
       env: {
         ...process.env,

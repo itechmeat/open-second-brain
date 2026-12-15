@@ -18,18 +18,8 @@ import { TOPIC_USE_QUESTION_VERSION, type TopicUse } from "../decision-model/que
  * The `verdict` field of a store record a dream-time use wrote in
  * `enforce`. Identifiers and numbers only - never text.
  */
-export interface TopicVerdictBody {
-  readonly use: DecisionModelUse;
-  /** The model id that answered, as the provider reported it. */
-  readonly model: string;
-  /** The provider preset name that was asked. */
-  readonly provider: string;
-  /** The question version of the use that produced the answer. */
-  readonly version: number;
-  readonly mode: "enforce";
-  /** The probability of the option the use acted on. */
-  readonly confidence: number;
-}
+export type { TopicVerdictBody } from "../dream/topic-plan-types.ts";
+import type { TopicVerdictBody } from "../dream/topic-plan-types.ts";
 
 /**
  * Build the `verdict` field for a store record a dream-time use wrote in

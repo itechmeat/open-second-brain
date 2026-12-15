@@ -11,8 +11,8 @@ import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { storeOnlyMode } from "../../../src/core/store/store-only.ts";
 import { withLocalLock } from "../../../src/core/store/local-lock.ts";
 import { storesStateDir } from "../../../src/core/store/store-paths.ts";
-import { runMigration } from "../../../src/core/store-migration/migrate.ts";
-import { rollback } from "../../../src/core/store-migration/outcome.ts";
+import { runMigration } from "./fixtures/migrate.ts";
+import { rollback } from "./fixtures/outcome.ts";
 import { storeOnlyModeInFreshProcess } from "../../helpers/fresh-process.ts";
 import { makeFleet, type Fleet } from "./fixtures/fleet.ts";
 

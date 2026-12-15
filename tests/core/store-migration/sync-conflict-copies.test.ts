@@ -23,8 +23,8 @@ import type { DoctorCheckContext, DoctorFindings } from "../../../src/core/brain
 import { planMigrationDryRun } from "../../../src/core/store-migration/dry-run.ts";
 import { renderSyncCopies } from "../../../src/cli/brain/verbs/migrate-store.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
-import { MigrationRefusedError, runMigration } from "../../../src/core/store-migration/migrate.ts";
-import { rollback } from "../../../src/core/store-migration/outcome.ts";
+import { MigrationRefusedError, runMigration } from "./fixtures/migrate.ts";
+import { rollback } from "./fixtures/outcome.ts";
 import { removeLegacyTree } from "../../../src/core/store-migration/removal.ts";
 import { importLateLegacyWrites } from "../../../src/core/store-migration/transition.ts";
 import { archiveSyncCopies, syncCopiesListPath } from "../../../src/core/store-migration/backup.ts";

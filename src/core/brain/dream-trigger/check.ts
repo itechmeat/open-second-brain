@@ -24,6 +24,7 @@ import type { ConfigDiscovery } from "../../types.ts";
 import { insideDreamSession } from "../dream-queue/dream-session.ts";
 import { isoDate } from "../time.ts";
 import { dreamAutoOffByEnv } from "./constants.ts";
+import type { DetachedCommandLauncher } from "../../store-migration/detached-launcher.ts";
 import type { DreamDayCheckResult } from "./due.ts";
 import {
   configuredTriggerStoreRoot,
@@ -41,6 +42,8 @@ export type { DreamDayCheckResult } from "./due.ts";
 type DueModule = typeof import("./due.ts");
 
 export interface DreamDayCheckOptions {
+  /** The host operations that build and start the detached dream worker. */
+  readonly launcher: DetachedCommandLauncher;
   /** Wall clock (default `Date.now`). */
   readonly now?: () => number;
   /** The environment the check reads and a worker inherits (default `process.env`). */
@@ -99,6 +102,7 @@ function check(config: ConfigDiscovery, options: DreamDayCheckOptions): DreamDay
   // kept for a store that does not exist. One look, no store module.
   if (!dreamTriggerStoreExists(storeRoot)) return NOTHING;
   return due().dueDreamDayCheck({
+    launcher: options.launcher,
     config,
     storeRoot,
     recordPath,
@@ -116,7 +120,7 @@ function check(config: ConfigDiscovery, options: DreamDayCheckOptions): DreamDay
  */
 export function dreamDayCheck(
   config: ConfigDiscovery | null,
-  options: DreamDayCheckOptions = {},
+  options: DreamDayCheckOptions,
 ): DreamDayCheckResult {
   if (config === null) return NOTHING;
   try {

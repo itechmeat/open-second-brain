@@ -32,7 +32,7 @@ import {
   DREAM_STEP_RUNNABLE,
   DreamStepNotRunnableError,
   runDreamStep,
-} from "../../../src/core/brain/dream-step.ts";
+} from "../../helpers/dream-assembly.ts";
 import { brainDirs, dreamRunsDir } from "../../../src/core/brain/paths.ts";
 import { writeSignal } from "../../../src/core/brain/signal.ts";
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";

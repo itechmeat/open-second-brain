@@ -83,7 +83,7 @@ import {
   SELF_HEAL_UPGRADE_LOCK_STALE_MS,
   SELF_HEAL_UPGRADE_MAX_COOLDOWN_MS,
   selfHealUpgradeCooldownMs,
-} from "../maintenance/self-heal-upgrade-state.ts";
+} from "./upgrade-state.ts";
 import { processDirsEnv } from "../platform-dirs.ts";
 import { vaultKey } from "../state/layout.ts";
 import { isLockContention, withLocalLock } from "../store/local-lock.ts";

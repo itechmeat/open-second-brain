@@ -21,7 +21,7 @@
  *   - `dream-summary.ts`      the {@link DreamRunSummary} the caller sees
  *   - `dream-outcome.ts`      the `changed` gate, warnings, retire siblings
  *   - `dream-rollup.ts`       the rollup-ladder plan and its link manifest
- *   - `dream-tail.ts`         topic planning and the human view render
+ *   - `topics/dream-topic-step.ts` and `view/dream-view-step.ts` hand their steps to the pass
  *
  * Outputs (high level):
  *
@@ -53,7 +53,6 @@
  *   - dryRun mode returns the planned summary but performs no writes.
  */
 
-import { withTopicPass, withViewPass } from "./dream-tail.ts";
 import { vaultRelativeOf } from "./no-vault.ts";
 import { withLogReadPass } from "./log-days.ts";
 import { existsSync } from "node:fs";
@@ -84,8 +83,6 @@ import {
   recheckUnboundDreamOwner,
 } from "./dream-owner/gate.ts";
 import { withDreamPassLock } from "./dream-owner/owner.ts";
-import { withBoardApplyReads } from "../board/board-candidates-operation.ts";
-import { withBoardPass } from "../board/dream-step.ts";
 import {
   dreamOwnerGateOptions,
   withOwnerTag,
@@ -94,7 +91,14 @@ import {
 import { scanBrain } from "./dream-scan.ts";
 import { planSignalArchive } from "./signal-archive.ts";
 import { buildChangedSummary, buildNoOpSummary } from "./dream-summary.ts";
-import type { DreamOptions, DreamRunSummary, DreamWarning } from "./dream-types.ts";
+import {
+  requireDreamHost,
+  type DreamHost,
+  type DreamOptions,
+  type DreamPassStages,
+  type DreamRunSummary,
+  type DreamWarning,
+} from "./dream-types.ts";
 import { openWorkrun, WORKRUN_PHASE, workrunPath, type WorkrunHandle } from "./dream-workrun.ts";
 import { buildIntentReview } from "./intent-review.ts";
 import { createWindowContext, readWindowEvidence } from "./dream-replay/window.ts";
@@ -174,7 +178,7 @@ const DREAM_STAGE = Object.freeze({
   log: "log",
   finalize: "finalize",
   /**
-   * The tail steps that belong to the brain store (`dream-tail.ts`):
+   * The tail steps that belong to the brain store (`dream-topic-step.ts`, `dream-view-step.ts`):
    * entered only where the store is in use and the pass is no dry run, so
    * a pass on a machine without a store reports the five stages above.
    */
@@ -241,7 +245,12 @@ function scanAsAdmitted(
  * not tell a cancelled pass from a crashed one from a hung one, which is
  * the whole distinction `SafeguardAbortError` exists to preserve.
  */
-export function dream(vault: string | null, opts: DreamOptions = {}): DreamRunSummary {
+export function dream(
+  vault: string | null,
+  opts: DreamOptions = {},
+  host?: DreamHost,
+): DreamRunSummary {
+  const passHost = opts.dryRun === true ? null : requireDreamHost(host);
   // The dream owner gate (dream-owner/gate.ts) comes first, before the
   // tail wrappers and the lane-id repair write: a live pass on a device
   // that is not the owner writes nothing. The owner's live pass holds the
@@ -249,12 +258,12 @@ export function dream(vault: string | null, opts: DreamOptions = {}): DreamRunSu
   // once it holds it. A look that finds the lock held leaves its release
   // to the next look; `o2b dream owner --release` refuses after the wait.
   const gate = assertDreamOwner(vault, dreamOwnerGateOptions(opts));
-  if (gate.status === "preview") return dreamPass(vault, opts, null, null, null);
+  if (gate.status === "preview") return dreamPass(vault, opts, null, null, null, passHost);
   if (gate.status === "unbound") {
-    if (gate.store === null) return dreamPass(vault, opts, null, null, null);
+    if (gate.store === null) return dreamPass(vault, opts, null, null, null, passHost);
     return withDreamPassLock(gate.store, () => {
       recheckUnboundDreamOwner(gate.store!);
-      return dreamPass(vault, opts, null, null, gate.store);
+      return dreamPass(vault, opts, null, null, gate.store, passHost);
     });
   }
   return withDreamPassLock(gate.store, () => {
@@ -265,7 +274,11 @@ export function dream(vault: string | null, opts: DreamOptions = {}): DreamRunSu
     // device of a brain served from the store (dream-queue/pass.ts).
     const queue = openQueuePass(vault, gate.store, owner, opts);
     return withModelWork(
-      withOwnerTag(dreamPass(vault, opts, owner, queue, gate.store), owner, opts.agentName),
+      withOwnerTag(
+        dreamPass(vault, opts, owner, queue, gate.store, passHost),
+        owner,
+        opts.agentName,
+      ),
       queue,
     );
   });
@@ -278,6 +291,7 @@ function dreamPass(
   owner: DreamOwnerTag | null,
   queue: DreamQueuePass | null,
   store: StoreHandle | null,
+  host: DreamHost | null,
 ): DreamRunSummary {
   // A caller's progress sink is an observer, and an observer must not be
   // able to destroy what it observes: a closed pipe or a renderer defect
@@ -297,34 +311,16 @@ function dreamPass(
     // ends before the topic and view steps, which read the store on their
     // own and never the log days: holding the whole log through them only
     // added it to their peak memory.
-    const summary = withViewPass(
-      afterStep(
-        withBoardPass(
-          withTopicPass(
-            afterStep(
-              withLogReadPass(() =>
-                dreamRun(vault, opts, progress, progressFaults, owner, queue, store),
-              ),
-            ),
-            opts,
-            {
-              start: () => progress.start(DREAM_STAGE.topics),
-              done: () => progress.advance(DREAM_STAGE.topics),
-              stopped: (error) => {
-                stopped = true;
-                progress.stop(progressReasonForError(error) ?? PROGRESS_REASON.failed);
-              },
-            },
-            queue,
-          ),
-          opts,
-          vault,
-          store,
-          owner !== null,
-        ),
-      ),
-      opts,
-      {
+    const stages: DreamPassStages = {
+      topics: {
+        start: () => progress.start(DREAM_STAGE.topics),
+        done: () => progress.advance(DREAM_STAGE.topics),
+        stopped: (error) => {
+          stopped = true;
+          progress.stop(progressReasonForError(error) ?? PROGRESS_REASON.failed);
+        },
+      },
+      view: {
         start: () => {
           if (!stopped) progress.start(DREAM_STAGE.view);
         },
@@ -337,7 +333,30 @@ function dreamPass(
           progress.stop(progressReasonForError(error) ?? PROGRESS_REASON.failed);
         },
       },
+    };
+    let summary = afterStep(
+      withLogReadPass(() =>
+        dreamRun(vault, opts, progress, progressFaults, owner, queue, store, host),
+      ),
     );
+    const steps = host?.passSteps ?? [];
+    for (const step of steps) {
+      try {
+        summary = step.run({
+          summary,
+          opts,
+          vault,
+          store,
+          owned: owner !== null,
+          queue,
+          stages,
+        });
+      } catch {
+        // A hand-over step is fail-open: the summary stays as it was and
+        // the steps after it still run.
+      }
+      summary = afterStep(summary);
+    }
     // The stream ends after the tail steps, not after the consolidation:
     // on a large store they are where most of the time goes, and a stream
     // that reported "finished" before them read as a pass that hung.
@@ -407,6 +426,7 @@ function regenerateDigestPages(vault: string | null, now: Date): void {
 interface WindowRun {
   readonly vault: string | null;
   readonly opts: DreamOptions;
+  readonly host: DreamHost | null;
   readonly cfg: BrainConfig;
   readonly progress: ProgressCounter;
   readonly progressFaults: ReadonlyArray<string>;
@@ -453,6 +473,7 @@ function dreamRun(
   owner: DreamOwnerTag | null,
   queue: DreamQueuePass | null,
   store: StoreHandle | null,
+  host: DreamHost | null,
 ): DreamRunSummary {
   const now = opts.now ?? new Date();
   const dryRun = opts.dryRun === true;
@@ -479,12 +500,17 @@ function dreamRun(
   // Answers accepted since the last pass are applied first, on the
   // owner's device only (dream-queue/pass.ts; never on a dry run).
   // A board-candidates apply takes its log's turns from the reads made before the pass.
-  if (queue !== null && !dryRun)
-    withBoardApplyReads(opts.boardReads, () => applyAtPassStart(queue));
+  if (queue !== null && !dryRun) {
+    const applyAccepted = () => applyAtPassStart(queue);
+    for (const step of host?.passSteps ?? []) {
+      step.beforePass?.({ opts, applyAccepted });
+    }
+  }
   const runId = formatRunId(now);
   const base = {
     vault,
     opts,
+    host,
     cfg,
     progress,
     progressFaults,
@@ -541,7 +567,11 @@ function dreamRun(
   // once, after its last window; the digests too (design D1).
   const healEnrichEnabled = opts.gates?.heal_enrich ?? cfg.dream.heal_enrich_enabled === true;
   if (healEnrichEnabled && replayed.windows.covered > 0) {
-    runHealEnrichmentSafely(vault, opts.safeguard);
+    runHealEnrichmentSafely(
+      vault,
+      opts.safeguard,
+      requireDreamHost(host ?? undefined).healEnrichment,
+    );
   }
   regenerateDigestPages(vault, now);
   return {
@@ -557,7 +587,7 @@ function dreamRun(
 }
 
 function dreamWindow(run: WindowRun): DreamRunSummary {
-  const { vault, opts, cfg, progress, progressFaults, owner, queue, now } = run;
+  const { vault, opts, host, cfg, progress, progressFaults, owner, queue, now } = run;
   const dryRun = opts.dryRun === true;
   if (!run.scanOpen) progress.start(DREAM_STAGE.scan);
   // Per-run gate resolution (no-dead-ends, Unit E): the override wins for
@@ -868,6 +898,7 @@ function dreamWindow(run: WindowRun): DreamRunSummary {
       handle.checkpoint(WORKRUN_PHASE.closeComplete);
       const applied = applyDreamPlan({
         vault,
+        healEnrichment: requireDreamHost(host ?? undefined).healEnrichment,
         cfg,
         plan,
         refresh,

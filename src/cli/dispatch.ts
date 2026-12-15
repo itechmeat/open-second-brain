@@ -34,6 +34,7 @@ import {
   toolProfileNames,
   type ToolScope,
 } from "../core/serving/index.ts";
+import { storeMigrationHost } from "./store-migration-host.ts";
 import { mkdirSync, statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -1418,6 +1419,7 @@ async function cmdMcp(argv: string[]): Promise<number> {
       vaultRefresh = import("../core/maintenance/ensure-current.ts")
         .then((maintenance) =>
           maintenance.ensureVaultCurrent(vault, {
+            storeMigrationHost: storeMigrationHost(),
             platformDirsEnv: processDirsEnv(),
             protectToOwner: restrictToOwner,
             background: true,

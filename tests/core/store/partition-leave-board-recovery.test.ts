@@ -15,7 +15,7 @@ import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { dream } from "../../../src/core/brain/dream.ts";
+import { dream } from "../../helpers/dream.ts";
 import { openDreamOwnerStore } from "../../../src/core/brain/dream-owner/gate.ts";
 import { isHeldPartitionMarked } from "../../../src/core/store/held-ledger.ts";
 import { leavePartition, purgeLostBoardHtml } from "../../../src/core/store/partition-leave.ts";

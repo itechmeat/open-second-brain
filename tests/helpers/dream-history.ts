@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readdirSync, renameSync, writeFileSync } from "n
 import { dirname, join, relative } from "node:path";
 
 import { appendApplyEvidence } from "../../src/core/brain/apply-evidence.ts";
-import { dream } from "../../src/core/brain/dream.ts";
+import { dream } from "./dream.ts";
 import { brainConfigPath, preferencePath } from "../../src/core/brain/paths.ts";
 import { setBrainSetting } from "../../src/core/brain/policy/settings-write.ts";
 import {

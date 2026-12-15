@@ -8,8 +8,8 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { dream } from "../../../../src/core/brain/dream.ts";
-import { stageDream, validateDreamBundle } from "../../../../src/core/brain/dream-stage.ts";
+import { dream } from "../../../helpers/dream.ts";
+import { stageDream, validateDreamBundle } from "../../../helpers/dream-stage.ts";
 import { assertDreamOwner } from "../../../../src/core/brain/dream-owner/gate.ts";
 import { claimDreamOwner } from "../../../../src/core/brain/dream-owner/owner.ts";
 import { appendRecord } from "../../../../src/core/store/appender.ts";

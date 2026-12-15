@@ -34,13 +34,13 @@ import {
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { planMigrationDryRun } from "../../../src/core/store-migration/dry-run.ts";
-import { runMigration } from "../../../src/core/store-migration/migrate.ts";
+import { runMigration } from "./fixtures/migrate.ts";
 import {
   holdMigrationGate,
   migrationGatePath,
   readMigrationGate,
 } from "../../../src/core/migration-gate.ts";
-import { migrateStore, removeLegacy, rollback } from "../../../src/core/store-migration/outcome.ts";
+import { migrateStore, removeLegacy, rollback } from "./fixtures/outcome.ts";
 import { MigrationGateBusyError } from "../../../src/core/store-migration/quiesce.ts";
 import {
   LEGACY_ARCHIVE_DIR,

@@ -10,7 +10,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
-import { runMigration } from "../../../src/core/store-migration/migrate.ts";
+import { runMigration } from "./fixtures/migrate.ts";
 import { SCRATCH_DIR } from "../../../src/core/store-migration/spill-map.ts";
 import { importLateLegacyWrites } from "../../../src/core/store-migration/transition.ts";
 import { homeEnv } from "../../helpers/platform.ts";

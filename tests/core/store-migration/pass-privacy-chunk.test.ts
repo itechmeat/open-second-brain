@@ -7,7 +7,7 @@
  */
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 
-import { runMigration } from "../../../src/core/store-migration/migrate.ts";
+import { runMigration } from "./fixtures/migrate.ts";
 import { convertPass, dualWritePool } from "../../../src/core/store-migration/convert.ts";
 import { loadJournal, migrationDir } from "../../../src/core/store-migration/journal.ts";
 import { journalScopeFor } from "../../../src/core/store-migration/backup.ts";

@@ -492,7 +492,8 @@
         "core/brain/dream-owner",
         "core/brain/dream-queue",
         "core/brain/dream-replay",
-        "core/brain/dream-trigger"
+        "core/brain/dream-trigger",
+        "core/dream"
       ],
       "groups": ["core/brain/dream*.ts"],
       "hypothesis": true,
@@ -620,6 +621,7 @@
       "hypothesis": false,
       "allow": [
         "core/board",
+        "core/dream",
         "core/fs",
         "core/integrity",
         "core/paths",
