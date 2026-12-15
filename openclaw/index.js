@@ -8835,6 +8835,7 @@ function readStreamRecords(handle, partition, ref, options = {}) {
       pendingKinds: new Map
     };
   }
+  options.onListing?.(shards.map((shard) => shard.rel));
   const compactions = [];
   let skippedPending = false;
   const pendingKinds = new Map;
@@ -10498,6 +10499,9 @@ function pathPresent2(path) {
 function sameListing(a, b) {
   return a.length === b.length && a.every((shard, i) => shard.rel === b[i].rel);
 }
+function sameRels(listing, rels) {
+  return listing.length === rels.length && listing.every((shard, i) => shard.rel === rels[i]);
+}
 function isFileSystemError(err) {
   return err instanceof Error && typeof err.code === "string";
 }
@@ -10563,9 +10567,13 @@ function readStreamRecordsEngineAdapter(root, partition, ref, options) {
     return null;
   }
   let result;
+  const engineListing = {};
   try {
     result = readStreamRecords(handle, partition, ref, {
       keep,
+      onListing: (rels) => {
+        engineListing.rels = rels;
+      },
       ...options.device !== undefined ? { device: options.device } : {},
       ...options.month !== undefined ? { month: options.month } : {},
       ...options.checkpoint !== undefined ? { checkpoint: options.checkpoint } : {},
@@ -10574,6 +10582,8 @@ function readStreamRecordsEngineAdapter(root, partition, ref, options) {
   } finally {
     handle.close();
   }
+  if (engineListing.rels !== undefined && !sameRels(listed, engineListing.rels))
+    return null;
   let after;
   try {
     after = listShards2(partitionRoot, ref);
