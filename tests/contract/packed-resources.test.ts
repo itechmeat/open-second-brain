@@ -43,6 +43,30 @@ function bytesOf(path: string): Buffer {
   return readFileSync(path);
 }
 
+const MANUAL_TEMPLATE = "_BRAIN.md.tpl";
+/** A `{{key}}` placeholder of a template. */
+const PLACEHOLDER = /\{\{\s*([a-z_]+)\s*\}\}/g;
+
+/**
+ * A pattern that matches exactly the renderings of `template`: every
+ * literal byte in place and each placeholder filled by text without a
+ * line break, captured under its key.
+ */
+function renderingPattern(template: string): RegExp {
+  const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  let source = "";
+  let at = 0;
+  const seen = new Set<string>();
+  for (const match of template.matchAll(PLACEHOLDER)) {
+    const key = match[1]!;
+    source += escape(template.slice(at, match.index));
+    source += seen.has(key) ? `\\k<${key}>` : `(?<${key}>[^\\n]*)`;
+    seen.add(key);
+    at = match.index + match[0].length;
+  }
+  return new RegExp(`^${source}${escape(template.slice(at))}$`);
+}
+
 const ICONS_DIR = "icons";
 const ICON_EXTENSION = ".png";
 
@@ -78,11 +102,17 @@ test(
     const manualPath = join(vault, "Brain", "_BRAIN.md");
     expect(existsSync(manualPath)).toBe(true);
     const manual = readFileSync(manualPath, "utf8");
-    const template = readFileSync(trackedByBasename("_BRAIN.md.tpl"), "utf8");
-    const heading = template.split("\n").find((line) => line.startsWith("# "))!;
-    expect(manual).toContain(heading);
-    expect(manual).not.toContain("{{vault_name}}");
-    expect(manual).toContain(`vault_name: ${basename(vault)}`);
+    const trackedTemplate = trackedByBasename(MANUAL_TEMPLATE);
+    const installedTemplate = walkFiles(install.installDir, []).filter(
+      (path) => basename(path) === MANUAL_TEMPLATE,
+    );
+    expect(installedTemplate).toHaveLength(1);
+    expect(bytesOf(installedTemplate[0]!)).toEqual(bytesOf(trackedTemplate));
+    // The manual is the whole template with each placeholder filled by
+    // one line of text, the vault name with the vault's own.
+    const rendered = renderingPattern(readFileSync(trackedTemplate, "utf8")).exec(manual);
+    expect(rendered).not.toBeNull();
+    expect(rendered!.groups?.["vault_name"]).toBe(basename(vault));
 
     // The four base templates, copied byte for byte.
     const baseNames = walkFiles(SOURCE_ROOT, [])
