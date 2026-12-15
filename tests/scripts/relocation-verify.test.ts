@@ -592,6 +592,20 @@ describe("verify negative controls", () => {
       "importer",
     ],
     [
+      "an array argument of a call sorted after the move",
+      "scripts/copy.ts",
+      `execFileSync("cp", [\n  "${A}",\n  "src/core/b/y.ts",\n]);\n`,
+      `execFileSync("cp", [\n  "src/core/b/y.ts",\n  "${A_NEW}",\n]);\n`,
+      "importer",
+    ],
+    [
+      "a path list held by an object property re-sorted by the move",
+      "tests/list.test.ts",
+      `export const table = {\n  paths: [\n    "src/core/nz.ts",\n    "${A}",\n  ],\n};\n`,
+      `export const table = {\n  paths: [\n    "${A_NEW}",\n    "src/core/nz.ts",\n  ],\n};\n`,
+      null,
+    ],
+    [
       "a text registry permuted out of path order",
       "docs/registry.txt",
       `src/core/a0.ts\n${A}\nsrc/core/z.ts\n`,

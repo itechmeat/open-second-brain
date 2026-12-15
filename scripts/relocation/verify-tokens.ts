@@ -284,8 +284,15 @@ const CODE_EXTENSIONS: ReadonlyArray<string> = [".ts", ".js", ".mjs", ".cjs"];
 /** Workflow files: a run of lone paths is a registry only as items of a block list. */
 const WORKFLOW_EXTENSIONS: ReadonlyArray<string> = [".yml", ".yaml"];
 
-/** The marks that open and close an array literal around a run of entries. */
-const ARRAY_OPEN = "[";
+/**
+ * The line that opens an array literal held as a registry: the initializer
+ * of a declaration (`= [`) or the value of an object property (`key: [`).
+ * An array that is an argument of a call, such as the argv of a command,
+ * keeps its order and opens no registry.
+ */
+const REGISTRY_OPEN = /(?:(?:^|[^=!<>])=|^\s*(?:[A-Za-z_$][\w$]*|"[^"]*"|'[^']*')\s*:)\s*\[$/;
+
+/** The mark that closes an array literal around a run of entries. */
 const ARRAY_CLOSE = "]";
 
 /** The mark of an item of a block list. */
@@ -318,7 +325,7 @@ function registryReading(path: string): RegistryReading | null {
       isList: (_run, before, after) =>
         before !== undefined &&
         after !== undefined &&
-        before.trimEnd().endsWith(ARRAY_OPEN) &&
+        REGISTRY_OPEN.test(before.trimEnd()) &&
         after.trimStart().startsWith(ARRAY_CLOSE),
     };
   }
@@ -337,7 +344,8 @@ function registryReading(path: string): RegistryReading | null {
  * holds the lines it held and is either unchanged or sorted, since only
  * a registry ordered by path may be re-sorted by a move. A statement
  * that names a path is no entry of a code file, and a run of lone paths
- * outside an array literal, such as the arguments of a call, is no
+ * outside an array literal held by a declaration or a property, such
+ * as the arguments of a call or an array passed to one, is no
  * registry, so reordering either is a change of the code.
  */
 export function registryEqual(path: string, mapped: string, head: string): boolean {
