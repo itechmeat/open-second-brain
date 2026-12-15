@@ -146,6 +146,17 @@ function isCallee(node: ts.Node): boolean {
   );
 }
 
+interface FileCensus {
+  readonly defines: boolean;
+  readonly unadmitted: boolean;
+}
+
+/**
+ * The census of each file already read, so the source tree is parsed once
+ * for the whole suite rather than once per test.
+ */
+const FILE_CENSUS = new WeakMap<CensusFile, FileCensus>();
+
 function admissionCensus(files: ReadonlyArray<CensusFile>): {
   definitions: string[];
   unadmitted: string[];
@@ -153,129 +164,131 @@ function admissionCensus(files: ReadonlyArray<CensusFile>): {
   const definitions: string[] = [];
   const unadmitted: string[] = [];
   for (const file of files) {
-    const source = ts.createSourceFile(file.path, file.text, ts.ScriptTarget.Latest, true);
-    const variables = new Map<string, ts.Expression | undefined>();
-    const openNames = new Set<string>();
-    const doorNamespaces = new Set<string>();
-    const factoryNames = new Set<string>(
-      file.path === ADMISSION_FILE ? ["storeWriteAdmission"] : [],
-    );
-    let escapes = false;
-    let defines = false;
-    const collect = (node: ts.Node): void => {
-      if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)) {
-        variables.set(node.name.text, node.initializer);
-      }
-      if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
-        const spec = node.moduleSpecifier.text;
-        const bindings = node.importClause?.namedBindings;
-        if (DOOR_SPECIFIER.test(spec) && bindings !== undefined) {
-          if (ts.isNamespaceImport(bindings)) doorNamespaces.add(bindings.name.text);
-          else {
-            for (const element of bindings.elements) {
-              const imported = element.propertyName?.text ?? element.name.text;
-              if (imported === "openStore") openNames.add(element.name.text);
-            }
-          }
-        }
-        if (
-          ADMISSION_SPECIFIER.test(spec) &&
-          bindings !== undefined &&
-          ts.isNamedImports(bindings)
-        ) {
-          for (const element of bindings.elements) {
-            const imported = element.propertyName?.text ?? element.name.text;
-            if (imported === "storeWriteAdmission") factoryNames.add(element.name.text);
-          }
-        }
-      }
-      if (
-        ts.isExportDeclaration(node) &&
-        node.moduleSpecifier !== undefined &&
-        ts.isStringLiteral(node.moduleSpecifier) &&
-        DOOR_SPECIFIER.test(node.moduleSpecifier.text) &&
-        (node.exportClause === undefined ||
-          (ts.isNamedExports(node.exportClause) &&
-            node.exportClause.elements.some(
-              (e) => (e.propertyName?.text ?? e.name.text) === "openStore",
-            )) ||
-          ts.isNamespaceExport(node.exportClause))
-      ) {
-        escapes = true;
-      }
-      if (
-        ts.isCallExpression(node) &&
-        node.expression.kind === ts.SyntaxKind.ImportKeyword &&
-        node.arguments[0] !== undefined &&
-        ts.isStringLiteralLike(node.arguments[0]) &&
-        DOOR_SPECIFIER.test(node.arguments[0].text)
-      ) {
-        escapes = true;
-      }
-      if (definesAdmission(node)) defines = true;
-      node.forEachChild(collect);
-    };
-    collect(source);
-    if (defines) definitions.push(file.path);
-
-    const admitted = (arg: ts.Node | undefined): boolean => {
-      let object: ts.ObjectLiteralExpression | undefined;
-      if (arg !== undefined && ts.isObjectLiteralExpression(arg)) object = arg;
-      else if (arg !== undefined && ts.isIdentifier(arg)) {
-        const init = variables.get(arg.text);
-        if (init !== undefined && ts.isObjectLiteralExpression(init)) object = init;
-      }
-      if (object === undefined) return false;
-      let spreadAt = -1;
-      object.properties.forEach((property, index) => {
-        if (
-          ts.isSpreadAssignment(property) &&
-          ts.isCallExpression(property.expression) &&
-          ts.isIdentifier(property.expression.expression) &&
-          factoryNames.has(property.expression.expression.text)
-        ) {
-          spreadAt = index;
-        }
-      });
-      if (spreadAt < 0) return false;
-      return !object.properties
-        .slice(spreadAt + 1)
-        .some((property) => ts.isSpreadAssignment(property) || propertyName(property) === KEY);
-    };
-
-    let unadmittedHere = escapes;
-    const scanOpens = (node: ts.Node): void => {
-      if (ts.isIdentifier(node) && !inModuleDeclaration(node)) {
-        if (openNames.has(node.text)) {
-          // A bare reference that is not a call (an alias, a value passed on).
-          if (!isCallee(node)) unadmittedHere = true;
-          else if (!admitted((node.parent as ts.CallExpression).arguments[0]))
-            unadmittedHere = true;
-        } else if (doorNamespaces.has(node.text)) {
-          const parent = node.parent;
-          if (
-            parent !== undefined &&
-            ts.isPropertyAccessExpression(parent) &&
-            parent.expression === node
-          ) {
-            if (parent.name.text === "openStore") {
-              if (!isCallee(parent)) unadmittedHere = true;
-              else if (!admitted((parent.parent as ts.CallExpression).arguments[0])) {
-                unadmittedHere = true;
-              }
-            }
-          } else {
-            // The namespace itself handed on or destructured, or indexed.
-            unadmittedHere = true;
-          }
-        }
-      }
-      node.forEachChild(scanOpens);
-    };
-    scanOpens(source);
-    if (unadmittedHere) unadmitted.push(file.path);
+    let census = FILE_CENSUS.get(file);
+    if (census === undefined) {
+      census = fileCensus(file);
+      FILE_CENSUS.set(file, census);
+    }
+    if (census.defines) definitions.push(file.path);
+    if (census.unadmitted) unadmitted.push(file.path);
   }
   return { definitions, unadmitted };
+}
+
+function fileCensus(file: CensusFile): FileCensus {
+  const source = ts.createSourceFile(file.path, file.text, ts.ScriptTarget.Latest, true);
+  const variables = new Map<string, ts.Expression | undefined>();
+  const openNames = new Set<string>();
+  const doorNamespaces = new Set<string>();
+  const factoryNames = new Set<string>(file.path === ADMISSION_FILE ? ["storeWriteAdmission"] : []);
+  let escapes = false;
+  let defines = false;
+  const collect = (node: ts.Node): void => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)) {
+      variables.set(node.name.text, node.initializer);
+    }
+    if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
+      const spec = node.moduleSpecifier.text;
+      const bindings = node.importClause?.namedBindings;
+      if (DOOR_SPECIFIER.test(spec) && bindings !== undefined) {
+        if (ts.isNamespaceImport(bindings)) doorNamespaces.add(bindings.name.text);
+        else {
+          for (const element of bindings.elements) {
+            const imported = element.propertyName?.text ?? element.name.text;
+            if (imported === "openStore") openNames.add(element.name.text);
+          }
+        }
+      }
+      if (ADMISSION_SPECIFIER.test(spec) && bindings !== undefined && ts.isNamedImports(bindings)) {
+        for (const element of bindings.elements) {
+          const imported = element.propertyName?.text ?? element.name.text;
+          if (imported === "storeWriteAdmission") factoryNames.add(element.name.text);
+        }
+      }
+    }
+    if (
+      ts.isExportDeclaration(node) &&
+      node.moduleSpecifier !== undefined &&
+      ts.isStringLiteral(node.moduleSpecifier) &&
+      DOOR_SPECIFIER.test(node.moduleSpecifier.text) &&
+      (node.exportClause === undefined ||
+        (ts.isNamedExports(node.exportClause) &&
+          node.exportClause.elements.some(
+            (e) => (e.propertyName?.text ?? e.name.text) === "openStore",
+          )) ||
+        ts.isNamespaceExport(node.exportClause))
+    ) {
+      escapes = true;
+    }
+    if (
+      ts.isCallExpression(node) &&
+      node.expression.kind === ts.SyntaxKind.ImportKeyword &&
+      node.arguments[0] !== undefined &&
+      ts.isStringLiteralLike(node.arguments[0]) &&
+      DOOR_SPECIFIER.test(node.arguments[0].text)
+    ) {
+      escapes = true;
+    }
+    if (definesAdmission(node)) defines = true;
+    node.forEachChild(collect);
+  };
+  collect(source);
+
+  const admitted = (arg: ts.Node | undefined): boolean => {
+    let object: ts.ObjectLiteralExpression | undefined;
+    if (arg !== undefined && ts.isObjectLiteralExpression(arg)) object = arg;
+    else if (arg !== undefined && ts.isIdentifier(arg)) {
+      const init = variables.get(arg.text);
+      if (init !== undefined && ts.isObjectLiteralExpression(init)) object = init;
+    }
+    if (object === undefined) return false;
+    let spreadAt = -1;
+    object.properties.forEach((property, index) => {
+      if (
+        ts.isSpreadAssignment(property) &&
+        ts.isCallExpression(property.expression) &&
+        ts.isIdentifier(property.expression.expression) &&
+        factoryNames.has(property.expression.expression.text)
+      ) {
+        spreadAt = index;
+      }
+    });
+    if (spreadAt < 0) return false;
+    return !object.properties
+      .slice(spreadAt + 1)
+      .some((property) => ts.isSpreadAssignment(property) || propertyName(property) === KEY);
+  };
+
+  let unadmittedHere = escapes;
+  const scanOpens = (node: ts.Node): void => {
+    if (ts.isIdentifier(node) && !inModuleDeclaration(node)) {
+      if (openNames.has(node.text)) {
+        // A bare reference that is not a call (an alias, a value passed on).
+        if (!isCallee(node)) unadmittedHere = true;
+        else if (!admitted((node.parent as ts.CallExpression).arguments[0])) unadmittedHere = true;
+      } else if (doorNamespaces.has(node.text)) {
+        const parent = node.parent;
+        if (
+          parent !== undefined &&
+          ts.isPropertyAccessExpression(parent) &&
+          parent.expression === node
+        ) {
+          if (parent.name.text === "openStore") {
+            if (!isCallee(parent)) unadmittedHere = true;
+            else if (!admitted((parent.parent as ts.CallExpression).arguments[0])) {
+              unadmittedHere = true;
+            }
+          }
+        } else {
+          // The namespace itself handed on or destructured, or indexed.
+          unadmittedHere = true;
+        }
+      }
+    }
+    node.forEachChild(scanOpens);
+  };
+  scanOpens(source);
+  return { defines, unadmitted: unadmittedHere };
 }
 
 const OPEN_IMPORT = 'import { openStore } from "../../core/store-engine/index.ts";\n';
@@ -285,13 +298,20 @@ function intruder(name: string, text: string): CensusFile {
   return { path: `src/core/brain/synthetic-${name}.ts`, text };
 }
 
+/**
+ * The census of the source tree, taken once while the file loads: one parse
+ * of every file under `src/` outlasts a single test's timeout on a loaded
+ * runner.
+ */
+const TREE_CENSUS = admissionCensus(SOURCE_TREE);
+
 describe("the store engine admission census", () => {
   test("exactly one admission is defined, in the storage-owned factory", () => {
-    expect(admissionCensus(SOURCE_TREE).definitions).toEqual([ADMISSION_FILE]);
+    expect(TREE_CENSUS.definitions).toEqual([ADMISSION_FILE]);
   });
 
   test("every door open under src passes the factory admission", () => {
-    expect(admissionCensus(SOURCE_TREE).unadmitted).toEqual([]);
+    expect(TREE_CENSUS.unadmitted).toEqual([]);
   });
 
   test("a second definition anywhere is reported", () => {
