@@ -5,7 +5,7 @@
  * base templates are written from the bundled templates, and the pulse
  * page shell and icons are read through the unpacked module that loads
  * them beside itself. Every result is compared with the bytes of the
- * tracked resource of the same basename. No path under `src/` is named,
+ * tracked resource of the same basename under `src`. No path under `src/` is named,
  * so the test is green before a relocation and must stay green after
  * it; it fails when a resource is left out of the package.
  */
@@ -18,6 +18,8 @@ import { installPacked, packCheckout, runPackedCommand } from "../helpers/packed
 import { tempDirs } from "../helpers/temp-dir.ts";
 
 const REPO = resolve(import.meta.dir, "..", "..");
+/** The packaged tree; test fixtures elsewhere hold copies of the same resources. */
+const SOURCE_ROOT = join(REPO, "src");
 const makeTemp = tempDirs();
 const PACK_BUDGET_MS = 600_000;
 
@@ -32,7 +34,7 @@ function walkFiles(dir: string, into: string[]): string[] {
 }
 
 function trackedByBasename(name: string): string {
-  const hits = walkFiles(REPO, []).filter((path) => basename(path) === name);
+  const hits = walkFiles(SOURCE_ROOT, []).filter((path) => basename(path) === name);
   expect(hits.length).toBeGreaterThan(0);
   return hits[0]!;
 }
@@ -83,7 +85,7 @@ test(
     expect(manual).toContain(`vault_name: ${basename(vault)}`);
 
     // The four base templates, copied byte for byte.
-    const baseNames = walkFiles(REPO, [])
+    const baseNames = walkFiles(SOURCE_ROOT, [])
       .map((path) => basename(path))
       .filter((name) => name.endsWith(".base"));
     expect(new Set(baseNames).size).toBe(4);
