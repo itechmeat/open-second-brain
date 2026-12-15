@@ -358,6 +358,9 @@ export function compareMeasurement(
     (point) => !loads.has(point) && !loads.has(succ(point)),
   ).length;
   const exactFindings: string[] = [];
+  // An exact comparison admits nothing: a given accept file is read for
+  // nothing and is itself a finding.
+  if (exact && options.accept !== null) exactFindings.push(`accept file ${options.accept}`);
   if (exact) {
     for (const [point] of loads) {
       if (!base.has(point)) exactFindings.push(`new point ${point}`);

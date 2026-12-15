@@ -11,7 +11,8 @@
  *             [--declared <n>] [--plan <moves.json>] [--exact]
  *       the tree compared with a saved measurement; `--exact`, valid only
  *       with `--plan`, holds the comparison to equality under the plan's
- *       mapping, with no admission, no growth and no shrinking accepted.
+ *       mapping, with no admission, no growth and no shrinking accepted;
+ *       a given accept file is a finding of its own.
  *
  * Exit 0 without a finding, 1 on a finding or a tree that cannot be
  * measured, 2 on a usage error or an input file that cannot be used.
@@ -94,9 +95,8 @@ function parse(argv: ReadonlyArray<string>): Parsed | null {
   const declared = values.get("--declared");
   if (declared !== undefined && !COUNT_CHANGE.test(declared)) return null;
   const exact = seen.has(EXACT_FLAG);
-  if (exact && (values.has("--accept") || values.has("--declared") || !values.has("--plan"))) {
-    return null;
-  }
+  // Under --exact an accept file is a finding of the comparison, not a usage error.
+  if (exact && (values.has("--declared") || !values.has("--plan"))) return null;
   return { form, values, json: seen.has(JSON_FLAG), exact };
 }
 

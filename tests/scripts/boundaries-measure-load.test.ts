@@ -697,7 +697,9 @@ describe("a direct plan and the exact comparison", () => {
     expect(lines(pointed.stdout).join("\n")).toContain("new point hooks/new.ts");
     const head = copyOf(BASE);
     const argv = ["--plan", directPlanFile(), "--exact", "--accept", "x.json"];
-    expect(run(head, ["--measure", "--compare", saved(BASE), ...argv]).code).toBe(2);
+    const accepted = run(head, ["--measure", "--compare", saved(BASE), ...argv]);
+    expect(accepted.code).toBe(1);
+    expect(lines(accepted.stdout)).toContain("accept file x.json");
   });
 
   test("exact refuses a file the plan moves that stayed, or that loads beside its successor", () => {
